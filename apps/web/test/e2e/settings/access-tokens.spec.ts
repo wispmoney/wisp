@@ -278,6 +278,8 @@ for (const width of [1440, 320]) {
     } else {
       await expect(headerCreate).toHaveCSS('background-color', primaryBackground);
       expect(createBox.y).toBeLessThan(rowBox.y);
+      // The last token closes the list on the list's own border alone.
+      await expect(row).toHaveCSS('border-bottom-width', '0px');
     }
     // The heading's rhythm: its description 2px under the title and the list 12px below, a button beside them
     // overhanging rather than stretching the heading.
