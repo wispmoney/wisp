@@ -12,6 +12,7 @@ import {
   ResponsiveDialogBody,
   ResponsiveDialogClose,
   ResponsiveDialogContent,
+  ResponsiveDialogDescription,
   ResponsiveDialogFooter,
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
@@ -64,6 +65,9 @@ export function NameChangeDialog({currentName, trigger}: NameChangeDialogProps) 
       <ResponsiveDialogContent dismiss='cancel' className='md:max-w-md'>
         <ResponsiveDialogHeader className='text-start'>
           <ResponsiveDialogTitle>Edit name</ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>
+            Shown across the app and used to greet you in emails.
+          </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         <Form {...form}>
           <form className='grid gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>

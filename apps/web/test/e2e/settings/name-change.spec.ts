@@ -17,6 +17,12 @@ test.describe('Account Settings: Name change', () => {
     const oldName = (await homePage.accountName.textContent())!;
     const newName = `${oldName} Example`;
     await accountSettingsPage.editNameButton.click();
+    await expect(
+      page.getByRole('dialog', {
+        name: 'Edit name',
+        description: 'Shown across the app and used to greet you in emails.',
+      }),
+    ).toBeVisible();
     await expect(accountSettingsPage.nameInput).toBeFocused();
     await page.keyboard.type(' Example');
     await expect(accountSettingsPage.nameInput).toHaveValue(newName);
