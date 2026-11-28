@@ -63,7 +63,7 @@ export function ReportingCurrencyDialog({
         onOpenAutoFocus={focusCurrent}
       >
         <ResponsiveDialogHeader className='px-4 text-start md:px-0'>
-          <ResponsiveDialogTitle>Reporting currency</ResponsiveDialogTitle>
+          <ResponsiveDialogTitle>Main currency</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>
             Totals and charts add amounts up in this currency; each account and transaction keeps
             its own. A change recalculates totals, which can take a minute.

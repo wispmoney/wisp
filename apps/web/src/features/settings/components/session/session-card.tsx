@@ -8,6 +8,7 @@ import {
   ResponsiveDialog,
   ResponsiveDialogBody,
   ResponsiveDialogContent,
+  ResponsiveDialogFooter,
   ResponsiveDialogTrigger,
 } from '@/components/ui/responsive-dialog';
 import {useLogOut} from '@/hooks/use-logout';
@@ -73,7 +74,7 @@ export function SessionCard({session}: {session: Session}) {
           title={session.name}
           status={<SessionStatus session={session} />}
         />
-        <ResponsiveDialogBody className='pb-4 md:pb-0'>
+        <ResponsiveDialogBody>
           <DetailRows>
             {session.location && <DetailRow label='Location'>{session.location}</DetailRow>}
             <DetailRow label='IP address'>
@@ -84,10 +85,10 @@ export function SessionCard({session}: {session: Session}) {
               <DetailRow label='Last active'>{formatMoment(session.lastSeenAt)}</DetailRow>
             )}
           </DetailRows>
-          <div className='border-t pt-2'>
-            {session.isCurrent ? <LogOutThisDevice /> : <LogOutSession session={session} />}
-          </div>
         </ResponsiveDialogBody>
+        <ResponsiveDialogFooter>
+          {session.isCurrent ? <LogOutThisDevice /> : <LogOutSession session={session} />}
+        </ResponsiveDialogFooter>
       </ResponsiveDialogContent>
     </ResponsiveDialog>
   );

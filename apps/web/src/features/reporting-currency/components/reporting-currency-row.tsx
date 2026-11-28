@@ -10,7 +10,7 @@ export function ReportingCurrencyRow() {
   if (!settings) {
     return (
       <SettingsRow
-        label='Reporting currency'
+        label='Main currency'
         value={isError ? "Couldn't load" : <TextBone className='w-[8em]' />}
       />
     );
@@ -20,7 +20,7 @@ export function ReportingCurrencyRow() {
       settings={settings}
       trigger={
         <SettingsRowButton
-          label='Reporting currency'
+          label='Main currency'
           value={
             <span data-testid='account-reporting-currency'>
               {settings.currency ?? 'Not chosen yet'}

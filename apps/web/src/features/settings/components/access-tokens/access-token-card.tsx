@@ -6,6 +6,7 @@ import {
   ResponsiveDialog,
   ResponsiveDialogBody,
   ResponsiveDialogContent,
+  ResponsiveDialogFooter,
   ResponsiveDialogTrigger,
 } from '@/components/ui/responsive-dialog';
 
@@ -62,7 +63,7 @@ export function AccessTokenCard({token}: {token: PersonalAccessToken}) {
             </>
           }
         />
-        <ResponsiveDialogBody className='pb-4 md:pb-0'>
+        <ResponsiveDialogBody>
           <DetailRows>
             <DetailRow label='Starts with'>
               <span className='font-mono'>{token.prefix}…</span>
@@ -72,10 +73,10 @@ export function AccessTokenCard({token}: {token: PersonalAccessToken}) {
               {token.lastUsedAt ? formatMoment(token.lastUsedAt) : 'Never used'}
             </DetailRow>
           </DetailRows>
-          <div className='border-t pt-2'>
-            <RevokeTokenDialog token={token} />
-          </div>
         </ResponsiveDialogBody>
+        <ResponsiveDialogFooter>
+          <RevokeTokenDialog token={token} />
+        </ResponsiveDialogFooter>
       </ResponsiveDialogContent>
     </ResponsiveDialog>
   );

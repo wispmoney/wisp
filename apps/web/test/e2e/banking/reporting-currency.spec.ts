@@ -154,7 +154,7 @@ test.describe('fully mocked', () => {
     await page.goto('/settings/profile');
     await expect(page.getByTestId('account-reporting-currency')).toHaveText('RUB');
     await page.getByTestId('edit-reporting-currency-button').click();
-    const dialog = page.getByRole('dialog', {name: 'Reporting currency'});
+    const dialog = page.getByRole('dialog', {name: 'Main currency'});
     await expect(dialog.getByRole('button', {name: 'EUR Euro'})).toBeVisible();
     await expect(dialog.locator('[aria-current="true"]')).toHaveCount(0);
 
@@ -651,7 +651,7 @@ test.describe('against the API', () => {
 
     const edit = page.getByTestId('edit-reporting-currency-button');
     await edit.click();
-    const dialog = page.getByRole('dialog', {name: 'Reporting currency'});
+    const dialog = page.getByRole('dialog', {name: 'Main currency'});
     await expect(dialog).toContainText('A change recalculates totals, which can take a minute.');
     await expect(dialog.locator('[aria-current="true"]')).toHaveCount(0);
     await expect(dialog.getByTestId('currency-search')).not.toBeFocused();

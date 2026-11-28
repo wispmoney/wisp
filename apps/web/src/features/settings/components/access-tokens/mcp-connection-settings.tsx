@@ -1,23 +1,23 @@
 import {ChevronRight, Plug} from 'lucide-react';
 import {ComponentType, ReactNode, SVGProps, useState} from 'react';
 
-import Claude from '@/assets/icons/assistants/claude';
-import Cursor from '@/assets/icons/assistants/cursor';
-import GitHubCopilot from '@/assets/icons/assistants/github-copilot';
-import OpenAI from '@/assets/icons/assistants/openai';
+import Claude from '@/assets/icons/ai-tools/claude';
+import Cursor from '@/assets/icons/ai-tools/cursor';
+import GitHubCopilot from '@/assets/icons/ai-tools/github-copilot';
+import OpenAI from '@/assets/icons/ai-tools/openai';
 import {Button} from '@/components/ui/button';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 
 import {CodeBlock} from './code-block';
 
-type Assistant = 'claude-code' | 'copilot' | 'codex' | 'cursor' | 'other';
+type Tool = 'claude-code' | 'copilot' | 'codex' | 'cursor' | 'other';
 
 /**
- * The most used assistants that take a Wisp token, most used first, each by its maker's monochrome mark (Simple Icons,
- * CC0); Other app takes a plain glyph.
+ * The most used AI tools that take a Wisp token, most used first, each by its maker's monochrome mark (Simple Icons,
+ * CC0); Other tool takes a plain glyph.
  */
-const ASSISTANTS: {
-  value: Assistant;
+const TOOLS: {
+  value: Tool;
   label: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
 }[] = [
@@ -25,7 +25,7 @@ const ASSISTANTS: {
   {value: 'copilot', label: 'GitHub Copilot', icon: GitHubCopilot},
   {value: 'codex', label: 'Codex', icon: OpenAI},
   {value: 'cursor', label: 'Cursor', icon: Cursor},
-  {value: 'other', label: 'Other app', icon: Plug},
+  {value: 'other', label: 'Other tool', icon: Plug},
 ];
 
 const SAVE_TOKEN = 'export WISP_TOKEN="<your token>"';
@@ -55,7 +55,7 @@ const vsCodeServer = (url: string) => ({
 const vsCodeInstallLink = (url: string) =>
   `vscode:mcp/install?${encodeURIComponent(JSON.stringify({name: 'wisp', ...vsCodeServer(url), inputs: [VS_CODE_TOKEN_INPUT]}))}`;
 
-/** A one-click install that opens the assistant itself, with its mark. */
+/** A one-click install that opens the tool itself, with its mark. */
 function InstallLink({
   href,
   icon: Icon,
@@ -75,9 +75,9 @@ function InstallLink({
   );
 }
 
-/** One assistant's steps after creating the token: what to paste where, with Wisp's server URL filled in. */
-function assistantSteps(assistant: Assistant, url: string): {title: string; body: ReactNode}[] {
-  switch (assistant) {
+/** One tool's steps after creating the token: what to paste where, with Wisp's server URL filled in. */
+function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] {
+  switch (tool) {
     case 'claude-code':
       return [
         {
@@ -204,7 +204,7 @@ export function McpConnectionSettings({
 }: {
   onCreate: (event: React.MouseEvent<HTMLElement>) => void;
 }) {
-  const [assistant, setAssistant] = useState<Assistant>('claude-code');
+  const [tool, setTool] = useState<Tool>('claude-code');
   const serverUrl = new URL(
     `${import.meta.env.VITE_API_URL.replace(/\/+$/, '')}/mcp`,
     window.location.origin,
@@ -220,11 +220,11 @@ export function McpConnectionSettings({
         </>
       ),
     },
-    ...assistantSteps(assistant, serverUrl),
+    ...toolSteps(tool, serverUrl),
   ];
 
   return (
-    // Closed until asked for: the steps are needed once per assistant, the tokens above every visit.
+    // Closed until asked for: the steps are needed once per tool, the tokens above every visit.
     <details
       className='group overflow-hidden rounded-lg border bg-card'
       data-testid='mcp-connection'
@@ -234,21 +234,21 @@ export function McpConnectionSettings({
           aria-hidden='true'
           className='size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90'
         />
-        How to connect an AI assistant
+        How to connect an AI tool
       </summary>
       <div className='space-y-3 border-t p-4'>
         <p className='text-body-small text-muted-foreground'>
-          Choose your assistant; any that accepts an access token works.
+          Choose your tool; any that accepts an access token works.
         </p>
         {/* Logo tiles, 3 across on phones and one row from md; the chosen one in the pick lists' selection tint. */}
         <ToggleGroup
           type='single'
-          value={assistant}
-          onValueChange={(next) => next && setAssistant(next as Assistant)}
-          aria-label='Your assistant'
+          value={tool}
+          onValueChange={(next) => next && setTool(next as Tool)}
+          aria-label='Your AI tool'
           className='grid grid-cols-3 items-stretch gap-2 md:grid-cols-5'
         >
-          {ASSISTANTS.map((item) => (
+          {TOOLS.map((item) => (
             <ToggleGroupItem
               key={item.value}
               value={item.value}
@@ -262,7 +262,7 @@ export function McpConnectionSettings({
       </div>
       <ol aria-label='Connection steps' className='divide-y border-t'>
         {steps.map((step, index) => (
-          <Step key={`${assistant}-${index}`} number={index + 1} title={step.title}>
+          <Step key={`${tool}-${index}`} number={index + 1} title={step.title}>
             {step.body}
           </Step>
         ))}

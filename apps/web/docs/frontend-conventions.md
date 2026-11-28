@@ -81,9 +81,9 @@ HTML bars (Insights) use `axisTicks` too, and a pair is a link only while it is 
 
 Pattern in `src/features/settings/components/settings-group.tsx` and the access-token settings:
 
-- A group's create action sits on the heading row (`SettingsGroup action`), never as a trailing row. When the list is empty, the empty state carries the only create button; the header button appears once items exist. Keep one dialog instance outside the empty state so it survives the list refetch, and return focus to whichever create button exists after close. Access-token creation uses the primary button in either state.
+- A group's create action sits beside its heading (`SettingsGroup action`) from `md`; phones close the list with a `create` row. An empty list's empty state carries the only create button. Keep one dialog instance outside the empty state so it survives the list refetch, and return focus to whichever create button exists after close. Access-token creation uses the primary button in either state.
 - Session and token rows: icon, truncated name, one muted line: a session's status and location or a token's last use and expiry (`Expired` in destructive). This device lists first.
-- A row opens its details from `src/features/settings/components/detail-sheet.tsx`: name and status beside a 40px tile, label rows, one destructive text row. Another session logs out at once; a token confirms first.
+- A row opens its details from `src/features/settings/components/detail-sheet.tsx`: name and status beside a 40px tile, label rows, one outline destructive footer button. Another session logs out at once; a token confirms first.
 - Dates use `src/features/settings/utils/format-settings-date.ts`; a token's last use is never relative.
 - Repeated row buttons get an accessible name that includes the item (`Revoke <name>`).
 
@@ -98,14 +98,14 @@ Pattern in `src/features/settings/components/access-tokens/create-token-dialog.t
 - Do not cap the dialog body height or give inner blocks their own scroll: nested scroll regions show double scrollbars once content grows. If the dialog must scroll, scroll it once as a whole.
 - Credentials get an expiry choice at creation (`TOKEN_LIFETIMES`: 30 days, 90 days, 1 year, No expiration). Expired tokens stay listed until revoked.
 
-## Connecting an AI assistant
+## Connecting an AI tool
 
-`src/features/settings/components/access-tokens/mcp-connection-settings.tsx`, closed by default: monochrome logo tiles (Simple Icons, CC0, in `src/assets/icons/assistants/`) for the most used assistants that accept a token, then `Other app`. No step puts the token in a file or command line.
+`src/features/settings/components/access-tokens/mcp-connection-settings.tsx`, closed by default: monochrome logo tiles (Simple Icons, CC0, in `src/assets/icons/ai-tools/`) for the most used AI tools that accept a token, then `Other tool`. No step puts the token in a file or command line.
 
 ## Copy
 
 - Name a feature by its use and an item by convention (tab `Integrations`, item `Access tokens`). Explain the use once on the page; keep dialogs about the item.
-- Never name the services Wisp is built on (its bank-data, AI or logo providers) in UI copy, placeholders or hints, except the registered provider in the shared bank-connection line (`src/components/shared/bank-connection-line.tsx`). Do not name Wisp itself in descriptions ("Bills and income found in your history"). The user's own banks, export formats and assistants may be named: account rows show bank names, and the bank picker names the file ("CSV").
+- Never name the services Wisp is built on (its bank-data, AI or logo providers) in UI copy, placeholders or hints, except the registered provider in the shared bank-connection line (`src/components/shared/bank-connection-line.tsx`). Do not name Wisp itself in descriptions ("Bills and income found in your history"). The user's own banks, export formats and AI tools may be named: account rows show bank names, and the bank picker names the file ("CSV").
 - Do not ship setup snippets that need a local checkout path; only developers could use them.
 - When something is briefly busy or failed for a moment, say what the user can do, not which internal process is busy ("Wisp is busy right now", not "Other files are being imported"). Say "Try again in a moment." for a short wait; name a duration only when the server gives a real one (`formatRetryAfter`).
 

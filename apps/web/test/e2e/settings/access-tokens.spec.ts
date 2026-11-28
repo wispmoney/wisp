@@ -109,19 +109,19 @@ for (const width of [1440, 320]) {
     const connect = page.getByTestId('mcp-connection');
     const [tokensBox, connectBox] = await Promise.all([boxOf(tokensSection), boxOf(connect)]);
     expect(tokensBox.y + tokensBox.height).toBeLessThanOrEqual(connectBox.y);
-    // The steps stay closed until asked for, then open on the most used assistant.
-    const assistants = connect.getByRole('radiogroup', {name: 'Your assistant'});
-    await expect(assistants).toBeHidden();
-    await connect.getByText('How to connect an AI assistant', {exact: true}).click();
+    // The steps stay closed until asked for, then open on the most used tool.
+    const tools = connect.getByRole('radiogroup', {name: 'Your AI tool'});
+    await expect(tools).toBeHidden();
+    await connect.getByText('How to connect an AI tool', {exact: true}).click();
     // Each logo's hidden title is part of the text, so match on how each label ends.
-    await expect(assistants.getByRole('radio')).toHaveText([
+    await expect(tools.getByRole('radio')).toHaveText([
       /Claude Code$/,
       /GitHub Copilot$/,
       /Codex$/,
       /Cursor$/,
-      /Other app$/,
+      /Other tool$/,
     ]);
-    await expect(assistants.getByRole('radio', {name: 'Claude Code'})).toHaveAttribute(
+    await expect(tools.getByRole('radio', {name: 'Claude Code'})).toHaveAttribute(
       'aria-checked',
       'true',
     );
@@ -140,8 +140,8 @@ for (const width of [1440, 320]) {
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(claudeCommand);
     }
     await expect(copyCommand).toHaveText('Copy', {timeout: 4000});
-    // Each assistant gets its own setup with the server URL filled in; none holds the token itself.
-    await assistants.getByRole('radio', {name: 'GitHub Copilot'}).click();
+    // Each tool gets its own setup with the server URL filled in; none holds the token itself.
+    await tools.getByRole('radio', {name: 'GitHub Copilot'}).click();
     await expect(steps).toHaveText([/Create an access token/, /Add Wisp to Copilot in VS Code/]);
     const vsCodeLink = await connect
       .getByRole('link', {name: 'Install in VS Code', exact: true})
@@ -156,11 +156,11 @@ for (const width of [1440, 320]) {
         {type: 'promptString', id: 'wisp-token', description: 'Wisp access token', password: true},
       ],
     });
-    await assistants.getByRole('radio', {name: 'Codex'}).click();
+    await tools.getByRole('radio', {name: 'Codex'}).click();
     await expect(connect.getByRole('figure', {name: 'config.toml'}).locator('code')).toHaveText(
       `[mcp_servers.wisp]\nurl = "${serverUrl}"\nbearer_token_env_var = "WISP_TOKEN"`,
     );
-    await assistants.getByRole('radio', {name: 'Cursor'}).click();
+    await tools.getByRole('radio', {name: 'Cursor'}).click();
     const cursorLink = await connect
       .getByRole('link', {name: 'Install in Cursor', exact: true})
       .getAttribute('href');
@@ -170,7 +170,7 @@ for (const width of [1440, 320]) {
       url: serverUrl,
       headers: {Authorization: 'Bearer ${env:WISP_TOKEN}'},
     });
-    await assistants.getByRole('radio', {name: 'Other app'}).click();
+    await tools.getByRole('radio', {name: 'Other tool'}).click();
     await expect(connect.getByRole('figure', {name: 'Server URL'}).locator('code')).toHaveText(
       serverUrl,
     );
@@ -265,13 +265,22 @@ for (const width of [1440, 320]) {
     const nameBox = await viewToken.getByText(tokenMetadata.name, {exact: true}).boundingBox();
     const usageBox = await row.getByTestId('access-token-usage').boundingBox();
     expect(usageBox!.y).toBeGreaterThanOrEqual(nameBox!.y + nameBox!.height);
-    // With tokens listed, creation moves to the section header, above the list.
+    // With tokens listed, creation moves beside the heading, or on phones closes the list as a row in the primary
+    // colour, leaving the heading the full width.
     const headerCreate = createInSection;
     await expect(headerCreate).toHaveCount(1);
-    await expect(headerCreate).toHaveCSS('background-color', primaryBackground);
-    expect((await headerCreate.boundingBox())!.y).toBeLessThan((await row.boundingBox())!.y);
-    // The heading's rhythm: its description 2px under the title and the list 12px below, the button beside them
-    // overhanging rather than stretching the heading, also where a phone's 44px button outgrows a one-line description.
+    const createBox = (await headerCreate.boundingBox())!;
+    const rowBox = (await row.boundingBox())!;
+    if (width < 768) {
+      await expect(headerCreate.getByText('Create token')).toHaveCSS('color', primaryBackground);
+      expect(createBox.y).toBeCloseTo(rowBox.y + rowBox.height, 0);
+      expect(createBox.width).toBeCloseTo(rowBox.width, 0);
+    } else {
+      await expect(headerCreate).toHaveCSS('background-color', primaryBackground);
+      expect(createBox.y).toBeLessThan(rowBox.y);
+    }
+    // The heading's rhythm: its description 2px under the title and the list 12px below, a button beside them
+    // overhanging rather than stretching the heading.
     const expectHeadingRhythm = async () => {
       const heading = await tokensSection.evaluate((section) => {
         const title = section.querySelector('h2')!;
@@ -295,11 +304,6 @@ for (const width of [1440, 320]) {
       expect(heading.contentGap).toBeCloseTo(12, 0);
     };
     await expectHeadingRhythm();
-    if (width < 768) {
-      await page.setViewportSize({width: 639, height: 900});
-      await expectHeadingRhythm();
-      await page.setViewportSize({width, height: 900});
-    }
     await expect(headerCreate).toBeFocused();
     await expect(page.locator('body')).not.toContainText(secret);
     // Opening it again starts from an empty form, without the revealed token.
@@ -333,6 +337,13 @@ for (const width of [1440, 320]) {
     ]);
     await expect(details).not.toContainText(secret);
     await expectPhoneActions();
+    // Revoke is the footer's one button, below the rows: across the drawer on phones, on the right of a dialog.
+    const revokeBox = (await details.getByRole('button', {name: /^Revoke /}).boundingBox())!;
+    const lastRowBox = (await details.locator('dl > div').last().boundingBox())!;
+    expect(revokeBox.y).toBeGreaterThan(lastRowBox.y + lastRowBox.height);
+    expect(revokeBox.x + revokeBox.width).toBeCloseTo(lastRowBox.x + lastRowBox.width, 0);
+    if (width < 768) expect(revokeBox.width).toBeCloseTo(lastRowBox.width, 0);
+    else expect(revokeBox.width).toBeLessThan(lastRowBox.width / 2);
     await expectNoHorizontalOverflow(page);
     await page.keyboard.press('Escape');
     await expect(details).toBeHidden();
@@ -389,8 +400,8 @@ test('validates names, keeps creation open while pending, and offers manual copy
   });
   await page.goto('/settings/integrations');
   const connect = page.getByTestId('mcp-connection');
-  await connect.getByText('How to connect an AI assistant', {exact: true}).click();
-  await connect.getByRole('radio', {name: 'Other app'}).click();
+  await connect.getByText('How to connect an AI tool', {exact: true}).click();
+  await connect.getByRole('radio', {name: 'Other tool'}).click();
   await connect.getByRole('button', {name: 'Copy Server URL', exact: true}).click();
   await expect(connect.getByRole('alert')).toHaveText(
     'Could not copy. Select the text and copy it manually.',

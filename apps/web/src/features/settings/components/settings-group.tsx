@@ -62,8 +62,11 @@ export function SettingsRow({label, value}: SettingsRowProps) {
 type SettingsRowButtonProps = Omit<ComponentPropsWithoutRef<'button'>, 'value'> & {
   label: ReactNode;
   value?: ReactNode;
-  /** `destructive`: an action that ends or removes something, in red with no chevron. */
-  tone?: 'default' | 'destructive';
+  /**
+   * `destructive`: an action that ends or removes something, in red with no chevron. `create`: a list's closing row that
+   * adds an item to it, in the primary colour with no chevron.
+   */
+  tone?: 'default' | 'destructive' | 'create';
 };
 
 /**
@@ -86,6 +89,7 @@ export const SettingsRowButton = forwardRef<HTMLButtonElement, SettingsRowButton
           className={cn(
             'block text-body font-medium',
             tone === 'destructive' && 'text-destructive',
+            tone === 'create' && 'text-primary',
           )}
         >
           {label}
