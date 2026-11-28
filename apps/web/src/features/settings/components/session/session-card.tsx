@@ -1,32 +1,44 @@
 import type {Session} from '@wisp/contracts';
-import {format, formatDistanceToNowStrict} from 'date-fns';
+import {differenceInMinutes, formatDistanceToNowStrict} from 'date-fns';
 import {ChevronRight} from 'lucide-react';
 import {createElement} from 'react';
+import {toast} from 'sonner';
 
 import {
   ResponsiveDialog,
   ResponsiveDialogBody,
-  ResponsiveDialogClose,
   ResponsiveDialogContent,
-  ResponsiveDialogFooter,
-  ResponsiveDialogHeader,
-  ResponsiveDialogTitle,
   ResponsiveDialogTrigger,
 } from '@/components/ui/responsive-dialog';
+import {useLogOut} from '@/hooks/use-logout';
+import {wasToasted} from '@/utils/api';
 
+import {useRevokeSession} from '../../api/use-revoke-session';
+import {formatMoment} from '../../utils/format-settings-date';
 import {getSessionIcon} from '../../utils/get-session-icon';
-import {LogOutDialog} from './log-out-dialog';
-import {SessionRevokeDialog} from './session-revoke-dialog';
+import {DetailAction, DetailHeader, DetailRow, DetailRows} from '../detail-sheet';
 
-type SessionCardProps = {
-  session: Session;
-};
+/** When a session was last used, rounded: under five minutes is now. */
+const lastActive = (lastSeenAt: string) =>
+  differenceInMinutes(new Date(), new Date(lastSeenAt)) < 5
+    ? 'Active now'
+    : `Active ${formatDistanceToNowStrict(new Date(lastSeenAt), {addSuffix: true})}`;
 
-/** One row of the sessions list: it opens the session's details, where it can be logged out or revoked. */
-export function SessionCard({session}: SessionCardProps) {
-  const createdAt = format(session.createdAt, 'MMM d, yyyy HH:mm');
-  const lastSeenAt = format(session.lastSeenAt, 'MMM d, yyyy HH:mm');
-  const lastSeenAtRelative = formatDistanceToNowStrict(session.lastSeenAt, {addSuffix: true});
+function SessionStatus({session}: {session: Session}) {
+  return session.isCurrent ? (
+    <span className='inline-flex items-center gap-1.5 font-medium text-success'>
+      <span aria-hidden='true' className='block size-1.5 rounded-full bg-success' />
+      This device
+    </span>
+  ) : (
+    <span title={formatMoment(session.lastSeenAt)}>{lastActive(session.lastSeenAt)}</span>
+  );
+}
+
+/** One row of the sessions list: it opens the session's details, where it can be logged out. */
+export function SessionCard({session}: {session: Session}) {
+  const icon = () =>
+    createElement(getSessionIcon(session), {className: 'size-5 shrink-0', 'aria-hidden': true});
 
   return (
     <ResponsiveDialog>
@@ -37,27 +49,17 @@ export function SessionCard({session}: SessionCardProps) {
           data-testid='session-card'
           data-current-session={session.isCurrent}
         >
-          {createElement(getSessionIcon(session), {
-            className: 'size-5 shrink-0 text-muted-foreground',
-            'aria-hidden': true,
-          })}
+          <span className='text-muted-foreground'>{icon()}</span>
           <span className='min-w-0 flex-1'>
             <span className='block truncate text-body font-medium'>{session.name}</span>
-            <span className='mt-0.5 flex flex-wrap items-center gap-x-1.5 text-body-small text-muted-foreground'>
-              {session.isCurrent ? (
-                <span className='inline-flex items-center gap-1.5 font-medium text-success'>
-                  <span aria-hidden='true' className='block size-1.5 rounded-full bg-success' />
-                  This device
-                </span>
-              ) : (
-                <span title={lastSeenAt}>{`Active ${lastSeenAtRelative}`}</span>
-              )}
+            <span className='mt-0.5 flex min-w-0 items-center gap-1.5 text-body-small text-muted-foreground'>
+              <span className='shrink-0'>
+                <SessionStatus session={session} />
+              </span>
               {session.location && (
                 <>
-                  <span aria-hidden='true' className='max-sm:hidden'>
-                    ·
-                  </span>
-                  <span className='max-sm:hidden'>{session.location}</span>
+                  <span aria-hidden='true'>·</span>
+                  <span className='min-w-0 truncate'>{session.location}</span>
                 </>
               )}
             </span>
@@ -66,43 +68,64 @@ export function SessionCard({session}: SessionCardProps) {
         </button>
       </ResponsiveDialogTrigger>
       <ResponsiveDialogContent dismiss='close' className='md:max-w-md'>
-        <ResponsiveDialogHeader className='text-start'>
-          <ResponsiveDialogTitle className='wrap-anywhere'>{session.name}</ResponsiveDialogTitle>
-        </ResponsiveDialogHeader>
-        <ResponsiveDialogBody>
-          <dl className='divide-y text-body'>
-            <div className='grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4 py-3 capitalize'>
-              <dt className='text-muted-foreground'>Device</dt>
-              <dd className='text-right wrap-anywhere'>{session.deviceType}</dd>
-            </div>
-            <div className='grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4 py-3'>
-              <dt className='text-muted-foreground'>IP address</dt>
-              <dd className='text-right font-mono wrap-anywhere'>{session.ip}</dd>
-            </div>
-            <div className='grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4 py-3'>
-              <dt className='text-muted-foreground'>Location</dt>
-              <dd className='text-right wrap-anywhere'>{session.location}</dd>
-            </div>
-            <div className='grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4 py-3'>
-              <dt className='text-muted-foreground'>Signed in</dt>
-              <dd className='text-right wrap-anywhere'>{createdAt}</dd>
-            </div>
-            <div className='grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4 py-3'>
-              <dt className='text-muted-foreground'>Last active</dt>
-              <dd className='text-right wrap-anywhere'>{lastSeenAt}</dd>
-            </div>
-          </dl>
-        </ResponsiveDialogBody>
-        <ResponsiveDialogFooter>
-          <ResponsiveDialogClose asChild>
-            {session.isCurrent ? (
-              <LogOutDialog triggerVariant='destructive' />
-            ) : (
-              <SessionRevokeDialog session={session} triggerVariant='destructive' />
+        <DetailHeader
+          icon={icon()}
+          title={session.name}
+          status={<SessionStatus session={session} />}
+        />
+        <ResponsiveDialogBody className='pb-4 md:pb-0'>
+          <DetailRows>
+            {session.location && <DetailRow label='Location'>{session.location}</DetailRow>}
+            <DetailRow label='IP address'>
+              <span className='font-mono'>{session.ip}</span>
+            </DetailRow>
+            <DetailRow label='Signed in'>{formatMoment(session.createdAt)}</DetailRow>
+            {!session.isCurrent && (
+              <DetailRow label='Last active'>{formatMoment(session.lastSeenAt)}</DetailRow>
             )}
-          </ResponsiveDialogClose>
-        </ResponsiveDialogFooter>
+          </DetailRows>
+          <div className='border-t pt-2'>
+            {session.isCurrent ? <LogOutThisDevice /> : <LogOutSession session={session} />}
+          </div>
+        </ResponsiveDialogBody>
       </ResponsiveDialogContent>
     </ResponsiveDialog>
+  );
+}
+
+function LogOutThisDevice() {
+  const {logOut, isPending} = useLogOut();
+  return (
+    <DetailAction
+      onClick={() => void logOut()}
+      disabled={isPending}
+      data-testid='log-out-button-session'
+    >
+      {isPending ? 'Logging out…' : 'Log out this device'}
+    </DetailAction>
+  );
+}
+
+/**
+ * Another device signs in again to undo this, so it acts at once, without a confirmation. Once logged out, the session
+ * leaves the list, and its details close with it.
+ */
+function LogOutSession({session}: {session: Session}) {
+  const {revokeSession, isPending} = useRevokeSession();
+  const logOut = async () => {
+    try {
+      await revokeSession({id: session.id});
+    } catch (error) {
+      if (!wasToasted(error)) toast.error('The session could not be logged out. Try again.');
+    }
+  };
+  return (
+    <DetailAction
+      onClick={() => void logOut()}
+      disabled={isPending}
+      data-testid='revoke-session-button'
+    >
+      {isPending ? 'Logging out…' : 'Log out'}
+    </DetailAction>
   );
 }

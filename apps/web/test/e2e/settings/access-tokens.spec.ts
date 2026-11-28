@@ -61,7 +61,11 @@ test('delivers the created secret only to the dialog, keeping query and mutation
 
 test.use({storageState: {cookies: [], origins: []}});
 
+// Dates show their year only when it isn't this one, so "today" is fixed.
+const TODAY = '2026-06-15T12:00:00.000Z';
+
 test.beforeEach(async ({page}) => {
+  await page.clock.setFixedTime(TODAY);
   await page.route('**/accounts/me', (route) => route.fulfill({json: account}));
 });
 
@@ -101,40 +105,80 @@ for (const width of [1440, 320]) {
       await route.fulfill({status: 204});
     });
     await page.goto('/settings/integrations');
-    const connect = page.getByRole('region', {name: 'Connect an MCP client', exact: true});
     const tokensSection = page.getByRole('region', {name: 'Access tokens', exact: true});
+    const connect = page.getByTestId('mcp-connection');
     const [tokensBox, connectBox] = await Promise.all([boxOf(tokensSection), boxOf(connect)]);
     expect(tokensBox.y + tokensBox.height).toBeLessThanOrEqual(connectBox.y);
+    // The steps stay closed until asked for, then open on the most used assistant.
+    const assistants = connect.getByRole('radiogroup', {name: 'Your assistant'});
+    await expect(assistants).toBeHidden();
+    await connect.getByText('How to connect an AI assistant', {exact: true}).click();
+    // Each logo's hidden title is part of the text, so match on how each label ends.
+    await expect(assistants.getByRole('radio')).toHaveText([
+      /Claude Code$/,
+      /GitHub Copilot$/,
+      /Codex$/,
+      /Cursor$/,
+      /Other app$/,
+    ]);
+    await expect(assistants.getByRole('radio', {name: 'Claude Code'})).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
     const serverUrl = new URL(`${API_URL.replace(/\/+$/, '')}/mcp`, page.url()).href;
-    const urlField = connect.getByRole('textbox', {name: 'Server URL', exact: true});
-    await expect(urlField).toHaveValue(serverUrl);
     const steps = connect.getByRole('list', {name: 'Connection steps'}).getByRole('listitem');
-    await expect(steps).toHaveText([
-      /Create an access token and store it securely in your MCP client/,
-      /Add an MCP server.*Streamable HTTP/,
-      /Select Bearer token and enter your access token\. For headers, use Authorization: Bearer <access-token>/,
-    ]);
-    await expect(connect.locator('strong')).toHaveText([
-      'access token',
-      'Streamable HTTP',
-      'Bearer token',
-    ]);
-    await urlField.focus();
-    expect(
-      await urlField.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd]),
-    ).toEqual([0, serverUrl.length]);
-    const copyUrl = connect.getByRole('button', {name: 'Copy URL', exact: true});
-    if (width < 768) expect((await copyUrl.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await copyUrl.click();
-    await expect(connect.getByRole('button', {name: 'Copied', exact: true})).toBeVisible();
+    await expect(steps).toHaveText([/Create an access token/, /Add Wisp to Claude Code/]);
+    const claudeCommand = `read -rs WISP_TOKEN\nclaude mcp add --transport http --scope user wisp ${serverUrl} \\\n  --header "Authorization: Bearer $WISP_TOKEN"`;
+    await expect(connect.getByRole('figure', {name: 'Command'}).locator('code')).toHaveText(
+      claudeCommand,
+    );
+    const copyCommand = connect.getByRole('button', {name: 'Copy Command', exact: true});
+    if (width < 768) expect((await copyCommand.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await copyCommand.click();
+    await expect(copyCommand).toHaveText('Copied');
     if (canReadClipboard) {
-      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(serverUrl);
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(claudeCommand);
     }
-    await expect(copyUrl).toBeVisible({timeout: 4000});
+    await expect(copyCommand).toHaveText('Copy', {timeout: 4000});
+    // Each assistant gets its own setup with the server URL filled in; none holds the token itself.
+    await assistants.getByRole('radio', {name: 'GitHub Copilot'}).click();
+    await expect(steps).toHaveText([/Create an access token/, /Add Wisp to Copilot in VS Code/]);
+    const vsCodeLink = await connect
+      .getByRole('link', {name: 'Install in VS Code', exact: true})
+      .getAttribute('href');
+    expect(vsCodeLink).toMatch(/^vscode:mcp\/install\?/);
+    expect(JSON.parse(decodeURIComponent(vsCodeLink!.split('?')[1]))).toEqual({
+      name: 'wisp',
+      type: 'http',
+      url: serverUrl,
+      headers: {Authorization: 'Bearer ${input:wisp-token}'},
+      inputs: [
+        {type: 'promptString', id: 'wisp-token', description: 'Wisp access token', password: true},
+      ],
+    });
+    await assistants.getByRole('radio', {name: 'Codex'}).click();
+    await expect(connect.getByRole('figure', {name: 'config.toml'}).locator('code')).toHaveText(
+      `[mcp_servers.wisp]\nurl = "${serverUrl}"\nbearer_token_env_var = "WISP_TOKEN"`,
+    );
+    await assistants.getByRole('radio', {name: 'Cursor'}).click();
+    const cursorLink = await connect
+      .getByRole('link', {name: 'Install in Cursor', exact: true})
+      .getAttribute('href');
+    const cursorConfig = new URL(cursorLink!).searchParams.get('config')!;
+    expect(cursorLink).toMatch(/^cursor:\/\/anysphere\.cursor-deeplink\/mcp\/install\?name=wisp&/);
+    expect(JSON.parse(Buffer.from(cursorConfig, 'base64').toString())).toEqual({
+      url: serverUrl,
+      headers: {Authorization: 'Bearer ${env:WISP_TOKEN}'},
+    });
+    await assistants.getByRole('radio', {name: 'Other app'}).click();
+    await expect(connect.getByRole('figure', {name: 'Server URL'}).locator('code')).toHaveText(
+      serverUrl,
+    );
     await expectNoHorizontalOverflow(page);
     await expect(page.getByRole('heading', {name: 'No access tokens yet'})).toBeVisible();
-    // Empty: the empty state owns the only create action.
-    await expect(page.getByRole('button', {name: 'Create token', exact: true})).toHaveCount(1);
+    // Empty: the empty state owns the section's only create action.
+    const createInSection = tokensSection.getByRole('button', {name: 'Create token', exact: true});
+    await expect(createInSection).toHaveCount(1);
     const primaryBackground = await page.evaluate(() => {
       const probe = document.createElement('span');
       probe.className = 'bg-primary';
@@ -143,11 +187,8 @@ for (const width of [1440, 320]) {
       probe.remove();
       return background;
     });
-    await expect(page.getByRole('button', {name: 'Create token', exact: true})).toHaveCSS(
-      'background-color',
-      primaryBackground,
-    );
-    await page.getByRole('button', {name: 'Create token', exact: true}).click();
+    await expect(createInSection).toHaveCSS('background-color', primaryBackground);
+    await createInSection.click();
     const dialog = page.getByRole('dialog');
     const expectPhoneActions = async () => {
       if (width >= 768) return;
@@ -215,7 +256,9 @@ for (const width of [1440, 320]) {
     await expect(dialog).toBeHidden();
     const row = page.getByTestId('access-token-row');
     const viewToken = page.getByRole('button', {name: `View ${tokenMetadata.name}`, exact: true});
-    await expect(viewToken).toHaveText(/^Example integration\s*Never used$/);
+    await expect(viewToken).toHaveText(
+      /^Example integration\s*Never used\s*·\s*Expires 2 Jan 2027$/,
+    );
     await expect(row.getByTestId('access-token-icon')).toBeVisible();
     await expectWholeRowTarget(row);
     await expect(row.getByTestId('access-token-usage')).toHaveText('Never used');
@@ -223,7 +266,7 @@ for (const width of [1440, 320]) {
     const usageBox = await row.getByTestId('access-token-usage').boundingBox();
     expect(usageBox!.y).toBeGreaterThanOrEqual(nameBox!.y + nameBox!.height);
     // With tokens listed, creation moves to the section header, above the list.
-    const headerCreate = page.getByRole('button', {name: 'Create token', exact: true});
+    const headerCreate = createInSection;
     await expect(headerCreate).toHaveCount(1);
     await expect(headerCreate).toHaveCSS('background-color', primaryBackground);
     expect((await headerCreate.boundingBox())!.y).toBeLessThan((await row.boundingBox())!.y);
@@ -251,19 +294,12 @@ for (const width of [1440, 320]) {
         })
         .toBe(true);
     }
-    await expect(details.locator('dt')).toHaveText([
-      'Token prefix',
-      'Permissions',
-      'Created',
-      'Last used',
-      'Expiration',
-    ]);
+    await expect(details).toContainText('Read-only · Expires 2 Jan 2027');
+    await expect(details.locator('dt')).toHaveText(['Starts with', 'Created', 'Last used']);
     await expect(details.locator('dd')).toHaveText([
       `${tokenMetadata.prefix}…`,
-      'Read-only',
-      /2 Jan 2026, \d{2}:\d{2}/,
+      /^2 Jan, \d{2}:\d{2}$/,
       'Never used',
-      /2 Jan 2027, \d{2}:\d{2}/,
     ]);
     await expect(details).not.toContainText(secret);
     await expectPhoneActions();
@@ -322,13 +358,19 @@ test('validates names, keeps creation open while pending, and offers manual copy
     });
   });
   await page.goto('/settings/integrations');
-  const connect = page.getByRole('region', {name: 'Connect an MCP client', exact: true});
-  await connect.getByRole('button', {name: 'Copy URL', exact: true}).click();
-  await expect(connect.getByRole('alert')).toContainText('Select it and copy it manually.');
-  await expect(connect.getByRole('textbox', {name: 'Server URL', exact: true})).toHaveValue(
+  const connect = page.getByTestId('mcp-connection');
+  await connect.getByText('How to connect an AI assistant', {exact: true}).click();
+  await connect.getByRole('radio', {name: 'Other app'}).click();
+  await connect.getByRole('button', {name: 'Copy Server URL', exact: true}).click();
+  await expect(connect.getByRole('alert')).toHaveText(
+    'Could not copy. Select the text and copy it manually.',
+  );
+  await expect(connect.getByRole('figure', {name: 'Server URL'}).locator('code')).toHaveText(
     new URL(`${API_URL.replace(/\/+$/, '')}/mcp`, page.url()).href,
   );
-  const trigger = page.getByRole('button', {name: 'Create token', exact: true});
+  const trigger = page
+    .getByRole('region', {name: 'Access tokens', exact: true})
+    .getByRole('button', {name: 'Create token', exact: true});
   await trigger.click();
   const dialog = page.getByRole('dialog');
   const name = dialog.getByLabel('Name', {exact: true});
@@ -415,7 +457,7 @@ test('retries a failed list load and retains a token until revocation succeeds',
       ...tokenMetadata,
       id: '00000000-0000-4000-8000-000000000003',
       name: 'Example used today',
-      lastUsedAt: new Date().toISOString(),
+      lastUsedAt: '2026-06-15T09:00:00.000Z',
       expiresAt: null,
     },
   ];
@@ -437,20 +479,19 @@ test('retries a failed list load and retains a token until revocation succeeds',
   loadFails = false;
   await page.getByRole('button', {name: 'Try again', exact: true}).click();
   const rows = page.getByTestId('access-token-row');
-  await expect(rows.nth(0).getByTestId('access-token-usage')).toHaveText('Last used 3 Jan 2026');
+  await expect(rows.nth(0).getByTestId('access-token-usage')).toHaveText('Last used 3 Jan');
+  await expect(rows.nth(0).getByTestId('access-token-expiry')).toHaveText('Expired');
   await expect(rows.nth(1).getByTestId('access-token-usage')).toHaveText('Last used today');
   await rows.nth(1).focus();
   await page.keyboard.press('Enter');
   const activeDetails = page.getByRole('dialog', {name: 'Example used today', exact: true});
-  await expect(activeDetails.getByTestId('access-token-expiry')).toHaveText('No expiration');
+  await expect(activeDetails).toContainText('Read-only · Never expires');
   await page.keyboard.press('Escape');
   await expect(activeDetails).toBeHidden();
   await rows.nth(0).focus();
   await page.keyboard.press('Enter');
   const expiredDetails = page.getByRole('dialog', {name: tokens[0].name, exact: true});
-  await expect(expiredDetails.getByTestId('access-token-expiry')).toHaveText(
-    /Expired 1 Feb 2026, \d{2}:\d{2}/,
-  );
+  await expect(expiredDetails.getByTestId('access-token-expiry')).toHaveText('Expired 1 Feb');
   await expectNoHorizontalOverflow(page);
   await page.setViewportSize({width: 568, height: 320});
   await expect

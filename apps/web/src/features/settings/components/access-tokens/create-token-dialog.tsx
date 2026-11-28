@@ -119,7 +119,7 @@ export function CreateTokenDialog({open, onOpenChange, onClosed}: CreateTokenDia
                         <Input {...field} autoComplete='off' disabled={create.isPending} />
                       </FormControl>
                       <FormDescription>
-                        A name to recognise this token by, such as the device or app using it.
+                        Name it after the assistant that uses it, so you can tell your tokens apart.
                       </FormDescription>
                       <FormMessage />
                     </FormItem>

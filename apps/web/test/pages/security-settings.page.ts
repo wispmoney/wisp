@@ -5,14 +5,11 @@ export class SecuritySettingsPage {
   readonly sessionCards: Locator;
   readonly otherSessionCards: Locator;
   readonly currentSessionCard: Locator;
-  readonly otherSessionsHeading: Locator;
-  readonly otherSessionsSection: Locator;
+  readonly sessionsDescription: Locator;
   readonly revokeAllButton: Locator;
   readonly revokeAllButtonConfirm: Locator;
-  readonly revokeButtonConfirm: Locator;
   readonly sessionRevokeSuccessToast: Locator;
   readonly logOutButton: Locator;
-  readonly logOutButtonConfirm: Locator;
 
   readonly changePasswordButton: Locator;
   readonly currentPasswordInput: Locator;
@@ -32,14 +29,13 @@ export class SecuritySettingsPage {
     this.currentSessionCard = page
       .getByTestId('session-card')
       .and(page.locator('[data-current-session="true"]'));
-    this.otherSessionsHeading = page.getByRole('heading', {name: /^Other sessions/});
-    this.otherSessionsSection = page.getByRole('region', {name: /^Other sessions/});
+    this.sessionsDescription = page
+      .getByRole('region', {name: 'Active sessions'})
+      .getByText(/signed in to your account/);
     this.revokeAllButton = this.page.getByTestId('revoke-all-sessions-button');
     this.revokeAllButtonConfirm = this.page.getByTestId('revoke-all-sessions-button-confirm');
-    this.revokeButtonConfirm = this.page.getByTestId('revoke-session-button-confirm');
-    this.sessionRevokeSuccessToast = this.page.getByText('Session revoked.');
+    this.sessionRevokeSuccessToast = this.page.getByText('Session logged out.');
     this.logOutButton = this.page.getByTestId('log-out-button-session');
-    this.logOutButtonConfirm = this.page.getByTestId('log-out-button-session-confirm');
 
     this.changePasswordButton = page.getByTestId('change-password-button');
     this.currentPasswordInput = page.getByTestId('password-input').nth(0);
@@ -51,14 +47,14 @@ export class SecuritySettingsPage {
     this.passwordTooShortError = page.getByText('Too short. Must be at least 8 characters.');
   }
 
-  /** Opens the session's details and starts revoking it there. */
-  async startRevoking(sessionCard: Locator) {
+  /** Opens another session's details and logs it out there. */
+  async logOutSession(sessionCard: Locator) {
     await sessionCard.click();
     await this.page.getByRole('dialog').getByTestId('revoke-session-button').click();
   }
 
-  /** Opens this device's session details and starts logging out there. */
-  async startLoggingOut() {
+  /** Opens this device's session details and logs out there. */
+  async logOutThisDevice() {
     await this.currentSessionCard.click();
     await this.logOutButton.click();
   }

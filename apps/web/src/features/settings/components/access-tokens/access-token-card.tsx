@@ -1,22 +1,21 @@
 import type {PersonalAccessToken} from '@wisp/contracts';
 import {format, isPast, isToday, isYesterday} from 'date-fns';
 import {ChevronRight, KeyRound} from 'lucide-react';
-import {ReactNode} from 'react';
 
 import {
   ResponsiveDialog,
   ResponsiveDialogBody,
   ResponsiveDialogContent,
-  ResponsiveDialogFooter,
-  ResponsiveDialogHeader,
-  ResponsiveDialogTitle,
   ResponsiveDialogTrigger,
 } from '@/components/ui/responsive-dialog';
-import {cn} from '@/utils/cn';
 
+import {formatDay, formatMoment} from '../../utils/format-settings-date';
+import {DetailHeader, DetailRow, DetailRows} from '../detail-sheet';
 import {RevokeTokenDialog} from './revoke-token-dialog';
 
 export function AccessTokenCard({token}: {token: PersonalAccessToken}) {
+  const expired = token.expiresAt !== null && isPast(new Date(token.expiresAt));
+
   return (
     <ResponsiveDialog>
       <ResponsiveDialogTrigger asChild>
@@ -33,68 +32,83 @@ export function AccessTokenCard({token}: {token: PersonalAccessToken}) {
           />
           <span className='min-w-0 flex-1'>
             <span className='block truncate text-body font-medium'>{token.name}</span>
-            <span
-              className='mt-0.5 block truncate text-body-small text-muted-foreground'
-              data-testid='access-token-usage'
-            >
-              {token.lastUsedAt ? `Last used ${lastUsed(token.lastUsedAt)}` : 'Never used'}
+            <span className='mt-0.5 flex min-w-0 items-center gap-1.5 text-body-small text-muted-foreground'>
+              <span className='min-w-0 truncate' data-testid='access-token-usage'>
+                {token.lastUsedAt ? `Last used ${lastUsed(token.lastUsedAt)}` : 'Never used'}
+              </span>
+              {token.expiresAt !== null && (
+                <>
+                  <span aria-hidden='true'>·</span>
+                  <TokenExpiry expiresAt={token.expiresAt} expired={expired} short />
+                </>
+              )}
             </span>
           </span>
           <ChevronRight aria-hidden='true' className='size-4 shrink-0 text-faint' />
         </button>
       </ResponsiveDialogTrigger>
-      <ResponsiveDialogContent dismiss='close' aria-describedby={undefined} className='md:max-w-md'>
-        <ResponsiveDialogHeader className='text-start'>
-          <ResponsiveDialogTitle className='wrap-anywhere'>{token.name}</ResponsiveDialogTitle>
-        </ResponsiveDialogHeader>
-        <ResponsiveDialogBody>
-          <dl className='divide-y text-body'>
-            <TokenDetail label='Token prefix'>
+      <ResponsiveDialogContent dismiss='close' className='md:max-w-md'>
+        <DetailHeader
+          icon={<KeyRound />}
+          title={token.name}
+          status={
+            <>
+              Read-only ·{' '}
+              {token.expiresAt === null ? (
+                'Never expires'
+              ) : (
+                <TokenExpiry expiresAt={token.expiresAt} expired={expired} />
+              )}
+            </>
+          }
+        />
+        <ResponsiveDialogBody className='pb-4 md:pb-0'>
+          <DetailRows>
+            <DetailRow label='Starts with'>
               <span className='font-mono'>{token.prefix}…</span>
-            </TokenDetail>
-            <TokenDetail label='Permissions'>Read-only</TokenDetail>
-            <TokenDetail label='Created'>{formatTimestamp(token.createdAt)}</TokenDetail>
-            <TokenDetail label='Last used'>
-              {token.lastUsedAt ? formatTimestamp(token.lastUsedAt) : 'Never used'}
-            </TokenDetail>
-            <TokenDetail label='Expiration'>
-              <TokenExpiry expiresAt={token.expiresAt} />
-            </TokenDetail>
-          </dl>
+            </DetailRow>
+            <DetailRow label='Created'>{formatMoment(token.createdAt)}</DetailRow>
+            <DetailRow label='Last used'>
+              {token.lastUsedAt ? formatMoment(token.lastUsedAt) : 'Never used'}
+            </DetailRow>
+          </DetailRows>
+          <div className='border-t pt-2'>
+            <RevokeTokenDialog token={token} />
+          </div>
         </ResponsiveDialogBody>
-        <ResponsiveDialogFooter>
-          <RevokeTokenDialog token={token} triggerVariant='destructive' />
-        </ResponsiveDialogFooter>
       </ResponsiveDialogContent>
     </ResponsiveDialog>
   );
 }
 
-function TokenDetail({label, children}: {label: string; children: ReactNode}) {
-  return (
-    <div className='grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4 py-3'>
-      <dt className='text-muted-foreground'>{label}</dt>
-      <dd className='text-right wrap-anywhere'>{children}</dd>
-    </div>
-  );
-}
-
-const formatTimestamp = (value: string) => format(new Date(value), 'd MMM yyyy, HH:mm');
-
 function lastUsed(value: string) {
   const date = new Date(value);
   if (isToday(date)) return 'today';
   if (isYesterday(date)) return 'yesterday';
-  return format(date, 'd MMM yyyy');
+  return formatDay(date);
 }
 
-function TokenExpiry({expiresAt}: {expiresAt: string | null}) {
-  const expired = expiresAt !== null && isPast(new Date(expiresAt));
+/** When the token stops working; an expired one in red. The row's short form drops the date once it has passed. */
+function TokenExpiry({
+  expiresAt,
+  expired,
+  short = false,
+}: {
+  expiresAt: string;
+  expired: boolean;
+  short?: boolean;
+}) {
   return (
-    <span data-testid='access-token-expiry' className={cn(expired && 'text-destructive')}>
-      {expiresAt === null
-        ? 'No expiration'
-        : `${expired ? 'Expired ' : ''}${formatTimestamp(expiresAt)}`}
+    <span
+      data-testid='access-token-expiry'
+      title={format(new Date(expiresAt), 'd MMM yyyy, HH:mm')}
+      className={expired ? 'shrink-0 text-destructive' : 'shrink-0'}
+    >
+      {expired
+        ? short
+          ? 'Expired'
+          : `Expired ${formatDay(expiresAt)}`
+        : `Expires ${formatDay(expiresAt)}`}
     </span>
   );
 }
