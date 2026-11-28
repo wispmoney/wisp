@@ -661,7 +661,7 @@ test.describe('against the API', () => {
     await page.reload();
     await expect(value).toHaveText('Not chosen yet');
 
-    // Choosing a currency saves it at once: Saving… on its row, then the sheet closes.
+    // Choosing a currency saves it at once: Saving… on its row, which keeps its size, then the sheet closes.
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route(`${API_URL}/reporting-currency`, async (route) => {
@@ -672,9 +672,14 @@ test.describe('against the API', () => {
     await edit.click();
     await dialog.getByTestId('currency-search').fill('pound');
     const gbp = dialog.getByRole('button', {name: 'GBP British Pound'});
+    await dialog.evaluate((element) =>
+      Promise.all(element.getAnimations().map((animation) => animation.finished)),
+    );
+    const before = await boxOf(gbp);
     await gbp.click();
     await expect(gbp).toContainText('Saving…');
     await expect(gbp).toBeDisabled();
+    expect(await boxOf(gbp)).toEqual(before);
     release();
     await expect(dialog).toBeHidden();
     await expect(value).toHaveText('GBP');

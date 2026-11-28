@@ -2,7 +2,6 @@ import type {Account} from '@wisp/contracts';
 import {Check, Search} from 'lucide-react';
 import {ReactElement, useMemo, useState} from 'react';
 
-import {PendingLabel} from '@/components/shared/pending-label';
 import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
 import {Input} from '@/components/ui/input';
 import {
@@ -125,11 +124,7 @@ export function TimeZoneDialog({currentTimeZone, trigger}: TimeZoneDialogProps) 
                         <span aria-hidden='true'>{isCurrent && <Check className='size-4' />}</span>
                         <span className='min-w-0 truncate'>{option.label}</span>
                         <span className='numeric text-body-small text-muted-foreground'>
-                          {saving === option.value ? (
-                            <PendingLabel>Saving…</PendingLabel>
-                          ) : (
-                            option.offset
-                          )}
+                          {saving === option.value ? 'Saving…' : option.offset}
                         </span>
                       </button>
                     </li>

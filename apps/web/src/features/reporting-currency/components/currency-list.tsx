@@ -2,7 +2,6 @@ import type {ReportingCurrency} from '@wisp/contracts';
 import {Check, Search} from 'lucide-react';
 import {useState} from 'react';
 
-import {PendingLabel} from '@/components/shared/pending-label';
 import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
 import {Input} from '@/components/ui/input';
 import {ScrollArea} from '@/components/ui/scroll-area';
@@ -82,11 +81,7 @@ export function CurrencyList({settings, value, onSelect, disabled, saving}: Curr
                           </span>
                           <span>{code}</span>
                           <span className='min-w-0 truncate text-right text-body-small text-muted-foreground'>
-                            {saving === code ? (
-                              <PendingLabel>Saving…</PendingLabel>
-                            ) : (
-                              name !== code && name
-                            )}
+                            {saving === code ? 'Saving…' : name !== code && name}
                           </span>
                         </button>
                       </li>
