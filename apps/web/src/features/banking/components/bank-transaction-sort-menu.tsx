@@ -3,6 +3,7 @@ import {ArrowDownUp, Check} from 'lucide-react';
 import * as React from 'react';
 
 import {Button} from '@/components/ui/button';
+import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
 import {
   Drawer,
   DrawerContent,
@@ -78,7 +79,7 @@ export function BankTransactionSortMenu({sort}: {sort: NonNullable<BankTransacti
           <div
             role='radiogroup'
             aria-label='Order'
-            className='divide-y divide-border/60 px-2 pb-[calc(--spacing(2)+env(safe-area-inset-bottom))]'
+            className={cn(CHOICE_LIST, 'p-2 pb-[calc(--spacing(2)+env(safe-area-inset-bottom))]')}
           >
             {SORT_IDS.map((id) => (
               <button
@@ -90,7 +91,7 @@ export function BankTransactionSortMenu({sort}: {sort: NonNullable<BankTransacti
                   select(id);
                   setOpen(false);
                 }}
-                className='flex min-h-14 w-full items-center justify-between px-2 text-left text-body'
+                className={cn(CHOICE_ROW, 'flex items-center justify-between')}
               >
                 {SORTS[id].label}
                 {id === current && <Check aria-hidden='true' className='size-4 text-primary' />}

@@ -915,7 +915,7 @@ test.describe('bank transactions', () => {
     const largestOut = orderSheet.getByRole('radio', {name: 'Largest out first'});
     await orderSheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     for (const option of await orderSheet.getByRole('radio').all()) {
-      expect((await boxOf(option)).height).toBeGreaterThanOrEqual(56);
+      expect((await boxOf(option)).height).toBeGreaterThanOrEqual(44);
     }
     await expect(orderSheet.getByRole('radio', {name: 'Newest first'})).toHaveAttribute(
       'aria-checked',

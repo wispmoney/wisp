@@ -3,6 +3,7 @@ import {Check, Search} from 'lucide-react';
 import {ReactElement, useMemo, useState} from 'react';
 
 import {PendingLabel} from '@/components/shared/pending-label';
+import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
 import {Input} from '@/components/ui/input';
 import {
   ResponsiveDialog,
@@ -18,8 +19,7 @@ import {cn} from '@/utils/cn';
 import {useUpdateTimeZone} from '../api/use-patch-account';
 import {matchesTimeZone, timeZoneOptions} from '../utils/time-zones';
 
-const ROW =
-  'grid min-h-12 w-full grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-3 rounded-md px-2 py-2 text-left text-body hover:bg-accent/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60';
+const ROW = cn(CHOICE_ROW, 'grid grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-3');
 
 type TimeZoneDialogProps = {
   /** What opens the dialog: the Settings row. */
@@ -110,14 +110,14 @@ export function TimeZoneDialog({currentTimeZone, trigger}: TimeZoneDialogProps) 
               </p>
             ) : (
               // Clear of the scrollbar on the right, so it never touches a row.
-              <ul className='grid pr-5 pl-2' aria-label='Time zones'>
+              <ul className={cn(CHOICE_LIST, 'pr-5 pl-2')} aria-label='Time zones'>
                 {shown.map((option) => {
                   const isCurrent = option.value === currentTimeZone;
                   return (
                     <li key={option.value}>
                       <button
                         type='button'
-                        className={cn(ROW, isCurrent && 'bg-accent/60')}
+                        className={ROW}
                         aria-current={isCurrent || undefined}
                         disabled={isPending}
                         onClick={() => void choose(option.value)}

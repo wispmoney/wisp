@@ -4,6 +4,7 @@ import {type ReactNode, useState} from 'react';
 
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
+import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
 import {
   Drawer,
   DrawerContent,
@@ -197,17 +198,17 @@ export function BulkCategoryAction({
                         {group.label}
                       </p>
                     )}
-                    <ul aria-label={group.label ?? 'Categories'} className='grid'>
+                    <ul aria-label={group.label ?? 'Categories'} className={CHOICE_LIST}>
                       {group.categories.map((category) => (
                         <li key={category}>
                           <button
                             type='button'
                             onClick={() => pick(category)}
-                            className='flex min-h-14 w-full items-center gap-3 rounded-sm px-2 text-left text-body hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+                            className={cn(CHOICE_ROW, 'flex items-center gap-3')}
                           >
                             <BankTransactionCategoryIcon
                               category={category}
-                              className='size-9 shrink-0'
+                              className='size-8 shrink-0'
                               iconClassName='size-4'
                             />
                             <span className='min-w-0 truncate'>

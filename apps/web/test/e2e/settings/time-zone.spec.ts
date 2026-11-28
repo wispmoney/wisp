@@ -1,5 +1,20 @@
+import type {Locator} from '@playwright/test';
+
 import {expect, test} from '../../fixtures';
 import {EmailUtils} from '../../utils/email-utils';
+
+/** The current zone and the row after it: their height, the gap between them and each one's background. */
+const readRows = (current: Locator) =>
+  current.evaluate((row) => {
+    const next = row.closest('li')!.nextElementSibling!.querySelector('button')!;
+    const box = row.getBoundingClientRect();
+    return {
+      height: box.height,
+      gap: next.getBoundingClientRect().top - box.bottom,
+      current: getComputedStyle(row).backgroundColor,
+      next: getComputedStyle(next).backgroundColor,
+    };
+  });
 
 test.describe('Account Settings: Time zone', () => {
   test.describe('a new account', () => {
@@ -44,6 +59,19 @@ test.describe('Account Settings: Time zone', () => {
       await expect(current).toHaveAttribute('aria-current', 'true');
       await expect(current).toBeFocused();
       await expect(current).toBeInViewport();
+      // Rows sit 2px apart, 36px tall with a mouse. The current zone has the selection tint, a shade deeper under
+      // the pointer; the zone after it turns neutral under the pointer, never the selection's colour.
+      const idle = await readRows(current);
+      expect(idle).toMatchObject({height: 36, gap: 2, next: 'rgba(0, 0, 0, 0)'});
+      expect(idle.current).not.toBe('rgba(0, 0, 0, 0)');
+      await current.hover();
+      const onCurrent = await readRows(current);
+      expect(onCurrent.current).not.toBe(idle.current);
+      await current.locator('xpath=ancestor::li/following-sibling::li[1]/button').hover();
+      const onNext = await readRows(current);
+      expect(onNext.current).toBe(idle.current);
+      expect(onNext.next).not.toBe('rgba(0, 0, 0, 0)');
+      expect(onNext.next).not.toBe(idle.current);
       await accountSettingsPage.timeZoneSearch.fill('no such place');
       await expect(dialog.getByText('No time zone called “no such place”')).toBeVisible();
 
@@ -72,6 +100,7 @@ test.describe('Account Settings: Time zone', () => {
         await expect(current).toBeFocused();
         await expect(current).toBeInViewport();
         await expect(accountSettingsPage.timeZoneSearch).not.toBeFocused();
+        expect(await readRows(current)).toMatchObject({height: 44, gap: 2});
 
         await sheet.getByRole('button', {name: 'Close', exact: true}).tap();
         await expect(sheet).toBeHidden();

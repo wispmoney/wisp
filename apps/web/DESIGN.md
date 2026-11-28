@@ -93,7 +93,7 @@ only this layer reads the scales.
   (text on a Midnight or status fill), `fgColor-accent`, `fgColor-success`, `fgColor-warning`,
   `fgColor-danger`, `fgColor-info`, `fgColor-onPlate`.
 - **Background:** `bgColor-default` (page), `bgColor-surface`, `bgColor-sunk`, `bgColor-neutral-muted`
-  (quiet fills and hover), `bgColor-accent-muted` (selection and "to check" tints),
+  (quiet fills and hover), `bgColor-accent-muted` (selection),
   `bgColor-accent-emphasis` (Midnight fills), each status's `-muted` and `-emphasis`,
   `bgColor-backdrop`, `bgColor-plate`.
 - **Border:** `borderColor-default` (hairlines), `borderColor-muted`, `borderColor-emphasis` (control
@@ -291,11 +291,14 @@ for "All" and "Open in Transactions". Pending states pair motion with text.
 `card`. `Switch`: 20 by 36px, `primary` when on. `Table`: `text-body` cells with 16px sides and
 32px `text-label` headers. `Sheet`: a side overlay like the dialog.
 
+Pick lists (`src/components/ui/choice-list.ts`): rows 2px apart, 36px (44px on phones), `accent`
+hover, the saved choice on `selection`.
+
 ### Toggles and segmented controls
 
 `ToggleGroup` and `Toggle`, `text-body-small` labels; sizes `default` 32px and `sm` 28px (44px on
 phones and coarse pointers). Pick-one buttons are a
-`ToggleGroup`. Separate segments (interval, bills or income) are `outline` `sm` with segment corners and `secondary` on the chosen one. A joined control
+`ToggleGroup`. Separate segments (interval, bills or income) are `outline` `sm`, segment corners, `secondary` when chosen. A joined control
 (the span switch) rounds its outer group and clips square segments, the chosen one in `foreground`.
 
 ### Cards and grouped surfaces
@@ -309,9 +312,8 @@ collections.
 ### Inputs and fields
 
 `Input` and `SelectTrigger` match the control height (32px, 44px on phones and coarse pointers):
-page background, an `input` edge, control radius, 12px sides. `Label` is `text-label`. Errors show a
-plain-language `FormMessage` in the destructive colour. `Checkbox` is
-16px with segment corners.
+page background, an `input` edge, control radius, 12px sides. `Label` is `text-label`. Errors: a
+plain-language destructive `FormMessage`. `Checkbox`: 16px, segment corners.
 
 ### Tables and transaction rows
 
@@ -321,8 +323,8 @@ instead, so similar names stay distinct. Navigating rows show keyboard focus.
 
 Every transaction and recurring row starts with a round `36px` leading tile: the merchant's
 monochrome logo on the neutral `transaction-tile` (sunk field, muted mark, hairline), otherwise the
-category glyph on its category tile. Own transfers, exchanges and uncategorised rows, account rows,
-import surfaces and empty states use the neutral tile. The row is the
+category glyph on its category tile. Transfers, exchanges, uncategorised and account rows,
+imports and empty states use the neutral tile. The row is the
 shared `60px` row (`min-h-15`, `px-3 py-2`): a `text-body` title over a muted `text-body-small` line, plus
 any `1px` divider; a wrapping selection row grows only for its description. Transaction
 details keep a `40px` tile. Logo loading, tinting and fallbacks: `docs/frontend-conventions.md`.

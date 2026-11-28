@@ -68,6 +68,8 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-selection: var(--selection);
+  --color-selection-hover: var(--selection-hover);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive-muted: var(--destructive-muted);
@@ -418,7 +420,8 @@
     --bgColor-surface: var(--grey-1);
     --bgColor-sunk: var(--grey-3);
     --bgColor-neutral-muted: var(--grey-4);
-    --bgColor-accent-muted: var(--midnight-3);
+    --bgColor-accent-muted: var(--midnight-4);
+    --bgColor-accent-muted-hover: var(--midnight-5);
     --bgColor-accent-emphasis: var(--midnight-9);
     /* Radix's step 9 is too light for white text at body size, so light emphasis fills use step 11. */
     --bgColor-success-muted: var(--green-3);
@@ -489,7 +492,8 @@
     --bgColor-surface: var(--grey-dark-3);
     --bgColor-sunk: var(--grey-dark-2);
     --bgColor-neutral-muted: var(--grey-dark-4);
-    --bgColor-accent-muted: var(--midnight-dark-3);
+    --bgColor-accent-muted: var(--midnight-dark-4);
+    --bgColor-accent-muted-hover: var(--midnight-dark-5);
     --bgColor-accent-emphasis: var(--midnight-dark-9);
     --bgColor-success-muted: var(--green-dark-3);
     --bgColor-success-emphasis: var(--green-dark-11);
@@ -557,6 +561,9 @@
     --muted-foreground: var(--fgColor-muted);
     --accent: var(--bgColor-neutral-muted);
     --accent-foreground: var(--fgColor-default);
+    /* The saved choice in a pick list, and that row under the pointer. */
+    --selection: var(--bgColor-accent-muted);
+    --selection-hover: var(--bgColor-accent-muted-hover);
     --destructive: var(--bgColor-danger-emphasis);
     --destructive-foreground: var(--fgColor-onEmphasis);
     --destructive-muted: var(--bgColor-danger-muted);

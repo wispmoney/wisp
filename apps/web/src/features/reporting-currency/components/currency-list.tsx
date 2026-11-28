@@ -3,14 +3,14 @@ import {Check, Search} from 'lucide-react';
 import {useState} from 'react';
 
 import {PendingLabel} from '@/components/shared/pending-label';
+import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
 import {Input} from '@/components/ui/input';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {cn} from '@/utils/cn';
 
 import {currencyName, matchesCurrency} from '../utils/currency-names';
 
-const ROW =
-  'grid min-h-12 w-full grid-cols-[1rem_auto_minmax(0,1fr)] items-center gap-3 rounded-md px-2 py-2 text-left text-body hover:bg-accent/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60';
+const ROW = cn(CHOICE_ROW, 'grid grid-cols-[1rem_auto_minmax(0,1fr)] items-center gap-3');
 
 type CurrencyListProps = {
   settings: Pick<ReportingCurrency, 'options' | 'connectedCurrencies'>;
@@ -63,7 +63,7 @@ export function CurrencyList({settings, value, onSelect, disabled, saving}: Curr
                 <h3 className='px-2 pb-1 text-body-small font-medium text-muted-foreground'>
                   {group.label}
                 </h3>
-                <ul className='grid' aria-label={group.label}>
+                <ul className={CHOICE_LIST} aria-label={group.label}>
                   {group.codes.map((code) => {
                     const isCurrent = code === value;
                     const name = currencyName(code);
@@ -71,7 +71,7 @@ export function CurrencyList({settings, value, onSelect, disabled, saving}: Curr
                       <li key={code}>
                         <button
                           type='button'
-                          className={cn(ROW, isCurrent && 'bg-accent/60')}
+                          className={ROW}
                           aria-current={isCurrent || undefined}
                           aria-label={name === code ? code : `${code} ${name}`}
                           disabled={disabled}
