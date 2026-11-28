@@ -186,7 +186,9 @@ function HeatTableHeader({title}: {title: string}) {
   return (
     <header className='px-4 pt-4 pb-3'>
       <h2 className='text-card-title'>{title}</h2>
-      <p className='text-body-small text-muted-foreground'>A month, on average, in each year</p>
+      <p className='mt-0.5 text-body-small text-muted-foreground'>
+        A month, on average, in each year
+      </p>
     </header>
   );
 }

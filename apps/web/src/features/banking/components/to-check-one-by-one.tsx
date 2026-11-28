@@ -560,7 +560,7 @@ function QuestionPanel({
       onPointerCancel={() => setDrag(null)}
     >
       <div aria-hidden='true' className='mx-auto mt-4 h-2 w-25 rounded-full bg-muted' />
-      <div className='grid gap-1'>
+      <div className='grid gap-0.5'>
         <h2 className='text-body font-medium'>{question}</h2>
         {note && <p className='text-body-small text-muted-foreground'>{note}</p>}
       </div>

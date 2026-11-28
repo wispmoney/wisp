@@ -98,7 +98,7 @@ export function AccountPage({
         />
         <div className='min-w-0'>
           <h1 className='text-page-title wrap-break-word'>{name}</h1>
-          <p className='mt-1 text-body-small wrap-break-word text-muted-foreground'>
+          <p className='mt-0.5 text-body-small wrap-break-word text-muted-foreground'>
             {accountSource(account, connection)}
           </p>
           <FreshnessLine

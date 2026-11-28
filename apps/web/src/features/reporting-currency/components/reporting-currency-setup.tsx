@@ -78,7 +78,7 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
       className={cn('grid gap-4 rounded-lg border bg-card p-4', className)}
       data-testid='reporting-currency-setup'
     >
-      <div className='grid gap-1'>
+      <div className='grid gap-0.5'>
         <h2 id={headingId} className='text-card-title text-balance'>
           Which currency should Wisp use for totals?
         </h2>

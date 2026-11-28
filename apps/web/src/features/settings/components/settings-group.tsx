@@ -13,18 +13,24 @@ type SettingsGroupProps = {
   children: ReactNode;
 };
 
-/** A titled settings group: a small heading, and optional one-line context. */
+/** A titled settings group: a small heading, optional one-line context, and an optional action beside them. */
 export function SettingsGroup({id, title, description, action, children}: SettingsGroupProps) {
   return (
     <section aria-labelledby={id}>
-      <div className='mb-3'>
-        <div className='flex min-h-9 items-center justify-between gap-3'>
-          <h2 id={id} className='min-w-0 text-card-title'>
-            {title}
-          </h2>
-          {action && <div className='shrink-0'>{action}</div>}
-        </div>
-        {description && <p className='mt-1 text-body-small text-muted-foreground'>{description}</p>}
+      {/* The description sits 2px under its title and the content 12px below; an action overhangs instead of
+          stretching the heading. */}
+      <div className='mb-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3'>
+        <h2 id={id} className='min-w-0 text-card-title'>
+          {title}
+        </h2>
+        {description && (
+          <p className='col-start-1 mt-0.5 text-body-small text-muted-foreground'>{description}</p>
+        )}
+        {action && (
+          <div className='col-start-2 row-span-2 row-start-1 flex h-0 items-center self-center'>
+            {action}
+          </div>
+        )}
       </div>
       {children}
     </section>

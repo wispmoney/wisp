@@ -143,7 +143,7 @@ export function MerchantDetail({
         <section className='grid grid-cols-1 gap-3' aria-label='Grouped names'>
           <div>
             <h2 className='text-card-title'>Grouped names</h2>
-            <p className='mt-1 text-body-small text-muted-foreground'>
+            <p className='mt-0.5 text-body-small text-muted-foreground'>
               These appear under one brand, so their totals add up above.
             </p>
           </div>

@@ -49,7 +49,7 @@ function AddDataPanel() {
   const canDrop = useCanDropFiles();
   return (
     <Card role='region' aria-labelledby='first-run-title' className='grid gap-4 p-4 md:p-6'>
-      <div className='grid gap-1'>
+      <div className='grid gap-0.5'>
         <h2 id='first-run-title' className='text-section-title text-balance'>
           See where your money goes, from one bank statement
         </h2>

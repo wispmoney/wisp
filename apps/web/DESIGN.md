@@ -190,15 +190,14 @@ Headline figures (a balance, a transaction's amount) are `numeric` display sizes
 
 ### Spacing and layout
 
-Spacing is Tailwind's 4px scale: card padding 16px (`p-4`), cards on a page 12px apart (`gap-3`),
-columns inside a card 16px apart (`gap-4`).
+Spacing is Tailwind's 4px scale: card padding 16px (`p-4`), cards 12px apart (`gap-3`), columns
+inside a card 16px apart (`gap-4`). Every heading: description 2px under, content
+12px below, a side action overhanging.
 
 The shell (Navigation) puts a ~`80rem` content column beside the sidebar, or under a phone header
 above a tab bar; Settings sections use a ~`40rem` column. From `md` up the page reserves the scrollbar's
-gutter, so the column stays put. Page titles start at the column's top, and an action beside a
-title overhangs its row.
-Responsive behaviour is structural, not scaled: tables scroll sideways or become rows, readable
-without hover.
+gutter, so the column stays put. Page titles start at the column's top.
+Responsive behaviour is structural, not scaled: tables scroll or become rows; nothing needs hover.
 
 Controls are 32px tall; phone and coarse-pointer targets are at least 44px
 (`max-sm:min-h-11 pointer-coarse:min-h-11`, with `min-w-11` where they can be narrow).
@@ -442,7 +441,7 @@ with a hairline; `/settings` opens Profile. Phones: 52px rows, bare 20px muted i
 ### Settings lists and forms
 
 Settings are grouped rows: a `text-card-title` heading over one bordered `divide-y` list of rows at
-least 64px tall with 16px sides, a medium label over a muted value. The whole row is the target:
+least 64px tall with 16px sides, a medium label over a muted value; the whole row is the target:
 `SettingsRowButton` opens an overlay, with a `faint` chevron; `SettingsSwitchRow` toggles in place;
 Log out and Delete account: `destructive` text rows without a chevron. Account deletion is its own
 group; the theme picker marks its choice with a `primary` ring.

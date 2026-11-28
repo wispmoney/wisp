@@ -270,6 +270,36 @@ for (const width of [1440, 320]) {
     await expect(headerCreate).toHaveCount(1);
     await expect(headerCreate).toHaveCSS('background-color', primaryBackground);
     expect((await headerCreate.boundingBox())!.y).toBeLessThan((await row.boundingBox())!.y);
+    // The heading's rhythm: its description 2px under the title and the list 12px below, the button beside them
+    // overhanging rather than stretching the heading, also where a phone's 44px button outgrows a one-line description.
+    const expectHeadingRhythm = async () => {
+      const heading = await tokensSection.evaluate((section) => {
+        const title = section.querySelector('h2')!;
+        const description = section.querySelector('h2 ~ p')!;
+        const list = section.querySelector('[data-testid=access-token-row]')!.parentElement!;
+        const [titleBox, descriptionBox] = [title, description].map((element) =>
+          element.getBoundingClientRect(),
+        );
+        const descriptionLine = parseFloat(getComputedStyle(description).lineHeight);
+        return {
+          // A stretched heading would add space inside the title and description instead of between them.
+          titleSpare: titleBox.height - parseFloat(getComputedStyle(title).lineHeight),
+          descriptionSpare: Math.round(descriptionBox.height) % descriptionLine,
+          descriptionGap: descriptionBox.top - titleBox.bottom,
+          contentGap: list.getBoundingClientRect().top - descriptionBox.bottom,
+        };
+      });
+      expect(heading.titleSpare).toBeCloseTo(0, 0);
+      expect(heading.descriptionSpare).toBeCloseTo(0, 0);
+      expect(heading.descriptionGap).toBeCloseTo(2, 0);
+      expect(heading.contentGap).toBeCloseTo(12, 0);
+    };
+    await expectHeadingRhythm();
+    if (width < 768) {
+      await page.setViewportSize({width: 639, height: 900});
+      await expectHeadingRhythm();
+      await page.setViewportSize({width, height: 900});
+    }
     await expect(headerCreate).toBeFocused();
     await expect(page.locator('body')).not.toContainText(secret);
     // Opening it again starts from an empty form, without the revealed token.

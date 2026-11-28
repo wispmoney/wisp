@@ -281,7 +281,7 @@ function InsightsReport({
 
   return (
     <div className='grid gap-4'>
-      <header className='grid gap-1'>
+      <header className='grid gap-0.5'>
         <h1 className='text-page-title'>Insights</h1>
         <p className='text-body-small text-muted-foreground'>
           {overview ? formatPeriodSpan(from, to) : ' '}

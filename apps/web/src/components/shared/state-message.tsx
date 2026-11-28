@@ -62,7 +62,7 @@ export function StateMessage({
         >
           {title}
         </Title>
-        <p className='mt-1 max-w-[60ch] text-body-small text-pretty break-words text-muted-foreground'>
+        <p className='mt-0.5 max-w-[60ch] text-body-small text-pretty break-words text-muted-foreground'>
           {description}
         </p>
         {detail ? (
