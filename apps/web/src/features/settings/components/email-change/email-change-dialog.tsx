@@ -1,6 +1,6 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import type {Account} from '@wisp/contracts';
-import {useState} from 'react';
+import {ReactElement, useState} from 'react';
 import {useForm} from 'react-hook-form';
 
 import {PendingLabel} from '@/components/shared/pending-label';
@@ -25,12 +25,14 @@ import {useChangeEmailRequest} from '../../api/use-change-email-request';
 import {EmailChangeDto, emailChangeDtoSchema} from '../../types/email-change.dto';
 
 type EmailChangeDialogProps = {
+  /** What opens the dialog: the Settings row. */
+  trigger: ReactElement;
   currentEmail: Account['email'];
 };
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
-export function EmailChangeDialog({currentEmail}: EmailChangeDialogProps) {
+export function EmailChangeDialog({currentEmail, trigger}: EmailChangeDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const {changeEmailRequest, isPending} = useChangeEmailRequest();
@@ -85,17 +87,8 @@ export function EmailChangeDialog({currentEmail}: EmailChangeDialogProps) {
 
   return (
     <ResponsiveDialog open={isOpen} onOpenChange={handleOpenChange}>
-      <ResponsiveDialogTrigger asChild>
-        <Button
-          variant='outline'
-          size='sm'
-          className='min-w-20 max-sm:h-11'
-          data-testid='change-email-button'
-        >
-          Change
-        </Button>
-      </ResponsiveDialogTrigger>
-      <ResponsiveDialogContent className='md:max-w-md'>
+      <ResponsiveDialogTrigger asChild>{trigger}</ResponsiveDialogTrigger>
+      <ResponsiveDialogContent dismiss='cancel' className='md:max-w-md'>
         {sentTo ? (
           <>
             <ResponsiveDialogHeader className='text-start'>

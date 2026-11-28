@@ -1,5 +1,13 @@
+import {Slot} from '@radix-ui/react-slot';
 import {Share, SquarePlus} from 'lucide-react';
-import {type ReactNode, type RefObject, useRef, useState} from 'react';
+import {
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  useRef,
+  useState,
+} from 'react';
 
 import {Button, type ButtonProps} from '@/components/ui/button';
 import {
@@ -7,7 +15,6 @@ import {
   ResponsiveDialogBody,
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
-  ResponsiveDialogFooter,
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
@@ -17,28 +24,32 @@ import type {InstallWay} from '../use-install';
 
 /**
  * Installs Wisp the way this device allows: Chrome's own install dialog, or on iPhone and iPad the Share › Add to
- * Home Screen steps. Renders nothing where neither applies.
+ * Home Screen steps. Renders nothing where neither applies. `trigger` replaces the button with the caller's own
+ * control, such as a Settings row.
  */
 export function InstallButton({
   way,
   children,
+  trigger,
   ...props
-}: {way: InstallWay; children: ReactNode} & Omit<ButtonProps, 'onClick'>) {
+}: {way: InstallWay; children?: ReactNode; trigger?: ReactElement} & Omit<ButtonProps, 'onClick'>) {
   const [steps, setSteps] = useState(false);
   const openerRef = useRef<HTMLElement | null>(null);
   if (way !== 'steps' && way !== 'prompt') return null;
+  const install = (event: MouseEvent<HTMLElement>) => {
+    if (way === 'prompt') return void promptInstall();
+    openerRef.current = event.currentTarget;
+    setSteps(true);
+  };
   return (
     <>
-      <Button
-        {...props}
-        onClick={(event) => {
-          if (way === 'prompt') return void promptInstall();
-          openerRef.current = event.currentTarget;
-          setSteps(true);
-        }}
-      >
-        {children}
-      </Button>
+      {trigger ? (
+        <Slot onClick={install}>{trigger}</Slot>
+      ) : (
+        <Button {...props} onClick={install}>
+          {children}
+        </Button>
+      )}
       {way === 'steps' && (
         <HomeScreenSteps open={steps} onOpenChange={setSteps} openerRef={openerRef} />
       )}
@@ -82,19 +93,20 @@ function HomeScreenSteps({
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
       <ResponsiveDialogContent
+        dismiss='close'
         onCloseAutoFocus={(event) => {
           if (!openerRef.current?.isConnected) return;
           event.preventDefault();
           openerRef.current.focus();
         }}
       >
-        <ResponsiveDialogHeader>
+        <ResponsiveDialogHeader className='text-start'>
           <ResponsiveDialogTitle>Add Wisp to your Home Screen</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>
             It opens full screen, like an app.
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
-        <ResponsiveDialogBody className='grid gap-3'>
+        <ResponsiveDialogBody className='grid gap-3 pb-4 md:pb-0'>
           <ol className='grid gap-3'>
             {steps.map((step, index) => (
               <li key={index} className='flex items-center gap-3 text-body'>
@@ -112,11 +124,6 @@ function HomeScreenSteps({
             iPhone allows this from Safari. Using another browser? Open this page in Safari.
           </p>
         </ResponsiveDialogBody>
-        <ResponsiveDialogFooter>
-          <Button variant='outline' onClick={() => onOpenChange(false)}>
-            Done
-          </Button>
-        </ResponsiveDialogFooter>
       </ResponsiveDialogContent>
     </ResponsiveDialog>
   );

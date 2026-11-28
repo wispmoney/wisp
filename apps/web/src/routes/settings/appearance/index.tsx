@@ -5,7 +5,7 @@ import {useInstallWay} from '@/features/install/use-install';
 import {
   SettingsGroup,
   SettingsList,
-  SettingsRow,
+  SettingsRowButton,
 } from '@/features/settings/components/settings-group';
 import {ThemeSwitcher} from '@/features/settings/components/theme-switcher';
 
@@ -28,13 +28,13 @@ function SettingsAppearanceIndex() {
       {(installWay === 'steps' || installWay === 'prompt') && (
         <SettingsGroup id='install-heading' title='App'>
           <SettingsList>
-            <SettingsRow
-              label='Install Wisp'
-              value='Opens full screen from its own icon, like an app.'
-              action={
-                <InstallButton way={installWay} variant='outline' size='sm'>
-                  Install
-                </InstallButton>
+            <InstallButton
+              way={installWay}
+              trigger={
+                <SettingsRowButton
+                  label='Install Wisp'
+                  value='Opens full screen from its own icon, like an app.'
+                />
               }
             />
           </SettingsList>

@@ -82,7 +82,7 @@ test('mobile pickers share combined drills, preserve category status and clear a
     .toEqual(['SPENDING', 'INCOME', 'INTERNAL']);
   expect(new URL(page.url()).searchParams.get('baseAmount')).toBe('MISSING');
   expect(JSON.parse(new URL(page.url()).searchParams.get('categoryStatuses')!)).toEqual(['FAILED']);
-  await drawer.getByRole('button', {name: 'Done', exact: true}).click();
+  await drawer.getByRole('button', {name: 'Close', exact: true}).click();
   await page.getByRole('button', {name: 'Clear', exact: true}).click();
   await expect.poll(() => new URL(page.url()).searchParams.has('cashFlows')).toBe(false);
   expect(new URL(page.url()).searchParams.has('baseAmount')).toBe(false);

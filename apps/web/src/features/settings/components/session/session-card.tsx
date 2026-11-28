@@ -1,8 +1,8 @@
 import type {Session} from '@wisp/contracts';
 import {format, formatDistanceToNowStrict} from 'date-fns';
+import {ChevronRight} from 'lucide-react';
 import {createElement} from 'react';
 
-import {Button} from '@/components/ui/button';
 import {
   ResponsiveDialog,
   ResponsiveDialogBody,
@@ -22,7 +22,7 @@ type SessionCardProps = {
   session: Session;
 };
 
-/** One row of the sessions list. The action stays visible: rows must work without hover. */
+/** One row of the sessions list: it opens the session's details, where it can be logged out or revoked. */
 export function SessionCard({session}: SessionCardProps) {
   const createdAt = format(session.createdAt, 'MMM d, yyyy HH:mm');
   const lastSeenAt = format(session.lastSeenAt, 'MMM d, yyyy HH:mm');
@@ -30,47 +30,43 @@ export function SessionCard({session}: SessionCardProps) {
 
   return (
     <ResponsiveDialog>
-      <div
-        className='flex min-h-16 items-center gap-4 pr-4'
-        data-testid='session-card'
-        data-current-session={session.isCurrent}
-      >
-        <ResponsiveDialogTrigger asChild>
-          <button
-            type='button'
-            className='flex min-w-0 flex-1 items-center gap-3 self-stretch py-3 pl-4 text-left transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
-          >
-            {createElement(getSessionIcon(session), {
-              className: 'size-5 shrink-0 text-muted-foreground',
-              'aria-hidden': true,
-            })}
-            <span className='min-w-0 flex-1'>
-              <span className='block truncate text-body font-medium'>{session.name}</span>
-              <span className='mt-0.5 flex flex-wrap items-center gap-x-1.5 text-body-small text-muted-foreground'>
-                {session.isCurrent ? (
-                  <span className='inline-flex items-center gap-1.5 font-medium text-success'>
-                    <span aria-hidden='true' className='block size-1.5 rounded-full bg-success' />
-                    This device
+      <ResponsiveDialogTrigger asChild>
+        <button
+          type='button'
+          className='flex min-h-16 w-full touch-manipulation items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-sunk focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+          data-testid='session-card'
+          data-current-session={session.isCurrent}
+        >
+          {createElement(getSessionIcon(session), {
+            className: 'size-5 shrink-0 text-muted-foreground',
+            'aria-hidden': true,
+          })}
+          <span className='min-w-0 flex-1'>
+            <span className='block truncate text-body font-medium'>{session.name}</span>
+            <span className='mt-0.5 flex flex-wrap items-center gap-x-1.5 text-body-small text-muted-foreground'>
+              {session.isCurrent ? (
+                <span className='inline-flex items-center gap-1.5 font-medium text-success'>
+                  <span aria-hidden='true' className='block size-1.5 rounded-full bg-success' />
+                  This device
+                </span>
+              ) : (
+                <span title={lastSeenAt}>{`Active ${lastSeenAtRelative}`}</span>
+              )}
+              {session.location && (
+                <>
+                  <span aria-hidden='true' className='max-sm:hidden'>
+                    ·
                   </span>
-                ) : (
-                  <span title={lastSeenAt}>{`Active ${lastSeenAtRelative}`}</span>
-                )}
-                {session.location && (
-                  <>
-                    <span aria-hidden='true' className='max-sm:hidden'>
-                      ·
-                    </span>
-                    <span className='max-sm:hidden'>{session.location}</span>
-                  </>
-                )}
-              </span>
+                  <span className='max-sm:hidden'>{session.location}</span>
+                </>
+              )}
             </span>
-          </button>
-        </ResponsiveDialogTrigger>
-        {session.isCurrent ? <LogOutDialog /> : <SessionRevokeDialog session={session} />}
-      </div>
-      <ResponsiveDialogContent className='md:max-w-md'>
-        <ResponsiveDialogHeader>
+          </span>
+          <ChevronRight aria-hidden='true' className='size-4 shrink-0 text-faint' />
+        </button>
+      </ResponsiveDialogTrigger>
+      <ResponsiveDialogContent dismiss='close' className='md:max-w-md'>
+        <ResponsiveDialogHeader className='text-start'>
           <ResponsiveDialogTitle className='wrap-anywhere'>{session.name}</ResponsiveDialogTitle>
         </ResponsiveDialogHeader>
         <ResponsiveDialogBody>
@@ -104,9 +100,6 @@ export function SessionCard({session}: SessionCardProps) {
             ) : (
               <SessionRevokeDialog session={session} triggerVariant='destructive' />
             )}
-          </ResponsiveDialogClose>
-          <ResponsiveDialogClose asChild className='md:hidden'>
-            <Button variant='outline'>Close</Button>
           </ResponsiveDialogClose>
         </ResponsiveDialogFooter>
       </ResponsiveDialogContent>

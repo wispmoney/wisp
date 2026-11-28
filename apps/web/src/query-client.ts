@@ -19,6 +19,7 @@ import {
   SessionExpiredError,
   changeSession,
   isAuthError,
+  isSignedOut,
 } from '@/utils/api';
 import {OFFLINE_MAX_AGE, dropSavedData, isAccountQuery} from '@/utils/offline-storage';
 
@@ -29,7 +30,7 @@ import {router} from './router';
  * discarded, so they cannot restore the previous account or sign out the next one.
  */
 function changeAccount(account: Account | null) {
-  changeSession();
+  changeSession(!!account);
   void queryClient.cancelQueries();
   dropSavedData(queryClient);
   if (account) queryClient.setQueryData(CURRENT_ACCOUNT_KEY, account);
@@ -54,7 +55,8 @@ export function signOut() {
  */
 const handleAuthError = (error: Error) => {
   if (error instanceof SessionExpiredError) {
-    signOut();
+    // A signed-out tab is already on its way to /login; signing out again would refetch the views it leaves.
+    if (!isSignedOut()) signOut();
   } else if (error instanceof EmailNotVerifiedError) {
     queryClient.setQueryData<Account | null>(
       CURRENT_ACCOUNT_KEY,

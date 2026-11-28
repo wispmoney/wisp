@@ -32,6 +32,8 @@ import {
 import {useCurrentAccount} from '@/hooks/use-current-account';
 import {cn} from '@/utils/cn';
 
+import {usePhoneSubPageSlotRef} from './phone-sub-page-slot';
+
 type NavItem = {
   label: string;
   to: '/' | '/transactions' | '/insights' | '/recurring' | '/accounts';
@@ -129,7 +131,7 @@ function HomeLink({className}: {className?: string}) {
 /** A label that names its item while the sidebar is open and stays readable to assistive technology when collapsed. */
 const LABEL = 'min-w-0 truncate group-data-[collapsible=icon]:sr-only';
 
-/** Desktop navigation, from `md` up: Add data, the pages, Plan for later, and who is signed in with Settings. */
+/** Desktop navigation, from `md` up: Add data, the pages, Plan coming soon, and who is signed in with Settings. */
 export function AppSidebar() {
   const {openMenu: addData} = useAddData();
   const isActive = useIsActive();
@@ -194,13 +196,13 @@ export function AppSidebar() {
               );
             })}
             <SidebarMenuItem>
-              {/* Plan is announced, not built: shown for later and not reachable. */}
+              {/* Plan is announced, not built: shown as coming soon and not reachable. */}
               <SidebarMenuButton asChild aria-disabled='true' className='opacity-60'>
                 <span>
                   <Target className='size-4' aria-hidden='true' />
                   <span className={LABEL}>Plan</span>
                   <span className='ml-auto text-label text-faint group-data-[collapsible=icon]:hidden'>
-                    later
+                    Coming soon
                   </span>
                 </span>
               </SidebarMenuButton>
@@ -251,16 +253,21 @@ export function AppSidebar() {
 const HEADER_ACTION =
   'grid size-11 place-items-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&_svg]:size-5';
 
-/** The phone header: the logo, then Add data and Settings, which have no tab. */
+/**
+ * The phone header: the logo, then Add data and Settings, which have no tab. A sub-page replaces all three with its way
+ * back and its title.
+ */
 export function AppPhoneHeader() {
   const {openMenu: addData} = useAddData();
+  const slotRef = usePhoneSubPageSlotRef();
   return (
     <header
       data-testid='app-phone-header'
-      className='sticky top-0 z-10 flex h-12 items-center gap-2 border-b bg-background pr-1 pl-2 md:hidden'
+      className='group/header sticky top-0 z-10 flex h-12 items-center gap-2 border-b bg-background pr-1 pl-2 has-data-sub-page-bar:pl-1 md:hidden'
     >
-      <HomeLink className='size-11' />
-      <div className='ml-auto flex min-w-0 items-center'>
+      <div ref={slotRef} className='contents' />
+      <HomeLink className='size-11 group-has-data-sub-page-bar/header:hidden' />
+      <div className='ml-auto flex min-w-0 items-center group-has-data-sub-page-bar/header:hidden'>
         <OfflineStatus />
         <button type='button' onClick={addData} aria-label='Add data' className={HEADER_ACTION}>
           <Plus aria-hidden='true' />

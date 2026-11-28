@@ -152,8 +152,26 @@ function MonthTitle({
   }, [step, prev, next]);
   return (
     <header className='grid justify-items-start gap-1'>
-      <InsightsBackLink search={search} />
-      <nav aria-label='Months' className='-ml-3 flex items-center gap-1'>
+      <InsightsBackLink
+        search={search}
+        centre={
+          // The arrows hug the month they change, smaller and muted so they read apart from back.
+          <nav aria-label='Months' className='flex items-center'>
+            <StepButton
+              month={prev}
+              label='Previous month'
+              icon={ChevronLeft}
+              onStep={step}
+              quiet
+            />
+            <h1 className='w-[8.5em] shrink-0 text-center text-section-title whitespace-nowrap'>
+              {formatMonth(month)}
+            </h1>
+            <StepButton month={next} label='Next month' icon={ChevronRight} onStep={step} quiet />
+          </nav>
+        }
+      />
+      <nav aria-label='Months' className='-ml-3 flex items-center gap-1 max-md:hidden'>
         <StepButton month={prev} label='Previous month' icon={ChevronLeft} onStep={step} />
         {/*
           As wide as the longest month, "September 2026" (about 8.3em in Inter bold), whatever month it shows, so the
@@ -173,11 +191,14 @@ function StepButton({
   label,
   icon: Icon,
   onStep,
+  quiet = false,
 }: {
   month: string | null;
   label: string;
   icon: typeof ChevronLeft;
   onStep: (month: string) => void;
+  /** Smaller and muted, beside the month in the phone header. */
+  quiet?: boolean;
 }) {
   return (
     <Button
@@ -186,7 +207,10 @@ function StepButton({
       disabled={!month}
       onClick={() => month && onStep(month)}
       aria-label={label}
-      className='size-11 shrink-0 focus-visible:-outline-offset-2 disabled:opacity-30 [&_svg]:size-5'
+      className={cn(
+        'size-11 shrink-0 focus-visible:-outline-offset-2 disabled:opacity-30 [&_svg]:size-5',
+        quiet && 'text-muted-foreground [&_svg]:size-4',
+      )}
     >
       <Icon aria-hidden='true' />
     </Button>

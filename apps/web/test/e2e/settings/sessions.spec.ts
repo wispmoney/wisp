@@ -1,6 +1,6 @@
 import {BrowserContext, Page} from '@playwright/test';
 
-import {expect, test} from '../../fixtures';
+import {API_URL, expect, test} from '../../fixtures';
 import {HomePage} from '../../pages/home.page';
 import {LoginPage} from '../../pages/login.page';
 
@@ -30,7 +30,7 @@ test.describe('Account Settings: Sessions', () => {
 
   test('should revoke another session successfully', async ({securitySettingsPage}) => {
     const otherSessionCard = securitySettingsPage.otherSessionCards.first();
-    await securitySettingsPage.getRevokeButton(otherSessionCard).click();
+    await securitySettingsPage.startRevoking(otherSessionCard);
     await securitySettingsPage.revokeButtonConfirm.click();
 
     await expect(securitySettingsPage.sessionRevokeSuccessToast).toBeVisible();
@@ -67,9 +67,44 @@ test.describe('Account Settings: Sessions', () => {
     securitySettingsPage,
     loginPage: loginPage1,
   }) => {
-    await securitySettingsPage.logOutButton.click();
+    const expectNoSessionWarning = watchSessionWarning(loginPage1.page);
+    await securitySettingsPage.startLoggingOut();
     await securitySettingsPage.logOutButtonConfirm.click();
 
     await loginPage1.expectToBeOnPage();
+    await expectNoSessionWarning();
+  });
+
+  test('Log out at the foot of Settings returns to login without a session warning', async ({
+    homePage,
+    loginPage: loginPage1,
+  }) => {
+    const expectNoSessionWarning = watchSessionWarning(loginPage1.page);
+    await homePage.logOut();
+
+    await loginPage1.expectToBeOnPage();
+    await expectNoSessionWarning();
   });
 });
+
+/**
+ * Screens still open while the tab leaves for /login are refused by Wisp; a chosen logout is no expired session.
+ * Start watching before logging out: the returned check waits until Wisp requests have been quiet for 500ms.
+ */
+function watchSessionWarning(page: Page) {
+  let inFlight = 0;
+  let lastActivity = Date.now();
+  const track = (change: number) => (request: {url: () => string}) => {
+    if (!request.url().startsWith(API_URL)) return;
+    inFlight += change;
+    lastActivity = Date.now();
+  };
+  page.on('request', track(1));
+  page.on('requestfinished', track(-1));
+  page.on('requestfailed', track(-1));
+  return async () => {
+    await expect.poll(() => inFlight === 0 && Date.now() - lastActivity >= 500).toBe(true);
+    // Read once: a retrying assertion would wait for the toast to time out on its own.
+    expect(await page.getByText('Your session has expired').count()).toBe(0);
+  };
+}

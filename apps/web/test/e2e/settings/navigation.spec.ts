@@ -3,6 +3,7 @@ import type {Locator, Page} from '@playwright/test';
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 import {mockBankConnections, mockBankRefresh, mockEmptyHome} from '../../utils/api-mocks';
+import {expectSubPageHeader} from '../../utils/layout';
 
 // The service worker would serve route code from its cache, past the delays below.
 test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
@@ -30,16 +31,6 @@ const SECTIONS = [
     shows: (page: Page) => page.getByTestId('change-password-button'),
   },
   {
-    path: 'notifications',
-    label: 'Notifications',
-    shows: (page: Page) => page.getByRole('region', {name: 'Alerts', exact: true}),
-  },
-  {
-    path: 'categories',
-    label: 'Categories',
-    shows: (page: Page) => page.getByRole('list', {name: 'All categories'}),
-  },
-  {
     path: 'data',
     label: 'Your data',
     shows: (page: Page) => page.getByTestId('delete-account-button'),
@@ -48,6 +39,16 @@ const SECTIONS = [
     path: 'appearance',
     label: 'Appearance',
     shows: (page: Page) => page.getByRole('radio', {name: 'Dark'}),
+  },
+  {
+    path: 'notifications',
+    label: 'Notifications',
+    shows: (page: Page) => page.getByRole('region', {name: 'Alerts', exact: true}),
+  },
+  {
+    path: 'categories',
+    label: 'Categories',
+    shows: (page: Page) => page.getByRole('region', {name: 'All categories'}),
   },
   {
     path: 'integrations',
@@ -71,19 +72,28 @@ function currentLabels(nav: Locator) {
     .evaluateAll((links) => links.map((link) => link.textContent?.trim()));
 }
 
-/** The announced sections that have not shipped: listed, marked later, and not links. */
-async function expectLaterRows(nav: Locator) {
-  for (const label of ['Billing', 'Members']) {
-    const row = nav.getByText(label, {exact: true});
-    await expect(row).toBeVisible();
-    await expect(nav.getByRole('link', {name: new RegExp(label)})).toHaveCount(0);
-  }
-  await expect(nav.getByText('later', {exact: true})).toHaveCount(2);
+/** The groups in order, and the announced section that has not shipped: listed as coming soon, not a link. */
+async function expectGroups(nav: Locator) {
+  expect(
+    await nav.getByRole('list').evaluateAll((lists) => lists.map((list) => list.ariaLabel)),
+  ).toEqual(['Account', 'App']);
+  for (const label of ['Account', 'App'])
+    await expect(nav.getByText(label, {exact: true})).toBeVisible();
+  await expect(nav.getByRole('list', {name: 'Account'}).getByRole('listitem')).toHaveText([
+    /^Profile/,
+    /^Security/,
+    /^Your data/,
+    /^Billing\s*Coming soon$/,
+  ]);
+  // Log out comes last, apart from the groups.
+  await expect(nav.getByRole('button').last()).toHaveText('Log out');
+  await expect(nav.getByRole('link', {name: /Billing/})).toHaveCount(0);
+  await expect(nav.getByText('Coming soon', {exact: true})).toHaveCount(1);
   await expect(nav.getByText('Tags')).toHaveCount(0);
 }
 
 test.describe('Settings navigation', () => {
-  test('on desktop, Settings opens Profile, every section is at its address and in the list, and the official addresses are under it', async ({
+  test('on desktop, Settings opens Profile, every section is at its address and in its group in the list', async ({
     page,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
@@ -93,7 +103,7 @@ test.describe('Settings navigation', () => {
 
     const nav = page.getByRole('navigation', {name: 'Settings sections'});
     await expect(nav.getByRole('link')).toHaveText(SECTIONS.map((section) => section.label));
-    await expectLaterRows(nav);
+    await expectGroups(nav);
 
     for (const section of SECTIONS) {
       await page.goto(`/settings/${section.path}`);
@@ -114,42 +124,46 @@ test.describe('Settings navigation', () => {
     // Account's earlier address opens Profile.
     await page.goto('/settings/account');
     await expect(page).toHaveURL(/\/settings\/profile$/);
-
-    // Under the list, Wisp's official addresses.
-    await page.getByRole('link', {name: 'Official addresses'}).click();
-    await expect(page).toHaveURL(/\/official$/);
-    await expect(page.getByRole('heading', {level: 1})).toHaveText('Official addresses');
   });
 
-  test('on a phone, Settings is a list to tap into, with a way back', async ({page}) => {
+  test('on a phone, Settings opens over the page its gear is on and goes back to it', async ({
+    page,
+  }) => {
     await page.setViewportSize({width: 390, height: 844});
-    await page.goto('/settings');
+    await page.goto('/accounts');
+    const header = page.getByTestId('app-phone-header');
+    await header.getByRole('link', {name: 'Settings', exact: true}).click();
     await expect(page).toHaveURL(/\/settings$/);
-    await expect(page.getByRole('heading', {level: 1})).toHaveText('Settings');
+    await expectSubPageHeader(page, 'Settings');
+    const backToList = header.getByRole('link', {name: 'Back to Settings'});
     const list = page.getByRole('navigation', {name: 'Settings sections'});
-    await expect(list.getByRole('link')).toHaveText(
-      SECTIONS.map((section) => new RegExp(`^${section.label}`)),
-    );
-    await expectLaterRows(list);
+    await expect(list.getByRole('link')).toHaveText(SECTIONS.map((section) => section.label));
+    await expectGroups(list);
     for (const link of await list.getByRole('link').all())
       expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
     for (const section of SECTIONS) {
       await list.getByRole('link', {name: new RegExp(`^${section.label}`)}).click();
       await expect(page).toHaveURL(new RegExp(`/settings/${section.path}$`));
-      await expect(page.getByRole('heading', {level: 1})).toHaveText(section.label);
+      await expectSubPageHeader(page, section.label);
       await expect(section.shows(page)).toBeVisible();
-      await page.getByRole('main').getByRole('link', {name: 'Settings', exact: true}).click();
+      await backToList.click();
       await expect(page).toHaveURL(/\/settings$/);
       await expect(list).toBeVisible();
     }
+    // However many sections were opened, back from the list returns to the page Settings was opened on.
+    await header.getByRole('button', {name: 'Back', exact: true}).click();
+    await expect(page).toHaveURL(/\/accounts$/);
+    await expect(header.getByRole('link', {name: 'Wisp home'})).toBeVisible();
 
-    // A section's address opens it directly, and back still leads to the list.
+    // A section's address opens it directly: back leads to the list, and from there, with nothing before it, Home.
     await page.goto('/settings/integrations');
-    await expect(page.getByRole('heading', {level: 1})).toHaveText('Integrations');
+    await expectSubPageHeader(page, 'Integrations');
     await expect(page.getByRole('navigation', {name: 'Settings sections'})).toHaveCount(0);
-    await page.getByRole('main').getByRole('link', {name: 'Settings', exact: true}).click();
+    await backToList.click();
     await expect(page).toHaveURL(/\/settings$/);
+    await header.getByRole('button', {name: 'Back', exact: true}).click();
+    await expect(page).toHaveURL(/\/$/);
   });
 
   test('only the section being opened is current while its code loads', async ({page}) => {

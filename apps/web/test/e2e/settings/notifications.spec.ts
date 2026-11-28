@@ -165,6 +165,11 @@ async function recordToasts(page: Page) {
 
 const deviceRow = (page: Page) =>
   page.getByRole('region', {name: 'Alerts', exact: true}).getByRole('status');
+/** The switch that turns alerts on and off on this device. */
+const deviceSwitch = (page: Page) =>
+  page
+    .getByRole('region', {name: 'Alerts', exact: true})
+    .getByRole('switch', {name: /^This device/});
 
 test.use({storageState: {cookies: [], origins: []}});
 
@@ -186,7 +191,7 @@ test.describe('Notification settings', () => {
     await expect(deviceRow(page)).toHaveText('Off.');
     expect((await pushState(page)).permissionRequests).toBe(0);
 
-    const allow = page.getByRole('button', {name: 'Allow notifications'});
+    const allow = deviceSwitch(page);
     await allow.click();
     await expect(deviceRow(page)).toHaveText('On. Alerts you have turned on arrive here.');
     const state = await pushState(page);
@@ -195,7 +200,7 @@ test.describe('Notification settings', () => {
     expect(state.subscribeKeyLength).toBe(65);
     expect(requests).toEqual([{method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}}]);
 
-    await page.getByRole('button', {name: 'Turn off'}).click();
+    await deviceSwitch(page).click();
     await expect(deviceRow(page)).toHaveText('Off.');
     expect((await pushState(page)).subscribed).toBe(false);
     expect(requests[requests.length - 1]).toEqual({method: 'DELETE', body: {endpoint: ENDPOINT}});
@@ -215,7 +220,7 @@ test.describe('Notification settings', () => {
     expect(requests).toEqual([put]);
     expect((await pushState(page)).permissionRequests).toBe(0);
 
-    await page.getByRole('button', {name: 'Turn off'}).click();
+    await deviceSwitch(page).click();
     await expect(deviceRow(page)).toHaveText('Off.');
     await expect.poll(() => requests.length).toBe(2);
 
@@ -225,7 +230,7 @@ test.describe('Notification settings', () => {
     expect((await pushState(page)).subscribed).toBe(false);
     expect(requests).toHaveLength(2);
 
-    await page.getByRole('button', {name: 'Allow notifications'}).click();
+    await deviceSwitch(page).click();
     await expect(deviceRow(page)).toHaveText('On. Alerts you have turned on arrive here.');
     expect(requests).toEqual([put, {method: 'DELETE', body: {endpoint: ENDPOINT}}, put]);
 
@@ -255,13 +260,13 @@ test.describe('Notification settings', () => {
     await page.waitForTimeout(1000);
     expect(requests).toEqual([]);
 
-    await page.getByRole('checkbox', {name: /Bank alerts/}).click();
+    await page.getByRole('switch', {name: /Bank alerts/}).click();
     await expect(deviceRow(page)).toHaveText('On. Alerts you have turned on arrive here.');
     expect(requests).toEqual([{method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}}]);
     expect((await pushState(page)).permissionRequests).toBe(0);
   });
 
-  test('a browser that refuses to subscribe on its own shows no error and Allow notifications still works', async ({
+  test('a browser that refuses to subscribe on its own shows no error and turning this device on still works', async ({
     page,
   }) => {
     await stubPush(page, {permission: 'granted', subscribeRefusals: 1});
@@ -275,7 +280,7 @@ test.describe('Notification settings', () => {
     expect(await toasts()).toEqual([]);
     expect(requests).toEqual([]);
 
-    await page.getByRole('button', {name: 'Allow notifications'}).click();
+    await deviceSwitch(page).click();
     await expect(deviceRow(page)).toHaveText('On. Alerts you have turned on arrive here.');
     expect(requests).toEqual([{method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}}]);
   });
@@ -386,15 +391,11 @@ test.describe('Notification settings', () => {
           await expect.poll(async () => (await pushState(page)).held).toBe(1);
 
           if (interruption === 'logging out') {
-            await page
-              .getByRole('navigation', {name: 'Settings sections'})
-              .getByRole('link', {name: 'Security'})
-              .click();
             await page.getByTestId('log-out-button').click();
             // The attempt goes on while Wisp confirms the logout.
             await expect.poll(() => held.length).toBe(1);
           } else {
-            const banks = page.getByRole('checkbox', {name: /Bank alerts/});
+            const banks = page.getByRole('switch', {name: /Bank alerts/});
             await banks.click();
             await expect(banks).not.toBeChecked();
           }
@@ -424,12 +425,12 @@ test.describe('Notification settings', () => {
     const requests = await recordSubscriptionRequests(page);
 
     await page.goto('/settings/notifications');
-    await page.getByRole('button', {name: 'Allow notifications'}).click();
+    await deviceSwitch(page).click();
 
     await expect(deviceRow(page)).toHaveText(
       'Notifications are blocked for Wisp. Allow them in this browser’s site settings, then come back here.',
     );
-    await expect(page.getByRole('button', {name: 'Allow notifications'})).toHaveCount(0);
+    await expect(deviceSwitch(page)).toHaveCount(0);
     expect(requests).toEqual([]);
   });
 
@@ -442,8 +443,8 @@ test.describe('Notification settings', () => {
     await expect(deviceRow(page)).toHaveText(
       'This Wisp server isn’t set up to send notifications.',
     );
-    await expect(page.getByRole('button', {name: 'Allow notifications'})).toHaveCount(0);
-    await expect(page.getByRole('checkbox', {name: /Bank alerts/})).toHaveCount(0);
+    await expect(deviceSwitch(page)).toHaveCount(0);
+    await expect(page.getByRole('switch', {name: /Bank alerts/})).toHaveCount(0);
   });
 
   for (const {device, userAgent, status} of [
@@ -471,7 +472,7 @@ test.describe('Notification settings', () => {
     test.describe(`on ${device}`, () => {
       test.use({userAgent});
 
-      test('explains what to do instead of offering the button, and subscribes nothing on its own', async ({
+      test('explains what to do instead of offering the switch, and subscribes nothing on its own', async ({
         page,
       }) => {
         await stubPush(page, {permission: 'granted'});
@@ -481,7 +482,7 @@ test.describe('Notification settings', () => {
         await page.goto('/settings/notifications');
 
         await expect(deviceRow(page)).toHaveText(status);
-        await expect(page.getByRole('button', {name: 'Allow notifications'})).toHaveCount(0);
+        await expect(deviceSwitch(page)).toHaveCount(0);
         await page.waitForTimeout(1000);
         expect((await pushState(page)).subscribeCalls).toBe(0);
         expect(requests).toEqual([]);
@@ -502,8 +503,7 @@ test.describe('Notification settings', () => {
 
     await page.goto('/settings/notifications');
     const alerts = page.getByRole('region', {name: 'Alerts', exact: true});
-    await expect(alerts.getByRole('checkbox')).toHaveCount(1);
-    const banks = alerts.getByRole('checkbox', {name: /Bank alerts/});
+    const banks = alerts.getByRole('switch', {name: /Bank alerts/});
     await expect(banks).toBeChecked();
 
     await banks.click();
@@ -548,10 +548,6 @@ test.describe('Notification settings', () => {
     expect(requests).toEqual([{method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}}]);
 
     await page.getByRole('link', {name: 'Settings', exact: true}).click();
-    await page
-      .getByRole('navigation', {name: 'Settings sections'})
-      .getByRole('link', {name: 'Security'})
-      .click();
     await page.getByTestId('log-out-button').click();
     await expect(page).toHaveURL(/\/login/);
     await expect.poll(async () => (await pushState(page)).badges.slice(-1)[0]).toBe(0);

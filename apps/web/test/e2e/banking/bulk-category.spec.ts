@@ -2,7 +2,7 @@ import type {Page} from '@playwright/test';
 
 import {BULK_CATEGORY_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
-import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {expectNoHorizontalOverflow, swipeDrawerDown} from '../../utils/layout';
 
 // Synthetic transactions seeded by the API's bulk category seed (scripts/seed-data/seed-bulk-category-data.ts).
 const CAFE_TO_CHECK = [
@@ -141,7 +141,7 @@ test.describe('bulk category', () => {
     );
   });
 
-  test('on a phone, Select mode picks rows and the category comes from a bottom sheet', async ({
+  test('on a phone, Select mode picks rows and the category comes from a drawer', async ({
     page,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
@@ -160,8 +160,13 @@ test.describe('bulk category', () => {
     await expect(bar).toContainText('3 selected');
     await expectNoHorizontalOverflow(page);
 
+    // The category drawer swipes down to close, keeping the selection.
     await bar.getByRole('button', {name: 'Category'}).click();
     const sheet = page.getByTestId('bulk-category-sheet');
+    await swipeDrawerDown(page, sheet);
+    await expect(sheet).toBeHidden();
+    await expect(bar).toContainText('3 selected');
+    await bar.getByRole('button', {name: 'Category'}).click();
     await expect(sheet.getByRole('heading')).toHaveText('Category for 3');
     await sheet.getByRole('button', {name: 'Eating out'}).click();
 

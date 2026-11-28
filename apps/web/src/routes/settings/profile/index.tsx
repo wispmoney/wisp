@@ -4,7 +4,7 @@ import {Skeleton} from '@/components/ui/skeleton';
 import {ReportingCurrencyRow} from '@/features/reporting-currency/components/reporting-currency-row';
 import {EmailChangeDialog} from '@/features/settings/components/email-change/email-change-dialog';
 import {NameChangeDialog} from '@/features/settings/components/name-change-dialog';
-import {SettingsList, SettingsRow} from '@/features/settings/components/settings-group';
+import {SettingsList, SettingsRowButton} from '@/features/settings/components/settings-group';
 import {TimeZoneDialog} from '@/features/settings/components/time-zone-dialog';
 import {formatTimeZone} from '@/features/settings/utils/time-zones';
 import {useCurrentAccount} from '@/hooks/use-current-account';
@@ -22,22 +22,37 @@ function SettingsProfile() {
 
   return (
     <SettingsList>
-      <SettingsRow
-        label='Name'
-        value={currentAccount.name}
-        action={<NameChangeDialog currentName={currentAccount.name} />}
-      />
-      <SettingsRow
-        label='Email'
-        value={currentAccount.email}
-        action={<EmailChangeDialog currentEmail={currentAccount.email} />}
-      />
-      <SettingsRow
-        label='Time zone'
-        value={
-          <span data-testid='account-time-zone'>{formatTimeZone(currentAccount.timeZone)}</span>
+      <NameChangeDialog
+        currentName={currentAccount.name}
+        trigger={
+          <SettingsRowButton
+            label='Name'
+            value={currentAccount.name}
+            data-testid='edit-name-button'
+          />
         }
-        action={<TimeZoneDialog currentTimeZone={currentAccount.timeZone} />}
+      />
+      <EmailChangeDialog
+        currentEmail={currentAccount.email}
+        trigger={
+          <SettingsRowButton
+            label='Email'
+            value={currentAccount.email}
+            data-testid='change-email-button'
+          />
+        }
+      />
+      <TimeZoneDialog
+        currentTimeZone={currentAccount.timeZone}
+        trigger={
+          <SettingsRowButton
+            label='Time zone'
+            value={
+              <span data-testid='account-time-zone'>{formatTimeZone(currentAccount.timeZone)}</span>
+            }
+            data-testid='edit-time-zone-button'
+          />
+        }
       />
       <ReportingCurrencyRow />
     </SettingsList>

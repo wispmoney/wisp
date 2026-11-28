@@ -6,6 +6,7 @@ import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Card} from '@/components/ui/card';
+import {Drawer, DrawerContent, DrawerTitle} from '@/components/ui/drawer';
 import {Sheet, SheetContent, SheetTitle} from '@/components/ui/sheet';
 import {TooltipProvider} from '@/components/ui/tooltip';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
@@ -368,25 +369,44 @@ function InsightsReport({
           </aside>
         )}
       </div>
-      {!railBeside && (
-        <Sheet
-          open={!!detail}
-          onOpenChange={(open) => {
-            if (!open) closeRail();
-          }}
-        >
-          <SheetContent
-            side={phone ? 'bottom' : 'right'}
-            aria-describedby={undefined}
-            className='w-full overflow-y-auto sm:max-w-md [&>button:last-child]:hidden'
+      {!railBeside &&
+        (phone ? (
+          // A phone's drawer drags down to close, like every other one.
+          <Drawer
+            open={!!detail}
+            onOpenChange={(open) => {
+              if (!open) closeRail();
+            }}
           >
-            <SheetTitle className='sr-only'>
-              {search.merchant ? 'Merchant' : 'Merchants'}
-            </SheetTitle>
-            {detail}
-          </SheetContent>
-        </Sheet>
-      )}
+            <DrawerContent
+              aria-describedby={undefined}
+              className='max-h-[90dvh] px-6 pt-4 pb-[calc(--spacing(6)+env(safe-area-inset-bottom))]'
+            >
+              <DrawerTitle className='sr-only'>
+                {search.merchant ? 'Merchant' : 'Merchants'}
+              </DrawerTitle>
+              {detail}
+            </DrawerContent>
+          </Drawer>
+        ) : (
+          <Sheet
+            open={!!detail}
+            onOpenChange={(open) => {
+              if (!open) closeRail();
+            }}
+          >
+            <SheetContent
+              aria-describedby={undefined}
+              closeButton={false}
+              className='w-full overflow-y-auto sm:max-w-md'
+            >
+              <SheetTitle className='sr-only'>
+                {search.merchant ? 'Merchant' : 'Merchants'}
+              </SheetTitle>
+              {detail}
+            </SheetContent>
+          </Sheet>
+        ))}
     </div>
   );
 }

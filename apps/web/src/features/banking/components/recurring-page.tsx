@@ -13,11 +13,11 @@ import {
   Clock,
   List,
   Repeat,
-  Wallet,
 } from 'lucide-react';
 import type React from 'react';
 import {useEffect} from 'react';
 
+import {MoneyBag} from '@/components/icons/money-bag';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Card} from '@/components/ui/card';
@@ -216,8 +216,9 @@ export function RecurringPage({
           }}
         >
           <ResponsiveDialogContent
+            dismiss='own'
             aria-label='Recurring payment'
-            className='flex h-[min(90dvh,--spacing(224))] max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-h-[90vh] sm:max-w-xl [&>button:last-child]:hidden'
+            className='flex h-[min(90dvh,--spacing(224))] max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-h-[90vh] sm:max-w-xl'
           >
             <ResponsiveDialogTitle className='sr-only'>
               {selected?.name ?? 'Recurring payment'}
@@ -268,7 +269,7 @@ const GROUPS = {
   paid: {title: 'Paid', icon: CircleCheck, single: 'paid', counted: 'paid', since: 'last'},
 } as const;
 
-const HEADINGS = {...GROUPS, income: {title: 'Income', icon: Wallet}} as const;
+const HEADINGS = {...GROUPS, income: {title: 'Income', icon: MoneyBag}} as const;
 
 function ThisMonth({
   lists,

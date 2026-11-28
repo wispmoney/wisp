@@ -36,7 +36,7 @@ export function SupportedFiles() {
           {SUPPORTED_FILES}
         </TextAction>
       </ResponsiveDialogTrigger>
-      <ResponsiveDialogContent data-testid='supported-files'>
+      <ResponsiveDialogContent dismiss='close' data-testid='supported-files'>
         <ResponsiveDialogHeader className='text-start'>
           <ResponsiveDialogTitle>{SUPPORTED_FILES}</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>

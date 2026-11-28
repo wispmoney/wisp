@@ -7,6 +7,23 @@ export async function boxOf(locator: Locator) {
   return box!;
 }
 
+/** Expects a phone sub-page's header: its title centred on the screen, back in place of the logo and header actions. */
+export async function expectSubPageHeader(page: Page, title: string) {
+  const header = page.getByTestId('app-phone-header');
+  const heading = header.getByRole('heading', {level: 1});
+  await expect(heading).toHaveText(title);
+  const text = await heading.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const rect = range.getBoundingClientRect();
+    return {centre: (rect.left + rect.right) / 2, screen: document.documentElement.clientWidth / 2};
+  });
+  expect(Math.abs(text.centre - text.screen)).toBeLessThanOrEqual(1);
+  await expect(header.getByTestId('sub-page-back')).toBeVisible();
+  await expect(header.getByRole('link', {name: 'Wisp home'})).toBeHidden();
+  await expect(header.getByRole('link', {name: 'Settings', exact: true})).toBeHidden();
+}
+
 /** Waits until no part of `scope` is still loading (`aria-busy`), so checks see the loaded layout, not placeholders. */
 export async function expectLoaded(scope: Page | Locator) {
   if (!('goto' in scope)) {
@@ -34,17 +51,46 @@ export async function animationsSettled(scope: Locator) {
     .toBe(0);
 }
 
-/** Checks the visible action's equal insets while the row's main control is hovered. */
-export async function expectEvenRowActionSpacing(row: Locator) {
-  const buttons = row.getByRole('button');
-  await buttons.first().hover();
-  const [container, content, action] = await Promise.all([
-    boxOf(row),
-    boxOf(buttons.first()),
-    boxOf(buttons.last()),
-  ]);
-  expect(action.x - (content.x + content.width)).toBe(16);
-  expect(container.x + container.width - (action.x + action.width)).toBe(16);
+/**
+ * Drags an open phone drawer down by its handle with a finger and lets go, the way a person closes it, then expects it
+ * gone. Touches go through Chromium's DevTools protocol. The drawer ignores drags for half a second after it opens, so
+ * a swipe that comes too early is made again.
+ */
+export async function swipeDrawerDown(page: Page, drawer: Locator) {
+  const touch = await page.context().newCDPSession(page);
+  await expect(async () => {
+    await animationsSettled(drawer);
+    const box = await boxOf(drawer);
+    const x = box.x + box.width / 2;
+    const y = box.y + 12;
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
+    for (let step = 1; step <= 12; step++) {
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{x, y: y + (step * box.height * 0.6) / 12}],
+      });
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+    }
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+    await expect(drawer).toBeHidden({timeout: 1000});
+  }).toPass({intervals: [500]});
+}
+
+/** Checks a tappable row fills its list inside the border, so the whole row is the target, with no second control in it. */
+export async function expectWholeRowTarget(row: Locator) {
+  const fit = await row.evaluate((element: HTMLElement) => {
+    const list = element.parentElement!;
+    const box = element.getBoundingClientRect();
+    return {
+      left: Math.round(box.left - list.getBoundingClientRect().left - list.clientLeft),
+      width: Math.round(box.width - list.clientWidth),
+      height: box.height,
+    };
+  });
+  expect(fit.left).toBe(0);
+  expect(fit.width).toBe(0);
+  expect(fit.height).toBeGreaterThanOrEqual(64);
+  await expect(row.getByRole('button')).toHaveCount(0);
 }
 
 /** Checks the 20px decorative icon beside a category's name: centred on it, 8px before it. */

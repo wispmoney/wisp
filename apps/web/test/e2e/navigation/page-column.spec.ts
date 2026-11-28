@@ -110,7 +110,6 @@ for (const width of [320, 390]) {
     for (const [path, name] of [
       ['/accounts', 'Accounts'],
       ['/transactions', 'Transactions'],
-      ['/settings', 'Settings'],
     ]) {
       await page.goto(path);
       await expect(page.getByRole('heading', {name, exact: true})).toBeVisible();

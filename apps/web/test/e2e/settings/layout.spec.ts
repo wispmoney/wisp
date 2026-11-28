@@ -149,29 +149,34 @@ for (const [name, {account, years}] of Object.entries(data)) {
         expect.soft(await smallTargets(list)).toEqual([]);
       }
 
-      // Profile: a long name and email wrap inside their rows, and every Change stays whole beside them.
+      // Profile: a long name and email wrap inside their rows, and every action stays whole beside them, one shared
+      // width in one right-hand column.
       await page.goto('/settings/profile');
       await expect(page.getByTestId('edit-name-button')).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       await capture(page, `profile-${name}-${theme}-${width}`);
       await expectNoHorizontalOverflow(page);
-      const column = await boxOf(main.getByRole('heading', {level: phone ? 1 : 2}));
-      for (const id of ['edit-name-button', 'change-email-button']) {
+      const actions = [];
+      for (const id of ['edit-name-button', 'change-email-button', 'edit-time-zone-button']) {
         const button = await boxOf(page.getByTestId(id));
         expect.soft(button.x + button.width, id).toBeLessThanOrEqual(width - 16);
+        actions.push({width: Math.round(button.width), right: Math.round(button.x + button.width)});
       }
+      expect.soft(new Set(actions.map((action) => JSON.stringify(action))).size).toBe(1);
       if (phone) expect.soft(await smallTargets(main)).toEqual([]);
       else {
         // The section list and the open section side by side, the section's title level with the list's first row.
         const nav = await boxOf(page.getByRole('navigation', {name: 'Settings sections'}));
+        const column = await boxOf(main.getByRole('heading', {level: 2}));
         expect(column.x).toBeGreaterThan(nav.x + nav.width);
         expect(Math.abs(column.y - nav.y)).toBeLessThan(8);
       }
 
       // Categories: every count whole on one line beside its name.
       await page.goto('/settings/categories');
-      const list = page.getByRole('list', {name: 'All categories'});
-      await expect(list).not.toHaveAttribute('aria-busy');
+      const list = page.getByRole('region', {name: 'All categories'});
+      await expect(list.getByRole('listitem').first()).toBeVisible();
+      await expect(list.locator('[aria-busy]')).toHaveCount(0);
       await capture(page, `categories-${name}-${theme}-${width}`);
       await expectNoHorizontalOverflow(page);
       expect.soft(await countFits(list)).toEqual([]);

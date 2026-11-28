@@ -51,8 +51,16 @@ export class SecuritySettingsPage {
     this.passwordTooShortError = page.getByText('Too short. Must be at least 8 characters.');
   }
 
-  getRevokeButton(sessionCard: Locator) {
-    return sessionCard.getByTestId('revoke-session-button');
+  /** Opens the session's details and starts revoking it there. */
+  async startRevoking(sessionCard: Locator) {
+    await sessionCard.click();
+    await this.page.getByRole('dialog').getByTestId('revoke-session-button').click();
+  }
+
+  /** Opens this device's session details and starts logging out there. */
+  async startLoggingOut() {
+    await this.currentSessionCard.click();
+    await this.logOutButton.click();
   }
 
   async navigate() {

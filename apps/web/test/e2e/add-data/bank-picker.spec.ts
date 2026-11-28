@@ -31,7 +31,7 @@ const LOGO =
 
 /** Add data, then Import a statement file: the bank picker. */
 async function openPicker(page: Page) {
-  await page.goto('/settings/profile');
+  await page.goto('/accounts');
   await page.getByRole('button', {name: 'Add data'}).click();
   const sheet = page.getByTestId('add-data-sheet');
   await sheet.getByRole('button', {name: /^Import a statement file/}).click();

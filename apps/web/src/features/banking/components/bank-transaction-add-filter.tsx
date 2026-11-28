@@ -5,8 +5,8 @@ import * as React from 'react';
 import {Button} from '@/components/ui/button';
 import {
   Drawer,
-  DrawerClose,
   DrawerContent,
+  DrawerCornerClose,
   DrawerFooter,
   DrawerHeader,
   DrawerTitle,
@@ -127,7 +127,7 @@ export function BankTransactionAddFilter({filters}: {filters: BankTransactionFil
   );
 
   const header = (
-    <div className='flex h-14 shrink-0 items-center gap-1 border-b px-2 md:h-11'>
+    <div className='flex h-14 shrink-0 items-center gap-1 border-b px-2 max-md:pr-14 md:h-11'>
       {shown ? (
         <>
           <Button
@@ -201,14 +201,17 @@ export function BankTransactionAddFilter({filters}: {filters: BankTransactionFil
         data-testid='bank-transaction-filters'
         className='h-[min(85dvh,--spacing(184))] overflow-hidden p-0'
       >
-        <DrawerHeader className='p-0 text-left'>{header}</DrawerHeader>
+        {/* Filters apply as they are picked, so there is nothing to confirm: a corner × closes it. */}
+        <DrawerHeader className='relative p-0 text-left'>
+          {header}
+          <DrawerCornerClose />
+        </DrawerHeader>
         {body}
-        <DrawerFooter className='mt-0 flex-row items-center justify-end gap-2 border-t px-4 py-3 pb-[calc(--spacing(3)+env(safe-area-inset-bottom))]'>
-          {resetButton}
-          <DrawerClose asChild>
-            <Button>Done</Button>
-          </DrawerClose>
-        </DrawerFooter>
+        {resetButton && (
+          <DrawerFooter className='mt-0 flex-row items-center gap-2 border-t px-4 py-3 pb-[calc(--spacing(3)+env(safe-area-inset-bottom))]'>
+            {resetButton}
+          </DrawerFooter>
+        )}
       </DrawerContent>
     </Drawer>
   );

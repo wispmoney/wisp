@@ -1,13 +1,11 @@
 import type {PersonalAccessToken} from '@wisp/contracts';
 import {format, isPast, isToday, isYesterday} from 'date-fns';
-import {KeyRound} from 'lucide-react';
+import {ChevronRight, KeyRound} from 'lucide-react';
 import {ReactNode} from 'react';
 
-import {Button} from '@/components/ui/button';
 import {
   ResponsiveDialog,
   ResponsiveDialogBody,
-  ResponsiveDialogClose,
   ResponsiveDialogContent,
   ResponsiveDialogFooter,
   ResponsiveDialogHeader,
@@ -21,33 +19,32 @@ import {RevokeTokenDialog} from './revoke-token-dialog';
 export function AccessTokenCard({token}: {token: PersonalAccessToken}) {
   return (
     <ResponsiveDialog>
-      <div className='flex min-h-16 items-center gap-4 pr-4' data-testid='access-token-row'>
-        <ResponsiveDialogTrigger asChild>
-          <button
-            type='button'
-            aria-label={`View ${token.name}`}
-            className='flex min-w-0 flex-1 items-center gap-3 self-stretch py-3 pl-4 text-left transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
-          >
-            <KeyRound
-              className='size-5 shrink-0 text-muted-foreground'
-              aria-hidden='true'
-              data-testid='access-token-icon'
-            />
-            <span className='min-w-0 flex-1'>
-              <span className='block truncate text-body font-medium'>{token.name}</span>
-              <span
-                className='mt-0.5 block truncate text-body-small text-muted-foreground'
-                data-testid='access-token-usage'
-              >
-                {token.lastUsedAt ? `Last used ${lastUsed(token.lastUsedAt)}` : 'Never used'}
-              </span>
+      <ResponsiveDialogTrigger asChild>
+        <button
+          type='button'
+          aria-label={`View ${token.name}`}
+          className='flex min-h-16 w-full touch-manipulation items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-sunk focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+          data-testid='access-token-row'
+        >
+          <KeyRound
+            className='size-5 shrink-0 text-muted-foreground'
+            aria-hidden='true'
+            data-testid='access-token-icon'
+          />
+          <span className='min-w-0 flex-1'>
+            <span className='block truncate text-body font-medium'>{token.name}</span>
+            <span
+              className='mt-0.5 block truncate text-body-small text-muted-foreground'
+              data-testid='access-token-usage'
+            >
+              {token.lastUsedAt ? `Last used ${lastUsed(token.lastUsedAt)}` : 'Never used'}
             </span>
-          </button>
-        </ResponsiveDialogTrigger>
-        <RevokeTokenDialog token={token} />
-      </div>
-      <ResponsiveDialogContent aria-describedby={undefined} className='md:max-w-md'>
-        <ResponsiveDialogHeader className='pr-8 text-start'>
+          </span>
+          <ChevronRight aria-hidden='true' className='size-4 shrink-0 text-faint' />
+        </button>
+      </ResponsiveDialogTrigger>
+      <ResponsiveDialogContent dismiss='close' aria-describedby={undefined} className='md:max-w-md'>
+        <ResponsiveDialogHeader className='text-start'>
           <ResponsiveDialogTitle className='wrap-anywhere'>{token.name}</ResponsiveDialogTitle>
         </ResponsiveDialogHeader>
         <ResponsiveDialogBody>
@@ -67,9 +64,6 @@ export function AccessTokenCard({token}: {token: PersonalAccessToken}) {
         </ResponsiveDialogBody>
         <ResponsiveDialogFooter>
           <RevokeTokenDialog token={token} triggerVariant='destructive' />
-          <ResponsiveDialogClose asChild className='md:hidden'>
-            <Button variant='outline'>Close</Button>
-          </ResponsiveDialogClose>
         </ResponsiveDialogFooter>
       </ResponsiveDialogContent>
     </ResponsiveDialog>

@@ -1,6 +1,5 @@
-import {Button} from '@/components/ui/button';
-
 import {useRevokeAllSessions} from '../../api/use-revoke-all-sessions';
+import {SettingsRowButton} from '../settings-group';
 import {ConfirmActionDialog} from './confirm-action-dialog';
 
 export function SessionRevokeAllDialog() {
@@ -9,14 +8,11 @@ export function SessionRevokeAllDialog() {
   return (
     <ConfirmActionDialog
       trigger={
-        <Button
-          variant='outline'
-          className='min-w-20 max-sm:h-11'
-          size='sm'
+        <SettingsRowButton
+          label='Log out all other sessions'
+          tone='destructive'
           data-testid='revoke-all-sessions-button'
-        >
-          Log out others
-        </Button>
+        />
       }
       title='Log out other sessions'
       description='Log out every session except this one?'

@@ -1,13 +1,12 @@
-import {useState} from 'react';
+import {type ReactNode, useState} from 'react';
 
 import {LoadErrorState} from '@/components/shared/state-message';
-import {Button} from '@/components/ui/button';
-import {Checkbox} from '@/components/ui/checkbox';
 import {Skeleton} from '@/components/ui/skeleton';
 import {
   SettingsGroup,
   SettingsList,
   SettingsRow,
+  SettingsSwitchRow,
 } from '@/features/settings/components/settings-group';
 
 import {
@@ -40,58 +39,56 @@ function ThisDevice({publicKey}: {publicKey: string | null}) {
   const allow = useAllowNotifications();
   const turnOff = useTurnOffNotifications();
 
-  let status: string;
-  let action = null;
   if (!publicKey) {
-    status = 'This Wisp server isn’t set up to send notifications.';
-  } else if (support !== 'supported') {
-    status = UNSUPPORTED[support];
-  } else if (permission === 'denied') {
-    status =
-      'Notifications are blocked for Wisp. Allow them in this browser’s site settings, then come back here.';
-  } else if (device.isPending) {
-    return <Skeleton className='h-16 w-full rounded-none' />;
-  } else if (device.data) {
-    status = 'On. Alerts you have turned on arrive here.';
-    action = (
-      <Button
-        variant='outline'
-        size='sm'
-        className='max-sm:h-11'
-        disabled={turnOff.isPending}
-        onClick={() => turnOff.mutate()}
-      >
-        {turnOff.isPending ? 'Turning off…' : 'Turn off'}
-      </Button>
-    );
-  } else {
-    status = 'Off.';
-    action = (
-      <Button
-        size='sm'
-        className='max-sm:h-11'
-        disabled={allow.isPending}
-        onClick={() =>
-          allow.mutate(publicKey, {
-            onSettled: (_endpoint, error) => {
-              setPermission(
-                error instanceof NotificationPermissionError
-                  ? error.permission
-                  : currentPermission(),
-              );
-            },
-          })
-        }
-      >
-        {allow.isPending ? 'Allowing…' : 'Allow notifications'}
-      </Button>
+    return (
+      <SettingsRow
+        label='This device'
+        value={<Status>This Wisp server isn’t set up to send notifications.</Status>}
+      />
     );
   }
+  if (support !== 'supported') {
+    return <SettingsRow label='This device' value={<Status>{UNSUPPORTED[support]}</Status>} />;
+  }
+  if (permission === 'denied') {
+    return (
+      <SettingsRow
+        label='This device'
+        value={
+          <Status>
+            Notifications are blocked for Wisp. Allow them in this browser’s site settings, then
+            come back here.
+          </Status>
+        }
+      />
+    );
+  }
+  if (device.isPending) return <Skeleton className='h-16 w-full rounded-none' />;
 
+  const on = Boolean(device.data);
+  const pending = allow.isPending || turnOff.isPending;
   return (
-    <SettingsRow label='This device' value={<span role='status'>{status}</span>} action={action} />
+    <SettingsSwitchRow
+      label='This device'
+      value={<Status>{on ? 'On. Alerts you have turned on arrive here.' : 'Off.'}</Status>}
+      checked={on}
+      disabled={pending}
+      onCheckedChange={(checked) => {
+        if (!checked) return turnOff.mutate();
+        allow.mutate(publicKey, {
+          onSettled: (_endpoint, error) => {
+            setPermission(
+              error instanceof NotificationPermissionError ? error.permission : currentPermission(),
+            );
+          },
+        });
+      }}
+      data-testid='device-notifications-switch'
+    />
   );
 }
+
+const Status = ({children}: {children: ReactNode}) => <span role='status'>{children}</span>;
 
 export function NotificationSettings() {
   const {data: settings, isPending, isError, error, refetch} = useNotificationSettings();
@@ -116,19 +113,13 @@ export function NotificationSettings() {
         {/* The alert choice is the account's, so it shows even while this device is off; it means nothing on a
             server that sends no push. */}
         {publicKey && (
-          <label className='flex min-h-16 cursor-pointer items-center gap-4 px-4 py-3'>
-            <span className='min-w-0 flex-1'>
-              <span className='block text-body font-medium'>Bank alerts</span>
-              <span className='mt-0.5 block text-body-small text-muted-foreground'>
-                When a bank needs re-authorizing or has stopped syncing
-              </span>
-            </span>
-            <Checkbox
-              className='size-5 max-sm:size-6'
-              checked={preferences.bankConnections}
-              onCheckedChange={(checked) => update.mutate({bankConnections: checked === true})}
-            />
-          </label>
+          <SettingsSwitchRow
+            label='Bank alerts'
+            value='When a bank needs re-authorizing or has stopped syncing'
+            checked={preferences.bankConnections}
+            onCheckedChange={(checked) => update.mutate({bankConnections: checked})}
+            data-testid='bank-alerts-switch'
+          />
         )}
       </SettingsList>
     </SettingsGroup>

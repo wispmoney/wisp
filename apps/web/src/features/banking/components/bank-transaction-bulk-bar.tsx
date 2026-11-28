@@ -5,21 +5,28 @@ import {type ReactNode, useState} from 'react';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
 import {
+  Drawer,
+  DrawerContent,
+  DrawerCornerClose,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from '@/components/ui/drawer';
+import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {ScrollArea} from '@/components/ui/scroll-area';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet';
+import {cn} from '@/utils/cn';
 
-import {PICKABLE_CATEGORIES} from '../utils/bank-transaction-category-meta';
+import {
+  CATEGORY_GROUP_LABEL,
+  PICKABLE_CATEGORIES,
+  groupCategories,
+} from '../utils/bank-transaction-category-meta';
 import {formatBankTransactionCategory} from '../utils/formatters';
 import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
 
@@ -166,44 +173,56 @@ export function BulkCategoryAction({
     return (
       <>
         {trigger}
-        <Sheet open={open} onOpenChange={setOpen}>
-          <SheetContent
-            side='bottom'
+        <Drawer open={open} onOpenChange={setOpen}>
+          <DrawerContent
             data-testid='bulk-category-sheet'
-            className='flex flex-col gap-0 p-0 pb-[env(safe-area-inset-bottom)]'
+            className='gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'
           >
-            <SheetHeader className='border-b px-4 py-3 pr-12'>
-              <SheetTitle className='text-section-title'>
+            <DrawerHeader className='relative flex h-14 shrink-0 flex-row items-center border-b px-4 py-0 pr-14 text-left'>
+              <DrawerTitle>
                 Category for <span className='numeric'>{count}</span>
-              </SheetTitle>
-              <SheetDescription className='sr-only'>
+              </DrawerTitle>
+              <DrawerDescription className='sr-only'>
                 Pick one category for the selected transactions
-              </SheetDescription>
-            </SheetHeader>
-            <ScrollArea type='auto' className='min-h-0'>
-              <ul className='grid p-2'>
-                {PICKABLE_CATEGORIES.map((category) => (
-                  <li key={category}>
-                    <button
-                      type='button'
-                      onClick={() => pick(category)}
-                      className='flex min-h-14 w-full items-center gap-3 rounded-sm px-2 text-left text-body hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
-                    >
-                      <BankTransactionCategoryIcon
-                        category={category}
-                        className='size-9 shrink-0'
-                        iconClassName='size-4'
-                      />
-                      <span className='min-w-0 truncate'>
-                        {formatBankTransactionCategory(category)}
-                      </span>
-                    </button>
-                  </li>
+              </DrawerDescription>
+              <DrawerCornerClose />
+            </DrawerHeader>
+            {/* A plain scroller: the drawer tells a scroll from a drag down by it. */}
+            <div className='min-h-0 overflow-y-auto overscroll-contain'>
+              <div className='grid gap-2 p-2'>
+                {groupCategories(PICKABLE_CATEGORIES).map((group) => (
+                  <div key={group.label ?? 'categories'}>
+                    {group.label && (
+                      <p aria-hidden='true' className={cn(CATEGORY_GROUP_LABEL, 'px-2 pt-2 pb-1')}>
+                        {group.label}
+                      </p>
+                    )}
+                    <ul aria-label={group.label ?? 'Categories'} className='grid'>
+                      {group.categories.map((category) => (
+                        <li key={category}>
+                          <button
+                            type='button'
+                            onClick={() => pick(category)}
+                            className='flex min-h-14 w-full items-center gap-3 rounded-sm px-2 text-left text-body hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+                          >
+                            <BankTransactionCategoryIcon
+                              category={category}
+                              className='size-9 shrink-0'
+                              iconClassName='size-4'
+                            />
+                            <span className='min-w-0 truncate'>
+                              {formatBankTransactionCategory(category)}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ))}
-              </ul>
-            </ScrollArea>
-          </SheetContent>
-        </Sheet>
+              </div>
+            </div>
+          </DrawerContent>
+        </Drawer>
       </>
     );
   }
@@ -212,15 +231,24 @@ export function BulkCategoryAction({
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent side='top' align='start' className='w-60'>
-        {PICKABLE_CATEGORIES.map((category) => (
-          <DropdownMenuItem key={category} onSelect={() => pick(category)}>
-            <BankTransactionCategoryIcon
-              category={category}
-              className='size-5 shrink-0'
-              iconClassName='size-3'
-            />
-            <span className='min-w-0 truncate'>{formatBankTransactionCategory(category)}</span>
-          </DropdownMenuItem>
+        {groupCategories(PICKABLE_CATEGORIES).map((group) => (
+          <DropdownMenuGroup key={group.label ?? 'categories'}>
+            {group.label && (
+              <DropdownMenuLabel className={cn(CATEGORY_GROUP_LABEL, 'pt-2')}>
+                {group.label}
+              </DropdownMenuLabel>
+            )}
+            {group.categories.map((category) => (
+              <DropdownMenuItem key={category} onSelect={() => pick(category)}>
+                <BankTransactionCategoryIcon
+                  category={category}
+                  className='size-5 shrink-0'
+                  iconClassName='size-3'
+                />
+                <span className='min-w-0 truncate'>{formatBankTransactionCategory(category)}</span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>

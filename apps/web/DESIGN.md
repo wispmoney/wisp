@@ -24,13 +24,7 @@ share one width, and the gap above the last bar equals the gaps between bars. Th
 "Wisp" with its letters outlined to paths; the lockups pair it with the symbol, side by side or
 stacked. The app shows the symbol alone (`src/assets/logo.tsx`).
 
-| Colour | Value | Use |
-| --- | --- | --- |
-| Midnight | `#232B66` | The bars on light, the app-icon tile |
-| Rose | `#D9577A` | The dot, in every version |
-| White | `#FFFFFF` | The bars on dark and on Midnight |
-
-On dark, the bars turn white and the dot stays Rose: the symbol component switches to the reversed
+On dark and on the Midnight app-icon tile, the bars turn white and the dot stays Rose: the symbol component switches to the reversed
 master under the `dark` class, and `favicon.svg` does the same when the device prefers dark.
 These are fixed brand colours, not theme roles.
 
@@ -166,8 +160,8 @@ In bars are `success`, Out bars `chart-primary`.
 
 Each category keeps one colour and icon everywhere, from
 `src/features/banking/utils/bank-transaction-category-meta.ts`: the icon in `category-*` on its
-colour at 10% with a 30% edge, and `color` for charts and dots. Colours are distinct per category
-and theme (`test/unit/category-colours.spec.ts`).
+colour at 10% with a 30% edge, and `color` for charts and dots. Colours stay clearly apart; no category
+borrows a navigation icon (`test/unit/category-colours.spec.ts`).
 The category label, its source (`Suggested by AI` or `Manual`) and pending or failed status are
 always text as well.
 
@@ -201,10 +195,10 @@ columns inside a card 16px apart (`gap-4`).
 
 The shell (Navigation) puts a ~`80rem` content column beside the sidebar, or under a phone header
 above a tab bar; Settings sections use a ~`40rem` column. From `md` up the page reserves the scrollbar's
-gutter, so the column stays put. Every page title starts at the top of the column (Home's content
-starts there), and an action beside a title overhangs its row instead of making it taller.
-Responsive behaviour is structural, not scaled: tables scroll sideways or become rows that open in
-place, and rows stay understandable without hover.
+gutter, so the column stays put. Page titles start at the column's top, and an action beside a
+title overhangs its row.
+Responsive behaviour is structural, not scaled: tables scroll sideways or become rows, readable
+without hover.
 
 Controls are 32px tall; phone and coarse-pointer targets are at least 44px
 (`max-sm:min-h-11 pointer-coarse:min-h-11`, with `min-w-11` where they can be narrow).
@@ -289,8 +283,7 @@ labels ("Connect a bank", "Reconnect"). Every size grows to 44px on phones and c
 | `destructive` | Confirming a destructive action; never override its label colour |
 
 `TextAction` (`src/components/shared/text-action.tsx`) is the `sm` ghost button in `primary` text
-for "All", "Show fewer" and "Open in Transactions". Pending states pair motion with text
-("Connecting...").
+for "All" and "Open in Transactions". Pending states pair motion with text.
 
 ### Tabs, switches and tables
 
@@ -301,31 +294,30 @@ for "All", "Show fewer" and "Open in Transactions". Pending states pair motion w
 ### Toggles and segmented controls
 
 `ToggleGroup` and `Toggle`, `text-body-small` labels; sizes `default` 32px and `sm` 28px (44px on
-phones and coarse pointers); variants `default` and `outline`. Pick-one buttons are a
+phones and coarse pointers). Pick-one buttons are a
 `ToggleGroup`. Separate segments (interval, bills or income) are `outline` `sm` with segment corners and `secondary` on the chosen one. A joined control
 (the span switch) rounds its outer group and clips square segments, the chosen one in `foreground`.
 
 ### Cards and grouped surfaces
 
-`Card` gives `rounded-lg`, `bg-card` and a hairline, no shadow and no padding; content uses `p-4`
+`Card`: `rounded-lg`, `bg-card` and a hairline, no shadow or padding; content uses `p-4`
 with a `text-card-title` heading, and a card holding a table insets its header and first column
-16px instead. Grouped lists (settings, bank accounts, a day's transactions) are one `rounded-lg`
+16px instead. Grouped lists (settings, a day's transactions) are one `rounded-lg`
 bordered list of `divide-y` rows. A card is one record; never nest cards or build statistic-tile
 collections.
 
 ### Inputs and fields
 
 `Input` and `SelectTrigger` match the control height (32px, 44px on phones and coarse pointers):
-page background, an `input` edge, control radius, 12px sides. `Label` is `text-label`. Errors pair
-the destructive colour with a plain-language message on the field (`FormMessage`). `Checkbox` is
+page background, an `input` edge, control radius, 12px sides. `Label` is `text-label`. Errors show a
+plain-language `FormMessage` in the destructive colour. `Checkbox` is
 16px with segment corners.
 
 ### Tables and transaction rows
 
-Quiet `text-label` headers, dividers only for row scanning, right-aligned `numeric` amounts. Long
+Quiet `text-label` headers, dividers for scanning, right-aligned `numeric` amounts. Long
 descriptions truncate where the row opens their full view; a selection row in a dialog wraps
-instead, so similar names stay distinct. Rows that navigate show a
-keyboard-visible focus state.
+instead, so similar names stay distinct. Navigating rows show keyboard focus.
 
 Every transaction and recurring row starts with a round `36px` leading tile: the merchant's
 monochrome logo on the neutral `transaction-tile` (sunk field, muted mark, hairline), otherwise the
@@ -342,11 +334,15 @@ Bank artwork keeps its original colours on the `bank-logo-plate`, a light plate 
 
 `ResponsiveDialog` is a `Dialog` on desktop (`side`: right `Sheet`) and a bottom `Drawer` on phones: `rounded-lg` on the
 page background, a `text-section-title` title over a muted `text-body-small` description.
+One control closes it (`dismiss`): Cancel beside the confirm button, or only a corner × labelled
+Close when there is nothing to confirm; a stepped sheet's × leaves it, a step's Cancel goes back.
+Escape, clicking outside and swiping down close any overlay; every bottom overlay is a `Drawer`, so
+it drags. To check's one by one is full-screen; an outside tap closes its payee question.
 `DropdownMenu`, `Popover`, `Select` content and `Tooltip` are `popover` surfaces with the control
 radius; items are `text-body` with segment corners, tooltips `text-body-small`.
 
-Details rails from `lg`, at the details' address: Transactions a sticky `20rem` rail (a bottom
-`Sheet` below), Recurring a 360px `card` column (a `ResponsiveDialog` below).
+Details rails from `lg`, at the details' address: Transactions a sticky `20rem` rail (a
+`Drawer` below), Recurring a 360px `card` column (a `ResponsiveDialog` below).
 
 ### Badges
 
@@ -427,25 +423,27 @@ their query.
 
 - **Desktop (`md` up):** the shadcn `Sidebar`, 240px on the page with a hairline edge, collapsing
   to 56px of icons (kept per device; always icons below 1024px). Top: logo, collapse button, Add data in `primary`. Then the
-  pages in `text-body` (the current one on `card` with a hairline) and Plan dimmed, marked "later".
-  Bottom: the name and email, truncated, and the Settings gear. No avatar or account menu.
+  pages in `text-body` (the current one on `card` with a hairline) and Plan dimmed, marked "Coming soon".
+  Bottom: the name and email, truncated, and the Settings gear.
 - **Phones:** a sticky 48px header with the logo, Add data (+) and Settings (gear) as 44px actions,
   and a bottom bar of four tabs (Home, Transactions, Insights, Accounts): icon over label, the active
-  one in `primary` with a top rule, padded for the safe area. Toasts sit above it.
+  one in `primary` with a top rule, padded for the safe area. Toasts sit above it. Settings and sub-pages
+  show back and a centred `text-section-title` title, with muted month arrows beside a month.
+  Settings' back returns where it was opened.
 - **Badges:** the count to check on Transactions (`99+` above 99), a `warning` dot on Accounts for
   a bank that needs attention; the link's name says what each means.
 
-Each Settings section (`src/features/settings/sections.ts`) has an address. Desktop: a 208px
-section list (176px below `lg`), the open one on `card` with a hairline, beside the section;
-`/settings` opens Profile. Phones list sections as 64px rows; each has a "‹ Settings" link.
+Settings sections (`src/features/settings/sections.ts`) have addresses and sit in labelled groups
+(Account, App), then red Log out. Desktop: 208px list (176px below `lg`), the open one on `card`
+with a hairline; `/settings` opens Profile. Phones: 52px rows, bare 20px muted icons.
 
 ### Settings lists and forms
 
 Settings are grouped rows: a `text-card-title` heading over one bordered `divide-y` list of rows at
-least 64px tall with 16px sides (a `text-body` medium label over a muted `text-body-small` value,
-and a small outline action of a shared width), 12px between groups. Actions stay visible without
-hover. Edits open a responsive overlay with an explicit Save. Account deletion is its own one-row
-group. Selected values (the theme picker) use a `primary` ring.
+least 64px tall with 16px sides, a medium label over a muted value. The whole row is the target:
+`SettingsRowButton` opens an overlay, with a `faint` chevron; `SettingsSwitchRow` toggles in place;
+Log out and Delete account: `destructive` text rows without a chevron. Account deletion is its own
+group; the theme picker marks its choice with a `primary` ring.
 
 ## Writing
 

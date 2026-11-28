@@ -1,6 +1,6 @@
 import type {Session} from '@wisp/contracts';
 
-import {Button, ButtonProps} from '@/components/ui/button';
+import {Button, ButtonProps, ROW_ACTION} from '@/components/ui/button';
 
 import {useRevokeSession} from '../../api/use-revoke-session';
 import {ConfirmActionDialog} from './confirm-action-dialog';
@@ -21,7 +21,7 @@ export function SessionRevokeDialog({
       trigger={
         <Button
           variant={triggerVariant}
-          className='min-w-20 max-sm:h-11'
+          className={ROW_ACTION}
           size='sm'
           data-testid='revoke-session-button'
         >

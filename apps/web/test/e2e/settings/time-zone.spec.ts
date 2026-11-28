@@ -61,16 +61,22 @@ test.describe('Account Settings: Time zone', () => {
     test.describe('on a phone', () => {
       test.use({viewport: {width: 390, height: 844}, hasTouch: true});
 
-      test('opens the sheet on the current zone without focusing the search', async ({
+      test('opens the sheet on the current zone without focusing the search, and its × closes it', async ({
         page,
         accountSettingsPage,
       }) => {
         await accountSettingsPage.editTimeZoneButton.click();
 
-        const current = page.getByRole('dialog').getByRole('button', {name: 'Europe/Amsterdam'});
+        const sheet = page.getByRole('dialog');
+        const current = sheet.getByRole('button', {name: 'Europe/Amsterdam'});
         await expect(current).toBeFocused();
         await expect(current).toBeInViewport();
         await expect(accountSettingsPage.timeZoneSearch).not.toBeFocused();
+
+        await sheet.getByRole('button', {name: 'Close', exact: true}).tap();
+        await expect(sheet).toBeHidden();
+        await expect(accountSettingsPage.editTimeZoneButton).toBeFocused();
+        await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
       });
     });
 

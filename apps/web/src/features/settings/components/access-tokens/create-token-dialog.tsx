@@ -77,7 +77,7 @@ export function CreateTokenDialog({open, onOpenChange, onClosed}: CreateTokenDia
 
   return (
     <ResponsiveDialog open={open} onOpenChange={handleOpenChange}>
-      <ResponsiveDialogContent className='md:max-w-132'>
+      <ResponsiveDialogContent dismiss='cancel' className='md:max-w-132'>
         <ResponsiveDialogHeader className='text-start'>
           <ResponsiveDialogTitle>
             {secret ? 'Copy your access token' : 'Create access token'}

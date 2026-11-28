@@ -4,7 +4,7 @@ import {useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {Alert, AlertDescription} from '@/components/ui/alert';
-import {Button, ButtonProps} from '@/components/ui/button';
+import {Button, ButtonProps, ROW_ACTION} from '@/components/ui/button';
 import {
   ResponsiveDialog,
   ResponsiveDialogBody,
@@ -56,12 +56,12 @@ export function RevokeTokenDialog({token, triggerVariant = 'outline'}: RevokeTok
           variant={triggerVariant}
           size='sm'
           aria-label={`Revoke ${token.name}`}
-          className='min-w-20 max-sm:h-11'
+          className={ROW_ACTION}
         >
           Revoke
         </Button>
       </ResponsiveDialogTrigger>
-      <ResponsiveDialogContent className='md:max-w-132'>
+      <ResponsiveDialogContent dismiss='cancel' className='md:max-w-132'>
         <ResponsiveDialogHeader className='text-start'>
           <ResponsiveDialogTitle>Revoke access token</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>

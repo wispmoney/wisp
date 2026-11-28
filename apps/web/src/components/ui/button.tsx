@@ -43,4 +43,10 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 );
 Button.displayName = 'Button';
 
-export {Button, buttonVariants};
+/**
+ * The shared width of a row's action ("Edit", "Change", "Add"). It repeats the width for phones and
+ * coarse pointers so the base 44px touch minimum doesn't replace it there.
+ */
+const ROW_ACTION = 'min-w-20 max-sm:min-w-20 pointer-coarse:min-w-20';
+
+export {Button, ROW_ACTION, buttonVariants};

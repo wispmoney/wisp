@@ -45,19 +45,15 @@ export function SessionList() {
           )}
           {otherSessions.length > 0 && (
             <section aria-labelledby='other-sessions-heading' className='pt-3'>
-              <div className='mb-3 flex items-center justify-between gap-3'>
-                <h3 id='other-sessions-heading' className='text-body font-medium'>
-                  Other sessions{' '}
-                  <span className='font-normal text-muted-foreground'>
-                    ({otherSessions.length})
-                  </span>
-                </h3>
-                <SessionRevokeAllDialog />
-              </div>
+              <h3 id='other-sessions-heading' className='mb-3 text-body font-medium'>
+                Other sessions{' '}
+                <span className='font-normal text-muted-foreground'>({otherSessions.length})</span>
+              </h3>
               <SettingsList>
                 {otherSessions.map((session) => (
                   <SessionCard key={session.id} session={session} />
                 ))}
+                <SessionRevokeAllDialog />
               </SettingsList>
             </section>
           )}

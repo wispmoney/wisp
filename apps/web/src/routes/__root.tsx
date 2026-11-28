@@ -8,6 +8,7 @@ import {
 import {TanStackRouterDevtools} from '@tanstack/router-devtools';
 
 import {AppPhoneHeader, AppSidebar, AppTabBar} from '@/components/shared/layout/app-nav';
+import {PhoneSubPageSlotProvider} from '@/components/shared/layout/phone-sub-page-bar';
 import {OfflineStatus} from '@/components/shared/offline-status';
 import {SidebarInset, SidebarProvider} from '@/components/ui/sidebar';
 import {AddDataDrop, AddDataProvider} from '@/features/add-data/components/add-data-provider';
@@ -73,17 +74,19 @@ function Root() {
       <AddDataProvider>
         <AppSidebar />
         <SidebarInset>
-          <AppPhoneHeader />
-          {/* Desktop has no header, so the offline label sits above the column's top-right corner. */}
-          <div className='absolute top-2 right-4 z-10 max-md:hidden'>
-            <OfflineStatus />
-          </div>
-          {/* Reserves the tab bar's 3.5rem row plus its 1px top border. */}
-          {/* Relative for the overlay that files dragged over any page show. */}
-          <main className='relative min-w-0 max-md:pb-[calc(--spacing(14)+1px+env(safe-area-inset-bottom))]'>
-            <AddDataDrop />
-            <Outlet />
-          </main>
+          <PhoneSubPageSlotProvider>
+            <AppPhoneHeader />
+            {/* Desktop has no header, so the offline label sits above the column's top-right corner. */}
+            <div className='absolute top-2 right-4 z-10 max-md:hidden'>
+              <OfflineStatus />
+            </div>
+            {/* Reserves the tab bar's 3.5rem row plus its 1px top border. */}
+            {/* Relative for the overlay that files dragged over any page show. */}
+            <main className='relative min-w-0 max-md:pb-[calc(--spacing(14)+1px+env(safe-area-inset-bottom))]'>
+              <AddDataDrop />
+              <Outlet />
+            </main>
+          </PhoneSubPageSlotProvider>
         </SidebarInset>
         <AppTabBar />
         <DeviceAlerts />

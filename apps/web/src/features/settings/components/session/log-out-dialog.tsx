@@ -1,4 +1,4 @@
-import {Button, ButtonProps} from '@/components/ui/button';
+import {Button, ButtonProps, ROW_ACTION} from '@/components/ui/button';
 import {useLogOut} from '@/hooks/use-logout';
 
 import {ConfirmActionDialog} from './confirm-action-dialog';
@@ -15,7 +15,7 @@ export function LogOutDialog({triggerVariant = 'outline'}: LogOutDialogProps) {
       trigger={
         <Button
           variant={triggerVariant}
-          className='min-w-20 max-sm:h-11'
+          className={ROW_ACTION}
           size='sm'
           data-testid='log-out-button-session'
         >

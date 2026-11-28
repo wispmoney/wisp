@@ -11,6 +11,7 @@ import {SEEDED_TRANSACTION_YEAR_NOW} from '../../constants/seed.constants';
 import {MARKET_ID, homeHistory, mockSyntheticHome} from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson} from '../../utils/api-mocks';
+import {swipeDrawerDown} from '../../utils/layout';
 
 const figures = (page: Page) =>
   page.getByRole('region', {name: 'Cash flow'}).getByTestId('cash-flow-figure');
@@ -275,7 +276,9 @@ test.describe('Insights over the seeded history', () => {
     await expect(link.getByRole('article', {name: 'August 2026'})).toBeVisible();
   });
 
-  test('on a phone a merchant opens in a sheet over Insights', async ({page}) => {
+  test('on a phone a merchant opens in a drawer over Insights that swipes down to close', async ({
+    page,
+  }) => {
     await page.setViewportSize({width: 390, height: 844});
     const {range, merchantList} = await openInsights(page);
     const [merchant] = await merchantList(range('2025-11'));
@@ -287,7 +290,9 @@ test.describe('Insights over the seeded history', () => {
     const sheet = page.getByRole('dialog', {name: 'Merchant'});
     await expect(sheet.getByRole('heading', {name: merchant.name})).toBeVisible();
     await expect(page).toHaveURL(`/insights?merchant=${merchant.id}`);
-    await page.keyboard.press('Escape');
+    // The drawer takes drags once it has been open half a second, timed by the clock this spec holds still.
+    await page.clock.setFixedTime(new Date(SEEDED_TRANSACTION_YEAR_NOW.getTime() + 1000));
+    await swipeDrawerDown(page, sheet);
     await expect(sheet).toHaveCount(0);
     await expect(page).toHaveURL(/\/insights$/);
   });

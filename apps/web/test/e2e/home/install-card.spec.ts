@@ -37,7 +37,7 @@ test.describe('Installing Wisp on an iPhone', () => {
       /^2Scroll and tap Add to Home Screen$/,
       /^3Tap Add\. It then opens from its own icon\.$/,
     ]);
-    await steps.getByRole('button', {name: 'Done'}).click();
+    await steps.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(steps).toBeHidden();
     await expect(card.getByRole('button', {name: 'Add'})).toBeFocused();
     await expect(card).toContainText('Add Wisp to your Home Screen');
@@ -49,7 +49,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
 
     await page.goto('/settings/appearance');
-    await page.getByRole('button', {name: 'Install'}).click();
+    await page.getByRole('button', {name: /^Install Wisp/}).click();
     await expect(page.getByRole('dialog', {name: 'Add Wisp to your Home Screen'})).toBeVisible();
   });
 
@@ -95,7 +95,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await page.goto('/settings/appearance');
     await expect(page.getByRole('heading', {name: 'Theme'})).toBeVisible();
     await expect(page.getByRole('heading', {name: 'App', exact: true})).toHaveCount(0);
-    await expect(page.getByRole('button', {name: 'Install'})).toHaveCount(0);
+    await expect(page.getByRole('button', {name: /^Install Wisp/})).toHaveCount(0);
   });
 });
 

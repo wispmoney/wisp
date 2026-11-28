@@ -6,6 +6,7 @@ import {Button} from '@/components/ui/button';
 import {
   Drawer,
   DrawerContent,
+  DrawerCornerClose,
   DrawerHeader,
   DrawerTitle,
   DrawerTrigger,
@@ -70,8 +71,9 @@ export function BankTransactionSortMenu({sort}: {sort: NonNullable<BankTransacti
       <Drawer open={open} onOpenChange={setOpen}>
         <DrawerTrigger asChild>{trigger}</DrawerTrigger>
         <DrawerContent data-testid='bank-transaction-order' className='p-0'>
-          <DrawerHeader className='flex h-14 flex-row items-center border-b px-4 py-0 text-left'>
+          <DrawerHeader className='relative flex h-14 shrink-0 flex-row items-center border-b px-4 py-0 pr-14 text-left'>
             <DrawerTitle>Order</DrawerTitle>
+            <DrawerCornerClose />
           </DrawerHeader>
           <div
             role='radiogroup'

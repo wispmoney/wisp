@@ -2,24 +2,27 @@ import type {ReportingCurrency} from '@wisp/contracts';
 import {Check, Search} from 'lucide-react';
 import {useState} from 'react';
 
+import {PendingLabel} from '@/components/shared/pending-label';
 import {Input} from '@/components/ui/input';
 import {ScrollArea} from '@/components/ui/scroll-area';
-import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
+import {cn} from '@/utils/cn';
 
-import {currencyLabel, matchesCurrency} from '../utils/currency-names';
+import {currencyName, matchesCurrency} from '../utils/currency-names';
 
 const ROW =
-  'grid h-auto min-h-12 w-full grid-cols-[1rem_minmax(0,1fr)] items-center justify-start gap-3 rounded-md px-2 py-2 text-left text-body font-normal hover:bg-accent/60 hover:text-foreground focus-visible:-outline-offset-2 disabled:opacity-60 data-[state=on]:bg-accent/60 data-[state=on]:text-foreground';
+  'grid min-h-12 w-full grid-cols-[1rem_auto_minmax(0,1fr)] items-center gap-3 rounded-md px-2 py-2 text-left text-body hover:bg-accent/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60';
 
 type CurrencyListProps = {
   settings: Pick<ReportingCurrency, 'options' | 'connectedCurrencies'>;
   value: string | null;
   onSelect: (currency: string) => void;
   disabled?: boolean;
+  /** The currency being saved, which shows Saving… in place of its name. */
+  saving?: string | null;
 };
 
 /** Every currency the owner can choose, their accounts' first, searchable by code and name. */
-export function CurrencyList({settings, value, onSelect, disabled}: CurrencyListProps) {
+export function CurrencyList({settings, value, onSelect, disabled, saving}: CurrencyListProps) {
   const [query, setQuery] = useState('');
   const own = settings.options.filter((code) => settings.connectedCurrencies.includes(code));
   const other = settings.options.filter((code) => !own.includes(code));
@@ -60,27 +63,36 @@ export function CurrencyList({settings, value, onSelect, disabled}: CurrencyList
                 <h3 className='px-2 pb-1 text-body-small font-medium text-muted-foreground'>
                   {group.label}
                 </h3>
-                <ToggleGroup
-                  type='single'
-                  orientation='vertical'
-                  aria-label={group.label}
-                  value={value ?? ''}
-                  disabled={disabled}
-                  // Choosing the current currency again keeps it.
-                  onValueChange={(code) => {
-                    if (code) onSelect(code);
-                  }}
-                  className='grid gap-0'
-                >
-                  {group.codes.map((code) => (
-                    <ToggleGroupItem key={code} value={code} className={ROW}>
-                      <span aria-hidden='true'>
-                        {code === value && <Check className='size-4' />}
-                      </span>
-                      <span className='min-w-0 truncate'>{currencyLabel(code)}</span>
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
+                <ul className='grid' aria-label={group.label}>
+                  {group.codes.map((code) => {
+                    const isCurrent = code === value;
+                    const name = currencyName(code);
+                    return (
+                      <li key={code}>
+                        <button
+                          type='button'
+                          className={cn(ROW, isCurrent && 'bg-accent/60')}
+                          aria-current={isCurrent || undefined}
+                          aria-label={name === code ? code : `${code} ${name}`}
+                          disabled={disabled}
+                          onClick={() => onSelect(code)}
+                        >
+                          <span aria-hidden='true'>
+                            {isCurrent && <Check className='size-4' />}
+                          </span>
+                          <span>{code}</span>
+                          <span className='min-w-0 truncate text-right text-body-small text-muted-foreground'>
+                            {saving === code ? (
+                              <PendingLabel>Saving…</PendingLabel>
+                            ) : (
+                              name !== code && name
+                            )}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
               </section>
             ))}
           </div>

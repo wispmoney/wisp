@@ -36,8 +36,12 @@ test('a failed session revocation is reported once in its open confirmation', as
     route.fulfill({status: 500, json: {message: 'Synthetic failure'}}),
   );
   await page.goto('/settings/security');
-  await page.getByTestId('revoke-session-button').click();
-  const dialog = page.getByRole('dialog');
+  await page
+    .getByTestId('session-card')
+    .and(page.locator('[data-current-session="false"]'))
+    .click();
+  await page.getByRole('dialog').getByTestId('revoke-session-button').click();
+  const dialog = page.getByRole('dialog', {name: 'Revoke access'});
   await page.getByTestId('revoke-session-button-confirm').click();
   await expect(dialog.getByRole('alert')).toHaveText(
     'The session could not be revoked. Try again.',

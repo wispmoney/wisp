@@ -1,6 +1,6 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import type {Account} from '@wisp/contracts';
-import {useState} from 'react';
+import {ReactElement, useState} from 'react';
 import {useForm} from 'react-hook-form';
 
 import {PendingLabel} from '@/components/shared/pending-label';
@@ -22,10 +22,12 @@ import {usePatchAccount} from '../api/use-patch-account';
 import {NameChangeDto, nameChangeDtoSchema} from '../types/name-change.dto';
 
 type NameChangeDialogProps = {
+  /** What opens the dialog: the Settings row. */
+  trigger: ReactElement;
   currentName: Account['name'];
 };
 
-export function NameChangeDialog({currentName}: NameChangeDialogProps) {
+export function NameChangeDialog({currentName, trigger}: NameChangeDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const {patchAccount, isPending} = usePatchAccount();
 
@@ -58,17 +60,8 @@ export function NameChangeDialog({currentName}: NameChangeDialogProps) {
 
   return (
     <ResponsiveDialog open={isOpen} onOpenChange={handleOpenChange}>
-      <ResponsiveDialogTrigger asChild>
-        <Button
-          variant='outline'
-          size='sm'
-          className='min-w-20 max-sm:h-11'
-          data-testid='edit-name-button'
-        >
-          Edit
-        </Button>
-      </ResponsiveDialogTrigger>
-      <ResponsiveDialogContent className='md:max-w-md'>
+      <ResponsiveDialogTrigger asChild>{trigger}</ResponsiveDialogTrigger>
+      <ResponsiveDialogContent dismiss='cancel' className='md:max-w-md'>
         <ResponsiveDialogHeader className='text-start'>
           <ResponsiveDialogTitle>Edit name</ResponsiveDialogTitle>
         </ResponsiveDialogHeader>
@@ -87,6 +80,9 @@ export function NameChangeDialog({currentName}: NameChangeDialogProps) {
                         id='name'
                         type='text'
                         autoComplete='name'
+                        // Focused before the dialog's own focus, which would select the whole name: the cursor
+                        // lands after it, so typing edits it instead of replacing it.
+                        autoFocus
                         disabled={isPending}
                         data-testid='name-input'
                       />

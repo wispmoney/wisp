@@ -9,13 +9,18 @@ test.describe('Account Settings: Name change', () => {
     await expect(homePage.accountEmail).toHaveText(freshAccount.email);
   });
 
-  test('should change name successfully and persist after reload', async ({
+  test('Edit name opens with the cursor after the name, and the edited name persists after reload', async ({
     page,
     accountSettingsPage,
     homePage,
   }) => {
-    const newName = faker.person.fullName();
-    await accountSettingsPage.changeName(newName);
+    const oldName = (await homePage.accountName.textContent())!;
+    const newName = `${oldName} Example`;
+    await accountSettingsPage.editNameButton.click();
+    await expect(accountSettingsPage.nameInput).toBeFocused();
+    await page.keyboard.type(' Example');
+    await expect(accountSettingsPage.nameInput).toHaveValue(newName);
+    await accountSettingsPage.saveNameButton.click();
 
     await expect(page.getByText('Name saved.')).toBeVisible();
     await expect(page.getByRole('dialog')).toBeHidden();

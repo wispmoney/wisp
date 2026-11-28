@@ -8,7 +8,7 @@ test.use({storageState: {cookies: [], origins: []}});
 
 const part = (key: string, amount: string, count: number) => ({key, label: key, amount, count});
 
-test('Categories lists every category with the transactions the breakdown counts in it', async ({
+test('Categories lists every category under its group with the transactions the breakdown counts in it', async ({
   page,
 }) => {
   await mockJson(page, '**/accounts/me', createAccount());
@@ -48,7 +48,7 @@ test('Categories lists every category with the transactions the breakdown counts
   });
 
   await page.goto('/settings/categories');
-  const list = page.getByRole('list', {name: 'All categories'});
+  const list = page.getByRole('region', {name: 'All categories'});
   const count = (label: string) => list.getByRole('listitem').filter({hasText: label});
 
   await expect(count('Groceries')).toHaveText(/1,281$/);
@@ -60,6 +60,21 @@ test('Categories lists every category with the transactions the breakdown counts
   // Rows without a category are listed after the categories while there are any.
   await expect(list.getByRole('listitem').last()).toHaveText(/^Not categorized\s*1$/);
   await expect(list.getByRole('listitem')).toHaveCount(BANK_TRANSACTION_CATEGORIES.length + 1);
+  // The categories a payment in either direction can take first, unlabelled, then Money in, Transfers and Other.
+  await expect(list.getByRole('list')).toHaveCount(4);
+  const group = (name: string) => list.getByRole('list', {name, exact: true}).getByRole('listitem');
+  await expect(group('Categories').first()).toHaveText(/^Housing and utilities/);
+  await expect(group('Categories').last()).toHaveText(/^Cash withdrawal/);
+  await expect(group('Money in')).toHaveText([/^Income/, /^Refund/]);
+  await expect(group('Transfers')).toHaveText([/^Transfer in/, /^Transfer out/]);
+  await expect(group('Other')).toHaveText([/^Needs review/, /^Not categorized/]);
+  expect(
+    await list
+      .getByRole('list')
+      .evaluateAll((lists) => lists.map((el) => el.getAttribute('aria-label'))),
+  ).toEqual(['Categories', 'Money in', 'Transfers', 'Other']);
+  await expect(list.getByText('Spending', {exact: true})).toHaveCount(0);
+  await expect(list.getByText('Money in', {exact: true})).toBeVisible();
 
   // The whole history, by year, every category in either direction.
   const [params] = requests;

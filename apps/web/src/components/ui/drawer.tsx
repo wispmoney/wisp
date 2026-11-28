@@ -1,6 +1,8 @@
+import {X} from 'lucide-react';
 import * as React from 'react';
 import {Drawer as DrawerPrimitive} from 'vaul';
 
+import {Button} from '@/components/ui/button';
 import {cn} from '@/utils/cn';
 
 const Drawer = (props: React.ComponentProps<typeof DrawerPrimitive.Root>) => (
@@ -13,6 +15,23 @@ const DrawerTrigger = DrawerPrimitive.Trigger;
 const DrawerPortal = DrawerPrimitive.Portal;
 
 const DrawerClose = DrawerPrimitive.Close;
+
+/**
+ * The corner × of a drawer with nothing to confirm, labelled Close. Place it in a `relative` header; the default sits
+ * level with a 56px row.
+ */
+const DrawerCornerClose = ({className}: {className?: string}) => (
+  <DrawerPrimitive.Close asChild>
+    <Button
+      variant='ghost'
+      size='icon'
+      className={cn('absolute top-1.5 right-2 size-11 text-muted-foreground', className)}
+      aria-label='Close'
+    >
+      <X aria-hidden='true' />
+    </Button>
+  </DrawerPrimitive.Close>
+);
 
 const DrawerOverlay = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Overlay>,
@@ -89,6 +108,7 @@ export {
   DrawerOverlay,
   DrawerTrigger,
   DrawerClose,
+  DrawerCornerClose,
   DrawerContent,
   DrawerHeader,
   DrawerFooter,

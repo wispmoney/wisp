@@ -10,7 +10,7 @@ import {
   homeRecurring,
   mockSyntheticHome,
 } from '../../data/home-history.data';
-import {expect, test} from '../../fixtures';
+import {API_URL, expect, test} from '../../fixtures';
 import {HomePage} from '../../pages/home.page';
 import {LoginPage} from '../../pages/login.page';
 import {mockAccountsApi} from '../../utils/accounts';
@@ -102,13 +102,13 @@ test.describe('fully mocked', () => {
 
     await picker.click();
     const dialog = page.getByRole('dialog', {name: 'Currency for totals'});
-    await expect(dialog.getByRole('region', {name: 'Your accounts'}).getByRole('radio')).toHaveText(
-      ['EUR — Euro', 'GBP — British Pound'],
-    );
+    await expect(
+      dialog.getByRole('region', {name: 'Your accounts'}).getByRole('button'),
+    ).toHaveText([/^EUR\s*Euro$/, /^GBP\s*British Pound$/]);
     await dialog.getByTestId('currency-search').fill('yen');
-    await expect(dialog.getByRole('radio', {name: 'JPY — Japanese Yen'})).toBeVisible();
+    await expect(dialog.getByRole('button', {name: 'JPY Japanese Yen'})).toBeVisible();
     await dialog.getByTestId('currency-search').fill('');
-    await dialog.getByRole('radio', {name: 'EUR — Euro'}).click();
+    await dialog.getByRole('button', {name: 'EUR Euro'}).click();
     await expect(dialog).toBeHidden();
     await expect(picker).toHaveText('EUR — Euro');
     await expect(save).toHaveText('Use EUR');
@@ -150,13 +150,13 @@ test.describe('fully mocked', () => {
     await expect(setup.getByTestId('reporting-currency-picker')).toHaveText('EUR — Euro');
     await expect(setup.getByText('Suggested from your recent transactions.')).toBeVisible();
 
-    // Settings shows the currency in use, but its dialog starts with nothing chosen.
+    // Settings shows the currency in use, but its list marks none as the current choice.
     await page.goto('/settings/profile');
     await expect(page.getByTestId('account-reporting-currency')).toHaveText('RUB');
-    await page.getByRole('button', {name: 'Edit reporting currency'}).click();
+    await page.getByTestId('edit-reporting-currency-button').click();
     const dialog = page.getByRole('dialog', {name: 'Reporting currency'});
-    await expect(dialog.getByText('Choose a currency before saving.')).toBeVisible();
-    await expect(dialog.getByTestId('save-reporting-currency-button')).toBeDisabled();
+    await expect(dialog.getByRole('button', {name: 'EUR Euro'})).toBeVisible();
+    await expect(dialog.locator('[aria-current="true"]')).toHaveCount(0);
 
     await page.goto('/accounts');
     await setup.getByRole('button', {name: 'Use EUR'}).click();
@@ -197,7 +197,7 @@ test.describe('fully mocked', () => {
     await expect(homePage.paceCard).toBeHidden();
     await expect(month).toBeHidden();
     await setup.getByRole('button', {name: 'Save'}).click();
-    await page.getByRole('dialog').getByRole('radio', {name: 'GBP — British Pound'}).click();
+    await page.getByRole('dialog').getByRole('button', {name: 'GBP British Pound'}).click();
     await setup.getByRole('button', {name: 'Use GBP'}).click();
 
     await expect(page.getByRole('heading', {name: 'Recalculating totals in GBP'})).toBeVisible();
@@ -272,7 +272,7 @@ test.describe('fully mocked', () => {
     });
     const setup = page.getByRole('region', {name: QUESTION});
     await setup.getByTestId('reporting-currency-picker').click();
-    await page.getByRole('dialog').getByRole('radio', {name: 'GBP — British Pound'}).click();
+    await page.getByRole('dialog').getByRole('button', {name: 'GBP British Pound'}).click();
     await setup.getByRole('button', {name: 'Use GBP'}).click();
     await expect.poll(() => api.saved).toEqual(['GBP']);
     try {
@@ -358,7 +358,7 @@ test.describe('fully mocked', () => {
     racing = true;
     const setup = page.getByRole('region', {name: QUESTION});
     await setup.getByTestId('reporting-currency-picker').click();
-    await page.getByRole('dialog').getByRole('radio', {name: 'GBP — British Pound'}).click();
+    await page.getByRole('dialog').getByRole('button', {name: 'GBP British Pound'}).click();
     await setup.getByRole('button', {name: 'Use GBP'}).click();
     await expect.poll(() => api.saved).toEqual(['GBP']);
 
@@ -649,37 +649,49 @@ test.describe('against the API', () => {
     const value = page.getByTestId('account-reporting-currency');
     await expect(value).toHaveText('Not chosen yet');
 
-    const edit = page.getByRole('button', {name: 'Edit reporting currency'});
+    const edit = page.getByTestId('edit-reporting-currency-button');
     await edit.click();
     const dialog = page.getByRole('dialog', {name: 'Reporting currency'});
-    const save = dialog.getByTestId('save-reporting-currency-button');
-    await expect(save).toBeDisabled();
-    await expect(dialog.getByText('Choose a currency before saving.')).toBeVisible();
+    await expect(dialog).toContainText('A change recalculates totals, which can take a minute.');
+    await expect(dialog.locator('[aria-current="true"]')).toHaveCount(0);
     await expect(dialog.getByTestId('currency-search')).not.toBeFocused();
-    await dialog.getByTestId('currency-search').fill('pound');
-    await dialog.getByRole('radio', {name: 'GBP — British Pound'}).click();
-    await expect(dialog.getByText('Totals are recalculated in the new currency')).toBeVisible();
-    // Cancelling saves nothing.
-    await dialog.getByRole('button', {name: 'Cancel'}).click();
+    // Closing without choosing saves nothing.
+    await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await page.reload();
     await expect(value).toHaveText('Not chosen yet');
 
+    // Choosing a currency saves it at once: Saving… on its row, then the sheet closes.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(`${API_URL}/reporting-currency`, async (route) => {
+      if (route.request().method() !== 'PUT') return route.fallback();
+      await held;
+      await route.fallback();
+    });
     await edit.click();
     await dialog.getByTestId('currency-search').fill('pound');
-    await dialog.getByRole('radio', {name: 'GBP — British Pound'}).click();
-    await save.click();
+    const gbp = dialog.getByRole('button', {name: 'GBP British Pound'});
+    await gbp.click();
+    await expect(gbp).toContainText('Saving…');
+    await expect(gbp).toBeDisabled();
+    release();
     await expect(dialog).toBeHidden();
     await expect(value).toHaveText('GBP');
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 
     await page.reload();
     await expect(value).toHaveText('GBP');
-    // Reopening lands on the saved currency, not the search.
+    // Reopening lands on the saved currency, not the search; choosing it again just closes.
     await edit.click();
-    await expect(dialog.getByRole('radio', {name: 'GBP — British Pound'})).toBeFocused();
+    await expect(dialog.getByRole('button', {name: 'GBP British Pound'})).toBeFocused();
+    await expect(dialog.getByRole('button', {name: 'GBP British Pound'})).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
     await expect(dialog.getByTestId('currency-search')).not.toBeFocused();
-    await dialog.getByRole('button', {name: 'Cancel'}).click();
+    await dialog.getByRole('button', {name: 'GBP British Pound'}).click();
+    await expect(dialog).toBeHidden();
 
     const other = await browser.newContext({storageState: {cookies: [], origins: []}});
     try {

@@ -1,7 +1,7 @@
 import {createAccount} from '../../data/account.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {createHookHarness} from '../../utils/hook-harness';
-import {boxOf, expectEvenRowActionSpacing, expectNoHorizontalOverflow} from '../../utils/layout';
+import {boxOf, expectNoHorizontalOverflow, expectWholeRowTarget} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
 const account = createAccount({
@@ -214,10 +214,10 @@ for (const width of [1440, 320]) {
     await dialog.getByRole('button', {name: 'Done', exact: true}).click();
     await expect(dialog).toBeHidden();
     const row = page.getByTestId('access-token-row');
-    const viewToken = row.getByRole('button', {name: `View ${tokenMetadata.name}`, exact: true});
+    const viewToken = page.getByRole('button', {name: `View ${tokenMetadata.name}`, exact: true});
     await expect(viewToken).toHaveText(/^Example integration\s*Never used$/);
     await expect(row.getByTestId('access-token-icon')).toBeVisible();
-    await expectEvenRowActionSpacing(row);
+    await expectWholeRowTarget(row);
     await expect(row.getByTestId('access-token-usage')).toHaveText('Never used');
     const nameBox = await viewToken.getByText(tokenMetadata.name, {exact: true}).boundingBox();
     const usageBox = await row.getByTestId('access-token-usage').boundingBox();
@@ -439,19 +439,13 @@ test('retries a failed list load and retains a token until revocation succeeds',
   const rows = page.getByTestId('access-token-row');
   await expect(rows.nth(0).getByTestId('access-token-usage')).toHaveText('Last used 3 Jan 2026');
   await expect(rows.nth(1).getByTestId('access-token-usage')).toHaveText('Last used today');
-  await rows
-    .nth(1)
-    .getByRole('button', {name: /^View /})
-    .focus();
+  await rows.nth(1).focus();
   await page.keyboard.press('Enter');
   const activeDetails = page.getByRole('dialog', {name: 'Example used today', exact: true});
   await expect(activeDetails.getByTestId('access-token-expiry')).toHaveText('No expiration');
   await page.keyboard.press('Escape');
   await expect(activeDetails).toBeHidden();
-  await rows
-    .nth(0)
-    .getByRole('button', {name: /^View /})
-    .focus();
+  await rows.nth(0).focus();
   await page.keyboard.press('Enter');
   const expiredDetails = page.getByRole('dialog', {name: tokens[0].name, exact: true});
   await expect(expiredDetails.getByTestId('access-token-expiry')).toHaveText(
@@ -479,9 +473,14 @@ test('retries a failed list load and retains a token until revocation succeeds',
   await page.setViewportSize({width: 320, height: 900});
   const row = rows.filter({hasText: longName});
   await expectNoHorizontalOverflow(page);
-  await row.getByRole('button', {name: /^Revoke /}).focus();
+  await row.focus();
   await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog');
+  await page
+    .getByRole('dialog', {name: longName})
+    .getByRole('button', {name: /^Revoke /})
+    .focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', {name: 'Revoke access token'});
   await dialog.getByRole('button', {name: 'Revoke token', exact: true}).click();
   // The shared rate-limit toast reports this failure; the dialog adds nothing.
   await expect(page.locator('[data-sonner-toast]')).toHaveText(/^Rate limit exceeded/);
@@ -508,12 +507,16 @@ test('reports a revocation that fails after its confirmation was closed', async 
   });
   await page.goto('/settings/integrations');
   const row = page.getByTestId('access-token-row');
-  await row.getByRole('button', {name: /^Revoke /}).click();
-  const dialog = page.getByRole('dialog');
+  await row.click();
+  const details = page.getByRole('dialog', {name: tokenMetadata.name, exact: true});
+  await details.getByRole('button', {name: /^Revoke /}).click();
+  const dialog = page.getByRole('dialog', {name: 'Revoke access token'});
   await dialog.getByRole('button', {name: 'Revoke token', exact: true}).click();
   await expect(dialog.getByRole('button', {name: 'Revoking…', exact: true})).toBeDisabled();
   await dialog.getByRole('button', {name: 'Close', exact: true}).first().click();
   await expect(dialog).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(details).toBeHidden();
   release();
   await expect(page.locator('[data-sonner-toast]')).toHaveText('The token could not be revoked.');
   expect(await countAfterToasts(page, page.getByText(/could not be revoked/))).toBe(1);

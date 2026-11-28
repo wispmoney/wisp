@@ -46,7 +46,7 @@ export function RemoveConnectionDialog({
 }) {
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-      <ResponsiveDialogContent className='md:w-120'>
+      <ResponsiveDialogContent dismiss='cancel' className='md:w-120'>
         {/* While it fades out, the dialog shows its bank but takes no more input; every opening starts afresh. */}
         <div inert={!open} className='contents'>
           <RemoveStep
