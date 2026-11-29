@@ -42,7 +42,7 @@ function useSettledTotals(totals: Totals | undefined, settled: boolean) {
 const signed = (value: string, currency: string) =>
   `${toCents(value) > 0 ? '+' : ''}${formatMoney(value, currency)}`;
 
-/** The list's summary line: how many rows are in view and what they spent and earned, following the filters, and from `lg` their net. */
+/** The list's summary: how many rows are in view and what they spent and earned, each figure under its label, following the filters; a list narrower than 28rem leaves out their net. */
 export function SummaryStrip({totals, settled, missingLinked}: ViewTotalsProps) {
   const shown = useSettledTotals(totals, settled);
   const currency = shown?.totals.baseCurrency ?? null;
@@ -64,37 +64,30 @@ export function SummaryStrip({totals, settled, missingLinked}: ViewTotalsProps) 
   return (
     <div
       key={shown.key}
-      className='grid animate-in justify-items-start gap-0.5 duration-200 fade-in motion-reduce:animate-none'
+      className='@container grid animate-in justify-items-start gap-0.5 duration-200 fade-in motion-reduce:animate-none'
       data-testid='bank-transactions-summary-strip'
       aria-live='polite'
     >
-      {/* The dots are drawn, not text, so the line reads as its labels and figures. */}
-      <p className='flex flex-wrap gap-x-2 text-body text-muted-foreground'>
-        <span className='whitespace-nowrap'>
-          <span className='numeric font-medium text-foreground'>{count.toLocaleString()}</span>{' '}
-          {count === 1 ? 'transaction' : 'transactions'}
-        </span>
-        {money.map((part) => (
-          <span
+      {/* Each figure under its label, whole; figures too wide for one row move to the next. A narrow list drops Net. */}
+      <dl className='flex w-full flex-wrap gap-x-6 gap-y-2 justify-self-stretch @md:gap-x-8'>
+        {[{label: 'Transactions', figure: count.toLocaleString()}, ...money].map((part) => (
+          <div
             key={part.label}
-            className={cn(
-              "whitespace-nowrap before:mr-2 before:content-['·']",
-              part.net && 'max-lg:hidden',
-            )}
+            className={cn('grid gap-0.5', 'net' in part && part.net && '@max-md:hidden')}
           >
-            {part.label}{' '}
-            <span
+            <dt className='text-label text-muted-foreground'>{part.label}</dt>
+            <dd
               className={cn(
-                'numeric text-foreground',
-                part.net ? 'font-semibold' : 'font-medium',
-                part.income && 'text-success',
+                'numeric text-body whitespace-nowrap text-foreground',
+                'net' in part && part.net ? 'font-semibold' : 'font-medium',
+                'income' in part && part.income && 'text-success',
               )}
             >
               {part.figure}
-            </span>
-          </span>
+            </dd>
+          </div>
         ))}
-      </p>
+      </dl>
       {currency && missingLinked && shown.totals.excluded.missingBaseAmount > 0 && (
         <MissingAmountsLink count={shown.totals.excluded.missingBaseAmount} currency={currency} />
       )}

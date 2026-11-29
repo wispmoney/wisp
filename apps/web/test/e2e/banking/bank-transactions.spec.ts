@@ -32,9 +32,9 @@ test.describe('bank transactions', () => {
       .filter({hasText: 'Coffee shop'});
 
     await expect(page.getByText('Coffee shop')).toBeVisible();
-    await expect(page.getByTestId('bank-transactions-summary-strip')).toContainText(
-      /\d+ transactions/,
-    );
+    await expect(
+      page.getByTestId('bank-transactions-summary-strip').getByRole('definition').first(),
+    ).toHaveText(/^[\d,]+$/);
     // Rows sit under their day, this year's without the year.
     const day = page.getByRole('region', {name: 'Monday 24 August', exact: true});
     await expect(day.getByRole('heading', {name: 'Monday 24 August'})).toBeVisible();
@@ -48,9 +48,9 @@ test.describe('bank transactions', () => {
     await page.getByTestId('bank-transactions-search').fill('does not exist');
     await expect(page.getByRole('heading', {name: 'No matching transactions'})).toBeVisible();
     await expect(page.getByText('Nothing matches “does not exist”.')).toBeVisible();
-    await expect(page.getByTestId('bank-transactions-summary-strip')).toContainText(
-      '0 transactions',
-    );
+    await expect(
+      page.getByTestId('bank-transactions-summary-strip').getByRole('definition').first(),
+    ).toHaveText('0');
 
     await page.getByRole('button', {name: 'Clear filters'}).click();
     await expect(page.getByText('Coffee shop')).toBeVisible();
@@ -1191,9 +1191,9 @@ test.describe('bank transactions', () => {
       await page.setViewportSize(viewport);
       await page.goto('/transactions');
       await expect(rows).toHaveCount(4);
-      await expect(page.getByTestId('bank-transactions-summary-strip')).toContainText(
-        '1,284 transactions',
-      );
+      await expect(
+        page.getByTestId('bank-transactions-summary-strip').getByRole('definition').first(),
+      ).toHaveText('1,284');
       await expect(rows.nth(0)).toContainText('-€12,345,678.90');
       await expect(rows.nth(1)).toContainText('-CHF 12,345,678.90');
       // Each row fills its day card edge to edge (inside the 1px border), so hover and clicks do too.

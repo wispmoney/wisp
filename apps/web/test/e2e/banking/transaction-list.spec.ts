@@ -298,8 +298,8 @@ const last = <T>(items: T[]) => items[items.length - 1];
 const textOf = (locator: Locator) =>
   locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
 
-const ALL_TOTALS = '120 transactions Spent €1,190.00 Income +€25.00 Net -€1,165.00';
-const SHOPPING_TOTALS = '40 transactions Spent €400.00 Income €0.00 Net -€400.00';
+const ALL_TOTALS = 'Transactions 120 Spent €1,190.00 Income +€25.00 Net -€1,165.00';
+const SHOPPING_TOTALS = 'Transactions 40 Spent €400.00 Income €0.00 Net -€400.00';
 
 test('groups rows by day under each day’s total and loads fifty more at a time', async ({page}) => {
   // Rows sit under the day they were made: a row not yet booked under today, and a card payment made on Sunday
@@ -497,7 +497,7 @@ test('names the rows a total leaves out without an amount in the reporting curre
   await expect
     .poll(() => textOf(totals))
     .toBe(
-      '40 transactions Spent €380.00 Income €0.00 Net -€380.00 2 transactions aren’t included in EUR totals',
+      'Transactions 40 Spent €380.00 Income €0.00 Net -€380.00 2 transactions aren’t included in EUR totals',
     );
   const missing = page.getByRole('link', {name: '2 transactions aren’t included in EUR totals'});
 
@@ -506,11 +506,11 @@ test('names the rows a total leaves out without an amount in the reporting curre
   await expect(page).toHaveURL(/baseAmount=MISSING/);
   expect(last(requests.list)?.get('filter[categories][]')).toBe('SHOPPING');
   await expect(listRows(page)).toHaveCount(2);
-  await expect(totals.getByText('2 transactions', {exact: true})).toBeVisible();
+  await expect(totals.getByRole('definition').first()).toHaveText('2');
   await expect(missing).toHaveCount(0);
   await page.getByRole('button', {name: 'Remove filter: Missing EUR amount'}).click();
   await expect(page).not.toHaveURL(/baseAmount/);
-  await expect(totals.getByText('40 transactions', {exact: true})).toBeVisible();
+  await expect(totals.getByRole('definition').first()).toHaveText('40');
 });
 
 test('opens a row in the rail beside the list, checks To check rows by picking a category, and keeps chips in the address', async ({
@@ -568,7 +568,7 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
   await expect(page.getByRole('button', {name: 'One by one'})).toBeVisible();
   await expect(listRows(page)).toHaveCount(3);
   expect(last(requests.list)?.get('filter[needsAttention]')).toBe('true');
-  await expect.poll(() => textOf(summaryLine(page))).toMatch(/^3 transactions /);
+  await expect.poll(() => textOf(summaryLine(page))).toMatch(/^Transactions 3 /);
   for (const index of [1, 4, 5])
     await expect(
       page.getByTestId(`bank-transaction-row-${rows[index].id}`).getByTestId('ledger-row-category'),
@@ -693,7 +693,7 @@ test('one Close leaves the rail and keeps a list changed beside it, after a link
   await close.click();
   await expect(page).not.toHaveURL(/transactionId/);
   await expect(page).toHaveURL(/needsAttention=true/);
-  await expect.poll(() => textOf(summaryLine(page))).toMatch(/^3 transactions /);
+  await expect.poll(() => textOf(summaryLine(page))).toMatch(/^Transactions 3 /);
 
   // A row opened from the list, the list changed, then a link inside the details to the other leg.
   await page.getByRole('tab', {name: 'All'}).click();
@@ -846,7 +846,7 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   await page.goto('/transactions');
   await expect(listRows(page)).toHaveCount(50);
   const strip = page.getByTestId('bank-transactions-summary-strip');
-  await expect.poll(() => textOf(strip)).toBe('120 transactions Spent €1,190.00 Income +€25.00');
+  await expect.poll(() => textOf(strip)).toBe('Transactions 120 Spent €1,190.00 Income +€25.00');
   await expect(page.getByRole('complementary')).toHaveCount(0);
 
   await page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button').click();
@@ -861,7 +861,7 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   const tab = page.getByRole('tab', {name: /^To check/});
   await tab.click();
   await expect(listRows(page)).toHaveCount(3);
-  await expect.poll(() => textOf(strip)).toBe('3 transactions Spent €20.00 Income +€25.00');
+  await expect.poll(() => textOf(strip)).toBe('Transactions 3 Spent €20.00 Income +€25.00');
 
   await page.getByRole('button', {name: 'One by one'}).click();
   const walk = page.getByTestId('to-check-one-by-one');
