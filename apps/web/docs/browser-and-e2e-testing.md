@@ -10,9 +10,10 @@ There are two kinds of spec:
 - **Fully mocked specs** answer every API call with `page.route` and declare `test.use({storageState: {cookies: [], origins: []}})`. List them with `git grep -l "storageState: {cookies: \[\], origins: \[\]}" test`. They run without Docker:
 
 ```bash
-VITE_API_URL=http://localhost:3000 VITE_APP_URL=http://localhost:5173 VITE_EMAIL_UI_URL=http://localhost:8025 \
-  npx playwright test <spec> --project=chromium --no-deps --retries=0
+npm run test:e2e:specs -- <spec> --project=chromium --no-deps
 ```
+
+`test:e2e:specs` runs Playwright against the stack already up, with the local URLs, one worker and no retries; it neither resets nor seeds it.
 
 Without `--no-deps` the `setup` project needs the seeded API. A seeded spec run with `--no-deps` fails at once with ENOENT on `playwright/.auth/*.json`.
 
