@@ -3,12 +3,15 @@ import {useMemo} from 'react';
 import {savedDataStatus} from '@/utils/query-status';
 
 import {bankAccountLabelKey, findAmbiguousBankAccountKeys} from '../utils/bank-account-label';
+import {accountName} from '../utils/bank-account-name';
 import {resolveBankAccountLabel} from '../utils/formatters';
 import {useGetAllBankConnections} from './use-get-all-bank-connections';
 
 export type ActiveBankAccount = {
   id: string;
   label: string;
+  /** The account's own name as the Accounts pages show it. */
+  name: string;
   bankName: string;
   currency: string;
 };
@@ -31,6 +34,7 @@ export const useActiveBankAccounts = () => {
             {
               id: account.id,
               label: resolveBankAccountLabel(account),
+              name: accountName(account),
               bankName: connection.aspspName,
               currency: account.currency,
               isActive: account.isActive,
@@ -44,7 +48,7 @@ export const useActiveBankAccounts = () => {
     () =>
       [...accountsById.values()]
         .filter((account) => account.isActive)
-        .map(({id, label, bankName, currency}) => ({id, label, bankName, currency})),
+        .map(({id, label, name, bankName, currency}) => ({id, label, name, bankName, currency})),
     [accountsById],
   );
   const ambiguousKeys = useMemo(() => findAmbiguousBankAccountKeys(accounts), [accounts]);

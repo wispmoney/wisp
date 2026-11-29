@@ -769,10 +769,20 @@ test('To check says all checked and shows no count while nothing waits', async (
   await expect(listRows(page)).toHaveCount(0);
 });
 
-test('+ Add filter lists the filters, then one filter’s options at the same size, whose options alone scroll', async ({
+test('+ Add filter lists the filters, then one filter’s options under a fixed search, as tall as they need up to its cap', async ({
   page,
 }) => {
   await mockLedger(page, history(), {accounts: 'several'});
+  // A twin of the current account, same name, bank and currency: each still has its own row.
+  await mockBankConnections(page, [
+    {
+      ...connection('several'),
+      bankAccounts: [
+        ...connection('several').bankAccounts,
+        {...CURRENT_ACCOUNT, id: '00000000-0000-4000-8000-000000000096'},
+      ],
+    },
+  ]);
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
 
@@ -787,9 +797,11 @@ test('+ Add filter lists the filters, then one filter’s options at the same si
     /^Bank accounts\s*Any/,
     /^Category source\s*Any/,
   ]);
-  const panelBox = await boxOf(panel);
-  await openTransactionFilter(page, 'Categories');
-  // One scroll region: the chosen filter's options, never a box of their own inside it.
+  // The list of filters is only as tall as its five rows.
+  const listHeight = (await boxOf(panel)).height;
+  expect(listHeight).toBeLessThan(400);
+
+  // One scroll region: the chosen filter's options, never a box of their own inside it, and never the search.
   const scrollers = () =>
     panel.evaluate((root) => ({
       areas: root.querySelectorAll('[data-radix-scroll-area-viewport]').length,
@@ -802,30 +814,71 @@ test('+ Add filter lists the filters, then one filter’s options at the same si
         );
       }).length,
     }));
-  await expect.poll(scrollers).toEqual({areas: 1, nested: 0});
   const viewport = panel.locator('[data-radix-scroll-area-viewport]');
-  expect(await viewport.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
+
+  // Date: the quick ranges and a whole month fit without scrolling, the month and year in the app's own menus.
+  await openTransactionFilter(page, 'Date');
+  await expect(panel.getByRole('combobox', {name: 'Month', exact: true})).toBeVisible();
+  await expect(panel.locator('select')).toHaveCount(0);
+  expect(await viewport.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(
     true,
   );
-  const heading = panel.getByRole('heading', {name: 'Categories', exact: true});
-  const headingBefore = await boxOf(heading);
+  await panel.getByRole('button', {name: 'Back to filters'}).click();
+
+  // Categories: more than fit, so the panel takes its full height and only the options scroll under the search.
+  await openTransactionFilter(page, 'Categories');
+  await expect.poll(scrollers).toEqual({areas: 1, nested: 0});
+  await expect.poll(async () => (await boxOf(panel)).height).toBeGreaterThan(listHeight);
+  const fullHeight = (await boxOf(panel)).height;
+  const search = panel.getByPlaceholder('Search categories...');
+  const searchBefore = await boxOf(search);
   await viewport.hover();
   await page.mouse.wheel(0, 400);
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-  // The step's header stays put, and the step keeps the control's size.
-  expect((await boxOf(heading)).y).toBeCloseTo(headingBefore.y, 0);
-  expect((await boxOf(panel)).height).toBeCloseTo(panelBox.height, 0);
+  expect((await boxOf(search)).y).toBeCloseTo(searchBefore.y, 0);
+  await page.mouse.wheel(0, -2000);
+  // Not categorized wears the same boxed icon as every category.
+  const icon = (name: string) =>
+    panel
+      .getByRole('option', {name, exact: true})
+      .locator('span[aria-hidden="true"]')
+      .evaluate((element) => {
+        const {width, height} = element.getBoundingClientRect();
+        return {width, height, border: getComputedStyle(element).borderTopWidth};
+      });
+  expect(await icon('Not categorized')).toEqual(await icon('Groceries'));
 
-  await panel.getByRole('option', {name: 'Groceries', exact: true}).click();
-  await expect(page.getByRole('button', {name: 'Remove filter: Groceries'})).toBeVisible();
+  for (const name of ['Home improvement', 'Taxes and government'])
+    await panel.getByRole('option', {name, exact: true}).click();
+  await expect(
+    page.getByRole('button', {
+      name: 'Remove filter: Home improvement, Taxes and government',
+    }),
+  ).toBeVisible();
   await panel.getByRole('button', {name: 'Back to filters'}).click();
-  await expect(filters.nth(1)).toHaveText(/^Categories\s*Groceries/);
+  // Two long names are cut short inside the row, which keeps the panel's width.
+  await expect(filters.nth(1)).toHaveText(/^Categories\s*Home improvement, Taxes and government/);
+  const [row, panelBox] = await Promise.all([boxOf(filters.nth(1)), boxOf(panel)]);
+  expect(row.x + row.width).toBeLessThanOrEqual(panelBox.x + panelBox.width);
+  expect(
+    await filters.nth(1).evaluate((element) => element.scrollWidth <= element.clientWidth),
+  ).toBe(true);
+
+  // Bank accounts: each by its own name over its bank and currency, the twins apart, and the panel fits the three.
   await openTransactionFilter(page, 'Bank accounts');
   await expect.poll(scrollers).toEqual({areas: 1, nested: 0});
-  expect((await boxOf(panel)).height).toBeCloseTo(panelBox.height, 0);
+  const accounts = panel.getByRole('option');
+  await expect(accounts).toHaveCount(3);
+  await expect(accounts.first()).toHaveText(
+    `${CURRENT_ACCOUNT.details}${MOCK_CONNECTION.aspspName}·EUR`,
+  );
+  expect((await boxOf(panel)).height).toBeLessThan(fullHeight);
+  await accounts.nth(2).hover();
+  await expect(accounts.nth(2)).toHaveAttribute('data-selected', 'true');
+  await expect(accounts.first()).not.toHaveAttribute('data-selected', 'true');
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
-  await expect(page).toHaveURL(/categories=%5B%22GROCERIES%22%5D/);
+  await expect(page).toHaveURL(/categories=%5B%22HOME_IMPROVEMENT%22/);
 });
 
 test('shows every filter in force as a removable chip, Home drills included, and Clear removes them', async ({
@@ -1504,5 +1557,39 @@ test('keeps the toolbar to its rows with every filter in force, a selection and 
     );
     expect(await brokenAmounts(page.locator('main'))).toEqual([]);
     await expectNoHorizontalOverflow(page);
+
+    // Every filter's value is cut short inside its row, and on a phone each filter's options sit straight on the
+    // sheet in thumb-sized rows under a search that stays put.
+    await page.getByTestId('bank-transaction-filters-trigger').click();
+    const panel = page.getByTestId('bank-transaction-filters');
+    await animationsSettled(panel);
+    const panelBox = await boxOf(panel);
+    for (const row of await panel.getByRole('listitem').getByRole('button').all()) {
+      const box = await boxOf(row);
+      expect(box.x + box.width, `${width}px filter row`).toBeLessThanOrEqual(
+        panelBox.x + panelBox.width,
+      );
+      expect(await row.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+        true,
+      );
+    }
+    if (width < 1024) {
+      await openTransactionFilter(page, 'Categories');
+      const [sheet, options] = await Promise.all([
+        panel.evaluate((element) => getComputedStyle(element).backgroundColor),
+        panel
+          .locator('[cmdk-root]')
+          .evaluate((element) => getComputedStyle(element).backgroundColor),
+      ]);
+      expect(sheet).not.toBe('rgba(0, 0, 0, 0)');
+      expect(options, `${width}px options on the sheet`).toBe('rgba(0, 0, 0, 0)');
+      for (const option of (await panel.getByRole('option').all()).slice(0, 4))
+        expect((await boxOf(option)).height).toBeGreaterThanOrEqual(48);
+      await expect(
+        panel.locator('[data-radix-scroll-area-viewport]').getByPlaceholder('Search categories...'),
+      ).toHaveCount(0);
+    }
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
   }
 });
