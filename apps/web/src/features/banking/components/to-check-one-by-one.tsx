@@ -306,6 +306,7 @@ function CheckCard({
   const [failed, setFailed] = useState(false);
   const pickedRef = useRef<HTMLButtonElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const [footerHeight, setFooterHeight] = useState(0);
   // The question's drawer covers the foot of the screen; the list makes room under it while it shows.
   const [drawerHeight, setDrawerHeight] = useState(0);
   const title = resolveBankTransactionDisplayTitle(transaction);
@@ -502,7 +503,14 @@ function CheckCard({
             ? 'flex min-h-0 flex-1 flex-col'
             : 'min-h-0 flex-1 overflow-y-auto overscroll-contain p-4'
         }
-        style={asked ? {paddingBottom: drawerHeight} : undefined}
+        // In the dialog the question also covers the foot under the categories, so they give up only the rest.
+        style={
+          asked
+            ? {
+                paddingBottom: desktop ? Math.max(0, drawerHeight - footerHeight) : drawerHeight,
+              }
+            : undefined
+        }
         // A tap anywhere but a tile takes the question back; a tile asks again or takes it back itself.
         onPointerDownCapture={(event) => {
           if (asked && !(event.target as Element).closest('[data-category-tile]')) dismiss();
@@ -523,7 +531,10 @@ function CheckCard({
           </div>
         )}
       </div>
-      <footer className='shrink-0 border-t bg-background p-3'>
+      <footer
+        ref={(node) => setFooterHeight(node?.offsetHeight ?? 0)}
+        className='shrink-0 border-t bg-background p-3'
+      >
         <div className='grid grid-cols-2 gap-2'>
           <Button
             variant='ghost'

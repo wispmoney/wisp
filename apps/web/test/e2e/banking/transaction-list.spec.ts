@@ -597,6 +597,14 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
   await page.keyboard.press('ArrowLeft');
   await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
   await expect(walk.getByRole('button', {name: 'Close one by one'})).not.toBeFocused();
+  // The payee question rises over the dialog's foot and sits right under the categories, which keep the rest.
+  await walk.locator('[data-category-tile]').first().click();
+  const asking = walk.getByRole('dialog', {name: /^Also put 1 other /});
+  await animationsSettled(asking);
+  const [askingBox, categoriesArea] = await Promise.all([boxOf(asking), boxOf(categoriesBox)]);
+  expect(Math.round(askingBox.y)).toBe(Math.round(categoriesArea.y + categoriesArea.height));
+  await page.keyboard.press('Escape');
+  await expect(asking).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(walk).toHaveCount(0);
   await expect(listRows(page)).toHaveCount(3);
