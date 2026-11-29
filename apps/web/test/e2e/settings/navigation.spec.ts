@@ -3,7 +3,7 @@ import type {Locator, Page} from '@playwright/test';
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 import {mockBankConnections, mockBankRefresh, mockEmptyHome} from '../../utils/api-mocks';
-import {expectSubPageHeader} from '../../utils/layout';
+import {effectiveOpacity, expectSubPageHeader} from '../../utils/layout';
 
 // The service worker would serve route code from its cache, past the delays below.
 test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
@@ -89,6 +89,9 @@ async function expectGroups(nav: Locator) {
   await expect(nav.getByRole('button').last()).toHaveText('Log out');
   await expect(nav.getByRole('link', {name: /Billing/})).toHaveCount(0);
   await expect(nav.getByText('Coming soon', {exact: true})).toHaveCount(1);
+  // The section's name is dimmed; its Coming soon label stays at full strength to be read.
+  expect(await effectiveOpacity(nav.getByText('Coming soon', {exact: true}))).toBe(1);
+  expect(await effectiveOpacity(nav.getByText('Billing', {exact: true}))).toBeLessThan(1);
   await expect(nav.getByText('Tags')).toHaveCount(0);
 }
 

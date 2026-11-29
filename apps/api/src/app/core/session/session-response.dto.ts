@@ -20,7 +20,7 @@ export class SessionResponseDto implements Session {
 		this.deviceType = partial.deviceType ?? UNKNOWN;
 		this.browserType = partial.browserType ?? UNKNOWN;
 		this.name = partial.name ?? UNKNOWN;
-		this.location = partial.location ?? UNKNOWN;
+		this.location = partial.location ?? '';
 		this.createdAt = partial.createdAt ?? DEFAULT_DATE;
 		this.lastSeenAt = partial.lastSeenAt ?? DEFAULT_DATE;
 		this.isCurrent = partial.isCurrent ?? false;

@@ -225,9 +225,9 @@ export class SessionService {
 		return {name, deviceType, browserType};
 	}
 
-	/** Attempts to look up the geolocation for a given IP address. */
+	/** Attempts to look up the geolocation for a given IP address; empty when it can't be placed. */
 	private async _getLocationByIp(ip?: string) {
-		if (!ip) return UNKNOWN;
+		if (!ip) return '';
 		if (this._isLocalhostIp(ip)) return 'Localhost';
 		if (isNonPublicIp(ip)) return PRIVATE_NETWORK;
 
@@ -235,13 +235,13 @@ export class SessionService {
 			const geoData = await geoip.lookup(ip);
 			return this._formatGeoData(geoData);
 		} catch {
-			return UNKNOWN;
+			return '';
 		}
 	}
 
 	/** Formats geolocation data into a readable string. */
 	private _formatGeoData(geoData: Awaited<ReturnType<typeof geoip.lookup>>) {
-		if (!geoData) return UNKNOWN;
+		if (!geoData) return '';
 
 		const {city, region, country} = geoData;
 
@@ -249,7 +249,7 @@ export class SessionService {
 		if (region && country) return `${region}, ${country}`;
 
 		const parts = [city, region, country].filter(Boolean);
-		return parts.length > 0 ? parts.join(', ') : UNKNOWN;
+		return parts.join(', ');
 	}
 
 	/** Checks if an IP is a localhost address. */

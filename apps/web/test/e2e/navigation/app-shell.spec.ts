@@ -3,7 +3,7 @@ import type {Page} from '@playwright/test';
 import {HOME_REVIEW_COUNTS, mockSyntheticHome} from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {mockEmptyRecurringLists, mockJson} from '../../utils/api-mocks';
-import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {boxOf, effectiveOpacity, expectNoHorizontalOverflow} from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
@@ -43,6 +43,9 @@ test('the desktop sidebar reaches every page under its own tab title, collapses 
   // Plan is shown for later, not reachable.
   await expect(sidebar.getByText('Plan')).toBeVisible();
   await expect(sidebar.getByText('Coming soon')).toBeVisible();
+  // Plan's name is dimmed; its Coming soon label stays at full strength to be read.
+  expect(await effectiveOpacity(sidebar.getByText('Coming soon'))).toBe(1);
+  expect(await effectiveOpacity(sidebar.getByText('Plan', {exact: true}))).toBeLessThan(1);
   await expect(sidebar.getByRole('link', {name: /Plan/})).toHaveCount(0);
   await expect(sidebar.getByText('Example Owner')).toBeVisible();
   await expect(sidebar.getByText('owner@example.com')).toBeVisible();

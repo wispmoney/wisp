@@ -117,7 +117,7 @@ function Preview({theme, phone}: {theme: Theme; phone: boolean}) {
   );
 }
 
-/** The theme as preview tiles, the chosen one in the pick lists' selection tint. */
+/** The theme as preview tiles, the chosen one in the pick lists' selection tint with a 2px primary edge. */
 export function ThemeSwitcher() {
   const {theme, setTheme} = useTheme();
   const phone = useIsMobile();
@@ -135,7 +135,7 @@ export function ThemeSwitcher() {
         <ToggleGroupItem
           key={value}
           value={value}
-          className='h-auto touch-manipulation flex-col gap-2 border bg-card p-1.5 pb-2 text-body-small font-medium hover:bg-accent hover:text-foreground active:bg-accent data-[state=on]:border-selection-hover data-[state=on]:bg-selection data-[state=on]:text-foreground data-[state=on]:hover:bg-selection-hover'
+          className='h-auto touch-manipulation flex-col gap-2 border bg-card p-1.5 pb-2 text-body-small font-medium hover:bg-accent hover:text-foreground active:bg-accent data-[state=on]:border-primary data-[state=on]:bg-selection data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-primary data-[state=on]:ring-inset data-[state=on]:hover:bg-selection-hover'
         >
           <Preview theme={value} phone={phone} />
           {label}

@@ -50,7 +50,7 @@ export function PasswordChangeForm({setIsOpen}: PasswordChangeFormProps) {
             <PasswordInputField<PasswordChangeDto, 'currentPassword'>
               field={field}
               fieldState={fieldState}
-              label='Current Password'
+              label='Current password'
               id='current-password'
               autoComplete='current-password'
               disabled={isPending}
@@ -65,6 +65,7 @@ export function PasswordChangeForm({setIsOpen}: PasswordChangeFormProps) {
               field={field}
               fieldState={fieldState}
               label='New password'
+              description='Use at least 8 characters.'
               id='new-password'
               autoComplete='new-password'
               disabled={isPending}

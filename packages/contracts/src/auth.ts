@@ -73,6 +73,7 @@ export type Session = {
 	deviceType: string;
 	browserType: string;
 	name: string;
+	/** Where the sign-in address is (city or region and country, or a local or private network); empty when it could not be placed. */
 	location: string;
 	createdAt: string;
 	lastSeenAt: string;

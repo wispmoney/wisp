@@ -10,6 +10,7 @@ import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
 import {ChartContainer, ChartTooltip} from '@/components/ui/chart';
+import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
 import {Skeleton} from '@/components/ui/skeleton';
 import {TransactionListRow} from '@/features/banking/components/transaction-list-row';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
@@ -354,7 +355,10 @@ function PeriodsChart({
           </Bar>
         </BarChart>
       </ChartContainer>
-      <div className='sr-only focus-within:not-sr-only focus-within:mt-4 focus-within:max-w-full focus-within:overflow-x-auto'>
+      <ScrollArea
+        type='auto'
+        className='sr-only focus-within:not-sr-only focus-within:mt-4 focus-within:max-w-full focus-within:pb-2'
+      >
         <table
           aria-label={`Spending per ${interval}`}
           className='w-full text-right text-body [&_td]:px-2 [&_td]:py-1 [&_td]:numeric [&_th]:px-2 [&_th]:py-2'
@@ -378,7 +382,8 @@ function PeriodsChart({
             ))}
           </tbody>
         </table>
-      </div>
+        <ScrollBar orientation='horizontal' />
+      </ScrollArea>
     </div>
   );
 }

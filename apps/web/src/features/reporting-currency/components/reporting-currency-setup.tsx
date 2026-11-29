@@ -108,7 +108,7 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
                 <ChevronDown aria-hidden='true' className='text-muted-foreground' />
               </Button>
             </ResponsiveDialogTrigger>
-            <ResponsiveDialogContent dismiss='close' className='grid-cols-1 sm:max-w-lg'>
+            <ResponsiveDialogContent dismiss='close' className='sm:max-w-lg'>
               <ResponsiveDialogHeader className='px-4 text-start md:px-0'>
                 <ResponsiveDialogTitle>Currency for totals</ResponsiveDialogTitle>
                 <ResponsiveDialogDescription>

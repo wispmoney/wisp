@@ -217,6 +217,7 @@ export function RecurringPage({
         >
           <ResponsiveDialogContent
             dismiss='own'
+            ownScroll
             aria-label='Recurring payment'
             className='flex h-[min(90dvh,--spacing(224))] max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-h-[90vh] sm:max-w-xl'
           >

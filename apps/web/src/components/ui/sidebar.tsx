@@ -4,6 +4,7 @@ import {PanelLeft} from 'lucide-react';
 import * as React from 'react';
 
 import {Button} from '@/components/ui/button';
+import {ScrollArea} from '@/components/ui/scroll-area';
 import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from '@/components/ui/tooltip';
 import {cn} from '@/utils/cn';
 
@@ -219,15 +220,17 @@ SidebarFooter.displayName = 'SidebarFooter';
 const SidebarContent = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'>>(
   ({className, ...props}, ref) => {
     return (
-      <div
-        ref={ref}
-        data-sidebar='content'
-        className={cn(
-          'flex min-h-0 flex-1 flex-col gap-2 overflow-auto px-2 group-data-[collapsible=icon]:overflow-hidden',
-          className,
-        )}
-        {...props}
-      />
+      <ScrollArea
+        type='auto'
+        className='min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:block!'
+      >
+        <div
+          ref={ref}
+          data-sidebar='content'
+          className={cn('flex flex-col gap-2 px-2', className)}
+          {...props}
+        />
+      </ScrollArea>
     );
   },
 );
