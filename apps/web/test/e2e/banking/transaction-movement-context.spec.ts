@@ -247,7 +247,7 @@ test.describe('own transfer settings', () => {
         override: 'UNMARKED',
         ownTransfer: null,
         automatic: false,
-        decision: 'You marked this as not an own transfer. Wisp agrees.',
+        decision: 'You marked this as not an own transfer. Wisp wouldn’t count it as one either.',
         handBack: false,
       },
     ] as const) {

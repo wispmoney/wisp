@@ -597,7 +597,7 @@ function transferDecision(
     if (automatic === undefined) return 'You marked this as not an own transfer.';
     return automatic
       ? 'You marked this as not an own transfer. Wisp would count it as one.'
-      : 'You marked this as not an own transfer. Wisp agrees.';
+      : 'You marked this as not an own transfer. Wisp wouldn’t count it as one either.';
   }
   return own
     ? 'Wisp recognised this as movement between your own accounts.'
