@@ -1,4 +1,4 @@
-import {createFileRoute, stripSearchParams, useNavigate} from '@tanstack/react-router';
+import {createFileRoute, stripSearchParams, useNavigate, useRouter} from '@tanstack/react-router';
 import {zodValidator} from '@tanstack/zod-adapter';
 import {
   BANK_TRANSACTION_BULK_MAX_IDS,
@@ -62,6 +62,13 @@ import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {pageHead} from '@/utils/page-title';
 import {savedDataStatus} from '@/utils/query-status';
 
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    /** The entry One by one opened in from the list, which its Close steps back past. */
+    oneByOneOpened?: boolean;
+  }
+}
+
 export const Route = createFileRoute('/transactions/')({
   head: pageHead('Transactions'),
   component: TransactionsPage,
@@ -83,6 +90,7 @@ const CHIP_FILTER_KEYS = BANK_TRANSACTION_FILTER_KEYS.filter(
 function TransactionsPage() {
   const searchParams = Route.useSearch();
   const navigate = useNavigate({from: '/transactions/'});
+  const router = useRouter();
   const hasRail = useHasRail();
   const transactionId = searchParams.transactionId;
   const {openTransaction, closeTransaction} = useBankTransactionInspector();
@@ -281,7 +289,12 @@ function TransactionsPage() {
   const oneByOne = tab === 'check' && toCheck > 0 && (
     <Button
       size='sm'
-      onClick={() => void navigate({search: (prev) => ({...prev, oneByOne: true})})}
+      onClick={() =>
+        void navigate({
+          search: (prev) => ({...prev, oneByOne: true}),
+          state: {oneByOneOpened: true},
+        })
+      }
     >
       <Layers aria-hidden='true' />
       One by one
@@ -472,7 +485,12 @@ function TransactionsPage() {
       )}
       {searchParams.oneByOne && (
         <ToCheckOneByOne
-          onClose={() => void navigate({search: (prev) => ({...prev, oneByOne: undefined})})}
+          // Close steps back to the list it opened from; opened from a link, it replaces its own entry.
+          onClose={() =>
+            router.history.location.state.oneByOneOpened
+              ? router.history.back()
+              : void navigate({search: (prev) => ({...prev, oneByOne: undefined}), replace: true})
+          }
         />
       )}
     </>

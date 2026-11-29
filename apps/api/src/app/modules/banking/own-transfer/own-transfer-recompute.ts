@@ -1,3 +1,5 @@
+import type {BankTransactionOwnTransferRecognition} from '@wisp/contracts';
+
 import {bankGroupOf} from '../bank-group';
 import {BATCH_WRITE_CHUNK_SIZE, buildPostgresValuesList, chunkArray} from '../banking.utils';
 import {verifyIbanAgainstIdentificationHash} from './iban';
@@ -150,7 +152,7 @@ export async function recognizesOwnTransfer(
 	executor: OwnTransferSqlExecutor,
 	ownerId: string,
 	transactionId: string,
-): Promise<{automatic: boolean; counterpartId: string | null} | null> {
+): Promise<BankTransactionOwnTransferRecognition | null> {
 	const accounts = await loadAccounts(executor, ownerId, true);
 	if (accounts.length === 0) return null;
 	const transactions = (await executor.query(SCOPED_TRANSACTIONS_SQL, [

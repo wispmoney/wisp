@@ -202,8 +202,9 @@ export function BankTransactionAddFilter({
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
         <PopoverContent
           align='start'
-          // As tall as its step needs, up to 480px or the room on screen; past that its options scroll.
-          className='flex max-h-[min(--spacing(120),var(--radix-popover-content-available-height))] w-88 flex-col p-0'
+          // As tall as its step needs, up to 560px (a six-week month with its quick ranges) or the room on screen; past that
+          // its options scroll.
+          className='flex max-h-[min(--spacing(140),var(--radix-popover-content-available-height))] w-88 flex-col p-0'
           data-testid='bank-transaction-filters'
         >
           {header}

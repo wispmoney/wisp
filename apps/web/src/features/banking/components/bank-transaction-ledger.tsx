@@ -391,7 +391,7 @@ function LedgerRow({
       )}
     >
       {/* Its own cell, wide enough to press; faint until the row is hovered, the box focused or checked. */}
-      <span className='flex items-center pr-3 pl-3 max-sm:pl-4'>
+      <span className='flex items-center pr-3 pl-3 max-sm:pr-2 max-sm:pl-4'>
         <Checkbox
           checked={picked}
           aria-label={`Select ${title}`}

@@ -580,19 +580,23 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
   const own = Boolean(transaction.ownTransfer);
   const override = transaction.ownTransferOverride;
   // Asked as soon as the owner has decided, so the answer is there before the section opens.
-  const {data: recognition} = useGetOwnTransferRecognition(transaction.id, {
-    enabled: override !== null,
-  });
+  const {data: recognition, isError: recognitionFailed} = useGetOwnTransferRecognition(
+    transaction.id,
+    {
+      enabled: override !== null,
+    },
+  );
   // Handing it back changes something when Wisp's answer differs from the owner's, or when Wisp would pair the
-  // payment with another one than the owner's mark did.
+  // payment with another one than the owner's mark did. Without Wisp's answer it stays on offer.
   const pairsElsewhere =
     override === 'MARKED' &&
     recognition?.automatic === true &&
     recognition.counterpartId !== (transaction.ownTransfer?.counterpart?.id ?? null);
   const differs =
     override !== null &&
-    recognition !== undefined &&
-    (recognition.automatic !== (override === 'MARKED') || pairsElsewhere);
+    (recognitionFailed ||
+      (recognition !== undefined &&
+        (recognition.automatic !== (override === 'MARKED') || pairsElsewhere)));
   return (
     <div>
       <DisclosureButton

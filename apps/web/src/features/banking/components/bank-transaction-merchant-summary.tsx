@@ -1,11 +1,14 @@
+import {useQueryClient} from '@tanstack/react-query';
 import {Link} from '@tanstack/react-router';
 import type {MerchantGroup, MerchantGroupPeriod} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
 import type {ReactNode} from 'react';
 
-import {Button} from '@/components/ui/button';
+import {LoadErrorState} from '@/components/shared/state-message';
+import {axisTicks} from '@/features/dashboard/utils/chart-axis';
 import {formatMonth} from '@/features/dashboard/utils/month';
 import {latestWindow} from '@/features/dashboard/utils/period-window';
+import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useGetMerchantPeriods} from '@/features/merchants/api/use-get-merchant-periods';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
@@ -17,8 +20,8 @@ import {formatBankTransactionDate} from '../utils/formatters';
 
 /**
  * The payment's merchant or person over time, at the top of its group in the details: what was paid there in all,
- * over how many payments since when and about how much each, then the last twelve months as quiet bars with this
- * month in the series colour. Payment history opens the merchant in Insights.
+ * over how many payments since when and about how much each, then the last twelve months as bars on one round
+ * scale, this month in full colour and money in green. Payment history opens the merchant in Insights.
  */
 export function BankTransactionMerchantSummary({
   merchantGroupId,
@@ -48,16 +51,25 @@ export function BankTransactionMerchantSummary({
 }
 
 function MerchantFigures({merchantGroupId}: {merchantGroupId: string}) {
-  const {merchant, isError, refetch} = useGetMerchant(merchantGroupId);
+  const {merchant, isError, error, refetch} = useGetMerchant(merchantGroupId);
+  const queryClient = useQueryClient();
   const accepted = useFiguresCurrencyAccepted();
   if (isError)
     return (
-      <div className='flex h-11 items-center gap-2 text-body-small text-muted-foreground'>
-        <span>Totals unavailable right now.</span>
-        <Button variant='ghost' size='sm' onClick={() => void refetch()}>
-          Try again
-        </Button>
-      </div>
+      <LoadErrorState
+        size='section'
+        title="Couldn't load this payee's totals"
+        error={error}
+        // The months below wait on this one alert, so trying again fetches them too.
+        onRetry={() =>
+          Promise.all([
+            refetch(),
+            queryClient.refetchQueries({
+              queryKey: [...merchantQueryKeys.root, 'periods', merchantGroupId],
+            }),
+          ])
+        }
+      />
     );
   if (!merchant)
     return (
@@ -69,8 +81,9 @@ function MerchantFigures({merchantGroupId}: {merchantGroupId: string}) {
   const currency =
     merchant.baseCurrency && accepted(merchant.baseCurrency) ? merchant.baseCurrency : null;
   const incoming = receivesOnly(merchant);
-  // A payee that has only ever paid the owner is told by what came in, over every one of its rows.
-  const count = incoming ? merchant.count : merchant.paymentCount;
+  // A payee that has only ever paid the owner is told by what came in, over every one of its rows. Without an amount
+  // the count is every row too: `paymentCount` leaves out payments still converting.
+  const count = incoming || !currency ? merchant.count : merchant.paymentCount;
   const payments = `${count.toLocaleString()} ${count === 1 ? 'payment' : 'payments'}`;
   return (
     <div className='grid min-w-0 gap-0.5'>
@@ -108,20 +121,29 @@ function receivesOnly(merchant: Pick<MerchantGroup, 'paymentCount' | 'received'>
 }
 
 function MonthBars({merchantGroupId}: {merchantGroupId: string}) {
-  const {merchant} = useGetMerchant(merchantGroupId);
+  const {merchant, isError: merchantFailed} = useGetMerchant(merchantGroupId);
   const accepted = useFiguresCurrencyAccepted();
   const asOf = useLocalDate();
   const range = latestWindow('month');
   // `useLocalDate` can lag the clock by a moment after midnight; the API refuses a range ending after `asOf`.
   const to = range.to > asOf ? asOf : range.to;
-  const {periods, isPlaceholderData, isError} = useGetMerchantPeriods(
+  const {periods, isPlaceholderData, isError, error, refetch} = useGetMerchantPeriods(
     merchantGroupId,
     'month',
     range.from,
     to,
     asOf,
   );
-  if (isError) return null;
+  // A failure of the totals above already says the payee couldn't load.
+  if (isError)
+    return merchantFailed ? null : (
+      <LoadErrorState
+        size='section'
+        title="Couldn't load this payee's months"
+        error={error}
+        onRetry={() => refetch()}
+      />
+    );
   // Until this window's own months arrive their room is kept, so nothing under them moves, and an earlier window's
   // months never show under This month.
   if (!periods || isPlaceholderData || periods.interval !== 'month')
@@ -135,9 +157,12 @@ function MonthBars({merchantGroupId}: {merchantGroupId: string}) {
   const shown = periods.periods;
   if (shown.length === 0) return null;
   const incoming = merchant !== undefined && receivesOnly(merchant);
+  // Signed: a month refunded more than was paid there is negative.
   const amountOf = (period: MerchantGroupPeriod) =>
     Number(incoming ? period.received : period.spent);
-  const max = Math.max(...shown.map(amountOf), 0);
+  // One round scale with headroom over the tallest month; a month with nothing, or refunded on balance, draws no bar.
+  const ticks = axisTicks(0, Math.round(Math.max(...shown.map(amountOf), 0) * 100));
+  const top = ticks[ticks.length - 1];
   const currency =
     periods.baseCurrency && accepted(periods.baseCurrency) ? periods.baseCurrency : null;
   const label = (period: MerchantGroupPeriod, name: string) =>
@@ -152,21 +177,22 @@ function MonthBars({merchantGroupId}: {merchantGroupId: string}) {
           <li key={period.start}>
             {label(period, formatMonth(period.start.slice(0, 7), 'MMMM yyyy'))}:{' '}
             {currency
-              ? formatCurrency(Math.abs(amountOf(period)), currency)
+              ? formatCurrency(amountOf(period), currency)
               : `${period.count} ${period.count === 1 ? 'payment' : 'payments'}`}
           </li>
         ))}
       </ul>
-      <div aria-hidden='true' className='flex h-12 items-end gap-1'>
+      <div aria-hidden='true' className='flex h-12 items-end gap-1 border-b border-border'>
         {shown.map((period, index) => (
           <span
             key={period.start}
             className={cn(
-              'flex-1 rounded-xs',
-              index === shown.length - 1 ? 'bg-chart-primary' : 'bg-chart-primary/60',
+              'flex-1 rounded-t-xs',
+              // Money in is green, money out the series colour; this month in full colour.
+              incoming ? 'bg-success' : 'bg-chart-primary',
+              index !== shown.length - 1 && 'opacity-60',
             )}
-            // A month with nothing keeps a hairline, so the twelve months still read as a row.
-            style={{height: max > 0 ? `${Math.max((amountOf(period) / max) * 100, 4)}%` : '4%'}}
+            style={{height: `${(Math.max(amountOf(period), 0) / top) * 100}%`}}
           />
         ))}
       </div>

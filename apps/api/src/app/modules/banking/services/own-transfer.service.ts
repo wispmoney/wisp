@@ -1,4 +1,5 @@
 import {Injectable, Logger} from '@nestjs/common';
+import type {BankTransactionOwnTransferRecognition} from '@wisp/contracts';
 import {DataSource} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
@@ -54,10 +55,7 @@ export class OwnTransferService {
 	}
 
 	/** What automatic recognition alone makes of the row; null when it is not the owner's. */
-	recognizes(
-		ownerId: Account['id'],
-		transactionId: string,
-	): Promise<{automatic: boolean; counterpartId: string | null} | null> {
+	recognizes(ownerId: Account['id'], transactionId: string): Promise<BankTransactionOwnTransferRecognition | null> {
 		return recognizesOwnTransfer(this.dataSource.manager, ownerId, transactionId);
 	}
 }

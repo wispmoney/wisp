@@ -605,11 +605,14 @@ test.describe('bank transactions', () => {
     await expect(page).toHaveURL(/[?&]date=/);
     await expect(page.getByRole('button', {name: 'Remove filter: Last year'})).toBeVisible();
     await expect(quickRanges.getByRole('radio', {name: 'Last year'})).toBeChecked();
-    await expect(page.getByRole('combobox', {name: 'Year:'})).toHaveValue(String(lastYear));
+    const year = page.getByRole('combobox', {name: 'Year', exact: true});
+    await expect(year).toHaveText(String(lastYear));
 
     const targetYear = lastYear - 2;
-    await page.getByRole('combobox', {name: 'Year:'}).selectOption(String(targetYear));
-    await page.getByRole('combobox', {name: 'Month:'}).selectOption({label: 'March'});
+    await year.click();
+    await page.getByRole('option', {name: String(targetYear), exact: true}).click();
+    await page.getByRole('combobox', {name: 'Month', exact: true}).click();
+    await page.getByRole('option', {name: 'March', exact: true}).click();
     await expect(page.getByText(`March ${targetYear}`, {exact: true})).toBeAttached();
     await page.getByRole('gridcell', {name: '10', exact: true}).click();
     await page.getByRole('gridcell', {name: '20', exact: true}).click();

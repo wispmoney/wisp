@@ -229,12 +229,15 @@ test.describe('own transfer settings', () => {
     );
     await mockBankRefresh(page);
     let transaction: BankTransaction = outgoing;
-    let recognition: {automatic: boolean; counterpartId: string | null} = {
+    // Null stands for Wisp's answer failing to load.
+    let recognition: {automatic: boolean; counterpartId: string | null} | null = {
       automatic: false,
       counterpartId: null,
     };
     await page.route(`**/bank-transactions/${OUT}/own-transfer`, (route) =>
-      route.fulfill({json: recognition}),
+      recognition
+        ? route.fulfill({json: recognition})
+        : route.fulfill({status: 503, json: {statusCode: 503, message: 'Service Unavailable'}}),
     );
     await page.route(`**/bank-transactions/${OUT}`, (route) => route.fulfill({json: transaction}));
     await page.route(`${API_URL}/bank-transactions?**`, (route) =>
@@ -252,6 +255,13 @@ test.describe('own transfer settings', () => {
         ownTransfer: marked,
         recognition: {automatic: false, counterpartId: null},
         decision: 'You marked this as an own transfer. Wisp wouldn’t recognise it on its own.',
+        handBack: true,
+      },
+      {
+        override: 'MARKED',
+        ownTransfer: marked,
+        recognition: null,
+        decision: 'You marked this as an own transfer.',
         handBack: true,
       },
       {

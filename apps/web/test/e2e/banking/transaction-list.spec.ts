@@ -719,6 +719,9 @@ test('on a desktop, One by one opens as a dialog whose categories scroll under i
   await page.keyboard.press('Escape');
   await expect(walk).toHaveCount(0);
   await expect(listRows(page)).toHaveCount(3);
+  // Close stepped back to the list, so Back leaves the page rather than open One by one again.
+  await page.goBack();
+  await expect(page).not.toHaveURL(/\/transactions/);
 });
 
 test('one Close leaves the rail and keeps a list changed beside it, after a link to a row or a link inside its details', async ({
@@ -881,6 +884,13 @@ test('+ Add filter lists the filters, then one filter’s options under a fixed 
   expect(await viewport.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(
     true,
   );
+  // So does a month that spans six weeks.
+  await panel.getByRole('combobox', {name: 'Month', exact: true}).click();
+  await page.getByRole('option', {name: 'May', exact: true}).click();
+  await expect(panel.getByRole('grid').getByRole('row')).toHaveCount(7);
+  await expect
+    .poll(() => viewport.evaluate((element) => element.scrollHeight <= element.clientHeight))
+    .toBe(true);
   await panel.getByRole('button', {name: 'Back to filters'}).click();
 
   // Categories: more than fit, so the panel takes its full height and only the options scroll under the search.
@@ -1280,14 +1290,15 @@ const worstMerchant = (id: string): MerchantGroup =>
         baseCurrency: id === WORST_MERCHANT ? 'EUR' : null,
         paid: '123456789.01',
         refunded: '0.00',
-        paymentCount: 1,
+        // Still converting, the payment is in no total yet, though it is still a payment.
+        paymentCount: id === WORST_MERCHANT ? 1 : 0,
         averagePayment: '123456789.01',
         firstDate: '2026-11-10',
-        excluded: {missingBaseAmount: 0},
+        excluded: {missingBaseAmount: id === WORST_MERCHANT ? 0 : 1},
         variants: [],
       };
 
-/** Twelve months with nothing until a nine-figure one, this month still running. */
+/** Twelve months with nothing until a refunded one and a nine-figure one, this month still running. */
 const worstMerchantMonths = (): MerchantGroupPeriods => ({
   baseCurrency: 'EUR',
   interval: 'month',
@@ -1297,9 +1308,9 @@ const worstMerchantMonths = (): MerchantGroupPeriods => ({
       start: `${month}-01`,
       end: `${month}-28`,
       complete: index < 11,
-      spent: index === 11 ? '123456789.01' : '0.00',
+      spent: index === 11 ? '123456789.01' : index === 10 ? '-80.00' : '0.00',
       received: index === 11 ? '98765432.10' : '0.00',
-      count: index === 11 ? 1 : 0,
+      count: index >= 10 ? 1 : 0,
     };
   }),
 });
@@ -1388,7 +1399,7 @@ const brokenAmounts = (scope: Locator) =>
       .map((element) => element.textContent),
   );
 
-test('a payee’s totals that fail to load say so in History and load on Try again', async ({
+test('a payee’s history that fails to load says so once in History and loads on Try again', async ({
   page,
 }) => {
   await mockLedger(page, worstCase(), {accounts: 'several'});
@@ -1401,16 +1412,25 @@ test('a payee’s totals that fail to load say so in History and load on Try aga
           worstMerchant(new URL(route.request().url()).pathname.split('/').pop()!),
         ),
   );
-  await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, (route) =>
-    fulfillJson(route, worstMerchantMonths()),
-  );
+  let monthsFailed = 0;
+  await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, (route) => {
+    if (!failing) return fulfillJson(route, worstMerchantMonths());
+    monthsFailed++;
+    return fulfillJson(route, {statusCode: 500, message: 'Internal Server Error'}, 500);
+  });
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
   await listRows(page).first().getByRole('button').click();
   const summary = page.getByTestId('merchant-summary');
-  await expect(summary).toContainText('Totals unavailable right now.');
+  // The totals and the months both failed, past their retries; one alert says so, and one Try again loads both.
+  await expect(summary.getByRole('alert')).toHaveCount(1);
+  await expect.poll(() => monthsFailed, {timeout: 15_000}).toBe(4);
+  await expect(summary.getByRole('alert')).toHaveCount(1);
+  await expect(summary.getByText("Couldn't load this payee's totals")).toHaveCount(1);
   failing = false;
   await summary.getByRole('button', {name: 'Try again'}).click();
+  await expect(summary.getByRole('alert')).toHaveCount(0);
+  await expect(summary.getByTestId('merchant-months').getByRole('listitem')).toHaveCount(12);
   await expect(summary).toContainText('€123,456,789.01 across 1 payment');
 });
 
@@ -1536,370 +1556,411 @@ for (const theme of ['light', 'dark'] as const) {
     await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
       fulfillJson(route, worstMerchant(new URL(route.request().url()).pathname.split('/').pop()!)),
     );
-    for (const width of [1440, 390, 320]) {
-      const leftOutHeights: number[] = [];
-      await page.setViewportSize({width, height: 900});
-      await page.goto('/transactions');
-      await expect(page.locator('html')).toHaveClass(new RegExp(theme));
-      await expect(listRows(page)).toHaveCount(4);
-      await expect(ledger(page).getByTestId('ledger-day-total')).toHaveText([
-        'Day total -€12,345,678.90 · +€98,765,432.10',
-        'Day total -€13,343,210.06',
-      ]);
-      const totals = summaryLine(page);
-      await expect(totals).toContainText('€25,688,888.96');
-      if (width < 1440) {
-        // On a phone a row's category stays whole unless it alone is wider than the line; its account gives way, and
-        // leaves the line rather than show a stub.
-        const metas = await listRows(page)
-          .getByTestId('ledger-row-meta')
-          .evaluateAll((lines) =>
-            lines.map((line) => {
-              const category = line.querySelector('[data-testid="ledger-row-meta-category"]')!;
-              const account = line.querySelector('[data-testid="ledger-row-meta-account"]');
-              const lineBox = line.getBoundingClientRect();
-              const accountBox = account?.getBoundingClientRect();
-              // A category alone wider than the line fills it and is cut short; any other cut is a fault.
-              const fillsLine =
-                Math.abs(category.getBoundingClientRect().right - lineBox.right) < 1;
-              return {
-                categoryCut: category.scrollWidth > category.clientWidth && !fillsLine,
-                account: !accountBox
-                  ? 'none'
-                  : accountBox.top >= lineBox.bottom - 1
-                    ? 'off the line'
-                    : accountBox.width >= 64
-                      ? 'shown'
-                      : 'stub',
-              };
-            }),
-          );
-        expect(
-          metas.filter(({categoryCut}) => categoryCut),
-          `${width}px categories cut`,
-        ).toEqual([]);
-        expect(
-          metas.filter(({account}) => account === 'stub'),
-          `${width}px account stubs`,
-        ).toEqual([]);
-        // Sorted by amount, each row's date leads its second line; the category stays on that line, cut short when
-        // the date leaves too little room, rather than drop off it.
-        await page.goto(
-          `/transactions?sort=${encodeURIComponent('{"by":"amount","order":"desc"}')}`,
-        );
-        await expect(listRows(page)).toHaveCount(4);
-        const dated = await listRows(page)
-          .getByTestId('ledger-row-meta')
-          .evaluateAll((lines) =>
-            lines.map((line) => {
-              const category = line.querySelector('[data-testid="ledger-row-meta-category"]')!;
-              return (
-                Math.abs(category.getBoundingClientRect().top - line.getBoundingClientRect().top) <
-                1
-              );
-            }),
-          );
-        expect(dated, `${width}px categories beside the date`).toEqual(Array(4).fill(true));
+    // A held request is let go even when an assertion fails first.
+    try {
+      for (const width of [1440, 390, 320]) {
+        const leftOutHeights: number[] = [];
+        let outflowBar = '';
+        await page.setViewportSize({width, height: 900});
         await page.goto('/transactions');
+        await expect(page.locator('html')).toHaveClass(new RegExp(theme));
         await expect(listRows(page)).toHaveCount(4);
-      }
-      // Every row has the shared row height and tile, and its amount whole on its line.
-      const sizes = await listRows(page).evaluateAll((rows) =>
-        rows.map((candidate) => ({
-          row: Math.round(
-            candidate.querySelector('button:not([role="checkbox"])')!.getBoundingClientRect()
-              .height,
-          ),
-          tile: Math.round(
-            candidate.querySelector('[data-testid="merchant-logo-tile"]')!.getBoundingClientRect()
-              .width,
-          ),
-          amountFits: (() => {
-            const amount = candidate.querySelector('[data-testid="ledger-row-amount"]')!;
-            const box = candidate.getBoundingClientRect();
-            const amountBox = amount.getBoundingClientRect();
-            return amount.scrollWidth <= amount.clientWidth + 1 && amountBox.right <= box.right + 1;
-          })(),
-        })),
-      );
-      expect(sizes, `${width}px`).toEqual(Array(4).fill({row: 60, tile: 36, amountFits: true}));
-      // A left-out row says so under its struck-through amount, so its second line keeps the category.
-      const leftOutRow = listRows(page).nth(2);
-      const [amountBox, markerBox] = await Promise.all([
-        boxOf(leftOutRow.getByTestId('ledger-row-amount')),
-        boxOf(leftOutRow.getByTestId('ledger-row-left-out')),
-      ]);
-      await expect(leftOutRow.getByTestId('ledger-row-left-out')).toHaveText('Left out');
-      expect(markerBox.y, `${width}px marker under the amount`).toBeGreaterThanOrEqual(
-        amountBox.y + amountBox.height - 1,
-      );
-      expect(Math.abs(markerBox.x + markerBox.width - amountBox.x - amountBox.width)).toBeLessThan(
-        1,
-      );
-      // It hugs its words at the amount's right edge, under a longer amount.
-      expect(markerBox.width).toBeLessThan(amountBox.width / 2);
-      if (width < 1440) {
-        const [meta, metaCategory] = await Promise.all([
-          boxOf(leftOutRow.getByTestId('ledger-row-meta')),
-          boxOf(leftOutRow.getByTestId('ledger-row-meta-category')),
+        await expect(ledger(page).getByTestId('ledger-day-total')).toHaveText([
+          'Day total -€12,345,678.90 · +€98,765,432.10',
+          'Day total -€13,343,210.06',
         ]);
-        expect(Math.abs(metaCategory.y - meta.y), `${width}px left-out category`).toBeLessThan(1);
-      }
-      await expect(listRows(page).first()).toContainText('-€12,345,678.90');
-      await expect(listRows(page).nth(2)).toContainText('-CHF 12,345,678.90');
-      await expect(listRows(page).nth(2).getByText('To check').first()).toBeAttached();
-      expect(await brokenAmounts(page.locator('main'))).toEqual([]);
-      await expectNoHorizontalOverflow(page);
-
-      // The longest name and the widest amounts open in the rail or the sheet without spilling out, each amount
-      // on one line.
-      for (const [index, figure] of [
-        [0, '-€12,345,678.90'],
-        [1, '+€98,765,432.10'],
-        [2, '-CHF 12,345,678.90'],
-        [3, '-SEK 1,234,567.89'],
-      ] as const) {
-        await listRows(page).nth(index).getByRole('button').click();
-        const inspector = page.getByTestId('bank-transaction-inspector');
-        const amount = inspector.getByTestId('bank-transaction-detail-amount');
-        await expect(amount).toHaveText(figure);
-        await animationsSettled(inspector);
-        const [panel, heading] = await Promise.all([
-          boxOf(inspector),
-          boxOf(inspector.getByRole('heading', {level: 2}).first()),
-        ]);
-        expect(heading.x + heading.width).toBeLessThanOrEqual(panel.x + panel.width + 1);
-        expect(await brokenAmounts(amount), `${figure} at ${width}px`).toEqual([]);
-        // The payee's history: a nine-figure total over one payment fits its group, as do its twelve months; a payer
-        // is told by what came in; a payee whose totals are still converting says how many payments, without an amount.
-        const summary = inspector.getByTestId('merchant-summary');
-        if (index === 0) {
-          await expect(summary).toContainText('€123,456,789.01 across 1 payment');
-          await expect(summary).toContainText('Since Nov 10, 2026 · about €123,456,789.01 each');
-          // Until its months arrive their room is kept, so nothing under them moves.
-          const months = summary.getByTestId('merchant-months');
-          const loading = summary.getByRole('status', {name: 'Loading months'});
-          if (width === 1440) {
-            const kept = (await boxOf(loading)).height;
-            releaseMonths();
-            await expect(months).toBeVisible();
-            expect((await boxOf(months)).height).toBe(kept);
-          }
-          await expect(months.locator('span.flex-1')).toHaveCount(12);
-          await expect(months).toContainText('This month so far');
-          await expect(months.getByRole('listitem')).toHaveCount(12);
-          await expect(months.getByRole('listitem').last()).toHaveText(
-            'November 2026 so far: €123,456,789.01',
-          );
-        } else if (index === 1)
-          await expect(summary.locator('p').first()).toHaveText(
-            '€98,765,432.10 received across 1 payment',
-          );
-        else if (index === 2) await expect(summary.locator('p').first()).toHaveText('1 payment');
-        else {
-          // No payee and no series: no History group at all.
-          await expect(summary).toHaveCount(0);
-          await expect(inspector.getByRole('heading', {name: 'History', exact: true})).toBeHidden();
-        }
-        // Not categorized keeps its boxed icon in the field, beside the field's own arrow.
-        if (index === 1) {
-          const field = inspector.getByRole('combobox', {name: 'Transaction category'});
-          await expect(field).toContainText('Not categorized');
-          await expect(field.locator('svg:visible')).toHaveCount(2);
-        }
-        if (index !== 3) {
-          await summary.scrollIntoViewIfNeeded();
-          const [group, figures] = await Promise.all([
-            boxOf(summary),
-            summary
-              .locator('p')
-              .first()
-              .evaluate((element) => element.scrollWidth <= element.clientWidth),
-          ]);
-          expect(group.x + group.width, `history at ${width}px`).toBeLessThanOrEqual(
-            panel.x + panel.width + 1,
-          );
-          expect(figures).toBe(true);
-        }
-        // Every part opened, nothing runs past the panel: long names are cut short, the description wraps.
-        for (const part of ['Bank details', 'Transfer settings']) {
-          const disclosure = inspector.getByRole('button', {name: part, exact: true});
-          await disclosure.scrollIntoViewIfNeeded();
-          await disclosure.click();
-          await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
-        }
-        const spill = await inspector.evaluate((root) => {
-          const edge = root.getBoundingClientRect().right;
-          return [...root.querySelectorAll('*')]
-            .filter((node) => node.getBoundingClientRect().right > edge + 1)
-            .map((node) => node.textContent?.slice(0, 40));
-        });
-        expect(spill, `${figure} at ${width}px`).toEqual([]);
-        // Scrolled to the end: the rail's Close stays in its corner on a filled circle; the sheet's scrolled
-        // away with the summary, since the sheet also swipes closed.
-        if (index === 0) {
-          const scrolled = inspector.getByTestId('bank-transaction-inspector-body');
-          await scrolled.locator('[data-radix-scroll-area-viewport]').hover();
-          await page.mouse.wheel(0, 2000);
-          await expect
-            .poll(() =>
-              scrolled
-                .locator('[data-radix-scroll-area-viewport]')
-                .evaluate((element) => element.scrollTop),
-            )
-            .toBeGreaterThan(80);
-          const close = inspector.getByRole('button', {name: 'Close transaction details'});
-          const [closeBox, body] = await Promise.all([boxOf(close), boxOf(scrolled)]);
-          if (width >= 1024) {
-            expect(closeBox.y - panel.y, `${width}px pinned Close`).toBeLessThanOrEqual(16);
-            await expect(close).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-          } else
-            expect(closeBox.y + closeBox.height, `${width}px Close scrolled away`).toBeLessThan(
-              body.y,
+        const totals = summaryLine(page);
+        await expect(totals).toContainText('€25,688,888.96');
+        if (width < 1440) {
+          // On a phone a row's category stays whole unless it alone is wider than the line; its account gives way, and
+          // leaves the line rather than show a stub.
+          const metas = await listRows(page)
+            .getByTestId('ledger-row-meta')
+            .evaluateAll((lines) =>
+              lines.map((line) => {
+                const category = line.querySelector('[data-testid="ledger-row-meta-category"]')!;
+                const account = line.querySelector('[data-testid="ledger-row-meta-account"]');
+                const lineBox = line.getBoundingClientRect();
+                const accountBox = account?.getBoundingClientRect();
+                // A category alone wider than the line fills it and is cut short; any other cut is a fault.
+                const fillsLine =
+                  Math.abs(category.getBoundingClientRect().right - lineBox.right) < 1;
+                return {
+                  categoryCut: category.scrollWidth > category.clientWidth && !fillsLine,
+                  account: !accountBox
+                    ? 'none'
+                    : accountBox.top >= lineBox.bottom - 1
+                      ? 'off the line'
+                      : accountBox.width >= 64
+                        ? 'shown'
+                        : 'stub',
+                };
+              }),
             );
-        }
-        const accountRow = inspector.getByRole('region', {name: 'Account'});
-        if (index === 0)
-          for (const text of [
-            'Gezamenlijke rekening huishouden, vaste lasten en vakanties 2026',
-            'Coöperatieve Rabobank U.A. Zakelijk Betalingsverkeer Amsterdam Zuidoost',
-          ]) {
-            const line = accountRow.getByText(text, {exact: true});
-            expect(
-              await line.evaluate((element) => element.scrollWidth > element.clientWidth),
-              `${text} cut short at ${width}px`,
-            ).toBe(true);
-            expect((await boxOf(line)).height, `${text} on one line`).toBeLessThan(24);
-          }
-        // Bank details give the account's name in full, for the one cut short above.
-        if (index === 0) {
-          const full = inspector.locator('dd', {
-            hasText: 'Gezamenlijke rekening huishouden, vaste lasten en vakanties 2026',
-          });
-          await expect(full).toBeVisible();
-          expect(await full.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
-            true,
+          expect(
+            metas.filter(({categoryCut}) => categoryCut),
+            `${width}px categories cut`,
+          ).toEqual([]);
+          expect(
+            metas.filter(({account}) => account === 'stub'),
+            `${width}px account stubs`,
+          ).toEqual([]);
+          // Sorted by amount, each row's date leads its second line; the category stays on that line, cut short when
+          // the date leaves too little room, rather than drop off it.
+          await page.goto(
+            `/transactions?sort=${encodeURIComponent('{"by":"amount","order":"desc"}')}`,
           );
+          await expect(listRows(page)).toHaveCount(4);
+          const dated = await listRows(page)
+            .getByTestId('ledger-row-meta')
+            .evaluateAll((lines) =>
+              lines.map((line) => {
+                const category = line.querySelector('[data-testid="ledger-row-meta-category"]')!;
+                return (
+                  Math.abs(
+                    category.getBoundingClientRect().top - line.getBoundingClientRect().top,
+                  ) < 1
+                );
+              }),
+            );
+          expect(dated, `${width}px categories beside the date`).toEqual(Array(4).fill(true));
+          await page.goto('/transactions');
+          await expect(listRows(page)).toHaveCount(4);
         }
-        // A hidden account's row is out of totals with the switch off, and its line says why.
-        if (index === 3)
-          await expect(inspector.getByTestId('left-out-setting')).toContainText(
-            'Its account is hidden from totals.',
-          );
-        // Leave out of totals keeps one height whether it is on or off.
-        leftOutHeights.push((await boxOf(inspector.getByTestId('left-out-setting'))).height);
-        await expectNoHorizontalOverflow(page);
-        await page.keyboard.press('Escape');
-        await expect(page).not.toHaveURL(/transactionId/);
-      }
-
-      // The left-out row's switch row is as tall as the others'.
-      expect(new Set(leftOutHeights.map(Math.round)).size, `${width}px left-out rows`).toBe(1);
-
-      // Every row picked, the longest category, and the payees' other rows: the bar and the step fit.
-      if (width < 1440) {
-        // Select and Done are one button the same width; in select mode Select all's box and each row's box share the
-        // row's inset, 12px before the logo.
-        const toggle = page.getByRole('button', {name: 'Select', exact: true});
-        const selectWidth = (await boxOf(toggle)).width;
-        await toggle.click();
-        expect((await boxOf(page.getByRole('button', {name: 'Done'}))).width).toBeCloseTo(
-          selectWidth,
-          0,
+        // Every row has the shared row height and tile, and its amount whole on its line.
+        const sizes = await listRows(page).evaluateAll((rows) =>
+          rows.map((candidate) => ({
+            row: Math.round(
+              candidate.querySelector('button:not([role="checkbox"])')!.getBoundingClientRect()
+                .height,
+            ),
+            tile: Math.round(
+              candidate.querySelector('[data-testid="merchant-logo-tile"]')!.getBoundingClientRect()
+                .width,
+            ),
+            amountFits: (() => {
+              const amount = candidate.querySelector('[data-testid="ledger-row-amount"]')!;
+              const box = candidate.getBoundingClientRect();
+              const amountBox = amount.getBoundingClientRect();
+              return (
+                amount.scrollWidth <= amount.clientWidth + 1 && amountBox.right <= box.right + 1
+              );
+            })(),
+          })),
         );
-        const firstRow = listRows(page).first();
-        const [all, box, tile] = await Promise.all([
-          boxOf(page.getByRole('checkbox', {name: 'Select all 4'})),
-          boxOf(firstRow.getByRole('checkbox')),
-          boxOf(firstRow.getByTestId('merchant-logo-tile')),
+        expect(sizes, `${width}px`).toEqual(Array(4).fill({row: 60, tile: 36, amountFits: true}));
+        // A left-out row says so under its struck-through amount, so its second line keeps the category.
+        const leftOutRow = listRows(page).nth(2);
+        const [amountBox, markerBox] = await Promise.all([
+          boxOf(leftOutRow.getByTestId('ledger-row-amount')),
+          boxOf(leftOutRow.getByTestId('ledger-row-left-out')),
         ]);
-        expect(Math.round(box.x), `row box at ${width}px`).toBe(16);
-        expect(Math.round(all.x), `Select all box at ${width}px`).toBe(16);
-        expect(Math.round(tile.x - box.x - box.width), `box to logo at ${width}px`).toBe(12);
-      }
-      await page.getByRole('checkbox', {name: 'Select all 4'}).click();
-      const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
-      await expect(bar).toContainText('4 selected');
-      await animationsSettled(bar);
-      const [barBox, mainBox] = await Promise.all([boxOf(bar), boxOf(page.locator('main'))]);
-      expect(barBox.x, `bar at ${width}px`).toBeGreaterThanOrEqual(mainBox.x);
-      expect(barBox.x + barBox.width).toBeLessThanOrEqual(mainBox.x + mainBox.width + 1);
-      // The page's colours swapped, so the bar stands apart from the rows in either theme.
-      const [barColor, pageText] = await Promise.all([
-        bar.evaluate((element) => getComputedStyle(element).backgroundColor),
-        page.locator('body').evaluate((element) => getComputedStyle(element).color),
-      ]);
-      expect(barColor, `bar colour in ${theme}`).toBe(pageText);
-      // Its first and last controls sit the same distance from its edges; on a phone it spans the list. Read in one go,
-      // since the list may still be widening after the rail closed.
-      const insets = await bar.evaluate((element) => {
-        const box = element.getBoundingClientRect();
-        const main = element.closest('main')!.getBoundingClientRect();
-        const buttons = [...element.querySelectorAll('button')].map((button) =>
-          button.getBoundingClientRect(),
+        await expect(leftOutRow.getByTestId('ledger-row-left-out')).toHaveText('Left out');
+        expect(markerBox.y, `${width}px marker under the amount`).toBeGreaterThanOrEqual(
+          amountBox.y + amountBox.height - 1,
         );
-        return {
-          start: buttons[0].left - box.left,
-          end: box.right - buttons[buttons.length - 1].right,
-          left: box.left - main.left,
-          right: main.right - box.right,
-          // The search box starts at the page's content edge.
-          gutter:
-            document.querySelector('input[placeholder="Search..."]')!.getBoundingClientRect().left -
-            main.left,
-        };
-      });
-      expect(Math.abs(insets.start - insets.end), `bar insets at ${width}px`).toBeLessThan(1);
-      if (width < 1440) {
-        expect(Math.abs(insets.left - insets.right), `bar centred at ${width}px`).toBeLessThan(1);
         expect(
-          Math.abs(insets.left - insets.gutter),
-          `bar spans the list at ${width}px`,
+          Math.abs(markerBox.x + markerBox.width - amountBox.x - amountBox.width),
         ).toBeLessThan(1);
+        // It hugs its words at the amount's right edge, under a longer amount.
+        expect(markerBox.width).toBeLessThan(amountBox.width / 2);
+        if (width < 1440) {
+          const [meta, metaCategory] = await Promise.all([
+            boxOf(leftOutRow.getByTestId('ledger-row-meta')),
+            boxOf(leftOutRow.getByTestId('ledger-row-meta-category')),
+          ]);
+          expect(Math.abs(metaCategory.y - meta.y), `${width}px left-out category`).toBeLessThan(1);
+        }
+        await expect(listRows(page).first()).toContainText('-€12,345,678.90');
+        await expect(listRows(page).nth(2)).toContainText('-CHF 12,345,678.90');
+        await expect(listRows(page).nth(2).getByText('To check').first()).toBeAttached();
+        expect(await brokenAmounts(page.locator('main'))).toEqual([]);
+        await expectNoHorizontalOverflow(page);
+
+        // The longest name and the widest amounts open in the rail or the sheet without spilling out, each amount
+        // on one line.
+        for (const [index, figure] of [
+          [0, '-€12,345,678.90'],
+          [1, '+€98,765,432.10'],
+          [2, '-CHF 12,345,678.90'],
+          [3, '-SEK 1,234,567.89'],
+        ] as const) {
+          await listRows(page).nth(index).getByRole('button').click();
+          const inspector = page.getByTestId('bank-transaction-inspector');
+          const amount = inspector.getByTestId('bank-transaction-detail-amount');
+          await expect(amount).toHaveText(figure);
+          await animationsSettled(inspector);
+          const [panel, heading] = await Promise.all([
+            boxOf(inspector),
+            boxOf(inspector.getByRole('heading', {level: 2}).first()),
+          ]);
+          expect(heading.x + heading.width).toBeLessThanOrEqual(panel.x + panel.width + 1);
+          expect(await brokenAmounts(amount), `${figure} at ${width}px`).toEqual([]);
+          // The payee's history: a nine-figure total over one payment fits its group, as do its twelve months; a payer
+          // is told by what came in; a payee whose totals are still converting says how many payments, without an amount.
+          const summary = inspector.getByTestId('merchant-summary');
+          if (index === 0) {
+            await expect(summary).toContainText('€123,456,789.01 across 1 payment');
+            await expect(summary).toContainText('Since Nov 10, 2026 · about €123,456,789.01 each');
+            // Until its months arrive their room is kept, so nothing under them moves.
+            const months = summary.getByTestId('merchant-months');
+            const loading = summary.getByRole('status', {name: 'Loading months'});
+            if (width === 1440) {
+              const kept = (await boxOf(loading)).height;
+              releaseMonths();
+              await expect(months).toBeVisible();
+              expect((await boxOf(months)).height).toBe(kept);
+            }
+            await expect(months.locator('span.flex-1')).toHaveCount(12);
+            await expect(months).toContainText('This month so far');
+            await expect(months.getByRole('listitem')).toHaveCount(12);
+            await expect(months.getByRole('listitem').last()).toHaveText(
+              'November 2026 so far: €123,456,789.01',
+            );
+            // A month refunded more than was paid there reads as a minus and draws no bar; the tallest month keeps
+            // headroom under the round top of the scale.
+            await expect(months.getByRole('listitem').nth(10)).toHaveText('October 2026: -€80.00');
+            const bars = months.locator('span.flex-1');
+            const [refunded, tallest, room] = await bars.evaluateAll((spans) =>
+              [spans[10], spans[11], spans[11].parentElement!].map(
+                (element) => element.getBoundingClientRect().height,
+              ),
+            );
+            expect(refunded).toBe(0);
+            expect(await bars.nth(10).evaluate((bar) => bar.style.height)).toBe('0%');
+            expect(tallest).toBeGreaterThan(room / 2);
+            expect(tallest).toBeLessThan(room - 1);
+            outflowBar = await bars
+              .nth(11)
+              .evaluate((bar) => getComputedStyle(bar).backgroundColor);
+          } else if (index === 1) {
+            await expect(summary.locator('p').first()).toHaveText(
+              '€98,765,432.10 received across 1 payment',
+            );
+            // Money in is drawn apart from money out.
+            await expect(summary.getByRole('list', {name: 'Received per month'})).toHaveCount(1);
+            expect(
+              await summary
+                .getByTestId('merchant-months')
+                .locator('span.flex-1')
+                .last()
+                .evaluate((bar) => getComputedStyle(bar).backgroundColor),
+            ).not.toBe(outflowBar);
+          } else if (index === 2)
+            await expect(summary.locator('p').first()).toHaveText('1 payment');
+          else {
+            // No payee and no series: no History group at all.
+            await expect(summary).toHaveCount(0);
+            await expect(
+              inspector.getByRole('heading', {name: 'History', exact: true}),
+            ).toBeHidden();
+          }
+          // Not categorized keeps its boxed icon in the field, beside the field's own arrow.
+          if (index === 1) {
+            const field = inspector.getByRole('combobox', {name: 'Transaction category'});
+            await expect(field).toContainText('Not categorized');
+            await expect(field.locator('svg:visible')).toHaveCount(2);
+            // A desktop control's height; a phone's touch target.
+            expect((await boxOf(field)).height, `category field at ${width}px`).toBe(
+              width < 640 ? 44 : 32,
+            );
+          }
+          if (index !== 3) {
+            await summary.scrollIntoViewIfNeeded();
+            const [group, figures] = await Promise.all([
+              boxOf(summary),
+              summary
+                .locator('p')
+                .first()
+                .evaluate((element) => element.scrollWidth <= element.clientWidth),
+            ]);
+            expect(group.x + group.width, `history at ${width}px`).toBeLessThanOrEqual(
+              panel.x + panel.width + 1,
+            );
+            expect(figures).toBe(true);
+          }
+          // Every part opened, nothing runs past the panel: long names are cut short, the description wraps.
+          for (const part of ['Bank details', 'Transfer settings']) {
+            const disclosure = inspector.getByRole('button', {name: part, exact: true});
+            await disclosure.scrollIntoViewIfNeeded();
+            await disclosure.click();
+            await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+          }
+          const spill = await inspector.evaluate((root) => {
+            const edge = root.getBoundingClientRect().right;
+            return [...root.querySelectorAll('*')]
+              .filter((node) => node.getBoundingClientRect().right > edge + 1)
+              .map((node) => node.textContent?.slice(0, 40));
+          });
+          expect(spill, `${figure} at ${width}px`).toEqual([]);
+          // Scrolled to the end: the rail's Close stays in its corner on a filled circle; the sheet's scrolled
+          // away with the summary, since the sheet also swipes closed.
+          if (index === 0) {
+            const scrolled = inspector.getByTestId('bank-transaction-inspector-body');
+            await scrolled.locator('[data-radix-scroll-area-viewport]').hover();
+            await page.mouse.wheel(0, 2000);
+            await expect
+              .poll(() =>
+                scrolled
+                  .locator('[data-radix-scroll-area-viewport]')
+                  .evaluate((element) => element.scrollTop),
+              )
+              .toBeGreaterThan(80);
+            const close = inspector.getByRole('button', {name: 'Close transaction details'});
+            const [closeBox, body] = await Promise.all([boxOf(close), boxOf(scrolled)]);
+            if (width >= 1024) {
+              expect(closeBox.y - panel.y, `${width}px pinned Close`).toBeLessThanOrEqual(16);
+              await expect(close).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+            } else
+              expect(closeBox.y + closeBox.height, `${width}px Close scrolled away`).toBeLessThan(
+                body.y,
+              );
+          }
+          const accountRow = inspector.getByRole('region', {name: 'Account'});
+          if (index === 0)
+            for (const text of [
+              'Gezamenlijke rekening huishouden, vaste lasten en vakanties 2026',
+              'Coöperatieve Rabobank U.A. Zakelijk Betalingsverkeer Amsterdam Zuidoost',
+            ]) {
+              const line = accountRow.getByText(text, {exact: true});
+              expect(
+                await line.evaluate((element) => element.scrollWidth > element.clientWidth),
+                `${text} cut short at ${width}px`,
+              ).toBe(true);
+              expect((await boxOf(line)).height, `${text} on one line`).toBeLessThan(24);
+            }
+          // Bank details give the account's name in full, for the one cut short above.
+          if (index === 0) {
+            const full = inspector.locator('dd', {
+              hasText: 'Gezamenlijke rekening huishouden, vaste lasten en vakanties 2026',
+            });
+            await expect(full).toBeVisible();
+            expect(
+              await full.evaluate((element) => element.scrollWidth <= element.clientWidth),
+            ).toBe(true);
+          }
+          // A hidden account's row is out of totals with the switch off, and its line says why.
+          if (index === 3)
+            await expect(inspector.getByTestId('left-out-setting')).toContainText(
+              'Its account is hidden from totals.',
+            );
+          // Leave out of totals keeps one height whether it is on or off.
+          leftOutHeights.push((await boxOf(inspector.getByTestId('left-out-setting'))).height);
+          await expectNoHorizontalOverflow(page);
+          await page.keyboard.press('Escape');
+          await expect(page).not.toHaveURL(/transactionId/);
+        }
+
+        // The left-out row's switch row is as tall as the others'.
+        expect(new Set(leftOutHeights.map(Math.round)).size, `${width}px left-out rows`).toBe(1);
+
+        // Every row picked, the longest category, and the payees' other rows: the bar and the step fit.
+        if (width < 1440) {
+          // Select and Done are one button the same width; in select mode Select all's box and each row's box share the
+          // row's inset, 8px before the logo.
+          const toggle = page.getByRole('button', {name: 'Select', exact: true});
+          const selectWidth = (await boxOf(toggle)).width;
+          await toggle.click();
+          expect((await boxOf(page.getByRole('button', {name: 'Done'}))).width).toBeCloseTo(
+            selectWidth,
+            0,
+          );
+          const firstRow = listRows(page).first();
+          const [all, box, tile] = await Promise.all([
+            boxOf(page.getByRole('checkbox', {name: 'Select all 4'})),
+            boxOf(firstRow.getByRole('checkbox')),
+            boxOf(firstRow.getByTestId('merchant-logo-tile')),
+          ]);
+          expect(Math.round(box.x), `row box at ${width}px`).toBe(16);
+          expect(Math.round(all.x), `Select all box at ${width}px`).toBe(16);
+          expect(Math.round(tile.x - box.x - box.width), `box to logo at ${width}px`).toBe(8);
+        }
+        await page.getByRole('checkbox', {name: 'Select all 4'}).click();
+        const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
+        await expect(bar).toContainText('4 selected');
+        await animationsSettled(bar);
+        const [barBox, mainBox] = await Promise.all([boxOf(bar), boxOf(page.locator('main'))]);
+        expect(barBox.x, `bar at ${width}px`).toBeGreaterThanOrEqual(mainBox.x);
+        expect(barBox.x + barBox.width).toBeLessThanOrEqual(mainBox.x + mainBox.width + 1);
+        // The page's colours swapped, so the bar stands apart from the rows in either theme.
+        const [barColor, pageText] = await Promise.all([
+          bar.evaluate((element) => getComputedStyle(element).backgroundColor),
+          page.locator('body').evaluate((element) => getComputedStyle(element).color),
+        ]);
+        expect(barColor, `bar colour in ${theme}`).toBe(pageText);
+        // Its first and last controls sit the same distance from its edges; on a phone it spans the list. Read in one go,
+        // since the list may still be widening after the rail closed.
+        const insets = await bar.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const main = element.closest('main')!.getBoundingClientRect();
+          const buttons = [...element.querySelectorAll('button')].map((button) =>
+            button.getBoundingClientRect(),
+          );
+          return {
+            start: buttons[0].left - box.left,
+            end: box.right - buttons[buttons.length - 1].right,
+            left: box.left - main.left,
+            right: main.right - box.right,
+            // The search box starts at the page's content edge.
+            gutter:
+              document.querySelector('input[placeholder="Search..."]')!.getBoundingClientRect()
+                .left - main.left,
+          };
+        });
+        expect(Math.abs(insets.start - insets.end), `bar insets at ${width}px`).toBeLessThan(1);
+        if (width < 1440) {
+          expect(Math.abs(insets.left - insets.right), `bar centred at ${width}px`).toBeLessThan(1);
+          expect(
+            Math.abs(insets.left - insets.gutter),
+            `bar spans the list at ${width}px`,
+          ).toBeLessThan(1);
+        }
+        await expectNoHorizontalOverflow(page);
+        await bar.getByRole('button', {name: 'Category'}).click();
+        if (width >= 1440) {
+          // The categories scroll under a search that stays put, in a list no taller than its cap.
+          const search = page.getByPlaceholder('Search categories...');
+          const list = page
+            .getByTestId('category-command-scroll')
+            .locator('[data-radix-scroll-area-viewport]');
+          await animationsSettled(page.locator('[data-radix-popper-content-wrapper]'));
+          const [searchBefore, listBox] = await Promise.all([boxOf(search), boxOf(list)]);
+          expect(listBox.height).toBeLessThanOrEqual(288);
+          await list.hover();
+          await page.mouse.wheel(0, 2000);
+          await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+          expect((await boxOf(search)).y).toBe(searchBefore.y);
+          await search.fill('hous');
+          await expect(page.getByRole('option')).toHaveText(['Housing and utilities']);
+        }
+        await (
+          width < 1440
+            ? page
+                .getByTestId('bulk-category-sheet')
+                .getByRole('button', {name: 'Housing and utilities'})
+            : page.getByRole('option', {name: 'Housing and utilities'})
+        ).click();
+        const step = page.getByTestId('bulk-category-step');
+        await expect(step.getByRole('heading')).toHaveText('Change 4 to Housing and utilities?');
+        await animationsSettled(step);
+        const stepBox = await boxOf(step);
+        for (const button of await step.getByRole('button').all()) {
+          const box = await boxOf(button);
+          expect(box.x + box.width, `step button at ${width}px`).toBeLessThanOrEqual(
+            stepBox.x + stepBox.width + 1,
+          );
+        }
+        await expect(step.getByRole('button', {name: 'Change all 7'})).toBeVisible();
+        await expect(step).toContainText('AI picks again');
+        expect(await brokenAmounts(step), `step amounts at ${width}px`).toEqual([]);
+        await expectNoHorizontalOverflow(page);
+        await step.getByRole('button', {name: 'Cancel'}).click();
+        await expect(step).toBeHidden();
+        await bar.getByRole('button', {name: 'Clear the selection'}).click();
+        await expect(bar).toBeHidden();
       }
-      await expectNoHorizontalOverflow(page);
-      await bar.getByRole('button', {name: 'Category'}).click();
-      if (width >= 1440) {
-        // The categories scroll under a search that stays put, in a list no taller than its cap.
-        const search = page.getByPlaceholder('Search categories...');
-        const list = page
-          .getByTestId('category-command-scroll')
-          .locator('[data-radix-scroll-area-viewport]');
-        await animationsSettled(page.locator('[data-radix-popper-content-wrapper]'));
-        const [searchBefore, listBox] = await Promise.all([boxOf(search), boxOf(list)]);
-        expect(listBox.height).toBeLessThanOrEqual(288);
-        await list.hover();
-        await page.mouse.wheel(0, 2000);
-        await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-        expect((await boxOf(search)).y).toBe(searchBefore.y);
-        await search.fill('hous');
-        await expect(page.getByRole('option')).toHaveText(['Housing and utilities']);
-      }
-      await (
-        width < 1440
-          ? page
-              .getByTestId('bulk-category-sheet')
-              .getByRole('button', {name: 'Housing and utilities'})
-          : page.getByRole('option', {name: 'Housing and utilities'})
-      ).click();
-      const step = page.getByTestId('bulk-category-step');
-      await expect(step.getByRole('heading')).toHaveText('Change 4 to Housing and utilities?');
-      await animationsSettled(step);
-      const stepBox = await boxOf(step);
-      for (const button of await step.getByRole('button').all()) {
-        const box = await boxOf(button);
-        expect(box.x + box.width, `step button at ${width}px`).toBeLessThanOrEqual(
-          stepBox.x + stepBox.width + 1,
-        );
-      }
-      await expect(step.getByRole('button', {name: 'Change all 7'})).toBeVisible();
-      await expect(step).toContainText('AI picks again');
-      expect(await brokenAmounts(step), `step amounts at ${width}px`).toEqual([]);
-      await expectNoHorizontalOverflow(page);
-      await step.getByRole('button', {name: 'Cancel'}).click();
-      await expect(step).toBeHidden();
-      await bar.getByRole('button', {name: 'Clear the selection'}).click();
-      await expect(bar).toBeHidden();
+    } finally {
+      releaseMonths();
     }
   });
 }
