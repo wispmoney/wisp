@@ -121,8 +121,8 @@ for (const width of [1440, 320]) {
     // Each logo's hidden title is part of the text, so match on how each label ends.
     await expect(tools.getByRole('radio')).toHaveText([
       /Claude Code$/,
-      /GitHub Copilot$/,
       /Codex$/,
+      /GitHub Copilot$/,
       /Cursor$/,
       /Other tool$/,
     ]);
