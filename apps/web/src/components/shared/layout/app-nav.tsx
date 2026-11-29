@@ -196,11 +196,12 @@ export function AppSidebar() {
               );
             })}
             <SidebarMenuItem>
-              {/* Plan is announced, not built: shown as coming soon and not reachable. */}
-              <SidebarMenuButton asChild aria-disabled='true' className='opacity-60'>
+              {/* Plan is announced, not built: shown as coming soon and not reachable. Only the icon and name are dimmed, so
+                  the Coming soon label stays readable. */}
+              <SidebarMenuButton asChild aria-disabled='true'>
                 <span>
-                  <Target className='size-4' aria-hidden='true' />
-                  <span className={LABEL}>Plan</span>
+                  <Target className='size-4 opacity-60' aria-hidden='true' />
+                  <span className={cn(LABEL, 'opacity-60')}>Plan</span>
                   <span className='ml-auto text-label text-muted-foreground group-data-[collapsible=icon]:hidden'>
                     Coming soon
                   </span>

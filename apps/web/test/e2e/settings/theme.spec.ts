@@ -10,8 +10,19 @@ async function expectSelected(page: AppearanceSettingsPage, selected: 'light' | 
     dark: page.darkThemeButton,
     system: page.systemThemeButton,
   };
+  // The chosen tile also carries a primary-coloured edge, so it stands out without the tint.
+  const primary = await page.page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.className = 'border border-primary';
+    document.body.append(probe);
+    const color = getComputedStyle(probe).borderTopColor;
+    probe.remove();
+    return color;
+  });
   for (const [theme, option] of Object.entries(options)) {
     await expect(option).toHaveAttribute('aria-checked', String(theme === selected));
+    if (theme === selected) await expect(option).toHaveCSS('border-top-color', primary);
+    else await expect(option).not.toHaveCSS('border-top-color', primary);
   }
 }
 

@@ -8,6 +8,7 @@ import OpenAI from '@/assets/icons/ai-tools/openai';
 import {Button} from '@/components/ui/button';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 
+import {usePersonalAccessTokens} from '../../api/use-personal-access-tokens';
 import {CodeBlock} from './code-block';
 
 type Tool = 'claude-code' | 'copilot' | 'codex' | 'cursor' | 'other';
@@ -216,6 +217,8 @@ export function McpConnectionSettings({
   onCreate: (event: React.MouseEvent<HTMLElement>) => void;
 }) {
   const [tool, setTool] = useState<Tool>('claude-code');
+  // With no tokens, the empty state above holds the only Create token.
+  const {data: tokens} = usePersonalAccessTokens();
   const serverUrl = new URL(
     `${import.meta.env.VITE_API_URL.replace(/\/+$/, '')}/mcp`,
     window.location.origin,
@@ -223,13 +226,14 @@ export function McpConnectionSettings({
   const steps = [
     {
       title: 'Create an access token',
-      body: (
-        <>
+      body:
+        tokens?.length === 0 ? (
+          <p>Use Create token above.</p>
+        ) : (
           <Button variant='outline' size='sm' onClick={onCreate} className='mt-2 max-sm:h-11'>
             Create token
           </Button>
-        </>
-      ),
+        ),
     },
     ...toolSteps(tool, serverUrl),
   ];
@@ -251,7 +255,7 @@ export function McpConnectionSettings({
         <p className='text-body-small text-muted-foreground'>
           Choose your tool; any that accepts an access token works.
         </p>
-        {/* Logo tiles, 3 across on phones and one row from md; the chosen one in the pick lists' selection tint. */}
+        {/* Logo tiles, 3 across on phones and one row from md; the chosen one in the pick lists' selection tint with a 2px primary edge. */}
         <ToggleGroup
           type='single'
           value={tool}
@@ -263,7 +267,7 @@ export function McpConnectionSettings({
             <ToggleGroupItem
               key={item.value}
               value={item.value}
-              className='h-auto min-h-18 touch-manipulation flex-col gap-1.5 border bg-background px-1.5 py-3 text-center text-body-small leading-tight hover:bg-accent hover:text-foreground active:bg-accent data-[state=on]:border-selection-hover data-[state=on]:bg-selection data-[state=on]:text-foreground data-[state=on]:hover:bg-selection-hover [&_svg]:size-6'
+              className='h-auto min-h-18 touch-manipulation flex-col gap-1.5 border bg-background px-1.5 py-3 text-center text-body-small leading-tight hover:bg-accent hover:text-foreground active:bg-accent data-[state=on]:border-primary data-[state=on]:bg-selection data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-primary data-[state=on]:ring-inset data-[state=on]:hover:bg-selection-hover [&_svg]:size-6'
             >
               <item.icon aria-hidden='true' />
               {item.label}

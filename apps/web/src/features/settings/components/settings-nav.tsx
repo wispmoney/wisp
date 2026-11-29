@@ -30,10 +30,10 @@ export function SettingsSectionNav({current}: {current: SettingsSection | undefi
                     <li
                       key={section.label}
                       aria-disabled='true'
-                      className='flex h-8 items-center gap-3 border border-transparent px-2.5 text-body text-muted-foreground opacity-60 [&>svg]:size-4 [&>svg]:shrink-0'
+                      className='flex h-8 items-center gap-3 border border-transparent px-2.5 text-body text-muted-foreground [&>svg]:size-4 [&>svg]:shrink-0'
                     >
-                      <section.icon aria-hidden='true' />
-                      <span className='min-w-0 truncate'>{section.label}</span>
+                      <section.icon aria-hidden='true' className='opacity-60' />
+                      <span className='min-w-0 truncate opacity-60'>{section.label}</span>
                       {COMING_SOON}
                     </li>
                   );
@@ -83,9 +83,11 @@ export function SettingsSectionList() {
           >
             {group.sections.map((section) =>
               'upcoming' in section ? (
-                <li key={section.label} aria-disabled='true' className={cn(ROW, 'opacity-60')}>
-                  <section.icon aria-hidden='true' className={ICON} />
-                  <span className='min-w-0 flex-1 text-body font-medium'>{section.label}</span>
+                <li key={section.label} aria-disabled='true' className={ROW}>
+                  <section.icon aria-hidden='true' className={cn(ICON, 'opacity-60')} />
+                  <span className='min-w-0 flex-1 text-body font-medium opacity-60'>
+                    {section.label}
+                  </span>
                   {COMING_SOON}
                 </li>
               ) : (
