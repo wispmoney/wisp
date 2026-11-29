@@ -97,7 +97,7 @@ export class AuthGuard implements CanActivate {
 		}
 
 		// SameSite cookies still reach sibling hosts of the same site (other devices on one tailnet), so every
-		// session-authenticated change must also come from the web app's origin. Token requests returned above.
+		// session-authenticated change must also come from the web app's origin.
 		if (!SAFE_METHODS.has(request.method)) this.assertWebOrigin(request);
 
 		return true;

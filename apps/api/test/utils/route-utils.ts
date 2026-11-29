@@ -6,7 +6,6 @@ import {IS_PUBLIC_KEY} from '@modules/auth/decorators/public.decorator';
 
 export type RegisteredRoute = {method: string; path: string};
 
-/** Every route the app's controllers register without `@Public()`, as its method and path pattern (`/a/:id`). */
 export function protectedRoutes(app: INestApplicationContext): RegisteredRoute[] {
 	const reflector = app.get(Reflector);
 	const scanner = new MetadataScanner();
@@ -33,7 +32,6 @@ export function protectedRoutes(app: INestApplicationContext): RegisteredRoute[]
 	});
 }
 
-/** The registered route a request to this method and path reaches: the one with the fewest parameters it matches. */
 export function routeFor(routes: readonly RegisteredRoute[], method: string, url: string): RegisteredRoute | undefined {
 	const path = url.split('?')[0];
 	// Express answers HEAD with the GET route when no HEAD route is registered.

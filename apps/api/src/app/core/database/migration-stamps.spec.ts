@@ -44,7 +44,7 @@ function migration(fileName: string, className: string, name = className): Migra
 }
 
 describe('migration stamps', () => {
-	it('gives every migration its own stamp, the one in its class and name, apart from the pair that ran shared', () => {
+	it('gives every migration one stamp in its file, class and name, unique outside the listed shared pair', () => {
 		const directory = join(__dirname, 'migrations');
 		const files = readdirSync(directory)
 			.filter((fileName) => fileName.endsWith('.ts'))

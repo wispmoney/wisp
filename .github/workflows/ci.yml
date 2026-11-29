@@ -112,7 +112,6 @@ jobs:
             - name: Check living docs
               run: node .github/scripts/check-docs.mjs
 
-            # API specs every Jest config misses, contracts dependencies, actions not pinned by SHA.
             - name: Check repository rules
               run: node .github/scripts/check-repo.mjs
 

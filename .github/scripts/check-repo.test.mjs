@@ -1,4 +1,3 @@
-// Run with: node --test .github/scripts/
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
@@ -22,8 +21,6 @@ const synthetic = {
     '    build:',
     '        steps:',
     '            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7',
-    '            - name: Local',
-    '              uses: ./.github/actions/example',
     '',
   ].join('\n'),
 };
@@ -35,8 +32,17 @@ function run(changes = {}) {
   );
 }
 
-test('accepts specs every Jest config runs, a contracts package without dependencies and pinned actions', () => {
-  assert.deepEqual(run(), []);
+const NOT_RUN = 'no API Jest config (unit, E2E or corpus) runs this spec: rename it or extend a config';
+
+test('accepts specs that a Jest config runs by test pattern or test regex', () => {
+  assert.deepEqual(
+    run({
+      'apps/api/src/app/core/other.spec.ts': '',
+      'apps/api/test/e2e/auth/other.e2e.spec.ts': '',
+      'apps/api/test/corpus/other.spec.ts': '',
+    }),
+    [],
+  );
 });
 
 test('reports an API spec no Jest config runs', () => {
@@ -45,10 +51,40 @@ test('reports an API spec no Jest config runs', () => {
       'apps/api/test/e2e/example.spec.ts': '',
       'apps/api/test/utils/example-spec.ts': '',
     }),
-    [
-      'apps/api/test/e2e/example.spec.ts:0: no API Jest config (unit, E2E or corpus) runs this spec: rename it or extend a config',
-      'apps/api/test/utils/example-spec.ts:0: no API Jest config (unit, E2E or corpus) runs this spec: rename it or extend a config',
-    ],
+    [`apps/api/test/e2e/example.spec.ts:0: ${NOT_RUN}`, `apps/api/test/utils/example-spec.ts:0: ${NOT_RUN}`],
+  );
+});
+
+test('reads Jest test patterns with brace expansion and ordered exclusions', () => {
+  assert.deepEqual(
+    run({
+      'apps/api/package.json': JSON.stringify({
+        jest: {
+          rootDir: '.',
+          testMatch: [
+            '<rootDir>/{src,eslint-rules}/**/*.spec.ts',
+            '!<rootDir>/src/experimental/*.spec.ts',
+            '<rootDir>/src/experimental/kept.spec.ts',
+          ],
+        },
+      }),
+      'apps/api/eslint-rules/example.spec.ts': '',
+      'apps/api/src/experimental/example.spec.ts': '',
+      'apps/api/src/experimental/kept.spec.ts': '',
+    }),
+    [`apps/api/src/experimental/example.spec.ts:0: ${NOT_RUN}`],
+  );
+});
+
+test('accepts a contracts package with only development dependencies', () => {
+  assert.deepEqual(
+    run({
+      'packages/contracts/package.json': JSON.stringify({
+        name: '@example/contracts',
+        devDependencies: {typescript: '^6.0.0'},
+      }),
+    }),
+    [],
   );
 });
 
@@ -66,7 +102,25 @@ test('reports a dependency of the contracts package', () => {
   );
 });
 
+test('accepts actions pinned to a commit SHA and local actions', () => {
+  assert.deepEqual(
+    run({
+      '.github/workflows/release.yml': [
+        'steps:',
+        '    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7',
+        '    - "uses": actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7',
+        '    - {name: Checkout, uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1}',
+        '    - name: Local',
+        '      uses: ./.github/actions/example',
+        '',
+      ].join('\n'),
+    }),
+    [],
+  );
+});
+
 test('reports an action used by tag or branch', () => {
+  const pin = (action) => `pin \`${action}\` to a full commit SHA, with its version in a comment`;
   assert.deepEqual(
     run({
       '.github/workflows/release.yml': [
@@ -74,13 +128,68 @@ test('reports an action used by tag or branch', () => {
         '    - uses: actions/checkout@v7',
         "    - uses: 'docker/login-action@main'",
         '    - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe502 # 39 characters',
+        '    - "uses": actions/checkout@v7',
+        "    - 'uses': actions/checkout@v7",
+        '    - {name: Checkout, uses: actions/checkout@v7}',
         '',
       ].join('\n'),
     }),
     [
-      '.github/workflows/release.yml:2: pin `actions/checkout@v7` to a full commit SHA, with its version in a comment',
-      '.github/workflows/release.yml:3: pin `docker/login-action@main` to a full commit SHA, with its version in a comment',
-      '.github/workflows/release.yml:4: pin `actions/setup-node@820762786026740c76f36085b0efc47a31fe502` to a full commit SHA, with its version in a comment',
+      `.github/workflows/release.yml:2: ${pin('actions/checkout@v7')}`,
+      `.github/workflows/release.yml:3: ${pin('docker/login-action@main')}`,
+      `.github/workflows/release.yml:4: ${pin('actions/setup-node@820762786026740c76f36085b0efc47a31fe502')}`,
+      `.github/workflows/release.yml:5: ${pin('actions/checkout@v7')}`,
+      `.github/workflows/release.yml:6: ${pin('actions/checkout@v7')}`,
+      `.github/workflows/release.yml:7: ${pin('actions/checkout@v7')}`,
+    ],
+  );
+});
+
+test('accepts eslint-disable directives that give a reason, and directive text inside strings', () => {
+  assert.deepEqual(
+    run({
+      'apps/api/src/app/example.ts': [
+        '/* eslint-disable no-console -- a CLI script prints its result */',
+        '// eslint-disable-next-line no-console -- the CLI prints its result',
+        "const fixture = {code: '// eslint-disable-next-line no-console\\nconsole.log(1);'};",
+        "const other = {code: 'console.log(1); /* eslint-disable-line no-console -- */'};",
+        '',
+      ].join('\n'),
+      'apps/web/src/example.tsx': '{/* eslint-disable-next-line design/tokens -- a brand colour */}\n',
+    }),
+    [],
+  );
+});
+
+test('reports an eslint-disable directive without a reason in app source', () => {
+  const reason = 'say why after ` -- `: `// eslint-disable-next-line <rule> -- <why>`';
+  assert.deepEqual(
+    run({
+      'apps/api/src/app/example.ts': '/* eslint-disable */\nconsole.log(1);\n',
+      'apps/api/test/example.ts': 'console.log(1); // eslint-disable-line\n',
+      'apps/web/src/example.tsx': [
+        'export const a = (',
+        '  <div>',
+        '    {/* eslint-disable-next-line */}',
+        '  </div>',
+        ');',
+        '/* eslint-disable',
+        '   no-console */',
+        '/* eslint-disable no-console -- */',
+        '// eslint-disable-next-line no-console --   ',
+        '',
+      ].join('\n'),
+      'apps/web/eslint.config.js': '// eslint-disable-next-line no-undef\n',
+      'ops/example.js': '/* eslint-disable */\n',
+    }),
+    [
+      `apps/api/src/app/example.ts:1: ${reason}`,
+      `apps/api/test/example.ts:1: ${reason}`,
+      `apps/web/src/example.tsx:3: ${reason}`,
+      `apps/web/src/example.tsx:6: ${reason}`,
+      `apps/web/src/example.tsx:8: ${reason}`,
+      `apps/web/src/example.tsx:9: ${reason}`,
+      `apps/web/eslint.config.js:1: ${reason}`,
     ],
   );
 });

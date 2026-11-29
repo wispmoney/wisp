@@ -8,16 +8,38 @@ import {AuthService} from './auth.service';
 import {EmailVerifierService} from './email-verifier.service';
 import {PasswordResetService} from './password-reset.service';
 
+type AuthServiceDependencies = {
+	emailVerifierService: EmailVerifierService;
+	accountService: AccountService;
+	sessionService: SessionService;
+	pushNotificationService: PushNotificationService;
+	passwordResetService: PasswordResetService;
+};
+
+function buildAuthService(overrides: Partial<AuthServiceDependencies>) {
+	const dependencies: AuthServiceDependencies = {
+		emailVerifierService: {} as EmailVerifierService,
+		accountService: {} as AccountService,
+		sessionService: {} as SessionService,
+		pushNotificationService: {} as PushNotificationService,
+		passwordResetService: {} as PasswordResetService,
+		...overrides,
+	};
+	return new AuthService(
+		dependencies.emailVerifierService,
+		dependencies.accountService,
+		dependencies.sessionService,
+		dependencies.pushNotificationService,
+		dependencies.passwordResetService,
+	);
+}
+
 describe('AuthService.logOut', () => {
 	function build() {
 		const pushNotificationService = {removeForSession: jest.fn().mockResolvedValue(undefined)};
-		const service = new AuthService(
-			{} as EmailVerifierService,
-			{} as AccountService,
-			{} as SessionService,
-			pushNotificationService as unknown as PushNotificationService,
-			{} as PasswordResetService,
-		);
+		const service = buildAuthService({
+			pushNotificationService: pushNotificationService as unknown as PushNotificationService,
+		});
 		let finishLogOut: (error?: Error) => void = () => undefined;
 		const request = {
 			user: {id: 'account-id'},

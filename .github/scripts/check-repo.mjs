@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-// Repository rules no app's lint can see. Plain Node, no dependencies.
-//
-// - Spec rule: every tracked `apps/api/**/*spec*.ts` matches a pattern of one of the API's Jest configs (unit, E2E or
-//   corpus), so no spec silently never runs.
-// - Contracts rule: `packages/contracts/package.json` has no `dependencies`; both apps compile its source as is.
-// - Pinning rule: every workflow `uses:` names an action at a full 40-character commit SHA (or a local `./` action).
-//
-// Usage: node .github/scripts/check-repo.mjs
-// Run from anywhere inside the git checkout; only tracked files count.
 
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
@@ -18,7 +9,6 @@ import {globToRegExp} from './check-docs.mjs';
 
 const posix = path.posix;
 
-// The API's Jest configs: the file, and where in it the config sits.
 const API_JEST_CONFIGS = [
   {file: 'apps/api/package.json', key: 'jest'},
   {file: 'apps/api/test/jest-e2e.json'},
@@ -27,29 +17,59 @@ const API_JEST_CONFIGS = [
 const API_SPEC = /^apps\/api\/.*spec[^/]*\.ts$/;
 const CONTRACTS_PACKAGE = 'packages/contracts/package.json';
 const WORKFLOW = /^\.github\/workflows\/[^/]+\.ya?ml$/;
-const USES = /^\s*(?:-\s+)?uses:\s*['"]?([^'"\s#]+)/;
+const USES = /(?:^\s*(?:-\s+)?|[{,]\s*)['"]?uses['"]?\s*:\s*['"]?([^'"\s#,}]+)/;
 const PINNED = /^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/;
+const APP_SOURCE = /^apps\/(?:api|web)\/.*\.(?:[cm]?js|jsx|ts|tsx)$/;
+const DISABLE_DIRECTIVE = /(\/\/|\/\*)\s*eslint-disable(?:-next-line|-line)?(?![\w-])/g;
 
-/** A Jest config's test patterns as tests of a repository-relative path. */
-function jestMatchers({file, key}, read) {
+function expandBraces(glob) {
+  const group = glob.match(/\{([^{}]*)\}/);
+  if (!group) return [glob];
+  const [before, after] = [glob.slice(0, group.index), glob.slice(group.index + group[0].length)];
+  return group[1].split(',').flatMap((option) => expandBraces(before + option + after));
+}
+
+// Jest reads `testMatch` in order: a path is kept by the last pattern that matches it or, for a `!` pattern, excludes
+// it; a list of only `!` patterns keeps whatever none of them excludes.
+function jestMatcher({file, key}, read) {
   const parsed = JSON.parse(read(file));
   const config = key ? parsed[key] : parsed;
   const rootDir = posix.normalize(posix.join(posix.dirname(file), config.rootDir ?? '.'));
-  const matchers = (config.testMatch ?? []).map((glob) => {
-    const pattern = globToRegExp(glob.replace('<rootDir>', rootDir));
-    return (spec) => pattern.test(spec);
+  const globs = (config.testMatch ?? []).map((glob) => {
+    const negated = glob.startsWith('!');
+    const patterns = expandBraces(glob.slice(negated ? 1 : 0).replace('<rootDir>', rootDir)).map(globToRegExp);
+    return {negated, matches: (spec) => patterns.some((pattern) => pattern.test(spec))};
   });
-  for (const source of [config.testRegex ?? []].flat()) {
-    const pattern = new RegExp(source);
-    matchers.push((spec) => pattern.test(spec));
+  const regexes = [config.testRegex ?? []].flat().map((source) => new RegExp(source));
+  return (spec) => {
+    let kept;
+    for (const {negated, matches} of globs) if (matches(spec)) kept = !negated;
+    const byGlob = globs.length > 0 && globs.every(({negated}) => negated) ? kept !== false : kept === true;
+    return byGlob || regexes.some((pattern) => pattern.test(spec));
+  };
+}
+
+// ESLint hides every report a disable comment covers, so a blanket `/* eslint-disable */` or a bare
+// `// eslint-disable-line` also hides the lint report of its own missing reason. Directive text inside a string (a
+// lint rule's test fixture) follows an unclosed quote on its line.
+function unreasonedDisables(text) {
+  const lines = [];
+  for (const match of text.matchAll(DISABLE_DIRECTIVE)) {
+    const before = text.slice(text.lastIndexOf('\n', match.index) + 1, match.index);
+    if (before !== '' && !/[\s{]$/.test(before)) continue;
+    if ([`'`, '"', '`'].some((quote) => before.split(quote).length % 2 === 0)) continue;
+    const bodyStart = match.index + match[0].length;
+    const end = match[1] === '//' ? text.indexOf('\n', bodyStart) : text.indexOf('*/', bodyStart);
+    const body = text.slice(bodyStart, end === -1 ? undefined : end);
+    if (!body.split(/\s--\s/)[1]?.trim()) lines.push(text.slice(0, match.index).split('\n').length);
   }
-  return matchers;
+  return lines;
 }
 
 export function checkRepo({tracked, read}) {
   const problems = [];
 
-  const matchers = API_JEST_CONFIGS.flatMap((config) => jestMatchers(config, read));
+  const matchers = API_JEST_CONFIGS.map((config) => jestMatcher(config, read));
   for (const spec of tracked.filter((file) => API_SPEC.test(file))) {
     if (!matchers.some((matches) => matches(spec))) {
       problems.push({
@@ -84,6 +104,16 @@ export function checkRepo({tracked, read}) {
       });
   }
 
+  for (const source of tracked.filter((file) => APP_SOURCE.test(file))) {
+    for (const line of unreasonedDisables(read(source))) {
+      problems.push({
+        file: source,
+        line,
+        message: 'say why after ` -- `: `// eslint-disable-next-line <rule> -- <why>`',
+      });
+    }
+  }
+
   return problems;
 }
 
@@ -103,7 +133,7 @@ function main() {
     console.error(`check-repo: ${problems.length} problem(s)`);
     process.exitCode = 1;
   } else {
-    console.log('check-repo: specs run, contracts has no dependencies, actions are pinned');
+    console.log('check-repo: specs run, contracts has no dependencies, actions are pinned, disables give reasons');
   }
 }
 

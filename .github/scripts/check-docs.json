@@ -159,10 +159,6 @@
     "apps/api/docs/banking-invariants.md": {
       "words": 4400,
       "reason": "every remaining line is a banking invariant that no test or other doc states"
-    },
-    "apps/api/docs/file-import.md": {
-      "words": 2700,
-      "reason": "the statement import, its preview and its column mapper end to end; each line is a current rule of that pipeline that no other doc states"
     }
   },
   "allowMissing": [

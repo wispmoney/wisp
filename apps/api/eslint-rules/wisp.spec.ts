@@ -38,6 +38,11 @@ ruleTester.run('wisp/module-boundaries', wisp.rules['module-boundaries'], {
 		},
 		{code: "import {checkedDate} from './dates';", filename: inApi('src/app/modules/file-import/parsers/ofx.ts')},
 		{
+			code: "import {normalizeIban} from '../../banking/own-transfer/iban';",
+			filename: inApi('src/app/modules/file-import/parsers/ofx.ts'),
+			options: [{allow: ['src/app/modules/banking/own-transfer/iban']}],
+		},
+		{
 			code: "import {BankAccount} from '../bank-account.entity';",
 			filename: inApi('src/app/modules/banking/services/x.service.ts'),
 		},
@@ -50,6 +55,12 @@ ruleTester.run('wisp/module-boundaries', wisp.rules['module-boundaries'], {
 		{
 			code: "import {normalizeIban} from '../../banking/own-transfer/iban';",
 			filename: inApi('src/app/modules/file-import/parsers/ofx.ts'),
+			errors: [{messageId: 'alias', data: {module: 'banking'}}],
+		},
+		{
+			code: "import {BankAccount} from '../../banking/bank-account.entity';",
+			filename: inApi('src/app/modules/file-import/parsers/ofx.ts'),
+			options: [{allow: ['src/app/modules/banking/own-transfer/iban']}],
 			errors: [{messageId: 'alias', data: {module: 'banking'}}],
 		},
 		{
@@ -90,19 +101,28 @@ ruleTester.run('wisp/positional-doubles', wisp.rules['positional-doubles'], {
 
 ruleTester.run('wisp/forward-ref', wisp.rules['forward-ref'], {
 	valid: ["import {Inject, Injectable} from '@nestjs/common';"],
-	invalid: [{code: "import {Inject, forwardRef} from '@nestjs/common';", errors: 1}],
+	invalid: [
+		{code: "import {Inject, forwardRef} from '@nestjs/common';", errors: 1},
+		{code: "import * as nest from '@nestjs/common';\nnest.forwardRef(() => ExampleModule);", errors: 1},
+	],
 });
 
 ruleTester.run('wisp/test-titles', wisp.rules['test-titles'], {
 	valid: [
 		"it('finds a monthly transfer to a person', () => {});",
-		"describe('still images', () => {});",
+		"describe('images', () => {});",
 		"it('keeps still images', () => {});",
+		"it.each(['EUR'])('reports balances in %s', check);",
 	],
 	invalid: [
 		{code: "it('still finds a monthly transfer to a person', () => {});", errors: 1},
 		{code: "test.only('Still sends one email', () => {});", errors: 1},
 		{code: 'it(`still counts ${kind}`, () => {});', errors: 1},
+		{code: "it.each(['EUR'])('still reports balances in %s', check);", errors: 1},
+		{code: "test.each([1])('still handles %s', check);", errors: 1},
+		{code: "describe.each([1])('still handles %s', () => {});", errors: 1},
+		{code: "describe('still sends one email', () => {});", errors: 1},
+		{code: "it.each`a\n${1}`('still handles $a', check);", errors: 1},
 	],
 });
 
@@ -128,6 +148,10 @@ typedRuleTester.run('wisp/category-fields', wisp.rules['category-fields'], {
 		{code: `${ENTITIES} const applied = {category: false}; applied.category = true;`, filename: TYPED_FILE},
 		{code: `${ENTITIES} repository.find({where: {categorySource: 'MANUAL'}});`, filename: TYPED_FILE},
 		{code: `${ENTITIES} query.andWhere('"categorySource" = :manual');`, filename: TYPED_FILE},
+		{
+			code: `${ENTITIES} const where = {categorySource: 'MANUAL'}; repository.update(where, {categoryInputHash: 'h'});`,
+			filename: TYPED_FILE,
+		},
 	],
 	invalid: [
 		{
@@ -142,6 +166,16 @@ typedRuleTester.run('wisp/category-fields', wisp.rules['category-fields'], {
 		},
 		{
 			code: `${ENTITIES} repository.createQueryBuilder().insert().values([{category: 'FOOD'}]);`,
+			filename: TYPED_FILE,
+			errors: [{messageId: 'owner', data: {field: 'category'}}],
+		},
+		{
+			code: `${ENTITIES} const values = {categoryStatus: 'PENDING'}; repository.createQueryBuilder().update().set(values);`,
+			filename: TYPED_FILE,
+			errors: [{messageId: 'owner', data: {field: 'categoryStatus'}}],
+		},
+		{
+			code: `${ENTITIES} const rows = [{category: 'FOOD'}]; repository.createQueryBuilder().insert().values(rows);`,
 			filename: TYPED_FILE,
 			errors: [{messageId: 'owner', data: {field: 'category'}}],
 		},
@@ -165,6 +199,11 @@ typedRuleTester.run('wisp/base-currency', wisp.rules['base-currency'], {
 	],
 	invalid: [
 		{code: `${ENTITIES} repository.update({id: 1}, {baseCurrency: 'EUR'});`, filename: TYPED_FILE, errors: 1},
+		{
+			code: `${ENTITIES} const changes = {baseCurrency: 'USD'}; repository.update({id: 1}, changes);`,
+			filename: TYPED_FILE,
+			errors: 1,
+		},
 		{code: `${ENTITIES} account!.baseCurrency = 'EUR';`, filename: TYPED_FILE, errors: 1},
 		{
 			code: `${ENTITIES} manager.query('UPDATE accounts SET "baseCurrency" = $1');`,
@@ -192,11 +231,19 @@ ruleTester.run('wisp/pending-status', wisp.rules['pending-status'], {
 		`const sql = \`AND UPPER(BTRIM(COALESCE("transaction"."transactionStatus", ''))) <> 'PDNG'\`;`,
 		"const raw = Raw((column) => `UPPER(BTRIM(COALESCE(${column}, ''))) <> 'PDNG'`);",
 		`const pending = \`UPPER(BTRIM("transactionStatus")) = 'PDNG'\`;`,
+		"query.andWhere('transaction.transactionStatus IS DISTINCT FROM :pending', {pending: 'PDNG'});",
+		`const sql = \`COALESCE("transactionStatus", '') NOT IN (:...statuses)\`;`,
+		"const html = '<>';",
 	],
 	invalid: [
 		{code: `query.andWhere(\`"transactionStatus" <> 'PDNG'\`);`, errors: 1},
 		{code: `const sql = "WHERE COALESCE(\\"amount\\", 0) > 0 AND \\"transactionStatus\\" != 'PDNG'";`, errors: 1},
 		{code: `const sql = "WHERE \\"transactionStatus\\" NOT IN ('PDNG', 'RJCT')";`, errors: 1},
 		{code: "repository.find({where: {transactionStatus: Not('PDNG')}});", errors: 1},
+		{code: "query.andWhere('transaction.transactionStatus <> :pending', {pending: 'PDNG'});", errors: 1},
+		{code: `query.andWhere(\`"transactionStatus" != 'BOOK'\`);`, errors: 1},
+		{code: `const sql = \`"transactionStatus" NOT IN (:...statuses)\`;`, errors: 1},
+		{code: `const sql = \`COALESCE("transactionStatus", 'PDNG') <> 'PDNG'\`;`, errors: 1},
+		{code: 'repository.find({where: {transactionStatus: Not(status)}});', errors: 1},
 	],
 });

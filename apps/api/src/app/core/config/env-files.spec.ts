@@ -6,7 +6,6 @@ import {configSchema} from './config.schema';
 
 const PLACEHOLDER = 'test-only-placeholder';
 
-/** The configuration the API boots with from one of its tracked env files alone. */
 function configFrom(file: string) {
 	return configSchema.parse(parseEnv(readFileSync(join(__dirname, '../../../..', file), 'utf8')));
 }

@@ -1,21 +1,10 @@
 const path = require('node:path');
 
-/*
- * The API's own lint rules; `eslint.config.js` picks the files each one covers.
- *
- * - wisp/disable-reason: every `eslint-disable` comment says why after ` -- `.
- * - wisp/module-boundaries: code reaches another module through `@modules/<name>/...`, never a relative path.
- * - wisp/service-errors, wisp/positional-doubles, wisp/forward-ref, wisp/test-titles: banned syntax.
- * - wisp/category-fields, wisp/base-currency, wisp/converted-amounts: fields one module writes; the config ignores
- *   that module, so any other write of them is reported.
- * - wisp/pending-status: SQL that leaves out pending rows keeps rows whose status is NULL.
- *
- * Each restriction is its own rule so a file's config never replaces another's selectors.
- */
+// Each restriction is its own rule: ESLint lets a later config block replace a rule's options, never merge them.
 
-const MODULES_DIR = path.join(__dirname, '..', 'src', 'app', 'modules');
+const API_DIR = path.join(__dirname, '..');
+const MODULES_DIR = path.join(API_DIR, 'src', 'app', 'modules');
 
-/** A rule that reports every node matching one of the selectors. */
 function restrictedSyntax(description, selectors) {
 	return {
 		meta: {type: 'problem', docs: {description}, schema: []},
@@ -30,7 +19,17 @@ function restrictedSyntax(description, selectors) {
 	};
 }
 
-// ESLint hides reports a disable comment covers, so a blanket `/* eslint-disable */` hides its own missing reason.
+function sqlTextVisitors(check) {
+	return {
+		Literal(node) {
+			if (typeof node.value === 'string') check(node, node.value);
+		},
+		TemplateLiteral(node) {
+			check(node, node.quasis.map((quasi) => quasi.value.raw).join('${}'));
+		},
+	};
+}
+
 const disableReason = {
 	meta: {
 		type: 'problem',
@@ -52,7 +51,6 @@ const disableReason = {
 	},
 };
 
-/** The module a path sits in (`banking` for `src/app/modules/banking/...`), or null outside the modules folder. */
 function moduleOf(file) {
 	const relative = path.relative(MODULES_DIR, file);
 	if (relative.startsWith('..') || path.isAbsolute(relative)) return null;
@@ -63,17 +61,25 @@ const moduleBoundaries = {
 	meta: {
 		type: 'problem',
 		docs: {description: 'Another module is reached through its `@modules/` alias, not a relative path.'},
-		schema: [],
+		schema: [
+			{
+				type: 'object',
+				properties: {allow: {type: 'array', items: {type: 'string'}}},
+				additionalProperties: false,
+			},
+		],
 		messages: {
 			alias: 'Import another module through `@modules/{{module}}/...`, not a relative path.',
 		},
 	},
 	create(context) {
 		const fileModule = moduleOf(context.filename);
+		const allowed = new Set((context.options[0]?.allow ?? []).map((target) => path.join(API_DIR, target)));
 		function check(source) {
 			if (source?.type !== 'Literal' || typeof source.value !== 'string' || !source.value.startsWith('.')) return;
-			const target = moduleOf(path.resolve(path.dirname(context.filename), source.value));
-			if (target && target !== fileModule)
+			const resolved = path.resolve(path.dirname(context.filename), source.value);
+			const target = moduleOf(resolved);
+			if (target && target !== fileModule && !allowed.has(resolved))
 				context.report({node: source, messageId: 'alias', data: {module: target}});
 		}
 		return {
@@ -93,23 +99,48 @@ const serviceErrors = restrictedSyntax('A service throws typed errors.', {
 
 const positionalDoubles = restrictedSyntax('Test doubles are passed by name.', {
 	":matches(NewExpression, CallExpression) > TSAsExpression[expression.type='ObjectExpression'][expression.properties.length=0][typeAnnotation.type='TSNeverKeyword']":
-		'`{} as never` as an argument hides which dependency it stands for; cast to the parameter type or build by name.',
+		'`{} as never` as an argument hides which dependency it stands for; build the service through a named-dependency builder (`buildService({queue})`) that fills in the rest.',
 });
 
-const forwardRef = restrictedSyntax('Modules do not depend on each other circularly.', {
-	"ImportDeclaration[source.value='@nestjs/common'] ImportSpecifier[imported.name='forwardRef']":
-		"Nest's `forwardRef` hides a circular dependency; move the shared part into its own provider or module.",
-});
+const forwardRef = {
+	meta: {
+		type: 'problem',
+		docs: {description: 'Modules do not depend on each other circularly.'},
+		schema: [],
+		messages: {
+			forwardRef:
+				"Nest's `forwardRef` hides a circular dependency; move the shared part into its own provider or module.",
+		},
+	},
+	create(context) {
+		const namespaces = new Set();
+		return {
+			"ImportDeclaration[source.value='@nestjs/common'] ImportSpecifier[imported.name='forwardRef']"(node) {
+				context.report({node, messageId: 'forwardRef'});
+			},
+			"ImportDeclaration[source.value='@nestjs/common'] ImportNamespaceSpecifier"(node) {
+				namespaces.add(node.local.name);
+			},
+			"MemberExpression[object.type='Identifier'][property.name='forwardRef']"(node) {
+				if (namespaces.has(node.object.name)) context.report({node, messageId: 'forwardRef'});
+			},
+		};
+	},
+};
 
-const TEST_CALL =
-	':matches(CallExpression[callee.name=/^(it|test)$/], CallExpression[callee.object.name=/^(it|test)$/])';
+const TEST_FUNCTION = /^(it|test|describe)$/;
+const TEST_CALL = `:matches(${[
+	`CallExpression[callee.name=${TEST_FUNCTION}]`,
+	`CallExpression[callee.object.name=${TEST_FUNCTION}]`,
+	`CallExpression[callee.callee.object.name=${TEST_FUNCTION}]`,
+	`CallExpression[callee.tag.object.name=${TEST_FUNCTION}]`,
+].join(', ')})`;
 const STILL = 'Name the test for what the software does now; `still …` describes a change (AGENTS.md, Writing tests).';
 const testTitles = restrictedSyntax('Test titles state current behavior.', {
 	[`${TEST_CALL} > Literal.arguments:first-child[value=/^still /i]`]: STILL,
 	[`${TEST_CALL} > TemplateLiteral.arguments:first-child > TemplateElement:first-child[value.raw=/^still /i]`]: STILL,
 });
 
-/** The arguments a TypeORM write call writes (`.set({...})`, `.update(Entity, where, {...})`, ...), or null for any other call. */
 function writtenArgument(call) {
 	if (call.type !== 'CallExpression' || call.callee.type !== 'MemberExpression') return null;
 	const args = call.arguments;
@@ -134,11 +165,6 @@ function writtenArgument(call) {
 	}
 }
 
-/**
- * A rule that reports writes of the given fields outside the module that owns them: a key of an object a TypeORM write
- * call writes (also inside an array, as `.values([...])` takes), an assignment to the field of an `entity`, or the
- * quoted column assigned in SQL (`SET "field" =`, `, "field" =`).
- */
 function singleWriter(description, {entity, fields, owner}) {
 	const sqlAssignment = new RegExp(`(?:\\bSET\\s+|,\\s*)"(${fields.join('|')})"\\s*=(?!=)`, 'i');
 	return {
@@ -156,9 +182,16 @@ function singleWriter(description, {entity, fields, owner}) {
 				const type = services.getTypeAtLocation(node);
 				return (type.isUnion() ? type.types : [type]).some((part) => part.getSymbol()?.getName() === entity);
 			};
+			const isWrittenArgument = (node) => writtenArgument(node.parent)?.includes(node) ?? false;
 			function isWritten(object) {
 				const holder = object.parent.type === 'ArrayExpression' ? object.parent : object;
-				return writtenArgument(holder.parent)?.includes(holder) ?? false;
+				if (isWrittenArgument(holder)) return true;
+				if (holder.parent.type !== 'VariableDeclarator' || holder.parent.init !== holder) return false;
+				return context.sourceCode
+					.getDeclaredVariables(holder.parent)
+					.some((variable) =>
+						variable.references.some((reference) => isWrittenArgument(reference.identifier)),
+					);
 			}
 			function checkSql(node, text) {
 				const match = text.match(sqlAssignment);
@@ -176,12 +209,7 @@ function singleWriter(description, {entity, fields, owner}) {
 					if (node.computed || !fields.includes(node.property.name)) return;
 					if (isEntity(node.object)) report(node, node.property.name);
 				},
-				Literal(node) {
-					if (typeof node.value === 'string') checkSql(node, node.value);
-				},
-				TemplateLiteral(node) {
-					checkSql(node, node.quasis.map((quasi) => quasi.value.raw).join('${}'));
-				},
+				...sqlTextVisitors(checkSql),
 			};
 		},
 	};
@@ -217,10 +245,12 @@ const convertedAmounts = singleWriter('Converted amounts have one writer.', {
 	owner: '`converted-amounts.ts`',
 });
 
-// A comparison that leaves out pending rows: `<> 'PDNG'`, `!= 'PDNG'` or `NOT IN ('PDNG', ...)`.
-const PENDING_EXCLUSION = /(?:<>|!=)\s*'PDNG'|\bNOT\s+IN\s*\(\s*'PDNG'/gi;
-// Where the operand of that comparison starts: after the last AND, OR, WHERE, ON or opening of the SQL.
+// A NULL status fails every `<>`, `!=` and `NOT IN` comparison, so the row drops out of the result.
+const EXCLUSION = /<>|!=|\bNOT\s+IN\b/gi;
+const PENDING_OPERAND = /^\s*\(?\s*'PDNG'/i;
 const CLAUSE_START = /\b(?:AND|OR|WHERE|ON|WHEN)\b/gi;
+// `COALESCE(status, 'PDNG')` turns a NULL status into a pending one, which the comparison then drops.
+const NULL_SAFE = /\bCOALESCE\s*\((?![^)]*,\s*'PDNG'\s*\))/i;
 
 const pendingStatus = {
 	meta: {
@@ -229,27 +259,28 @@ const pendingStatus = {
 		schema: [],
 		messages: {
 			nullSafe:
-				"`<> 'PDNG'` also drops rows whose status is NULL: use `IS DISTINCT FROM 'PDNG'` or wrap the column in `COALESCE(..., '')`.",
+				"`<>`, `!=` and `NOT IN` on the status also drop rows whose status is NULL: use `IS DISTINCT FROM` or wrap the column in `COALESCE(..., '')`.",
 		},
 	},
 	create(context) {
 		function check(node, text) {
-			for (const match of text.matchAll(PENDING_EXCLUSION)) {
+			for (const match of text.matchAll(EXCLUSION)) {
 				const before = text.slice(0, match.index);
 				const starts = [...before.matchAll(CLAUSE_START)];
 				const operand = before.slice(starts.length ? starts.at(-1).index : 0);
-				if (!/\bCOALESCE\s*\(/i.test(operand)) context.report({node, messageId: 'nullSafe'});
+				const status =
+					PENDING_OPERAND.test(text.slice(match.index + match[0].length)) ||
+					/transactionStatus/i.test(operand);
+				if (status && !NULL_SAFE.test(operand)) context.report({node, messageId: 'nullSafe'});
 			}
 		}
 		return {
-			Literal(node) {
-				if (typeof node.value === 'string') check(node, node.value);
-			},
-			TemplateLiteral(node) {
-				check(node, node.quasis.map((quasi) => quasi.value.raw).join('${}'));
-			},
-			"CallExpression[callee.name='Not'] > Literal[value='PDNG']"(node) {
-				context.report({node, messageId: 'nullSafe'});
+			...sqlTextVisitors(check),
+			"CallExpression[callee.name='Not']"(node) {
+				const [value] = node.arguments;
+				const onStatus = node.parent.type === 'Property' && node.parent.key.name === 'transactionStatus';
+				if (onStatus || (value?.type === 'Literal' && value.value === 'PDNG'))
+					context.report({node, messageId: 'nullSafe'});
 			},
 		};
 	},

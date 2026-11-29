@@ -121,10 +121,6 @@ describe('Push notifications', () => {
 		return connection;
 	}
 
-	/**
-	 * Gives the connection an account with a row to review, and returns what a push must never carry: the bank, the
-	 * account's name and IBAN, the row's counterparty and amount, and the connection's id.
-	 */
 	async function addAccountWithReviewRow(connection: BankConnection) {
 		const bankAccount = await fixtures.createBankAccount(connection, {
 			name: 'Synthetic Savings',
@@ -146,7 +142,7 @@ describe('Push notifications', () => {
 		];
 	}
 
-	function expectNoneSent(privateValues: string[]) {
+	function expectPushesOmit(privateValues: string[]) {
 		const serialized = JSON.stringify(sentPushes());
 		for (const privateValue of privateValues) expect(serialized).not.toContain(privateValue);
 	}
@@ -301,7 +297,7 @@ describe('Push notifications', () => {
 					},
 				},
 			]);
-			expectNoneSent(privateValues);
+			expectPushesOmit(privateValues);
 		});
 
 		it('says when consent is ending and when it is the last day', async () => {
@@ -325,7 +321,7 @@ describe('Push notifications', () => {
 				'A bank needs re-authorizing soon',
 				'Last day to re-authorize a bank',
 			]);
-			expectNoneSent(privateValues);
+			expectPushesOmit(privateValues);
 		});
 
 		it('holds a night alert until 09:00 and queues it once', async () => {

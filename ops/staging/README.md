@@ -23,7 +23,7 @@ Sign in with a synthetic account, never a restored login: `POST /api/auth/signup
 
 ## Safety
 
-Staging makes no billable AI calls and no bank calls: `ops/test-staging-compose.sh` fails unless the Compose file holds those switches off and passes the API no provider key. Statement file import is on there, so it can be tried, with the mapper off.
+Staging makes no billable AI calls and no bank calls: `ops/test-staging-compose.sh` fails unless the Compose file hard-codes those switches off and passes the API no provider key. Statement file import is on there, so it can be tried, with the mapper off.
 
 ## Database refresh
 
