@@ -650,9 +650,10 @@ test('on a desktop, One by one opens as a dialog whose categories scroll under i
   page,
 }) => {
   // The failed row has the same payee as one the AI could not place, so checking one offers the other.
-  // Each row carries a bank description of 500 characters over several lines.
-  const longDescription = Array.from({length: 10}, (_, line) =>
-    `SEPA Overboeking ${line + 1} Example Shop Omschrijving: order 0000${line}`.padEnd(49, '.'),
+  // Each row carries a bank description of about 580 characters over ten lines.
+  const longDescription = Array.from(
+    {length: 10},
+    (_, line) => `SEPA Overboeking ${line + 1} Example Shop Omschrijving: order 0000${line}`,
   ).join('\n');
   const rows = history().map((candidate) => ({...candidate, description: longDescription}));
   rows[4] = {...rows[4], displayDescription: rows[1].displayDescription};
@@ -1267,10 +1268,6 @@ const UNCONVERTED_MERCHANT = 'b_00000000000000000000000000000002';
 /** A payer the owner has only ever received money from. */
 const INCOME_MERCHANT = 'b_00000000000000000000000000000003';
 
-/**
- * The worst payee's all-time totals: nine figures over exactly one payment; the other's still converting; the payer's
- * all received.
- */
 /** Wheels the details' scroller, as a person would, until the element is wholly in view. */
 async function wheelIntoView(page: Page, locator: Locator) {
   const inView = () =>
@@ -1296,6 +1293,10 @@ async function wheelIntoView(page: Page, locator: Locator) {
   }).toPass();
 }
 
+/**
+ * The worst payee's all-time totals: nine figures over exactly one payment; the other's one payment with no rate yet;
+ * the payer's all received.
+ */
 const worstMerchant = (id: string): MerchantGroup =>
   id === INCOME_MERCHANT
     ? {
@@ -1305,7 +1306,8 @@ const worstMerchant = (id: string): MerchantGroup =>
         logoUrl: null,
         spent: '0.00',
         received: '98765432.10',
-        count: 1,
+        // A second row, left out of totals, is in no amount.
+        count: 2,
         lastDate: '2026-11-10',
         baseCurrency: 'EUR',
         paid: '0.00',
@@ -1337,12 +1339,9 @@ const worstMerchant = (id: string): MerchantGroup =>
         variants: [],
       };
 
-/**
- * Twelve months with nothing until a refunded one and a nine-figure one, this month still running; without a
- * currency, as while amounts convert, the same months by their payments.
- */
-const worstMerchantMonths = (baseCurrency: string | null = 'EUR'): MerchantGroupPeriods => ({
-  baseCurrency,
+/** Twelve months with nothing until a refunded one and a nine-figure one, this month still running. */
+const worstMerchantMonths = (): MerchantGroupPeriods => ({
+  baseCurrency: 'EUR',
   interval: 'month',
   periods: Array.from({length: 12}, (_, index) => {
     const month = new Date(Date.UTC(2025, 11 + index, 1)).toISOString().slice(0, 7);
@@ -1633,13 +1632,7 @@ for (const theme of ['light', 'dark'] as const) {
     const monthsHeld = new Promise<void>((resolve) => (releaseMonths = resolve));
     await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, async (route) => {
       await monthsHeld;
-      const parts = new URL(route.request().url()).pathname.split('/');
-      const id = parts[parts.length - 2];
-      // The payee whose payment has no rate yet has its months by count.
-      await fulfillJson(
-        route,
-        worstMerchantMonths(id === WORST_MERCHANT || id === INCOME_MERCHANT ? 'EUR' : null),
-      );
+      await fulfillJson(route, worstMerchantMonths());
     });
     await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
       fulfillJson(route, worstMerchant(new URL(route.request().url()).pathname.split('/').pop()!)),
@@ -1822,9 +1815,7 @@ for (const theme of ['light', 'dark'] as const) {
               .nth(11)
               .evaluate((bar) => getComputedStyle(bar).backgroundColor);
           } else if (index === 1) {
-            await expect(summary.locator('p').first()).toHaveText(
-              '€98,765,432.10 received across 1 payment',
-            );
+            await expect(summary.locator('p').first()).toHaveText('€98,765,432.10 received');
             // Money in is drawn apart from money out.
             await expect(summary.getByRole('list', {name: 'Received per month'})).toHaveCount(1);
             expect(
@@ -1836,7 +1827,7 @@ for (const theme of ['light', 'dark'] as const) {
             ).not.toBe(outflowBar);
           } else if (index === 2) {
             await expect(summary.locator('p').first()).toHaveText('1 payment');
-            // Without amounts the bars count payments: the refunded month's one payment stands as tall as this
+            // While a payment has no rate yet, the bars count payments: the refunded month's one payment stands as tall as this
             // month's.
             const months = summary.getByTestId('merchant-months');
             await expect(months.getByRole('listitem').nth(10)).toHaveText(

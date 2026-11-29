@@ -159,14 +159,16 @@ export async function recognizesOwnTransfer(
 		accounts.map(({id}) => id),
 		[transactionId],
 	])) as TransactionRow[];
-	if (!transactions.some(({id}) => id === transactionId)) return null;
+	// The database answers with the id's canonical lowercase spelling, whatever case it was asked in.
+	const id = transactionId.toLowerCase();
+	if (!transactions.some((transaction) => transaction.id === id)) return null;
 	const results = detectOwnTransfers({
 		accounts: accounts.map((account) => ({...account, bankGroup: bankGroupOf(account)})),
 		transactions: transactions.map((transaction) =>
-			transaction.id === transactionId ? {...transaction, override: null} : transaction,
+			transaction.id === id ? {...transaction, override: null} : transaction,
 		),
 	});
-	const result = results.get(transactionId);
+	const result = results.get(id);
 	return {automatic: result !== undefined, counterpartId: result?.counterpartId ?? null};
 }
 

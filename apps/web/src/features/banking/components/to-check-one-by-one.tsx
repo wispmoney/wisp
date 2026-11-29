@@ -471,7 +471,7 @@ function CheckCard({
           <ScrollArea
             type='auto'
             data-testid='one-by-one-description'
-            className='grid rounded-md bg-muted [&>[data-radix-scroll-area-viewport]]:max-h-28'
+            className='grid grid-cols-1 rounded-md bg-muted [&_[data-radix-scroll-area-viewport]>div]:block! [&>[data-radix-scroll-area-viewport]]:max-h-28'
           >
             <p className='px-3 py-2 font-mono text-label wrap-anywhere text-muted-foreground'>
               {transaction.description}

@@ -86,9 +86,9 @@ function MerchantFigures({merchantGroupId}: {merchantGroupId: string}) {
       ? merchant.baseCurrency
       : null;
   const incoming = receivesOnly(merchant);
-  // A payee that has only ever paid the owner is told by what came in, over every one of its rows. Without an amount
-  // the count is every row too, since `paymentCount` counts only the payments in `paid`.
-  const count = incoming || !currency ? merchant.count : merchant.paymentCount;
+  // Without an amount the count is every row, since `paymentCount` counts only the payments in `paid`. A payer is told
+  // by what came in alone: its rows' count also holds any left out of that amount.
+  const count = currency ? merchant.paymentCount : merchant.count;
   const payments = `${count.toLocaleString()} ${count === 1 ? 'payment' : 'payments'}`;
   return (
     <div className='grid min-w-0 gap-0.5'>
@@ -101,7 +101,7 @@ function MerchantFigures({merchantGroupId}: {merchantGroupId: string}) {
                 currency,
               )}
             </span>{' '}
-            {incoming ? 'received across' : 'across'} {payments}
+            {incoming ? 'received' : `across ${payments}`}
           </>
         ) : (
           payments
@@ -161,8 +161,14 @@ function MonthBars({merchantGroupId}: {merchantGroupId: string}) {
   const shown = periods.periods;
   if (shown.length === 0) return null;
   const incoming = receivesOnly(merchant);
+  // The months' amounts only while every one of the payee's rows has one, as with its totals above; a month whose
+  // payment has no rate yet would otherwise read as nothing.
   const currency =
-    periods.baseCurrency && accepted(periods.baseCurrency) ? periods.baseCurrency : null;
+    periods.baseCurrency &&
+    accepted(periods.baseCurrency) &&
+    merchant.excluded.missingBaseAmount === 0
+      ? periods.baseCurrency
+      : null;
   // Signed: a month refunded more than was paid there is negative. Without a currency the bars count payments, as
   // the list does.
   const amountOf = (period: MerchantGroupPeriod) =>

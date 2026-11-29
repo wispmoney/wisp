@@ -894,6 +894,9 @@ describe('BankTransactionController', () => {
 		try {
 			const recognized = await verifiedAgent.get(recognitionOf(outgoing.id)).expect(200);
 			expect(recognized.body).toEqual({automatic: true, counterpartId: incoming.id});
+			// An id in capitals names the same payment.
+			const shouted = await verifiedAgent.get(recognitionOf(outgoing.id.toUpperCase())).expect(200);
+			expect(shouted.body).toEqual(recognized.body);
 
 			// The owner's choice changes the payment, not what Wisp alone would decide.
 			await verifiedAgent.patch(recognitionOf(outgoing.id)).send({override: 'UNMARKED'}).expect(200);
