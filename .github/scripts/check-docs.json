@@ -38,12 +38,44 @@
       "words": 1400
     },
     {
-      "pattern": "**/DESIGN.md",
-      "words": 3500
+      "pattern": "apps/web/DESIGN.md",
+      "words": 3100
     },
     {
       "pattern": "**/PRODUCT.md",
       "words": 1200
+    },
+    {
+      "pattern": "apps/web/docs/frontend-conventions.md",
+      "words": 2200
+    },
+    {
+      "pattern": "apps/web/docs/product-ui-rules.md",
+      "words": 1900
+    },
+    {
+      "pattern": "apps/web/docs/file-import.md",
+      "words": 1550
+    },
+    {
+      "pattern": "apps/web/docs/pwa.md",
+      "words": 1300
+    },
+    {
+      "pattern": "apps/web/docs/env-boundaries.md",
+      "words": 950
+    },
+    {
+      "pattern": "apps/web/docs/e2e-helpers.md",
+      "words": 550
+    },
+    {
+      "pattern": "apps/web/docs/settings-screens.md",
+      "words": 320
+    },
+    {
+      "pattern": "docs/agents/issue-tracker.md",
+      "words": 300
     },
     {
       "pattern": "ops/README.md",
@@ -52,10 +84,6 @@
   ],
   "defaultBudget": 2500,
   "overrides": {
-    "apps/web/DESIGN.md": {
-      "words": 4000,
-      "reason": "the design system's single document: colour layers, the type and size scale, and every shared component's variants"
-    },
     "apps/api/docs/banking-invariants.md": {
       "words": 4500,
       "reason": "every remaining line is a banking invariant that no test or other doc states"
