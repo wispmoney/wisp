@@ -3,20 +3,29 @@ import type {Locator, Page} from '@playwright/test';
 import {createAccount} from '../data/account.data';
 import {createBankTransaction} from '../data/bank-transaction.data';
 import {expect, test} from '../fixtures';
+import {fulfillJson} from '../utils/api-mocks';
 import {openTransactionFilter} from '../utils/transaction-filters';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
+function mockApi(page: Page, url: string, body: unknown) {
+  return page.route(url, (route) =>
+    ['fetch', 'xhr'].includes(route.request().resourceType())
+      ? fulfillJson(route, body)
+      : route.continue(),
+  );
+}
+
 async function signInAs(page: Page, isEmailVerified: boolean) {
-  await page.route('**/health', (route) => route.fulfill({status: 200, json: {status: 'ok'}}));
-  await page.route('**/accounts/me', (route) =>
-    route.fulfill({
-      json: createAccount({
-        id: '00000000-0000-4000-8000-000000000001',
-        name: 'Example Owner',
-        email: 'owner@example.com',
-        isEmailVerified,
-      }),
+  await mockApi(page, '**/health', {status: 'ok'});
+  await mockApi(
+    page,
+    '**/accounts/me',
+    createAccount({
+      id: '00000000-0000-4000-8000-000000000001',
+      name: 'Example Owner',
+      email: 'owner@example.com',
+      isEmailVerified,
     }),
   );
 }
@@ -47,18 +56,18 @@ for (const width of [1440, 390]) {
       test('the focused month select of the date calendar shows an outline', async ({page}) => {
         await page.clock.setFixedTime(new Date('2026-10-15T12:00:00Z'));
         await signInAs(page, true);
-        await page.route('**/bank-transactions?**', (route) =>
-          route.fulfill({
-            json: {transactions: [createBankTransaction({bookingDate: '2026-10-05'})], total: 1},
-          }),
-        );
+        await mockApi(page, '**/bank-transactions?**', {
+          transactions: [createBankTransaction({bookingDate: '2026-10-05'})],
+          total: 1,
+        });
         await page.goto('/transactions');
+        await expect(page.locator('html')).toContainClass(colorScheme);
         const filter = await openTransactionFilter(page, 'Date');
         // Reached by keyboard, so the browser shows focus.
-        await filter.getByRole('button', {name: 'Go to previous month'}).focus();
-        await page.keyboard.press('Tab');
+        await filter.getByRole('combobox', {name: /^Year/}).focus();
+        await page.keyboard.press('Shift+Tab');
         const month = filter.getByRole('combobox', {name: /^Month/});
-        await month.focus();
+        await expect(month).toBeFocused();
         // Phones get the native select, whose wrapper draws the focus; wider screens get the app's select.
         await expectFocusOutline(width < 768 ? month.locator('..') : month);
       });
@@ -66,11 +75,11 @@ for (const width of [1440, 390]) {
       test('the active slot of the verification code shows an outline', async ({page}) => {
         await signInAs(page, false);
         await page.goto('/verify-email');
+        await expect(page.locator('html')).toContainClass(colorScheme);
         await page.getByRole('button', {name: 'Enter code manually'}).click();
         const code = page.getByRole('textbox', {name: '6-digit verification code'});
         await code.focus();
         await code.pressSequentially('12');
-        // The slot after the typed digits is where the next one goes.
         const slots = page.locator('[data-input-otp-container] > div:first-child > div');
         await expectFocusOutline(slots.nth(2));
       });

@@ -18,6 +18,11 @@ export function unlistedPublicFiles(publicDir: string, cached: readonly string[]
     .sort();
 }
 
+/** The service worker matches a request by its URL path, which the browser percent-encodes. */
+export function namesNeedingEncoding(names: readonly string[]) {
+  return names.filter((name) => new URL(name, 'https://example.com/').pathname !== `/${name}`);
+}
+
 /**
  * The bank picker's country flags (flag-icons) stay out of the cache: the browser downloads only the ones the picker
  * shows, and connecting a bank needs the network anyway.
@@ -61,6 +66,12 @@ export function offlineShellPlugin(base: string): Plugin {
       if (unlisted.length > 0) {
         this.error(
           `public/ ${unlisted.join(', ')}: add each to config/app-icons.ts to cache it offline, or to NOT_OFFLINE in config/offline-shell.ts`,
+        );
+      }
+      const encoded = namesNeedingEncoding(files);
+      if (encoded.length > 0) {
+        this.error(
+          `${encoded.join(', ')}: rename each so its URL needs no encoding, or the offline shell cannot serve it`,
         );
       }
       const prefix = `wisp-shell-${base}-`;

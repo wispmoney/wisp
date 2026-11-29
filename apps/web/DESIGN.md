@@ -198,11 +198,10 @@ segments (interval, bills or income) are `outline` `sm` buttons, `secondary` whe
 
 ### Cards and grouped surfaces
 
-`Card` has no shadow or padding of its own; content uses `p-4` with a `text-card-title` heading, and
-a table card insets its header and first column 16px instead. Grouped lists (settings, a day's
-transactions) are one `rounded-lg` bordered list of `divide-y` rows; one long feed (Transactions)
-runs them edge to edge on phones. A card is one record; never nest cards or build statistic-tile
-collections.
+`Card` (`src/components/ui/card.tsx`) is a flat bordered surface; a table card aligns its header and
+first column with the card's padding. Grouped lists (settings, a day's transactions) are one bordered
+list of divided rows; one long feed (Transactions) runs them edge to edge on phones. A card is one
+record; never nest cards or build statistic-tile collections.
 
 ### Inputs and fields
 
@@ -238,8 +237,8 @@ Details rails from `lg`, at their address: Transactions a full-height panel narr
 
 ### Badges
 
-`Badge` is a pill beside a name: `secondary` for neutral facts (a price range), `outline` tinted
-with a status colour for attention (late), `default` and `destructive` filled.
+`Badge` (`src/components/ui/badge.tsx`) sits beside a name: `secondary` for neutral facts (a price
+range), `outline` tinted with a status colour for attention (late).
 
 ### Alerts
 
