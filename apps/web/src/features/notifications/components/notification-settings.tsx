@@ -116,10 +116,34 @@ export function NotificationSettings() {
   const update = useUpdateNotificationPreferences();
   const installWay = useInstallWay();
 
+  const install = (
+    <InstallButton
+      way={installWay}
+      trigger={
+        <SettingsRowButton
+          label='Install Wisp'
+          value='Opens from its own icon, without the browser’s address bar.'
+        />
+      }
+    />
+  );
+
   if (isPending) return <Skeleton className='h-72 w-full rounded-lg bg-card' />;
   if (isError) {
+    // Installing needs no notification settings, so it stays offered while they cannot load.
     return (
-      <LoadErrorState title="Couldn't load notification settings" error={error} onRetry={refetch} />
+      <div className='space-y-10'>
+        <LoadErrorState
+          title="Couldn't load notification settings"
+          error={error}
+          onRetry={refetch}
+        />
+        {(installWay === 'steps' || installWay === 'prompt') && (
+          <SettingsGroup id='device-notifications-heading' title='This device'>
+            <SettingsList>{install}</SettingsList>
+          </SettingsGroup>
+        )}
+      </div>
     );
   }
 
@@ -132,17 +156,7 @@ export function NotificationSettings() {
           <ThisDevice publicKey={publicKey} />
           {/* Wherever the row above doesn't already offer installing for notifications, installing stays a choice of
               its own: notifications work without it, this server sends none, or this device can't get them. */}
-          {(!publicKey || !NEEDS_INSTALL.includes(getPushSupport())) && (
-            <InstallButton
-              way={installWay}
-              trigger={
-                <SettingsRowButton
-                  label='Install Wisp'
-                  value='Opens from its own icon, without the browser’s address bar.'
-                />
-              }
-            />
-          )}
+          {(!publicKey || !NEEDS_INSTALL.includes(getPushSupport())) && install}
         </SettingsList>
       </SettingsGroup>
       {/* The choice is the account's, so it shows even while this device is off; it means nothing on a server that

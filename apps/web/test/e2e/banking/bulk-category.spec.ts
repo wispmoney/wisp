@@ -3,6 +3,7 @@ import type {Page} from '@playwright/test';
 import {BULK_CATEGORY_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {expectNoHorizontalOverflow, swipeDrawerDown} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 
 // Synthetic transactions seeded by the API's bulk category seed (scripts/seed-data/seed-bulk-category-data.ts).
 const CAFE_TO_CHECK = [
@@ -181,5 +182,36 @@ test.describe('bulk category', () => {
     await expect(row(page, CAFE_TO_CHECK[1])).toContainText('Eating out');
     // Done: Select mode ends with the write.
     await expect(page.getByRole('checkbox')).toHaveCount(0);
+  });
+
+  test('on a phone, a bulk change that fails after its drawer was swiped away toasts once', async ({
+    page,
+  }) => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(`${API_URL}/bank-transactions/bulk-category`, async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      await held;
+      await route.fulfill({status: 500, json: {message: 'Internal server error'}});
+    });
+    await page.setViewportSize({width: 390, height: 844});
+    await page.goto('/transactions');
+    await page.getByRole('button', {name: 'Select'}).click();
+    await row(page, CAFE_TO_CHECK[0]).getByRole('button', {name: 'Select Example Cafe'}).click();
+    const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
+    await bar.getByRole('button', {name: 'Category'}).click();
+    const sheet = page.getByTestId('bulk-category-sheet');
+    await sheet.getByRole('button', {name: 'Eating out'}).click();
+    const step = page.getByRole('dialog').getByTestId('bulk-category-step');
+    await step.getByRole('button', {name: /^Just these|^Change 1$/}).click();
+    try {
+      await swipeDrawerDown(page, page.getByRole('dialog'));
+      await expect(step).toBeHidden();
+    } finally {
+      release();
+    }
+    const failure = page.getByText('Categories couldn’t be saved. Nothing changed.');
+    await expect(failure).toBeVisible();
+    expect(await countAfterToasts(page, failure)).toBe(1);
   });
 });

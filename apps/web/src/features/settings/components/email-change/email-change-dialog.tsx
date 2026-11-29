@@ -93,7 +93,7 @@ export function EmailChangeDialog({currentEmail, trigger}: EmailChangeDialogProp
           <>
             <ResponsiveDialogHeader className='text-start'>
               <ResponsiveDialogTitle>Check your inbox</ResponsiveDialogTitle>
-              <ResponsiveDialogDescription className='pt-2'>
+              <ResponsiveDialogDescription>
                 We sent a verification link to
               </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
@@ -127,7 +127,7 @@ export function EmailChangeDialog({currentEmail, trigger}: EmailChangeDialogProp
           <>
             <ResponsiveDialogHeader className='text-start'>
               <ResponsiveDialogTitle>Change email</ResponsiveDialogTitle>
-              <ResponsiveDialogDescription className='pt-2'>
+              <ResponsiveDialogDescription>
                 We&apos;ll send a verification link to your new address. Your current email,{' '}
                 <span className='break-all text-foreground'>{currentEmail}</span>, stays active
                 until you confirm.

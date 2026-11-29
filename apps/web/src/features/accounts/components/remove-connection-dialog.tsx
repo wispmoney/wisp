@@ -129,7 +129,7 @@ function RemoveStep({
     <>
       <ResponsiveDialogHeader className='text-start'>
         <ResponsiveDialogTitle>Remove {connectionName(connection)}?</ResponsiveDialogTitle>
-        <ResponsiveDialogDescription className='pt-2'>
+        <ResponsiveDialogDescription>
           {choosing
             ? 'The bank’s access ends. Choose what happens to its accounts.'
             : accountCount > 0

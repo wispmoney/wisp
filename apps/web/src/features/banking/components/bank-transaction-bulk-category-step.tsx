@@ -56,6 +56,14 @@ export function BulkCategoryStep({
   const titleId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus({preventScroll: true}), []);
+  // A phone's drawer can be swiped away while the save runs; a failure after that has no step to show in.
+  const shownRef = useRef(true);
+  useEffect(() => {
+    shownRef.current = true;
+    return () => {
+      shownRef.current = false;
+    };
+  }, []);
   // Captured ahead of the sheet's own Escape, so Escape cancels the step; while the save runs it does nothing.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -83,7 +91,9 @@ export function BulkCategoryStep({
       onDone();
     } catch (error) {
       // The wrapper already said what went wrong (offline, signed out); the step stays for a retry.
-      if (!wasToasted(error)) setFailed(true);
+      if (wasToasted(error)) return;
+      if (shownRef.current) setFailed(true);
+      else toast.error('Categories couldn’t be saved. Nothing changed.');
     } finally {
       setSaving(null);
     }

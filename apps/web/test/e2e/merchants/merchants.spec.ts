@@ -711,16 +711,26 @@ test('a merchant without transactions shows not found', async ({page}) => {
   await expect(page.getByRole('region', {name: 'Top merchants'})).toBeVisible();
 });
 
-test('a merchant that fails to load offers to try again or close, in the side sheet below 1280px', async ({
+test('a merchant can be closed while it loads, and one that fails offers to try again or close, in the side sheet below 1280px', async ({
   page,
 }) => {
   await page.setViewportSize({width: 1024, height: 768});
   await mockSignedIn(page);
   await mockMerchants(page);
-  await page.route(`${API_URL}/merchants/${BRAND}`, (route) =>
-    fulfillJson(route, {message: 'Internal server error'}, 500),
-  );
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(`${API_URL}/merchants/${BRAND}`, async (route) => {
+    await held;
+    await fulfillJson(route, {message: 'Internal server error'}, 500);
+  });
   await page.goto(`/insights?merchant=${BRAND}`);
+  try {
+    // While it loads, the panel can already be closed.
+    await expect(panel(page).getByRole('img', {name: 'Loading merchant'})).toBeVisible();
+    await expect(panel(page).getByRole('button', {name: 'Close merchant'})).toBeVisible();
+  } finally {
+    release();
+  }
   await expect(
     panel(page).getByRole('heading', {name: "Couldn't load this merchant"}),
   ).toBeVisible();

@@ -201,7 +201,23 @@ export function MerchantPanel({
   const {merchant, isPending, isError, error, refetch} = useGetMerchant(id);
   const accepted = useFiguresCurrencyAccepted();
   if (isPending || (merchant && !accepted(merchant.baseCurrency)))
-    return <Skeleton className='h-96' role='img' aria-label='Loading merchant' />;
+    return (
+      // Close stays where the loaded merchant puts it, so the panel can be left before it loads.
+      <div className='grid gap-3'>
+        <div className='flex justify-end'>
+          <Button
+            variant='ghost'
+            size='icon'
+            onClick={onClose}
+            aria-label='Close merchant'
+            className='-mt-1 -mr-2 max-sm:size-11'
+          >
+            <X aria-hidden />
+          </Button>
+        </div>
+        <Skeleton className='h-96' role='img' aria-label='Loading merchant' />
+      </div>
+    );
   if (error instanceof HttpError && error.status === 404)
     return (
       <StateMessage

@@ -29,6 +29,7 @@ import {
   expectNoHorizontalOverflow,
   swipeDrawerDown,
 } from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
 // The Transactions page against synthetic lists: day groups, paging, the rail, To check, filter chips and layout.
@@ -956,6 +957,48 @@ test('on a phone, one by one leaves a row it sent back for an AI re-check unsort
   await walk.getByRole('button', {name: 'Previous'}).click();
   await expect(progress).toHaveText('1 of 3');
   await expect(groceries).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('on a phone, a failed save from the payee question shows in the question, which stays to try again', async ({
+  page,
+}) => {
+  const rows = history();
+  rows[4] = {...rows[4], displayDescription: rows[1].displayDescription};
+  const requests = await mockLedger(page, rows);
+  let failNext = true;
+  await page.route(/\/bank-transactions\/[\da-f-]{36}\/category$/, async (route) => {
+    if (!failNext) return route.fallback();
+    failNext = false;
+    await fulfillJson(route, {message: 'Internal server error'}, 500);
+  });
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/transactions');
+  await page.getByRole('tab', {name: /^To check/}).click();
+  await expect(listRows(page)).toHaveCount(3);
+  await page.getByRole('button', {name: 'One by one'}).click();
+  const walk = page.getByTestId('to-check-one-by-one');
+  const progress = walk.getByTestId('one-by-one-progress');
+  await walk
+    .getByRole('group', {name: 'Categories'})
+    .getByRole('button', {name: 'Groceries'})
+    .click();
+  const question = page.getByRole('dialog', {
+    name: 'Also put 1 other Example Shop 2 payment in Groceries?',
+  });
+  await question.getByRole('button', {name: 'All 2'}).click();
+  const failure = 'The category could not be saved. Try again.';
+  await expect(question.getByRole('alert')).toHaveText(failure);
+  expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
+  await expect(page.getByText('Transaction category could not be saved. Try again.')).toHaveCount(
+    0,
+  );
+  await expect(progress).toHaveText('1 of 3');
+
+  await question.getByRole('button', {name: 'All 2'}).click();
+  await expect(progress).toHaveText('3 of 3');
+  expect(requests.writes).toEqual([
+    {id: rows[1].id, category: 'GROCERIES', applyToTransactionIds: [rows[4].id]},
+  ]);
 });
 
 test('one by one goes on past the first hundred rows to check until To check is empty', async ({

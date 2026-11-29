@@ -77,7 +77,7 @@ export function ConfirmActionDialog({
       <ResponsiveDialogContent dismiss='cancel' className={contentClassName}>
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>{title}</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription className='pt-2'>{description}</ResponsiveDialogDescription>
+          <ResponsiveDialogDescription>{description}</ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         {failed && (
           <ResponsiveDialogBody>

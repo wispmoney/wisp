@@ -161,12 +161,17 @@ test.describe('saved Home', () => {
     await expect(phoneHeader.getByRole('link', {name: 'Back to Insights'})).toBeVisible();
     const phoneOffline = phoneHeader.getByRole('status').filter({hasText: /^Offline/});
     await expect(phoneOffline).toBeVisible();
-    // Only its icon shows beside the centred title, clear of the month's arrows.
+    // Beside the centred title it says Offline without the time, clear of the month's arrows; narrower, the icon alone.
+    // (The icon alone is 14px wide; the word makes it wider.)
     const next = await boxOf(page.getByRole('button', {name: 'Next month'}));
-    expect(next.x + next.width).toBeLessThanOrEqual((await boxOf(phoneOffline)).x);
+    const labelled = await boxOf(phoneOffline);
+    expect(labelled.width).toBeGreaterThan(40);
+    expect(next.x + next.width).toBeLessThanOrEqual(labelled.x);
     await page.setViewportSize({width: 320, height: 640});
     const narrowNext = await boxOf(page.getByRole('button', {name: 'Next month'}));
-    expect(narrowNext.x + narrowNext.width).toBeLessThanOrEqual((await boxOf(phoneOffline)).x);
+    const icon = await boxOf(phoneOffline);
+    expect(icon.width).toBeLessThan(20);
+    expect(narrowNext.x + narrowNext.width).toBeLessThanOrEqual(icon.x);
     await page.setViewportSize(viewport);
     await page.goBack();
     await expect(paceFigure(page)).toHaveText('€1,200');

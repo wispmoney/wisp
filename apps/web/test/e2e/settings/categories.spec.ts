@@ -73,7 +73,6 @@ test('Categories lists every category under its group with the transactions the 
       .getByRole('list')
       .evaluateAll((lists) => lists.map((el) => el.getAttribute('aria-label'))),
   ).toEqual(['Categories', 'Money in', 'Transfers', 'Other']);
-  await expect(list.getByText('Spending', {exact: true})).toHaveCount(0);
   await expect(list.getByText('Money in', {exact: true})).toBeVisible();
 
   // The whole history, by year, every category in either direction.

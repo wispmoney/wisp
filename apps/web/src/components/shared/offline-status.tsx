@@ -26,15 +26,16 @@ export function OfflineStatus() {
       className='ml-auto flex shrink-0 items-center gap-1.5 text-body-small whitespace-nowrap text-muted-foreground'
     >
       <CloudOff className='size-3.5' aria-hidden />
-      {/* Beside a phone sub-page's centred title, only the icon shows, so the page's own controls keep their room. */}
-      <span className='group-has-data-sub-page-bar/header:sr-only'>
+      {/* Beside a phone sub-page's centred title the label drops its time, and below 375px shows as the icon alone,
+          so the page's own controls keep their room; the tooltip still says the rest. */}
+      <span className='group-has-data-sub-page-bar/header:max-[374px]:sr-only'>
         Offline
         {updatedAt > 0 && (
-          <>
+          <span className='group-has-data-sub-page-bar/header:sr-only'>
             {' · '}
             <span className='max-sm:hidden'>updated </span>
             {format(updatedAt, isToday(updatedAt) ? 'HH:mm' : 'MMM d, HH:mm')}
-          </>
+          </span>
         )}
       </span>
     </p>

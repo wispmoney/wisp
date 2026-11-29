@@ -55,8 +55,8 @@ export function CategoryPage({category, search}: {category: string; search: Insi
           </InsightsGate>
         ) : (
           <>
-            <InsightsBackLink search={search} />
-            <h1 className='mb-5 text-page-title max-md:mb-4'>Category not found</h1>
+            <InsightsBackLink search={search} title='Category not found' />
+            <h1 className='mb-3 text-page-title max-md:hidden'>Category not found</h1>
             <StateMessage
               icon={FileQuestion}
               title='There is no such category'
@@ -162,8 +162,10 @@ function CategoryReport({
 
   return (
     <div className='grid gap-4'>
-      <CategoryTitle category={category} search={search} span={span} />
-      <PeriodPicker options={options} value={period} onChange={setPeriod} />
+      <div className='grid gap-3'>
+        <CategoryTitle category={category} search={search} span={span} />
+        <PeriodPicker options={options} value={period} onChange={setPeriod} />
+      </div>
       <div className='grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_20rem]'>
         <div className='grid min-w-0 gap-3'>
           <Card

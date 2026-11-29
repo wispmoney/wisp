@@ -16,7 +16,7 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 - Hide an empty-state card that has nothing to act on. On phones, also hide all-clear status lines; problems and expiring-consent warnings still show.
 - Words over signed percentages: "€X now · €Y less than on <d Mon>", and nothing more. No caveats, not even conditional ones.
 - Before rewording a headline figure, read how it is computed and make the words match what the chart shows.
-- The offline indicator never covers UI: a small inline label with detail in a tooltip, never a floating or undismissable banner. No toast that blocks the screen or cannot be closed.
+- The offline indicator never covers UI: a small inline label with detail in a tooltip (beside a phone sub-page's title, the word alone, or the icon below 375px), never a floating or undismissable banner. No toast that blocks the screen or cannot be closed.
 
 ## Charts and periods
 

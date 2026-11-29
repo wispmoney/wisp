@@ -180,6 +180,23 @@ test.beforeEach(async ({page}) => {
   await page.route('**/auth/sessions', (route) => route.fulfill({json: []}));
 });
 
+/** Chrome's install event, as it fires shortly after the page loads; `prompt` records that it was opened. */
+const offerInstall = (page: Page) =>
+  page.addInitScript(() => {
+    const prompts: string[] = [];
+    (window as unknown as {installPrompts: string[]}).installPrompts = prompts;
+    window.addEventListener('load', () => {
+      const event = Object.assign(new Event('beforeinstallprompt', {cancelable: true}), {
+        prompt: () => {
+          prompts.push('prompt');
+          return Promise.resolve();
+        },
+        userChoice: Promise.resolve({outcome: 'accepted'}),
+      });
+      window.dispatchEvent(event);
+    });
+  });
+
 test.describe('Notification settings', () => {
   test('allows notifications only from the button, registers this device and turns it off again', async ({
     page,
@@ -435,26 +452,38 @@ test.describe('Notification settings', () => {
     expect(requests).toEqual([]);
   });
 
+  test('while its settings cannot load, still offers installing where the browser can', async ({
+    page,
+  }) => {
+    await stubPush(page);
+    await page.route(`${API_URL}/notifications`, (route) =>
+      route.fulfill({status: 500, json: {message: 'Internal server error'}}),
+    );
+    await offerInstall(page);
+
+    test.setTimeout(30000);
+    await page.goto('/settings/notifications');
+    // A failed load is retried three times, a few seconds apart, before it is reported.
+    await expect(
+      page.getByRole('heading', {name: "Couldn't load notification settings"}),
+    ).toBeVisible({timeout: 15000});
+    await page
+      .getByRole('region', {name: 'This device', exact: true})
+      .getByRole('button', {name: /^Install Wisp/})
+      .click();
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as unknown as {installPrompts: string[]}).installPrompts),
+      )
+      .toEqual(['prompt']);
+  });
+
   test('where the browser offers installing, keeps the switch and opens its install prompt from the row below', async ({
     page,
   }) => {
     await stubPush(page);
     await mockJson(page, `${API_URL}/notifications`, settings());
-    // Chrome's install event, as it fires shortly after the page loads; `prompt` records that it was opened.
-    await page.addInitScript(() => {
-      const prompts: string[] = [];
-      (window as unknown as {installPrompts: string[]}).installPrompts = prompts;
-      window.addEventListener('load', () => {
-        const event = Object.assign(new Event('beforeinstallprompt', {cancelable: true}), {
-          prompt: () => {
-            prompts.push('prompt');
-            return Promise.resolve();
-          },
-          userChoice: Promise.resolve({outcome: 'accepted'}),
-        });
-        window.dispatchEvent(event);
-      });
-    });
+    await offerInstall(page);
 
     await page.goto('/settings/notifications');
     const device = page.getByRole('region', {name: 'This device', exact: true});

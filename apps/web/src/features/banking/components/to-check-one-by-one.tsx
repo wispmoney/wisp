@@ -5,13 +5,14 @@ import type {
   BankTransactionCategoryImpact,
   BankTransactionsResponse,
 } from '@wisp/contracts';
-import {ChevronLeft, ChevronRight, CircleCheck, LoaderCircle, X} from 'lucide-react';
+import {ChevronLeft, ChevronRight, CircleAlert, CircleCheck, LoaderCircle, X} from 'lucide-react';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {LoadErrorState} from '@/components/shared/state-message';
+import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Sheet, SheetContent, SheetDescription, SheetTitle} from '@/components/ui/sheet';
 import {Skeleton} from '@/components/ui/skeleton';
@@ -271,6 +272,8 @@ function CheckCard({
   const {updateBankTransactionCategory, isPending: isSaving} = useUpdateBankTransactionCategory();
   const [picked, setPicked] = useState<BankTransactionCategory | null>(given ?? null);
   const [asked, setAsked] = useState<Asked | null>(null);
+  // A save answered from the question that failed: the question stays open with the failure, to try again.
+  const [failed, setFailed] = useState(false);
   const pickedRef = useRef<HTMLButtonElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   // The question's drawer covers the foot of the screen; the list makes room under it while it shows.
@@ -289,6 +292,7 @@ function CheckCard({
   /** Takes the question back without saving: the row keeps the category it had, if any. */
   const dismiss = () => {
     setAsked(null);
+    setFailed(false);
     setPicked(given ?? null);
   };
 
@@ -297,12 +301,19 @@ function CheckCard({
     applyToTransactionIds: string[],
     recheck = false,
   ) => {
+    // Answered from the open question, a failure shows there; a tile saved straight away toasts it.
+    const fromQuestion = asked !== null;
+    setFailed(false);
     try {
-      await updateBankTransactionCategory({id: transaction.id, category, applyToTransactionIds});
+      await updateBankTransactionCategory(
+        {id: transaction.id, category, applyToTransactionIds},
+        {inline: fromQuestion},
+      );
       if (recheck) onSorted([transaction.id], category, applyToTransactionIds);
       else onSorted([transaction.id, ...applyToTransactionIds], category, []);
-    } catch {
-      // The mutation toast reports the error; the row stays so the owner can try again.
+    } catch (error) {
+      // The row stays so the owner can try again.
+      if (fromQuestion && !wasToasted(error)) setFailed(true);
     }
   };
 
@@ -318,6 +329,7 @@ function CheckCard({
     }
     setPicked(category);
     setAsked(null);
+    setFailed(false);
     previewBankTransactionCategory(
       {id: transaction.id, category},
       {
@@ -461,6 +473,12 @@ function CheckCard({
           onHeight={setDrawerHeight}
           onDismiss={isSaving ? undefined : dismiss}
         >
+          {failed && (
+            <Alert variant='destructive' role='alert' className='mb-3'>
+              <CircleAlert aria-hidden='true' />
+              <AlertDescription>The category could not be saved. Try again.</AlertDescription>
+            </Alert>
+          )}
           <div className='grid grid-cols-2 gap-2'>
             <Button
               variant='outline'
