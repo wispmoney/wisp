@@ -13,9 +13,12 @@ import './index.css';
 import {queryClient, signOut} from './query-client';
 import {router} from './router';
 import {HttpError} from './utils/api';
+import {drawUnderAndroidGestureBar} from './utils/edge-to-edge';
 import {keepInstallPrompt} from './utils/installed-app';
 import {createOfflinePersistence, hasSavedAccount} from './utils/offline-storage';
 import {registerOfflineShell} from './utils/register-offline-shell';
+
+drawUnderAndroidGestureBar();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('No root element found');
