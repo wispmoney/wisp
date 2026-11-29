@@ -565,24 +565,38 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
   await tab.click();
   await expect(page).toHaveURL(/needsAttention=true/);
   await expect(tab).toHaveAttribute('aria-selected', 'true');
-  // On a desktop, One by one is a dialog over the list: every category in rows of four, ← and → to step through.
+  // On a desktop, One by one is a dialog over the list: categories in rows of three that line up with the card and
+  // scroll under it while the card stays put, and ← and → to step through without lighting Close.
   await page.getByRole('button', {name: 'One by one'}).click();
   const walk = page.getByTestId('to-check-one-by-one');
   await expect(walk).toHaveRole('dialog');
   await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
-  const [walkBox, tileTops] = await Promise.all([
+  const walkCard = walk.getByTestId('one-by-one-card');
+  await animationsSettled(walk);
+  const [walkBox, cardBox, tileBoxes] = await Promise.all([
     boxOf(walk),
-    walk
-      .locator('[data-category-tile]')
-      .evaluateAll((tiles) => tiles.slice(0, 5).map((tile) => tile.getBoundingClientRect().top)),
+    boxOf(walkCard),
+    walk.locator('[data-category-tile]').evaluateAll((tiles) =>
+      tiles.slice(0, 4).map((tile) => {
+        const {left, right, top} = tile.getBoundingClientRect();
+        return {left: Math.round(left), right: Math.round(right), top};
+      }),
+    ),
   ]);
   expect(walkBox.width).toBeLessThan(900);
-  expect(new Set(tileTops.slice(0, 4)).size).toBe(1);
-  expect(tileTops[4]).toBeGreaterThan(tileTops[0]);
+  expect(new Set(tileBoxes.slice(0, 3).map(({top}) => top)).size).toBe(1);
+  expect(tileBoxes[3].top).toBeGreaterThan(tileBoxes[0].top);
+  expect(tileBoxes[0].left).toBe(Math.round(cardBox.x));
+  expect(tileBoxes[2].right).toBe(Math.round(cardBox.x + cardBox.width));
+  const categoriesBox = walk.locator('[data-radix-scroll-area-viewport]');
+  await categoriesBox.evaluate((box) => box.scrollBy({top: 200}));
+  await expect.poll(() => categoriesBox.evaluate((box) => box.scrollTop)).toBeGreaterThan(0);
+  expect((await boxOf(walkCard)).y).toBe(cardBox.y);
   await page.keyboard.press('ArrowRight');
   await expect(walk.getByTestId('one-by-one-progress')).toHaveText('2 of 3');
   await page.keyboard.press('ArrowLeft');
   await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
+  await expect(walk.getByRole('button', {name: 'Close one by one'})).not.toBeFocused();
   await page.keyboard.press('Escape');
   await expect(walk).toHaveCount(0);
   await expect(listRows(page)).toHaveCount(3);

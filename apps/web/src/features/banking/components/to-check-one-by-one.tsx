@@ -15,6 +15,7 @@ import {LoadErrorState} from '@/components/shared/state-message';
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from '@/components/ui/dialog';
+import {ScrollArea} from '@/components/ui/scroll-area';
 import {Sheet, SheetContent, SheetDescription, SheetTitle} from '@/components/ui/sheet';
 import {Skeleton} from '@/components/ui/skeleton';
 import {useHasRail} from '@/hooks/use-has-rail';
@@ -232,14 +233,19 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
     </>
   );
 
-  // On a desktop the walk is a dialog over the list, sized to show every category without scrolling; on a phone it
+  // On a desktop the walk is a dialog over the list, its card fixed above the categories that scroll; on a phone it
   // fills the screen.
   return desktop ? (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         data-testid='to-check-one-by-one'
         closeButton={false}
-        className='flex h-184 max-w-3xl flex-col gap-0 overflow-hidden p-0'
+        // The walk takes the focus itself, not Close: ← and → would otherwise light Close's focus ring.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          (event.currentTarget as HTMLElement).focus();
+        }}
+        className='flex h-184 max-w-3xl flex-col gap-0 overflow-hidden p-0 outline-none'
       >
         {body}
       </DialogContent>
@@ -288,7 +294,7 @@ function CheckCard({
   /** Skip for now, or Next past a row the walk already sorted. */
   onNext: () => void;
   onBack?: () => void;
-  /** In the desktop dialog: four tiles a row, and ← and → for Previous and Skip. */
+  /** In the desktop dialog: three tiles a row under a card that stays put, and ← and → for Previous and Skip. */
   desktop: boolean;
 }) {
   const {previewBankTransactionCategory, isPending: isChecking} =
@@ -327,12 +333,17 @@ function CheckCard({
   }, [desktop, canBack, canNext, onBack, onNext]);
 
   // The tile the question asks about stays in sight above the question; the list moves only when it would be covered.
+  // In the dialog the categories' own box makes room for the question, so the tile only has to stay inside it.
   useEffect(() => {
     const tile = pickedRef.current;
     if (!asked || drawerHeight === 0 || !tile) return;
+    if (desktop) {
+      tile.scrollIntoView({block: 'nearest'});
+      return;
+    }
     const covered = tile.getBoundingClientRect().bottom - (window.innerHeight - drawerHeight - 8);
     if (covered > 0) listRef.current?.scrollBy({top: covered});
-  }, [asked, drawerHeight]);
+  }, [asked, drawerHeight, desktop]);
 
   /** Takes the question back without saving: the row keeps the category it had, if any. */
   const dismiss = () => {
@@ -403,7 +414,7 @@ function CheckCard({
         disabled={busy}
         aria-pressed={pressed}
         onClick={() => pick(category)}
-        className='grid min-h-12 min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-md border bg-background px-3 py-1.5 text-left text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:opacity-100 max-[360px]:grid-cols-1 max-[360px]:content-start max-[360px]:gap-1 max-[360px]:py-2'
+        className='grid min-h-12 min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-md border bg-background px-3 py-1.5 text-left text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:hover:bg-accent/50 disabled:opacity-60 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:opacity-100 max-[360px]:grid-cols-1 max-[360px]:content-start max-[360px]:gap-1 max-[360px]:py-2'
       >
         {/* The tile shows the wait in its icon's place, so nothing else on the screen moves. Below 360px the icon sits
             over the label, so a long name keeps its whole words. */}
@@ -432,65 +443,85 @@ function CheckCard({
     (row) => row.displayDescription === transaction.displayDescription,
   );
 
+  const card = (
+    <section
+      aria-labelledby='one-by-one-title'
+      className='grid gap-3 rounded-lg border bg-card p-4'
+      data-testid='one-by-one-card'
+    >
+      <div className='grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3'>
+        <MerchantLogoTile transaction={transaction} />
+        <div className='min-w-0'>
+          <h2 id='one-by-one-title' className='truncate text-body font-medium'>
+            {title}
+          </h2>
+          <p className='truncate text-body-small text-muted-foreground'>
+            {formatBankTransactionCompactDate(transaction.date)} ·{' '}
+            {resolveBankTransactionAccountLabel(transaction)}
+          </p>
+        </div>
+        <span className='text-body'>
+          <CurrencyAmount amount={Number(transaction.amount)} currency={transaction.currency} />
+        </span>
+      </div>
+      {transaction.description && (
+        <p className='rounded-md bg-muted px-3 py-2 font-mono text-label wrap-anywhere text-muted-foreground'>
+          {transaction.description}
+        </p>
+      )}
+    </section>
+  );
+  const categories = (
+    <>
+      <div role='group' aria-label='Categories' className='grid gap-3'>
+        {categoryGroups(transaction.direction).map((group) => (
+          <div key={group.label ?? 'categories'} className='grid gap-2'>
+            {group.label && (
+              <p aria-hidden='true' className={CATEGORY_GROUP_LABEL}>
+                {group.label}
+              </p>
+            )}
+            <div className={cn('grid gap-2', desktop ? 'grid-cols-3' : 'grid-cols-2')}>
+              {group.categories.map(option)}
+            </div>
+          </div>
+        ))}
+      </div>
+      <p role='status' className='sr-only'>
+        {isChecking ? 'Checking other transactions…' : isSaving ? 'Saving…' : ''}
+      </p>
+    </>
+  );
+
   return (
     <>
       <div
         ref={listRef}
-        className='min-h-0 flex-1 overflow-y-auto overscroll-contain p-4'
+        className={
+          desktop
+            ? 'flex min-h-0 flex-1 flex-col'
+            : 'min-h-0 flex-1 overflow-y-auto overscroll-contain p-4'
+        }
         style={asked ? {paddingBottom: drawerHeight} : undefined}
         // A tap anywhere but a tile takes the question back; a tile asks again or takes it back itself.
         onPointerDownCapture={(event) => {
           if (asked && !(event.target as Element).closest('[data-category-tile]')) dismiss();
         }}
       >
-        <div className='grid gap-4'>
-          <section
-            aria-labelledby='one-by-one-title'
-            className='grid gap-3 rounded-lg border bg-card p-4'
-            data-testid='one-by-one-card'
-          >
-            <div className='grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3'>
-              <MerchantLogoTile transaction={transaction} />
-              <div className='min-w-0'>
-                <h2 id='one-by-one-title' className='truncate text-body font-medium'>
-                  {title}
-                </h2>
-                <p className='truncate text-body-small text-muted-foreground'>
-                  {formatBankTransactionCompactDate(transaction.date)} ·{' '}
-                  {resolveBankTransactionAccountLabel(transaction)}
-                </p>
-              </div>
-              <span className='text-body'>
-                <CurrencyAmount
-                  amount={Number(transaction.amount)}
-                  currency={transaction.currency}
-                />
-              </span>
-            </div>
-            {transaction.description && (
-              <p className='rounded-md bg-muted px-3 py-2 font-mono text-label wrap-anywhere text-muted-foreground'>
-                {transaction.description}
-              </p>
-            )}
-          </section>
-          <div role='group' aria-label='Categories' className='grid gap-3'>
-            {categoryGroups(transaction.direction).map((group) => (
-              <div key={group.label ?? 'categories'} className='grid gap-2'>
-                {group.label && (
-                  <p aria-hidden='true' className={CATEGORY_GROUP_LABEL}>
-                    {group.label}
-                  </p>
-                )}
-                <div className={cn('grid gap-2', desktop ? 'grid-cols-4' : 'grid-cols-2')}>
-                  {group.categories.map(option)}
-                </div>
-              </div>
-            ))}
+        {desktop ? (
+          // The card stays at the top; only the categories under it scroll.
+          <>
+            <div className='shrink-0 px-4 pt-4'>{card}</div>
+            <ScrollArea type='auto' className='min-h-0 flex-1'>
+              <div className='grid gap-4 p-4'>{categories}</div>
+            </ScrollArea>
+          </>
+        ) : (
+          <div className='grid gap-4'>
+            {card}
+            {categories}
           </div>
-          <p role='status' className='sr-only'>
-            {isChecking ? 'Checking other transactions…' : isSaving ? 'Saving…' : ''}
-          </p>
-        </div>
+        )}
       </div>
       <footer className='shrink-0 border-t bg-background p-3'>
         <div className='grid grid-cols-2 gap-2'>
@@ -502,7 +533,6 @@ function CheckCard({
           >
             <ChevronLeft aria-hidden='true' />
             Previous
-            {desktop && <KeyHint>←</KeyHint>}
           </Button>
           <Button
             variant='ghost'
@@ -511,7 +541,7 @@ function CheckCard({
             aria-keyshortcuts={desktop ? 'ArrowRight' : undefined}
           >
             {given ? 'Next' : 'Skip for now'}
-            {desktop ? <KeyHint>→</KeyHint> : <ChevronRight aria-hidden='true' />}
+            <ChevronRight aria-hidden='true' />
           </Button>
         </div>
       </footer>
@@ -663,17 +693,5 @@ function QuestionPanel({
       </div>
       {children}
     </section>
-  );
-}
-
-/** A key that does the same as the button it sits in. */
-function KeyHint({children}: {children: React.ReactNode}) {
-  return (
-    <kbd
-      aria-hidden='true'
-      className='ml-1 grid h-5 min-w-5 place-items-center rounded-sm border bg-muted px-1 font-sans text-caption text-muted-foreground'
-    >
-      {children}
-    </kbd>
   );
 }
