@@ -36,7 +36,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 ## Phone layouts
 
 - Drawers (`src/components/ui/drawer.tsx`, vaul) never pass `shouldScaleBackground` (vaul's default keeps it off). The fixed tab bar lives inside the app tree, and scaling would move it and blacken the body during close.
-- The tab bar, toasts and drawer footers pad with `env(safe-area-inset-bottom)`. `index.html`'s viewport meta has no `viewport-fit=cover`, so the inset is 0 on iOS until that is added.
+- On an upright Android phone, Wisp draws edge to edge: `src/utils/edge-to-edge.ts` adds `viewport-fit=cover` to the viewport meta while the screen is in portrait, so the phone reports the strip under its gesture bar as `env(safe-area-inset-bottom)` instead of painting it light. Held sideways it drops the setting, since an installed app drawn edge to edge would also run under the camera cutout on the screen's side. The tab bar, the toasts above it and drawer footers pad with that inset, and anything new fixed to the bottom of a phone screen pads the same way. iPhones keep the default and fill the home-indicator strip with the page background. `test/e2e/navigation/app-shell.spec.ts` checks the setting on both and the tab bar under an emulated inset on Android.
 - Touch targets inside composite controls still need 44px on phones (`max-sm:h-12` on the token field).
 - Phones cannot hover: no information only in a `title` tooltip.
 - Shared Button, Select and Command choices have 44px minimum touch targets on phones and coarse-pointer devices. Calendar days fill their seven-column cells on narrow phones; do not force seven 44px columns into a 320px viewport. Search and verification-code inputs use 16px text for touch entry.
