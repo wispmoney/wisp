@@ -1,6 +1,6 @@
 import {Link} from '@tanstack/react-router';
 import {BankTransaction, BankTransactionCounterpart} from '@wisp/contracts';
-import {ArrowDown, Check, ChevronRight, EyeOff} from 'lucide-react';
+import {ArrowDown, Check, ChevronRight, CircleSlash2} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
@@ -542,7 +542,7 @@ function LeftOutSetting({transaction}: {transaction: BankTransaction}) {
       className='flex min-h-14 cursor-pointer items-center gap-3 px-4 py-3'
       data-testid='left-out-setting'
     >
-      <EyeOff className='size-5 shrink-0 text-muted-foreground' aria-hidden='true' />
+      <CircleSlash2 className='size-5 shrink-0 text-muted-foreground' aria-hidden='true' />
       <span className='min-w-0 flex-1'>
         <span className='block font-medium'>Leave out of totals</span>
         <span

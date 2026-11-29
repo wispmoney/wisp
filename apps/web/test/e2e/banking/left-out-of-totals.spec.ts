@@ -28,7 +28,7 @@ async function restoreSeed(page: Page) {
 const textOf = (locator: Locator) =>
   locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
 const row = (page: Page, id: string) => page.getByTestId(`bank-transaction-row-${id}`);
-// The row shows one marker at a time: on its second line, narrow or wide.
+// The row's marker, under its amount.
 const marker = (page: Page, id: string) =>
   row(page, id).getByTestId('ledger-row-left-out').filter({visible: true});
 
@@ -62,7 +62,7 @@ test.describe('leave out of totals', () => {
     await expect(setting).toContainText('Balances still include it.');
     // Turning it on changes the line under the label, not the row's height.
     expect((await boxOf(setting)).height).toBe(heightBefore);
-    await expect(marker(page, CAFE)).toHaveText('Left out of totals');
+    await expect(marker(page, CAFE)).toHaveText('Left out');
     await expect(row(page, CAFE).getByTestId('ledger-row-amount')).toHaveCSS(
       'text-decoration-line',
       'line-through',

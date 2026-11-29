@@ -1,6 +1,6 @@
 import type {BankTransaction, BankTransactionDayTotal} from '@wisp/contracts';
 import {format, isThisYear, isToday, isYesterday, parseISO} from 'date-fns';
-import {EyeOff} from 'lucide-react';
+import {CircleSlash2, EyeOff} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
@@ -213,15 +213,19 @@ export function SelectAllRow({
   );
 }
 
-/** The pill of a row no total counts: left out by the owner, or on an account they hid. */
+/**
+ * Under the struck-through amount of a row no total counts: left out by the owner, or on an account they hid, whose
+ * eye matches the Accounts pages.
+ */
 function LeftOutTag({hiddenAccount}: {hiddenAccount: boolean}) {
+  const Icon = hiddenAccount ? EyeOff : CircleSlash2;
   return (
     <span
-      className='inline-flex h-4 shrink-0 items-center gap-1 rounded-full border bg-card px-1.5 text-caption text-muted-foreground'
+      className='inline-flex items-center gap-1 justify-self-end text-caption text-muted-foreground'
       data-testid='ledger-row-left-out'
     >
-      <EyeOff aria-hidden='true' className='size-3' />
-      {hiddenAccount ? 'Hidden account' : 'Left out of totals'}
+      <Icon aria-hidden='true' className='size-3 shrink-0' />
+      {hiddenAccount ? 'Hidden account' : 'Left out'}
     </span>
   );
 }
@@ -315,7 +319,6 @@ function LedgerRow({
         >
           {showDate && <span className='shrink-0'>{date} ·</span>}
           {pending && <span className='shrink-0'>Pending ·</span>}
-          {leftOut && <LeftOutTag hiddenAccount={hiddenAccount} />}
           {categoryIcon('h-4 w-4', 'h-2.5 w-2.5')}
           {/* The category stays whole; the account after it gives way first, and leaves the line when under 4rem would be
               left for it. The category is cut short only when it alone is wider than the line. */}
@@ -334,9 +337,8 @@ function LedgerRow({
             </span>
           )}
         </p>
-        {(desktopSubline || leftOut) && (
-          <p className='hidden h-5 min-w-0 items-center gap-1.5 text-body-small text-muted-foreground @3xl:flex'>
-            {leftOut && <LeftOutTag hiddenAccount={hiddenAccount} />}
+        {desktopSubline && (
+          <p className='hidden h-5 min-w-0 items-center text-body-small text-muted-foreground @3xl:flex'>
             <span className='truncate'>{desktopSubline}</span>
           </p>
         )}
@@ -361,15 +363,18 @@ function LedgerRow({
       ) : (
         <span aria-hidden='true' className='hidden @3xl:block' />
       )}
-      <span
-        className={cn(
-          'text-right text-body whitespace-nowrap',
-          // Counted in no total: struck through and quiet, income too.
-          leftOut && 'line-through *:text-muted-foreground',
-        )}
-        data-testid='ledger-row-amount'
-      >
-        <CurrencyAmount amount={Number(transaction.amount)} currency={transaction.currency} />
+      <span className='grid'>
+        <span
+          className={cn(
+            'text-right text-body whitespace-nowrap',
+            // Counted in no total: struck through and quiet, income too.
+            leftOut && 'line-through *:text-muted-foreground',
+          )}
+          data-testid='ledger-row-amount'
+        >
+          <CurrencyAmount amount={Number(transaction.amount)} currency={transaction.currency} />
+        </span>
+        {leftOut && <LeftOutTag hiddenAccount={hiddenAccount} />}
       </span>
     </button>
   );

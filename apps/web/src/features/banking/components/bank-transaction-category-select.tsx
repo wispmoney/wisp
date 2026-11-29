@@ -1,27 +1,13 @@
 import {BankTransaction, BankTransactionCategory} from '@wisp/contracts';
-import {Check, ChevronDown} from 'lucide-react';
+import {ChevronDown} from 'lucide-react';
 import {useState} from 'react';
 import {toast} from 'sonner';
 
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {wasToasted} from '@/utils/api';
-import {cn} from '@/utils/cn';
 
 import {usePreviewBankTransactionCategory} from '../api/use-preview-bank-transaction-category';
 import {useUpdateBankTransactionCategory} from '../api/use-update-bank-transaction-category';
-import {
-  BANK_TRANSACTION_CATEGORY_META,
-  PICKABLE_CATEGORIES,
-  groupCategories,
-} from '../utils/bank-transaction-category-meta';
 import {
   formatBankTransactionCategory,
   formatBankTransactionCategorySource,
@@ -30,8 +16,11 @@ import {
   isToCheck,
   toBankTransactionCategory,
 } from '../utils/formatters';
+import {
+  BankTransactionCategoryCommand,
+  BankTransactionCategoryOption,
+} from './bank-transaction-category-command';
 import {useStartCategoryDraft} from './bank-transaction-category-draft';
-import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
 
 type BankTransactionCategorySelectProps = {
   transaction: BankTransaction;
@@ -143,50 +132,16 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
               if (matchMedia('(pointer: coarse)').matches) event.preventDefault();
             }}
           >
-            <Command className='bg-transparent'>
-              <CommandInput placeholder='Search categories...' />
-              <CommandList className='max-h-72'>
-                <CommandEmpty>No categories found.</CommandEmpty>
-                {groupCategories(PICKABLE_CATEGORIES).map((group) => (
-                  <CommandGroup
-                    key={group.label ?? 'categories'}
-                    heading={group.label ?? undefined}
-                  >
-                    {group.categories.map((category) => (
-                      <CommandItem
-                        key={category}
-                        value={BANK_TRANSACTION_CATEGORY_META[category].label}
-                        onSelect={() => {
-                          setOpen(false);
-                          if (category !== selectedCategory) handleValueChange(category);
-                        }}
-                      >
-                        <BankTransactionCategoryOption category={category} />
-                        <Check
-                          aria-hidden='true'
-                          className={cn(
-                            'ml-auto',
-                            category === selectedCategory ? 'opacity-100' : 'opacity-0',
-                          )}
-                        />
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                ))}
-              </CommandList>
-            </Command>
+            <BankTransactionCategoryCommand
+              selected={selectedCategory}
+              onPick={(category) => {
+                setOpen(false);
+                if (category !== selectedCategory) handleValueChange(category);
+              }}
+            />
           </PopoverContent>
         </Popover>
       </dd>
     </div>
-  );
-}
-
-export function BankTransactionCategoryOption({category}: {category: BankTransactionCategory}) {
-  return (
-    <span className='inline-flex min-w-0 items-center gap-2'>
-      <BankTransactionCategoryIcon category={category} />
-      <span className='truncate'>{BANK_TRANSACTION_CATEGORY_META[category].label}</span>
-    </span>
   );
 }

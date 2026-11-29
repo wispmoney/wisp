@@ -1454,6 +1454,28 @@ for (const theme of ['light', 'dark'] as const) {
         })),
       );
       expect(sizes, `${width}px`).toEqual(Array(4).fill({row: 60, tile: 36, amountFits: true}));
+      // A left-out row says so under its struck-through amount, so its second line keeps the category.
+      const leftOutRow = listRows(page).nth(2);
+      const [amountBox, markerBox] = await Promise.all([
+        boxOf(leftOutRow.getByTestId('ledger-row-amount')),
+        boxOf(leftOutRow.getByTestId('ledger-row-left-out')),
+      ]);
+      await expect(leftOutRow.getByTestId('ledger-row-left-out')).toHaveText('Left out');
+      expect(markerBox.y, `${width}px marker under the amount`).toBeGreaterThanOrEqual(
+        amountBox.y + amountBox.height - 1,
+      );
+      expect(Math.abs(markerBox.x + markerBox.width - amountBox.x - amountBox.width)).toBeLessThan(
+        1,
+      );
+      // It hugs its words at the amount's right edge, under a longer amount.
+      expect(markerBox.width).toBeLessThan(amountBox.width / 2);
+      if (width < 1440) {
+        const [meta, metaCategory] = await Promise.all([
+          boxOf(leftOutRow.getByTestId('ledger-row-meta')),
+          boxOf(leftOutRow.getByTestId('ledger-row-meta-category')),
+        ]);
+        expect(Math.abs(metaCategory.y - meta.y), `${width}px left-out category`).toBeLessThan(1);
+      }
       await expect(listRows(page).first()).toContainText('-€12,345,678.90');
       await expect(listRows(page).nth(2)).toContainText('-CHF 12,345,678.90');
       await expect(listRows(page).nth(2).getByText('To check').first()).toBeAttached();
@@ -1591,17 +1613,64 @@ for (const theme of ['light', 'dark'] as const) {
       await page.getByRole('checkbox', {name: 'Select all 4'}).click();
       const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
       await expect(bar).toContainText('4 selected');
+      await animationsSettled(bar);
       const [barBox, mainBox] = await Promise.all([boxOf(bar), boxOf(page.locator('main'))]);
       expect(barBox.x, `bar at ${width}px`).toBeGreaterThanOrEqual(mainBox.x);
       expect(barBox.x + barBox.width).toBeLessThanOrEqual(mainBox.x + mainBox.width + 1);
+      // The page's colours swapped, so the bar stands apart from the rows in either theme.
+      const [barColor, pageText] = await Promise.all([
+        bar.evaluate((element) => getComputedStyle(element).backgroundColor),
+        page.locator('body').evaluate((element) => getComputedStyle(element).color),
+      ]);
+      expect(barColor, `bar colour in ${theme}`).toBe(pageText);
+      // Its first and last controls sit the same distance from its edges; on a phone it spans the list. Read in one go,
+      // since the list may still be widening after the rail closed.
+      const insets = await bar.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const main = element.closest('main')!.getBoundingClientRect();
+        const buttons = [...element.querySelectorAll('button')].map((button) =>
+          button.getBoundingClientRect(),
+        );
+        return {
+          start: buttons[0].left - box.left,
+          end: box.right - buttons[buttons.length - 1].right,
+          left: box.left - main.left,
+          right: main.right - box.right,
+          // The search box starts at the page's content edge.
+          gutter:
+            document.querySelector('input[placeholder="Search..."]')!.getBoundingClientRect().left -
+            main.left,
+        };
+      });
+      expect(Math.abs(insets.start - insets.end), `bar insets at ${width}px`).toBeLessThan(1);
+      if (width < 1440) {
+        expect(Math.abs(insets.left - insets.right), `bar centred at ${width}px`).toBeLessThan(1);
+        expect(
+          Math.abs(insets.left - insets.gutter),
+          `bar spans the list at ${width}px`,
+        ).toBeLessThan(1);
+      }
       await expectNoHorizontalOverflow(page);
       await bar.getByRole('button', {name: 'Category'}).click();
+      if (width >= 1440) {
+        // The categories scroll under a search that stays put, in a list no taller than its cap.
+        const search = page.getByPlaceholder('Search categories...');
+        const list = page.locator('[cmdk-list]');
+        await animationsSettled(page.locator('[data-radix-popper-content-wrapper]'));
+        const [searchBefore, listBox] = await Promise.all([boxOf(search), boxOf(list)]);
+        expect(listBox.height).toBeLessThanOrEqual(288);
+        await list.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+        await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+        expect((await boxOf(search)).y).toBe(searchBefore.y);
+        await search.fill('hous');
+        await expect(page.getByRole('option')).toHaveText(['Housing and utilities']);
+      }
       await (
         width < 1440
           ? page
               .getByTestId('bulk-category-sheet')
               .getByRole('button', {name: 'Housing and utilities'})
-          : page.getByRole('menuitem', {name: 'Housing and utilities'})
+          : page.getByRole('option', {name: 'Housing and utilities'})
       ).click();
       const step = page.getByTestId('bulk-category-step');
       await expect(step.getByRole('heading')).toHaveText('Change 4 to Housing and utilities?');
