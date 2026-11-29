@@ -46,6 +46,8 @@ type LedgerSelection = {
   matching: number;
   /** Whether a filter or search narrows the list, so selecting every row means every matching one. */
   filtered: boolean;
+  /** The page shows "Select all" in its own toolbar, so the list starts with its rows. */
+  selectAllElsewhere?: boolean;
 };
 
 const dayOf = (transaction: BankTransaction) => transaction.date ?? '';
@@ -107,7 +109,7 @@ export function BankTransactionLedger({
       />
     </li>
   );
-  const header = selection && (
+  const header = selection && !selection.selectAllElsewhere && (
     <SelectAllRow
       selection={selection.rows}
       count={transactions.length}
@@ -163,7 +165,7 @@ export function BankTransactionLedger({
  * "Select all 50" picks the loaded rows; once they are all picked and the list holds more, "Select all 1240
  * transactions" (or "Select all 1240 matching" under a filter or search) picks every one of those too.
  */
-function SelectAllRow({
+export function SelectAllRow({
   selection,
   count,
   matching,

@@ -44,7 +44,7 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 ## Filters and pickers
 
 - Parent and child checkboxes: the parent selects or clears all children and shows a mixed state when some are selected.
-- Filters are removable chips with "+ Add filter" and Clear, kept in the address. An option list opened from a chip has exactly one scroll area; on phones it is one stepped bottom sheet at a fixed height, rows at least 44 px.
+- Filters are removable chips, kept in the address, on a row of their own under "+ Add filter" and Clear: wrapped in a list 28rem wide or more, one sideways-scrolling line in a narrower one. A chip cut short shows its whole label on hover. An option list opened from a chip has exactly one scroll area; on phones it is one stepped bottom sheet at a fixed height, rows at least 44 px.
 - A view of the rows that wait for the owner (To check) is a tab with its count beside All, not a filter chip.
 - Long-list pickers (country, bank) on phones are one stepped bottom sheet with the likely value preselected and 56 px rows. Never auto-focus search, on any device.
 - Restyle, don't replace: flags stay flags (small 4:3, small radius) and badges keep the pill radius.

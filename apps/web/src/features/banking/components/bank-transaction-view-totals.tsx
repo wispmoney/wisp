@@ -43,7 +43,15 @@ const signed = (value: string, currency: string) =>
   `${toCents(value) > 0 ? '+' : ''}${formatMoney(value, currency)}`;
 
 /** The list's summary: how many rows are in view and what they spent and earned, each figure under its label, following the filters; a list narrower than 28rem leaves out their net. */
-export function SummaryStrip({totals, settled, missingLinked}: ViewTotalsProps) {
+export function SummaryStrip({
+  totals,
+  settled,
+  missingLinked,
+  align = 'start',
+}: ViewTotalsProps & {
+  /** `end` keeps the columns against the right edge, as the desktop toolbar shows them. */
+  align?: 'start' | 'end';
+}) {
   const shown = useSettledTotals(totals, settled);
   const currency = shown?.totals.baseCurrency ?? null;
   if (!shown) {
@@ -57,19 +65,32 @@ export function SummaryStrip({totals, settled, missingLinked}: ViewTotalsProps) 
   const money = currency
     ? [
         {label: 'Spent', figure: formatMoney(shown.totals.spending, currency)},
-        {label: 'Income', figure: signed(shown.totals.income, currency), income: true},
+        // Green only for money that came in; nothing in reads as a plain €0.00.
+        {
+          label: 'Income',
+          figure: signed(shown.totals.income, currency),
+          income: toCents(shown.totals.income) > 0,
+        },
         {label: 'Net', figure: signed(shown.totals.net, currency), net: true},
       ]
     : [];
   return (
     <div
       key={shown.key}
-      className='@container grid animate-in justify-items-start gap-0.5 duration-200 fade-in motion-reduce:animate-none'
+      className={cn(
+        '@container grid animate-in gap-0.5 duration-200 fade-in motion-reduce:animate-none',
+        align === 'end' ? 'justify-items-end' : 'justify-items-start',
+      )}
       data-testid='bank-transactions-summary-strip'
       aria-live='polite'
     >
       {/* Each figure under its label, whole; figures too wide for one row move to the next. A narrow list drops Net. */}
-      <dl className='flex w-full flex-wrap gap-x-6 gap-y-2 justify-self-stretch @md:gap-x-8'>
+      <dl
+        className={cn(
+          'flex w-full flex-wrap gap-x-6 gap-y-2 justify-self-stretch @md:gap-x-8',
+          align === 'end' && 'justify-end',
+        )}
+      >
         {[{label: 'Transactions', figure: count.toLocaleString()}, ...money].map((part) => (
           <div
             key={part.label}

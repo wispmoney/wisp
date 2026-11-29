@@ -90,7 +90,17 @@ function useFacets(filters: BankTransactionFilterParams): Facet[] {
  * "+ Add filter": one stepped control, the filters first and then one filter's options at the same size, whose
  * options alone scroll. A popover on larger screens, one bottom sheet on phones. What it sets shows as chips.
  */
-export function BankTransactionAddFilter({filters}: {filters: BankTransactionFilterParams}) {
+export function BankTransactionAddFilter({
+  filters,
+  compact = false,
+}: {
+  filters: BankTransactionFilterParams;
+  /**
+   * Only the + shows, with "Add filter" as its name, where a row has no room for the label: always, or `narrow` while the
+   * nearest container is under 28rem.
+   */
+  compact?: boolean | 'narrow';
+}) {
   const isMobile = useIsMobile();
   const [open, setOpen] = React.useState(false);
   const facets = useFacets(filters);
@@ -118,11 +128,19 @@ export function BankTransactionAddFilter({filters}: {filters: BankTransactionFil
     <Button
       variant='outline'
       size='sm'
-      className='h-10 shrink-0 border-dashed font-normal sm:h-8'
+      className={cn(
+        'h-10 shrink-0 border-dashed font-normal sm:h-8',
+        compact === true && 'w-10 px-0',
+        compact === 'narrow' && '@max-md:w-8 @max-md:px-0',
+      )}
       data-testid='bank-transaction-filters-trigger'
     >
       <Plus aria-hidden='true' />
-      Add filter
+      <span
+        className={cn(compact === true && 'sr-only', compact === 'narrow' && '@max-md:sr-only')}
+      >
+        Add filter
+      </span>
     </Button>
   );
 

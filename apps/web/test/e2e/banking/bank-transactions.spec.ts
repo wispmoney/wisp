@@ -876,13 +876,15 @@ test.describe('bank transactions', () => {
       page.getByRole('heading', {name: 'Transactions', exact: true, level: 1}),
     ).toBeVisible();
     await expect(page.getByTestId('bank-transactions-summary-strip')).toBeVisible();
-    // Phones keep search and Order on one line, with "+ Add filter" under them.
+    // Phones keep search and Order on one line, with the tabs and "+ Add filter" on the line under them.
     const search = page.getByTestId('bank-transactions-search');
     const order = page.getByRole('button', {name: 'Order: Newest first'});
     const filtersTrigger = page.getByTestId('bank-transaction-filters-trigger');
-    const [searchBox, orderBox, filtersBox] = await Promise.all(
-      [search, order, filtersTrigger].map(boxOf),
+    const tabs = page.getByRole('tablist', {name: 'Transactions to show'});
+    const [searchBox, orderBox, filtersBox, tabsBox] = await Promise.all(
+      [search, order, filtersTrigger, tabs].map(boxOf),
     );
+    expect(filtersBox.y + filtersBox.height / 2).toBeCloseTo(tabsBox.y + tabsBox.height / 2, 0);
     expect(orderBox).toMatchObject({width: 48, height: 48});
     expect(filtersBox.height).toBeGreaterThanOrEqual(44);
     expect(searchBox.y).toBeCloseTo(orderBox.y, 0);

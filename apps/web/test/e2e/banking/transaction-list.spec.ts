@@ -1313,3 +1313,103 @@ for (const theme of ['light', 'dark'] as const) {
     }
   });
 }
+
+test('keeps the toolbar to its rows with every filter in force, a selection and the rail at 1440, 1024, 390 and 320px', async ({
+  page,
+}) => {
+  test.slow();
+  // Every row fits the filters the mock applies (category, date, EUR amount), so the list has rows to pick and open.
+  await mockLedger(
+    page,
+    history().map((candidate) => ({...candidate, category: 'HOUSING_AND_UTILITIES' as const})),
+    {accounts: 'several'},
+  );
+  const search = new URLSearchParams({
+    date: JSON.stringify({from: '2025-01-03', to: '2026-10-28'}),
+    bankAccountIds: JSON.stringify([CURRENT_ACCOUNT.id, SAVINGS_ACCOUNT.id]),
+    categories: JSON.stringify(['HOUSING_AND_UTILITIES', 'TAXES_AND_GOVERNMENT']),
+    cashFlows: JSON.stringify(['SPENDING', 'INCOME']),
+    categorySources: JSON.stringify(['AI', 'MANUAL']),
+    baseAmount: 'PRESENT',
+    categoryStatuses: JSON.stringify(['FAILED', 'CATEGORIZING']),
+    recurringSeriesKey: '0123456789abcdef0123456789abcdef',
+    merchantGroup: 'b_0123456789abcdef0123456789abcdef',
+    incomeSource: 'Bartholomew Fitzgerald Northwind Industries Holdings',
+    search: 'Aleksandra Wiśniewska-Kowalczyk Interior Design',
+  });
+  const chipList = page.getByRole('list', {name: 'Filters in force'});
+  const chips = chipList.getByRole('button', {name: /^Remove filter/});
+  for (const [width, open] of [
+    [1440, false],
+    [1440, true],
+    [1024, true],
+    [390, false],
+    [320, false],
+  ] as const) {
+    await page.setViewportSize({width, height: 900});
+    await page.goto(`/transactions?${search}`);
+    await expect(chips).toHaveCount(10);
+    if (open) {
+      await listRows(page).first().getByRole('button').first().click();
+      const rail = page.getByRole('complementary', {name: 'Transaction details'});
+      // Once the rail has slid in, the list beside it has narrowed.
+      await expect
+        .poll(async () => {
+          const [list, railBox] = await Promise.all([boxOf(ledger(page)), boxOf(rail)]);
+          return railBox.x >= list.x + list.width;
+        })
+        .toBe(true);
+    }
+    if (width >= 1024) {
+      await page.getByRole('checkbox', {name: 'Select all 50'}).click();
+      await expect(page.getByRole('button', {name: 'Select all 114 matching'})).toBeVisible();
+    }
+    const tops = await chips.evaluateAll((buttons) =>
+      buttons.map((button) => Math.round(button.getBoundingClientRect().top)),
+    );
+    const scrolls = await chipList.evaluate((list) => list.scrollWidth > list.clientWidth);
+    if (width === 1440) {
+      // A list 28rem wide or more wraps its chips under the toolbar.
+      expect(new Set(tops).size, `${width}px chip rows`).toBeLessThanOrEqual(open ? 4 : 3);
+      expect(scrolls).toBe(false);
+    } else {
+      // A narrow list keeps them on one line that scrolls sideways.
+      expect(new Set(tops).size, `${width}px chip rows`).toBe(1);
+      expect(scrolls, `${width}px chips scroll`).toBe(true);
+    }
+    // The toolbar keeps its controls and totals on their rows, and the first transaction shows on the screen.
+    if (width >= 1024) {
+      const [selectAll, addFilter, totals] = await Promise.all([
+        boxOf(page.getByTestId('ledger-selection-count')),
+        boxOf(page.getByRole('button', {name: 'Add filter'})),
+        boxOf(summaryLine(page)),
+      ]);
+      // At 1440px they share a row; a list the rail narrows to 1024px may wrap them, never under the chips.
+      if (width === 1440)
+        expect(
+          Math.abs(addFilter.y - selectAll.y),
+          `${width}px Add filter beside Select all`,
+        ).toBeLessThan(12);
+      const chipsTop = (await boxOf(chipList)).y;
+      expect(Math.max(selectAll.y, addFilter.y), `${width}px toolbar above the chips`).toBeLessThan(
+        chipsTop,
+      );
+      if (!open)
+        expect(totals.y, `${width}px totals on the toolbar row`).toBeLessThan(addFilter.y + 8);
+    }
+    expect((await boxOf(listRows(page).first())).y, `${width}px first row`).toBeLessThan(
+      width >= 1024 ? 420 : 520,
+    );
+    // A chip cut short shows its whole label on hover and keeps it as its name.
+    const twoCategories = chips.filter({hasText: 'Housing and utilities'});
+    await expect(twoCategories).toHaveAttribute(
+      'title',
+      'Housing and utilities, Taxes and government',
+    );
+    await expect(twoCategories).toHaveAccessibleName(
+      'Remove filter: Housing and utilities, Taxes and government',
+    );
+    expect(await brokenAmounts(page.locator('main'))).toEqual([]);
+    await expectNoHorizontalOverflow(page);
+  }
+});
