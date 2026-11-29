@@ -6,7 +6,7 @@ import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {mockBankConnections, mockBankRefresh, mockJson} from '../../utils/api-mocks';
-import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 
 const OUT = '00000000-0000-4000-8000-000000000901';
 const IN = '00000000-0000-4000-8000-000000000902';
@@ -139,14 +139,7 @@ for (const width of [1440, 768, 390, 320]) {
         const movement = inspector.getByRole('region', {name: 'Money movement'});
         await expect(movement).toBeVisible();
         if (exchange) await expect(movement).toContainText('1 EUR ≈ 1.1499 USD');
-        await inspector.evaluate(async (el) => {
-          await Promise.all(
-            el
-              .getAnimations({subtree: true})
-              .filter((a) => a.effect?.getTiming().iterations !== Infinity)
-              .map((a) => a.finished),
-          );
-        });
+        await animationsSettled(inspector);
         const from = movement.getByTestId('movement-own');
         const to = movement.getByTestId('movement-counterpart');
         const [fromBox, toBox, section] = await Promise.all([
@@ -220,10 +213,10 @@ for (const width of [1440, 768, 390, 320]) {
 
 test.describe('own transfer settings', () => {
   test.use({storageState: {cookies: [], origins: []}, viewport: {width: 1440, height: 900}});
-  test('say who decided, and hand the payment back to Wisp only when Wisp would decide otherwise', async ({
+  test('say who decided, and offer Let Wisp decide only when Wisp would decide or pair otherwise', async ({
     page,
   }) => {
-    // Five loads of the details, one per decision.
+    // One load of the details per decision.
     test.slow();
     await mockJson(
       page,
@@ -236,48 +229,65 @@ test.describe('own transfer settings', () => {
     );
     await mockBankRefresh(page);
     let transaction: BankTransaction = outgoing;
-    let automatic = false;
-    const patches: unknown[] = [];
-    await page.route(`**/bank-transactions/${OUT}/own-transfer`, async (route) => {
-      if (route.request().method() === 'PATCH') {
-        patches.push(route.request().postDataJSON());
-        transaction = {...transaction, ownTransferOverride: null};
-        return route.fulfill({json: transaction});
-      }
-      return route.fulfill({json: {automatic}});
-    });
+    let recognition: {automatic: boolean; counterpartId: string | null} = {
+      automatic: false,
+      counterpartId: null,
+    };
+    await page.route(`**/bank-transactions/${OUT}/own-transfer`, (route) =>
+      route.fulfill({json: recognition}),
+    );
     await page.route(`**/bank-transactions/${OUT}`, (route) => route.fulfill({json: transaction}));
     await page.route(`${API_URL}/bank-transactions?**`, (route) =>
       route.fulfill({json: {transactions: [transaction], total: 1}}),
     );
-    const own = {evidence: 'MANUAL', counterpart: null} as const;
+    const marked = {evidence: 'MANUAL', counterpart: null} as const;
+    const pairedWithIn = {
+      evidence: 'MANUAL',
+      counterpart: counterpart({...outgoing, id: IN, amount: '80.00'}),
+    } as const;
+    const ELSEWHERE = '00000000-0000-4000-8000-000000000903';
     for (const state of [
       {
         override: 'MARKED',
-        ownTransfer: own,
-        automatic: false,
+        ownTransfer: marked,
+        recognition: {automatic: false, counterpartId: null},
         decision: 'You marked this as an own transfer. Wisp wouldn’t recognise it on its own.',
         handBack: true,
       },
       {
         override: 'MARKED',
-        ownTransfer: own,
-        automatic: true,
+        ownTransfer: pairedWithIn,
+        recognition: {automatic: true, counterpartId: IN},
         decision: 'You marked this as an own transfer. Wisp recognises it too.',
         handBack: false,
       },
       {
+        override: 'MARKED',
+        ownTransfer: pairedWithIn,
+        recognition: {automatic: true, counterpartId: ELSEWHERE},
+        decision: 'You marked this as an own transfer. Wisp would pair it with another payment.',
+        handBack: true,
+      },
+      {
         override: 'UNMARKED',
         ownTransfer: null,
-        automatic: true,
+        recognition: {automatic: true, counterpartId: IN},
         decision: 'You marked this as not an own transfer. Wisp would count it as one.',
         handBack: true,
       },
       {
         override: 'UNMARKED',
         ownTransfer: null,
-        automatic: false,
+        recognition: {automatic: false, counterpartId: null},
         decision: 'You marked this as not an own transfer. Wisp wouldn’t count it as one either.',
+        handBack: false,
+      },
+      {
+        override: null,
+        ownTransfer: null,
+        recognition: {automatic: false, counterpartId: null},
+        decision:
+          'Wisp doesn’t count this as an own transfer. Mark it to exclude it from income and spending.',
         handBack: false,
       },
     ] as const) {
@@ -285,8 +295,9 @@ test.describe('own transfer settings', () => {
         ...outgoing,
         ownTransferOverride: state.override,
         ownTransfer: state.ownTransfer,
+        cashFlowTreatment: state.ownTransfer ? 'INTERNAL' : 'EXPENSE',
       };
-      automatic = state.automatic;
+      recognition = state.recognition;
       await page.goto(`/transactions?transactionId=${OUT}`);
       const inspector = page.getByTestId('bank-transaction-inspector');
       await inspector.getByRole('button', {name: 'Transfer settings', exact: true}).click();
@@ -294,20 +305,11 @@ test.describe('own transfer settings', () => {
       await expect(inspector.getByRole('button', {name: 'Let Wisp decide'})).toHaveCount(
         state.handBack ? 1 : 0,
       );
+      // An own transfer is out of income and spending with Leave out off, and its line says so.
+      await expect(inspector.getByTestId('left-out-setting')).toContainText(
+        state.ownTransfer ? 'Outside income and spending already.' : 'Counted in every total.',
+      );
     }
-
-    transaction = {...outgoing, ownTransferOverride: 'UNMARKED'};
-    automatic = true;
-    await page.goto(`/transactions?transactionId=${OUT}`);
-    const inspector = page.getByTestId('bank-transaction-inspector');
-    await inspector.getByRole('button', {name: 'Transfer settings', exact: true}).click();
-    await inspector.getByRole('button', {name: 'Let Wisp decide'}).click();
-    await expect(page.getByText('Wisp decides this one again.')).toBeVisible();
-    expect(patches).toEqual([{override: null}]);
-    await expect(inspector.getByTestId('transfer-decision')).toHaveText(
-      'Mark this as an own transfer to exclude it from income and spending.',
-    );
-    await expect(inspector.getByRole('button', {name: 'Let Wisp decide'})).toHaveCount(0);
   });
 });
 

@@ -1,7 +1,9 @@
 import {Link} from '@tanstack/react-router';
+import type {MerchantGroup, MerchantGroupPeriod} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
 import type {ReactNode} from 'react';
 
+import {Button} from '@/components/ui/button';
 import {formatMonth} from '@/features/dashboard/utils/month';
 import {latestWindow} from '@/features/dashboard/utils/period-window';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
@@ -46,10 +48,17 @@ export function BankTransactionMerchantSummary({
 }
 
 function MerchantFigures({merchantGroupId}: {merchantGroupId: string}) {
-  const {merchant, isError} = useGetMerchant(merchantGroupId);
+  const {merchant, isError, refetch} = useGetMerchant(merchantGroupId);
   const accepted = useFiguresCurrencyAccepted();
   if (isError)
-    return <p className='text-body-small text-muted-foreground'>Totals unavailable right now.</p>;
+    return (
+      <div className='flex h-11 items-center gap-2 text-body-small text-muted-foreground'>
+        <span>Totals unavailable right now.</span>
+        <Button variant='ghost' size='sm' onClick={() => void refetch()}>
+          Try again
+        </Button>
+      </div>
+    );
   if (!merchant)
     return (
       <div role='status' aria-label='Loading totals' className='grid h-11 gap-1.5'>
@@ -59,16 +68,22 @@ function MerchantFigures({merchantGroupId}: {merchantGroupId: string}) {
     );
   const currency =
     merchant.baseCurrency && accepted(merchant.baseCurrency) ? merchant.baseCurrency : null;
-  const payments = `${merchant.paymentCount.toLocaleString()} ${merchant.paymentCount === 1 ? 'payment' : 'payments'}`;
+  const incoming = receivesOnly(merchant);
+  // A payee that has only ever paid the owner is told by what came in, over every one of its rows.
+  const count = incoming ? merchant.count : merchant.paymentCount;
+  const payments = `${count.toLocaleString()} ${count === 1 ? 'payment' : 'payments'}`;
   return (
     <div className='grid min-w-0 gap-0.5'>
       <p className='text-body wrap-anywhere'>
         {currency ? (
           <>
             <span className='numeric font-medium'>
-              {formatCurrency(Math.abs(Number(merchant.paid)), currency)}
+              {formatCurrency(
+                Math.abs(Number(incoming ? merchant.received : merchant.paid)),
+                currency,
+              )}
             </span>{' '}
-            across {payments}
+            {incoming ? 'received across' : 'across'} {payments}
           </>
         ) : (
           payments
@@ -87,34 +102,82 @@ function MerchantFigures({merchantGroupId}: {merchantGroupId: string}) {
   );
 }
 
+/** No payments out, only money in: pay, or a friend paying back. */
+function receivesOnly(merchant: Pick<MerchantGroup, 'paymentCount' | 'received'>) {
+  return merchant.paymentCount === 0 && Number(merchant.received) > 0;
+}
+
 function MonthBars({merchantGroupId}: {merchantGroupId: string}) {
+  const {merchant} = useGetMerchant(merchantGroupId);
+  const accepted = useFiguresCurrencyAccepted();
   const asOf = useLocalDate();
   const range = latestWindow('month');
   // `useLocalDate` can lag the clock by a moment after midnight; the API refuses a range ending after `asOf`.
   const to = range.to > asOf ? asOf : range.to;
-  const {periods} = useGetMerchantPeriods(merchantGroupId, 'month', range.from, to, asOf);
-  const shown = periods?.interval === 'month' ? periods.periods : [];
+  const {periods, isPlaceholderData, isError} = useGetMerchantPeriods(
+    merchantGroupId,
+    'month',
+    range.from,
+    to,
+    asOf,
+  );
+  if (isError) return null;
+  // Until this window's own months arrive their room is kept, so nothing under them moves, and an earlier window's
+  // months never show under This month.
+  if (!periods || isPlaceholderData || periods.interval !== 'month')
+    return (
+      <span
+        role='status'
+        aria-label='Loading months'
+        className='block h-17 animate-pulse rounded-sm bg-muted'
+      />
+    );
+  const shown = periods.periods;
   if (shown.length === 0) return null;
-  const max = Math.max(...shown.map((period) => Number(period.spent)), 0);
+  const incoming = merchant !== undefined && receivesOnly(merchant);
+  const amountOf = (period: MerchantGroupPeriod) =>
+    Number(incoming ? period.received : period.spent);
+  const max = Math.max(...shown.map(amountOf), 0);
+  const currency =
+    periods.baseCurrency && accepted(periods.baseCurrency) ? periods.baseCurrency : null;
+  const label = (period: MerchantGroupPeriod, name: string) =>
+    period.complete ? name : `${name} so far`;
+  const first = shown[0];
+  const last = shown[shown.length - 1];
   return (
-    // The figures above say it in words; the bars only show its shape.
-    <div aria-hidden='true' data-testid='merchant-months'>
-      <div className='flex h-12 items-end gap-1'>
+    <div data-testid='merchant-months' className='h-17'>
+      {/* The bars show the months' shape; this list says each month in words. */}
+      <ul className='sr-only' aria-label={incoming ? 'Received per month' : 'Paid per month'}>
+        {shown.map((period) => (
+          <li key={period.start}>
+            {label(period, formatMonth(period.start.slice(0, 7), 'MMMM yyyy'))}:{' '}
+            {currency
+              ? formatCurrency(Math.abs(amountOf(period)), currency)
+              : `${period.count} ${period.count === 1 ? 'payment' : 'payments'}`}
+          </li>
+        ))}
+      </ul>
+      <div aria-hidden='true' className='flex h-12 items-end gap-1'>
         {shown.map((period, index) => (
           <span
             key={period.start}
             className={cn(
               'flex-1 rounded-xs',
-              index === shown.length - 1 ? 'bg-chart-primary' : 'bg-chart-primary/35',
+              index === shown.length - 1 ? 'bg-chart-primary' : 'bg-chart-primary/60',
             )}
             // A month with nothing keeps a hairline, so the twelve months still read as a row.
-            style={{height: max > 0 ? `${Math.max((Number(period.spent) / max) * 100, 4)}%` : '4%'}}
+            style={{height: max > 0 ? `${Math.max((amountOf(period) / max) * 100, 4)}%` : '4%'}}
           />
         ))}
       </div>
-      <div className='mt-1 flex justify-between text-caption text-muted-foreground'>
-        <span>{formatMonth(shown[0].start.slice(0, 7), 'MMM yyyy')}</span>
-        <span>This month</span>
+      <div
+        aria-hidden='true'
+        className='mt-1 flex h-4 justify-between gap-2 text-caption text-muted-foreground'
+      >
+        <span className='truncate'>
+          {label(first, formatMonth(first.start.slice(0, 7), 'MMM yyyy'))}
+        </span>
+        <span className='shrink-0'>{label(last, 'This month')}</span>
       </div>
     </div>
   );

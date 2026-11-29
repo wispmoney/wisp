@@ -143,14 +143,14 @@ export async function recomputeOwnTransfers(
 }
 
 /**
- * Whether automatic recognition alone counts one of the owner's rows as an own transfer: the recompute's detection over
- * the rows that can pair with it, with the owner's decision on this row set aside. Null when the row is not the owner's.
+ * What automatic recognition alone makes of one of the owner's rows: the recompute's detection over the rows that can
+ * pair with it, with the owner's decision on this row set aside. Null when the row is not the owner's.
  */
 export async function recognizesOwnTransfer(
 	executor: OwnTransferSqlExecutor,
 	ownerId: string,
 	transactionId: string,
-): Promise<boolean | null> {
+): Promise<{automatic: boolean; counterpartId: string | null} | null> {
 	const accounts = await loadAccounts(executor, ownerId, true);
 	if (accounts.length === 0) return null;
 	const transactions = (await executor.query(SCOPED_TRANSACTIONS_SQL, [
@@ -164,7 +164,8 @@ export async function recognizesOwnTransfer(
 			transaction.id === transactionId ? {...transaction, override: null} : transaction,
 		),
 	});
-	return results.has(transactionId);
+	const result = results.get(transactionId);
+	return {automatic: result !== undefined, counterpartId: result?.counterpartId ?? null};
 }
 
 async function loadAccounts(

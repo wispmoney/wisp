@@ -317,16 +317,19 @@ function LedgerRow({
           className='flex h-4 min-w-0 flex-wrap items-center gap-x-1 overflow-hidden text-body-small text-muted-foreground @3xl:hidden'
           data-testid='ledger-row-meta'
         >
-          {showDate && <span className='shrink-0'>{date} ·</span>}
-          {pending && <span className='shrink-0'>Pending ·</span>}
-          {categoryIcon('h-4 w-4', 'h-2.5 w-2.5')}
-          {/* The category stays whole; the account after it gives way first, and leaves the line when under 4rem would be
-              left for it. The category is cut short only when it alone is wider than the line. */}
-          <span
-            className={cn('max-w-full truncate', toCheck && 'text-warning')}
-            data-testid='ledger-row-meta-category'
-          >
-            {category}
+          {/* The date, status and category never wrap: together they stay on the line, and the category is cut short
+              only when they alone are wider than it. The account after them gives way first, and leaves the line when
+              under 4rem would be left for it. */}
+          <span className='flex max-w-full min-w-0 items-center gap-x-1'>
+            {showDate && <span className='shrink-0'>{date} ·</span>}
+            {pending && <span className='shrink-0'>Pending ·</span>}
+            {categoryIcon('h-4 w-4', 'h-2.5 w-2.5')}
+            <span
+              className={cn('min-w-0 truncate', toCheck && 'text-warning')}
+              data-testid='ledger-row-meta-category'
+            >
+              {category}
+            </span>
           </span>
           {account && (
             <span

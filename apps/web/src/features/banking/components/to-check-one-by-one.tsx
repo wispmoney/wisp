@@ -6,7 +6,7 @@ import type {
   BankTransactionsResponse,
 } from '@wisp/contracts';
 import {ChevronLeft, ChevronRight, CircleAlert, CircleCheck, LoaderCircle, X} from 'lucide-react';
-import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
@@ -199,7 +199,7 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
           desktop={desktop}
         />
       ) : (
-        <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain p-4'>
+        <WalkStateScroll desktop={desktop}>
           {queue.isPending ? (
             <WalkSkeleton />
           ) : queue.isError ? (
@@ -228,7 +228,7 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
               </Button>
             </section>
           )}
-        </div>
+        </WalkStateScroll>
       )}
     </>
   );
@@ -704,5 +704,19 @@ function QuestionPanel({
       </div>
       {children}
     </section>
+  );
+}
+
+/**
+ * The loading, error and done states: in the app's own scrollbar in the desktop dialog, natively in the phone walk,
+ * whose full-screen sheet scrolls like the page.
+ */
+function WalkStateScroll({desktop, children}: {desktop: boolean; children: ReactNode}) {
+  return desktop ? (
+    <ScrollArea type='auto' className='min-h-0 flex-1'>
+      <div className='p-4'>{children}</div>
+    </ScrollArea>
+  ) : (
+    <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain p-4'>{children}</div>
   );
 }

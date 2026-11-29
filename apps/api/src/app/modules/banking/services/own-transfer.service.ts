@@ -53,8 +53,11 @@ export class OwnTransferService {
 		return true;
 	}
 
-	/** Whether automatic recognition alone counts the row as an own transfer; null when it is not the owner's. */
-	recognizes(ownerId: Account['id'], transactionId: string): Promise<boolean | null> {
+	/** What automatic recognition alone makes of the row; null when it is not the owner's. */
+	recognizes(
+		ownerId: Account['id'],
+		transactionId: string,
+	): Promise<{automatic: boolean; counterpartId: string | null} | null> {
 		return recognizesOwnTransfer(this.dataSource.manager, ownerId, transactionId);
 	}
 }

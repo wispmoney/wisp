@@ -21,6 +21,7 @@ import {
   BankTransactionCategoryOption,
 } from './bank-transaction-category-command';
 import {useStartCategoryDraft} from './bank-transaction-category-draft';
+import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
 
 type BankTransactionCategorySelectProps = {
   transaction: BankTransaction;
@@ -111,11 +112,15 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
             >
               {selectedCategory ? (
                 <BankTransactionCategoryOption category={selectedCategory} />
+              ) : toCheck ? (
+                <span className='truncate text-muted-foreground'>Pick a category</span>
               ) : (
-                <span className='truncate text-muted-foreground'>
-                  {toCheck
-                    ? 'Pick a category'
-                    : formatBankTransactionCategory(transaction.category)}
+                // Not categorized, in the boxed icon every list gives it.
+                <span className='inline-flex min-w-0 items-center gap-2 text-muted-foreground'>
+                  <BankTransactionCategoryIcon category={null} />
+                  <span className='truncate'>
+                    {formatBankTransactionCategory(transaction.category)}
+                  </span>
                 </span>
               )}
               <ChevronDown

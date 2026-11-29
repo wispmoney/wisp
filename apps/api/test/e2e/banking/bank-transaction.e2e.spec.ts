@@ -827,7 +827,7 @@ describe('BankTransactionController', () => {
 			// Recognition alone still pairs it, whatever the owner chose.
 			await otherVerifiedAgent.get(overridePath).expect(404);
 			const recognized = await verifiedAgent.get(overridePath).expect(200);
-			expect(recognized.body).toEqual({automatic: true});
+			expect(recognized.body).toEqual({automatic: true, counterpartId: incoming.id});
 
 			const automatic = await verifiedAgent.patch(overridePath).send({override: null}).expect(200);
 			expect(automatic.body).toEqual(pairOf(outgoing.id, incoming.id));
@@ -843,7 +843,7 @@ describe('BankTransactionController', () => {
 				category: 'TRANSFER_IN',
 			});
 			const unrecognized = await verifiedAgent.get(`/bank-transactions/${gift.id}/own-transfer`).expect(200);
-			expect(unrecognized.body).toEqual({automatic: false});
+			expect(unrecognized.body).toEqual({automatic: false, counterpartId: null});
 		} finally {
 			await bankConnectionRepository.delete(revolutConnection.id);
 			await bankTransactionRepository.delete(outgoing.id);

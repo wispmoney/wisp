@@ -24,7 +24,8 @@ async function openDisclosure(page: Page, name: 'Bank details' | 'Transfer setti
 async function restoreAutomaticRecognition(page: Page, transactionId: string) {
   await page.goto(`/transactions?transactionId=${transactionId}`);
   const settings = await openDisclosure(page, 'Transfer settings');
-  await expect(settings.getByRole('button').first()).toBeVisible();
+  // Every settled decision names Wisp's view; until then, Let Wisp decide may still be on its way.
+  await expect(settings.getByTestId('transfer-decision')).toContainText('Wisp');
   const restore = settings.getByRole('button', {name: 'Let Wisp decide'});
   if (await restore.isVisible()) {
     await restore.click();

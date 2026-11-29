@@ -189,9 +189,9 @@ export class BankTransactionService {
 		accountId: Account['id'],
 		id: BankTransaction['id'],
 	): Promise<BankTransactionOwnTransferRecognition> {
-		const automatic = await this.ownTransferService.recognizes(accountId, id);
-		if (automatic === null) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
-		return {automatic};
+		const recognition = await this.ownTransferService.recognizes(accountId, id);
+		if (recognition === null) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
+		return recognition;
 	}
 
 	/**

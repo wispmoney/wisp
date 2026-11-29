@@ -49,7 +49,7 @@ export function BankTransactionBulkBar({
       data-testid='bank-transaction-bulk-bar'
       // Sticks above the phone tab bar (56px and its safe area) and clear of the page bottom on desktop.
       // The page's colours swapped, so the bar stands apart from the rows in either theme. On phones it spans the list.
-      className='sticky bottom-4 z-10 mx-auto flex w-fit max-w-full min-w-0 items-center gap-1 rounded-xl bg-foreground p-1.5 text-background shadow-lg max-md:bottom-[calc(--spacing(17)+env(safe-area-inset-bottom))] max-md:w-full'
+      className='sticky bottom-4 z-10 mx-auto flex w-fit max-w-full min-w-0 items-center gap-1 rounded-lg bg-foreground p-1.5 text-background shadow-lg max-md:bottom-[calc(--spacing(17)+env(safe-area-inset-bottom))] max-md:w-full'
     >
       <Button
         variant='ghost'

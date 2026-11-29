@@ -9,6 +9,7 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command';
+import {ScrollArea} from '@/components/ui/scroll-area';
 import {cn} from '@/utils/cn';
 
 import {
@@ -32,28 +33,35 @@ export function BankTransactionCategoryCommand({
   return (
     <Command className='bg-transparent'>
       <CommandInput placeholder='Search categories...' />
-      <CommandList className='max-h-72'>
-        <CommandEmpty>No categories found.</CommandEmpty>
-        {groupCategories(PICKABLE_CATEGORIES).map((group) => (
-          <CommandGroup key={group.label ?? 'categories'} heading={group.label ?? undefined}>
-            {group.categories.map((category) => (
-              <CommandItem
-                key={category}
-                value={BANK_TRANSACTION_CATEGORY_META[category].label}
-                onSelect={() => onPick(category)}
-              >
-                <BankTransactionCategoryOption category={category} />
-                {selected !== undefined && (
-                  <Check
-                    aria-hidden='true'
-                    className={cn('ml-auto', category === selected ? 'opacity-100' : 'opacity-0')}
-                  />
-                )}
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        ))}
-      </CommandList>
+      {/* The app's own scrollbar, as tall as the categories need up to its cap. */}
+      <ScrollArea
+        type='auto'
+        className='grid [&_[data-radix-scroll-area-viewport]>div]:block! [&>[data-radix-scroll-area-viewport]]:max-h-72'
+        data-testid='category-command-scroll'
+      >
+        <CommandList className='max-h-none overflow-visible'>
+          <CommandEmpty>No categories found.</CommandEmpty>
+          {groupCategories(PICKABLE_CATEGORIES).map((group) => (
+            <CommandGroup key={group.label ?? 'categories'} heading={group.label ?? undefined}>
+              {group.categories.map((category) => (
+                <CommandItem
+                  key={category}
+                  value={BANK_TRANSACTION_CATEGORY_META[category].label}
+                  onSelect={() => onPick(category)}
+                >
+                  <BankTransactionCategoryOption category={category} />
+                  {selected !== undefined && (
+                    <Check
+                      aria-hidden='true'
+                      className={cn('ml-auto', category === selected ? 'opacity-100' : 'opacity-0')}
+                    />
+                  )}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ))}
+        </CommandList>
+      </ScrollArea>
     </Command>
   );
 }

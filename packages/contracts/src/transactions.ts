@@ -321,6 +321,8 @@ export type BankTransactionOwnTransferUpdate = {override: OwnTransferOverride | 
 export type BankTransactionOwnTransferRecognition = {
 	/** Whether recognition alone, without the owner's decision on this row, counts it as an own transfer. */
 	automatic: boolean;
+	/** The other leg recognition alone pairs it with; null when it pairs with none. */
+	counterpartId: string | null;
 };
 
 /** `PATCH /bank-transactions/:id/left-out-of-totals` body; the response is the updated {@link BankTransaction}. */

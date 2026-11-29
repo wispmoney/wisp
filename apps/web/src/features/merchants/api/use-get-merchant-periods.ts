@@ -17,19 +17,20 @@ export const useGetMerchantPeriods = (
   to: string,
   asOf: string,
 ) => {
-  const {data, isPending, isError, error, refetch} = useQuery<MerchantGroupPeriods>({
-    queryKey: merchantQueryKeys.periods(id, interval, from, to, asOf),
-    queryFn: () =>
-      api.get<MerchantGroupPeriods>(
-        `/merchants/${encodeURIComponent(id)}/periods?${new URLSearchParams({
-          interval,
-          from,
-          to,
-          asOf,
-        } satisfies MerchantGroupPeriodsQuery)}`,
-      ),
-    placeholderData: (previous) => (previous?.interval === interval ? previous : undefined),
-    refetchOnReconnect: 'always',
-  });
-  return {periods: data, isPending, isError, error, refetch};
+  const {data, isPending, isPlaceholderData, isError, error, refetch} =
+    useQuery<MerchantGroupPeriods>({
+      queryKey: merchantQueryKeys.periods(id, interval, from, to, asOf),
+      queryFn: () =>
+        api.get<MerchantGroupPeriods>(
+          `/merchants/${encodeURIComponent(id)}/periods?${new URLSearchParams({
+            interval,
+            from,
+            to,
+            asOf,
+          } satisfies MerchantGroupPeriodsQuery)}`,
+        ),
+      placeholderData: (previous) => (previous?.interval === interval ? previous : undefined),
+      refetchOnReconnect: 'always',
+    });
+  return {periods: data, isPending, isPlaceholderData, isError, error, refetch};
 };

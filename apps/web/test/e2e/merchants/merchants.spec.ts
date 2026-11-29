@@ -20,8 +20,15 @@ import {
   mockBankRefresh,
   mockJson,
 } from '../../utils/api-mocks';
-import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
+
+/** Whether the whole element shows inside the scroll area holding it. */
+const isInView = (element: Element) => {
+  const box = element.getBoundingClientRect();
+  const area = element.closest('[data-radix-scroll-area-viewport]')!.getBoundingClientRect();
+  return box.top >= area.top - 1 && box.bottom <= area.bottom + 1;
+};
 
 // Every response is synthetic: these checks never read or mutate a shared API stack.
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -645,14 +652,7 @@ for (const scenario of [
         }
       }, scenario.scale);
     }
-    await inspector.evaluate(async (element) => {
-      await Promise.all(
-        element
-          .getAnimations({subtree: true})
-          .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
-          .map((animation) => animation.finished),
-      );
-    });
+    await animationsSettled(inspector);
     const amount = inspector.getByTestId('bank-transaction-detail-amount');
     const date = inspector.getByText('Oct 14, 2026', {exact: true});
     const type = inspector.getByText('Card Payment', {exact: true});
@@ -666,9 +666,16 @@ for (const scenario of [
       Math.max(dateBox.y + dateBox.height, typeBox.y + typeBox.height),
     );
     if (scenario.width < 768) expect(historyBox.height).toBeGreaterThanOrEqual(44);
+    // Reached the way a person does: the wheel over the details, a notch at a time.
+    const body = inspector
+      .getByTestId('bank-transaction-inspector-body')
+      .locator('[data-radix-scroll-area-viewport]');
     for (const locator of [amount, date, type, history]) {
-      await locator.scrollIntoViewIfNeeded();
-      await expect(locator).toBeInViewport();
+      await body.hover();
+      await expect(async () => {
+        if (!(await locator.evaluate(isInView))) await page.mouse.wheel(0, 120);
+        expect(await locator.evaluate(isInView)).toBe(true);
+      }).toPass();
       const box = await boxOf(locator);
       expect(box.x).toBeGreaterThanOrEqual(inspectorBox.x);
       expect(box.x + box.width).toBeLessThanOrEqual(inspectorBox.x + inspectorBox.width);

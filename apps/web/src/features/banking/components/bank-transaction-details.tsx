@@ -123,6 +123,8 @@ export function BankTransactionDetails({transaction}: {transaction: BankTransact
                 label='Transaction type'
                 value={formatBankTransactionType(transaction.transactionType)}
               />
+              {/* In full, for a name cut short in the rows above. */}
+              <Detail label='Account' value={resolveBankTransactionAccountLabel(transaction)} />
               <Detail label='Bank' value={`${transaction.bankName} (${transaction.bankCountry})`} />
               <Detail label='Merchant category code' value={transaction.merchantCategoryCode} />
               <Detail
@@ -254,9 +256,10 @@ function Movement({
   const incoming = transaction.direction === 'INCOME';
   const isExchange = transaction.financialEventType === 'CURRENCY_EXCHANGE';
   const bankLogos = useBankLogos(true);
-  const {accounts} = useActiveBankAccounts();
+  const {accounts, needsAccountName} = useActiveBankAccounts();
   // Both sides are the owner's, so the holder's name tells them apart no better than nothing: an account is its alias,
   // else its bank, with the currency under it, and its own name only where another account shares bank and currency.
+  // The other side comes without its account id, so it is matched among the active accounts by bank and currency.
   const sharesBankAndCurrency = (bankName: string, currency: string) =>
     accounts.filter((account) => account.bankName === bankName && account.currency === currency)
       .length > 1;
@@ -279,7 +282,7 @@ function Movement({
         alias: transaction.bankAccountAlias,
         name: transaction.bankAccountName,
       }}
-      showName={sharesBankAndCurrency(transaction.bankName, transaction.currency)}
+      showName={needsAccountName(transaction.bankAccountId)}
       showAmount={isExchange}
       artwork={bankLogos[bankLogoKey(transaction.bankName, transaction.bankCountry)]}
     />
@@ -530,11 +533,16 @@ function LeftOutSetting({transaction}: {transaction: BankTransaction}) {
   const leftOut =
     isPending && pendingValue !== undefined ? pendingValue : transaction.leftOutOfTotals;
   // Always one line under the label, so turning it on or off moves nothing.
+  // With the switch off, a hidden account or a move between the owner's accounts still keeps the row out of totals.
   const status = isPending
     ? 'Saving…'
     : leftOut
       ? 'Balances still include it.'
-      : 'Counted in every total.';
+      : transaction.bankAccountHidden
+        ? 'Its account is hidden from totals.'
+        : transaction.cashFlowTreatment === 'INTERNAL'
+          ? 'Outside income and spending already.'
+          : 'Counted in every total.';
   return (
     // The whole row is the switch's label, so it is a large enough target on phones.
     <label
@@ -575,10 +583,16 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
   const {data: recognition} = useGetOwnTransferRecognition(transaction.id, {
     enabled: override !== null,
   });
+  // Handing it back changes something when Wisp's answer differs from the owner's, or when Wisp would pair the
+  // payment with another one than the owner's mark did.
+  const pairsElsewhere =
+    override === 'MARKED' &&
+    recognition?.automatic === true &&
+    recognition.counterpartId !== (transaction.ownTransfer?.counterpart?.id ?? null);
   const differs =
     override !== null &&
     recognition !== undefined &&
-    recognition.automatic !== (override === 'MARKED');
+    (recognition.automatic !== (override === 'MARKED') || pairsElsewhere);
   return (
     <div>
       <DisclosureButton
@@ -594,7 +608,7 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
           className='space-y-3 border-t px-4 pt-4 pb-4'
         >
           <p className='text-body-small text-muted-foreground' data-testid='transfer-decision'>
-            {transferDecision(override, own, recognition?.automatic)}
+            {transferDecision(override, own, recognition?.automatic, pairsElsewhere)}
           </p>
           <div className='flex flex-wrap gap-2'>
             <Button
@@ -636,9 +650,12 @@ function transferDecision(
   override: BankTransaction['ownTransferOverride'],
   own: boolean,
   automatic: boolean | undefined,
+  pairsElsewhere: boolean,
 ): string {
   if (override === 'MARKED') {
     if (automatic === undefined) return 'You marked this as an own transfer.';
+    if (pairsElsewhere)
+      return 'You marked this as an own transfer. Wisp would pair it with another payment.';
     return automatic
       ? 'You marked this as an own transfer. Wisp recognises it too.'
       : 'You marked this as an own transfer. Wisp wouldn’t recognise it on its own.';
@@ -651,5 +668,5 @@ function transferDecision(
   }
   return own
     ? 'Wisp recognised this as movement between your own accounts.'
-    : 'Mark this as an own transfer to exclude it from income and spending.';
+    : 'Wisp doesn’t count this as an own transfer. Mark it to exclude it from income and spending.';
 }

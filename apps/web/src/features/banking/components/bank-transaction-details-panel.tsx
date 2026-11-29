@@ -113,6 +113,8 @@ export function BankTransactionDetailsPanel({
       <div className='relative flex min-h-0 flex-1 flex-col'>
         {pinClose && closeButton}
         <ScrollArea
+          // Another payment opened in the panel starts at its own top.
+          key={transactionId}
           type='auto'
           data-testid='bank-transaction-inspector-body'
           className='grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] [&_[data-radix-scroll-area-viewport]>div]:block! [&>[data-radix-scroll-area-viewport]]:min-h-0 [&>[data-radix-scroll-area-viewport]]:overscroll-contain'
