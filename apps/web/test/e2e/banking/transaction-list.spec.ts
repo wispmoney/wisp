@@ -815,11 +815,30 @@ test('+ Add filter lists the filters, then one filter’s options under a fixed 
       }).length,
     }));
   const viewport = panel.locator('[data-radix-scroll-area-viewport]');
+  // The list keeps 8px above its first filter and below its last, as each filter's options do.
+  const [listBox, firstFilter, lastFilter] = await Promise.all([
+    boxOf(viewport),
+    boxOf(filters.first()),
+    boxOf(filters.last()),
+  ]);
+  expect(Math.round(firstFilter.y - listBox.y)).toBe(8);
+  expect(Math.round(listBox.y + listBox.height - lastFilter.y - lastFilter.height)).toBe(8);
 
   // Date: the quick ranges and a whole month fit without scrolling, the month and year in the app's own menus.
   await openTransactionFilter(page, 'Date');
   await expect(panel.getByRole('combobox', {name: 'Month', exact: true})).toBeVisible();
   await expect(panel.locator('select')).toHaveCount(0);
+  // A quick range keeps its text colour under the pointer.
+  const lastMonth = panel.getByRole('radio', {name: 'Last 30 days'});
+  const restingColour = await lastMonth.evaluate((element) => getComputedStyle(element).color);
+  await lastMonth.hover();
+  // Read once the hover's colour transition has run.
+  expect(
+    await lastMonth.evaluate(async (element) => {
+      await Promise.all(element.getAnimations().map((animation) => animation.finished));
+      return getComputedStyle(element).color;
+    }),
+  ).toBe(restingColour);
   expect(await viewport.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(
     true,
   );

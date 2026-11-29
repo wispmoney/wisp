@@ -176,7 +176,7 @@ export function BankTransactionAddFilter({
       className='flex min-h-0 flex-auto flex-col [&_[data-radix-scroll-area-viewport]>div]:block!'
       data-testid='bank-transaction-filters-scroll-area'
     >
-      <ul className='divide-y divide-border/60 px-2'>
+      <ul className='divide-y divide-border/60 p-2'>
         {facets.map((facet) => (
           <li key={facet.key}>
             <button
