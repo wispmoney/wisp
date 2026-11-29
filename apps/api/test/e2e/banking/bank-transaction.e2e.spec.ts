@@ -843,6 +843,22 @@ describe('BankTransactionController', () => {
 		}
 	});
 
+	it("refuses to tell what Wisp would make of another owner's payment or a malformed id", async () => {
+		const payment = await fixtures.createTransaction(fixtureBankAccount, {
+			bookingDate: '2026-08-12',
+			valueDate: '2026-08-12',
+			amount: '-75.00',
+			amountInBaseCurrency: '-75.00',
+			description: 'Example Shop',
+		});
+		try {
+			await otherVerifiedAgent.get(`/bank-transactions/${payment.id}/own-transfer`).expect(404);
+			await verifiedAgent.get('/bank-transactions/not-a-uuid/own-transfer').expect(400);
+		} finally {
+			await bankTransactionRepository.delete(payment.id);
+		}
+	});
+
 	it('tells whether Wisp alone would count a payment as an own transfer, and with which payment', async () => {
 		const revolutConnection = await fixtures.createConnection(account, {aspspName: 'Revolut', aspspCountry: 'LT'});
 		const revolutAccount = await fixtures.createBankAccount(revolutConnection, {name: 'Jane Example'});
@@ -876,8 +892,6 @@ describe('BankTransactionController', () => {
 		const recognitionOf = (id: string) => `/bank-transactions/${id}/own-transfer`;
 
 		try {
-			await otherVerifiedAgent.get(recognitionOf(outgoing.id)).expect(404);
-			await verifiedAgent.get('/bank-transactions/not-a-uuid/own-transfer').expect(400);
 			const recognized = await verifiedAgent.get(recognitionOf(outgoing.id)).expect(200);
 			expect(recognized.body).toEqual({automatic: true, counterpartId: incoming.id});
 

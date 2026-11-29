@@ -78,11 +78,16 @@ function MerchantFigures({merchantGroupId}: {merchantGroupId: string}) {
         <span className='h-3.5 w-1/2 animate-pulse rounded-sm bg-muted' />
       </div>
     );
+  // An amount only while every row has one: payments still converting, or with no rate yet, are in no total.
   const currency =
-    merchant.baseCurrency && accepted(merchant.baseCurrency) ? merchant.baseCurrency : null;
+    merchant.baseCurrency &&
+    accepted(merchant.baseCurrency) &&
+    merchant.excluded.missingBaseAmount === 0
+      ? merchant.baseCurrency
+      : null;
   const incoming = receivesOnly(merchant);
   // A payee that has only ever paid the owner is told by what came in, over every one of its rows. Without an amount
-  // the count is every row too: `paymentCount` leaves out payments still converting.
+  // the count is every row too, since `paymentCount` counts only the payments in `paid`.
   const count = incoming || !currency ? merchant.count : merchant.paymentCount;
   const payments = `${count.toLocaleString()} ${count === 1 ? 'payment' : 'payments'}`;
   return (
@@ -124,19 +129,18 @@ function MonthBars({merchantGroupId}: {merchantGroupId: string}) {
   const {merchant, isError: merchantFailed} = useGetMerchant(merchantGroupId);
   const accepted = useFiguresCurrencyAccepted();
   const asOf = useLocalDate();
-  const range = latestWindow('month');
-  // `useLocalDate` can lag the clock by a moment after midnight; the API refuses a range ending after `asOf`.
-  const to = range.to > asOf ? asOf : range.to;
+  const range = latestWindow('month', asOf);
   const {periods, isPlaceholderData, isError, error, refetch} = useGetMerchantPeriods(
     merchantGroupId,
     'month',
     range.from,
-    to,
+    range.to,
     asOf,
   );
-  // A failure of the totals above already says the payee couldn't load.
+  // A failure of the totals above already says the payee couldn't load, and its Try again fetches these too.
+  if (merchantFailed) return null;
   if (isError)
-    return merchantFailed ? null : (
+    return (
       <LoadErrorState
         size='section'
         title="Couldn't load this payee's months"
@@ -144,9 +148,9 @@ function MonthBars({merchantGroupId}: {merchantGroupId: string}) {
         onRetry={() => refetch()}
       />
     );
-  // Until this window's own months arrive their room is kept, so nothing under them moves, and an earlier window's
-  // months never show under This month.
-  if (!periods || isPlaceholderData || periods.interval !== 'month')
+  // Until this window's own months arrive, and the payee's totals that say whether they are paid or received, their
+  // room is kept, so nothing under them moves, and an earlier window's months never show under This month.
+  if (!periods || !merchant || isPlaceholderData || periods.interval !== 'month')
     return (
       <span
         role='status'
@@ -156,15 +160,18 @@ function MonthBars({merchantGroupId}: {merchantGroupId: string}) {
     );
   const shown = periods.periods;
   if (shown.length === 0) return null;
-  const incoming = merchant !== undefined && receivesOnly(merchant);
-  // Signed: a month refunded more than was paid there is negative.
-  const amountOf = (period: MerchantGroupPeriod) =>
-    Number(incoming ? period.received : period.spent);
-  // One round scale with headroom over the tallest month; a month with nothing, or refunded on balance, draws no bar.
-  const ticks = axisTicks(0, Math.round(Math.max(...shown.map(amountOf), 0) * 100));
-  const top = ticks[ticks.length - 1];
+  const incoming = receivesOnly(merchant);
   const currency =
     periods.baseCurrency && accepted(periods.baseCurrency) ? periods.baseCurrency : null;
+  // Signed: a month refunded more than was paid there is negative. Without a currency the bars count payments, as
+  // the list does.
+  const amountOf = (period: MerchantGroupPeriod) =>
+    currency ? Number(incoming ? period.received : period.spent) : period.count;
+  // One round money scale with headroom over the tallest month; a month with nothing, or refunded on balance, draws no
+  // bar. Counts top out at the busiest month.
+  const tallest = Math.max(...shown.map(amountOf), 0);
+  const ticks = axisTicks(0, Math.round(tallest * 100));
+  const top = currency ? ticks[ticks.length - 1] : Math.max(tallest, 1);
   const label = (period: MerchantGroupPeriod, name: string) =>
     period.complete ? name : `${name} so far`;
   const first = shown[0];

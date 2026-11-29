@@ -650,7 +650,11 @@ test('on a desktop, One by one opens as a dialog whose categories scroll under i
   page,
 }) => {
   // The failed row has the same payee as one the AI could not place, so checking one offers the other.
-  const rows = history();
+  // Each row carries a bank description of 500 characters over several lines.
+  const longDescription = Array.from({length: 10}, (_, line) =>
+    `SEPA Overboeking ${line + 1} Example Shop Omschrijving: order 0000${line}`.padEnd(49, '.'),
+  ).join('\n');
+  const rows = history().map((candidate) => ({...candidate, description: longDescription}));
   rows[4] = {...rows[4], displayDescription: rows[1].displayDescription};
   await mockLedger(page, rows);
   await page.setViewportSize({width: 1440, height: 900});
@@ -664,6 +668,13 @@ test('on a desktop, One by one opens as a dialog whose categories scroll under i
   await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
   const walkCard = walk.getByTestId('one-by-one-card');
   await animationsSettled(walk);
+  // A long description scrolls in its own box under the card's figures, so the categories keep their room.
+  const description = walk.getByTestId('one-by-one-description');
+  expect((await boxOf(description)).height).toBeLessThanOrEqual(112);
+  const descriptionScroll = description.locator('[data-radix-scroll-area-viewport]');
+  await descriptionScroll.hover();
+  await page.mouse.wheel(0, 100);
+  await expect.poll(() => descriptionScroll.evaluate((box) => box.scrollTop)).toBeGreaterThan(0);
   const [walkBox, cardBox, tileBoxes] = await Promise.all([
     boxOf(walk),
     boxOf(walkCard),
@@ -679,7 +690,9 @@ test('on a desktop, One by one opens as a dialog whose categories scroll under i
   expect(tileBoxes[3].top).toBeGreaterThan(tileBoxes[0].top);
   expect(tileBoxes[0].left).toBe(Math.round(cardBox.x));
   expect(tileBoxes[2].right).toBe(Math.round(cardBox.x + cardBox.width));
-  const categoriesBox = walk.locator('[data-radix-scroll-area-viewport]');
+  const categoriesBox = walk
+    .locator('[data-radix-scroll-area-viewport]')
+    .filter({has: page.getByRole('group', {name: 'Categories'})});
   await categoriesBox.hover();
   await page.mouse.wheel(0, 200);
   await expect.poll(() => categoriesBox.evaluate((box) => box.scrollTop)).toBeGreaterThan(0);
@@ -1258,6 +1271,31 @@ const INCOME_MERCHANT = 'b_00000000000000000000000000000003';
  * The worst payee's all-time totals: nine figures over exactly one payment; the other's still converting; the payer's
  * all received.
  */
+/** Wheels the details' scroller, as a person would, until the element is wholly in view. */
+async function wheelIntoView(page: Page, locator: Locator) {
+  const inView = () =>
+    locator.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const area = element.closest('[data-radix-scroll-area-viewport]')!.getBoundingClientRect();
+      return box.top >= area.top - 1 && box.bottom <= area.bottom + 1;
+    });
+  await expect(async () => {
+    if (!(await inView())) {
+      const area = await locator.evaluate((element) => {
+        const box = element.closest('[data-radix-scroll-area-viewport]')!.getBoundingClientRect();
+        return {
+          x: box.x + box.width / 2,
+          y: box.y + box.height / 2,
+          below: element.getBoundingClientRect().bottom > box.bottom + 1,
+        };
+      });
+      await page.mouse.move(area.x, area.y);
+      await page.mouse.wheel(0, area.below ? 160 : -160);
+    }
+    expect(await inView()).toBe(true);
+  }).toPass();
+}
+
 const worstMerchant = (id: string): MerchantGroup =>
   id === INCOME_MERCHANT
     ? {
@@ -1287,8 +1325,9 @@ const worstMerchant = (id: string): MerchantGroup =>
         received: '0.00',
         count: 1,
         lastDate: '2026-11-10',
-        baseCurrency: id === WORST_MERCHANT ? 'EUR' : null,
-        paid: '123456789.01',
+        baseCurrency: 'EUR',
+        // The other payee's one payment has no rate yet, so it is in no total.
+        paid: id === WORST_MERCHANT ? '123456789.01' : '0.00',
         refunded: '0.00',
         // Still converting, the payment is in no total yet, though it is still a payment.
         paymentCount: id === WORST_MERCHANT ? 1 : 0,
@@ -1298,9 +1337,12 @@ const worstMerchant = (id: string): MerchantGroup =>
         variants: [],
       };
 
-/** Twelve months with nothing until a refunded one and a nine-figure one, this month still running. */
-const worstMerchantMonths = (): MerchantGroupPeriods => ({
-  baseCurrency: 'EUR',
+/**
+ * Twelve months with nothing until a refunded one and a nine-figure one, this month still running; without a
+ * currency, as while amounts convert, the same months by their payments.
+ */
+const worstMerchantMonths = (baseCurrency: string | null = 'EUR'): MerchantGroupPeriods => ({
+  baseCurrency,
   interval: 'month',
   periods: Array.from({length: 12}, (_, index) => {
     const month = new Date(Date.UTC(2025, 11 + index, 1)).toISOString().slice(0, 7);
@@ -1434,6 +1476,27 @@ test('a payee’s history that fails to load says so once in History and loads o
   await expect(summary).toContainText('€123,456,789.01 across 1 payment');
 });
 
+test('while a payee’s totals fail to load, its months wait under the one alert', async ({page}) => {
+  await mockLedger(page, worstCase(), {accounts: 'several'});
+  await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
+    fulfillJson(route, {statusCode: 500, message: 'Internal Server Error'}, 500),
+  );
+  let monthsRead = 0;
+  await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, (route) => {
+    monthsRead++;
+    return fulfillJson(route, worstMerchantMonths());
+  });
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  await listRows(page).first().getByRole('button').click();
+  const summary = page.getByTestId('merchant-summary');
+  await expect(summary.getByRole('alert')).toHaveCount(1);
+  expect(monthsRead).toBeGreaterThan(0);
+  // Without the totals it is unknown whether the months were paid or received, so none are drawn.
+  await expect(summary.getByTestId('merchant-months')).toHaveCount(0);
+  await expect(summary.getByRole('status', {name: 'Loading months'})).toHaveCount(0);
+});
+
 test('past midnight into a new month, a payee’s months in History wait for the new month’s figures', async ({
   page,
 }) => {
@@ -1444,9 +1507,26 @@ test('past midnight into a new month, a payee’s months in History wait for the
   );
   const held: (() => void)[] = [];
   await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, async (route) => {
-    if (new URL(route.request().url()).searchParams.get('asOf') === '2026-12-01')
-      await new Promise<void>((resolve) => held.push(resolve));
-    await fulfillJson(route, worstMerchantMonths());
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get('asOf') !== '2026-12-01') return fulfillJson(route, worstMerchantMonths());
+    expect(query.get('from')).toBe('2026-01-01');
+    await new Promise<void>((resolve) => held.push(resolve));
+    // December's window: November now complete, December just begun.
+    const november = worstMerchantMonths();
+    await fulfillJson(route, {
+      ...november,
+      periods: [
+        ...november.periods.slice(1).map((period) => ({...period, complete: true})),
+        {
+          start: '2026-12-01',
+          end: '2026-12-31',
+          complete: false,
+          spent: '45.00',
+          received: '0.00',
+          count: 1,
+        },
+      ],
+    });
   });
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
@@ -1463,7 +1543,9 @@ test('past midnight into a new month, a payee’s months in History wait for the
   } finally {
     held.forEach((release) => release());
   }
-  await expect(months.getByRole('listitem')).toHaveCount(12);
+  // December's own months replace November's.
+  await expect(months.getByRole('listitem').last()).toHaveText('December 2026 so far: €45.00');
+  await expect(months.getByRole('listitem').nth(10)).toHaveText('November 2026: €123,456,789.01');
 });
 
 test.describe('on a touch phone with a keyboard', () => {
@@ -1551,7 +1633,13 @@ for (const theme of ['light', 'dark'] as const) {
     const monthsHeld = new Promise<void>((resolve) => (releaseMonths = resolve));
     await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, async (route) => {
       await monthsHeld;
-      await fulfillJson(route, worstMerchantMonths());
+      const parts = new URL(route.request().url()).pathname.split('/');
+      const id = parts[parts.length - 2];
+      // The payee whose payment has no rate yet has its months by count.
+      await fulfillJson(
+        route,
+        worstMerchantMonths(id === WORST_MERCHANT || id === INCOME_MERCHANT ? 'EUR' : null),
+      );
     });
     await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
       fulfillJson(route, worstMerchant(new URL(route.request().url()).pathname.split('/').pop()!)),
@@ -1746,9 +1834,20 @@ for (const theme of ['light', 'dark'] as const) {
                 .last()
                 .evaluate((bar) => getComputedStyle(bar).backgroundColor),
             ).not.toBe(outflowBar);
-          } else if (index === 2)
+          } else if (index === 2) {
             await expect(summary.locator('p').first()).toHaveText('1 payment');
-          else {
+            // Without amounts the bars count payments: the refunded month's one payment stands as tall as this
+            // month's.
+            const months = summary.getByTestId('merchant-months');
+            await expect(months.getByRole('listitem').nth(10)).toHaveText(
+              'October 2026: 1 payment',
+            );
+            const heights = await months
+              .locator('span.flex-1')
+              .evaluateAll((bars) => bars.map((bar) => bar.getBoundingClientRect().height));
+            expect(heights[10]).toBeGreaterThan(0);
+            expect(heights[10]).toBe(heights[11]);
+          } else {
             // No payee and no series: no History group at all.
             await expect(summary).toHaveCount(0);
             await expect(
@@ -1766,7 +1865,7 @@ for (const theme of ['light', 'dark'] as const) {
             );
           }
           if (index !== 3) {
-            await summary.scrollIntoViewIfNeeded();
+            await wheelIntoView(page, summary);
             const [group, figures] = await Promise.all([
               boxOf(summary),
               summary
@@ -1782,7 +1881,7 @@ for (const theme of ['light', 'dark'] as const) {
           // Every part opened, nothing runs past the panel: long names are cut short, the description wraps.
           for (const part of ['Bank details', 'Transfer settings']) {
             const disclosure = inspector.getByRole('button', {name: part, exact: true});
-            await disclosure.scrollIntoViewIfNeeded();
+            await wheelIntoView(page, disclosure);
             await disclosure.click();
             await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
           }

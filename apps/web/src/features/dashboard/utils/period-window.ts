@@ -2,21 +2,23 @@ import type {CashFlowInterval} from '@wisp/contracts';
 import {format, startOfWeek, subWeeks} from 'date-fns';
 
 import {parseCalendarDate} from './drill-links';
-import {currentMonth, localDate, shiftMonth} from './month';
+import {localDate, shiftMonth} from './month';
 
 /** How many periods a merchant's chart shows at each zoom level. */
 const WEEKS_SHOWN = 26;
 const MONTHS_SHOWN = 12;
 const YEARS_SHOWN = 10;
 
-/** The dates to load for the latest window of weeks, months or years, up to today. */
-export function latestWindow(interval: CashFlowInterval) {
-  const today = localDate();
+/**
+ * The dates to load for the latest window of weeks, months or years, up to today. A caller tracking the day with
+ * `useLocalDate` passes it, so the window and its `asOf` turn over together.
+ */
+export function latestWindow(interval: CashFlowInterval, today = localDate()) {
   if (interval === 'week') {
     const thisWeek = startOfWeek(parseCalendarDate(today), {weekStartsOn: 1});
     return {from: format(subWeeks(thisWeek, WEEKS_SHOWN - 1), 'yyyy-MM-dd'), to: today};
   }
   if (interval === 'year')
     return {from: `${Number(today.slice(0, 4)) - (YEARS_SHOWN - 1)}-01-01`, to: today};
-  return {from: `${shiftMonth(currentMonth(), -(MONTHS_SHOWN - 1))}-01`, to: today};
+  return {from: `${shiftMonth(today.slice(0, 7), -(MONTHS_SHOWN - 1))}-01`, to: today};
 }

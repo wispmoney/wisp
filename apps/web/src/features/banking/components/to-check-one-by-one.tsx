@@ -465,11 +465,23 @@ function CheckCard({
           <CurrencyAmount amount={Number(transaction.amount)} currency={transaction.currency} />
         </span>
       </div>
-      {transaction.description && (
-        <p className='rounded-md bg-muted px-3 py-2 font-mono text-label wrap-anywhere text-muted-foreground'>
-          {transaction.description}
-        </p>
-      )}
+      {transaction.description &&
+        (desktop ? (
+          // Above the categories in the dialog, a long description scrolls in its own box so they keep their room.
+          <ScrollArea
+            type='auto'
+            data-testid='one-by-one-description'
+            className='grid rounded-md bg-muted [&>[data-radix-scroll-area-viewport]]:max-h-28'
+          >
+            <p className='px-3 py-2 font-mono text-label wrap-anywhere text-muted-foreground'>
+              {transaction.description}
+            </p>
+          </ScrollArea>
+        ) : (
+          <p className='rounded-md bg-muted px-3 py-2 font-mono text-label wrap-anywhere text-muted-foreground'>
+            {transaction.description}
+          </p>
+        ))}
     </section>
   );
   const categories = (
