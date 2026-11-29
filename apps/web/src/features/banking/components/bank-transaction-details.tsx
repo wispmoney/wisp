@@ -1,14 +1,16 @@
 import {Link} from '@tanstack/react-router';
 import {BankTransaction, BankTransactionCounterpart} from '@wisp/contracts';
-import {ArrowDown, ArrowRight, Check, ChevronRight, EyeOff} from 'lucide-react';
-import {useState} from 'react';
+import {ArrowDown, Check, ChevronRight, EyeOff} from 'lucide-react';
+import {type ReactNode, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
 import {Switch} from '@/components/ui/switch';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {formatCurrency} from '@/utils/format-currency';
 
+import {useActiveBankAccounts} from '../api/use-active-bank-accounts';
 import {bankLogoKey, useBankLogos} from '../api/use-bank-logos';
 import {useGetBankTransactionRecurring} from '../api/use-get-bank-transaction-recurring';
 import {useGetOwnTransferRecognition} from '../api/use-get-own-transfer-recognition';
@@ -19,7 +21,6 @@ import {
   formatBankTransactionDate,
   formatBankTransactionExchangeRate,
   formatBankTransactionType,
-  formatCounterpartAccount,
   formatOwnTransferEvidence,
   resolveBankTransactionAccountLabel,
 } from '../utils/formatters';
@@ -253,6 +254,12 @@ function Movement({
   const incoming = transaction.direction === 'INCOME';
   const isExchange = transaction.financialEventType === 'CURRENCY_EXCHANGE';
   const bankLogos = useBankLogos(true);
+  const {accounts} = useActiveBankAccounts();
+  // Both sides are the owner's, so the holder's name tells them apart no better than nothing: an account is its alias,
+  // else its bank, with the currency under it, and its own name only where another account shares bank and currency.
+  const sharesBankAndCurrency = (bankName: string, currency: string) =>
+    accounts.filter((account) => account.bankName === bankName && account.currency === currency)
+      .length > 1;
   // The counterpart supplies no country: use its exact bank name only when the saved logos agree.
   const otherLogos = new Set(
     Object.entries(bankLogos)
@@ -261,17 +268,21 @@ function Movement({
       )
       .map(([, url]) => url),
   );
-  const accountClassName =
-    'grid min-w-0 grid-cols-[2.5rem_minmax(0,1fr)_auto] gap-x-3 gap-y-1 py-3 @md:row-span-4 @md:grid-rows-subgrid';
   const own = (
-    <div data-testid='movement-own' className={accountClassName}>
-      <MovementAccount
-        label={incoming ? 'To' : 'From'}
-        account={transaction}
-        name={resolveBankTransactionAccountLabel(transaction)}
-        artwork={bankLogos[bankLogoKey(transaction.bankName, transaction.bankCountry)]}
-      />
-    </div>
+    <MovementAccount
+      testId='movement-own'
+      label={incoming ? 'To' : 'From'}
+      account={{
+        bankName: transaction.bankName,
+        currency: transaction.currency,
+        amount: transaction.amount,
+        alias: transaction.bankAccountAlias,
+        name: transaction.bankAccountName,
+      }}
+      showName={sharesBankAndCurrency(transaction.bankName, transaction.currency)}
+      showAmount={isExchange}
+      artwork={bankLogos[bankLogoKey(transaction.bankName, transaction.bankCountry)]}
+    />
   );
   const other = counterpart ? (
     <Link
@@ -279,53 +290,71 @@ function Movement({
       search={(prev) => ({...prev, transactionId: counterpart.id})}
       state={(prev) => ({transactionOpenedAt: prev.transactionOpenedAt})}
       data-testid='movement-counterpart'
-      className={`${accountClassName} hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring`}
+      aria-label={`Open the other side: ${counterpartLabel(counterpart)}`}
+      className='block hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
     >
       <MovementAccount
         label={incoming ? 'From' : 'To'}
-        account={counterpart}
-        name={formatCounterpartAccount(counterpart)}
+        account={{
+          bankName: counterpart.bankName,
+          currency: counterpart.currency,
+          amount: counterpart.amount,
+          alias: counterpart.bankAccountAlias,
+          name: counterpart.bankAccountName,
+        }}
+        showName={sharesBankAndCurrency(counterpart.bankName, counterpart.currency)}
+        showAmount={isExchange}
         artwork={otherLogos.size === 1 ? otherLogos.values().next().value : undefined}
-      />
-      <ChevronRight
-        className='col-start-3 row-start-2 size-4 self-center text-muted-foreground'
-        aria-hidden='true'
+        trailing={
+          <ChevronRight className='size-4 shrink-0 text-muted-foreground' aria-hidden='true' />
+        }
       />
     </Link>
   ) : (
-    <div className='min-w-0 py-3 text-body-small text-muted-foreground @md:row-span-4'>
-      {isExchange ? 'Other side not matched' : 'Other side not in your connected accounts'}
+    <div
+      data-testid='movement-unmatched'
+      className='grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3 px-4 py-3'
+    >
+      <span
+        aria-hidden='true'
+        className='size-10 rounded-full border-2 border-dashed border-muted-foreground/40'
+      />
+      <span className='min-w-0'>
+        <span className='block font-medium text-muted-foreground'>
+          {isExchange ? 'Other side not matched' : 'Account not connected'}
+        </span>
+        <span className='block text-body-small text-muted-foreground'>
+          {incoming ? 'From' : 'To'}
+        </span>
+      </span>
     </div>
   );
   return (
-    <section aria-label='Money movement' className='p-4'>
-      <h2 className='text-card-title'>
+    <section aria-label='Money movement'>
+      <h2 className='px-4 pt-4 text-card-title'>
         {isExchange ? 'One currency to another' : 'Between your accounts'}
       </h2>
-      <div className='mt-3 flex flex-col @md:grid @md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @md:gap-x-5 @md:gap-y-1'>
+      <div className='py-1'>
         {incoming ? other : own}
-        <ArrowRight
-          className='hidden size-5 self-center text-muted-foreground @md:row-span-4 @md:block'
-          aria-hidden='true'
-        />
-        <ArrowDown className='ml-2.5 size-5 text-muted-foreground @md:hidden' aria-hidden='true' />
+        {/* Under the logos, so the two accounts read as one route from top to bottom. */}
+        <ArrowDown className='ml-7 size-4 text-muted-foreground' aria-hidden='true' />
         {incoming ? own : other}
       </div>
-      {isExchange && (
-        <p className='mt-2 text-body-small text-muted-foreground'>
-          {formatBankTransactionExchangeRate(transaction) ?? 'Exchange rate unavailable'}
+      <div className='grid gap-1 border-t px-4 py-3 text-body-small text-muted-foreground'>
+        {isExchange && (
+          <p>{formatBankTransactionExchangeRate(transaction) ?? 'Exchange rate unavailable'}</p>
+        )}
+        <p className='flex items-start gap-2'>
+          <Check className='mt-0.5 size-4 shrink-0' aria-hidden='true' />
+          {transaction.cashFlowTreatment === 'INTERNAL'
+            ? 'Excluded from income and spending'
+            : transaction.cashFlowTreatment === 'INCOME'
+              ? 'Counts toward income'
+              : 'Counts toward spending'}
         </p>
-      )}
-      <p className='mt-4 flex items-start gap-2 text-body-small text-muted-foreground'>
-        <Check className='mt-0.5 size-4 shrink-0' aria-hidden='true' />
-        {transaction.cashFlowTreatment === 'INTERNAL'
-          ? 'Excluded from income and spending'
-          : transaction.cashFlowTreatment === 'INCOME'
-            ? 'Counts toward income'
-            : 'Counts toward spending'}
-      </p>
+      </div>
       {isExchange && transaction.categorySource === 'MANUAL' && (
-        <dl className='mt-4'>
+        <dl className='border-t p-4'>
           <BankTransactionCategorySelect transaction={transaction} />
         </dl>
       )}
@@ -333,51 +362,72 @@ function Movement({
   );
 }
 
+/** The other side's account and amount, which name the link to it. */
+function counterpartLabel(counterpart: BankTransactionCounterpart) {
+  const account = counterpart.bankAccountAlias || counterpart.bankName;
+  return `${account}, ${formatCurrency(Number(counterpart.amount), counterpart.currency)}`;
+}
+
+type MovementAccountParts = {
+  bankName: string;
+  currency: string;
+  amount: string;
+  alias: string | null;
+  name: string | null;
+};
+
+/** One side of the movement: the account as its alias, else its bank, over From or To and its currency. */
 function MovementAccount({
+  testId,
   label,
   account,
-  name,
+  showName,
+  showAmount,
   artwork,
+  trailing,
 }: {
+  testId?: string;
   label: 'From' | 'To';
-  account: Pick<BankTransactionCounterpart, 'bankName' | 'currency' | 'amount'>;
-  name: string;
+  account: MovementAccountParts;
+  showName: boolean;
+  showAmount: boolean;
   artwork?: BankArtwork;
+  trailing?: ReactNode;
 }) {
-  const bank = `${account.bankName} · ${account.currency}`;
+  const title = account.alias || account.bankName;
+  const details = [
+    label,
+    account.alias && account.alias !== account.bankName ? account.bankName : null,
+    !account.alias && showName ? account.name : null,
+    account.currency,
+  ].filter(Boolean);
   return (
-    <>
-      <p
-        data-testid='movement-label'
-        className='col-start-2 row-start-1 text-label text-muted-foreground'
-      >
-        {label}
-      </p>
-      <BankLogo
-        bank={{name: account.bankName, ...artwork}}
-        className='col-start-1 row-span-2 row-start-2 size-10 self-start'
-      />
-      <p
-        data-testid='movement-account'
-        className='col-start-2 row-start-2 min-w-0 font-medium wrap-anywhere'
-      >
-        {name}
-      </p>
-      {bank !== name && (
-        <p
+    <div
+      data-testid={testId}
+      className='grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3'
+    >
+      <BankLogo bank={{name: account.bankName, ...artwork}} className='size-10' />
+      <span className='min-w-0'>
+        <span data-testid='movement-account' className='block truncate font-medium' title={title}>
+          {title}
+        </span>
+        <span
           data-testid='movement-bank'
-          className='col-start-2 row-start-3 text-body-small wrap-anywhere text-muted-foreground'
+          className='block truncate text-body-small text-muted-foreground'
+          title={details.join(' · ')}
         >
-          {bank}
-        </p>
-      )}
-      <p
-        data-testid='movement-amount'
-        className='col-start-2 row-start-4 min-w-0 numeric text-body font-medium wrap-anywhere [&>span]:whitespace-normal'
-      >
-        <CurrencyAmount amount={Number(account.amount)} currency={account.currency} />
-      </p>
-    </>
+          {details.join(' · ')}
+        </span>
+      </span>
+      <span className='flex items-center gap-2'>
+        {showAmount && (
+          <span data-testid='movement-amount' className='numeric font-medium whitespace-nowrap'>
+            <CurrencyAmount amount={Number(account.amount)} currency={account.currency} />
+          </span>
+        )}
+        {trailing}
+      </span>
+    </div>
   );
 }
 

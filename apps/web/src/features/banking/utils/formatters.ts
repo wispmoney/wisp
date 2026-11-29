@@ -16,7 +16,6 @@ import {
   BANK_TRANSACTION_FINANCIAL_EVENT_LABELS,
   BANK_TRANSACTION_UNCATEGORIZED_LABEL,
 } from '../types/bank-transaction';
-import {formatBankAccountLabel} from './bank-account-label';
 
 export function formatBankTransactionDate(value: string | null) {
   return formatBankTransactionDateValue(value, 'MMM d, yyyy');
@@ -137,18 +136,6 @@ export function resolveBankTransactionAccountLabel(transaction: {
     alias: transaction.bankAccountAlias,
     name: transaction.bankAccountName,
   });
-}
-
-/**
- * Names the other leg's account of an own transfer or currency exchange. Provider account names are often the holder's name and repeat across
- * a bank's currency accounts, so the bank and currency identify it unless the owner set an alias.
- */
-export function formatCounterpartAccount(counterpart: {
-  bankName: string;
-  bankAccountAlias: string | null;
-  currency: string;
-}) {
-  return counterpart.bankAccountAlias || formatBankAccountLabel(counterpart);
 }
 
 export function formatBankingWords(value: string) {

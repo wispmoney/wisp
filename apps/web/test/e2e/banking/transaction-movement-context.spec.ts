@@ -2,6 +2,7 @@ import type {BankTransaction, BankTransactionCounterpart} from '@wisp/contracts'
 
 import {formatBankTransactionExchangeRate} from '../../../src/features/banking/utils/formatters';
 import {createAccount} from '../../data/account.data';
+import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {mockBankConnections, mockBankRefresh, mockJson} from '../../utils/api-mocks';
@@ -50,9 +51,8 @@ function counterpart(transaction: BankTransaction): BankTransactionCounterpart {
   return {id, bankName, bankAccountName, bankAccountAlias, amount, currency, bookingDate};
 }
 
-// The desktop rail and the phone sheet stack the two accounts; a tablet's full-width sheet sets them side by side.
+// The rail and every sheet stack the two accounts, the money's route read from top to bottom.
 for (const width of [1440, 768, 390, 320]) {
-  const sideBySide = width === 768;
   for (const exchange of [false, true]) {
     test.describe(`${exchange ? 'exchange' : 'own transfer'} account context at ${width}px`, () => {
       test.use({storageState: {cookies: [], origins: []}, viewport: {width, height: 900}});
@@ -83,7 +83,14 @@ for (const width of [1440, 768, 390, 320]) {
             nextSyncAt: null,
             syncStatus: 'IDLE',
             baseCurrency: 'EUR',
-            bankAccounts: [],
+            // Two EUR accounts at the second bank: one of them needs its own name to be told apart.
+            bankAccounts:
+              name === 'Beta'
+                ? MOCK_CONNECTION.bankAccounts.map((account, accountIndex) => ({
+                    ...account,
+                    id: `00000000-0000-4000-8000-00000000091${accountIndex}`,
+                  }))
+                : [],
           })),
         );
         await mockJson(
@@ -100,7 +107,8 @@ for (const width of [1440, 768, 390, 320]) {
           ...source,
           id: IN,
           bankName: 'Example Beta Bank',
-          bankAccountAlias: 'Example savings',
+          bankAccountName: 'Example Owner Savings',
+          bankAccountAlias: null,
           amount: exchange ? '91.99' : '80.00',
           currency: exchange ? 'USD' : 'EUR',
           direction: 'INCOME',
@@ -139,14 +147,17 @@ for (const width of [1440, 768, 390, 320]) {
               .map((a) => a.finished),
           );
         });
-        const [fromLabel, toLabel] = await Promise.all([
-          boxOf(movement.getByText('From', {exact: true})),
-          boxOf(movement.getByText('To', {exact: true})),
-        ]);
-        if (sideBySide) expect(Math.abs(fromLabel.y - toLabel.y)).toBeLessThan(1);
-        else expect(toLabel.y).toBeGreaterThan(fromLabel.y + fromLabel.height);
         const from = movement.getByTestId('movement-own');
         const to = movement.getByTestId('movement-counterpart');
+        const [fromBox, toBox, section] = await Promise.all([
+          boxOf(from),
+          boxOf(to),
+          boxOf(movement),
+        ]);
+        expect(toBox.y).toBeGreaterThan(fromBox.y + fromBox.height);
+        // The other side's whole row is the link, so its hover runs to both edges of the group.
+        expect(Math.abs(toBox.x - section.x)).toBeLessThan(1);
+        expect(Math.abs(toBox.width - section.width)).toBeLessThan(1);
         await expect(from.getByTestId('bank-logo').locator('img')).toHaveJSProperty(
           'complete',
           true,
@@ -160,15 +171,34 @@ for (const width of [1440, 768, 390, 320]) {
           logos.Alpha,
         );
         await expect(to.getByTestId('bank-logo').locator('img')).toHaveAttribute('src', logos.Beta);
-        for (const row of ['label', 'account', 'bank', 'amount']) {
-          const [left, right] = await Promise.all([
+        // Each side is its alias, else its bank; under it the direction, the bank behind an alias, the account's own
+        // name where another account shares bank and currency, and the currency.
+        await expect(from.getByTestId('movement-account')).toHaveText(
+          'Example international household spending account',
+        );
+        await expect(from.getByTestId('movement-bank')).toHaveText(
+          'From · Example Alpha Bank · EUR',
+        );
+        await expect(to.getByTestId('movement-account')).toHaveText('Example Beta Bank');
+        await expect(to.getByTestId('movement-bank')).toHaveText(
+          exchange ? 'To · USD' : 'To · Example Owner Savings · EUR',
+        );
+        for (const row of ['account', 'bank']) {
+          const [top, bottom] = await Promise.all([
             boxOf(from.getByTestId(`movement-${row}`)),
             boxOf(to.getByTestId(`movement-${row}`)),
           ]);
-          if (sideBySide) expect(Math.abs(left.y - right.y)).toBeLessThan(1);
+          expect(Math.abs(top.x - bottom.x)).toBeLessThan(1);
+          // One line each: a long alias is cut short, not wrapped.
+          expect(top.height).toBeLessThan(24);
         }
-        await expect(from.getByTestId('movement-amount')).toHaveText('-€80.00');
-        await expect(to).toContainText(exchange ? '$91.99' : '€80.00');
+        // Amounts show only when the two sides differ in currency; the summary above already says a transfer's.
+        if (exchange) await expect(from.getByTestId('movement-amount')).toHaveText('-€80.00');
+        else await expect(movement.getByTestId('movement-amount')).toHaveCount(0);
+        await expect(to).toHaveAccessibleName(
+          `Open the other side: Example Beta Bank, ${exchange ? '$91.99' : '€80.00'}`,
+        );
+        if (exchange) await expect(to).toContainText('$91.99');
         if (exchange) await expect(movement).toContainText('1 EUR ≈ 1.1499 USD');
         await expectNoHorizontalOverflow(page);
         await to.click();

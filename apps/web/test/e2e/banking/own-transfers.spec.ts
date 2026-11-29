@@ -65,10 +65,9 @@ test.describe('own transfers', () => {
     await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toHaveCount(0);
     await expect(await openDisclosure(page, 'Bank details')).toContainText('Matched by IBAN');
 
-    // The visible account and original amount name the link to the other side.
+    // The other side's account and amount name the link to it.
     const counterpartCard = movement.getByTestId('movement-counterpart');
     await expect(counterpartCard).toHaveAccessibleName(/€200\.00/);
-    await expect(counterpartCard).toContainText('200');
     await expect
       .poll(() => counterpartCard.evaluate((element) => element.scrollWidth <= element.clientWidth))
       .toBe(true);
@@ -78,7 +77,7 @@ test.describe('own transfers', () => {
     await expect(await openDisclosure(page, 'Bank details')).toContainText('Matched by IBAN');
 
     await page.goto(`/transactions?transactionId=${ONE_SIDED_ID}`);
-    await expect(movement).toContainText('Other side not in your connected accounts');
+    await expect(movement).toContainText('Account not connected');
     await inspector.getByRole('button', {name: 'Close transaction details'}).click();
 
     await openTransactionFilter(page, 'Cash flow');
@@ -128,7 +127,7 @@ test.describe('own transfers', () => {
       'Matched by account holder name',
     );
     await expect(inspector.getByRole('region', {name: 'Money movement'})).toContainText(
-      'Other side not in your connected accounts',
+      'Account not connected',
     );
 
     await page.goto(`/transactions?transactionId=${IBAN_PAIR_OUTGOING_ID}`);
@@ -146,7 +145,7 @@ test.describe('own transfers', () => {
     await expect(await openDisclosure(page, 'Bank details')).toContainText('Matched by IBAN');
     await page.goto(`/transactions?transactionId=${ONE_SIDED_ID}`);
     const movement = page.getByRole('region', {name: 'Money movement'});
-    const oneSided = movement.getByText('Other side not in your connected accounts');
+    const oneSided = movement.getByText('Account not connected');
     await expect(oneSided).toBeVisible();
     await expect
       .poll(() => oneSided.evaluate((element) => element.scrollWidth <= element.clientWidth))
