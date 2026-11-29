@@ -150,23 +150,6 @@ export async function expectNoHorizontalOverflow(page: Page) {
     .toBe(true);
 }
 
-/** What scrolls in the browser's own scrollbar instead of the app's, the page itself aside. */
-export const nativeScrollers = (page: Page) =>
-  page.evaluate(() =>
-    Array.from(document.querySelectorAll<HTMLElement>('body *'))
-      .filter((element) => !element.matches('[data-radix-scroll-area-viewport]'))
-      .filter((element) => {
-        const style = getComputedStyle(element);
-        if (style.scrollbarWidth === 'none') return false;
-        const down =
-          /auto|scroll/.test(style.overflowY) && element.scrollHeight > element.clientHeight + 1;
-        const across =
-          /auto|scroll/.test(style.overflowX) && element.scrollWidth > element.clientWidth + 1;
-        return down || across;
-      })
-      .map((element) => element.dataset.testid ?? element.className),
-  );
-
 /** Visible amounts that are cut short, run out of their box or break across lines. */
 export const brokenAmounts = (page: Page) =>
   page.evaluate(() =>

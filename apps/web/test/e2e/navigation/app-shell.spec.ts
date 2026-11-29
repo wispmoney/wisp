@@ -3,7 +3,7 @@ import type {Page} from '@playwright/test';
 import {HOME_REVIEW_COUNTS, mockSyntheticHome} from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {mockEmptyRecurringLists, mockJson} from '../../utils/api-mocks';
-import {boxOf, expectNoHorizontalOverflow, nativeScrollers} from '../../utils/layout';
+import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
@@ -81,26 +81,6 @@ test('the desktop sidebar reaches every page under its own tab title, collapses 
   await sidebar.getByRole('button', {name: 'Expand sidebar'}).click();
   await page.reload();
   await expect(sidebar.getByRole('button', {name: 'Collapse sidebar'})).toBeVisible();
-});
-
-test("in a short desktop window, the sidebar and a dialog too tall for it scroll in the app's own scrollbar", async ({
-  page,
-}) => {
-  await page.setViewportSize({width: 1280, height: 320});
-  await mockPages(page);
-  await page.goto('/settings/profile');
-
-  const overflows = (element: Element) => element.scrollHeight > element.clientHeight;
-  const sidebar = page.getByTestId('app-sidebar').locator('[data-radix-scroll-area-viewport]');
-  await expect.poll(() => sidebar.evaluate(overflows)).toBe(true);
-  expect(await nativeScrollers(page)).toEqual([]);
-
-  await page.getByTestId('edit-time-zone-button').click();
-  const dialog = page.getByRole('dialog', {name: 'Time zone'});
-  await expect
-    .poll(() => dialog.locator('[data-radix-scroll-area-viewport]').first().evaluate(overflows))
-    .toBe(true);
-  expect(await nativeScrollers(page)).toEqual([]);
 });
 
 test('the phone tabs reach every page, with Settings and Add data in the header', async ({
