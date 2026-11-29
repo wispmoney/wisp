@@ -63,6 +63,19 @@ test('reports an npm script missing from the package it runs in', () => {
   );
 });
 
+test('reports a backticked function call that no code file names', () => {
+  assert.deepEqual(
+    run({
+      'apps/demo/src/main.ts': 'export function startDemo() {}\n',
+      'apps/demo/docs/guide.md':
+        'Start with `startDemo()`, then `stopDemo(app)`; `router.history.back()` and ' +
+        '`navigate({replace: true})` are left alone.\n',
+      'apps/demo/docs/other.md': 'A doc naming `stopDemo` in prose is not code.\n',
+    }),
+    ['apps/demo/docs/guide.md:1: `stopDemo(app)`: no code file names `stopDemo`'],
+  );
+});
+
 test('reports a doc over its word budget, counted like wc -w', () => {
   assert.equal(countWords('  one\ttwo\n\nthree-four `five`  '), 4);
   const long = `${'word '.repeat(21)}\n`;
