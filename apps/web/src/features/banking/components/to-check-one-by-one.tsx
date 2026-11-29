@@ -6,7 +6,7 @@ import type {
   BankTransactionsResponse,
 } from '@wisp/contracts';
 import {ChevronLeft, ChevronRight, CircleAlert, CircleCheck, LoaderCircle, X} from 'lucide-react';
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
@@ -550,8 +550,9 @@ function QuestionPanel({
     },
     [onHeight],
   );
-  // Before the walk's own Escape, which would close the whole walk.
-  useEffect(() => {
+  // Before the walk's own Escape, which would close the whole walk. Registered before the question paints, so an
+  // Escape pressed as soon as it shows already reaches it.
+  useLayoutEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !dismissRef.current) return;
       event.stopPropagation();

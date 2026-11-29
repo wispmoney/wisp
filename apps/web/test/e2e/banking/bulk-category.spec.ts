@@ -186,7 +186,10 @@ test.describe('bulk category', () => {
 
   test('on a phone, a bulk change that fails after its drawer was swiped away toasts once', async ({
     page,
+    browserName,
   }) => {
+    // The drawer ignores Escape while it saves, so only a real swipe closes it then.
+    test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route(`${API_URL}/bank-transactions/bulk-category`, async (route) => {
