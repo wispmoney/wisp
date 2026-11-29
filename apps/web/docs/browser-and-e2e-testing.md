@@ -10,9 +10,10 @@ There are two kinds of spec:
 - **Fully mocked specs** answer every API call with `page.route` and declare `test.use({storageState: {cookies: [], origins: []}})`. List them with `git grep -l "storageState: {cookies: \[\], origins: \[\]}" test`. They run without Docker:
 
 ```bash
-VITE_API_URL=http://localhost:3000 VITE_APP_URL=http://localhost:5173 VITE_EMAIL_UI_URL=http://localhost:8025 \
-  npx playwright test <spec> --project=chromium --no-deps --retries=0
+npm run test:e2e:specs -- <spec> --project=chromium --no-deps
 ```
+
+`test:e2e:specs` runs Playwright against the stack already up, with the local URLs, one worker and no retries; it neither resets nor seeds it.
 
 Without `--no-deps` the `setup` project needs the seeded API. A seeded spec run with `--no-deps` fails at once with ENOENT on `playwright/.auth/*.json`.
 
@@ -73,7 +74,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 
 ## Dialogs, drawers and phone layouts
 
-- Dialog open state that should close on Back lives in a search param on the host route. `src/routes/__root.tsx` sends `?merchants`/`?merchant` links on any page to Insights, `?recurring`/`?series` links to Recurring, and `?month=` links on Home or Insights to the month's page. Close with `router.history.back()` when `useCanGoBack()` is true and with `navigate({replace: true})` only for a deep link. Test: open, Escape, then `page.goBack()` must leave the page.
+- Dialog open state that should close on Back lives in a search param on the host route. `src/routes/__root.tsx` sends `?merchants`/`?merchant` links on any page to Insights, `?recurring`/`?series` links to Recurring, and `?month=` links on Home or Insights to the month's page. Close by stepping back to the entry the dialog opened from, recorded in the history state as `useBankTransactionInspector` (`src/hooks/use-bank-transaction-inspector.ts`) does, and with `navigate({replace: true})` only for a deep link. Test: open, Escape, then `page.goBack()` must leave the page.
 - Constrain a dialog's inner `ScrollArea` with a definite content height or the `min-h-0` grid in `docs/frontend-conventions.md` (transaction details); an unconstrained viewport grows off screen. Test real mouse-wheel scrolling and Chromium touch swipes with `Input.dispatchTouchEvent` and animation-frame-separated moves; `scrollIntoViewIfNeeded()` is programmatic and passes on a broken dialog. Await opening animations before measuring.
 - `test/e2e/settings/dialog-focus.spec.ts` dismisses every settings drawer with Escape and Cancel; extend that loop for drawer regressions (the `shouldScaleBackground` rule is in `docs/frontend-conventions.md`).
 - On phone viewports, the fixed tab bar and stacked toasts cover controls near the bottom. Use `focus()` plus `keyboard.press('Enter')`, or scroll the control to the centre first. `locator.click()`, `fill()` and `toBeInViewport()` pass even when another layer would take a real tap; to prove a tap lands, tap the box centre with `page.touchscreen.tap` or `page.mouse.click`.

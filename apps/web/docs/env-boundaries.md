@@ -13,12 +13,7 @@ How the build, the E2E stack and the API image fit together, and the traps at ea
 | `VITE_EMAIL_UI_URL` | `test/utils/email-utils.ts` | Mailpit UI. |
 | `VITE_BASE_PATH` | `vite.config.ts` | Optional, default `/`. Sets Vite `base`, the generated manifest and the offline shell. See `docs/pwa.md`. |
 
-`playwright.config.ts` and `test/fixtures.ts` read these with `loadEnv('development', ...)`, so they come from `.env.development`/`.env.development.local` or the process environment. `.env.*` is ignored by Git, so a fresh clone or worktree has none. Pass the CI values inline for that process instead of creating env files:
-
-```bash
-VITE_API_URL=http://localhost:3000 VITE_APP_URL=http://localhost:5173 VITE_EMAIL_UI_URL=http://localhost:8025 \
-  npx playwright test <spec>
-```
+`playwright.config.ts` and `test/fixtures.ts` read these with `loadEnv('development', ...)`, so they come from `.env.development`/`.env.development.local` or the process environment. `.env.*` is ignored by Git, so a fresh clone or worktree has none. `npm run test:e2e:specs -- <spec>` passes the CI values for that process, keeping any already set, instead of env files.
 
 Without them, the `webServer` build (`npm run build && npm run preview`) exits before any test runs and Playwright reports only "Process from config.webServer was not able to start". Run `npm run build` directly with the same environment to see the real error.
 

@@ -13,6 +13,9 @@
 // - Script rule: `npm run X` and `npm --prefix <dir> run X`, in code spans and fenced
 //   blocks, need script X in <dir>/package.json (root-relative, else doc-relative), or
 //   without a prefix in the doc's app package.json.
+// - Call rule: a code span that is a bare call, `name()` or `name(args)` with no spaces and
+//   no dot before the name, must name an identifier some tracked code file (any configured
+//   extension but `.md`) contains as a word. Dotted calls are library methods and are skipped.
 // - Budget rule: words as `wc -w` counts them; first matching `budgets` entry, else
 //   `defaultBudget`. A file may exceed it only through an `overrides` entry with a reason.
 //
@@ -129,6 +132,11 @@ export function isPathToken(token, extensions) {
   return extensions.some((extension) => token.endsWith(extension) && token !== extension);
 }
 
+// The function a span calls, when it is a bare call such as `useThing()` or `boxOf(page)`.
+export function callName(token) {
+  return /^([A-Za-z_$][\w$]*)\([^\s`]*\)$/.exec(token)?.[1] ?? null;
+}
+
 // Each code span on a line, with fenced blocks reported separately (they hold commands,
 // not path references).
 export function* codeSegments(text) {
@@ -202,6 +210,19 @@ export function checkDocs({tracked, read, config}) {
   };
 
   const extensions = config.extensions ?? [];
+  // Every word in the tracked code files, read once on the first call the docs name.
+  let codeWords = null;
+  const inCode = (name) => {
+    if (codeWords === null) {
+      codeWords = new Set();
+      const code = extensions.filter((extension) => extension !== '.md');
+      for (const file of tracked) {
+        if (!code.some((extension) => file.endsWith(extension))) continue;
+        for (const word of read(file).match(/[A-Za-z_$][\w$]*/g) ?? []) codeWords.add(word);
+      }
+    }
+    return codeWords.has(name);
+  };
   const allowMissing = (config.allowMissing ?? []).map((entry) => ({...entry, used: false}));
   const overrides = config.overrides ?? {};
   const docs = tracked.filter((file) => matchesAny(file, config.docs)).sort();
@@ -250,7 +271,15 @@ export function checkDocs({tracked, read, config}) {
         }
       }
 
-      if (segment.kind !== 'span' || !isPathToken(segment.text, extensions)) continue;
+      if (segment.kind !== 'span') continue;
+      const call = callName(segment.text);
+      if (call !== null) {
+        if (!inCode(call)) {
+          report(segment.line, `\`${segment.text}\`: no code file names \`${call}\``);
+        }
+        continue;
+      }
+      if (!isPathToken(segment.text, extensions)) continue;
       const token = segment.text;
       const bases = [...new Set(['.', docDir, appDir].filter((base) => base !== null))];
       const candidates = bases.map((base) => posix.join(base, token).replace(/\/$/, ''));
