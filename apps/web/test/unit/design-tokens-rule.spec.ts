@@ -1,7 +1,7 @@
 // A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 import tsParser from '@typescript-eslint/parser';
-import {ESLint, RuleTester} from 'eslint';
+import {ESLint, Linter, RuleTester} from 'eslint';
 import {fileURLToPath} from 'node:url';
 
 import design from '../../eslint-rules/design.js';
@@ -298,17 +298,19 @@ exceptionTester.run('design/exceptions', design.rules.exceptions, {
 test.describe('the app lint config', () => {
   const eslint = new ESLint({cwd: fileURLToPath(new URL('../..', import.meta.url))});
 
+  // Runs only the restriction rules the app config gives this path: the full type-checked config reported
+  // nothing for these snippets in the CI container while the same rules fire in `lint:check`.
   async function ruleIds(code: string, filePath: string) {
-    const [result] = await eslint.lintText(code, {filePath, warnIgnored: true});
-    const ids = result.messages.map((message) => message.ruleId);
-    if (ids.length === 0) {
-      const config = (await eslint.calculateConfigForFile(filePath)) as
-        {rules?: object} | undefined;
-      console.log(
-        JSON.stringify({filePath: result.filePath, rules: Object.keys(config?.rules ?? {}).length}),
-      );
-    }
-    return ids;
+    const config = (await eslint.calculateConfigForFile(filePath)) as {rules: Linter.RulesRecord};
+    const rules = Object.fromEntries(
+      Object.entries(config.rules).filter(([id]) => id.startsWith('no-restricted-')),
+    );
+    const messages = new Linter().verify(
+      code,
+      [{files: ['**/*.ts'], languageOptions: {parser: tsParser}, rules}],
+      filePath,
+    );
+    return messages.map((message) => message.ruleId);
   }
 
   test('only the toast-request helper calls toast.promise', async () => {
