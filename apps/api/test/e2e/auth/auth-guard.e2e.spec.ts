@@ -17,6 +17,7 @@ import {
 import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {protectedRoutes, routeFor} from '../../utils/route-utils';
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete' | 'head';
 type GuardedRoute = [method: Method, path: string];
@@ -186,6 +187,19 @@ describe('AuthGuard - protected routes', () => {
 		unverifiedToken = (
 			await getApp().get(PersonalAccessTokenService).create(unverified.id, 'Example unverified client', 30)
 		).token;
+	});
+
+	it('lists every protected route the app registers in the tables above', () => {
+		const routes = protectedRoutes(getApp());
+		const listed = new Set(
+			[...SESSION_ROUTES, ...VERIFIED_ROUTES, ...MCP_TOKEN_ROUTES].map(([method, path]) => {
+				const route = routeFor(routes, method, path);
+				return route && `${route.method} ${route.path}`;
+			}),
+		);
+
+		expect(routes.length).toBeGreaterThan(0);
+		expect(routes.map(({method, path}) => `${method} ${path}`).filter((route) => !listed.has(route))).toEqual([]);
 	});
 
 	it.each(MCP_TOKEN_ROUTES)('%s %s permits a verified personal token', async (method, path) => {

@@ -121,6 +121,36 @@ describe('Push notifications', () => {
 		return connection;
 	}
 
+	/**
+	 * Gives the connection an account with a row to review, and returns what a push must never carry: the bank, the
+	 * account's name and IBAN, the row's counterparty and amount, and the connection's id.
+	 */
+	async function addAccountWithReviewRow(connection: BankConnection) {
+		const bankAccount = await fixtures.createBankAccount(connection, {
+			name: 'Synthetic Savings',
+			iban: 'NL91ABNA0417164300',
+		});
+		await fixtures.createTransaction(bankAccount, {
+			amount: '-987.65',
+			counterpartyName: 'Example Shop',
+			category: 'NEEDS_REVIEW',
+		});
+		return [
+			BANK_NAME,
+			'Synthetic Savings',
+			'NL91ABNA0417164300',
+			'0417164300',
+			'Example Shop',
+			'987',
+			connection.id,
+		];
+	}
+
+	function expectNoneSent(privateValues: string[]) {
+		const serialized = JSON.stringify(sentPushes());
+		for (const privateValue of privateValues) expect(serialized).not.toContain(privateValue);
+	}
+
 	/** The next 22:00 UTC after now: 23:00 or midnight in Amsterdam, within a day, while a 25-hour-old sync is broken. */
 	function nextNight(): Date {
 		const now = new Date();
@@ -253,12 +283,7 @@ describe('Push notifications', () => {
 		it('pushes once per episode, next to the email, with vague text and the badge count', async () => {
 			const owner = await subscribedOwner('bank-once');
 			const connection = await createBrokenConnection(owner.id);
-			const bankAccount = await fixtures.createBankAccount(connection, {name: 'Synthetic Savings'});
-			await fixtures.createTransaction(bankAccount, {
-				amount: '-987.65',
-				counterpartyName: 'Example Shop',
-				category: 'NEEDS_REVIEW',
-			});
+			const privateValues = await addAccountWithReviewRow(connection);
 
 			await bankAlerts.scan(daytime());
 			await bankAlerts.scan(daytime());
@@ -276,10 +301,7 @@ describe('Push notifications', () => {
 					},
 				},
 			]);
-			const serialized = JSON.stringify(sentPushes());
-			for (const privateValue of [BANK_NAME, 'Synthetic Savings', 'Example Shop', '987', connection.id]) {
-				expect(serialized).not.toContain(privateValue);
-			}
+			expectNoneSent(privateValues);
 		});
 
 		it('says when consent is ending and when it is the last day', async () => {
@@ -289,6 +311,7 @@ describe('Push notifications', () => {
 				lastSyncedAt: new Date(),
 				syncStatus: 'SUCCEEDED',
 			});
+			const privateValues = await addAccountWithReviewRow(connection);
 
 			await bankAlerts.scan(daytime());
 			await deliverDuePushes();
@@ -302,6 +325,7 @@ describe('Push notifications', () => {
 				'A bank needs re-authorizing soon',
 				'Last day to re-authorize a bank',
 			]);
+			expectNoneSent(privateValues);
 		});
 
 		it('holds a night alert until 09:00 and queues it once', async () => {

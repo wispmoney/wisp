@@ -10,9 +10,9 @@ import {Reflector} from '@nestjs/core';
 import {Request, Response} from 'express';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {isBearerRequest} from '@core/personal-access-token/bearer-request';
 import {isMcpOriginAllowed} from '@core/personal-access-token/mcp-origin.middleware';
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
+import {isTokenRequest} from '@core/personal-access-token/token-request';
 import {Account} from '@modules/account/account.entity';
 
 import {EMAIL_NOT_VERIFIED} from '../api/constants/api-messages.constants';
@@ -55,8 +55,8 @@ export class AuthGuard implements CanActivate {
 			await this.tokens.recordUse(token.id);
 			return true;
 		}
-		if (isBearerRequest(request)) {
-			const token = await this.tokens.authenticate(request.headers.authorization!);
+		if (isTokenRequest(request)) {
+			const token = await this.tokens.authenticate(request.headers.authorization ?? '');
 			const readable = this.reflector.getAllAndOverride<boolean>(TOKEN_READABLE_KEY, [
 				context.getHandler(),
 				context.getClass(),
@@ -97,7 +97,7 @@ export class AuthGuard implements CanActivate {
 		}
 
 		// SameSite cookies still reach sibling hosts of the same site (other devices on one tailnet), so every
-		// session-authenticated change must also come from the web app's origin. Bearer requests returned above.
+		// session-authenticated change must also come from the web app's origin. Token requests returned above.
 		if (!SAFE_METHODS.has(request.method)) this.assertWebOrigin(request);
 
 		return true;

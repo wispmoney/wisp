@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import {Logger} from '@nestjs/common';
 import {readFileSync} from 'node:fs';
+import {createServer} from 'node:http';
 import {join} from 'node:path';
 
 import {ConfigurationService} from '@core/config/config.service';
@@ -155,6 +156,43 @@ describe('LayoutMapper', () => {
 
 		await expect(mapper.mapLayout(input())).rejects.toEqual(new LayoutMapperError('unavailable'));
 		expect(create).not.toHaveBeenCalled();
+	});
+
+	it('prints neither the API key nor an upstream error body when SDK debug logging is on', async () => {
+		const server = createServer((_req, res) => {
+			res.writeHead(500, {'content-type': 'text/plain'});
+			res.end('synthetic-leaked-statement-text');
+		});
+		await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+		const address = server.address() as {port: number};
+		const previous = {log: process.env.ANTHROPIC_LOG, base: process.env.ANTHROPIC_BASE_URL};
+		process.env.ANTHROPIC_LOG = 'debug';
+		process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${address.port}`;
+		const spies = (['debug', 'info', 'warn', 'error', 'log'] as const).map((method) =>
+			jest.spyOn(console, method).mockImplementation(() => undefined),
+		);
+		try {
+			const config = {
+				get: (key: string) =>
+					({ANTHROPIC_API_KEY: 'synthetic-api-key', FILE_IMPORT_MAPPER_MODEL: 'claude-sonnet-5-5'})[
+						key as 'ANTHROPIC_API_KEY'
+					],
+			} as unknown as ConfigurationService;
+
+			await expect(new LayoutMapper(config).mapLayout(input())).rejects.toEqual(
+				new LayoutMapperError('unavailable'),
+			);
+			const logged = JSON.stringify(spies.flatMap((spy) => spy.mock.calls));
+			expect(logged).not.toContain('synthetic-leaked-statement-text');
+			expect(logged).not.toContain('synthetic-api-key');
+		} finally {
+			spies.forEach((spy) => spy.mockRestore());
+			process.env.ANTHROPIC_LOG = previous.log;
+			process.env.ANTHROPIC_BASE_URL = previous.base;
+			if (previous.log === undefined) delete process.env.ANTHROPIC_LOG;
+			if (previous.base === undefined) delete process.env.ANTHROPIC_BASE_URL;
+			await new Promise<void>((resolve) => server.close(() => resolve()));
+		}
 	});
 });
 

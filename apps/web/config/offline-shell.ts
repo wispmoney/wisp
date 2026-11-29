@@ -1,9 +1,12 @@
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {readFileSync, readdirSync} from 'node:fs';
 import path from 'node:path';
 import type {Plugin, Rolldown} from 'vite';
 
 import {PAGE_ICONS, PWA_ICONS} from './app-icons';
+
+/** Files in `public/` that only email clients and link previews fetch, so the offline shell leaves them out. */
+const NOT_OFFLINE = ['bimi-logo.svg', 'email-header.png', 'social-preview.png'];
 
 /**
  * The bank picker's country flags (flag-icons) stay out of the cache: the browser downloads only the ones the picker
@@ -43,6 +46,14 @@ export function offlineShellPlugin(base: string): Plugin {
       for (const name of [...PAGE_ICONS, ...PWA_ICONS.map((icon) => icon.file)]) {
         hash.update(name).update(readFileSync(path.resolve('public', name)));
         files.push(name);
+      }
+      const unlisted = readdirSync(path.resolve('public')).filter(
+        (name) => !files.includes(name) && !NOT_OFFLINE.includes(name),
+      );
+      if (unlisted.length > 0) {
+        this.error(
+          `public/ ${unlisted.join(', ')}: add each to config/app-icons.ts to cache it offline, or to NOT_OFFLINE in config/offline-shell.ts`,
+        );
       }
       const prefix = `wisp-shell-${base}-`;
       const cacheName = prefix + hash.update(base).digest('hex').slice(0, 16);
