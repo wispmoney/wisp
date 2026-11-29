@@ -308,14 +308,19 @@ export function AppTabBar() {
                   aria-current={active ? 'page' : undefined}
                   aria-label={badge ? `${item.label}, ${badge.label}` : undefined}
                   className={cn(
-                    'relative flex h-14 flex-col items-center justify-center gap-1 px-1 text-caption text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                    active &&
-                      'font-semibold text-primary before:absolute before:inset-x-5 before:top-0 before:h-0.5 before:bg-primary',
+                    'press-feedback flex h-14 flex-col items-center justify-center gap-0.5 px-1 text-caption text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                    active && 'font-medium text-foreground',
                   )}
                 >
-                  <span className='relative'>
+                  {/* The sidebar's current-page look, a card with a hairline, behind the icon. */}
+                  <span
+                    className={cn(
+                      'relative grid h-7 w-12 max-w-full place-items-center rounded-md',
+                      active && 'border bg-card text-primary',
+                    )}
+                  >
                     <item.icon className='size-5' aria-hidden strokeWidth={active ? 2.25 : 1.75} />
-                    {badge && <Badge badge={badge} className='absolute -top-1.5 left-3' />}
+                    {badge && <Badge badge={badge} className='absolute -top-1.5 left-1/2 ml-0.5' />}
                   </span>
                   <span className='max-w-full truncate'>{item.label}</span>
                 </Link>
