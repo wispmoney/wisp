@@ -5,6 +5,7 @@ import {
   LEFT_OUT_USER_AUTH_FILE,
 } from '../../constants/auth.constants';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
+import {boxOf} from '../../utils/layout';
 
 // Synthetic transactions seeded by the API's leave-out seed (scripts/seed-data/seed-left-out-data.ts).
 const CAFE = '00000000-0000-4000-8000-000000000501';
@@ -52,12 +53,15 @@ test.describe('leave out of totals', () => {
       .click();
     const details = page.getByTestId('bank-transaction-inspector');
     const leaveOut = details.getByRole('switch', {name: 'Leave out of totals'});
+    const setting = details.getByTestId('left-out-setting');
     await expect(leaveOut).not.toBeChecked();
+    await expect(setting).toContainText('Counted in every total.');
+    const heightBefore = (await boxOf(setting)).height;
     await leaveOut.click();
     await expect(leaveOut).toBeChecked();
-    await expect(details.getByTestId('left-out-setting')).toContainText(
-      'Counted in no total. Your balance keeps it.',
-    );
+    await expect(setting).toContainText('Balances still include it.');
+    // Turning it on changes the line under the label, not the row's height.
+    expect((await boxOf(setting)).height).toBe(heightBefore);
     await expect(marker(page, CAFE)).toHaveText('Left out of totals');
     await expect(row(page, CAFE).getByTestId('ledger-row-amount')).toHaveCSS(
       'text-decoration-line',

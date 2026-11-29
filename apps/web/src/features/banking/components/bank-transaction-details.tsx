@@ -86,7 +86,7 @@ export function BankTransactionDetails({transaction}: {transaction: BankTransact
           Bank details
         </DisclosureButton>
         {bankDetailsOpen && (
-          <div id={bankDetailsId} className='space-y-5 px-4 pt-1 pb-4'>
+          <div id={bankDetailsId} className='space-y-5 border-t px-4 pt-4 pb-4'>
             <div>
               <p className='text-label text-muted-foreground'>Original description</p>
               <p className='mt-2 text-body leading-relaxed wrap-anywhere'>
@@ -222,8 +222,11 @@ function Account({transaction}: {transaction: BankTransaction}) {
         </p>
         <p className='truncate font-medium'>{resolveBankTransactionAccountLabel(transaction)}</p>
       </div>
-      <p className='max-w-[45%] shrink-0 text-right text-body-small wrap-anywhere text-muted-foreground'>
-        {transaction.bankName} · {transaction.currency}
+      <p
+        className='max-w-[40%] shrink-0 truncate text-right text-body-small text-muted-foreground'
+        title={transaction.bankName}
+      >
+        {transaction.bankName}
       </p>
     </section>
   );
@@ -475,11 +478,12 @@ function LeftOutSetting({transaction}: {transaction: BankTransaction}) {
   const id = `left-out-${transaction.id}`;
   const leftOut =
     isPending && pendingValue !== undefined ? pendingValue : transaction.leftOutOfTotals;
+  // Always one line under the label, so turning it on or off moves nothing.
   const status = isPending
     ? 'Saving…'
     : leftOut
-      ? 'Counted in no total. Your balance keeps it.'
-      : null;
+      ? 'Balances still include it.'
+      : 'Counted in every total.';
   return (
     // The whole row is the switch's label, so it is a large enough target on phones.
     <label
@@ -490,21 +494,19 @@ function LeftOutSetting({transaction}: {transaction: BankTransaction}) {
       <EyeOff className='size-5 shrink-0 text-muted-foreground' aria-hidden='true' />
       <span className='min-w-0 flex-1'>
         <span className='block font-medium'>Leave out of totals</span>
-        {status && (
-          <span
-            id={`${id}-status`}
-            aria-live='polite'
-            className='mt-1 block text-body-small text-muted-foreground'
-          >
-            {status}
-          </span>
-        )}
+        <span
+          id={`${id}-status`}
+          aria-live='polite'
+          className='mt-0.5 block truncate text-body-small text-muted-foreground'
+        >
+          {status}
+        </span>
       </span>
       <Switch
         id={id}
         checked={leftOut}
         disabled={isPending}
-        aria-describedby={status ? `${id}-status` : undefined}
+        aria-describedby={`${id}-status`}
         onCheckedChange={(next) =>
           updateLeftOutOfTotals({id: transaction.id, leftOutOfTotals: next})
         }
@@ -527,7 +529,10 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
         Transfer settings
       </DisclosureButton>
       {expanded && (
-        <div id={`transfer-settings-${transaction.id}`} className='space-y-3 px-4 pt-1 pb-4'>
+        <div
+          id={`transfer-settings-${transaction.id}`}
+          className='space-y-3 border-t px-4 pt-4 pb-4'
+        >
           <p className='text-body-small text-muted-foreground'>
             {own
               ? 'This payment is recognised as movement between your own accounts.'

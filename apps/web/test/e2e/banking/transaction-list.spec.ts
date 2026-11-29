@@ -626,7 +626,11 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
   await expect(rail.getByTestId('bank-transaction-category-status')).toHaveText('To check');
   await expect(page.getByRole('button', {name: /Looks right|Mark checked/})).toHaveCount(0);
   await category.click();
+  await expect(category).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('option', {name: 'Needs review'})).toHaveCount(0);
+  // The list has its own search.
+  await page.getByPlaceholder('Search categories...').fill('groc');
+  await expect(page.getByRole('option')).toHaveText(['Groceries']);
   await page.getByRole('option', {name: 'Groceries', exact: true}).click();
   // Updating the payee's other transactions happens in the rail.
   const step = rail.getByRole('region', {
@@ -1252,6 +1256,10 @@ const worstCase = (): Row[] => [
     amountInBaseCurrency: '-12345678.90',
     currency: 'EUR',
     merchantGroupId: WORST_MERCHANT,
+    bankName: 'Coöperatieve Rabobank U.A. Zakelijk Betalingsverkeer Amsterdam Zuidoost',
+    bankAccountAlias: 'Gezamenlijke rekening huishouden, vaste lasten en vakanties 2026',
+    description:
+      'SEPA OVERBOEKING IBAN: NL91ABNA0417164300 BIC: ABNANL2A NAAM: ALEKSANDRA WISNIEWSKA-KOWALCZYK INTERIOR DESIGN OMSCHRIJVING: FACTUUR 2026-000123456789/RENOVATIE',
   }),
   row(1, '2026-11-10', {
     displayDescription: '/TRTP/SEPA-TRANSFER/IBAN/NL91ABNA0417164300/REMI/INV-2026-000123456789',
@@ -1273,6 +1281,7 @@ const worstCase = (): Row[] => [
     currency: 'CHF',
     category: 'NEEDS_REVIEW',
     merchantGroupId: UNCONVERTED_MERCHANT,
+    leftOutOfTotals: true,
   }),
   row(3, '2026-11-09', {
     displayDescription: 'Café 🍕 東京ラーメン',
@@ -1379,6 +1388,7 @@ for (const theme of ['light', 'dark'] as const) {
       fulfillJson(route, worstMerchant(new URL(route.request().url()).pathname.split('/').pop()!)),
     );
     for (const width of [1440, 390, 320]) {
+      const leftOutHeights: number[] = [];
       await page.setViewportSize({width, height: 900});
       await page.goto('/transactions');
       await expect(page.locator('html')).toHaveClass(new RegExp(theme));
@@ -1497,10 +1507,42 @@ for (const theme of ['light', 'dark'] as const) {
           );
           expect(figures).toBe(true);
         }
+        // Every part opened, nothing runs past the panel: long names are cut short, the description wraps.
+        for (const part of ['Bank details', 'Transfer settings']) {
+          const disclosure = inspector.getByRole('button', {name: part, exact: true});
+          await disclosure.scrollIntoViewIfNeeded();
+          await disclosure.click();
+          await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+        }
+        const spill = await inspector.evaluate((root) => {
+          const edge = root.getBoundingClientRect().right;
+          return [...root.querySelectorAll('*')]
+            .filter((node) => node.getBoundingClientRect().right > edge + 1)
+            .map((node) => node.textContent?.slice(0, 40));
+        });
+        expect(spill, `${figure} at ${width}px`).toEqual([]);
+        const accountRow = inspector.getByRole('region', {name: 'Account'});
+        if (index === 0)
+          for (const text of [
+            'Gezamenlijke rekening huishouden, vaste lasten en vakanties 2026',
+            'Coöperatieve Rabobank U.A. Zakelijk Betalingsverkeer Amsterdam Zuidoost',
+          ]) {
+            const line = accountRow.getByText(text, {exact: true});
+            expect(
+              await line.evaluate((element) => element.scrollWidth > element.clientWidth),
+              `${text} cut short at ${width}px`,
+            ).toBe(true);
+            expect((await boxOf(line)).height, `${text} on one line`).toBeLessThan(24);
+          }
+        // Leave out of totals keeps one height whether it is on or off.
+        leftOutHeights.push((await boxOf(inspector.getByTestId('left-out-setting'))).height);
         await expectNoHorizontalOverflow(page);
         await page.keyboard.press('Escape');
         await expect(page).not.toHaveURL(/transactionId/);
       }
+
+      // The left-out row's switch row is as tall as the others'.
+      expect(new Set(leftOutHeights.map(Math.round)).size, `${width}px left-out rows`).toBe(1);
 
       // Every row picked, the longest category, and the payees' other rows: the bar and the step fit.
       if (width < 1440) {

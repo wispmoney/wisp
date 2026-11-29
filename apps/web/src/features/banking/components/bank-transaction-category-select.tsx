@@ -1,15 +1,17 @@
 import {BankTransaction, BankTransactionCategory} from '@wisp/contracts';
+import {Check, ChevronDown} from 'lucide-react';
+import {useState} from 'react';
 import {toast} from 'sonner';
 
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
+import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
@@ -17,7 +19,6 @@ import {usePreviewBankTransactionCategory} from '../api/use-preview-bank-transac
 import {useUpdateBankTransactionCategory} from '../api/use-update-bank-transaction-category';
 import {
   BANK_TRANSACTION_CATEGORY_META,
-  CATEGORY_GROUP_LABEL,
   PICKABLE_CATEGORIES,
   groupCategories,
 } from '../utils/bank-transaction-category-meta';
@@ -48,6 +49,8 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
   const selectedCategory = toCheck ? '' : (toBankTransactionCategory(transaction.category) ?? '');
   const statusLabel = formatBankTransactionCategoryStatus(transaction.categoryStatus);
   const sourceLabel = formatBankTransactionCategorySource(transaction.categorySource);
+  const [open, setOpen] = useState(false);
+  const busy = isPending || isChecking;
 
   const save = async (category: BankTransactionCategory) => {
     try {
@@ -104,42 +107,76 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
         </span>
       </dt>
       <dd className='mt-2'>
-        <Select
-          value={selectedCategory}
-          onValueChange={handleValueChange}
-          disabled={isPending || isChecking}
-        >
-          <SelectTrigger
-            id={selectId}
-            aria-label='Transaction category'
-            aria-describedby={statusId}
-            className='h-14 w-full max-w-none border-0 bg-accent/50 px-3 text-body shadow-none hover:bg-accent'
-          >
-            <SelectValue
-              placeholder={
-                toCheck ? 'Pick a category' : formatBankTransactionCategory(transaction.category)
-              }
+        {/* A field that opens a searchable list, as the filters' pickers do. */}
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type='button'
+              id={selectId}
+              role='combobox'
+              aria-expanded={open}
+              aria-label='Transaction category'
+              aria-describedby={statusId}
+              disabled={busy}
+              className='group flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left text-body hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 data-[state=open]:border-ring'
             >
-              {selectedCategory && <BankTransactionCategoryOption category={selectedCategory} />}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {groupCategories(PICKABLE_CATEGORIES).map((group) => (
-              <SelectGroup key={group.label ?? 'categories'}>
-                {group.label && (
-                  <SelectLabel className={cn(CATEGORY_GROUP_LABEL, 'px-2')}>
-                    {group.label}
-                  </SelectLabel>
-                )}
-                {group.categories.map((category) => (
-                  <SelectItem key={category} value={category}>
-                    <BankTransactionCategoryOption category={category} />
-                  </SelectItem>
+              {selectedCategory ? (
+                <BankTransactionCategoryOption category={selectedCategory} />
+              ) : (
+                <span className='truncate text-muted-foreground'>
+                  {toCheck
+                    ? 'Pick a category'
+                    : formatBankTransactionCategory(transaction.category)}
+                </span>
+              )}
+              <ChevronDown
+                aria-hidden='true'
+                className='size-4 shrink-0 opacity-50 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none'
+              />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            align='start'
+            className='w-(--radix-popover-trigger-width) min-w-64 p-0'
+            // A phone keeps its keyboard closed until the search is tapped.
+            onOpenAutoFocus={(event) => {
+              if (matchMedia('(pointer: coarse)').matches) event.preventDefault();
+            }}
+          >
+            <Command className='bg-transparent'>
+              <CommandInput placeholder='Search categories...' />
+              <CommandList className='max-h-72'>
+                <CommandEmpty>No categories found.</CommandEmpty>
+                {groupCategories(PICKABLE_CATEGORIES).map((group) => (
+                  <CommandGroup
+                    key={group.label ?? 'categories'}
+                    heading={group.label ?? undefined}
+                  >
+                    {group.categories.map((category) => (
+                      <CommandItem
+                        key={category}
+                        value={BANK_TRANSACTION_CATEGORY_META[category].label}
+                        onSelect={() => {
+                          setOpen(false);
+                          if (category !== selectedCategory) handleValueChange(category);
+                        }}
+                      >
+                        <BankTransactionCategoryOption category={category} />
+                        <Check
+                          aria-hidden='true'
+                          className={cn(
+                            'ml-auto',
+                            category === selectedCategory ? 'opacity-100' : 'opacity-0',
+                          )}
+                        />
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
                 ))}
-              </SelectGroup>
-            ))}
-          </SelectContent>
-        </Select>
+              </CommandList>
+            </Command>
+          </PopoverContent>
+        </Popover>
       </dd>
     </div>
   );
