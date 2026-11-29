@@ -453,6 +453,7 @@ function TransactionsPage() {
                 transactionId={transactionId}
                 onClose={() => closeTransaction(false)}
                 renderTitle={(title) => <DrawerTitle asChild>{title}</DrawerTitle>}
+                pinClose={false}
               />
             )}
           </DrawerContent>

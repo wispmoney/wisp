@@ -1521,6 +1521,29 @@ for (const theme of ['light', 'dark'] as const) {
             .map((node) => node.textContent?.slice(0, 40));
         });
         expect(spill, `${figure} at ${width}px`).toEqual([]);
+        // Scrolled to the end: the rail's Close stays in its corner on a filled circle; the sheet's scrolled
+        // away with the summary, since the sheet also swipes closed.
+        if (index === 0) {
+          const scrolled = inspector.getByTestId('bank-transaction-inspector-body');
+          await scrolled.locator('[data-radix-scroll-area-viewport]').hover();
+          await page.mouse.wheel(0, 2000);
+          await expect
+            .poll(() =>
+              scrolled
+                .locator('[data-radix-scroll-area-viewport]')
+                .evaluate((element) => element.scrollTop),
+            )
+            .toBeGreaterThan(80);
+          const close = inspector.getByRole('button', {name: 'Close transaction details'});
+          const [closeBox, body] = await Promise.all([boxOf(close), boxOf(scrolled)]);
+          if (width >= 1024) {
+            expect(closeBox.y - panel.y, `${width}px pinned Close`).toBeLessThanOrEqual(16);
+            await expect(close).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+          } else
+            expect(closeBox.y + closeBox.height, `${width}px Close scrolled away`).toBeLessThan(
+              body.y,
+            );
+        }
         const accountRow = inspector.getByRole('region', {name: 'Account'});
         if (index === 0)
           for (const text of [

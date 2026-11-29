@@ -30,6 +30,11 @@ type BankTransactionDetailsPanelProps = {
   renderTitle?: (title: ReactNode) => ReactNode;
   /** Moves focus to the heading when the panel opens, so the keyboard continues inside it. */
   focusOnOpen?: boolean;
+  /**
+   * Keeps Close in its corner while the details scroll, on a filled circle so it reads as on top of them. The phone
+   * sheet, which also closes by swiping down, lets it scroll away with the summary instead.
+   */
+  pinClose?: boolean;
 };
 
 /**
@@ -42,6 +47,7 @@ export function BankTransactionDetailsPanel({
   onClose,
   renderTitle = (title) => title,
   focusOnOpen = false,
+  pinClose = true,
 }: BankTransactionDetailsPanelProps) {
   const isOnline = useIsOnline();
   const {transaction, isPending, isFetching, isError, error, refetch} = useGetBankTransaction(
@@ -84,27 +90,36 @@ export function BankTransactionDetailsPanel({
   }
 
   const date = transaction?.transactionDate || transaction?.bookingDate;
+  const closeButton = (
+    <Button
+      variant='ghost'
+      size='icon'
+      className={cn(
+        'absolute z-10 text-muted-foreground',
+        pinClose
+          ? 'top-3 right-3 size-9 rounded-full bg-muted hover:bg-accent'
+          : 'top-2 right-2 size-11',
+      )}
+      aria-label='Close transaction details'
+      onClick={onClose}
+    >
+      <X aria-hidden='true' />
+    </Button>
+  );
 
   return (
     <CategoryDraftContext.Provider value={setDraft}>
-      {/* Everything scrolls as one, the payment told like a receipt at its top; only Close stays in its corner. */}
+      {/* Everything scrolls as one, the payment told like a receipt at its top; a pinned Close stays in its corner. */}
       <div className='relative flex min-h-0 flex-1 flex-col'>
-        <Button
-          variant='ghost'
-          size='icon'
-          className='absolute top-2 right-2 z-10 size-11 text-muted-foreground'
-          aria-label='Close transaction details'
-          onClick={onClose}
-        >
-          <X aria-hidden='true' />
-        </Button>
+        {pinClose && closeButton}
         <ScrollArea
           type='auto'
           data-testid='bank-transaction-inspector-body'
           className='grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] [&_[data-radix-scroll-area-viewport]>div]:block! [&>[data-radix-scroll-area-viewport]]:min-h-0 [&>[data-radix-scroll-area-viewport]]:overscroll-contain'
           aria-busy={isPending || isFetching}
         >
-          <div className='@container grid gap-5 px-4 pt-6 pb-6'>
+          <div className='@container relative grid gap-5 px-4 pt-6 pb-6'>
+            {!pinClose && closeButton}
             <header className='grid justify-items-center gap-2 px-10 text-center'>
               {transaction && <MerchantLogoTile transaction={transaction} className='size-14' />}
               {renderTitle(

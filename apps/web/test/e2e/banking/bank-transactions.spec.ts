@@ -487,7 +487,7 @@ test.describe('bank transactions', () => {
       expect(await inspectorViewport.evaluate((element) => element.scrollHeight)).toBeGreaterThan(
         await inspectorViewport.evaluate((element) => element.clientHeight),
       );
-      // The receipt at the top scrolls away with the rest; Close stays in its corner.
+      // The receipt at the top scrolls away with the rest; the rail's Close stays in its corner, the sheet's goes with it.
       const close = inspector.getByRole('button', {name: 'Close transaction details'});
       const [closeBeforeScroll, amountBeforeScroll] = await Promise.all([
         boxOf(close),
@@ -498,7 +498,9 @@ test.describe('bank transactions', () => {
       await expect
         .poll(() => inspectorViewport.evaluate((element) => element.scrollTop))
         .toBeGreaterThan(0);
-      expect((await boxOf(close)).y).toBeCloseTo(closeBeforeScroll.y, 0);
+      if (viewport.width >= 1024)
+        expect((await boxOf(close)).y).toBeCloseTo(closeBeforeScroll.y, 0);
+      else expect((await boxOf(close)).y).toBeLessThan(closeBeforeScroll.y);
       expect((await boxOf(amount)).y).toBeLessThan(amountBeforeScroll.y);
       await expect(
         inspector.getByRole('button', {name: 'Transfer settings', exact: true}),
