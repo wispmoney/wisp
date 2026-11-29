@@ -1,5 +1,6 @@
-import {Check, Copy} from 'lucide-react';
+import {Check, CircleAlert, Copy} from 'lucide-react';
 
+import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Label} from '@/components/ui/label';
 
@@ -45,9 +46,10 @@ export function CopyField({id, label, value, copyLabel, errorMessage}: CopyField
         </Button>
       </div>
       {copyError && (
-        <p role='alert' className='text-body text-destructive'>
-          {errorMessage}
-        </p>
+        <Alert variant='destructive' role='alert'>
+          <CircleAlert aria-hidden='true' />
+          <AlertDescription>{errorMessage}</AlertDescription>
+        </Alert>
       )}
     </div>
   );

@@ -53,10 +53,17 @@ export async function animationsSettled(scope: Locator) {
 
 /**
  * Drags an open phone drawer down by its handle with a finger and lets go, the way a person closes it, then expects it
- * gone. Touches go through Chromium's DevTools protocol. The drawer ignores drags for half a second after it opens, so
- * a swipe that comes too early is made again.
+ * gone. Touches go through Chromium's DevTools protocol, so other browsers close it with Escape instead. The drawer
+ * ignores drags for half a second after it opens, so a swipe that comes too early is made again.
  */
 export async function swipeDrawerDown(page: Page, drawer: Locator) {
+  // Touches need Chromium's DevTools protocol; elsewhere the swipe is skipped and Escape closes the drawer, so the flow
+  // goes on.
+  if (page.context().browser()?.browserType().name() !== 'chromium') {
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    return;
+  }
   const touch = await page.context().newCDPSession(page);
   await expect(async () => {
     await animationsSettled(drawer);

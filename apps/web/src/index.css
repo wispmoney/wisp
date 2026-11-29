@@ -634,6 +634,27 @@
 
     --radius: 0.5rem;
   }
+
+  /* 4. The theme picker's previews: each theme's own roles, whichever theme shows the picker. */
+  .theme-preview-light {
+    --preview-page: var(--grey-2);
+    --preview-surface: var(--grey-1);
+    --preview-border: var(--grey-5);
+    --preview-text: var(--grey-12);
+    --preview-muted: var(--grey-6);
+    --preview-accent: var(--midnight-9);
+    --preview-selection: var(--midnight-4);
+  }
+
+  .theme-preview-dark {
+    --preview-page: var(--grey-dark-1);
+    --preview-surface: var(--grey-dark-3);
+    --preview-border: var(--grey-dark-5);
+    --preview-text: var(--grey-dark-12);
+    --preview-muted: var(--grey-dark-6);
+    --preview-accent: var(--midnight-dark-9);
+    --preview-selection: var(--midnight-dark-4);
+  }
 }
 
 /* Shared overlay motion stays off the layout path. Vaul owns gesture transforms. */

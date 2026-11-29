@@ -1,5 +1,5 @@
 import type {PersonalAccessToken} from '@wisp/contracts';
-import {format, isPast, isToday, isYesterday} from 'date-fns';
+import {isPast, isToday, isYesterday} from 'date-fns';
 import {ChevronRight, KeyRound} from 'lucide-react';
 
 import {
@@ -102,7 +102,6 @@ function TokenExpiry({
   return (
     <span
       data-testid='access-token-expiry'
-      title={format(new Date(expiresAt), 'd MMM yyyy, HH:mm')}
       className={expired ? 'shrink-0 text-destructive' : 'shrink-0'}
     >
       {expired

@@ -184,7 +184,11 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
                   .map(({id}) => id),
               ]);
               setSkipped((passed) => passed.filter((id) => !ids.includes(id)));
-              setGiven((categories) => ({...categories, [current.id]: category}));
+              // Every row the save settled shows the category when Previous returns to it.
+              setGiven((categories) => ({
+                ...categories,
+                ...Object.fromEntries(ids.map((id) => [id, category])),
+              }));
               pass(current.id);
             }}
             onNext={() => {

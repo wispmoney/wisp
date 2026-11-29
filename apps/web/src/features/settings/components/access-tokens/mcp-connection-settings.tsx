@@ -30,6 +30,20 @@ const TOOLS: {
 
 const SAVE_TOKEN = 'export WISP_TOKEN="<your token>"';
 
+/**
+ * The one place the token lives: a line in the private shell profile, read by Claude Code, Codex and Cursor alike, so no
+ * command argument or tool configuration holds it.
+ */
+const saveTokenStep = (tool: string) => ({
+  title: `Keep your token where ${tool} can read it`,
+  body: (
+    <>
+      <p className='mb-3'>Add this line to your shell profile, such as ~/.zshrc.</p>
+      <CodeBlock label='Shell profile' code={SAVE_TOKEN} />
+    </>
+  ),
+});
+
 /** Cursor's entry for Wisp: the token comes from WISP_TOKEN, so no file holds it. */
 const cursorServer = (url: string) => ({url, headers: {Authorization: 'Bearer ${env:WISP_TOKEN}'}});
 
@@ -80,17 +94,18 @@ function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] 
   switch (tool) {
     case 'claude-code':
       return [
+        saveTokenStep('Claude Code'),
         {
           title: 'Add Wisp to Claude Code',
           body: (
             <>
               <p className='mb-3'>
                 Run this once in a terminal; Claude Code in the terminal and in the Claude desktop
-                app both use it. When it pauses, paste your token and press Enter.
+                app both use it.
               </p>
               <CodeBlock
                 label='Command'
-                code={`read -rs WISP_TOKEN\nclaude mcp add --transport http --scope user wisp ${url} \\\n  --header "Authorization: Bearer $WISP_TOKEN"`}
+                code={`claude mcp add --transport http --scope user wisp ${url} \\\n  --header 'Authorization: Bearer \${WISP_TOKEN}'`}
               />
             </>
           ),
@@ -98,15 +113,7 @@ function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] 
       ];
     case 'codex':
       return [
-        {
-          title: 'Keep your token where Codex can read it',
-          body: (
-            <>
-              <p className='mb-3'>Add this line to your shell profile, such as ~/.zshrc.</p>
-              <CodeBlock label='Shell profile' code={SAVE_TOKEN} />
-            </>
-          ),
-        },
+        saveTokenStep('Codex'),
         {
           title: 'Add Wisp to ~/.codex/config.toml',
           body: (
@@ -122,15 +129,7 @@ function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] 
       ];
     case 'cursor':
       return [
-        {
-          title: 'Keep your token where Cursor can read it',
-          body: (
-            <>
-              <p className='mb-3'>Add this line to your shell profile, such as ~/.zshrc.</p>
-              <CodeBlock label='Shell profile' code={SAVE_TOKEN} />
-            </>
-          ),
-        },
+        saveTokenStep('Cursor'),
         {
           title: 'Add Wisp to Cursor',
           body: (

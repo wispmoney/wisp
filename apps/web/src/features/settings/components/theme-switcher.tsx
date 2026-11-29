@@ -1,5 +1,3 @@
-import {CSSProperties} from 'react';
-
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useTheme} from '@/hooks/use-theme';
@@ -11,28 +9,6 @@ const OPTIONS: {value: Theme; label: string}[] = [
   {value: 'dark', label: 'Dark'},
   {value: 'system', label: 'System'},
 ];
-
-/** Each theme's own palette steps, the ones its page, cards, text, accent and selection use, whatever theme shows the picker. */
-const PALETTES: Record<'light' | 'dark', CSSProperties> = {
-  light: {
-    '--preview-page': 'var(--grey-2)',
-    '--preview-surface': 'var(--grey-1)',
-    '--preview-border': 'var(--grey-5)',
-    '--preview-text': 'var(--grey-12)',
-    '--preview-muted': 'var(--grey-6)',
-    '--preview-accent': 'var(--midnight-9)',
-    '--preview-selection': 'var(--midnight-4)',
-  } as CSSProperties,
-  dark: {
-    '--preview-page': 'var(--grey-dark-1)',
-    '--preview-surface': 'var(--grey-dark-3)',
-    '--preview-border': 'var(--grey-dark-5)',
-    '--preview-text': 'var(--grey-dark-12)',
-    '--preview-muted': 'var(--grey-dark-6)',
-    '--preview-accent': 'var(--midnight-dark-9)',
-    '--preview-selection': 'var(--midnight-dark-4)',
-  } as CSSProperties,
-};
 
 /** Wisp on a computer, in miniature: the sidebar with its chosen page beside two summary cards and a list. */
 function DesktopMiniature() {
@@ -105,8 +81,7 @@ function Miniature({
 }) {
   return (
     <span
-      style={PALETTES[palette]}
-      className={cn('absolute inset-0 bg-(--preview-page)', className)}
+      className={cn(`theme-preview-${palette} absolute inset-0 bg-(--preview-page)`, className)}
     >
       {phone ? <PhoneMiniature /> : <DesktopMiniature />}
     </span>

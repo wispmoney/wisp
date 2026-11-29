@@ -31,7 +31,7 @@ test.beforeEach(async ({page}) => {
   );
 });
 
-test('a failed session logout is reported once and keeps its details open to try again', async ({
+test('a failed session logout is reported in its details, which stay open to try again', async ({
   page,
 }) => {
   let release!: () => void;
@@ -48,13 +48,17 @@ test('a failed session logout is reported once and keeps its details open to try
   const sheet = page.getByRole('dialog');
   const logOut = sheet.getByTestId('revoke-session-button');
   await logOut.click();
-  await expect(logOut).toHaveText('Logging out…');
-  await expect(logOut).toBeDisabled();
-  release();
-  await expect(page.locator('[data-sonner-toast]')).toHaveText(
+  try {
+    await expect(logOut).toHaveText('Logging out…');
+    await expect(logOut).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(sheet.getByRole('alert')).toHaveText(
     'The session could not be logged out. Try again.',
   );
   expect(await countAfterToasts(page, page.getByText(/could not be logged out/))).toBe(1);
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
   await expect(sheet).toBeVisible();
   await expect(logOut).toHaveText('Log out');
   await expect(logOut).toBeEnabled();

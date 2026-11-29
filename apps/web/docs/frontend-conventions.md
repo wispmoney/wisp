@@ -45,7 +45,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 
 ## Scrolling and secondary disclosures
 
-- Use the shared shadcn `ScrollArea` for scrollable content, not native browser scrollbars. Keep content position and width stable when overflow appears; the overlay scrollbar must not create a native gutter. The page itself is the exception: it keeps the browser's scroller (iOS status-bar tap, toolbar collapse, keyboard scrolling and Back restoration depend on it), styled like `ScrollArea` with standard `scrollbar-color`/`scrollbar-width` in `src/index.css`. Don't add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent. Chrome on Linux still draws small arrow buttons on it; that is expected.
+- Use the shared `ScrollArea` for scrollable content; its overlay scrollbar must not add a gutter. Native scrollers stay for the page (iOS status-bar tap and Back restoration need it; styled in `src/index.css`), a full-screen phone sheet standing in for it (To check one by one), and a list in a vaul drawer, which tells scroll from swipe only on a native scroller. Don't add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent. Chrome on Linux still draws small arrow buttons on it; that is expected.
 - A content-sized flex dialog with a maximum height can constrain its ScrollArea with a local `min-h-0` grid and `grid-rows-[minmax(0,1fr)]`. Verify actual Radix viewport wheel/touch scrolling and reachability of the final action, not only programmatic scrolling.
 - Secondary folds reuse the existing ghost Button with a leading chevron and consistent hover/focus/touch targets. Transaction category provenance sits at the right edge of its label row.
 - A paged list ends in `LoadMore` (`src/components/shared/load-more.tsx`): one full-width ghost Button, "Load more", that adds one page per press and disappears after the last one. A later page that fails keeps the loaded rows and the button and toasts "Couldn't load more." with a Retry (id `load-more-failed`), unless the `api` wrapper already toasted the error; a failed first page shows the list's own error state. Other text actions use `TextAction` (`src/components/shared/text-action.tsx`).
@@ -100,7 +100,7 @@ Pattern in `src/features/settings/components/access-tokens/create-token-dialog.t
 
 ## Connecting an AI tool
 
-`src/features/settings/components/access-tokens/mcp-connection-settings.tsx`, closed by default: monochrome logo tiles (Simple Icons, CC0, in `src/assets/icons/ai-tools/`) for the most used AI tools that accept a token, then `Other tool`. No step puts the token in a file or command line.
+`src/features/settings/components/access-tokens/mcp-connection-settings.tsx`, closed by default: monochrome logo tiles (Simple Icons, CC0, in `src/assets/icons/ai-tools/`) for the most used AI tools that accept a token, then `Other tool`. The token lives only in the shell profile's `WISP_TOKEN` or VS Code's secret storage.
 
 ## Copy
 

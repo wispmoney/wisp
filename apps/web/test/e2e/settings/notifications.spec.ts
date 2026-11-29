@@ -483,12 +483,14 @@ test.describe('Notification settings', () => {
     await expect(page.getByRole('switch', {name: /^Bank connections/})).toHaveCount(0);
   });
 
-  for (const {device, userAgent, status} of [
+  for (const {device, userAgent, status, install} of [
     {
       device: 'an iPhone before iOS 16.4',
       userAgent:
         'Mozilla/5.0 (iPhone; CPU iPhone OS 16_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.3 Mobile/15E148 Safari/604.1',
       status: 'Notifications need iOS 16.4 or later. Update this device to turn them on.',
+      // Home Screen apps came before notifications did, so installing is still offered.
+      install: true,
     },
     {
       device: 'an Android browser tab',
@@ -496,6 +498,7 @@ test.describe('Notification settings', () => {
         'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36',
       status:
         'On Android, install Wisp first: open the browser menu, choose Install app, and open Wisp from your home screen.',
+      install: false,
     },
   ]) {
     test.describe(`on ${device}`, () => {
@@ -512,6 +515,9 @@ test.describe('Notification settings', () => {
 
         await expect(deviceRow(page)).toHaveText(status);
         await expect(deviceSwitch(page)).toHaveCount(0);
+        await expect(page.getByRole('button', {name: /^Install Wisp/})).toHaveCount(
+          install ? 1 : 0,
+        );
         await page.waitForTimeout(1000);
         expect((await pushState(page)).subscribeCalls).toBe(0);
         expect(requests).toEqual([]);
@@ -547,18 +553,33 @@ test.describe('Notification settings', () => {
     await mockJson(page, `${API_URL}/notifications`, settings());
     const saves: unknown[] = [];
     let fail = false;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
     await page.route(`${API_URL}/notifications/preferences`, async (route) => {
       saves.push(route.request().postDataJSON());
       if (fail) return route.fulfill({status: 500, json: {message: 'Internal server error'}});
+      await held;
       return route.fulfill({json: settings({preferences: {bankConnections: false}})});
     });
 
     await page.goto('/settings/notifications');
     const topics = page.getByRole('region', {name: 'Notify me about', exact: true});
     const banks = topics.getByRole('switch', {name: /^Bank connections/});
+    const line = topics.getByText(
+      /^(Saving…|When a bank needs you to sign in again or stops syncing)$/,
+    );
     await expect(banks).toBeChecked();
 
+    // The switch moves at once and waits, saying so, until the choice is saved.
     await banks.click();
+    try {
+      await expect(banks).not.toBeChecked();
+      await expect(line).toHaveText('Saving…');
+      await expect(banks).toBeDisabled();
+    } finally {
+      release();
+    }
+    await expect(line).toHaveText('When a bank needs you to sign in again or stops syncing');
     await expect(banks).not.toBeChecked();
     expect(saves).toEqual([{bankConnections: false}]);
 

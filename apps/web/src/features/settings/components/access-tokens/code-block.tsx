@@ -1,6 +1,8 @@
-import {Check, Copy} from 'lucide-react';
+import {Check, CircleAlert, Copy} from 'lucide-react';
 
+import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
+import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
 
 import {useCopy} from './use-copy';
 
@@ -28,13 +30,21 @@ export function CodeBlock({label, code}: {label: string; code: string}) {
           {copied ? 'Copied' : 'Copy'}
         </Button>
       </div>
-      <pre className='overflow-x-auto px-3 py-2.5 font-mono text-body-small leading-relaxed text-foreground'>
-        <code>{code}</code>
-      </pre>
+      <ScrollArea>
+        <pre className='px-3 py-2.5 font-mono text-body-small leading-relaxed text-foreground'>
+          <code>{code}</code>
+        </pre>
+        <ScrollBar orientation='horizontal' />
+      </ScrollArea>
       {failed && (
-        <p role='alert' className='border-t px-3 py-2 text-body-small text-destructive'>
-          Could not copy. Select the text and copy it manually.
-        </p>
+        <div className='border-t p-2'>
+          <Alert variant='destructive' role='alert'>
+            <CircleAlert aria-hidden='true' />
+            <AlertDescription>
+              Could not copy. Select the text and copy it manually.
+            </AlertDescription>
+          </Alert>
+        </div>
       )}
     </figure>
   );

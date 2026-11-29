@@ -31,6 +31,9 @@ const UNSUPPORTED: Record<Exclude<PushSupport, 'supported'>, string> = {
   unsupported: 'This browser can’t show notifications.',
 };
 
+/** Where notifications arrive only in the installed app. */
+const NEEDS_INSTALL: PushSupport[] = ['ios-add-to-home-screen', 'android-install'];
+
 function currentPermission(): NotificationPermission | null {
   return 'Notification' in window ? Notification.permission : null;
 }
@@ -54,8 +57,7 @@ function ThisDevice({publicKey}: {publicKey: string | null}) {
   if (support !== 'supported') {
     // Installing first: a row that starts it where this device lets a page, the steps in words where it doesn't.
     const canInstall =
-      (support === 'ios-add-to-home-screen' || support === 'android-install') &&
-      (installWay === 'steps' || installWay === 'prompt');
+      NEEDS_INSTALL.includes(support) && (installWay === 'steps' || installWay === 'prompt');
     return canInstall ? (
       <InstallButton
         way={installWay}
@@ -128,9 +130,9 @@ export function NotificationSettings() {
       <SettingsGroup id='device-notifications-heading' title='This device'>
         <SettingsList>
           <ThisDevice publicKey={publicKey} />
-          {/* Where notifications don't hinge on it (they work without it, or this server sends none), installing stays a
-              choice of its own. */}
-          {(!publicKey || getPushSupport() === 'supported') && (
+          {/* Wherever the row above doesn't already offer installing for notifications, installing stays a choice of
+              its own: notifications work without it, this server sends none, or this device can't get them. */}
+          {(!publicKey || !NEEDS_INSTALL.includes(getPushSupport())) && (
             <InstallButton
               way={installWay}
               trigger={
@@ -154,8 +156,14 @@ export function NotificationSettings() {
           <SettingsList>
             <SettingsSwitchRow
               label='Bank connections'
-              value='When a bank needs you to sign in again or stops syncing'
+              // The switch moves at once; the line says the choice is still on its way until it is saved.
+              value={
+                update.isPending
+                  ? 'Saving…'
+                  : 'When a bank needs you to sign in again or stops syncing'
+              }
               checked={preferences.bankConnections}
+              disabled={update.isPending}
               onCheckedChange={(checked) => update.mutate({bankConnections: checked})}
               data-testid='bank-alerts-switch'
             />

@@ -29,7 +29,7 @@ export function AccessTokenSettings({
     <SettingsGroup
       id='access-tokens-heading'
       title='Access tokens'
-      description='Access tokens let AI tools, such as Claude Code, read your Wisp data.'
+      description='Access tokens let AI tools, such as Claude Code, read your data.'
       action={
         hasTokens &&
         !isMobile && (

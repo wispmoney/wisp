@@ -153,6 +153,13 @@ test.describe('saved Home', () => {
     await expect(monthRows(page, 'August 2026')).toHaveCount(0);
     await page.getByRole('button', {name: 'Next month'}).click();
     await expect(monthRows(page, 'September 2026')).toHaveCount(3);
+    // On a phone the month is a sub-page: its bar replaces the header's actions, not the offline status.
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({width: 390, height: 844});
+    const phoneHeader = page.getByRole('banner');
+    await expect(phoneHeader.getByRole('link', {name: 'Back to Insights'})).toBeVisible();
+    await expect(phoneHeader.getByRole('status').filter({hasText: /^Offline/})).toBeVisible();
+    await page.setViewportSize(viewport);
     await page.goBack();
     await expect(paceFigure(page)).toHaveText('€1,200');
 

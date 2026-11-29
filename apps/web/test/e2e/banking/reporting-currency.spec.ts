@@ -21,7 +21,7 @@ import {
   openRemoval,
   routeMockedBankApp,
 } from '../../utils/bank-connections';
-import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 
 const QUESTION = 'Which currency should Wisp use for totals?';
 
@@ -672,15 +672,16 @@ test.describe('against the API', () => {
     await edit.click();
     await dialog.getByTestId('currency-search').fill('pound');
     const gbp = dialog.getByRole('button', {name: 'GBP British Pound'});
-    await dialog.evaluate((element) =>
-      Promise.all(element.getAnimations().map((animation) => animation.finished)),
-    );
+    await animationsSettled(dialog);
     const before = await boxOf(gbp);
     await gbp.click();
-    await expect(gbp).toContainText('Saving…');
-    await expect(gbp).toBeDisabled();
-    expect(await boxOf(gbp)).toEqual(before);
-    release();
+    try {
+      await expect(gbp).toContainText('Saving…');
+      await expect(gbp).toBeDisabled();
+      expect(await boxOf(gbp)).toEqual(before);
+    } finally {
+      release();
+    }
     await expect(dialog).toBeHidden();
     await expect(value).toHaveText('GBP');
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);

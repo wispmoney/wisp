@@ -53,7 +53,12 @@ export function PhoneSubPageBar({back, title, centre}: PhoneSubPageBarProps) {
         <button
           type='button'
           onClick={() => {
-            const steps = stepsBackTo(router.history, (path) => !path.startsWith(back.leave));
+            // The history holds full paths, with the base path Wisp is served under.
+            const base = router.basepath === '/' ? '' : router.basepath;
+            const steps = stepsBackTo(
+              router.history,
+              (path) => !path.startsWith(`${base}${back.leave}`),
+            );
             if (steps === null) void router.navigate({to: '/'});
             else router.history.go(-steps);
           }}

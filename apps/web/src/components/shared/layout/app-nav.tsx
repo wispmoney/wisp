@@ -201,7 +201,7 @@ export function AppSidebar() {
                 <span>
                   <Target className='size-4' aria-hidden='true' />
                   <span className={LABEL}>Plan</span>
-                  <span className='ml-auto text-label text-faint group-data-[collapsible=icon]:hidden'>
+                  <span className='ml-auto text-label text-muted-foreground group-data-[collapsible=icon]:hidden'>
                     Coming soon
                   </span>
                 </span>
@@ -267,14 +267,18 @@ export function AppPhoneHeader() {
     >
       <div ref={slotRef} className='contents' />
       <HomeLink className='size-11 group-has-data-sub-page-bar/header:hidden' />
-      <div className='ml-auto flex min-w-0 items-center group-has-data-sub-page-bar/header:hidden'>
+      {/* Offline stays on sub-pages too, beside their way back, since their figures may be the saved ones; with
+          nothing to show there, the wrapper leaves the row so its gap doesn't push the centred title aside. */}
+      <div className='ml-auto flex min-w-0 items-center group-has-data-sub-page-bar/header:not-has-[[role=status]]:hidden'>
         <OfflineStatus />
-        <button type='button' onClick={addData} aria-label='Add data' className={HEADER_ACTION}>
-          <Plus aria-hidden='true' />
-        </button>
-        <Link to={SETTINGS} aria-label='Settings' className={HEADER_ACTION}>
-          <Settings aria-hidden='true' />
-        </Link>
+        <span className='flex items-center group-has-data-sub-page-bar/header:hidden'>
+          <button type='button' onClick={addData} aria-label='Add data' className={HEADER_ACTION}>
+            <Plus aria-hidden='true' />
+          </button>
+          <Link to={SETTINGS} aria-label='Settings' className={HEADER_ACTION}>
+            <Settings aria-hidden='true' />
+          </Link>
+        </span>
       </div>
     </header>
   );

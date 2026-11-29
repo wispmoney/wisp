@@ -850,6 +850,10 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   await expect(tiles.getByRole('button').first()).toHaveText('Housing and utilities');
   await expect(tiles.getByRole('button', {name: 'Needs review'})).toHaveCount(0);
   await expect(walk.getByRole('button', {name: 'Previous'})).toBeDisabled();
+  // Skipped for now; sorting its payee's other row below settles it too.
+  await walk.getByRole('button', {name: 'Skip for now'}).click();
+  await expect(progress).toHaveText('2 of 3');
+  await expect(card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
 
   // Picking a category asks, in a drawer over the foot of the screen, whether the payee's other row to check follows.
   // The tiles stay live under it: another tile asks about that category, the same one takes the question back, and a
@@ -878,19 +882,23 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   await swipeDrawerDown(page, question('Groceries'));
   await expect(groceries).toHaveAttribute('aria-pressed', 'false');
   expect(requests.writes).toEqual([]);
-  // Both rows leave the walk.
+  // Both rows leave the walk, the skipped one included.
   await groceries.click();
   await question('Groceries').getByRole('button', {name: 'All 2'}).click();
   await expect(progress).toHaveText('3 of 3');
   expect(requests.writes).toEqual([
-    {id: rows[1].id, category: 'GROCERIES', applyToTransactionIds: [rows[4].id]},
+    {id: rows[4].id, category: 'GROCERIES', applyToTransactionIds: [rows[1].id]},
   ]);
 
-  // Previous returns to the sorted row with its category marked; Next leaves it as it is.
-  await walk.getByRole('button', {name: 'Previous'}).click();
-  await expect(progress).toHaveText('1 of 3');
-  await expect(card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
-  await expect(groceries).toHaveAttribute('aria-pressed', 'true');
+  // Previous returns to each row with the category it now has marked, the one sorted along with it too; Next leaves
+  // them as they are.
+  for (const position of ['2 of 3', '1 of 3']) {
+    await walk.getByRole('button', {name: 'Previous'}).click();
+    await expect(progress).toHaveText(position);
+    await expect(card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
+    await expect(groceries).toHaveAttribute('aria-pressed', 'true');
+  }
+  await walk.getByRole('button', {name: 'Next', exact: true}).click();
   await walk.getByRole('button', {name: 'Next', exact: true}).click();
   await expect(progress).toHaveText('3 of 3');
   expect(requests.writes).toHaveLength(1);

@@ -6,7 +6,7 @@ import {cn} from '@/utils/cn';
 
 import {SETTINGS_GROUPS, type SettingsSection} from '../sections';
 
-const COMING_SOON = <span className='ml-auto text-label text-faint'>Coming soon</span>;
+const COMING_SOON = <span className='ml-auto text-label text-muted-foreground'>Coming soon</span>;
 /** A group's label, shown above it; the list it labels carries the same name for assistive technology. */
 const GROUP_LABEL = 'text-body-small font-medium text-muted-foreground';
 

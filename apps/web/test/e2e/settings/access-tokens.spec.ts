@@ -1,7 +1,12 @@
 import {createAccount} from '../../data/account.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {createHookHarness} from '../../utils/hook-harness';
-import {boxOf, expectNoHorizontalOverflow, expectWholeRowTarget} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  expectWholeRowTarget,
+} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
 const account = createAccount({
@@ -127,8 +132,16 @@ for (const width of [1440, 320]) {
     );
     const serverUrl = new URL(`${API_URL.replace(/\/+$/, '')}/mcp`, page.url()).href;
     const steps = connect.getByRole('list', {name: 'Connection steps'}).getByRole('listitem');
-    await expect(steps).toHaveText([/Create an access token/, /Add Wisp to Claude Code/]);
-    const claudeCommand = `read -rs WISP_TOKEN\nclaude mcp add --transport http --scope user wisp ${serverUrl} \\\n  --header "Authorization: Bearer $WISP_TOKEN"`;
+    // The token lives only in the shell profile; the command stores a reference to it, never the token itself.
+    await expect(steps).toHaveText([
+      /Create an access token/,
+      /Keep your token where Claude Code can read it/,
+      /Add Wisp to Claude Code/,
+    ]);
+    await expect(connect.getByRole('figure', {name: 'Shell profile'}).locator('code')).toHaveText(
+      'export WISP_TOKEN="<your token>"',
+    );
+    const claudeCommand = `claude mcp add --transport http --scope user wisp ${serverUrl} \\\n  --header 'Authorization: Bearer \${WISP_TOKEN}'`;
     await expect(connect.getByRole('figure', {name: 'Command'}).locator('code')).toHaveText(
       claudeCommand,
     );
@@ -340,6 +353,7 @@ for (const width of [1440, 320]) {
     await expect(details).not.toContainText(secret);
     await expectPhoneActions();
     // Revoke is the footer's one button, below the rows: across the drawer on phones, on the right of a dialog.
+    await animationsSettled(details);
     const revokeBox = (await details.getByRole('button', {name: /^Revoke /}).boundingBox())!;
     const lastRowBox = (await details.locator('dl > div').last().boundingBox())!;
     expect(revokeBox.y).toBeGreaterThan(lastRowBox.y + lastRowBox.height);
@@ -376,6 +390,30 @@ for (const width of [1440, 320]) {
   });
 }
 
+test('a setup step that cannot be copied says so and keeps its text there to select', async ({
+  page,
+}) => {
+  await page.route('**/personal-access-tokens', (route) => route.fulfill({json: []}));
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: () => Promise.reject(new Error('Synthetic clipboard refusal')),
+      },
+    });
+  });
+  await page.goto('/settings/integrations');
+  const connect = page.getByTestId('mcp-connection');
+  await connect.getByText('How to connect an AI tool', {exact: true}).click();
+  await connect.getByRole('radio', {name: 'Other tool'}).click();
+  await connect.getByRole('button', {name: 'Copy Server URL', exact: true}).click();
+  await expect(connect.getByRole('alert')).toHaveText(
+    'Could not copy. Select the text and copy it manually.',
+  );
+  await expect(connect.getByRole('figure', {name: 'Server URL'}).locator('code')).toHaveText(
+    new URL(`${API_URL.replace(/\/+$/, '')}/mcp`, page.url()).href,
+  );
+});
+
 test('validates names, keeps creation open while pending, and offers manual copy when the clipboard is unavailable', async ({
   page,
 }) => {
@@ -401,16 +439,6 @@ test('validates names, keeps creation open while pending, and offers manual copy
     });
   });
   await page.goto('/settings/integrations');
-  const connect = page.getByTestId('mcp-connection');
-  await connect.getByText('How to connect an AI tool', {exact: true}).click();
-  await connect.getByRole('radio', {name: 'Other tool'}).click();
-  await connect.getByRole('button', {name: 'Copy Server URL', exact: true}).click();
-  await expect(connect.getByRole('alert')).toHaveText(
-    'Could not copy. Select the text and copy it manually.',
-  );
-  await expect(connect.getByRole('figure', {name: 'Server URL'}).locator('code')).toHaveText(
-    new URL(`${API_URL.replace(/\/+$/, '')}/mcp`, page.url()).href,
-  );
   const trigger = page
     .getByRole('region', {name: 'Access tokens', exact: true})
     .getByRole('button', {name: 'Create token', exact: true});

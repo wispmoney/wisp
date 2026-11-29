@@ -1,9 +1,9 @@
 import type {Session} from '@wisp/contracts';
 import {differenceInMinutes, formatDistanceToNowStrict} from 'date-fns';
-import {ChevronRight} from 'lucide-react';
-import {createElement} from 'react';
-import {toast} from 'sonner';
+import {ChevronRight, CircleAlert} from 'lucide-react';
+import {createElement, useState} from 'react';
 
+import {Alert, AlertDescription} from '@/components/ui/alert';
 import {
   ResponsiveDialog,
   ResponsiveDialogBody,
@@ -109,24 +109,34 @@ function LogOutThisDevice() {
 
 /**
  * Another device signs in again to undo this, so it acts at once, without a confirmation. Once logged out, the session
- * leaves the list, and its details close with it.
+ * leaves the list, and its details close with it; a failure shows in the details, where Log out tries again.
  */
 function LogOutSession({session}: {session: Session}) {
   const {revokeSession, isPending} = useRevokeSession();
+  const [failed, setFailed] = useState(false);
   const logOut = async () => {
+    setFailed(false);
     try {
       await revokeSession({id: session.id});
     } catch (error) {
-      if (!wasToasted(error)) toast.error('The session could not be logged out. Try again.');
+      if (!wasToasted(error)) setFailed(true);
     }
   };
   return (
-    <DetailAction
-      onClick={() => void logOut()}
-      disabled={isPending}
-      data-testid='revoke-session-button'
-    >
-      {isPending ? 'Logging out…' : 'Log out'}
-    </DetailAction>
+    <div className='grid gap-2'>
+      {failed && (
+        <Alert variant='destructive' role='alert'>
+          <CircleAlert aria-hidden='true' />
+          <AlertDescription>The session could not be logged out. Try again.</AlertDescription>
+        </Alert>
+      )}
+      <DetailAction
+        onClick={() => void logOut()}
+        disabled={isPending}
+        data-testid='revoke-session-button'
+      >
+        {isPending ? 'Logging out…' : 'Log out'}
+      </DetailAction>
+    </div>
   );
 }

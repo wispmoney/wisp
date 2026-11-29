@@ -46,7 +46,7 @@ const difference = (a: string, b: string) => Math.hypot(...oklab(a).map((v, i) =
 const MIN_DIFFERENCE = 0.04;
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`every category's colour is clearly apart from every other's in the ${theme} theme`, () => {
+  test(`every category has its own colour, clearly apart from every other's, in the ${theme} theme`, () => {
     const close = CATEGORIES.flatMap((a, i) =>
       CATEGORIES.slice(i + 1)
         .filter((b) => difference(colourOf(a, theme), colourOf(b, theme)) < MIN_DIFFERENCE)
@@ -54,19 +54,6 @@ for (const theme of ['light', 'dark'] as const) {
     );
 
     expect(close).toEqual([]);
-  });
-
-  test(`every category has its own colour in the ${theme} theme`, () => {
-    const byColour = new Map<string, string[]>();
-    for (const category of CATEGORIES) {
-      const colour = colourOf(category, theme);
-      byColour.set(colour, [...(byColour.get(colour) ?? []), category]);
-    }
-    const shared = [...byColour.values()]
-      .filter((group) => group.length > 1)
-      .map((group) => group.join(' and '));
-
-    expect(shared).toEqual([]);
   });
 }
 
