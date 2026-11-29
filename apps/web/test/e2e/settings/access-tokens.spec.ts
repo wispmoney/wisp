@@ -113,7 +113,8 @@ for (const width of [1440, 320]) {
     const tokensSection = page.getByRole('region', {name: 'Access tokens', exact: true});
     const connect = page.getByTestId('mcp-connection');
     const [tokensBox, connectBox] = await Promise.all([boxOf(tokensSection), boxOf(connect)]);
-    expect(tokensBox.y + tokensBox.height).toBeLessThanOrEqual(connectBox.y);
+    // The guide sits apart from the tokens, at the gap Settings keeps between groups.
+    expect(connectBox.y - (tokensBox.y + tokensBox.height)).toBeCloseTo(40, 0);
     // The steps stay closed until asked for, then open on the most used tool.
     const tools = connect.getByRole('radiogroup', {name: 'Your AI tool'});
     await expect(tools).toBeHidden();
@@ -129,6 +130,23 @@ for (const width of [1440, 320]) {
     await expect(tools.getByRole('radio', {name: 'Claude Code'})).toHaveAttribute(
       'aria-checked',
       'true',
+    );
+    // The chosen tool's tile carries a primary-coloured edge; the others keep the hairline.
+    const primaryEdge = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.className = 'border border-primary';
+      document.body.append(probe);
+      const color = getComputedStyle(probe).borderTopColor;
+      probe.remove();
+      return color;
+    });
+    await expect(tools.getByRole('radio', {name: 'Claude Code'})).toHaveCSS(
+      'border-top-color',
+      primaryEdge,
+    );
+    await expect(tools.getByRole('radio', {name: 'Codex'})).not.toHaveCSS(
+      'border-top-color',
+      primaryEdge,
     );
     const serverUrl = new URL(`${API_URL.replace(/\/+$/, '')}/mcp`, page.url()).href;
     const steps = connect.getByRole('list', {name: 'Connection steps'}).getByRole('listitem');
@@ -192,6 +210,12 @@ for (const width of [1440, 320]) {
     );
     await expectNoHorizontalOverflow(page);
     await expect(page.getByRole('heading', {name: 'No access tokens yet'})).toBeVisible();
+    await expect(tokensSection).toContainText(
+      "Access tokens let AI tools, such as Claude Code, read your accounts and transactions. They can't change anything.",
+    );
+    // With no tokens, the first setup step points up to the empty state's button instead of repeating it.
+    await expect(steps.first()).toHaveText(/Create an access token\s*Use Create token above\./);
+    await expect(connect.getByRole('button', {name: 'Create token', exact: true})).toHaveCount(0);
     // Empty: the empty state owns the section's only create action.
     const createInSection = tokensSection.getByRole('button', {name: 'Create token', exact: true});
     await expect(createInSection).toHaveCount(1);
@@ -285,6 +309,8 @@ for (const width of [1440, 320]) {
     // colour, leaving the heading the full width.
     const headerCreate = createInSection;
     await expect(headerCreate).toHaveCount(1);
+    // Once a token exists, the first setup step offers its own Create token for the next tool.
+    await expect(connect.getByRole('button', {name: 'Create token', exact: true})).toHaveCount(1);
     const createBox = (await headerCreate.boundingBox())!;
     const rowBox = (await row.boundingBox())!;
     if (width < 768) {

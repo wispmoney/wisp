@@ -177,3 +177,13 @@ export const brokenAmounts = (page: Page) =>
       })
       .map((element) => element.textContent),
   );
+
+/** How opaque an element shows on screen: its own opacity times every ancestor's. */
+export function effectiveOpacity(locator: Locator) {
+  return locator.evaluate((element) => {
+    let opacity = 1;
+    for (let node: Element | null = element; node; node = node.parentElement)
+      opacity *= Number(getComputedStyle(node).opacity);
+    return opacity;
+  });
+}

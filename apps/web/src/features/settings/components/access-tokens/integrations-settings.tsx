@@ -21,7 +21,7 @@ export function IntegrationsSettings() {
   };
 
   return (
-    <div className='space-y-3'>
+    <div className='space-y-10'>
       <AccessTokenSettings onCreate={startCreating} listedCreateRef={listedCreate} />
       <McpConnectionSettings onCreate={startCreating} />
       <CreateTokenDialog

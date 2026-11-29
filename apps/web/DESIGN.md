@@ -296,9 +296,10 @@ hover, the saved choice on `selection`.
 ### Toggles and segmented controls
 
 `ToggleGroup` and `Toggle`, `text-body-small` labels; sizes `default` 32px and `sm` 28px (44px on
-phones and coarse pointers). Pick-one buttons are a
-`ToggleGroup`. Separate segments (interval, bills or income) are `outline` `sm`, segment corners, `secondary` when chosen. A joined control
-(the span switch) rounds its outer group and clips square segments, the chosen one in `foreground`.
+phones and coarse pointers). Pick-one buttons are a `ToggleGroup`; chosen preview tiles
+add a 2px `primary` edge. Separate segments (interval, bills or income): `outline` `sm`,
+segment corners, `secondary` when chosen. The joined span switch rounds its group and clips
+square segments, the chosen one in `foreground`.
 
 ### Cards and grouped surfaces
 
@@ -321,7 +322,7 @@ descriptions truncate where the row opens the full view; dialog selection rows w
 similar names distinct. Navigating rows show keyboard focus.
 
 Every transaction and recurring row starts with a round `36px` tile: the merchant's monochrome
-logo on the neutral `transaction-tile` (sunk field, muted mark, hairline), else the category glyph
+logo on the neutral `transaction-tile`, else the category glyph
 on its tile; transfers, exchanges, uncategorised and account rows, imports and empty
 states use the neutral tile. The shared `60px` row (`min-h-15`, `px-3 py-2`) is a `text-body` title
 over a muted `text-body-small` line whose category stays whole while the account yields; a
