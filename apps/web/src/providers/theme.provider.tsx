@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components */
+/* eslint-disable react-refresh/only-export-components -- the theme context and its options live with their provider */
 import {ReactNode, createContext, useEffect, useState} from 'react';
 
 export const themes = ['system', 'dark', 'light'] as const;
