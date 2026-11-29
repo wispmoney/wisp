@@ -64,6 +64,28 @@ test('a failed session logout is reported in its details, which stay open to try
   await expect(logOut).toBeEnabled();
 });
 
+test('a session logout that fails after its details closed toasts once', async ({page}) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/auth/sessions/other', async (route) => {
+    await held;
+    await route.fulfill({status: 500, json: {message: 'Synthetic failure'}});
+  });
+  await page.goto('/settings/security');
+  await page
+    .getByTestId('session-card')
+    .and(page.locator('[data-current-session="false"]'))
+    .click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByTestId('revoke-session-button').click();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  release();
+  const failure = page.getByText('The session could not be logged out. Try again.');
+  await expect(failure).toBeVisible();
+  expect(await countAfterToasts(page, failure)).toBe(1);
+});
+
 test('a revocation of all other sessions that fails after its confirmation closed toasts once', async ({
   page,
 }) => {

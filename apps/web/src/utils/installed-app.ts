@@ -12,6 +12,14 @@ export function isAppleMobile() {
   return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 }
 
+/** The iOS version an iPhone or iPad reports as major * 100 + minor (16.4 is 1604), or null for other devices. */
+export function iosVersion(): number | null {
+  const ua = navigator.userAgent;
+  if (!isAppleMobile()) return null;
+  const match = /OS (\d+)[_.](\d+)/.exec(ua) ?? /Version\/(\d+)\.(\d+)/.exec(ua);
+  return match ? Number(match[1]) * 100 + Number(match[2]) : null;
+}
+
 /** Chrome's install event: `prompt` opens its own install dialog, once per event. */
 export type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;

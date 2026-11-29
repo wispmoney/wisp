@@ -7,6 +7,7 @@ import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Card} from '@/components/ui/card';
 import {Drawer, DrawerContent, DrawerTitle} from '@/components/ui/drawer';
+import {ScrollArea} from '@/components/ui/scroll-area';
 import {Sheet, SheetContent, SheetTitle} from '@/components/ui/sheet';
 import {TooltipProvider} from '@/components/ui/tooltip';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
@@ -281,13 +282,15 @@ function InsightsReport({
 
   return (
     <div className='grid gap-4'>
-      <header className='grid gap-0.5'>
-        <h1 className='text-page-title'>Insights</h1>
-        <p className='text-body-small text-muted-foreground'>
-          {overview ? formatPeriodSpan(from, to) : ' '}
-        </p>
-      </header>
-      <PeriodPicker options={options} value={period} onChange={navigation.setPeriod} />
+      <div className='grid gap-3'>
+        <header className='grid gap-0.5'>
+          <h1 className='text-page-title'>Insights</h1>
+          <p className='text-body-small text-muted-foreground'>
+            {overview ? formatPeriodSpan(from, to) : ' '}
+          </p>
+        </header>
+        <PeriodPicker options={options} value={period} onChange={navigation.setPeriod} />
+      </div>
       <div className='grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_20rem]'>
         <div className='grid min-w-0 gap-3'>
           <CashFlowCard
@@ -398,12 +401,14 @@ function InsightsReport({
             <SheetContent
               aria-describedby={undefined}
               closeButton={false}
-              className='w-full overflow-y-auto sm:max-w-md'
+              className='w-full p-0 sm:max-w-md'
             >
               <SheetTitle className='sr-only'>
                 {search.merchant ? 'Merchant' : 'Merchants'}
               </SheetTitle>
-              {detail}
+              <ScrollArea className='min-h-0 flex-1'>
+                <div className='p-6'>{detail}</div>
+              </ScrollArea>
             </SheetContent>
           </Sheet>
         ))}

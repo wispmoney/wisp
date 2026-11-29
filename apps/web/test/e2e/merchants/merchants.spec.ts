@@ -710,6 +710,25 @@ test('a merchant without transactions shows not found', async ({page}) => {
   await expect(page.getByRole('region', {name: 'Top merchants'})).toBeVisible();
 });
 
+test('a merchant that fails to load offers to try again or close, in the side sheet below 1280px', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1024, height: 768});
+  await mockSignedIn(page);
+  await mockMerchants(page);
+  await page.route(`${API_URL}/merchants/${BRAND}`, (route) =>
+    fulfillJson(route, {message: 'Internal server error'}, 500),
+  );
+  await page.goto(`/insights?merchant=${BRAND}`);
+  await expect(
+    panel(page).getByRole('heading', {name: "Couldn't load this merchant"}),
+  ).toBeVisible();
+  await expect(panel(page).getByRole('button', {name: 'Try again'})).toBeVisible();
+  await expect(panel(page)).toHaveRole('dialog');
+  await panel(page).getByRole('button', {name: 'Close', exact: true}).click();
+  await expect(page).toHaveURL('/insights');
+});
+
 test('an invalid merchant id in the link opens Insights without it', async ({page}) => {
   await mockSignedIn(page);
   await mockMerchants(page);

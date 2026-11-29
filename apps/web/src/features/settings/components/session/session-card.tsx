@@ -1,7 +1,8 @@
 import type {Session} from '@wisp/contracts';
 import {differenceInMinutes, formatDistanceToNowStrict} from 'date-fns';
 import {ChevronRight, CircleAlert} from 'lucide-react';
-import {createElement, useState} from 'react';
+import {createElement, useEffect, useRef, useState} from 'react';
+import {toast} from 'sonner';
 
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {
@@ -109,17 +110,28 @@ function LogOutThisDevice() {
 
 /**
  * Another device signs in again to undo this, so it acts at once, without a confirmation. Once logged out, the session
- * leaves the list, and its details close with it; a failure shows in the details, where Log out tries again.
+ * leaves the list, and its details close with it; a failure shows in the details, where Log out tries again, or as a
+ * toast once they are closed.
  */
 function LogOutSession({session}: {session: Session}) {
   const {revokeSession, isPending} = useRevokeSession();
   const [failed, setFailed] = useState(false);
+  // The details unmount this when they close, so a failure that arrives after that has nowhere here to show.
+  const shownRef = useRef(true);
+  useEffect(() => {
+    shownRef.current = true;
+    return () => {
+      shownRef.current = false;
+    };
+  }, []);
   const logOut = async () => {
     setFailed(false);
     try {
       await revokeSession({id: session.id});
     } catch (error) {
-      if (!wasToasted(error)) setFailed(true);
+      if (wasToasted(error)) return;
+      if (shownRef.current) setFailed(true);
+      else toast.error('The session could not be logged out. Try again.');
     }
   };
   return (

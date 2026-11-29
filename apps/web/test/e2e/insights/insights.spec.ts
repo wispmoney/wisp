@@ -11,7 +11,7 @@ import {SEEDED_TRANSACTION_YEAR_NOW} from '../../constants/seed.constants';
 import {MARKET_ID, homeHistory, mockSyntheticHome} from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson} from '../../utils/api-mocks';
-import {swipeDrawerDown} from '../../utils/layout';
+import {boxOf, swipeDrawerDown} from '../../utils/layout';
 
 const figures = (page: Page) =>
   page.getByRole('region', {name: 'Cash flow'}).getByTestId('cash-flow-figure');
@@ -111,6 +111,16 @@ test.describe('Insights over the seeded history', () => {
     const {flow, trend, range, merchantList} = await openInsights(page);
 
     const picker = page.getByRole('radiogroup', {name: 'Period'});
+    // The page heading's rhythm: the period 2px under the title, the picker 12px below.
+    const title = await boxOf(page.getByRole('heading', {level: 1, name: 'Insights'}));
+    const span = await boxOf(
+      page
+        .locator('header')
+        .filter({has: page.getByRole('heading', {name: 'Insights'})})
+        .locator('p'),
+    );
+    expect(Math.round(span.y - (title.y + title.height))).toBe(2);
+    expect(Math.round((await boxOf(picker)).y - (span.y + span.height))).toBe(12);
     // The last 12 months by default, through the running October.
     await expect(picker.getByRole('radio', {name: '12 months'})).toBeChecked();
     await expect(figures(page)).toHaveText(expectedFigures(flow, '2025-11', '2026-10'));

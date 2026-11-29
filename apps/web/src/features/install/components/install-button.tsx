@@ -18,7 +18,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
-import {promptInstall} from '@/utils/installed-app';
+import {iosVersion, promptInstall} from '@/utils/installed-app';
 
 import type {InstallWay} from '../use-install';
 
@@ -120,6 +120,13 @@ function HomeScreenSteps({
               </li>
             ))}
           </ol>
+          {/* Before iOS 16.4 only Safari adds to the Home Screen; later, every browser's Share menu does. */}
+          {(iosVersion() ?? Infinity) < 1604 && (
+            <p className='text-body-small text-muted-foreground'>
+              On this iOS version, only Safari can do this. Using another browser? Open this page in
+              Safari.
+            </p>
+          )}
         </ResponsiveDialogBody>
       </ResponsiveDialogContent>
     </ResponsiveDialog>

@@ -518,6 +518,13 @@ test.describe('Notification settings', () => {
         await expect(page.getByRole('button', {name: /^Install Wisp/})).toHaveCount(
           install ? 1 : 0,
         );
+        if (install) {
+          // Before iOS 16.4 only Safari adds to the Home Screen, so the steps say where to go.
+          await page.getByRole('button', {name: /^Install Wisp/}).click();
+          await expect(
+            page.getByRole('dialog', {name: 'Add Wisp to your Home Screen'}),
+          ).toContainText('On this iOS version, only Safari can do this.');
+        }
         await page.waitForTimeout(1000);
         expect((await pushState(page)).subscribeCalls).toBe(0);
         expect(requests).toEqual([]);

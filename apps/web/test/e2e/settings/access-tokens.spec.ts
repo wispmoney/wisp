@@ -409,6 +409,7 @@ test('a setup step that cannot be copied says so and keeps its text there to sel
   await expect(connect.getByRole('alert')).toHaveText(
     'Could not copy. Select the text and copy it manually.',
   );
+  expect(await countAfterToasts(page, page.getByText(/Could not copy/))).toBe(1);
   await expect(connect.getByRole('figure', {name: 'Server URL'}).locator('code')).toHaveText(
     new URL(`${API_URL.replace(/\/+$/, '')}/mcp`, page.url()).href,
   );

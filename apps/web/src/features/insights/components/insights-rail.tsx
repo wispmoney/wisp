@@ -222,7 +222,11 @@ export function MerchantPanel({
         title="Couldn't load this merchant"
         error={error}
         onRetry={refetch}
-      />
+      >
+        <Button variant='outline' size='sm' onClick={onClose}>
+          Close
+        </Button>
+      </LoadErrorState>
     );
   return <MerchantDetail key={merchant.id} merchant={merchant} onBack={onBack} onClose={onClose} />;
 }

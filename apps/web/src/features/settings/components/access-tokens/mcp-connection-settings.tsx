@@ -38,7 +38,10 @@ const saveTokenStep = (tool: string) => ({
   title: `Keep your token where ${tool} can read it`,
   body: (
     <>
-      <p className='mb-3'>Add this line to your shell profile, such as ~/.zshrc.</p>
+      <p className='mb-3'>
+        Add this line to a shell profile only you can read, such as ~/.zshrc, then open a new
+        terminal.
+      </p>
       <CodeBlock label='Shell profile' code={SAVE_TOKEN} />
     </>
   ),
