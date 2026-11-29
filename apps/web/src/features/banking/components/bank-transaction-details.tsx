@@ -1,6 +1,6 @@
 import {Link} from '@tanstack/react-router';
 import {BankTransaction, BankTransactionCounterpart} from '@wisp/contracts';
-import {ArrowDown, ArrowRight, Check, ChevronRight, EyeOff, Landmark} from 'lucide-react';
+import {ArrowDown, ArrowRight, Check, ChevronRight, EyeOff} from 'lucide-react';
 import {useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
@@ -24,6 +24,7 @@ import {
 } from '../utils/formatters';
 import {type BankArtwork, BankLogo} from './bank-logo';
 import {BankTransactionCategorySelect} from './bank-transaction-category-select';
+import {BankTransactionMerchantSummary} from './bank-transaction-merchant-summary';
 import {MerchantLogoTile} from './merchant-logo-tile';
 
 export function BankTransactionDetails({transaction}: {transaction: BankTransaction}) {
@@ -37,51 +38,55 @@ export function BankTransactionDetails({transaction}: {transaction: BankTransact
     : transaction.ownTransfer?.counterpart;
 
   return (
-    <div data-testid='bank-transaction-details' className='@container min-w-0 px-5 pb-5'>
+    <div data-testid='bank-transaction-details' className='@container grid min-w-0 gap-4'>
       {isMovement ? (
-        <Movement transaction={transaction} counterpart={counterpart} />
+        <div className={GROUP}>
+          <Movement transaction={transaction} counterpart={counterpart} />
+        </div>
       ) : (
-        <section aria-label='Category' className='border-b py-5'>
-          <dl>
-            <BankTransactionCategorySelect key={transaction.id} transaction={transaction} />
-          </dl>
-        </section>
+        <div className={GROUP}>
+          <section aria-label='Category' className='p-4'>
+            <dl>
+              <BankTransactionCategorySelect key={transaction.id} transaction={transaction} />
+            </dl>
+          </section>
+          <Account transaction={transaction} />
+        </div>
       )}
       {!isMovement && (
-        <section aria-label='Account' className='flex items-center gap-3 border-b py-5'>
-          <Landmark className='size-5 shrink-0 text-muted-foreground' aria-hidden='true' />
-          <div className='min-w-0 flex-1'>
-            <p className='text-label text-muted-foreground'>
-              {transaction.direction === 'INCOME' ? 'Received into' : 'Paid from'}
-            </p>
-            <p className='mt-1 font-medium wrap-anywhere'>
-              {resolveBankTransactionAccountLabel(transaction)}
-            </p>
+        // The payee over time and the series it repeats in; a row with neither leaves the group out.
+        <section
+          aria-labelledby={`history-${transaction.id}`}
+          className='grid gap-2 has-[>div:empty]:hidden'
+        >
+          <h3 id={`history-${transaction.id}`} className='px-1 text-card-title'>
+            History
+          </h3>
+          <div className={GROUP}>
+            {transaction.merchantGroupId ? (
+              <BankTransactionMerchantSummary merchantGroupId={transaction.merchantGroupId}>
+                <Recurring transaction={transaction} />
+              </BankTransactionMerchantSummary>
+            ) : (
+              <Recurring transaction={transaction} />
+            )}
           </div>
-          <p className='max-w-[45%] text-right text-body-small wrap-anywhere text-muted-foreground'>
-            {transaction.bankName}
-          </p>
         </section>
       )}
-      {!isMovement && <Recurring transaction={transaction} />}
-      <LeftOutSetting transaction={transaction} />
-      <section className='pt-2' data-testid='bank-details-fold'>
-        <Button
-          variant='ghost'
-          size='sm'
-          aria-expanded={bankDetailsOpen}
-          aria-controls={bankDetailsId}
+      <div className={GROUP}>
+        <LeftOutSetting transaction={transaction} />
+        {!isExchange && <TransferSetting transaction={transaction} />}
+      </div>
+      <section className={GROUP} data-testid='bank-details-fold'>
+        <DisclosureButton
+          expanded={bankDetailsOpen}
+          controls={bankDetailsId}
           onClick={() => setBankDetailsOpen(!bankDetailsOpen)}
-          className='w-full justify-start px-0 text-muted-foreground max-sm:h-11'
         >
-          <ChevronRight
-            className={`transition-transform motion-reduce:transition-none ${bankDetailsOpen ? 'rotate-90' : ''}`}
-            aria-hidden='true'
-          />
           Bank details
-        </Button>
+        </DisclosureButton>
         {bankDetailsOpen && (
-          <div id={bankDetailsId} className='space-y-5 pt-3 pb-4'>
+          <div id={bankDetailsId} className='space-y-5 px-4 pt-1 pb-4'>
             <div>
               <p className='text-label text-muted-foreground'>Original description</p>
               <p className='mt-2 text-body leading-relaxed wrap-anywhere'>
@@ -163,8 +168,64 @@ export function BankTransactionDetails({transaction}: {transaction: BankTransact
           </div>
         )}
       </section>
-      {!isExchange && <TransferSetting transaction={transaction} />}
     </div>
+  );
+}
+
+/** Grouped rows, as in settings: one bordered card per group, its rows split by hairlines. */
+const GROUP = 'divide-y overflow-hidden rounded-lg border bg-card';
+
+/** A row that opens the part under it, the whole width of its group. */
+function DisclosureButton({
+  expanded,
+  controls,
+  onClick,
+  children,
+}: {
+  expanded: boolean;
+  controls: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type='button'
+      aria-expanded={expanded}
+      aria-controls={controls}
+      onClick={onClick}
+      className='flex min-h-12 w-full items-center gap-2 px-4 text-left text-body text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+    >
+      <ChevronRight
+        className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
+        aria-hidden='true'
+      />
+      {children}
+    </button>
+  );
+}
+
+/** Where the money came from or went: the account with its bank's logo, and the bank and currency. */
+function Account({transaction}: {transaction: BankTransaction}) {
+  const bankLogos = useBankLogos(true);
+  return (
+    <section aria-label='Account' className='flex min-h-14 items-center gap-3 px-4 py-3'>
+      <BankLogo
+        bank={{
+          name: transaction.bankName,
+          ...bankLogos[bankLogoKey(transaction.bankName, transaction.bankCountry)],
+        }}
+        className='size-8 shrink-0'
+      />
+      <div className='min-w-0 flex-1'>
+        <p className='text-label text-muted-foreground'>
+          {transaction.direction === 'INCOME' ? 'Received into' : 'Paid from'}
+        </p>
+        <p className='truncate font-medium'>{resolveBankTransactionAccountLabel(transaction)}</p>
+      </div>
+      <p className='max-w-[45%] shrink-0 text-right text-body-small wrap-anywhere text-muted-foreground'>
+        {transaction.bankName} · {transaction.currency}
+      </p>
+    </section>
   );
 }
 
@@ -233,7 +294,7 @@ function Movement({
     </div>
   );
   return (
-    <section aria-label='Money movement' className='border-b py-5'>
+    <section aria-label='Money movement' className='p-4'>
       <h2 className='text-card-title'>
         {isExchange ? 'One currency to another' : 'Between your accounts'}
       </h2>
@@ -323,7 +384,7 @@ function Recurring({transaction}: {transaction: BankTransaction}) {
   const historyId = `recurring-history-${transaction.id}`;
   if (isError)
     return (
-      <div className='flex items-center gap-2 py-2 text-body-small text-muted-foreground'>
+      <div className='flex items-center gap-2 px-4 py-2 text-body-small text-muted-foreground'>
         <span>Recurring details unavailable.</span>
         <Button variant='ghost' size='sm' onClick={() => void refetch()}>
           Try again
@@ -332,29 +393,25 @@ function Recurring({transaction}: {transaction: BankTransaction}) {
     );
   if (!recurring) return null;
   return (
-    <section className='border-b py-2' data-testid='recurring-fold'>
-      <Button
-        variant='ghost'
-        size='sm'
-        aria-expanded={expanded}
-        aria-controls={historyId}
+    <section className='pb-3' data-testid='recurring-fold'>
+      <DisclosureButton
+        expanded={expanded}
+        controls={historyId}
         onClick={() => setExpanded(!expanded)}
-        className='w-full justify-start px-0 text-muted-foreground max-sm:h-11'
       >
-        <ChevronRight
-          className={`transition-transform motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
-          aria-hidden='true'
-        />
         Recurring payment
-      </Button>
-      <p data-testid='recurring-summary' className='mb-2 text-body-small text-muted-foreground'>
+      </DisclosureButton>
+      <p
+        data-testid='recurring-summary'
+        className='mx-4 -mt-1 text-body-small text-muted-foreground'
+      >
         {RECURRING_CADENCE_LABELS[recurring.cadence]} ·{' '}
         {recurring.status === 'ENDED'
           ? 'Ended'
           : `Next expected ${formatBankTransactionDate(recurring.nextExpectedDate)}`}
       </p>
       {expanded && (
-        <div id={historyId} className='pb-4'>
+        <div id={historyId} className='px-4 pt-3'>
           <p className='mb-3 text-label text-muted-foreground'>Recent payments</p>
           <ul aria-label='Recent payments'>
             {recurring.payments.map((payment) => {
@@ -391,7 +448,7 @@ function Recurring({transaction}: {transaction: BankTransaction}) {
                       search={(prev) => ({...prev, transactionId: payment.id})}
                       state={(prev) => ({transactionOpenedAt: prev.transactionOpenedAt})}
                       data-testid='recurring-payment'
-                      className={`${rowClassName} -mx-3 px-3 hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring`}
+                      className={`${rowClassName} -mx-4 px-4 hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring`}
                     >
                       {content}
                     </Link>
@@ -427,7 +484,7 @@ function LeftOutSetting({transaction}: {transaction: BankTransaction}) {
     // The whole row is the switch's label, so it is a large enough target on phones.
     <label
       htmlFor={id}
-      className='flex min-h-11 cursor-pointer items-center gap-3 border-b py-5'
+      className='flex min-h-14 cursor-pointer items-center gap-3 px-4 py-3'
       data-testid='left-out-setting'
     >
       <EyeOff className='size-5 shrink-0 text-muted-foreground' aria-hidden='true' />
@@ -462,22 +519,15 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
   const own = Boolean(transaction.ownTransfer);
   return (
     <div>
-      <Button
-        variant='ghost'
-        size='sm'
-        aria-expanded={expanded}
-        aria-controls={`transfer-settings-${transaction.id}`}
+      <DisclosureButton
+        expanded={expanded}
+        controls={`transfer-settings-${transaction.id}`}
         onClick={() => setExpanded(!expanded)}
-        className='w-full justify-start px-0 text-muted-foreground max-sm:h-11'
       >
-        <ChevronRight
-          aria-hidden='true'
-          className={`transition-transform motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
-        />
         Transfer settings
-      </Button>
+      </DisclosureButton>
       {expanded && (
-        <div id={`transfer-settings-${transaction.id}`} className='space-y-3 pt-3 pb-2'>
+        <div id={`transfer-settings-${transaction.id}`} className='space-y-3 px-4 pt-1 pb-4'>
           <p className='text-body-small text-muted-foreground'>
             {own
               ? 'This payment is recognised as movement between your own accounts.'

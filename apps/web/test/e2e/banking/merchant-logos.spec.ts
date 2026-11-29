@@ -439,15 +439,18 @@ for (const width of [1440, 390]) {
           Promise.all(el.getAnimations({subtree: true}).map((animation) => animation.finished)),
         );
         await expectTintedPixels(inspectorTile, theme);
-        expect(await boxOf(inspectorTile)).toMatchObject({width: 40, height: 40});
+        expect(await boxOf(inspectorTile)).toMatchObject({width: 56, height: 56});
         await test.info().attach(`inspector-${width}-${theme}`, {
           body: await page.screenshot({fullPage: true}),
           contentType: 'image/png',
         });
-        await expectTileBeforeTitle(
-          inspectorTile,
-          inspector.getByRole('heading', {name: 'Example Market', exact: true}),
-        );
+        // The details tell the payment like a receipt: the tile centred over the title.
+        const [tileBox, titleBox] = await Promise.all([
+          boxOf(inspectorTile),
+          boxOf(inspector.getByRole('heading', {name: 'Example Market', exact: true})),
+        ]);
+        expect(tileBox.y + tileBox.height).toBeLessThanOrEqual(titleBox.y);
+        expect(tileBox.x + tileBox.width / 2).toBeCloseTo(titleBox.x + titleBox.width / 2, 0);
         await page.getByRole('button', {name: 'Close transaction details', exact: true}).click();
         await expect(inspector).toBeHidden();
         await expect(page).toHaveURL(listUrl);

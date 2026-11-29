@@ -469,13 +469,7 @@ test.describe('bank transactions', () => {
       await expect(inspector.getByText('Original description', {exact: true})).toBeVisible();
       await expect(inspector.getByText('Transaction date', {exact: true})).toBeVisible();
       const amount = inspector.getByTestId('bank-transaction-detail-amount');
-      const currency = amount.locator('..').getByText('EUR', {exact: true});
       await expect(amount).toBeVisible();
-      await expect(currency).toHaveText('EUR');
-      const [amountBox, currencyBox] = await Promise.all([boxOf(amount), boxOf(currency)]);
-      expect(currencyBox.x).toBeGreaterThan(amountBox.x + amountBox.width);
-      expect(currencyBox.y).toBeLessThan(amountBox.y + amountBox.height);
-      expect(currencyBox.y + currencyBox.height).toBeGreaterThan(amountBox.y);
 
       const bankDetailsFields = inspector.getByTestId('bank-details-fold').locator('dl');
       const detailColumns = await bankDetailsFields.evaluate(
@@ -493,16 +487,19 @@ test.describe('bank transactions', () => {
       expect(await inspectorViewport.evaluate((element) => element.scrollHeight)).toBeGreaterThan(
         await inspectorViewport.evaluate((element) => element.clientHeight),
       );
-      const title = inspector.getByRole('heading', {name: 'Coffee shop', exact: true});
-      const titleBeforeScroll = await boxOf(title);
-      const amountBeforeScroll = await boxOf(amount);
+      // The receipt at the top scrolls away with the rest; Close stays in its corner.
+      const close = inspector.getByRole('button', {name: 'Close transaction details'});
+      const [closeBeforeScroll, amountBeforeScroll] = await Promise.all([
+        boxOf(close),
+        boxOf(amount),
+      ]);
       await inspectorViewport.hover();
       await page.mouse.wheel(0, 500);
       await expect
         .poll(() => inspectorViewport.evaluate((element) => element.scrollTop))
         .toBeGreaterThan(0);
-      expect((await boxOf(title)).y).toBeCloseTo(titleBeforeScroll.y, 0);
-      expect((await boxOf(amount)).y).toBeCloseTo(amountBeforeScroll.y, 0);
+      expect((await boxOf(close)).y).toBeCloseTo(closeBeforeScroll.y, 0);
+      expect((await boxOf(amount)).y).toBeLessThan(amountBeforeScroll.y);
       await expect(
         inspector.getByRole('button', {name: 'Transfer settings', exact: true}),
       ).toBeVisible();
@@ -1239,7 +1236,6 @@ test.describe('bank transactions', () => {
         const inspector = page.getByTestId('bank-transaction-inspector');
         const amount = inspector.getByTestId('bank-transaction-detail-amount');
         await expect(amount).toBeVisible();
-        await expect(inspector.getByTestId('bank-transaction-detail-direction')).toBeVisible();
         await inspector.evaluate((el) =>
           Promise.all(el.getAnimations({subtree: true}).map((animation) => animation.finished)),
         );
@@ -1273,8 +1269,6 @@ test.describe('bank transactions', () => {
       .click();
     const zeroInspector = page.getByTestId('bank-transaction-inspector');
     await expect(zeroInspector.getByTestId('bank-transaction-detail-amount')).toHaveText('€0.00');
-    // A zero amount moved no money, so it has no direction arrow.
-    await expect(zeroInspector.getByTestId('bank-transaction-detail-direction')).toHaveCount(0);
 
     await page.setViewportSize({width: 393, height: 852});
     await page.goto('/transactions');

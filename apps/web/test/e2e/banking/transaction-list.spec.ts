@@ -7,6 +7,8 @@ import type {
   BankTransactionCategoryImpact,
   BankTransactionDayTotals,
   BankTransactionTotals,
+  MerchantGroup,
+  MerchantGroupPeriods,
 } from '@wisp/contracts';
 import {BANK_TRANSACTION_CATEGORIES} from '@wisp/contracts';
 
@@ -136,6 +138,8 @@ async function mockLedger(
   await page.clock.setFixedTime(NOW);
   await mockJson(page, '**/accounts/me', createAccount({baseCurrency: 'EUR'}));
   await mockBankConnections(page, [connection(accounts)]);
+  // The mock connection has no logo of its own, so the details look its bank up in the provider's list.
+  await mockJson(page, '**/bank-connections/aspsps', []);
   await mockBankRefresh(page);
   await page.route('**/bank-transactions/review-counts', (route) => {
     const count = rows.filter(toCheck).length;
@@ -1200,6 +1204,46 @@ test('a later page that fails keeps the loaded rows and tries that page again', 
  * Realistic extremes: long names, an unbreakable reference, huge amounts in several currencies, no merchant, a row to
  * check, and day and view totals in the tens of millions.
  */
+const WORST_MERCHANT = 'b_00000000000000000000000000000001';
+const UNCONVERTED_MERCHANT = 'b_00000000000000000000000000000002';
+
+/** The worst payee's all-time totals: nine figures over exactly one payment; the other's still converting. */
+const worstMerchant = (id: string): MerchantGroup => ({
+  id,
+  name: 'Aleksandra Wiśniewska-Kowalczyk Interior Design and Renovation Studio',
+  kind: 'BRAND',
+  logoUrl: null,
+  spent: '123456789.01',
+  received: '0.00',
+  count: 1,
+  lastDate: '2026-11-10',
+  baseCurrency: id === WORST_MERCHANT ? 'EUR' : null,
+  paid: '123456789.01',
+  refunded: '0.00',
+  paymentCount: 1,
+  averagePayment: '123456789.01',
+  firstDate: '2026-11-10',
+  excluded: {missingBaseAmount: 0},
+  variants: [],
+});
+
+/** Twelve months with nothing until a nine-figure one. */
+const worstMerchantMonths = (): MerchantGroupPeriods => ({
+  baseCurrency: 'EUR',
+  interval: 'month',
+  periods: Array.from({length: 12}, (_, index) => {
+    const month = new Date(Date.UTC(2025, 11 + index, 1)).toISOString().slice(0, 7);
+    return {
+      start: `${month}-01`,
+      end: `${month}-28`,
+      complete: index < 11,
+      spent: index === 11 ? '123456789.01' : '0.00',
+      received: '0.00',
+      count: index === 11 ? 1 : 0,
+    };
+  }),
+});
+
 const worstCase = (): Row[] => [
   row(0, '2026-11-10', {
     displayDescription: 'Aleksandra Wiśniewska-Kowalczyk Interior Design and Renovation Studio',
@@ -1207,6 +1251,7 @@ const worstCase = (): Row[] => [
     amount: '-12345678.90',
     amountInBaseCurrency: '-12345678.90',
     currency: 'EUR',
+    merchantGroupId: WORST_MERCHANT,
   }),
   row(1, '2026-11-10', {
     displayDescription: '/TRTP/SEPA-TRANSFER/IBAN/NL91ABNA0417164300/REMI/INV-2026-000123456789',
@@ -1227,6 +1272,7 @@ const worstCase = (): Row[] => [
     amountInBaseCurrency: '-13234567.89',
     currency: 'CHF',
     category: 'NEEDS_REVIEW',
+    merchantGroupId: UNCONVERTED_MERCHANT,
   }),
   row(3, '2026-11-09', {
     displayDescription: 'Café 🍕 東京ラーメン',
@@ -1326,6 +1372,12 @@ for (const theme of ['light', 'dark'] as const) {
     test.slow();
     await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
     await mockLedger(page, worstCase(), {accounts: 'several', bulkOthers: worstCaseOthers()});
+    await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, (route) =>
+      fulfillJson(route, worstMerchantMonths()),
+    );
+    await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
+      fulfillJson(route, worstMerchant(new URL(route.request().url()).pathname.split('/').pop()!)),
+    );
     for (const width of [1440, 390, 320]) {
       await page.setViewportSize({width, height: 900});
       await page.goto('/transactions');
@@ -1416,6 +1468,35 @@ for (const theme of ['light', 'dark'] as const) {
         ]);
         expect(heading.x + heading.width).toBeLessThanOrEqual(panel.x + panel.width + 1);
         expect(await brokenAmounts(amount), `${figure} at ${width}px`).toEqual([]);
+        // The payee's history: a nine-figure total over one payment fits its group, as do its twelve months; a
+        // payee whose totals are still converting says how many payments, without an amount.
+        const summary = inspector.getByTestId('merchant-summary');
+        if (index === 0) {
+          await expect(summary).toContainText('€123,456,789.01 across 1 payment');
+          await expect(summary).toContainText('Since Nov 10, 2026 · about €123,456,789.01 each');
+          await expect(summary.getByTestId('merchant-months').locator('span.flex-1')).toHaveCount(
+            12,
+          );
+        } else if (index === 2) await expect(summary.locator('p').first()).toHaveText('1 payment');
+        else {
+          // No payee and no series: no History group at all.
+          await expect(summary).toHaveCount(0);
+          await expect(inspector.getByRole('heading', {name: 'History', exact: true})).toBeHidden();
+        }
+        if (index !== 1) {
+          await summary.scrollIntoViewIfNeeded();
+          const [group, figures] = await Promise.all([
+            boxOf(summary),
+            summary
+              .locator('p')
+              .first()
+              .evaluate((element) => element.scrollWidth <= element.clientWidth),
+          ]);
+          expect(group.x + group.width, `history at ${width}px`).toBeLessThanOrEqual(
+            panel.x + panel.width + 1,
+          );
+          expect(figures).toBe(true);
+        }
         await expectNoHorizontalOverflow(page);
         await page.keyboard.press('Escape');
         await expect(page).not.toHaveURL(/transactionId/);

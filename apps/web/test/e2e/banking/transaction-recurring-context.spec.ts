@@ -139,8 +139,14 @@ for (const width of [320, 390, 1440]) {
       const source = inspector.getByTestId('bank-transaction-category-status');
       await expect(source).toHaveText('Suggested by AI');
       const category = inspector.getByTestId('bank-transaction-category-control');
-      await inspector.evaluate((el) =>
-        Promise.all(el.getAnimations({subtree: true}).map((animation) => animation.finished)),
+      // The rail slides in around the details, so wait for every animation on the page, not only those inside.
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+            .map((animation) => animation.finished),
+        ),
       );
       const before = await boxOf(category);
       const bank = inspector.getByRole('button', {name: 'Bank details', exact: true});
@@ -149,9 +155,15 @@ for (const width of [320, 390, 1440]) {
         name: 'Recurring payment',
         exact: true,
       });
+      // Each part that opens is a whole row of its group, its label starting where the category field does.
+      const [first, field] = await Promise.all([boxOf(recurringToggle), boxOf(category)]);
       for (const disclosure of [recurringToggle, bank, settings]) {
-        const box = await boxOf(disclosure);
-        expect({x: box.x, width: box.width}).toEqual({x: before.x, width: before.width});
+        const [box, chevron] = await Promise.all([
+          boxOf(disclosure),
+          boxOf(disclosure.locator('svg').first()),
+        ]);
+        expect({x: box.x, width: box.width}).toEqual({x: first.x, width: first.width});
+        expect(chevron.x).toBeCloseTo(field.x, 0);
       }
       const hoverColor = await page.evaluate(() => {
         const probe = document.createElement('span');
@@ -182,7 +194,7 @@ for (const width of [320, 390, 1440]) {
         ),
       ).toBeVisible();
       const fold = inspector.getByTestId('recurring-fold');
-      const contentLeft = (await boxOf(inspector.locator(`#bank-details-${ID}`))).x;
+      const contentLeft = (await boxOf(category)).x;
       const rows = fold.getByTestId('recurring-payment');
       await expect(rows).toHaveCount(3);
       for (const row of await rows.all()) expect((await boxOf(row)).height).toBe(60);

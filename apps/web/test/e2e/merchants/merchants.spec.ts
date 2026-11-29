@@ -654,14 +654,11 @@ for (const scenario of [
       );
     });
     const amount = inspector.getByTestId('bank-transaction-detail-amount');
-    const currency = amount.locator('..').getByText(transaction.currency, {exact: true});
     const date = inspector.getByText('Oct 14, 2026', {exact: true});
     const type = inspector.getByText('Card Payment', {exact: true});
-    const [amountBox, currencyBox, dateBox, typeBox, historyBox, inspectorBox] = await Promise.all(
-      [amount, currency, date, type, history, inspector].map(boxOf),
+    const [amountBox, dateBox, typeBox, historyBox, inspectorBox] = await Promise.all(
+      [amount, date, type, history, inspector].map(boxOf),
     );
-    expect(currencyBox.x).toBeGreaterThanOrEqual(amountBox.x + amountBox.width);
-    expect(currencyBox.y).toBeLessThan(amountBox.y + amountBox.height);
     expect(dateBox.y).toBeGreaterThanOrEqual(amountBox.y + amountBox.height);
     if (scenario.scale === 1) expect(Math.abs(dateBox.y - typeBox.y)).toBeLessThan(1);
     // In the rail and the sheet alike, the link sits under the date and type, a full-height target on phones.
@@ -669,7 +666,8 @@ for (const scenario of [
       Math.max(dateBox.y + dateBox.height, typeBox.y + typeBox.height),
     );
     if (scenario.width < 768) expect(historyBox.height).toBeGreaterThanOrEqual(44);
-    for (const locator of [amount, currency, date, type, history]) {
+    for (const locator of [amount, date, type, history]) {
+      await locator.scrollIntoViewIfNeeded();
       await expect(locator).toBeInViewport();
       const box = await boxOf(locator);
       expect(box.x).toBeGreaterThanOrEqual(inspectorBox.x);

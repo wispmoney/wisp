@@ -325,7 +325,7 @@ logo on the neutral `transaction-tile` (sunk field, muted mark, hairline), else 
 on its tile; transfers, exchanges, uncategorised and account rows, imports and empty
 states use the neutral tile. The shared `60px` row (`min-h-15`, `px-3 py-2`) is a `text-body` title
 over a muted `text-body-small` line whose category stays whole while the account yields; a
-wrapping selection row grows only for its description. Details keep a `40px` tile. Logo loading and
+wrapping selection row grows only for its description. Details centre a `56px` tile. Logo loading and
 fallbacks: `docs/frontend-conventions.md`.
 No per-merchant exceptions; logos are display only.
 
