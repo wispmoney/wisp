@@ -1198,19 +1198,27 @@ test.describe('bank transactions', () => {
       ).toHaveText('1,284');
       await expect(rows.nth(0)).toContainText('-€12,345,678.90');
       await expect(rows.nth(1)).toContainText('-CHF 12,345,678.90');
-      // Each row fills its day card edge to edge (inside the 1px border), so hover and clicks do too.
+      // Each row fills its day list edge to edge (inside any border), so hover and clicks do too. On a phone the list
+      // itself runs to the screen's edges.
       expect(
         await rows.evaluateAll((elements) =>
           elements.flatMap((row) => {
             const button = row.firstElementChild!.getBoundingClientRect();
-            const card = row.closest('ul')!.getBoundingClientRect();
-            return Math.abs(button.left - card.left - 1) > 0.5 ||
-              Math.abs(card.right - 1 - button.right) > 0.5
+            const list = row.closest('ul')!;
+            const card = list.getBoundingClientRect();
+            const style = getComputedStyle(list);
+            const [left, right] = [style.borderLeftWidth, style.borderRightWidth].map(parseFloat);
+            return Math.abs(button.left - card.left - left) > 0.5 ||
+              Math.abs(card.right - right - button.right) > 0.5
               ? [row.textContent]
               : [];
           }),
         ),
       ).toEqual([]);
+      if (viewport.width < 640) {
+        const list = await boxOf(rows.first().locator('xpath=ancestor::ul[1]'));
+        expect([list.x, list.x + list.width]).toEqual([0, viewport.width]);
+      }
       await expect(rows.nth(3)).toContainText('€0.00');
       await expect(rows.nth(3)).not.toContainText('-€0.00');
       // A payment the bank has not booked yet says so beside its details, on phones and wide screens alike.

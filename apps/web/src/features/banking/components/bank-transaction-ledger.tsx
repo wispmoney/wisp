@@ -50,6 +50,13 @@ type LedgerSelection = {
   selectAllElsewhere?: boolean;
 };
 
+/**
+ * A run of rows: a card on wider screens; on a phone it runs edge to edge, without side borders or corners, so the rows
+ * keep the page's 16px inset and their names get the width the card's own border and padding took.
+ */
+const LEDGER_LIST =
+  'divide-y divide-border/60 overflow-hidden rounded-lg border bg-card max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0';
+
 const dayOf = (transaction: BankTransaction) => transaction.date ?? '';
 
 function formatLedgerDay(value: string) {
@@ -122,10 +129,7 @@ export function BankTransactionLedger({
     return (
       <div className='@container grid gap-1.5' data-testid='bank-transaction-ledger'>
         {header}
-        <ul
-          aria-label='Transactions'
-          className='divide-y divide-border/60 overflow-hidden rounded-lg border bg-card'
-        >
+        <ul aria-label='Transactions' className={LEDGER_LIST}>
           {transactions.map(row)}
         </ul>
       </div>
@@ -147,13 +151,11 @@ export function BankTransactionLedger({
         const totals = dayTotals?.get(day);
         return (
           <section key={day} aria-label={label} className='grid gap-1.5'>
-            <div className='flex items-baseline justify-between gap-3 px-1 text-body-small text-muted-foreground'>
+            <div className='flex items-baseline justify-between gap-3 px-1 text-body-small text-muted-foreground max-sm:px-0'>
               <h2 className='min-w-0 truncate font-medium'>{label}</h2>
               {totals && <DayTotal day={totals} />}
             </div>
-            <ul className='divide-y divide-border/60 overflow-hidden rounded-lg border bg-card'>
-              {rows.map(row)}
-            </ul>
+            <ul className={LEDGER_LIST}>{rows.map(row)}</ul>
           </section>
         );
       })}
@@ -298,7 +300,7 @@ function LedgerRow({
       className={cn(
         // The row fills its card edge to edge, so hover and the click target do too; the card clips the corners and
         // the focus ring sits inside the row. One set of tracks for every list, so Category sits in the same place with or without accounts.
-        'grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-left hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-current:bg-accent @3xl:grid-cols-[auto_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(8rem,max-content)]',
+        'grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-left hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-current:bg-accent max-sm:px-4 @3xl:grid-cols-[auto_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(8rem,max-content)]',
         // The box sits in its own cell before the row, and the row with the box takes the hover and open washes.
         selection && 'pl-0 hover:bg-transparent aria-current:bg-transparent',
       )}
@@ -307,15 +309,30 @@ function LedgerRow({
       <div className='min-w-0'>
         <p className={cn('truncate text-body', leftOut && 'text-muted-foreground')}>{title}</p>
         <p
-          className='flex h-4 min-w-0 items-center gap-1 text-body-small text-muted-foreground @3xl:hidden'
+          // One line: anything that wraps past it is clipped, which is how an account with no room leaves the line.
+          className='flex h-4 min-w-0 flex-wrap items-center gap-x-1 overflow-hidden text-body-small text-muted-foreground @3xl:hidden'
           data-testid='ledger-row-meta'
         >
           {showDate && <span className='shrink-0'>{date} ·</span>}
           {pending && <span className='shrink-0'>Pending ·</span>}
           {leftOut && <LeftOutTag hiddenAccount={hiddenAccount} />}
           {categoryIcon('h-4 w-4', 'h-2.5 w-2.5')}
-          <span className={cn('truncate', toCheck && 'text-warning')}>{category}</span>
-          {account && <span className='min-w-0 shrink-[2] truncate'>· {account}</span>}
+          {/* The category stays whole; the account after it gives way first, and leaves the line when under 4rem would be
+              left for it. The category is cut short only when it alone is wider than the line. */}
+          <span
+            className={cn('max-w-full truncate', toCheck && 'text-warning')}
+            data-testid='ledger-row-meta-category'
+          >
+            {category}
+          </span>
+          {account && (
+            <span
+              className='min-w-16 flex-1 basis-0 truncate'
+              data-testid='ledger-row-meta-account'
+            >
+              · {account}
+            </span>
+          )}
         </p>
         {(desktopSubline || leftOut) && (
           <p className='hidden h-5 min-w-0 items-center gap-1.5 text-body-small text-muted-foreground @3xl:flex'>

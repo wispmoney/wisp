@@ -1139,7 +1139,7 @@ const worstCase = (): Row[] => [
     amount: '-1234567.89',
     amountInBaseCurrency: '-108642.17',
     currency: 'SEK',
-    category: 'PERSONAL_CARE',
+    category: 'HOUSING_AND_UTILITIES',
     bankAccountId: CLOSED_ACCOUNT.id,
     bankAccountName: CLOSED_ACCOUNT.name,
   }),
@@ -1226,6 +1226,41 @@ for (const theme of ['light', 'dark'] as const) {
       ]);
       const totals = summaryLine(page);
       await expect(totals).toContainText('€25,688,888.96');
+      if (width < 1440) {
+        // On a phone a row's category stays whole unless it alone is wider than the line; its account gives way, and
+        // leaves the line rather than show a stub.
+        const metas = await listRows(page)
+          .getByTestId('ledger-row-meta')
+          .evaluateAll((lines) =>
+            lines.map((line) => {
+              const category = line.querySelector('[data-testid="ledger-row-meta-category"]')!;
+              const account = line.querySelector('[data-testid="ledger-row-meta-account"]');
+              const lineBox = line.getBoundingClientRect();
+              const accountBox = account?.getBoundingClientRect();
+              // A category alone wider than the line fills it and is cut short; any other cut is a fault.
+              const fillsLine =
+                Math.abs(category.getBoundingClientRect().right - lineBox.right) < 1;
+              return {
+                categoryCut: category.scrollWidth > category.clientWidth && !fillsLine,
+                account: !accountBox
+                  ? 'none'
+                  : accountBox.top >= lineBox.bottom - 1
+                    ? 'off the line'
+                    : accountBox.width >= 64
+                      ? 'shown'
+                      : 'stub',
+              };
+            }),
+          );
+        expect(
+          metas.filter(({categoryCut}) => categoryCut),
+          `${width}px categories cut`,
+        ).toEqual([]);
+        expect(
+          metas.filter(({account}) => account === 'stub'),
+          `${width}px account stubs`,
+        ).toEqual([]);
+      }
       // Every row has the shared row height and tile, and its amount whole on its line.
       const sizes = await listRows(page).evaluateAll((rows) =>
         rows.map((candidate) => ({
