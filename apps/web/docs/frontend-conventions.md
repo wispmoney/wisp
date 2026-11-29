@@ -100,7 +100,7 @@ Pattern in `src/features/settings/components/access-tokens/create-token-dialog.t
 
 ## Connecting an AI tool
 
-`src/features/settings/components/access-tokens/mcp-connection-settings.tsx`, closed by default: monochrome logo tiles (Simple Icons, CC0, in `src/assets/icons/ai-tools/`) for the most used AI tools that accept a token, then `Other tool`. The token lives only in the shell profile's `WISP_TOKEN` or VS Code's secret storage.
+`src/features/settings/components/access-tokens/mcp-connection-settings.tsx`, closed by default: monochrome logo tiles (Simple Icons, CC0, in `src/assets/icons/ai-tools/`) for the most used AI tools that accept a token, then `Other tool`. The token lives in the shell or PowerShell profile's `WISP_TOKEN` or VS Code's secret storage.
 
 ## Copy
 

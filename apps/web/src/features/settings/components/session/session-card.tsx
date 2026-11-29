@@ -1,7 +1,7 @@
 import type {Session} from '@wisp/contracts';
 import {differenceInMinutes, formatDistanceToNowStrict} from 'date-fns';
 import {ChevronRight, CircleAlert} from 'lucide-react';
-import {createElement, useEffect, useRef, useState} from 'react';
+import {type RefObject, createElement, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {Alert, AlertDescription} from '@/components/ui/alert';
@@ -41,9 +41,11 @@ function SessionStatus({session}: {session: Session}) {
 export function SessionCard({session}: {session: Session}) {
   const icon = () =>
     createElement(getSessionIcon(session), {className: 'size-5 shrink-0', 'aria-hidden': true});
+  // Read when a logout fails: the details may have started closing, and still be animating out, by then.
+  const openRef = useRef(false);
 
   return (
-    <ResponsiveDialog>
+    <ResponsiveDialog onOpenChange={(open) => (openRef.current = open)}>
       <ResponsiveDialogTrigger asChild>
         <button
           type='button'
@@ -88,7 +90,11 @@ export function SessionCard({session}: {session: Session}) {
           </DetailRows>
         </ResponsiveDialogBody>
         <ResponsiveDialogFooter>
-          {session.isCurrent ? <LogOutThisDevice /> : <LogOutSession session={session} />}
+          {session.isCurrent ? (
+            <LogOutThisDevice />
+          ) : (
+            <LogOutSession session={session} openRef={openRef} />
+          )}
         </ResponsiveDialogFooter>
       </ResponsiveDialogContent>
     </ResponsiveDialog>
@@ -113,24 +119,16 @@ function LogOutThisDevice() {
  * leaves the list, and its details close with it; a failure shows in the details, where Log out tries again, or as a
  * toast once they are closed.
  */
-function LogOutSession({session}: {session: Session}) {
+function LogOutSession({session, openRef}: {session: Session; openRef: RefObject<boolean>}) {
   const {revokeSession, isPending} = useRevokeSession();
   const [failed, setFailed] = useState(false);
-  // The details unmount this when they close, so a failure that arrives after that has nowhere here to show.
-  const shownRef = useRef(true);
-  useEffect(() => {
-    shownRef.current = true;
-    return () => {
-      shownRef.current = false;
-    };
-  }, []);
   const logOut = async () => {
     setFailed(false);
     try {
       await revokeSession({id: session.id});
     } catch (error) {
       if (wasToasted(error)) return;
-      if (shownRef.current) setFailed(true);
+      if (openRef.current) setFailed(true);
       else toast.error('The session could not be logged out. Try again.');
     }
   };

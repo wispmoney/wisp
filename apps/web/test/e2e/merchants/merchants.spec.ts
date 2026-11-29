@@ -21,6 +21,7 @@ import {
   mockJson,
 } from '../../utils/api-mocks';
 import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 
 // Every response is synthetic: these checks never read or mutate a shared API stack.
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -723,6 +724,7 @@ test('a merchant that fails to load offers to try again or close, in the side sh
   await expect(
     panel(page).getByRole('heading', {name: "Couldn't load this merchant"}),
   ).toBeVisible();
+  expect(await countAfterToasts(page, page.getByText("Couldn't load this merchant"))).toBe(1);
   await expect(panel(page).getByRole('button', {name: 'Try again'})).toBeVisible();
   await expect(panel(page)).toHaveRole('dialog');
   await panel(page).getByRole('button', {name: 'Close', exact: true}).click();

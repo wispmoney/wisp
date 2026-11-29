@@ -28,7 +28,7 @@ Use a verified Wisp browser session to manage tokens:
 - `GET /api/personal-access-tokens` returns metadata without secrets.
 - `DELETE /api/personal-access-tokens/:id` revokes a token and returns 204.
 
-Token management requires a session, not a bearer token. Creation and revocation also require the configured web Origin. Expired tokens are refused with 401 and stay listed until revoked. Password changes and resets revoke every personal token; deleting an account deletes its tokens. Logout and session revocation, including logging out all other sessions, leave tokens unchanged. Keep the returned token in the client's secret store, its process environment or a private file only its owner reads, such as a shell profile; never in Git, a prompt, a command argument, or a file that is shared or synced. Revoke unused tokens and restart clients after replacing a token.
+Token management requires a session, not a bearer token. Creation and revocation also require the configured web Origin. Expired tokens are refused with 401 and stay listed until revoked. Password changes and resets revoke every personal token; deleting an account deletes its tokens. Logout and session revocation, including logging out all other sessions, leave tokens unchanged. Keep the returned token in the client's secret store, its process environment or a private file only its owner reads, such as a shell or PowerShell profile; never in Git, a prompt, a command argument, or a file that is shared or synced. Revoke unused tokens and restart clients after replacing a token.
 
 ## Tools
 

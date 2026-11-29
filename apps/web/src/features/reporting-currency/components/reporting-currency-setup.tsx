@@ -75,7 +75,7 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
   return (
     <section
       aria-labelledby={headingId}
-      className={cn('grid gap-4 rounded-lg border bg-card p-4', className)}
+      className={cn('grid gap-3 rounded-lg border bg-card p-4', className)}
       data-testid='reporting-currency-setup'
     >
       <div className='grid gap-0.5'>

@@ -16,6 +16,7 @@ import {
 } from '@/hooks/use-current-account';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {ThemeProvider} from '@/providers/theme.provider';
+import {markSignedIn} from '@/utils/api';
 
 import Logo from './assets/logo';
 import {router} from './router';
@@ -38,6 +39,10 @@ export function App() {
   useEffect(() => {
     if (isShowingSavedSession) markSavedSessionShown();
   }, [isShowingSavedSession]);
+  // A session the account check finds, such as one another tab signed in, ends like any other.
+  useEffect(() => {
+    if (isAuthenticated) markSignedIn();
+  }, [isAuthenticated]);
   // Below md, signed-in pages keep the tab bar at the bottom; toasts stay above it.
   const hasTabBar = useIsMobile() && isAuthenticated && !!isEmailVerified;
 

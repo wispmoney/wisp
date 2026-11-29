@@ -65,6 +65,11 @@ let signedOut = false;
 /** Whether this tab has signed out and not signed in since, so a 401 is expected rather than news. */
 export const isSignedOut = () => signedOut;
 
+/** Records a session this tab found by itself, such as one another tab signed in, so its end is news again. */
+export const markSignedIn = () => {
+  signedOut = false;
+};
+
 /** Cancels foreground work at logout intent and whenever this tab changes sessions. */
 export const getSessionSignal = () => sessionController.signal;
 const PENDING_LOGOUT_KEY = 'wisp-pending-logout';

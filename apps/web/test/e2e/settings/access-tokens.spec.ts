@@ -138,10 +138,13 @@ for (const width of [1440, 320]) {
       /Keep your token where Claude Code can read it/,
       /Add Wisp to Claude Code/,
     ]);
-    await expect(connect.getByRole('figure', {name: 'Shell profile'}).locator('code')).toHaveText(
-      'export WISP_TOKEN="<your token>"',
-    );
-    const claudeCommand = `claude mcp add --transport http --scope user wisp ${serverUrl} \\\n  --header 'Authorization: Bearer \${WISP_TOKEN}'`;
+    await expect(
+      connect.getByRole('figure', {name: 'Shell profile', exact: true}).locator('code'),
+    ).toHaveText('export WISP_TOKEN="<your token>"');
+    await expect(
+      connect.getByRole('figure', {name: 'PowerShell profile'}).locator('code'),
+    ).toHaveText('$env:WISP_TOKEN = "<your token>"');
+    const claudeCommand = `claude mcp add --transport http --scope user wisp ${serverUrl} --header 'Authorization: Bearer \${WISP_TOKEN}'`;
     await expect(connect.getByRole('figure', {name: 'Command'}).locator('code')).toHaveText(
       claudeCommand,
     );
@@ -464,6 +467,7 @@ test('validates names, keeps creation open while pending, and offers manual copy
   await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(secret);
   await dialog.getByRole('button', {name: 'Copy token', exact: true}).click();
   await expect(dialog.getByRole('alert')).toContainText('copy it manually');
+  expect(await countAfterToasts(page, page.getByText(/copy it manually/))).toBe(1);
   await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(secret);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
@@ -625,12 +629,15 @@ test('reports a revocation that fails after its confirmation was closed', async 
   await details.getByRole('button', {name: /^Revoke /}).click();
   const dialog = page.getByRole('dialog', {name: 'Revoke access token'});
   await dialog.getByRole('button', {name: 'Revoke token', exact: true}).click();
-  await expect(dialog.getByRole('button', {name: 'Revoking…', exact: true})).toBeDisabled();
-  await dialog.getByRole('button', {name: 'Close', exact: true}).first().click();
-  await expect(dialog).toBeHidden();
-  await page.keyboard.press('Escape');
-  await expect(details).toBeHidden();
-  release();
+  try {
+    await expect(dialog.getByRole('button', {name: 'Revoking…', exact: true})).toBeDisabled();
+    await dialog.getByRole('button', {name: 'Close', exact: true}).first().click();
+    await expect(dialog).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(details).toBeHidden();
+  } finally {
+    release();
+  }
   await expect(page.locator('[data-sonner-toast]')).toHaveText('The token could not be revoked.');
   expect(await countAfterToasts(page, page.getByText(/could not be revoked/))).toBe(1);
   await expect(row).toContainText(tokenMetadata.name);

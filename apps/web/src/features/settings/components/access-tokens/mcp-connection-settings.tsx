@@ -29,6 +29,7 @@ const TOOLS: {
 ];
 
 const SAVE_TOKEN = 'export WISP_TOKEN="<your token>"';
+const SAVE_TOKEN_POWERSHELL = '$env:WISP_TOKEN = "<your token>"';
 
 /**
  * The one place the token lives: a line in the private shell profile, read by Claude Code, Codex and Cursor alike, so no
@@ -43,6 +44,11 @@ const saveTokenStep = (tool: string) => ({
         terminal.
       </p>
       <CodeBlock label='Shell profile' code={SAVE_TOKEN} />
+      <p className='mt-3 mb-3'>
+        On Windows, add this line to your PowerShell profile instead (open it with notepad
+        $PROFILE).
+      </p>
+      <CodeBlock label='PowerShell profile' code={SAVE_TOKEN_POWERSHELL} />
     </>
   ),
 });
@@ -108,7 +114,8 @@ function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] 
               </p>
               <CodeBlock
                 label='Command'
-                code={`claude mcp add --transport http --scope user wisp ${url} \\\n  --header 'Authorization: Bearer \${WISP_TOKEN}'`}
+                // One line, so it runs as it is in PowerShell too; the quotes keep the variable for Claude Code to read.
+                code={`claude mcp add --transport http --scope user wisp ${url} --header 'Authorization: Bearer \${WISP_TOKEN}'`}
               />
             </>
           ),

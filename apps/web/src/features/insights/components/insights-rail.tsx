@@ -223,7 +223,7 @@ export function MerchantPanel({
         error={error}
         onRetry={refetch}
       >
-        <Button variant='outline' size='sm' onClick={onClose}>
+        <Button variant='ghost' size='sm' onClick={onClose}>
           Close
         </Button>
       </LoadErrorState>

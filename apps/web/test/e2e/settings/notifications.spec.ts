@@ -4,6 +4,7 @@ import type {NotificationSettings} from '@wisp/contracts';
 import {createAccount} from '../../data/account.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {EMPTY_REVIEW_COUNTS, mockJson} from '../../utils/api-mocks';
+import {countAfterToasts} from '../../utils/toasts';
 
 // A throwaway VAPID public key; the browser's push service is replaced below.
 const PUBLIC_KEY =
@@ -593,6 +594,9 @@ test.describe('Notification settings', () => {
     fail = true;
     await banks.click();
     await expect(page.getByText('The alert setting could not be saved.')).toBeVisible();
+    expect(
+      await countAfterToasts(page, page.getByText('The alert setting could not be saved.')),
+    ).toBe(1);
     await expect(banks).not.toBeChecked();
     expect(saves).toEqual([{bankConnections: false}, {bankConnections: true}]);
   });

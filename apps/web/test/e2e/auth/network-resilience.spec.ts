@@ -684,6 +684,37 @@ test('logout clears saved data in other open tabs too', async ({
   await expect(other).toHaveURL(/\/login$/);
 });
 
+test('a signed-out tab that finds a new session signs out again when that session ends', async ({
+  page,
+  context,
+  freshAccount,
+  homePage,
+}) => {
+  await context.clearCookies();
+  await new LoginPage(page).login(freshAccount.email, freshAccount.password);
+  await expect(homePage.accountName).toHaveText(freshAccount.name);
+  await homePage.logOut();
+  await expect(page).toHaveURL(/\/login$/);
+
+  // Another tab signs in again, and this one finds that session when its connection comes back.
+  const other = await context.newPage();
+  await new LoginPage(other).login(freshAccount.email, freshAccount.password);
+  await expect(new HomePage(other).accountName).toHaveText(freshAccount.name);
+  const sessionFound = page.waitForResponse(
+    (response) => new URL(response.url()).pathname.endsWith('/accounts/me') && response.ok(),
+  );
+  await context.setOffline(true);
+  await context.setOffline(false);
+  await sessionFound;
+  await page.getByRole('link', {name: 'Wisp home'}).click();
+  await expect(homePage.accountName).toHaveText(freshAccount.name);
+
+  // Once that session ends too, this tab's next request finds it gone and returns to the login page.
+  await logOutOnServer(page);
+  await refocus(page);
+  await expect(page).toHaveURL(/\/login$/);
+});
+
 test('a logout in another tab leaves a signed-out tab where it is', async ({
   page,
   context,

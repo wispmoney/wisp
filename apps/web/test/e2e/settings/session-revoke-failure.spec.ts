@@ -78,9 +78,13 @@ test('a session logout that fails after its details closed toasts once', async (
     .click();
   const sheet = page.getByRole('dialog');
   await sheet.getByTestId('revoke-session-button').click();
-  await page.keyboard.press('Escape');
+  try {
+    await page.keyboard.press('Escape');
+  } finally {
+    // Answered at once, while the details are still animating out.
+    release();
+  }
   await expect(sheet).toBeHidden();
-  release();
   const failure = page.getByText('The session could not be logged out. Try again.');
   await expect(failure).toBeVisible();
   expect(await countAfterToasts(page, failure)).toBe(1);
