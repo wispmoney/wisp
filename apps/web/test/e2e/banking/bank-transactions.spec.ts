@@ -13,7 +13,12 @@ import {
   mockJson,
   transformBankConnections,
 } from '../../utils/api-mocks';
-import {boxOf, expectNoHorizontalOverflow, swipeDrawerDown} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  swipeDrawerDown,
+} from '../../utils/layout';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
 const CLASSIFY_TRANSACTION_ID = '00000000-0000-4000-8000-000000000012';
@@ -498,10 +503,11 @@ test.describe('bank transactions', () => {
       await expect
         .poll(() => inspectorViewport.evaluate((element) => element.scrollTop))
         .toBeGreaterThan(0);
+      // Read once the wheel's scroll has carried the content: a first nonzero scrollTop can come before it moves on.
+      await expect.poll(async () => (await boxOf(amount)).y).toBeLessThan(amountBeforeScroll.y);
       if (viewport.width >= 1024)
         expect((await boxOf(close)).y).toBeCloseTo(closeBeforeScroll.y, 0);
       else expect((await boxOf(close)).y).toBeLessThan(closeBeforeScroll.y);
-      expect((await boxOf(amount)).y).toBeLessThan(amountBeforeScroll.y);
       await expect(
         inspector.getByRole('button', {name: 'Transfer settings', exact: true}),
       ).toBeVisible();
@@ -801,8 +807,11 @@ test.describe('bank transactions', () => {
 
     await facets.filter({hasText: 'Categories'}).click();
     await expect(sheet.getByRole('heading', {name: 'Categories', exact: true})).toBeVisible();
-    // Every step keeps the sheet's height, and the options are finger-sized.
-    expect((await boxOf(sheet)).height).toBeCloseTo(listHeight, 0);
+    // The sheet grows to the step's options, up to its cap of 85% of the screen, and the options are finger-sized.
+    await animationsSettled(sheet);
+    const stepHeight = (await boxOf(sheet)).height;
+    expect(stepHeight).toBeGreaterThan(listHeight);
+    expect(stepHeight).toBeLessThanOrEqual(852 * 0.85 + 1);
     const notCategorized = sheet.getByRole('option', {name: 'Not categorized', exact: true});
     expect((await boxOf(notCategorized)).height).toBeGreaterThanOrEqual(44);
     await notCategorized.click();
@@ -1387,7 +1396,9 @@ test.describe('bank transaction inspector on a fresh account', () => {
     // Every option has a category icon; the selected one also shows a check mark.
     await expect(page.getByRole('option').filter({has: page.locator('svg')})).toHaveCount(22);
     const targetOption = page.getByRole('option', {name: target.name, exact: true});
-    await expect(targetOption.locator('svg').locator('..')).toHaveClass(target.className);
+    await expect(
+      targetOption.locator('span[aria-hidden="true"]', {has: page.locator('svg')}).first(),
+    ).toHaveClass(target.className);
     await targetOption.click();
 
     await expect(categorySelect).toHaveText(target.name);

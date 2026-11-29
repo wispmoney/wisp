@@ -315,7 +315,10 @@ function TransactionsPage() {
           <div className='min-w-0'>
             {isError ? (
               <>
-                <h1 className='mb-5 text-page-title'>Transactions</h1>
+                {/* The title on a row of its own, so what follows starts where other pages' content does. */}
+                <div className='mb-5'>
+                  <h1 className='text-page-title'>Transactions</h1>
+                </div>
                 <LoadErrorState
                   title="Couldn't load transactions"
                   error={pages.error}
@@ -330,7 +333,10 @@ function TransactionsPage() {
               </>
             ) : isEmpty ? (
               <>
-                <h1 className='mb-5 text-page-title'>Transactions</h1>
+                {/* The title on a row of its own, so what follows starts where other pages' content does. */}
+                <div className='mb-5'>
+                  <h1 className='text-page-title'>Transactions</h1>
+                </div>
                 <NoTransactionsYet />
               </>
             ) : (
@@ -371,14 +377,16 @@ function TransactionsPage() {
                   // On a phone: the title with Select, the search with the order, the tab with + Add filter, the chips on
                   // one sideways-scrolling line, then totals.
                   <div className='grid gap-4'>
-                    <div className='flex items-center justify-between gap-3'>
+                    {/* Select overhangs the title's 26px row (44px tall on phones and touch screens, 32px otherwise), so the
+                        title starts where other pages' do; the padding keeps the next row clear of it. */}
+                    <div className='flex items-center justify-between gap-3 max-md:pb-2.25 md:pb-0.75 md:pointer-coarse:pb-2.25'>
                       <h1 className='text-page-title'>Transactions</h1>
                       <Button
                         variant={selectMode ? 'default' : 'outline'}
                         aria-pressed={selectMode}
                         onClick={() => (selectMode ? endSelection() : setSelectMode(true))}
                         className={cn(
-                          'shrink-0 max-sm:h-11',
+                          '-my-2.25 shrink-0 max-sm:h-11 md:-my-1 md:pointer-coarse:-my-2.25',
                           selectMode && 'border border-transparent',
                         )}
                       >

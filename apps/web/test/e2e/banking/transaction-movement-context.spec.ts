@@ -176,11 +176,16 @@ for (const width of [1440, 768, 390, 320]) {
         await expect(to.getByTestId('movement-bank')).toHaveText(
           exchange ? 'To · USD' : 'To · Example Owner Savings · EUR',
         );
+        // Both sides read in one frame, so a rail still sliding in moves them together.
         for (const row of ['account', 'bank']) {
-          const [top, bottom] = await Promise.all([
-            boxOf(from.getByTestId(`movement-${row}`)),
-            boxOf(to.getByTestId(`movement-${row}`)),
-          ]);
+          const [top, bottom] = await movement.evaluate(
+            (root, testId) =>
+              [...root.querySelectorAll(`[data-testid="${testId}"]`)]
+                .slice(0, 2)
+                .map((element) => element.getBoundingClientRect())
+                .map(({x, height}) => ({x, height})),
+            `movement-${row}`,
+          );
           expect(Math.abs(top.x - bottom.x)).toBeLessThan(1);
           // One line each: a long alias is cut short, not wrapped.
           expect(top.height).toBeLessThan(24);
