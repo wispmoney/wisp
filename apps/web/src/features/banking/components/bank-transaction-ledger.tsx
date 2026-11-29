@@ -185,7 +185,7 @@ export function SelectAllRow({
       ? `${picked} of ${count} selected`
       : `Select all ${count}`;
   return (
-    <div className='flex flex-wrap items-center gap-x-4 px-3 text-body-small text-muted-foreground'>
+    <div className='flex flex-wrap items-center gap-x-4 px-3 text-body-small text-muted-foreground max-sm:px-0'>
       <label className='flex min-h-8 cursor-pointer items-center gap-3 max-sm:min-h-11'>
         <Checkbox
           checked={selection.allSelected ? true : picked > 0 ? 'indeterminate' : false}
@@ -300,9 +300,9 @@ function LedgerRow({
       className={cn(
         // The row fills its card edge to edge, so hover and the click target do too; the card clips the corners and
         // the focus ring sits inside the row. One set of tracks for every list, so Category sits in the same place with or without accounts.
-        'grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-left hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-current:bg-accent max-sm:px-4 @3xl:grid-cols-[auto_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(8rem,max-content)]',
+        'grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-left hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-current:bg-accent max-sm:px-4 @3xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_9rem]',
         // The box sits in its own cell before the row, and the row with the box takes the hover and open washes.
-        selection && 'pl-0 hover:bg-transparent aria-current:bg-transparent',
+        selection && 'pl-0 hover:bg-transparent aria-current:bg-transparent max-sm:pl-0',
       )}
     >
       <MerchantLogoTile transaction={transaction} />
@@ -383,7 +383,7 @@ function LedgerRow({
       )}
     >
       {/* Its own cell, wide enough to press; faint until the row is hovered, the box focused or checked. */}
-      <span className='flex items-center pr-3 pl-3'>
+      <span className='flex items-center pr-3 pl-3 max-sm:pl-4'>
         <Checkbox
           checked={picked}
           aria-label={`Select ${title}`}

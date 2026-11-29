@@ -6,7 +6,7 @@ import {
   type BankTransactionBulkSelection,
   BankTransactionCategory,
 } from '@wisp/contracts';
-import {CircleCheck, Layers, ListChecks} from 'lucide-react';
+import {Check, CircleCheck, Layers, ListChecks} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {toast} from 'sonner';
 
@@ -361,13 +361,32 @@ function TransactionsPage() {
                     <div className='flex items-center justify-between gap-3'>
                       <h1 className='text-page-title'>Transactions</h1>
                       <Button
-                        variant='outline'
+                        variant={selectMode ? 'default' : 'outline'}
                         aria-pressed={selectMode}
                         onClick={() => (selectMode ? endSelection() : setSelectMode(true))}
-                        className='shrink-0 max-sm:h-11'
+                        className={cn(
+                          'shrink-0 max-sm:h-11',
+                          selectMode && 'border border-transparent',
+                        )}
                       >
-                        <ListChecks aria-hidden='true' />
-                        {selectMode ? 'Done' : 'Select'}
+                        {selectMode ? (
+                          <Check aria-hidden='true' />
+                        ) : (
+                          <ListChecks aria-hidden='true' />
+                        )}
+                        {/* Both labels share one cell, so the button keeps the wider one's width in either state. */}
+                        <span className='grid'>
+                          <span
+                            className={cn('col-start-1 row-start-1', selectMode && 'invisible')}
+                          >
+                            Select
+                          </span>
+                          <span
+                            className={cn('col-start-1 row-start-1', !selectMode && 'invisible')}
+                          >
+                            Done
+                          </span>
+                        </span>
                       </Button>
                     </div>
                     <div className='flex min-w-0 items-center gap-2'>

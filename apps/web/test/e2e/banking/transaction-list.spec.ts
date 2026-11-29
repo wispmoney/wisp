@@ -1203,6 +1203,23 @@ test('keeps rows, tiles and the Category column in place beside the rail with wo
     lefts.push(
       Math.round((await boxOf(listRows(page).first().getByTestId('ledger-row-category'))).x),
     );
+    // Every row's Category and amount start at the same x whatever its amount, and a long category is cut short in
+    // its column rather than pushing past it.
+    for (const testId of ['ledger-row-category', 'ledger-row-amount']) {
+      const xs = await Promise.all(
+        (await listRows(page).all()).map(async (row) =>
+          Math.round((await boxOf(row.getByTestId(testId))).x),
+        ),
+      );
+      expect(new Set(xs).size, `${testId} column with ${accounts} accounts`).toBe(1);
+    }
+    for (const row of await listRows(page).all()) {
+      const [cell, name] = await Promise.all([
+        boxOf(row.getByTestId('ledger-row-category')),
+        boxOf(row.getByTestId('ledger-row-category').locator('span').last()),
+      ]);
+      expect(name.x + name.width).toBeLessThanOrEqual(cell.x + cell.width + 1);
+    }
     await expectNoHorizontalOverflow(page);
   }
   expect(lefts[1], 'Category column').toBe(lefts[0]);
@@ -1311,7 +1328,26 @@ for (const theme of ['light', 'dark'] as const) {
       }
 
       // Every row picked, the longest category, and the payees' other rows: the bar and the step fit.
-      if (width < 1440) await page.getByRole('button', {name: 'Select'}).click();
+      if (width < 1440) {
+        // Select and Done are one button the same width; in select mode Select all's box and each row's box share the
+        // row's inset, 12px before the logo.
+        const toggle = page.getByRole('button', {name: 'Select', exact: true});
+        const selectWidth = (await boxOf(toggle)).width;
+        await toggle.click();
+        expect((await boxOf(page.getByRole('button', {name: 'Done'}))).width).toBeCloseTo(
+          selectWidth,
+          0,
+        );
+        const firstRow = listRows(page).first();
+        const [all, box, tile] = await Promise.all([
+          boxOf(page.getByRole('checkbox', {name: 'Select all 4'})),
+          boxOf(firstRow.getByRole('checkbox')),
+          boxOf(firstRow.getByTestId('merchant-logo-tile')),
+        ]);
+        expect(Math.round(box.x), `row box at ${width}px`).toBe(16);
+        expect(Math.round(all.x), `Select all box at ${width}px`).toBe(16);
+        expect(Math.round(tile.x - box.x - box.width), `box to logo at ${width}px`).toBe(12);
+      }
       await page.getByRole('checkbox', {name: 'Select all 4'}).click();
       const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
       await expect(bar).toContainText('4 selected');
