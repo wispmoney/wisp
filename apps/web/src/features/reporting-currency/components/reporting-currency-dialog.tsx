@@ -59,7 +59,7 @@ export function ReportingCurrencyDialog({
       <ResponsiveDialogTrigger asChild>{trigger}</ResponsiveDialogTrigger>
       <ResponsiveDialogContent
         dismiss='close'
-        className='grid-cols-1 sm:max-w-lg'
+        className='sm:max-w-lg'
         onOpenAutoFocus={focusCurrent}
       >
         <ResponsiveDialogHeader className='px-4 text-start md:px-0'>

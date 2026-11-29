@@ -40,7 +40,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 - Touch targets inside composite controls still need 44px on phones (`max-sm:h-12` on the token field).
 - Phones cannot hover: no information only in a `title` tooltip.
 - Shared Button, Select and Command choices have 44px minimum touch targets on phones and coarse-pointer devices. Calendar days fill their seven-column cells on narrow phones; do not force seven 44px columns into a 320px viewport. Search and verification-code inputs use 16px text for touch entry.
-- Ordinary dialogs and drawers own bounded vertical scrolling; fixed-header inspector layouts can override it with their own scrolling body. Drawer content hides vaul's below-sheet `::after` filler, which otherwise creates empty scroll space. Drawer footers include the bottom safe area.
+- Ordinary dialogs and drawers own bounded vertical scrolling: a centred dialog scrolls all its content in a `ScrollArea` once the window is too short. A dialog that lays itself out and scrolls its own parts (a fixed header over a scrolling body) passes `ownScroll` to `DialogContent` or `ResponsiveDialogContent`. Drawer content hides vaul's below-sheet `::after` filler, which otherwise creates empty scroll space. Drawer footers include the bottom safe area.
 - Escape closes only the top dialog. Radix moves its Escape listener to a dialog opened over another one a render late, so `src/components/ui/responsive-dialog.tsx` makes the dialog beneath pass an early Escape to the top one instead of closing both. A `ResponsiveDialog` without an `open` prop keeps its open state there for that, and closes when it swaps between dialog and drawer.
 
 ## Scrolling and secondary disclosures
@@ -105,7 +105,7 @@ Settings lists, secrets shown once and the AI tool setup: `docs/settings-screens
 
 ## Library traps
 
-- Radix `ScrollArea` wraps its content in a `display: table` box with `min-width: 100%`. Inside a grid track with the default `min-width: auto`, wide content then widens the whole sheet; give the grid `grid-cols-1` and measure the ancestors, not only the scrolled element.
+- Radix `ScrollArea` wraps its content in a `display: table` box with `min-width: 100%`. Inside a grid track with the default `min-width: auto`, wide content then widens the whole sheet; give the grid `grid-cols-1`, or make that box a block (`[&_[data-radix-scroll-area-viewport]>div]:block!`) where the content should keep the scroller's width, and measure the ancestors, not only the scrolled element. A table that scrolls sideways keeps the table box.
 - Capture a dialog's focus-return target from `event.currentTarget` in the click handler (a transaction row in `src/features/banking/components/bank-transaction-ledger.tsx`), never from `document.activeElement`: Safari on iPhone does not focus a tapped button.
 
 ## UI primitives

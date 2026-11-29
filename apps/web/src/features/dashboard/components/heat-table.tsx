@@ -5,6 +5,7 @@ import {type ReactNode, useMemo, useState} from 'react';
 
 import {TextAction} from '@/components/shared/text-action';
 import {Card} from '@/components/ui/card';
+import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
 import {useHasMissingBaseAmounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import type {InsightsPeriodSearch} from '@/features/insights/types/insights-search';
 import {cn} from '@/utils/cn';
@@ -78,7 +79,7 @@ export function HeatTable({
   return (
     <Card role='region' aria-label={title} className='min-w-0 overflow-hidden'>
       <HeatTableHeader title={title} />
-      <div className='overflow-x-auto pb-2 max-sm:hidden'>
+      <ScrollArea type='auto' className='pb-2 max-sm:hidden'>
         {/* Fixed columns, so the two tables' years line up one above the other. */}
         <table
           className='w-full table-fixed text-body'
@@ -165,7 +166,8 @@ export function HeatTable({
             )}
           </tbody>
         </table>
-      </div>
+        <ScrollBar orientation='horizontal' />
+      </ScrollArea>
       <PhoneRows
         model={model}
         rows={rows}

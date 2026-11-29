@@ -149,9 +149,12 @@ const ResponsiveDialogContent = ({
   className,
   children,
   dismiss,
+  ownScroll,
   ...props
 }: ResponsiveDialogProps & {
   dismiss: Dismiss;
+  /** The centred dialog's content scrolls its own parts (`DialogContent`); sheets always do. */
+  ownScroll?: boolean;
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
   /** Where focus goes once it closes, for a dialog opened from more than one place. */
   onCloseAutoFocus?: (event: Event) => void;
@@ -190,6 +193,7 @@ const ResponsiveDialogContent = ({
       // Toasts move clear of a side sheet (index.css).
       data-side-sheet={isDesktop && side ? '' : undefined}
       {...(isDesktop && {closeButton: dismiss === 'close'})}
+      {...(isDesktop && !side && {ownScroll})}
       {...props}
     >
       {/*
