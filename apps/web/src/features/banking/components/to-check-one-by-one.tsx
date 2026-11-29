@@ -240,6 +240,7 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
       <DialogContent
         data-testid='to-check-one-by-one'
         closeButton={false}
+        ownScroll
         // The walk takes the focus itself, not Close: ← and → would otherwise light Close's focus ring.
         onOpenAutoFocus={(event) => {
           event.preventDefault();

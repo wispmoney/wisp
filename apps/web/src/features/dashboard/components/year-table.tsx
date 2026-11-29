@@ -3,6 +3,7 @@ import {ChevronRight} from 'lucide-react';
 import {type CSSProperties, Fragment, useState} from 'react';
 
 import {Card} from '@/components/ui/card';
+import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
 import type {InsightsPeriodSearch} from '@/features/insights/types/insights-search';
 import {cn} from '@/utils/cn';
 
@@ -56,8 +57,8 @@ export function YearTable({
   };
   return (
     <Card role='region' aria-label='Year by year' className='min-w-0 overflow-hidden'>
-      {/* Scrolls rather than clips when amounts are too long for a phone. */}
-      <div className='overflow-x-auto'>
+      {/* Scrolls rather than clips when amounts are too long for a phone, with room for the bar under the last row. */}
+      <ScrollArea type='auto' className='pb-2'>
         {/*
           The header's widths set every column, open year or not. On a phone, each figure column is as wide as its
           longest figure (months included) and the year takes the rest; wider, each is a fixed share of a table at least
@@ -99,7 +100,8 @@ export function YearTable({
             ))}
           </tbody>
         </table>
-      </div>
+        <ScrollBar orientation='horizontal' />
+      </ScrollArea>
     </Card>
   );
 }
