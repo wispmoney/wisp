@@ -11,6 +11,7 @@ import {useLocalDate} from '@/hooks/use-local-date';
 
 import {bankLogoKey, useBankLogos} from '../api/use-bank-logos';
 import {useGetBankTransactionRecurring} from '../api/use-get-bank-transaction-recurring';
+import {useGetOwnTransferRecognition} from '../api/use-get-own-transfer-recognition';
 import {useUpdateLeftOutOfTotals} from '../api/use-left-out-of-totals';
 import {useUpdateBankTransactionOwnTransfer} from '../api/use-update-bank-transaction-own-transfer';
 import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
@@ -519,6 +520,15 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
   const {updateBankTransactionOwnTransfer, isPending} = useUpdateBankTransactionOwnTransfer();
   const [expanded, setExpanded] = useState(false);
   const own = Boolean(transaction.ownTransfer);
+  const override = transaction.ownTransferOverride;
+  // Asked as soon as the owner has decided, so the answer is there before the section opens.
+  const {data: recognition} = useGetOwnTransferRecognition(transaction.id, {
+    enabled: override !== null,
+  });
+  const differs =
+    override !== null &&
+    recognition !== undefined &&
+    recognition.automatic !== (override === 'MARKED');
   return (
     <div>
       <DisclosureButton
@@ -533,10 +543,8 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
           id={`transfer-settings-${transaction.id}`}
           className='space-y-3 border-t px-4 pt-4 pb-4'
         >
-          <p className='text-body-small text-muted-foreground'>
-            {own
-              ? 'This payment is recognised as movement between your own accounts.'
-              : 'Mark this as an own transfer to exclude it from income and spending.'}
+          <p className='text-body-small text-muted-foreground' data-testid='transfer-decision'>
+            {transferDecision(override, own, recognition?.automatic)}
           </p>
           <div className='flex flex-wrap gap-2'>
             <Button
@@ -552,7 +560,8 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
             >
               {isPending ? 'Saving…' : own ? 'Not my own transfer' : 'Mark as own transfer'}
             </Button>
-            {transaction.ownTransferOverride && (
+            {/* Only when handing it back would change it: otherwise it reads as a second undo. */}
+            {differs && (
               <Button
                 variant='ghost'
                 disabled={isPending}
@@ -562,7 +571,7 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
                   )
                 }
               >
-                Use automatic recognition
+                Let Wisp decide
               </Button>
             )}
           </div>
@@ -570,4 +579,27 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
       )}
     </div>
   );
+}
+
+/** Who decided whether the payment is an own transfer and, once the owner has, what Wisp would make of it alone. */
+function transferDecision(
+  override: BankTransaction['ownTransferOverride'],
+  own: boolean,
+  automatic: boolean | undefined,
+): string {
+  if (override === 'MARKED') {
+    if (automatic === undefined) return 'You marked this as an own transfer.';
+    return automatic
+      ? 'You marked this as an own transfer. Wisp recognises it too.'
+      : 'You marked this as an own transfer. Wisp wouldn’t recognise it on its own.';
+  }
+  if (override === 'UNMARKED') {
+    if (automatic === undefined) return 'You marked this as not an own transfer.';
+    return automatic
+      ? 'You marked this as not an own transfer. Wisp would count it as one.'
+      : 'You marked this as not an own transfer. Wisp agrees.';
+  }
+  return own
+    ? 'Wisp recognised this as movement between your own accounts.'
+    : 'Mark this as an own transfer to exclude it from income and spending.';
 }

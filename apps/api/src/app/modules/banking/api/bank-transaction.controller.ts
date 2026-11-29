@@ -22,6 +22,7 @@ import type {
 	BankTransactionCashFlow,
 	BankTransactionCategoryImpact,
 	BankTransactionDayTotals,
+	BankTransactionOwnTransferRecognition,
 	BankTransactionRecurring,
 	BankTransactionReviewCounts,
 	BankTransactionSummary,
@@ -234,6 +235,16 @@ export class BankTransactionController {
 		@Body() dto: BankTransactionLeftOutOfTotalsUpdateDto,
 	): Promise<BankTransaction> {
 		return this.bankTransactionService.updateLeftOutOfTotals(account.id, id, dto.leftOutOfTotals);
+	}
+
+	@Get(':id/own-transfer')
+	@TokenReadable()
+	@Throttle(BROWSING_THROTTLE)
+	getOwnTransferRecognition(
+		@CurrentAccount() account: Account,
+		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
+	): Promise<BankTransactionOwnTransferRecognition> {
+		return this.bankTransactionService.getOwnTransferRecognition(account.id, id);
 	}
 
 	@Patch(':id/own-transfer')

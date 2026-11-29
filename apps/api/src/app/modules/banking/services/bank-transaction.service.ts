@@ -10,6 +10,7 @@ import type {
 	BankTransactionCategoryImpactTransaction,
 	BankTransactionCounterpart,
 	BankTransactionOwnTransfer,
+	BankTransactionOwnTransferRecognition,
 	BankTransactionRecurring,
 	BankTransaction as BankTransactionResponse,
 	BankTransactionsResponse,
@@ -181,6 +182,16 @@ export class BankTransactionService {
 		const updated = await this.ownTransferService.updateOverride(accountId, id, override);
 		if (!updated) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
 		return this.findById(accountId, id);
+	}
+
+	/** What automatic recognition decides for one of the owner's rows; refuses (404) a row that is not theirs. */
+	async getOwnTransferRecognition(
+		accountId: Account['id'],
+		id: BankTransaction['id'],
+	): Promise<BankTransactionOwnTransferRecognition> {
+		const automatic = await this.ownTransferService.recognizes(accountId, id);
+		if (automatic === null) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
+		return {automatic};
 	}
 
 	/**

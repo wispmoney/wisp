@@ -92,15 +92,7 @@ export async function recomputeOwnTransfers(
 	if (scope?.transactionIds.length === 0) return {accountIbansAdded: 0, transactionsChanged: 0, changedIds: []};
 	await lockOwnTransfers(executor, ownerId);
 
-	const accounts = (await executor.query(
-		`SELECT account."id", account."currency", account."iban", account."name" AS "holderName",
-			account."identificationHash", account."bankConnectionId" AS "connectionId", connection."provider",
-			${bankIdentityColumn ? 'account."bankIdentity"' : 'NULL::varchar AS "bankIdentity"'}
-		FROM "bank_accounts" account
-		JOIN "bank_connections" connection ON connection."id" = account."bankConnectionId"
-		WHERE connection."accountId" = $1`,
-		[ownerId],
-	)) as AccountRow[];
+	const accounts = await loadAccounts(executor, ownerId, bankIdentityColumn);
 	if (accounts.length === 0) return {accountIbansAdded: 0, transactionsChanged: 0, changedIds: []};
 
 	const accountIds = accounts.map(({id}) => id);
@@ -148,6 +140,47 @@ export async function recomputeOwnTransfers(
 	}
 
 	return {accountIbansAdded, transactionsChanged: changes.length, changedIds: changes.map(({id}) => id)};
+}
+
+/**
+ * Whether automatic recognition alone counts one of the owner's rows as an own transfer: the recompute's detection over
+ * the rows that can pair with it, with the owner's decision on this row set aside. Null when the row is not the owner's.
+ */
+export async function recognizesOwnTransfer(
+	executor: OwnTransferSqlExecutor,
+	ownerId: string,
+	transactionId: string,
+): Promise<boolean | null> {
+	const accounts = await loadAccounts(executor, ownerId, true);
+	if (accounts.length === 0) return null;
+	const transactions = (await executor.query(SCOPED_TRANSACTIONS_SQL, [
+		accounts.map(({id}) => id),
+		[transactionId],
+	])) as TransactionRow[];
+	if (!transactions.some(({id}) => id === transactionId)) return null;
+	const results = detectOwnTransfers({
+		accounts: accounts.map((account) => ({...account, bankGroup: bankGroupOf(account)})),
+		transactions: transactions.map((transaction) =>
+			transaction.id === transactionId ? {...transaction, override: null} : transaction,
+		),
+	});
+	return results.has(transactionId);
+}
+
+async function loadAccounts(
+	executor: OwnTransferSqlExecutor,
+	ownerId: string,
+	bankIdentityColumn: boolean,
+): Promise<AccountRow[]> {
+	return (await executor.query(
+		`SELECT account."id", account."currency", account."iban", account."name" AS "holderName",
+			account."identificationHash", account."bankConnectionId" AS "connectionId", connection."provider",
+			${bankIdentityColumn ? 'account."bankIdentity"' : 'NULL::varchar AS "bankIdentity"'}
+		FROM "bank_accounts" account
+		JOIN "bank_connections" connection ON connection."id" = account."bankConnectionId"
+		WHERE connection."accountId" = $1`,
+		[ownerId],
+	)) as AccountRow[];
 }
 
 /**

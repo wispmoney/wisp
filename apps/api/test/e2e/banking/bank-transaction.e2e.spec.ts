@@ -824,6 +824,10 @@ describe('BankTransactionController', () => {
 			// The other leg keeps its own name evidence, now without a counterpart.
 			const freed = await verifiedAgent.get(`/bank-transactions/${incoming.id}`).expect(200);
 			expect(freed.body.ownTransfer).toEqual({evidence: 'NAME', counterpart: null});
+			// Recognition alone still pairs it, whatever the owner chose.
+			await otherVerifiedAgent.get(overridePath).expect(404);
+			const recognized = await verifiedAgent.get(overridePath).expect(200);
+			expect(recognized.body).toEqual({automatic: true});
 
 			const automatic = await verifiedAgent.patch(overridePath).send({override: null}).expect(200);
 			expect(automatic.body).toEqual(pairOf(outgoing.id, incoming.id));
@@ -838,6 +842,8 @@ describe('BankTransactionController', () => {
 				cashFlowTreatment: 'INTERNAL',
 				category: 'TRANSFER_IN',
 			});
+			const unrecognized = await verifiedAgent.get(`/bank-transactions/${gift.id}/own-transfer`).expect(200);
+			expect(unrecognized.body).toEqual({automatic: false});
 		} finally {
 			await bankConnectionRepository.delete(revolutConnection.id);
 			await bankTransactionRepository.delete(outgoing.id);

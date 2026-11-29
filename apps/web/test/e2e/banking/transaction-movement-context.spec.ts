@@ -188,6 +188,99 @@ for (const width of [1440, 768, 390, 320]) {
   }
 }
 
+test.describe('own transfer settings', () => {
+  test.use({storageState: {cookies: [], origins: []}, viewport: {width: 1440, height: 900}});
+  test('say who decided, and hand the payment back to Wisp only when Wisp would decide otherwise', async ({
+    page,
+  }) => {
+    // Five loads of the details, one per decision.
+    test.slow();
+    await mockJson(
+      page,
+      '**/accounts/me',
+      createAccount({
+        id: '00000000-0000-4000-8000-000000000900',
+        name: 'Example Owner',
+        email: 'movement@example.com',
+      }),
+    );
+    await mockBankRefresh(page);
+    let transaction: BankTransaction = outgoing;
+    let automatic = false;
+    const patches: unknown[] = [];
+    await page.route(`**/bank-transactions/${OUT}/own-transfer`, async (route) => {
+      if (route.request().method() === 'PATCH') {
+        patches.push(route.request().postDataJSON());
+        transaction = {...transaction, ownTransferOverride: null};
+        return route.fulfill({json: transaction});
+      }
+      return route.fulfill({json: {automatic}});
+    });
+    await page.route(`**/bank-transactions/${OUT}`, (route) => route.fulfill({json: transaction}));
+    await page.route(`${API_URL}/bank-transactions?**`, (route) =>
+      route.fulfill({json: {transactions: [transaction], total: 1}}),
+    );
+    const own = {evidence: 'MANUAL', counterpart: null} as const;
+    for (const state of [
+      {
+        override: 'MARKED',
+        ownTransfer: own,
+        automatic: false,
+        decision: 'You marked this as an own transfer. Wisp wouldn’t recognise it on its own.',
+        handBack: true,
+      },
+      {
+        override: 'MARKED',
+        ownTransfer: own,
+        automatic: true,
+        decision: 'You marked this as an own transfer. Wisp recognises it too.',
+        handBack: false,
+      },
+      {
+        override: 'UNMARKED',
+        ownTransfer: null,
+        automatic: true,
+        decision: 'You marked this as not an own transfer. Wisp would count it as one.',
+        handBack: true,
+      },
+      {
+        override: 'UNMARKED',
+        ownTransfer: null,
+        automatic: false,
+        decision: 'You marked this as not an own transfer. Wisp agrees.',
+        handBack: false,
+      },
+    ] as const) {
+      transaction = {
+        ...outgoing,
+        ownTransferOverride: state.override,
+        ownTransfer: state.ownTransfer,
+      };
+      automatic = state.automatic;
+      await page.goto(`/transactions?transactionId=${OUT}`);
+      const inspector = page.getByTestId('bank-transaction-inspector');
+      await inspector.getByRole('button', {name: 'Transfer settings', exact: true}).click();
+      await expect(inspector.getByTestId('transfer-decision')).toHaveText(state.decision);
+      await expect(inspector.getByRole('button', {name: 'Let Wisp decide'})).toHaveCount(
+        state.handBack ? 1 : 0,
+      );
+    }
+
+    transaction = {...outgoing, ownTransferOverride: 'UNMARKED'};
+    automatic = true;
+    await page.goto(`/transactions?transactionId=${OUT}`);
+    const inspector = page.getByTestId('bank-transaction-inspector');
+    await inspector.getByRole('button', {name: 'Transfer settings', exact: true}).click();
+    await inspector.getByRole('button', {name: 'Let Wisp decide'}).click();
+    await expect(page.getByText('Wisp decides this one again.')).toBeVisible();
+    expect(patches).toEqual([{override: null}]);
+    await expect(inspector.getByTestId('transfer-decision')).toHaveText(
+      'Mark this as an own transfer to exclude it from income and spending.',
+    );
+    await expect(inspector.getByRole('button', {name: 'Let Wisp decide'})).toHaveCount(0);
+  });
+});
+
 for (const {name, rate, unit, currency, instructed, expected} of [
   {
     name: 'small rates',

@@ -7,7 +7,7 @@ import {safeErrorName} from '../banking.utils';
 import {CategorizationScheduler} from '../categorization/categorization-scheduler.service';
 import {recomputeOwnTransfersAndCategories} from '../own-transfer/own-transfer-category';
 import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
-import {lockOwnTransfers} from '../own-transfer/own-transfer-recompute';
+import {lockOwnTransfers, recognizesOwnTransfer} from '../own-transfer/own-transfer-recompute';
 
 /** The owner's own-transfer decisions; recomputes after history writes run in the derived-data refresh. */
 @Injectable()
@@ -51,5 +51,10 @@ export class OwnTransferService {
 			this.logger.warn(`Former own-transfer categorization enqueue failed: ${safeErrorName(error)}`);
 		}
 		return true;
+	}
+
+	/** Whether automatic recognition alone counts the row as an own transfer; null when it is not the owner's. */
+	recognizes(ownerId: Account['id'], transactionId: string): Promise<boolean | null> {
+		return recognizesOwnTransfer(this.dataSource.manager, ownerId, transactionId);
 	}
 }
