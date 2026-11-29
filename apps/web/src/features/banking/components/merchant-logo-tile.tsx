@@ -3,6 +3,7 @@ import {useId, useState} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {BANK_TRANSACTION_CATEGORY_META} from '../utils/bank-transaction-category-meta';
 import {toBankTransactionCategory} from '../utils/formatters';
 import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
 
@@ -18,9 +19,10 @@ const NEUTRAL_TILE =
   'border border-transaction-tile-border bg-transaction-tile text-transaction-tile-foreground';
 
 /**
- * The round tile before a transaction's name: the merchant's logo when the API has one, in the
- * leading tile's colours; otherwise the category icon, tinted with the category's colour. Own
- * transfers and currency exchanges (internal movements) and uncategorised rows show a neutral icon.
+ * The round tile before a transaction's name: the merchant's logo when the API has one, otherwise
+ * the category icon. Either is drawn in the category's colour on its tile, so logos and icons read
+ * as one set. Own transfers and currency exchanges (internal movements) and uncategorised rows,
+ * including merchant groups, use the neutral tile.
  */
 export function MerchantLogoTile({
   transaction,
@@ -33,10 +35,10 @@ export function MerchantLogoTile({
     : null;
   // A logo that fails to load falls back to the category icon until the URL changes.
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const category = toBankTransactionCategory(transaction.category);
+  const activity = transaction.cashFlowTreatment === 'INTERNAL';
 
   if (!src || src === failedSrc) {
-    const category = toBankTransactionCategory(transaction.category);
-    const activity = transaction.cashFlowTreatment === 'INTERNAL';
     return (
       <BankTransactionCategoryIcon
         category={category}
@@ -48,17 +50,25 @@ export function MerchantLogoTile({
     );
   }
 
+  const categoryMeta = !activity && category ? BANK_TRANSACTION_CATEGORY_META[category] : null;
   return (
     <span
       aria-hidden='true'
       data-testid='merchant-logo-tile'
-      className={cn('relative inline-flex overflow-hidden', TILE_SHAPE, NEUTRAL_TILE, className)}
+      className={cn(
+        'relative inline-flex overflow-hidden',
+        TILE_SHAPE,
+        categoryMeta ? cn('border', categoryMeta.colorClassName) : NEUTRAL_TILE,
+        className,
+      )}
     >
       {/* Keep ordinary authenticated image loading; cross-origin CSS masks omit API cookies. */}
       <svg aria-hidden='true' className='absolute h-0 w-0 overflow-hidden'>
         <defs>
           <filter id={filterId} colorInterpolationFilters='sRGB'>
-            <feFlood floodColor='var(--color-transaction-tile-foreground)' />
+            <feFlood
+              floodColor={categoryMeta?.color ?? 'var(--color-transaction-tile-foreground)'}
+            />
             <feComposite in2='SourceAlpha' operator='in' />
           </filter>
         </defs>

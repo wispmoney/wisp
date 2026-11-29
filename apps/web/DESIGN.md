@@ -321,10 +321,10 @@ descriptions truncate where the row opens the full view; dialog selection rows w
 similar names distinct. Navigating rows show keyboard focus.
 
 Every transaction and recurring row starts with a round `36px` tile: the merchant's monochrome
-logo on the neutral `transaction-tile` (sunk field, muted mark, hairline), else the category glyph
-on its tile; transfers, exchanges, uncategorised and account rows, imports and empty
-states use the neutral tile. The shared `60px` row (`min-h-15`, `px-3 py-2`) is a `text-body` title
-over a muted `text-body-small` line whose category stays whole while the account yields; a
+logo, else the category glyph, in the category's colour on its tile. Transfers, exchanges,
+uncategorised rows, merchant groups, accounts, imports and empty states use the neutral
+`transaction-tile` (sunk field, muted mark, hairline).
+The shared `60px` row (`min-h-15`, `px-3 py-2`) is a `text-body` title over a muted `text-body-small` line whose category stays whole while the account yields; a
 wrapping selection row grows only for its description. Details centre a `56px` tile. Logo loading and
 fallbacks: `docs/frontend-conventions.md`.
 No per-merchant exceptions; logos are display only.
