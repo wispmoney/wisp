@@ -5,13 +5,8 @@ Issues and specs for this repo live in the Linear project named **Wisp**. GitHub
 ## Conventions
 
 - **Team**: new issues go to the team that owns the Wisp project. Look it up with `list_projects` (query "Wisp", field `teams`) rather than hard-coding it.
-- **Create an issue**: `save_issue` with `team`, `project: "Wisp"`, `title` and a Markdown `description`.
-- **Read an issue**: `get_issue`, then `list_comments` for the discussion.
-- **List issues**: `list_issues` with `project: "Wisp"` and `label` / `state` filters.
-- **Sub-issue**: `save_issue` with `parentId` set to the parent's identifier.
-- **Blocking**: `save_issue` with `blockedBy: [<identifier>, ...]`. An issue is unblocked when every blocker is Done or Canceled (`get_issue` with `includeRelations: true`).
-- **Comment**: `save_comment` on the issue.
-- **Apply / remove labels**: `save_issue` with `addLabels` / `removeLabels`.
+- **Read an issue**: the issue, then its comments for the discussion.
+- **Blocking**: an issue is unblocked when every blocker is Done or Canceled.
 - **Close**: comment with the explanation, then set `state` to `Done`, or `Canceled` for won't-fix.
 
 ## Pull requests as a triage surface
