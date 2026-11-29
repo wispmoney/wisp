@@ -26,7 +26,7 @@ module.exports = [
 	},
 	...tseslint.configs['flat/recommended-type-checked'],
 	{
-		files: ['src/**/*.ts', 'test/**/*.ts'],
+		files: ['src/**/*.ts', 'test/**/*.ts', 'eslint-rules/**/*.ts'],
 		languageOptions: {
 			parser: tsParser,
 			parserOptions: {
@@ -46,7 +46,7 @@ module.exports = [
 	{
 		// Tests stay at the non-type-checked level: supertest bodies, jest mocks and their casts are untyped,
 		// so these rules flag almost every assertion and mock without finding real bugs.
-		files: ['test/**/*.ts', 'src/**/*.spec.ts'],
+		files: ['test/**/*.ts', 'src/**/*.spec.ts', 'eslint-rules/**/*.spec.ts'],
 		rules: {
 			'@typescript-eslint/no-unsafe-argument': 'off',
 			'@typescript-eslint/no-unsafe-assignment': 'off',
@@ -85,7 +85,7 @@ module.exports = [
 		},
 	},
 	{
-		files: ['src/**/*.ts', 'test/**/*.ts'],
+		files: ['src/**/*.ts', 'test/**/*.ts', 'eslint-rules/**/*.ts'],
 		plugins: {wisp},
 		rules: {
 			'wisp/disable-reason': 'error',
@@ -109,7 +109,7 @@ module.exports = [
 		rules: {'wisp/service-errors': 'error'},
 	},
 	{
-		files: ['src/**/*.spec.ts', 'test/**/*.ts'],
+		files: ['src/**/*.spec.ts', 'test/**/*.ts', 'eslint-rules/**/*.spec.ts'],
 		rules: {
 			'wisp/positional-doubles': 'error',
 			'wisp/test-titles': 'error',

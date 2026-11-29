@@ -30,8 +30,7 @@ describe.each(['.env.test', '.env.development'])('%s', (file) => {
 	it('holds no provider key but the test placeholder', () => {
 		const config = configFrom(file);
 
-		for (const key of ['ANTHROPIC_API_KEY', 'BRAVE_SEARCH_API_KEY', 'LOGO_DEV_SECRET_KEY'] as const) {
-			expect([undefined, PLACEHOLDER]).toContain(config[key]);
-		}
+		const keys = ['ANTHROPIC_API_KEY', 'BRAVE_SEARCH_API_KEY', 'LOGO_DEV_SECRET_KEY'] as const;
+		expect(keys.filter((key) => ![undefined, PLACEHOLDER].includes(config[key]))).toEqual([]);
 	});
 });

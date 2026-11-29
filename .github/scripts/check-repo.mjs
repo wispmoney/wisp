@@ -14,10 +14,17 @@ const API_JEST_CONFIGS = [
   {file: 'apps/api/test/jest-e2e.json'},
   {file: 'apps/api/test/jest-corpus.json'},
 ];
-const API_SPEC = /^apps\/api\/.*spec[^/]*\.ts$/;
+const API_SPEC = /^apps\/api\/.*[.-]spec\.ts$/;
 const CONTRACTS_PACKAGE = 'packages/contracts/package.json';
+const INSTALLED_DEPENDENCIES = [
+  'dependencies',
+  'optionalDependencies',
+  'peerDependencies',
+  'bundledDependencies',
+  'bundleDependencies',
+];
 const WORKFLOW = /^\.github\/workflows\/[^/]+\.ya?ml$/;
-const USES = /(?:^\s*(?:-\s+)?|[{,]\s*)['"]?uses['"]?\s*:\s*['"]?([^'"\s#,}]+)/;
+const USES = /(?:^\s*(?:-\s+)?|[{,]\s*)['"]?uses['"]?\s*:[^\S\n]*(?:#.*)?(?:\n\s*)?['"]?([^'"\s#,}]+)/gm;
 const PINNED = /^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/;
 const APP_SOURCE = /^apps\/(?:api|web)\/.*\.(?:[cm]?js|jsx|ts|tsx)$/;
 const DISABLE_DIRECTIVE = /(\/\/|\/\*)\s*eslint-disable(?:-next-line|-line)?(?![\w-])/g;
@@ -49,6 +56,18 @@ function jestMatcher({file, key}, read) {
   };
 }
 
+function endsInsideString(line) {
+  let quote = null;
+  for (let index = 0; index < line.length; index++) {
+    const char = line[index];
+    if (quote === null) {
+      if (`'"\``.includes(char)) quote = char;
+    } else if (char === '\\') index++;
+    else if (char === quote) quote = null;
+  }
+  return quote !== null;
+}
+
 // ESLint hides every report a disable comment covers, so a blanket `/* eslint-disable */` or a bare
 // `// eslint-disable-line` also hides the lint report of its own missing reason. Directive text inside a string (a
 // lint rule's test fixture) follows an unclosed quote on its line.
@@ -57,7 +76,7 @@ function unreasonedDisables(text) {
   for (const match of text.matchAll(DISABLE_DIRECTIVE)) {
     const before = text.slice(text.lastIndexOf('\n', match.index) + 1, match.index);
     if (before !== '' && !/[\s{]$/.test(before)) continue;
-    if ([`'`, '"', '`'].some((quote) => before.split(quote).length % 2 === 0)) continue;
+    if (endsInsideString(before)) continue;
     const bodyStart = match.index + match[0].length;
     const end = match[1] === '//' ? text.indexOf('\n', bodyStart) : text.indexOf('*/', bodyStart);
     const body = text.slice(bodyStart, end === -1 ? undefined : end);
@@ -81,7 +100,7 @@ export function checkRepo({tracked, read}) {
   }
 
   const contracts = JSON.parse(read(CONTRACTS_PACKAGE));
-  if (Object.keys(contracts.dependencies ?? {}).length > 0) {
+  if (INSTALLED_DEPENDENCIES.some((field) => Object.keys(contracts[field] ?? {}).length > 0)) {
     problems.push({
       file: CONTRACTS_PACKAGE,
       line: 0,
@@ -90,18 +109,16 @@ export function checkRepo({tracked, read}) {
   }
 
   for (const workflow of tracked.filter((file) => WORKFLOW.test(file))) {
-    read(workflow)
-      .split('\n')
-      .forEach((text, index) => {
-        const action = text.match(USES)?.[1];
-        if (action && !action.startsWith('./') && !PINNED.test(action)) {
-          problems.push({
-            file: workflow,
-            line: index + 1,
-            message: `pin \`${action}\` to a full commit SHA, with its version in a comment`,
-          });
-        }
+    const text = read(workflow);
+    for (const match of text.matchAll(USES)) {
+      const action = match[1];
+      if (action.startsWith('./') || PINNED.test(action)) continue;
+      problems.push({
+        file: workflow,
+        line: text.slice(0, match.index + match[0].length).split('\n').length,
+        message: `pin \`${action}\` to a full commit SHA, with its version in a comment`,
       });
+    }
   }
 
   for (const source of tracked.filter((file) => APP_SOURCE.test(file))) {

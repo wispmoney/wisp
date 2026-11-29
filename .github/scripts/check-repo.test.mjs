@@ -40,6 +40,7 @@ test('accepts specs that a Jest config runs by test pattern or test regex', () =
       'apps/api/src/app/core/other.spec.ts': '',
       'apps/api/test/e2e/auth/other.e2e.spec.ts': '',
       'apps/api/test/corpus/other.spec.ts': '',
+      'apps/api/src/app/core/inspect-upload.ts': '',
     }),
     [],
   );
@@ -88,18 +89,21 @@ test('accepts a contracts package with only development dependencies', () => {
   );
 });
 
-test('reports a dependency of the contracts package', () => {
-  assert.deepEqual(
-    run({
-      'packages/contracts/package.json': JSON.stringify({
-        name: '@example/contracts',
-        dependencies: {zod: '^4.0.0'},
-      }),
-    }),
-    [
-      'packages/contracts/package.json:0: the contracts package has no dependencies: both apps compile its source without installing it',
-    ],
-  );
+test('reports a runtime, optional, peer or bundled dependency of the contracts package', () => {
+  const problem =
+    'packages/contracts/package.json:0: the contracts package has no dependencies: both apps compile its source without installing it';
+  for (const dependencies of [
+    {dependencies: {zod: '^4.0.0'}},
+    {optionalDependencies: {zod: '^4.0.0'}},
+    {peerDependencies: {zod: '^4.0.0'}},
+    {bundledDependencies: ['zod']},
+    {bundleDependencies: ['zod']},
+  ]) {
+    assert.deepEqual(
+      run({'packages/contracts/package.json': JSON.stringify({name: '@example/contracts', ...dependencies})}),
+      [problem],
+    );
+  }
 });
 
 test('accepts actions pinned to a commit SHA and local actions', () => {
@@ -112,6 +116,8 @@ test('accepts actions pinned to a commit SHA and local actions', () => {
         '    - {name: Checkout, uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1}',
         '    - name: Local',
         '      uses: ./.github/actions/example',
+        '    - uses:',
+        '          actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
         '',
       ].join('\n'),
     }),
@@ -131,6 +137,10 @@ test('reports an action used by tag or branch', () => {
         '    - "uses": actions/checkout@v7',
         "    - 'uses': actions/checkout@v7",
         '    - {name: Checkout, uses: actions/checkout@v7}',
+        '    - uses:',
+        "          'actions/setup-node@v4'",
+        '    - name: Next',
+        'other: [{uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1}, {uses: actions/cache@v4}]',
         '',
       ].join('\n'),
     }),
@@ -141,6 +151,8 @@ test('reports an action used by tag or branch', () => {
       `.github/workflows/release.yml:5: ${pin('actions/checkout@v7')}`,
       `.github/workflows/release.yml:6: ${pin('actions/checkout@v7')}`,
       `.github/workflows/release.yml:7: ${pin('actions/checkout@v7')}`,
+      `.github/workflows/release.yml:9: ${pin('actions/setup-node@v4')}`,
+      `.github/workflows/release.yml:11: ${pin('actions/cache@v4')}`,
     ],
   );
 });
@@ -153,6 +165,8 @@ test('accepts eslint-disable directives that give a reason, and directive text i
         '// eslint-disable-next-line no-console -- the CLI prints its result',
         "const fixture = {code: '// eslint-disable-next-line no-console\\nconsole.log(1);'};",
         "const other = {code: 'console.log(1); /* eslint-disable-line no-console -- */'};",
+        'const quoted = `it\'s "a" ${"\'"} // eslint-disable-line`;',
+        "const escaped = 'it\\'s // eslint-disable-line';",
         '',
       ].join('\n'),
       'apps/web/src/example.tsx': '{/* eslint-disable-next-line design/tokens -- a brand colour */}\n',
@@ -166,7 +180,12 @@ test('reports an eslint-disable directive without a reason in app source', () =>
   assert.deepEqual(
     run({
       'apps/api/src/app/example.ts': '/* eslint-disable */\nconsole.log(1);\n',
-      'apps/api/test/example.ts': 'console.log(1); // eslint-disable-line\n',
+      'apps/api/test/example.ts': [
+        'console.log(1); // eslint-disable-line',
+        `const unused = "it's ready"; // eslint-disable-line`,
+        "const other = 'say \"hi\"'; /* eslint-disable-line */",
+        '',
+      ].join('\n'),
       'apps/web/src/example.tsx': [
         'export const a = (',
         '  <div>',
@@ -185,6 +204,8 @@ test('reports an eslint-disable directive without a reason in app source', () =>
     [
       `apps/api/src/app/example.ts:1: ${reason}`,
       `apps/api/test/example.ts:1: ${reason}`,
+      `apps/api/test/example.ts:2: ${reason}`,
+      `apps/api/test/example.ts:3: ${reason}`,
       `apps/web/src/example.tsx:3: ${reason}`,
       `apps/web/src/example.tsx:6: ${reason}`,
       `apps/web/src/example.tsx:8: ${reason}`,
