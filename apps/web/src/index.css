@@ -655,6 +655,17 @@
     --preview-accent: var(--midnight-dark-9);
     --preview-selection: var(--midnight-dark-4);
   }
+
+  /* 5. The merchant-logo picker's brand preview: the colours of three merchants most users pay, a
+     supermarket, a music service and a video service. Brands keep their colours in either theme. */
+  :root {
+    --logo-preview-supermarket: #00ade6;
+    --logo-preview-supermarket-plate: #ffffff;
+    --logo-preview-music: #1ed760;
+    --logo-preview-music-mark: #121212;
+    --logo-preview-video: #e50914;
+    --logo-preview-video-plate: #000000;
+  }
 }
 
 /* Shared overlay motion stays off the layout path. Vaul owns gesture transforms. */
