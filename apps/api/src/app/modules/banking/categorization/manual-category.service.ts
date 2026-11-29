@@ -177,11 +177,7 @@ export class ManualCategoryService {
 		const result = await repository
 			.createQueryBuilder()
 			.update(BankTransaction)
-			.set({
-				...manualCategoryValues(followUps.category, ''),
-				categoryInputHash: rowInputHashSql,
-				categoryAppliedInputHash: rowInputHashSql,
-			})
+			.set(manualCategoryValues(followUps.category, rowInputHashSql))
 			.where('id = ANY(:selectedIds)', {selectedIds: selected.map(({id}) => id)})
 			.andWhere(
 				`"bankAccountId" IN (

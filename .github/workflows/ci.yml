@@ -106,11 +106,15 @@ jobs:
               with:
                   node-version: 26.x
 
-            - name: Test the docs check
-              run: node --test .github/scripts/check-docs.test.mjs
+            - name: Test the docs and repository checks
+              run: node --test .github/scripts/check-docs.test.mjs .github/scripts/check-repo.test.mjs
 
             - name: Check living docs
               run: node .github/scripts/check-docs.mjs
+
+            # API specs every Jest config misses, contracts dependencies, actions not pinned by SHA.
+            - name: Check repository rules
+              run: node .github/scripts/check-repo.mjs
 
             # actionlint checks every workflow's expressions, job outputs, action inputs and, with
             # the runner's shellcheck, its `run:` scripts. Pinned by version and checksum.

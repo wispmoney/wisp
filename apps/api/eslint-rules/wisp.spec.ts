@@ -1,0 +1,202 @@
+import * as tsParser from '@typescript-eslint/parser';
+import {RuleTester} from 'eslint';
+import path from 'node:path';
+
+import wisp from './wisp';
+
+const API = path.join(__dirname, '..');
+const inApi = (file: string) => path.join(API, file);
+
+const ruleTester = new RuleTester({languageOptions: {parser: tsParser}});
+// The single-writer rules read types to tell an entity's field from a local object's.
+const typedRuleTester = new RuleTester({
+	languageOptions: {
+		parser: tsParser,
+		parserOptions: {projectService: {allowDefaultProject: ['src/app/*.ts']}, tsconfigRootDir: API},
+	},
+});
+const TYPED_FILE = inApi('src/app/planted.ts');
+
+ruleTester.run('wisp/disable-reason', wisp.rules['disable-reason'], {
+	valid: [
+		'// eslint-disable-next-line no-console -- the CLI prints its result\nconsole.log(1);',
+		'/* eslint-disable no-console -- a CLI script */\nconsole.log(1);',
+		'// eslint-enable no-console\n',
+	],
+	invalid: [
+		{code: '// eslint-disable-next-line no-console\nconsole.log(1);', errors: [{messageId: 'reason'}]},
+		{code: 'console.log(1); /* eslint-disable-line no-console -- */', errors: [{messageId: 'reason'}]},
+		{code: '/* eslint-disable no-console */\nconsole.log(1);', errors: [{messageId: 'reason'}]},
+	],
+});
+
+ruleTester.run('wisp/module-boundaries', wisp.rules['module-boundaries'], {
+	valid: [
+		{
+			code: "import {normalizeIban} from '@modules/banking/own-transfer/iban';",
+			filename: inApi('src/app/modules/file-import/parsers/ofx.ts'),
+		},
+		{code: "import {checkedDate} from './dates';", filename: inApi('src/app/modules/file-import/parsers/ofx.ts')},
+		{
+			code: "import {BankAccount} from '../bank-account.entity';",
+			filename: inApi('src/app/modules/banking/services/x.service.ts'),
+		},
+		{
+			code: "import {Public} from '@modules/auth/decorators/public.decorator';",
+			filename: inApi('src/app/core/health/health.controller.ts'),
+		},
+	],
+	invalid: [
+		{
+			code: "import {normalizeIban} from '../../banking/own-transfer/iban';",
+			filename: inApi('src/app/modules/file-import/parsers/ofx.ts'),
+			errors: [{messageId: 'alias', data: {module: 'banking'}}],
+		},
+		{
+			code: "import contract from '../../modules/banking/categorization/contract.json';",
+			filename: inApi('src/app/core/config/config.schema.ts'),
+			errors: [{messageId: 'alias', data: {module: 'banking'}}],
+		},
+		{
+			code: "export {Account} from '../../account/account.entity';",
+			filename: inApi('src/app/modules/banking/services/x.ts'),
+			errors: [{messageId: 'alias', data: {module: 'account'}}],
+		},
+	],
+});
+
+ruleTester.run('wisp/service-errors', wisp.rules['service-errors'], {
+	valid: [
+		"throw new BankingAuthorizationStateError('state_superseded');",
+		'throw new BadRequestException(MESSAGE);',
+		'const error = new Error("kept for a cause");',
+	],
+	invalid: [
+		{code: "throw new Error('Bank connection authorization was superseded.');", errors: 1},
+		{code: "throw Error('superseded');", errors: 1},
+	],
+});
+
+ruleTester.run('wisp/positional-doubles', wisp.rules['positional-doubles'], {
+	valid: [
+		'new AuthService({} as EmailVerifierService, push as unknown as PushNotificationService);',
+		'layouts.save({accountId, layout: {} as never});',
+	],
+	invalid: [
+		{code: 'new AuthService({} as never, {} as never, push as never);', errors: 2},
+		{code: 'build({} as never);', errors: 1},
+	],
+});
+
+ruleTester.run('wisp/forward-ref', wisp.rules['forward-ref'], {
+	valid: ["import {Inject, Injectable} from '@nestjs/common';"],
+	invalid: [{code: "import {Inject, forwardRef} from '@nestjs/common';", errors: 1}],
+});
+
+ruleTester.run('wisp/test-titles', wisp.rules['test-titles'], {
+	valid: [
+		"it('finds a monthly transfer to a person', () => {});",
+		"describe('still images', () => {});",
+		"it('keeps still images', () => {});",
+	],
+	invalid: [
+		{code: "it('still finds a monthly transfer to a person', () => {});", errors: 1},
+		{code: "test.only('Still sends one email', () => {});", errors: 1},
+		{code: 'it(`still counts ${kind}`, () => {});', errors: 1},
+	],
+});
+
+const ENTITIES = `
+class BankTransaction { category: string | null = null; amountInBaseCurrency: string | null = null; }
+class Account { baseCurrency: string | null = null; }
+declare const repository: any;
+declare const transaction: BankTransaction;
+declare const account: Account | undefined;
+`;
+
+typedRuleTester.run('wisp/category-fields', wisp.rules['category-fields'], {
+	valid: [
+		{
+			code: `${ENTITIES} repository.update({id: 1, categoryStatus: 'PENDING'}, {categoryInputHash: 'h'});`,
+			filename: TYPED_FILE,
+		},
+		{
+			code: `${ENTITIES} repository.createQueryBuilder().update().set(manualCategoryValues('FOOD', hash));`,
+			filename: TYPED_FILE,
+		},
+		{code: `${ENTITIES} new Map().set('key', {category: 'FOOD'});`, filename: TYPED_FILE},
+		{code: `${ENTITIES} const applied = {category: false}; applied.category = true;`, filename: TYPED_FILE},
+		{code: `${ENTITIES} repository.find({where: {categorySource: 'MANUAL'}});`, filename: TYPED_FILE},
+		{code: `${ENTITIES} query.andWhere('"categorySource" = :manual');`, filename: TYPED_FILE},
+	],
+	invalid: [
+		{
+			code: `${ENTITIES} repository.update({id: 1}, {categoryStatus: 'PENDING', categoryInputHash: 'h'});`,
+			filename: TYPED_FILE,
+			errors: [{messageId: 'owner', data: {field: 'categoryStatus'}}],
+		},
+		{
+			code: `${ENTITIES} repository.createQueryBuilder().update().set({...manualCategoryValues('FOOD', ''), categoryAppliedInputHash: sql});`,
+			filename: TYPED_FILE,
+			errors: [{messageId: 'owner', data: {field: 'categoryAppliedInputHash'}}],
+		},
+		{
+			code: `${ENTITIES} repository.createQueryBuilder().insert().values([{category: 'FOOD'}]);`,
+			filename: TYPED_FILE,
+			errors: [{messageId: 'owner', data: {field: 'category'}}],
+		},
+		{
+			code: `${ENTITIES} transaction.category = 'FOOD';`,
+			filename: TYPED_FILE,
+			errors: [{messageId: 'owner', data: {field: 'category'}}],
+		},
+		{
+			code: `${ENTITIES} runner.query(\`UPDATE bank_transactions SET "categorySource" = 'HISTORY' WHERE id = $1\`);`,
+			filename: TYPED_FILE,
+			errors: [{messageId: 'owner', data: {field: 'categorySource'}}],
+		},
+	],
+});
+
+typedRuleTester.run('wisp/base-currency', wisp.rules['base-currency'], {
+	valid: [
+		{code: `${ENTITIES} const choice = {baseCurrency: 'EUR'}; choice.baseCurrency = 'USD';`, filename: TYPED_FILE},
+		{code: `${ENTITIES} repository.findOne({where: {baseCurrency: 'EUR'}});`, filename: TYPED_FILE},
+	],
+	invalid: [
+		{code: `${ENTITIES} repository.update({id: 1}, {baseCurrency: 'EUR'});`, filename: TYPED_FILE, errors: 1},
+		{code: `${ENTITIES} account!.baseCurrency = 'EUR';`, filename: TYPED_FILE, errors: 1},
+		{
+			code: `${ENTITIES} manager.query('UPDATE accounts SET "baseCurrency" = $1');`,
+			filename: TYPED_FILE,
+			errors: 1,
+		},
+	],
+});
+
+typedRuleTester.run('wisp/converted-amounts', wisp.rules['converted-amounts'], {
+	valid: [{code: `${ENTITIES} query.select('SUM("amountInBaseCurrency")');`, filename: TYPED_FILE}],
+	invalid: [
+		{code: `${ENTITIES} transaction.amountInBaseCurrency = null;`, filename: TYPED_FILE, errors: 1},
+		{
+			code: `${ENTITIES} manager.query('UPDATE bank_transactions SET "amount" = $1, "baseAmountMethod" = NULL');`,
+			filename: TYPED_FILE,
+			errors: [{messageId: 'owner', data: {field: 'baseAmountMethod'}}],
+		},
+	],
+});
+
+ruleTester.run('wisp/pending-status', wisp.rules['pending-status'], {
+	valid: [
+		`query.andWhere("UPPER(transaction.transactionStatus) IS DISTINCT FROM 'PDNG'");`,
+		`const sql = \`AND UPPER(BTRIM(COALESCE("transaction"."transactionStatus", ''))) <> 'PDNG'\`;`,
+		"const raw = Raw((column) => `UPPER(BTRIM(COALESCE(${column}, ''))) <> 'PDNG'`);",
+		`const pending = \`UPPER(BTRIM("transactionStatus")) = 'PDNG'\`;`,
+	],
+	invalid: [
+		{code: `query.andWhere(\`"transactionStatus" <> 'PDNG'\`);`, errors: 1},
+		{code: `const sql = "WHERE COALESCE(\\"amount\\", 0) > 0 AND \\"transactionStatus\\" != 'PDNG'";`, errors: 1},
+		{code: `const sql = "WHERE \\"transactionStatus\\" NOT IN ('PDNG', 'RJCT')";`, errors: 1},
+		{code: "repository.find({where: {transactionStatus: Not('PDNG')}});", errors: 1},
+	],
+});

@@ -1,6 +1,6 @@
 import {z} from 'zod';
 
-import categorizationContract from '../../modules/banking/categorization/providers/claude-categorization-contract.json';
+import categorizationContract from '@modules/banking/categorization/providers/claude-categorization-contract.json';
 
 const portSchema = z.coerce.number().int().min(0).max(65535);
 
