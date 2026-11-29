@@ -157,6 +157,10 @@ ruleTester.run('design/bans', design.rules.bans, {
       code: `const a = <p className="bg-destructive/10 text-destructive" />;`,
     },
     {
+      name: 'a destructive variant definition with its label colour',
+      code: `const v = cva('', {variants: {variant: {destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90'}}});`,
+    },
+    {
       name: 'a text colour on another variant',
       code: `const a = <Button variant="ghost" className="text-muted-foreground" />;`,
     },
@@ -209,6 +213,16 @@ ruleTester.run('design/bans', design.rules.bans, {
       errors: [{messageId: 'destructiveText'}],
     },
     {
+      name: 'a text colour on a destructive fill in one class string',
+      code: `const a = <div className="bg-destructive text-white" />;`,
+      errors: [{messageId: 'destructiveText'}],
+    },
+    {
+      name: 'a text colour in a destructive variant definition',
+      code: `const v = cva('', {variants: {variant: {destructive: 'bg-destructive text-primary hover:bg-destructive/90'}}});`,
+      errors: [{messageId: 'destructiveText'}],
+    },
+    {
       name: 'a text colour on a destructive fill',
       code: `const a = <Button variant="destructive" className="text-white hover:text-foreground" />;`,
       errors: [{messageId: 'destructiveText'}, {messageId: 'destructiveText'}],
@@ -241,6 +255,10 @@ exceptionTester.run('design/exceptions', design.rules.exceptions, {
     {
       name: 'a disable for another rule with a reason',
       code: `/* eslint-disable no-console -- a script that reports to the terminal */\nconst a = 1;`,
+    },
+    {
+      name: 'a disable of every rule with a reason',
+      code: `// eslint-disable-next-line -- the generated declaration needs this syntax\nconst a = 1;`,
     },
   ],
   invalid: [

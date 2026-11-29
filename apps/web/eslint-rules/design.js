@@ -4,9 +4,8 @@
  * - design/tokens: components reach colours and sizes only through the theme's roles and scales. It
  *   reports raw colour literals and Tailwind arbitrary values for type, spacing, size, colour and
  *   radius in string literals, template literals and JSX attribute strings.
- * - design/exceptions: every eslint-disable comment gives its reason after `--`, and an exception to
- *   design/tokens is `// eslint-disable-next-line design/tokens -- <reason>`, covering one line.
- *   It is its own rule because a disable comment hides what the rule it names reports on its lines.
+ * - design/exceptions is its own rule because a disable comment hides what the rule it names reports
+ *   on its lines.
  */
 import {readFileSync} from 'node:fs';
 
@@ -86,7 +85,6 @@ function isOneOff(utility, value) {
   return TYPE.includes(utility) && BARE_NUMBER.test(own);
 }
 
-/** A class token's variants (`md`, `has-[a:focus-visible]`) and its utility without `!`/`-`. */
 function parseClass(token) {
   const variants = [];
   let depth = 0;
@@ -203,8 +201,17 @@ const GRADIENT = [
   /^\[background(?:-image)?:.*gradient\(/,
 ];
 
+function destructiveTextIn(text) {
+  const tokens = text.split(/\s+/);
+  if (!tokens.some((token) => utilityOf(token) === 'bg-destructive')) return [];
+  return tokens.filter((token) => {
+    const utility = utilityOf(token);
+    return isTextColour(utility) && utility !== 'text-destructive-foreground';
+  });
+}
+
 function bannedClasses(text) {
-  const found = [];
+  const found = destructiveTextIn(text).map((token) => ['destructiveText', token]);
   for (const token of text.split(/\s+/)) {
     const {variants, utility} = parseClass(token);
     if (/^(?:inset-)?ring(?:-|$)/.test(utility)) {
@@ -273,9 +280,14 @@ const bans = {
           (attribute) => attribute.type === 'JSXAttribute' && attribute.name.name === 'className',
         );
         const strings = className?.value ? classStrings(className.value) : [];
-        const tokens = strings.flatMap(([string, text]) =>
-          text.split(/\s+/).map((token) => [string, token]),
-        );
+        // Each string's own check reports these already; skip them so each is reported once.
+        const tokens = strings.flatMap(([string, text]) => {
+          const reported = destructiveTextIn(text);
+          return text
+            .split(/\s+/)
+            .filter((token) => !reported.includes(token))
+            .map((token) => [string, token]);
+        });
         const byVariant = node.attributes.some(isDestructiveVariant);
         // A plain element with the fill sets its label colour itself.
         const byClass = tokens.some(([, token]) => utilityOf(token) === 'bg-destructive');
@@ -312,7 +324,7 @@ const exceptions = {
             .trim()
             .match(/^eslint-disable(-next-line|-line)?(?:\s+(.*))?$/s);
           if (!directive) continue;
-          const [rules, reason] = (directive[2] ?? '').split(/\s--\s/, 2);
+          const [rules, reason] = (directive[2] ?? '').split(/(?:^|\s)--(?:\s|$)/, 2);
           const namesTokens = rules.split(',').some((name) => name.trim() === 'design/tokens');
           if (namesTokens && directive[1] !== '-next-line')
             context.report({loc: comment.loc, messageId: 'form'});

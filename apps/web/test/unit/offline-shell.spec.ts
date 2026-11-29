@@ -1,10 +1,9 @@
-// A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 
-import {unlistedPublicFiles} from '../../config/offline-shell';
+import {namesNeedingEncoding, unlistedPublicFiles} from '../../config/offline-shell';
 
 test('the offline build check names each public file that is neither cached nor left out', () => {
   const publicDir = mkdtempSync(path.join(tmpdir(), 'wisp-public-'));
@@ -19,4 +18,15 @@ test('the offline build check names each public file that is neither cached nor 
   } finally {
     rmSync(publicDir, {recursive: true});
   }
+});
+
+test('the offline build check names each cached file whose URL path the browser would encode', () => {
+  expect(
+    namesNeedingEncoding([
+      'icon-192.png',
+      'help/quick guide.svg',
+      'assets/index-a1B2.js',
+      'café.svg',
+    ]),
+  ).toEqual(['help/quick guide.svg', 'café.svg']);
 });
