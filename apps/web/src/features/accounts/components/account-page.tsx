@@ -90,7 +90,8 @@ export function AccountPage({
 
   return (
     <div className='grid grid-cols-1 gap-5 max-md:gap-4'>
-      <header className='flex min-w-0 items-start gap-3'>
+      {/* The heading block sits 12px above the first card, closer than the page's gap between cards. */}
+      <header className='-mb-2 flex min-w-0 items-start gap-3 max-md:-mb-1'>
         <AccountTile
           connection={connection}
           artwork={bankLogos[bankLogoKey(connection.aspspName, connection.aspspCountry)]}
@@ -98,7 +99,7 @@ export function AccountPage({
         />
         <div className='min-w-0'>
           <h1 className='text-page-title wrap-break-word'>{name}</h1>
-          <p className='mt-1 text-body-small wrap-break-word text-muted-foreground'>
+          <p className='mt-0.5 text-body-small wrap-break-word text-muted-foreground'>
             {accountSource(account, connection)}
           </p>
           <FreshnessLine

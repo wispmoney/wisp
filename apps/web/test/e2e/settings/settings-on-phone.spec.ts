@@ -1,6 +1,6 @@
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
-import {expectEvenRowActionSpacing} from '../../utils/layout';
+import {expectWholeRowTarget} from '../../utils/layout';
 
 const account = createAccount({
   id: '00000000-0000-4000-8000-000000000001',
@@ -39,8 +39,8 @@ test('session details wrap long IPv6 and location values on a phone', async ({pa
   );
   await page.goto('/settings/security');
   const row = page.getByTestId('session-card');
-  await expectEvenRowActionSpacing(row);
-  await row.getByRole('button').first().click();
+  await expectWholeRowTarget(row);
+  await row.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute('data-vaul-drawer', '');
@@ -58,7 +58,7 @@ test('session details wrap long IPv6 and location values on a phone', async ({pa
   expect(widths.scroll).toBeLessThanOrEqual(widths.content);
   await dialog.getByRole('button', {name: 'Close', exact: true}).tap();
   await expect(dialog).toBeHidden();
-  await expect(row.getByRole('button').first()).toBeFocused();
+  await expect(row).toBeFocused();
 });
 
 test('a pending name save can be closed without cancelling the save', async ({page}) => {

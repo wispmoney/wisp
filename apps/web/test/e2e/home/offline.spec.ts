@@ -15,6 +15,7 @@ import {
   mockBankConnections,
   mockJson,
 } from '../../utils/api-mocks';
+import {boxOf} from '../../utils/layout';
 
 const CACHE_KEY = 'wisp-offline-cache';
 type SavedCache = {
@@ -153,6 +154,25 @@ test.describe('saved Home', () => {
     await expect(monthRows(page, 'August 2026')).toHaveCount(0);
     await page.getByRole('button', {name: 'Next month'}).click();
     await expect(monthRows(page, 'September 2026')).toHaveCount(3);
+    // On a phone the month is a sub-page: its bar replaces the header's actions, not the offline status.
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({width: 390, height: 844});
+    const phoneHeader = page.getByRole('banner');
+    await expect(phoneHeader.getByRole('link', {name: 'Back to Insights'})).toBeVisible();
+    const phoneOffline = phoneHeader.getByRole('status').filter({hasText: /^Offline/});
+    await expect(phoneOffline).toBeVisible();
+    // Beside the centred title it says Offline without the time, clear of the month's arrows; narrower, the icon alone.
+    // (The icon alone is 14px wide; the word makes it wider.)
+    const next = await boxOf(page.getByRole('button', {name: 'Next month'}));
+    const labelled = await boxOf(phoneOffline);
+    expect(labelled.width).toBeGreaterThan(40);
+    expect(next.x + next.width).toBeLessThanOrEqual(labelled.x);
+    await page.setViewportSize({width: 320, height: 640});
+    const narrowNext = await boxOf(page.getByRole('button', {name: 'Next month'}));
+    const icon = await boxOf(phoneOffline);
+    expect(icon.width).toBeLessThan(20);
+    expect(narrowNext.x + narrowNext.width).toBeLessThanOrEqual(icon.x);
+    await page.setViewportSize(viewport);
     await page.goBack();
     await expect(paceFigure(page)).toHaveText('€1,200');
 

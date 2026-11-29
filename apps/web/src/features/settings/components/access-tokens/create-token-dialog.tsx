@@ -77,7 +77,7 @@ export function CreateTokenDialog({open, onOpenChange, onClosed}: CreateTokenDia
 
   return (
     <ResponsiveDialog open={open} onOpenChange={handleOpenChange}>
-      <ResponsiveDialogContent className='md:max-w-132'>
+      <ResponsiveDialogContent dismiss='cancel' className='md:max-w-132'>
         <ResponsiveDialogHeader className='text-start'>
           <ResponsiveDialogTitle>
             {secret ? 'Copy your access token' : 'Create access token'}
@@ -85,7 +85,7 @@ export function CreateTokenDialog({open, onOpenChange, onClosed}: CreateTokenDia
           <ResponsiveDialogDescription>
             {secret
               ? "Make sure to copy your access token now. You won't be able to see it again."
-              : 'Create a read-only token for an MCP client.'}
+              : 'Create a read-only token for an AI tool.'}
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         {secret ? (
@@ -119,7 +119,7 @@ export function CreateTokenDialog({open, onOpenChange, onClosed}: CreateTokenDia
                         <Input {...field} autoComplete='off' disabled={create.isPending} />
                       </FormControl>
                       <FormDescription>
-                        A name to recognise this token by, such as the device or app using it.
+                        Name it after the tool that uses it, so you can tell your tokens apart.
                       </FormDescription>
                       <FormMessage />
                     </FormItem>

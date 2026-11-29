@@ -4,17 +4,22 @@ import {toast} from 'sonner';
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
 import {wasToasted} from '@/utils/api';
+import {cn} from '@/utils/cn';
 
 import {usePreviewBankTransactionCategory} from '../api/use-preview-bank-transaction-category';
 import {useUpdateBankTransactionCategory} from '../api/use-update-bank-transaction-category';
 import {
   BANK_TRANSACTION_CATEGORY_META,
+  CATEGORY_GROUP_LABEL,
   PICKABLE_CATEGORIES,
+  groupCategories,
 } from '../utils/bank-transaction-category-meta';
 import {
   formatBankTransactionCategory,
@@ -119,10 +124,19 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            {PICKABLE_CATEGORIES.map((category) => (
-              <SelectItem key={category} value={category}>
-                <BankTransactionCategoryOption category={category} />
-              </SelectItem>
+            {groupCategories(PICKABLE_CATEGORIES).map((group) => (
+              <SelectGroup key={group.label ?? 'categories'}>
+                {group.label && (
+                  <SelectLabel className={cn(CATEGORY_GROUP_LABEL, 'px-2')}>
+                    {group.label}
+                  </SelectLabel>
+                )}
+                {group.categories.map((category) => (
+                  <SelectItem key={category} value={category}>
+                    <BankTransactionCategoryOption category={category} />
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             ))}
           </SelectContent>
         </Select>

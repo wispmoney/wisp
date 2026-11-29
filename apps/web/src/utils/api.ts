@@ -59,6 +59,16 @@ const API_BASE_URL = import.meta.env.VITE_API_URL;
 
 let sessionEpoch = 0;
 let sessionController = new AbortController();
+/** This tab has signed out (or its session ended) and has not signed in since. */
+let signedOut = false;
+
+/** Whether this tab has signed out and not signed in since, so a 401 is expected rather than news. */
+export const isSignedOut = () => signedOut;
+
+/** Records a session this tab found by itself, such as one another tab signed in, so its end is news again. */
+export const markSignedIn = () => {
+  signedOut = false;
+};
 
 /** Cancels foreground work at logout intent and whenever this tab changes sessions. */
 export const getSessionSignal = () => sessionController.signal;
@@ -126,8 +136,10 @@ export function beginLogout() {
 /**
  * Starts a new session in this tab. Responses to requests started before this call are discarded,
  * so a late reply can neither restore a signed-out account nor sign out the next one.
+ * `signedIn` records whether the new session has an account; logout intent leaves it as it was.
  */
-export function changeSession() {
+export function changeSession(signedIn?: boolean) {
+  if (signedIn !== undefined) signedOut = !signedIn;
   sessionEpoch++;
   sessionController.abort();
   sessionController = new AbortController();
@@ -215,7 +227,9 @@ async function request<T = unknown>(
         )
           throw new HttpError(response.status, expectedMessage);
       }
-      if (init?.quiet) throw new SessionExpiredError(response.status, response.statusText);
+      // Views still on screen while a signed-out tab leaves for /login are refused too; that is no news.
+      if (init?.quiet || signedOut)
+        throw new SessionExpiredError(response.status, response.statusText);
       toast.error('Your session has expired', {
         description: 'Please log in again to continue using the app.',
         id: 'session-expired',

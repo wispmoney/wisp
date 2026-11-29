@@ -74,10 +74,10 @@ export function ConfirmActionDialog({
   return (
     <ResponsiveDialog open={isOpen} onOpenChange={changeOpen}>
       <ResponsiveDialogTrigger asChild>{trigger}</ResponsiveDialogTrigger>
-      <ResponsiveDialogContent className={contentClassName}>
+      <ResponsiveDialogContent dismiss='cancel' className={contentClassName}>
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>{title}</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription className='pt-2'>{description}</ResponsiveDialogDescription>
+          <ResponsiveDialogDescription>{description}</ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         {failed && (
           <ResponsiveDialogBody>

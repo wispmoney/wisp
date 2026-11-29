@@ -19,7 +19,6 @@ import {ConnectBankSteps, type ConnectStep} from '@/features/banking/components/
 import {FileImportSteps} from '@/features/file-import/components/file-import-steps';
 import {BUSY, isUnsettled, useFileImport} from '@/features/file-import/components/use-file-import';
 import {IMPORT_TILE} from '@/features/file-import/utils/import-tile';
-import {useIsMobile} from '@/hooks/use-is-mobile';
 import {cn} from '@/utils/cn';
 
 import type {AddDataAsk, SheetState} from '../use-add-data';
@@ -54,7 +53,6 @@ export function AddDataSheet({
   isStarting: boolean;
   onState: (state: SheetState) => void;
 }) {
-  const isMobile = useIsMobile();
   const [view, setView] = useState<View>('import');
   // Whether the open flow started from the ways in, so its first step can go back to them.
   const [fromMenu, setFromMenu] = useState(false);
@@ -128,9 +126,10 @@ export function AddDataSheet({
     // The first run keeps a centred dialog over the empty Home; everywhere else it is a side sheet.
     <ResponsiveDialog side={!firstRun} open={open} onOpenChange={setOpen}>
       <ResponsiveDialogContent
+        dismiss='own'
         data-testid='add-data-sheet'
         className={cn(
-          'flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 md:w-full md:max-w-lg [&>button:last-child]:hidden',
+          'flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 md:w-full md:max-w-lg',
           firstRun ? 'md:max-h-[min(90dvh,--spacing(180))]' : 'md:h-full md:max-h-none',
         )}
         onCloseAutoFocus={(event) => {
@@ -139,8 +138,8 @@ export function AddDataSheet({
           openerRef.current.focus();
         }}
       >
-        {/* Centred on the title's row; a phone sheet closes by its handle like the others. */}
-        {!isMobile && <ResponsiveDialogCornerClose label='Close' />}
+        {/* Centred on the title's row, which a phone sheet's drag handle pushes down. */}
+        <ResponsiveDialogCornerClose label='Close' className='max-md:top-9' />
         {view === 'menu' ? (
           <AddDataMenu
             onImport={startImport}

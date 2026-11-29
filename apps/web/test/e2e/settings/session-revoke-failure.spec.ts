@@ -31,19 +31,124 @@ test.beforeEach(async ({page}) => {
   );
 });
 
-test('a failed session revocation is reported once in its open confirmation', async ({page}) => {
-  await page.route('**/auth/sessions/other', (route) =>
-    route.fulfill({status: 500, json: {message: 'Synthetic failure'}}),
-  );
+test('a failed session logout is reported in its details, which stay open to try again', async ({
+  page,
+}) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/auth/sessions/other', async (route) => {
+    await held;
+    await route.fulfill({status: 500, json: {message: 'Synthetic failure'}});
+  });
   await page.goto('/settings/security');
-  await page.getByTestId('revoke-session-button').click();
-  const dialog = page.getByRole('dialog');
-  await page.getByTestId('revoke-session-button-confirm').click();
-  await expect(dialog.getByRole('alert')).toHaveText(
-    'The session could not be revoked. Try again.',
+  await page
+    .getByTestId('session-card')
+    .and(page.locator('[data-current-session="false"]'))
+    .click();
+  const sheet = page.getByRole('dialog');
+  const logOut = sheet.getByTestId('revoke-session-button');
+  await logOut.click();
+  try {
+    await expect(logOut).toHaveText('Logging out…');
+    await expect(logOut).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(sheet.getByRole('alert')).toHaveText(
+    'The session could not be logged out. Try again.',
   );
-  expect(await countAfterToasts(page, page.getByText(/could not be revoked/))).toBe(1);
-  await expect(page.getByTestId('revoke-session-button-confirm')).toBeEnabled();
+  expect(await countAfterToasts(page, page.getByText(/could not be logged out/))).toBe(1);
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  await expect(logOut).toHaveText('Log out');
+  await expect(logOut).toBeEnabled();
+});
+
+test('a session logout that fails after its details closed toasts once', async ({page}) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/auth/sessions/other', async (route) => {
+    await held;
+    await route.fulfill({status: 500, json: {message: 'Synthetic failure'}});
+  });
+  await page.goto('/settings/security');
+  await page
+    .getByTestId('session-card')
+    .and(page.locator('[data-current-session="false"]'))
+    .click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByTestId('revoke-session-button').click();
+  try {
+    await page.keyboard.press('Escape');
+  } finally {
+    // Answered at once, while the details are still animating out.
+    release();
+  }
+  await expect(sheet).toBeHidden();
+  const failure = page.getByText('The session could not be logged out. Try again.');
+  await expect(failure).toBeVisible();
+  expect(await countAfterToasts(page, failure)).toBe(1);
+});
+
+test('a session logout that fails after leaving Security toasts once', async ({page}) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/auth/sessions/other', async (route) => {
+    await held;
+    await route.fulfill({status: 500, json: {message: 'Synthetic failure'}});
+  });
+  await page.goto('/settings/appearance');
+  await page.getByRole('link', {name: 'Security'}).first().click();
+  await expect(page).toHaveURL(/\/settings\/security$/);
+  await page
+    .getByTestId('session-card')
+    .and(page.locator('[data-current-session="false"]'))
+    .click();
+  await page.getByRole('dialog').getByTestId('revoke-session-button').click();
+  try {
+    // Back leaves Security in the app, taking the open details with it.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/settings\/appearance$/);
+  } finally {
+    release();
+  }
+  const failure = page.getByText('The session could not be logged out. Try again.');
+  await expect(failure).toBeVisible();
+  expect(await countAfterToasts(page, failure)).toBe(1);
+});
+
+test('details reopened while a session logs out show it running, then its failure', async ({
+  page,
+}) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/auth/sessions/other', async (route) => {
+    await held;
+    await route.fulfill({status: 500, json: {message: 'Synthetic failure'}});
+  });
+  await page.goto('/settings/security');
+  const otherSession = page
+    .getByTestId('session-card')
+    .and(page.locator('[data-current-session="false"]'));
+  await otherSession.click();
+  const sheet = page.getByRole('dialog');
+  const logOut = sheet.getByTestId('revoke-session-button');
+  await logOut.click();
+  try {
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await otherSession.click();
+    await expect(logOut).toHaveText('Logging out…');
+    await expect(logOut).toBeDisabled();
+  } finally {
+    release();
+  }
+  const failure = page.getByText('The session could not be logged out. Try again.');
+  await expect(sheet.getByRole('alert')).toHaveText(
+    'The session could not be logged out. Try again.',
+  );
+  expect(await countAfterToasts(page, failure)).toBe(1);
+  await expect(logOut).toBeEnabled();
 });
 
 test('a revocation of all other sessions that fails after its confirmation closed toasts once', async ({

@@ -16,7 +16,7 @@ import {LoadingBar} from '@/components/shared/loading-bar';
 import {SearchInput} from '@/components/shared/search-input';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
-import {Sheet, SheetContent, SheetDescription, SheetTitle} from '@/components/ui/sheet';
+import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
@@ -373,38 +373,34 @@ function TransactionsPage() {
         </div>
       </AppBodyLayout>
       {!hasRail && (
-        <Sheet open={Boolean(transactionId)} onOpenChange={closeTransaction}>
-          <SheetContent
-            side='bottom'
+        <Drawer open={Boolean(transactionId)} onOpenChange={closeTransaction}>
+          <DrawerContent
             data-testid='bank-transaction-inspector'
-            className='flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)] [&>button:last-child]:hidden'
+            className='max-h-[90dvh] gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'
           >
-            <SheetDescription className='sr-only'>
+            <DrawerDescription className='sr-only'>
               Payment summary and editable transaction details
-            </SheetDescription>
+            </DrawerDescription>
             {transactionId && (
               <BankTransactionDetailsPanel
                 transactionId={transactionId}
                 onClose={() => closeTransaction(false)}
-                renderTitle={(title) => <SheetTitle asChild>{title}</SheetTitle>}
+                renderTitle={(title) => <DrawerTitle asChild>{title}</DrawerTitle>}
               />
             )}
-          </SheetContent>
-        </Sheet>
+          </DrawerContent>
+        </Drawer>
       )}
       {!hasRail && (
-        <Sheet open={Boolean(bulkStep)} onOpenChange={(open) => !open && setBulkDraft(null)}>
-          <SheetContent
-            side='bottom'
-            className='flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)] [&>button:last-child]:hidden'
-          >
-            <SheetTitle className='sr-only'>Change category</SheetTitle>
-            <SheetDescription className='sr-only'>
+        <Drawer open={Boolean(bulkStep)} onOpenChange={(open) => !open && setBulkDraft(null)}>
+          <DrawerContent className='max-h-[90dvh] gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'>
+            <DrawerTitle className='sr-only'>Change category</DrawerTitle>
+            <DrawerDescription className='sr-only'>
               Change only the selected transactions or all from their payees
-            </SheetDescription>
+            </DrawerDescription>
             {bulkStep}
-          </SheetContent>
-        </Sheet>
+          </DrawerContent>
+        </Drawer>
       )}
       {searchParams.oneByOne && !hasRail && (
         <ToCheckOneByOne

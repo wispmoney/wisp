@@ -1,13 +1,15 @@
-import {useState} from 'react';
+import {type ReactNode, useState} from 'react';
 
 import {LoadErrorState} from '@/components/shared/state-message';
-import {Button} from '@/components/ui/button';
-import {Checkbox} from '@/components/ui/checkbox';
 import {Skeleton} from '@/components/ui/skeleton';
+import {InstallButton} from '@/features/install/components/install-button';
+import {useInstallWay} from '@/features/install/use-install';
 import {
   SettingsGroup,
   SettingsList,
   SettingsRow,
+  SettingsRowButton,
+  SettingsSwitchRow,
 } from '@/features/settings/components/settings-group';
 
 import {
@@ -26,8 +28,11 @@ const UNSUPPORTED: Record<Exclude<PushSupport, 'supported'>, string> = {
   'ios-update': 'Notifications need iOS 16.4 or later. Update this device to turn them on.',
   'android-install':
     'On Android, install Wisp first: open the browser menu, choose Install app, and open Wisp from your home screen.',
-  unsupported: 'This browser can’t show notifications from Wisp.',
+  unsupported: 'This browser can’t show notifications.',
 };
+
+/** Where notifications arrive only in the installed app. */
+const NEEDS_INSTALL: PushSupport[] = ['ios-add-to-home-screen', 'android-install'];
 
 function currentPermission(): NotificationPermission | null {
   return 'Notification' in window ? Notification.permission : null;
@@ -36,101 +41,149 @@ function currentPermission(): NotificationPermission | null {
 function ThisDevice({publicKey}: {publicKey: string | null}) {
   const [support] = useState(getPushSupport);
   const [permission, setPermission] = useState(currentPermission);
+  const installWay = useInstallWay();
   const device = useDeviceSubscription();
   const allow = useAllowNotifications();
   const turnOff = useTurnOffNotifications();
 
-  let status: string;
-  let action = null;
   if (!publicKey) {
-    status = 'This Wisp server isn’t set up to send notifications.';
-  } else if (support !== 'supported') {
-    status = UNSUPPORTED[support];
-  } else if (permission === 'denied') {
-    status =
-      'Notifications are blocked for Wisp. Allow them in this browser’s site settings, then come back here.';
-  } else if (device.isPending) {
-    return <Skeleton className='h-16 w-full rounded-none' />;
-  } else if (device.data) {
-    status = 'On. Alerts you have turned on arrive here.';
-    action = (
-      <Button
-        variant='outline'
-        size='sm'
-        className='max-sm:h-11'
-        disabled={turnOff.isPending}
-        onClick={() => turnOff.mutate()}
-      >
-        {turnOff.isPending ? 'Turning off…' : 'Turn off'}
-      </Button>
-    );
-  } else {
-    status = 'Off.';
-    action = (
-      <Button
-        size='sm'
-        className='max-sm:h-11'
-        disabled={allow.isPending}
-        onClick={() =>
-          allow.mutate(publicKey, {
-            onSettled: (_endpoint, error) => {
-              setPermission(
-                error instanceof NotificationPermissionError
-                  ? error.permission
-                  : currentPermission(),
-              );
-            },
-          })
-        }
-      >
-        {allow.isPending ? 'Allowing…' : 'Allow notifications'}
-      </Button>
+    return (
+      <SettingsRow
+        label='Notifications'
+        value={<Status>This server isn’t set up to send notifications.</Status>}
+      />
     );
   }
+  if (support !== 'supported') {
+    // Installing first: a row that starts it where this device lets a page, the steps in words where it doesn't.
+    const canInstall =
+      NEEDS_INSTALL.includes(support) && (installWay === 'steps' || installWay === 'prompt');
+    return canInstall ? (
+      <InstallButton
+        way={installWay}
+        trigger={
+          <SettingsRowButton
+            label='Install Wisp to get notifications'
+            value='They arrive on installed apps only.'
+          />
+        }
+      />
+    ) : (
+      <SettingsRow label='Notifications' value={<Status>{UNSUPPORTED[support]}</Status>} />
+    );
+  }
+  if (permission === 'denied') {
+    return (
+      <SettingsRow
+        label='Notifications'
+        value={
+          <Status>
+            Blocked in this browser. Allow them in its site settings, then come back here.
+          </Status>
+        }
+      />
+    );
+  }
+  if (device.isPending) return <Skeleton className='h-16 w-full rounded-none' />;
 
+  const on = Boolean(device.data);
+  const pending = allow.isPending || turnOff.isPending;
   return (
-    <SettingsRow label='This device' value={<span role='status'>{status}</span>} action={action} />
+    <SettingsSwitchRow
+      label='Notifications'
+      value={<Status>{on ? 'On for this device' : 'Off for this device'}</Status>}
+      checked={on}
+      disabled={pending}
+      onCheckedChange={(checked) => {
+        if (!checked) return turnOff.mutate();
+        allow.mutate(publicKey, {
+          onSettled: (_endpoint, error) => {
+            setPermission(
+              error instanceof NotificationPermissionError ? error.permission : currentPermission(),
+            );
+          },
+        });
+      }}
+      data-testid='device-notifications-switch'
+    />
   );
 }
+
+const Status = ({children}: {children: ReactNode}) => <span role='status'>{children}</span>;
 
 export function NotificationSettings() {
   const {data: settings, isPending, isError, error, refetch} = useNotificationSettings();
   const update = useUpdateNotificationPreferences();
+  const installWay = useInstallWay();
+
+  const install = (
+    <InstallButton
+      way={installWay}
+      trigger={
+        <SettingsRowButton
+          label='Install Wisp'
+          value='Opens from its own icon, without the browser’s address bar.'
+        />
+      }
+    />
+  );
 
   if (isPending) return <Skeleton className='h-72 w-full rounded-lg bg-card' />;
   if (isError) {
+    // Installing needs no notification settings, so it stays offered while they cannot load.
     return (
-      <LoadErrorState title="Couldn't load notification settings" error={error} onRetry={refetch} />
+      <div className='space-y-10'>
+        <LoadErrorState
+          title="Couldn't load notification settings"
+          error={error}
+          onRetry={refetch}
+        />
+        {(installWay === 'steps' || installWay === 'prompt') && (
+          <SettingsGroup id='device-notifications-heading' title='This device'>
+            <SettingsList>{install}</SettingsList>
+          </SettingsGroup>
+        )}
+      </div>
     );
   }
 
   const {publicKey, preferences} = settings;
   return (
-    <SettingsGroup
-      id='alerts-heading'
-      title='Alerts'
-      description='Wisp only interrupts you when something needs you and can’t wait until you next open it.'
-    >
-      <SettingsList>
-        <ThisDevice publicKey={publicKey} />
-        {/* The alert choice is the account's, so it shows even while this device is off; it means nothing on a
-            server that sends no push. */}
-        {publicKey && (
-          <label className='flex min-h-16 cursor-pointer items-center gap-4 px-4 py-3'>
-            <span className='min-w-0 flex-1'>
-              <span className='block text-body font-medium'>Bank alerts</span>
-              <span className='mt-0.5 block text-body-small text-muted-foreground'>
-                When a bank needs re-authorizing or has stopped syncing
-              </span>
-            </span>
-            <Checkbox
-              className='size-5 max-sm:size-6'
+    <div className='space-y-10'>
+      {/* Where notifications arrive, then what they are about. */}
+      <SettingsGroup id='device-notifications-heading' title='This device'>
+        <SettingsList>
+          <ThisDevice publicKey={publicKey} />
+          {/* Wherever the row above doesn't already offer installing for notifications, installing stays a choice of
+              its own: notifications work without it, this server sends none, or this device can't get them. */}
+          {(!publicKey || !NEEDS_INSTALL.includes(getPushSupport())) && install}
+        </SettingsList>
+      </SettingsGroup>
+      {/* The choice is the account's, so it shows even while this device is off; it means nothing on a server that
+          sends no push. */}
+      {publicKey && (
+        <SettingsGroup
+          id='notification-topics-heading'
+          title='Notify me about'
+          description='Only what needs you and can’t wait, on every device you turned on.'
+        >
+          <SettingsList>
+            <SettingsSwitchRow
+              label='Bank connections'
+              // The switch moves at once; the line says the choice is still on its way until it is saved.
+              value={
+                update.isPending
+                  ? 'Saving…'
+                  : 'When a bank needs you to sign in again or stops syncing'
+              }
               checked={preferences.bankConnections}
-              onCheckedChange={(checked) => update.mutate({bankConnections: checked === true})}
+              disabled={update.isPending}
+              onCheckedChange={(checked) => update.mutate({bankConnections: checked})}
+              data-testid='bank-alerts-switch'
             />
-          </label>
-        )}
-      </SettingsList>
-    </SettingsGroup>
+          </SettingsList>
+        </SettingsGroup>
+      )}
+    </div>
   );
 }

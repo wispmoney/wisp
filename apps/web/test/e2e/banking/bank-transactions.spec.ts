@@ -13,7 +13,7 @@ import {
   mockJson,
   transformBankConnections,
 } from '../../utils/api-mocks';
-import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {boxOf, expectNoHorizontalOverflow, swipeDrawerDown} from '../../utils/layout';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
 const CLASSIFY_TRANSACTION_ID = '00000000-0000-4000-8000-000000000012';
@@ -505,9 +505,11 @@ test.describe('bank transactions', () => {
         inspector.getByRole('button', {name: 'Transfer settings', exact: true}),
       ).toBeVisible();
 
-      const closeButton = inspector.getByRole('button', {name: 'Close transaction details'});
-      await closeButton.click();
+      // The rail closes by its ×; a phone's drawer also swipes down like every other drawer.
+      if (viewport.width < 1024) await swipeDrawerDown(page, inspector);
+      else await inspector.getByRole('button', {name: 'Close transaction details'}).click();
       await expect(inspector).toBeHidden();
+      expect(new URL(page.url()).searchParams.has('transactionId')).toBe(false);
       await expect(descriptionTrigger).toBeFocused();
     }
   });
@@ -813,7 +815,7 @@ test.describe('bank transactions', () => {
       'Not categorized, Needs review',
     );
 
-    // The list step has no Reset; a filter's own step has one in the fixed footer, beside Done.
+    // The list step has no Reset; a filter's own step has one in the fixed footer.
     await expect(sheet.getByRole('button', {name: /^Reset /})).toHaveCount(0);
     await openTransactionFilter(page, 'Category source');
     const resetSource = sheet.getByRole('button', {name: 'Reset Category source', exact: true});
@@ -841,7 +843,7 @@ test.describe('bank transactions', () => {
     await sheet.getByRole('button', {name: 'Reset Date', exact: true}).click();
     await expect(page).not.toHaveURL(/[?&]date=/);
 
-    await sheet.getByRole('button', {name: 'Done', exact: true}).click();
+    await sheet.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(sheet).toBeHidden();
     // Each filter set in the sheet shows as a chip under the search.
     await expect(
@@ -913,7 +915,7 @@ test.describe('bank transactions', () => {
     const largestOut = orderSheet.getByRole('radio', {name: 'Largest out first'});
     await orderSheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     for (const option of await orderSheet.getByRole('radio').all()) {
-      expect((await boxOf(option)).height).toBeGreaterThanOrEqual(56);
+      expect((await boxOf(option)).height).toBeGreaterThanOrEqual(44);
     }
     await expect(orderSheet.getByRole('radio', {name: 'Newest first'})).toHaveAttribute(
       'aria-checked',
@@ -1304,7 +1306,7 @@ test.describe('bank transaction inspector on a fresh account', () => {
     const target = {
       name: 'Services',
       className: /text-category-services/,
-      icon: 'svg.lucide-wrench',
+      icon: 'svg.lucide-handshake',
     };
     let saved: BankTransaction = createBankTransaction({
       id: CLASSIFY_TRANSACTION_ID,

@@ -75,10 +75,10 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
   return (
     <section
       aria-labelledby={headingId}
-      className={cn('grid gap-4 rounded-lg border bg-card p-4', className)}
+      className={cn('grid gap-3 rounded-lg border bg-card p-4', className)}
       data-testid='reporting-currency-setup'
     >
-      <div className='grid gap-1'>
+      <div className='grid gap-0.5'>
         <h2 id={headingId} className='text-card-title text-balance'>
           Which currency should Wisp use for totals?
         </h2>
@@ -108,7 +108,7 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
                 <ChevronDown aria-hidden='true' className='text-muted-foreground' />
               </Button>
             </ResponsiveDialogTrigger>
-            <ResponsiveDialogContent className='grid-cols-1 sm:max-w-lg'>
+            <ResponsiveDialogContent dismiss='close' className='grid-cols-1 sm:max-w-lg'>
               <ResponsiveDialogHeader className='px-4 text-start md:px-0'>
                 <ResponsiveDialogTitle>Currency for totals</ResponsiveDialogTitle>
                 <ResponsiveDialogDescription>

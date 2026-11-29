@@ -1,7 +1,7 @@
-import {Link, Outlet, createFileRoute, useLocation} from '@tanstack/react-router';
-import {ChevronLeft} from 'lucide-react';
+import {Outlet, createFileRoute, useLocation} from '@tanstack/react-router';
 
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
+import {PhoneSubPageBar} from '@/components/shared/layout/phone-sub-page-bar';
 import {SettingsSectionNav} from '@/features/settings/components/settings-nav';
 import {settingsSectionAt} from '@/features/settings/sections';
 import {useIsMobile} from '@/hooks/use-is-mobile';
@@ -17,8 +17,8 @@ export const Route = createFileRoute('/settings')({
 });
 
 /**
- * Desktop: the title over the section list and the open section. Phones: the list alone, or one section under a way
- * back to it.
+ * Desktop: the title over the section list and the open section. Phones: the list or one section, with the way back
+ * and the title in the header.
  */
 function SettingsLayout() {
   // The location being opened, which Link also marks: matchRoute keeps the previous section until the next one loads.
@@ -29,24 +29,12 @@ function SettingsLayout() {
     return (
       <AppBodyLayout>
         {section ? (
-          <>
-            {/* Overhangs the title's row above it, so the title sits close to where every page's does. */}
-            <Link
-              to='/settings'
-              data-testid='settings-back'
-              className='-mt-2.5 -ml-2.5 flex h-11 w-fit items-center gap-1 rounded-md pr-2.5 pl-1.5 text-body text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
-            >
-              <ChevronLeft className='size-4' aria-hidden='true' />
-              Settings
-            </Link>
-            <h1 className='text-page-title'>{section.label}</h1>
-          </>
+          <PhoneSubPageBar back={{to: '/settings', label: 'Settings'}} title={section.label} />
         ) : (
-          <h1 className='text-page-title'>Settings</h1>
+          // Settings opens over whatever page its gear was tapped on, so back returns there.
+          <PhoneSubPageBar back={{leave: '/settings'}} title='Settings' />
         )}
-        <div className='mt-6'>
-          <Outlet />
-        </div>
+        <Outlet />
       </AppBodyLayout>
     );
   }

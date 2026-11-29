@@ -45,7 +45,7 @@ test('a signed-in account creates a one-time token and revokes its read-only acc
   await expect(dialog).toBeHidden();
   const row = page.getByTestId('access-token-row');
   await expect(row).toContainText('Example API integration');
-  await row.getByRole('button', {name: 'View Example API integration', exact: true}).click();
+  await page.getByRole('button', {name: 'View Example API integration', exact: true}).click();
   const details = page.getByRole('dialog', {name: 'Example API integration', exact: true});
   await expect(details).toContainText(metadata.prefix);
   await expect(details).not.toContainText(secret);
@@ -65,13 +65,17 @@ test('a signed-in account creates a one-time token and revokes its read-only acc
     expect.objectContaining({id: metadata.id, scopes: ['read']}),
   ]);
   expect(await listed.text()).not.toContain(secret);
-  await row.getByRole('button', {name: /^Revoke /}).click();
+  await row.click();
+  await details.getByRole('button', {name: /^Revoke /}).click();
   const revokedResponse = page.waitForResponse(
     (response) =>
       response.url() === `${API_URL}/personal-access-tokens/${metadata.id}` &&
       response.request().method() === 'DELETE',
   );
-  await dialog.getByRole('button', {name: 'Revoke token', exact: true}).click();
+  await page
+    .getByRole('dialog', {name: 'Revoke access token'})
+    .getByRole('button', {name: 'Revoke token', exact: true})
+    .click();
   expect((await revokedResponse).status()).toBe(204);
   await expect(row).toHaveCount(0);
   await page.reload();

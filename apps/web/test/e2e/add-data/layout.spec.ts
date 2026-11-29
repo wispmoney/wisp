@@ -93,7 +93,7 @@ test.describe('Add data sheet layout', () => {
         await page.emulateMedia({colorScheme: theme});
 
         // The ways in, then the import's first step.
-        await page.goto('/settings/profile');
+        await page.goto('/accounts');
         await page.getByRole('button', {name: 'Add data'}).click();
         const sheet = page.getByTestId('add-data-sheet');
         await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();

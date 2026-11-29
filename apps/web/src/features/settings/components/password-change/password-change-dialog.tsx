@@ -1,6 +1,5 @@
-import {useState} from 'react';
+import {ReactElement, useState} from 'react';
 
-import {Button} from '@/components/ui/button';
 import {DialogTitle} from '@/components/ui/dialog';
 import {
   ResponsiveDialog,
@@ -12,22 +11,14 @@ import {
 
 import {PasswordChangeForm} from './password-change-form';
 
-export function PasswordChangeDialog() {
+/** `trigger` opens the dialog: the Settings row. */
+export function PasswordChangeDialog({trigger}: {trigger: ReactElement}) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
     <ResponsiveDialog open={isOpen} onOpenChange={setIsOpen}>
-      <ResponsiveDialogTrigger asChild>
-        <Button
-          variant='outline'
-          size='sm'
-          className='min-w-20 max-sm:h-11'
-          data-testid='change-password-button'
-        >
-          Change
-        </Button>
-      </ResponsiveDialogTrigger>
-      <ResponsiveDialogContent className='md:w-104'>
+      <ResponsiveDialogTrigger asChild>{trigger}</ResponsiveDialogTrigger>
+      <ResponsiveDialogContent dismiss='cancel' className='md:w-104'>
         <ResponsiveDialogHeader className='text-start'>
           <DialogTitle className='mb-1'>Change password</DialogTitle>
         </ResponsiveDialogHeader>

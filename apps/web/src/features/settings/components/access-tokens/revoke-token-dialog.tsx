@@ -4,7 +4,7 @@ import {useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {Alert, AlertDescription} from '@/components/ui/alert';
-import {Button, ButtonProps} from '@/components/ui/button';
+import {Button} from '@/components/ui/button';
 import {
   ResponsiveDialog,
   ResponsiveDialogBody,
@@ -19,13 +19,10 @@ import {
 import {wasToasted} from '@/utils/api';
 
 import {useRevokePersonalAccessToken} from '../../api/use-personal-access-tokens';
+import {DetailAction} from '../detail-sheet';
 
-type RevokeTokenDialogProps = {
-  token: PersonalAccessToken;
-  triggerVariant?: ButtonProps['variant'];
-};
-
-export function RevokeTokenDialog({token, triggerVariant = 'outline'}: RevokeTokenDialogProps) {
+/** The token sheet's Revoke button and its confirmation: a client using the token loses access for good. */
+export function RevokeTokenDialog({token}: {token: PersonalAccessToken}) {
   const [open, setOpen] = useState(false);
   const openRef = useRef(false);
   const changeOpen = (nextOpen: boolean) => {
@@ -52,20 +49,13 @@ export function RevokeTokenDialog({token, triggerVariant = 'outline'}: RevokeTok
       }}
     >
       <ResponsiveDialogTrigger asChild>
-        <Button
-          variant={triggerVariant}
-          size='sm'
-          aria-label={`Revoke ${token.name}`}
-          className='min-w-20 max-sm:h-11'
-        >
-          Revoke
-        </Button>
+        <DetailAction aria-label={`Revoke ${token.name}`}>Revoke token</DetailAction>
       </ResponsiveDialogTrigger>
-      <ResponsiveDialogContent className='md:max-w-132'>
+      <ResponsiveDialogContent dismiss='cancel' className='md:max-w-132'>
         <ResponsiveDialogHeader className='text-start'>
           <ResponsiveDialogTitle>Revoke access token</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>
-            Revoke <span className='wrap-anywhere text-foreground'>{token.name}</span>? Any client
+            Revoke <span className='wrap-anywhere text-foreground'>{token.name}</span>? Any tool
             using this token will lose access immediately.
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>

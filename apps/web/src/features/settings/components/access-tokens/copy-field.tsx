@@ -1,8 +1,10 @@
-import {Check, Copy} from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
+import {Check, CircleAlert, Copy} from 'lucide-react';
 
+import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Label} from '@/components/ui/label';
+
+import {useCopy} from './use-copy';
 
 type CopyFieldProps = {
   id: string;
@@ -15,23 +17,7 @@ type CopyFieldProps = {
 
 /** A read-only value with a Copy button inside the field's border; focusing the field selects it. */
 export function CopyField({id, label, value, copyLabel, errorMessage}: CopyFieldProps) {
-  const [copied, setCopied] = useState(false);
-  const [copyError, setCopyError] = useState(false);
-  const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(copiedTimer.current), []);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      setCopyError(false);
-      // Confirm briefly, then return to the action so it never looks stuck.
-      clearTimeout(copiedTimer.current);
-      copiedTimer.current = setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopyError(true);
-    }
-  };
+  const {copy, copied, failed: copyError} = useCopy(value);
 
   return (
     <div className='space-y-2'>
@@ -60,9 +46,10 @@ export function CopyField({id, label, value, copyLabel, errorMessage}: CopyField
         </Button>
       </div>
       {copyError && (
-        <p role='alert' className='text-body text-destructive'>
-          {errorMessage}
-        </p>
+        <Alert variant='destructive' role='alert'>
+          <CircleAlert aria-hidden='true' />
+          <AlertDescription>{errorMessage}</AlertDescription>
+        </Alert>
       )}
     </div>
   );

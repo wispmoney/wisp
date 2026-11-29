@@ -38,7 +38,7 @@ function dateLabel(range: NonNullable<BankTransactionFilterParams['date']>) {
 /** One short label per filter in force, in the order the chips show them; "+ Add filter" summarizes with them. */
 export function useBankTransactionFilterLabels(filters: BankTransactionFilterParams) {
   const {accounts, needsAccountName} = useActiveBankAccounts();
-  const currency = useReportingCurrency().data?.currency ?? 'reporting currency';
+  const currency = useReportingCurrency().data?.currency ?? 'main currency';
   const chips: FilterLabel[] = [];
   if (filters.needsAttention) chips.push({key: 'needsAttention', label: 'To check'});
   if (filters.date?.from) chips.push({key: 'date', label: dateLabel(filters.date)});

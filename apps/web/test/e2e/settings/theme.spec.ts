@@ -27,7 +27,30 @@ test.describe('Theme Switcher', () => {
 
     await expect(appearanceSettingsPage.htmlElement).toHaveClass(/light/);
     await expectSelected(appearanceSettingsPage, 'system');
-    await expect(page.getByRole('radio')).toHaveText(['System', 'Dark', 'Light']);
+    await expect(page.getByRole('radio')).toHaveText(['Light', 'Dark', 'System']);
+    // Each choice previews its theme shaped like the screen it is chosen on: a page on a computer, a phone on a phone.
+    const previewShapes = () =>
+      page.getByRole('radio').evaluateAll((options) =>
+        options.map((option) => {
+          const box = option.querySelector('[aria-hidden="true"]')!.getBoundingClientRect();
+          return box.width > box.height ? 'landscape' : 'portrait';
+        }),
+      );
+    await page.setViewportSize({width: 1280, height: 800});
+    await expect.poll(previewShapes).toEqual(['landscape', 'landscape', 'landscape']);
+    await page.setViewportSize({width: 390, height: 844});
+    await expect.poll(previewShapes).toEqual(['portrait', 'portrait', 'portrait']);
+    // Whatever the app's own theme, Light previews a light page and Dark a dark one.
+    const pageBrightness = (name: string) =>
+      page.getByRole('radio', {name}).evaluate((option) => {
+        const miniature = option.querySelector('[aria-hidden="true"] > span')!;
+        const [r, g, b] = getComputedStyle(miniature)
+          .backgroundColor.match(/[\d.]+/g)!
+          .map(Number);
+        return (r + g + b) / 3;
+      });
+    expect(await pageBrightness('Light')).toBeGreaterThan(200);
+    expect(await pageBrightness('Dark')).toBeLessThan(60);
   });
 
   test('should switch to light theme', async ({appearanceSettingsPage}) => {

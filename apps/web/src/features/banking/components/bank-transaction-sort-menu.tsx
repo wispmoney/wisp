@@ -3,9 +3,11 @@ import {ArrowDownUp, Check} from 'lucide-react';
 import * as React from 'react';
 
 import {Button} from '@/components/ui/button';
+import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
 import {
   Drawer,
   DrawerContent,
+  DrawerCornerClose,
   DrawerHeader,
   DrawerTitle,
   DrawerTrigger,
@@ -70,13 +72,14 @@ export function BankTransactionSortMenu({sort}: {sort: NonNullable<BankTransacti
       <Drawer open={open} onOpenChange={setOpen}>
         <DrawerTrigger asChild>{trigger}</DrawerTrigger>
         <DrawerContent data-testid='bank-transaction-order' className='p-0'>
-          <DrawerHeader className='flex h-14 flex-row items-center border-b px-4 py-0 text-left'>
+          <DrawerHeader className='relative flex h-14 shrink-0 flex-row items-center border-b px-4 py-0 pr-14 text-left'>
             <DrawerTitle>Order</DrawerTitle>
+            <DrawerCornerClose />
           </DrawerHeader>
           <div
             role='radiogroup'
             aria-label='Order'
-            className='divide-y divide-border/60 px-2 pb-[calc(--spacing(2)+env(safe-area-inset-bottom))]'
+            className={cn(CHOICE_LIST, 'p-2 pb-[calc(--spacing(2)+env(safe-area-inset-bottom))]')}
           >
             {SORT_IDS.map((id) => (
               <button
@@ -88,7 +91,7 @@ export function BankTransactionSortMenu({sort}: {sort: NonNullable<BankTransacti
                   select(id);
                   setOpen(false);
                 }}
-                className='flex min-h-14 w-full items-center justify-between px-2 text-left text-body'
+                className={cn(CHOICE_ROW, 'flex items-center justify-between')}
               >
                 {SORTS[id].label}
                 {id === current && <Check aria-hidden='true' className='size-4 text-primary' />}

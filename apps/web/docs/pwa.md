@@ -24,19 +24,19 @@ A new file in `public/` that the app needs offline must be added to `config/app-
 
 ## Installing
 
-`src/utils/installed-app.ts` keeps Chrome's `beforeinstallprompt` event from start-up (`keepInstallPrompt` in `src/main.tsx`), so the browser shows no banner of its own and Wisp's Install buttons open its dialog; the event is spent once opened. On iPhone and iPad no page can install, so the buttons show Safari's Share › Add to Home Screen steps instead (`src/features/install/`). Neither shows while Wisp runs installed (`display-mode: standalone` or `navigator.standalone`).
+`src/utils/installed-app.ts` keeps Chrome's `beforeinstallprompt` event from start-up (`keepInstallPrompt` in `src/main.tsx`), so the browser shows no banner of its own and Wisp's Install buttons open its dialog; the event is spent once opened. On iPhone and iPad no page can install, so the buttons show the browser's Share › Add to Home Screen steps instead, pointing to Safari before iOS 16.4, the only browser that could add to the Home Screen there (`src/features/install/`). Neither shows while Wisp runs installed (`display-mode: standalone` or `navigator.standalone`).
 
 - Home's To do offers the install on phones once there is data, below the check row. Its × hides it for good on this device (`localStorage`, `wisp-install-card-dismissed`).
-- Settings › Appearance has an Install row wherever one of the two ways applies.
+- Settings › Notifications offers it under This device: in place of the switch where notifications need the installed app, and below the switch elsewhere.
 
 ## Push alerts and the app badge
 
 `sw.js` also handles `push` and `notificationclick`. A push carries `{title, body, url, tag, badge}`: the worker shows the notification, sets or clears the app badge from `badge`, and a click navigates an open Wisp window to `url` (or opens one). Only URLs on this origin under the base path open; anything else opens the start page.
 
-- Settings → Account → Notifications asks for permission only from its Allow notifications button; browsers refuse a prompt that no click started. `src/features/notifications/utils/push-device.ts` decides what the device supports: iPhone and iPad need a Home Screen app on iOS 16.4 or later, and Android asks for the installed app.
+- Settings › Notifications asks for permission only from its This device switch; browsers refuse a prompt that no click started. `src/features/notifications/utils/push-device.ts` decides what the device supports: iPhone and iPad need a Home Screen app on iOS 16.4 or later, and Android asks for the installed app.
 - While Wisp is open, the badge is the review-counts `needsAttention` (the Transactions tab's count) and clears at sign-out. The Badging API exists in installed desktop Chrome and Edge and in iOS Home Screen apps with notification permission; Android Chrome has none.
 - Logging out unsubscribes the browser; the API also removes that session's subscriptions. A browser that is still subscribed registers itself with the session again when Wisp opens, so a session that expired does not end its alerts.
-- A browser that lost its subscription while notifications stay allowed (clearing site data on Android does that) subscribes again without a prompt once a signed-in Wisp has loaded the alert settings, and when bank alerts are turned back on. It needs the server's push key, bank alerts on and a device that can get alerts (`getPushSupport`). Turn off in Settings stores a flag in `localStorage` that stops this until Allow notifications is tapped; logging out does not, so signing back in resumes alerts. A failed attempt stays silent and leaves the device off (iPhone and iPad may refuse outside a click), and an attempt that logout interrupts registers nothing.
+- A browser that lost its subscription while notifications stay allowed (clearing site data on Android does that) subscribes again without a prompt once a signed-in Wisp has loaded the alert settings, and when bank alerts are turned back on. It needs the server's push key, bank alerts on and a device that can get alerts (`getPushSupport`). Turn off in Settings stores a flag in `localStorage` that stops this until the switch is turned on again; logging out does not, so signing back in resumes alerts. A failed attempt stays silent and leaves the device off (iPhone and iPad may refuse outside a click), and an attempt that logout interrupts registers nothing.
 - `test/e2e/settings/notification-alerts.spec.ts` drives the worker through Chromium DevTools in full Chromium (the headless shell denies notifications); WebKit skips it.
 
 ## Verifying a served build

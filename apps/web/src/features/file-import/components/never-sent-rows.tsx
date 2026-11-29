@@ -10,7 +10,7 @@ import {toast} from 'sonner';
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {LoadErrorState} from '@/components/shared/state-message';
-import {Button} from '@/components/ui/button';
+import {Button, ROW_ACTION} from '@/components/ui/button';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {HttpError, wasToasted} from '@/utils/api';
@@ -32,8 +32,6 @@ import {
 
 /** How many groups show at first, and how many more each Show more adds; and the rows a group shows before Show all. */
 const GROUPS_PAGE = 50;
-/** A group's Add and each row's Add: one small outline button of a shared minimum width, in one right-hand column. */
-const ADD_ACTION = 'min-w-20 max-sm:h-11';
 const GROUP_ROWS = 5;
 
 /**
@@ -237,7 +235,7 @@ function Group({
                 : `${NEVER_SENT_COPY[kind].add} ${formatCount(open.length)} from ${group.label}`
             }
             onClick={() => onAdd(open)}
-            className={ADD_ACTION}
+            className={ROW_ACTION}
           >
             {addingGroup ? (
               <PendingLabel>{NEVER_SENT_COPY[kind].adding}</PendingLabel>
@@ -320,7 +318,7 @@ function Row({
           disabled={disabled}
           aria-label={adding ? undefined : `${copy.add} ${title} on ${date}`}
           onClick={onAdd}
-          className={ADD_ACTION}
+          className={ROW_ACTION}
         >
           {adding ? <PendingLabel>{copy.adding}</PendingLabel> : copy.add}
         </Button>

@@ -1,6 +1,6 @@
 import type {PushSubscriptionRegistration} from '@wisp/contracts';
 
-import {isAppleMobile, isStandalone} from '@/utils/installed-app';
+import {iosVersion, isStandalone} from '@/utils/installed-app';
 
 /**
  * Whether this browser can get Wisp's alerts, and if not, what would change that. iPhone and iPad deliver web push
@@ -9,14 +9,6 @@ import {isAppleMobile, isStandalone} from '@/utils/installed-app';
  */
 export type PushSupport =
   'supported' | 'ios-add-to-home-screen' | 'ios-update' | 'android-install' | 'unsupported';
-
-/** The iOS version an iPhone or iPad reports as major * 100 + minor (16.4 is 1604), or null for other devices. */
-function iosVersion(): number | null {
-  const ua = navigator.userAgent;
-  if (!isAppleMobile()) return null;
-  const match = /OS (\d+)[_.](\d+)/.exec(ua) ?? /Version\/(\d+)\.(\d+)/.exec(ua);
-  return match ? Number(match[1]) * 100 + Number(match[2]) : null;
-}
 
 export function getPushSupport(): PushSupport {
   const ios = iosVersion();

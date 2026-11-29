@@ -2,14 +2,16 @@
 import {Search} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
+import {CHOICE_LIST} from '@/components/ui/choice-list';
 import {Input} from '@/components/ui/input';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {cn} from '@/utils/cn';
 import {matchesSearch} from '@/utils/text-search';
 
 /*
- * The parts the Add data sheet's pickers share (connecting a bank, and the bank a statement file is from): 56px rows,
- * a search field that is never focused for the owner, a scrolling list, and the country row, list and flag.
+ * The parts the Add data sheet's pickers share (connecting a bank, and the bank a statement file is from): 56px rows
+ * for logos and flags, 2px apart in the pick-list colours (`choice-list.ts`), a search field that is never focused
+ * for the owner, a scrolling list, and the country row, list and flag.
  */
 
 export type CountryOption = {code: string; label: string; bankCount: number};
@@ -20,7 +22,7 @@ export const ROW_SHAPE =
 /** A list row whose whole width is the target. */
 export const ROW = cn(
   ROW_SHAPE,
-  'hover:bg-accent/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+  'hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=true]:bg-selection aria-[current=true]:hover:bg-selection-hover',
 );
 export const COUNTRY_SHAPE =
   'mb-3 flex min-h-11 w-full items-center gap-3 rounded-md border px-3 text-left text-body';
@@ -51,7 +53,7 @@ export function CountryStep({
           <li key={country.code}>
             <button
               type='button'
-              className={cn(ROW, country.code === selected && 'bg-accent/60')}
+              className={ROW}
               aria-current={country.code === selected || undefined}
               onClick={() => onSelect(country.code)}
             >
@@ -111,7 +113,7 @@ export function List({children, empty}: {children: ReactNode; empty: string | nu
         <p className='px-4 py-8 text-center text-body-small text-muted-foreground'>{empty}</p>
       ) : (
         // Clear of the scrollbar on the right, so it never touches a row.
-        <ul className='grid pr-5 pl-2'>{children}</ul>
+        <ul className={cn(CHOICE_LIST, 'pr-5 pl-2')}>{children}</ul>
       )}
     </ScrollArea>
   );

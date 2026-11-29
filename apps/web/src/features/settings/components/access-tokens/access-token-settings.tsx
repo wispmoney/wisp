@@ -1,37 +1,39 @@
 import {KeyRound, Plus} from 'lucide-react';
-import {useRef, useState} from 'react';
 
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
+import {useIsMobile} from '@/hooks/use-is-mobile';
 
 import {usePersonalAccessTokens} from '../../api/use-personal-access-tokens';
-import {SettingsGroup, SettingsList} from '../settings-group';
+import {SettingsGroup, SettingsList, SettingsRowButton} from '../settings-group';
 import {AccessTokenCard} from './access-token-card';
-import {CreateTokenDialog} from './create-token-dialog';
 
-export function AccessTokenSettings() {
+export function AccessTokenSettings({
+  onCreate,
+  listedCreateRef,
+}: {
+  onCreate: (event: React.MouseEvent<HTMLElement>) => void;
+  /**
+   * The listed tokens' Create token, beside the heading from md and closing the list on phones, where focus lands after
+   * the first token replaces the empty state.
+   */
+  listedCreateRef: React.Ref<HTMLButtonElement>;
+}) {
   const {data: tokens, isPending, isError, error, refetch} = usePersonalAccessTokens();
-  // The dialog lives outside the empty state, so the one-time reveal survives the list refresh.
-  const [creating, setCreating] = useState(false);
-  // Each opening mounts a fresh dialog, so it starts clean.
-  const [creation, setCreation] = useState(0);
-  const startCreating = () => {
-    setCreation((count) => count + 1);
-    setCreating(true);
-  };
-  const headerCreate = useRef<HTMLButtonElement>(null);
-  const emptyCreate = useRef<HTMLButtonElement>(null);
   const hasTokens = (tokens?.length ?? 0) > 0;
+  // One of the two exists at a time: a hidden row would still count as the list's last and draw a border.
+  const isMobile = useIsMobile();
 
   return (
     <SettingsGroup
       id='access-tokens-heading'
       title='Access tokens'
-      description='Access tokens let MCP clients, such as AI assistants, read your Wisp data.'
+      description='Access tokens let AI tools, such as Claude Code, read your data.'
       action={
-        hasTokens && (
-          <Button ref={headerCreate} size='sm' onClick={startCreating} className='max-sm:h-11'>
+        hasTokens &&
+        !isMobile && (
+          <Button ref={listedCreateRef} size='sm' onClick={onCreate}>
             <Plus className='size-4' aria-hidden='true' />
             Create token
           </Button>
@@ -46,9 +48,9 @@ export function AccessTokenSettings() {
         <StateMessage
           icon={KeyRound}
           title='No access tokens yet'
-          description='Create a token to connect an MCP client.'
+          description='Create a token to connect an AI tool.'
         >
-          <Button ref={emptyCreate} onClick={startCreating} className='max-sm:h-11'>
+          <Button onClick={onCreate} className='max-sm:h-11'>
             Create token
           </Button>
         </StateMessage>
@@ -58,14 +60,23 @@ export function AccessTokenSettings() {
           {tokens?.map((token) => (
             <AccessTokenCard key={token.id} token={token} />
           ))}
+          {/* On phones the heading keeps the full width, and adding closes the list as a row of its own. */}
+          {isMobile && (
+            <SettingsRowButton
+              ref={listedCreateRef}
+              tone='create'
+              onClick={onCreate}
+              label={
+                // The plus in the rows' icon column, so the label lines up with the token names.
+                <span className='flex items-center gap-3'>
+                  <Plus className='size-5' aria-hidden='true' />
+                  Create token
+                </span>
+              }
+            />
+          )}
         </SettingsList>
       )}
-      <CreateTokenDialog
-        key={creation}
-        open={creating}
-        onOpenChange={setCreating}
-        onClosed={() => (headerCreate.current ?? emptyCreate.current)?.focus()}
-      />
     </SettingsGroup>
   );
 }

@@ -1,17 +1,126 @@
-import {MonitorSmartphone, Moon, Sun} from 'lucide-react';
-
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
+import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useTheme} from '@/hooks/use-theme';
-import {Theme, themes} from '@/providers/theme.provider';
+import {Theme} from '@/providers/theme.provider';
+import {cn} from '@/utils/cn';
 
-const icons = {
-  light: Sun,
-  dark: Moon,
-  system: MonitorSmartphone,
-};
+const OPTIONS: {value: Theme; label: string}[] = [
+  {value: 'light', label: 'Light'},
+  {value: 'dark', label: 'Dark'},
+  {value: 'system', label: 'System'},
+];
 
+/** Wisp on a computer, in miniature: the sidebar with its chosen page beside two summary cards and a list. */
+function DesktopMiniature() {
+  return (
+    <span className='flex size-full gap-1.5 p-1.5'>
+      <span className='flex w-1/5 flex-col gap-1 pt-0.5'>
+        <span className='mb-1 size-1.5 rounded-xs bg-(--preview-accent)' />
+        <span className='h-1.5 rounded-xs bg-(--preview-selection)' />
+        <span className='h-1 w-3/4 rounded-full bg-(--preview-muted)' />
+        <span className='h-1 w-2/3 rounded-full bg-(--preview-muted)' />
+        <span className='h-1 w-3/4 rounded-full bg-(--preview-muted)' />
+      </span>
+      <span className='flex flex-1 flex-col gap-1'>
+        <span className='grid grid-cols-2 gap-1'>
+          <MiniCard />
+          <MiniCard />
+        </span>
+        <span className='flex flex-1 flex-col gap-1 rounded-xs border border-(--preview-border) bg-(--preview-surface) p-1'>
+          <span className='h-1 w-3/4 rounded-full bg-(--preview-muted)' />
+          <span className='h-1 w-2/3 rounded-full bg-(--preview-muted)' />
+          <span className='h-1 w-3/4 rounded-full bg-(--preview-muted)' />
+        </span>
+      </span>
+    </span>
+  );
+}
+
+function MiniCard() {
+  return (
+    <span className='flex flex-col gap-1 rounded-xs border border-(--preview-border) bg-(--preview-surface) p-1'>
+      <span className='h-1 w-1/2 rounded-full bg-(--preview-muted)' />
+      <span className='h-1.5 w-3/4 rounded-full bg-(--preview-text)' />
+    </span>
+  );
+}
+
+/** Wisp on a phone, in miniature: a card with an action, another card, and the tab bar. */
+function PhoneMiniature() {
+  return (
+    <span className='flex size-full flex-col'>
+      <span className='flex flex-1 flex-col gap-1.5 p-1.5'>
+        <span className='flex flex-col gap-1 rounded-xs border border-(--preview-border) bg-(--preview-surface) p-1.5'>
+          <span className='h-1 w-1/2 rounded-full bg-(--preview-muted)' />
+          <span className='h-1.5 w-3/4 rounded-full bg-(--preview-text)' />
+          <span className='mt-1 h-1.5 w-1/3 rounded-full bg-(--preview-accent)' />
+        </span>
+        <span className='flex flex-col gap-1 rounded-xs border border-(--preview-border) bg-(--preview-surface) p-1.5'>
+          <span className='h-1 w-3/4 rounded-full bg-(--preview-muted)' />
+          <span className='h-1 w-2/3 rounded-full bg-(--preview-muted)' />
+        </span>
+      </span>
+      <span className='flex h-1/8 items-center justify-around border-t border-(--preview-border) bg-(--preview-surface)'>
+        <span className='size-1.5 rounded-full bg-(--preview-accent)' />
+        <span className='size-1.5 rounded-full bg-(--preview-muted)' />
+        <span className='size-1.5 rounded-full bg-(--preview-muted)' />
+        <span className='size-1.5 rounded-full bg-(--preview-muted)' />
+      </span>
+    </span>
+  );
+}
+
+function Miniature({
+  palette,
+  phone,
+  className,
+}: {
+  palette: 'light' | 'dark';
+  phone: boolean;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(`theme-preview-${palette} absolute inset-0 bg-(--preview-page)`, className)}
+    >
+      {phone ? <PhoneMiniature /> : <DesktopMiniature />}
+    </span>
+  );
+}
+
+/** The theme in miniature, shaped like the screen it is chosen on: a page on a computer, a phone on a phone. */
+function Preview({theme, phone}: {theme: Theme; phone: boolean}) {
+  return (
+    <span
+      aria-hidden='true'
+      className={cn(
+        'relative block w-full overflow-hidden border',
+        phone ? 'mx-auto aspect-[9/16] max-w-24 rounded-lg' : 'aspect-[16/10] rounded-md',
+      )}
+    >
+      {theme === 'system' ? (
+        <>
+          {/* Half and half, split corner to corner, the device deciding which shows: dark underneath, light over the top
+              left. A gradient mask with a one-pixel blend draws the split smoothly, where a clip path steps; aimed at
+              the bottom right corner, its middle runs from the bottom left corner to the top right one. */}
+          <Miniature palette='dark' phone={phone} />
+          <Miniature
+            palette='light'
+            phone={phone}
+            className='[mask-image:linear-gradient(to_bottom_right,black_calc(50%_-_0.5px),transparent_calc(50%_+_0.5px))]'
+          />
+        </>
+      ) : (
+        <Miniature palette={theme} phone={phone} />
+      )}
+    </span>
+  );
+}
+
+/** The theme as preview tiles, the chosen one in the pick lists' selection tint. */
 export function ThemeSwitcher() {
   const {theme, setTheme} = useTheme();
+  const phone = useIsMobile();
 
   return (
     <ToggleGroup
@@ -20,22 +129,18 @@ export function ThemeSwitcher() {
       value={theme}
       // Radix clears the value when the active item is clicked again; keep a theme selected.
       onValueChange={(value) => value && setTheme(value as Theme)}
-      className='grid grid-cols-3 gap-0 divide-x overflow-hidden rounded-lg border bg-card'
+      className='grid grid-cols-3 items-stretch gap-2'
     >
-      {themes.map((value) => {
-        const Icon = icons[value];
-        return (
-          <ToggleGroupItem
-            key={value}
-            value={value}
-            // A chosen value, not navigation: a Midnight ring and icon instead of an underline.
-            className='h-auto min-h-16 flex-col gap-1.5 rounded-none py-3 text-muted-foreground first:rounded-l-lg last:rounded-r-lg hover:bg-accent/60 hover:text-foreground focus-visible:-outline-offset-2 data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-foreground data-[state=on]:ring-2 data-[state=on]:ring-primary data-[state=on]:ring-inset [&_svg]:size-5 data-[state=on]:[&_svg]:text-primary'
-          >
-            <Icon aria-hidden />
-            {value.charAt(0).toUpperCase() + value.slice(1)}
-          </ToggleGroupItem>
-        );
-      })}
+      {OPTIONS.map(({value, label}) => (
+        <ToggleGroupItem
+          key={value}
+          value={value}
+          className='h-auto touch-manipulation flex-col gap-2 border bg-card p-1.5 pb-2 text-body-small font-medium hover:bg-accent hover:text-foreground active:bg-accent data-[state=on]:border-selection-hover data-[state=on]:bg-selection data-[state=on]:text-foreground data-[state=on]:hover:bg-selection-hover'
+        >
+          <Preview theme={value} phone={phone} />
+          {label}
+        </ToggleGroupItem>
+      ))}
     </ToggleGroup>
   );
 }

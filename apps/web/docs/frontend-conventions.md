@@ -10,7 +10,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 - Failures the `api` wrapper already toasted (offline writes, lost connections, expired sessions, rate limits, unverified email) get no `Alert` or toast at the call site: check `wasToasted(error)` (`src/utils/api.ts`) and leave the control ready to retry. With a loading toast, use `toastRequest` (`src/utils/toast-request.ts`) instead of `toast.promise`. A write Wisp makes without a user action passes `quiet: true`, so being offline, a lost connection, an ended session or a rate limit throws without the wrapper's toast.
 - Warnings: an `Alert` for a lasting state that needs action (a bank needing attention). A toast only for a passing condition with no place on screen (offline storage unavailable, keep Wisp open until logout is confirmed).
 - Info: neither by default. A toast only to explain a redirect (email already verified, log in to finish).
-- Success: neither when the screen shows the result where it was made. A toast for outcomes the screen does not show: email sent, session revoked, effects elsewhere, saves that can finish after a dialog closes.
+- Success: neither when the screen shows the result where it was made. A toast for outcomes the screen does not show: email sent, session logged out, effects elsewhere, saves that can finish after a dialog closes.
 - Retry copy says what failed and "Try again", without "Please".
 - An edit whose result shows where it was made (category select, inline fields) shows progress and outcome on the control and its status line. `useUpdateBankTransactionCategory` is the reference: no `toast.promise`, `toast.error` for non-wrapper failures.
 - `Alert` comes from `src/components/ui/alert.tsx`; `DESIGN.md` (Alerts) says which variant and role. Do not hand-style bordered callouts or bare red lines for these.
@@ -45,7 +45,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 
 ## Scrolling and secondary disclosures
 
-- Use the shared shadcn `ScrollArea` for scrollable content, not native browser scrollbars. Keep content position and width stable when overflow appears; the overlay scrollbar must not create a native gutter. The page itself is the exception: it keeps the browser's scroller (iOS status-bar tap, toolbar collapse, keyboard scrolling and Back restoration depend on it), styled like `ScrollArea` with standard `scrollbar-color`/`scrollbar-width` in `src/index.css`. Don't add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent. Chrome on Linux still draws small arrow buttons on it; that is expected.
+- Use the shared `ScrollArea` for scrollable content; its overlay scrollbar must not add a gutter. Native scrollers stay for the page (iOS status-bar tap and Back restoration need it; styled in `src/index.css`), a full-screen phone sheet standing in for it (To check one by one), and a list in a vaul drawer, which tells scroll from swipe only on a native scroller. Don't add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent. Chrome on Linux still draws small arrow buttons on it; that is expected.
 - A content-sized flex dialog with a maximum height can constrain its ScrollArea with a local `min-h-0` grid and `grid-rows-[minmax(0,1fr)]`. Verify actual Radix viewport wheel/touch scrolling and reachability of the final action, not only programmatic scrolling.
 - Secondary folds reuse the existing ghost Button with a leading chevron and consistent hover/focus/touch targets. Transaction category provenance sits at the right edge of its label row.
 - A paged list ends in `LoadMore` (`src/components/shared/load-more.tsx`): one full-width ghost Button, "Load more", that adds one page per press and disappears after the last one. A later page that fails keeps the loaded rows and the button and toasts "Couldn't load more." with a Retry (id `load-more-failed`), unless the `api` wrapper already toasted the error; a failed first page shows the list's own error state. Other text actions use `TextAction` (`src/components/shared/text-action.tsx`).
@@ -81,9 +81,10 @@ HTML bars (Insights) use `axisTicks` too, and a pair is a link only while it is 
 
 Pattern in `src/features/settings/components/settings-group.tsx` and the access-token settings:
 
-- A group's create action sits on the heading row (`SettingsGroup action`), never as a trailing row. When the list is empty, the empty state carries the only create button; the header button appears once items exist. Keep one dialog instance outside the empty state so it survives the list refetch, and return focus to whichever create button exists after close. Access-token creation uses the primary button in either state.
-- Access-token rows mirror session rows: an icon, a truncated name, last-used text on the second line, and an always-visible Revoke action with 16px of space on either side. Clicking an access-token or session row opens a bottom drawer on phones and a dialog on desktop. Token details show the prefix, permissions, creation timestamp, last-used timestamp and expiration. Created/prefix/expiration metadata belongs in those details, not the row; expired values use destructive colour. The full secret is only shown during creation. Revocation from either entry point uses the same confirmation flow.
-- Last-used reads `today`, `yesterday` or a date, never relative "N hours ago".
+- A group's create action sits beside its heading (`SettingsGroup action`) from `md`; phones close the list with a `create` row. An empty list's empty state carries the only create button. Keep one dialog instance outside the empty state so it survives the list refetch, and return focus to whichever create button exists after close. Access-token creation uses the primary button in either state.
+- Session and token rows: icon, truncated name, one muted line: a session's status and location or a token's last use and expiry (`Expired` in destructive). This device lists first.
+- A row opens its details from `src/features/settings/components/detail-sheet.tsx`: name and status beside a 40px tile, label rows, one outline destructive footer button. Another session logs out at once; a token confirms first.
+- Dates use `src/features/settings/utils/format-settings-date.ts`; token last use: today, yesterday, a date.
 - Repeated row buttons get an accessible name that includes the item (`Revoke <name>`).
 
 ## Secrets shown once
@@ -93,14 +94,18 @@ Pattern in `src/features/settings/components/access-tokens/create-token-dialog.t
 - One-line read-only monospace input that selects all on focus, `text-ellipsis`, with Copy joined inside the field's border behind a `border-l` divider. A button positioned over the text hides part of the secret.
 - No focus ring on the field wrapper (`focus-within`); it fires when the inner Copy button is clicked. The Copy button keeps its own focus-visible outline.
 - Copy shows `Copied` for about 2 s, then reverts; clear the timer on unmount.
-- Reset dialog state on each opening: the opener gives the dialog a new `key` (`src/features/settings/components/access-tokens/access-token-settings.tsx`). Never reset in a delayed close timeout; a timer that fires after a quick reopen wipes the fresh form.
+- Reset dialog state on each opening: the opener gives the dialog a new `key` (`src/features/settings/components/access-tokens/integrations-settings.tsx`). Never reset in a delayed close timeout; a timer that fires after a quick reopen wipes the fresh form.
 - Do not cap the dialog body height or give inner blocks their own scroll: nested scroll regions show double scrollbars once content grows. If the dialog must scroll, scroll it once as a whole.
 - Credentials get an expiry choice at creation (`TOKEN_LIFETIMES`: 30 days, 90 days, 1 year, No expiration). Expired tokens stay listed until revoked.
+
+## Connecting an AI tool
+
+`src/features/settings/components/access-tokens/mcp-connection-settings.tsx`, closed by default: monochrome logo tiles (Simple Icons, CC0, in `src/assets/icons/ai-tools/`) for the most used AI tools taking a token, then `Other tool`. The token lives in `WISP_TOKEN` (shell profile or Windows user environment) or VS Code's secret storage.
 
 ## Copy
 
 - Name a feature by its use and an item by convention (tab `Integrations`, item `Access tokens`). Explain the use once on the page; keep dialogs about the item.
-- Never name the services Wisp is built on (its bank-data, AI or logo providers) in UI copy, placeholders or hints, except the registered provider in the shared bank-connection line (`src/components/shared/bank-connection-line.tsx`). Do not name Wisp itself in descriptions ("Bills and income found in your history"). The user's own banks and export formats may be named: account rows show bank names, and the bank picker names the file ("CSV").
+- Never name the services Wisp is built on (its bank-data, AI or logo providers) in UI copy, placeholders or hints, except the registered provider in the shared bank-connection line (`src/components/shared/bank-connection-line.tsx`). Do not name Wisp itself in descriptions ("Bills and income found in your history"). The user's own banks, export formats and AI tools may be named: account rows show bank names, and the bank picker names the file ("CSV").
 - Do not ship setup snippets that need a local checkout path; only developers could use them.
 - When something is briefly busy or failed for a moment, say what the user can do, not which internal process is busy ("Wisp is busy right now", not "Other files are being imported"). Say "Try again in a moment." for a short wait; name a duration only when the server gives a real one (`formatRetryAfter`).
 

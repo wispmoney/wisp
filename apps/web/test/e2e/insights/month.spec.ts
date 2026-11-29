@@ -11,7 +11,13 @@ import {
 } from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {expectFailedPageRetried, failLaterPages, fulfillJson} from '../../utils/api-mocks';
-import {boxOf, expectCategoryIcon, expectLoaded, expectSourceTile} from '../../utils/layout';
+import {
+  boxOf,
+  expectCategoryIcon,
+  expectLoaded,
+  expectSourceTile,
+  expectSubPageHeader,
+} from '../../utils/layout';
 
 // Every response is synthetic: these checks never read or mutate a shared API stack.
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -320,9 +326,11 @@ for (const width of [1440, 390, 320]) {
       'November',
       'December',
     ]) {
-      const view = homePage.monthPage(`${month} 2025`);
-      const title = view.getByRole('heading', {name: `${month} 2025`});
+      await expect(homePage.monthPage(`${month} 2025`)).toBeVisible();
+      // On phones the month is the header's title.
+      const title = page.getByRole('heading', {level: 1, name: `${month} 2025`});
       await expect(title).toBeVisible();
+      if (width < 768) await expectSubPageHeader(page, `${month} 2025`);
       // The longest month fits on one line between both arrows.
       expect(
         await title.evaluate((el) => {
@@ -331,14 +339,17 @@ for (const width of [1440, 390, 320]) {
           return {lines: range.getClientRects().length, fits: el.scrollWidth <= el.clientWidth};
         }),
       ).toEqual({lines: 1, fits: true});
-      const [left, right, slot] = await Promise.all([boxOf(prev), boxOf(next), boxOf(title)]);
-      places.push({left: left.x, right: right.x, slot: slot.width});
+      const [left, right] = await Promise.all([boxOf(prev), boxOf(next)]);
+      places.push({left: left.x, right: right.x});
       if (month !== 'December') await next.click();
     }
     for (const place of places) {
       expect(Math.abs(place.left - places[0].left)).toBeLessThanOrEqual(0.5);
       expect(Math.abs(place.right - places[0].right)).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(place.slot - places[0].slot)).toBeLessThanOrEqual(0.5);
+    }
+    if (width < 768) {
+      await page.getByRole('link', {name: 'Back to Insights'}).click();
+      await expect(page).toHaveURL('/insights');
     }
   });
 }

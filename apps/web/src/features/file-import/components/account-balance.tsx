@@ -259,7 +259,7 @@ export function AccountBalanceAction({
         {source ? 'Edit' : ADD_BALANCE}
       </TextAction>
       <ResponsiveDialog open={open} onOpenChange={setOpen}>
-        <ResponsiveDialogContent className='md:w-120'>
+        <ResponsiveDialogContent dismiss='cancel' className='md:w-120'>
           <ResponsiveDialogHeader className='text-start'>
             <ResponsiveDialogTitle>{source ? 'Edit balance' : ADD_BALANCE}</ResponsiveDialogTitle>
             <ResponsiveDialogDescription className='sr-only'>

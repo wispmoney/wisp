@@ -8,6 +8,7 @@ import type {
   BankTransactionDayTotals,
   BankTransactionTotals,
 } from '@wisp/contracts';
+import {BANK_TRANSACTION_CATEGORIES} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
@@ -22,7 +23,13 @@ import {
   mockBankRefresh,
   mockJson,
 } from '../../utils/api-mocks';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  swipeDrawerDown,
+} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
 // The Transactions page against synthetic lists: day groups, paging, the rail, To check, filter chips and layout.
@@ -114,7 +121,11 @@ const connection = (accounts: 'one' | 'several'): BankConnection => ({
 async function mockLedger(
   page: Page,
   rows: Row[],
-  {accounts = 'one', bulkOthers = []}: {accounts?: 'one' | 'several'; bulkOthers?: Row[]} = {},
+  {
+    accounts = 'one',
+    bulkOthers = [],
+    recheck = false,
+  }: {accounts?: 'one' | 'several'; bulkOthers?: Row[]; recheck?: boolean} = {},
 ) {
   const requests = {
     list: [] as URLSearchParams[],
@@ -220,8 +231,8 @@ async function mockLedger(
         candidate.category !== category,
     );
     return fulfillJson(route, {
-      action: others.length > 0 ? 'APPLY' : null,
-      category: others.length > 0 ? category : null,
+      action: others.length > 0 ? (recheck ? 'RECHECK' : 'APPLY') : null,
+      category: others.length > 0 && !recheck ? category : null,
       total: others.length,
       transactions: others.map((other) => ({
         id: other.id,
@@ -804,7 +815,7 @@ test('shows every filter in force as a removable chip, Home drills included, and
   await expect(page.getByRole('button', {name: 'Clear', exact: true})).toHaveCount(0);
 });
 
-test('on a phone, a row opens in a bottom sheet a reload keeps, and To check is checked one by one', async ({
+test('on a phone, a row opens in a drawer a reload keeps, and To check is checked one by one with a way back', async ({
   page,
 }) => {
   // The failed row has the same payee as the first one the AI could not place.
@@ -838,35 +849,68 @@ test('on a phone, a row opens in a bottom sheet a reload keeps, and To check is 
   await expect(progress).toHaveText('1 of 3');
   const card = walk.getByTestId('one-by-one-card');
   await expect(card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
-  // Six likely categories for money going out, then all the others; never the AI's own Needs review.
-  await expect(card.getByRole('button', {pressed: false})).toHaveText([
-    'Groceries',
-    'Eating out',
-    'Shopping',
-    'Transportation',
-    'Housing and utilities',
-    'Services',
-    'All categories',
-  ]);
-  await card.getByRole('button', {name: 'All categories'}).click();
-  const all = card.getByRole('group', {name: 'All categories'});
-  await expect(all.getByRole('button', {name: 'Travel'})).toBeVisible();
-  await expect(all.getByRole('button', {name: 'Needs review'})).toHaveCount(0);
-  await card.getByRole('button', {name: 'All categories'}).click();
+  // Every category is a tile, a payment's everyday ones first; never the AI's own Needs review.
+  const tiles = walk.getByRole('group', {name: 'Categories'});
+  await expect(tiles.getByRole('button')).toHaveCount(BANK_TRANSACTION_CATEGORIES.length - 1);
+  await expect(tiles.getByRole('button').first()).toHaveText('Housing and utilities');
+  await expect(tiles.getByRole('button', {name: 'Needs review'})).toHaveCount(0);
+  await expect(walk.getByRole('button', {name: 'Previous'})).toBeDisabled();
+  // Skipped for now; sorting its payee's other row below settles it too.
+  await walk.getByRole('button', {name: 'Skip for now'}).click();
+  await expect(progress).toHaveText('2 of 3');
+  await expect(card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
 
-  // Picking a category asks, inline, whether the payee's other row to check follows; both leave the walk.
-  await card.getByRole('button', {name: 'Groceries'}).click();
-  const others = card.getByRole('group', {
-    name: 'Also put 1 other Example Shop 2 payment in Groceries?',
-  });
-  await others.getByRole('button', {name: 'All 2'}).click();
+  // Picking a category asks, in a drawer over the foot of the screen, whether the payee's other row to check follows.
+  // The tiles stay live under it: another tile asks about that category, the same one takes the question back, and a
+  // tap anywhere else closes it. None of those saves anything.
+  const groceries = tiles.getByRole('button', {name: 'Groceries'});
+  const question = (category: string) =>
+    page.getByRole('dialog', {name: `Also put 1 other Example Shop 2 payment in ${category}?`});
+  await groceries.click();
+  await expect(question('Groceries')).toBeVisible();
+  await tiles.getByRole('button', {name: 'Eating out'}).click();
+  await expect(question('Eating out')).toBeVisible();
+  await expect(question('Groceries')).toHaveCount(0);
+  await tiles.getByRole('button', {name: 'Eating out'}).click();
+  await expect(question('Eating out')).toHaveCount(0);
+  await groceries.click();
+  await expect(question('Groceries')).toBeVisible();
+  await card.getByRole('heading', {name: 'Example Shop 2'}).click();
+  await expect(question('Groceries')).toHaveCount(0);
+  // Escape closes only the question, and it swipes down like a drawer.
+  await groceries.click();
+  await expect(question('Groceries')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(question('Groceries')).toHaveCount(0);
+  await expect(walk).toBeVisible();
+  await groceries.click();
+  await swipeDrawerDown(page, question('Groceries'));
+  await expect(groceries).toHaveAttribute('aria-pressed', 'false');
+  expect(requests.writes).toEqual([]);
+  // Both rows leave the walk, the skipped one included.
+  await groceries.click();
+  await question('Groceries').getByRole('button', {name: 'All 2'}).click();
   await expect(progress).toHaveText('3 of 3');
   expect(requests.writes).toEqual([
-    {id: rows[1].id, category: 'GROCERIES', applyToTransactionIds: [rows[4].id]},
+    {id: rows[4].id, category: 'GROCERIES', applyToTransactionIds: [rows[1].id]},
   ]);
-  // Money coming in is offered income's likely categories.
+
+  // Previous returns to each row with the category it now has marked, the one sorted along with it too; Next leaves
+  // them as they are.
+  for (const position of ['2 of 3', '1 of 3']) {
+    await walk.getByRole('button', {name: 'Previous'}).click();
+    await expect(progress).toHaveText(position);
+    await expect(card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
+    await expect(groceries).toHaveAttribute('aria-pressed', 'true');
+  }
+  await walk.getByRole('button', {name: 'Next', exact: true}).click();
+  await walk.getByRole('button', {name: 'Next', exact: true}).click();
+  await expect(progress).toHaveText('3 of 3');
+  expect(requests.writes).toHaveLength(1);
+
+  // Money coming in leads with Money in.
   await expect(card.getByRole('heading', {name: 'Example Shop 6'})).toBeVisible();
-  await expect(card.getByRole('button', {name: 'Income', exact: true})).toBeVisible();
+  await expect(tiles.getByRole('button').first()).toHaveText('Income');
   await walk.getByRole('button', {name: 'Skip for now'}).click();
 
   await expect(walk.getByRole('heading', {name: 'All checked'})).toBeVisible();
@@ -877,6 +921,84 @@ test('on a phone, a row opens in a bottom sheet a reload keeps, and To check is 
   await expect(listRows(page)).toHaveCount(1);
   await expect(page.getByTestId(`bank-transaction-row-${rows[5].id}`)).toBeVisible();
   await expectNoHorizontalOverflow(page);
+});
+
+test('on a phone, one by one leaves a row it sent back for an AI re-check unsorted when Previous returns to it', async ({
+  page,
+}) => {
+  const rows = history();
+  rows[4] = {...rows[4], displayDescription: rows[1].displayDescription};
+  const requests = await mockLedger(page, rows, {recheck: true});
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/transactions');
+  await page.getByRole('tab', {name: /^To check/}).click();
+  await expect(listRows(page)).toHaveCount(3);
+  await page.getByRole('button', {name: 'One by one'}).click();
+  const walk = page.getByTestId('to-check-one-by-one');
+  const progress = walk.getByTestId('one-by-one-progress');
+  const groceries = walk
+    .getByRole('group', {name: 'Categories'})
+    .getByRole('button', {name: 'Groceries'});
+  await walk.getByRole('button', {name: 'Skip for now'}).click();
+  await expect(progress).toHaveText('2 of 3');
+  await groceries.click();
+  await page
+    .getByRole('dialog', {name: 'Let AI re-check 1 other Example Shop 2 payment?'})
+    .getByRole('button', {name: 'Re-check 1'})
+    .click();
+  await expect(progress).toHaveText('3 of 3');
+  expect(requests.writes).toEqual([
+    {id: rows[4].id, category: 'GROCERIES', applyToTransactionIds: [rows[1].id]},
+  ]);
+  // The row it was sorted from shows Groceries; the re-checked one waits for the AI, with no category marked.
+  await walk.getByRole('button', {name: 'Previous'}).click();
+  await expect(progress).toHaveText('2 of 3');
+  await expect(groceries).toHaveAttribute('aria-pressed', 'true');
+  await walk.getByRole('button', {name: 'Previous'}).click();
+  await expect(progress).toHaveText('1 of 3');
+  await expect(groceries).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('on a phone, a failed save from the payee question shows in the question, which stays to try again', async ({
+  page,
+}) => {
+  const rows = history();
+  rows[4] = {...rows[4], displayDescription: rows[1].displayDescription};
+  const requests = await mockLedger(page, rows);
+  let failNext = true;
+  await page.route(/\/bank-transactions\/[\da-f-]{36}\/category$/, async (route) => {
+    if (!failNext) return route.fallback();
+    failNext = false;
+    await fulfillJson(route, {message: 'Internal server error'}, 500);
+  });
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/transactions');
+  await page.getByRole('tab', {name: /^To check/}).click();
+  await expect(listRows(page)).toHaveCount(3);
+  await page.getByRole('button', {name: 'One by one'}).click();
+  const walk = page.getByTestId('to-check-one-by-one');
+  const progress = walk.getByTestId('one-by-one-progress');
+  await walk
+    .getByRole('group', {name: 'Categories'})
+    .getByRole('button', {name: 'Groceries'})
+    .click();
+  const question = page.getByRole('dialog', {
+    name: 'Also put 1 other Example Shop 2 payment in Groceries?',
+  });
+  await question.getByRole('button', {name: 'All 2'}).click();
+  const failure = 'The category could not be saved. Try again.';
+  await expect(question.getByRole('alert')).toHaveText(failure);
+  expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
+  await expect(page.getByText('Transaction category could not be saved. Try again.')).toHaveCount(
+    0,
+  );
+  await expect(progress).toHaveText('1 of 3');
+
+  await question.getByRole('button', {name: 'All 2'}).click();
+  await expect(progress).toHaveText('3 of 3');
+  expect(requests.writes).toEqual([
+    {id: rows[1].id, category: 'GROCERIES', applyToTransactionIds: [rows[4].id]},
+  ]);
 });
 
 test('one by one goes on past the first hundred rows to check until To check is empty', async ({
@@ -899,8 +1021,8 @@ test('one by one goes on past the first hundred rows to check until To check is 
   const card = walk.getByTestId('one-by-one-card');
   await expect(progress).toHaveText('1 of 150');
 
-  await card.getByRole('button', {name: 'Groceries'}).click();
-  await card.getByRole('button', {name: 'All 99'}).click();
+  await walk.getByRole('button', {name: 'Groceries'}).click();
+  await page.getByRole('button', {name: 'All 99'}).click();
   await expect(progress).toHaveText('100 of 150');
   await expect(card.getByRole('heading', {name: 'Example Single'})).toBeVisible();
   // The rows after the first hundred load once the walk reaches them; a failed load waits for Try again.
@@ -920,8 +1042,8 @@ test('one by one goes on past the first hundred rows to check until To check is 
 
   await expect(progress).toHaveText('101 of 150');
   await expect(card.getByRole('heading', {name: 'Example Later'})).toBeVisible();
-  await card.getByRole('button', {name: 'Groceries'}).click();
-  await card.getByRole('button', {name: 'All 50'}).click();
+  await walk.getByRole('button', {name: 'Groceries'}).click();
+  await page.getByRole('button', {name: 'All 50'}).click();
   await expect(walk.getByRole('heading', {name: 'All checked'})).toBeVisible();
   await expect(walk).toContainText('149 sorted · 1 skipped, still in To check');
 });

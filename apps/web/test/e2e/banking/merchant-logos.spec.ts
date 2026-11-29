@@ -36,9 +36,9 @@ const PALETTES = {
     field: [238, 240, 245],
     ink: [93, 98, 117],
     edge: [226, 229, 238],
-    category: [157, 83, 41],
+    category: [1, 120, 74],
   },
-  dark: {field: [22, 24, 38], ink: [163, 168, 186], edge: [42, 46, 64], category: [230, 151, 110]},
+  dark: {field: [22, 24, 38], ink: [163, 168, 186], edge: [42, 46, 64], category: [101, 198, 146]},
 };
 type Theme = keyof typeof PALETTES;
 

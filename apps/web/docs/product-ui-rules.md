@@ -16,7 +16,7 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 - Hide an empty-state card that has nothing to act on. On phones, also hide all-clear status lines; problems and expiring-consent warnings still show.
 - Words over signed percentages: "€X now · €Y less than on <d Mon>", and nothing more. No caveats, not even conditional ones.
 - Before rewording a headline figure, read how it is computed and make the words match what the chart shows.
-- The offline indicator never covers UI: a small inline label with detail in a tooltip, never a floating or undismissable banner. No toast that blocks the screen or cannot be closed.
+- The offline indicator never covers UI: a small inline label with detail in a tooltip (beside a phone sub-page's title, the word alone, or the icon below 375px), never a floating or undismissable banner. No toast that blocks the screen or cannot be closed.
 
 ## Charts and periods
 
@@ -57,5 +57,5 @@ First load shows skeleton rows shaped like the real list. A refetch keeps the ol
 
 - A managed list comes first and one-time setup steps below it; setup copy never refers to where the list sits.
 - Setup steps are terse, with only key terms in medium weight.
-- Settings sections each have one address (`/settings/<section>`), listed on the left on desktop and as a tap-in list with a way back on phones. Sections whose feature has not shipped are not listed; announced ones show as disabled "later" rows.
+- Settings sections each have one address (`/settings/<section>`), listed on the left on desktop and as a tap-in list with a way back on phones. Sections whose feature has not shipped are not listed; announced ones show as disabled rows marked "Coming soon".
 - Settings › Categories lists every category with how many transactions it holds over the whole history, in either direction, as the Transactions category filter counts them; rows without a category follow while there are any.

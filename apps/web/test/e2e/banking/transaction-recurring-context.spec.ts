@@ -216,7 +216,8 @@ for (const width of [320, 390, 1440]) {
         });
         const box = await boxOf(viewport);
         const touch = await page.context().newCDPSession(page);
-        for (let swipe = 0; swipe < 3; swipe++) {
+        // Enough swipes to reach the end of the details under the drawer's handle.
+        for (let swipe = 0; swipe < 4; swipe++) {
           const x = box.x + box.width / 2,
             y = box.y + box.height - 40;
           await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});

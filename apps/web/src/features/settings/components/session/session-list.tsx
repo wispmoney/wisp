@@ -12,14 +12,23 @@ import {SessionRevokeAllDialog} from './session-revoke-all-dialog';
 export function SessionList() {
   const {sessions, isError, isPending, refetch} = useGetSessions();
 
-  const currentSession = sessions?.find((s) => s.isCurrent);
-  const otherSessions = sessions?.filter((s) => !s.isCurrent) ?? [];
+  // This device first, then the others, the most recently used first.
+  const ordered = [...(sessions ?? [])].sort(
+    (a, b) =>
+      Number(b.isCurrent) - Number(a.isCurrent) ||
+      new Date(b.lastSeenAt).getTime() - new Date(a.lastSeenAt).getTime(),
+  );
+  const hasOthers = ordered.some((session) => !session.isCurrent);
 
   return (
     <SettingsGroup
       id='active-sessions-heading'
       title='Active sessions'
-      description='Devices signed in to your account.'
+      description={
+        sessions === undefined
+          ? 'Devices signed in to your account.'
+          : `${sessions.length} ${sessions.length === 1 ? 'device' : 'devices'} signed in to your account.`
+      }
     >
       {isError && sessions === undefined ? (
         <SessionsErrorBanner
@@ -38,28 +47,13 @@ export function SessionList() {
             />
           )}
           {isPending && <Skeleton className='h-16 w-full rounded-lg border bg-card' />}
-          {currentSession && (
+          {ordered.length > 0 && (
             <SettingsList>
-              <SessionCard key={currentSession.id} session={currentSession} />
+              {ordered.map((session) => (
+                <SessionCard key={session.id} session={session} />
+              ))}
+              {hasOthers && <SessionRevokeAllDialog />}
             </SettingsList>
-          )}
-          {otherSessions.length > 0 && (
-            <section aria-labelledby='other-sessions-heading' className='pt-3'>
-              <div className='mb-3 flex items-center justify-between gap-3'>
-                <h3 id='other-sessions-heading' className='text-body font-medium'>
-                  Other sessions{' '}
-                  <span className='font-normal text-muted-foreground'>
-                    ({otherSessions.length})
-                  </span>
-                </h3>
-                <SessionRevokeAllDialog />
-              </div>
-              <SettingsList>
-                {otherSessions.map((session) => (
-                  <SessionCard key={session.id} session={session} />
-                ))}
-              </SettingsList>
-            </section>
           )}
         </div>
       )}

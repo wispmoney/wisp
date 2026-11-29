@@ -2,10 +2,15 @@ import {BANK_TRANSACTION_CATEGORIES, BANK_TRANSACTION_UNCATEGORIZED} from '@wisp
 
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Skeleton} from '@/components/ui/skeleton';
+import {
+  CATEGORY_GROUP_LABEL,
+  groupCategories,
+} from '@/features/banking/utils/bank-transaction-category-meta';
 import {useGetBankTransactionBreakdown} from '@/features/dashboard/api/use-get-bank-transaction-breakdown';
 import {CategoryName} from '@/features/dashboard/components/category-name';
 import {historyFrom} from '@/features/dashboard/utils/overview';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {cn} from '@/utils/cn';
 
 import {SettingsGroup} from './settings-group';
 
@@ -25,11 +30,14 @@ function useCategoryCounts() {
   return {counts: breakdown ? counts : null, isError: isError && !breakdown, error, refetch};
 }
 
-/** Every category, then rows with none when there are any, each with how many transactions it holds. */
+/** Every category in its group, then transactions without one when there are any, each with how many it holds. */
 export function CategoryCounts() {
   const {counts, isError, error, refetch} = useCategoryCounts();
-  const keys: string[] = [...BANK_TRANSACTION_CATEGORIES];
-  if (counts?.get(BANK_TRANSACTION_UNCATEGORIZED)) keys.push(BANK_TRANSACTION_UNCATEGORIZED);
+  const groups: {label: string | null; keys: string[]}[] = groupCategories(
+    BANK_TRANSACTION_CATEGORIES,
+  ).map((group) => ({label: group.label, keys: group.categories}));
+  if (counts?.get(BANK_TRANSACTION_UNCATEGORIZED))
+    groups[groups.length - 1].keys.push(BANK_TRANSACTION_UNCATEGORIZED);
 
   return (
     <SettingsGroup
@@ -40,30 +48,43 @@ export function CategoryCounts() {
       {isError ? (
         <LoadErrorState title="Couldn't load the category counts" error={error} onRetry={refetch} />
       ) : (
-        <ul
-          aria-labelledby='categories-heading'
-          aria-busy={counts ? undefined : true}
-          className='divide-y overflow-hidden rounded-lg border bg-card'
-        >
-          {keys.map((key) => (
-            <li key={key} className='flex min-h-11 items-center justify-between gap-4 px-4 py-2'>
-              <CategoryName category={key} className='text-body' />
-              {counts ? (
-                <span
-                  className={
-                    counts.get(key)
-                      ? 'numeric text-body'
-                      : 'numeric text-body text-muted-foreground'
-                  }
-                >
-                  {(counts.get(key) ?? 0).toLocaleString()}
-                </span>
-              ) : (
-                <Skeleton className='h-4 w-8 shrink-0' />
+        <div aria-busy={counts ? undefined : true} className='space-y-4'>
+          {groups.map((group) => (
+            <div key={group.label ?? 'categories'}>
+              {group.label && (
+                <p aria-hidden='true' className={cn(CATEGORY_GROUP_LABEL, 'px-4 pb-1.5')}>
+                  {group.label}
+                </p>
               )}
-            </li>
+              <ul
+                aria-label={group.label ?? 'Categories'}
+                className='divide-y overflow-hidden rounded-lg border bg-card'
+              >
+                {group.keys.map((key) => (
+                  <li
+                    key={key}
+                    className='flex min-h-11 items-center justify-between gap-4 px-4 py-2'
+                  >
+                    <CategoryName category={key} className='text-body' />
+                    {counts ? (
+                      <span
+                        className={
+                          counts.get(key)
+                            ? 'numeric text-body'
+                            : 'numeric text-body text-muted-foreground'
+                        }
+                      >
+                        {(counts.get(key) ?? 0).toLocaleString()}
+                      </span>
+                    ) : (
+                      <Skeleton className='h-4 w-8 shrink-0' />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </ul>
+        </div>
       )}
     </SettingsGroup>
   );

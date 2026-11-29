@@ -68,6 +68,8 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-selection: var(--selection);
+  --color-selection-hover: var(--selection-hover);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive-muted: var(--destructive-muted);
@@ -352,53 +354,54 @@
     --blue-dark-11: #70b8ff;
     --blue-dark-12: #c2e6ff;
 
-    /* Category colours: one fixed colour per category and theme, today's hues retuned on the cool
-       neutrals so each icon clears 3:1 on its 10% tile. Dark keeps each category's light hue. */
-    --hue-housing: #846106;
-    --hue-home-improvement: #50657c;
-    --hue-groceries: #9d5329;
-    --hue-eating-out: #b03e1c;
-    --hue-transportation: #176c74;
-    --hue-shopping: #563f8d;
+    /* Category colours: one fixed colour per category and theme, each icon at least 4.5:1 on its 10%
+       tile. Lightness varies only a little, so no colour looks heavier, yet enough to keep the quieter
+       ones apart; the categories often shown together differ in hue. Dark keeps each light hue. */
+    --hue-housing: #855904;
+    --hue-home-improvement: #446481;
+    --hue-groceries: #01784a;
+    --hue-eating-out: #aa3916;
+    --hue-transportation: #156b70;
+    --hue-shopping: #5b4493;
     --hue-health: #99334c;
-    --hue-travel: #1e6f95;
-    --hue-entertainment: #8a386c;
-    --hue-personal-care: #864c94;
-    --hue-services: #516732;
-    --hue-education: #304791;
-    --hue-insurance: #6c6a27;
-    --hue-loans-and-debt: #76482e;
-    --hue-fees: #862c27;
-    --hue-taxes-and-government: #725c31;
-    --hue-gifts-and-donations: #713d45;
-    --hue-cash-withdrawal: #4b5f5d;
-    --hue-income: #246a4a;
-    --hue-refund: #45742e;
-    --hue-transfer-in: #524d6a;
-    --hue-transfer-out: #6c5c4b;
+    --hue-travel: #036d8c;
+    --hue-entertainment: #8b396d;
+    --hue-personal-care: #824890;
+    --hue-services: #50663d;
+    --hue-education: #364e98;
+    --hue-insurance: #716300;
+    --hue-loans-and-debt: #7a4b31;
+    --hue-fees: #8d322d;
+    --hue-taxes-and-government: #6f5c30;
+    --hue-gifts-and-donations: #77434b;
+    --hue-cash-withdrawal: #42635d;
+    --hue-income: #266a51;
+    --hue-refund: #4c6e20;
+    --hue-transfer-in: #57526f;
+    --hue-transfer-out: #675c53;
 
-    --hue-dark-housing: #dcad4c;
-    --hue-dark-home-improvement: #aabbcf;
-    --hue-dark-groceries: #e6976e;
-    --hue-dark-eating-out: #f48e71;
-    --hue-dark-transportation: #6ec3cc;
-    --hue-dark-shopping: #a798da;
-    --hue-dark-health: #e18595;
-    --hue-dark-travel: #7fc3e9;
-    --hue-dark-entertainment: #d389b4;
-    --hue-dark-personal-care: #d0a3dc;
-    --hue-dark-services: #b2ce8e;
-    --hue-dark-education: #8aa2e2;
-    --hue-dark-insurance: #c9c772;
+    --hue-dark-housing: #e2a74e;
+    --hue-dark-home-improvement: #9ebad4;
+    --hue-dark-groceries: #65c692;
+    --hue-dark-eating-out: #f69073;
+    --hue-dark-transportation: #6dc3c8;
+    --hue-dark-shopping: #ad9ee0;
+    --hue-dark-health: #e78a9a;
+    --hue-dark-travel: #67c4e8;
+    --hue-dark-entertainment: #d98eba;
+    --hue-dark-personal-care: #cea1da;
+    --hue-dark-services: #aac694;
+    --hue-dark-education: #8fa7e8;
+    --hue-dark-insurance: #cebd58;
     --hue-dark-loans-and-debt: #d8a589;
-    --hue-dark-fees: #de796f;
-    --hue-dark-taxes-and-government: #d6be90;
-    --hue-dark-gifts-and-donations: #d19fa5;
-    --hue-dark-cash-withdrawal: #a6c1be;
-    --hue-dark-income: #7bd2a5;
-    --hue-dark-refund: #92d176;
-    --hue-dark-transfer-in: #a8a3c2;
-    --hue-dark-transfer-out: #bfad9b;
+    --hue-dark-fees: #e88278;
+    --hue-dark-taxes-and-government: #ceb98a;
+    --hue-dark-gifts-and-donations: #d2a0a6;
+    --hue-dark-cash-withdrawal: #99c1b8;
+    --hue-dark-income: #7ecbab;
+    --hue-dark-refund: #9bca67;
+    --hue-dark-transfer-in: #aca7c6;
+    --hue-dark-transfer-out: #bbaea5;
   }
 
   /* 2. Roles, light (the reference theme). */
@@ -417,7 +420,8 @@
     --bgColor-surface: var(--grey-1);
     --bgColor-sunk: var(--grey-3);
     --bgColor-neutral-muted: var(--grey-4);
-    --bgColor-accent-muted: var(--midnight-3);
+    --bgColor-accent-muted: var(--midnight-4);
+    --bgColor-accent-muted-hover: var(--midnight-5);
     --bgColor-accent-emphasis: var(--midnight-9);
     /* Radix's step 9 is too light for white text at body size, so light emphasis fills use step 11. */
     --bgColor-success-muted: var(--green-3);
@@ -488,7 +492,8 @@
     --bgColor-surface: var(--grey-dark-3);
     --bgColor-sunk: var(--grey-dark-2);
     --bgColor-neutral-muted: var(--grey-dark-4);
-    --bgColor-accent-muted: var(--midnight-dark-3);
+    --bgColor-accent-muted: var(--midnight-dark-4);
+    --bgColor-accent-muted-hover: var(--midnight-dark-5);
     --bgColor-accent-emphasis: var(--midnight-dark-9);
     --bgColor-success-muted: var(--green-dark-3);
     --bgColor-success-emphasis: var(--green-dark-11);
@@ -556,6 +561,9 @@
     --muted-foreground: var(--fgColor-muted);
     --accent: var(--bgColor-neutral-muted);
     --accent-foreground: var(--fgColor-default);
+    /* The saved choice in a pick list, and that row under the pointer. */
+    --selection: var(--bgColor-accent-muted);
+    --selection-hover: var(--bgColor-accent-muted-hover);
     --destructive: var(--bgColor-danger-emphasis);
     --destructive-foreground: var(--fgColor-onEmphasis);
     --destructive-muted: var(--bgColor-danger-muted);
@@ -625,6 +633,27 @@
     --category-transfer-out: var(--categoryColor-transfer-out);
 
     --radius: 0.5rem;
+  }
+
+  /* 4. The theme picker's previews: each theme's own roles, whichever theme shows the picker. */
+  .theme-preview-light {
+    --preview-page: var(--grey-2);
+    --preview-surface: var(--grey-1);
+    --preview-border: var(--grey-5);
+    --preview-text: var(--grey-12);
+    --preview-muted: var(--grey-6);
+    --preview-accent: var(--midnight-9);
+    --preview-selection: var(--midnight-4);
+  }
+
+  .theme-preview-dark {
+    --preview-page: var(--grey-dark-1);
+    --preview-surface: var(--grey-dark-3);
+    --preview-border: var(--grey-dark-5);
+    --preview-text: var(--grey-dark-12);
+    --preview-muted: var(--grey-dark-6);
+    --preview-accent: var(--midnight-dark-9);
+    --preview-selection: var(--midnight-dark-4);
   }
 }
 

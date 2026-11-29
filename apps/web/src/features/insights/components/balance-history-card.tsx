@@ -51,7 +51,7 @@ export function BalanceHistoryCard({
             size='section'
             icon={History}
             title='No total balance for this period'
-            description='Balances add up only for shown accounts, in your reporting currency.'
+            description='Balances add up only for shown accounts, in your main currency.'
           />
         </BalanceChartSkeleton>
       ) : (

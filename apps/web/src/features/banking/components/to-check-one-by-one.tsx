@@ -5,13 +5,14 @@ import type {
   BankTransactionCategoryImpact,
   BankTransactionsResponse,
 } from '@wisp/contracts';
-import {ChevronRight, CircleCheck, X} from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
+import {ChevronLeft, ChevronRight, CircleAlert, CircleCheck, LoaderCircle, X} from 'lucide-react';
+import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {LoadErrorState} from '@/components/shared/state-message';
+import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Sheet, SheetContent, SheetDescription, SheetTitle} from '@/components/ui/sheet';
 import {Skeleton} from '@/components/ui/skeleton';
@@ -22,7 +23,9 @@ import {usePreviewBankTransactionCategory} from '../api/use-preview-bank-transac
 import {useUpdateBankTransactionCategory} from '../api/use-update-bank-transaction-category';
 import {
   BANK_TRANSACTION_CATEGORY_META,
+  CATEGORY_GROUP_LABEL,
   PICKABLE_CATEGORIES,
+  groupCategories,
 } from '../utils/bank-transaction-category-meta';
 import {
   formatBankTransactionCompactDate,
@@ -60,36 +63,31 @@ async function loadBatch({sorted, skipped}: Walked): Promise<Batch> {
   }
 }
 
-/** The six categories offered first, by the way the money went; All categories lists the rest. */
-const LIKELY_CATEGORIES: Record<'out' | 'in', BankTransactionCategory[]> = {
-  out: [
-    'GROCERIES',
-    'EATING_OUT',
-    'SHOPPING',
-    'TRANSPORTATION',
-    'HOUSING_AND_UTILITIES',
-    'SERVICES',
-  ],
-  in: [
-    'INCOME',
-    'REFUND',
-    'TRANSFER_IN',
-    'GIFTS_AND_DONATIONS',
-    'TAXES_AND_GOVERNMENT',
-    'LOANS_AND_DEBT',
-  ],
-};
-
 type Asked = {category: BankTransactionCategory; impact: BankTransactionCategoryImpact};
 
 /**
- * Checking the To check rows one at a time on a phone: "1 of 12", six likely categories then All categories, the
- * choice to update the payee's other transactions, Skip, and a done state. It goes on until no row waits that it has
- * not reached; a skipped row stays in To check.
+ * Every category, in the groups the other pickers use. Money coming in leads with Money in and Transfers; money going
+ * out with the everyday categories.
+ */
+function categoryGroups(direction: BankTransaction['direction']) {
+  const groups = groupCategories(PICKABLE_CATEGORIES);
+  if (direction !== 'INCOME') return groups;
+  return [...groups.filter((group) => group.label), ...groups.filter((group) => !group.label)];
+}
+
+/** Where the walk stands: each card passed in order, how many rows were done when it showed, and the one revisited. */
+type Trail = {ids: string[]; doneBefore: number[]; at: number | null};
+
+/**
+ * Checking the To check rows one at a time on a phone: "1 of 12", every category as a tile, the choice to update the
+ * payee's other transactions, Previous and Skip, and a done state. It goes on until no row waits that it has not
+ * reached; a skipped row stays in To check. Previous returns to a passed row, showing the category it was given.
  */
 export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
   const [sorted, setSorted] = useState<string[]>([]);
   const [skipped, setSkipped] = useState<string[]>([]);
+  const [trail, setTrail] = useState<Trail>({ids: [], doneBefore: [], at: null});
+  const [given, setGiven] = useState<Record<string, BankTransactionCategory>>({});
   // Read when the next rows load, once the walk has reached every row loaded before them.
   const walkedRef = useRef<Walked>({sorted, skipped});
   // The rows reached so far shape only the next batch, not which query this is.
@@ -109,7 +107,11 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
   const latest = batches[batches.length - 1] as Batch | undefined;
   const total = latest ? latest.sortedBefore + latest.remaining : 0;
   const done = sorted.length + skipped.length;
-  const current = rows.find(({id}) => !sorted.includes(id) && !skipped.includes(id));
+  const next = rows.find(({id}) => !sorted.includes(id) && !skipped.includes(id));
+  const revisited =
+    trail.at === null ? undefined : rows.find(({id}) => id === trail.ids[trail.at!]);
+  const current = revisited ?? next;
+  const position = trail.at === null ? done : trail.doneBefore[trail.at];
   const {hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage} = queue;
   useEffect(() => {
     walkedRef.current = {sorted, skipped};
@@ -126,12 +128,22 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
     fetchNextPage,
   ]);
 
+  /** Moves past the card on screen: on to the next passed one when revisiting, else to the next row to check. */
+  const pass = (id: string) =>
+    setTrail((walk) =>
+      walk.at !== null
+        ? {...walk, at: walk.at + 1 < walk.ids.length ? walk.at + 1 : null}
+        : {ids: [...walk.ids, id], doneBefore: [...walk.doneBefore, done], at: null},
+    );
+  const back = () => setTrail((walk) => ({...walk, at: (walk.at ?? walk.ids.length) - 1}));
+
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side='bottom'
         data-testid='to-check-one-by-one'
-        className='inset-y-0 flex h-dvh max-h-dvh flex-col gap-0 rounded-none border-0 p-0 pb-[env(safe-area-inset-bottom)] [&>button:last-child]:hidden'
+        closeButton={false}
+        className='inset-y-0 flex h-dvh max-h-dvh flex-col gap-0 rounded-none border-0 p-0 pb-[env(safe-area-inset-bottom)]'
       >
         <header className='grid shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center border-b px-2 py-1'>
           <Button
@@ -147,104 +159,177 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
             className='text-center text-body font-medium'
             data-testid='one-by-one-progress'
           >
-            {current ? `${done + 1} of ${total}` : 'To check'}
+            {current ? `${position + 1} of ${total}` : 'To check'}
           </SheetTitle>
         </header>
         <SheetDescription className='sr-only'>
           Pick a category for each transaction to check, or skip it.
         </SheetDescription>
-        {total > 0 && (
-          <div className='h-1 shrink-0 bg-muted' aria-hidden='true'>
-            <div
-              className='h-full bg-primary transition-[width] duration-200 motion-reduce:transition-none'
-              style={{width: `${Math.min(done / total, 1) * 100}%`}}
-            />
+        <div className='h-1 shrink-0 bg-muted' aria-hidden='true'>
+          <div
+            className='h-full bg-primary transition-[width] duration-200 motion-reduce:transition-none'
+            style={{width: `${total > 0 ? Math.min(position / total, 1) * 100 : 0}%`}}
+          />
+        </div>
+        {current ? (
+          <CheckCard
+            key={current.id}
+            transaction={current}
+            given={given[current.id]}
+            onSorted={(ids, category, rechecked) => {
+              // Rows "update others" settled or sent back to the AI leave the walk too, skipped ones included.
+              const settled = [...ids, ...rechecked];
+              setSorted((sortedIds) => [
+                ...sortedIds,
+                ...rows
+                  .filter(({id}) => settled.includes(id) && !sortedIds.includes(id))
+                  .map(({id}) => id),
+              ]);
+              setSkipped((passed) => passed.filter((id) => !settled.includes(id)));
+              // Every row the save gave the category shows it when Previous returns to it; a re-checked one keeps the
+              // category it had until the AI decides.
+              setGiven((categories) => ({
+                ...categories,
+                ...Object.fromEntries(ids.map((id) => [id, category])),
+              }));
+              pass(current.id);
+            }}
+            onNext={() => {
+              if (trail.at === null) setSkipped((ids) => [...ids, current.id]);
+              pass(current.id);
+            }}
+            onBack={(trail.at ?? trail.ids.length) > 0 ? back : undefined}
+          />
+        ) : (
+          <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain p-4'>
+            {queue.isPending ? (
+              <WalkSkeleton />
+            ) : queue.isError ? (
+              <LoadErrorState
+                size='section'
+                title="Couldn't load transactions to check"
+                error={queue.error}
+                onRetry={() => void (isFetchNextPageError ? fetchNextPage() : queue.refetch())}
+              />
+            ) : hasNextPage ? (
+              <WalkSkeleton />
+            ) : (
+              <section
+                aria-label='All checked'
+                className='grid justify-items-center gap-3 pt-12 text-center'
+              >
+                <CircleCheck aria-hidden='true' className='size-10 text-success' />
+                <h2 className='text-section-title'>All checked</h2>
+                <p className='text-body text-muted-foreground'>
+                  {sorted.length.toLocaleString()} sorted
+                  {skipped.length > 0 &&
+                    ` · ${skipped.length.toLocaleString()} skipped, still in To check`}
+                </p>
+                <Button className='mt-3' onClick={onClose}>
+                  Back to Transactions
+                </Button>
+              </section>
+            )}
           </div>
         )}
-        <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain p-4'>
-          {queue.isPending ? (
-            <Skeleton className='h-96 w-full' />
-          ) : queue.isError && !current ? (
-            <LoadErrorState
-              size='section'
-              title="Couldn't load transactions to check"
-              error={queue.error}
-              onRetry={() => void (isFetchNextPageError ? fetchNextPage() : queue.refetch())}
-            />
-          ) : current ? (
-            <CheckCard
-              key={current.id}
-              transaction={current}
-              onSorted={(ids) => {
-                // Rows "update others" settled with it leave the walk too, skipped ones included.
-                setSorted((done) => [
-                  ...done,
-                  ...rows
-                    .filter(({id}) => ids.includes(id) && !done.includes(id))
-                    .map(({id}) => id),
-                ]);
-                setSkipped((passed) => passed.filter((id) => !ids.includes(id)));
-              }}
-              onSkip={() => setSkipped((ids) => [...ids, current.id])}
-            />
-          ) : hasNextPage ? (
-            <Skeleton className='h-96 w-full' />
-          ) : (
-            <section
-              aria-label='All checked'
-              className='grid justify-items-center gap-3 pt-12 text-center'
-            >
-              <CircleCheck aria-hidden='true' className='size-10 text-success' />
-              <h2 className='text-section-title'>All checked</h2>
-              <p className='text-body text-muted-foreground'>
-                {sorted.length.toLocaleString()} sorted
-                {skipped.length > 0 &&
-                  ` · ${skipped.length.toLocaleString()} skipped, still in To check`}
-              </p>
-              <Button className='mt-3' onClick={onClose}>
-                Back to Transactions
-              </Button>
-            </section>
-          )}
-        </div>
       </SheetContent>
     </Sheet>
   );
 }
 
+/** The card and the tiles' shape while rows load, so the first card lands without the page moving. */
+function WalkSkeleton() {
+  return (
+    <div role='status' aria-label='Loading transactions to check' className='grid gap-4'>
+      <Skeleton className='h-18 w-full rounded-lg' />
+      <div className='grid grid-cols-2 gap-2'>
+        {Array.from({length: 12}, (_, index) => (
+          <Skeleton key={index} className='h-12 rounded-md' />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function CheckCard({
   transaction,
+  given,
   onSorted,
-  onSkip,
+  onNext,
+  onBack,
 }: {
   transaction: BankTransaction;
-  /** Called with the ids the save settled: this row and any others it updated. */
-  onSorted: (ids: string[]) => void;
-  onSkip: () => void;
+  /** The category the walk already gave this row, when Previous returned to it. */
+  given?: BankTransactionCategory;
+  /** Called with the ids the save settled (this row and any others it updated) and the category. */
+  onSorted: (ids: string[], category: BankTransactionCategory, rechecked: string[]) => void;
+  /** Skip for now, or Next past a row the walk already sorted. */
+  onNext: () => void;
+  onBack?: () => void;
 }) {
   const {previewBankTransactionCategory, isPending: isChecking} =
     usePreviewBankTransactionCategory();
   const {updateBankTransactionCategory, isPending: isSaving} = useUpdateBankTransactionCategory();
-  const [picked, setPicked] = useState<BankTransactionCategory | null>(null);
+  const [picked, setPicked] = useState<BankTransactionCategory | null>(given ?? null);
   const [asked, setAsked] = useState<Asked | null>(null);
-  const [allOpen, setAllOpen] = useState(false);
+  // A save answered from the question that failed: the question stays open with the failure, to try again.
+  const [failed, setFailed] = useState(false);
+  const pickedRef = useRef<HTMLButtonElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  // The question's drawer covers the foot of the screen; the list makes room under it while it shows.
+  const [drawerHeight, setDrawerHeight] = useState(0);
   const title = resolveBankTransactionDisplayTitle(transaction);
-  const likely = LIKELY_CATEGORIES[transaction.direction === 'INCOME' ? 'in' : 'out'];
   const busy = isChecking || isSaving;
 
-  const save = async (category: BankTransactionCategory, applyToTransactionIds: string[]) => {
+  // The tile the question asks about stays in sight above the question; the list moves only when it would be covered.
+  useEffect(() => {
+    const tile = pickedRef.current;
+    if (!asked || drawerHeight === 0 || !tile) return;
+    const covered = tile.getBoundingClientRect().bottom - (window.innerHeight - drawerHeight - 8);
+    if (covered > 0) listRef.current?.scrollBy({top: covered});
+  }, [asked, drawerHeight]);
+
+  /** Takes the question back without saving: the row keeps the category it had, if any. */
+  const dismiss = () => {
+    setAsked(null);
+    setFailed(false);
+    setPicked(given ?? null);
+  };
+
+  const save = async (
+    category: BankTransactionCategory,
+    applyToTransactionIds: string[],
+    recheck = false,
+  ) => {
+    // Answered from the open question, a failure shows there; a tile saved straight away toasts it.
+    const fromQuestion = asked !== null;
+    setFailed(false);
     try {
-      await updateBankTransactionCategory({id: transaction.id, category, applyToTransactionIds});
-      onSorted([transaction.id, ...applyToTransactionIds]);
-    } catch {
-      // The mutation toast reports the error; the row stays so the owner can try again.
+      await updateBankTransactionCategory(
+        {id: transaction.id, category, applyToTransactionIds},
+        {inline: fromQuestion},
+      );
+      if (recheck) onSorted([transaction.id], category, applyToTransactionIds);
+      else onSorted([transaction.id, ...applyToTransactionIds], category, []);
+    } catch (error) {
+      // The row stays so the owner can try again.
+      if (fromQuestion && !wasToasted(error)) setFailed(true);
     }
   };
 
   const pick = (category: BankTransactionCategory) => {
+    // The question's own tile again takes the question back; the category it already had moves on.
+    if (asked && category === picked) {
+      dismiss();
+      return;
+    }
+    if (!asked && category === given) {
+      onNext();
+      return;
+    }
     setPicked(category);
     setAsked(null);
-    setAllOpen(false);
+    setFailed(false);
     previewBankTransactionCategory(
       {id: transaction.id, category},
       {
@@ -253,7 +338,7 @@ function CheckCard({
           else void save(category, []);
         },
         onError: (error) => {
-          setPicked(null);
+          setPicked(given ?? null);
           if (!wasToasted(error)) {
             toast.error('Category changes could not be previewed. Nothing was saved. Try again.');
           }
@@ -262,22 +347,37 @@ function CheckCard({
     );
   };
 
-  const option = (category: BankTransactionCategory, className?: string) => (
-    <button
-      key={category}
-      type='button'
-      disabled={busy || asked !== null}
-      aria-pressed={picked === category}
-      onClick={() => pick(category)}
-      className={cn(
-        'flex min-h-11 min-w-0 items-center gap-2 rounded-md border bg-background px-3 text-left text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:opacity-100',
-        className,
-      )}
-    >
-      <BankTransactionCategoryIcon category={category} className='size-6' />
-      <span className='min-w-0 truncate'>{BANK_TRANSACTION_CATEGORY_META[category].label}</span>
-    </button>
-  );
+  const option = (category: BankTransactionCategory) => {
+    const pressed = picked === category;
+    return (
+      <button
+        key={category}
+        ref={pressed ? pickedRef : undefined}
+        type='button'
+        data-category-tile=''
+        disabled={busy}
+        aria-pressed={pressed}
+        onClick={() => pick(category)}
+        className='grid min-h-12 min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-md border bg-background px-3 py-1.5 text-left text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:opacity-100 max-[360px]:grid-cols-1 max-[360px]:content-start max-[360px]:gap-1 max-[360px]:py-2'
+      >
+        {/* The tile shows the wait in its icon's place, so nothing else on the screen moves. Below 360px the icon sits
+            over the label, so a long name keeps its whole words. */}
+        {pressed && busy && !asked ? (
+          <span className='grid size-6 place-items-center'>
+            <LoaderCircle
+              aria-hidden='true'
+              className='size-4 animate-spin text-muted-foreground'
+            />
+          </span>
+        ) : (
+          <BankTransactionCategoryIcon category={category} className='size-6' />
+        )}
+        <span className='min-w-0 leading-tight'>
+          {BANK_TRANSACTION_CATEGORY_META[category].label}
+        </span>
+      </button>
+    );
+  };
 
   const others = asked?.impact.transactions.length ?? 0;
   const pickedLabel = picked ? BANK_TRANSACTION_CATEGORY_META[picked].label : '';
@@ -288,116 +388,214 @@ function CheckCard({
   );
 
   return (
-    <div className='grid gap-4'>
-      <section
-        aria-labelledby='one-by-one-title'
-        className='grid gap-4 rounded-lg border bg-card p-4'
-        data-testid='one-by-one-card'
+    <>
+      <div
+        ref={listRef}
+        className='min-h-0 flex-1 overflow-y-auto overscroll-contain p-4'
+        style={asked ? {paddingBottom: drawerHeight} : undefined}
+        // A tap anywhere but a tile takes the question back; a tile asks again or takes it back itself.
+        onPointerDownCapture={(event) => {
+          if (asked && !(event.target as Element).closest('[data-category-tile]')) dismiss();
+        }}
       >
-        <div className='grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3'>
-          <MerchantLogoTile transaction={transaction} />
-          <div className='min-w-0'>
-            <h2 id='one-by-one-title' className='truncate text-body font-medium'>
-              {title}
-            </h2>
-            <p className='truncate text-body-small text-muted-foreground'>
-              {formatBankTransactionCompactDate(transaction.date)} ·{' '}
-              {resolveBankTransactionAccountLabel(transaction)}
-            </p>
-          </div>
-          <span className='text-body'>
-            <CurrencyAmount amount={Number(transaction.amount)} currency={transaction.currency} />
-          </span>
-        </div>
-        {transaction.description && (
-          <p className='rounded-md bg-muted px-3 py-2 font-mono text-label wrap-anywhere text-muted-foreground'>
-            {transaction.description}
-          </p>
-        )}
-        <div className='grid gap-2'>
-          <p className='text-label text-muted-foreground'>Pick a category</p>
-          <div className='grid grid-cols-2 gap-2'>
-            {likely.map((category) => option(category))}
-            {picked && !likely.includes(picked) && option(picked, 'col-span-2')}
-          </div>
-          <Button
-            variant='ghost'
-            className='justify-between'
-            aria-expanded={allOpen}
-            disabled={busy || asked !== null}
-            onClick={() => setAllOpen((open) => !open)}
+        <div className='grid gap-4'>
+          <section
+            aria-labelledby='one-by-one-title'
+            className='grid gap-3 rounded-lg border bg-card p-4'
+            data-testid='one-by-one-card'
           >
-            All categories
-            <ChevronRight
-              aria-hidden='true'
-              className={cn(
-                'transition-transform motion-reduce:transition-none',
-                allOpen && 'rotate-90',
-              )}
-            />
-          </Button>
-          {allOpen && (
-            <div role='group' aria-label='All categories' className='grid gap-2'>
-              {PICKABLE_CATEGORIES.filter((category) => !likely.includes(category)).map(
-                (category) => option(category),
-              )}
+            <div className='grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3'>
+              <MerchantLogoTile transaction={transaction} />
+              <div className='min-w-0'>
+                <h2 id='one-by-one-title' className='truncate text-body font-medium'>
+                  {title}
+                </h2>
+                <p className='truncate text-body-small text-muted-foreground'>
+                  {formatBankTransactionCompactDate(transaction.date)} ·{' '}
+                  {resolveBankTransactionAccountLabel(transaction)}
+                </p>
+              </div>
+              <span className='text-body'>
+                <CurrencyAmount
+                  amount={Number(transaction.amount)}
+                  currency={transaction.currency}
+                />
+              </span>
             </div>
-          )}
-        </div>
-        {(isChecking || (isSaving && !asked)) && (
-          <p role='status' className='text-body-small text-muted-foreground'>
-            <PendingLabel>{isChecking ? 'Checking other transactions…' : 'Saving…'}</PendingLabel>
-          </p>
-        )}
-        {asked && picked && (
-          <div
-            role='group'
-            aria-labelledby='one-by-one-others'
-            className='grid gap-3 rounded-md border bg-background p-3'
-          >
-            <p id='one-by-one-others' className='text-body font-medium'>
-              {asked.impact.action === 'RECHECK'
-                ? `Let AI re-check ${others} other ${sameName ? `${title} ` : ''}${noun}?`
-                : `Also put ${others} other ${sameName ? `${title} ` : ''}${noun} in ${pickedLabel}?`}
-            </p>
-            {/* The preview lists the newest matches only; the rail's step says the same. */}
-            {asked.impact.total > others && (
-              <p className='text-body-small text-muted-foreground'>
-                The {(asked.impact.total - others).toLocaleString()} older ones stay as they are.
+            {transaction.description && (
+              <p className='rounded-md bg-muted px-3 py-2 font-mono text-label wrap-anywhere text-muted-foreground'>
+                {transaction.description}
               </p>
             )}
-            <div className='grid grid-cols-2 gap-2'>
-              <Button
-                variant='outline'
-                disabled={isSaving}
-                onClick={() => void save(asked.category, [])}
-              >
-                Just this one
-              </Button>
-              <Button
-                disabled={isSaving}
-                onClick={() =>
-                  void save(
-                    asked.category,
-                    asked.impact.transactions.map(({id}) => id),
-                  )
-                }
-              >
-                {isSaving ? (
-                  <PendingLabel>Saving…</PendingLabel>
-                ) : asked.impact.action === 'RECHECK' ? (
-                  `Re-check ${others}`
-                ) : (
-                  `All ${others + 1}`
+          </section>
+          <div role='group' aria-label='Categories' className='grid gap-3'>
+            {categoryGroups(transaction.direction).map((group) => (
+              <div key={group.label ?? 'categories'} className='grid gap-2'>
+                {group.label && (
+                  <p aria-hidden='true' className={CATEGORY_GROUP_LABEL}>
+                    {group.label}
+                  </p>
                 )}
-              </Button>
-            </div>
+                <div className='grid grid-cols-2 gap-2'>{group.categories.map(option)}</div>
+              </div>
+            ))}
           </div>
-        )}
-      </section>
-      <Button variant='ghost' disabled={busy} onClick={onSkip}>
-        Skip for now
-      </Button>
-    </div>
+          <p role='status' className='sr-only'>
+            {isChecking ? 'Checking other transactions…' : isSaving ? 'Saving…' : ''}
+          </p>
+        </div>
+      </div>
+      <footer className='shrink-0 border-t bg-background p-3'>
+        <div className='grid grid-cols-2 gap-2'>
+          <Button variant='ghost' disabled={busy || !onBack || !!asked} onClick={onBack}>
+            <ChevronLeft aria-hidden='true' />
+            Previous
+          </Button>
+          <Button variant='ghost' disabled={busy || !!asked} onClick={onNext}>
+            {given ? 'Next' : 'Skip for now'}
+            <ChevronRight aria-hidden='true' />
+          </Button>
+        </div>
+      </footer>
+      {asked && picked && (
+        <QuestionPanel
+          question={
+            asked.impact.action === 'RECHECK'
+              ? `Let AI re-check ${others} other ${sameName ? `${title} ` : ''}${noun}?`
+              : `Also put ${others} other ${sameName ? `${title} ` : ''}${noun} in ${pickedLabel}?`
+          }
+          // The preview lists the newest matches only; the rail's step says the same.
+          note={
+            asked.impact.total > others
+              ? `The ${(asked.impact.total - others).toLocaleString()} older ones stay as they are.`
+              : undefined
+          }
+          onHeight={setDrawerHeight}
+          onDismiss={isSaving ? undefined : dismiss}
+        >
+          {failed && (
+            <Alert variant='destructive' role='alert' className='mb-3'>
+              <CircleAlert aria-hidden='true' />
+              <AlertDescription>The category could not be saved. Try again.</AlertDescription>
+            </Alert>
+          )}
+          <div className='grid grid-cols-2 gap-2'>
+            <Button
+              variant='outline'
+              disabled={isSaving}
+              onClick={() => void save(asked.category, [])}
+            >
+              Just this one
+            </Button>
+            <Button
+              disabled={isSaving}
+              onClick={() =>
+                void save(
+                  asked.category,
+                  asked.impact.transactions.map(({id}) => id),
+                  asked.impact.action === 'RECHECK',
+                )
+              }
+            >
+              {isSaving ? (
+                <PendingLabel>Saving…</PendingLabel>
+              ) : asked.impact.action === 'RECHECK' ? (
+                `Re-check ${others}`
+              ) : (
+                `All ${others + 1}`
+              )}
+            </Button>
+          </div>
+        </QuestionPanel>
+      )}
+    </>
+  );
+}
+
+/** How far down a swipe has to go before letting go closes the question. */
+const SWIPE_TO_CLOSE_PX = 72;
+
+/**
+ * The payee question, drawn like a drawer over the foot of the walk. It is not modal: the tiles above stay live, so
+ * another category asks again. A tap outside it, a swipe down from anywhere but its buttons, and Escape close it;
+ * Escape closes only it, not the walk.
+ */
+function QuestionPanel({
+  question,
+  note,
+  onHeight,
+  onDismiss,
+  children,
+}: {
+  question: string;
+  note?: string;
+  onHeight: (height: number) => void;
+  /** Absent while a save is on its way. */
+  onDismiss?: () => void;
+  children: React.ReactNode;
+}) {
+  const [drag, setDrag] = useState<{startY: number; dy: number} | null>(null);
+  const dismissRef = useRef(onDismiss);
+  useEffect(() => {
+    dismissRef.current = onDismiss;
+  });
+  const measure = useCallback(
+    (node: HTMLElement | null) => {
+      if (!node) return onHeight(0);
+      // The question takes focus, so a screen reader reads it as it opens.
+      node.focus({preventScroll: true});
+      const observer = new ResizeObserver(() => onHeight(node.offsetHeight));
+      observer.observe(node);
+      return () => observer.disconnect();
+    },
+    [onHeight],
+  );
+  // Before the walk's own Escape, which would close the whole walk. Registered before the question paints, so an
+  // Escape pressed as soon as it shows already reaches it.
+  useLayoutEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !dismissRef.current) return;
+      event.stopPropagation();
+      dismissRef.current();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, []);
+
+  return (
+    <section
+      ref={measure}
+      role='dialog'
+      aria-modal='false'
+      aria-label={question}
+      tabIndex={-1}
+      data-testid='one-by-one-others'
+      className={cn(
+        'absolute inset-x-0 bottom-0 z-10 grid touch-none gap-3 rounded-t-lg border-t bg-background px-4 pb-[calc(--spacing(4)+env(safe-area-inset-bottom))] shadow-lg outline-none',
+        !drag &&
+          'animate-in transition-transform duration-200 slide-in-from-bottom motion-reduce:animate-none motion-reduce:transition-none',
+      )}
+      style={drag ? {transform: `translateY(${drag.dy}px)`} : undefined}
+      onPointerDown={(event) => {
+        if (!onDismiss || (event.target as Element).closest('button')) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setDrag({startY: event.clientY, dy: 0});
+      }}
+      onPointerMove={(event) =>
+        drag && setDrag({...drag, dy: Math.max(0, event.clientY - drag.startY)})
+      }
+      onPointerUp={() => {
+        if (drag && drag.dy > SWIPE_TO_CLOSE_PX) onDismiss?.();
+        setDrag(null);
+      }}
+      onPointerCancel={() => setDrag(null)}
+    >
+      <div aria-hidden='true' className='mx-auto mt-4 h-2 w-25 rounded-full bg-muted' />
+      <div className='grid gap-0.5'>
+        <h2 className='text-body font-medium'>{question}</h2>
+        {note && <p className='text-body-small text-muted-foreground'>{note}</p>}
+      </div>
+      {children}
+    </section>
   );
 }

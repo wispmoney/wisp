@@ -2,6 +2,7 @@ import {createRouter} from '@tanstack/react-router';
 
 import {NotFound} from './components/shared/layout/not-found';
 import {routeTree} from './routeTree.gen';
+import {trackHistoryTrail} from './utils/history-trail';
 
 export const router = createRouter({
   routeTree,
@@ -13,6 +14,8 @@ export const router = createRouter({
   notFoundMode: 'root',
   defaultNotFoundComponent: NotFound,
 });
+
+trackHistoryTrail(router.history);
 
 declare module '@tanstack/react-router' {
   interface Register {

@@ -116,10 +116,13 @@ const ResponsiveDialogClose = ({className, children, ...props}: ResponsiveDialog
 };
 
 /** A 44px close button in the top corner of a full-height sheet whose own close button is hidden. */
-const ResponsiveDialogCornerClose = ({label}: {label: string}) => (
+const ResponsiveDialogCornerClose = ({label, className}: {label: string; className?: string}) => (
   <ResponsiveDialogClose
     aria-label={label}
-    className='absolute top-3 right-3 z-20 inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+    className={cn(
+      'absolute top-3 right-3 z-20 inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+      className,
+    )}
   >
     <X className='h-4 w-4' aria-hidden='true' />
     <span className='sr-only'>{label}</span>
@@ -132,11 +135,23 @@ const keepOpenForToasts = (event: {target: EventTarget | null; preventDefault: (
     event.preventDefault();
 };
 
+/**
+ * How a dialog closes besides Escape, a click outside and a swipe down. `cancel`: it asks to confirm something, and
+ * its Cancel beside the confirm button is the only way out. `close`: nothing to confirm (a pick list, details, help),
+ * so a corner × labelled Close. `own`: the content draws its own corner ×.
+ */
+type Dismiss = 'cancel' | 'close' | 'own';
+
+/** Whether the open dialog has a corner × its header must stay clear of. */
+const CornerCloseContext = React.createContext(false);
+
 const ResponsiveDialogContent = ({
   className,
   children,
+  dismiss,
   ...props
 }: ResponsiveDialogProps & {
+  dismiss: Dismiss;
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
   /** Where focus goes once it closes, for a dialog opened from more than one place. */
   onCloseAutoFocus?: (event: Event) => void;
@@ -174,9 +189,21 @@ const ResponsiveDialogContent = ({
       onEscapeKeyDown={escapeToTopmost}
       // Toasts move clear of a side sheet (index.css).
       data-side-sheet={isDesktop && side ? '' : undefined}
+      {...(isDesktop && {closeButton: dismiss === 'close'})}
       {...props}
     >
-      {children}
+      {/*
+       * A phone sheet has no × of its own. This one sits level with the title under the drag handle and stays in
+       * reach when a short screen scrolls the sheet.
+       */}
+      {!isDesktop && dismiss === 'close' && (
+        <div className='sticky top-0 z-20 h-0 w-full shrink-0'>
+          <ResponsiveDialogCornerClose label='Close' className='top-1.5 bg-background' />
+        </div>
+      )}
+      <CornerCloseContext.Provider value={dismiss === 'close'}>
+        {children}
+      </CornerCloseContext.Provider>
     </ResponsiveDialogContent>
   );
 };
@@ -194,10 +221,15 @@ const ResponsiveDialogDescription = ({className, children, ...props}: Responsive
 
 const ResponsiveDialogHeader = ({className, children, ...props}: ResponsiveDialogProps) => {
   const {isDesktop} = useResponsiveDialogContext();
+  const cornerClose = React.useContext(CornerCloseContext);
   const ResponsiveDialogHeader = isDesktop ? DialogHeader : DrawerHeader;
 
   return (
-    <ResponsiveDialogHeader className={className} {...props}>
+    <ResponsiveDialogHeader
+      // Clear of the corner ×: a phone's sits 12px in, a dialog's 4px into its 24px padding.
+      className={cn(className, cornerClose && 'max-md:pr-14 md:pr-6')}
+      {...props}
+    >
       {children}
     </ResponsiveDialogHeader>
   );
@@ -235,13 +267,13 @@ const ResponsiveDialogFooter = ({className, children, ...props}: ResponsiveDialo
 
 export {
   ResponsiveDialog,
-  ResponsiveDialogTrigger,
+  ResponsiveDialogBody,
   ResponsiveDialogClose,
   ResponsiveDialogContent,
   ResponsiveDialogCornerClose,
   ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
-  ResponsiveDialogBody,
-  ResponsiveDialogFooter,
+  ResponsiveDialogTrigger,
 };

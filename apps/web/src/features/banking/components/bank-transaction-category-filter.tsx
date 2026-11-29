@@ -16,6 +16,7 @@ import {
   BANK_TRANSACTION_UNCATEGORIZED_LABEL,
   BankTransactionFilterParams,
 } from '../types/bank-transaction';
+import {groupCategories} from '../utils/bank-transaction-category-meta';
 import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
 import {FilterCheckIndicator} from './bank-transaction-multi-select-filter';
 
@@ -43,21 +44,25 @@ export function BankTransactionCategoryFilter({filters}: {filters: BankTransacti
             <Tags className='h-5 w-5 text-muted-foreground' />
             <span className='truncate'>{BANK_TRANSACTION_UNCATEGORIZED_LABEL}</span>
           </CommandItem>
-          {BANK_TRANSACTION_CATEGORIES.map((category) => {
-            const isSelected = selectedValues.includes(category);
-            return (
+        </CommandGroup>
+        {groupCategories(BANK_TRANSACTION_CATEGORIES).map((group) => (
+          <CommandGroup key={group.label ?? 'categories'} heading={group.label ?? undefined}>
+            {group.categories.map((category) => (
               <CommandItem
                 key={category}
                 value={BANK_TRANSACTION_CATEGORY_LABELS[category]}
                 onSelect={() => handleSelect(category)}
               >
-                <FilterCheckIndicator isSelected={isSelected} className='mr-1' />
+                <FilterCheckIndicator
+                  isSelected={selectedValues.includes(category)}
+                  className='mr-1'
+                />
                 <BankTransactionCategoryIcon category={category} className='h-5 w-5' />
                 <span className='truncate'>{BANK_TRANSACTION_CATEGORY_LABELS[category]}</span>
               </CommandItem>
-            );
-          })}
-        </CommandGroup>
+            ))}
+          </CommandGroup>
+        ))}
       </CommandList>
     </Command>
   );

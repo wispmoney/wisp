@@ -181,7 +181,7 @@ function RenameAccountDialog({
 }) {
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-      <ResponsiveDialogContent className='md:max-w-md'>
+      <ResponsiveDialogContent dismiss='cancel' className='md:max-w-md'>
         <ResponsiveDialogHeader className='text-start'>
           <ResponsiveDialogTitle>Rename account</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>
@@ -293,7 +293,7 @@ function RemoveAccountDialog({
 }: RemoveStepProps & {open: boolean; onOpenChange: (open: boolean) => void}) {
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-      <ResponsiveDialogContent className='md:w-120'>
+      <ResponsiveDialogContent dismiss='cancel' className='md:w-120'>
         {/* Every opening starts afresh, without an earlier failure. */}
         <RemoveStep key={String(open)} {...props} onClose={() => onOpenChange(false)} />
       </ResponsiveDialogContent>
@@ -373,9 +373,7 @@ function RemoveStep({
     <>
       <ResponsiveDialogHeader className='text-start'>
         <ResponsiveDialogTitle className='wrap-break-word'>Remove {name}?</ResponsiveDialogTitle>
-        <ResponsiveDialogDescription className='pt-2'>
-          This permanently deletes:
-        </ResponsiveDialogDescription>
+        <ResponsiveDialogDescription>This permanently deletes:</ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
       <ResponsiveDialogBody className='grid grid-cols-1 gap-3'>
         <dl

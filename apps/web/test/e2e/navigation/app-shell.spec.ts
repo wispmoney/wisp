@@ -42,7 +42,7 @@ test('the desktop sidebar reaches every page under its own tab title, collapses 
   await expect(sidebar.getByRole('button', {name: 'Add data'})).toBeVisible();
   // Plan is shown for later, not reachable.
   await expect(sidebar.getByText('Plan')).toBeVisible();
-  await expect(sidebar.getByText('later')).toBeVisible();
+  await expect(sidebar.getByText('Coming soon')).toBeVisible();
   await expect(sidebar.getByRole('link', {name: /Plan/})).toHaveCount(0);
   await expect(sidebar.getByText('Example Owner')).toBeVisible();
   await expect(sidebar.getByText('owner@example.com')).toBeVisible();

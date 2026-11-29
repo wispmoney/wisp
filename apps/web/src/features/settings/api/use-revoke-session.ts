@@ -15,7 +15,7 @@ export const useRevokeSession = () => {
     },
 
     onSuccess: (_data, data) => {
-      toast.success('Session revoked.');
+      toast.success('Session logged out.');
 
       queryClient.setQueryData<Session[]>(SESSIONS_QUERY_KEY, (prevSessions) => {
         return prevSessions?.filter((session) => session.id !== data.id);

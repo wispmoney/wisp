@@ -110,8 +110,9 @@ test.describe('Account Settings: Email change', () => {
       await expect(accountSettingsPage.sendVerificationLinkButton).toBeDisabled();
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toBeVisible();
-      await page.getByRole('button', {name: 'Close', exact: true}).click();
-      await expect(page.getByRole('dialog')).toBeVisible();
+      await expect(
+        page.getByRole('dialog').getByRole('button', {name: 'Cancel', exact: true}),
+      ).toBeDisabled();
     } finally {
       finish();
     }

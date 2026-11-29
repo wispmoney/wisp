@@ -1,112 +1,137 @@
 import {Link} from '@tanstack/react-router';
-import {ChevronRight} from 'lucide-react';
+import {ChevronRight, LogOut} from 'lucide-react';
 
+import {useLogOut} from '@/hooks/use-logout';
 import {cn} from '@/utils/cn';
 
-import {LATER_SETTINGS_SECTIONS, SETTINGS_SECTIONS, type SettingsSection} from '../sections';
+import {SETTINGS_GROUPS, type SettingsSection} from '../sections';
 
-const LATER = <span className='ml-auto text-label text-faint'>later</span>;
+const COMING_SOON = <span className='ml-auto text-label text-muted-foreground'>Coming soon</span>;
+/** A group's label, shown above it; the list it labels carries the same name for assistive technology. */
+const GROUP_LABEL = 'text-body-small font-medium text-muted-foreground';
 
-/** The foot of the section list: Wisp's official addresses, to check a link or an email against. */
-const OFFICIAL = (
-  <Link
-    to='/official'
-    className='inline-flex min-h-8 items-center px-2.5 text-body-small text-muted-foreground underline decoration-muted underline-offset-4 hover:text-foreground hover:decoration-foreground pointer-coarse:min-h-11'
-  >
-    Official addresses
-  </Link>
-);
-
-/** Desktop: the sections down the left of the content, the open one on a card with a hairline. */
+/**
+ * Desktop: the grouped sections down the left of the content, the open one on a card with a hairline, then Log out.
+ * Every row keeps a transparent hairline so all icons share one column.
+ */
 export function SettingsSectionNav({current}: {current: SettingsSection | undefined}) {
   return (
     <div className='sticky top-8'>
-      <nav aria-label='Settings sections'>
-        <ul className='flex flex-col gap-0.5'>
-          {SETTINGS_SECTIONS.map((section) => {
-            const active = section === current;
-            return (
-              <li key={section.to}>
-                <Link
-                  to={section.to}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'flex h-8 items-center gap-3 rounded-md border border-transparent px-2.5 text-body text-muted-foreground transition-colors hover:bg-sunk hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0',
-                    active && 'border-border bg-card font-medium text-foreground',
-                  )}
-                >
-                  <section.icon aria-hidden='true' />
-                  <span className='min-w-0 truncate'>{section.label}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-        <ul className='mt-2 flex flex-col gap-0.5 border-t pt-2'>
-          {LATER_SETTINGS_SECTIONS.map((section) => (
-            <li
-              key={section.label}
-              aria-disabled='true'
-              className='flex h-8 items-center gap-3 px-2.5 text-body text-muted-foreground opacity-60 [&>svg]:size-4 [&>svg]:shrink-0'
-            >
-              <section.icon aria-hidden='true' />
-              <span className='min-w-0 truncate'>{section.label}</span>
-              {LATER}
-            </li>
-          ))}
-        </ul>
+      <nav aria-label='Settings sections' className='flex flex-col gap-4'>
+        {SETTINGS_GROUPS.map((group) => (
+          <div key={group.label}>
+            <p aria-hidden='true' className={cn(GROUP_LABEL, 'px-2.5 pb-1')}>
+              {group.label}
+            </p>
+            <ul className='flex flex-col gap-0.5' aria-label={group.label}>
+              {group.sections.map((section) => {
+                if ('upcoming' in section) {
+                  return (
+                    <li
+                      key={section.label}
+                      aria-disabled='true'
+                      className='flex h-8 items-center gap-3 border border-transparent px-2.5 text-body text-muted-foreground opacity-60 [&>svg]:size-4 [&>svg]:shrink-0'
+                    >
+                      <section.icon aria-hidden='true' />
+                      <span className='min-w-0 truncate'>{section.label}</span>
+                      {COMING_SOON}
+                    </li>
+                  );
+                }
+                const active = section === current;
+                return (
+                  <li key={section.to}>
+                    <Link
+                      to={section.to}
+                      aria-current={active ? 'page' : undefined}
+                      className={cn(
+                        'flex h-8 items-center gap-3 rounded-md border border-transparent px-2.5 text-body text-muted-foreground transition-colors hover:bg-sunk hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0',
+                        active && 'border-border bg-card font-medium text-foreground',
+                      )}
+                    >
+                      <section.icon aria-hidden='true' />
+                      <span className='min-w-0 truncate'>{section.label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+        <LogOutAction className='flex h-8 w-full items-center gap-3 rounded-md border border-transparent px-2.5 text-body hover:bg-sunk pointer-coarse:min-h-11 [&>svg]:size-4' />
       </nav>
-      <div className='mt-2 border-t pt-2'>{OFFICIAL}</div>
     </div>
   );
 }
 
-const ROW = 'flex min-h-16 items-center gap-3 px-4 py-3';
-const TILE =
-  'grid size-9 shrink-0 place-items-center rounded-full bg-sunk text-muted-foreground [&>svg]:size-4';
+const ROW = 'flex min-h-13 items-center gap-3 px-4 py-2';
+/** The section's icon, bare in a 20px column so the labels line up. */
+const ICON = 'size-5 shrink-0 text-muted-foreground';
 
-/** Phones: the sections as one grouped list to tap into, then the announced ones. */
+/** Phones: each group as one card of rows to tap into, under its label, then Log out. */
 export function SettingsSectionList() {
   return (
-    <div className='space-y-3'>
-      <nav aria-label='Settings sections' className='space-y-3'>
-        <ul className='divide-y overflow-hidden rounded-lg border bg-card'>
-          {SETTINGS_SECTIONS.map((section) => (
-            <li key={section.to}>
-              <Link
-                to={section.to}
-                className={cn(
-                  ROW,
-                  'press-feedback hover:bg-sunk focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                )}
-              >
-                <span className={TILE}>
-                  <section.icon aria-hidden='true' />
-                </span>
-                <span className='min-w-0 flex-1'>
-                  <span className='block text-body font-medium'>{section.label}</span>
-                  <span className='mt-0.5 block text-body-small wrap-break-word text-muted-foreground'>
-                    {section.description}
-                  </span>
-                </span>
-                <ChevronRight className='size-4 shrink-0 text-faint' aria-hidden='true' />
-              </Link>
-            </li>
-          ))}
-        </ul>
-        <ul className='divide-y overflow-hidden rounded-lg border bg-card'>
-          {LATER_SETTINGS_SECTIONS.map((section) => (
-            <li key={section.label} aria-disabled='true' className={cn(ROW, 'opacity-60')}>
-              <span className={TILE}>
-                <section.icon aria-hidden='true' />
-              </span>
-              <span className='min-w-0 flex-1 text-body font-medium'>{section.label}</span>
-              {LATER}
-            </li>
-          ))}
-        </ul>
-      </nav>
-      {OFFICIAL}
-    </div>
+    <nav aria-label='Settings sections' className='space-y-6'>
+      {SETTINGS_GROUPS.map((group) => (
+        <div key={group.label}>
+          <p aria-hidden='true' className={cn(GROUP_LABEL, 'px-4 pb-2')}>
+            {group.label}
+          </p>
+          <ul
+            className='divide-y overflow-hidden rounded-lg border bg-card'
+            aria-label={group.label}
+          >
+            {group.sections.map((section) =>
+              'upcoming' in section ? (
+                <li key={section.label} aria-disabled='true' className={cn(ROW, 'opacity-60')}>
+                  <section.icon aria-hidden='true' className={ICON} />
+                  <span className='min-w-0 flex-1 text-body font-medium'>{section.label}</span>
+                  {COMING_SOON}
+                </li>
+              ) : (
+                <li key={section.to}>
+                  <Link
+                    to={section.to}
+                    className={cn(
+                      ROW,
+                      'press-feedback hover:bg-sunk focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                    )}
+                  >
+                    <section.icon aria-hidden='true' className={ICON} />
+                    <span className='min-w-0 flex-1 text-body font-medium'>{section.label}</span>
+                    <ChevronRight className='size-4 shrink-0 text-faint' aria-hidden='true' />
+                  </Link>
+                </li>
+              ),
+            )}
+          </ul>
+        </div>
+      ))}
+      <div className='overflow-hidden rounded-lg border bg-card'>
+        <LogOutAction
+          className={cn(ROW, 'press-feedback w-full font-medium hover:bg-sunk [&>svg]:size-5')}
+        />
+      </div>
+    </nav>
+  );
+}
+
+/** Logging out of this device, at the foot of the Settings list: red, apart from the sections. */
+function LogOutAction({className}: {className: string}) {
+  const {logOut, isPending} = useLogOut();
+  return (
+    <button
+      type='button'
+      onClick={() => void logOut()}
+      disabled={isPending}
+      className={cn(
+        'touch-manipulation text-left text-destructive transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 [&>svg]:shrink-0',
+        className,
+      )}
+      data-testid='log-out-button'
+    >
+      <LogOut aria-hidden='true' />
+      Log out
+    </button>
   );
 }

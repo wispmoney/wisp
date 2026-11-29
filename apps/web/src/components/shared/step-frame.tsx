@@ -50,8 +50,8 @@ export function StepFrame({
   );
   return (
     <>
-      <ResponsiveDialogHeader className='shrink-0 grid-cols-[minmax(0,1fr)] px-4 pt-3 pb-4 text-start md:px-6'>
-        <div className='flex min-h-11 items-center gap-1 md:pr-10'>
+      <ResponsiveDialogHeader className='shrink-0 grid-cols-[minmax(0,1fr)] px-4 pt-3 pb-3 text-start md:px-6 md:pb-4'>
+        <div className='flex min-h-11 items-center gap-1 pr-10'>
           {onBack && (
             <Button
               variant='ghost'
@@ -69,7 +69,7 @@ export function StepFrame({
             {title}
           </ResponsiveDialogTitle>
         </div>
-        <ResponsiveDialogDescription className={description ? 'pt-1' : 'sr-only'}>
+        <ResponsiveDialogDescription className={description ? undefined : 'sr-only'}>
           {description ?? srDescription}
         </ResponsiveDialogDescription>
       </ResponsiveDialogHeader>

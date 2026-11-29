@@ -6,6 +6,8 @@ import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Card} from '@/components/ui/card';
+import {Drawer, DrawerContent, DrawerTitle} from '@/components/ui/drawer';
+import {ScrollArea} from '@/components/ui/scroll-area';
 import {Sheet, SheetContent, SheetTitle} from '@/components/ui/sheet';
 import {TooltipProvider} from '@/components/ui/tooltip';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
@@ -280,13 +282,15 @@ function InsightsReport({
 
   return (
     <div className='grid gap-4'>
-      <header className='grid gap-1'>
-        <h1 className='text-page-title'>Insights</h1>
-        <p className='text-body-small text-muted-foreground'>
-          {overview ? formatPeriodSpan(from, to) : ' '}
-        </p>
-      </header>
-      <PeriodPicker options={options} value={period} onChange={navigation.setPeriod} />
+      <div className='grid gap-3'>
+        <header className='grid gap-0.5'>
+          <h1 className='text-page-title'>Insights</h1>
+          <p className='text-body-small text-muted-foreground'>
+            {overview ? formatPeriodSpan(from, to) : ' '}
+          </p>
+        </header>
+        <PeriodPicker options={options} value={period} onChange={navigation.setPeriod} />
+      </div>
       <div className='grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_20rem]'>
         <div className='grid min-w-0 gap-3'>
           <CashFlowCard
@@ -368,25 +372,46 @@ function InsightsReport({
           </aside>
         )}
       </div>
-      {!railBeside && (
-        <Sheet
-          open={!!detail}
-          onOpenChange={(open) => {
-            if (!open) closeRail();
-          }}
-        >
-          <SheetContent
-            side={phone ? 'bottom' : 'right'}
-            aria-describedby={undefined}
-            className='w-full overflow-y-auto sm:max-w-md [&>button:last-child]:hidden'
+      {!railBeside &&
+        (phone ? (
+          // A phone's drawer drags down to close, like every other one.
+          <Drawer
+            open={!!detail}
+            onOpenChange={(open) => {
+              if (!open) closeRail();
+            }}
           >
-            <SheetTitle className='sr-only'>
-              {search.merchant ? 'Merchant' : 'Merchants'}
-            </SheetTitle>
-            {detail}
-          </SheetContent>
-        </Sheet>
-      )}
+            <DrawerContent
+              aria-describedby={undefined}
+              className='max-h-[90dvh] px-6 pt-4 pb-[calc(--spacing(6)+env(safe-area-inset-bottom))]'
+            >
+              <DrawerTitle className='sr-only'>
+                {search.merchant ? 'Merchant' : 'Merchants'}
+              </DrawerTitle>
+              {detail}
+            </DrawerContent>
+          </Drawer>
+        ) : (
+          <Sheet
+            open={!!detail}
+            onOpenChange={(open) => {
+              if (!open) closeRail();
+            }}
+          >
+            <SheetContent
+              aria-describedby={undefined}
+              closeButton={false}
+              className='w-full p-0 sm:max-w-md'
+            >
+              <SheetTitle className='sr-only'>
+                {search.merchant ? 'Merchant' : 'Merchants'}
+              </SheetTitle>
+              <ScrollArea className='min-h-0 flex-1'>
+                <div className='p-6'>{detail}</div>
+              </ScrollArea>
+            </SheetContent>
+          </Sheet>
+        ))}
     </div>
   );
 }

@@ -1,30 +1,31 @@
 import {BANK_TRANSACTION_CATEGORIES, BankTransactionCategory} from '@wisp/contracts';
 import {
+  Apple,
   ArrowDownLeft,
   ArrowUpRight,
   Banknote,
-  BusFront,
+  CarFront,
   CircleAlert,
   Clapperboard,
   Gift,
   GraduationCap,
   Hammer,
   HandCoins,
+  Handshake,
   HeartPulse,
-  House,
-  Landmark,
+  HousePlug,
+  Percent,
   Plane,
-  ReceiptText,
+  Scale,
   Scissors,
   ShieldCheck,
   ShoppingBag,
-  ShoppingBasket,
-  TrendingUp,
   Undo2,
   Utensils,
-  Wrench,
 } from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
+
+import {MoneyBag} from '@/components/icons/money-bag';
 
 import {BANK_TRANSACTION_CATEGORY_LABELS} from '../types/bank-transaction';
 
@@ -57,7 +58,7 @@ export const BANK_TRANSACTION_CATEGORY_META: Record<
 > = {
   HOUSING_AND_UTILITIES: createCategoryMeta(
     'HOUSING_AND_UTILITIES',
-    House,
+    HousePlug,
     'border-category-housing/30 bg-category-housing/10 text-category-housing',
     'var(--color-category-housing)',
   ),
@@ -69,7 +70,7 @@ export const BANK_TRANSACTION_CATEGORY_META: Record<
   ),
   GROCERIES: createCategoryMeta(
     'GROCERIES',
-    ShoppingBasket,
+    Apple,
     'border-category-groceries/30 bg-category-groceries/10 text-category-groceries',
     'var(--color-category-groceries)',
   ),
@@ -81,7 +82,7 @@ export const BANK_TRANSACTION_CATEGORY_META: Record<
   ),
   TRANSPORTATION: createCategoryMeta(
     'TRANSPORTATION',
-    BusFront,
+    CarFront,
     'border-category-transportation/30 bg-category-transportation/10 text-category-transportation',
     'var(--color-category-transportation)',
   ),
@@ -117,7 +118,7 @@ export const BANK_TRANSACTION_CATEGORY_META: Record<
   ),
   SERVICES: createCategoryMeta(
     'SERVICES',
-    Wrench,
+    Handshake,
     'border-category-services/30 bg-category-services/10 text-category-services',
     'var(--color-category-services)',
   ),
@@ -141,13 +142,13 @@ export const BANK_TRANSACTION_CATEGORY_META: Record<
   ),
   FEES: createCategoryMeta(
     'FEES',
-    ReceiptText,
+    Percent,
     'border-category-fees/30 bg-category-fees/10 text-category-fees',
     'var(--color-category-fees)',
   ),
   TAXES_AND_GOVERNMENT: createCategoryMeta(
     'TAXES_AND_GOVERNMENT',
-    Landmark,
+    Scale,
     'border-category-taxes-and-government/30 bg-category-taxes-and-government/10 text-category-taxes-and-government',
     'var(--color-category-taxes-and-government)',
   ),
@@ -165,7 +166,7 @@ export const BANK_TRANSACTION_CATEGORY_META: Record<
   ),
   INCOME: createCategoryMeta(
     'INCOME',
-    TrendingUp,
+    MoneyBag,
     'border-category-income/30 bg-category-income/10 text-category-income',
     'var(--color-category-income)',
   ),
@@ -199,3 +200,30 @@ export const BANK_TRANSACTION_CATEGORY_META: Record<
 export const PICKABLE_CATEGORIES = BANK_TRANSACTION_CATEGORIES.filter(
   (category) => category !== 'NEEDS_REVIEW',
 );
+
+/**
+ * Money in, money moved between accounts, and the AI's own answer. The rest are left unlabelled: a payment's direction,
+ * not its category, says whether money came in or went out, so they are not all spending.
+ */
+const CATEGORY_GROUP_OF: Partial<Record<BankTransactionCategory, string>> = {
+  INCOME: 'Money in',
+  REFUND: 'Money in',
+  TRANSFER_IN: 'Transfers',
+  TRANSFER_OUT: 'Transfers',
+  NEEDS_REVIEW: 'Other',
+};
+
+/** How a category group's label looks above it, in lists and pickers alike. */
+export const CATEGORY_GROUP_LABEL = 'text-body-small font-medium text-muted-foreground';
+
+/** The categories in their usual order, split into groups: the unlabelled first, then Money in, Transfers and Other. */
+export function groupCategories(categories: readonly BankTransactionCategory[]) {
+  const groups: {label: string | null; categories: BankTransactionCategory[]}[] = [];
+  for (const category of categories) {
+    const label = CATEGORY_GROUP_OF[category] ?? null;
+    const group = groups.find((item) => item.label === label);
+    if (group) group.categories.push(category);
+    else groups.push({label, categories: [category]});
+  }
+  return groups;
+}

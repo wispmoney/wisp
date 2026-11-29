@@ -1,3 +1,5 @@
+import type {Page} from '@playwright/test';
+
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 
@@ -29,19 +31,29 @@ test.beforeEach(async ({page}) => {
   );
 });
 
-const drawers = [
+const drawers: {path: string; trigger: string; current?: boolean; cancel?: string}[] = [
   {path: '/settings/profile', trigger: 'edit-name-button'},
   {path: '/settings/profile', trigger: 'change-email-button'},
   {path: '/settings/data', trigger: 'delete-account-button'},
   {path: '/settings/security', trigger: 'change-password-button'},
   {path: '/settings/security', trigger: 'revoke-all-sessions-button'},
-  {path: '/settings/security', trigger: 'revoke-session-button'},
-  {path: '/settings/security', trigger: 'log-out-button-session'},
+  {path: '/settings/security', trigger: 'session-card', current: true, cancel: 'Close'},
+  {path: '/settings/security', trigger: 'session-card', current: false, cancel: 'Close'},
 ];
 
-for (const {path, trigger: testId} of drawers) {
-  for (const dismissal of ['Escape', 'Cancel'] as const) {
-    test(`${testId} drawer closes on ${dismissal}, keeping the tab bar and page in place, and refocuses its trigger`, async ({
+const triggerOf = (page: Page, {trigger, current}: (typeof drawers)[number]) =>
+  current === undefined
+    ? page.getByTestId(trigger)
+    : page.getByTestId(trigger).and(page.locator(`[data-current-session="${current}"]`));
+
+for (const drawer of drawers) {
+  const {path, trigger: testId, cancel = 'Cancel'} = drawer;
+  const name =
+    drawer.current === undefined
+      ? testId
+      : `${testId} (${drawer.current ? 'this device' : 'other'})`;
+  for (const dismissal of ['Escape', cancel] as const) {
+    test(`${name} drawer closes on ${dismissal}, keeping the tab bar and page in place, and refocuses its trigger`, async ({
       page,
     }) => {
       await page.goto(path);
@@ -55,14 +67,18 @@ for (const {path, trigger: testId} of drawers) {
       const before = await readPlacement();
       expect(before.bottom).toBe(before.viewport);
 
-      const trigger = page.getByTestId(testId);
+      const trigger = triggerOf(page, drawer);
       await trigger.click();
       const dialog = page.getByRole('dialog');
       await expect(dialog).toBeVisible();
       expect(await readPlacement()).toEqual(before);
+      // One control closes it: a drawer that confirms something has Cancel, a details drawer the corner Close.
+      await expect(
+        dialog.getByRole('button', {name: cancel === 'Cancel' ? 'Close' : 'Cancel', exact: true}),
+      ).toHaveCount(0);
 
       if (dismissal === 'Escape') await page.keyboard.press('Escape');
-      else await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+      else await dialog.getByRole('button', {name: cancel, exact: true}).click();
       // Read mid-close, while the drawer is still animating out.
       expect(await readPlacement()).toEqual(before);
 
@@ -73,11 +89,16 @@ for (const {path, trigger: testId} of drawers) {
   }
 }
 
-for (const {path, trigger: testId} of drawers) {
-  test(`${testId} can be scrolled and cancelled in a short phone viewport`, async ({page}) => {
+for (const drawer of drawers) {
+  const {path, trigger: testId, cancel: cancelLabel = 'Cancel'} = drawer;
+  const name =
+    drawer.current === undefined
+      ? testId
+      : `${testId} (${drawer.current ? 'this device' : 'other'})`;
+  test(`${name} can be scrolled and cancelled in a short phone viewport`, async ({page}) => {
     await page.setViewportSize({width: 568, height: 320});
     await page.goto(path);
-    const trigger = page.getByTestId(testId);
+    const trigger = triggerOf(page, drawer);
     await trigger.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
@@ -90,7 +111,7 @@ for (const {path, trigger: testId} of drawers) {
     expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(320);
     await dialog.hover();
     await page.mouse.wheel(0, 1000);
-    const cancel = dialog.getByRole('button', {name: 'Cancel', exact: true});
+    const cancel = dialog.getByRole('button', {name: cancelLabel, exact: true});
     await expect(cancel).toBeInViewport({ratio: 1});
     await cancel.click();
     await expect(dialog).toBeHidden();
