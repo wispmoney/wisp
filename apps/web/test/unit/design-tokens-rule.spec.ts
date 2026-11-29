@@ -299,8 +299,16 @@ test.describe('the app lint config', () => {
   const eslint = new ESLint({cwd: fileURLToPath(new URL('../..', import.meta.url))});
 
   async function ruleIds(code: string, filePath: string) {
-    const [result] = await eslint.lintText(code, {filePath});
-    return result.messages.map((message) => message.ruleId);
+    const [result] = await eslint.lintText(code, {filePath, warnIgnored: true});
+    const ids = result.messages.map((message) => message.ruleId);
+    if (ids.length === 0) {
+      const config = (await eslint.calculateConfigForFile(filePath)) as
+        {rules?: object} | undefined;
+      console.log(
+        JSON.stringify({filePath: result.filePath, rules: Object.keys(config?.rules ?? {}).length}),
+      );
+    }
+    return ids;
   }
 
   test('only the toast-request helper calls toast.promise', async () => {
