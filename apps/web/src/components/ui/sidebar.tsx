@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components */
+/* eslint-disable react-refresh/only-export-components -- shadcn/ui exports the sidebar hook next to its components */
 import {Slot} from '@radix-ui/react-slot';
 import {PanelLeft} from 'lucide-react';
 import * as React from 'react';

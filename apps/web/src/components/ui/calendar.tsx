@@ -8,7 +8,7 @@ import {cn} from '@/utils/cn';
 export type CalendarProps = React.ComponentProps<typeof DayPicker>;
 
 const dropdownClassName =
-  'relative inline-flex h-7 max-sm:h-12 pointer-coarse:h-12 items-center rounded-md border border-input bg-background px-2 hover:bg-accent has-[select:focus-visible]:ring-2 has-[select:focus-visible]:ring-ring';
+  'relative inline-flex h-7 max-sm:h-12 pointer-coarse:h-12 items-center rounded-md border border-input bg-background px-2 hover:bg-accent has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-offset-2 has-[select:focus-visible]:outline-ring';
 
 function Calendar({className, classNames, showOutsideDays = true, ...props}: CalendarProps) {
   return (

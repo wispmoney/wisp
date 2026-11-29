@@ -4,10 +4,13 @@
  * - design/tokens: components reach colours and sizes only through the theme's roles and scales. It
  *   reports raw colour literals and Tailwind arbitrary values for type, spacing, size, colour and
  *   radius in string literals, template literals and JSX attribute strings.
- * - design/exceptions: an exception to design/tokens is `// eslint-disable-next-line design/tokens
- *   -- <reason>`. It reports any other disable form naming design/tokens, and one without a reason.
+ * - design/exceptions: every eslint-disable comment gives its reason after `--`, and an exception to
+ *   design/tokens is `// eslint-disable-next-line design/tokens -- <reason>`, covering one line.
  *   It is its own rule because a disable comment hides what the rule it names reports on its lines.
+ * - design/bans: looks DESIGN.md rules out. Focus is an outline, never a ring; a destructive fill keeps
+ *   its own label colour; no backdrop blur and no gradient backgrounds.
  */
+import {readFileSync} from 'node:fs';
 
 // A hex colour stands alone or sits in CSS punctuation (`[#fff]`, `1px #fff`, `(#fff,`, `1px_#fff`).
 const HEX = /(?<=^|[\s[(,:_])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?=$|[\s\]),;/_])/gi;
@@ -170,15 +173,136 @@ const tokens = {
   },
 };
 
+// `text-*` utilities that set type, alignment or wrapping rather than a colour, including the named type styles.
+const TEXT_NOT_COLOUR = new Set([
+  ...['xs', 'sm', 'base', 'lg', 'xl', ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => `${n}xl`)],
+  ...['left', 'center', 'right', 'justify', 'start', 'end'],
+  ...['wrap', 'nowrap', 'balance', 'pretty', 'ellipsis', 'clip'],
+  ...readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
+    .matchAll(/^\s*--text-([a-z-]+):/gm)
+    .map((match) => match[1]),
+]);
+
+/** A class token split into its variants (`md`, `has-[a:focus-visible]`) and its utility. */
+function variantsOf(token) {
+  const variants = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < token.length; i++) {
+    if (token[i] === '[') depth++;
+    else if (token[i] === ']') depth--;
+    else if (token[i] === ':' && depth === 0) {
+      variants.push(token.slice(start, i));
+      start = i + 1;
+    }
+  }
+  return variants;
+}
+
+function isTextColour(utility) {
+  const match = utility.match(/^text-(.+)$/);
+  return !!match && !match[1].startsWith('[') && !TEXT_NOT_COLOUR.has(match[1]);
+}
+
+function bannedClasses(text) {
+  const found = [];
+  for (const token of text.split(/\s+/)) {
+    const utility = utilityOf(token);
+    if (/^(?:inset-)?ring(?:-|$)/.test(utility)) {
+      const forFocus = variantsOf(token).some((variant) => variant.includes('focus'));
+      if (forFocus || /^ring-ring(?:\/|$)/.test(utility)) found.push(['focusRing', token]);
+    } else if (/^backdrop-blur(?:-|$)/.test(utility)) found.push(['blur', token]);
+    else if (/^bg-(?:gradient|linear|radial|conic)(?:-|$)/.test(utility))
+      found.push(['gradient', token]);
+  }
+  return found;
+}
+
+function isDestructiveVariant(attribute) {
+  if (attribute.type !== 'JSXAttribute' || attribute.name.name !== 'variant') return false;
+  const value =
+    attribute.value?.type === 'JSXExpressionContainer'
+      ? attribute.value.expression
+      : attribute.value;
+  return value?.type === 'Literal' && value.value === 'destructive';
+}
+
+/** @type {import('eslint').Rule.RuleModule} */
+const bans = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: 'Focus outlines, destructive labels and flat surfaces as DESIGN.md sets them.',
+    },
+    schema: [],
+    messages: {
+      focusRing:
+        "Focus ring '{{value}}': mark focus with an outline (`outline-2 outline-offset-2 outline-ring`).",
+      destructiveText:
+        "Text colour '{{value}}' on a destructive fill: keep the variant's own label colour.",
+      blur: "Backdrop blur '{{value}}': surfaces are flat tonal layers.",
+      gradient: "Gradient background '{{value}}': use a flat colour role.",
+    },
+  },
+  create(context) {
+    function check(node, text) {
+      for (const [messageId, value] of bannedClasses(text))
+        context.report({node, messageId, data: {value}});
+    }
+
+    function checkTextColours(node) {
+      const text =
+        node.type === 'TemplateElement'
+          ? (node.value.cooked ?? node.value.raw)
+          : node.type === 'Literal' && typeof node.value === 'string'
+            ? node.value
+            : undefined;
+      if (text !== undefined) {
+        for (const token of text.split(/\s+/))
+          if (isTextColour(utilityOf(token)))
+            context.report({node, messageId: 'destructiveText', data: {value: token}});
+        return;
+      }
+      for (const key of Object.keys(node)) {
+        if (key === 'parent') continue;
+        const child = node[key];
+        for (const item of Array.isArray(child) ? child : [child])
+          if (item && typeof item.type === 'string') checkTextColours(item);
+      }
+    }
+
+    return {
+      Literal(node) {
+        if (typeof node.value !== 'string') return;
+        const parent = node.parent;
+        if (parent?.type === 'ImportDeclaration' || parent?.type?.startsWith('Export')) return;
+        check(node, node.value);
+      },
+      TemplateElement(node) {
+        check(node, node.value.cooked ?? node.value.raw);
+      },
+      JSXOpeningElement(node) {
+        if (!node.attributes.some(isDestructiveVariant)) return;
+        const className = node.attributes.find(
+          (attribute) => attribute.type === 'JSXAttribute' && attribute.name.name === 'className',
+        );
+        if (className?.value) checkTextColours(className.value);
+      },
+    };
+  },
+};
+
 /** @type {import('eslint').Rule.RuleModule} */
 const exceptions = {
   meta: {
     type: 'problem',
-    docs: {description: 'An exception to design/tokens covers one line and says why.'},
+    docs: {
+      description: 'Every eslint-disable says why; an exception to design/tokens covers one line.',
+    },
     schema: [],
     messages: {
       reason:
-        'A design/tokens exception needs a reason: `// eslint-disable-next-line design/tokens -- <why>`.',
+        'An eslint-disable needs its reason after `--`: `// eslint-disable-next-line <rule> -- <why>`.',
       form: 'A design/tokens exception covers one line: use `// eslint-disable-next-line design/tokens -- <why>`.',
     },
   },
@@ -188,11 +312,12 @@ const exceptions = {
         for (const comment of context.sourceCode.getAllComments()) {
           const directive = comment.value
             .trim()
-            .match(/^eslint-disable(-next-line|-line)?\s+(.*)$/s);
+            .match(/^eslint-disable(-next-line|-line)?(?:\s+(.*))?$/s);
           if (!directive) continue;
-          const [rules, reason] = directive[2].split(/\s--\s/, 2);
-          if (!rules.split(',').some((name) => name.trim() === 'design/tokens')) continue;
-          if (directive[1] !== '-next-line') context.report({loc: comment.loc, messageId: 'form'});
+          const [rules, reason] = (directive[2] ?? '').split(/\s--\s/, 2);
+          const namesTokens = rules.split(',').some((name) => name.trim() === 'design/tokens');
+          if (namesTokens && directive[1] !== '-next-line')
+            context.report({loc: comment.loc, messageId: 'form'});
           else if (!reason?.trim()) context.report({loc: comment.loc, messageId: 'reason'});
         }
       },
@@ -200,4 +325,4 @@ const exceptions = {
   },
 };
 
-export default {rules: {tokens, exceptions}};
+export default {rules: {tokens, exceptions, bans}};

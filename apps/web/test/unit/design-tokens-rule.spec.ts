@@ -123,6 +123,76 @@ ruleTester.run('design/tokens', design.rules.tokens, {
   ],
 });
 
+ruleTester.run('design/bans', design.rules.bans, {
+  valid: [
+    {
+      name: 'an outline for focus',
+      code: `const a = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';`,
+    },
+    {
+      name: 'a ring marking a selected state',
+      code: `const a = 'data-[state=on]:ring-1 data-[state=on]:ring-primary data-[state=on]:ring-inset';`,
+    },
+    {name: 'a decorative edge', code: `const a = 'ring-1 ring-inset ring-chart-secondary-edge';`},
+    {name: 'a flat background', code: `const a = <div className="bg-card backdrop-opacity-50" />;`},
+    {
+      name: 'a destructive button with layout and type classes',
+      code: `const a = <Button variant="destructive" className="w-full text-body-small text-left" />;`,
+    },
+    {
+      name: 'a text colour on another variant',
+      code: `const a = <Button variant="ghost" className="text-muted-foreground" />;`,
+    },
+  ],
+  invalid: [
+    {
+      name: 'a ring for focus',
+      code: `const a = 'has-[select:focus-visible]:ring-2 has-[select:focus-visible]:ring-ring';`,
+      errors: [{messageId: 'focusRing'}, {messageId: 'focusRing'}],
+    },
+    {
+      name: 'a ring for the focused field of a group',
+      code: `const a = <div className="group-focus-within:ring-offset-2 focus:ring" />;`,
+      errors: [{messageId: 'focusRing'}, {messageId: 'focusRing'}],
+    },
+    {
+      name: 'a ring in the focus colour',
+      code: `const a = cn('relative', isActive && 'z-10 ring-2 ring-ring');`,
+      errors: [{messageId: 'focusRing'}],
+    },
+    {
+      name: 'a backdrop blur',
+      code: `const a = 'bg-background/80 md:backdrop-blur-sm';`,
+      errors: [{messageId: 'blur'}],
+    },
+    {
+      name: 'gradient backgrounds',
+      code: 'const a = `bg-gradient-to-r bg-linear-to-b bg-radial bg-conic-180 from-card`;',
+      errors: [
+        {messageId: 'gradient'},
+        {messageId: 'gradient'},
+        {messageId: 'gradient'},
+        {messageId: 'gradient'},
+      ],
+    },
+    {
+      name: 'a text colour on a destructive fill',
+      code: `const a = <Button variant="destructive" className="text-white hover:text-foreground" />;`,
+      errors: [{messageId: 'destructiveText'}, {messageId: 'destructiveText'}],
+    },
+    {
+      name: 'a text colour on a destructive fill in an expression',
+      code: `const a = <Badge variant={'destructive'} className={cn('px-2', 'text-destructive-foreground/90')} />;`,
+      errors: [{messageId: 'destructiveText'}],
+    },
+    {
+      name: 'a text colour on a destructive fill in a template',
+      code: 'const a = <Button variant="destructive" className={`${wide} text-primary-foreground`} />;',
+      errors: [{messageId: 'destructiveText'}],
+    },
+  ],
+});
+
 // Exception comments name the real design/tokens, so this suite loads the plugin they refer to.
 const exceptionTester = new RuleTester({
   languageOptions: {parser: tsParser},
@@ -136,8 +206,8 @@ exceptionTester.run('design/exceptions', design.rules.exceptions, {
       code: `// eslint-disable-next-line design/tokens -- recharts needs a real value\nconst a = 1;`,
     },
     {
-      name: 'a disable for another rule',
-      code: `// eslint-disable-next-line no-console\nconst a = 1;`,
+      name: 'a disable for another rule with a reason',
+      code: `/* eslint-disable no-console -- a script that reports to the terminal */\nconst a = 1;`,
     },
   ],
   invalid: [
@@ -155,6 +225,21 @@ exceptionTester.run('design/exceptions', design.rules.exceptions, {
       name: 'a block exception',
       code: `/* eslint-disable design/tokens -- reason */\nconst a = 1;`,
       errors: [{messageId: 'form'}],
+    },
+    {
+      name: 'a disable for another rule without a reason',
+      code: `// eslint-disable-next-line no-console\nconst a = 1;`,
+      errors: [{messageId: 'reason'}],
+    },
+    {
+      name: 'a whole-file disable with its reason on the line above',
+      code: `// a script that reports to the terminal\n/* eslint-disable no-console */\nconst a = 1;`,
+      errors: [{messageId: 'reason'}],
+    },
+    {
+      name: 'a next-line disable of every rule without a reason',
+      code: `// eslint-disable-next-line\nconst a = 1;`,
+      errors: [{messageId: 'reason'}],
     },
   ],
 });

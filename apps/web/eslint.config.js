@@ -69,7 +69,69 @@ export default [
     plugins: {design},
     rules: {
       'design/tokens': 'error',
+      'design/bans': 'error',
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'toast',
+          property: 'promise',
+          message:
+            'Use toastRequest (src/utils/toast-request.ts): toast.promise toasts again a failure the api wrapper already toasted.',
+        },
+        {
+          object: 'document',
+          property: 'activeElement',
+          message:
+            'Take the focus-return target from event.currentTarget: Safari on iPhone does not focus a tapped button.',
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXAttribute[name.name='shouldScaleBackground']",
+          message:
+            'Drawers never scale the background: it moves the fixed tab bar and blackens the body during close.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['{src,test}/**/*.{ts,tsx}'],
+    plugins: {design},
+    rules: {
       'design/exceptions': 'error',
+    },
+  },
+  {
+    files: ['test/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            ':matches(CallExpression[callee.name=/^(test|it|describe)$/], CallExpression[callee.object.name=/^(test|it|describe)$/]) > :matches(Literal.arguments:first-child[value=/^still\\s/i], TemplateLiteral.arguments:first-child[quasis.0.value.raw=/^still\\s/i])',
+          message: 'Name the behaviour the test checks now, not that it still holds.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['test/e2e/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              importNames: ['test', 'expect'],
+              allowTypeImports: true,
+              message:
+                'Import test and expect from test/fixtures.ts, which sets up the app fixtures.',
+            },
+          ],
+        },
+      ],
     },
   },
   {

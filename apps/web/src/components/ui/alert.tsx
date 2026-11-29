@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components */
+/* eslint-disable react-refresh/only-export-components -- shadcn/ui exports the variants next to the component */
 import {type VariantProps, cva} from 'class-variance-authority';
 import type * as React from 'react';
 
