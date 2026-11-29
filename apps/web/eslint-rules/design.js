@@ -7,8 +7,6 @@
  * - design/exceptions: every eslint-disable comment gives its reason after `--`, and an exception to
  *   design/tokens is `// eslint-disable-next-line design/tokens -- <reason>`, covering one line.
  *   It is its own rule because a disable comment hides what the rule it names reports on its lines.
- * - design/bans: looks DESIGN.md rules out. Focus is an outline, never a ring; a destructive fill keeps
- *   its own label colour; no backdrop blur and no gradient backgrounds.
  */
 import {readFileSync} from 'node:fs';
 
@@ -88,16 +86,25 @@ function isOneOff(utility, value) {
   return TYPE.includes(utility) && BARE_NUMBER.test(own);
 }
 
-/** The utility of a class token, without its variants (`md:`, `data-[state=open]:`) or `!`/`-`. */
-function utilityOf(token) {
+/** A class token's variants (`md`, `has-[a:focus-visible]`) and its utility without `!`/`-`. */
+function parseClass(token) {
+  const variants = [];
   let depth = 0;
   let start = 0;
   for (let i = 0; i < token.length; i++) {
-    if (token[i] === '[') depth++;
-    else if (token[i] === ']') depth--;
-    else if (token[i] === ':' && depth === 0) start = i + 1;
+    if (token[i] === '[' || token[i] === '(') depth++;
+    else if (token[i] === ']' || token[i] === ')') depth--;
+    else if (token[i] === ':' && depth === 0) {
+      variants.push(token.slice(start, i));
+      start = i + 1;
+    }
   }
-  return token.slice(start).replace(/^!|!$/g, '').replace(/^-/, '');
+  const utility = token.slice(start).replace(/^!|!$/g, '').replace(/^-/, '');
+  return {variants, utility};
+}
+
+function utilityOf(token) {
+  return parseClass(token).utility;
 }
 
 /** Arbitrary-value classes in a string that the design system covers. */
@@ -183,39 +190,40 @@ const TEXT_NOT_COLOUR = new Set([
     .map((match) => match[1]),
 ]);
 
-/** A class token split into its variants (`md`, `has-[a:focus-visible]`) and its utility. */
-function variantsOf(token) {
-  const variants = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < token.length; i++) {
-    if (token[i] === '[') depth++;
-    else if (token[i] === ']') depth--;
-    else if (token[i] === ':' && depth === 0) {
-      variants.push(token.slice(start, i));
-      start = i + 1;
-    }
-  }
-  return variants;
-}
-
 function isTextColour(utility) {
-  const match = utility.match(/^text-(.+)$/);
+  // `text-sm/6` sets a line height with the size; `text-primary/90` an opacity with the colour.
+  const match = utility.match(/^text-([^/]+)/);
   return !!match && !match[1].startsWith('[') && !TEXT_NOT_COLOUR.has(match[1]);
 }
+
+const GRADIENT = [
+  /^bg-(?:gradient|linear|radial|conic)(?:-|$)/,
+  /^bg-\[(?:image:)?(?:repeating-)?(?:linear|radial|conic)-gradient\(/,
+  /^bg-\(image:/,
+  /^\[background(?:-image)?:.*gradient\(/,
+];
 
 function bannedClasses(text) {
   const found = [];
   for (const token of text.split(/\s+/)) {
-    const utility = utilityOf(token);
+    const {variants, utility} = parseClass(token);
     if (/^(?:inset-)?ring(?:-|$)/.test(utility)) {
-      const forFocus = variantsOf(token).some((variant) => variant.includes('focus'));
+      const forFocus = variants.some((variant) => variant.includes('focus'));
       if (forFocus || /^ring-ring(?:\/|$)/.test(utility)) found.push(['focusRing', token]);
     } else if (/^backdrop-blur(?:-|$)/.test(utility)) found.push(['blur', token]);
-    else if (/^bg-(?:gradient|linear|radial|conic)(?:-|$)/.test(utility))
-      found.push(['gradient', token]);
+    else if (GRADIENT.some((pattern) => pattern.test(utility))) found.push(['gradient', token]);
   }
   return found;
+}
+
+function classStrings(node) {
+  if (node.type === 'TemplateElement') return [[node, node.value.cooked ?? node.value.raw]];
+  if (node.type === 'Literal') return typeof node.value === 'string' ? [[node, node.value]] : [];
+  return Object.keys(node)
+    .filter((key) => key !== 'parent')
+    .flatMap((key) => (Array.isArray(node[key]) ? node[key] : [node[key]]))
+    .filter((child) => child && typeof child.type === 'string')
+    .flatMap(classStrings);
 }
 
 function isDestructiveVariant(attribute) {
@@ -250,27 +258,6 @@ const bans = {
         context.report({node, messageId, data: {value}});
     }
 
-    function checkTextColours(node) {
-      const text =
-        node.type === 'TemplateElement'
-          ? (node.value.cooked ?? node.value.raw)
-          : node.type === 'Literal' && typeof node.value === 'string'
-            ? node.value
-            : undefined;
-      if (text !== undefined) {
-        for (const token of text.split(/\s+/))
-          if (isTextColour(utilityOf(token)))
-            context.report({node, messageId: 'destructiveText', data: {value: token}});
-        return;
-      }
-      for (const key of Object.keys(node)) {
-        if (key === 'parent') continue;
-        const child = node[key];
-        for (const item of Array.isArray(child) ? child : [child])
-          if (item && typeof item.type === 'string') checkTextColours(item);
-      }
-    }
-
     return {
       Literal(node) {
         if (typeof node.value !== 'string') return;
@@ -282,11 +269,22 @@ const bans = {
         check(node, node.value.cooked ?? node.value.raw);
       },
       JSXOpeningElement(node) {
-        if (!node.attributes.some(isDestructiveVariant)) return;
         const className = node.attributes.find(
           (attribute) => attribute.type === 'JSXAttribute' && attribute.name.name === 'className',
         );
-        if (className?.value) checkTextColours(className.value);
+        const strings = className?.value ? classStrings(className.value) : [];
+        const tokens = strings.flatMap(([string, text]) =>
+          text.split(/\s+/).map((token) => [string, token]),
+        );
+        const byVariant = node.attributes.some(isDestructiveVariant);
+        // A plain element with the fill sets its label colour itself.
+        const byClass = tokens.some(([, token]) => utilityOf(token) === 'bg-destructive');
+        if (!byVariant && !byClass) return;
+        for (const [string, token] of tokens) {
+          const utility = utilityOf(token);
+          if (isTextColour(utility) && (byVariant || utility !== 'text-destructive-foreground'))
+            context.report({node: string, messageId: 'destructiveText', data: {value: token}});
+        }
       },
     };
   },

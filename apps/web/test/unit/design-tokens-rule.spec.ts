@@ -1,7 +1,8 @@
 // A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
-import {test} from '@playwright/test';
+import {expect, test} from '@playwright/test';
 import tsParser from '@typescript-eslint/parser';
-import {RuleTester} from 'eslint';
+import {ESLint, RuleTester} from 'eslint';
+import {fileURLToPath} from 'node:url';
 
 import design from '../../eslint-rules/design.js';
 
@@ -140,6 +141,22 @@ ruleTester.run('design/bans', design.rules.bans, {
       code: `const a = <Button variant="destructive" className="w-full text-body-small text-left" />;`,
     },
     {
+      name: 'an image background',
+      code: `const a = 'bg-[url(/hero.png)] bg-cover';`,
+    },
+    {
+      name: 'a destructive button with a font size and line height',
+      code: `const a = <Button variant="destructive" className="text-sm/6" />;`,
+    },
+    {
+      name: 'a destructive fill with its label colour',
+      code: `const a = <div className="bg-destructive text-destructive-foreground" />;`,
+    },
+    {
+      name: 'a destructive tint with destructive text',
+      code: `const a = <p className="bg-destructive/10 text-destructive" />;`,
+    },
+    {
       name: 'a text colour on another variant',
       code: `const a = <Button variant="ghost" className="text-muted-foreground" />;`,
     },
@@ -174,6 +191,22 @@ ruleTester.run('design/bans', design.rules.bans, {
         {messageId: 'gradient'},
         {messageId: 'gradient'},
       ],
+    },
+    {
+      name: 'arbitrary gradient backgrounds',
+      code: `const a = 'bg-[linear-gradient(var(--color-card),var(--color-background))] md:bg-[radial-gradient(circle,var(--color-card),transparent)] bg-[image:conic-gradient(var(--color-card),var(--color-muted))] bg-(image:--hero) [background-image:repeating-linear-gradient(var(--color-card),transparent)]';`,
+      errors: [
+        {messageId: 'gradient'},
+        {messageId: 'gradient'},
+        {messageId: 'gradient'},
+        {messageId: 'gradient'},
+        {messageId: 'gradient'},
+      ],
+    },
+    {
+      name: 'a text colour on a destructive fill class',
+      code: `const a = <div className={cn('bg-destructive', 'text-muted-foreground')} />;`,
+      errors: [{messageId: 'destructiveText'}],
     },
     {
       name: 'a text colour on a destructive fill',
@@ -242,4 +275,33 @@ exceptionTester.run('design/exceptions', design.rules.exceptions, {
       errors: [{messageId: 'reason'}],
     },
   ],
+});
+
+test.describe('the app lint config', () => {
+  const eslint = new ESLint({cwd: fileURLToPath(new URL('../..', import.meta.url))});
+
+  async function ruleIds(code: string, filePath: string) {
+    const [result] = await eslint.lintText(code, {filePath});
+    return result.messages.map((message) => message.ruleId);
+  }
+
+  test('only the toast-request helper calls toast.promise', async () => {
+    const code = `import {toast} from 'sonner';\nexport const a = toast.promise;\n`;
+    expect(await ruleIds(code, 'src/utils/toast-request.ts')).not.toContain(
+      'no-restricted-properties',
+    );
+    expect(await ruleIds(code, 'src/utils/api.ts')).toContain('no-restricted-properties');
+  });
+
+  test('a test title that says it still holds is refused, however the test is declared', async () => {
+    const code = [
+      `import {test} from '../fixtures';`,
+      `test('still shows the total', () => {});`,
+      `test.skip('still shows the total', () => {});`,
+      `test.describe.serial('still shows the total', () => {});`,
+      'test.describe.only(`still shows the total`, () => {});',
+    ].join('\n');
+    const ids = await ruleIds(code, 'test/e2e/focus-outlines.spec.ts');
+    expect(ids.filter((id) => id === 'no-restricted-syntax')).toHaveLength(4);
+  });
 });

@@ -6,9 +6,9 @@ The shared helpers of the Playwright suite under `test/`, and the rules for reus
 
 Look in these before writing a local helper:
 
-- `test/fixtures.ts`: the page objects as fixtures, `freshAccount` (a new verified account with no bank data, logged in) and `createVerifiedAccount(request)` (the same without logging in, for tests that log in through the UI). Fully mocked specs get `mockEmptyHome`, no bank connections, file import off and no push from here by default.
-- `test/data/`: complete typed HTTP response fixtures (`createAccount`, `createBankTransaction`, recurring series with demo and worst-case months, imports). Override the fields the scenario depends on; keep its actions and assertions in the spec.
-- `test/utils/`: route mocks (`test/utils/api-mocks.ts`, and one module per surface: accounts, bank connections, recurring, file import, bank picker, transaction filters), layout measurement (`test/utils/layout.ts`), Mailpit codes (`test/utils/email-utils.ts`), the hook harness and toast counting.
+- `test/fixtures.ts`: the page objects and test accounts as fixtures. Fully mocked specs already get empty Home data, no bank connections, file import off and no push from here; mock only what the scenario changes.
+- `test/data/`: complete typed HTTP response fixtures, one module per contract. Override the fields the scenario depends on; keep its actions and assertions in the spec.
+- `test/utils/`: route mocks (shared ones in `test/utils/api-mocks.ts`, then one module per surface), layout measurement, Mailpit codes, the hook harness and toast counting.
 - Home, Insights and the month page show placeholders of the loaded size while sections load, so measure only after `expectLoaded` (`test/utils/layout.ts`) or a loaded value.
 - `countAfterToasts(page, locator)` (`test/utils/toasts.ts`) counts matches once, after the toasts already raised have rendered. Use it to assert a message appears exactly once; a retrying `toHaveCount` would wait an extra toast out.
 
