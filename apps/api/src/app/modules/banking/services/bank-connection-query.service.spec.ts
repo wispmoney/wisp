@@ -1,3 +1,5 @@
+import {DataSource} from 'typeorm';
+
 import {BankConnectionQueryService} from './bank-connection-query.service';
 import {FileAccountBalanceService} from './file-account-balance.service';
 import {ImportedRowRecordsRegistry} from './imported-row-records';
@@ -15,7 +17,7 @@ const OWNER = {id: 'owner-account-id', baseCurrency: null, baseCurrencyRevision:
 
 const DEFAULT_DEPENDENCIES: Partial<Record<string, unknown>> = {
 	// Reads rows only for an imported-files account with both a file and an entered balance, which no test here has.
-	fileAccountBalanceService: new FileAccountBalanceService({} as never, new ImportedRowRecordsRegistry()),
+	fileAccountBalanceService: new FileAccountBalanceService({} as DataSource, new ImportedRowRecordsRegistry()),
 };
 
 /** Builds the service with named test doubles; unspecified dependencies are empty objects. */

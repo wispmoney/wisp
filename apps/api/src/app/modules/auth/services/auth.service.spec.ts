@@ -1,16 +1,22 @@
 import {Request} from 'express';
 
+import {SessionService} from '@core/session/session.service';
+import {AccountService} from '@modules/account/account.service';
+import {PushNotificationService} from '@modules/notifications/push-notification.service';
+
 import {AuthService} from './auth.service';
+import {EmailVerifierService} from './email-verifier.service';
+import {PasswordResetService} from './password-reset.service';
 
 describe('AuthService.logOut', () => {
 	function build() {
 		const pushNotificationService = {removeForSession: jest.fn().mockResolvedValue(undefined)};
 		const service = new AuthService(
-			{} as never,
-			{} as never,
-			{} as never,
-			pushNotificationService as never,
-			{} as never,
+			{} as EmailVerifierService,
+			{} as AccountService,
+			{} as SessionService,
+			pushNotificationService as unknown as PushNotificationService,
+			{} as PasswordResetService,
 		);
 		let finishLogOut: (error?: Error) => void = () => undefined;
 		const request = {
