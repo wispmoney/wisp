@@ -2,6 +2,7 @@ import {Locator, Page} from '@playwright/test';
 
 export class AppearanceSettingsPage {
   readonly page: Page;
+  readonly themeOptions: Locator;
   readonly lightThemeButton: Locator;
   readonly darkThemeButton: Locator;
   readonly systemThemeButton: Locator;
@@ -12,6 +13,7 @@ export class AppearanceSettingsPage {
 
   constructor(page: Page) {
     this.page = page;
+    this.themeOptions = page.getByRole('radiogroup', {name: 'Theme'}).getByRole('radio');
     this.lightThemeButton = page.getByRole('radio', {name: 'Light'});
     this.darkThemeButton = page.getByRole('radio', {name: 'Dark'});
     this.systemThemeButton = page.getByRole('radio', {name: 'System'});
