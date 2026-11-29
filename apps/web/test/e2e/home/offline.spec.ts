@@ -15,6 +15,7 @@ import {
   mockBankConnections,
   mockJson,
 } from '../../utils/api-mocks';
+import {boxOf} from '../../utils/layout';
 
 const CACHE_KEY = 'wisp-offline-cache';
 type SavedCache = {
@@ -158,7 +159,14 @@ test.describe('saved Home', () => {
     await page.setViewportSize({width: 390, height: 844});
     const phoneHeader = page.getByRole('banner');
     await expect(phoneHeader.getByRole('link', {name: 'Back to Insights'})).toBeVisible();
-    await expect(phoneHeader.getByRole('status').filter({hasText: /^Offline/})).toBeVisible();
+    const phoneOffline = phoneHeader.getByRole('status').filter({hasText: /^Offline/});
+    await expect(phoneOffline).toBeVisible();
+    // Only its icon shows beside the centred title, clear of the month's arrows.
+    const next = await boxOf(page.getByRole('button', {name: 'Next month'}));
+    expect(next.x + next.width).toBeLessThanOrEqual((await boxOf(phoneOffline)).x);
+    await page.setViewportSize({width: 320, height: 640});
+    const narrowNext = await boxOf(page.getByRole('button', {name: 'Next month'}));
+    expect(narrowNext.x + narrowNext.width).toBeLessThanOrEqual((await boxOf(phoneOffline)).x);
     await page.setViewportSize(viewport);
     await page.goBack();
     await expect(paceFigure(page)).toHaveText('€1,200');

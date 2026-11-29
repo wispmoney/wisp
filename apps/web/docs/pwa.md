@@ -24,7 +24,7 @@ A new file in `public/` that the app needs offline must be added to `config/app-
 
 ## Installing
 
-`src/utils/installed-app.ts` keeps Chrome's `beforeinstallprompt` event from start-up (`keepInstallPrompt` in `src/main.tsx`), so the browser shows no banner of its own and Wisp's Install buttons open its dialog; the event is spent once opened. On iPhone and iPad no page can install, so the buttons show the browser's Share › Add to Home Screen steps instead (`src/features/install/`). Neither shows while Wisp runs installed (`display-mode: standalone` or `navigator.standalone`).
+`src/utils/installed-app.ts` keeps Chrome's `beforeinstallprompt` event from start-up (`keepInstallPrompt` in `src/main.tsx`), so the browser shows no banner of its own and Wisp's Install buttons open its dialog; the event is spent once opened. On iPhone and iPad no page can install, so the buttons show the browser's Share › Add to Home Screen steps instead, pointing to Safari before iOS 16.4, the only browser that could add to the Home Screen there (`src/features/install/`). Neither shows while Wisp runs installed (`display-mode: standalone` or `navigator.standalone`).
 
 - Home's To do offers the install on phones once there is data, below the check row. Its × hides it for good on this device (`localStorage`, `wisp-install-card-dismissed`).
 - Settings › Notifications offers it under This device: in place of the switch where notifications need the installed app, and below the switch elsewhere.

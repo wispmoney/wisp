@@ -1,7 +1,7 @@
 import type {Session} from '@wisp/contracts';
 import {differenceInMinutes, formatDistanceToNowStrict} from 'date-fns';
 import {ChevronRight, CircleAlert} from 'lucide-react';
-import {type RefObject, createElement, useRef, useState} from 'react';
+import {type RefObject, createElement, useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {Alert, AlertDescription} from '@/components/ui/alert';
@@ -43,6 +43,13 @@ export function SessionCard({session}: {session: Session}) {
     createElement(getSessionIcon(session), {className: 'size-5 shrink-0', 'aria-hidden': true});
   // Read when a logout fails: the details may have started closing, and still be animating out, by then.
   const openRef = useRef(false);
+  // Leaving the page takes the details with it without closing them.
+  useEffect(
+    () => () => {
+      openRef.current = false;
+    },
+    [],
+  );
   // Kept here, above the details, so details reopened while a logout runs show it running and how it ended.
   const logOut = useLogOutSession(session, openRef);
 

@@ -84,7 +84,7 @@ Pattern in `src/features/settings/components/settings-group.tsx` and the access-
 - A group's create action sits beside its heading (`SettingsGroup action`) from `md`; phones close the list with a `create` row. An empty list's empty state carries the only create button. Keep one dialog instance outside the empty state so it survives the list refetch, and return focus to whichever create button exists after close. Access-token creation uses the primary button in either state.
 - Session and token rows: icon, truncated name, one muted line: a session's status and location or a token's last use and expiry (`Expired` in destructive). This device lists first.
 - A row opens its details from `src/features/settings/components/detail-sheet.tsx`: name and status beside a 40px tile, label rows, one outline destructive footer button. Another session logs out at once; a token confirms first.
-- Dates use `src/features/settings/utils/format-settings-date.ts`; a token's last use is never relative.
+- Dates use `src/features/settings/utils/format-settings-date.ts`; token last use: today, yesterday, a date.
 - Repeated row buttons get an accessible name that includes the item (`Revoke <name>`).
 
 ## Secrets shown once

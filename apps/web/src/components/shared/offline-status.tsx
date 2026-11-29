@@ -26,14 +26,17 @@ export function OfflineStatus() {
       className='ml-auto flex shrink-0 items-center gap-1.5 text-body-small whitespace-nowrap text-muted-foreground'
     >
       <CloudOff className='size-3.5' aria-hidden />
-      Offline
-      {updatedAt > 0 && (
-        <>
-          {' · '}
-          <span className='max-sm:hidden'>updated </span>
-          {format(updatedAt, isToday(updatedAt) ? 'HH:mm' : 'MMM d, HH:mm')}
-        </>
-      )}
+      {/* Beside a phone sub-page's centred title, only the icon shows, so the page's own controls keep their room. */}
+      <span className='group-has-data-sub-page-bar/header:sr-only'>
+        Offline
+        {updatedAt > 0 && (
+          <>
+            {' · '}
+            <span className='max-sm:hidden'>updated </span>
+            {format(updatedAt, isToday(updatedAt) ? 'HH:mm' : 'MMM d, HH:mm')}
+          </>
+        )}
+      </span>
     </p>
   );
 }

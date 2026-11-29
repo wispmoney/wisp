@@ -2,6 +2,7 @@ import type {Locator} from '@playwright/test';
 
 import {expect, test} from '../../fixtures';
 import {EmailUtils} from '../../utils/email-utils';
+import {animationsSettled} from '../../utils/layout';
 
 /** The current zone and the row after it: their height, the gap between them and each one's background. */
 const readRows = (current: Locator) =>
@@ -59,6 +60,7 @@ test.describe('Account Settings: Time zone', () => {
       await expect(current).toHaveAttribute('aria-current', 'true');
       await expect(current).toBeFocused();
       await expect(current).toBeInViewport();
+      await animationsSettled(dialog);
       // Rows sit 2px apart, 36px tall with a mouse. The current zone has the selection tint, a shade deeper under
       // the pointer; the zone after it turns neutral under the pointer, never the selection's colour.
       const idle = await readRows(current);
@@ -100,6 +102,7 @@ test.describe('Account Settings: Time zone', () => {
         await expect(current).toBeFocused();
         await expect(current).toBeInViewport();
         await expect(accountSettingsPage.timeZoneSearch).not.toBeFocused();
+        await animationsSettled(sheet);
         expect(await readRows(current)).toMatchObject({height: 44, gap: 2});
 
         await sheet.getByRole('button', {name: 'Close', exact: true}).tap();

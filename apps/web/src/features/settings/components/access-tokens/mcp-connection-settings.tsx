@@ -111,8 +111,8 @@ function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] 
           body: (
             <>
               <p className='mb-3'>
-                Run this once in a terminal; Claude Code in the terminal and in the Claude desktop
-                app both use it.
+                Run this once in a terminal, then start Claude Code from a new terminal so it can
+                read the token.
               </p>
               <CodeBlock
                 label='Command'
