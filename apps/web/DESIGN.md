@@ -338,7 +338,7 @@ page background, a `text-section-title` title over a muted `text-body-small` des
 One control closes it (`dismiss`): Cancel beside the confirm button, or only a corner × labelled
 Close when there is nothing to confirm; a stepped sheet's × leaves it, a step's Cancel goes back.
 Escape, clicking outside and swiping down close any overlay; every bottom overlay is a `Drawer`, so
-it drags. To check's one by one is full-screen; an outside tap closes its payee question.
+it drags. One by one fills a phone (a dialog from `lg`); outside taps close questions.
 `DropdownMenu`, `Popover`, `Select` content and `Tooltip` are `popover` surfaces with the control
 radius; items are `text-body` with segment corners, tooltips `text-body-small`.
 

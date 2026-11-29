@@ -565,7 +565,26 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
   await tab.click();
   await expect(page).toHaveURL(/needsAttention=true/);
   await expect(tab).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('button', {name: 'One by one'})).toBeVisible();
+  // On a desktop, One by one is a dialog over the list: every category in rows of four, ← and → to step through.
+  await page.getByRole('button', {name: 'One by one'}).click();
+  const walk = page.getByTestId('to-check-one-by-one');
+  await expect(walk).toHaveRole('dialog');
+  await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
+  const [walkBox, tileTops] = await Promise.all([
+    boxOf(walk),
+    walk
+      .locator('[data-category-tile]')
+      .evaluateAll((tiles) => tiles.slice(0, 5).map((tile) => tile.getBoundingClientRect().top)),
+  ]);
+  expect(walkBox.width).toBeLessThan(900);
+  expect(new Set(tileTops.slice(0, 4)).size).toBe(1);
+  expect(tileTops[4]).toBeGreaterThan(tileTops[0]);
+  await page.keyboard.press('ArrowRight');
+  await expect(walk.getByTestId('one-by-one-progress')).toHaveText('2 of 3');
+  await page.keyboard.press('ArrowLeft');
+  await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
+  await page.keyboard.press('Escape');
+  await expect(walk).toHaveCount(0);
   await expect(listRows(page)).toHaveCount(3);
   expect(last(requests.list)?.get('filter[needsAttention]')).toBe('true');
   await expect.poll(() => textOf(summaryLine(page))).toMatch(/^Transactions 3 /);

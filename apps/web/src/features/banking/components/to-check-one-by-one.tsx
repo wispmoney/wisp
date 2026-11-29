@@ -14,8 +14,10 @@ import {PendingLabel} from '@/components/shared/pending-label';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
+import {Dialog, DialogContent, DialogDescription, DialogTitle} from '@/components/ui/dialog';
 import {Sheet, SheetContent, SheetDescription, SheetTitle} from '@/components/ui/sheet';
 import {Skeleton} from '@/components/ui/skeleton';
+import {useHasRail} from '@/hooks/use-has-rail';
 import {api, wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
@@ -79,7 +81,7 @@ function categoryGroups(direction: BankTransaction['direction']) {
 type Trail = {ids: string[]; doneBefore: number[]; at: number | null};
 
 /**
- * Checking the To check rows one at a time on a phone: "1 of 12", every category as a tile, the choice to update the
+ * Checking the To check rows one at a time, full screen on a phone and a dialog on a desktop: "1 of 12", every category as a tile, the choice to update the
  * payee's other transactions, Previous and Skip, and a done state. It goes on until no row waits that it has not
  * reached; a skipped row stays in To check. Previous returns to a passed row, showing the category it was given.
  */
@@ -137,7 +139,112 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
     );
   const back = () => setTrail((walk) => ({...walk, at: (walk.at ?? walk.ids.length) - 1}));
 
-  return (
+  const desktop = useHasRail();
+  const Title = desktop ? DialogTitle : SheetTitle;
+  const Description = desktop ? DialogDescription : SheetDescription;
+  const body = (
+    <>
+      <header className='grid shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center border-b px-2 py-1'>
+        <Button
+          variant='ghost'
+          size='icon'
+          className='size-11'
+          aria-label='Close one by one'
+          onClick={onClose}
+        >
+          <X aria-hidden='true' />
+        </Button>
+        <Title className='text-center text-body font-medium' data-testid='one-by-one-progress'>
+          {current ? `${position + 1} of ${total}` : 'To check'}
+        </Title>
+      </header>
+      <Description className='sr-only'>
+        Pick a category for each transaction to check, or skip it.
+      </Description>
+      <div className='h-1 shrink-0 bg-muted' aria-hidden='true'>
+        <div
+          className='h-full bg-primary transition-[width] duration-200 motion-reduce:transition-none'
+          style={{width: `${total > 0 ? Math.min(position / total, 1) * 100 : 0}%`}}
+        />
+      </div>
+      {current ? (
+        <CheckCard
+          key={current.id}
+          transaction={current}
+          given={given[current.id]}
+          onSorted={(ids, category, rechecked) => {
+            // Rows "update others" settled or sent back to the AI leave the walk too, skipped ones included.
+            const settled = [...ids, ...rechecked];
+            setSorted((sortedIds) => [
+              ...sortedIds,
+              ...rows
+                .filter(({id}) => settled.includes(id) && !sortedIds.includes(id))
+                .map(({id}) => id),
+            ]);
+            setSkipped((passed) => passed.filter((id) => !settled.includes(id)));
+            // Every row the save gave the category shows it when Previous returns to it; a re-checked one keeps the
+            // category it had until the AI decides.
+            setGiven((categories) => ({
+              ...categories,
+              ...Object.fromEntries(ids.map((id) => [id, category])),
+            }));
+            pass(current.id);
+          }}
+          onNext={() => {
+            if (trail.at === null) setSkipped((ids) => [...ids, current.id]);
+            pass(current.id);
+          }}
+          onBack={(trail.at ?? trail.ids.length) > 0 ? back : undefined}
+          desktop={desktop}
+        />
+      ) : (
+        <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain p-4'>
+          {queue.isPending ? (
+            <WalkSkeleton />
+          ) : queue.isError ? (
+            <LoadErrorState
+              size='section'
+              title="Couldn't load transactions to check"
+              error={queue.error}
+              onRetry={() => void (isFetchNextPageError ? fetchNextPage() : queue.refetch())}
+            />
+          ) : hasNextPage ? (
+            <WalkSkeleton />
+          ) : (
+            <section
+              aria-label='All checked'
+              className='grid justify-items-center gap-3 pt-12 text-center'
+            >
+              <CircleCheck aria-hidden='true' className='size-10 text-success' />
+              <h2 className='text-section-title'>All checked</h2>
+              <p className='text-body text-muted-foreground'>
+                {sorted.length.toLocaleString()} sorted
+                {skipped.length > 0 &&
+                  ` · ${skipped.length.toLocaleString()} skipped, still in To check`}
+              </p>
+              <Button className='mt-3' onClick={onClose}>
+                Back to Transactions
+              </Button>
+            </section>
+          )}
+        </div>
+      )}
+    </>
+  );
+
+  // On a desktop the walk is a dialog over the list, sized to show every category without scrolling; on a phone it
+  // fills the screen.
+  return desktop ? (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        data-testid='to-check-one-by-one'
+        closeButton={false}
+        className='flex h-184 max-w-3xl flex-col gap-0 overflow-hidden p-0'
+      >
+        {body}
+      </DialogContent>
+    </Dialog>
+  ) : (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side='bottom'
@@ -145,93 +252,7 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
         closeButton={false}
         className='inset-y-0 flex h-dvh max-h-dvh flex-col gap-0 rounded-none border-0 p-0 pb-[env(safe-area-inset-bottom)]'
       >
-        <header className='grid shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center border-b px-2 py-1'>
-          <Button
-            variant='ghost'
-            size='icon'
-            className='size-11'
-            aria-label='Close one by one'
-            onClick={onClose}
-          >
-            <X aria-hidden='true' />
-          </Button>
-          <SheetTitle
-            className='text-center text-body font-medium'
-            data-testid='one-by-one-progress'
-          >
-            {current ? `${position + 1} of ${total}` : 'To check'}
-          </SheetTitle>
-        </header>
-        <SheetDescription className='sr-only'>
-          Pick a category for each transaction to check, or skip it.
-        </SheetDescription>
-        <div className='h-1 shrink-0 bg-muted' aria-hidden='true'>
-          <div
-            className='h-full bg-primary transition-[width] duration-200 motion-reduce:transition-none'
-            style={{width: `${total > 0 ? Math.min(position / total, 1) * 100 : 0}%`}}
-          />
-        </div>
-        {current ? (
-          <CheckCard
-            key={current.id}
-            transaction={current}
-            given={given[current.id]}
-            onSorted={(ids, category, rechecked) => {
-              // Rows "update others" settled or sent back to the AI leave the walk too, skipped ones included.
-              const settled = [...ids, ...rechecked];
-              setSorted((sortedIds) => [
-                ...sortedIds,
-                ...rows
-                  .filter(({id}) => settled.includes(id) && !sortedIds.includes(id))
-                  .map(({id}) => id),
-              ]);
-              setSkipped((passed) => passed.filter((id) => !settled.includes(id)));
-              // Every row the save gave the category shows it when Previous returns to it; a re-checked one keeps the
-              // category it had until the AI decides.
-              setGiven((categories) => ({
-                ...categories,
-                ...Object.fromEntries(ids.map((id) => [id, category])),
-              }));
-              pass(current.id);
-            }}
-            onNext={() => {
-              if (trail.at === null) setSkipped((ids) => [...ids, current.id]);
-              pass(current.id);
-            }}
-            onBack={(trail.at ?? trail.ids.length) > 0 ? back : undefined}
-          />
-        ) : (
-          <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain p-4'>
-            {queue.isPending ? (
-              <WalkSkeleton />
-            ) : queue.isError ? (
-              <LoadErrorState
-                size='section'
-                title="Couldn't load transactions to check"
-                error={queue.error}
-                onRetry={() => void (isFetchNextPageError ? fetchNextPage() : queue.refetch())}
-              />
-            ) : hasNextPage ? (
-              <WalkSkeleton />
-            ) : (
-              <section
-                aria-label='All checked'
-                className='grid justify-items-center gap-3 pt-12 text-center'
-              >
-                <CircleCheck aria-hidden='true' className='size-10 text-success' />
-                <h2 className='text-section-title'>All checked</h2>
-                <p className='text-body text-muted-foreground'>
-                  {sorted.length.toLocaleString()} sorted
-                  {skipped.length > 0 &&
-                    ` · ${skipped.length.toLocaleString()} skipped, still in To check`}
-                </p>
-                <Button className='mt-3' onClick={onClose}>
-                  Back to Transactions
-                </Button>
-              </section>
-            )}
-          </div>
-        )}
+        {body}
       </SheetContent>
     </Sheet>
   );
@@ -257,6 +278,7 @@ function CheckCard({
   onSorted,
   onNext,
   onBack,
+  desktop,
 }: {
   transaction: BankTransaction;
   /** The category the walk already gave this row, when Previous returned to it. */
@@ -266,6 +288,8 @@ function CheckCard({
   /** Skip for now, or Next past a row the walk already sorted. */
   onNext: () => void;
   onBack?: () => void;
+  /** In the desktop dialog: four tiles a row, and ← and → for Previous and Skip. */
+  desktop: boolean;
 }) {
   const {previewBankTransactionCategory, isPending: isChecking} =
     usePreviewBankTransactionCategory();
@@ -280,6 +304,27 @@ function CheckCard({
   const [drawerHeight, setDrawerHeight] = useState(0);
   const title = resolveBankTransactionDisplayTitle(transaction);
   const busy = isChecking || isSaving;
+  const canBack = !busy && !!onBack && !asked;
+  const canNext = !busy && !asked;
+
+  // ← and → step back and on, unless a menu, field or the payee question has the keys.
+  useEffect(() => {
+    if (!desktop) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if ((event.target as Element | null)?.closest('input, textarea, select, [role="menu"]'))
+        return;
+      if (event.key === 'ArrowLeft' && canBack) {
+        event.preventDefault();
+        onBack?.();
+      } else if (event.key === 'ArrowRight' && canNext) {
+        event.preventDefault();
+        onNext();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [desktop, canBack, canNext, onBack, onNext]);
 
   // The tile the question asks about stays in sight above the question; the list moves only when it would be covered.
   useEffect(() => {
@@ -436,7 +481,9 @@ function CheckCard({
                     {group.label}
                   </p>
                 )}
-                <div className='grid grid-cols-2 gap-2'>{group.categories.map(option)}</div>
+                <div className={cn('grid gap-2', desktop ? 'grid-cols-4' : 'grid-cols-2')}>
+                  {group.categories.map(option)}
+                </div>
               </div>
             ))}
           </div>
@@ -447,13 +494,24 @@ function CheckCard({
       </div>
       <footer className='shrink-0 border-t bg-background p-3'>
         <div className='grid grid-cols-2 gap-2'>
-          <Button variant='ghost' disabled={busy || !onBack || !!asked} onClick={onBack}>
+          <Button
+            variant='ghost'
+            disabled={!canBack}
+            onClick={onBack}
+            aria-keyshortcuts={desktop ? 'ArrowLeft' : undefined}
+          >
             <ChevronLeft aria-hidden='true' />
             Previous
+            {desktop && <KeyHint>←</KeyHint>}
           </Button>
-          <Button variant='ghost' disabled={busy || !!asked} onClick={onNext}>
+          <Button
+            variant='ghost'
+            disabled={!canNext}
+            onClick={onNext}
+            aria-keyshortcuts={desktop ? 'ArrowRight' : undefined}
+          >
             {given ? 'Next' : 'Skip for now'}
-            <ChevronRight aria-hidden='true' />
+            {desktop ? <KeyHint>→</KeyHint> : <ChevronRight aria-hidden='true' />}
           </Button>
         </div>
       </footer>
@@ -472,6 +530,7 @@ function CheckCard({
           }
           onHeight={setDrawerHeight}
           onDismiss={isSaving ? undefined : dismiss}
+          desktop={desktop}
         >
           {failed && (
             <Alert variant='destructive' role='alert' className='mb-3'>
@@ -525,6 +584,7 @@ function QuestionPanel({
   note,
   onHeight,
   onDismiss,
+  desktop,
   children,
 }: {
   question: string;
@@ -532,6 +592,8 @@ function QuestionPanel({
   onHeight: (height: number) => void;
   /** Absent while a save is on its way. */
   onDismiss?: () => void;
+  /** In the desktop dialog it rises over the dialog's foot, with no handle to drag. */
+  desktop: boolean;
   children: React.ReactNode;
 }) {
   const [drag, setDrag] = useState<{startY: number; dy: number} | null>(null);
@@ -590,12 +652,28 @@ function QuestionPanel({
       }}
       onPointerCancel={() => setDrag(null)}
     >
-      <div aria-hidden='true' className='mx-auto mt-4 h-2 w-25 rounded-full bg-muted' />
+      {desktop ? (
+        <div aria-hidden='true' className='h-1' />
+      ) : (
+        <div aria-hidden='true' className='mx-auto mt-4 h-2 w-25 rounded-full bg-muted' />
+      )}
       <div className='grid gap-0.5'>
         <h2 className='text-body font-medium'>{question}</h2>
         {note && <p className='text-body-small text-muted-foreground'>{note}</p>}
       </div>
       {children}
     </section>
+  );
+}
+
+/** A key that does the same as the button it sits in. */
+function KeyHint({children}: {children: React.ReactNode}) {
+  return (
+    <kbd
+      aria-hidden='true'
+      className='ml-1 grid h-5 min-w-5 place-items-center rounded-sm border bg-muted px-1 font-sans text-caption text-muted-foreground'
+    >
+      {children}
+    </kbd>
   );
 }
