@@ -175,16 +175,18 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
             key={current.id}
             transaction={current}
             given={given[current.id]}
-            onSorted={(ids, category) => {
-              // Rows "update others" settled with it leave the walk too, skipped ones included.
+            onSorted={(ids, category, rechecked) => {
+              // Rows "update others" settled or sent back to the AI leave the walk too, skipped ones included.
+              const settled = [...ids, ...rechecked];
               setSorted((sortedIds) => [
                 ...sortedIds,
                 ...rows
-                  .filter(({id}) => ids.includes(id) && !sortedIds.includes(id))
+                  .filter(({id}) => settled.includes(id) && !sortedIds.includes(id))
                   .map(({id}) => id),
               ]);
-              setSkipped((passed) => passed.filter((id) => !ids.includes(id)));
-              // Every row the save settled shows the category when Previous returns to it.
+              setSkipped((passed) => passed.filter((id) => !settled.includes(id)));
+              // Every row the save gave the category shows it when Previous returns to it; a re-checked one keeps the
+              // category it had until the AI decides.
               setGiven((categories) => ({
                 ...categories,
                 ...Object.fromEntries(ids.map((id) => [id, category])),
@@ -259,7 +261,7 @@ function CheckCard({
   /** The category the walk already gave this row, when Previous returned to it. */
   given?: BankTransactionCategory;
   /** Called with the ids the save settled (this row and any others it updated) and the category. */
-  onSorted: (ids: string[], category: BankTransactionCategory) => void;
+  onSorted: (ids: string[], category: BankTransactionCategory, rechecked: string[]) => void;
   /** Skip for now, or Next past a row the walk already sorted. */
   onNext: () => void;
   onBack?: () => void;
@@ -290,10 +292,15 @@ function CheckCard({
     setPicked(given ?? null);
   };
 
-  const save = async (category: BankTransactionCategory, applyToTransactionIds: string[]) => {
+  const save = async (
+    category: BankTransactionCategory,
+    applyToTransactionIds: string[],
+    recheck = false,
+  ) => {
     try {
       await updateBankTransactionCategory({id: transaction.id, category, applyToTransactionIds});
-      onSorted([transaction.id, ...applyToTransactionIds], category);
+      if (recheck) onSorted([transaction.id], category, applyToTransactionIds);
+      else onSorted([transaction.id, ...applyToTransactionIds], category, []);
     } catch {
       // The mutation toast reports the error; the row stays so the owner can try again.
     }
@@ -468,6 +475,7 @@ function CheckCard({
                 void save(
                   asked.category,
                   asked.impact.transactions.map(({id}) => id),
+                  asked.impact.action === 'RECHECK',
                 )
               }
             >

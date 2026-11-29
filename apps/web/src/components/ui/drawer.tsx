@@ -67,7 +67,11 @@ const DrawerContent = React.forwardRef<
 DrawerContent.displayName = 'DrawerContent';
 
 const DrawerHeader = ({className, ...props}: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn('grid gap-0.5 p-4 text-center sm:text-left', className)} {...props} />
+  // Content starts 12px under the title block.
+  <div
+    className={cn('grid gap-0.5 px-4 pt-4 pb-3 text-center sm:text-left', className)}
+    {...props}
+  />
 );
 DrawerHeader.displayName = 'DrawerHeader';
 

@@ -593,10 +593,9 @@ test.describe('Notification settings', () => {
 
     fail = true;
     await banks.click();
-    await expect(page.getByText('The alert setting could not be saved.')).toBeVisible();
-    expect(
-      await countAfterToasts(page, page.getByText('The alert setting could not be saved.')),
-    ).toBe(1);
+    const failure = page.getByText('The alert setting could not be saved. Try again.');
+    await expect(failure).toBeVisible();
+    expect(await countAfterToasts(page, failure)).toBe(1);
     await expect(banks).not.toBeChecked();
     expect(saves).toEqual([{bankConnections: false}, {bankConnections: true}]);
   });

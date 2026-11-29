@@ -120,7 +120,11 @@ const connection = (accounts: 'one' | 'several'): BankConnection => ({
 async function mockLedger(
   page: Page,
   rows: Row[],
-  {accounts = 'one', bulkOthers = []}: {accounts?: 'one' | 'several'; bulkOthers?: Row[]} = {},
+  {
+    accounts = 'one',
+    bulkOthers = [],
+    recheck = false,
+  }: {accounts?: 'one' | 'several'; bulkOthers?: Row[]; recheck?: boolean} = {},
 ) {
   const requests = {
     list: [] as URLSearchParams[],
@@ -226,8 +230,8 @@ async function mockLedger(
         candidate.category !== category,
     );
     return fulfillJson(route, {
-      action: others.length > 0 ? 'APPLY' : null,
-      category: others.length > 0 ? category : null,
+      action: others.length > 0 ? (recheck ? 'RECHECK' : 'APPLY') : null,
+      category: others.length > 0 && !recheck ? category : null,
       total: others.length,
       transactions: others.map((other) => ({
         id: other.id,
@@ -916,6 +920,42 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   await expect(listRows(page)).toHaveCount(1);
   await expect(page.getByTestId(`bank-transaction-row-${rows[5].id}`)).toBeVisible();
   await expectNoHorizontalOverflow(page);
+});
+
+test('on a phone, one by one leaves a row it sent back for an AI re-check unsorted when Previous returns to it', async ({
+  page,
+}) => {
+  const rows = history();
+  rows[4] = {...rows[4], displayDescription: rows[1].displayDescription};
+  const requests = await mockLedger(page, rows, {recheck: true});
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/transactions');
+  await page.getByRole('tab', {name: /^To check/}).click();
+  await expect(listRows(page)).toHaveCount(3);
+  await page.getByRole('button', {name: 'One by one'}).click();
+  const walk = page.getByTestId('to-check-one-by-one');
+  const progress = walk.getByTestId('one-by-one-progress');
+  const groceries = walk
+    .getByRole('group', {name: 'Categories'})
+    .getByRole('button', {name: 'Groceries'});
+  await walk.getByRole('button', {name: 'Skip for now'}).click();
+  await expect(progress).toHaveText('2 of 3');
+  await groceries.click();
+  await page
+    .getByRole('dialog', {name: 'Let AI re-check 1 other Example Shop 2 payment?'})
+    .getByRole('button', {name: 'Re-check 1'})
+    .click();
+  await expect(progress).toHaveText('3 of 3');
+  expect(requests.writes).toEqual([
+    {id: rows[4].id, category: 'GROCERIES', applyToTransactionIds: [rows[1].id]},
+  ]);
+  // The row it was sorted from shows Groceries; the re-checked one waits for the AI, with no category marked.
+  await walk.getByRole('button', {name: 'Previous'}).click();
+  await expect(progress).toHaveText('2 of 3');
+  await expect(groceries).toHaveAttribute('aria-pressed', 'true');
+  await walk.getByRole('button', {name: 'Previous'}).click();
+  await expect(progress).toHaveText('1 of 3');
+  await expect(groceries).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('one by one goes on past the first hundred rows to check until To check is empty', async ({

@@ -141,9 +141,9 @@ for (const width of [1440, 320]) {
     await expect(
       connect.getByRole('figure', {name: 'Shell profile', exact: true}).locator('code'),
     ).toHaveText('export WISP_TOKEN="<your token>"');
-    await expect(
-      connect.getByRole('figure', {name: 'PowerShell profile'}).locator('code'),
-    ).toHaveText('$env:WISP_TOKEN = "<your token>"');
+    await expect(connect.getByRole('figure', {name: 'PowerShell'}).locator('code')).toHaveText(
+      "[Environment]::SetEnvironmentVariable('WISP_TOKEN', (Read-Host 'Wisp token'), 'User')",
+    );
     const claudeCommand = `claude mcp add --transport http --scope user wisp ${serverUrl} --header 'Authorization: Bearer \${WISP_TOKEN}'`;
     await expect(connect.getByRole('figure', {name: 'Command'}).locator('code')).toHaveText(
       claudeCommand,

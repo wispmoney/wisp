@@ -55,7 +55,7 @@ export function useUpdateNotificationPreferences() {
     onSuccess: (settings) => queryClient.setQueryData(SETTINGS_KEY, settings),
     onError: (error, _update, context) => {
       if (context?.previous) queryClient.setQueryData(SETTINGS_KEY, context.previous);
-      if (!wasToasted(error)) toast.error('The alert setting could not be saved.');
+      if (!wasToasted(error)) toast.error('The alert setting could not be saved. Try again.');
     },
   });
 }

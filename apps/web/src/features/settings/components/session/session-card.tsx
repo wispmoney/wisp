@@ -43,6 +43,8 @@ export function SessionCard({session}: {session: Session}) {
     createElement(getSessionIcon(session), {className: 'size-5 shrink-0', 'aria-hidden': true});
   // Read when a logout fails: the details may have started closing, and still be animating out, by then.
   const openRef = useRef(false);
+  // Kept here, above the details, so details reopened while a logout runs show it running and how it ended.
+  const logOut = useLogOutSession(session, openRef);
 
   return (
     <ResponsiveDialog onOpenChange={(open) => (openRef.current = open)}>
@@ -90,11 +92,7 @@ export function SessionCard({session}: {session: Session}) {
           </DetailRows>
         </ResponsiveDialogBody>
         <ResponsiveDialogFooter>
-          {session.isCurrent ? (
-            <LogOutThisDevice />
-          ) : (
-            <LogOutSession session={session} openRef={openRef} />
-          )}
+          {session.isCurrent ? <LogOutThisDevice /> : <LogOutSession {...logOut} />}
         </ResponsiveDialogFooter>
       </ResponsiveDialogContent>
     </ResponsiveDialog>
@@ -114,12 +112,8 @@ function LogOutThisDevice() {
   );
 }
 
-/**
- * Another device signs in again to undo this, so it acts at once, without a confirmation. Once logged out, the session
- * leaves the list, and its details close with it; a failure shows in the details, where Log out tries again, or as a
- * toast once they are closed.
- */
-function LogOutSession({session, openRef}: {session: Session; openRef: RefObject<boolean>}) {
+/** Logs another session out: a failure shows in its details while they are open, or as a toast once they close. */
+function useLogOutSession(session: Session, openRef: RefObject<boolean>) {
   const {revokeSession, isPending} = useRevokeSession();
   const [failed, setFailed] = useState(false);
   const logOut = async () => {
@@ -132,6 +126,22 @@ function LogOutSession({session, openRef}: {session: Session; openRef: RefObject
       else toast.error('The session could not be logged out. Try again.');
     }
   };
+  return {logOut, isPending, failed};
+}
+
+/**
+ * Another device signs in again to undo this, so it acts at once, without a confirmation. Once logged out, the session
+ * leaves the list, and its details close with it.
+ */
+function LogOutSession({
+  logOut,
+  isPending,
+  failed,
+}: {
+  logOut: () => Promise<void>;
+  isPending: boolean;
+  failed: boolean;
+}) {
   return (
     <div className='grid gap-2'>
       {failed && (

@@ -29,7 +29,10 @@ const TOOLS: {
 ];
 
 const SAVE_TOKEN = 'export WISP_TOKEN="<your token>"';
-const SAVE_TOKEN_POWERSHELL = '$env:WISP_TOKEN = "<your token>"';
+// Asks for the token, so it stays out of the command history, and keeps it in the account's own environment, which
+// apps started afterwards read and no synced folder holds.
+const SAVE_TOKEN_WINDOWS =
+  "[Environment]::SetEnvironmentVariable('WISP_TOKEN', (Read-Host 'Wisp token'), 'User')";
 
 /**
  * The one place the token lives: a line in the private shell profile, read by Claude Code, Codex and Cursor alike, so no
@@ -40,15 +43,14 @@ const saveTokenStep = (tool: string) => ({
   body: (
     <>
       <p className='mb-3'>
-        Add this line to a shell profile only you can read, such as ~/.zshrc, then open a new
-        terminal.
+        Add this line to a shell profile only you can read, such as ~/.zshrc. Then open a new
+        terminal, and restart {tool} if it is open.
       </p>
       <CodeBlock label='Shell profile' code={SAVE_TOKEN} />
       <p className='mt-3 mb-3'>
-        On Windows, add this line to your PowerShell profile instead (open it with notepad
-        $PROFILE).
+        On Windows, run this in PowerShell instead and paste the token when asked.
       </p>
-      <CodeBlock label='PowerShell profile' code={SAVE_TOKEN_POWERSHELL} />
+      <CodeBlock label='PowerShell' code={SAVE_TOKEN_WINDOWS} />
     </>
   ),
 });

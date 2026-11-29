@@ -56,8 +56,12 @@ const DialogContent = React.forwardRef<
 ));
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
+/** The title block: its description 2px under the title, and content 12px below (the dialog's 16px gap less 4px). */
 const DialogHeader = ({className, ...props}: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn('flex flex-col gap-0.5 text-center sm:text-left', className)} {...props} />
+  <div
+    className={cn('-mb-1 flex flex-col gap-0.5 text-center sm:text-left', className)}
+    {...props}
+  />
 );
 DialogHeader.displayName = 'DialogHeader';
 
