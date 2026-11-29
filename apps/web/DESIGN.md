@@ -428,7 +428,7 @@ their query.
   Bottom: the name and email, truncated, and the Settings gear.
 - **Phones:** a sticky 48px header with the logo, Add data (+) and Settings (gear) as 44px actions,
   and a bottom bar of four tabs (Home, Transactions, Insights, Accounts): icon over label, the active
-  one in `primary` with a top rule, padded for the safe area. Toasts sit above it. Settings and sub-pages
+  icon `primary` on `card` with a hairline, padded for the safe area. Toasts sit above it. Settings and sub-pages
   show back and a centred `text-section-title` title, with muted month arrows beside a month.
   Settings' back returns where it was opened.
 - **Badges:** the count to check on Transactions (`99+` above 99), a `warning` dot on Accounts for
