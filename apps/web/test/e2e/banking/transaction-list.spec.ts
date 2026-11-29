@@ -292,14 +292,14 @@ async function mockLedger(
 
 const listRows = (page: Page) => page.getByTestId(/^bank-transaction-row-/);
 const ledger = (page: Page) => page.getByTestId('bank-transaction-ledger');
-const viewTotals = (page: Page) => page.getByTestId('bank-transactions-view-totals');
+const summaryLine = (page: Page) => page.getByTestId('bank-transactions-summary-strip');
 const last = <T>(items: T[]) => items[items.length - 1];
 /** What a card reads, one space between its lines. */
 const textOf = (locator: Locator) =>
   locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
 
-const ALL_TOTALS = 'This view 120 transactions Spent €1,190.00 Income +€25.00 Net -€1,165.00';
-const SHOPPING_TOTALS = 'This view 40 transactions Spent €400.00 Income €0.00 Net -€400.00';
+const ALL_TOTALS = '120 transactions €1,190.00 spent +€25.00 in -€1,165.00 net';
+const SHOPPING_TOTALS = '40 transactions €400.00 spent €0.00 in -€400.00 net';
 
 test('groups rows by day under each day’s total and loads fifty more at a time', async ({page}) => {
   // Rows sit under the day they were made: a row not yet booked under today, and a card payment made on Sunday
@@ -344,12 +344,12 @@ test('groups rows by day under each day’s total and loads fifty more at a time
   ]);
   expect(last(requests.dayTotals)?.get('filter[date][from]')).toBe('2025-12-31');
   expect(last(requests.dayTotals)?.get('filter[date][to]')).toBe('2026-11-10');
-  // With nothing open, the rail shows the whole list's totals.
-  await expect.poll(() => textOf(viewTotals(page))).toBe(ALL_TOTALS);
-  // A day's money in is green, like income in the rail.
+  // The summary line above the list shows the whole list's totals.
+  await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
+  // A day's money in is green, like income in the summary line.
   const colorOf = (locator: Locator) =>
     locator.evaluate((element) => getComputedStyle(element).color);
-  const income = await colorOf(viewTotals(page).getByText('+€25.00', {exact: true}));
+  const income = await colorOf(summaryLine(page).getByText('+€25.00', {exact: true}));
   const sundayIn = page
     .getByRole('region', {name: 'Sunday 8 November', exact: true})
     .getByTestId('ledger-day-total')
@@ -404,24 +404,31 @@ test('groups rows by day under each day’s total and loads fifty more at a time
   await expect(listRows(page)).toHaveCount(50);
 });
 
-test('the rail’s totals follow the filters, swapping once both list and totals arrive', async ({
+test('the summary line follows the filters, swapping once both list and totals arrive', async ({
   page,
 }) => {
   const requests = await mockLedger(page, history());
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
-  const totals = viewTotals(page);
+  const totals = summaryLine(page);
   await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
 
-  // Record every reading the card shows from here on.
+  // Record every reading the line shows from here on; it is replaced as a whole when the figures change.
   await totals.evaluate((element: HTMLElement) => {
-    const read = () => element.innerText.replace(/\s+/g, ' ').trim();
+    const parent = element.parentElement!;
+    const read = () =>
+      (
+        parent.querySelector<HTMLElement>('[data-testid="bank-transactions-summary-strip"]')
+          ?.innerText ?? ''
+      )
+        .replace(/\s+/g, ' ')
+        .trim();
     const lines: string[] = [read()];
     Object.assign(window, {totalsLines: lines});
     new MutationObserver(() => {
       const line = read();
       if (line !== lines[lines.length - 1]) lines.push(line);
-    }).observe(element, {subtree: true, childList: true, characterData: true});
+    }).observe(parent, {subtree: true, childList: true, characterData: true});
   });
   // The totals arrive after the list; until both are in, the previous figures stay.
   let release!: () => void;
@@ -486,11 +493,11 @@ test('names the rows a total leaves out without an amount in the reporting curre
   const requests = await mockLedger(page, rows);
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto(`/transactions?categories=${encodeURIComponent('["SHOPPING"]')}`);
-  const totals = viewTotals(page);
+  const totals = summaryLine(page);
   await expect
     .poll(() => textOf(totals))
     .toBe(
-      'This view 40 transactions Spent €380.00 Income €0.00 Net -€380.00 2 transactions aren’t included in EUR totals',
+      '40 transactions €380.00 spent €0.00 in -€380.00 net 2 transactions aren’t included in EUR totals',
     );
   const missing = page.getByRole('link', {name: '2 transactions aren’t included in EUR totals'});
 
@@ -516,43 +523,56 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
   await expect(listRows(page)).toHaveCount(50);
-  await expect.poll(() => textOf(viewTotals(page))).toBe(ALL_TOTALS);
-  const toCheckCard = page.getByRole('region', {name: 'To check', exact: true});
-  await expect(toCheckCard).toContainText('3 to check');
+  await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
+  const fullList = await boxOf(ledger(page));
 
-  // A row opens in the rail, beside the list and never over it, at its own address.
+  // A row opens in the rail down the window's right side, at its own address; the list narrows beside it.
   const opened = page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button');
   await opened.click();
   await expect(page).toHaveURL(new RegExp(`transactionId=${rows[2].id}`));
   const rail = page.getByRole('complementary', {name: 'Transaction details'});
   await expect(rail.getByRole('heading', {name: 'Example Shop 3'})).toBeVisible();
   await expect(opened).toHaveAttribute('aria-current', 'true');
-  const [list, railBox] = await Promise.all([boxOf(ledger(page)), boxOf(rail)]);
-  expect(railBox.x).toBeGreaterThanOrEqual(list.x + list.width);
-  await expect(viewTotals(page)).toHaveCount(0);
+  // Once the rail has slid in and the list has narrowed, they sit side by side.
+  await expect
+    .poll(async () => {
+      const [list, railBox, pageRight] = await Promise.all([
+        boxOf(ledger(page)),
+        boxOf(rail),
+        page.evaluate(() => document.body.getBoundingClientRect().right),
+      ]);
+      return {
+        beside: railBox.x >= list.x + list.width,
+        narrowed: list.width < fullList.width,
+        edges: [railBox.y, railBox.height, pageRight - railBox.x - railBox.width],
+      };
+    })
+    .toEqual({beside: true, narrowed: true, edges: [0, 900, 0]});
+  await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
   await page.reload();
   await expect(rail.getByRole('heading', {name: 'Example Shop 3'})).toBeVisible();
-  // Moving from row to row in the rail, one Close still returns to the list's totals.
+  // Moving from row to row in the rail, one Close returns to the full-width list.
   await page.getByTestId(`bank-transaction-row-${rows[3].id}`).getByRole('button').click();
   await expect(rail.getByRole('heading', {name: 'Example Shop 4'})).toBeVisible();
   await rail.getByRole('button', {name: 'Close transaction details'}).click();
   await expect(page).not.toHaveURL(/transactionId/);
-  await expect.poll(() => textOf(viewTotals(page))).toBe(ALL_TOTALS);
+  await expect(rail).toHaveCount(0);
+  await expect.poll(async () => (await boxOf(ledger(page))).width).toBe(fullList.width);
 
-  // To check is a tab with its count; its rows show no guessed category.
+  // To check is a tab with its count and a way through its rows one by one; its rows show no guessed category.
   const tab = page.getByRole('tab', {name: /^To check/});
   await expect(tab).toHaveText(/^To check\s*3$/);
-  await toCheckCard.getByRole('button', {name: 'Check'}).click();
+  await tab.click();
   await expect(page).toHaveURL(/needsAttention=true/);
   await expect(tab).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('button', {name: 'One by one'})).toBeVisible();
   await expect(listRows(page)).toHaveCount(3);
   expect(last(requests.list)?.get('filter[needsAttention]')).toBe('true');
-  await expect.poll(() => textOf(viewTotals(page))).toContain('This view 3 transactions');
+  await expect.poll(() => textOf(summaryLine(page))).toMatch(/^3 transactions /);
   for (const index of [1, 4, 5])
     await expect(
       page.getByTestId(`bank-transaction-row-${rows[index].id}`).getByTestId('ledger-row-category'),
     ).toHaveText('To check');
-  await expect(toCheckCard).toHaveCount(0);
 
   // Checking a row is picking its category; there is no guess to confirm.
   await page.getByTestId(`bank-transaction-row-${rows[1].id}`).getByRole('button').click();
@@ -603,20 +623,20 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
   await rail.getByRole('button', {name: 'Close transaction details'}).click();
   await expect(page).not.toHaveURL(/transactionId/);
   await expect(page.getByRole('tab', {name: 'All'})).toHaveAttribute('aria-selected', 'true');
-  await expect.poll(() => textOf(viewTotals(page))).toBe(ALL_TOTALS);
+  await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
 
   // Filters are chips kept in the address; the totals follow them.
   await openTransactionFilter(page, 'Categories');
   await page.getByRole('option', {name: 'Shopping', exact: true}).click();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/categories=%5B%22SHOPPING%22%5D/);
-  await expect.poll(() => textOf(viewTotals(page))).toBe(SHOPPING_TOTALS);
+  await expect.poll(() => textOf(summaryLine(page))).toBe(SHOPPING_TOTALS);
   expect(last(requests.dayTotals)?.get('filter[categories][]')).toBe('SHOPPING');
   await page.reload();
   await expect(page.getByRole('button', {name: 'Remove filter: Shopping'})).toBeVisible();
   await page.getByRole('button', {name: 'Remove filter: Shopping'}).click();
   await expect(page).not.toHaveURL(/categories=/);
-  await expect.poll(() => textOf(viewTotals(page))).toBe(ALL_TOTALS);
+  await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
 });
 
 test('one Close leaves the rail and keeps a list changed beside it, after a link to a row or a link inside its details', async ({
@@ -660,7 +680,7 @@ test('one Close leaves the rail and keeps a list changed beside it, after a link
   await expect(rail.getByRole('heading', {name: 'Example Shop 1'})).toBeVisible();
   await close.click();
   await expect(page).not.toHaveURL(/transactionId/);
-  await expect.poll(() => textOf(viewTotals(page))).toBe(ALL_TOTALS);
+  await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
 
   // A link to one row, then the list changed beside it.
   await page.goto(`/transactions?transactionId=${rows[2].id}`);
@@ -673,7 +693,7 @@ test('one Close leaves the rail and keeps a list changed beside it, after a link
   await close.click();
   await expect(page).not.toHaveURL(/transactionId/);
   await expect(page).toHaveURL(/needsAttention=true/);
-  await expect.poll(() => textOf(viewTotals(page))).toContain('This view 3 transactions');
+  await expect.poll(() => textOf(summaryLine(page))).toMatch(/^3 transactions /);
 
   // A row opened from the list, the list changed, then a link inside the details to the other leg.
   await page.getByRole('tab', {name: 'All'}).click();
@@ -1170,7 +1190,7 @@ test('keeps rows, tiles and the Category column in place beside the rail with wo
 });
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`fits the worst-case list, day totals, rail totals and details at 1440, 390 and 320px in ${theme}`, async ({
+  test(`fits the worst-case list, day totals, summary line and details at 1440, 390 and 320px in ${theme}`, async ({
     page,
   }) => {
     test.slow();
@@ -1185,8 +1205,7 @@ for (const theme of ['light', 'dark'] as const) {
         'Day total -€12,345,678.90 · +€98,765,432.10',
         'Day total -€13,343,210.06',
       ]);
-      const totals =
-        width === 1440 ? viewTotals(page) : page.getByTestId('bank-transactions-summary-strip');
+      const totals = summaryLine(page);
       await expect(totals).toContainText('€25,688,888.96');
       // Every row has the shared row height and tile, and its amount whole on its line.
       const sizes = await listRows(page).evaluateAll((rows) =>

@@ -342,8 +342,9 @@ it drags. To check's one by one is full-screen; an outside tap closes its payee 
 `DropdownMenu`, `Popover`, `Select` content and `Tooltip` are `popover` surfaces with the control
 radius; items are `text-body` with segment corners, tooltips `text-body-small`.
 
-Details rails from `lg`, at the details' address: Transactions a sticky `20rem` rail (a
-`Drawer` below), Recurring a 360px `card` column (a `ResponsiveDialog` below).
+Details rails from `lg`, at their address: Transactions a full-height `20rem` panel
+(`26rem` from `xl`) narrowing the list (`Drawer` below), Recurring a 360px `card`
+(`ResponsiveDialog` below).
 
 ### Badges
 

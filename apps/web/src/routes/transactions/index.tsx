@@ -40,11 +40,7 @@ import {
 import {BankTransactionFilterChips} from '@/features/banking/components/bank-transaction-filter-chips';
 import {BankTransactionLedger} from '@/features/banking/components/bank-transaction-ledger';
 import {BankTransactionSortMenu} from '@/features/banking/components/bank-transaction-sort-menu';
-import {
-  SummaryStrip,
-  ToCheckCard,
-  ViewTotalsCard,
-} from '@/features/banking/components/bank-transaction-view-totals';
+import {SummaryStrip} from '@/features/banking/components/bank-transaction-view-totals';
 import {ToCheckOneByOne} from '@/features/banking/components/to-check-one-by-one';
 import {
   BANK_TRANSACTION_FILTER_KEYS,
@@ -170,6 +166,7 @@ function TransactionsPage() {
       onCancel={() => setBulkDraft(null)}
     />
   );
+  const panelOpen = hasRail && Boolean(bulkStep || transactionId);
 
   const clearAll = () =>
     void navigate({
@@ -259,8 +256,13 @@ function TransactionsPage() {
     <>
       {/* The first load shows skeleton rows; a refetch after a filter change uses the page's bar, never one on a card. */}
       <LoadingBar isPending={pages.isPlaceholderData} />
-      <AppBodyLayout>
-        <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start'>
+      <div
+        className={cn(
+          'transition-[padding] duration-200 motion-reduce:transition-none',
+          panelOpen && 'pr-80 xl:pr-104',
+        )}
+      >
+        <AppBodyLayout>
           <div className='min-w-0 space-y-5 max-md:space-y-4'>
             <div className='flex flex-wrap items-center justify-between gap-x-6 gap-y-3'>
               <h1 className='text-page-title'>Transactions</h1>
@@ -311,7 +313,7 @@ function TransactionsPage() {
                       )}
                     </TabsTrigger>
                   </TabsList>
-                  {tab === 'check' && !hasRail && toCheck > 0 && (
+                  {tab === 'check' && toCheck > 0 && (
                     <Button
                       size='sm'
                       onClick={() => void navigate({search: (prev) => ({...prev, oneByOne: true})})}
@@ -323,7 +325,7 @@ function TransactionsPage() {
                 </div>
                 <div className='mt-3 grid gap-3'>
                   <BankTransactionFilterChips filters={filters} onClear={clearChips} />
-                  {!hasRail && <SummaryStrip {...totalsProps} />}
+                  <SummaryStrip {...totalsProps} />
                 </div>
                 <TabsContent value={tab} className='mt-4' tabIndex={-1}>
                   <div
@@ -340,38 +342,23 @@ function TransactionsPage() {
               </Tabs>
             )}
           </div>
-
-          {/* A link to one row opens it whatever the list holds; an empty list has no totals to show. */}
-          {hasRail && (transactionId || !isEmpty) && (
-            <aside
-              aria-label={
-                bulkStep ? 'Change category' : transactionId ? 'Transaction details' : 'Totals'
-              }
-              className='sticky top-8 flex max-h-[calc(100dvh-(--spacing(16)))] min-h-0 flex-col gap-3'
-            >
-              {bulkStep ? (
-                <div className='flex min-h-0 flex-col overflow-hidden rounded-lg border bg-card'>
-                  {bulkStep}
-                </div>
-              ) : transactionId ? (
-                <DetailsRail
-                  transactionId={transactionId}
-                  onClose={() => closeTransaction(false)}
-                />
-              ) : (
-                !isError && (
-                  <>
-                    <ViewTotalsCard {...totalsProps} />
-                    {tab === 'all' && toCheck > 0 && (
-                      <ToCheckCard count={toCheck} onCheck={() => showTab('check')} />
-                    )}
-                  </>
-                )
-              )}
-            </aside>
+        </AppBodyLayout>
+      </div>
+      {/* Beside the list, which narrows for it, from the top of the window to the bottom; a link to one row opens it whatever the list holds. */}
+      {panelOpen && (
+        <aside
+          aria-label={bulkStep ? 'Change category' : 'Transaction details'}
+          className='fixed inset-y-0 right-0 z-40 flex w-80 animate-in flex-col border-l bg-card duration-200 slide-in-from-right motion-reduce:animate-none xl:w-104'
+        >
+          {bulkStep ? (
+            <div className='flex min-h-0 flex-1 flex-col overflow-hidden'>{bulkStep}</div>
+          ) : (
+            transactionId && (
+              <DetailsRail transactionId={transactionId} onClose={() => closeTransaction(false)} />
+            )
           )}
-        </div>
-      </AppBodyLayout>
+        </aside>
+      )}
       {!hasRail && (
         <Drawer open={Boolean(transactionId)} onOpenChange={closeTransaction}>
           <DrawerContent
@@ -402,7 +389,7 @@ function TransactionsPage() {
           </DrawerContent>
         </Drawer>
       )}
-      {searchParams.oneByOne && !hasRail && (
+      {searchParams.oneByOne && (
         <ToCheckOneByOne
           onClose={() => void navigate({search: (prev) => ({...prev, oneByOne: undefined})})}
         />
@@ -436,7 +423,7 @@ function DetailsRail({transactionId, onClose}: {transactionId: string; onClose: 
   return (
     <div
       data-testid='bank-transaction-inspector'
-      className='flex min-h-0 flex-col overflow-hidden rounded-lg border bg-card'
+      className='flex min-h-0 flex-1 flex-col overflow-hidden'
     >
       <BankTransactionDetailsPanel transactionId={transactionId} onClose={onClose} focusOnOpen />
     </div>

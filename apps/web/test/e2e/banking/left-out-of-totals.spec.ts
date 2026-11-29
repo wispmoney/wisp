@@ -41,9 +41,9 @@ test.describe('leave out of totals', () => {
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions');
-    const totals = page.getByTestId('bank-transactions-view-totals');
-    await expect.poll(() => textOf(totals)).toContain('Spent €39.90');
-    await expect.poll(() => textOf(totals)).toContain('Income +€1,500.00');
+    const totals = page.getByTestId('bank-transactions-summary-strip');
+    await expect.poll(() => textOf(totals)).toContain('€39.90 spent');
+    await expect.poll(() => textOf(totals)).toContain('+€1,500.00 in');
     await expect(page.getByTestId('ledger-row-left-out')).toHaveCount(0);
 
     // One row, from its details in the rail.
@@ -64,7 +64,7 @@ test.describe('leave out of totals', () => {
       'line-through',
     );
     await details.getByRole('button', {name: 'Close transaction details'}).click();
-    await expect.poll(() => textOf(totals)).toContain('Spent €35.40');
+    await expect.poll(() => textOf(totals)).toContain('€35.40 spent');
 
     // Two more, from the bulk bar.
     await row(page, BOOKSHOP).getByRole('checkbox', {name: 'Select Example Bookshop'}).click();
@@ -76,8 +76,8 @@ test.describe('leave out of totals', () => {
     await expect(bar).toBeHidden();
     await expect(marker(page, BOOKSHOP)).toBeVisible();
     await expect(marker(page, MARKET)).toBeVisible();
-    await expect.poll(() => textOf(totals)).toContain('Spent €0.00');
-    await expect.poll(() => textOf(totals)).toContain('Income +€1,500.00');
+    await expect.poll(() => textOf(totals)).toContain('€0.00 spent');
+    await expect.poll(() => textOf(totals)).toContain('+€1,500.00 in');
 
     // Picked rows that are all left out are counted again by the same bar.
     for (const [id, name] of [
@@ -92,7 +92,7 @@ test.describe('leave out of totals', () => {
     await bar.getByRole('button', {name: 'Count in totals'}).click();
     await expect(page.getByText('3 counted in totals again')).toBeVisible();
     await expect(page.getByTestId('ledger-row-left-out')).toHaveCount(0);
-    await expect.poll(() => textOf(totals)).toContain('Spent €39.90');
+    await expect.poll(() => textOf(totals)).toContain('€39.90 spent');
   });
 });
 

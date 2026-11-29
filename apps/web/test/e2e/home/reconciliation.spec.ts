@@ -61,7 +61,7 @@ test('a real category total in a month reconciles with its transaction drill', a
     ),
   ).toBe(spendingCents);
   const countLabel = `${list.total} ${list.total === 1 ? 'transaction' : 'transactions'}`;
-  await expect(page.getByTestId('bank-transactions-view-totals')).toContainText(countLabel);
+  await expect(page.getByTestId('bank-transactions-summary-strip')).toContainText(countLabel);
 });
 
 test('a real income source reconciles with its drill, from its month and from its year', async ({
@@ -109,7 +109,7 @@ test('a real income source reconciles with its drill, from its month and from it
         0,
       ),
     ).toBe(Math.round(Number(part.amount) * 100));
-    await expect(page.getByTestId('bank-transactions-view-totals')).toContainText(
+    await expect(page.getByTestId('bank-transactions-summary-strip')).toContainText(
       `${list.total} ${list.total === 1 ? 'transaction' : 'transactions'}`,
     );
   };
