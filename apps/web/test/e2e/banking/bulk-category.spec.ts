@@ -50,6 +50,13 @@ test.describe('bulk category', () => {
     const toCheckTab = page.getByRole('tab', {name: /To check/});
     await expect(toCheckTab).toHaveText('To check4');
     await expect(page.getByTestId('ledger-selection-count')).toHaveText('Select all 50');
+    // With every loaded row picked, the unfiltered list offers all its transactions.
+    await page.getByRole('checkbox', {name: 'Select all 50'}).click();
+    await expect(
+      page.getByRole('button', {name: /^Select all [\d,]+ transactions$/}),
+    ).toBeVisible();
+    await page.getByRole('checkbox', {name: 'Clear the selection'}).click();
+    await expect(page.getByTestId('ledger-selection-count')).toHaveText('Select all 50');
     // Nothing picked: a row press still opens its details.
     await expect(
       row(page, CAFE_TO_CHECK[0]).getByRole('button', {

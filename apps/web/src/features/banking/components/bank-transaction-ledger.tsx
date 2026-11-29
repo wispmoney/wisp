@@ -44,6 +44,8 @@ type LedgerSelection = {
   picking: boolean;
   /** How many rows the list's filters match; more than are loaded offers to select every one. */
   matching: number;
+  /** Whether a filter or search narrows the list, so selecting every row means every matching one. */
+  filtered: boolean;
 };
 
 const dayOf = (transaction: BankTransaction) => transaction.date ?? '';
@@ -110,6 +112,7 @@ export function BankTransactionLedger({
       selection={selection.rows}
       count={transactions.length}
       matching={selection.matching}
+      filtered={selection.filtered}
     />
   );
 
@@ -157,17 +160,19 @@ export function BankTransactionLedger({
 }
 
 /**
- * "Select all 50" picks the loaded rows; once they are all picked and the filters match more, "Select all 1240
- * matching" picks every one of those too.
+ * "Select all 50" picks the loaded rows; once they are all picked and the list holds more, "Select all 1240
+ * transactions" (or "Select all 1240 matching" under a filter or search) picks every one of those too.
  */
 function SelectAllRow({
   selection,
   count,
   matching,
+  filtered,
 }: {
   selection: RowSelection;
   count: number;
   matching: number;
+  filtered: boolean;
 }) {
   const picked = selection.selectedIds.length;
   const label = selection.allMatching
@@ -195,7 +200,8 @@ function SelectAllRow({
           className='h-auto min-h-8 p-0 text-body-small text-foreground max-sm:min-h-11'
         >
           <span>
-            Select all <span className='numeric'>{matching}</span> matching
+            Select all <span className='numeric'>{matching.toLocaleString()}</span>{' '}
+            {filtered ? 'matching' : 'transactions'}
           </span>
         </Button>
       )}

@@ -298,8 +298,8 @@ const last = <T>(items: T[]) => items[items.length - 1];
 const textOf = (locator: Locator) =>
   locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
 
-const ALL_TOTALS = '120 transactions €1,190.00 spent +€25.00 in -€1,165.00 net';
-const SHOPPING_TOTALS = '40 transactions €400.00 spent €0.00 in -€400.00 net';
+const ALL_TOTALS = '120 transactions Spent €1,190.00 Income +€25.00 Net -€1,165.00';
+const SHOPPING_TOTALS = '40 transactions Spent €400.00 Income €0.00 Net -€400.00';
 
 test('groups rows by day under each day’s total and loads fifty more at a time', async ({page}) => {
   // Rows sit under the day they were made: a row not yet booked under today, and a card payment made on Sunday
@@ -497,7 +497,7 @@ test('names the rows a total leaves out without an amount in the reporting curre
   await expect
     .poll(() => textOf(totals))
     .toBe(
-      '40 transactions €380.00 spent €0.00 in -€380.00 net 2 transactions aren’t included in EUR totals',
+      '40 transactions Spent €380.00 Income €0.00 Net -€380.00 2 transactions aren’t included in EUR totals',
     );
   const missing = page.getByRole('link', {name: '2 transactions aren’t included in EUR totals'});
 
@@ -846,7 +846,7 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   await page.goto('/transactions');
   await expect(listRows(page)).toHaveCount(50);
   const strip = page.getByTestId('bank-transactions-summary-strip');
-  await expect.poll(() => textOf(strip)).toBe('120 transactions €1,190.00 spent +€25.00 in');
+  await expect.poll(() => textOf(strip)).toBe('120 transactions Spent €1,190.00 Income +€25.00');
   await expect(page.getByRole('complementary')).toHaveCount(0);
 
   await page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button').click();
@@ -861,7 +861,7 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   const tab = page.getByRole('tab', {name: /^To check/});
   await tab.click();
   await expect(listRows(page)).toHaveCount(3);
-  await expect.poll(() => textOf(strip)).toBe('3 transactions €20.00 spent +€25.00 in');
+  await expect.poll(() => textOf(strip)).toBe('3 transactions Spent €20.00 Income +€25.00');
 
   await page.getByRole('button', {name: 'One by one'}).click();
   const walk = page.getByTestId('to-check-one-by-one');

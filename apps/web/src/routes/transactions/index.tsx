@@ -212,7 +212,12 @@ function TransactionsPage() {
         dayTotals={dayTotals}
         selection={
           showCheckboxes
-            ? {rows: selection, picking: selectMode || picked > 0, matching: total}
+            ? {
+                rows: selection,
+                picking: selectMode || picked > 0,
+                matching: total,
+                filtered: isFiltered,
+              }
             : undefined
         }
         empty={

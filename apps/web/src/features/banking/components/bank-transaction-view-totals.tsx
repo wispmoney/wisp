@@ -42,7 +42,7 @@ function useSettledTotals(totals: Totals | undefined, settled: boolean) {
 const signed = (value: string, currency: string) =>
   `${toCents(value) > 0 ? '+' : ''}${formatMoney(value, currency)}`;
 
-/** The list's summary line: spent and income for the rows in view, following the filters, and from `lg` their net. */
+/** The list's summary line: how many rows are in view and what they spent and earned, following the filters, and from `lg` their net. */
 export function SummaryStrip({totals, settled, missingLinked}: ViewTotalsProps) {
   const shown = useSettledTotals(totals, settled);
   const currency = shown?.totals.baseCurrency ?? null;
@@ -53,19 +53,14 @@ export function SummaryStrip({totals, settled, missingLinked}: ViewTotalsProps) 
       </p>
     );
   }
-  const parts = [
-    {
-      figure: `${shown.totals.count.toLocaleString()}`,
-      word: shown.totals.count === 1 ? 'transaction' : 'transactions',
-    },
-    ...(currency
-      ? [
-          {figure: formatMoney(shown.totals.spending, currency), word: 'spent'},
-          {figure: signed(shown.totals.income, currency), word: 'in', income: true},
-          {figure: signed(shown.totals.net, currency), word: 'net', wide: true},
-        ]
-      : []),
-  ];
+  const count = shown.totals.count;
+  const money = currency
+    ? [
+        {label: 'Spent', figure: formatMoney(shown.totals.spending, currency)},
+        {label: 'Income', figure: signed(shown.totals.income, currency), income: true},
+        {label: 'Net', figure: signed(shown.totals.net, currency), net: true},
+      ]
+    : [];
   return (
     <div
       key={shown.key}
@@ -73,15 +68,30 @@ export function SummaryStrip({totals, settled, missingLinked}: ViewTotalsProps) 
       data-testid='bank-transactions-summary-strip'
       aria-live='polite'
     >
-      <p className='flex flex-wrap gap-x-3 text-body text-muted-foreground'>
-        {parts.map((part) => (
-          <span key={part.word} className={cn('whitespace-nowrap', part.wide && 'max-lg:hidden')}>
+      {/* The dots are drawn, not text, so the line reads as its labels and figures. */}
+      <p className='flex flex-wrap gap-x-2 text-body text-muted-foreground'>
+        <span className='whitespace-nowrap'>
+          <span className='numeric font-medium text-foreground'>{count.toLocaleString()}</span>{' '}
+          {count === 1 ? 'transaction' : 'transactions'}
+        </span>
+        {money.map((part) => (
+          <span
+            key={part.label}
+            className={cn(
+              "whitespace-nowrap before:mr-2 before:content-['·']",
+              part.net && 'max-lg:hidden',
+            )}
+          >
+            {part.label}{' '}
             <span
-              className={cn('numeric font-medium text-foreground', part.income && 'text-success')}
+              className={cn(
+                'numeric text-foreground',
+                part.net ? 'font-semibold' : 'font-medium',
+                part.income && 'text-success',
+              )}
             >
               {part.figure}
-            </span>{' '}
-            {part.word}
+            </span>
           </span>
         ))}
       </p>
