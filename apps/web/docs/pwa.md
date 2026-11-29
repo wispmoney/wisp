@@ -6,6 +6,8 @@ The build emits `manifest.webmanifest` from `pwaManifestPlugin` in `vite.config.
 
 The icons are the logo masters' web set, copied unchanged (DESIGN.md, Logo): `icon-192.png` and `icon-512.png` for install, `maskable-512.png` on the full Midnight tile for launchers that crop, `apple-touch-icon.png` (180 px) for iOS, and `favicon.ico`, `favicon.svg` and the 16, 32 and 48 px PNGs for browser tabs. `icon-192.png` is also the push notification icon.
 
+The manifest has no `theme_color`. Chrome on Android colours an installed app's navigation bar (the strip under the gesture bar) with it, and a manifest colour has no dark variant, so the bar would stay light in dark mode; without one it follows the phone's light or dark setting. The status bar takes the page's `theme-color` tags in `index.html`, one per colour scheme. Chrome keeps an installed app's manifest colours until it updates the app, which can take days. Reinstalling picks up a change only once the new offline shell serves the manifest: the old worker keeps serving its cached copy until every Wisp page it controls has closed.
+
 `index.html` links icons and the manifest with `%BASE_URL%`, so they follow `base`. `id` is set explicitly: without it the browser derives the app identity from `start_url`, and two apps on one origin would share an identity.
 
 ## Page titles and link previews

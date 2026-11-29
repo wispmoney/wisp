@@ -34,7 +34,7 @@ pixel-snapped 16 px cut (`favicon-16.png`).
 Logo files are copied from the approved masters: never redraw, recolour or decorate the mark. The favicons, app icons, maskable icon and apple-touch icon live
 in `public/`, listed in `config/app-icons.ts` and wired by `manifest.webmanifest` and
 `index.html` (`docs/pwa.md`). The browser's theme colour is the page background of each theme
-(`#F5F6FA` light, `#121420` dark); the manifest uses the light one.
+(`#F5F6FA` light, `#121420` dark); the manifest sets none (`docs/pwa.md`).
 
 ## Foundations
 

@@ -222,6 +222,27 @@ test.describe('on an Android phone', () => {
   });
 });
 
+test("the manifest names no theme colour, leaving an installed app's navigation bar to the phone's theme", async ({
+  page,
+}) => {
+  // Android colours an installed app's navigation bar with the manifest's theme colour, which has no dark variant;
+  // without one the bar follows the phone's own setting. The status bar takes the page's per-scheme theme-color tags.
+  await mockPages(page);
+  await page.goto('/');
+  const href = await page.locator('link[rel="manifest"]').getAttribute('href');
+  const response = await page.request.get(new URL(href!, page.url()).href);
+  const manifest = (await response.json()) as Record<string, unknown>;
+  expect(manifest.display).toBe('standalone');
+  expect(manifest).not.toHaveProperty('theme_color');
+  const themeColorMedia = await page
+    .locator('meta[name="theme-color"]')
+    .evaluateAll((tags) => tags.map((tag) => tag.getAttribute('media')));
+  expect(themeColorMedia).toEqual([
+    '(prefers-color-scheme: light)',
+    '(prefers-color-scheme: dark)',
+  ]);
+});
+
 test.describe('on an iPhone', () => {
   test.use({userAgent: IPHONE});
 
