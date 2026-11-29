@@ -24,7 +24,8 @@ test.describe('currency exchanges', () => {
     ).toHaveCount(0);
 
     const counterpartCard = exchange.getByTestId('movement-counterpart');
-    await expect(counterpartCard).toContainText('Revolut · USD');
+    await expect(counterpartCard.getByTestId('movement-account')).toHaveText('Revolut');
+    await expect(counterpartCard.getByTestId('movement-bank')).toHaveText('To · USD');
     await expect(counterpartCard).toHaveAccessibleName(/\$92\.00/);
     await counterpartCard.click();
 

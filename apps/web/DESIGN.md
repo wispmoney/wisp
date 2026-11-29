@@ -303,10 +303,10 @@ phones and coarse pointers). Pick-one buttons are a
 ### Cards and grouped surfaces
 
 `Card`: `rounded-lg`, `bg-card` and a hairline, no shadow or padding; content uses `p-4`
-with a `text-card-title` heading, and a card holding a table insets its header and first column
-16px instead. Grouped lists (settings, a day's transactions) are one `rounded-lg`
-bordered list of `divide-y` rows. A card is one record; never nest cards or build statistic-tile
-collections.
+with a `text-card-title` heading, and a table card insets its header and first column 16px
+instead. Grouped lists (settings, a day's transactions) are one `rounded-lg`
+bordered list of `divide-y` rows; one long feed (Transactions) runs them edge to edge on
+phones. A card is one record; never nest cards or build statistic-tile collections.
 
 ### Inputs and fields
 
@@ -316,17 +316,17 @@ plain-language destructive `FormMessage`. `Checkbox`: 16px, segment corners.
 
 ### Tables and transaction rows
 
-Quiet `text-label` headers, dividers for scanning, right-aligned `numeric` amounts. Long
-descriptions truncate where the row opens their full view; a selection row in a dialog wraps
-instead, so similar names stay distinct. Navigating rows show keyboard focus.
+Quiet `text-label` headers, dividers, right-aligned `numeric` amounts. Long
+descriptions truncate where the row opens the full view; dialog selection rows wrap, keeping
+similar names distinct. Navigating rows show keyboard focus.
 
-Every transaction and recurring row starts with a round `36px` leading tile: the merchant's
-monochrome logo on the neutral `transaction-tile` (sunk field, muted mark, hairline), otherwise the
-category glyph on its category tile. Transfers, exchanges, uncategorised and account rows,
-imports and empty states use the neutral tile. The row is the
-shared `60px` row (`min-h-15`, `px-3 py-2`): a `text-body` title over a muted `text-body-small` line, plus
-any `1px` divider; a wrapping selection row grows only for its description. Transaction
-details keep a `40px` tile. Logo loading, tinting and fallbacks: `docs/frontend-conventions.md`.
+Every transaction and recurring row starts with a round `36px` tile: the merchant's monochrome
+logo on the neutral `transaction-tile` (sunk field, muted mark, hairline), else the category glyph
+on its tile; transfers, exchanges, uncategorised and account rows, imports and empty
+states use the neutral tile. The shared `60px` row (`min-h-15`, `px-3 py-2`) is a `text-body` title
+over a muted `text-body-small` line whose category stays whole while the account yields; a
+wrapping selection row grows only for its description. Details centre a `56px` tile. Logo loading and
+fallbacks: `docs/frontend-conventions.md`.
 No per-merchant exceptions; logos are display only.
 
 Bank artwork keeps its original colours on the `bank-logo-plate`, a light plate in both themes.
@@ -338,12 +338,13 @@ page background, a `text-section-title` title over a muted `text-body-small` des
 One control closes it (`dismiss`): Cancel beside the confirm button, or only a corner × labelled
 Close when there is nothing to confirm; a stepped sheet's × leaves it, a step's Cancel goes back.
 Escape, clicking outside and swiping down close any overlay; every bottom overlay is a `Drawer`, so
-it drags. To check's one by one is full-screen; an outside tap closes its payee question.
+it drags. One by one fills a phone (a dialog from `lg`); outside taps close questions.
 `DropdownMenu`, `Popover`, `Select` content and `Tooltip` are `popover` surfaces with the control
 radius; items are `text-body` with segment corners, tooltips `text-body-small`.
 
-Details rails from `lg`, at the details' address: Transactions a sticky `20rem` rail (a
-`Drawer` below), Recurring a 360px `card` column (a `ResponsiveDialog` below).
+Details rails from `lg`, at their address: Transactions a full-height `20rem` panel
+(`26rem` from `xl`) narrowing the list (`Drawer` below), Recurring a 360px `card`
+(`ResponsiveDialog` below).
 
 ### Badges
 

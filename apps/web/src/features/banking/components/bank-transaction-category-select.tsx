@@ -1,26 +1,13 @@
 import {BankTransaction, BankTransactionCategory} from '@wisp/contracts';
+import {ChevronDown} from 'lucide-react';
+import {useState} from 'react';
 import {toast} from 'sonner';
 
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {wasToasted} from '@/utils/api';
-import {cn} from '@/utils/cn';
 
 import {usePreviewBankTransactionCategory} from '../api/use-preview-bank-transaction-category';
 import {useUpdateBankTransactionCategory} from '../api/use-update-bank-transaction-category';
-import {
-  BANK_TRANSACTION_CATEGORY_META,
-  CATEGORY_GROUP_LABEL,
-  PICKABLE_CATEGORIES,
-  groupCategories,
-} from '../utils/bank-transaction-category-meta';
 import {
   formatBankTransactionCategory,
   formatBankTransactionCategorySource,
@@ -29,6 +16,10 @@ import {
   isToCheck,
   toBankTransactionCategory,
 } from '../utils/formatters';
+import {
+  BankTransactionCategoryCommand,
+  BankTransactionCategoryOption,
+} from './bank-transaction-category-command';
 import {useStartCategoryDraft} from './bank-transaction-category-draft';
 import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
 
@@ -48,6 +39,8 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
   const selectedCategory = toCheck ? '' : (toBankTransactionCategory(transaction.category) ?? '');
   const statusLabel = formatBankTransactionCategoryStatus(transaction.categoryStatus);
   const sourceLabel = formatBankTransactionCategorySource(transaction.categorySource);
+  const [open, setOpen] = useState(false);
+  const busy = isPending || isChecking;
 
   const save = async (category: BankTransactionCategory) => {
     try {
@@ -104,52 +97,56 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
         </span>
       </dt>
       <dd className='mt-2'>
-        <Select
-          value={selectedCategory}
-          onValueChange={handleValueChange}
-          disabled={isPending || isChecking}
-        >
-          <SelectTrigger
-            id={selectId}
-            aria-label='Transaction category'
-            aria-describedby={statusId}
-            className='h-14 w-full max-w-none border-0 bg-accent/50 px-3 text-body shadow-none hover:bg-accent'
-          >
-            <SelectValue
-              placeholder={
-                toCheck ? 'Pick a category' : formatBankTransactionCategory(transaction.category)
-              }
+        {/* A field that opens a searchable list, as the filters' pickers do. */}
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type='button'
+              id={selectId}
+              role='combobox'
+              aria-expanded={open}
+              aria-label='Transaction category'
+              aria-describedby={statusId}
+              disabled={busy}
+              className='group flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left text-body hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 data-[state=open]:border-ring max-sm:min-h-11 pointer-coarse:min-h-11'
             >
-              {selectedCategory && <BankTransactionCategoryOption category={selectedCategory} />}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {groupCategories(PICKABLE_CATEGORIES).map((group) => (
-              <SelectGroup key={group.label ?? 'categories'}>
-                {group.label && (
-                  <SelectLabel className={cn(CATEGORY_GROUP_LABEL, 'px-2')}>
-                    {group.label}
-                  </SelectLabel>
-                )}
-                {group.categories.map((category) => (
-                  <SelectItem key={category} value={category}>
-                    <BankTransactionCategoryOption category={category} />
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            ))}
-          </SelectContent>
-        </Select>
+              {selectedCategory ? (
+                <BankTransactionCategoryOption category={selectedCategory} />
+              ) : toCheck ? (
+                <span className='truncate text-muted-foreground'>Pick a category</span>
+              ) : (
+                // Not categorized, in the boxed icon every list gives it.
+                <span className='inline-flex min-w-0 items-center gap-2 text-muted-foreground'>
+                  <BankTransactionCategoryIcon category={null} />
+                  <span className='truncate'>
+                    {formatBankTransactionCategory(transaction.category)}
+                  </span>
+                </span>
+              )}
+              <ChevronDown
+                aria-hidden='true'
+                className='size-4 shrink-0 opacity-50 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none'
+              />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            align='start'
+            className='w-(--radix-popover-trigger-width) min-w-64 p-0'
+            // A phone keeps its keyboard closed until the search is tapped.
+            onOpenAutoFocus={(event) => {
+              if (matchMedia('(pointer: coarse)').matches) event.preventDefault();
+            }}
+          >
+            <BankTransactionCategoryCommand
+              selected={selectedCategory}
+              onPick={(category) => {
+                setOpen(false);
+                if (category !== selectedCategory) handleValueChange(category);
+              }}
+            />
+          </PopoverContent>
+        </Popover>
       </dd>
     </div>
-  );
-}
-
-export function BankTransactionCategoryOption({category}: {category: BankTransactionCategory}) {
-  return (
-    <span className='inline-flex min-w-0 items-center gap-2'>
-      <BankTransactionCategoryIcon category={category} />
-      <span className='truncate'>{BANK_TRANSACTION_CATEGORY_META[category].label}</span>
-    </span>
   );
 }

@@ -1,9 +1,8 @@
 import {Link} from '@tanstack/react-router';
 import type {BankTransactionTotals} from '@wisp/contracts';
-import {CircleAlert, ListChecks} from 'lucide-react';
+import {CircleAlert} from 'lucide-react';
 import {useState} from 'react';
 
-import {Button} from '@/components/ui/button';
 import {TextBone} from '@/features/dashboard/components/loading';
 import {formatMoney, toCents} from '@/features/dashboard/utils/money';
 import {missingAmountsLabel} from '@/features/reporting-currency/utils/currency-names';
@@ -43,66 +42,16 @@ function useSettledTotals(totals: Totals | undefined, settled: boolean) {
 const signed = (value: string, currency: string) =>
   `${toCents(value) > 0 ? '+' : ''}${formatMoney(value, currency)}`;
 
-/** The rail's idle card: what the rows in view spent and earned, and their net. */
-export function ViewTotalsCard({totals, settled, missingLinked}: ViewTotalsProps) {
-  const shown = useSettledTotals(totals, settled);
-  const currency = shown?.totals.baseCurrency ?? null;
-  return (
-    <section
-      aria-labelledby='view-totals-title'
-      className='rounded-lg border bg-card p-4'
-      data-testid='bank-transactions-view-totals'
-    >
-      <h2 id='view-totals-title' className='text-card-title'>
-        This view
-      </h2>
-      {!shown ? (
-        <p className='mt-3 text-body' aria-hidden='true'>
-          <TextBone className='w-[10em]' />
-        </p>
-      ) : (
-        // Replaced as a whole when the figures change, so it fades in once.
-        <div
-          key={shown.key}
-          className='animate-in duration-200 fade-in motion-reduce:animate-none'
-          aria-live='polite'
-        >
-          <p className='mt-1 text-body-small text-muted-foreground'>
-            {shown.totals.count.toLocaleString()}{' '}
-            {shown.totals.count === 1 ? 'transaction' : 'transactions'}
-          </p>
-          {currency && (
-            // No column gap, so the line above Net runs unbroken; the labels keep their distance with padding.
-            <dl className='mt-3 grid grid-cols-[minmax(0,1fr)_auto] text-body'>
-              <dt className='py-1.5 pr-4 text-muted-foreground'>Spent</dt>
-              <dd className='py-1.5 text-right numeric'>
-                {formatMoney(shown.totals.spending, currency)}
-              </dd>
-              <dt className='py-1.5 pr-4 text-muted-foreground'>Income</dt>
-              <dd className='py-1.5 text-right numeric text-success'>
-                {signed(shown.totals.income, currency)}
-              </dd>
-              <dt className='border-t pt-2 pr-4 font-medium'>Net</dt>
-              <dd className='border-t pt-2 text-right numeric font-medium'>
-                {signed(shown.totals.net, currency)}
-              </dd>
-            </dl>
-          )}
-          {currency && missingLinked && shown.totals.excluded.missingBaseAmount > 0 && (
-            <MissingAmountsLink
-              count={shown.totals.excluded.missingBaseAmount}
-              currency={currency}
-              className='mt-3'
-            />
-          )}
-        </div>
-      )}
-    </section>
-  );
-}
-
-/** The phone list's summary strip: spent and income for the rows in view, following the filters. */
-export function SummaryStrip({totals, settled, missingLinked}: ViewTotalsProps) {
+/** The list's summary: how many rows are in view and what they spent and earned, each figure under its label, following the filters; a list narrower than 28rem leaves out their net. */
+export function SummaryStrip({
+  totals,
+  settled,
+  missingLinked,
+  align = 'start',
+}: ViewTotalsProps & {
+  /** `end` keeps the columns against the right edge, as the desktop toolbar shows them. */
+  align?: 'start' | 'end';
+}) {
   const shown = useSettledTotals(totals, settled);
   const currency = shown?.totals.baseCurrency ?? null;
   if (!shown) {
@@ -112,37 +61,54 @@ export function SummaryStrip({totals, settled, missingLinked}: ViewTotalsProps) 
       </p>
     );
   }
-  const parts = [
-    {
-      figure: `${shown.totals.count.toLocaleString()}`,
-      word: shown.totals.count === 1 ? 'transaction' : 'transactions',
-    },
-    ...(currency
-      ? [
-          {figure: formatMoney(shown.totals.spending, currency), word: 'spent'},
-          {figure: signed(shown.totals.income, currency), word: 'in', income: true},
-        ]
-      : []),
-  ];
+  const count = shown.totals.count;
+  const money = currency
+    ? [
+        {label: 'Spent', figure: formatMoney(shown.totals.spending, currency)},
+        // Green only for money that came in; nothing in reads as a plain €0.00.
+        {
+          label: 'Income',
+          figure: signed(shown.totals.income, currency),
+          income: toCents(shown.totals.income) > 0,
+        },
+        {label: 'Net', figure: signed(shown.totals.net, currency), net: true},
+      ]
+    : [];
   return (
     <div
       key={shown.key}
-      className='grid animate-in justify-items-start gap-0.5 duration-200 fade-in motion-reduce:animate-none'
+      className={cn(
+        '@container grid animate-in gap-0.5 duration-200 fade-in motion-reduce:animate-none',
+        align === 'end' ? 'justify-items-end' : 'justify-items-start',
+      )}
       data-testid='bank-transactions-summary-strip'
       aria-live='polite'
     >
-      <p className='flex flex-wrap gap-x-3 text-body text-muted-foreground'>
-        {parts.map((part) => (
-          <span key={part.word} className='whitespace-nowrap'>
-            <span
-              className={cn('numeric font-medium text-foreground', part.income && 'text-success')}
+      {/* Each figure under its label, whole; figures too wide for one row move to the next. A narrow list drops Net. */}
+      <dl
+        className={cn(
+          'flex w-full flex-wrap gap-x-6 gap-y-2 justify-self-stretch @md:gap-x-8',
+          align === 'end' && 'justify-end',
+        )}
+      >
+        {[{label: 'Transactions', figure: count.toLocaleString()}, ...money].map((part) => (
+          <div
+            key={part.label}
+            className={cn('grid gap-0.5', 'net' in part && part.net && '@max-md:hidden')}
+          >
+            <dt className='text-label text-muted-foreground'>{part.label}</dt>
+            <dd
+              className={cn(
+                'numeric text-body whitespace-nowrap text-foreground',
+                'net' in part && part.net ? 'font-semibold' : 'font-medium',
+                'income' in part && part.income && 'text-success',
+              )}
             >
               {part.figure}
-            </span>{' '}
-            {part.word}
-          </span>
+            </dd>
+          </div>
         ))}
-      </p>
+      </dl>
       {currency && missingLinked && shown.totals.excluded.missingBaseAmount > 0 && (
         <MissingAmountsLink count={shown.totals.excluded.missingBaseAmount} currency={currency} />
       )}
@@ -173,27 +139,5 @@ function MissingAmountsLink({
       <CircleAlert aria-hidden='true' className='size-3.5 shrink-0' />
       {missingAmountsLabel(count, currency)}
     </Link>
-  );
-}
-
-/** The rail's second card while rows wait to be checked: how many, and the way into the To check tab. */
-export function ToCheckCard({count, onCheck}: {count: number; onCheck: () => void}) {
-  return (
-    <section
-      aria-label='To check'
-      className='flex items-center gap-3 rounded-lg border bg-card p-4'
-      data-testid='bank-transactions-to-check-card'
-    >
-      <span
-        aria-hidden='true'
-        className='grid size-9 shrink-0 place-items-center rounded-full border bg-muted text-muted-foreground'
-      >
-        <ListChecks className='size-4' />
-      </span>
-      <p className='min-w-0 flex-1 text-body font-medium'>{count.toLocaleString()} to check</p>
-      <Button size='sm' onClick={onCheck}>
-        Check
-      </Button>
-    </section>
   );
 }

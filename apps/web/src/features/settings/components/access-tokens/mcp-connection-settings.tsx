@@ -13,8 +13,8 @@ import {CodeBlock} from './code-block';
 type Tool = 'claude-code' | 'copilot' | 'codex' | 'cursor' | 'other';
 
 /**
- * The most used AI tools that take a Wisp token, most used first, each by its maker's monochrome mark (Simple Icons,
- * CC0); Other tool takes a plain glyph.
+ * The most used AI tools that take a Wisp token, the agent apps before the editor tools, each by its maker's monochrome
+ * mark (Simple Icons, CC0); Other tool takes a plain glyph.
  */
 const TOOLS: {
   value: Tool;
@@ -22,8 +22,8 @@ const TOOLS: {
   icon: ComponentType<SVGProps<SVGSVGElement>>;
 }[] = [
   {value: 'claude-code', label: 'Claude Code', icon: Claude},
-  {value: 'copilot', label: 'GitHub Copilot', icon: GitHubCopilot},
   {value: 'codex', label: 'Codex', icon: OpenAI},
+  {value: 'copilot', label: 'GitHub Copilot', icon: GitHubCopilot},
   {value: 'cursor', label: 'Cursor', icon: Cursor},
   {value: 'other', label: 'Other tool', icon: Plug},
 ];

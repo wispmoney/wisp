@@ -90,7 +90,17 @@ function useFacets(filters: BankTransactionFilterParams): Facet[] {
  * "+ Add filter": one stepped control, the filters first and then one filter's options at the same size, whose
  * options alone scroll. A popover on larger screens, one bottom sheet on phones. What it sets shows as chips.
  */
-export function BankTransactionAddFilter({filters}: {filters: BankTransactionFilterParams}) {
+export function BankTransactionAddFilter({
+  filters,
+  compact = false,
+}: {
+  filters: BankTransactionFilterParams;
+  /**
+   * Only the + shows, with "Add filter" as its name, where a row has no room for the label: always, or `narrow` while the
+   * nearest container is under 28rem.
+   */
+  compact?: boolean | 'narrow';
+}) {
   const isMobile = useIsMobile();
   const [open, setOpen] = React.useState(false);
   const facets = useFacets(filters);
@@ -118,11 +128,19 @@ export function BankTransactionAddFilter({filters}: {filters: BankTransactionFil
     <Button
       variant='outline'
       size='sm'
-      className='h-10 shrink-0 border-dashed font-normal sm:h-8'
+      className={cn(
+        'h-10 shrink-0 border-dashed font-normal sm:h-8',
+        compact === true && 'w-10 px-0',
+        compact === 'narrow' && '@max-md:w-8 @max-md:px-0',
+      )}
       data-testid='bank-transaction-filters-trigger'
     >
       <Plus aria-hidden='true' />
-      Add filter
+      <span
+        className={cn(compact === true && 'sr-only', compact === 'narrow' && '@max-md:sr-only')}
+      >
+        Add filter
+      </span>
     </Button>
   );
 
@@ -149,29 +167,32 @@ export function BankTransactionAddFilter({filters}: {filters: BankTransactionFil
     </div>
   );
 
-  const body = (
-    <ScrollArea className='min-h-0 flex-1' data-testid='bank-transaction-filters-scroll-area'>
-      {shown ? (
-        <div className='p-2 max-md:[&_[cmdk-item]]:min-h-11'>{shown.pane}</div>
-      ) : (
-        <ul className='divide-y divide-border/60 px-2'>
-          {facets.map((facet) => (
-            <li key={facet.key}>
-              <button
-                type='button'
-                onClick={() => setActive(facet.key)}
-                className='flex min-h-14 w-full items-center gap-3 rounded-sm px-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:min-h-11 md:hover:bg-accent/60'
-              >
-                <span className='flex-1 text-body'>{facet.label}</span>
-                <span className='max-w-[55%] truncate text-body text-primary'>
-                  {facet.summary ?? <span className='text-muted-foreground'>Any</span>}
-                </span>
-                <ChevronRight aria-hidden='true' className='size-4 text-muted-foreground' />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+  // The chosen filter's pane scrolls its own options, under its search if it has one; the list of filters scrolls here.
+  const body = shown ? (
+    <div className='flex min-h-0 flex-auto flex-col'>{shown.pane}</div>
+  ) : (
+    <ScrollArea
+      type='auto'
+      className='flex min-h-0 flex-auto flex-col [&_[data-radix-scroll-area-viewport]>div]:block!'
+      data-testid='bank-transaction-filters-scroll-area'
+    >
+      <ul className='divide-y divide-border/60 p-2'>
+        {facets.map((facet) => (
+          <li key={facet.key}>
+            <button
+              type='button'
+              onClick={() => setActive(facet.key)}
+              className='flex min-h-14 w-full items-center gap-3 rounded-sm px-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:min-h-11 md:hover:bg-accent/60'
+            >
+              <span className='shrink-0 text-body'>{facet.label}</span>
+              <span className='min-w-0 flex-1 truncate text-right text-body text-primary'>
+                {facet.summary ?? <span className='text-muted-foreground'>Any</span>}
+              </span>
+              <ChevronRight aria-hidden='true' className='size-4 shrink-0 text-muted-foreground' />
+            </button>
+          </li>
+        ))}
+      </ul>
     </ScrollArea>
   );
 
@@ -181,7 +202,9 @@ export function BankTransactionAddFilter({filters}: {filters: BankTransactionFil
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
         <PopoverContent
           align='start'
-          className='flex h-[min(--spacing(120),var(--radix-popover-content-available-height))] w-88 flex-col p-0'
+          // As tall as its step needs, up to 560px (a six-week month with its quick ranges) or the room on screen; past that
+          // its options scroll.
+          className='flex max-h-[min(--spacing(140),var(--radix-popover-content-available-height))] w-88 flex-col p-0'
           data-testid='bank-transaction-filters'
         >
           {header}
@@ -199,7 +222,7 @@ export function BankTransactionAddFilter({filters}: {filters: BankTransactionFil
       <DrawerTrigger asChild>{trigger}</DrawerTrigger>
       <DrawerContent
         data-testid='bank-transaction-filters'
-        className='h-[min(85dvh,--spacing(184))] overflow-hidden p-0'
+        className='max-h-[min(85dvh,--spacing(184))] overflow-hidden p-0'
       >
         {/* Filters apply as they are picked, so there is nothing to confirm: a corner × closes it. */}
         <DrawerHeader className='relative p-0 text-left'>

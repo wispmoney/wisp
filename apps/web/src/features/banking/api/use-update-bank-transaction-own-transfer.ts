@@ -59,7 +59,7 @@ export const useUpdateBankTransactionOwnTransfer = () => {
           return 'Marked as own transfer. It no longer counts toward income or spending.';
         }
         if (input.override === 'UNMARKED') return describeUnmarked(input.counterpartId);
-        return 'Back to automatic recognition.';
+        return 'Wisp decides this one again.';
       },
       error: 'Own-transfer setting could not be saved. Try again.',
     });

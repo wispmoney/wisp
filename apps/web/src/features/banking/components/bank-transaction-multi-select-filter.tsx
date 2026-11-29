@@ -16,7 +16,7 @@ export function FilterCheckIndicator({
   return (
     <div
       className={cn(
-        'flex h-4 w-4 items-center justify-center rounded-sm border border-primary',
+        'flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-primary max-md:size-5',
         className,
         isSelected || isMixed
           ? 'bg-primary text-primary-foreground'

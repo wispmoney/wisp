@@ -5,7 +5,7 @@ import {createAccount} from '../../data/account.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
-import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 
 const ID = '00000000-0000-4000-8000-000000000851';
 const OLDER_ID = '00000000-0000-4000-8000-000000000852';
@@ -139,9 +139,8 @@ for (const width of [320, 390, 1440]) {
       const source = inspector.getByTestId('bank-transaction-category-status');
       await expect(source).toHaveText('Suggested by AI');
       const category = inspector.getByTestId('bank-transaction-category-control');
-      await inspector.evaluate((el) =>
-        Promise.all(el.getAnimations({subtree: true}).map((animation) => animation.finished)),
-      );
+      // The rail slides in around the details, so wait for every animation on the page, not only those inside.
+      await animationsSettled(page.locator('body'));
       const before = await boxOf(category);
       const bank = inspector.getByRole('button', {name: 'Bank details', exact: true});
       const settings = inspector.getByRole('button', {name: 'Transfer settings', exact: true});
@@ -149,9 +148,15 @@ for (const width of [320, 390, 1440]) {
         name: 'Recurring payment',
         exact: true,
       });
+      // Each part that opens is a whole row of its group, its label starting where the category field does.
+      const [first, field] = await Promise.all([boxOf(recurringToggle), boxOf(category)]);
       for (const disclosure of [recurringToggle, bank, settings]) {
-        const box = await boxOf(disclosure);
-        expect({x: box.x, width: box.width}).toEqual({x: before.x, width: before.width});
+        const [box, chevron] = await Promise.all([
+          boxOf(disclosure),
+          boxOf(disclosure.locator('svg').first()),
+        ]);
+        expect({x: box.x, width: box.width}).toEqual({x: first.x, width: first.width});
+        expect(chevron.x).toBeCloseTo(field.x, 0);
       }
       const hoverColor = await page.evaluate(() => {
         const probe = document.createElement('span');
@@ -177,12 +182,12 @@ for (const width of [320, 390, 1440]) {
       }
       await expect(
         inspector.getByText(
-          'Mark this as an own transfer to exclude it from income and spending.',
+          'Wisp doesn’t count this as an own transfer. Mark it to exclude it from income and spending.',
           {exact: true},
         ),
       ).toBeVisible();
       const fold = inspector.getByTestId('recurring-fold');
-      const contentLeft = (await boxOf(inspector.locator(`#bank-details-${ID}`))).x;
+      const contentLeft = (await boxOf(category)).x;
       const rows = fold.getByTestId('recurring-payment');
       await expect(rows).toHaveCount(3);
       for (const row of await rows.all()) expect((await boxOf(row)).height).toBe(60);
@@ -247,10 +252,28 @@ for (const width of [320, 390, 1440]) {
       await expect(page).toHaveURL(new RegExp(`transactionId=${OLDER_ID}`));
       const amount = inspector.getByTestId('bank-transaction-detail-amount');
       await expect(amount).toContainText('11.49');
+      // Opened in place from far down the details, it starts at its own top, its receipt in view, whether it
+      // loads fresh or was open before.
+      const bodyScroll = inspector
+        .getByTestId('bank-transaction-inspector-body')
+        .locator('[data-radix-scroll-area-viewport]');
+      await expect.poll(() => bodyScroll.evaluate((el) => el.scrollTop)).toBe(0);
+      await expect(amount).toBeInViewport();
       await expect(inspector.getByText('Sep 29, 2026', {exact: true}).first()).toBeVisible();
-      await page.goBack();
+      await inspector.getByRole('button', {name: 'Recurring payment', exact: true}).click();
+      await bodyScroll.hover();
+      await page.mouse.wheel(0, 1600);
+      await expect.poll(() => bodyScroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      // In a short window the next payment is taller than the view even with its folds closed.
+      await page.setViewportSize({width, height: 420});
+      await fold.getByRole('link', {name: /Oct 29, 2026/}).click();
       await expect(page).toHaveURL(new RegExp(`transactionId=${ID}`));
       await expect(amount).toContainText('12.99');
+      expect(await bodyScroll.evaluate((el) => el.scrollTop)).toBe(0);
+      await expect(amount).toBeInViewport();
+      await page.setViewportSize({width, height: 844});
+      await page.goBack();
+      await page.goBack();
       await page.clock.resume();
       await inspector.getByRole('combobox', {name: 'Transaction category'}).click();
       await page.getByRole('option', {name: 'Shopping', exact: true}).click();

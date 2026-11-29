@@ -60,6 +60,9 @@ export async function swipeDrawerDown(page: Page, drawer: Locator) {
   // Touches need Chromium's DevTools protocol; elsewhere the swipe is skipped and Escape closes the drawer, so the flow
   // goes on.
   if (page.context().browser()?.browserType().name() !== 'chromium') {
+    // Pressed before the drawer is open, Escape would close whatever lies under it.
+    await expect(drawer).toBeVisible();
+    await animationsSettled(drawer);
     await page.keyboard.press('Escape');
     await expect(drawer).toBeHidden();
     return;

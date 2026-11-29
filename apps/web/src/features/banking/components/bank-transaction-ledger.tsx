@@ -1,6 +1,6 @@
 import type {BankTransaction, BankTransactionDayTotal} from '@wisp/contracts';
 import {format, isThisYear, isToday, isYesterday, parseISO} from 'date-fns';
-import {EyeOff} from 'lucide-react';
+import {CircleSlash2, EyeOff} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
@@ -44,7 +44,18 @@ type LedgerSelection = {
   picking: boolean;
   /** How many rows the list's filters match; more than are loaded offers to select every one. */
   matching: number;
+  /** Whether a filter or search narrows the list, so selecting every row means every matching one. */
+  filtered: boolean;
+  /** The page shows "Select all" in its own toolbar, so the list starts with its rows. */
+  selectAllElsewhere?: boolean;
 };
+
+/**
+ * A run of rows: a card on wider screens; on a phone it runs edge to edge, without side borders or corners, so the rows
+ * keep the page's 16px inset and their names get the width the card's own border and padding took.
+ */
+const LEDGER_LIST =
+  'divide-y divide-border/60 overflow-hidden rounded-lg border bg-card max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0';
 
 const dayOf = (transaction: BankTransaction) => transaction.date ?? '';
 
@@ -105,11 +116,12 @@ export function BankTransactionLedger({
       />
     </li>
   );
-  const header = selection && (
+  const header = selection && !selection.selectAllElsewhere && (
     <SelectAllRow
       selection={selection.rows}
       count={transactions.length}
       matching={selection.matching}
+      filtered={selection.filtered}
     />
   );
 
@@ -117,10 +129,7 @@ export function BankTransactionLedger({
     return (
       <div className='@container grid gap-1.5' data-testid='bank-transaction-ledger'>
         {header}
-        <ul
-          aria-label='Transactions'
-          className='divide-y divide-border/60 overflow-hidden rounded-lg border bg-card'
-        >
+        <ul aria-label='Transactions' className={LEDGER_LIST}>
           {transactions.map(row)}
         </ul>
       </div>
@@ -142,13 +151,11 @@ export function BankTransactionLedger({
         const totals = dayTotals?.get(day);
         return (
           <section key={day} aria-label={label} className='grid gap-1.5'>
-            <div className='flex items-baseline justify-between gap-3 px-1 text-body-small text-muted-foreground'>
+            <div className='flex items-baseline justify-between gap-3 px-1 text-body-small text-muted-foreground max-sm:px-0'>
               <h2 className='min-w-0 truncate font-medium'>{label}</h2>
               {totals && <DayTotal day={totals} />}
             </div>
-            <ul className='divide-y divide-border/60 overflow-hidden rounded-lg border bg-card'>
-              {rows.map(row)}
-            </ul>
+            <ul className={LEDGER_LIST}>{rows.map(row)}</ul>
           </section>
         );
       })}
@@ -157,17 +164,19 @@ export function BankTransactionLedger({
 }
 
 /**
- * "Select all 50" picks the loaded rows; once they are all picked and the filters match more, "Select all 1240
- * matching" picks every one of those too.
+ * "Select all 50" picks the loaded rows; once they are all picked and the list holds more, "Select all 1240
+ * transactions" (or "Select all 1240 matching" under a filter or search) picks every one of those too.
  */
-function SelectAllRow({
+export function SelectAllRow({
   selection,
   count,
   matching,
+  filtered,
 }: {
   selection: RowSelection;
   count: number;
   matching: number;
+  filtered: boolean;
 }) {
   const picked = selection.selectedIds.length;
   const label = selection.allMatching
@@ -176,7 +185,7 @@ function SelectAllRow({
       ? `${picked} of ${count} selected`
       : `Select all ${count}`;
   return (
-    <div className='flex flex-wrap items-center gap-x-4 px-3 text-body-small text-muted-foreground'>
+    <div className='flex flex-wrap items-center gap-x-4 px-3 text-body-small text-muted-foreground max-sm:px-0'>
       <label className='flex min-h-8 cursor-pointer items-center gap-3 max-sm:min-h-11'>
         <Checkbox
           checked={selection.allSelected ? true : picked > 0 ? 'indeterminate' : false}
@@ -195,7 +204,8 @@ function SelectAllRow({
           className='h-auto min-h-8 p-0 text-body-small text-foreground max-sm:min-h-11'
         >
           <span>
-            Select all <span className='numeric'>{matching}</span> matching
+            Select all <span className='numeric'>{matching.toLocaleString()}</span>{' '}
+            {filtered ? 'matching' : 'transactions'}
           </span>
         </Button>
       )}
@@ -203,15 +213,19 @@ function SelectAllRow({
   );
 }
 
-/** The pill of a row no total counts: left out by the owner, or on an account they hid. */
+/**
+ * Under the struck-through amount of a row no total counts: left out by the owner, or on an account they hid, whose
+ * eye matches the Accounts pages.
+ */
 function LeftOutTag({hiddenAccount}: {hiddenAccount: boolean}) {
+  const Icon = hiddenAccount ? EyeOff : CircleSlash2;
   return (
     <span
-      className='inline-flex h-4 shrink-0 items-center gap-1 rounded-full border bg-card px-1.5 text-caption text-muted-foreground'
+      className='inline-flex items-center gap-1 justify-self-end text-caption text-muted-foreground'
       data-testid='ledger-row-left-out'
     >
-      <EyeOff aria-hidden='true' className='size-3' />
-      {hiddenAccount ? 'Hidden account' : 'Left out of totals'}
+      <Icon aria-hidden='true' className='size-3 shrink-0' />
+      {hiddenAccount ? 'Hidden account' : 'Left out'}
     </span>
   );
 }
@@ -290,28 +304,44 @@ function LedgerRow({
       className={cn(
         // The row fills its card edge to edge, so hover and the click target do too; the card clips the corners and
         // the focus ring sits inside the row. One set of tracks for every list, so Category sits in the same place with or without accounts.
-        'grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-left hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-current:bg-accent @3xl:grid-cols-[auto_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(8rem,max-content)]',
+        'grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-left hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-current:bg-accent max-sm:px-4 @3xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_9rem]',
         // The box sits in its own cell before the row, and the row with the box takes the hover and open washes.
-        selection && 'pl-0 hover:bg-transparent aria-current:bg-transparent',
+        selection && 'pl-0 hover:bg-transparent aria-current:bg-transparent max-sm:pl-0',
       )}
     >
       <MerchantLogoTile transaction={transaction} />
       <div className='min-w-0'>
         <p className={cn('truncate text-body', leftOut && 'text-muted-foreground')}>{title}</p>
         <p
-          className='flex h-4 min-w-0 items-center gap-1 text-body-small text-muted-foreground @3xl:hidden'
+          // One line: anything that wraps past it is clipped, which is how an account with no room leaves the line.
+          className='flex h-4 min-w-0 flex-wrap items-center gap-x-1 overflow-hidden text-body-small text-muted-foreground @3xl:hidden'
           data-testid='ledger-row-meta'
         >
-          {showDate && <span className='shrink-0'>{date} ·</span>}
-          {pending && <span className='shrink-0'>Pending ·</span>}
-          {leftOut && <LeftOutTag hiddenAccount={hiddenAccount} />}
-          {categoryIcon('h-4 w-4', 'h-2.5 w-2.5')}
-          <span className={cn('truncate', toCheck && 'text-warning')}>{category}</span>
-          {account && <span className='min-w-0 shrink-[2] truncate'>· {account}</span>}
+          {/* The date, status and category never wrap: together they stay on the line, and the category is cut short
+              only when they alone are wider than it. The account after them gives way first, and leaves the line when
+              under 4rem would be left for it. */}
+          <span className='flex max-w-full min-w-0 items-center gap-x-1'>
+            {showDate && <span className='shrink-0'>{date} ·</span>}
+            {pending && <span className='shrink-0'>Pending ·</span>}
+            {categoryIcon('h-4 w-4', 'h-2.5 w-2.5')}
+            <span
+              className={cn('min-w-0 truncate', toCheck && 'text-warning')}
+              data-testid='ledger-row-meta-category'
+            >
+              {category}
+            </span>
+          </span>
+          {account && (
+            <span
+              className='min-w-16 flex-1 basis-0 truncate'
+              data-testid='ledger-row-meta-account'
+            >
+              · {account}
+            </span>
+          )}
         </p>
-        {(desktopSubline || leftOut) && (
-          <p className='hidden h-5 min-w-0 items-center gap-1.5 text-body-small text-muted-foreground @3xl:flex'>
-            {leftOut && <LeftOutTag hiddenAccount={hiddenAccount} />}
+        {desktopSubline && (
+          <p className='hidden h-5 min-w-0 items-center text-body-small text-muted-foreground @3xl:flex'>
             <span className='truncate'>{desktopSubline}</span>
           </p>
         )}
@@ -336,15 +366,18 @@ function LedgerRow({
       ) : (
         <span aria-hidden='true' className='hidden @3xl:block' />
       )}
-      <span
-        className={cn(
-          'text-right text-body whitespace-nowrap',
-          // Counted in no total: struck through and quiet, income too.
-          leftOut && 'line-through *:text-muted-foreground',
-        )}
-        data-testid='ledger-row-amount'
-      >
-        <CurrencyAmount amount={Number(transaction.amount)} currency={transaction.currency} />
+      <span className='grid'>
+        <span
+          className={cn(
+            'text-right text-body whitespace-nowrap',
+            // Counted in no total: struck through and quiet, income too.
+            leftOut && 'line-through *:text-muted-foreground',
+          )}
+          data-testid='ledger-row-amount'
+        >
+          <CurrencyAmount amount={Number(transaction.amount)} currency={transaction.currency} />
+        </span>
+        {leftOut && <LeftOutTag hiddenAccount={hiddenAccount} />}
       </span>
     </button>
   );
@@ -358,7 +391,7 @@ function LedgerRow({
       )}
     >
       {/* Its own cell, wide enough to press; faint until the row is hovered, the box focused or checked. */}
-      <span className='flex items-center pr-3 pl-3'>
+      <span className='flex items-center pr-3 pl-3 max-sm:pr-2 max-sm:pl-4'>
         <Checkbox
           checked={picked}
           aria-label={`Select ${title}`}

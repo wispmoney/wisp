@@ -50,6 +50,13 @@ test.describe('bulk category', () => {
     const toCheckTab = page.getByRole('tab', {name: /To check/});
     await expect(toCheckTab).toHaveText('To check4');
     await expect(page.getByTestId('ledger-selection-count')).toHaveText('Select all 50');
+    // With every loaded row picked, the unfiltered list offers all its transactions.
+    await page.getByRole('checkbox', {name: 'Select all 50'}).click();
+    await expect(
+      page.getByRole('button', {name: /^Select all [\d,]+ transactions$/}),
+    ).toBeVisible();
+    await page.getByRole('checkbox', {name: 'Clear the selection'}).click();
+    await expect(page.getByTestId('ledger-selection-count')).toHaveText('Select all 50');
     // Nothing picked: a row press still opens its details.
     await expect(
       row(page, CAFE_TO_CHECK[0]).getByRole('button', {
@@ -70,14 +77,14 @@ test.describe('bulk category', () => {
     await expect(bar).toContainText('3 selected');
     // The step stands for the rows it was asked for: dropping one of them ends it.
     await bar.getByRole('button', {name: 'Category'}).click();
-    await page.getByRole('menuitem', {name: 'Eating out'}).click();
+    await page.getByRole('option', {name: 'Eating out'}).click();
     await expect(page.getByTestId('bulk-category-step')).toBeVisible();
     await row(page, CAFE_TO_CHECK[2]).getByRole('checkbox').click();
     await expect(page.getByTestId('bulk-category-step')).toBeHidden();
     await expect(bar).toContainText('2 selected');
     await row(page, CAFE_TO_CHECK[2]).getByRole('checkbox').click();
     await bar.getByRole('button', {name: 'Category'}).click();
-    await page.getByRole('menuitem', {name: 'Eating out'}).click();
+    await page.getByRole('option', {name: 'Eating out'}).click();
 
     const rail = page.getByRole('complementary', {name: 'Change category'});
     const step = rail.getByTestId('bulk-category-step');
@@ -125,7 +132,7 @@ test.describe('bulk category', () => {
     for (const checkbox of await checkboxes.all()) await expect(checkbox).toBeChecked();
 
     await bar.getByRole('button', {name: 'Category'}).click();
-    await page.getByRole('menuitem', {name: 'Entertainment'}).click();
+    await page.getByRole('option', {name: 'Entertainment'}).click();
     const step = page
       .getByRole('complementary', {name: 'Change category'})
       .getByTestId('bulk-category-step');

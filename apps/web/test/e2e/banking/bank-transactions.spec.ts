@@ -13,7 +13,12 @@ import {
   mockJson,
   transformBankConnections,
 } from '../../utils/api-mocks';
-import {boxOf, expectNoHorizontalOverflow, swipeDrawerDown} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  swipeDrawerDown,
+} from '../../utils/layout';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
 const CLASSIFY_TRANSACTION_ID = '00000000-0000-4000-8000-000000000012';
@@ -32,9 +37,9 @@ test.describe('bank transactions', () => {
       .filter({hasText: 'Coffee shop'});
 
     await expect(page.getByText('Coffee shop')).toBeVisible();
-    await expect(page.getByTestId('bank-transactions-view-totals')).toContainText(
-      /\d+ transactions/,
-    );
+    await expect(
+      page.getByTestId('bank-transactions-summary-strip').getByRole('definition').first(),
+    ).toHaveText(/^[\d,]+$/);
     // Rows sit under their day, this year's without the year.
     const day = page.getByRole('region', {name: 'Monday 24 August', exact: true});
     await expect(day.getByRole('heading', {name: 'Monday 24 August'})).toBeVisible();
@@ -48,7 +53,9 @@ test.describe('bank transactions', () => {
     await page.getByTestId('bank-transactions-search').fill('does not exist');
     await expect(page.getByRole('heading', {name: 'No matching transactions'})).toBeVisible();
     await expect(page.getByText('Nothing matches “does not exist”.')).toBeVisible();
-    await expect(page.getByTestId('bank-transactions-view-totals')).toContainText('0 transactions');
+    await expect(
+      page.getByTestId('bank-transactions-summary-strip').getByRole('definition').first(),
+    ).toHaveText('0');
 
     await page.getByRole('button', {name: 'Clear filters'}).click();
     await expect(page.getByText('Coffee shop')).toBeVisible();
@@ -467,13 +474,7 @@ test.describe('bank transactions', () => {
       await expect(inspector.getByText('Original description', {exact: true})).toBeVisible();
       await expect(inspector.getByText('Transaction date', {exact: true})).toBeVisible();
       const amount = inspector.getByTestId('bank-transaction-detail-amount');
-      const currency = amount.locator('..').getByText('EUR', {exact: true});
       await expect(amount).toBeVisible();
-      await expect(currency).toHaveText('EUR');
-      const [amountBox, currencyBox] = await Promise.all([boxOf(amount), boxOf(currency)]);
-      expect(currencyBox.x).toBeGreaterThan(amountBox.x + amountBox.width);
-      expect(currencyBox.y).toBeLessThan(amountBox.y + amountBox.height);
-      expect(currencyBox.y + currencyBox.height).toBeGreaterThan(amountBox.y);
 
       const bankDetailsFields = inspector.getByTestId('bank-details-fold').locator('dl');
       const detailColumns = await bankDetailsFields.evaluate(
@@ -491,16 +492,22 @@ test.describe('bank transactions', () => {
       expect(await inspectorViewport.evaluate((element) => element.scrollHeight)).toBeGreaterThan(
         await inspectorViewport.evaluate((element) => element.clientHeight),
       );
-      const title = inspector.getByRole('heading', {name: 'Coffee shop', exact: true});
-      const titleBeforeScroll = await boxOf(title);
-      const amountBeforeScroll = await boxOf(amount);
+      // The receipt at the top scrolls away with the rest; the rail's Close stays in its corner, the sheet's goes with it.
+      const close = inspector.getByRole('button', {name: 'Close transaction details'});
+      const [closeBeforeScroll, amountBeforeScroll] = await Promise.all([
+        boxOf(close),
+        boxOf(amount),
+      ]);
       await inspectorViewport.hover();
       await page.mouse.wheel(0, 500);
       await expect
         .poll(() => inspectorViewport.evaluate((element) => element.scrollTop))
         .toBeGreaterThan(0);
-      expect((await boxOf(title)).y).toBeCloseTo(titleBeforeScroll.y, 0);
-      expect((await boxOf(amount)).y).toBeCloseTo(amountBeforeScroll.y, 0);
+      // Read once the wheel's scroll has carried the content: a first nonzero scrollTop can come before it moves on.
+      await expect.poll(async () => (await boxOf(amount)).y).toBeLessThan(amountBeforeScroll.y);
+      if (viewport.width >= 1024)
+        expect((await boxOf(close)).y).toBeCloseTo(closeBeforeScroll.y, 0);
+      else expect((await boxOf(close)).y).toBeLessThan(closeBeforeScroll.y);
       await expect(
         inspector.getByRole('button', {name: 'Transfer settings', exact: true}),
       ).toBeVisible();
@@ -604,11 +611,14 @@ test.describe('bank transactions', () => {
     await expect(page).toHaveURL(/[?&]date=/);
     await expect(page.getByRole('button', {name: 'Remove filter: Last year'})).toBeVisible();
     await expect(quickRanges.getByRole('radio', {name: 'Last year'})).toBeChecked();
-    await expect(page.getByRole('combobox', {name: 'Year:'})).toHaveValue(String(lastYear));
+    const year = page.getByRole('combobox', {name: 'Year', exact: true});
+    await expect(year).toHaveText(String(lastYear));
 
     const targetYear = lastYear - 2;
-    await page.getByRole('combobox', {name: 'Year:'}).selectOption(String(targetYear));
-    await page.getByRole('combobox', {name: 'Month:'}).selectOption({label: 'March'});
+    await year.click();
+    await page.getByRole('option', {name: String(targetYear), exact: true}).click();
+    await page.getByRole('combobox', {name: 'Month', exact: true}).click();
+    await page.getByRole('option', {name: 'March', exact: true}).click();
     await expect(page.getByText(`March ${targetYear}`, {exact: true})).toBeAttached();
     await page.getByRole('gridcell', {name: '10', exact: true}).click();
     await page.getByRole('gridcell', {name: '20', exact: true}).click();
@@ -797,8 +807,11 @@ test.describe('bank transactions', () => {
 
     await facets.filter({hasText: 'Categories'}).click();
     await expect(sheet.getByRole('heading', {name: 'Categories', exact: true})).toBeVisible();
-    // Every step keeps the sheet's height, and the options are finger-sized.
-    expect((await boxOf(sheet)).height).toBeCloseTo(listHeight, 0);
+    // The sheet grows to the step's options, up to its cap of 85% of the screen, and the options are finger-sized.
+    await animationsSettled(sheet);
+    const stepHeight = (await boxOf(sheet)).height;
+    expect(stepHeight).toBeGreaterThan(listHeight);
+    expect(stepHeight).toBeLessThanOrEqual(852 * 0.85 + 1);
     const notCategorized = sheet.getByRole('option', {name: 'Not categorized', exact: true});
     expect((await boxOf(notCategorized)).height).toBeGreaterThanOrEqual(44);
     await notCategorized.click();
@@ -874,13 +887,15 @@ test.describe('bank transactions', () => {
       page.getByRole('heading', {name: 'Transactions', exact: true, level: 1}),
     ).toBeVisible();
     await expect(page.getByTestId('bank-transactions-summary-strip')).toBeVisible();
-    // Phones keep search and Order on one line, with "+ Add filter" under them.
+    // Phones keep search and Order on one line, with the tabs and "+ Add filter" on the line under them.
     const search = page.getByTestId('bank-transactions-search');
     const order = page.getByRole('button', {name: 'Order: Newest first'});
     const filtersTrigger = page.getByTestId('bank-transaction-filters-trigger');
-    const [searchBox, orderBox, filtersBox] = await Promise.all(
-      [search, order, filtersTrigger].map(boxOf),
+    const tabs = page.getByRole('tablist', {name: 'Transactions to show'});
+    const [searchBox, orderBox, filtersBox, tabsBox] = await Promise.all(
+      [search, order, filtersTrigger, tabs].map(boxOf),
     );
+    expect(filtersBox.y + filtersBox.height / 2).toBeCloseTo(tabsBox.y + tabsBox.height / 2, 0);
     expect(orderBox).toMatchObject({width: 48, height: 48});
     expect(filtersBox.height).toBeGreaterThanOrEqual(44);
     expect(searchBox.y).toBeCloseTo(orderBox.y, 0);
@@ -1189,29 +1204,32 @@ test.describe('bank transactions', () => {
       await page.setViewportSize(viewport);
       await page.goto('/transactions');
       await expect(rows).toHaveCount(4);
-      // The rail's totals beside the list, or the phone's summary strip above it.
       await expect(
-        page.getByTestId(
-          viewport.width >= 1024
-            ? 'bank-transactions-view-totals'
-            : 'bank-transactions-summary-strip',
-        ),
-      ).toContainText('1,284 transactions');
+        page.getByTestId('bank-transactions-summary-strip').getByRole('definition').first(),
+      ).toHaveText('1,284');
       await expect(rows.nth(0)).toContainText('-€12,345,678.90');
       await expect(rows.nth(1)).toContainText('-CHF 12,345,678.90');
-      // Each row fills its day card edge to edge (inside the 1px border), so hover and clicks do too.
+      // Each row fills its day list edge to edge (inside any border), so hover and clicks do too. On a phone the list
+      // itself runs to the screen's edges.
       expect(
         await rows.evaluateAll((elements) =>
           elements.flatMap((row) => {
             const button = row.firstElementChild!.getBoundingClientRect();
-            const card = row.closest('ul')!.getBoundingClientRect();
-            return Math.abs(button.left - card.left - 1) > 0.5 ||
-              Math.abs(card.right - 1 - button.right) > 0.5
+            const list = row.closest('ul')!;
+            const card = list.getBoundingClientRect();
+            const style = getComputedStyle(list);
+            const [left, right] = [style.borderLeftWidth, style.borderRightWidth].map(parseFloat);
+            return Math.abs(button.left - card.left - left) > 0.5 ||
+              Math.abs(card.right - right - button.right) > 0.5
               ? [row.textContent]
               : [];
           }),
         ),
       ).toEqual([]);
+      if (viewport.width < 640) {
+        const list = await boxOf(rows.first().locator('xpath=ancestor::ul[1]'));
+        expect([list.x, list.x + list.width]).toEqual([0, viewport.width]);
+      }
       await expect(rows.nth(3)).toContainText('€0.00');
       await expect(rows.nth(3)).not.toContainText('-€0.00');
       // A payment the bank has not booked yet says so beside its details, on phones and wide screens alike.
@@ -1232,7 +1250,6 @@ test.describe('bank transactions', () => {
         const inspector = page.getByTestId('bank-transaction-inspector');
         const amount = inspector.getByTestId('bank-transaction-detail-amount');
         await expect(amount).toBeVisible();
-        await expect(inspector.getByTestId('bank-transaction-detail-direction')).toBeVisible();
         await inspector.evaluate((el) =>
           Promise.all(el.getAnimations({subtree: true}).map((animation) => animation.finished)),
         );
@@ -1266,8 +1283,6 @@ test.describe('bank transactions', () => {
       .click();
     const zeroInspector = page.getByTestId('bank-transaction-inspector');
     await expect(zeroInspector.getByTestId('bank-transaction-detail-amount')).toHaveText('€0.00');
-    // A zero amount moved no money, so it has no direction arrow.
-    await expect(zeroInspector.getByTestId('bank-transaction-detail-direction')).toHaveCount(0);
 
     await page.setViewportSize({width: 393, height: 852});
     await page.goto('/transactions');
@@ -1381,7 +1396,9 @@ test.describe('bank transaction inspector on a fresh account', () => {
     // Every option has a category icon; the selected one also shows a check mark.
     await expect(page.getByRole('option').filter({has: page.locator('svg')})).toHaveCount(22);
     const targetOption = page.getByRole('option', {name: target.name, exact: true});
-    await expect(targetOption.locator('svg').locator('..')).toHaveClass(target.className);
+    await expect(
+      targetOption.locator('span[aria-hidden="true"]', {has: page.locator('svg')}).first(),
+    ).toHaveClass(target.className);
     await targetOption.click();
 
     await expect(categorySelect).toHaveText(target.name);
