@@ -1,3 +1,6 @@
+import {INestApplicationContext, RequestMethod} from '@nestjs/common';
+import {METHOD_METADATA, PATH_METADATA} from '@nestjs/common/constants';
+import {DiscoveryService, MetadataScanner, ModulesContainer, Reflector} from '@nestjs/core';
 import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
 import request from 'supertest';
@@ -7,6 +10,7 @@ import {DataSource} from 'typeorm';
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
 import {Account} from '@modules/account/account.entity';
 import {EMAIL_NOT_VERIFIED} from '@modules/auth/api/constants/api-messages.constants';
+import {IS_PUBLIC_KEY} from '@modules/auth/decorators/public.decorator';
 
 import {
 	UNVERIFIED_ACCOUNT_EMAIL,
@@ -17,7 +21,6 @@ import {
 import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
-import {protectedRoutes, routeFor} from '../../utils/route-utils';
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete' | 'head';
 type GuardedRoute = [method: Method, path: string];
@@ -159,6 +162,58 @@ const PUBLIC_CHANGE_ROUTES: [path: string, body: object, status: number][] = [
 // HEAD requests cannot carry a body, and their responses omit it.
 function send(test: request.Test, method: Method) {
 	return method === 'head' ? test : test.send({});
+}
+
+type RegisteredRoute = {method: string; path: string};
+
+function protectedRoutes(app: INestApplicationContext): RegisteredRoute[] {
+	const reflector = app.get(Reflector);
+	const scanner = new MetadataScanner();
+	return new DiscoveryService(app.get(ModulesContainer)).getControllers().flatMap(({metatype, instance}) => {
+		if (!metatype || !instance) return [];
+		const prefixes = [Reflect.getMetadata(PATH_METADATA, metatype) as string | string[]].flat();
+		const prototype = Object.getPrototypeOf(instance) as Record<string, () => unknown>;
+		return scanner.getAllMethodNames(prototype).flatMap((name) => {
+			const handler = prototype[name];
+			const method = Reflect.getMetadata(METHOD_METADATA, handler) as RequestMethod | undefined;
+			if (method === undefined) return [];
+			if (reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [handler, metatype])) return [];
+			const paths = [Reflect.getMetadata(PATH_METADATA, handler) as string | string[]].flat();
+			return prefixes.flatMap((prefix) =>
+				paths.map((path) => ({
+					method: RequestMethod[method].toLowerCase(),
+					path: `/${[prefix, path]
+						.flatMap((part) => part.split('/'))
+						.filter(Boolean)
+						.join('/')}`,
+				})),
+			);
+		});
+	});
+}
+
+function routeFor(routes: readonly RegisteredRoute[], method: string, url: string): RegisteredRoute | undefined {
+	const path = url.split('?')[0];
+	// Express answers HEAD with the GET route when no HEAD route is registered.
+	const methods = method === 'head' ? ['head', 'get'] : [method];
+	for (const candidate of methods) {
+		const matches = routes
+			.filter((route) => route.method === candidate && pattern(route.path).test(path))
+			.sort((a, b) => parameters(a.path) - parameters(b.path));
+		if (matches.length > 0) return matches[0];
+	}
+	return undefined;
+}
+
+function pattern(path: string): RegExp {
+	const escaped = path
+		.split('/')
+		.map((part) => (part.startsWith(':') ? '[^/]+' : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+	return new RegExp(`^${escaped.join('/')}$`);
+}
+
+function parameters(path: string): number {
+	return path.split('/').filter((part) => part.startsWith(':')).length;
 }
 
 describe('AuthGuard - protected routes', () => {

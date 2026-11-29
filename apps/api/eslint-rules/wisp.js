@@ -41,10 +41,9 @@ const disableReason = {
 		return {
 			Program() {
 				for (const comment of context.sourceCode.getAllComments()) {
-					const directive = comment.value.trim().match(/^eslint-disable(?:-next-line|-line)?(?:\s+(.*))?$/s);
-					if (!directive) continue;
-					const reason = (directive[1] ?? '').split(/\s--\s/)[1];
-					if (!reason?.trim()) context.report({loc: comment.loc, messageId: 'reason'});
+					const text = comment.value.trim();
+					if (!/^eslint-disable(?:-next-line|-line)?(?:\s|$)/.test(text)) continue;
+					if (!/\s-{2,}\s/.test(text)) context.report({loc: comment.loc, messageId: 'reason'});
 				}
 			},
 		};
@@ -166,7 +165,10 @@ function writtenArgument(call) {
 }
 
 function singleWriter(description, {entity, fields, owner}) {
-	const sqlAssignment = new RegExp(`(?:\\bSET\\s+|,\\s*)"(${fields.join('|')})"\\s*=(?!=)`, 'i');
+	const column = `(?<![\\w"])"?(${fields.join('|')})"?(?![\\w"])`;
+	const sqlAssignment = new RegExp(`(?:\\bSET\\s+|,\\s*)${column}\\s*=(?!=)`, 'i');
+	const sqlInsertColumns = /\bINSERT\s+INTO\s+[\w."]+\s*(?:AS\s+\w+\s*)?\(([^)]*)\)/gi;
+	const insertedColumn = new RegExp(column, 'i');
 	return {
 		meta: {
 			type: 'problem',
@@ -193,8 +195,17 @@ function singleWriter(description, {entity, fields, owner}) {
 						variable.references.some((reference) => isWrittenArgument(reference.identifier)),
 					);
 			}
+			function isPassedToWrite(identifier) {
+				for (let scope = context.sourceCode.getScope(identifier); scope; scope = scope.upper) {
+					const variable = scope.set.get(identifier.name);
+					if (variable)
+						return variable.references.some((reference) => isWrittenArgument(reference.identifier));
+				}
+				return false;
+			}
 			function checkSql(node, text) {
-				const match = text.match(sqlAssignment);
+				const columns = [...text.matchAll(sqlInsertColumns)].map((insert) => insert[1].match(insertedColumn));
+				const match = text.match(sqlAssignment) ?? columns.find(Boolean);
 				if (match) report(node, match[1]);
 			}
 			return {
@@ -207,7 +218,8 @@ function singleWriter(description, {entity, fields, owner}) {
 				},
 				'AssignmentExpression > MemberExpression.left'(node) {
 					if (node.computed || !fields.includes(node.property.name)) return;
-					if (isEntity(node.object)) report(node, node.property.name);
+					if (isEntity(node.object) || (node.object.type === 'Identifier' && isPassedToWrite(node.object)))
+						report(node, node.property.name);
 				},
 				...sqlTextVisitors(checkSql),
 			};
@@ -249,8 +261,9 @@ const convertedAmounts = singleWriter('Converted amounts have one writer.', {
 const EXCLUSION = /<>|!=|\bNOT\s+IN\b/gi;
 const PENDING_OPERAND = /^\s*\(?\s*'PDNG'/i;
 const CLAUSE_START = /\b(?:AND|OR|WHERE|ON|WHEN)\b/gi;
-// `COALESCE(status, 'PDNG')` turns a NULL status into a pending one, which the comparison then drops.
-const NULL_SAFE = /\bCOALESCE\s*\((?![^)]*,\s*'PDNG'\s*\))/i;
+// Only an empty fallback is known to differ from every excluded status; another one (`'PDNG'`, a parameter, a
+// column) can turn a NULL status into an excluded one.
+const NULL_SAFE = /\bCOALESCE\s*\(.*,\s*''(?:::\w+)?\s*\)/is;
 
 const pendingStatus = {
 	meta: {

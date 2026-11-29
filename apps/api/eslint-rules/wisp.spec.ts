@@ -22,6 +22,8 @@ ruleTester.run('wisp/disable-reason', wisp.rules['disable-reason'], {
 		'// eslint-disable-next-line no-console -- the CLI prints its result\nconsole.log(1);',
 		'/* eslint-disable no-console -- a CLI script */\nconsole.log(1);',
 		'// eslint-enable no-console\n',
+		'// eslint-disable-next-line -- the generated declaration needs this syntax\nconsole.log(1);',
+		'/* eslint-disable -- a generated file */\nconsole.log(1);',
 	],
 	invalid: [
 		{code: '// eslint-disable-next-line no-console\nconsole.log(1);', errors: [{messageId: 'reason'}]},
@@ -90,7 +92,7 @@ ruleTester.run('wisp/service-errors', wisp.rules['service-errors'], {
 
 ruleTester.run('wisp/positional-doubles', wisp.rules['positional-doubles'], {
 	valid: [
-		'new AuthService({} as EmailVerifierService, push as unknown as PushNotificationService);',
+		'buildAuthService({pushNotificationService: push as unknown as PushNotificationService});',
 		'layouts.save({accountId, layout: {} as never});',
 	],
 	invalid: [
@@ -149,6 +151,10 @@ typedRuleTester.run('wisp/category-fields', wisp.rules['category-fields'], {
 		{code: `${ENTITIES} repository.find({where: {categorySource: 'MANUAL'}});`, filename: TYPED_FILE},
 		{code: `${ENTITIES} query.andWhere('"categorySource" = :manual');`, filename: TYPED_FILE},
 		{
+			code: `${ENTITIES} runner.query('INSERT INTO bank_history_changes ("transactionId", weight) SELECT id, 1 FROM bank_transactions WHERE "categoryStatus" = $1');`,
+			filename: TYPED_FILE,
+		},
+		{
 			code: `${ENTITIES} const where = {categorySource: 'MANUAL'}; repository.update(where, {categoryInputHash: 'h'});`,
 			filename: TYPED_FILE,
 		},
@@ -189,6 +195,21 @@ typedRuleTester.run('wisp/category-fields', wisp.rules['category-fields'], {
 			filename: TYPED_FILE,
 			errors: [{messageId: 'owner', data: {field: 'categorySource'}}],
 		},
+		{
+			code: `${ENTITIES} const changes: Partial<BankTransaction> = {}; changes.category = 'FOOD'; repository.update({id: 1}, changes);`,
+			filename: TYPED_FILE,
+			errors: [{messageId: 'owner', data: {field: 'category'}}],
+		},
+		{
+			code: `${ENTITIES} runner.query('INSERT INTO bank_transactions (id, "categoryStatus") VALUES ($1, $2)');`,
+			filename: TYPED_FILE,
+			errors: [{messageId: 'owner', data: {field: 'categoryStatus'}}],
+		},
+		{
+			code: `${ENTITIES} runner.query('INSERT INTO "bank_transactions" AS row (id, category) VALUES ($1, $2)');`,
+			filename: TYPED_FILE,
+			errors: [{messageId: 'owner', data: {field: 'category'}}],
+		},
 	],
 });
 
@@ -205,6 +226,11 @@ typedRuleTester.run('wisp/base-currency', wisp.rules['base-currency'], {
 			errors: 1,
 		},
 		{code: `${ENTITIES} account!.baseCurrency = 'EUR';`, filename: TYPED_FILE, errors: 1},
+		{
+			code: `${ENTITIES} const changes: Record<string, string> = {}; changes.baseCurrency = 'USD'; repository.save(changes);`,
+			filename: TYPED_FILE,
+			errors: 1,
+		},
 		{
 			code: `${ENTITIES} manager.query('UPDATE accounts SET "baseCurrency" = $1');`,
 			filename: TYPED_FILE,
@@ -233,6 +259,7 @@ ruleTester.run('wisp/pending-status', wisp.rules['pending-status'], {
 		`const pending = \`UPPER(BTRIM("transactionStatus")) = 'PDNG'\`;`,
 		"query.andWhere('transaction.transactionStatus IS DISTINCT FROM :pending', {pending: 'PDNG'});",
 		`const sql = \`COALESCE("transactionStatus", '') NOT IN (:...statuses)\`;`,
+		`const sql = \`UPPER(COALESCE("transactionStatus", ''::text)) <> 'PDNG'\`;`,
 		"const html = '<>';",
 	],
 	invalid: [
@@ -244,6 +271,9 @@ ruleTester.run('wisp/pending-status', wisp.rules['pending-status'], {
 		{code: `query.andWhere(\`"transactionStatus" != 'BOOK'\`);`, errors: 1},
 		{code: `const sql = \`"transactionStatus" NOT IN (:...statuses)\`;`, errors: 1},
 		{code: `const sql = \`COALESCE("transactionStatus", 'PDNG') <> 'PDNG'\`;`, errors: 1},
+		{code: `const sql = \`COALESCE("transactionStatus", 'PDNG'::text) <> 'PDNG'\`;`, errors: 1},
+		{code: `const sql = \`COALESCE("transactionStatus", :fallback) <> 'PDNG'\`;`, errors: 1},
+		{code: `const sql = \`COALESCE("transactionStatus", "bookingStatus") <> 'PDNG'\`;`, errors: 1},
 		{code: 'repository.find({where: {transactionStatus: Not(status)}});', errors: 1},
 	],
 });
