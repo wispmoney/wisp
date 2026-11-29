@@ -31,7 +31,8 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 
 - Use `MerchantLogoTile` for leading transaction and recurring tiles, including category/activity fallbacks. A logo or category fallback takes its category's tile and colour from `BANK_TRANSACTION_CATEGORY_META`; activity glyphs and uncategorised logos sit on the neutral `transaction-tile` field, foreground and border colours (`src/index.css`, `DESIGN.md`). Do not recolor the ordinary `BankTransactionCategoryIcon` globally.
 - The tile loads `/mask-v3` as an ordinary `img` without `crossOrigin` (CSS masks would drop the API cookies) and tints it with an SVG `SourceAlpha` filter whose `floodColor` references a theme variable (the category's colour or `--color-transaction-tile-foreground`); inherited `currentColor` leaves WebKit's tint stale after a theme change. Keep SVG definitions zero-sized and out of layout.
-- Missing or failed derivatives show the fallback glyph. Failure state is keyed to the full source URL so a new version can recover. Never fall back to a full-color original or add merchant-specific artwork rules.
+- With Brand colours chosen in Appearance (`src/hooks/use-merchant-logo-style.ts`, kept per device like the theme), the tile loads the original instead, unfiltered on the `bank-logo-plate`. Every tile reads the choice, so a change shows at once.
+- Missing or failed images show the fallback glyph. Failure state is keyed to the full source URL so a new version can recover. Never fall back from a mask to the original or add merchant-specific artwork rules.
 
 ## Phone layouts
 

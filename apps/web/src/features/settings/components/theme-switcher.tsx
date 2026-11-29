@@ -4,6 +4,8 @@ import {useTheme} from '@/hooks/use-theme';
 import {Theme} from '@/providers/theme.provider';
 import {cn} from '@/utils/cn';
 
+import {PREVIEW_OPTION_CLASS} from '../utils/preview-option';
+
 const OPTIONS: {value: Theme; label: string}[] = [
   {value: 'light', label: 'Light'},
   {value: 'dark', label: 'Dark'},
@@ -132,11 +134,7 @@ export function ThemeSwitcher() {
       className='grid grid-cols-3 items-stretch gap-2'
     >
       {OPTIONS.map(({value, label}) => (
-        <ToggleGroupItem
-          key={value}
-          value={value}
-          className='h-auto touch-manipulation flex-col gap-2 border bg-card p-1.5 pb-2 text-body-small font-medium hover:bg-accent hover:text-foreground active:bg-accent data-[state=on]:border-primary data-[state=on]:bg-selection data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-primary data-[state=on]:ring-inset data-[state=on]:hover:bg-selection-hover'
-        >
+        <ToggleGroupItem key={value} value={value} className={PREVIEW_OPTION_CLASS}>
           <Preview theme={value} phone={phone} />
           {label}
         </ToggleGroupItem>

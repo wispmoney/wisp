@@ -142,7 +142,10 @@ async function mockMerchantLogos(page: Page) {
     state.servedImages.push({path, authenticated});
     if (!authenticated) {
       response.writeHead(401).end();
-    } else if ([LOGO, RECOVERED_LOGO].some((src) => path.endsWith(`${src}/mask-v3`))) {
+    } else if (
+      [LOGO, RECOVERED_LOGO].some((src) => path.endsWith(`${src}/mask-v3`)) ||
+      path.endsWith(LOGO)
+    ) {
       response
         .writeHead(200, {
           'Content-Type': 'image/png',
@@ -595,3 +598,54 @@ for (const width of [1440, 390]) {
     });
   }
 }
+
+test.describe('merchant logo style', () => {
+  test.use({viewport: {width: 1440, height: 1000}});
+
+  test('Brand colours in Appearance shows original logos on a plate on every visit until changed back', async ({
+    page,
+    appearanceSettingsPage,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem('vite-ui-theme', 'light'));
+    await page.clock.install({time: new Date('2026-10-01T12:00:00Z')});
+    await mockMerchantLogos(page);
+
+    await appearanceSettingsPage.navigate();
+    await expect(appearanceSettingsPage.logoStyleOptions).toHaveText([
+      'Category colours',
+      'Brand colours',
+    ]);
+    const category = appearanceSettingsPage.categoryColoursButton;
+    const brand = appearanceSettingsPage.brandColoursButton;
+    await expect(category).toHaveAttribute('aria-checked', 'true');
+    await brand.click();
+    await expect(brand).toHaveAttribute('aria-checked', 'true');
+    // Clicking the chosen style again keeps it.
+    await brand.click();
+    await expect(brand).toHaveAttribute('aria-checked', 'true');
+
+    await page.goto('/transactions');
+    const tileOf = (row: BankTransaction) =>
+      page
+        .getByTestId(`bank-transaction-row-${row.id}`)
+        .getByTestId('merchant-logo-tile')
+        .locator('visible=true');
+    const image = tileOf(withLogo).locator('img');
+    await expect(image).toHaveAttribute('src', `${API_URL}${LOGO}`);
+    await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(128);
+    await expect(image).toHaveCSS('filter', 'none');
+    await expect(tileOf(withLogo)).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    // A row without a logo keeps its category icon.
+    await expectIcon(tileOf(withoutLogo));
+    await expectCategoryTint(tileOf(withoutLogo), 'light');
+
+    await page.reload();
+    await expect(image).toHaveAttribute('src', `${API_URL}${LOGO}`);
+
+    await appearanceSettingsPage.navigate();
+    await expect(brand).toHaveAttribute('aria-checked', 'true');
+    await category.click();
+    await page.goto('/transactions');
+    await expectLogo(tileOf(withLogo), 'light');
+  });
+});

@@ -321,13 +321,13 @@ Quiet `text-label` headers, dividers, right-aligned `numeric` amounts. Long
 descriptions truncate where the row opens the full view; dialog selection rows wrap, keeping
 similar names distinct. Navigating rows show keyboard focus.
 
-Every transaction and recurring row starts with a round `36px` tile: the merchant's monochrome
-logo, else the category glyph, in the category's colour on its tile. Transfers, exchanges,
-uncategorised rows, merchant groups, accounts, imports and empty states use the neutral
-`transaction-tile`. The shared `60px` row (`min-h-15`, `px-3 py-2`) is a `text-body` title
-over a muted `text-body-small` line whose category stays whole while the account yields; a
-wrapping selection row grows only for its description. Details centre a `56px` tile. Logo loading and
-fallbacks: `docs/frontend-conventions.md`.
+Every transaction and recurring row starts with a round `36px` tile: the merchant's logo, else
+the category glyph, in the category's colour on its tile (or brand colours on the
+`bank-logo-plate`). Transfers, exchanges, uncategorised rows, accounts, imports and empty states
+use the neutral `transaction-tile`. The shared `60px` row (`min-h-15`, `px-3 py-2`) is a
+`text-body` title over a muted `text-body-small` line whose category stays whole while the account yields; a
+wrapping selection row grows only for its description. Details centre a `56px` tile. Logo loading:
+`docs/frontend-conventions.md`.
 No per-merchant exceptions; logos are display only.
 
 Bank artwork keeps its original colours on the `bank-logo-plate`, a light plate in both themes.
@@ -446,7 +446,7 @@ Settings are grouped rows: a `text-card-title` heading over one bordered `divide
 least 64px tall with 16px sides, a medium label over a muted value; the whole row is the target:
 `SettingsRowButton` opens an overlay, with a `faint` chevron; `SettingsSwitchRow` toggles in place;
 Log out and Delete account: `destructive` text rows without a chevron. Account deletion is its own
-group. Theme tiles preview each palette as a page, or a phone on phones, tinted when chosen.
+group. Appearance tiles preview each theme (a phone on phones) and logo style, tinted when chosen.
 
 ## Writing
 
