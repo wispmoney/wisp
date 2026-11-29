@@ -23,9 +23,9 @@ The job refuses a key file that holds a secret key, so nothing on the server can
 - `shared`: no account owns the row; only rows the owner's rows use are kept. Merchant logos, keyed by domain, are kept only when one of the owner's merchants uses them.
 - `global`: reference data no account owns, kept whole, such as FX rates and the migration history.
 
-A table in the restored database without a rule fails the run before anything changes, so a migration that adds a table needs a rule in the same PR. After deleting, the run fails unless exactly the owner's account remains and every owned and shared row passes its rule; any failure rolls the whole filter back. A rule for a table the restored schema does not have yet is skipped, since the newest backup can predate the running API's migrations. After a rollback to an API older than the database's schema, the run fails until a release with the rule is back.
+A table in the restored database without a rule fails the run before anything changes, so a migration that adds a table needs a rule in the same PR. Any failed check after deleting rolls the whole filter back. A rule for a table the restored schema does not have yet is skipped, since the newest backup can predate the running API's migrations. After a rollback to an API older than the database's schema, the run fails until a release with the rule is back.
 
-`apps/api/test/e2e/database/staging-copy.e2e.spec.ts` builds a database at the current schema with two accounts, each with rows in every table, and checks that the filter keeps exactly the owner's rows, the logos the owner's merchants use and all reference data, and that a table without a rule or a missing owner account fails without changing anything. CI runs it in `API E2E tests` whenever the API or the filter changes.
+`apps/api/test/e2e/database/staging-copy.e2e.spec.ts` fills every table for two accounts and pins what the filter keeps and refuses.
 
 ## The feed account
 

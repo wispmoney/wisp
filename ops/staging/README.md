@@ -23,7 +23,7 @@ Sign in with a synthetic account, never a restored login: `POST /api/auth/signup
 
 ## Safety
 
-The Compose file hard-codes `BANKING_INTEGRATION_ENABLED=false`, `AI_CATEGORIZATION_ENABLED=false` and `AI_CATEGORIZATION_WEB_SEARCH_ENABLED=false`, and the env template has no Anthropic or banking keys, so staging makes no billable AI calls and no bank calls. It sets `FILE_IMPORT_ENABLED=true`, so statement file import can be tried there, and `FILE_IMPORT_MAPPER_ENABLED=false`, so a file in no known layout is refused there rather than sent to a model; production leaves both off unless its env file turns them on.
+Staging makes no billable AI calls and no bank calls: `ops/test-staging-compose.sh` fails unless the Compose file holds those switches off and passes the API no provider key. Statement file import is on there, so it can be tried, with the mapper off.
 
 ## Database refresh
 

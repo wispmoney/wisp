@@ -47,7 +47,79 @@
     },
     {
       "pattern": "ops/README.md",
-      "words": 2500
+      "words": 2400
+    },
+    {
+      "pattern": "apps/api/README.md",
+      "words": 500
+    },
+    {
+      "pattern": "apps/api/docs/auth-and-sessions.md",
+      "words": 450
+    },
+    {
+      "pattern": "apps/api/docs/bank-logos.md",
+      "words": 400
+    },
+    {
+      "pattern": "apps/api/docs/categorization.md",
+      "words": 2450
+    },
+    {
+      "pattern": "apps/api/docs/derived-data-writes.md",
+      "words": 950
+    },
+    {
+      "pattern": "apps/api/docs/e2e-and-seeding.md",
+      "words": 1450
+    },
+    {
+      "pattern": "apps/api/docs/file-import-formats.md",
+      "words": 1550
+    },
+    {
+      "pattern": "apps/api/docs/mcp.md",
+      "words": 900
+    },
+    {
+      "pattern": "apps/api/docs/merchant-logos.md",
+      "words": 1850
+    },
+    {
+      "pattern": "apps/api/docs/migrations-and-image.md",
+      "words": 600
+    },
+    {
+      "pattern": "apps/api/docs/provider-testing.md",
+      "words": 650
+    },
+    {
+      "pattern": "apps/api/docs/real-file-corpus.md",
+      "words": 600
+    },
+    {
+      "pattern": "apps/api/docs/reporting-currency.md",
+      "words": 750
+    },
+    {
+      "pattern": "packages/contracts/README.md",
+      "words": 500
+    },
+    {
+      "pattern": "docs/ci-and-images.md",
+      "words": 1800
+    },
+    {
+      "pattern": "docs/new-host.md",
+      "words": 750
+    },
+    {
+      "pattern": "docs/staging-feed.md",
+      "words": 800
+    },
+    {
+      "pattern": "ops/staging/README.md",
+      "words": 950
     }
   ],
   "defaultBudget": 2500,
@@ -57,11 +129,11 @@
       "reason": "the design system's single document: colour layers, the type and size scale, and every shared component's variants"
     },
     "apps/api/docs/banking-invariants.md": {
-      "words": 4500,
+      "words": 4400,
       "reason": "every remaining line is a banking invariant that no test or other doc states"
     },
     "apps/api/docs/file-import.md": {
-      "words": 2900,
+      "words": 2700,
       "reason": "the statement import, its preview and its column mapper end to end; each line is a current rule of that pipeline that no other doc states"
     }
   },
