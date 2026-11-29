@@ -20,7 +20,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     viewport: {width: 390, height: 844},
   });
 
-  test("Home offers it once below the check row with Safari's steps, × hides it for good, and Appearance still has Install", async ({
+  test("Home offers it once below the check row with the browser's steps, × hides it for good, and Notifications still has Install", async ({
     page,
   }) => {
     await mockSyntheticHome(page);
@@ -33,7 +33,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await card.getByRole('button', {name: 'Add'}).click();
     const steps = page.getByRole('dialog', {name: 'Add Wisp to your Home Screen'});
     await expect(steps.getByRole('listitem')).toHaveText([
-      /^1Tap Share in Safari’s toolbar$/,
+      /^1Tap Share in the browser’s toolbar$/,
       /^2Scroll and tap Add to Home Screen$/,
       /^3Tap Add\. It then opens from its own icon\.$/,
     ]);
@@ -48,7 +48,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(rows.first()).toContainText('Check 3 transactions');
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
 
-    await page.goto('/settings/appearance');
+    await page.goto('/settings/notifications');
     await page.getByRole('button', {name: /^Install Wisp/}).click();
     await expect(page.getByRole('dialog', {name: 'Add Wisp to your Home Screen'})).toBeVisible();
   });
@@ -81,7 +81,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
   });
 
-  test('neither Home nor Appearance offers it when Wisp runs from the Home Screen', async ({
+  test('neither Home nor Notifications offers it when Wisp runs from the Home Screen', async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -92,9 +92,8 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(toDoRows(page).first()).toContainText('Check 3 transactions');
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
 
-    await page.goto('/settings/appearance');
-    await expect(page.getByRole('heading', {name: 'Theme'})).toBeVisible();
-    await expect(page.getByRole('heading', {name: 'App', exact: true})).toHaveCount(0);
+    await page.goto('/settings/notifications');
+    await expect(page.getByRole('heading', {name: 'This device'})).toBeVisible();
     await expect(page.getByRole('button', {name: /^Install Wisp/})).toHaveCount(0);
   });
 });

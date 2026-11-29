@@ -164,12 +164,12 @@ async function recordToasts(page: Page) {
 }
 
 const deviceRow = (page: Page) =>
-  page.getByRole('region', {name: 'Alerts', exact: true}).getByRole('status');
-/** The switch that turns alerts on and off on this device. */
+  page.getByRole('region', {name: 'This device', exact: true}).getByRole('status');
+/** The switch that turns notifications on and off on this device. */
 const deviceSwitch = (page: Page) =>
   page
-    .getByRole('region', {name: 'Alerts', exact: true})
-    .getByRole('switch', {name: /^This device/});
+    .getByRole('region', {name: 'This device', exact: true})
+    .getByRole('switch', {name: /^Notifications/});
 
 test.use({storageState: {cookies: [], origins: []}});
 
@@ -188,12 +188,12 @@ test.describe('Notification settings', () => {
     const requests = await recordSubscriptionRequests(page);
 
     await page.goto('/settings/notifications');
-    await expect(deviceRow(page)).toHaveText('Off.');
+    await expect(deviceRow(page)).toHaveText('Off for this device');
     expect((await pushState(page)).permissionRequests).toBe(0);
 
     const allow = deviceSwitch(page);
     await allow.click();
-    await expect(deviceRow(page)).toHaveText('On. Alerts you have turned on arrive here.');
+    await expect(deviceRow(page)).toHaveText('On for this device');
     const state = await pushState(page);
     expect(state.permissionRequests).toBe(1);
     // The server key decodes to an uncompressed P-256 point.
@@ -201,7 +201,7 @@ test.describe('Notification settings', () => {
     expect(requests).toEqual([{method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}}]);
 
     await deviceSwitch(page).click();
-    await expect(deviceRow(page)).toHaveText('Off.');
+    await expect(deviceRow(page)).toHaveText('Off for this device');
     expect((await pushState(page)).subscribed).toBe(false);
     expect(requests[requests.length - 1]).toEqual({method: 'DELETE', body: {endpoint: ENDPOINT}});
   });
@@ -216,26 +216,26 @@ test.describe('Notification settings', () => {
     const put = {method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}};
 
     await page.goto('/settings/notifications');
-    await expect(deviceRow(page)).toHaveText('On. Alerts you have turned on arrive here.');
+    await expect(deviceRow(page)).toHaveText('On for this device');
     expect(requests).toEqual([put]);
     expect((await pushState(page)).permissionRequests).toBe(0);
 
     await deviceSwitch(page).click();
-    await expect(deviceRow(page)).toHaveText('Off.');
+    await expect(deviceRow(page)).toHaveText('Off for this device');
     await expect.poll(() => requests.length).toBe(2);
 
     await page.reload();
-    await expect(deviceRow(page)).toHaveText('Off.');
+    await expect(deviceRow(page)).toHaveText('Off for this device');
     await page.waitForTimeout(1000);
     expect((await pushState(page)).subscribed).toBe(false);
     expect(requests).toHaveLength(2);
 
     await deviceSwitch(page).click();
-    await expect(deviceRow(page)).toHaveText('On. Alerts you have turned on arrive here.');
+    await expect(deviceRow(page)).toHaveText('On for this device');
     expect(requests).toEqual([put, {method: 'DELETE', body: {endpoint: ENDPOINT}}, put]);
 
     await page.reload();
-    await expect(deviceRow(page)).toHaveText('On. Alerts you have turned on arrive here.');
+    await expect(deviceRow(page)).toHaveText('On for this device');
     await expect.poll(() => requests.length).toBe(4);
     expect(requests[3]).toEqual(put);
     expect((await pushState(page)).permissionRequests).toBe(0);
@@ -256,12 +256,12 @@ test.describe('Notification settings', () => {
     const requests = await recordSubscriptionRequests(page);
 
     await page.goto('/settings/notifications');
-    await expect(deviceRow(page)).toHaveText('Off.');
+    await expect(deviceRow(page)).toHaveText('Off for this device');
     await page.waitForTimeout(1000);
     expect(requests).toEqual([]);
 
-    await page.getByRole('switch', {name: /Bank alerts/}).click();
-    await expect(deviceRow(page)).toHaveText('On. Alerts you have turned on arrive here.');
+    await page.getByRole('switch', {name: /^Bank connections/}).click();
+    await expect(deviceRow(page)).toHaveText('On for this device');
     expect(requests).toEqual([{method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}}]);
     expect((await pushState(page)).permissionRequests).toBe(0);
   });
@@ -276,12 +276,12 @@ test.describe('Notification settings', () => {
 
     await page.goto('/settings/notifications');
     await expect.poll(async () => (await pushState(page)).subscribeCalls).toBe(1);
-    await expect(deviceRow(page)).toHaveText('Off.');
+    await expect(deviceRow(page)).toHaveText('Off for this device');
     expect(await toasts()).toEqual([]);
     expect(requests).toEqual([]);
 
     await deviceSwitch(page).click();
-    await expect(deviceRow(page)).toHaveText('On. Alerts you have turned on arrive here.');
+    await expect(deviceRow(page)).toHaveText('On for this device');
     expect(requests).toEqual([{method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}}]);
   });
 
@@ -315,7 +315,7 @@ test.describe('Notification settings', () => {
 
       await page.goto('/settings/notifications');
       await expect.poll(() => failed).toBe(true);
-      await expect(deviceRow(page)).toHaveText('Off.');
+      await expect(deviceRow(page)).toHaveText('Off for this device');
       expect((await pushState(page)).subscribed).toBe(false);
       expect(await toasts()).toEqual([]);
       expect(requests).toEqual([]);
@@ -352,7 +352,7 @@ test.describe('Notification settings', () => {
     await page.evaluate(() => (window as unknown as {__release: () => void}).__release());
     await expect.poll(async () => (await pushState(page)).subscribeKeyLength).toBe(65);
     await expect.poll(async () => (await pushState(page)).subscribed).toBe(false);
-    await expect(deviceRow(page)).toHaveText('Off.');
+    await expect(deviceRow(page)).toHaveText('Off for this device');
     expect(await toasts()).toEqual([]);
     expect(requests).toEqual([]);
   });
@@ -395,7 +395,7 @@ test.describe('Notification settings', () => {
             // The attempt goes on while Wisp confirms the logout.
             await expect.poll(() => held.length).toBe(1);
           } else {
-            const banks = page.getByRole('switch', {name: /Bank alerts/});
+            const banks = page.getByRole('switch', {name: /^Bank connections/});
             await banks.click();
             await expect(banks).not.toBeChecked();
           }
@@ -428,10 +428,48 @@ test.describe('Notification settings', () => {
     await deviceSwitch(page).click();
 
     await expect(deviceRow(page)).toHaveText(
-      'Notifications are blocked for Wisp. Allow them in this browser’s site settings, then come back here.',
+      'Blocked in this browser. Allow them in its site settings, then come back here.',
     );
     await expect(deviceSwitch(page)).toHaveCount(0);
     expect(requests).toEqual([]);
+  });
+
+  test('where the browser offers installing, keeps the switch and opens its install prompt from the row below', async ({
+    page,
+  }) => {
+    await stubPush(page);
+    await mockJson(page, `${API_URL}/notifications`, settings());
+    // Chrome's install event, as it fires shortly after the page loads; `prompt` records that it was opened.
+    await page.addInitScript(() => {
+      const prompts: string[] = [];
+      (window as unknown as {installPrompts: string[]}).installPrompts = prompts;
+      window.addEventListener('load', () => {
+        const event = Object.assign(new Event('beforeinstallprompt', {cancelable: true}), {
+          prompt: () => {
+            prompts.push('prompt');
+            return Promise.resolve();
+          },
+          userChoice: Promise.resolve({outcome: 'accepted'}),
+        });
+        window.dispatchEvent(event);
+      });
+    });
+
+    await page.goto('/settings/notifications');
+    const device = page.getByRole('region', {name: 'This device', exact: true});
+    await expect(deviceSwitch(page)).toBeVisible();
+    const install = device.getByRole('button', {name: /^Install Wisp/});
+    await expect(install).toHaveText(
+      /^Install WispOpens from its own icon, without the browser’s address bar\.$/,
+    );
+    await install.click();
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as unknown as {installPrompts: string[]}).installPrompts),
+      )
+      .toEqual(['prompt']);
+    // Chrome's prompt opens once per event, so the row goes with it.
+    await expect(install).toHaveCount(0);
   });
 
   test('says when this server sends no notifications', async ({page}) => {
@@ -440,21 +478,12 @@ test.describe('Notification settings', () => {
 
     await page.goto('/settings/notifications');
 
-    await expect(deviceRow(page)).toHaveText(
-      'This Wisp server isn’t set up to send notifications.',
-    );
+    await expect(deviceRow(page)).toHaveText('This server isn’t set up to send notifications.');
     await expect(deviceSwitch(page)).toHaveCount(0);
-    await expect(page.getByRole('switch', {name: /Bank alerts/})).toHaveCount(0);
+    await expect(page.getByRole('switch', {name: /^Bank connections/})).toHaveCount(0);
   });
 
   for (const {device, userAgent, status} of [
-    {
-      device: 'an iPhone browser tab',
-      userAgent:
-        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
-      status:
-        'On iPhone and iPad, add Wisp to your Home Screen first: tap Share, then Add to Home Screen, and open Wisp from there.',
-    },
     {
       device: 'an iPhone before iOS 16.4',
       userAgent:
@@ -490,6 +519,29 @@ test.describe('Notification settings', () => {
     });
   }
 
+  test.describe('on an iPhone browser tab', () => {
+    test.use({
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+    });
+
+    test('offers installing in place of the switch, opens the Home Screen steps, and subscribes nothing on its own', async ({
+      page,
+    }) => {
+      await stubPush(page, {permission: 'granted'});
+      await mockJson(page, `${API_URL}/notifications`, settings());
+      const requests = await recordSubscriptionRequests(page);
+
+      await page.goto('/settings/notifications');
+      const device = page.getByRole('region', {name: 'This device', exact: true});
+      await expect(deviceSwitch(page)).toHaveCount(0);
+      await device.getByRole('button', {name: /^Install Wisp to get notifications/}).click();
+      await expect(page.getByRole('dialog', {name: 'Add Wisp to your Home Screen'})).toBeVisible();
+      expect((await pushState(page)).subscribeCalls).toBe(0);
+      expect(requests).toEqual([]);
+    });
+  });
+
   test('saves the bank alert choice and puts it back when the save fails', async ({page}) => {
     await stubPush(page);
     await mockJson(page, `${API_URL}/notifications`, settings());
@@ -502,8 +554,8 @@ test.describe('Notification settings', () => {
     });
 
     await page.goto('/settings/notifications');
-    const alerts = page.getByRole('region', {name: 'Alerts', exact: true});
-    const banks = alerts.getByRole('switch', {name: /Bank alerts/});
+    const topics = page.getByRole('region', {name: 'Notify me about', exact: true});
+    const banks = topics.getByRole('switch', {name: /^Bank connections/});
     await expect(banks).toBeChecked();
 
     await banks.click();
@@ -541,7 +593,7 @@ test.describe('Notification settings', () => {
     });
 
     await page.goto('/settings/notifications');
-    await expect(deviceRow(page)).toHaveText('On. Alerts you have turned on arrive here.');
+    await expect(deviceRow(page)).toHaveText('On for this device');
     // One row can need attention for several reasons; the icon counts it once, like the tab.
     await expect.poll(async () => (await pushState(page)).badges).toEqual([2]);
     // An already subscribed browser is registered with this session.
@@ -561,7 +613,7 @@ test.describe('Notification settings', () => {
     await setPushOnLoad(page, {subscribed: false});
     loggedOut = false;
     await page.goto('/settings/notifications');
-    await expect(deviceRow(page)).toHaveText('On. Alerts you have turned on arrive here.');
+    await expect(deviceRow(page)).toHaveText('On for this device');
     expect(requests).toEqual([
       {method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}},
       {method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}},
@@ -575,7 +627,7 @@ test.describe('Notification settings', () => {
     await mockJson(page, `${API_URL}/notifications`, settings());
     const requests = await recordSubscriptionRequests(page);
     await page.goto('/settings/notifications');
-    await expect(deviceRow(page)).toHaveText('On. Alerts you have turned on arrive here.');
+    await expect(deviceRow(page)).toHaveText('On for this device');
     await expect.poll(() => requests.length).toBe(1);
     // The saved account lets Wisp open without a connection.
     await expect

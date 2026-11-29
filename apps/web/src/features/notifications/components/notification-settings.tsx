@@ -2,10 +2,13 @@ import {type ReactNode, useState} from 'react';
 
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Skeleton} from '@/components/ui/skeleton';
+import {InstallButton} from '@/features/install/components/install-button';
+import {useInstallWay} from '@/features/install/use-install';
 import {
   SettingsGroup,
   SettingsList,
   SettingsRow,
+  SettingsRowButton,
   SettingsSwitchRow,
 } from '@/features/settings/components/settings-group';
 
@@ -25,7 +28,7 @@ const UNSUPPORTED: Record<Exclude<PushSupport, 'supported'>, string> = {
   'ios-update': 'Notifications need iOS 16.4 or later. Update this device to turn them on.',
   'android-install':
     'On Android, install Wisp first: open the browser menu, choose Install app, and open Wisp from your home screen.',
-  unsupported: 'This browser can’t show notifications from Wisp.',
+  unsupported: 'This browser can’t show notifications.',
 };
 
 function currentPermission(): NotificationPermission | null {
@@ -35,6 +38,7 @@ function currentPermission(): NotificationPermission | null {
 function ThisDevice({publicKey}: {publicKey: string | null}) {
   const [support] = useState(getPushSupport);
   const [permission, setPermission] = useState(currentPermission);
+  const installWay = useInstallWay();
   const device = useDeviceSubscription();
   const allow = useAllowNotifications();
   const turnOff = useTurnOffNotifications();
@@ -42,22 +46,37 @@ function ThisDevice({publicKey}: {publicKey: string | null}) {
   if (!publicKey) {
     return (
       <SettingsRow
-        label='This device'
-        value={<Status>This Wisp server isn’t set up to send notifications.</Status>}
+        label='Notifications'
+        value={<Status>This server isn’t set up to send notifications.</Status>}
       />
     );
   }
   if (support !== 'supported') {
-    return <SettingsRow label='This device' value={<Status>{UNSUPPORTED[support]}</Status>} />;
+    // Installing first: a row that starts it where this device lets a page, the steps in words where it doesn't.
+    const canInstall =
+      (support === 'ios-add-to-home-screen' || support === 'android-install') &&
+      (installWay === 'steps' || installWay === 'prompt');
+    return canInstall ? (
+      <InstallButton
+        way={installWay}
+        trigger={
+          <SettingsRowButton
+            label='Install Wisp to get notifications'
+            value='They arrive on installed apps only.'
+          />
+        }
+      />
+    ) : (
+      <SettingsRow label='Notifications' value={<Status>{UNSUPPORTED[support]}</Status>} />
+    );
   }
   if (permission === 'denied') {
     return (
       <SettingsRow
-        label='This device'
+        label='Notifications'
         value={
           <Status>
-            Notifications are blocked for Wisp. Allow them in this browser’s site settings, then
-            come back here.
+            Blocked in this browser. Allow them in its site settings, then come back here.
           </Status>
         }
       />
@@ -69,8 +88,8 @@ function ThisDevice({publicKey}: {publicKey: string | null}) {
   const pending = allow.isPending || turnOff.isPending;
   return (
     <SettingsSwitchRow
-      label='This device'
-      value={<Status>{on ? 'On. Alerts you have turned on arrive here.' : 'Off.'}</Status>}
+      label='Notifications'
+      value={<Status>{on ? 'On for this device' : 'Off for this device'}</Status>}
       checked={on}
       disabled={pending}
       onCheckedChange={(checked) => {
@@ -93,6 +112,7 @@ const Status = ({children}: {children: ReactNode}) => <span role='status'>{child
 export function NotificationSettings() {
   const {data: settings, isPending, isError, error, refetch} = useNotificationSettings();
   const update = useUpdateNotificationPreferences();
+  const installWay = useInstallWay();
 
   if (isPending) return <Skeleton className='h-72 w-full rounded-lg bg-card' />;
   if (isError) {
@@ -103,25 +123,45 @@ export function NotificationSettings() {
 
   const {publicKey, preferences} = settings;
   return (
-    <SettingsGroup
-      id='alerts-heading'
-      title='Alerts'
-      description='Wisp only interrupts you when something needs you and can’t wait until you next open it.'
-    >
-      <SettingsList>
-        <ThisDevice publicKey={publicKey} />
-        {/* The alert choice is the account's, so it shows even while this device is off; it means nothing on a
-            server that sends no push. */}
-        {publicKey && (
-          <SettingsSwitchRow
-            label='Bank alerts'
-            value='When a bank needs re-authorizing or has stopped syncing'
-            checked={preferences.bankConnections}
-            onCheckedChange={(checked) => update.mutate({bankConnections: checked})}
-            data-testid='bank-alerts-switch'
-          />
-        )}
-      </SettingsList>
-    </SettingsGroup>
+    <div className='space-y-10'>
+      {/* Where notifications arrive, then what they are about. */}
+      <SettingsGroup id='device-notifications-heading' title='This device'>
+        <SettingsList>
+          <ThisDevice publicKey={publicKey} />
+          {/* Where notifications don't hinge on it (they work without it, or this server sends none), installing stays a
+              choice of its own. */}
+          {(!publicKey || getPushSupport() === 'supported') && (
+            <InstallButton
+              way={installWay}
+              trigger={
+                <SettingsRowButton
+                  label='Install Wisp'
+                  value='Opens from its own icon, without the browser’s address bar.'
+                />
+              }
+            />
+          )}
+        </SettingsList>
+      </SettingsGroup>
+      {/* The choice is the account's, so it shows even while this device is off; it means nothing on a server that
+          sends no push. */}
+      {publicKey && (
+        <SettingsGroup
+          id='notification-topics-heading'
+          title='Notify me about'
+          description='Only what needs you and can’t wait, on every device you turned on.'
+        >
+          <SettingsList>
+            <SettingsSwitchRow
+              label='Bank connections'
+              value='When a bank needs you to sign in again or stops syncing'
+              checked={preferences.bankConnections}
+              onCheckedChange={(checked) => update.mutate({bankConnections: checked})}
+              data-testid='bank-alerts-switch'
+            />
+          </SettingsList>
+        </SettingsGroup>
+      )}
+    </div>
   );
 }

@@ -43,7 +43,7 @@ const SECTIONS = [
   {
     path: 'notifications',
     label: 'Notifications',
-    shows: (page: Page) => page.getByRole('region', {name: 'Alerts', exact: true}),
+    shows: (page: Page) => page.getByRole('region', {name: 'This device', exact: true}),
   },
   {
     path: 'categories',

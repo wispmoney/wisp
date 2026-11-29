@@ -29,7 +29,7 @@ const VIEWS: {[K in ToDoRow['kind']]: (row: Extract<ToDoRow, {kind: K}>) => RowV
   install: () => ({
     icon: Smartphone,
     title: 'Add Wisp to your Home Screen',
-    detail: 'Opens full screen, like an app',
+    detail: 'Opens from its own icon, without the address bar',
     action: <InstallActions />,
   }),
   setup: ({done, total, next}) => ({

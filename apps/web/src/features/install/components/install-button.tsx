@@ -57,10 +57,10 @@ export function InstallButton({
   );
 }
 
-const SAFARI_CONTROL =
+const BROWSER_CONTROL =
   'inline-flex items-center gap-1 rounded-md border px-1.5 font-medium [&_svg]:size-3.5';
 
-/** Safari's steps to add Wisp to the Home Screen, which no page can do for the owner. */
+/** The browser's steps to add Wisp to the Home Screen, which no page can do for the owner. */
 function HomeScreenSteps({
   open,
   onOpenChange,
@@ -73,15 +73,15 @@ function HomeScreenSteps({
   const steps: ReactNode[] = [
     <>
       Tap{' '}
-      <span className={SAFARI_CONTROL}>
+      <span className={BROWSER_CONTROL}>
         <Share aria-hidden='true' />
         Share
       </span>{' '}
-      in Safari’s toolbar
+      in the browser’s toolbar
     </>,
     <>
       Scroll and tap{' '}
-      <span className={SAFARI_CONTROL}>
+      <span className={BROWSER_CONTROL}>
         <SquarePlus aria-hidden='true' />
         Add to Home Screen
       </span>
@@ -103,7 +103,7 @@ function HomeScreenSteps({
         <ResponsiveDialogHeader className='text-start'>
           <ResponsiveDialogTitle>Add Wisp to your Home Screen</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>
-            It opens full screen, like an app.
+            It opens from its own icon, without the browser’s address bar.
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         <ResponsiveDialogBody className='grid gap-3 pb-4 md:pb-0'>
@@ -120,9 +120,6 @@ function HomeScreenSteps({
               </li>
             ))}
           </ol>
-          <p className='text-body-small text-muted-foreground'>
-            iPhone allows this from Safari. Using another browser? Open this page in Safari.
-          </p>
         </ResponsiveDialogBody>
       </ResponsiveDialogContent>
     </ResponsiveDialog>

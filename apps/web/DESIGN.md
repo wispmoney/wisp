@@ -259,7 +259,7 @@ above; own components exist only for domain parts. A part has only the variants 
 outline in `ring`, offset 2px (`outline-2 outline-offset-2 outline-ring`). Where the control fills
 its container (nav tabs, rows, joined segments), the outline sits inside instead
 (`-outline-offset-2`). Use outlines, not box-shadow rings, for focus; they survive forced-colours
-mode. A box-shadow ring in `primary` marks a selected value (the theme picker), never focus.
+mode. Never mark focus with a box-shadow ring.
 
 ### Buttons
 
@@ -444,7 +444,7 @@ Settings are grouped rows: a `text-card-title` heading over one bordered `divide
 least 64px tall with 16px sides, a medium label over a muted value; the whole row is the target:
 `SettingsRowButton` opens an overlay, with a `faint` chevron; `SettingsSwitchRow` toggles in place;
 Log out and Delete account: `destructive` text rows without a chevron. Account deletion is its own
-group; the theme picker marks its choice with a `primary` ring.
+group. Theme tiles preview each palette as a page, or a phone on phones, tinted when chosen.
 
 ## Writing
 
