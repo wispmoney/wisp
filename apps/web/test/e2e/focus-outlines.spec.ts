@@ -1,6 +1,7 @@
 import type {Locator, Page} from '@playwright/test';
 
 import {createAccount} from '../data/account.data';
+import {createBankTransaction} from '../data/bank-transaction.data';
 import {expect, test} from '../fixtures';
 import {openTransactionFilter} from '../utils/transaction-filters';
 
@@ -20,7 +21,6 @@ async function signInAs(page: Page, isEmailVerified: boolean) {
   );
 }
 
-/** Focus shows as a 2px outline in the theme's focus colour. */
 async function expectFocusOutline(mark: Locator) {
   await expect(mark).toHaveCSS('outline-style', 'solid');
   await expect(mark).toHaveCSS('outline-width', '2px');
@@ -49,23 +49,7 @@ for (const width of [1440, 390]) {
         await signInAs(page, true);
         await page.route('**/bank-transactions?**', (route) =>
           route.fulfill({
-            json: {
-              transactions: [
-                {
-                  id: '00000000-0000-4000-8000-000000000010',
-                  description: 'Example purchase',
-                  bookingDate: '2026-10-05',
-                  amount: '-10.00',
-                  currency: 'EUR',
-                  category: 'SHOPPING',
-                  categoryStatus: 'COMPLETED',
-                  categorySource: 'MANUAL',
-                  financialEventType: null,
-                  cashFlowTreatment: 'EXPENSE',
-                },
-              ],
-              total: 1,
-            },
+            json: {transactions: [createBankTransaction({bookingDate: '2026-10-05'})], total: 1},
           }),
         );
         await page.goto('/transactions');

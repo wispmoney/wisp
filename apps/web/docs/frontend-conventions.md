@@ -98,4 +98,4 @@ Settings lists, secrets shown once and the AI tool setup: `docs/settings-screens
 ## Library traps
 
 - Radix `ScrollArea` wraps its content in a `display: table` box with `min-width: 100%`. Inside a grid track with the default `min-width: auto`, wide content then widens the whole sheet; give the grid `grid-cols-1`, or make that box a block (`[&_[data-radix-scroll-area-viewport]>div]:block!`) where the content should keep the scroller's width, and measure the ancestors, not only the scrolled element. A table that scrolls sideways keeps the table box.
-- Changing a part in `src/components/ui` (wrappers over Radix, vaul, cmdk, react-day-picker and input-otp): verify focus return, portals, DOM selectors and animation state attributes.
+- Changing a part in `src/components/ui`: verify focus return, portals, DOM selectors and animation state attributes.
