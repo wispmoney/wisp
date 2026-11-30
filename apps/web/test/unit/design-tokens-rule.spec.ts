@@ -142,7 +142,7 @@ ruleTester.run('design/bans', design.rules.bans, {
     },
     {
       name: 'an image background',
-      code: `const a = 'bg-[url(/hero.png)] bg-cover';`,
+      code: `const a = 'bg-[url(/hero.png)] bg-cover bg-(image:--bank-artwork)';`,
     },
     {
       name: 'a destructive button with a font size and line height',
@@ -210,9 +210,8 @@ ruleTester.run('design/bans', design.rules.bans, {
     },
     {
       name: 'arbitrary gradient backgrounds',
-      code: `const a = 'bg-[linear-gradient(var(--color-card),var(--color-background))] md:bg-[radial-gradient(circle,var(--color-card),transparent)] bg-[image:conic-gradient(var(--color-card),var(--color-muted))] bg-(image:--hero) [background-image:repeating-linear-gradient(var(--color-card),transparent)]';`,
+      code: `const a = 'bg-[linear-gradient(var(--color-card),var(--color-background))] md:bg-[radial-gradient(circle,var(--color-card),transparent)] bg-[image:conic-gradient(var(--color-card),var(--color-muted))] [background-image:repeating-linear-gradient(var(--color-card),transparent)]';`,
       errors: [
-        {messageId: 'gradient'},
         {messageId: 'gradient'},
         {messageId: 'gradient'},
         {messageId: 'gradient'},
@@ -252,6 +251,21 @@ ruleTester.run('design/bans', design.rules.bans, {
     {
       name: 'a text colour on a destructive fill in dark mode',
       code: `const a = <div className="bg-card dark:bg-destructive dark:text-primary" />;`,
+      errors: [{messageId: 'destructiveText'}],
+    },
+    {
+      name: 'a base text colour that stays on a dark-mode destructive fill',
+      code: `const a = <div className="bg-card text-card-foreground dark:bg-destructive" />;`,
+      errors: [{messageId: 'destructiveText'}],
+    },
+    {
+      name: 'a base text colour that stays on a dark-mode destructive fill, across class strings',
+      code: `const a = <div className={cn('bg-card text-card-foreground', 'dark:bg-destructive dark:hover:text-destructive-foreground')} />;`,
+      errors: [{messageId: 'destructiveText'}],
+    },
+    {
+      name: 'a base text colour that stays on a wide dark-mode destructive fill',
+      code: `const a = <div className="bg-card text-card-foreground md:dark:bg-destructive dark:hover:text-destructive-foreground" />;`,
       errors: [{messageId: 'destructiveText'}],
     },
     {

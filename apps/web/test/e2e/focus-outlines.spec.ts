@@ -68,7 +68,6 @@ for (const width of [1440, 390]) {
         await page.keyboard.press('Shift+Tab');
         const month = filter.getByRole('combobox', {name: /^Month/});
         await expect(month).toBeFocused();
-        // Phones get the native select, whose wrapper draws the focus; wider screens get the app's select.
         await expectFocusOutline(width < 768 ? month.locator('..') : month);
       });
 

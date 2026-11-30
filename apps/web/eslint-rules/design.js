@@ -1,12 +1,4 @@
-/**
- * The web app's design-system lint rules (DESIGN.md, Enforcement).
- *
- * - design/tokens: components reach colours and sizes only through the theme's roles and scales. It
- *   reports raw colour literals and Tailwind arbitrary values for type, spacing, size, colour and
- *   radius in string literals, template literals and JSX attribute strings.
- * - design/exceptions is its own rule because a disable comment hides what the rule it names reports
- *   on its lines.
- */
+// design/exceptions is its own rule because a disable comment hides what the rule it names reports on its lines.
 import {readFileSync} from 'node:fs';
 
 // A hex colour stands alone or sits in CSS punctuation (`[#fff]`, `1px #fff`, `(#fff,`, `1px_#fff`).
@@ -196,7 +188,6 @@ function isTextColour(utility) {
 const GRADIENT = [
   /^bg-(?:gradient|linear|radial|conic)(?:-|$)/,
   /^bg-\[(?:image:)?(?:repeating-)?(?:linear|radial|conic)-gradient\(/,
-  /^bg-\(image:/,
   /^\[background(?:-image)?:.*gradient\(/,
 ];
 
@@ -207,21 +198,27 @@ function destructiveFills(tokens) {
     .map(({variants}) => variants);
 }
 
-// A class under variants (`dark:`, `hover:`) sits on a fill whenever every variant of the fill is active too.
-function onFill(token, fills) {
-  const {variants} = parseClass(token);
-  return fills.some((fill) => fill.every((variant) => variants.includes(variant)));
+// A text colour applies on a fill when every variant of the fill (`dark:`, `hover:`) is active with it, or when it
+// applies more widely and the fill's own variants set no text colour of their own.
+function textOnFill(tokens) {
+  const fills = destructiveFills(tokens);
+  const classes = tokens.map(parseClass);
+  const sameVariants = (a, b) => a.length === b.length && a.every((variant) => b.includes(variant));
+  const ownText = (fill) =>
+    classes.some(({variants, utility}) => isTextColour(utility) && sameVariants(variants, fill));
+  return tokens.filter((token, index) => {
+    const {variants, utility} = classes[index];
+    if (!isTextColour(utility) || utility === 'text-destructive-foreground') return false;
+    return fills.some(
+      (fill) =>
+        fill.every((variant) => variants.includes(variant)) ||
+        (variants.every((variant) => fill.includes(variant)) && !ownText(fill)),
+    );
+  });
 }
 
 function destructiveTextIn(text) {
-  const tokens = text.split(/\s+/);
-  const fills = destructiveFills(tokens);
-  return tokens.filter((token) => {
-    const utility = utilityOf(token);
-    return (
-      isTextColour(utility) && utility !== 'text-destructive-foreground' && onFill(token, fills)
-    );
-  });
+  return textOnFill(text.split(/\s+/));
 }
 
 function bannedClasses(text) {
@@ -304,7 +301,6 @@ const bans = {
         const byVariant = node.attributes.some(isDestructiveVariant);
         const found = new Map();
         for (const strings of className?.value ? stringsPerRender(className.value) : []) {
-          // Each string's own check reports these already; skip them so each is reported once.
           const tokens = strings.flatMap(([string, text]) => {
             const reported = destructiveTextIn(text);
             return text
@@ -312,15 +308,12 @@ const bans = {
               .filter((token) => !reported.includes(token))
               .map((token) => [string, token]);
           });
-          // A plain element with the fill sets its label colour itself.
-          const fills = destructiveFills(tokens.map(([, token]) => token));
-          if (!byVariant && fills.length === 0) continue;
-          for (const [string, token] of tokens) {
-            const utility = utilityOf(token);
-            const onClassFill = utility !== 'text-destructive-foreground' && onFill(token, fills);
-            if (isTextColour(utility) && (byVariant || onClassFill))
-              found.set(`${string.range}:${token}`, [string, token]);
-          }
+          const classes = tokens.map(([, token]) => token);
+          const onFill = byVariant
+            ? classes.filter((token) => isTextColour(utilityOf(token)))
+            : textOnFill(classes);
+          for (const [string, token] of tokens)
+            if (onFill.includes(token)) found.set(`${string.range}:${token}`, [string, token]);
         }
         for (const [string, token] of found.values())
           context.report({node: string, messageId: 'destructiveText', data: {value: token}});

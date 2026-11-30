@@ -24,7 +24,10 @@ const INSTALLED_DEPENDENCIES = [
   'bundleDependencies',
 ];
 const WORKFLOW = /^\.github\/workflows\/[^/]+\.ya?ml$/;
-const USES = /(?:^\s*(?:-\s+)?|[{,]\s*)['"]?uses['"]?\s*:[^\S\n]*(?:#.*)?(?:\n\s*)?['"]?([^'"\s#,}]+)/gm;
+const USES_KEY = /^\s*(?:-\s+)?['"]?uses['"]?\s*:/;
+const FLOW_STEP = /^\s*-\s+\{/;
+const FLOW_USES = /[{,]\s*['"]?uses['"]?\s*:/g;
+const ACTION = /^\s*['"]?([^'"\s#,}]+)/;
 const PINNED = /^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/;
 const APP_SOURCE = /^apps\/(?:api|web)\/.*\.(?:[cm]?js|jsx|ts|tsx)$/;
 const DISABLE_DIRECTIVE = /(\/\/|\/\*)\s*eslint-disable(?:-next-line|-line)?(?![\w-])/g;
@@ -37,7 +40,8 @@ function expandBraces(glob) {
 }
 
 // Jest reads `testMatch` in order: a path is kept by the last pattern that matches it or, for a `!` pattern, excludes
-// it; a list of only `!` patterns keeps whatever none of them excludes.
+// it; a list of only `!` patterns keeps whatever none of them excludes. Its ignore patterns are regexes over the
+// absolute path.
 function jestMatcher({file, key}, read) {
   const parsed = JSON.parse(read(file));
   const config = key ? parsed[key] : parsed;
@@ -48,7 +52,11 @@ function jestMatcher({file, key}, read) {
     return {negated, matches: (spec) => patterns.some((pattern) => pattern.test(spec))};
   });
   const regexes = [config.testRegex ?? []].flat().map((source) => new RegExp(source));
+  const ignored = [...(config.testPathIgnorePatterns ?? []), ...(config.modulePathIgnorePatterns ?? [])].map(
+    (source) => new RegExp(source.replace('<rootDir>', `/${rootDir}`)),
+  );
   return (spec) => {
+    if (ignored.some((pattern) => pattern.test(`/${spec}`))) return false;
     let kept;
     for (const {negated, matches} of globs) if (matches(spec)) kept = !negated;
     const byGlob = globs.length > 0 && globs.every(({negated}) => negated) ? kept !== false : kept === true;
@@ -131,6 +139,37 @@ function insideQuotedScalar(text, index) {
   return false;
 }
 
+function withoutComment(line) {
+  for (const comment of line.matchAll(/(?:^|\s)#/g)) {
+    const index = comment.index + comment[0].length - 1;
+    if (!insideQuotedScalar(line, index)) return line.slice(0, index);
+  }
+  return line;
+}
+
+// A step names its action under a `uses:` key on its own line, or inside the step's own flow mapping.
+function actionReferences(text) {
+  const lines = withoutBlockScalars(text).split('\n').map(withoutComment);
+  const references = [];
+  lines.forEach((line, index) => {
+    const keyEnds = USES_KEY.test(line)
+      ? [line.match(USES_KEY)[0].length]
+      : FLOW_STEP.test(line)
+        ? [...line.matchAll(FLOW_USES)]
+            .filter((match) => !insideQuotedScalar(line, match.index))
+            .map((match) => match.index + match[0].length)
+        : [];
+    for (const keyEnd of keyEnds) {
+      let at = index;
+      let value = line.slice(keyEnd);
+      while (value.trim() === '' && at + 1 < lines.length) value = lines[++at];
+      const action = value.match(ACTION)?.[1];
+      if (action) references.push({action, line: at + 1});
+    }
+  });
+  return references;
+}
+
 // ESLint hides every report a disable comment covers, so a blanket `/* eslint-disable */` or a bare
 // `// eslint-disable-line` also hides the lint report of its own missing reason.
 function unreasonedDisables(text) {
@@ -172,14 +211,11 @@ export function checkRepo({tracked, read}) {
   }
 
   for (const workflow of tracked.filter((file) => WORKFLOW.test(file))) {
-    const text = withoutBlockScalars(read(workflow));
-    for (const match of text.matchAll(USES)) {
-      if (/^[{,]/.test(match[0]) && insideQuotedScalar(text, match.index)) continue;
-      const action = match[1];
+    for (const {action, line} of actionReferences(read(workflow))) {
       if (action.startsWith('./') || PINNED.test(action)) continue;
       problems.push({
         file: workflow,
-        line: text.slice(0, match.index + match[0].length).split('\n').length,
+        line,
         message: `pin \`${action}\` to a full commit SHA, with its version in a comment`,
       });
     }

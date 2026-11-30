@@ -126,7 +126,6 @@ module.exports = [
 		['wisp/converted-amounts', 'src/app/modules/banking/converted-amounts.ts'],
 	].map(([rule, owner]) => ({
 		files: ['src/**/*.ts'],
-		// Migrations and test fixtures write these fields directly.
 		ignores: ['src/**/*.spec.ts', 'src/app/core/database/migrations/**', owner],
 		rules: {[rule]: 'error'},
 	})),

@@ -258,19 +258,70 @@ const convertedAmounts = singleWriter('Converted amounts have one writer.', {
 const EXCLUSION = /<>|!=|\bNOT\s+IN\b/gi;
 const PENDING_OPERAND = /^\s*\(?\s*'PDNG'/i;
 const CLAUSE_START = /\b(?:AND|OR|WHERE|ON|WHEN)\b/gi;
+const OPERAND_COLUMN = /^\s*(?:(?:AND|OR|WHERE|ON|WHEN)\b)?[\s(]*([\s\S]*?)\s*$/i;
+
+// The paren depth before each character, outside quoted strings.
+function depthsOf(text) {
+	const depths = [];
+	let depth = 0;
+	let quoted = false;
+	for (const char of text.split('')) {
+		depths.push(depth);
+		if (char === "'") quoted = !quoted;
+		else if (!quoted && char === '(') depth++;
+		else if (!quoted && char === ')') depth--;
+	}
+	depths.push(depth);
+	return depths;
+}
+
 // Only an empty fallback is known to differ from every excluded status; another one (`'PDNG'`, a parameter, a
 // column) can turn a NULL status into an excluded one.
-const NULL_SAFE = /\bCOALESCE\s*\(.*,\s*''(?:::\w+)?\s*\)/is;
-const OPERAND_COLUMN = /^\s*(?:(?:AND|OR|WHERE|ON|WHEN)\b)?[\s(]*([\s\S]*?)\s*$/i;
-const RIGHT_OPERAND = String.raw`(?:'[^']*'|\([^)]*\)|[\w.:$"]+)`;
+function emptyFallback(operand) {
+	const depths = depthsOf(operand);
+	for (const call of operand.matchAll(/\bCOALESCE\s*\(/gi)) {
+		const open = call.index + call[0].length - 1;
+		const level = depths[open] + 1;
+		let close = open + 1;
+		while (close < operand.length && !(operand[close] === ')' && depths[close] === level)) close++;
+		const comma = operand.lastIndexOf(',', close);
+		if (/^\s*''(?:::\w+)?\s*$/.test(operand.slice(comma + 1, close))) return true;
+	}
+	return false;
+}
 
-// `column <> 'PDNG' OR column IS NULL`, in either order, keeps the NULL rows the comparison drops.
-function keepsNull(column, before, after) {
-	const name = column.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-	return (
-		new RegExp(String.raw`^\s*${RIGHT_OPERAND}\s+OR\s+${name}\s+IS\s+NULL\b`, 'i').test(after) ||
-		new RegExp(String.raw`(?<![\w."])${name}\s+IS\s+NULL\s+OR[\s(]*${name}\s*$`, 'i').test(before)
-	);
+// `column <> 'PDNG' OR column IS NULL` keeps the NULL rows the comparison drops: some boolean group around the
+// comparison, up to the clause it sits in, has `column IS NULL` as one of its OR operands.
+function keepsNull(text, index, column) {
+	const depths = depthsOf(text);
+	const isNull = new RegExp(String.raw`^${column.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\s+IS\s+NULL$`, 'i');
+	for (let level = depths[index]; level >= 0; level--) {
+		let from = index;
+		while (from > 0 && !(text[from - 1] === '(' && depths[from - 1] === level - 1)) from--;
+		let to = index;
+		while (to < text.length && !(text[to] === ')' && depths[to] === level)) to++;
+		const group = text.slice(from, to);
+		const clauses = [...group.matchAll(/\b(?:WHERE|ON|WHEN)\b/gi)].filter(
+			(match) => depths[from + match.index] === level,
+		);
+		const clauseStart = clauses.filter((match) => from + match.index < index).at(-1);
+		const clauseEnd = clauses.find((match) => from + match.index > index);
+		const clauseFrom = clauseStart ? clauseStart.index + clauseStart[0].length : 0;
+		const clause = group.slice(clauseFrom, clauseEnd ? clauseEnd.index : group.length);
+		const offset = from + clauseFrom;
+		const ors = [...clause.matchAll(/\bOR\b/gi)].filter((match) => depths[offset + match.index] === level);
+		const bounds = [0, ...ors.flatMap((match) => [match.index, match.index + match[0].length]), clause.length];
+		for (let i = 0; i < bounds.length; i += 2) {
+			const operand = clause
+				.slice(bounds[i], bounds[i + 1])
+				.trim()
+				.replace(/^\((.*)\)$/s, '$1')
+				.trim();
+			if (isNull.test(operand)) return true;
+		}
+		if (clauseStart || clauseEnd) return false;
+	}
+	return false;
 }
 
 const pendingStatus = {
@@ -293,7 +344,7 @@ const pendingStatus = {
 				const after = text.slice(match.index + match[0].length);
 				const status = PENDING_OPERAND.test(after) || /transactionStatus/i.test(operand);
 				const column = operand.match(OPERAND_COLUMN)[1];
-				const nullKept = NULL_SAFE.test(operand) || keepsNull(column, before, after);
+				const nullKept = emptyFallback(operand) || keepsNull(text, match.index, column);
 				if (status && !nullKept) context.report({node, messageId: 'nullSafe'});
 			}
 		}

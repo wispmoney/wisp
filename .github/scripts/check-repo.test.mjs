@@ -77,6 +77,35 @@ test('reads Jest test patterns with brace expansion and ordered exclusions', () 
   );
 });
 
+test('reports a spec that a Jest config matches but its ignore patterns leave out', () => {
+  assert.deepEqual(
+    run({
+      'apps/api/package.json': JSON.stringify({
+        jest: {
+          rootDir: '.',
+          testMatch: ['<rootDir>/src/**/*.spec.ts'],
+          testPathIgnorePatterns: ['<rootDir>/src/experimental/'],
+          modulePathIgnorePatterns: ['<rootDir>/src/generated'],
+        },
+      }),
+      'apps/api/test/jest-e2e.json': JSON.stringify({
+        rootDir: '..',
+        testRegex: '.e2e.spec.ts$',
+        testPathIgnorePatterns: ['/fixtures/'],
+      }),
+      'apps/api/src/experimental/example.spec.ts': '',
+      'apps/api/src/generated/example.spec.ts': '',
+      'apps/api/test/e2e/fixtures/example.e2e.spec.ts': '',
+      'apps/api/src/app/experimental/kept.spec.ts': '',
+    }),
+    [
+      `apps/api/src/experimental/example.spec.ts:0: ${NOT_RUN}`,
+      `apps/api/src/generated/example.spec.ts:0: ${NOT_RUN}`,
+      `apps/api/test/e2e/fixtures/example.e2e.spec.ts:0: ${NOT_RUN}`,
+    ],
+  );
+});
+
 test('accepts a contracts package with only development dependencies', () => {
   assert.deepEqual(
     run({
@@ -136,6 +165,9 @@ test('accepts actions pinned to a commit SHA and local actions', () => {
         '    - run: "echo \\", uses: example/action@v1"',
         "'key, uses: example/action@v1': value",
         "    - {args: [a, 'b, uses: example/action@v1']}",
+        '    - run: echo ready # example {uses: example/action@v1}',
+        '    # {uses: example/action@v1}',
+        '    - uses: ./.github/actions/example # , uses: example/action@v1',
         '',
       ].join('\n'),
     }),
@@ -158,7 +190,7 @@ test('reports an action used by tag or branch', () => {
         '    - uses:',
         "          'actions/setup-node@v4'",
         '    - name: Next',
-        'other: [{uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1}, {uses: actions/cache@v4}]',
+        '    - {uses: actions/cache@v4} # {uses: actions/cache@v9}',
         'steps:',
         '    - run: |',
         '        echo done',

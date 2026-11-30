@@ -311,11 +311,10 @@ Settings sections (`src/features/settings/sections.ts`) have addresses and sit i
 
 ### Settings lists and forms
 
-Settings are grouped rows under a `text-card-title` heading, a medium label over a muted value; the
-whole row is the target: `SettingsRowButton` opens an overlay, `SettingsSwitchRow` toggles in place;
-Log out and Delete account are `destructive` text rows without a chevron. Account deletion is its
-own group. Appearance tiles preview each theme (a phone on phones) and logo style, tinted when
-chosen.
+Settings are grouped rows built from `src/features/settings/components/settings-group.tsx`, with
+the screen rules in `docs/settings-screens.md`. Log out and Delete account are `destructive` rows,
+and account deletion is its own group. Appearance tiles preview each theme (a phone on phones) and
+logo style, tinted when chosen.
 
 ## Writing
 
