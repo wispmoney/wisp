@@ -32,7 +32,7 @@ export async function expectLoaded(scope: Page | Locator) {
 
 /**
  * Waits until `scope`, its contents and its ancestors have no finite animation left running (open, fold or slide), so
- * boxes read afterwards come from one settled frame: a container sliding in moves everything inside it. Polls rather
+ * boxes read afterwards come from one settled frame. A container sliding in moves everything inside it. Polls rather
  * than awaiting `finished`, which WebKit rejects when an animation is cancelled; endless ones such as spinners are
  * ignored.
  */
