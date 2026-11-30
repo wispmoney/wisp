@@ -2,25 +2,7 @@
 
 CI builds an image of each app a commit changes and publishes `ghcr.io/wispmoney/{api,web}` tags for same-repo PRs and `main` (`docs/ci-and-images.md`). `ops/deploy.sh` deploys those images to both targets: it resolves tags to digests, recreates API and web (plus any pinned service whose pin changed, see below), waits for health, and restores the previous images if the new ones are unhealthy. Database migrations are not rolled back. A new host gets the whole stack started, retried by the next run.
 
-| File | Purpose |
-|---|---|
-| `deploy.sh` | Deploy script for both targets |
-| `targets/production.env`, `targets/staging.env` | Non-secret per-target settings |
-| `backup.sh` | Validated `pg_dump`, scheduled (uploaded off-site with restic) and pre-deploy (local only) |
-| `restore-drill.sh` | Monthly restore of the newest off-site backup into a throwaway database, checked table by table |
-| `failure-email.sh` | Emails the operator when a server unit fails (see Failure emails) |
-| `release-trigger.sh` | Starts the nightly `Release` workflow |
-| `install.sh` | Copies the above to the production server; `--check` lists installed files that differ from the checkout |
-| `sync-pins.sh` | Applies image-pin-only Compose changes from `main` before each production deploy |
-| `wisp-api-egress.sh` | Egress firewall for the API uid and production's container networks (see Egress firewall) |
-| `wizard.sh` | A new server's setup and its env file (see New host) |
-| `test-deploy.sh`, `test-sync-pins.sh`, `test-release-trigger.sh` | Offline tests of `deploy.sh`, `sync-pins.sh` and `release-trigger.sh`, run by CI's `Ops checks`: stub `docker` or `curl` in a temporary sandbox, never a Docker daemon, registry, GitHub or installed file |
-| `test-backup.sh` | Offline tests of `backup.sh`, `restore-drill.sh` and `failure-email.sh`, run by CI's `Ops checks`: stub `docker` and `restic` and use a local fake mail server |
-| `production.compose.yml` | Production stack: PostgreSQL, Redis, API, web and Caddy |
-| `Caddyfile` | Caddy's site config: HTTPS for `app.wispmoney.com`, HSTS, the bare domain's redirect (see Public entry) |
-| `ghcr-retention.sh` | Weekly GHCR cleanup of both packages (`.github/workflows/ghcr-retention.yml`): keeps `main`, `release`, open PRs' `pr-<n>` and anything newer than 30 days. Also keeps the images of the last 5 `main` commits that changed the app as rollback targets. Dry run until the repo variable `GHCR_RETENTION_DELETE=true`; GitHub pauses scheduled workflows after 60 days without repo activity |
-| `systemd/` | Production timers, the egress firewall and the failure-email hook (installed by `install.sh`); staging Docker daemon (user unit, installed once by hand) |
-| `staging/` | Staging Compose files (stack and Tailscale sidecar), env templates, database refresh |
+`ops/install.sh` copies these scripts, the Compose files and the `systemd/` units to the production server; `staging/` holds staging's.
 
 ## Production
 
@@ -80,7 +62,7 @@ Restic reads `RESTIC_REPOSITORY` (such as `sftp:u000000.your-storagebox.de:wisp`
 
 ### Failure emails
 
-Every production unit has `OnFailure=wisp-failure-email@%n.service`, which runs `failure-email.sh`: it emails `OPERATOR_ALERT_EMAIL` the unit's name and its last 40 journal lines through the API's own SMTP settings (installed Compose file and `/etc/wisp/production.env`). Without `OPERATOR_ALERT_EMAIL` or `EMAIL_FROM` the hook fails and the alert stays in the journal (`journalctl -u 'wisp-failure-email@*'`). A new unit takes the same line; `test-backup.sh` fails for a `wisp-*.service` without it.
+Every production unit has `OnFailure=wisp-failure-email@%n.service`, which runs `failure-email.sh`: it emails `OPERATOR_ALERT_EMAIL` the unit's name and its last 40 journal lines through the API's own SMTP settings (installed Compose file and `/etc/wisp/production.env`). Without `OPERATOR_ALERT_EMAIL` or `EMAIL_FROM` the hook fails and the alert stays in the journal (`journalctl -u 'wisp-failure-email@*'`). `test-backup.sh` fails for a `wisp-*.service` without it.
 
 ### Staging copy
 

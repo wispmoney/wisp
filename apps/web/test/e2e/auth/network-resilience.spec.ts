@@ -655,7 +655,7 @@ test('a save finishing after logout and a new login does not sign out the new ac
 
   releaseSave();
   // A 401 that signs out is handled, and the saved data removed, before the save reports failure.
-  await expect(nameSaveOutcome(page)).toHaveText(/could not be saved/);
+  await expect(nameSaveOutcome(page)).toHaveText(/Couldn't save your name/);
   expect(await readCache(page)).not.toBe(null);
   await expect(page).not.toHaveURL(/\/login$/);
   await expect(homePage.accountName).toHaveText(next.name);

@@ -15,12 +15,7 @@ Point it at a clone of the corpus repository. It takes seconds. Without `WISP_IM
 
 ## What it checks
 
-For every corpus file, `test/corpus/import-corpus.spec.ts` (harness in `test/corpus/import-corpus.ts`):
-
-- reads it with `parseFile`, as an upload does, and compares every row field by field with the file's truth: date, value date, amount, currency, account, counterparty, the description texts and, for CSV files, the running balance. A file the truth expects refused must be refused with its code;
-- imports it into an empty imported-files account the way an upload does (statements grouped and joined per account and format, the duplicate ladder against the stored rows, the new ones stored), then again: the second import adds nothing;
-- computes the account balance as an import does and compares it with the balance the file states (the newest closing balance, or the running balance after the newest row);
-- refuses three damaged copies, an altered amount, a removed middle row and a file cut mid-row, wherever the file's balances allow detecting them (a balance on every row, or an opening and a closing balance on every statement). Other files' damaged copies are counted, not required.
+For every corpus file, `test/corpus/import-corpus.spec.ts` (harness in `test/corpus/import-corpus.ts`) compares every parsed row field by field with the file's truth, imports it twice into an empty imported-files account (the second import adds nothing), compares the computed balance with the file's stated one, and requires damaged copies (an altered amount, a removed middle row, a file cut mid-row) to be refused wherever the file's balances can show it.
 
 It fails when a verified bank has no passing file read by one of the readers the list names for it. Files of banks the list does not verify are checked, not required.
 

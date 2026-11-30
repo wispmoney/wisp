@@ -4,7 +4,7 @@
 
 The build emits `manifest.webmanifest` from `pwaManifestPlugin` in `vite.config.ts`, using `VITE_BASE_PATH` for `id`, `start_url`, `scope` and every icon `src`. It overwrites `public/manifest.webmanifest`, which is a root-path copy for `vite dev`. Icon lists come from `config/app-icons.ts` (`PWA_ICONS` for the manifest, `PAGE_ICONS` for `index.html`). When changing names, colours or icons, change the plugin and `config/app-icons.ts`, and keep `public/manifest.webmanifest` in step.
 
-The icons are the logo masters' web set, copied unchanged (DESIGN.md, Logo): `icon-192.png` and `icon-512.png` for install, `maskable-512.png` on the full Midnight tile for launchers that crop, `apple-touch-icon.png` (180 px) for iOS, and `favicon.ico`, `favicon.svg` and the 16, 32 and 48 px PNGs for browser tabs. `icon-192.png` is also the push notification icon.
+The icons are the logo masters' web set, copied unchanged (DESIGN.md, Logo). `icon-192.png` is also the push notification icon.
 
 The manifest has no `theme_color`. Chrome on Android colours an installed app's navigation bar (the strip under the gesture bar) with it, and a manifest colour has no dark variant, so the bar would stay light in dark mode; without one it follows the phone's light or dark setting. The status bar takes the page's `theme-color` tags in `index.html`, one per colour scheme. Chrome keeps an installed app's manifest colours until it updates the app, which can take days. Reinstalling picks up a change only once the new offline shell serves the manifest: the old worker keeps serving its cached copy until every Wisp page it controls has closed.
 
@@ -22,7 +22,7 @@ Each signed-in route sets its tab title with TanStack Router's `head` (`pageHead
 
 `src/utils/register-offline-shell.ts` registers it only when `import.meta.env.PROD`, in a secure context. On activation the worker claims every open page. A page whose request started before activation but which opened after that claim is missed by it, so once a worker is active, a page it does not control sends it `claim` and the worker claims it. A build with `NODE_ENV=test` does not register it (see `docs/env-boundaries.md`), and the offline specs wait for `navigator.serviceWorker.controller`.
 
-A new file in `public/` that the app needs offline must be added to `config/app-icons.ts` or matched by the asset filter in `config/offline-shell.ts`.
+The build fails for a file in `public/` that is neither cached nor listed in `NOT_OFFLINE` (`config/offline-shell.ts`).
 
 ## Installing
 

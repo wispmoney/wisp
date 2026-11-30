@@ -24,8 +24,7 @@ export const useTransactionPages = (
   filters: Record<string, string> | URLSearchParams,
   {refetchInterval, staleTime, pageSize = PAGE_SIZE, keepPrevious}: TransactionPagesOptions = {},
 ) =>
-  // Each caller's key already names what its filters select.
-  // eslint-disable-next-line @tanstack/query/exhaustive-deps
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- each caller's key already names what its filters select
   useInfiniteQuery({
     queryKey,
     queryFn: ({pageParam}) => {

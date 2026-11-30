@@ -93,8 +93,7 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
   const [given, setGiven] = useState<Record<string, BankTransactionCategory>>({});
   // Read when the next rows load, once the walk has reached every row loaded before them.
   const walkedRef = useRef<Walked>({sorted, skipped});
-  // The rows reached so far shape only the next batch, not which query this is.
-  // eslint-disable-next-line @tanstack/query/exhaustive-deps
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- the rows reached so far shape only the next batch, not which query this is
   const queue = useInfiniteQuery({
     // Outside the transaction lists' keys, so a saved category doesn't reshuffle the rows mid-walk.
     queryKey: ['to-check-one-by-one'],

@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components */
+/* eslint-disable react-refresh/only-export-components -- the pickers share these row classes and helpers with the parts */
 import {Search} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 

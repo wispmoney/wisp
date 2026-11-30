@@ -10,9 +10,9 @@ import {Reflector} from '@nestjs/core';
 import {Request, Response} from 'express';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {isBearerRequest} from '@core/personal-access-token/bearer-request';
 import {isMcpOriginAllowed} from '@core/personal-access-token/mcp-origin.middleware';
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
+import {isTokenRequest} from '@core/personal-access-token/token-request';
 import {Account} from '@modules/account/account.entity';
 
 import {EMAIL_NOT_VERIFIED} from '../api/constants/api-messages.constants';
@@ -38,35 +38,16 @@ export class AuthGuard implements CanActivate {
 			context.getHandler(),
 			context.getClass(),
 		]);
-		if (mcpTokenOnly) {
-			if (!isMcpOriginAllowed(request, new URL(this.config.get('WEB_BASE_URL')).origin)) {
-				throw new ForbiddenException();
-			}
-			let token;
-			try {
-				token = await this.tokens.authenticate(request.headers.authorization ?? '');
-			} catch (error) {
-				if (!(error instanceof UnauthorizedException)) throw error;
-				context.switchToHttp().getResponse<Response>().setHeader('WWW-Authenticate', 'Bearer');
-				throw new UnauthorizedException();
-			}
+		if (isTokenRequest(request)) {
+			const token = mcpTokenOnly
+				? await this.authenticateMcp(context, request)
+				: await this.authenticateReader(context, request);
 			if (!token.account.isEmailVerified) throw new ForbiddenException(EMAIL_NOT_VERIFIED);
 			request.user = token.account;
 			await this.tokens.recordUse(token.id);
 			return true;
 		}
-		if (isBearerRequest(request)) {
-			const token = await this.tokens.authenticate(request.headers.authorization!);
-			const readable = this.reflector.getAllAndOverride<boolean>(TOKEN_READABLE_KEY, [
-				context.getHandler(),
-				context.getClass(),
-			]);
-			if (request.method !== 'GET' || !readable) throw new ForbiddenException();
-			if (!token.account.isEmailVerified) throw new ForbiddenException(EMAIL_NOT_VERIFIED);
-			request.user = token.account;
-			await this.tokens.recordUse(token.id);
-			return true;
-		}
+		if (mcpTokenOnly) throw new UnauthorizedException();
 		const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
 			context.getHandler(),
 			context.getClass(),
@@ -97,10 +78,33 @@ export class AuthGuard implements CanActivate {
 		}
 
 		// SameSite cookies still reach sibling hosts of the same site (other devices on one tailnet), so every
-		// session-authenticated change must also come from the web app's origin. Bearer requests returned above.
+		// session-authenticated change must also come from the web app's origin.
 		if (!SAFE_METHODS.has(request.method)) this.assertWebOrigin(request);
 
 		return true;
+	}
+
+	private async authenticateMcp(context: ExecutionContext, request: Request) {
+		if (!isMcpOriginAllowed(request, new URL(this.config.get('WEB_BASE_URL')).origin)) {
+			throw new ForbiddenException();
+		}
+		try {
+			return await this.tokens.authenticate(request.headers.authorization ?? '');
+		} catch (error) {
+			if (!(error instanceof UnauthorizedException)) throw error;
+			context.switchToHttp().getResponse<Response>().setHeader('WWW-Authenticate', 'Bearer');
+			throw new UnauthorizedException();
+		}
+	}
+
+	private async authenticateReader(context: ExecutionContext, request: Request) {
+		const token = await this.tokens.authenticate(request.headers.authorization ?? '');
+		const readable = this.reflector.getAllAndOverride<boolean>(TOKEN_READABLE_KEY, [
+			context.getHandler(),
+			context.getClass(),
+		]);
+		if (request.method !== 'GET' || !readable) throw new ForbiddenException();
+		return token;
 	}
 
 	private assertWebOrigin(request: Request): void {

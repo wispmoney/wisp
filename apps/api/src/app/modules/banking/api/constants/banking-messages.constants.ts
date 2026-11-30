@@ -22,7 +22,7 @@ export const BANKING_AUTHORIZATION_START_FAILED = "Couldn't start connecting the
 export const BANKING_SELECTED_BANK_UNAVAILABLE = 'The selected bank is not available.';
 
 export const BANKING_CONNECTION_NOT_FOUND = 'Bank connection not found.';
-export const BANKING_CONNECTION_NOT_REMOVABLE = 'This bank connection cannot be removed in its current state.';
+export const BANKING_CONNECTION_NOT_REMOVABLE = "This bank connection can't be removed in its current state.";
 export const BANKING_CONNECTION_REMOVAL_CONFIRMATION_REQUIRED = 'Type DELETE to remove this bank connection.';
 export const BANKING_CONNECTION_NOT_AUTHORIZED = 'Bank connection is not authorized.';
 export const BANKING_CONNECTION_SESSION_UNAVAILABLE = 'Bank connection session is unavailable. Reconnect the bank.';

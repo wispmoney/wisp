@@ -1611,7 +1611,7 @@ describe('detectRecurringSeries', () => {
 		]);
 	});
 
-	it('still finds no weekly bill in varying weekly shopping', () => {
+	it('finds no weekly bill in varying weekly shopping', () => {
 		const shop = {
 			merchantKey: 'EXPENSE:example corner shop',
 			name: 'Example Corner Shop',
@@ -2429,7 +2429,7 @@ describe('detectRecurringSeries', () => {
 		]);
 	});
 
-	it('still finds a monthly transfer to a person', () => {
+	it('finds a monthly transfer to a person', () => {
 		const rows = monthly(28, MAY_TO_OCT.slice(0, 5), '650.00', {
 			merchantKey: 'EXPENSE:alex-sam example',
 			personTransfer: true,

@@ -46,7 +46,7 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 - Parent and child checkboxes: the parent selects or clears all children and shows a mixed state when some are selected.
 - Filters are removable chips, kept in the address, on a row of their own under "+ Add filter" and Clear: wrapped in a list 28rem wide or more, one sideways-scrolling line in a narrower one. A chip cut short shows its whole label on hover. "+ Add filter" is as tall as its step needs, up to a cap, and has exactly one scroll area: the options, under a search that stays put. A value too long for its row is cut short. Accounts are listed by their own name over bank and currency. On phones it is one stepped bottom sheet with the options straight on it in rows at least 48 px, and the calendar keeps the system month and year pickers; on desktop they are the app's own menus.
 - A view of the rows that wait for the owner (To check) is a tab with its count beside All, not a filter chip.
-- Long-list pickers (country, bank) on phones are one stepped bottom sheet with the likely value preselected and 56 px rows. Never auto-focus search, on any device.
+- Long-list pickers (country, bank) on phones are one stepped bottom sheet with the likely value preselected. Never auto-focus search, on any device.
 - Restyle, don't replace: flags stay flags (small 4:3, small radius) and badges keep the pill radius.
 
 ## Loading
