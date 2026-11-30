@@ -501,9 +501,9 @@ test('names the rows a total leaves out without an amount in the reporting curre
   await expect
     .poll(() => textOf(totals))
     .toBe(
-      'Transactions 40 Spent €380.00 Income €0.00 Net -€380.00 2 transactions aren’t included in EUR totals',
+      "Transactions 40 Spent €380.00 Income €0.00 Net -€380.00 2 transactions aren't included in EUR totals",
     );
-  const missing = page.getByRole('link', {name: '2 transactions aren’t included in EUR totals'});
+  const missing = page.getByRole('link', {name: "2 transactions aren't included in EUR totals"});
 
   await missing.click();
 
@@ -580,14 +580,14 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
   // Checking a row is picking its category; there is no guess to confirm.
   await page.getByTestId(`bank-transaction-row-${rows[1].id}`).getByRole('button').click();
   const category = rail.getByRole('combobox', {name: 'Transaction category'});
-  await expect(category).toHaveText('Pick a category');
+  await expect(category).toHaveText('Choose a category');
   await expect(rail.getByTestId('bank-transaction-category-status')).toHaveText('To check');
   await expect(page.getByRole('button', {name: /Looks right|Mark checked/})).toHaveCount(0);
   await category.click();
   await expect(category).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('option', {name: 'Needs review'})).toHaveCount(0);
   // The list has its own search.
-  await page.getByPlaceholder('Search categories...').fill('groc');
+  await page.getByPlaceholder('Search categories…').fill('groc');
   await expect(page.getByRole('option')).toHaveText(['Groceries']);
   await page.getByRole('option', {name: 'Groceries', exact: true}).click();
   // Updating the payee's other transactions happens in the rail.
@@ -912,7 +912,7 @@ test('+ Add filter lists the filters, then one filter’s options under a fixed 
   await expect.poll(scrollers).toEqual({areas: 1, nested: 0});
   await expect.poll(async () => (await boxOf(panel)).height).toBeGreaterThan(listHeight);
   const fullHeight = (await boxOf(panel)).height;
-  const search = panel.getByPlaceholder('Search categories...');
+  const search = panel.getByPlaceholder('Search categories…');
   const searchBefore = await boxOf(search);
   await viewport.hover();
   await page.mouse.wheel(0, 400);
@@ -1563,7 +1563,7 @@ test.describe('on a touch phone with a keyboard', () => {
     await page.goto('/transactions');
     await listRows(page).nth(2).getByRole('button').click();
     await page.getByRole('combobox', {name: 'Transaction category'}).click();
-    const search = page.getByPlaceholder('Search categories...');
+    const search = page.getByPlaceholder('Search categories…');
     await expect(search).not.toBeFocused();
     const marked = page.locator('[cmdk-item][data-selected=true]');
     const background = () =>
@@ -1993,8 +1993,8 @@ for (const theme of ['light', 'dark'] as const) {
             right: main.right - box.right,
             // The search box starts at the page's content edge.
             gutter:
-              document.querySelector('input[placeholder="Search..."]')!.getBoundingClientRect()
-                .left - main.left,
+              document.querySelector('input[placeholder="Search…"]')!.getBoundingClientRect().left -
+              main.left,
           };
         });
         expect(Math.abs(insets.start - insets.end), `bar insets at ${width}px`).toBeLessThan(1);
@@ -2009,7 +2009,7 @@ for (const theme of ['light', 'dark'] as const) {
         await bar.getByRole('button', {name: 'Category'}).click();
         if (width >= 1440) {
           // The categories scroll under a search that stays put, in a list no taller than its cap.
-          const search = page.getByPlaceholder('Search categories...');
+          const search = page.getByPlaceholder('Search categories…');
           const list = page
             .getByTestId('category-command-scroll')
             .locator('[data-radix-scroll-area-viewport]');
@@ -2181,7 +2181,7 @@ test('keeps the toolbar to its rows with every filter in force, a selection and 
       for (const option of (await panel.getByRole('option').all()).slice(0, 4))
         expect((await boxOf(option)).height).toBeGreaterThanOrEqual(48);
       await expect(
-        panel.locator('[data-radix-scroll-area-viewport]').getByPlaceholder('Search categories...'),
+        panel.locator('[data-radix-scroll-area-viewport]').getByPlaceholder('Search categories…'),
       ).toHaveCount(0);
     }
     await page.keyboard.press('Escape');

@@ -93,7 +93,7 @@ export function BulkCategoryStep({
       // The wrapper already said what went wrong (offline, signed out); the step stays for a retry.
       if (wasToasted(error)) return;
       if (shownRef.current) setFailed(true);
-      else toast.error('Categories couldn’t be saved. Nothing changed.');
+      else toast.error("Categories couldn't be saved. Nothing changed.");
     } finally {
       setSaving(null);
     }
@@ -174,7 +174,7 @@ export function BulkCategoryStep({
         {failed && (
           <Alert variant='destructive' role='alert'>
             <CircleAlert aria-hidden='true' />
-            <AlertTitle>Categories couldn’t be saved</AlertTitle>
+            <AlertTitle>Categories couldn&apos;t be saved</AlertTitle>
             <AlertDescription>Nothing changed. Try again.</AlertDescription>
           </Alert>
         )}

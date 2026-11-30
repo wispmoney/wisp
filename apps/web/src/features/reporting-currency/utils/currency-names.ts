@@ -12,7 +12,7 @@ export function currencyName(code: string) {
 /** How a currency reads in a picker: `EUR — Euro`. */
 export function currencyLabel(code: string) {
   const name = currencyName(code);
-  return name === code ? code : `${code} — ${name}`;
+  return name === code ? code : `${code} · ${name}`;
 }
 
 /** Whether a currency matches what was typed, by code or name. */
@@ -24,6 +24,6 @@ export function matchesCurrency(code: string, query: string) {
 /** What a total leaves out for want of an amount in the reporting currency. */
 export function missingAmountsLabel(count: number, currency: string) {
   return count === 1
-    ? `1 transaction isn’t included in ${currency} totals`
-    : `${count.toLocaleString()} transactions aren’t included in ${currency} totals`;
+    ? `1 transaction isn't included in ${currency} totals`
+    : `${count.toLocaleString()} transactions aren't included in ${currency} totals`;
 }

@@ -24,9 +24,9 @@ export const usePatchAccount = () => {
 
   const patchAccount = (dto: AccountUpdateRequest) => {
     return toastRequest(mutateAsync(dto), {
-      loading: 'Saving name...',
+      loading: 'Saving name…',
       success: 'Name saved.',
-      error: 'Your name could not be saved. Try again',
+      error: "Couldn't save your name. Try again.",
     });
   };
 

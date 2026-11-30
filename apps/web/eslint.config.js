@@ -4,6 +4,7 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+import copy from './eslint-rules/copy.js';
 import design from './eslint-rules/design.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -71,6 +72,13 @@ export default [
       'design/tokens': 'error',
       'design/exceptions': 'error',
     },
+  },
+  {
+    // UI text follows the Copy section of docs/frontend-conventions.md; tests quote what they find.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/routeTree.gen.ts'],
+    plugins: {copy},
+    rules: {'copy/text': 'error'},
   },
   {
     files: ['src/routes/**/*.{ts,tsx}'],

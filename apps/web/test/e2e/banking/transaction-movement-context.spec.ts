@@ -259,7 +259,7 @@ test.describe('own transfer settings', () => {
         override: 'MARKED',
         ownTransfer: marked,
         recognition: {automatic: false, counterpartId: null},
-        decision: 'You marked this as an own transfer. Wisp wouldn’t recognise it on its own.',
+        decision: "You marked this as an own transfer. Wisp wouldn't recognize it on its own.",
         handBack: true,
       },
       {
@@ -273,7 +273,7 @@ test.describe('own transfer settings', () => {
         override: 'MARKED',
         ownTransfer: pairedWithIn,
         recognition: {automatic: true, counterpartId: IN},
-        decision: 'You marked this as an own transfer. Wisp recognises it too.',
+        decision: 'You marked this as an own transfer. Wisp recognizes it too.',
         handBack: false,
       },
       {
@@ -294,7 +294,7 @@ test.describe('own transfer settings', () => {
         override: 'UNMARKED',
         ownTransfer: null,
         recognition: {automatic: false, counterpartId: null},
-        decision: 'You marked this as not an own transfer. Wisp wouldn’t count it as one either.',
+        decision: "You marked this as not an own transfer. Wisp wouldn't count it as one either.",
         handBack: false,
       },
       {
@@ -302,7 +302,7 @@ test.describe('own transfer settings', () => {
         ownTransfer: null,
         recognition: {automatic: false, counterpartId: null},
         decision:
-          'Wisp doesn’t count this as an own transfer. Mark it to exclude it from income and spending.',
+          "Wisp doesn't count this as an own transfer. Mark it to exclude it from income and spending.",
         handBack: false,
       },
     ] as const) {

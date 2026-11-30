@@ -172,7 +172,9 @@ test('a revocation of all other sessions that fails after its confirmation close
     release();
   }
   await expect(page.locator('[data-sonner-toast]')).toHaveText(
-    'Other sessions could not be revoked. Try again.',
+    "Couldn't log out the other sessions. Try again.",
   );
-  expect(await countAfterToasts(page, page.getByText(/could not be revoked/))).toBe(1);
+  expect(await countAfterToasts(page, page.getByText(/Couldn't log out the other sessions/))).toBe(
+    1,
+  );
 });

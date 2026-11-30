@@ -138,7 +138,7 @@ function TransactionsPage() {
         onSuccess: (preview) => setBulkDraft({selection: picks, category, preview}),
         onError: (error) => {
           if (!wasToasted(error)) {
-            toast.error('Other transactions could not be checked. Nothing was saved. Try again.');
+            toast.error("Couldn't check the other transactions. Nothing was saved. Try again.");
           }
         },
       },
@@ -485,7 +485,7 @@ function TransactionsPage() {
           <DrawerContent className='max-h-[90dvh] gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'>
             <DrawerTitle className='sr-only'>Change category</DrawerTitle>
             <DrawerDescription className='sr-only'>
-              Change only the selected transactions or all from their payees
+              Change only the selected transactions, or every transaction from their payees
             </DrawerDescription>
             {bulkStep}
           </DrawerContent>
@@ -564,7 +564,7 @@ function LedgerSearch({search}: {search: string | undefined}) {
       // Clearing applies at once instead of after the typing pause.
       onClear={() => void navigate({search: (prev) => ({...prev, search: undefined})})}
       maxLength={BANK_TRANSACTION_SEARCH_MAX_LENGTH}
-      placeholder='Search...'
+      placeholder='Search…'
       aria-label='Search transactions'
       wrapperClassName='flex-1 md:w-64'
       className='h-12 sm:h-8'

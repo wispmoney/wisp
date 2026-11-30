@@ -11,7 +11,11 @@ export type ReleaseUploadSlot = () => void;
 /** Why a wait for a slot ended without one. */
 export class UploadWaitEnded extends Error {
 	constructor(readonly reason: 'timeout' | 'aborted') {
-		super(reason === 'timeout' ? 'No upload slot came free in time.' : 'The upload was closed while it waited.');
+		super(
+			reason === 'timeout'
+				? 'Wisp is busy right now. Try again in a moment.'
+				: 'The upload was closed while it waited.',
+		);
 	}
 }
 

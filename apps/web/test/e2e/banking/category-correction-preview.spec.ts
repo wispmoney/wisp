@@ -161,7 +161,7 @@ for (const viewport of [
       await expect(food).toBeChecked();
       // Each group's payments stay folded until its count is opened.
       await expect(step.getByRole('checkbox')).toHaveCount(2);
-      await expect(step.getByRole('button', {name: 'Only this one', exact: true})).toBeVisible();
+      await expect(step.getByRole('button', {name: 'Just this one', exact: true})).toBeVisible();
       const moveAll = step.getByRole('button', {name: 'Move all 3 to Travel', exact: true});
       await expect(moveAll).toBeVisible();
       const shoppingRows = step.getByRole('button', {name: '2 Shopping payments', exact: true});
@@ -187,7 +187,7 @@ for (const viewport of [
       if (page.viewportSize()!.width < 768) {
         const primary = await moveAll.boundingBox();
         const secondary = await step
-          .getByRole('button', {name: 'Only this one', exact: true})
+          .getByRole('button', {name: 'Just this one', exact: true})
           .boundingBox();
         expect(primary!.y).toBeLessThan(secondary!.y);
       }
@@ -252,11 +252,11 @@ for (const viewport of [
       });
     }
 
-    test('Only this one sends an empty selection', async ({page}) => {
+    test('Just this one sends an empty selection', async ({page}) => {
       const state = await mockCorrection(page);
       await chooseTravel(page);
       const step = impactStep(page);
-      await step.getByRole('button', {name: 'Only this one', exact: true}).click();
+      await step.getByRole('button', {name: 'Just this one', exact: true}).click();
       await expect(step).toBeHidden();
       expect(state.writes).toEqual([{category: 'TRAVEL', applyToTransactionIds: []}]);
     });
@@ -428,7 +428,7 @@ for (const viewport of [
 
       // On a short landscape phone the header scrolls away with the list; every action stays on screen.
       if (phone) await page.setViewportSize({width: 667, height: 300});
-      for (const name of ['Cancel', 'Only this one']) {
+      for (const name of ['Cancel', 'Just this one']) {
         const box = await step.getByRole('button', {name, exact: true}).boundingBox();
         expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
       }
@@ -484,7 +484,9 @@ for (const viewport of [
         // A false offline transition would show the banner and start a health probe after 10s.
         await page.clock.runFor(11_000);
         await expect(
-          page.getByTitle('Wisp is unreachable. Changes cannot be saved until it reconnects.'),
+          page.getByTitle(
+            "Wisp is unreachable. It can't save changes until the connection returns.",
+          ),
         ).toHaveCount(0);
         expect(healthReads).toBe(0);
         const response = page.waitForResponse(`**/bank-transactions/${ID}/category-impact?**`);
@@ -522,7 +524,7 @@ for (const viewport of [
         status: 500,
         message: 'Transaction category could not be saved. Try again.',
       },
-      {failure: 'rate-limited', status: 429, message: 'Rate limit exceeded'},
+      {failure: 'rate-limited', status: 429, message: 'Too many requests'},
     ]) {
       test(`reports a ${failure} save once and retains the selection so it can be retried`, async ({
         page,

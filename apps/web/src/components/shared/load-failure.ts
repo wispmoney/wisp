@@ -50,10 +50,10 @@ export function describeFailure(error: unknown) {
       icon: CloudOff,
       description:
         error.status >= 500
-          ? 'The server ran into a problem.'
+          ? 'The server had an error.'
           : error.status === 429
             ? 'Too many requests for now. Wait a moment.'
-            : 'The server turned the request down.',
+            : 'The server refused the request.',
       code: String(error.status),
     } as const;
   return {

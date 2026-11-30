@@ -566,7 +566,7 @@ function SummaryStep({
               onClick={() => onStep({kind: 'review', summary, count: summary.rowsDoubtful})}
               className='order-1 md:order-3'
             >
-              Review {plural(summary.rowsDoubtful, 'row')}
+              Check {plural(summary.rowsDoubtful, 'transaction')}
             </Button>
           )}
         </>

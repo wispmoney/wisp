@@ -51,7 +51,7 @@ const logoutLocks = (page: Page) =>
     return {held: count(held), pending: count(pending)};
   });
 const nameSaveOutcome = (page: Page) =>
-  page.getByText(/^(Name saved\.|Your name could not be saved\. Try again)$/);
+  page.getByText(/^(Name saved\.|Couldn't save your name\. Try again\.)$/);
 
 /** Brings the tab back into view, which refetches the page's data as switching apps does. */
 const refocus = (page: Page) =>
@@ -282,9 +282,7 @@ test.describe('saved app', () => {
       await expect(savedStatus(page)).toBeVisible();
       const filters = await openTransactionFilter(page, 'Bank accounts');
       const pane = filters.getByTestId('bank-transaction-filters-scroll-area');
-      await expect(pane).toHaveText(
-        /^(Loading bank accounts\.\.\.|Bank accounts are unavailable\.)$/,
-      );
+      await expect(pane).toHaveText(/^(Loading bank accounts…|Bank accounts are unavailable\.)$/);
       await expect(pane.getByRole('option')).toHaveCount(0);
     });
 
@@ -414,7 +412,7 @@ test('logging out while Wisp is unreachable clears saved data', async ({
   await homePage.logOut();
   await expect.poll(() => readCache(page)).toBe(null);
   await expect(homePage.accountName).not.toBeVisible();
-  await expect(page.getByText('Saved data was removed from this device')).toBeVisible();
+  await expect(page.getByText('Wisp removed your saved data from this device')).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
   expect(errors).toEqual([]);
   await page.reload();
@@ -804,7 +802,7 @@ test('does not queue an offline account change for replay after reconnect', asyn
   await name.fill('Offline example');
   await page.getByTestId('save-name-button').click();
   await expect(
-    page.getByText('Changes cannot be saved while Wisp is unreachable.', {exact: true}),
+    page.getByText("Wisp can't save changes while it's unreachable.", {exact: true}),
   ).toBeVisible();
   expect(writes).toBe(0);
   await page.keyboard.press('Escape');

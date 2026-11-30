@@ -25,7 +25,7 @@ export function LoadMore({query}: {query: NextPage}) {
     if (!isFetchNextPageError || (error && wasToasted(error))) return;
     toast.error("Couldn't load more.", {
       id: 'load-more-failed',
-      action: {label: 'Retry', onClick: () => void fetchNextPage()},
+      action: {label: 'Try again', onClick: () => void fetchNextPage()},
     });
   }, [error, fetchNextPage, isFetchNextPageError]);
 

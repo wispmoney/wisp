@@ -1,6 +1,7 @@
 const tseslint = require('@typescript-eslint/eslint-plugin');
 const tsParser = require('@typescript-eslint/parser');
 const prettierConfig = require('eslint-config-prettier/flat');
+const copy = require('../../.github/scripts/copy-lint.mjs').default;
 
 const bankingImportMessage = 'Banking never imports from file import; file import maps its rows to banking types.';
 const FILE_IMPORT_TABLES = '\\bbank_import';
@@ -78,6 +79,20 @@ module.exports = [
 				...namesTables(RECURRING_TABLES, 'recurring'),
 			],
 		},
+	},
+	{
+		// Text people or their AI tools read follows apps/web/docs/frontend-conventions.md (Copy).
+		files: [
+			'src/app/modules/banking/api/constants/**/*.ts',
+			'src/app/modules/banking/alerts/**/*.ts',
+			'src/app/modules/banking/mcp/**/*.ts',
+			'src/app/modules/file-import/bank-import-refusal.exception.ts',
+			'src/app/modules/file-import/api/bank-import-upload-queue.ts',
+			'src/app/core/email/**/*.ts',
+		],
+		ignores: ['**/*.spec.ts'],
+		plugins: {copy},
+		rules: {'copy/text': 'error'},
 	},
 	prettierConfig,
 ];

@@ -160,7 +160,7 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
         </Title>
       </header>
       <Description className='sr-only'>
-        Pick a category for each transaction to check, or skip it.
+        Choose a category for each transaction to check, or skip it.
       </Description>
       <div className='h-1 shrink-0 bg-muted' aria-hidden='true'>
         <div

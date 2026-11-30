@@ -142,7 +142,7 @@ function VerifyEmailIndex() {
 
   if (error && error.status === 429) {
     return (
-      <AuthLayout title={'Rate limit exceeded'}>
+      <AuthLayout title={'Too many attempts'}>
         <FadeSwitch
           viewKey='error-view-fade'
           role='status'
@@ -225,7 +225,7 @@ function VerifyEmailIndex() {
 
   if (hasValidParams || isPending) {
     return (
-      <AuthLayout title={'Verifying your email...'} disabledLogoLink>
+      <AuthLayout title={'Verifying your email…'} disabledLogoLink>
         <FadeSwitch
           viewKey='loading-view-fade'
           role='status'
@@ -281,7 +281,7 @@ function VerifyEmailIndex() {
             onClick={handleLogout}
             disabled={isLoggingOut}
           >
-            {isLoggingOut ? 'Logging out...' : 'Log out'}
+            {isLoggingOut ? 'Logging out…' : 'Log out'}
           </Button>
         </p>
       </FadeSwitch>

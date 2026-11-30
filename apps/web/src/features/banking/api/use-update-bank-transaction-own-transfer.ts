@@ -44,7 +44,7 @@ export const useUpdateBankTransactionOwnTransfer = () => {
         staleTime: 0,
       });
       return counterpart.ownTransfer
-        ? 'Unmarked. The other side is still an own transfer; unmark it too if neither is.'
+        ? 'Unmarked. The other side is still an own transfer. Unmark it too if neither is.'
         : 'Unmarked. Both sides count toward income or spending again.';
     } catch {
       return UNMARKED_ONE_SIDE;
@@ -53,7 +53,7 @@ export const useUpdateBankTransactionOwnTransfer = () => {
 
   const updateBankTransactionOwnTransfer = (input: UpdateBankTransactionOwnTransferInput) =>
     toastRequest(mutateAsync(input), {
-      loading: 'Saving...',
+      loading: 'Saving…',
       success: () => {
         if (input.override === 'MARKED') {
           return 'Marked as own transfer. It no longer counts toward income or spending.';

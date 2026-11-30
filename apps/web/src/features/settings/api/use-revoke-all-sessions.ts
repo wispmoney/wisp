@@ -15,7 +15,7 @@ export const useRevokeAllSessions = () => {
     },
 
     onSuccess: () => {
-      toast.success('All other sessions have been revoked.');
+      toast.success('Other sessions logged out.');
 
       queryClient.setQueryData<Session[]>(SESSIONS_QUERY_KEY, (prevSessions) => {
         return prevSessions?.filter((session) => session.isCurrent === true);

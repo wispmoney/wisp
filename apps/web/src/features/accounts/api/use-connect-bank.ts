@@ -51,7 +51,7 @@ export function useConnectBank() {
       window.location.assign(authorizationUrl);
     } catch (error) {
       if (wasToasted(error)) return;
-      toast.error('Unable to add bank connection', {
+      toast.error("Couldn't add the bank connection", {
         description: 'Try again in a moment.',
         id: 'bank-connection-start-failed',
       });

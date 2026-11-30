@@ -21,7 +21,7 @@ export function BankTransactionCategoryFilter({filters}: {filters: BankTransacti
   );
 
   return (
-    <FilterCommand search='Search categories...'>
+    <FilterCommand search='Search categories…'>
       <CommandEmpty>No categories found.</CommandEmpty>
       <CommandGroup>
         <CommandItem

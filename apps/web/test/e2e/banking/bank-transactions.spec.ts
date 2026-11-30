@@ -52,7 +52,7 @@ test.describe('bank transactions', () => {
 
     await page.getByTestId('bank-transactions-search').fill('does not exist');
     await expect(page.getByRole('heading', {name: 'No matching transactions'})).toBeVisible();
-    await expect(page.getByText('Nothing matches “does not exist”.')).toBeVisible();
+    await expect(page.getByText('Nothing matches "does not exist".')).toBeVisible();
     await expect(
       page.getByTestId('bank-transactions-summary-strip').getByRole('definition').first(),
     ).toHaveText('0');

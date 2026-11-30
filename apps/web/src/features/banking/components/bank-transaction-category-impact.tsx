@@ -390,7 +390,7 @@ export function BankTransactionCategoryImpactStep({
           )}
         </Button>
         <Button variant='outline' disabled={isPending} onClick={() => void onConfirm([])}>
-          Only this one
+          Just this one
         </Button>
         <Button variant='ghost' disabled={isPending} onClick={onCancel}>
           Cancel

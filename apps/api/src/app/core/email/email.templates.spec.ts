@@ -39,7 +39,7 @@ const emailTemplates: Array<{name: string; context: Record<string, string>}> = [
 		context: {
 			subject: "Wisp can't sync Example Bank",
 			bankName: 'Example Bank',
-			reason: 'Recent sync attempts did not succeed.',
+			reason: 'Recent syncs failed.',
 			lastSyncDescription: 'The last successful sync was on 1 January 2030 at 00:00 UTC.',
 			bankConnectionsUrl: 'https://wisp.example.test/accounts',
 		},

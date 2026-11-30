@@ -88,6 +88,10 @@ Settings lists, secrets shown once and the AI tool setup: `docs/settings-screens
 - Never name the services Wisp is built on (its bank-data, AI or logo providers) in UI copy, placeholders or hints, except the registered provider in the shared bank-connection line (`src/components/shared/bank-connection-line.tsx`). Do not name Wisp itself in descriptions ("Bills and income found in your history"). The user's own banks, export formats and AI tools may be named: account rows show bank names, and the bank picker names the file ("CSV").
 - Do not ship setup snippets that need a local checkout path; only developers could use them.
 - When something is briefly busy or failed for a moment, say what the user can do, not which internal process is busy ("Wisp is busy right now", not "Other files are being imported"). Say "Try again in a moment." for a short wait; name a duration only when the server gives a real one (`formatRetryAfter`).
+- One name per thing, in the UI, API messages, emails and AI tool text; the root `GLOSSARY.md` lists domain terms and the words they avoid. UI words: log in and log out (never sign in), Try again (never Retry), Choose (never Pick), Delete for what can't be undone.
+- Errors may name Wisp as the actor ("Wisp couldn't read this file"); other lines drop it ("Converting amounts, which can take a minute."). Failures read "Couldn't …", not "Unable to" or "could not be …".
+- One idea per sentence; no dashes or parentheses as punctuation, colons joining sentences, or filler ("manually").
+- Both apps' lint runs `.github/scripts/copy-lint.mjs`: straight quotes, "…" as one character ("Saving…"), no "Please try again", and none of the terms in its `TERMS` list. A newly settled name goes into `TERMS` and the glossary together.
 
 ## Routing and URL state
 

@@ -85,7 +85,7 @@ export function ImportSummaryBody({summary}: {summary: BankImportSummary}) {
             {label: 'New transactions', value: summary.rowsAdded},
             {label: 'Already in Wisp', value: summary.rowsAlreadyPresent},
             ...(summary.rowsDoubtful > 0
-              ? [{label: 'Need a look', value: summary.rowsDoubtful, attention: true}]
+              ? [{label: 'To check', value: summary.rowsDoubtful, attention: true}]
               : []),
           ]}
         />

@@ -75,8 +75,8 @@ function useNavBadges() {
     endingSoon === 0
       ? null
       : endingSoon === 1
-        ? 'a bank needs re-authorizing soon'
-        : `${endingSoon} banks need re-authorizing soon`,
+        ? 'a bank needs reconnecting soon'
+        : `${endingSoon} banks need reconnecting soon`,
   ]
     .filter(Boolean)
     .join(' and ');

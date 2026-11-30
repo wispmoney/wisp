@@ -75,7 +75,7 @@ test.describe('Account Settings: Time zone', () => {
       expect(onNext.next).not.toBe('rgba(0, 0, 0, 0)');
       expect(onNext.next).not.toBe(idle.current);
       await accountSettingsPage.timeZoneSearch.fill('no such place');
-      await expect(dialog.getByText('No time zone called “no such place”')).toBeVisible();
+      await expect(dialog.getByText('No time zone called "no such place"')).toBeVisible();
 
       await accountSettingsPage.timeZoneSearch.fill('new york');
       await dialog.getByRole('button', {name: 'America/New York'}).click();

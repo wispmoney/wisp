@@ -23,7 +23,7 @@ export class HttpError extends Error {
 
 export class NetworkError extends HttpError {
   constructor() {
-    super(0, 'Cannot reach Wisp. Try again when the connection returns.');
+    super(0, "Can't reach Wisp. Try again when the connection returns.");
   }
 }
 
@@ -128,7 +128,7 @@ export function beginLogout() {
   } catch {
     unpersistedLogout = true;
     toast.warning('Keep Wisp open until logout is confirmed', {
-      description: 'This browser could not remember the unfinished logout.',
+      description: "This browser didn't let Wisp save the unfinished logout.",
     });
   }
 }
@@ -189,7 +189,7 @@ async function request<T = unknown>(
   const isWrite = !['GET', 'HEAD'].includes(init?.method ?? 'GET');
   if (isWrite && !onlineManager.isOnline()) {
     if (init?.quiet) throw new NetworkError();
-    toast.error('Changes cannot be saved while Wisp is unreachable.');
+    toast.error("Wisp can't save changes while it's unreachable.");
     throw toasted(new NetworkError());
   }
   const response = await fetch(url, {
@@ -203,7 +203,9 @@ async function request<T = unknown>(
       throw error;
     onlineManager.setOnline(false);
     if (!isWrite || init?.quiet) throw new NetworkError();
-    toast.error('Cannot reach Wisp. Your change was not confirmed. Check before trying again.');
+    toast.error(
+      "Can't reach Wisp, so your change wasn't confirmed. Check whether it saved before you try again.",
+    );
     throw toasted(new NetworkError());
   });
   // Any reply, including an error status, proves Wisp is reachable. The API itself answers 502/503
@@ -231,7 +233,7 @@ async function request<T = unknown>(
       if (init?.quiet || signedOut)
         throw new SessionExpiredError(response.status, response.statusText);
       toast.error('Your session has expired', {
-        description: 'Please log in again to continue using the app.',
+        description: 'Log in again to keep using Wisp.',
         id: 'session-expired',
       });
       throw toasted(new SessionExpiredError(response.status, response.statusText));
@@ -255,7 +257,7 @@ async function request<T = unknown>(
         }
       }
       if (init?.quiet) throw new HttpError(response.status, response.statusText, retryAfterSeconds);
-      toast.error('Rate limit exceeded', {
+      toast.error('Too many requests', {
         description: formatRetryAfter(retryAfterSeconds),
         id: 'rate-limit-exceeded',
       });
@@ -280,7 +282,7 @@ async function request<T = unknown>(
     }) as {message: string; code?: unknown};
     if (response.status === 403 && error.message === EMAIL_NOT_VERIFIED_MESSAGE) {
       toast.error('Email not verified', {
-        description: 'Please verify your email to continue using the app.',
+        description: 'Verify your email to keep using Wisp.',
         id: 'email-not-verified',
       });
       throw toasted(new EmailNotVerifiedError(response.status, error.message));

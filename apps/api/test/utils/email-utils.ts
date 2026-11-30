@@ -102,7 +102,7 @@ export class EmailUtils {
 
 	static extractCode(body?: string) {
 		if (!body) return '';
-		const pattern = new RegExp(`You can also manually enter the code below.?\\s*(${SIX_DIGIT_REGEX.source})`, 'i');
+		const pattern = new RegExp(`You can also enter the code below.?\\s*(${SIX_DIGIT_REGEX.source})`, 'i');
 		const match = body.match(pattern);
 		return match ? match[1] : '';
 	}
@@ -140,7 +140,7 @@ export class EmailUtils {
 		return `Welcome to Wisp, ${name}
 Confirm your email address to finish signing up.
 Confirm email ( ${webUrl}/verify-email?email=${encodeURIComponent(email)}&code=${code} )
-The link and code expire in ${ex}. You can also manually enter the code below.
+The link and code expire in ${ex}. You can also enter the code below.
 ${code}
 If you didn't sign up for Wisp, you can ignore this email.
 ${emailFooterText(webUrl)}`;

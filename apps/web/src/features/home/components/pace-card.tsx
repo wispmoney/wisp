@@ -89,8 +89,8 @@ export function PaceCard({
             {covered
               ? `spent in ${monthName}, up to ${upTo}`
               : upTo
-                ? `spent in ${monthName}: your data runs up to ${upTo}`
-                : `spent in ${monthName}: no data has come in yet`}
+                ? `spent in ${monthName}. Your data runs up to ${upTo}`
+                : `spent in ${monthName}. No data has come in yet`}
           </span>
         </p>
         <PaceComparison spent={spent} usualBy={usualBy} currency={currency} covered={covered} />
@@ -241,7 +241,7 @@ function PaceSkeleton() {
           </span>
         ))}
       </div>
-      <LoadingLabel>Loading this month’s spending</LoadingLabel>
+      <LoadingLabel>Loading this month&apos;s spending</LoadingLabel>
     </div>
   );
 }

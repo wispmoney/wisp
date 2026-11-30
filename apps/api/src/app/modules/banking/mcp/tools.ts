@@ -75,8 +75,15 @@ export interface ToolReader {
 
 const logger = new Logger('McpTools');
 
-const rangeLimits = (intervals: readonly (keyof typeof MAX_RANGE_PERIODS)[]) =>
-	`API enforces range limits: ${intervals.map((interval) => `${interval} ${MAX_RANGE_PERIODS[interval]}`).join(', ')} periods; to must be on or before asOf.`;
+const rangeLimits = (intervals: readonly (keyof typeof MAX_RANGE_PERIODS)[]) => {
+	const limits = intervals.map((interval) => `${MAX_RANGE_PERIODS[interval]} ${interval}s`);
+	const last = limits.pop();
+	return `A range covers at most ${limits.join(', ')} or ${last}, and to must be on or before asOf.`;
+};
+
+/** What spending and income count, as `SQL_COUNTED_IN_TOTALS` and `SQL_SPENDING` define them. */
+const SPENDING_RULES =
+	'Spending and income leave out own transfers, currency exchanges, and transactions left out of totals or on hidden accounts. Refunds reduce spending.';
 
 /**
  * The tools for one owner; an omitted `asOf` is today in `timeZone`, the owner's IANA time zone, at each call.
@@ -85,7 +92,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	const server = new McpServer(
 		{name: 'wisp', version: '0.1.0'},
 		{
-			instructions: `Combined money figures are in the response's baseCurrency, the owner's reporting currency. When baseCurrency is null, Wisp has no reporting currency yet or is still converting amounts into a new one: do not present those figures as totals. Amounts with their own currency field are always in that currency. ${BANK_DATA_NOTICE}`,
+			instructions: `Combined money figures are in the response's baseCurrency, the owner's reporting currency. When baseCurrency is null, Wisp has no reporting currency yet or is still converting amounts into a new one. Do not present those figures as totals. Amounts with their own currency field are always in that currency. ${BANK_DATA_NOTICE}`,
 		},
 	);
 	const annotations = {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true};
@@ -108,11 +115,11 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 		}
 	};
 	const today = () => dateInTimeZone(now(), timeZone);
-	const asOfDefault = `asOf defaults to today in the account's time zone (${timeZone}).`;
+	const asOfDefault = `asOf defaults to today in the owner's time zone, ${timeZone}.`;
 	server.registerTool(
 		'list_recurring',
 		{
-			description: `Read recurring bills and income, monthly totals and unconverted counts. ${asOfDefault} ${BANK_DATA_NOTICE}`,
+			description: `Read recurring bills and income with their monthly totals, and how many series each total leaves out because a payment isn't converted yet. ${asOfDefault} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({asOf: z.iso.date().optional()}),
 			annotations,
 		},
@@ -121,7 +128,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'recurring_summary',
 		{
-			description: `Read recurring monthly totals, unconverted counts, the next three upcoming payments and late or higher-than-usual bills. ${asOfDefault} ${BANK_DATA_NOTICE}`,
+			description: `Read recurring monthly totals, how many series each total leaves out because a payment isn't converted yet, the next three payments, and bills that are late or higher than usual. ${asOfDefault} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({asOf: z.iso.date().optional()}),
 			annotations,
 		},
@@ -130,7 +137,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'month_summary',
 		{
-			description: `Monthly spending and income with baseline comparisons. ${asOfDefault} ${BANK_DATA_NOTICE}`,
+			description: `Read one month's spending and income, compared with a baseline of earlier months. ${asOfDefault} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({
 				month: z.string().regex(/^(19|20)\d{2}-(0[1-9]|1[0-2])$/),
 				asOf: z.iso.date().optional(),
@@ -139,14 +146,18 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 		},
 		async ({month, asOf}) => read(() => reader.monthSummary({month, asOf: asOf ?? today()})),
 	);
-	for (const [name, operation] of [
-		['cash_flow', 'cashFlow'],
-		['balance_trend', 'balanceTrend'],
+	for (const [name, operation, summary] of [
+		['cash_flow', 'cashFlow', 'Read spending, income and net per week, month or year.'],
+		[
+			'balance_trend',
+			'balanceTrend',
+			"Read the combined balance of the shown accounts, and each account's balance, at the end of each week, month or year.",
+		],
 	] as const) {
 		server.registerTool(
 			name,
 			{
-				description: `Read period analytics. ${asOfDefault} ${rangeLimits(CASH_FLOW_INTERVALS)} ${BANK_DATA_NOTICE}`,
+				description: `${summary} ${asOfDefault} ${rangeLimits(CASH_FLOW_INTERVALS)} ${BANK_DATA_NOTICE}`,
 				inputSchema: z.strictObject({
 					interval: z.enum(['week', 'month', 'year']),
 					from: z.iso.date(),
@@ -162,7 +173,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'list_categories',
 		{
-			description: 'Category values and descriptions, including the UNCATEGORIZED filter.',
+			description: 'List the category values and their descriptions, including the UNCATEGORIZED filter.',
 			inputSchema: z.strictObject({}),
 			annotations,
 		},
@@ -206,7 +217,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'transaction_totals',
 		{
-			description: `Exact decimal-string spending, income and net across ALL matching transactions, plus count and the excluded missingBaseAmount count. Uses Wisp base-currency and spending semantics, not a page sum. ${BANK_DATA_NOTICE}`,
+			description: `Read exact spending, income and net, as decimal strings, across ALL matching transactions. The reply also gives their count and missingBaseAmount, the number of matches left out because they have no base-currency amount. Totals are in the base currency, not a sum of one page. ${SPENDING_RULES} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({filters: filtersSchema.optional()}),
 			annotations,
 		},
@@ -233,7 +244,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'spending_breakdown',
 		{
-			description: `Spending by category (by: category, net of refunds) or income by source (by: source) per month or year, each period's total equal to cash_flow's; by: allCategories counts every transaction by category in either direction instead. ${asOfDefault} ${rangeLimits(BREAKDOWN_INTERVALS)} ${BANK_DATA_NOTICE}`,
+			description: `With by: category, read spending per category, net of refunds. With by: source, read income per source. Both work per month or year, and each period's total equals cash_flow's. With by: allCategories, count every transaction by its category in either direction. ${asOfDefault} ${rangeLimits(BREAKDOWN_INTERVALS)} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({
 				interval: z.enum(BREAKDOWN_INTERVALS),
 				by: z.enum(BREAKDOWN_DIMENSIONS),
@@ -249,7 +260,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'list_merchants',
 		{
-			description: `List merchant groups (brands, or single merchants such as people) with all-time spent, received and count, most spent first; use it to find merchant ids by name. ${BANK_DATA_NOTICE}`,
+			description: `List merchant groups with all-time spent, received and count, most spent first. A group is a brand, or a single merchant such as a person. Use it to find merchant ids by name. ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({
 				search: z
 					.string()
@@ -268,7 +279,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'merchant_ranking',
 		{
-			description: `Top merchants by net spending in the week, month or year containing period, each against its usual amount in earlier periods, using Wisp's spending semantics. ${asOfDefault} ${BANK_DATA_NOTICE}`,
+			description: `Read the top merchants by net spending in the week, month or year that contains period. Each comes with its usual amount in earlier periods. ${SPENDING_RULES} ${asOfDefault} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({
 				interval: z.enum(CASH_FLOW_INTERVALS),
 				period: z.iso.date(),
@@ -284,7 +295,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'get_merchant',
 		{
-			description: `All-time totals of one merchant group (paid, refunded, average payment, first and last date, merchant variants) by an id from list_merchants, merchant_ranking or a transaction's merchantGroupId. ${BANK_DATA_NOTICE}`,
+			description: `Read the all-time totals of one merchant group: paid, refunded, average payment, first and last date, and merchant variants. Pass an id from list_merchants, merchant_ranking or a transaction's merchantGroupId. ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({id: merchantId}),
 			annotations,
 		},
@@ -293,7 +304,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'merchant_periods',
 		{
-			description: `How much was spent at and received from one merchant group per week, month or year, using Wisp's spending semantics; id comes from list_merchants, merchant_ranking or a transaction's merchantGroupId. ${asOfDefault} ${rangeLimits(CASH_FLOW_INTERVALS)} ${BANK_DATA_NOTICE}`,
+			description: `Read how much the owner spent at and received from one merchant group per week, month or year. The id comes from list_merchants, merchant_ranking or a transaction's merchantGroupId. ${SPENDING_RULES} ${asOfDefault} ${rangeLimits(CASH_FLOW_INTERVALS)} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({
 				id: merchantId,
 				interval: z.enum(CASH_FLOW_INTERVALS),
@@ -309,7 +320,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'list_accounts',
 		{
-			description: `List bank connections, accounts, balances, base currency and sync freshness. ${BANK_DATA_NOTICE}`,
+			description: `List bank connections, accounts, balances, base currency and when each connection last synced. ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({}),
 			annotations,
 		},

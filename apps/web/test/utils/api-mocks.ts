@@ -57,7 +57,7 @@ export async function failLaterPages(
 
 /**
  * Presses `scope`'s Load more while {@link failLaterPages} fails the next page: the `loaded` rows and the button
- * stay, a toast says so, and its Retry asks for the same page again and adds its rows, `after` in all.
+ * stay, a toast says so, and its Try again asks for the same page again and adds its rows, `after` in all.
  */
 export async function expectFailedPageRetried(
   scope: Locator,
@@ -78,7 +78,7 @@ export async function expectFailedPageRetried(
   expect(new Set(later.pages).size).toBe(1);
 
   later.failing = false;
-  await toast.getByRole('button', {name: 'Retry'}).click();
+  await toast.getByRole('button', {name: 'Try again'}).click();
   await expect(rows).toHaveCount(after);
   await expect(toast).toHaveCount(0);
   expect(new Set(later.pages).size).toBe(1);

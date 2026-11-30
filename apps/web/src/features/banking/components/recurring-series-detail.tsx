@@ -136,9 +136,10 @@ export function RecurringSeriesDetail({
           )}
           <span>
             {continuation.linked ? 'Includes earlier payments to ' : 'Kept apart from '}
-            <span className='font-medium text-foreground'>{continuation.previousName}</span> (
-            {format(parseCalendarDate(continuation.previousFirstDate), 'MMM yyyy')} –{' '}
-            {format(parseCalendarDate(continuation.previousLastDate), 'MMM yyyy')}).
+            <span className='font-medium text-foreground'>{continuation.previousName}</span>
+            {continuation.linked ? ' from ' : ', which ran from '}
+            {format(parseCalendarDate(continuation.previousFirstDate), 'MMM yyyy')} to{' '}
+            {format(parseCalendarDate(continuation.previousLastDate), 'MMM yyyy')}.
           </span>
         </p>
       )}

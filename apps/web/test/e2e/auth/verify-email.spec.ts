@@ -24,7 +24,7 @@ test.describe('Email Verification', () => {
 
       await expect(page.getByRole('heading', {name: 'Verification failed'})).toBeVisible();
       await expect(page.getByTestId('retry-verification-button')).toBeVisible();
-      await expect(page.getByRole('heading', {name: 'Verifying your email...'})).toHaveCount(0);
+      await expect(page.getByRole('heading', {name: 'Verifying your email…'})).toHaveCount(0);
       await expect(page.getByRole('link', {name: 'Log in instead'})).toBeVisible();
 
       const attemptsBeforeRetry = attempts;

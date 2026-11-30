@@ -46,7 +46,7 @@ export function ResendCodeButton({variant = 'ghost', className, onSuccess}: Rese
       data-testid='resend-code-button'
     >
       {isPending ? (
-        <PendingLabel>Sending new verification email...</PendingLabel>
+        <PendingLabel>Sending new verification email…</PendingLabel>
       ) : cooldown > 0 ? (
         <span>Resend in {cooldown}s</span>
       ) : (

@@ -280,7 +280,7 @@ test.describe('statement file import on Accounts', () => {
     for (const [label, value] of [
       ['New transactions', '212'],
       ['Already in Wisp', '98'],
-      ['Need a look', '3'],
+      ['To check', '3'],
     ]) {
       await expect(summaryBody.getByText(label, {exact: true}).locator('..')).toContainText(value);
     }
@@ -296,7 +296,7 @@ test.describe('statement file import on Accounts', () => {
     await expect(wentTo).toContainText('Current account · ••1234 · EUR · Mock ASPSP');
     await expect(wentTo.getByTestId('bank-logo')).toBeVisible();
     await expect(dialog.getByTestId('bank-import-undone')).toHaveCount(0);
-    await expect(dialog.getByRole('button', {name: 'Review 3 rows'})).toBeVisible();
+    await expect(dialog.getByRole('button', {name: 'Check 3 transactions'})).toBeVisible();
     await expect(dialog.getByRole('button', {name: 'Undo import'})).toBeVisible();
     // A synced account keeps the balance its bank reports: nothing to ask.
     await expect(dialog.getByTestId('bank-import-balances')).toHaveCount(0);
@@ -379,7 +379,7 @@ test.describe('statement file import on Accounts', () => {
     const gaps = dialog.getByTestId('bank-import-statement-gaps');
     await expect(gaps.getByText('Some days are missing')).toBeVisible();
     await expect(gaps).toContainText(
-      "These statements skip some days, so their transactions aren't in Wisp. Everything else was imported. Import the statements for these days to add them.",
+      "These statements skip some days, so the transactions from those days aren't in Wisp. Everything else was imported. Import the statements for these days to add them.",
     );
     await expect(gaps.getByRole('listitem')).toHaveText([
       /^7 Oct – 9 Oct 2026\s*Mock ASPSP checking account\s*-€1,200\.00 missing$/,
@@ -446,7 +446,7 @@ test.describe('statement file import on Accounts', () => {
     await expect(
       summaryBody.getByText('New transactions', {exact: true}).locator('..'),
     ).toContainText('0');
-    await expect(summaryBody.getByText('Need a look')).toHaveCount(0);
+    await expect(summaryBody.getByText('To check')).toHaveCount(0);
     await expect(dialog.getByRole('button', {name: /^Review/})).toHaveCount(0);
     const line = summaryBody.getByRole('button', {
       name: 'Not added: 4 rows your bank never sent',
@@ -667,7 +667,7 @@ test.describe('statement file import on Accounts', () => {
 
     const toasts = page.locator('[data-sonner-toast]');
     await expect(toasts.filter({hasText: "Couldn't add the transaction"})).toHaveCount(1);
-    await expect(toasts.filter({hasText: 'Rate limit exceeded'})).toHaveCount(1);
+    await expect(toasts.filter({hasText: 'Too many requests'})).toHaveCount(1);
     await expect.poll(reads).toBe(2);
     expect(await countAfterToasts(page, toasts)).toBe(2);
     await expect(list.getByRole('alert')).toHaveCount(0);
@@ -738,7 +738,7 @@ test.describe('statement file import on Accounts', () => {
     await listRow.getByRole('button', {name: '3 files · 209 new'}).click();
     const dialog = page.getByRole('dialog');
     const summaryBody = dialog.getByTestId('bank-import-summary');
-    await expect(summaryBody.getByText('Need a look')).toHaveCount(0);
+    await expect(summaryBody.getByText('To check')).toHaveCount(0);
     await expect(summaryBody.getByRole('button', {name: /^Not added/})).toHaveCount(0);
     const line = summaryBody.getByRole('button', {name: 'Removed: 3 rows your bank never sent'});
     await expect(line).toHaveAttribute('aria-expanded', 'false');
@@ -948,7 +948,9 @@ test.describe('statement file import on Accounts', () => {
 
     const alert = dialog.getByRole('alert');
     await expect(alert.getByText("Wisp doesn't know this file's layout yet")).toBeVisible();
-    await expect(alert).toContainText("It isn't a layout Wisp knows yet. Nothing was imported.");
+    await expect(alert).toContainText(
+      'Try another export format from your bank, such as CAMT.053 or MT940. Nothing was imported.',
+    );
     await expect(dialog.getByRole('button', {name: 'Work out the columns'})).toHaveCount(0);
     await expect(dialog.getByRole('button', {name: 'Supported files'})).toBeVisible();
     await expect(dialog.getByRole('list', {name: 'Chosen files'})).toHaveCount(0);
@@ -1746,7 +1748,7 @@ test.describe('statement file import on Accounts', () => {
       .getByRole('button', {name: '3 files · 212 new'})
       .click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', {name: 'Review 3 rows'}).click();
+    await dialog.getByRole('button', {name: 'Check 3 transactions'}).click();
 
     await expect(dialog.getByRole('heading', {name: 'Check 3 transactions'})).toBeVisible();
     const blocks = dialog.getByTestId('bank-import-doubtful-row');
@@ -1808,7 +1810,7 @@ test.describe('statement file import on Accounts', () => {
     // Saving every answer returns to the summary, with its counts.
     await save.click();
     await expect(dialog.getByRole('heading', {name: 'Imported 3 files'})).toBeVisible();
-    await expect(dialog.getByText('Need a look')).toHaveCount(0);
+    await expect(dialog.getByText('To check')).toHaveCount(0);
     await expect(dialog.getByText('New transactions', {exact: true}).locator('..')).toContainText(
       '213',
     );
@@ -1855,7 +1857,7 @@ test.describe('statement file import on Accounts', () => {
       .getByRole('button', {name: '3 files · 212 new'})
       .click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', {name: 'Review 4 rows'}).click();
+    await dialog.getByRole('button', {name: 'Check 4 transactions'}).click();
     const blocks = dialog.getByTestId('bank-import-doubtful-row');
     const [grocer, refund, bakery, florist] = [0, 1, 2, 3].map((index) => blocks.nth(index));
     await expect(blocks).toHaveCount(4);
@@ -1876,7 +1878,7 @@ test.describe('statement file import on Accounts', () => {
     );
     await expect(grocer.getByRole('radio')).toHaveCount(0);
     // A failure the shared rate-limit toast reports holds the rest with their choices, and no row repeats it.
-    await expect(page.locator('[data-sonner-toast]')).toHaveText(/^Rate limit exceeded/);
+    await expect(page.locator('[data-sonner-toast]')).toHaveText(/^Too many requests/);
     await expect(dialog.getByRole('button', {name: 'Save 2 answers'})).toBeEnabled();
     await expect(refund.getByRole('alert')).toHaveCount(0);
     await expect(bakery.getByRole('radio', {name: "It's a new transaction"})).toBeChecked();
@@ -1932,7 +1934,7 @@ test.describe('statement file import on Accounts', () => {
       .getByRole('button', {name: '3 files · 212 new'})
       .click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', {name: 'Review 120 rows'}).click();
+    await dialog.getByRole('button', {name: 'Check 120 transactions'}).click();
 
     await expect(dialog.getByRole('heading', {name: 'Check 120 transactions'})).toBeVisible();
     // Held rows on a synced account are almost always stored by sync already.
@@ -2351,7 +2353,7 @@ test.describe('statement file import on Accounts', () => {
     await page.getByRole('button', {name: 'Import a file'}).first().click();
     const alert = dialog.getByRole('alert');
     await expect(alert.getByText("Couldn't import these files")).toBeVisible();
-    await expect(alert).toContainText('The server ran into a problem.');
+    await expect(alert).toContainText('The server had an error.');
     await expect(alert).toContainText(/500 · \d{2}:\d{2}/);
     await expect(dialog.getByRole('heading', {name: 'Check what we found'})).toBeVisible();
     await expect(name).toHaveValue('Example everyday account');
@@ -2677,7 +2679,7 @@ test.describe('statement file import on Accounts', () => {
       await dialog.getByRole('button', {name: 'Show 6 more'}).click();
       await expect(groups).toHaveCount(56);
       await expectNothingWiderThan(dialog);
-      const review = dialog.getByRole('button', {name: 'Review 40 rows'});
+      const review = dialog.getByRole('button', {name: 'Check 40 transactions'});
       await expectInsideViewport(page, review);
       await review.click();
       await expect(dialog.getByRole('heading', {name: 'Check 40 transactions'})).toBeVisible();

@@ -22,14 +22,14 @@ export function BankTransactionAccountFilter({filters}: {filters: BankTransactio
     return (
       <FilterPaneScroll>
         <p className='text-body-small text-muted-foreground'>
-          {isPending ? 'Loading bank accounts...' : 'Bank accounts are unavailable.'}
+          {isPending ? 'Loading bank accounts…' : 'Bank accounts are unavailable.'}
         </p>
       </FilterPaneScroll>
     );
   }
 
   return (
-    <FilterCommand search='Search bank accounts...'>
+    <FilterCommand search='Search bank accounts…'>
       <CommandEmpty>No bank accounts found.</CommandEmpty>
       <CommandGroup>
         {accounts.map((account) => (

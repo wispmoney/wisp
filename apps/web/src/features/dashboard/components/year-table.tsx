@@ -348,7 +348,7 @@ function YearLine({
         {share !== null && (
           <span className='block numeric text-body-small whitespace-nowrap text-muted-foreground'>
             {pct(share)}
-            <span className='max-[25rem]:hidden'> of in</span>
+            <span className='max-[25rem]:hidden'> of income</span>
           </span>
         )}
       </td>

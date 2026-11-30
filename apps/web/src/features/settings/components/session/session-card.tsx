@@ -92,7 +92,7 @@ export function SessionCard({session}: {session: Session}) {
             <DetailRow label='IP address'>
               <span className='font-mono'>{session.ip}</span>
             </DetailRow>
-            <DetailRow label='Signed in'>{formatMoment(session.createdAt)}</DetailRow>
+            <DetailRow label='Logged in'>{formatMoment(session.createdAt)}</DetailRow>
             {!session.isCurrent && (
               <DetailRow label='Last active'>{formatMoment(session.lastSeenAt)}</DetailRow>
             )}

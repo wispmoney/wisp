@@ -84,7 +84,7 @@ export function CreateTokenDialog({open, onOpenChange, onClosed}: CreateTokenDia
           </ResponsiveDialogTitle>
           <ResponsiveDialogDescription>
             {secret
-              ? "Make sure to copy your access token now. You won't be able to see it again."
+              ? "Copy your access token now. You won't see it again."
               : 'Create a read-only token for an AI tool.'}
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>

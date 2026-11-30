@@ -524,7 +524,7 @@ test('a failed creation preserves the name for retry and clears the error when d
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
   // The shared rate-limit toast reports this failure; the dialog adds nothing.
-  await expect(page.locator('[data-sonner-toast]')).toHaveText(/^Rate limit exceeded/);
+  await expect(page.locator('[data-sonner-toast]')).toHaveText(/^Too many requests/);
   await expect(dialog.getByRole('button', {name: 'Create token', exact: true})).toBeEnabled();
   expect(await countAfterToasts(page, page.getByText(/could not be created/))).toBe(0);
   fail = 'refused';
@@ -626,8 +626,8 @@ test('retries a failed list load and retains a token until revocation succeeds',
   const dialog = page.getByRole('dialog', {name: 'Revoke access token'});
   await dialog.getByRole('button', {name: 'Revoke token', exact: true}).click();
   // The shared rate-limit toast reports this failure; the dialog adds nothing.
-  await expect(page.locator('[data-sonner-toast]')).toHaveText(/^Rate limit exceeded/);
-  expect(await countAfterToasts(page, page.getByText(/^Rate limit exceeded/))).toBe(1);
+  await expect(page.locator('[data-sonner-toast]')).toHaveText(/^Too many requests/);
+  expect(await countAfterToasts(page, page.getByText(/^Too many requests/))).toBe(1);
   await expect(dialog.getByRole('button', {name: 'Revoke token', exact: true})).toBeEnabled();
   expect(await countAfterToasts(page, page.getByText(/could not be revoked/))).toBe(0);
   revokeFails = 'conflict';

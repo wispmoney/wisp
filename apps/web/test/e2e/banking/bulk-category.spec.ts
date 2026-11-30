@@ -220,7 +220,7 @@ test.describe('bulk category', () => {
     } finally {
       release();
     }
-    const failure = page.getByText('Categories couldn’t be saved. Nothing changed.');
+    const failure = page.getByText("Categories couldn't be saved. Nothing changed.");
     await expect(failure).toBeVisible();
     expect(await countAfterToasts(page, failure)).toBe(1);
   });

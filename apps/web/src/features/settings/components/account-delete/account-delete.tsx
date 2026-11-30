@@ -9,7 +9,7 @@ export function AccountDelete() {
         <AccountDeleteDialog>
           <SettingsRowButton
             label='Delete account'
-            value='Permanently removes all your bank data.'
+            value='Permanently deletes all your bank data.'
             tone='destructive'
             data-testid='delete-account-button'
           />

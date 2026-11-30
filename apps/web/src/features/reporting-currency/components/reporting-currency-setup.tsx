@@ -84,7 +84,7 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
         </h2>
         <p className='text-body-small text-muted-foreground'>
           {settings.currencyUnavailable && settings.currency
-            ? `Wisp can't convert amounts into ${settings.currency}, because the European Central Bank doesn't publish its exchange rates. Choose another currency for totals; each account and transaction keeps its own.`
+            ? `Wisp can't convert amounts into ${settings.currency}, because the European Central Bank doesn't publish its exchange rates. Choose another main currency; each account and transaction keeps its own.`
             : `Your accounts are in ${codeList(settings.connectedCurrencies)}. Totals and charts add them up in one currency; each account and transaction keeps its own.`}
         </p>
       </div>
@@ -110,7 +110,7 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
             </ResponsiveDialogTrigger>
             <ResponsiveDialogContent dismiss='close' className='sm:max-w-lg'>
               <ResponsiveDialogHeader className='px-4 text-start md:px-0'>
-                <ResponsiveDialogTitle>Currency for totals</ResponsiveDialogTitle>
+                <ResponsiveDialogTitle>Main currency</ResponsiveDialogTitle>
                 <ResponsiveDialogDescription>
                   Your accounts&apos; currencies come first.
                 </ResponsiveDialogDescription>
@@ -157,7 +157,7 @@ export function RecalculatingTotals({currency}: {currency: string | null}) {
     <StateMessage
       icon={RefreshCw}
       title={currency ? `Recalculating totals in ${currency}` : 'Recalculating totals'}
-      description='Amounts are being converted, which can take a minute. Your accounts and transactions stay as they are.'
+      description='Converting amounts, which can take a minute. Your accounts and transactions stay as they are.'
     />
   );
 }
