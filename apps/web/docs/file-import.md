@@ -46,8 +46,7 @@ sheet at the import's first step. No copy calls import a fallback or assumes a b
   one fold, never in the attention tone and never counted as a look: nothing waits for the user.
   It adds per row or per group, never every row at once. Only the summary shows rows a later sync removed; the list of imports
   does not.
-- **Account question.** Native radio rows, so arrow keys move between them; nothing is
-  preselected, and Import stays disabled until every question has an answer.
+- **Account question.** Native radio rows, so arrow keys move between them.
 - **Rows to check** (`src/features/file-import/components/doubtful-rows-review.tsx`). Nothing is
   preselected, and a saved answer is final. When every row is on a synced account, a line says
   they are almost always in Wisp already and leaving them open loses nothing.

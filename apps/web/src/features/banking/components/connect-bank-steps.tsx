@@ -378,7 +378,6 @@ function ConfirmStep({
   );
 }
 
-/** Where the owner most likely banks: the country of most existing connections, else the browser's region. */
 function likelyCountry(countries: CountryOption[], connected: string[]) {
   const counts = new Map<string, number>();
   for (const code of connected) counts.set(code, (counts.get(code) ?? 0) + 1);

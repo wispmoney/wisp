@@ -225,7 +225,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 				(page) => parseHomepage(page.bytes.toString('utf8'), page.url),
 				() => null,
 			);
-		// A refresh that cannot read the homepage keeps a logo its homepage confirmed.
 		const keepConfirmed = !homepage && logo.status === READY && logo.homepageLoaded;
 		let icon: (MerchantLogoImage & {source: string}) | null = null;
 		let askLogoDevAfterMs: number | null = null;

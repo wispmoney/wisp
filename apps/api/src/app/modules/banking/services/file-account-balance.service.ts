@@ -69,7 +69,7 @@ export class FileAccountBalanceService {
 			await this.recompute(manager, owner.id, account.id);
 		});
 	}
-	/** Null, and nothing changed, for an account of another connection or none. */
+
 	async recompute(
 		manager: EntityManager,
 		ownerId: Account['id'],

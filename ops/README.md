@@ -12,7 +12,7 @@ The production host uses wisp names: Compose project `wisp-production`, database
 
 `wisp-release-trigger.timer` starts the `Release` workflow on `main` nightly, as GitHub's own schedule is best-effort; the next deploy picks up the new `:release`, and releasing by hand is in `docs/ci-and-images.md` (Release). Its token, `RELEASE_TRIGGER_TOKEN` in `/etc/wisp/release-trigger.env`, can only start this repository's workflows; a refused request (an expired token) fails the unit and sends the failure email.
 
-PostgreSQL, Redis, Caddy, Mailpit and Tailscale (staging) are pinned by `tag@digest` in the Compose files, and Dependabot proposes weekly bumps (no PostgreSQL or Redis majors). Before every deploy run, `wisp-sync-pins.service` (root, `sync-pins.sh`) copies a merged bump from `main` into the installed Compose file when the only change is a forward move of one pin within its major version and variant; anything else needs `sudo ops/install.sh production`. The deploy run then recreates the services whose pin changed, taking the same backup first when PostgreSQL changes. No automatic rollback; after a failed pin update, deploys stop until a pin changes or the state directory's `failed-pins-*` file is removed.
+PostgreSQL, Redis, Caddy, Mailpit and Tailscale (staging) are pinned by `tag@digest` in the Compose files, and Dependabot proposes weekly bumps (no PostgreSQL or Redis majors). Before every deploy run, `wisp-sync-pins.service` (root, `sync-pins.sh`) copies a merged bump from `main` into the installed Compose file when every changed line is a forward move of a pin within its major version and variant, to the digest Docker Hub serves; anything else needs `sudo ops/install.sh production`. The deploy run then recreates the services whose pin changed, taking the same backup first when PostgreSQL changes. No automatic rollback; after a failed pin update, deploys stop until a pin changes or the state directory's `failed-pins-*` file is removed.
 
 ```bash
 journalctl -u wisp-deploy-production.service -n 50    # what happened
@@ -32,7 +32,7 @@ Production secrets live in `/etc/wisp/production.env` (mode 600), outside the re
 
 ### Claude categorization
 
-The API calls the Anthropic API with `ANTHROPIC_API_KEY` from the production env file, and, with `AI_CATEGORIZATION_WEB_SEARCH_ENABLED=true`, the Brave Search API with `BRAVE_SEARCH_API_KEY` (the API refuses to start without it). A failed or out-of-credit search only means the model decides without web results. While the Anthropic API is unavailable for any reason, transactions stay pending and queue retries, then hourly reconciliation, retry them.
+The API calls the Anthropic API with `ANTHROPIC_API_KEY` from the production env file, and, with `AI_CATEGORIZATION_WEB_SEARCH_ENABLED=true`, the Brave Search API with `BRAVE_SEARCH_API_KEY` (the API refuses to start without it). A failed or out-of-credit search only means the model decides without web results. When the Anthropic API refuses a call before running it (the unavailable statuses, a connection failure or no credit; `isUnavailable` in the Claude categorization provider), transactions stay pending and queue retries, then hourly reconciliation, retry them. Any other failure, such as a 500 after the request was accepted, uses up the job's bounded retries and leaves its rows `FAILED`; hourly reconciliation skips those, and the next API start retries them, so restart the API once such an outage clears.
 
 ### Merchant logos
 
@@ -58,7 +58,7 @@ Restic reads `RESTIC_REPOSITORY` (such as `sftp:u000000.your-storagebox.de:wisp`
 
 ### Restore drill
 
-`wisp-restore-drill.timer` runs `restore-drill.sh` monthly. It restores the newest snapshot into a throwaway PostgreSQL container with no network and fails unless every live table exists there with a row count close to live (the unit's `DRILL_ROW_TOLERANCE_*`). A table a migration added since the snapshot fails it until the next backup; rerun with `sudo systemctl start wisp-restore-drill.service`.
+`wisp-restore-drill.timer` runs `restore-drill.sh`, which restores the newest snapshot and compares it with live (checks in the script, tolerances in the unit). A table a migration added since the snapshot fails it until the next backup; rerun with `sudo systemctl start wisp-restore-drill.service`.
 
 ### Failure emails
 

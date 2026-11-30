@@ -10,7 +10,6 @@ import {recomputeOwnTransfersAndCategories} from '../own-transfer/own-transfer-c
 import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
 import {lockOwnTransfers, recognizesOwnTransfer} from '../own-transfer/own-transfer-recompute';
 
-/** Recomputes after history writes run in the derived-data refresh. */
 @Injectable()
 export class OwnTransferService {
 	private readonly logger = new Logger(OwnTransferService.name);

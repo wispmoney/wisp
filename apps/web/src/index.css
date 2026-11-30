@@ -187,12 +187,12 @@
 
 /*
   Colour, in three layers (DESIGN.md, Foundations, Colour):
-  1. Scales: raw 12-step colours for both themes. Only the role layer reads them.
-  2. Roles, named by job: light values on :root, dark values under .dark.
-  3. shadcn names and our additions, which point at roles. Only these become Tailwind utilities.
+  Scales: raw 12-step colours for both themes. Only the role layer reads them.
+  Roles, named by job: light values on :root, dark values under .dark.
+  shadcn names and our additions, which point at roles. Only these become Tailwind utilities.
 */
 @layer base {
-  /* 1. Scales. Step jobs follow Radix: 1–2 backgrounds, 3–5 component fills (rest, hover, pressed),
+  /* Scale step jobs follow Radix: 1–2 backgrounds, 3–5 component fills (rest, hover, pressed),
      6–8 borders and focus, 9–10 solid fills, 11–12 text. Grey and Midnight come from Radix's custom-scale
      method anchored on the agreed Wisp values; green, amber, red and blue are Radix's published scales,
      with light step 11 of green, amber and blue darkened slightly so status text clears 4.5:1 on the
@@ -403,7 +403,6 @@
     --hue-dark-transfer-out: #bbaea5;
   }
 
-  /* 2. Roles, light (the reference theme). */
   :root {
     --fgColor-default: var(--grey-12);
     --fgColor-muted: var(--grey-11);
@@ -472,7 +471,6 @@
     --categoryColor-transfer-out: var(--hue-transfer-out);
   }
 
-  /* 2. Roles, dark. */
   .dark {
     color-scheme: dark;
 
@@ -543,7 +541,6 @@
     --categoryColor-transfer-out: var(--hue-dark-transfer-out);
   }
 
-  /* 3. shadcn names and our additions. */
   :root {
     --background: var(--bgColor-default);
     --foreground: var(--fgColor-default);
@@ -630,7 +627,7 @@
     --radius: 0.5rem;
   }
 
-  /* 4. The theme picker's previews: each theme's own roles, whichever theme shows the picker. */
+  /* The theme picker's previews: each theme's own roles, whichever theme shows the picker. */
   .theme-preview-light {
     --preview-page: var(--grey-2);
     --preview-surface: var(--grey-1);
@@ -651,7 +648,7 @@
     --preview-selection: var(--midnight-dark-4);
   }
 
-  /* 5. The merchant-logo picker's brand preview: the colours of three merchants most users pay, a
+  /* The merchant-logo picker's brand preview: the colours of three merchants most users pay, a
      supermarket, a music service and a video service. Brands keep their colours in either theme. */
   :root {
     --logo-preview-supermarket: #00ade6;

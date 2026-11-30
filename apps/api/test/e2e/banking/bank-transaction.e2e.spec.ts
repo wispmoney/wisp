@@ -821,7 +821,6 @@ describe('BankTransactionController', () => {
 			});
 			// No longer an own transfer: the transfer category is dropped so the row is categorized normally again.
 			expect(unmarked.body).toMatchObject({category: null, categoryStatus: 'PENDING', categorySource: null});
-			// The other leg keeps its own name evidence, now without a counterpart.
 			const freed = await verifiedAgent.get(`/bank-transactions/${incoming.id}`).expect(200);
 			expect(freed.body.ownTransfer).toEqual({evidence: 'NAME', counterpart: null});
 			const automatic = await verifiedAgent.patch(overridePath).send({override: null}).expect(200);

@@ -29,7 +29,6 @@ const BANK_LIST: ConnectStep = {kind: 'bank'};
 
 export type SheetHandle = {answer: (ask: AddDataAsk) => void};
 
-/** The shell asks it through `ref`, and it owns the import's state from its first opening on. */
 export function AddDataSheet({
   ref,
   openerRef,

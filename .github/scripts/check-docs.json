@@ -43,7 +43,7 @@
     },
     {
       "pattern": "apps/web/DESIGN.md",
-      "words": 2350
+      "words": 2370
     },
     {
       "pattern": "**/PRODUCT.md",
@@ -55,11 +55,11 @@
     },
     {
       "pattern": "apps/web/docs/product-ui-rules.md",
-      "words": 1650
+      "words": 1640
     },
     {
       "pattern": "apps/web/docs/file-import.md",
-      "words": 940
+      "words": 920
     },
     {
       "pattern": "apps/web/docs/pwa.md",
@@ -71,15 +71,15 @@
     },
     {
       "pattern": "apps/web/docs/e2e-helpers.md",
-      "words": 350
+      "words": 360
     },
     {
       "pattern": "apps/web/docs/settings-screens.md",
-      "words": 200
+      "words": 190
     },
     {
       "pattern": "apps/web/docs/browser-and-e2e-testing.md",
-      "words": 2250
+      "words": 2270
     },
     {
       "pattern": "docs/agents/issue-tracker.md",
@@ -87,7 +87,7 @@
     },
     {
       "pattern": "ops/README.md",
-      "words": 2040
+      "words": 2110
     },
     {
       "pattern": "apps/api/README.md",
@@ -103,7 +103,7 @@
     },
     {
       "pattern": "apps/api/docs/categorization.md",
-      "words": 2020
+      "words": 1950
     },
     {
       "pattern": "apps/api/docs/derived-data-writes.md",
@@ -123,7 +123,7 @@
     },
     {
       "pattern": "apps/api/docs/merchant-logos.md",
-      "words": 1500
+      "words": 1520
     },
     {
       "pattern": "apps/api/docs/migrations-and-image.md",
@@ -143,7 +143,7 @@
     },
     {
       "pattern": "apps/api/docs/file-import.md",
-      "words": 2100
+      "words": 2180
     },
     {
       "pattern": "packages/contracts/README.md",
@@ -151,7 +151,7 @@
     },
     {
       "pattern": "docs/ci-and-images.md",
-      "words": 1550
+      "words": 1530
     },
     {
       "pattern": "docs/new-host.md",
@@ -159,7 +159,7 @@
     },
     {
       "pattern": "docs/staging-feed.md",
-      "words": 770
+      "words": 700
     },
     {
       "pattern": "ops/staging/README.md",
@@ -169,7 +169,7 @@
   "defaultBudget": 2500,
   "overrides": {
     "apps/api/docs/banking-invariants.md": {
-      "words": 4000,
+      "words": 3980,
       "reason": "every remaining line is a banking invariant that no test or other doc states"
     }
   },

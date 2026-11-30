@@ -117,7 +117,6 @@ export class SessionService {
 		return {message: SESSION_REVOKE_SUCCESS};
 	}
 
-	/** Password changes, password resets and account deletion use this; pass `null` to revoke every session. */
 	async revokeAllCredentials(accountId: Account['id'], currentSessionId: string | null) {
 		await this.tokens.revokeAll(accountId);
 		return await this.revokeAllOtherSessions(accountId, currentSessionId);

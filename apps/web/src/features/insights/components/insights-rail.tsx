@@ -51,7 +51,6 @@ export function TopMerchants({
     !range ||
     isPlaceholderData ||
     (!!page && page.merchants.length > 0 && !accepted(page.baseCurrency));
-  // A group that only paid the owner, such as an employer, spent nothing.
   const merchants = page?.merchants.filter((merchant) => toCents(merchant.spent) > 0) ?? [];
   return (
     <Card role='region' aria-label='Top merchants' className={CARD}>

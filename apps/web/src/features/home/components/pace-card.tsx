@@ -20,7 +20,6 @@ const shortDay = (date: string) => format(parseCalendarDate(date), 'd MMM');
 /** Within this many cents of the usual pace, spending is on it. */
 const ON_PACE_CENTS = 100;
 
-/** Without two complete months there is no usual pace to compare with. */
 export function PaceCard({
   month,
   pace,

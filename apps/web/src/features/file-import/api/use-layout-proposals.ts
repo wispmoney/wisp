@@ -69,7 +69,7 @@ export function useBankImportLayouts(enabled: boolean) {
   return useQuery({...bankImportLayoutsQueryOptions, enabled});
 }
 
-/** Removes a saved layout; what it imported stays. */
+/** What a removed layout imported stays. */
 export function useRemoveLayout() {
   const queryClient = useQueryClient();
   const {mutateAsync} = useMutation({

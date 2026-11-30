@@ -85,9 +85,9 @@ function discardBody(request: Request): Promise<void> {
 }
 
 /**
- * Nothing reaches disk. Each upload holds one of the queue's slots until its import has finished or failed, so at most
- * two drops are held in memory at once. A drop declared too large is refused without waiting for a slot, its body read
- * and dropped so the client can read the refusal.
+ * Nothing reaches disk. Each upload holds one of the queue's slots until its import has finished or failed, so no more
+ * drops are held in memory at once than the queue has slots. A drop declared too large is refused without waiting for
+ * a slot, its body read and dropped so the client can read the refusal.
  */
 @Injectable()
 export class BankImportUploadInterceptor implements NestInterceptor {
@@ -120,7 +120,6 @@ export class BankImportUploadInterceptor implements NestInterceptor {
 			};
 			const handled = await this.upload.intercept(context, checkedNext);
 			handedOver = true;
-			// The files stay in memory until the import is done, whether it succeeds, is refused or fails.
 			return handled.pipe(finalize(release));
 		} catch (error) {
 			if (error instanceof PayloadTooLargeException) {

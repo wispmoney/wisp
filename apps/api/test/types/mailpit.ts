@@ -6,7 +6,6 @@ export type MailpitResponse = {
 		/** Created time in ISO format: 1970-01-01T00:00:00.000Z */
 		Created: string;
 		From: MailpitEmailAddressResponse;
-		/** Database ID */
 		ID: string;
 		MessageID: string;
 		Read: boolean;
@@ -19,16 +18,11 @@ export type MailpitResponse = {
 		Tags: string[];
 		To: MailpitEmailAddressResponse[];
 	}[];
-	/** Total number of messages matching the current query */
 	messages_count: number;
-	/** Total number of unread messages matching current query */
 	messages_unread: number;
-	/** Pagination offset */
 	start: number;
 	tags: string[];
-	/** Total number of messages in mailbox */
 	total: number;
-	/** Total number of unread messages in mailbox */
 	unread: number;
 };
 
@@ -45,7 +39,6 @@ export type MailpitMessageSummaryResponse = {
 	Date: string;
 	From: MailpitEmailAddressResponse;
 	HTML: string;
-	/** Database ID */
 	ID: string;
 	Inline: MailpitEmailAddressResponse[];
 	ListUnsubscribe: {

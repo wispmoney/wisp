@@ -69,10 +69,7 @@ export class CategorizationContextLoader {
 		private readonly repository: Repository<BankTransaction>,
 	) {}
 
-	/**
-	 * Batches built by reconciliation can contain several accounts, so history is loaded and matched per account. A
-	 * history failure only drops the hint; the batch still goes to the model.
-	 */
+	/** Batches built by reconciliation can contain several accounts, so history is loaded and matched per account. */
 	async loadManualCategoryHistory(
 		batch: readonly ClaimedTransaction[],
 	): Promise<Map<string, PreviousManualCategory[]>> {
@@ -263,7 +260,6 @@ export class CategorizationContextLoader {
 		return {rows, collectionIbans};
 	}
 
-	/** With a `correction`, its rows count as if the owner had already set them manually to that category. */
 	async loadManualCategoryCounts(
 		accountId: string,
 		merchantKeys: readonly string[],

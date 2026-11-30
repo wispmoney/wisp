@@ -775,7 +775,6 @@ function rhythmStreams(
 	return second?.amountKind === 'FIXED' && second.rows.length === outside.length ? [main, second] : [];
 }
 
-/** With `rhythmicLeftovers` false, payments left outside the run must not follow a cadence of their own. */
 function rhythmStream(
 	rows: readonly RecurringCandidate[],
 	cadenceOf: (rows: readonly RecurringCandidate[]) => CadenceRule | null,

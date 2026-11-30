@@ -309,7 +309,6 @@ describe('Bank import column mapper', () => {
 			accounts: [{name: 'DE89 3704 0044 0532 0130 00', currency: 'EUR', created: true}],
 		});
 		expect((await agent.get('/bank-imports/layouts').expect(200)).body).toEqual([saved.body]);
-		// The account the layout created records the bank the owner named.
 		expect(await bankAccounts.findOneByOrFail({id: imported.body.accounts[0].id})).toMatchObject({
 			bankIdentity: 'name:example bank',
 		});
