@@ -7,12 +7,12 @@
 
 ## Schema behavior per environment
 
-`src/app/core/database/database.module.ts`: `test` drops the schema on every boot and synchronizes from entities, `development` synchronizes only with `DB_SYNCHRONIZE=true`, and `production` only runs migrations.
+`src/app/core/database/database.module.ts`: `test` drops the schema on every boot; `test` and `development` synchronize from entities only with `DB_SYNCHRONIZE=true` (`.env.test` sets it); `production` never synchronizes and runs migrations on boot.
 
 - Anything seeded before a `NODE_ENV=test` API finishes booting is wiped. Seeds for a long-lived test API must run after it reports healthy, and data must be rechecked after boot. The symptom is every seeded login failing with 401 while the seed itself logged success.
 - For a long-lived API used by browser tests against a disposable database, seed first and then run the API in development mode with `DB_SYNCHRONIZE=true`; never point that at real data.
 - `npm run db:seed` truncates and recreates `public` before seeding; `db:schema` creates tables from entities without data. Production has no baseline migration, so a fresh production database needs `node dist/scripts/schema.js` first.
-- Synchronize creates tables and indexes, not triggers or SQL functions. A migration that installs anything beyond entities must be safe to rerun, return early while its tables do not exist (a fresh production database runs migrations before `dist/scripts/schema.js` synchronizes),, and be listed in `SCHEMA_EXTRA_MIGRATIONS` (`src/app/core/database/synchronized-schema-extras.ts`, whose spec fails on a migration missing from it), which runs after every synchronize. Otherwise tests pass on a schema production does not have.
+- Synchronize creates tables and indexes, not triggers or SQL functions. A migration that installs anything beyond entities must be safe to rerun, return early while its tables do not exist (a fresh production database runs migrations before `dist/scripts/schema.js` synchronizes), and be listed in `SCHEMA_EXTRA_MIGRATIONS` (`src/app/core/database/synchronized-schema-extras.ts`, whose spec fails on a migration missing from it), which runs after every synchronize. Otherwise tests pass on a schema production does not have.
 
 ## Disposable stacks
 

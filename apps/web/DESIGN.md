@@ -273,26 +273,21 @@ imply data changed before the server confirms it. Which outcome gets an alert, a
 
 ### Empty and error states
 
-Empty, not-found and failed loads use `StateMessage` (`src/components/shared/state-message.tsx`),
-left-aligned like the record it stands in for: a round tile, a title, a muted description, an
-optional detail line and the next action. Never centre the state or float a large icon on its own.
+Empty, not-found and failed loads use `StateMessage`, and failed loads `LoadErrorState`
+(`src/components/shared/state-message.tsx`), which set the sizes, detail line and retry. The state
+is left-aligned like the record it stands in for: a round tile, a title, a muted description and
+the next action. Never centre the state or float a large icon on its own.
 
 - **Tile.** Empty and not-found states use the leading transaction tile, as in the ledger rows; a
   failed load uses `destructive`. The glyph names the state (`CloudOff` for a server failure,
   `WifiOff` offline, `SearchX` no match, `FileQuestion` not found, the feature's own glyph for
-  nothing yet), never the action; the rotate glyph belongs on Try again.
-- **Sizes.** `page` replaces a list or page as its own card. `section` sits inside a card or dialog
-  without a frame, at the section's loaded height. A one-line gap in a list stays plain muted text.
-- **Detail.** A failed load adds one monospace line with the status code (or "No response") and the
-  time it failed: `503 · 14:02`. The 404 page shows `404 · <path>`.
-- **Failed loads.** `LoadErrorState` derives the glyph, description and detail from the error and
-  says "You're offline" when the device is. Try again hands back to the skeleton, or shows "Trying
-  again…" while it waits for the connection. Extra ways out follow as ghost buttons.
+  nothing yet), never the action.
+- **Gaps.** A one-line gap in a list stays plain muted text, not a state.
 - **Actions.** Outline buttons by default; a ghost button for a second, wider way out (Search all
   dates). The primary button appears only when the state carries the page's only action (Connect a
   bank, Create token).
-- **First run.** A list's nothing-yet state may show three static, fading rows in the row shape
-  (`previewRows`), hidden from assistive technology and never pulsing.
+- **First run.** A list's nothing-yet state may preview static rows in the row shape, hidden from
+  assistive technology and never pulsing.
 
 ### Navigation
 

@@ -165,6 +165,14 @@ ruleTester.run('design/bans', design.rules.bans, {
       code: `const a = <div className={danger ? 'bg-destructive text-destructive-foreground' : 'bg-card text-card-foreground'} />;`,
     },
     {
+      name: 'a card surface that turns into a destructive fill in dark mode',
+      code: `const a = <div className="bg-card text-card-foreground dark:bg-destructive dark:text-destructive-foreground" />;`,
+    },
+    {
+      name: 'a card surface that turns into a destructive fill in dark mode, across class strings',
+      code: `const a = <div className={cn('bg-card text-card-foreground', 'dark:bg-destructive dark:text-destructive-foreground')} />;`,
+    },
+    {
       name: 'a text colour on another variant',
       code: `const a = <Button variant="ghost" className="text-muted-foreground" />;`,
     },
@@ -242,6 +250,21 @@ ruleTester.run('design/bans', design.rules.bans, {
       errors: [{messageId: 'destructiveText'}],
     },
     {
+      name: 'a text colour on a destructive fill in dark mode',
+      code: `const a = <div className="bg-card dark:bg-destructive dark:text-primary" />;`,
+      errors: [{messageId: 'destructiveText'}],
+    },
+    {
+      name: 'a text colour on a dark-mode destructive fill, across class strings',
+      code: `const a = <div className={cn('dark:bg-destructive', 'dark:hover:text-primary')} />;`,
+      errors: [{messageId: 'destructiveText'}],
+    },
+    {
+      name: 'a hover text colour on a destructive fill',
+      code: `const a = <div className="bg-destructive text-destructive-foreground hover:text-foreground" />;`,
+      errors: [{messageId: 'destructiveText'}],
+    },
+    {
       name: 'a text colour on a destructive fill in a template',
       code: 'const a = <Button variant="destructive" className={`${wide} text-primary-foreground`} />;',
       errors: [{messageId: 'destructiveText'}],
@@ -307,8 +330,6 @@ exceptionTester.run('design/exceptions', design.rules.exceptions, {
 test.describe('the app lint config', () => {
   const eslint = new ESLint({cwd: fileURLToPath(new URL('../..', import.meta.url))});
 
-  // Runs only the restriction rules the app config gives this path: the full type-checked config reported
-  // nothing for these snippets in the CI container while the same rules fire in `lint:check`.
   async function ruleIds(code: string, filePath: string) {
     const config = (await eslint.calculateConfigForFile(filePath)) as {rules: Linter.RulesRecord};
     const rules = Object.fromEntries(

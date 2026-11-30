@@ -18,9 +18,14 @@ export function unlistedPublicFiles(publicDir: string, cached: readonly string[]
     .sort();
 }
 
-/** The service worker matches a request by its URL path, which the browser percent-encodes. */
+/**
+ * The service worker matches a request by its URL path, which the browser percent-encodes; the server decodes a `%`
+ * escape, so a name holding one is served as another file.
+ */
 export function namesNeedingEncoding(names: readonly string[]) {
-  return names.filter((name) => new URL(name, 'https://example.com/').pathname !== `/${name}`);
+  return names.filter(
+    (name) => name.includes('%') || new URL(name, 'https://example.com/').pathname !== `/${name}`,
+  );
 }
 
 /**

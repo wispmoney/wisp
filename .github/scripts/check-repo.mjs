@@ -109,6 +109,28 @@ function withoutBlockScalars(text) {
     .join('\n');
 }
 
+// A quote opens a YAML scalar only where a value starts, so the apostrophe in `it's` is plain text.
+function insideQuotedScalar(text, index) {
+  const lineStart = text.lastIndexOf('\n', index - 1) + 1;
+  let previous = null;
+  for (let at = lineStart; at < index; at++) {
+    const char = text[at];
+    if ((char === "'" || char === '"') && (previous === null || '-:[{,?'.includes(previous))) {
+      let end = at + 1;
+      while (end < text.length && text[end] !== '\n') {
+        if (char === '"' && text[end] === '\\') end++;
+        else if (text[end] === char && !(char === "'" && text[end + 1] === "'")) break;
+        else if (char === "'" && text[end] === "'") end++;
+        end++;
+      }
+      if (index < end) return true;
+      at = end;
+      previous = char;
+    } else if (!/\s/.test(char)) previous = char;
+  }
+  return false;
+}
+
 // ESLint hides every report a disable comment covers, so a blanket `/* eslint-disable */` or a bare
 // `// eslint-disable-line` also hides the lint report of its own missing reason.
 function unreasonedDisables(text) {
@@ -152,6 +174,7 @@ export function checkRepo({tracked, read}) {
   for (const workflow of tracked.filter((file) => WORKFLOW.test(file))) {
     const text = withoutBlockScalars(read(workflow));
     for (const match of text.matchAll(USES)) {
+      if (/^[{,]/.test(match[0]) && insideQuotedScalar(text, match.index)) continue;
       const action = match[1];
       if (action.startsWith('./') || PINNED.test(action)) continue;
       problems.push({

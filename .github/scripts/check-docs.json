@@ -34,8 +34,12 @@
       "words": 1000
     },
     {
-      "pattern": "apps/*/AGENTS.md",
-      "words": 1400
+      "pattern": "apps/api/AGENTS.md",
+      "words": 790
+    },
+    {
+      "pattern": "apps/web/AGENTS.md",
+      "words": 670
     },
     {
       "pattern": "apps/web/DESIGN.md",

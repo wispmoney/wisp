@@ -261,6 +261,12 @@ ruleTester.run('wisp/pending-status', wisp.rules['pending-status'], {
 		`const sql = \`COALESCE("transactionStatus", '') NOT IN (:...statuses)\`;`,
 		`const sql = \`UPPER(COALESCE("transactionStatus", ''::text)) <> 'PDNG'\`;`,
 		"const html = '<>';",
+		`query.andWhere(\`("transactionStatus" <> 'PDNG' OR "transactionStatus" IS NULL)\`);`,
+		`const sql = \`WHERE (t."transactionStatus" IS NULL OR t."transactionStatus" NOT IN (:...statuses))\`;`,
+		`query.andWhere(\`"transactionStatus" IS DISTINCT FROM 'PDNG'\`);`,
+		`const sql = \`("transactionStatus" NOT IN ('PDNG', 'RJCT') OR "transactionStatus" IS NULL)\`;`,
+		`const sql = \`("transactionStatus" <> :pending OR "transactionStatus" IS NULL)\`;`,
+		`const sql = \`(UPPER(t."transactionStatus") <> 'PDNG' OR UPPER(t."transactionStatus") IS NULL)\`;`,
 	],
 	invalid: [
 		{code: `query.andWhere(\`"transactionStatus" <> 'PDNG'\`);`, errors: 1},
@@ -275,5 +281,9 @@ ruleTester.run('wisp/pending-status', wisp.rules['pending-status'], {
 		{code: `const sql = \`COALESCE("transactionStatus", :fallback) <> 'PDNG'\`;`, errors: 1},
 		{code: `const sql = \`COALESCE("transactionStatus", "bookingStatus") <> 'PDNG'\`;`, errors: 1},
 		{code: 'repository.find({where: {transactionStatus: Not(status)}});', errors: 1},
+		{code: `const sql = \`("transactionStatus" <> 'PDNG' OR "bookingStatus" IS NULL)\`;`, errors: 1},
+		{code: `const sql = \`("transactionStatus" <> 'PDNG' AND "transactionStatus" IS NULL)\`;`, errors: 1},
+		{code: `const sql = \`"transactionStatus" IS NULL AND "transactionStatus" <> 'PDNG'\`;`, errors: 1},
+		{code: `const sql = \`b."transactionStatus" IS NULL OR "transactionStatus" <> 'PDNG'\`;`, errors: 1},
 	],
 });

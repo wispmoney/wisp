@@ -20,13 +20,14 @@ test('the offline build check names each public file that is neither cached nor 
   }
 });
 
-test('the offline build check names each cached file whose URL path the browser would encode', () => {
+test('the offline build check names each cached file whose URL path the browser or server would change', () => {
   expect(
     namesNeedingEncoding([
       'icon-192.png',
       'help/quick guide.svg',
       'assets/index-a1B2.js',
       'café.svg',
+      'help%20guide.svg',
     ]),
-  ).toEqual(['help/quick guide.svg', 'café.svg']);
+  ).toEqual(['help/quick guide.svg', 'café.svg', 'help%20guide.svg']);
 });

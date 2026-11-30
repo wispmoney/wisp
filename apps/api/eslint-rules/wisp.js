@@ -185,21 +185,18 @@ function singleWriter(description, {entity, fields, owner}) {
 				return (type.isUnion() ? type.types : [type]).some((part) => part.getSymbol()?.getName() === entity);
 			};
 			const isWrittenArgument = (node) => writtenArgument(node.parent)?.includes(node) ?? false;
+			const passedToWrite = (variable) =>
+				variable.references.some((reference) => isWrittenArgument(reference.identifier));
 			function isWritten(object) {
 				const holder = object.parent.type === 'ArrayExpression' ? object.parent : object;
 				if (isWrittenArgument(holder)) return true;
 				if (holder.parent.type !== 'VariableDeclarator' || holder.parent.init !== holder) return false;
-				return context.sourceCode
-					.getDeclaredVariables(holder.parent)
-					.some((variable) =>
-						variable.references.some((reference) => isWrittenArgument(reference.identifier)),
-					);
+				return context.sourceCode.getDeclaredVariables(holder.parent).some(passedToWrite);
 			}
 			function isPassedToWrite(identifier) {
 				for (let scope = context.sourceCode.getScope(identifier); scope; scope = scope.upper) {
 					const variable = scope.set.get(identifier.name);
-					if (variable)
-						return variable.references.some((reference) => isWrittenArgument(reference.identifier));
+					if (variable) return passedToWrite(variable);
 				}
 				return false;
 			}
@@ -264,6 +261,17 @@ const CLAUSE_START = /\b(?:AND|OR|WHERE|ON|WHEN)\b/gi;
 // Only an empty fallback is known to differ from every excluded status; another one (`'PDNG'`, a parameter, a
 // column) can turn a NULL status into an excluded one.
 const NULL_SAFE = /\bCOALESCE\s*\(.*,\s*''(?:::\w+)?\s*\)/is;
+const OPERAND_COLUMN = /^\s*(?:(?:AND|OR|WHERE|ON|WHEN)\b)?[\s(]*([\s\S]*?)\s*$/i;
+const RIGHT_OPERAND = String.raw`(?:'[^']*'|\([^)]*\)|[\w.:$"]+)`;
+
+// `column <> 'PDNG' OR column IS NULL`, in either order, keeps the NULL rows the comparison drops.
+function keepsNull(column, before, after) {
+	const name = column.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	return (
+		new RegExp(String.raw`^\s*${RIGHT_OPERAND}\s+OR\s+${name}\s+IS\s+NULL\b`, 'i').test(after) ||
+		new RegExp(String.raw`(?<![\w."])${name}\s+IS\s+NULL\s+OR[\s(]*${name}\s*$`, 'i').test(before)
+	);
+}
 
 const pendingStatus = {
 	meta: {
@@ -280,11 +288,13 @@ const pendingStatus = {
 			for (const match of text.matchAll(EXCLUSION)) {
 				const before = text.slice(0, match.index);
 				const starts = [...before.matchAll(CLAUSE_START)];
-				const operand = before.slice(starts.length ? starts.at(-1).index : 0);
-				const status =
-					PENDING_OPERAND.test(text.slice(match.index + match[0].length)) ||
-					/transactionStatus/i.test(operand);
-				if (status && !NULL_SAFE.test(operand)) context.report({node, messageId: 'nullSafe'});
+				const start = starts.length ? starts.at(-1).index : 0;
+				const operand = before.slice(start);
+				const after = text.slice(match.index + match[0].length);
+				const status = PENDING_OPERAND.test(after) || /transactionStatus/i.test(operand);
+				const column = operand.match(OPERAND_COLUMN)[1];
+				const nullKept = NULL_SAFE.test(operand) || keepsNull(column, before, after);
+				if (status && !nullKept) context.report({node, messageId: 'nullSafe'});
 			}
 		}
 		return {

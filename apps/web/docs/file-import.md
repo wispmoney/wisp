@@ -28,7 +28,7 @@ sheet at the import's first step. No copy calls import a fallback or assumes a b
   download, and Send stays disabled until all three are given. It posts JSON to
   `POST /bank-imports/bank-requests` with no file, and the form says the file isn't sent and no
   reply comes.
-- **Drop area.** Touch screens and windows narrower than 768px get no drop area: an `Alert` says
+- **Drop area.** Touch screens and phone-width windows (`useIsMobile`) get no drop area: an `Alert` says
   banking apps usually can't export a statement but the bank's website can, then **Choose the
   file**. The picker accepts any extension, since banks name their exports oddly. Files dragged
   over any signed-in page show a full-column overlay while the sheet is closed and no import runs;
