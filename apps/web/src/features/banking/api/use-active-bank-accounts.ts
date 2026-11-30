@@ -60,5 +60,13 @@ export const useActiveBankAccounts = () => {
   // "+ Add filter" offers accounts unless the owner is known to have a single one.
   const showsAccountFilter = isPending || isError || accounts.length > 1;
 
-  return {accounts, needsAccountName, showsAccountFilter, isPending, isError, error: query.error};
+  return {
+    accounts,
+    needsAccountName,
+    showsAccountFilter,
+    isPending,
+    isError,
+    error: query.error,
+    refetch: query.refetch,
+  };
 };

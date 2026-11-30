@@ -1230,7 +1230,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     await page.route('**/accounts/me', (route) => fulfillJson(route, {retryAfterSeconds: 30}, 429));
     await page.goto('/accounts');
 
-    await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
+    await expect(page.getByRole('heading', {level: 1})).toHaveText("Couldn't open Wisp");
     await expect(page.locator('body')).toContainText(
       'Too many requests for now. Try again in about 30 seconds.',
     );

@@ -305,15 +305,16 @@ for (const width of [320, 390, 1440]) {
       );
       await page.goto(`/transactions?transactionId=${ID}`);
       const inspector = page.getByTestId('bank-transaction-inspector');
-      await expect(
-        inspector.getByText(
-          'Recurring details unavailable. Too many requests for now. Try again in about 30 seconds.',
-        ),
-      ).toBeVisible();
+      const alert = inspector.getByRole('alert');
+      await expect(alert.getByRole('heading')).toHaveText("Couldn't load recurring details");
+      await expect(alert).toContainText(
+        'Too many requests for now. Try again in about 30 seconds.',
+      );
+      await expect(alert).toContainText(/429 · \d{2}:\d{2}/);
       expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
       await expect(inspector.getByTestId('bank-transaction-detail-amount')).toContainText('12.99');
       await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toBeEnabled();
-      await inspector.getByRole('button', {name: 'Try again', exact: true}).click();
+      await alert.getByRole('button', {name: 'Try again', exact: true}).click();
       await expect(
         inspector.getByRole('button', {name: 'Recurring payment', exact: true}),
       ).toBeVisible();
