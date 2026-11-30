@@ -42,7 +42,7 @@ export function SessionList() {
             <SessionsErrorBanner
               role='status'
               title="Couldn't refresh sessions"
-              description='Showing the last loaded list. Try again to refresh it.'
+              description={`Showing the last loaded list. ${rateLimitDescription(error) ?? 'Try again to refresh it.'}`}
               onRetry={() => void refetch()}
             />
           )}

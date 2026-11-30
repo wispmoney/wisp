@@ -1,3 +1,4 @@
+import {rateLimitDescription} from '@/components/shared/load-failure';
 import {CommandEmpty, CommandGroup, CommandItem} from '@/components/ui/command';
 import {useBankTransactionArrayFilter} from '@/hooks/use-bank-transaction-array-filter';
 
@@ -12,7 +13,8 @@ import {FilterCheckIndicator} from './bank-transaction-multi-select-filter';
  * the filter out (`showsAccountFilter`); while accounts load or fail, it says so instead.
  */
 export function BankTransactionAccountFilter({filters}: {filters: BankTransactionFilterParams}) {
-  const {accounts, isPending, isError} = useActiveBankAccounts();
+  const {accounts, isPending, isError, error} = useActiveBankAccounts();
+  const rateLimit = rateLimitDescription(error);
   const {selectedValues, toggle: handleSelect} = useBankTransactionArrayFilter(
     filters,
     'bankAccountIds',
@@ -22,7 +24,9 @@ export function BankTransactionAccountFilter({filters}: {filters: BankTransactio
     return (
       <FilterPaneScroll>
         <p className='text-body-small text-muted-foreground'>
-          {isPending ? 'Loading bank accounts…' : 'Bank accounts are unavailable.'}
+          {isPending
+            ? 'Loading bank accounts…'
+            : `Bank accounts are unavailable.${isError && rateLimit ? ` ${rateLimit}` : ''}`}
         </p>
       </FilterPaneScroll>
     );

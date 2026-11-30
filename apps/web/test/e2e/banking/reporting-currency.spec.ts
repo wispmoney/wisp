@@ -14,7 +14,7 @@ import {API_URL, expect, test} from '../../fixtures';
 import {HomePage} from '../../pages/home.page';
 import {LoginPage} from '../../pages/login.page';
 import {mockAccountsApi} from '../../utils/accounts';
-import {fulfillJson, mockBankConnections} from '../../utils/api-mocks';
+import {fulfillJson, mockBankConnections, mockJson} from '../../utils/api-mocks';
 import {
   accountRow,
   chooseDeleteEverything,
@@ -70,6 +70,20 @@ async function mockReportingCurrency(
 
 test.describe('fully mocked', () => {
   test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
+
+  test('the Main currency row says how long to wait when its read is rate-limited', async ({
+    page,
+    baseURL,
+  }) => {
+    await routeMockedBankApp(page, baseURL);
+    await mockBankConnections(page, () => [HOME_CONNECTION]);
+    await mockJson(page, '**/reporting-currency', {retryAfterSeconds: 30}, 429);
+    await page.goto('/settings/profile');
+
+    await expect(page.getByRole('main')).toContainText(
+      "Main currencyCouldn't load. Too many requests for now. Try again in about 30 seconds.",
+    );
+  });
 
   test('asks on Connections which currency totals use, keeps the pick through a refetch and a failed save, and saves it', async ({
     page,

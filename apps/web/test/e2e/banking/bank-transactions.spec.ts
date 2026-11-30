@@ -253,16 +253,15 @@ test.describe('bank transactions', () => {
     await expect(filters.getByRole('button', {name: /^Bank accounts/})).toHaveCount(0);
   });
 
-  test('says in the filters when bank accounts cannot be loaded', async ({page}) => {
-    // The connections request is retried before it counts as failed.
-    test.slow();
-    await mockJson(page, '**/bank-connections', {message: 'bank connections unavailable'}, 500);
+  test('says in the filters when bank accounts cannot be loaded, and how long to wait', async ({
+    page,
+  }) => {
+    await mockJson(page, '**/bank-connections', {retryAfterSeconds: 30}, 429);
 
     await page.goto('/transactions');
     const filters = await openTransactionFilter(page, 'Bank accounts');
     await expect(filters.getByTestId('bank-transaction-filters-scroll-area')).toHaveText(
-      'Bank accounts are unavailable.',
-      {timeout: 15_000},
+      'Bank accounts are unavailable. Too many requests for now. Try again in about 30 seconds.',
     );
   });
 

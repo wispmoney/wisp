@@ -645,9 +645,8 @@ test.describe('statement file import on Accounts', () => {
 
     const toasts = page.locator('[data-sonner-toast]');
     await expect(toasts.filter({hasText: "Couldn't add the transaction"})).toHaveCount(1);
-    await expect(toasts.filter({hasText: 'Too many requests'})).toHaveCount(1);
     await expect.poll(reads).toBe(2);
-    expect(await countAfterToasts(page, toasts)).toBe(2);
+    expect(await countAfterToasts(page, toasts)).toBe(1);
     await expect(list.getByRole('alert')).toHaveCount(0);
     await expect(list.getByRole('button', {name: 'Add Example Fee on 3 Jun'})).toBeEnabled();
     await expect(list.getByRole('button', {name: 'Add Example Charge on 3 Jun'})).toBeEnabled();

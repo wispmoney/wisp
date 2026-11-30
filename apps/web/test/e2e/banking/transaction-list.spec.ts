@@ -1141,6 +1141,32 @@ test('on a phone, one by one leaves a row it sent back for an AI re-check unsort
   await expect(groceries).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('in One by one, a rate-limited category preview is toasted once with the wait, and the row stays', async ({
+  page,
+}) => {
+  await mockLedger(page, history());
+  await page.route(/\/bank-transactions\/[\da-f-]{36}\/category-impact\?/, (route) =>
+    fulfillJson(route, {retryAfterSeconds: 30}, 429),
+  );
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/transactions');
+  await page.getByRole('tab', {name: /^To check/}).click();
+  await expect(listRows(page)).toHaveCount(3);
+  await page.getByRole('button', {name: 'One by one'}).click();
+  const walk = page.getByTestId('to-check-one-by-one');
+  await walk
+    .getByRole('group', {name: 'Categories'})
+    .getByRole('button', {name: 'Groceries'})
+    .click();
+
+  const toast = page.locator('[data-sonner-toast]');
+  await expect(toast).toContainText(
+    "Couldn't preview the category changes. Nothing was saved. Try again.Too many requests for now. Try again in about 30 seconds.",
+  );
+  expect(await countAfterToasts(page, toast)).toBe(1);
+  await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
+});
+
 test('on a phone, a failed save from the payee question shows in the question, which stays to try again', async ({
   page,
 }) => {
@@ -1229,8 +1255,6 @@ test('one by one goes on past the first hundred rows to check until To check is 
 });
 
 test('a later page that fails keeps the loaded rows and tries that page again', async ({page}) => {
-  // The failed page is retried by the query client before Load more reports it.
-  test.slow();
   await mockLedger(page, history());
   const later = await failLaterPages(page, '**/bank-transactions?**', (params) => {
     const index = params.get('pagination[pageIndex]');

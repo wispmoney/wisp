@@ -174,7 +174,9 @@ test('a revocation of all other sessions that fails after its confirmation close
   );
 });
 
-test('a rate-limited session list says how long to wait and loads on Try again', async ({page}) => {
+test('a rate-limited session list says how long to wait, loads on Try again, and keeps the list when a refresh is limited', async ({
+  page,
+}) => {
   let limited = true;
   await page.route('**/auth/sessions', (route) =>
     limited && route.request().method() === 'GET'
@@ -191,5 +193,13 @@ test('a rate-limited session list says how long to wait and loads on Try again',
 
   limited = false;
   await sessions.getByRole('button', {name: 'Try again'}).click();
+  await expect(page.getByTestId('session-card')).toHaveCount(2);
+
+  // A refresh on returning to the tab is rate-limited too: the list stays and the banner says how long to wait.
+  limited = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await expect(sessions.getByRole('status')).toContainText(
+    "Couldn't refresh sessionsShowing the last loaded list. Too many requests for now. Try again in about 30 seconds.",
+  );
   await expect(page.getByTestId('session-card')).toHaveCount(2);
 });

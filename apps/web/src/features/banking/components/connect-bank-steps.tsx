@@ -63,6 +63,7 @@ export function ConnectBankSteps({
   onImportInstead?: () => void;
 }) {
   const {supportedBanks, isPending, isError, error, refetch} = useGetSupportedBanks(true);
+  const rateLimit = rateLimitDescription(error);
   // The pages already load the connections; read them without fetching again.
   const {data: bankConnections} = useQuery({...bankConnectionsQueryOptions, enabled: false});
 
@@ -124,7 +125,7 @@ export function ConnectBankSteps({
               className='m-auto grid justify-items-center gap-3 text-center text-body-small text-muted-foreground'
             >
               <p>Supported banks are unavailable.</p>
-              {rateLimitDescription(error) ? <p>{rateLimitDescription(error)}</p> : null}
+              {rateLimit ? <p>{rateLimit}</p> : null}
               <Button variant='outline' onClick={() => void refetch()}>
                 Try again
               </Button>

@@ -10,6 +10,7 @@ import {type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useStat
 import {toast} from 'sonner';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
+import {rateLimitDescription} from '@/components/shared/load-failure';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Alert, AlertDescription} from '@/components/ui/alert';
@@ -377,7 +378,9 @@ function CheckCard({
         onError: (error) => {
           setPicked(given ?? null);
           if (!wasToasted(error)) {
-            toast.error("Couldn't preview the category changes. Nothing was saved. Try again.");
+            toast.error("Couldn't preview the category changes. Nothing was saved. Try again.", {
+              description: rateLimitDescription(error),
+            });
           }
         },
       },
