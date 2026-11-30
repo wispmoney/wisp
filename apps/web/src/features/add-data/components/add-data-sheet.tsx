@@ -74,14 +74,16 @@ export function AddDataSheet({
   const busy = BUSY.includes(step.kind);
   useEffect(() => onState({open, busy}), [busy, onState, open]);
 
-  const startFailure = useFailureReport(CONNECT_START_FAILED);
+  const startFailure = useFailureReport(CONNECT_START_FAILED, {
+    toastId: 'bank-connection-start-failed',
+  });
   const {trackOpen} = startFailure;
-  // Only leaving ends the opening: the first render can still show the import view while a bank return opens the
-  // returned step.
-  const connectShowing = open && view === 'connect';
+  // With import off, the import view shows the bank steps too.
+  const connectShowing = open && (view === 'connect' || (view === 'import' && !importOn));
+  // Changes only, never the first render: a bank return opens its step before the sheet has rendered it.
   const connectShowedRef = useRef(false);
   useEffect(() => {
-    if (connectShowedRef.current && !connectShowing) trackOpen(false);
+    if (connectShowedRef.current !== connectShowing) trackOpen(connectShowing);
     connectShowedRef.current = connectShowing;
   }, [connectShowing, trackOpen]);
   // Every connect step counts as an opening of its own.

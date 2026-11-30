@@ -109,13 +109,13 @@ export function ConnectBankSteps({
       body={
         // On phones one height for every step and for loading; on desktop the sheet's own height.
         <div className='flex min-h-0 flex-col max-md:h-[min(68dvh,--spacing(128))] md:flex-1'>
-          {startFailure && <FailureAlert className='mb-3'>{startFailure}</FailureAlert>}
           {/* A failed refresh of banks already listed leaves the chosen bank's Continue in place. */}
           {step.kind === 'confirm' && country ? (
             <ConfirmStep
               bank={step.bank}
               country={country}
               isStarting={isStarting}
+              startFailure={startFailure}
               onContinue={() => void onConnect(step.bank)}
             />
           ) : isError ? (
@@ -218,9 +218,8 @@ function ReturnedStep({
       }
       srDescription='Nothing was connected.'
       body={
-        startFailure ? (
-          <FailureAlert>{startFailure}</FailureAlert>
-        ) : (
+        <div className='grid gap-3'>
+          {startFailure && <FailureAlert>{startFailure}</FailureAlert>}
           <Alert role='alert' variant={cancelled ? 'warning' : 'destructive'}>
             <Icon aria-hidden='true' />
             <AlertTitle>
@@ -232,7 +231,7 @@ function ReturnedStep({
                 : 'Nothing was connected. Try again in a few minutes.'}
             </AlertDescription>
           </Alert>
-        )
+        </div>
       }
       footer={
         <>
@@ -356,11 +355,13 @@ function ConfirmStep({
   bank,
   country,
   isStarting,
+  startFailure,
   onContinue,
 }: {
   bank: BankConnectionAspsp;
   country: CountryOption;
   isStarting: boolean;
+  startFailure: string | null;
   onContinue: () => void;
 }) {
   return (
@@ -370,6 +371,7 @@ function ConfirmStep({
         <p className='text-body-small text-muted-foreground'>{country.label}</p>
       </div>
       <div className='grid gap-2'>
+        {startFailure && <FailureAlert>{startFailure}</FailureAlert>}
         <Button
           onClick={onContinue}
           disabled={isStarting}

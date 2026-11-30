@@ -98,7 +98,10 @@ test.describe('Connect a bank from Add data', () => {
     });
     await sheet.getByRole('button', {name: 'Try again'}).click();
     const startFailed = "Couldn't add the bank connection. Try again in a moment.";
-    await expect(sheet.getByRole('alert')).toHaveText(startFailed);
+    await expect(sheet.getByRole('alert')).toHaveText([
+      startFailed,
+      "Nothing was connectedYou left Example Bank's site before approving access.",
+    ]);
     expect(await countAfterToasts(page, page.getByText(startFailed))).toBe(1);
     expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
 
@@ -115,7 +118,7 @@ test.describe('Connect a bank from Add data', () => {
     expect(authorizations).toHaveLength(3);
   });
 
-  test('a hand-off that fails to start says so on the bank step while the sheet is open, or as a toast once it has closed', async ({
+  test('a hand-off that fails to start says so on the bank step while the sheet is open, also after a failed bank list refresh, or as a toast once it has closed', async ({
     page,
     baseURL,
   }) => {
@@ -127,18 +130,39 @@ test.describe('Connect a bank from Add data', () => {
       await hold;
       return fulfillJson(route, {message: 'Internal server error'}, 500);
     });
+    let listFails = false;
+    await page.route('**/bank-connections/aspsps', (route) =>
+      listFails ? fulfillJson(route, {message: 'Unavailable'}, 500) : route.fallback(),
+    );
+    await page.clock.install();
     await page.goto('/settings/profile');
 
-    const sheet = await connectFromAddData(page);
+    await page.getByTestId('app-sidebar').getByRole('button', {name: 'Add data'}).click();
+    const sheet = page.getByTestId('add-data-sheet');
+    await sheet.getByRole('button', {name: /^Connect a bank/}).click();
+    await sheet.getByRole('button', {name: 'Example Bank', exact: true}).click();
+    await expect(sheet.getByRole('heading', {name: 'Connect Example Bank'})).toBeVisible();
+
+    // The bank list is kept for an hour; a refresh after that fails while the chosen bank is on screen.
+    listFails = true;
+    await page.clock.fastForward('01:01:00');
+    const refresh = page.waitForRequest('**/bank-connections/aspsps');
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    await refresh;
+    await expect(sheet.getByText('Supported banks are unavailable.')).toHaveCount(0);
+    const continueButton = sheet.getByRole('button', {name: 'Continue to Example Bank'});
+    await continueButton.click();
+
     const failure = "Couldn't add the bank connection. Try again in a moment.";
     await expect(sheet.getByRole('alert')).toHaveText(failure);
+    await expect(continueButton).toBeEnabled();
     expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
     expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
     await expect(sheet.getByRole('heading', {name: 'Connect Example Bank'})).toBeVisible();
 
     hold = new Promise<void>((resolve) => (release = resolve));
     try {
-      await sheet.getByRole('button', {name: 'Continue to Example Bank'}).click();
+      await continueButton.click();
       await expect(sheet.getByRole('alert')).toHaveCount(0);
       await page.keyboard.press('Escape');
       await expect(sheet).toBeHidden();

@@ -314,9 +314,9 @@ test.describe('accounts', () => {
   }) => {
     const emptyConnectionId = '00000000-0000-4000-8000-000000000098';
     let emptyConnectionVisible = true;
-    const failures = [500, 429, 'held'];
+    const failures = [500, 429, 'held', 'held'];
     let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
+    let held = new Promise<void>((resolve) => (release = resolve));
     const emptyConnection = {
       id: emptyConnectionId,
       provider: 'enable-banking',
@@ -380,6 +380,22 @@ test.describe('accounts', () => {
     await expect(dialog).toBeVisible();
 
     try {
+      await confirm.click();
+      await expect(confirm).toBeDisabled();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+    } finally {
+      release();
+    }
+    await expect(page.locator('[data-sonner-toast]').filter({hasText: 'remove'})).toHaveText(
+      "Couldn't remove the bank connection. Try again in a moment.",
+    );
+    expect(await countAfterToasts(page, failed)).toBe(1);
+
+    // A second removal that fails after closing replaces that toast instead of adding one.
+    held = new Promise<void>((resolve) => (release = resolve));
+    try {
+      await empty.getByRole('button', {name: 'Remove ABN AMRO'}).click();
       await confirm.click();
       await expect(confirm).toBeDisabled();
       await page.keyboard.press('Escape');
