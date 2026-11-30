@@ -18,17 +18,14 @@ export function signupCodeKey(prefix: string, accountId: Account['id']) {
 	return `${prefix}:signup:${accountId}`;
 }
 
-/** Redis key holding the hash of an account's one live password reset token. */
 export function passwordResetAccountKey(prefix: string, accountId: Account['id']) {
 	return `${prefix}:account:${accountId}`;
 }
 
-/** Redis key mapping a password reset token's hash to its account. */
 export function passwordResetTokenKey(prefix: string, tokenHash: string) {
 	return `${prefix}:token:${tokenHash}`;
 }
 
-/** Ends an account's live password reset link, if it has one. */
 export async function revokePasswordResetToken(redis: Redis, prefix: string, accountId: Account['id']) {
 	const tokenHash = await redis.getdel(passwordResetAccountKey(prefix, accountId));
 	if (tokenHash) await redis.del(passwordResetTokenKey(prefix, tokenHash));

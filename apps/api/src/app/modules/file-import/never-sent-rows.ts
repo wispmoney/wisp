@@ -1,7 +1,6 @@
 import {type MatchIncomingRow, type MatchOutcome, matchDay} from '@modules/banking/bank-transaction-matcher';
 import {type FinalSyncDays, isFinalSyncDay} from '@modules/banking/sync-coverage';
 
-/** A file row's outcome at import: the duplicate ladder's, or not added because bank sync never sent it. */
 export type ImportOutcome = MatchOutcome | {kind: 'notInBank'; candidateIds: string[]};
 
 /**

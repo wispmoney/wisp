@@ -84,7 +84,6 @@ function linesOf(bytes: Uint8Array): string[] {
 		.filter((line) => line.length > 0);
 }
 
-/** `YYYYMMDD` as `YYYY-MM-DD`. */
 function compactDate(value: string): string {
 	return checkedDate(/^\d{8}$/.test(value) ? `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}` : '');
 }

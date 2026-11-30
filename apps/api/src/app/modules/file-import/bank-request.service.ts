@@ -8,7 +8,6 @@ import {BankRequest} from './bank-request.entity';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Keeps "Tell us your bank" requests: at most `BANK_REQUEST_MAX_PER_DAY` per owner in any 24 hours. */
 @Injectable()
 export class BankRequestService {
 	constructor(private readonly dataSource: DataSource) {}

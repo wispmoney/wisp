@@ -18,10 +18,6 @@ import {
 import {BANK_IMPORT_NOT_FOUND} from './bank-import.service';
 import type {NormalizedRow} from './parsers/parse-result';
 
-/**
- * File import's records of the rows it added, as banking's writes change those rows: sync's questions about imported
- * rows, rows sync took over or removed, and the closing balances imports recorded.
- */
 @Injectable()
 export class ImportedRowRecordsService implements ImportedRowRecords {
 	// Registered as the provider is made, before any lifecycle hook starts the queue workers whose syncs use it.

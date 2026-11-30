@@ -4,7 +4,6 @@
  */
 export type CsvLayout = CsvLayoutColumns & (CsvTextTable | CsvWorkbookTable);
 
-/** Delimited text: the default source. */
 export type CsvTextTable = {
 	source?: 'text';
 	delimiter: CsvDelimiter;
@@ -26,13 +25,10 @@ export type CsvWorkbookTable = {source: 'xlsx'};
 type CsvLayoutColumns = {
 	/** Stable id, as stored on the import record: lower-case letters, digits and hyphens. */
 	id: string;
-	/** The bank's name as the owner knows it. */
 	bank: string;
-	/** How a file is recognised as this layout before its rows are read. */
 	recognize: CsvHeaderRecognition | CsvHeaderlessRecognition;
 	/** Lines (non-blank records) above the header, or above the first row of a file without one; never compared. */
 	skipBefore?: number;
-	/** Lines below the last row. */
 	skipAfter?: number;
 	decimalMark: ',' | '.';
 	/**
@@ -42,7 +38,6 @@ type CsvLayoutColumns = {
 	amountStyle?: {thousandsSeparator: CsvThousandsSeparator | null};
 	/** Any of these may be followed by a time of day, which is ignored. */
 	dateFormat: CsvDateFormat;
-	/** The column holding the account's IBAN. */
 	accountIban?: number;
 	/** Which of the `skipBefore` lines (0-based) holds the account's IBAN. Without either, rows name no account. */
 	accountIbanLine?: number;
@@ -56,9 +51,7 @@ type CsvLayoutColumns = {
 	valueDate?: number;
 	transactionDate?: number;
 	amount: CsvAmount;
-	/** The account's balance next to each row: after the row, or before it. */
 	balance?: {column: number; when: 'after' | 'before'};
-	/** The other party's name: one column, or the payer's on money in and the payee's on money out. */
 	counterpartyName?: number | CsvByDirection;
 	/** An old account number (digits only) is left out; any other value must be a valid IBAN. */
 	counterpartyIban?: number | CsvByDirection;
@@ -72,7 +65,6 @@ type CsvLayoutColumns = {
 	 * until the payment settles) is not booked yet: skipped like a pending row.
 	 */
 	pendingSuffix?: {column: number; text: string};
-	/** Joined with spaces, empty values left out. */
 	description: number[];
 	bankTransactionCode?: number;
 };
@@ -83,7 +75,6 @@ type CsvLayoutColumns = {
  */
 export type CsvByDirection = {moneyIn: number; moneyOut: number};
 
-/** What a status or date cell says of a payment not booked yet, compared case-folded. */
 export const PENDING_WORDS: ReadonlySet<string> = new Set([
 	'pending',
 	'vorgemerkt',
@@ -103,7 +94,6 @@ export const PENDING_WORDS: ReadonlySet<string> = new Set([
  */
 export const PENDING_SUFFIXES: readonly string[] = ['transakcja nierozliczona'];
 
-/** Whether a cell says its row is not booked yet. */
 export function isPendingWord(value: string): boolean {
 	return PENDING_WORDS.has(value.trim().toLowerCase());
 }
@@ -113,7 +103,6 @@ export type CsvTextEncoding = (typeof CSV_TEXT_ENCODINGS)[number];
 
 const UTF16LE_BOM = [0xff, 0xfe];
 
-/** A file's text as an encoding reads it (`CsvTextTable.encoding`); null when the bytes are not in it. */
 export function decodeTable(bytes: Uint8Array, encoding: CsvTextEncoding): string | null {
 	if (encoding === 'utf-16le') {
 		if (bytes[0] !== UTF16LE_BOM[0] || bytes[1] !== UTF16LE_BOM[1]) return null;
@@ -163,9 +152,7 @@ export const CSV_THOUSANDS_SEPARATORS = ['.', ',', ' ', "'"] as const;
 export type CsvThousandsSeparator = (typeof CSV_THOUSANDS_SEPARATORS)[number];
 
 export type CsvHeaderRecognition = {
-	/** The rows above the header, compared like the header. */
 	preamble?: string[][];
-	/** Compared cell by cell after trimming, case-folding and removing a byte order mark. */
 	header: string[];
 };
 
@@ -198,9 +185,7 @@ export const CSV_DATE_FORMATS = [
 export type CsvDateFormat = (typeof CSV_DATE_FORMATS)[number];
 
 export type CsvAmount =
-	/** One column with a signed amount. */
 	| {kind: 'signed'; column: number}
-	/** An unsigned amount and a column whose value says which way it went. */
 	| {kind: 'direction'; column: number; directionColumn: number; debit: string; credit: string}
 	/**
 	 * Money out and money in in two columns, exactly one of them filled in each row. Money in is read by its sign as
@@ -221,28 +206,20 @@ const MAX_TEXT = 200;
 export const MAX_SKIP_BEFORE = 50;
 export const MAX_SKIP_AFTER = 10;
 
-/** Whether cells fit as a layout's header: 1 to `MAX_LAYOUT_COLUMNS` of them, each at most 200 characters. */
 export function fitsLayoutHeader(header: readonly string[]): boolean {
 	return header.length > 0 && header.length <= MAX_LAYOUT_COLUMNS && header.every((cell) => cell.length <= MAX_TEXT);
 }
 
-/** Whether a value has the shape of a layout id. */
 export function isCsvLayoutId(value: unknown): value is string {
 	return typeof value === 'string' && value.length <= MAX_LAYOUT_ID_LENGTH && LAYOUT_ID.test(value);
 }
 
-/** The number of columns a layout's rows have. */
 export function csvLayoutColumnCount({recognize}: Pick<CsvLayout, 'recognize'>): number {
 	return 'header' in recognize ? recognize.header.length : recognize.columnCount;
 }
 
-/** Thrown inside the validator only; `validateCsvLayout` turns it into its result. */
 class LayoutProblem extends Error {}
 
-/**
- * Checks that a value is a complete layout: every required field present, no unknown field, every column within the
- * row and every count within its limit. Returns a copy holding only the layout's fields.
- */
 export function validateCsvLayout(value: unknown): CsvLayoutValidation {
 	try {
 		return {ok: true, layout: layoutOf(value)};
@@ -397,10 +374,6 @@ function layoutOf(value: unknown): CsvLayout {
 	return validated;
 }
 
-/**
- * A layout without a header is recognised by its rows alone: bank codes checked on its account column, or a column
- * other than its date and amounts that every row must pass (an IBAN, a currency, a balance or a second date).
- */
 function checksAThirdColumn(layout: CsvLayout, recognize: {accountBankCodes?: readonly string[]}): boolean {
 	if (recognize.accountBankCodes) return layout.accountIban !== undefined;
 	const {amount} = layout;
@@ -485,7 +458,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-/** An object with every required key, and no key outside the two lists unless `open`. */
 function record(
 	value: unknown,
 	name: string,
@@ -512,7 +484,6 @@ function text(value: unknown, name: string): string {
 	return value;
 }
 
-/** A whole number from 0 to `max`; undefined when absent. */
 function count(value: unknown, max: number, name: string): number | undefined {
 	if (value === undefined) return undefined;
 	if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > max) throw new LayoutProblem(name);

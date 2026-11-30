@@ -36,7 +36,6 @@ const PLAIN_TEXT_OPTIONS: HtmlToTextOptions = {
 /** The part of the mail the Handlebars adapter reads (`template`, `context`) and fills (`html`, the rendered template). */
 type TemplatedMail = {data: {template?: string; context?: object; html?: string; text?: string}};
 
-/** Adds a plain-text part generated from the rendered HTML to every templated email. */
 export class EmailTemplateAdapter extends HandlebarsAdapter {
 	compile(mail: TemplatedMail, callback: (error?: Error) => void, mailerOptions: MailerOptions) {
 		super.compile(

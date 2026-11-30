@@ -9,19 +9,14 @@ export const PARSE_REFUSAL_CODES = [
 	'too_many_files',
 	'too_many_rows',
 	'parse_failed',
-	/** A file laid out like a known bank's CSV export whose rows do not read as that export's. */
 	'layout_not_recognized',
-	/** A file no reader claims that reads as a table: delimited text, or a workbook that is no Revolut statement. */
 	'layout_unknown',
-	/** An owner's saved layout claims the file but would skip lines above its table that look like rows. */
 	'layout_not_mappable',
-	/** A table whose rows name more than one account without an IBAN per row to tell them apart. */
 	'several_accounts',
 ] as const;
 export type ParseRefusalCode = (typeof PARSE_REFUSAL_CODES)[number];
 
 export class ParseRefusal extends Error {
-	/** On `layout_not_recognized`: the id of the CSV layout the file looked like. */
 	constructor(
 		readonly code: ParseRefusalCode,
 		readonly layout: string | null = null,
@@ -63,7 +58,6 @@ export type StatementFormat = (typeof STATEMENT_FORMATS)[number];
  */
 export const STATEMENT_BANKS = ['Revolut'] as const;
 
-/** The bank each bank-specific standard format belongs to; CSV layouts name theirs. */
 export const FORMAT_BANKS: Partial<Record<StatementFormat, string>> = {
 	abnAmroTxt: 'ABN AMRO',
 	revolutCsv: 'Revolut',
@@ -73,9 +67,7 @@ export const FORMAT_BANKS: Partial<Record<StatementFormat, string>> = {
 /** A balance a statement states: the decimal string as of the end of `date` (`YYYY-MM-DD`), signed. */
 export type StatementBalance = {date: string; amount: string};
 
-/** A BIC: institution, country, location and an optional branch. */
 export const BIC = /^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/;
-/** The institution part of a BIC: institution, country and location, without the branch. */
 export const INSTITUTION_BIC = /^[A-Z]{6}[A-Z0-9]{2}$/;
 
 /** The institution of a written BIC (`INSTITUTION_BIC`), so copies with and without a branch name one bank. */
@@ -85,16 +77,10 @@ export function institutionBic(bic: string | null): string | null {
 
 export type NormalizedStatement = {
 	format: StatementFormat;
-	/** The id of the bank's CSV layout the statement was read with; null for every other format. */
 	layout: string | null;
-	/** The statement account's IBAN, or null when it is identified by another id. */
 	accountIban: string | null;
 	/** The account's other id (CAMT `Acct/Id/Othr/Id`, MT940 `:25:`) when it has no IBAN. */
 	accountOtherId: string | null;
-	/**
-	 * The bank of a file that names no account at all (one of `STATEMENT_BANKS`, or the bank of the CSV layout,
-	 * built in or the owner's, it was read with); null whenever the file has an IBAN or other id.
-	 */
 	bank: string | null;
 	/**
 	 * The institution BIC of the bank holding the account (`institutionBic` of CAMT `Acct/Svcr/FinInstnId/BIC` or
@@ -102,9 +88,7 @@ export type NormalizedStatement = {
 	 */
 	servicerBic: string | null;
 	accountCurrency: string;
-	/** The statement's electronic sequence number, as written. */
 	sequenceNumber: string | null;
-	/** Entries left out because they are not booked. */
 	entriesSkipped: number;
 	/**
 	 * The booked balance before the statement's first entry, as the file states it (CAMT `OPBD`/`PRCD`, MT940
@@ -120,17 +104,10 @@ export type NormalizedStatement = {
 };
 
 export type ParseResult = {
-	/** Statement files read: 1 for a plain file or a workbook, the entry count for an archive. */
 	files: number;
-	/** The formats of the files read, each once, in the order first met; a file without statements counts too. */
 	formats: StatementFormat[];
-	/** The CSV layouts of the files read, each once, in the order first met. */
 	layouts: string[];
 	statements: NormalizedStatement[];
 };
 
-/** What the parse runner writes to stdout for a parse. */
-export type ParseRunnerOutput =
-	| ({ok: true} & ParseResult)
-	/** `layout`: on `layout_not_recognized` only, the id of the CSV layout the file looked like. */
-	| {ok: false; code: ParseRefusalCode; layout?: string};
+export type ParseRunnerOutput = ({ok: true} & ParseResult) | {ok: false; code: ParseRefusalCode; layout?: string};

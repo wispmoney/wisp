@@ -61,9 +61,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_BANK_NAME_LENGTH = 60;
 const PREVIEW_FIRST_ROWS = 5;
 const PREVIEW_LAST_ROWS = 2;
-/** The layout id while it is only proposed; a confirmed layout takes `savedLayoutId`. */
 const PROPOSED_LAYOUT_ID = 'proposed';
-/** The bank of a proposed layout until the owner names it. */
 const PROPOSED_BANK = 'Proposed';
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]+/g;
 
@@ -93,11 +91,8 @@ export class BankImportLayoutService {
 	) {}
 
 	/**
-	 * The banks the owner can pick for a layout (`BankImportBanks`): their own banks only, those of their bank
-	 * connections, of their imported-files accounts that record a bank by name (kept from a removed connection, or
-	 * from earlier imports) and of their saved layouts; never Revolut, whose own files already name their accounts'
-	 * bank. Each bank once, spelled as a connection, saved layout or Wisp's built-in format writes it, else as the
-	 * account records it. Only names the proposal's layout can be confirmed under (`layoutBankRefusal`).
+	 * Never Revolut, whose own files already name their accounts' bank. Only names the proposal's layout can be confirmed
+	 * under (`layoutBankRefusal`).
 	 */
 	async knownBanks(ownerId: Account['id'], proposalId: string): Promise<BankImportBanks> {
 		const proposal = await this.dataSource
@@ -147,15 +142,11 @@ export class BankImportLayoutService {
 		};
 	}
 
-	/** Whether this deployment works out unknown files' columns. */
 	mapperEnabled(): boolean {
 		return this.configurationService.get('FILE_IMPORT_MAPPER_ENABLED') === true;
 	}
 
-	/**
-	 * The owner's saved layouts as the parse child reads them, newest first. A stored layout that no longer validates
-	 * as its own row is left out.
-	 */
+	/** A stored layout that no longer validates as its own row is left out. */
 	async ownedLayouts(ownerId: Account['id']): Promise<CsvLayout[]> {
 		const rows = await this.dataSource.getRepository(BankImportLayout).find({
 			where: {accountId: ownerId},
@@ -180,18 +171,14 @@ export class BankImportLayoutService {
 		return rows.map(toLayoutResponse);
 	}
 
-	/** Removes a saved layout. What it imported stays; later drops are no longer read with it. */
 	async removeLayout(ownerId: Account['id'], layoutId: string): Promise<void> {
 		const result = await this.dataSource.getRepository(BankImportLayout).delete({id: layoutId, accountId: ownerId});
 		if (!result.affected) throw new NotFoundException(LAYOUT_NOT_FOUND);
 	}
 
 	/**
-	 * Finds the file's table in the parse child, asks the model once with its masked sample, checks the answer as a
-	 * layout and reads the whole file with it in the parse child. Every model call counts against the owner's daily
-	 * limit; a refusal before it (off, not a table, a table the limits do not allow, a header no layout can hold, a
-	 * request over `MAX_MAPPER_INPUT_BYTES`) does not. A request that picked a verified bank records a miss of that
-	 * bank's readers, with the refusal's code when it is refused.
+	 * Every model call counts against the owner's daily limit; a refusal before it (off, not a table, a table the limits
+	 * do not allow, a header no layout can hold, a request over `MAX_MAPPER_INPUT_BYTES`) does not.
 	 */
 	async propose(
 		ownerId: Account['id'],
@@ -283,7 +270,6 @@ export class BankImportLayoutService {
 		};
 	}
 
-	/** Saves the proposal's layout for the owner, under the bank they named and in the currency they chose. */
 	async confirm(
 		ownerId: Account['id'],
 		proposalId: string,
@@ -332,7 +318,6 @@ export class BankImportLayoutService {
 		});
 	}
 
-	/** Discards a proposal the owner found wrong; nothing is saved. */
 	async reject(ownerId: Account['id'], proposalId: string): Promise<void> {
 		await this.dataSource.transaction(async (manager) => {
 			const proposal = await this.lockProposal(manager, ownerId, proposalId);
@@ -394,7 +379,6 @@ export class BankImportLayoutService {
 		return this.refuse(code);
 	}
 
-	/** An owned proposal still open, locked for this transaction. */
 	private async lockProposal(
 		manager: EntityManager,
 		ownerId: Account['id'],
@@ -427,16 +411,11 @@ function toLayoutResponse(row: BankImportLayout): BankImportLayoutResponse {
 	return {id: row.id, bankName: row.bankName, createdAt: row.createdAt.toISOString()};
 }
 
-/**
- * The bank name a layout is saved under: plain text of 1 to 60 characters as written, with its spacing then made
- * single (`bankNameSpelling`); null when the name cannot be saved.
- */
 function layoutBankName(name: string): string | null {
 	const written = name.replace(CONTROL_CHARACTERS, ' ').trim();
 	return written && written.length <= MAX_BANK_NAME_LENGTH ? bankNameSpelling(written) : null;
 }
 
-/** The bank of `STATEMENT_BANKS` the name names, ignoring case and spacing. */
 function reservedBank(name: string): string | undefined {
 	return STATEMENT_BANKS.find((bank) => bankNameKey(bank) === bankNameKey(name));
 }
@@ -455,7 +434,6 @@ function layoutBankRefusal(bankName: string, layout: CsvLayout): string | null {
 	return reserved ? reservedBankName(reserved) : null;
 }
 
-/** The model's bank guess as plain text of at most 60 characters; null when it gave none. */
 function bankNameOf(value: string | null): string | null {
 	const name = value?.replace(CONTROL_CHARACTERS, ' ').trim().slice(0, MAX_BANK_NAME_LENGTH).trim();
 	return name || null;
@@ -528,7 +506,6 @@ const CURRENCY_SYMBOLS: ReadonlyMap<string, string> = new Map([
 	['₼', 'AZN'],
 ]);
 
-/** Whether the masked sample the model saw shows the currency: its ISO code as a word, or its own symbol. */
 function currencyShown(code: string, masked: MaskedTable): boolean {
 	const sent = [
 		...(masked.header ?? []),
@@ -547,14 +524,6 @@ function currencyShown(code: string, masked: MaskedTable): boolean {
 	});
 }
 
-/**
- * The layout the answer describes, on the table the parse child found: its header (or column count), source and
- * skipped lines come from the file, the columns and formats from the answer. Only the answer's layout fields are
- * used, less the columns and line their values cannot fill (`withReadableAccounts`). A currency code the sample
- * never showed the model (`currencyShown`) is left for the owner to pick, like no currency. Null when the answer
- * names a currency outside {@link IMPORT_CURRENCY_CODES}; `validateCsvLayout` checks everything else, such as an account line
- * that is not above the table.
- */
 export function buildLayout(
 	proposed: LayoutAnswer,
 	sample: TableSample,
@@ -618,7 +587,6 @@ export function buildLayout(
 	};
 }
 
-/** The layout in the owner's terms: each column (1-based) with its heading and what it holds. */
 export function mappingOf(layout: CsvLayout, header: readonly string[] | null): BankImportLayoutMapping {
 	const columns: BankImportLayoutColumn[] = [];
 	const add = (field: BankImportLayoutColumn['field'], column: number | undefined) => {
@@ -658,7 +626,6 @@ export function mappingOf(layout: CsvLayout, header: readonly string[] | null): 
 	};
 }
 
-/** The rows as Wisp would store them: the first 5 and the last 2, counts, dates and totals per currency. */
 export function previewOf(statements: readonly NormalizedStatement[]): BankImportLayoutPreview {
 	return previewOfRows(
 		statements.flatMap((statement) => statement.rows),
@@ -666,7 +633,6 @@ export function previewOf(statements: readonly NormalizedStatement[]): BankImpor
 	);
 }
 
-/** Rows as a layout read them (`BankImportLayoutPreview`), with the IBANs they name. */
 export function previewOfRows(rows: readonly NormalizedRow[], accounts: string[]): BankImportLayoutPreview {
 	const dates = rows.flatMap((row) => {
 		const date = dayOf(row);

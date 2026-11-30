@@ -1,6 +1,5 @@
 import {ParseRefusal} from './parse-result';
 
-/** Whether `YYYY-MM-DD` names a day that exists. */
 export function isCalendarDate(date: string): boolean {
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
 	const time = Date.parse(`${date}T00:00:00Z`);
@@ -18,7 +17,6 @@ export function serialDate(days: number): string | null {
 	return new Date(SERIAL_EPOCH_MS + Math.round(days * 86_400) * 1000).toISOString().slice(0, 10);
 }
 
-/** The date when it exists, else a `parse_failed` refusal. */
 export function checkedDate(date: string): string {
 	if (!isCalendarDate(date)) throw new ParseRefusal('parse_failed');
 	return date;

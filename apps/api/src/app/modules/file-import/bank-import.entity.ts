@@ -4,7 +4,6 @@ import {Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryG
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 
-/** A closing balance an import's statements state for one account: a decimal string as of the end of `date`. */
 export type BankImportClosingBalance = {bankAccountId: string; date: string; amount: string};
 
 /** One drop of statement files. The files themselves are discarded after parsing; only this record is kept. */
@@ -44,7 +43,6 @@ export class BankImport {
 	@Column({type: 'varchar', length: 64, nullable: true})
 	bankId: string | null;
 
-	/** The known layout of a CSV-style file; null for standard formats. */
 	@Column({type: 'varchar', length: 64, nullable: true})
 	layout: string | null;
 
@@ -70,7 +68,6 @@ export class BankImport {
 	@Column({type: 'integer', default: 0})
 	rowsMatchedByDate: number;
 
-	/** Doubtful rows still open. */
 	@Column({type: 'integer', default: 0})
 	rowsDoubtful: number;
 
@@ -88,22 +85,16 @@ export class BankImport {
 	@Column({type: 'date', nullable: true})
 	dateTo: string | null;
 
-	/** Every account the drop wrote to. */
 	@Column({type: 'uuid', array: true})
 	bankAccountIds: string[];
 
-	/** The accounts the drop created. */
 	@Column({type: 'uuid', array: true})
 	createdBankAccountIds: string[];
 
-	/**
-	 * Per imported-files account, the newest closing balance the drop's statements state, dated the later of its day
-	 * and its statement's last booking day. The account's balance may anchor on it until the import is undone.
-	 */
+	/** The account's balance may anchor on it until the import is undone. */
 	@Column({type: 'jsonb', default: () => `'[]'::jsonb`})
 	closingBalances: BankImportClosingBalance[];
 
-	/** Where a statement of the drop does not open at the closing balance of the one before it. */
 	@Column({type: 'jsonb', default: () => `'[]'::jsonb`})
 	statementGaps: BankImportStatementGap[];
 

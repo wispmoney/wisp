@@ -1,39 +1,28 @@
 import {MAX_LAYOUT_COLUMNS, PENDING_WORDS} from './csv-layout';
 import {ISO_CURRENCY_CODES} from './currency-codes';
 
-/** A file's table as found, before masking: every cell as written. */
 export type FoundTableParts = {
-	/** The header's cells, or null when the table has none. */
 	header: readonly string[] | null;
 	/** Whether the header names a date over a date column, so it is a bank's header and not a holder's details. */
 	headerAsWritten: boolean;
-	/** The lines above the table, with their 0-based line numbers in the file. */
 	linesAbove: readonly {line: number; cells: readonly string[]}[];
-	/** Every row of the table. */
 	rows: readonly (readonly string[])[];
 	linesBelow: readonly (readonly string[])[];
 	columnCount: number;
 };
 
-/** What the column mapper is sent, and the shapes stored with a proposal. */
 export type MaskedTable = {
 	header: string[] | null;
-	/** Up to 10 lines just above the table. */
 	linesAbove: {line: number; cells: string[]}[];
-	/** The first, middle and last rows. */
 	rows: string[][];
-	/** Up to 3 lines just below the table. */
 	linesBelow: string[][];
-	/** Each column's first value, masked without exceptions. */
 	columnShapes: string[];
 	/** Per column, what the whole column shows that three sampled rows can hide; shapes only, no content. */
 	columns: ColumnHint[];
 };
 
 export type ColumnHint = {
-	/** Up to 6 distinct values of the column over the whole table, masked without exceptions, most frequent first. */
 	shapes: string[];
-	/** Every non-empty cell holds one value, over at least 3 rows (such as the account holder's own IBAN). */
 	sameValue: boolean;
 };
 
@@ -91,7 +80,6 @@ export function maskTable(table: FoundTableParts): MaskedTable {
 	};
 }
 
-/** What one column shows over the whole table: its distinct masked shapes and whether it holds one value. */
 function columnHint(values: readonly string[]): ColumnHint {
 	// A Map keeps insertion order, so equally frequent shapes stay in the order they first appear.
 	const counts = new Map<string, number>();
@@ -107,7 +95,6 @@ function columnHint(values: readonly string[]): ColumnHint {
 	return {shapes, sameValue: values.length >= MIN_SAME_VALUE_ROWS && filled.size === 1};
 }
 
-/** A cell outside the plain values: an ISO currency code as it is, anything else masked. */
 function maskCell(value: string): string {
 	return ISO_CURRENCY_CODES.has(value) ? value : maskText(value);
 }
@@ -136,16 +123,13 @@ function maskText(text: string): string {
  * column's exact values, and a status column's to tell pending rows apart.
  */
 export const PLAIN_WORDS: ReadonlySet<string> = new Set([
-	// Money out and money in.
 	...['+', '-', 'd', 'c', 'dr', 'cr', 'db', 'dbit', 'crdt', 'debit', 'credit', 'in', 'out'],
 	...['af', 'bij', 'debet', 'uit', 's', 'h', 'soll', 'haben', 'eingang', 'ausgang', 'débit', 'crédit'],
 	...['dare', 'avere', 'addebito', 'accredito', 'cargo', 'abono', 'wn', 'ma', 'uznanie', 'obciążenie'],
-	// Booked and pending.
 	...['booked', 'gebucht', 'geboekt', 'contabilizzato'],
 	...PENDING_WORDS,
 ]);
 
-/** A row cell sent as written: one of the `PLAIN_WORDS`, in any case. */
 export function isPlainWord(value: string): boolean {
 	return PLAIN_WORDS.has(value.trim().toLowerCase());
 }

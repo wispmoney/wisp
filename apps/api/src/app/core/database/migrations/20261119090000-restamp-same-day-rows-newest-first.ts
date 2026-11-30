@@ -1,6 +1,5 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
-/** A row of a shared-stamp group, with its balances as exact numeric text. */
 type GroupRow = {
 	id: string;
 	day: string;
@@ -81,7 +80,6 @@ export class RestampSameDayRowsNewestFirst20261119090000 implements MigrationInt
 	}
 }
 
-/** The group's row ids oldest first, when their balances chain them in exactly one order through every row. */
 function balanceChain(rows: readonly GroupRow[]): string[] | null {
 	if (rows.some(({after, currency}) => after === null || currency === null)) return null;
 	if (new Set(rows.map(({currency}) => currency)).size !== 1) return null;

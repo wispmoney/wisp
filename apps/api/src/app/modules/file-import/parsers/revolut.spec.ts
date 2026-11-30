@@ -13,7 +13,6 @@ const FIXTURE = join(
 const WORKBOOK = readFileSync(`${FIXTURE}.xlsx`);
 const CSV = readFileSync(`${FIXTURE}.csv`, 'utf8');
 
-/** The fixture CSV with the line that starts with `start` replaced by `line`, or removed when `line` is null. */
 function editedCsv(start: string, line: string | null): Buffer {
 	const lines = CSV.split('\r\n');
 	const index = lines.findIndex((candidate) => candidate.startsWith(start));
@@ -21,7 +20,6 @@ function editedCsv(start: string, line: string | null): Buffer {
 	return Buffer.from(lines.toSpliced(index, 1, ...(line === null ? [] : [line])).join('\r\n'));
 }
 
-/** The fixture workbook with its first sheet's XML changed by `edit`. */
 function editedWorkbook(edit: (sheet: string) => string): Buffer {
 	return createZip(
 		readZipEntries(WORKBOOK).map(({name, content}) => ({

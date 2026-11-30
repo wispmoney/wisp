@@ -24,7 +24,6 @@ import {WebPushSender} from './web-push.sender';
 export type PushAlert = {
 	alert: 'CONSENT_EXPIRING' | 'CONSENT_FINAL' | 'SYNC_BROKEN';
 	connectionId: string;
-	/** The episode's marker value (ISO timestamp) the alert was raised for. */
 	episode: string;
 };
 
@@ -39,7 +38,6 @@ const IDEMPOTENT_JOB_RETENTION = {age: 7 * 24 * 60 * 60};
 /** Status codes with which a push service says the subscription is gone for good. */
 const GONE_STATUS_CODES = new Set([404, 410]);
 
-/** Every device failed for a reason other than being gone; the job is retried. */
 class PushDeliveryError extends Error {
 	constructor() {
 		super('No device accepted the push.');
@@ -71,7 +69,6 @@ export class PushNotificationService {
 		return this.getSettings(accountId);
 	}
 
-	/** Saves this browser's subscription for the session's owner; an endpoint another owner registered moves over. */
 	async register(
 		accountId: Account['id'],
 		sessionId: string,
@@ -86,20 +83,16 @@ export class PushNotificationService {
 		await this.subscriptions.delete({accountId, endpoint});
 	}
 
-	/** Logging out removes the subscriptions that session registered. */
 	async removeForSession(accountId: Account['id'], sessionId: string): Promise<void> {
 		await this.subscriptions.delete({accountId, sessionId});
 	}
 
-	/** Whether this server has VAPID keys, without which nothing is pushed. */
 	isConfigured(): boolean {
 		return this.sender.publicKey !== null;
 	}
 
 	/**
-	 * Queues one alert for delivery, when this server sends push; between 21:00 and 09:00 in the owner's `timeZone` it
-	 * waits until 09:00 there. The job id is the alert's identity, so queueing it again while it waits or within a week
-	 * of delivery adds nothing.
+	 * The job id is the alert's identity, so queueing it again while it waits or within a week of delivery adds nothing.
 	 */
 	async queueAlert(job: PushAlertJob, jobId: string, timeZone: Account['timeZone'], now = new Date()): Promise<void> {
 		if (!this.isConfigured()) return;
@@ -113,10 +106,8 @@ export class PushNotificationService {
 	}
 
 	/**
-	 * Pushes to every device of the owner whose session is still signed in, if the owner wants bank alerts.
-	 * Subscriptions of ended sessions, and ones the push service reports gone, are removed. Throws only when every
-	 * device failed for another reason, so a retry cannot push twice to a device that got it; cleanup that fails
-	 * after a send is logged instead.
+	 * Throws only when every device failed for another reason, so a retry cannot push twice to a device that got it;
+	 * cleanup that fails after a send is logged instead.
 	 */
 	async deliver(accountId: Account['id'], payload: PushPayload): Promise<number> {
 		if (!this.isConfigured() || !(await this.getPreferences(accountId)).bankConnections) return 0;

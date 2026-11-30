@@ -44,7 +44,6 @@ const SLASH_KEYS = [
 	'OCMT',
 ];
 const SLASH_KEY = new RegExp(`/(${SLASH_KEYS.join('|')})/`, 'g');
-/** The field starts with a code, with or without its leading slash. */
 const SLASH_START = new RegExp(`^/?(${SLASH_KEYS.join('|')})/`);
 /** An IBAN-shaped account at the start of a line of free text, then the name. */
 const LEADING_ACCOUNT = /^([A-Z]{2}\d{2}[A-Z0-9]{11,30})(?:\s+(.*))?$/;
@@ -112,7 +111,6 @@ function germanFields(text: string, separator: string): InformationFields {
 	};
 }
 
-/** Subfields as one text: a full subfield runs on into the next as written, a shorter one is followed by a space. */
 function joinSubfields(subfields: readonly string[]): string {
 	return subfields
 		.map((value, index) =>

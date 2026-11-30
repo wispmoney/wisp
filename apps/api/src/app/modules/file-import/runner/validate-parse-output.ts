@@ -38,7 +38,6 @@ const TEXT_LIMITS = {
 const MAX_ACCOUNT_ID_LENGTH = 55;
 const MAX_SEQUENCE_NUMBER_LENGTH = 32;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]+/g;
-/** A masked cell: no letter but `a` and `A`, no digit but `9`. */
 const MASKED = /^[^\p{L}\p{N}]*(?:[aA9][^\p{L}\p{N}]*)*$/u;
 const MAX_DATE_CHECK_LENGTH = 64;
 
@@ -57,7 +56,6 @@ export function validateParseOutput(output: unknown, owned: readonly CsvLayout[]
 		if (typeof code !== 'string' || !(PARSE_REFUSAL_CODES as readonly string[]).includes(code)) {
 			throw new ParseRefusal('parse_failed');
 		}
-		// Only a near miss of a CSV layout names the layout, and it always does.
 		if (code !== 'layout_not_recognized') {
 			if (record.layout !== undefined) throw new ParseRefusal('parse_failed');
 			return {ok: false, code: code as ParseRefusalCode};
@@ -82,7 +80,6 @@ export function validateParseOutput(output: unknown, owned: readonly CsvLayout[]
 	if (!Array.isArray(record.statements)) throw new ParseRefusal('parse_failed');
 
 	const fileFormats = formats.map(validFormat);
-	// The CSV layouts of the files read: at least one when a CSV file was read, none otherwise.
 	const layouts = record.layouts;
 	if (
 		!Array.isArray(layouts) ||
@@ -100,7 +97,6 @@ export function validateParseOutput(output: unknown, owned: readonly CsvLayout[]
 		rowCount += rows.length;
 		if (rowCount > MAX_ROWS_PER_DROP) throw new ParseRefusal('too_many_rows');
 		const statement = validateStatement(value, owned);
-		// Every statement comes from one of the files read.
 		if (!fileFormats.includes(statement.format)) throw new ParseRefusal('parse_failed');
 		if (statement.layout !== null && !layouts.includes(statement.layout)) throw new ParseRefusal('parse_failed');
 		return statement;
@@ -108,10 +104,6 @@ export function validateParseOutput(output: unknown, owned: readonly CsvLayout[]
 	return {ok: true, result: {files, formats: fileFormats, layouts, statements}};
 }
 
-/**
- * A statement names its account by IBAN or other id, or else, for a file that names none, by its bank: Revolut for
- * Revolut's own formats, or the bank of the CSV layout (built in, or the owner's saved one) it was read with.
- */
 function validateStatement(value: unknown, owned: readonly CsvLayout[]): NormalizedStatement {
 	const statement = asRecord(value);
 	const accountIban = statement.accountIban === null ? null : normalizeIban(asString(statement.accountIban));
@@ -119,7 +111,6 @@ function validateStatement(value: unknown, owned: readonly CsvLayout[]): Normali
 	const accountOtherId = accountIban ? null : cleanText(statement.accountOtherId, MAX_ACCOUNT_ID_LENGTH, true);
 	const bank = statement.bank;
 	const format = validFormat(statement.format);
-	// A statement of a CSV file names its layout; no other statement does.
 	const layout = statement.layout;
 	if (format === 'csv' ? !isCsvLayoutId(layout) : layout !== null) throw new ParseRefusal('parse_failed');
 	const banks: readonly unknown[] =
@@ -301,7 +292,6 @@ export function validateSampleOutput(output: unknown): SampleChildOutput {
 	return {ok: true, sample: validated};
 }
 
-/** Checks the statements the child read with one proposed layout: they name its id, and its bank when no account. */
 export function validatePreviewOutput(output: unknown, layout: CsvLayout): PreviewChildOutput {
 	const record = asRecord(output);
 	if (record.ok === false) {
