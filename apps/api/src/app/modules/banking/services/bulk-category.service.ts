@@ -119,7 +119,6 @@ export class BulkCategoryService {
 		return {updated};
 	}
 
-	/** The write itself, on the selected rows as they are inside it. */
 	private async writeSelection(
 		manager: EntityManager,
 		accountId: Account['id'],

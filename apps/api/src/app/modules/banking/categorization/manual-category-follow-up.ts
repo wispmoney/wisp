@@ -12,7 +12,6 @@ import {modelCategorizableSql} from './category-fields';
 export type ManualCategoryFollowUp = {action: 'APPLY'; category: BankTransactionCategory} | {action: 'RECHECK'};
 export type ManualCategoryFollowUpAction = ManualCategoryFollowUp['action'];
 
-/** The owner's manual choices for one merchant: how many rows they set to each category. */
 export type ManualCategoryCounts = Map<BankTransactionCategory, number>;
 
 /** Most rows a correction preview lists, and most rows one correction may update. */
@@ -130,7 +129,6 @@ export function whereBulkCategoryFollowUpCandidates<T extends WhereExpressionBui
 	return query;
 }
 
-/** The owner's rows a follow-up may write: not manual, not an own transfer or exchange, in a status automation writes. */
 function whereFollowUpWritable(query: WhereExpressionBuilder, accountId: string): void {
 	query
 		.andWhere(

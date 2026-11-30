@@ -8,7 +8,6 @@ import {
 
 const RANGE_UNITS: Record<BalanceTrendInterval, string> = {day: 'days', week: 'weeks', month: 'months', year: 'years'};
 
-/** The range error for a request taking these intervals, naming each one's limit from `MAX_RANGE_PERIODS`. */
 function rangeMessage(subject: string, intervals: readonly BalanceTrendInterval[]): string {
 	const limits = intervals.map((interval) => `${MAX_RANGE_PERIODS[interval]} ${RANGE_UNITS[interval]}`);
 	const last = limits.pop();

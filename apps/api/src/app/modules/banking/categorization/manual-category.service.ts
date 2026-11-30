@@ -22,7 +22,6 @@ import {
 	whereManualCategoryFollowUpCandidates,
 } from './manual-category-follow-up';
 
-/** Matches a row's `bankAccountId` against the owner's accounts. */
 function ownedBankAccountId(accountId: string) {
 	return Raw(
 		(column) => `${column} IN (
@@ -41,7 +40,6 @@ export type ManualCategoryPreview = {
 	total: number;
 };
 
-/** The owner's own category choices: the correction preview, saving a choice, and its follow-up on sibling rows. */
 @Injectable()
 export class ManualCategoryService {
 	private readonly logger = new Logger(ManualCategoryService.name);

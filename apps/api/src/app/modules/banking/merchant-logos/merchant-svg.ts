@@ -52,7 +52,6 @@ export function isSvg(bytes: Buffer): boolean {
 		whitespace.test(head);
 		at = whitespace.lastIndex;
 	};
-	/** Moves past the markup that starts here and ends at `close`; false when it never ends. */
 	const skipPast = (close: string, from: number) => {
 		const end = head.indexOf(close, from);
 		if (end < 0) return false;
@@ -83,7 +82,6 @@ export function isSvg(bytes: Buffer): boolean {
 	}
 }
 
-/** Renders an SVG to a PNG whose longer side is SVG_RENDER_SIZE; rejects anything that fails or takes too long. */
 export function rasterizeSvg(svg: Buffer): Promise<Buffer> {
 	if (svg.length > MAX_SVG_BYTES) return Promise.reject(new Error('SVG too large.'));
 	return new Promise((resolve, reject) => {

@@ -15,7 +15,6 @@ import {BANK_CONNECTION_PROVIDERS} from './banking-sync.constants';
 import {DerivedDataRefreshService} from './derived-data-refresh.service';
 import {ImportedRowRecordsRegistry} from './imported-row-records';
 
-/** The owner's own settings for one account: its name and whether it is hidden, and removing an imported-files one. */
 @Injectable()
 export class BankAccountSettingsService {
 	constructor(

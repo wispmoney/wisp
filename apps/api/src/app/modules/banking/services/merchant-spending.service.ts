@@ -267,10 +267,8 @@ export class MerchantSpendingService {
 	}
 
 	/**
-	 * Totals per group over the rows in `range` (all time without it) and of `category` (every category without it),
-	 * optionally only the given groups; groups without rows are absent. Rows are totalled per
-	 * merchant key first and the few keys are then mapped to their groups, so the brand lookup runs once per key rather
-	 * than once per row. Logos are left out: `withLogos` adds them for the groups a response shows.
+	 * Rows are totalled per merchant key first and the few keys are then mapped to their groups, so the brand lookup
+	 * runs once per key rather than once per row.
 	 */
 	private async findGroups(
 		accountId: string,
@@ -322,7 +320,6 @@ export class MerchantSpendingService {
 		return [...variantsByGroup.entries()].map(([id, rows]) => toGroup(id, rows, brandNames.get(id)));
 	}
 
-	/** The groups with each one's logo; only the groups a response shows are looked up. */
 	private async withLogos(accountId: string, groups: Group[]): Promise<Group[]> {
 		if (groups.length === 0) return groups;
 		const logos = await this.merchantLogoService.getLogoUrls(
@@ -433,7 +430,6 @@ function toListItem(group: Group): MerchantGroupListItem {
 	return {id, name, kind, logoUrl, spent, received, count, lastDate};
 }
 
-/** Most spent first, then by name. */
 function compareSpent(left: Group, right: Group): number {
 	if (left.spentCents !== right.spentCents) return left.spentCents > right.spentCents ? -1 : 1;
 	return left.name.localeCompare(right.name);

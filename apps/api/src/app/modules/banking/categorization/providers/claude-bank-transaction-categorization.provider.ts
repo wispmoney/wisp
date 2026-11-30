@@ -86,7 +86,6 @@ const merchantIdentificationResponseSchema = z
 	})
 	.strict();
 
-// The prompts and response schemas live in the contract files, the one source for them.
 const {instructions: CATEGORIZATION_INSTRUCTIONS, schema: categorizationResponseJsonSchema} = contract;
 const CLAUDE_API = 'claude-api';
 type SearchTrace = Omit<BankTransactionCategorizationSearchTrace, 'evidenceType'>;
@@ -139,11 +138,10 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 	}
 
 	/**
-	 * Categorizes a row group on the Anthropic API. With a `searchQuery`, a first answer that asks to look up the
-	 * merchant, or leaves an outgoing card payment in review, makes code run that query, and only it, on a web search API; a second call then categorizes with the top
-	 * results, and its answer is the one returned. A failed or empty search keeps the first answer. The categorizing
-	 * calls offer no server tool, because the API cannot hold a model that sees the full input to the code-built query;
-	 * they only offer the StructuredOutput tool that carries the answer.
+	 * With a `searchQuery`, a first answer that asks to look up the merchant, or leaves an outgoing card payment in
+	 * review, runs only that code-built query on a web search API; a second call categorizes with the top results. The
+	 * categorizing calls offer no server tool, because the API cannot hold a model that sees the full input to the
+	 * code-built query.
 	 */
 	async categorize(
 		transactions: readonly BankTransactionCategorizationInput[],
@@ -203,16 +201,12 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		return this.parseResults(answer, transactions, searchTrace);
 	}
 
-	/**
-	 * The top web results for the code-built query, or nothing when the search failed or found nothing. The search API
-	 * receives only that query. Never throws: a failed search must not fail categorization.
-	 */
-	/** The bank country every row's account shares, or none when the group's rows come from different countries. */
 	private sharedOwnerCountry(transactions: readonly BankTransactionCategorizationInput[]): string | undefined {
 		const countries = new Set(transactions.map(({ownerBank}) => ownerBank?.country));
 		return countries.size === 1 ? [...countries][0] : undefined;
 	}
 
+	/** The search API receives only the code-built query. Never throws: a failed search must not fail categorization. */
 	private async searchMerchant(query: string, country?: string): Promise<MerchantSearch | undefined> {
 		try {
 			const results = await this.webSearch.search(query, country);
@@ -296,10 +290,7 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		};
 	}
 
-	/**
-	 * Like {@link createRequest}, but the answer comes back as the input of the StructuredOutput tool rather than
-	 * through a json_schema format. The tool's input is not constrained to the schema; the caller validates it.
-	 */
+	/** The StructuredOutput tool's input is not constrained to the schema; the caller validates it. */
 	private createStructuredOutputRequest(
 		system: TextBlockParam[],
 		input: object,
@@ -308,7 +299,6 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 	): MessageCreateParamsNonStreaming {
 		return {
 			...this.createRequest(system, input, schema, maxTokens),
-			// Replaces the json_schema format with effort alone.
 			output_config: {effort: this.effort},
 			tools: [
 				{
@@ -416,7 +406,6 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		);
 	}
 
-	/** Keeps well-formed hostnames only, up to the trace limit. */
 	private toSourceDomains(values: unknown): string[] {
 		const domains = new Set<string>();
 		for (const value of Array.isArray(values) ? values : []) {

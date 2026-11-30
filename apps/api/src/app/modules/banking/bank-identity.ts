@@ -34,7 +34,6 @@ export function identityBankName(identity: BankIdentity | null): string | null {
 	return identity?.startsWith(NAME_PREFIX) ? identity.slice(NAME_PREFIX.length) : null;
 }
 
-/** A `bankIdentity` condition for the identities that record a bank by name. */
 export function namedBankIdentities(): FindOperator<BankIdentity> {
 	return Like(`${NAME_PREFIX}%` as BankIdentity);
 }

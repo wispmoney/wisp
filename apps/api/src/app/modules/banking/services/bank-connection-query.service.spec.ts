@@ -34,7 +34,6 @@ function createBankConnectionQueryService(
 }
 
 describe('BankConnectionQueryService findAll', () => {
-	/** Chainable query builder double that records calls and resolves `getMany` with the given rows. */
 	function createQueryBuilderMock(rows: unknown[]) {
 		const queryBuilder = {
 			innerJoin: jest.fn().mockReturnThis(),
@@ -49,7 +48,6 @@ describe('BankConnectionQueryService findAll', () => {
 		return queryBuilder;
 	}
 
-	/** Data source double whose sync-run query builder resolves `getRawMany` with the given rows. */
 	function createRunHistoryMock(rows: unknown[]) {
 		const queryBuilder = {
 			innerJoin: jest.fn().mockReturnThis(),

@@ -12,7 +12,6 @@ import {
 import {normalizeIban, parseSepaDescriptionIban} from '../own-transfer/iban';
 import {type RecurringCandidate, foldName, isPersonTransferCategory} from './recurring-series-detection';
 
-/** A recurring candidate with the bank's original naming evidence. */
 export type RecurringEvidence = RecurringCandidate & {
 	description: string | null;
 	counterpartyName: string | null;

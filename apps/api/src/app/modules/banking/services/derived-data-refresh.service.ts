@@ -27,7 +27,6 @@ export type DerivedDataChange =
 	| {kind: 'authorization'}
 	/** A committed connection removal: accounts may be gone, or moved onto the imported-files connection. */
 	| {kind: 'removal'}
-	/** A committed amount-conversion pass for the owner. */
 	| {kind: 'converted-amounts'; amountsConverted: boolean; reportingCurrencyChanged: boolean};
 
 type RefreshPlan = {
@@ -44,7 +43,6 @@ type RefreshPlan = {
 	logoTransactionIds: readonly string[] | null;
 };
 
-/** The steps the change needs, or null when it needs none. */
 function planRefresh(change: DerivedDataChange): RefreshPlan | null {
 	switch (change.kind) {
 		case 'sync-write':

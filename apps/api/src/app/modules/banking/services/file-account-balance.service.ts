@@ -111,7 +111,6 @@ export class FileAccountBalanceService {
 		return this.importedRowRecords.records.findAccountsWithClosingBalances(manager, ownerId, connectionId);
 	}
 
-	/** Recomputes the given imported-files accounts under the owner's locked imported-files connection. */
 	async recomputeAll(
 		manager: EntityManager,
 		ownerId: Account['id'],

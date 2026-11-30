@@ -68,7 +68,6 @@ export function categorizationRetryDelay(attemptsMade: number, error: unknown): 
 	return ORDINARY_RETRY_BASE_DELAY_MS * 2 ** (attemptsMade - 1);
 }
 
-/** Puts categorization work on the queue: categorize jobs, manual follow-ups and the reconciliation sweeps. */
 @Injectable()
 export class CategorizationScheduler implements OnApplicationBootstrap {
 	private readonly logger = new Logger(CategorizationScheduler.name);

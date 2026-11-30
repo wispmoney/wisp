@@ -115,7 +115,6 @@ export class DataCoverageService {
 	}
 }
 
-/** `span` cut at `asOf`, without the days of `gaps`, oldest first. */
 function withoutGaps(span: DateRange, gaps: readonly DateRange[], asOf: string): DateRange[] {
 	let ranges = mergeRanges([span], asOf);
 	for (const gap of gaps) {

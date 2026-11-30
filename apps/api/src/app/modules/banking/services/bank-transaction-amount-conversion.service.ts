@@ -93,10 +93,7 @@ export class BankTransactionAmountConversionService {
 		return {scanned, converted};
 	}
 
-	/**
-	 * Keeps rates current for every active account currency and base currency, even without new transactions,
-	 * so the dashboard can show balances in the base currency (dashboard API, phase 1).
-	 */
+	/** Keeps rates current for every active account and base currency even without new transactions, so balances can show in the base currency. */
 	private async refreshAccountCurrencyRates(latestExpectedDate: string): Promise<void> {
 		const rows = await this.bankAccountRepository.query<Array<{currency: string}>>(
 			`SELECT "currency" FROM "bank_accounts" WHERE "isActive" = TRUE

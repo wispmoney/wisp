@@ -24,7 +24,6 @@ export function recordsSyncCoverage(provider: string): boolean {
  */
 export const SYNC_FINAL_MARGIN_DAYS = INCREMENTAL_OVERLAP_DAYS + 1;
 
-/** The days on which bank sync is final, both ends included. */
 export type FinalSyncDays = {from: string; through: string};
 
 /**

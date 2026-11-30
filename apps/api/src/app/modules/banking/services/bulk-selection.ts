@@ -46,7 +46,6 @@ export async function findSelectedTransactions(
 	return transactions;
 }
 
-/** The owner's rows with their account and connection, aliased as the list's filters expect. */
 function ownedTransactionsQuery(manager: EntityManager, accountId: Account['id']) {
 	return (
 		manager
@@ -59,7 +58,6 @@ function ownedTransactionsQuery(manager: EntityManager, accountId: Account['id']
 	);
 }
 
-/** The owner's rows with these ids; refuses (404) when any id is not one of them. */
 async function findOwnedTransactions(
 	manager: EntityManager,
 	accountId: Account['id'],

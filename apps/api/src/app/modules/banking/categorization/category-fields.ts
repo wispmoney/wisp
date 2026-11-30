@@ -179,7 +179,6 @@ export function historyRecheckValues(): CategoryFieldsUpdate {
 	return {categoryStatus: 'PENDING', categoryUpdatedAt: new Date()};
 }
 
-/** A worker's claim on a row. */
 export function modelClaimValues(claimedAt: Date): CategoryFieldsUpdate {
 	return {categoryStatus: 'PROCESSING', categoryUpdatedAt: claimedAt};
 }

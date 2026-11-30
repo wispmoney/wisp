@@ -25,7 +25,6 @@ export type OwnTransferAccount = {
 	id: string;
 	currency: string;
 	iban: string | null;
-	/** Account holder name as reported by the bank. */
 	holderName: string | null;
 	/** The accounts one bank reports together (`bankGroupOf`); null when the account records no bank. */
 	bankGroup: BankGroup;

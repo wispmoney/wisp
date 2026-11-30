@@ -32,7 +32,6 @@ const CATEGORY_KEY = `COALESCE("transaction"."category", '${BANK_TRANSACTION_UNC
 type PartRow = {start: string; key: string; amount: string; count: number};
 type SourceRow = {key: string; label: string; latestId: string};
 
-/** Where the owner's money went and came from over the years, on the summary's definitions. */
 @Injectable()
 export class BankTransactionHistoryService {
 	constructor(

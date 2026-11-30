@@ -123,11 +123,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		}
 	}
 
-	/**
-	 * Called after a sync persisted rows: adds the merchants of those rows (all of the owner's without ids) and queues
-	 * the owner's identifications right away, without failing the sync; the hourly reconcile picks up anything missed, such as a
-	 * row that stopped being an own transfer.
-	 */
+	/** Never fails the sync; the hourly reconcile picks up anything missed, such as a row that stopped being an own transfer. */
 	async enqueueForOwnerSafely(accountId: string, transactionIds?: readonly string[]): Promise<void> {
 		if (!this.canAcquire()) return;
 		try {
@@ -138,7 +134,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		}
 	}
 
-	/** Hourly: new merchants, identifications left pending, and logos due for a retry, recheck or refresh. */
 	async reconcile(): Promise<void> {
 		if (!this.canAcquire()) return;
 		const owners: {accountId: string}[] = await this.dataSource.query(
@@ -157,9 +152,8 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 	async identifyMerchants(merchantIds: readonly string[]): Promise<void> {
 		if (!this.canAcquire()) return;
 		const ids = In([...new Set(merchantIds)].slice(0, BATCH_SIZE));
-		// A job queued before batches were split per owner can still name several owners: only the first one's
-		// merchants are sent, and the rest stay pending for their own batch.
-		// A merchant waiting out a retry delay is left to the job that runs after it.
+		// A job can name several owners: only the first one's merchants are sent, so the model never sees another
+		// account's names, and the rest stay pending for their own batch.
 		const found = await this.merchants.find({
 			where: {id: ids, status: PENDING, retryAfter: Or(IsNull(), LessThanOrEqual(new Date()))},
 			order: {id: 'ASC'},
@@ -217,12 +211,8 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 	}
 
 	/**
-	 * Reads a site's names and its sharpest logo. The homepage's names are the evidence that the domain belongs to the
-	 * brand, so names and image are stored together. logo.dev's logo comes first; when it has none of at least the
-	 * logo's size, the site's own icons are tried, and when those are small too or the homepage does not load, the
-	 * favicon service's icon. The largest wins. A logo without a loaded homepage
-	 * shows only for a domain the model was sure of. Failures back off and are retried a few times, then rechecked
-	 * monthly.
+	 * The homepage's names are the evidence that the domain belongs to the brand, so names and image are stored
+	 * together. A logo without a loaded homepage shows only for a domain the model was sure of.
 	 */
 	async fetchLogo(logoId: string): Promise<void> {
 		if (!this.canAcquire()) return;
@@ -243,7 +233,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		// A refresh that cannot read the homepage keeps a logo its homepage confirmed.
 		const keepConfirmed = !homepage && logo.status === READY && logo.homepageLoaded;
 		let icon: (MerchantLogoImage & {source: string}) | null = null;
-		/** When logo.dev could not answer yet, how soon to ask it again. */
 		let askLogoDevAfterMs: number | null = null;
 		const larger = (candidate: (MerchantLogoImage & {source: string}) | null) => {
 			if (candidate && candidate.size > (icon?.size ?? 0)) icon = candidate;
@@ -364,10 +353,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		return logo.image;
 	}
 
-	/**
-	 * Creates a pending merchant for every merchant key of the owner's purchases, refunds and payments, or only of the
-	 * given rows.
-	 */
 	private async addMerchants(accountId: string, transactionIds?: readonly string[]): Promise<void> {
 		await this.dataSource.query(
 			// The lateral name is the SQL form of getMerchantKeyName.
@@ -385,7 +370,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		);
 	}
 
-	/** Queues the pending identifications of one owner, or of every owner. */
 	private async enqueuePendingIdentifications(accountId?: string): Promise<void> {
 		const pending = await this.merchants.find({
 			select: {id: true, accountId: true},
@@ -417,10 +401,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		}
 	}
 
-	/**
-	 * The largest usable icon the site serves, from its page, its web app manifest and the conventional paths. Stops
-	 * at the first one of at least the logo's size; declared sizes are often wrong, so smaller ones are all tried.
-	 */
+	/** Declared icon sizes are often wrong, so every smaller icon is tried. */
 	private async fetchSiteIcon(
 		homepage: Homepage | null,
 		origin: string,
@@ -446,7 +427,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		return best;
 	}
 
-	/** One icon decoded to a logo, or null when it does not load or decode: sites often declare icons they no longer serve. */
+	/** Sites often declare icons they no longer serve. */
 	private async fetchIconFrom(url: string): Promise<(MerchantLogoImage & {source: string}) | null> {
 		try {
 			const response = await this.fetcher.fetch(toPublicHttpsUrl(url).href, {
@@ -502,11 +483,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		);
 	}
 
-	/**
-	 * The merchant as the categorization web search would see it: the sanitized name and location of the newest
-	 * non-person transaction, plus the website hostnames earlier searches returned for it.
-	 * No amounts, dates or references.
-	 */
+	/** Only what the categorization web search would see: no amounts, dates or references. */
 	private async toIdentificationInput(merchant: Merchant): Promise<MerchantIdentificationInput | null> {
 		const rows = await this.transactions
 			.createQueryBuilder('transaction')

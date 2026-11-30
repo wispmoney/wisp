@@ -81,7 +81,6 @@ export type UndatedRecurringSeries = {
 	anchorDay: number | null;
 	/** A fixed price's recent change against the price before it, until the new price has been paid three times. */
 	priceChange: RecurringPriceChange | null;
-	/** The latest payment's category. */
 	category: BankTransactionCategory | null;
 };
 
@@ -101,7 +100,6 @@ type CadenceRule = {
 	/** Days a single payment may drift from its expected date. */
 	toleranceDays: number;
 	months: number;
-	/** Payments per calendar month, expressed as an exact ratio. */
 	monthlyRatio: readonly [bigint, bigint];
 	minCount: number;
 	/** Variable amounts at a weekly rhythm are mostly groceries, not bills; `variableAllowed` lets weekly pay vary. */
@@ -202,13 +200,11 @@ const DAY_MS = 86_400_000;
 const GRACE_DAYS = 5;
 /** Middle payment days further apart than this are two billing days, not one; averaging them would fit neither. */
 const MAX_MIDDLE_SPREAD_DAYS = GRACE_DAYS;
-/** Categories of money sent to or received from other people. */
 const PERSON_TRANSFER_CATEGORIES: ReadonlySet<string> = new Set<BankTransactionCategory>([
 	'TRANSFER_OUT',
 	'TRANSFER_IN',
 ]);
 
-/** Status, flags, the price label and monthly cost for an undated detection, as on `today`. */
 export function atDate(entry: UndatedRecurringSeries, today: string): DetectedRecurringSeries {
 	const status: RecurringSeriesStatus = today > addDays(entry.nextExpectedDate, GRACE_DAYS) ? 'ENDED' : 'ACTIVE';
 	const flags: RecurringSeriesFlag[] = [];
@@ -224,10 +220,6 @@ export function atDate(entry: UndatedRecurringSeries, today: string): DetectedRe
 	};
 }
 
-/**
- * The dates an active series is still expected to pay from its next expected date (late or not) through `until`,
- * stepping one cycle at a time.
- */
 export function expectedDatesThrough(entry: UndatedRecurringSeries, until: string): string[] {
 	const rule = CADENCE_RULES.find(({cadence}) => cadence === entry.cadence)!;
 	const dates: string[] = [];
@@ -280,7 +272,6 @@ export function detectRecurringSeries(
 	return detectUndatedRecurringSeries(candidates).map((entry) => atDate(entry, today));
 }
 
-/** Recognizes payment histories without applying any read date. */
 export function detectUndatedRecurringSeries(candidates: readonly RecurringCandidate[]): UndatedRecurringSeries[] {
 	const byId = new Map(candidates.map((row) => [row.id, row]));
 	const namingPeriod = createNamingPeriodLookup(byId);
@@ -303,7 +294,6 @@ export function detectUndatedRecurringSeries(candidates: readonly RecurringCandi
 	return reconcileAccountSeries(series, candidates, namingPeriod);
 }
 
-/** A candidate grouped under a payee key, keeping its own merchant key for the rename check. */
 function grouped(candidate: RecurringCandidate, payeeKey: string): RecurringCandidate {
 	return {...candidate, merchantKey: payeeKey, sourceMerchantKey: candidate.merchantKey};
 }
@@ -334,7 +324,6 @@ function completePartition(rows: readonly RecurringCandidate[], person: boolean)
 	return buildSeries(current.rows, current.rule, current.amountKind);
 }
 
-/** The same cadence and price rules are used for account-local detection and recognized-history reconciliation. */
 function detectPartition(rows: RecurringCandidate[], person: boolean): UndatedRecurringSeries[] {
 	return recognizePartition(rows, person).map(({rows, rule, amountKind}) => buildSeries(rows, rule, amountKind));
 }
@@ -362,7 +351,6 @@ function qualifiedBillingHistory(rows: RecurringCandidate[], person: boolean): R
 	return earlierSupported ? rows : rows.slice(priceStart);
 }
 
-/** Qualification does not need to build forecasts/restart calendars for every chronological prefix. */
 function recognizePartition(rows: RecurringCandidate[], person: boolean): RecognizedPartition[] {
 	rows.sort(byDateThenId);
 	const cadenceOf = (chain: readonly RecurringCandidate[]) => {
@@ -481,7 +469,6 @@ function joinSeries(
 	return buildSeries(rows, rule, current.amountKind, {priceRows: currentRows});
 }
 
-/** Every complete compatibility component, in the original traversal order. */
 function connectedComponents(neighbours: readonly (readonly number[])[]): number[][] {
 	const seen = new Set<number>();
 	const components: number[][] = [];
@@ -546,7 +533,6 @@ type NamingPeriodLookup = (
 	cadence?: RecurringCadence,
 ) => RecurringCandidate[] | null;
 
-/** Cache exact membership qualification and prefix boundaries only for this detector invocation. */
 function createNamingPeriodLookup(byId: ReadonlyMap<string, RecurringCandidate>): NamingPeriodLookup {
 	const periods = new Map<string, NamingPeriodCache>();
 	const qualifications = new Map<boolean, QualificationCache>();
@@ -579,8 +565,7 @@ function createNamingPeriodLookup(byId: ReadonlyMap<string, RecurringCandidate>)
 
 /**
  * Continue an established chronological period before reopening an older name's whole lifetime. A newer naming
- * interval may supersede it, but must include every interleaved name. Both paths use the existing recognition rules.
- * The prefix trie is local to one recognition predicate/request; calendar and restart checks share its exact evidence.
+ * interval may supersede it, but must include every interleaved name.
  */
 function latestNamingPeriod(
 	rows: readonly RecurringCandidate[],
@@ -915,7 +900,6 @@ function rhythmPath(rows: readonly RecurringCandidate[], rule: CadenceRule): Rec
 	return path;
 }
 
-/** Chronological periods at one billing price, shared by qualification and history selection. */
 function priceRuns(rows: readonly RecurringCandidate[]): RecurringCandidate[][] {
 	const runs: RecurringCandidate[][] = [];
 	for (const row of rows) {
@@ -1013,12 +997,10 @@ function latestPricePeriod(
 		: null;
 }
 
-/** Whether `amount` is close enough to `reference` to be the same price. */
 export function nearAmount(amount: bigint, reference: bigint): boolean {
 	return withinAmountTolerance(abs(amount - reference), reference);
 }
 
-/** Whether two amounts this far apart are close enough to be one fixed price. */
 function withinAmountTolerance(distance: bigint, reference: bigint): boolean {
 	const percentTolerance = (reference * AMOUNT_TOLERANCE_PERCENT) / 100n;
 	return distance <= (percentTolerance > AMOUNT_TOLERANCE_CENTS ? percentTolerance : AMOUNT_TOLERANCE_CENTS);
@@ -1095,13 +1077,11 @@ export function monthlyContinuationPart(rows: readonly RecurringCandidate[]): Un
 	);
 }
 
-/** The chronological history ends in an established run at exactly this monthly price. */
 export function hasSettledMonthlyPrice(rows: readonly RecurringCandidate[], amountCents: bigint): boolean {
 	const {minCount} = CADENCE_RULES.find(({cadence}) => cadence === 'MONTHLY')!;
 	return rows.length >= minCount && rows.slice(-minCount).every((row) => row.amountCents === amountCents);
 }
 
-/** Whether every appended payment occupies a monthly slot under the detector's calendar, drift and skipped cycles. */
 export function occupiesMonthlySlots(
 	older: readonly RecurringCandidate[],
 	newer: readonly RecurringCandidate[],
@@ -1187,7 +1167,6 @@ type SeriesAmounts = Pick<
 	| 'priceChange'
 >;
 
-/** A fixed price shows and costs its shown payment. */
 function fixedAmounts(
 	rows: readonly RecurringCandidate[],
 	converted: boolean,
@@ -1267,13 +1246,11 @@ function shownPayment(rows: readonly RecurringCandidate[]): RecurringCandidate {
 
 type Threshold = {percent: bigint; cents: bigint};
 
-/** Whether `amount` is further from `price` than both parts of the threshold. */
 function exceeds(amount: bigint, price: bigint, {percent, cents}: Threshold): boolean {
 	const distance = abs(amount - price);
 	return distance > cents && distance * 100n > price * percent;
 }
 
-/** The shown price against the price before its current run, while that run is short. */
 function priceChange(rows: readonly RecurringCandidate[], shown: RecurringCandidate): RecurringPriceChange | null {
 	const latest = rows[rows.length - 1];
 	// A one-off payment is not a new price.
@@ -1306,7 +1283,6 @@ function rowsAnchorDay(rows: readonly RecurringCandidate[]): number {
 	return calendarAnchorDay(days, days[days.length - 1]);
 }
 
-/** The calendar slot paid by a date, allowing early/late bank dates across a month boundary. */
 function calendarPaymentDate(date: string, anchorDay: number): string {
 	const [year, month] = date.split('-').map(Number);
 	// A payment made a few days early, across a month boundary, still pays the month it was due in.

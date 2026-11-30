@@ -97,7 +97,6 @@ type AccountFetchResult = {
 	transactionsSucceeded: boolean;
 	/** Every page was fetched and every row read, so pending rows the fetch did not return are gone. */
 	transactionsComplete: boolean;
-	/** What the transactions call asked for. */
 	transactionsFetchOptions: EnableBankingTransactionFetchOptions;
 };
 

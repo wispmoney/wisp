@@ -160,7 +160,6 @@ export class CategorizationRowStore {
 		return true;
 	}
 
-	/** An update of the rows `where` selects that skips owner-set, own-transfer and financial-event rows. */
 	private guardedUpdate(values: CategoryFieldsUpdate, where: {sql: string; parameters: Record<string, unknown>}) {
 		return this.repository
 			.createQueryBuilder()

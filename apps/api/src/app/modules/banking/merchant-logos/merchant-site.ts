@@ -28,12 +28,10 @@ const FAVICON_SIZE = 32;
 /** A declared icon and its size in pixels; a vector icon counts as SVG_RENDER_SIZE. */
 export type SiteIcon = {url: string; size: number};
 export type Homepage = {names: string[]; icons: SiteIcon[]; manifest: string | null; parked: boolean};
-/** A logo ready to store, with the size of the image it came from and whether it has no colour at all. */
 export type MerchantLogoImage = {png: Buffer; size: number; monochrome: boolean};
 
 type Element = DefaultTreeAdapterMap['element'];
 
-/** Reads the names a homepage gives itself, the icons it declares and its web app manifest. */
 export function parseHomepage(html: string, pageUrl: string): Homepage {
 	const names: string[] = [];
 	const icons: SiteIcon[] = [];
@@ -290,7 +288,6 @@ function isConfirmed(
 	return domainConfident || (homepageLoaded && siteMatchesBrand(brand, domain, []));
 }
 
-/** A merchant as the read path sees it, for choosing the logo it shows. */
 export type MerchantLogoCandidate = {
 	key: string;
 	brand: string | null;
@@ -358,7 +355,6 @@ const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
 type IcoImage = {encoded: Buffer} | {rgba: Buffer; width: number; height: number};
 
-/** The largest readable image in an ICO container; null when the bytes are not an ICO. */
 function largestIcoImage(bytes: Buffer): IcoImage | null {
 	if (bytes.length < 6 || bytes.readUInt32LE(0) !== 0x00010000) return null;
 	const count = bytes.readUInt16LE(4);

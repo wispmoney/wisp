@@ -49,7 +49,6 @@ export type MatchOptions = {
 	uniqueCandidatesOnly?: boolean;
 };
 
-/** A row's day: its booking date, or its value date when it has none. */
 export function matchDay(row: Pick<MatchIncomingRow, 'bookingDate' | 'valueDate'>): string | null {
 	return row.bookingDate ?? row.valueDate;
 }
@@ -215,7 +214,6 @@ export function probeReferences(
 export type ReferenceFallbackMatch = {outcomes: MatchOutcome[]; referencesSetAside: boolean};
 
 export type ReferenceFallbackOptions = MatchOptions & {
-	/** Pair same-day look-alike groups as large on both sides (`pairLookAlikeGroups`) after the ladder. */
 	pairLookAlikeGroups?: boolean;
 	/** Rows to probe before references are set aside; `REFERENCE_FALLBACK_MIN_PROBED_ROWS` by default. */
 	minProbedRows?: number;
@@ -308,7 +306,6 @@ export function pairLookAlikeGroups(
 	return paired;
 }
 
-/** The share of words two texts have in common, case folded; 0 when either has none. */
 function textSimilarity(left: string | null | undefined, right: string | null | undefined): number {
 	const [leftWords, rightWords] = [words(left), words(right)];
 	const shared = [...leftWords].filter((word) => rightWords.has(word)).length;

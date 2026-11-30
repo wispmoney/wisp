@@ -394,7 +394,6 @@ async function writeLeftOutOfTotals(
 	return rows.length;
 }
 
-/** A row a category change would also change, as the correction previews list it. */
 export function toCategoryImpactTransaction(row: BankTransaction): BankTransactionCategoryImpactTransaction {
 	return {
 		id: row.id,

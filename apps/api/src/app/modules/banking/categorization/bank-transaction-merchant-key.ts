@@ -100,7 +100,6 @@ export function getMerchantKeyName(merchantKey: string | null | undefined): stri
 	return merchantKey?.slice(merchantKey.indexOf(':') + 1) || null;
 }
 
-/** Every stored key for a merchant name, one per direction. */
 export function getMerchantKeysForName(name: string): string[] {
 	return Object.values(BANK_TRANSACTION_DIRECTIONS).map((direction) => `${direction}:${name}`);
 }

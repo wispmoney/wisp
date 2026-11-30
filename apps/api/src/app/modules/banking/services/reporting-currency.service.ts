@@ -17,7 +17,6 @@ export const SUGGESTION_WINDOW_DAYS = 90;
 
 const SUPPORTED: ReadonlySet<string> = new Set(REPORTING_CURRENCIES);
 
-/** Booked transactions per currency in the window, leaving out own transfers and currency exchanges. */
 const SUGGESTION_SQL = `
 	SELECT "transaction"."currency", COUNT(*)::integer AS "count"
 	FROM "bank_transactions" "transaction"

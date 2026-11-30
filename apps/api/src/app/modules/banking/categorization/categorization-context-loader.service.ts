@@ -31,7 +31,6 @@ type ManualCategoryExample = PreviousManualCategory['recentExamples'][number];
 /** An IBAN the owner's rows show under this many merchant names is a payment processor's collection account. */
 const MIN_COLLECTION_ACCOUNT_MERCHANTS = 2;
 
-/** The hints a transaction gets from the owner's earlier payments. */
 export type PaymentHistory = {
 	sameAmountPayments?: SameAmountPayment[];
 	counterpartyHistory?: CounterpartyHistoryEntry[];
@@ -57,12 +56,10 @@ type CounterpartyRow = {
 	date: string;
 };
 
-/** The date a transaction is shown under: when it happened, else when it was booked, else its value date. */
 export function transactionDateSql(alias = 'transaction'): string {
 	return `COALESCE(${alias}."transactionDate", ${alias}."bookingDate", ${alias}."valueDate")`;
 }
 
-/** Loads the owner's history that the model sees as hints next to a transaction. */
 @Injectable()
 export class CategorizationContextLoader {
 	private readonly logger = new Logger(CategorizationContextLoader.name);
@@ -73,10 +70,8 @@ export class CategorizationContextLoader {
 	) {}
 
 	/**
-	 * Returns, per batch transaction id, every manual choice of the account owner for the same merchant as a model
-	 * hint: raw counts and recent examples, one-offs included, for the model to weigh. Batches built by reconciliation
-	 * can contain several accounts, so history is loaded and matched per account. A history failure only drops the
-	 * hint; the batch still goes to the model.
+	 * Batches built by reconciliation can contain several accounts, so history is loaded and matched per account. A
+	 * history failure only drops the hint; the batch still goes to the model.
 	 */
 	async loadManualCategoryHistory(
 		batch: readonly ClaimedTransaction[],
@@ -162,11 +157,6 @@ export class CategorizationContextLoader {
 		return historyByTransaction;
 	}
 
-	/**
-	 * Per outgoing transaction, the owner's earlier completed payments to the same payee with exactly the same amount
-	 * and currency, when there are enough of them: the owner's picks newest first, then the two oldest AI rows per
-	 * category.
-	 */
 	private async loadSameAmountPayments(
 		accountId: string,
 		batch: readonly ClaimedTransaction[],
@@ -333,10 +323,6 @@ export class CategorizationContextLoader {
 			.andWhere('transaction."merchantKey" IN (:...merchantKeys)', {merchantKeys});
 	}
 
-	/**
-	 * The owner's rows that can be history for another row: payments to or from a counterparty, so not own transfers or
-	 * financial events. Every history lookup starts here.
-	 */
 	private ownerHistoryQuery(accountId: string): SelectQueryBuilder<BankTransaction> {
 		return this.repository
 			.createQueryBuilder('transaction')

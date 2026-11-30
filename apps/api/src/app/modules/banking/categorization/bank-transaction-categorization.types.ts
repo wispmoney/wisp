@@ -39,7 +39,6 @@ export type BankTransactionCategorizationResult = {
 	correlationId: string;
 	category: BankTransactionCategory;
 	confidence: number;
-	/** The route that answered. */
 	provider: string;
 	model: string;
 	searchTrace?: BankTransactionCategorizationSearchTrace;

@@ -86,14 +86,12 @@ type Continuation = {
 	linked: boolean;
 	older: UndatedRecurringSeries;
 	newer: UndatedRecurringSeries;
-	/** The owner's unlink answers for this pair. */
 	saved: RecurringContinuationUnlink[];
 };
 
 /** Cents stored as strings, since JSON has no bigint. */
 const CENTS_FIELDS = ['usualMonthlyEquivalent', 'usualBaseAmount', 'paidMonthlyEquivalent'] as const;
 type CentsField = (typeof CENTS_FIELDS)[number];
-/** A detected series as stored: amounts as strings, plus whether it is ordinary retail. */
 type StoredSeries = Omit<UndatedRecurringSeries, CentsField> & {[field in CentsField]: string | null} & {
 	retail: boolean;
 };
@@ -103,7 +101,6 @@ type SnapshotPayload = {
 	pairs: {older: number; newer: number; joined: StoredSeries}[];
 };
 
-/** The series and pairs of one owner, detected without a date. */
 type Detection = {
 	series: UndatedRecurringSeries[];
 	pairs: ContinuationPair[];
@@ -111,7 +108,6 @@ type Detection = {
 	retail: Set<string>;
 };
 
-/** Undated histories after linking, and the owner's answers resolved onto them. */
 type ReadState = {
 	detected: UndatedRecurringSeries[];
 	hidesBySeries: Map<string, RecurringSeriesHide[]>;
@@ -158,7 +154,6 @@ export class RecurringSeriesService {
 	/** Keep each version available until overlapping reads have left their older database snapshots. */
 	private readonly detecting = new Map<string, {readers: number; versions: Map<string, Promise<Detection>>}>();
 
-	/** Bills and income from one read. */
 	async list(owner: ReportingOwner, asOf: string): Promise<RecurringSeriesLists> {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
@@ -209,7 +204,6 @@ export class RecurringSeriesService {
 		return paid;
 	}
 
-	/** Each series shows the logo of its latest payment's merchant, when it has a trusted one. */
 	private async latestPaymentLogos(
 		accountId: Account['id'],
 		detected: readonly UndatedRecurringSeries[],
@@ -227,7 +221,6 @@ export class RecurringSeriesService {
 		return byKey;
 	}
 
-	/** Both lists' totals and the next payments due, from one read. */
 	async summary(owner: ReportingOwner, asOf: string): Promise<RecurringSummary> {
 		const baseCurrency = totalsCurrency(owner);
 		const {expenses, income} = await this.list(owner, asOf);
@@ -311,7 +304,6 @@ export class RecurringSeriesService {
 		});
 	}
 
-	/** Exact membership after the owner's hides and continuation answers, dated like the recurring lists. */
 	async findByTransactionId(
 		accountId: Account['id'],
 		transactionId: BankTransaction['id'],
@@ -350,7 +342,6 @@ export class RecurringSeriesService {
 		};
 	}
 
-	/** The ids of a series' payments, for the transactions list's drill-through filter. */
 	async findTransactionIds(accountId: Account['id'], seriesKey: string): Promise<string[]> {
 		return (await this.findDetected(accountId, seriesKey)).transactionIds;
 	}
@@ -505,7 +496,6 @@ export class RecurringSeriesService {
 		return detection;
 	}
 
-	/** The owner's payments that can be recurring: settled, booked, counted in totals, not refunded or zero. */
 	private candidateRows(accountId: Account['id'], repository = this.bankTransactionRepository) {
 		return createOwnerScopedQuery(repository, accountId)
 			.andWhere('transaction.merchantKey IS NOT NULL')
@@ -518,7 +508,6 @@ export class RecurringSeriesService {
 	}
 }
 
-/** One direction's series, shown before hidden, with the monthly total of shown active series. */
 function listFor(
 	{
 		detected,
@@ -567,10 +556,6 @@ function listFor(
 type MonthPayment = {date: string; cents: bigint | null};
 type SeriesMonth = {paid: MonthPayment[]; due: (MonthPayment & {late: boolean})[]};
 
-/**
- * A counted series' payments so far in `asOf`'s calendar month, and its usual amount for each payment still expected
- * before the month ends, late ones included.
- */
 function seriesMonth(entry: DetectedRecurringSeries, paid: MonthPayment[], asOf: string): SeriesMonth {
 	const month = asOf.slice(0, 7);
 	const monthEnd = `${month}-${String(daysInMonth(month)).padStart(2, '0')}`;

@@ -98,7 +98,6 @@ export function createBankTransactionStableIdentityKeyForGroup(groupKey: string,
 	return createHash('sha256').update(identity).digest('hex');
 }
 
-/** The keys of `count` consecutive occurrences of a group, starting at `firstOccurrence`. */
 export function bankTransactionStableIdentityKeyRange(
 	groupKey: string,
 	firstOccurrence: number,

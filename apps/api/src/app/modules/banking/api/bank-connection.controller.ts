@@ -137,7 +137,6 @@ export class BankConnectionController {
 		}
 	}
 
-	/** The balance of an imported-files account today, entered by its owner. */
 	@Put(':connectionId/accounts/:accountId/balance')
 	async setAccountBalance(
 		@Param('connectionId', new ParseUUIDPipe({version: '4'})) connectionId: string,
@@ -152,7 +151,6 @@ export class BankConnectionController {
 		return updated;
 	}
 
-	/** The owner's name for the account and whether it is hidden. */
 	@Patch(':connectionId/accounts/:accountId')
 	async updateAccount(
 		@Param('connectionId', new ParseUUIDPipe({version: '4'})) connectionId: string,

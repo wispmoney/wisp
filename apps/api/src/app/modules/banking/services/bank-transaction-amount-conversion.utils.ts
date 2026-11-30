@@ -65,7 +65,6 @@ export function latestExpectedEcbRateDate(now: Date): string {
 	return toWeekday(addDays(localDate, -1), -1);
 }
 
-/** The date itself when it is a weekday, otherwise the nearest weekday in the given direction. */
 export function toWeekday(date: string, direction: 1 | -1): string {
 	let candidate = date;
 	while (!isBusinessDay(candidate)) candidate = addDays(candidate, direction);

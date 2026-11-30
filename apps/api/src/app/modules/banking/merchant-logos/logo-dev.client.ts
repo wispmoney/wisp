@@ -59,7 +59,6 @@ type LogoResponse = {
 	data?: {url?: unknown; source?: {width?: unknown; height?: unknown; is_vector?: unknown}};
 };
 
-/** Reads the API's answer: a logo with its original's size, none for this domain, or try again later. */
 export function toLogoDevResult(status: number, body: unknown): LogoDevResult {
 	if (status === 404) return {status: 'none'};
 	if (status === 402) return {status: 'later', retryAfterMs: OUT_OF_CREDITS_RETRY_MS};

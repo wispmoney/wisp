@@ -34,7 +34,6 @@ const CONVERSION_INPUT_COLUMNS = [
 /** A stored row as a history write found it, before changing it. */
 export type ConversionInputs = Pick<BankTransaction, 'id' | (typeof CONVERSION_INPUT_COLUMNS)[number][0]>;
 
-/** `ROW(...)` of the conversion inputs of the given table alias, for comparing them as one value. */
 function conversionInputsSql(alias: string): string {
 	return `ROW(${CONVERSION_INPUT_COLUMNS.map(([column]) => `${alias}."${column}"`).join(', ')})`;
 }
@@ -139,7 +138,6 @@ export async function convertAgainForChange(
 	return toConvert;
 }
 
-/** Rate date of a transaction, as used by the conversion. */
 export const CONVERSION_RATE_DATE_SQL = `COALESCE(t."transactionDate", t."bookingDate")`;
 
 /**
@@ -181,7 +179,6 @@ const correctableSql = (base: string) => `(
 			AND newer."rateDate" <= ${CONVERSION_RATE_DATE_SQL}
 	)
 )`;
-/** Rows a pass converts: unconverted ones, and stand-in ECB amounts whose own rate is now published. */
 const TO_CONVERT_SQL = (base: string) => `(${PENDING_SQL} OR ${correctableSql(base)})`;
 /**
  * An ECB amount that may still use a stand-in: its rate is older than its day's business day, and for its currency or
@@ -284,10 +281,6 @@ const CONVERT_OWNER_SQL = `
 	)
 	SELECT COUNT(*)::integer AS "count" FROM updated`;
 
-/**
- * Converts the owner's rows that need it into `reportingCurrency` with the stored rates (see `CONVERT_OWNER_SQL`) and
- * returns how many it wrote.
- */
 export async function convertOwnerAmounts(
 	manager: EntityManager,
 	ownerId: Account['id'],
