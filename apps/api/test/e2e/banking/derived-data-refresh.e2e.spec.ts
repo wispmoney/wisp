@@ -93,14 +93,12 @@ describe('DerivedDataRefreshService', () => {
 
 	const QUEUED_STATES: JobType[] = ['waiting', 'prioritized', 'delayed'];
 
-	/** The rows queued for categorization, sorted. */
 	const queuedForCategorization = async () =>
 		(await categorizationQueue.getJobs(QUEUED_STATES))
 			.filter(({name}) => name === CATEGORIZE_BANK_TRANSACTIONS_JOB)
 			.flatMap(({data}) => (data as {transactionIds: string[]}).transactionIds)
 			.sort();
 
-	/** The owner's merchants, by key, and whether each is queued for identification. */
 	const ownerMerchants = async (owner: {id: string}) => {
 		const queued = new Set(
 			(await logoQueue.getJobs(QUEUED_STATES))

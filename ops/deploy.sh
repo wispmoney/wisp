@@ -229,7 +229,6 @@ fi
 rm -f -- "$FAILED_FILE"
 log 'deployed and healthy'
 
-# Remove this repository's images that no container (running or stopped) uses.
 docker image prune --all --force --filter 'label=org.opencontainers.image.source=https://github.com/wispmoney/wisp' >/dev/null || true
 
 if [[ -n ${AFTER_DEPLOY:-} ]]; then

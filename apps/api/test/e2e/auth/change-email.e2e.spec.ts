@@ -96,7 +96,6 @@ describe('AuthController - Change email', () => {
 		return agent.post('/auth/change-email/request').set('Origin', webOrigin).send(body);
 	}
 
-	/** The verified seeded account's change request, confirmed with its password. */
 	function requestVerifiedChange(body: object) {
 		return requestChange(verifiedAgent, {currentPassword: VERIFIED_ACCOUNT_PASSWORD, ...body});
 	}

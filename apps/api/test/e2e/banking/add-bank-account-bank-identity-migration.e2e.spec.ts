@@ -65,7 +65,6 @@ describe('AddBankAccountBankIdentity migration', () => {
 			await migration!.up(runner);
 			expect(await identities()).toEqual(migrated);
 
-			// A second run writes no row.
 			const writes = await countWrites(runner, () => migration!.up(runner));
 			expect(writes).toBe(0);
 			expect(await identities()).toEqual(migrated);

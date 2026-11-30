@@ -109,7 +109,7 @@ export class EmailUtils {
 
 	static extractToken(body?: string): string {
 		if (!body) return '';
-		// decode the quoted-printable encoding and handle soft line breaks
+		// Quoted-printable: `=3D` is `=`, and `=` at a line end is a soft line break.
 		const decodedBody = body.replace(/=3D/g, '=').replace(/=\r?\n/g, '');
 
 		const pattern = new RegExp(`[?&]token=(${UUID_REGEX.source})`, 'i');
@@ -119,11 +119,8 @@ export class EmailUtils {
 
 	static normalizeEmailText(text?: string) {
 		if (!text) return '';
-		// remove all asterisk characters
 		let cleaned = text.replace(/\*/g, '');
-		// normalize all newline types
 		cleaned = cleaned.replace(/\r\n/g, '\n');
-		// remove all blank lines
 		cleaned = cleaned.replace(/\n+/g, '\n');
 		return cleaned.trim();
 	}

@@ -146,7 +146,6 @@ export type BankTransactionBreakdownPart = {
 	 * in positive) and leaves rows without a base-currency amount out of the amount but not the count.
 	 */
 	amount: string;
-	/** The transactions in the part. */
 	count: number;
 	/** Sources only: the logo of the merchant of the source's latest income, null without a trusted one. */
 	merchantLogoUrl?: string | null;
@@ -273,7 +272,6 @@ export type DateRange = {from: string; to: string};
 /** Where an account's data comes from: its bank's sync, or statement files. */
 export type DataCoverageSource = 'sync' | 'file';
 
-/** One account's coverage over the window. */
 export type DataCoverageAccount = {
 	bankAccountId: string;
 	source: DataCoverageSource;

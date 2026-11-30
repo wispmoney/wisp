@@ -318,7 +318,6 @@ describe('BankConnectionController', () => {
 				expect.any(AbortSignal),
 				expectedPresence,
 			);
-			// The bank catalog fetched for the first refresh is reused.
 			expect(getAspsps).not.toHaveBeenCalled();
 			expect(await bankTransactionRepository.countBy({bankAccountId: bankAccount.id})).toBe(5);
 			// The incremental fetch starts inside the covered range, so it extends that range.
@@ -975,7 +974,6 @@ describe('BankConnectionController', () => {
 				(run) => run !== null,
 			);
 			const synced = await bankAccountRepository.findOneByOrFail({bankConnection: {id: connection.id}});
-			// Authorization records the connection's bank on its accounts.
 			expect(synced.bankIdentity).toBe('name:abn amro');
 			const bookedRow = await bankTransactionRepository.findOneByOrFail({
 				bankAccountId: synced.id,
@@ -1070,7 +1068,6 @@ describe('BankConnectionController', () => {
 			// Both rows now sit on the imported-files connection, in accounts recording one bank, so the removal's exchange
 			// recompute pairs them.
 			expect(await exchangeLabels()).toEqual(await paired());
-			// Every row stays, with its edits, the imported one included.
 			const keptRows = await bankTransactionRepository.findBy({bankAccountId: synced.id});
 			expect(keptRows.map(({providerTransactionId}) => providerTransactionId).sort()).toEqual(
 				[
@@ -1108,15 +1105,12 @@ describe('BankConnectionController', () => {
 				imports: Array<{id: string}>;
 			};
 			expect(listedImports.imports.map(({id}) => id)).toContain(earlier.id);
-			// It can still be undone.
 			await owner.agent.delete(`/bank-imports/${earlier.id}`).set('Origin', 'http://localhost:5173').expect(204);
 			expect(await bankTransactionRepository.countBy({bankAccountId: synced.id, importId: earlier.id})).toBe(0);
-			// The bank the account kept from its connection stays.
 			expect(await bankAccountRepository.findOneByOrFail({id: synced.id})).toMatchObject({
 				bankIdentity: 'name:abn amro',
 			});
 
-			// A statement of the account goes to it.
 			const dropped = await dropStatement('7.00', '2026-09-01');
 			const keptBalanceDay = (await bankAccountRepository.findOneByOrFail({id: synced.id}))
 				.balanceUpdatedAt!.toISOString()
@@ -3674,7 +3668,6 @@ describe('BankConnectionController', () => {
 			const storedFailures = (await bankSyncRunRepository.findOneByOrFail({id: response!.id})).failures;
 			expect(storedFailures).toHaveLength(failures.length);
 			expect(storedFailures).toEqual(expect.arrayContaining(failures));
-			// The log carries the same summary for the run.
 			const summary = warn.mock.calls
 				.map(([message]) => String(message))
 				.find((message) => message.startsWith(`Bank synchronization run ${response!.id} `));
@@ -3757,7 +3750,6 @@ describe('BankConnectionController', () => {
 				{kind: 'internal', bankAccountId: null, code: 'TypeError', httpStatus: null, retryAfter: false},
 			]);
 			const logged = warn.mock.calls.map(([message]) => String(message));
-			// The exception's name and stack frames, without its message.
 			const unexpected = logged.find((message) =>
 				message.startsWith(`Bank synchronization run ${response!.id} failed unexpectedly: TypeError\n`),
 			);
@@ -4005,7 +3997,6 @@ describe('BankConnectionController', () => {
 		name?: string;
 	};
 
-	/** Starts an ABN AMRO authorization and returns the state the provider would echo back to the callback. */
 	async function authorize(agent: TestAgent = verifiedAgent): Promise<string> {
 		await agent.post('/bank-connections/authorize').send({aspspName: 'ABN AMRO', aspspCountry: 'NL'}).expect(201);
 		const state = startAuthorization.mock.calls.at(-1)?.[0].state;
@@ -4025,14 +4016,12 @@ describe('BankConnectionController', () => {
 		return fixtures.createConnection(account, {status, consentValidUntil: null});
 	}
 
-	/** Runs a queued automatic sync of the connection that returns these transactions. */
 	async function synchronizeQueued(connectionId: string, transactions: EnableBankingTransaction[]) {
 		getAccountBalances.mockResolvedValueOnce(makeBalances());
 		getAccountTransactions.mockResolvedValueOnce(fetchedTransactions(transactions));
 		return synchronizeDue(connectionId);
 	}
 
-	/** An automatic sync whose transactions call reads these raw provider rows through the real client. */
 	async function synchronizeProviderRows(connectionId: string, rows: Array<Record<string, unknown>>) {
 		getAccountBalances.mockResolvedValueOnce(makeBalances());
 		const transport = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
@@ -4051,7 +4040,6 @@ describe('BankConnectionController', () => {
 		}
 	}
 
-	/** Makes the connection due and runs its automatic sync with the provider mocks already in place. */
 	async function synchronizeDue(connectionId: string) {
 		await bankConnectionRepository.update(connectionId, {
 			nextSyncAt: new Date(Date.now() - 1),
@@ -4060,7 +4048,6 @@ describe('BankConnectionController', () => {
 		return app.get(BankingSyncService).synchronizeAutomatically(connectionId);
 	}
 
-	/** The job the bank sync scheduler adds on every dispatch interval. */
 	function scheduledRun(): Job {
 		return {name: DISPATCH_BANK_CONNECTION_SYNCS_JOB, data: {}} as Job;
 	}

@@ -21,7 +21,7 @@ if [[ $UPLOAD == true ]]; then
 fi
 # Snapshots are grouped under this host name, so a rebuilt server continues the same history.
 RESTIC_HOST=wisp-production
-MIN_FREE_BYTES=$((1024 * 1024 * 1024)) # refuse to run if the backup filesystem has < 1 GiB free
+MIN_FREE_BYTES=$((1024 * 1024 * 1024))
 CONTAINER="wisp-production-postgres-1"
 DB_USER="wisp"
 DB_NAME="wisp"
