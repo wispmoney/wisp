@@ -161,7 +161,7 @@ Lucide icons, 16px in controls. A meaningful icon has a text equivalent; a decor
 - **Lint** (`eslint-rules/design.js`, `eslint.config.js`): design/tokens refuses raw colours and px
   or rem arbitrary values (`text-[13px]`) in component source; use a role, a scale step or
   `--spacing(n)`. Relative values (`90dvh`, `8em`), `var(--…)` and 1px pass. design/bans refuses
-  focus rings, a text colour on a destructive fill, backdrop blur and gradient backgrounds. An
+  focus rings, a text colour in the className of a `variant="destructive"` element, backdrop blur and gradient backgrounds. An
   exception is `// eslint-disable-next-line design/tokens -- <why>`; every disable gives its reason.
 - **Contrast and categories:** `test/unit/theme-contrast.spec.ts` and
   `test/unit/category-colours.spec.ts`.
