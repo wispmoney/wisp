@@ -21,8 +21,9 @@ export const useGetSupportedBanks = (enabled: boolean) => {
     dataUpdatedAt,
     isPending,
     isError,
+    error,
     refetch,
   } = useQuery({...supportedBanksQueryOptions, enabled});
 
-  return {supportedBanks, dataUpdatedAt, isPending, isError, refetch};
+  return {supportedBanks, dataUpdatedAt, isPending, isError, error, refetch};
 };

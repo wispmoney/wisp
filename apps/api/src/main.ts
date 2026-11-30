@@ -20,7 +20,12 @@ async function bootstrap() {
 	app.enableShutdownHooks();
 	app.set('query parser', 'extended');
 	app.use(mcpOriginMiddleware(new URL(config.get('WEB_BASE_URL')).origin));
-	app.enableCors({origin: new URL(config.get('WEB_BASE_URL')).origin, credentials: true});
+	app.enableCors({
+		origin: new URL(config.get('WEB_BASE_URL')).origin,
+		credentials: true,
+		// The web app reads a rate limit's wait from this header when it runs on another origin than the API.
+		exposedHeaders: ['Retry-After'],
+	});
 	if (config.get('NODE_ENV') === 'production') app.set('trust proxy', 1);
 	app.use(helmet());
 	app.disable('x-powered-by');

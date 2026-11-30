@@ -42,6 +42,7 @@ export const useCurrentAccount = ({skipFetch = false} = {}) => {
     isAuthenticated,
     isEmailVerified,
     isUnavailable,
+    error,
     isSavedSessionUnconfirmed,
     isConfirmed,
     refetch,

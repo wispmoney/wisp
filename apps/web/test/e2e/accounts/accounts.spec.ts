@@ -1226,6 +1226,17 @@ test.describe('mocked Enable Banking bank connection', () => {
     );
   });
 
+  test('says how long to wait when the first check is rate-limited', async ({page}) => {
+    await page.route('**/accounts/me', (route) => fulfillJson(route, {retryAfterSeconds: 30}, 429));
+    await page.goto('/accounts');
+
+    await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
+    await expect(page.locator('body')).toContainText(
+      'Too many requests for now. Try again in about 30 seconds.',
+    );
+    expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
+  });
+
   test('says an account that is not among the owner’s is not found, with a way back', async ({
     page,
   }) => {

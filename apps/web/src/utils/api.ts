@@ -246,7 +246,8 @@ async function request<T = unknown>(
           }
         }
       }
-      if (init?.quiet) throw new HttpError(response.status, response.statusText, retryAfterSeconds);
+      if (!isWrite || init?.quiet)
+        throw new HttpError(response.status, response.statusText, retryAfterSeconds);
       toast.error('Too many requests', {
         description: formatRetryAfter(retryAfterSeconds),
         id: 'rate-limit-exceeded',

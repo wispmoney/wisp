@@ -3,6 +3,7 @@ import {motion} from 'framer-motion';
 import {CloudOff, RotateCw, WifiOff} from 'lucide-react';
 import React, {useEffect} from 'react';
 
+import {rateLimitDescription} from '@/components/shared/load-failure';
 import {StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Toaster} from '@/components/ui/sonner';
@@ -30,6 +31,7 @@ export function App() {
     isPending,
     isEmailVerified,
     isUnavailable,
+    error,
     isSavedSessionUnconfirmed,
     refetch,
   } = useCurrentAccount();
@@ -59,7 +61,8 @@ export function App() {
             title="Can't reach Wisp"
             description={
               navigator.onLine
-                ? "Wisp isn't answering right now. Try again in a moment."
+                ? (rateLimitDescription(error) ??
+                  "Wisp isn't answering right now. Try again in a moment.")
                 : "You're offline. Connect to the internet, then try again."
             }
           >

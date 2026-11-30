@@ -3,6 +3,7 @@ import {CloudOff, WifiOff} from 'lucide-react';
 import {useState} from 'react';
 
 import {HttpError, NetworkError} from '@/utils/api';
+import {formatRetryAfter} from '@/utils/retry-after';
 
 export const failedAtLabel = (time: number) =>
   format(time, isToday(time) ? 'HH:mm' : 'd MMM, HH:mm');
@@ -23,6 +24,12 @@ export function failureKey(error: unknown) {
     failureKeys.set(error, key);
   }
   return key;
+}
+
+/** What a load state says about a rate limit, with the server's wait when it sent one; undefined for other failures. */
+export function rateLimitDescription(error: unknown) {
+  if (!(error instanceof HttpError) || error.status !== 429) return undefined;
+  return `Too many requests for now. ${error.retryAfterSeconds === undefined ? 'Try again in a moment.' : formatRetryAfter(error.retryAfterSeconds)}`;
 }
 
 export function describeFailure(error: unknown) {
@@ -48,9 +55,7 @@ export function describeFailure(error: unknown) {
       description:
         error.status >= 500
           ? 'The server had an error.'
-          : error.status === 429
-            ? 'Too many requests for now. Wait a moment.'
-            : 'The server refused the request.',
+          : (rateLimitDescription(error) ?? 'The server refused the request.'),
       code: String(error.status),
     } as const;
   return {
