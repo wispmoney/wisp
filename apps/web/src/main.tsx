@@ -63,7 +63,7 @@ if (!('locks' in navigator)) {
     hasSavedAccount() || !onlineManager.isOnline()
       ? loadInitialPage()
       : queryClient
-          .fetchQuery(currentAccountQuery)
+          .fetchQuery({...currentAccountQuery, meta: {background: true}})
           .then(loadInitialPageForSession, (error: unknown) =>
             error instanceof HttpError && error.status === 401
               ? undefined

@@ -1,3 +1,4 @@
+import {shownFailure} from '@/components/shared/load-failure';
 import {useGetBankTransactionBreakdown} from '@/features/dashboard/api/use-get-bank-transaction-breakdown';
 import {useOverview} from '@/features/dashboard/api/use-overview';
 import {historyFrom} from '@/features/dashboard/utils/overview';
@@ -29,7 +30,10 @@ export function useInsightsHistory(today: string) {
   return {
     ...history,
     breakdowns,
-    breakdownsError: !breakdowns && failed.length > 0 ? failed[0].error : undefined,
+    breakdownsError:
+      !breakdowns && failed.length > 0
+        ? shownFailure(failed.map((query) => query.error))
+        : undefined,
     refetchBreakdowns: () => Promise.all(failed.map((query) => query.refetch())),
   };
 }

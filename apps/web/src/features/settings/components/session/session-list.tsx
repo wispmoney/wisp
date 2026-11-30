@@ -12,6 +12,7 @@ import {SessionRevokeAllDialog} from './session-revoke-all-dialog';
 
 export function SessionList() {
   const {sessions, isError, error, isPending, refetch} = useGetSessions();
+  const rateLimit = rateLimitDescription(error);
 
   const ordered = [...(sessions ?? [])].sort(
     (a, b) =>
@@ -33,7 +34,7 @@ export function SessionList() {
       {isError && sessions === undefined ? (
         <SessionsErrorBanner
           title="Couldn't load sessions"
-          description={rateLimitDescription(error) ?? 'Check your connection and try again.'}
+          description={rateLimit ?? 'Check your connection and try again.'}
           onRetry={() => void refetch()}
         />
       ) : (
@@ -42,7 +43,7 @@ export function SessionList() {
             <SessionsErrorBanner
               role='status'
               title="Couldn't refresh sessions"
-              description={`Showing the last loaded list. ${rateLimitDescription(error) ?? 'Try again to refresh it.'}`}
+              description={`Showing the last loaded list. ${rateLimit ?? 'Try again to refresh it.'}`}
               onRetry={() => void refetch()}
             />
           )}

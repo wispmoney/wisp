@@ -32,6 +32,10 @@ export function rateLimitDescription(error: unknown) {
   return `Too many requests for now. ${error.retryAfterSeconds === undefined ? 'Try again in a moment.' : formatRetryAfter(error.retryAfterSeconds)}`;
 }
 
+/** Of several failed reads one state reports, the one to describe: a rate limit, which carries a wait, comes first. */
+export const shownFailure = (errors: unknown[]) =>
+  errors.find((error) => rateLimitDescription(error) !== undefined) ?? errors[0];
+
 export function describeFailure(error: unknown) {
   if (!navigator.onLine)
     return {

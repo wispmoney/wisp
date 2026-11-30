@@ -32,6 +32,8 @@ import {
   countOf,
 } from './picker-parts';
 
+const prefetchedBanks = {...supportedBanksQueryOptions, meta: {background: true}};
+
 export type ConnectingBank = Pick<BankConnectionAspsp, 'name' | 'country'>;
 
 export type ConnectStep =
@@ -184,8 +186,8 @@ export function ConnectBankButton({
       disabled={isStarting}
       onClick={onClick}
       // Start loading the banks when the pointer or focus reaches the button, so they are often ready by the click.
-      onPointerEnter={() => void queryClient.prefetchQuery(supportedBanksQueryOptions)}
-      onFocus={() => void queryClient.prefetchQuery(supportedBanksQueryOptions)}
+      onPointerEnter={() => void queryClient.prefetchQuery(prefetchedBanks)}
+      onFocus={() => void queryClient.prefetchQuery(prefetchedBanks)}
       data-testid='connect-bank-button'
     >
       {isStarting ? <Loader className='animate-slow-spin' /> : <Plus />}

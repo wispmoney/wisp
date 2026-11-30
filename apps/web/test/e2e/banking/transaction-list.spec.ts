@@ -1163,7 +1163,7 @@ test('in One by one, a rate-limited category preview is toasted once with the wa
   await expect(toast).toContainText(
     "Couldn't preview the category changes. Nothing was saved. Try again.Too many requests for now. Try again in about 30 seconds.",
   );
-  expect(await countAfterToasts(page, toast)).toBe(1);
+  expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
   await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
 });
 

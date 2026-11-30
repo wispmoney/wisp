@@ -150,6 +150,34 @@ test('a refresh that fails keeps the loaded month, its parts and its merchants',
   await expect(view.getByText(/Couldn't load/)).toHaveCount(0);
 });
 
+test('a month whose parts fail in different ways says how long to wait for the rate-limited one', async ({
+  page,
+  homePage,
+}) => {
+  // The server error is retried before the month counts as failed.
+  test.slow();
+  await mockSyntheticHome(page);
+  let categoryFailed!: () => void;
+  const categoryDone = new Promise<void>((resolve) => (categoryFailed = resolve));
+  let categoryReads = 0;
+  await page.route('**/bank-transactions/breakdown?**', async (route) => {
+    if (new URL(route.request().url()).searchParams.get('by') === 'source') {
+      // Answered once the categories have failed for good, so the month holds both failures.
+      await categoryDone;
+      return fulfillJson(route, {retryAfterSeconds: 30}, 429);
+    }
+    // The first read and its three retries.
+    if (++categoryReads === 4) categoryFailed();
+    return fulfillJson(route, {message: 'Synthetic server error'}, 500);
+  });
+  await page.goto('/insights/months/2025-06');
+
+  await expect(homePage.monthPage('June 2025').getByRole('alert')).toContainText(
+    "Couldn't load this monthToo many requests for now. Try again in about 30 seconds.",
+    {timeout: 15_000},
+  );
+});
+
 test('a month without a full year of history before it has no usual', async ({page, homePage}) => {
   await mockSyntheticHome(page, {history: homeHistory({sourceLogos: true})});
   await mockSourceLogo(page);

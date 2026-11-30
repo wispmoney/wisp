@@ -83,6 +83,7 @@ test.describe('fully mocked', () => {
     await expect(page.getByRole('main')).toContainText(
       "Main currencyCouldn't load. Too many requests for now. Try again in about 30 seconds.",
     );
+    expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
   });
 
   test('asks on Connections which currency totals use, keeps the pick through a refetch and a failed save, and saves it', async ({

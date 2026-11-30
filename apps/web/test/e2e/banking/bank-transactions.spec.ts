@@ -19,6 +19,7 @@ import {
   expectNoHorizontalOverflow,
   swipeDrawerDown,
 } from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
 const CLASSIFY_TRANSACTION_ID = '00000000-0000-4000-8000-000000000012';
@@ -263,6 +264,7 @@ test.describe('bank transactions', () => {
     await expect(filters.getByTestId('bank-transaction-filters-scroll-area')).toHaveText(
       'Bank accounts are unavailable. Too many requests for now. Try again in about 30 seconds.',
     );
+    expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
   });
 
   test('uses concise display descriptions while keeping raw descriptions in details', async ({

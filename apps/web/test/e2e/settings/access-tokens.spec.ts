@@ -613,7 +613,8 @@ test('retries a failed list load and retains a token until revocation succeeds',
   await expect(dialog.getByRole('button', {name: 'Revoke token', exact: true})).toBeEnabled();
   expect(await countAfterToasts(page, page.getByText(/Couldn't revoke the token/))).toBe(0);
   revokeFails = 'conflict';
-  await dialog.getByRole('button', {name: 'Revoke token', exact: true}).click();
+  await dialog.getByRole('button', {name: 'Revoke token', exact: true}).focus();
+  await page.keyboard.press('Enter');
   await expect(dialog.getByRole('alert')).toContainText("Couldn't revoke the token");
   expect(await countAfterToasts(page, page.getByText(/Couldn't revoke the token/))).toBe(1);
   await expect(row).toHaveCount(1);

@@ -443,7 +443,7 @@ for (const viewport of [
       await expect(toast).toContainText(
         `${PREVIEW_FAILED}Too many requests for now. Try again in a moment.`,
       );
-      expect(await countAfterToasts(page, toast)).toBe(1);
+      expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
       await expect(categorySelect(page)).toHaveText('Not categorized');
       expect(state.writes).toEqual([]);
     });

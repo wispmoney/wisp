@@ -18,6 +18,7 @@ import {
 } from '@wisp/contracts';
 
 import {successfulBankRefresh} from '../data/bank-sync-run.data';
+import {countAfterToasts} from './toasts';
 
 export function fulfillJson(route: Route, body: unknown, status = 200) {
   return route.fulfill({status, contentType: 'application/json', body: JSON.stringify(body)});
@@ -63,6 +64,7 @@ export async function expectFailedPageRetried(
     .locator('[data-sonner-toast]')
     .filter({hasText: "Couldn't load more."});
   await expect(toast).toContainText('Too many requests for now. Try again in about 30 seconds.');
+  expect(await countAfterToasts(scope.page(), scope.page().getByText(/Too many requests/))).toBe(1);
   await expect(rows).toHaveCount(loaded);
   await expect(scope.getByRole('button', {name: 'Load more'})).toBeVisible();
   expect(new Set(later.pages).size).toBe(1);

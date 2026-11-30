@@ -195,11 +195,11 @@ test('a rate-limited session list says how long to wait, loads on Try again, and
   await sessions.getByRole('button', {name: 'Try again'}).click();
   await expect(page.getByTestId('session-card')).toHaveCount(2);
 
-  // A refresh on returning to the tab is rate-limited too: the list stays and the banner says how long to wait.
   limited = true;
   await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
   await expect(sessions.getByRole('status')).toContainText(
     "Couldn't refresh sessionsShowing the last loaded list. Too many requests for now. Try again in about 30 seconds.",
   );
+  expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
   await expect(page.getByTestId('session-card')).toHaveCount(2);
 });

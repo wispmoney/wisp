@@ -4,6 +4,7 @@ import {ChevronLeft, ChevronRight, CircleAlert} from 'lucide-react';
 import {type ReactNode, useCallback, useEffect} from 'react';
 
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
+import {shownFailure} from '@/components/shared/load-failure';
 import {LoadMore} from '@/components/shared/load-more';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
@@ -248,7 +249,7 @@ function MonthView({
       <LoadErrorState
         size='section'
         title="Couldn't load this month"
-        error={isError ? error : failed[0]?.error}
+        error={isError ? error : shownFailure(failed.map((part) => part.error))}
         onRetry={() => Promise.all([isError && refetch(), ...failed.map((part) => part.refetch())])}
       />
     );
