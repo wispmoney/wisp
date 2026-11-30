@@ -249,7 +249,7 @@ function MonthView({
       <LoadErrorState
         size='section'
         title="Couldn't load this month"
-        error={isError ? error : shownFailure(failed.map((part) => part.error))}
+        error={shownFailure([...(isError ? [error] : []), ...failed.map((part) => part.error)])}
         onRetry={() => Promise.all([isError && refetch(), ...failed.map((part) => part.refetch())])}
       />
     );

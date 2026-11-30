@@ -4,6 +4,7 @@ import {FileQuestion} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
+import {shownFailure} from '@/components/shared/load-failure';
 import {LoadMore} from '@/components/shared/load-more';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
@@ -147,7 +148,10 @@ function CategoryReport({
         <CategoryTitle category={category} search={search} span={span} />
         <LoadErrorState
           title={`Couldn't load ${categoryLabel(category).toLowerCase()}`}
-          error={history.isError ? history.error : history.breakdownsError}
+          error={shownFailure([
+            ...(history.isError ? [history.error] : []),
+            ...(breakdowns ? [] : [history.breakdownsError]),
+          ])}
           onRetry={() => Promise.all([history.refetch(), history.refetchBreakdowns()])}
         />
       </>
