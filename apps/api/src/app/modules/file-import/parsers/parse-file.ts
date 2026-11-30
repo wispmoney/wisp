@@ -15,20 +15,14 @@ import {isZip, readZipEntries} from './zip-reader';
 /** The signature of the old binary Office file (OLE2 compound document) that `.xls` workbooks are. */
 const LEGACY_XLS_SIGNATURE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
 
-/** The built-in layouts of a workbook's first sheet. */
 const WORKBOOK_LAYOUTS = CSV_LAYOUTS.filter(({source}) => source === 'xlsx');
 
-/** One file's statements; `layout` is the bank CSV layout it was read with, if any. */
 type Document = {format: StatementFormat; layout?: string; statements: NormalizedStatement[]};
 
 /**
- * Decides the format from the content alone (never the name) and parses one uploaded file. A workbook is read as
- * a Revolut statement, or else with the built-in workbook layouts and then the owner's saved layouts. Any other zip is unpacked one level: every entry must
- * itself be a supported statement file, in any mix of formats, and an archive or workbook inside the archive is
- * refused.
- *
- * `owned` are the owner's saved layouts, newest first: tried after every built-in reader and layout. A file none of
- * them reads that still reads as a table is refused with `layout_unknown`, so its columns can be worked out.
+ * Decides the format from the content alone (never the name). An archive or workbook inside an archive is refused.
+ * A file no reader or layout reads that still reads as a table is refused with `layout_unknown`, so its columns can
+ * be worked out.
  */
 export function parseFile(bytes: Uint8Array, owned: readonly CsvLayout[] = []): ParseResult {
 	if (isZip(bytes) && isXlsx(bytes)) return collect([bytes], () => parseWorkbook(bytes, owned));
@@ -87,7 +81,6 @@ function parseDocument(bytes: Uint8Array, owned: readonly CsvLayout[]): Document
 	return readBuiltIn(bytes, owned, CSV_LAYOUTS);
 }
 
-/** Reads a table with the built-in layouts, then the owner's. */
 function readBuiltIn(bytes: Uint8Array, owned: readonly CsvLayout[], layouts: readonly CsvLayout[]): Document {
 	let nearMiss: ParseRefusal | null = null;
 	try {

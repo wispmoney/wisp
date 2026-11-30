@@ -9,16 +9,10 @@ import {NormalizedRow, NormalizedStatement, StatementBalance, StatementFormat} f
  */
 export type StatementGap = {from: string; to: string; amount: string};
 
-/** Rows a later statement of the drop repeats, by the ladder step that found them. */
 export type RepeatedRows = {reference: number; balance: number; date: number};
 
 export type JoinedStatements = {
-	/** Every statement's rows in order, without the rows an earlier statement of the drop already holds. */
 	rows: NormalizedRow[];
-	/**
-	 * The same rows listed newest first: later statements first, each statement's rows turned around when it lists
-	 * them oldest first.
-	 */
 	newestFirst: NormalizedRow[];
 	repeated: RepeatedRows;
 	gaps: StatementGap[];
@@ -30,12 +24,9 @@ export type JoinedStatements = {
 };
 
 /**
- * Joins the statements of one account in one format (one CSV layout), in drop order, as if each had been dropped
- * after the ones before it. A statement that opens at the previous one's closing balance follows on from it and is
- * taken whole, even where its first day is the other's last. Otherwise each of its rows runs the duplicate ladder
- * against the earlier statements' rows of the same day, and the ones it matches are left out. Rows of other days,
- * and look-alikes within one statement, are always kept. A statement that neither follows on from the one before it
- * nor repeats any earlier row, where both state the balances between them, is a gap.
+ * As if each statement had been dropped after the ones before it. A statement that opens at the previous one's closing
+ * balance follows on from it and is taken whole, even where its first day is the other's last. Rows of other days, and
+ * look-alikes within one statement, are always kept.
  */
 export function joinStatements(statements: readonly NormalizedStatement[]): JoinedStatements {
 	const rows: NormalizedRow[] = [];
@@ -111,7 +102,6 @@ export function listsOldestFirst(rows: readonly NormalizedRow[], formatListsOlde
 	return byBalances !== 0 ? byBalances > 0 : formatListsOldestFirst;
 }
 
-/** 1 when the later row's balance follows from the earlier one's, -1 when the reverse holds, else 0. */
 function balanceDirection(earlier: NormalizedRow, later: NormalizedRow): number {
 	if (earlier.balanceAfter === null || later.balanceAfter === null) return 0;
 	const [before, after] = [units(earlier.balanceAfter), units(later.balanceAfter)];
@@ -159,7 +149,6 @@ function later(left: string, right: string): string {
 	return left > right ? left : right;
 }
 
-/** The statement's rows without those an earlier statement holds on the same day, counted into `repeated`. */
 function withoutRepeated(
 	incoming: readonly NormalizedRow[],
 	earlier: readonly NormalizedRow[],
@@ -203,7 +192,6 @@ function toMatchRow(row: NormalizedRow) {
 	};
 }
 
-/** The last day of the rows (booking date, else value date); null for a statement without rows. */
 function lastDay(rows: readonly NormalizedRow[]): string | null {
 	return rows.reduce<string | null>((last, row) => {
 		const day = matchDay(row);

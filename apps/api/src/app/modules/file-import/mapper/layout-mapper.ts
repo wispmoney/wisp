@@ -17,7 +17,6 @@ import {
 export const LAYOUT_MAPPER_TIMEOUT_MS = 30_000;
 const MAX_TOKENS = 4096;
 
-/** Why no layout came back: the model could not be asked (`unavailable`), or its answer was unusable (`invalid`). */
 export class LayoutMapperError extends Error {
 	constructor(readonly reason: 'unavailable' | 'invalid') {
 		super(`Layout mapper ${reason}.`);
@@ -27,10 +26,6 @@ export class LayoutMapperError extends Error {
 
 type ClaudeClient = Pick<Anthropic, 'messages'>;
 
-/**
- * Works out a table's columns with one Anthropic API call: no tools, no retry, 30 seconds at most, and an answer in
- * the fixed schema. It needs `ANTHROPIC_API_KEY`; without it, or on any API failure, the mapper is unavailable.
- */
 @Injectable()
 export class LayoutMapper {
 	private readonly logger = new Logger(LayoutMapper.name);

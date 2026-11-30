@@ -11,7 +11,6 @@ export const SCHEMA_EXTRA_MIGRATIONS: ReadonlyArray<new () => MigrationInterface
 	AddBankHistoryChanges20261113170000,
 ];
 
-/** Installs the schema extras; call it after every `synchronize`. */
 export async function installSchemaExtras(dataSource: DataSource): Promise<void> {
 	const queryRunner = dataSource.createQueryRunner();
 	try {

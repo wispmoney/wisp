@@ -14,7 +14,6 @@ NON_PUBLIC_RANGES.addAddress('::', 'ipv6');
 NON_PUBLIC_RANGES.addSubnet('fc00::', 7, 'ipv6');
 NON_PUBLIC_RANGES.addSubnet('fe80::', 10, 'ipv6');
 
-/** Whether an IP address belongs to a range that geolocation databases cannot place. */
 export function isNonPublicIp(ip: string) {
 	return NON_PUBLIC_RANGES.check(ip, isIPv6(ip) ? 'ipv6' : 'ipv4');
 }

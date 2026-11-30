@@ -45,11 +45,9 @@ type Field = {tag: string; lines: string[]};
 type RawStatement = {header: string[]; fields: Field[]; closed: boolean};
 
 /**
- * Reads an MT940 file (any number of statements, in the encoding `decode` finds) into one normalized
- * statement per `:20:`. Entries are oldest first: the balance after each is the opening balance plus the entries so
- * far, and the last must equal the closing balance. ABN AMRO's statements (headed by its BIC) get its IBAN
- * derivation, dates and description fields; other banks' get the payee and text of the published `:86:` layouts
- * (`informationFields`).
+ * Entries are oldest first: the balance after each is the opening balance plus the entries so far, and the last must
+ * equal the closing balance. ABN AMRO's statements (headed by its BIC) get its IBAN derivation, dates and description
+ * fields; other banks' get the payee and text of the published `:86:` layouts (`informationFields`).
  */
 export function parseMt940(bytes: Uint8Array): NormalizedStatement[] {
 	return splitStatements(decode(bytes)).map(parseStatement);
@@ -130,7 +128,6 @@ function parseStatement(statement: RawStatement): NormalizedStatement {
 	let opening: Balance | null = null;
 	let closing: Balance | null = null;
 	const entries: Entry[] = [];
-	// Whether the field before describes an entry: the entry itself, or information about it.
 	let afterEntry = false;
 	for (const {tag, lines} of statement.fields) {
 		if (tag === '25') account = lines[0].trim();
@@ -274,7 +271,6 @@ function parseEntry(
 	return {row, decimal};
 }
 
-/** The information of several `:86:` fields: each detail from the first that has it, the descriptions joined. */
 function joinFields(fields: InformationFields[]): InformationFields | null {
 	if (fields.length === 0) return null;
 	const first = <K extends keyof InformationFields>(key: K) => fields.find((field) => field[key])?.[key] ?? null;

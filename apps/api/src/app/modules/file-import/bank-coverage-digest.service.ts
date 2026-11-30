@@ -17,7 +17,6 @@ import {
 import {REDIS} from '@core/redis/redis.constants';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 
-/** The bank keys already emailed, and when the last digest was queued. */
 const REPORTED_KEY = 'file-import:bank-coverage-digest:reported';
 const LAST_SENT_KEY = 'file-import:bank-coverage-digest:last-sent-at';
 const LISTED_BANKS = new Map(BANK_LIST.map((bank) => [bank.id, bank]));
@@ -36,9 +35,6 @@ type NewBank = {key: string; label: string; countries: string[]; accounts: numbe
 type MissedBank = {bankId: string; misses: number; accounts: number};
 
 /**
- * Emails the operator at most once a day: each bank that a request or a confirmed saved layout names and that no
- * digest listed before, and the verified banks whose files missed their own readers since the last digest. A bank is
- * its listed entry, or the typed name compared as `bankNameKey` does; a verified bank is listed only by its misses.
  * Redis keeps the banks already emailed and the last send, so a late or failed run is caught up by the next one.
  * Counts and bank names only.
  */
@@ -73,7 +69,6 @@ export class BankCoverageDigestService implements OnModuleInit {
 		);
 	}
 
-	/** Queues the digest unless one went out today or there is nothing new; marks what it listed as reported. */
 	async send(now = new Date()): Promise<void> {
 		if (!this.isEnabled()) return;
 		const lastSent = await this.redis.get(LAST_SENT_KEY);
@@ -94,7 +89,6 @@ export class BankCoverageDigestService implements OnModuleInit {
 		await this.redis.set(LAST_SENT_KEY, now.toISOString());
 	}
 
-	/** Every bank a request or a confirmed saved layout names, with its accounts, except verified banks; across all accounts, as the operator digest counts them. */
 	private async banks(): Promise<NewBank[]> {
 		const events = await this.dataSource.query<BankEvent[]>(
 			`SELECT NULL AS "bankId", "bankName", country, "accountId", false AS "fromLayout", "createdAt"

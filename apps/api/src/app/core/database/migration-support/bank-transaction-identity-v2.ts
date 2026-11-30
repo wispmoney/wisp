@@ -28,7 +28,6 @@ export type BankTransactionIdentityUpdateV2 = {
 	stableIdentityKey: string;
 };
 
-/** Selects the columns `assignIncompleteBankTransactionIdentityKeysV2` reads, in the shape it expects. */
 export const BANK_TRANSACTION_IDENTITY_ROW_V2_COLUMNS = `id, "bankAccountId", "stableIdentityKey", "stableIdentityGroupKey",
 	to_char("transactionDate", 'YYYY-MM-DD') AS "transactionDate",
 	to_char("bookingDate", 'YYYY-MM-DD') AS "bookingDate",

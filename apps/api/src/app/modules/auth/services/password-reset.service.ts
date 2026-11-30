@@ -99,7 +99,6 @@ export class PasswordResetService {
 		return {message: PASSWORD_RESET_SUCCESS};
 	}
 
-	/** Ends the account's live reset link, if it has one. */
 	revokeForAccount(accountId: Account['id']) {
 		return revokePasswordResetToken(this.redisClient, this.REDIS_KEY, accountId);
 	}

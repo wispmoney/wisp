@@ -40,7 +40,6 @@ const STATEMENTS = new Set(['STMTRS', 'CCSTMTRS']);
 const TRANSACTION_LIST = 'BANKTRANLIST';
 const TRANSACTION_LIST_MEMBERS = new Set(['DTSTART', 'DTEND', 'STMTTRN']);
 
-/** An OFX element: an aggregate holds elements, a leaf holds a value. */
 type OfxElement = {name: string; children: OfxElement[]; value: string | null};
 
 /**
@@ -269,7 +268,6 @@ function optionalDate(text: string | null): string | null {
 	}
 }
 
-/** The elements at the end of a path of child names, below `root`. */
 function descendants(root: OfxElement, path: readonly string[]): OfxElement[] {
 	return path.reduce<OfxElement[]>(
 		(elements, name) => elements.flatMap((element) => children(element, name)),

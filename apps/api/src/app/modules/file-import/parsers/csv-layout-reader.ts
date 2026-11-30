@@ -28,17 +28,10 @@ export type CsvLayoutRead = {
 	dateCheck: {written: string; date: string} | null;
 };
 
-/** A table cell: its text, and whether a workbook stored it as a number. */
 export type TableCell = {text: string; number: boolean};
 
 export type CsvLayoutReadOptions = {
-	/**
-	 * The owner's saved layouts rather than Wisp's: tried newest first, a header that matches but whose rows do not
-	 * read lets the next one try, and every read must be plausible (at least one row, not every amount zero, every
-	 * date from 1990 to a year from `today`).
-	 */
 	owned?: boolean;
-	/** `YYYY-MM-DD`; defaults to the current UTC day. */
 	today?: string;
 };
 
@@ -84,7 +77,6 @@ const DATE_PATTERNS: Record<CsvDateFormat, DatePattern> = {
 	'DD MMM YY': datePattern(String.raw`(\d{1,2})[ -]${MONTH}[ -](\d{2})`, [3, 2, 1], true),
 	'YYYY.MM.DD': datePattern(String.raw`(\d{4})\.(\d{1,2})\.(\d{1,2})\.?`, [1, 2, 3]),
 };
-/** Formats whose day-first and month-first readings are both supported, so a file can fit either. */
 const SWAPPED_DATE_FORMATS: Partial<Record<CsvDateFormat, CsvDateFormat>> = {
 	'DD/MM/YYYY': 'MM/DD/YYYY',
 	'MM/DD/YYYY': 'DD/MM/YYYY',
@@ -101,28 +93,13 @@ const IBAN_IN_TEXT = /\b[A-Z]{2}\d{2}(?:(?: [A-Z0-9]{4}){2,7}(?: [A-Z0-9]{1,4})?
 /** A BIC (8 or 11 characters), a space and an IBAN written compact. */
 const BIC_AND_IBAN = /^[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?\s+([A-Z]{2}\d{2}[A-Z0-9]{11,30})$/;
 
-/** A row that does not read as its layout says; the reader turns it into the layout's refusal. */
 class RowProblem extends Error {}
 
-/** Rows that all read but name more than one account in the layout's one-account column. */
 class SeveralAccounts extends Error {}
 
 type ReadRow = NormalizedRow & {iban: string | null; units: bigint; balance: Decimal | null};
 type Attempt = {read: CsvLayoutRead} | {nearMiss: string} | {skipsRows: true} | {severalAccounts: true} | null;
 
-/**
- * Reads a file with the first layout that claims it, or returns null when none does. A layout with a header claims
- * a file whose header (and preamble) match; once claimed, every row must read and the running balance must follow
- * the amounts, or the file is refused with `layout_not_recognized` naming the layout. A layout without a header
- * claims a file only when all of it reads; otherwise the next layout is tried.
- *
- * With `owned`, a header that matches but whose rows do not read lets the next layout try; only when no layout
- * reads the file is it refused with `layout_not_recognized`, naming the first that matched. A layout whose skipped
- * lines above or below the table look like rows does not read the file either: when no other layout does, it is refused with
- * `layout_not_mappable` (before any near miss) rather than read without those rows. Rows that read but name more
- * than one account in the layout's one-account column are refused as `several_accounts`, by a layout that claimed
- * the file by its header or, with `owned`, when no other layout reads it.
- */
 export function readCsvLayout(
 	bytes: Uint8Array,
 	layouts: readonly CsvLayout[] = CSV_LAYOUTS,
@@ -164,7 +141,6 @@ function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayou
 	const skipBefore = layout.skipBefore ?? 0;
 	const workbook = layout.source === 'xlsx';
 	const skipAfter = layout.skipAfter ?? 0;
-	// Lines the layout skips above and below the table, none of which may be one of its rows (`rowsOfTable`).
 	const skipped = (records: readonly TableCell[][], start: number) => {
 		const texts = records.map((cells) => cells.map(({text}) => text));
 		const end = texts.length - skipAfter;
@@ -196,10 +172,7 @@ function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayou
 	return read ? {read} : null;
 }
 
-/**
- * The file's table, decoded or unpacked once per way a layout asks for. Text lines whose every cell is empty (a line
- * padded with delimiters) are no lines, as blank lines are not.
- */
+/** Text lines whose every cell is empty (a line padded with delimiters) are no lines, as blank lines are not. */
 class TableSource {
 	private readonly texts = new Map<CsvTextEncoding, string | null>();
 	private sheet?: TableCell[][] | null;
@@ -223,7 +196,6 @@ class TableSource {
 		}
 	}
 
-	/** Every record of a text layout, decoded as its encoding says; null when the bytes are not in it. */
 	records(layout: CsvLayout): TableCell[][] | null {
 		if (layout.source === 'xlsx') return null;
 		const key = JSON.stringify([layout.encoding, layout.delimiter, layout.quote]);
@@ -245,7 +217,6 @@ class TableSource {
 		return this.parsed.get(key)!;
 	}
 
-	/** The first sheet's rows, each without the empty cells at its end; null when the file is no workbook. */
 	workbookRows(): TableCell[][] | null {
 		if (this.sheet === undefined) {
 			this.sheet =
@@ -273,7 +244,6 @@ function rowWidth(row: readonly TableCell[], workbook: boolean): number {
 	return workbook ? trimRow([...row]).length : row.length;
 }
 
-/** Cells compared after trimming, case-folding and removing a byte order mark; a workbook's empty cells at the end do not count. */
 function sameCells(actual: readonly TableCell[] | undefined, expected: readonly string[], workbook: boolean): boolean {
 	if (!actual) return false;
 	const fold = (cell: string) => cell.replace(BYTE_ORDER_MARK, '').trim().toLowerCase();
@@ -283,10 +253,6 @@ function sameCells(actual: readonly TableCell[] | undefined, expected: readonly 
 	return cells.length === wanted.length && cells.every((cell, index) => fold(cell) === fold(wanted[index]));
 }
 
-/**
- * The rows below line `start` (less the lines the layout skips at the end) read as the layout says; null when any
- * fails, `severalAccounts` when they read but name more than one account.
- */
 function readTable(
 	records: readonly TableCell[][],
 	start: number,
@@ -313,7 +279,6 @@ function readTable(
 	return {layout, statements, dateCheck: options.owned ? dateCheck(body, layout) : null};
 }
 
-/** At least one row, not every amount zero, and every date from 1990 to a year from today. */
 function plausible(statements: readonly NormalizedStatement[], today: string): boolean {
 	const rows = statements.flatMap(({rows}) => rows);
 	const latest = `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`;
@@ -328,10 +293,6 @@ function plausible(statements: readonly NormalizedStatement[], today: string): b
 	);
 }
 
-/**
- * When the layout reads dates day first or month first and every date written as text also reads the other way,
- * the first that reads differently, as written and as read.
- */
 function dateCheck(body: readonly TableCell[][], layout: CsvLayout): CsvLayoutRead['dateCheck'] {
 	const swapped = SWAPPED_DATE_FORMATS[layout.dateFormat];
 	if (!swapped) return null;
@@ -353,15 +314,10 @@ function dateCheck(body: readonly TableCell[][], layout: CsvLayout): CsvLayoutRe
 	return example;
 }
 
-/**
- * The statements of the rows, one per account and currency in the order first met; null when any row fails, and
- * `severalAccounts` when they all read but differ in the column that must name one account.
- */
 function readRows(
 	records: readonly TableCell[][],
 	above: readonly TableCell[][],
 	layout: CsvLayout,
-	/** The width of the whole table, pending rows included. */
 	width: RowWidth,
 ): NormalizedStatement[] | 'severalAccounts' | null {
 	let rows: ReadRow[];
@@ -412,7 +368,6 @@ function readRows(
 	}));
 }
 
-/** The one checksum-valid IBAN a line names; anything else is a row problem. */
 function ibanOnLine(line: readonly TableCell[] | undefined): string {
 	const text = (line ?? [])
 		.map(({text}) => text)
@@ -428,10 +383,6 @@ function ibanOnLine(line: readonly TableCell[] | undefined): string {
 	return [...ibans][0];
 }
 
-/**
- * Whether every account's balances follow its amounts in file order, or in reverse file order (a file listing the
- * newest first). One order holds for the whole file; null when neither does.
- */
 function balanceOrder(groups: readonly ReadRow[][]): 'file' | 'reversed' | null {
 	const follows = (group: readonly ReadRow[]) =>
 		group.every((row, index) => index === 0 || row.balance!.units === group[index - 1].balance!.units + row.units);
@@ -472,7 +423,6 @@ function fitsRow(row: readonly TableCell[], layout: CsvLayout, width: RowWidth):
 	);
 }
 
-/** The width every row of a table shares (null when they differ), and how many rows it has. */
 type RowWidth = {common: number | null; rows: number};
 
 function rowWidthOf(rows: readonly (readonly TableCell[])[]): RowWidth {
@@ -517,7 +467,6 @@ function readRow(
 
 	const amount = readAmount(cells, layout, debitsNegative);
 	const stated = layout.balance ? parseAmount(cells[layout.balance.column], layout, true) : null;
-	// The balance after the row, whichever side of it the file states.
 	const balance =
 		stated && layout.balance?.when === 'before'
 			? {units: stated.units + amount.units, scale: stated.scale}
@@ -546,30 +495,23 @@ function readRow(
 	};
 }
 
-/** The columns a row reads money from: its amount, and its balance when the layout reads one. */
 function moneyColumns(layout: CsvLayout): number[] {
 	const {amount} = layout;
 	const columns = amount.kind === 'debitCredit' ? [amount.debitColumn, amount.creditColumn] : [amount.column];
 	return layout.balance ? [...columns, layout.balance.column] : columns;
 }
 
-/** Whether an amount cell writes a currency code other than the row's (`-12,50 EUR` on a row read as PLN). */
 function namesOtherCurrency(cell: TableCell | undefined, currency: string): boolean {
 	if (!cell || cell.number) return false;
 	const code = /(?:^|[^A-Z])([A-Z]{3})(?![A-Z])/.exec(cell.text.trim())?.[1];
 	return code !== undefined && code !== currency;
 }
 
-/** The column a row reads a field from: the one column, or its direction's. */
 function sideOf(column: number | CsvByDirection | undefined, units: bigint): number | undefined {
 	if (column === undefined || typeof column === 'number') return column;
 	return units < 0n ? column.moneyOut : column.moneyIn;
 }
 
-/**
- * The row's signed amount, however the layout states it. `debitsNegative`: the file writes money out as negative
- * numbers (`writesDebitsNegative`).
- */
 function readAmount(cells: readonly TableCell[], layout: CsvLayout, debitsNegative: boolean): Decimal {
 	const {amount} = layout;
 	if (amount.kind === 'signed') return parseAmount(cells[amount.column], layout, true);
@@ -594,11 +536,6 @@ function readAmount(cells: readonly TableCell[], layout: CsvLayout, debitsNegati
 	return credit ?? {units: 0n, scale: debit!.scale};
 }
 
-/**
- * An amount as the layout writes it: a plain decimal, or with `amountStyle` a thousands separator, a currency symbol
- * or code and parentheses or a trailing minus. A workbook number is read as the number it is. A sign only where the
- * layout writes one.
- */
 function parseAmount(cell: TableCell, layout: CsvLayout, signed: boolean): Decimal {
 	// A leading apostrophe is how a spreadsheet marks a number kept as text (Crédit Agricole Italia).
 	const text = cell.text.trim().replace(/^'/, '');
@@ -640,7 +577,6 @@ function ungroup(number: string, layout: CsvLayout): string {
 	return [groups.join(''), ...fraction].join(decimal);
 }
 
-/** A date cell: text in the layout's format, or a workbook's day serial. */
 function readDate(cell: TableCell, layout: CsvLayout): string {
 	if (cell.number) {
 		const date = serialDate(Number(cell.text));

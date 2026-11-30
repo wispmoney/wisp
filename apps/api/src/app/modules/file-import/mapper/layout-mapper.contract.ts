@@ -4,7 +4,6 @@ import {CSV_DATE_FORMATS, CSV_THOUSANDS_SEPARATORS} from '../parsers/csv-layout'
 import type {ColumnHint} from '../parsers/table-mask';
 import type {TableSample} from '../parsers/table-sample';
 
-/** The system prompt of the column mapper's one model call. */
 export const LAYOUT_MAPPER_INSTRUCTIONS = [
 	'You work out which column of a bank statement table holds what, so that an app can read the file.',
 	"The user message is JSON describing one table in a file the account holder exported from their bank. header is the table's header row as written, or null when the table has none. rows are the table's first, middle and last rows; linesAbove are lines of the file just above the table, each with its line number, and linesBelow are lines just below it.",
@@ -21,10 +20,8 @@ export const LAYOUT_MAPPER_INSTRUCTIONS = [
 
 const column = z.number().int();
 const nullable = <T extends z.ZodType>(schema: T) => schema.nullable();
-/** One column, or the payer's column for money in and the payee's for money out. */
 const byDirection = z.union([column, z.object({moneyIn: column, moneyOut: column}).strict()]);
 
-/** The answer the mapper must give; anything else is not a layout. */
 export const layoutAnswerSchema = z
 	.object({
 		bankName: nullable(z.string()),
@@ -67,7 +64,6 @@ const strictObject = (properties: Record<string, object>) => ({
 	required: Object.keys(properties),
 });
 
-/** The same answer as JSON Schema, for the API's structured output. */
 export const LAYOUT_ANSWER_JSON_SCHEMA = strictObject({
 	bankName: nullableJson({type: 'string'}),
 	dateFormat: {type: 'string', enum: [...CSV_DATE_FORMATS]},
@@ -120,7 +116,6 @@ export type LayoutMapperInput = {
 	columns: ColumnHint[];
 };
 
-/** The request for a sampled table: its shape and the masked cells `maskTable` let through, nothing else. */
 export function toMapperInput(sample: TableSample): LayoutMapperInput {
 	return {
 		source: sample.shape.source === 'xlsx' ? 'workbook' : 'text',

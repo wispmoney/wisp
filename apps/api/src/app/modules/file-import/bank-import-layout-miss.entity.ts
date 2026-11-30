@@ -28,14 +28,12 @@ export class BankImportLayoutMiss {
 	@JoinColumn({name: 'accountId', foreignKeyConstraintName: 'fk_bank_import_layout_misses_account'})
 	account?: Account;
 
-	/** A verified bank of `BANK_LIST`. */
 	@Column({type: 'varchar', length: 64})
 	bankId: string;
 
 	@Column({type: 'varchar', length: 16})
 	outcome: LayoutMissOutcome;
 
-	/** The refusal's code, for a refused upload or a column mapper that refused; null otherwise. */
 	@Column({type: 'varchar', length: 32, nullable: true})
 	refusalCode: BankImportErrorCode | null;
 
