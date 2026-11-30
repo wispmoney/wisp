@@ -79,7 +79,7 @@ export function TellUsYourBankStep({
     <StepFrame
       testId='bank-import-dialog-body'
       title={TELL_US_TITLE}
-      description="This bank's files can't be read yet. Tell us which bank it is: we use this to decide which banks to add next."
+      description="Wisp can't read this bank's files yet. Tell us which bank it is. We use this to decide which banks to add next."
       onBack={isPending ? undefined : onBack}
       backLabel='Back to the file'
       body={

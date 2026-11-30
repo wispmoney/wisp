@@ -201,7 +201,7 @@ export class BankConnectionAlertService implements OnModuleInit {
 					reason: this.describeSyncProblem(connection),
 					lastSyncDescription: connection.lastSuccessfulSyncAt
 						? `The last successful sync was on ${formatDateTime(connection.lastSuccessfulSyncAt, account.timeZone)}.`
-						: 'It has not synced successfully since you connected it.',
+						: "It hasn't completed a sync since you connected it.",
 				},
 			};
 		}
@@ -230,7 +230,7 @@ export class BankConnectionAlertService implements OnModuleInit {
 		if (connection.syncStatus === BANK_SYNC_STATUSES.RATE_LIMITED) {
 			return `${connection.aspspName} is limiting how often Wisp can fetch data.`;
 		}
-		return 'Recent sync attempts did not succeed.';
+		return 'Recent syncs failed.';
 	}
 }
 

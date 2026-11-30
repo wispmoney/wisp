@@ -93,14 +93,14 @@ function RecheckChip() {
       >
         <Sparkles className='size-3' strokeWidth={1.8} />
       </span>
-      AI picks again
+      AI re-checks
     </span>
   );
 }
 
 /**
  * "Shopping → Travel". The arrow stays with the target, so a wrapped swap reads "Shopping" / "→ Travel".
- * An AI re-check has no known target, so it shows no arrow: "Shopping · AI picks again".
+ * An AI re-check has no known target, so it shows no arrow: "Shopping · AI re-checks".
  */
 function Swap({from, to}: {from: string | null; to: BankTransactionCategory | null}) {
   return (
@@ -145,7 +145,7 @@ function SwapGroup({
   const ticked = rows.filter(({id}) => selected.has(id)).length;
   const state = ticked === rows.length ? true : ticked === 0 ? false : 'indeterminate';
   const fromLabel = formatBankTransactionCategory(from);
-  const toLabel = to ? formatBankTransactionCategory(to) : 'AI picks again';
+  const toLabel = to ? formatBankTransactionCategory(to) : 'AI re-checks';
   const ids = rows.map(({id}) => id);
 
   return (
@@ -380,7 +380,7 @@ export function BankTransactionCategoryImpactStep({
           )}
         </Button>
         <Button variant='outline' disabled={isPending} onClick={() => void onConfirm([])}>
-          Only this one
+          Just this one
         </Button>
         <Button variant='ghost' disabled={isPending} onClick={onCancel}>
           Cancel

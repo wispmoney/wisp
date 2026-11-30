@@ -181,7 +181,7 @@ for (const width of [320, 390, 1440]) {
       }
       await expect(
         inspector.getByText(
-          'Wisp doesn’t count this as an own transfer. Mark it to exclude it from income and spending.',
+          "Wisp doesn't count this as an own transfer. Mark it to exclude it from income and spending.",
           {exact: true},
         ),
       ).toBeVisible();

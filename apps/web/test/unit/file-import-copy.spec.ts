@@ -101,7 +101,8 @@ test('a table in no layout Wisp knows is offered to have its columns worked out,
   });
   expect(describeRefusal(refusal({code: 'layout_unknown', file: 1}), ['export.csv'])).toMatchObject(
     {
-      description: "It isn't a layout Wisp knows yet. Nothing was imported.",
+      description:
+        'Try another export format from your bank, such as CAMT.053 or MT940. Nothing was imported.',
       mapFile: null,
     },
   );

@@ -282,7 +282,7 @@ test.describe('Connect a bank', () => {
       await expect(found).toHaveAccessibleName('Örnsköld Example Bank');
       await search.fill('Example Credit');
       await expect(
-        picker.getByText('No bank called “Example Credit” in Netherlands'),
+        picker.getByText('No bank called "Example Credit" in Netherlands'),
       ).toBeVisible();
       await search.fill('');
 

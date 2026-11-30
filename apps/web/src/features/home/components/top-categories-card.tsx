@@ -60,7 +60,7 @@ export function TopCategoriesCard({
             <Bone className='h-1.5' />
           </div>
         ))}
-        <LoadingLabel>Loading this month’s categories</LoadingLabel>
+        <LoadingLabel>Loading this month&apos;s categories</LoadingLabel>
       </div>,
     );
 

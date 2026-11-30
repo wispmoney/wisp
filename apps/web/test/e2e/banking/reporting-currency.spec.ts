@@ -92,13 +92,13 @@ test.describe('fully mocked', () => {
     expect(box.y + box.height).toBeLessThan(bank.y);
 
     const picker = setup.getByTestId('reporting-currency-picker');
-    await expect(picker).toHaveText('GBP — British Pound');
+    await expect(picker).toHaveText('GBP · British Pound');
     await expect(setup.getByText('Suggested from your recent transactions.')).toBeVisible();
     const save = setup.getByTestId('reporting-currency-save');
     await expect(save).toHaveText('Use GBP');
 
     await picker.click();
-    const dialog = page.getByRole('dialog', {name: 'Currency for totals'});
+    const dialog = page.getByRole('dialog', {name: 'Main currency'});
     await expect(
       dialog.getByRole('region', {name: 'Your accounts'}).getByRole('button'),
     ).toHaveText([/^EUR\s*Euro$/, /^GBP\s*British Pound$/]);
@@ -107,7 +107,7 @@ test.describe('fully mocked', () => {
     await dialog.getByTestId('currency-search').fill('');
     await dialog.getByRole('button', {name: 'EUR Euro'}).click();
     await expect(dialog).toBeHidden();
-    await expect(picker).toHaveText('EUR — Euro');
+    await expect(picker).toHaveText('EUR · Euro');
     await expect(save).toHaveText('Use EUR');
     await expect(setup.getByText('Suggested from your recent transactions.')).toBeHidden();
 
@@ -116,7 +116,7 @@ test.describe('fully mocked', () => {
     const reads = api.reads;
     syncing = false;
     await expect.poll(() => api.reads, {timeout: 10_000}).toBeGreaterThan(reads);
-    await expect(picker).toHaveText('EUR — Euro');
+    await expect(picker).toHaveText('EUR · Euro');
 
     await save.click();
     await expect(setup).toBeHidden();
@@ -144,7 +144,7 @@ test.describe('fully mocked', () => {
     await expect(setup).toContainText(
       "Wisp can't convert amounts into RUB, because the European Central Bank doesn't publish its exchange rates.",
     );
-    await expect(setup.getByTestId('reporting-currency-picker')).toHaveText('EUR — Euro');
+    await expect(setup.getByTestId('reporting-currency-picker')).toHaveText('EUR · Euro');
     await expect(setup.getByText('Suggested from your recent transactions.')).toBeVisible();
 
     await page.goto('/settings/profile');
@@ -397,7 +397,7 @@ test.describe('fully mocked', () => {
     await expect(setup).toBeVisible();
 
     await chooseDeleteEverything(await openRemoval(page, gbpBank.bankAccounts[0].id));
-    await page.getByRole('button', {name: 'Remove permanently', exact: true}).click();
+    await page.getByRole('button', {name: 'Delete permanently', exact: true}).click();
 
     await expect(page).toHaveURL(/\/accounts$/);
     await expect(accountRow(page, gbpBank.bankAccounts[0].id)).toHaveCount(0);
@@ -619,7 +619,7 @@ test.describe('fully mocked', () => {
       await page.goto('/accounts');
 
       const setup = page.getByRole('region', {name: QUESTION});
-      await expect(setup.getByTestId('reporting-currency-picker')).toHaveText('CZK — Czech Koruna');
+      await expect(setup.getByTestId('reporting-currency-picker')).toHaveText('CZK · Czech Koruna');
       await expectNoHorizontalOverflow(page);
       for (const button of await setup.getByRole('button').all()) {
         expect((await boxOf(button)).height).toBeGreaterThanOrEqual(44);

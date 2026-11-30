@@ -74,7 +74,7 @@ export function ResetPasswordVerify({token, email}: ResetPasswordVerifyProps) {
 
   if (isInvalidToken) {
     return (
-      <AuthLayout title='Invalid or expired token'>
+      <AuthLayout title='Invalid or expired link'>
         <FadeSwitch
           viewKey='error-view-fade'
           role='alert'
@@ -107,7 +107,7 @@ export function ResetPasswordVerify({token, email}: ResetPasswordVerifyProps) {
     <AuthLayout title='Choose a new password'>
       <FadeSwitch viewKey='verify-form-view-fade' className='flex w-full flex-col gap-4'>
         <p className='text-body-small leading-6 text-muted-foreground'>
-          Choose a new password for the account associated with{' '}
+          Choose a new password for{' '}
           <span className='font-medium wrap-break-word text-foreground'>{email}</span>.
         </p>
         <Form {...form}>
@@ -139,7 +139,7 @@ export function ResetPasswordVerify({token, email}: ResetPasswordVerifyProps) {
             >
               {isPending ? (
                 <>
-                  <span>Resetting password...</span>
+                  <span>Resetting password…</span>
                   <Loader className='h-4 w-4 animate-slow-spin' />
                 </>
               ) : (

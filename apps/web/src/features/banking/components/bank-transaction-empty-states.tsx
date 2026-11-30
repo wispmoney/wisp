@@ -46,7 +46,7 @@ export function NoMatchingTransactions({
   const search = filters.search?.trim();
   // A long search is cut short; the search box above still holds all of it.
   const quoted = search
-    ? `“${search.length > SEARCH_SHOWN ? `${search.slice(0, SEARCH_SHOWN)}…` : search}”`
+    ? `"${search.length > SEARCH_SHOWN ? `${search.slice(0, SEARCH_SHOWN)}…` : search}"`
     : null;
   // The chips above name the filters, so the description points at them rather than listing them.
   const description = !quoted

@@ -95,7 +95,7 @@ test('a file account with no import says so and offers one; without the import l
   });
   expect(freshness(files, undefined)).toEqual({
     tone: 'quiet',
-    label: 'From statement files',
+    label: 'From imported files',
     action: null,
   });
 });

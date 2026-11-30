@@ -47,7 +47,7 @@ test.describe('Account Settings: Name change', () => {
     );
     await accountSettingsPage.changeName('Example Name');
 
-    await expect(page.getByText('Rate limit exceeded', {exact: true})).toBeVisible();
+    await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
     await expect(page.getByRole('dialog')).toBeVisible();
   });

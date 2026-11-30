@@ -175,8 +175,8 @@ test('Home shows each card as soon as its own data arrives', async ({page, homeP
     await page.goto('/');
     await expect(homePage.paceFigure).toHaveText('€1,200');
     for (const [name, loading] of [
-      ['Top categories this month', 'Loading this month’s categories'],
-      ['Coming up', 'Loading what’s coming up'],
+      ['Top categories this month', "Loading this month's categories"],
+      ['Coming up', "Loading what's coming up"],
     ]) {
       const card = homePage.card(name).locator('[aria-busy="true"]');
       await expect(card).toContainText(loading);
@@ -232,7 +232,7 @@ test('the running month asks for its transactions once, up to today, while the r
 
 for (const {read, url, card, failed, loaded} of [
   {
-    read: 'this month’s categories',
+    read: "this month's categories",
     url: '**/bank-transactions/breakdown?**',
     card: 'Top categories this month',
     failed: "Couldn't load this month's categories",

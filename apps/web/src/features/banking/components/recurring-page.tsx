@@ -111,7 +111,7 @@ export function RecurringPage({
       <StateMessage
         icon={Repeat}
         title='No recurring payments found yet'
-        description='Payments to the same place on a regular rhythm show up here. A yearly payment of the same amount counts after two payments, unless both are everyday shopping, it goes to a person, or you pay that payee often in between; other patterns need at least three.'
+        description='Payments to the same place on a regular rhythm show up here. Most patterns need at least three payments. A yearly payment of the same amount counts after two, unless both are everyday shopping, it goes to a person, or you pay that payee often in between.'
       />
     );
   }
@@ -377,7 +377,8 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
       )}
       {expenses.unconvertedCount > 0 && (
         <p className='text-body-small text-muted-foreground'>
-          {expenses.unconvertedCount} not converted yet, left out of the figures.
+          {expenses.unconvertedCount} more {expenses.unconvertedCount === 1 ? 'is' : 'are'} left out
+          of the figures until their payments are converted.
         </p>
       )}
     </Card>
@@ -540,7 +541,8 @@ function CatalogueCard({
       {rows(shown, false)}
       {list.unconvertedCount > 0 && (
         <p className='border-t px-4 py-2 text-body-small text-muted-foreground'>
-          {list.unconvertedCount} not converted yet, left out of the total.
+          {list.unconvertedCount} more {list.unconvertedCount === 1 ? 'is' : 'are'} left out of the
+          total until their payments are converted.
         </p>
       )}
       {hidden.length > 0 && (

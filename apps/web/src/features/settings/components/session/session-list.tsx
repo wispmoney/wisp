@@ -25,13 +25,13 @@ export function SessionList() {
       title='Active sessions'
       description={
         sessions === undefined
-          ? 'Devices signed in to your account.'
-          : `${sessions.length} ${sessions.length === 1 ? 'device' : 'devices'} signed in to your account.`
+          ? 'Devices logged in to your account.'
+          : `${sessions.length} ${sessions.length === 1 ? 'device' : 'devices'} logged in to your account.`
       }
     >
       {isError && sessions === undefined ? (
         <SessionsErrorBanner
-          title='Sessions could not be loaded.'
+          title="Couldn't load sessions"
           description='Check your connection and try again.'
           onRetry={() => void refetch()}
         />
@@ -40,7 +40,7 @@ export function SessionList() {
           {isError && sessions !== undefined && (
             <SessionsErrorBanner
               role='status'
-              title='Sessions could not be refreshed.'
+              title="Couldn't refresh sessions"
               description='Showing the last loaded list. Try again to refresh it.'
               onRetry={() => void refetch()}
             />

@@ -84,7 +84,7 @@ export function BulkCategoryStep({
       // The wrapper already said what went wrong (offline, signed out); the step stays for a retry.
       if (wasToasted(error)) return;
       if (shownRef.current) setFailed(true);
-      else toast.error('Categories couldn’t be saved. Nothing changed.');
+      else toast.error("Couldn't save the categories. Nothing changed. Try again.");
     } finally {
       setSaving(null);
     }
@@ -147,7 +147,7 @@ export function BulkCategoryStep({
                     <span className='block text-body-small text-muted-foreground'>
                       {formatBankTransactionCompactDate(row.transactionDate ?? row.bookingDate)} ·{' '}
                       {formatBankTransactionCategory(row.category)}
-                      {row.action === 'RECHECK' && ' · AI picks again'}
+                      {row.action === 'RECHECK' && ' · AI re-checks'}
                     </span>
                   </span>
                 </li>
@@ -165,7 +165,7 @@ export function BulkCategoryStep({
         {failed && (
           <Alert variant='destructive' role='alert'>
             <CircleAlert aria-hidden='true' />
-            <AlertTitle>Categories couldn’t be saved</AlertTitle>
+            <AlertTitle>Couldn&apos;t save the categories</AlertTitle>
             <AlertDescription>Nothing changed. Try again.</AlertDescription>
           </Alert>
         )}

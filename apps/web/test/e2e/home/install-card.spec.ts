@@ -32,7 +32,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await card.getByRole('button', {name: 'Add'}).click();
     const steps = page.getByRole('dialog', {name: 'Add Wisp to your Home Screen'});
     await expect(steps.getByRole('listitem')).toHaveText([
-      /^1Tap Share in the browser’s toolbar$/,
+      /^1Tap Share in the browser's toolbar$/,
       /^2Scroll and tap Add to Home Screen$/,
       /^3Tap Add\. It then opens from its own icon\.$/,
     ]);
@@ -41,7 +41,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(card.getByRole('button', {name: 'Add'})).toBeFocused();
     await expect(card).toContainText('Add Wisp to your Home Screen');
 
-    await card.getByRole('button', {name: 'Don’t show again'}).click();
+    await card.getByRole('button', {name: "Don't show again"}).click();
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
     await page.reload();
     await expect(rows.first()).toContainText('Check 3 transactions');

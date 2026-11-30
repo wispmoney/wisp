@@ -144,7 +144,7 @@ export function ResetPasswordRequest() {
                   disabled={isPending}
                   data-testid='continue-button'
                 >
-                  {isPending ? 'Sending link...' : 'Send reset link'}
+                  {isPending ? 'Sending link…' : 'Send reset link'}
                 </Button>
               </form>
             </Form>

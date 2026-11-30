@@ -13,7 +13,7 @@ export function accountSource(account: BankAccount, connection: BankConnection) 
   return [
     !files && connection.aspspName,
     accountSubline(account) || account.currency,
-    files ? 'statement files' : 'live sync',
+    files ? 'imported files' : 'live sync',
   ]
     .filter(Boolean)
     .join(' · ');

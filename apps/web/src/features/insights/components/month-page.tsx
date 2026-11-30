@@ -371,7 +371,7 @@ function MonthFigures({
         label={labels.kept}
         value={signed(point.kept, currency)}
         tone={point.kept < 0 ? 'text-warning' : undefined}
-        sub={share === null ? undefined : `${pct(share)} of in`}
+        sub={share === null ? undefined : `${pct(share)} of income`}
       />
       <Figure
         label={labels.balance}

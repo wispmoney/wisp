@@ -106,7 +106,7 @@ function fileFreshness(
   imports: BankImportSummary[] | undefined,
   now: number,
 ): AccountFreshness {
-  if (!imports) return {tone: 'quiet', label: 'From statement files', action: null};
+  if (!imports) return {tone: 'quiet', label: 'From imported files', action: null};
   let newest: BankImportSummary | null = null;
   for (const summary of imports) {
     if (summary.undoneAt || !summary.dateTo) continue;

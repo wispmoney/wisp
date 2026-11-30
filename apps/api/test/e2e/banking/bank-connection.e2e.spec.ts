@@ -398,7 +398,7 @@ describe('BankConnectionController', () => {
 				.send({userAgent: 'ForgedBrowser/1.0'})
 				.expect(400);
 			expect(response.body.message).toBe(
-				'Browser context required by this bank is unavailable. Please try again from your browser.',
+				'This bank needs details from your browser to sync. Start the sync from Wisp in your browser.',
 			);
 			expect(getSessionAccounts).not.toHaveBeenCalled();
 			expect(await bankSyncRunRepository.countBy({bankConnection: {id: connection.id}})).toBe(0);
@@ -493,7 +493,7 @@ describe('BankConnectionController', () => {
 				status: 'PARTIAL',
 				finishedAt: expect.any(String),
 				errorMessage:
-					'Bank access is temporarily rate-limited. The next automatic attempt will wait for the provider cooldown.',
+					'Wisp is asking this bank for data too often right now. The next automatic sync waits until the limit has passed.',
 				rateLimitSource: 'enable-banking',
 				retryAfterSeconds: 1_800,
 			});
@@ -568,9 +568,9 @@ describe('BankConnectionController', () => {
 					.post(`/bank-connections/${connection.id}/refresh`)
 					.set('Origin', 'http://localhost:5173')
 					.expect(409);
-				expect(conflict.body.message).toBe('A bank synchronization is already in progress.');
+				expect(conflict.body.message).toBe('A bank sync is already running.');
 				await expect(app.get(BankingSyncService).synchronizeAutomatically(connection.id)).rejects.toMatchObject(
-					{status: 409, message: 'A bank synchronization is already in progress.'},
+					{status: 409, message: 'A bank sync is already running.'},
 				);
 				await verifiedAgent
 					.delete(`/bank-connections/${connection.id}`)
@@ -620,7 +620,7 @@ describe('BankConnectionController', () => {
 				expect(await bankSyncRunRepository.findOneByOrFail({id: crashedRun.id})).toMatchObject({
 					status: 'FAILED',
 					finishedAt: expect.any(Date),
-					errorMessage: 'Bank synchronization failed.',
+					errorMessage: 'Bank sync failed.',
 					failures: [
 						{
 							kind: 'interrupted',
@@ -656,7 +656,7 @@ describe('BankConnectionController', () => {
 				.post(`/bank-connections/${connection.id}/refresh`)
 				.set('Origin', 'http://localhost:5173')
 				.expect(409);
-			expect(response.body.message).toBe('Bank consent has expired. Please reconnect.');
+			expect(response.body.message).toBe("The bank's access has ended. Reconnect the bank.");
 			expect(await bankConnectionRepository.findOneByOrFail({id: connection.id})).toMatchObject({
 				status: 'EXPIRED',
 				syncStatus: 'EXPIRED',
@@ -694,9 +694,7 @@ describe('BankConnectionController', () => {
 					rateLimitSource: null,
 					retryAfterSeconds: null,
 					errorMessage:
-						status === 'PARTIAL'
-							? 'Some bank data could not be synchronized.'
-							: 'Bank synchronization failed.',
+						status === 'PARTIAL' ? "Wisp couldn't sync some of this bank's data." : 'Bank sync failed.',
 				});
 				expect(await bankSyncRunRepository.findOneByOrFail({id: response.body.id})).toMatchObject({
 					status,
@@ -1310,7 +1308,7 @@ describe('BankConnectionController', () => {
 
 		const response = await verifiedAgent.get('/bank-connections/aspsps').expect(502);
 
-		expect(response.body.message).toBe('Unable to load supported banks.');
+		expect(response.body.message).toBe("Couldn't load the supported banks.");
 		expect(JSON.stringify(response.body)).not.toContain('secret-provider-error');
 	});
 
@@ -3407,7 +3405,7 @@ describe('BankConnectionController', () => {
 			const expiredConnection = await bankConnectionRepository.findOneBy({id: connection.id});
 			expect(expiredConnection).toMatchObject({
 				status: 'EXPIRED',
-				lastSyncError: 'Bank consent has expired. Please reconnect.',
+				lastSyncError: "The bank's access has ended. Reconnect the bank.",
 			});
 			expect(await bankSyncRunRepository.count({where: {bankConnection: {id: connection.id}}})).toBe(0);
 		} finally {
@@ -3464,7 +3462,7 @@ describe('BankConnectionController', () => {
 
 			expect(response).toMatchObject({
 				status: 'PARTIAL',
-				errorMessage: 'Some bank data could not be synchronized.',
+				errorMessage: "Wisp couldn't sync some of this bank's data.",
 			});
 			expect(await bankAccountRepository.findOneBy({id: bankAccounts[0].id})).toMatchObject({
 				isActive: true,
@@ -3501,7 +3499,7 @@ describe('BankConnectionController', () => {
 			expect(response).toMatchObject({
 				status: 'PARTIAL',
 				errorMessage:
-					'Bank access is temporarily rate-limited. The next automatic attempt will wait for the provider cooldown.',
+					'Wisp is asking this bank for data too often right now. The next automatic sync waits until the limit has passed.',
 				rateLimitSource: 'enable-banking',
 				retryAfterSeconds: 15 * 60,
 			});
@@ -3539,14 +3537,14 @@ describe('BankConnectionController', () => {
 		try {
 			const response = await app.get(BankingSyncService).synchronizeAutomatically(connection.id);
 
-			expect(response).toMatchObject({errorMessage: 'Bank consent has expired. Please reconnect.'});
+			expect(response).toMatchObject({errorMessage: "The bank's access has ended. Reconnect the bank."});
 			expect(getAccountBalances).toHaveBeenCalledTimes(1);
 			expect(getAccountTransactions).not.toHaveBeenCalled();
 			expect(await bankConnectionRepository.findOneByOrFail({id: connection.id})).toMatchObject({
 				status: 'EXPIRED',
 				syncStatus: 'EXPIRED',
 				nextSyncAt: null,
-				lastSyncError: 'Bank consent has expired. Please reconnect.',
+				lastSyncError: "The bank's access has ended. Reconnect the bank.",
 			});
 		} finally {
 			await bankConnectionRepository.delete(connection.id);
@@ -3584,7 +3582,7 @@ describe('BankConnectionController', () => {
 		try {
 			const response = await app.get(BankingSyncService).synchronizeAutomatically(connection.id);
 
-			expect(response).toMatchObject({status: 'FAILED', errorMessage: 'Bank synchronization failed.'});
+			expect(response).toMatchObject({status: 'FAILED', errorMessage: 'Bank sync failed.'});
 			expect(getAccountBalances).not.toHaveBeenCalled();
 			expect(getAccountTransactions).not.toHaveBeenCalled();
 			const saved = await bankConnectionRepository.findOneByOrFail({id: connection.id});
@@ -3623,7 +3621,7 @@ describe('BankConnectionController', () => {
 			const response = await app.get(BankingSyncService).synchronizeAutomatically(connection.id);
 			expect(response).toMatchObject({
 				status: 'PARTIAL',
-				errorMessage: 'Some bank data could not be synchronized.',
+				errorMessage: "Wisp couldn't sync some of this bank's data.",
 			});
 			const successfulBankAccount = await bankAccountRepository.findOne({
 				where: {bankConnection: {id: connection.id}, providerAccountId: 'partial-success-account'},
@@ -3745,7 +3743,7 @@ describe('BankConnectionController', () => {
 		try {
 			const response = await syncService.synchronizeAutomatically(connection.id);
 
-			expect(response).toMatchObject({status: 'FAILED', errorMessage: 'Bank synchronization failed.'});
+			expect(response).toMatchObject({status: 'FAILED', errorMessage: 'Bank sync failed.'});
 			expect((await bankSyncRunRepository.findOneByOrFail({id: response!.id})).failures).toEqual([
 				{kind: 'internal', bankAccountId: null, code: 'TypeError', httpStatus: null, retryAfter: false},
 			]);
@@ -3965,7 +3963,7 @@ describe('BankConnectionController', () => {
 		try {
 			await expect(app.get(BankingSyncService).synchronizeAutomatically(connection.id)).rejects.toMatchObject({
 				status: 500,
-				message: 'Bank synchronization could not be saved.',
+				message: "Wisp couldn't save this sync.",
 			});
 			// Whether the failed commit stored anything is unknown, so own transfers are recomputed over the whole history.
 			expect(
@@ -3981,7 +3979,7 @@ describe('BankConnectionController', () => {
 		expect(await bankSyncRunRepository.count({where: {bankConnection: {id: connection.id}}})).toBe(1);
 		expect(await bankSyncRunRepository.findOne({where: {bankConnection: {id: connection.id}}})).toMatchObject({
 			status: 'FAILED',
-			errorMessage: 'Bank synchronization could not be saved.',
+			errorMessage: "Wisp couldn't save this sync.",
 			failures: [
 				{kind: 'internal', bankAccountId: null, code: 'QueryFailedError', httpStatus: null, retryAfter: false},
 			],

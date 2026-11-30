@@ -154,7 +154,7 @@ function digestText(newBanks: NewBank[], missedBanks: MissedBank[]): string {
 	if (missedBanks.length > 0)
 		lines.push(
 			'',
-			'Verified banks whose files their own readers did not read:',
+			'Verified banks whose own reader failed on a file:',
 			...missedBanks.map(
 				(bank) =>
 					`- ${LISTED_BANKS.get(bank.bankId)?.name ?? bank.bankId} (${bank.bankId}): ` +

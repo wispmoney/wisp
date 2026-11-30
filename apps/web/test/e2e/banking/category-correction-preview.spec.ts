@@ -102,7 +102,7 @@ async function mockCorrection(
   return state;
 }
 
-const PREVIEW_FAILED = 'Category changes could not be previewed. Nothing was saved. Try again.';
+const PREVIEW_FAILED = "Couldn't preview the category changes. Nothing was saved. Try again.";
 const categorySelect = (page: Page) => page.getByRole('combobox', {name: 'Transaction category'});
 const impactStep = (page: Page) =>
   page.getByRole('region', {name: 'Move other Example Shop payments to Travel too?'});
@@ -158,7 +158,7 @@ for (const viewport of [
       await expect(shopping).toBeChecked();
       await expect(food).toBeChecked();
       await expect(step.getByRole('checkbox')).toHaveCount(2);
-      await expect(step.getByRole('button', {name: 'Only this one', exact: true})).toBeVisible();
+      await expect(step.getByRole('button', {name: 'Just this one', exact: true})).toBeVisible();
       const moveAll = step.getByRole('button', {name: 'Move all 3 to Travel', exact: true});
       await expect(moveAll).toBeVisible();
       const shoppingRows = step.getByRole('button', {name: '2 Shopping payments', exact: true});
@@ -184,7 +184,7 @@ for (const viewport of [
       if (page.viewportSize()!.width < 768) {
         const primary = await moveAll.boundingBox();
         const secondary = await step
-          .getByRole('button', {name: 'Only this one', exact: true})
+          .getByRole('button', {name: 'Just this one', exact: true})
           .boundingBox();
         expect(primary!.y).toBeLessThan(secondary!.y);
       }
@@ -247,11 +247,11 @@ for (const viewport of [
       });
     }
 
-    test('Only this one sends an empty selection', async ({page}) => {
+    test('Just this one sends an empty selection', async ({page}) => {
       const state = await mockCorrection(page);
       await chooseTravel(page);
       const step = impactStep(page);
-      await step.getByRole('button', {name: 'Only this one', exact: true}).click();
+      await step.getByRole('button', {name: 'Just this one', exact: true}).click();
       await expect(step).toBeHidden();
       expect(state.writes).toEqual([{category: 'TRAVEL', applyToTransactionIds: []}]);
     });
@@ -303,9 +303,9 @@ for (const viewport of [
       await expect(step).toContainText('Each can end up in a different category.');
       await expect(step).toContainText('The 597 older payments stay as they are.');
       await expect(
-        step.getByRole('checkbox', {name: 'Shopping to AI picks again', exact: true}),
+        step.getByRole('checkbox', {name: 'Shopping to AI re-checks', exact: true}),
       ).toBeChecked();
-      await expect(step.getByText('AI picks again', {exact: true})).toHaveCount(2);
+      await expect(step.getByText('AI re-checks', {exact: true})).toHaveCount(2);
       // The outcome is unknown, so only the corrected payment's own swap carries an arrow.
       await expect(step.locator('svg.lucide-arrow-right')).toHaveCount(1);
       await step.getByRole('button', {name: 'Re-check newest 3', exact: true}).click();
@@ -419,7 +419,7 @@ for (const viewport of [
         .toBeGreaterThan(100);
 
       if (phone) await page.setViewportSize({width: 667, height: 300});
-      for (const name of ['Cancel', 'Only this one']) {
+      for (const name of ['Cancel', 'Just this one']) {
         const box = await step.getByRole('button', {name, exact: true}).boundingBox();
         expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
       }
@@ -475,7 +475,9 @@ for (const viewport of [
         // A false offline transition would show the banner and start a health probe after 10s.
         await page.clock.runFor(11_000);
         await expect(
-          page.getByTitle('Wisp is unreachable. Changes cannot be saved until it reconnects.'),
+          page.getByTitle(
+            "Wisp is unreachable. It can't save changes until the connection returns.",
+          ),
         ).toHaveCount(0);
         expect(healthReads).toBe(0);
         const response = page.waitForResponse(`**/bank-transactions/${ID}/category-impact?**`);
@@ -511,9 +513,9 @@ for (const viewport of [
       {
         failure: 'failed',
         status: 500,
-        message: 'Transaction category could not be saved. Try again.',
+        message: "Couldn't save the transaction category. Try again.",
       },
-      {failure: 'rate-limited', status: 429, message: 'Rate limit exceeded'},
+      {failure: 'rate-limited', status: 429, message: 'Too many requests'},
     ]) {
       test(`reports a ${failure} save once and retains the selection so it can be retried`, async ({
         page,

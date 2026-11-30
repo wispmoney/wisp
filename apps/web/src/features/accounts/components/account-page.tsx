@@ -103,7 +103,7 @@ export function AccountPage({
               data-testid='account-hidden-note'
             >
               <EyeOff aria-hidden='true' className='size-4 shrink-0' />
-              Hidden: not in your lists or totals
+              Hidden from your lists and totals
             </p>
           )}
         </div>
@@ -324,7 +324,7 @@ function AboutCard({
     !files && {label: 'Bank', value: connection.aspspName},
     account.maskedIdentifier && {label: 'Number', value: account.maskedIdentifier},
     {label: 'Currency', value: account.currency},
-    {label: 'Data from', value: files ? 'Statement files' : 'Live sync'},
+    {label: 'Data from', value: files ? 'Imported files' : 'Live sync'},
     {label: 'Covers', value: covered ?? '—'},
   ].filter((fact) => !!fact);
 

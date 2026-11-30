@@ -143,7 +143,7 @@ test.describe('Home navigation badges', () => {
     syncStatus: 'EXPIRED',
   };
 
-  test('Accounts flags a bank whose consent ends within a week, and its card offers re-authorizing', async ({
+  test('Accounts flags a bank whose consent ends within a week, and its card offers reconnecting', async ({
     page,
   }) => {
     await mockSyntheticHome(page, {
@@ -154,7 +154,7 @@ test.describe('Home navigation badges', () => {
     const connections = page
       .getByRole('navigation', {name: 'Primary'})
       .first()
-      .getByRole('link', {name: 'Accounts, a bank needs re-authorizing soon'});
+      .getByRole('link', {name: 'Accounts, a bank needs reconnecting soon'});
     await expect(connections).toBeVisible();
 
     await connections.click();
@@ -164,7 +164,7 @@ test.describe('Home navigation badges', () => {
     await expect(notice.getByRole('button', {name: 'Reconnect'})).toBeVisible();
   });
 
-  test('a bank with a sync problem whose consent ends soon leads with re-authorizing', async ({
+  test('a bank with a sync problem whose consent ends soon leads with reconnecting', async ({
     page,
   }) => {
     await mockSyntheticHome(page, {
@@ -192,7 +192,7 @@ test.describe('Home navigation badges', () => {
         consentEndingIn('00000000-0000-4000-8000-0000000000c5', 1),
         consentEndingIn('00000000-0000-4000-8000-0000000000c6', 6),
       ],
-      label: 'Accounts, 2 banks need re-authorizing soon',
+      label: 'Accounts, 2 banks need reconnecting soon',
     },
     {
       name: 'a bank with a sync problem whose consent also ends soon is named for both',
@@ -203,12 +203,12 @@ test.describe('Home navigation badges', () => {
           lastSuccessfulSyncAt: '2026-11-03T11:00:00.000Z',
         },
       ],
-      label: 'Accounts, a bank needs attention and a bank needs re-authorizing soon',
+      label: 'Accounts, a bank needs attention and a bank needs reconnecting soon',
     },
     {
       name: 'a broken bank and one ending soon are named together',
       connections: [expired, consentEndingIn('00000000-0000-4000-8000-0000000000c7', 3)],
-      label: 'Accounts, a bank needs attention and a bank needs re-authorizing soon',
+      label: 'Accounts, a bank needs attention and a bank needs reconnecting soon',
     },
   ]) {
     test(`Accounts badge: ${name}`, async ({page}) => {

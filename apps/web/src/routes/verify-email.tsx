@@ -37,7 +37,7 @@ export const Route = createFileRoute('/verify-email')({
     if (!context.isAuthenticated) {
       if (!hasValidParams) {
         toast.error('Invalid verification link', {
-          description: 'Please log in to request a new link.',
+          description: 'Log in to request a new link.',
           id: 'invalid-verification-link',
         });
         throw redirect({to: '/login'});
@@ -115,7 +115,7 @@ function VerifyEmailIndex() {
           <p className='leading-6 text-muted-foreground'>
             We couldn&apos;t verify{' '}
             {email ? <span className='text-foreground'>{email}</span> : 'your email'} using this
-            link.{!isAuthenticated && ' Please request a new link by logging in.'}
+            link.{!isAuthenticated && ' Request a new link by logging in.'}
           </p>
           <div className='text-foreground'>
             {isAuthenticated ? (
@@ -142,7 +142,7 @@ function VerifyEmailIndex() {
 
   if (error && error.status === 429) {
     return (
-      <AuthLayout title={'Rate limit exceeded'}>
+      <AuthLayout title={'Too many attempts'}>
         <FadeSwitch
           viewKey='error-view-fade'
           role='status'
@@ -225,7 +225,7 @@ function VerifyEmailIndex() {
 
   if (hasValidParams || isPending) {
     return (
-      <AuthLayout title={'Verifying your email...'} disabledLogoLink>
+      <AuthLayout title={'Verifying your email…'} disabledLogoLink>
         <FadeSwitch
           viewKey='loading-view-fade'
           role='status'
@@ -281,7 +281,7 @@ function VerifyEmailIndex() {
             onClick={handleLogout}
             disabled={isLoggingOut}
           >
-            {isLoggingOut ? 'Logging out...' : 'Log out'}
+            {isLoggingOut ? 'Logging out…' : 'Log out'}
           </Button>
         </p>
       </FadeSwitch>

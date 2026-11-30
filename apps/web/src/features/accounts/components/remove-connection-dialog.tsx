@@ -100,7 +100,7 @@ function RemoveStep({
       onRemoved({kept: keeping});
     } catch (error) {
       if (wasToasted(error)) return;
-      toast.error('Unable to remove bank connection', {
+      toast.error("Couldn't remove the bank connection", {
         description: 'Try again in a moment.',
         id: `bank-connection-remove-failed-${connection.id}`,
       });
@@ -116,7 +116,7 @@ function RemoveStep({
     {
       keep: false,
       title: 'Delete everything',
-      detail: `Permanently deletes the ${accountsPhrase} transactions. This cannot be undone.`,
+      detail: `Permanently deletes the ${accountsPhrase} transactions. This can't be undone.`,
     },
   ];
 
@@ -126,10 +126,10 @@ function RemoveStep({
         <ResponsiveDialogTitle>Remove {connectionName(connection)}?</ResponsiveDialogTitle>
         <ResponsiveDialogDescription>
           {choosing
-            ? 'The bank’s access ends. Choose what happens to its accounts.'
+            ? "The bank's access ends. Choose what happens to its accounts."
             : accountCount > 0
-              ? `This permanently deletes the connection and the ${accountsPhrase} transactions. This cannot be undone.`
-              : 'This permanently deletes the connection. This cannot be undone.'}
+              ? `This permanently deletes the connection and the ${accountsPhrase} transactions. This can't be undone.`
+              : "This permanently deletes the connection. This can't be undone."}
         </ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
       <ResponsiveDialogBody>
@@ -196,11 +196,11 @@ function RemoveStep({
               className='order-1 md:order-2'
             >
               {isPending ? (
-                <PendingLabel>Removing...</PendingLabel>
+                <PendingLabel>Removing…</PendingLabel>
               ) : keeping ? (
                 'Remove connection'
               ) : (
-                'Remove permanently'
+                'Delete permanently'
               )}
             </Button>
             <Button

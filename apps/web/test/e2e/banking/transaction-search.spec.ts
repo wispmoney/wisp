@@ -27,7 +27,7 @@ test('searches with a long description and restores it from the URL', async ({pa
   const search = page.getByRole('searchbox', {name: 'Search transactions'});
   await search.fill(description);
   await expect.poll(() => searches[searches.length - 1]).toBe(description);
-  await expect(page.getByText(`Nothing matches “${description.slice(0, 40)}…”.`)).toBeVisible();
+  await expect(page.getByText(`Nothing matches "${description.slice(0, 40)}…".`)).toBeVisible();
   await expectNoHorizontalOverflow(page);
   expect(new URL(page.url()).searchParams.get('search')).toBe(description);
   // The list loads more in place, so an older link's page is dropped.
@@ -77,12 +77,12 @@ test('a search within dates that matches nothing widens to all dates', async ({p
   await page.goto(`/transactions?search=bakery&date=${october}`);
 
   await expect(page.getByRole('heading', {name: 'No matching transactions'})).toBeVisible();
-  await expect(page.getByText('Nothing matches “bakery” with these filters.')).toBeVisible();
+  await expect(page.getByText('Nothing matches "bakery" with these filters.')).toBeVisible();
   await page.getByRole('button', {name: 'Search all dates'}).click();
 
   await expect(page).not.toHaveURL(/[?&]date=/);
   expect(new URL(page.url()).searchParams.get('search')).toBe('bakery');
-  await expect(page.getByText('Nothing matches “bakery”.')).toBeVisible();
+  await expect(page.getByText('Nothing matches "bakery".')).toBeVisible();
   await expect(page.getByRole('button', {name: 'Search all dates'})).toHaveCount(0);
   await expect(page.getByRole('button', {name: 'Clear filters'})).toBeVisible();
 });

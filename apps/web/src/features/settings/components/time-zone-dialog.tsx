@@ -103,7 +103,7 @@ export function TimeZoneDialog({currentTimeZone, trigger}: TimeZoneDialogProps) 
           <ScrollArea type='auto' className='-mx-2 min-h-0 flex-1'>
             {shown.length === 0 ? (
               <p className='px-4 py-8 text-center text-body-small text-muted-foreground'>
-                No time zone called “{query}”
+                No time zone called &quot;{query}&quot;
               </p>
             ) : (
               // Clear of the scrollbar on the right, so it never touches a row.

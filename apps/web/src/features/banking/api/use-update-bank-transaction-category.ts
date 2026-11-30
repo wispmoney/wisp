@@ -83,7 +83,7 @@ export const useUpdateBankTransactionCategory = () => {
       return await mutateAsync(input);
     } catch (error) {
       if (!inline && !wasToasted(error)) {
-        toast.error('Transaction category could not be saved. Try again.');
+        toast.error("Couldn't save the transaction category. Try again.");
       }
       throw error;
     }

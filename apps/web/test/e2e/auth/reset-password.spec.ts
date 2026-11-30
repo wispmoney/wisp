@@ -96,7 +96,7 @@ test.describe.serial('Password Reset', () => {
   });
 
   test.describe('Invalid Search Params', () => {
-    test('should show "Invalid or expired token" for a validly formatted but incorrect email/token combination', async ({
+    test('should show "Invalid or expired link" for a validly formatted but incorrect email/token combination', async ({
       page,
       resetPasswordPage,
     }) => {

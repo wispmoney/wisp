@@ -10,7 +10,7 @@ export function currencyName(code: string) {
 
 export function currencyLabel(code: string) {
   const name = currencyName(code);
-  return name === code ? code : `${code} — ${name}`;
+  return name === code ? code : `${code} · ${name}`;
 }
 
 export function matchesCurrency(code: string, query: string) {
@@ -20,6 +20,6 @@ export function matchesCurrency(code: string, query: string) {
 
 export function missingAmountsLabel(count: number, currency: string) {
   return count === 1
-    ? `1 transaction isn’t included in ${currency} totals`
-    : `${count.toLocaleString()} transactions aren’t included in ${currency} totals`;
+    ? `1 transaction isn't included in ${currency} totals`
+    : `${count.toLocaleString()} transactions aren't included in ${currency} totals`;
 }

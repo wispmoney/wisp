@@ -12,7 +12,7 @@ export const passwordSchema = (requiredMessage = 'Please enter your password.') 
     .string()
     .min(1, requiredMessage)
     .min(8, 'Too short. Must be at least 8 characters.')
-    .max(255, 'Too long. Must be less than 256 characters.');
+    .max(255, 'Use 255 characters or fewer.');
 
 export const nameSchema = z
   .string()

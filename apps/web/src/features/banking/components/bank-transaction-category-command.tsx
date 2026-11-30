@@ -28,7 +28,7 @@ export function BankTransactionCategoryCommand({
 }) {
   return (
     <Command className='bg-transparent'>
-      <CommandInput placeholder='Search categories...' />
+      <CommandInput placeholder='Search categories…' />
       <ScrollArea
         type='auto'
         className='grid [&_[data-radix-scroll-area-viewport]>div]:block! [&>[data-radix-scroll-area-viewport]]:max-h-72'

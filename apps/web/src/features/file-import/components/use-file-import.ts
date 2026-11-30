@@ -81,7 +81,7 @@ export const BUSY: readonly ImportStep['kind'][] = ['reading', 'importing', 'pro
 
 /**
  * A step Import a file opens at again rather than starting fresh: an import still running, a refusal that kept its
- * files to try again, such as after closing the sheet while columns were worked out, or Check what we found after its
+ * files to try again, such as after closing the sheet while columns were worked out, or Check before you import after its
  * import failed.
  */
 export const isUnsettled = (step: ImportStep) =>
@@ -90,7 +90,7 @@ export const isUnsettled = (step: ImportStep) =>
   (step.kind === 'found' && step.failure !== undefined);
 
 export const ACCOUNT_QUESTION_TITLE = 'Which account is this?';
-export const FOUND_TITLE = 'Check what we found';
+export const FOUND_TITLE = 'Check before you import';
 export const IMPORT_FAILED_TITLE = "Couldn't import these files";
 
 function toFailure(
@@ -113,7 +113,7 @@ function toFailure(
 
 /**
  * The import's state, owned by the shell so that an import keeps going when the Add data sheet closes; its outcome
- * then arrives as a toast. A drop is read first ("Check what we found") and imported on the owner's word. An opening
+ * then arrives as a toast. A drop is read first ("Check before you import") and imported on the owner's word. An opening
  * `startsFirstRun` says is one stays a first run until it closes (`firstRun`), and its import closes the sheet on its
  * own once Home has the accounts to show; otherwise the sheet never closes by itself. `onShow` hears every opening at
  * a step of the import (a toast's View, a drop), for a sheet that also shows other steps.
@@ -336,7 +336,7 @@ export function useFileImport({
             action: {label: 'View', onClick: () => reopen({kind: 'summary', summary})},
           });
       } catch (error) {
-        // A busy bank or a lost connection keeps Check what we found as the owner left it, to try again.
+        // A busy bank or a lost connection keeps Check before you import as the owner left it, to try again.
         const failure =
           error instanceof SessionChangedError ? null : toFailure(error, files, {mapper});
         if (failure?.kind === 'failed' || (failure?.kind === 'refused' && failure.retry)) {

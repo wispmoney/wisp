@@ -171,7 +171,7 @@ function CategoryReport({
             <dl className='grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-4 gap-y-3'>
               <Figure label='Spent'>{figures && wholeCents(figures.total, currency)}</Figure>
               {(!figures || figures.usual !== null) && (
-                <Figure label='A usual month'>
+                <Figure label='Usual month'>
                   {figures?.usual != null && wholeCents(figures.usual, currency)}
                 </Figure>
               )}

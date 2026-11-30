@@ -71,7 +71,7 @@ test.describe('Account Settings: Time zone', () => {
       expect(onNext.next).not.toBe('rgba(0, 0, 0, 0)');
       expect(onNext.next).not.toBe(idle.current);
       await accountSettingsPage.timeZoneSearch.fill('no such place');
-      await expect(dialog.getByText('No time zone called “no such place”')).toBeVisible();
+      await expect(dialog.getByText('No time zone called "no such place"')).toBeVisible();
 
       await accountSettingsPage.timeZoneSearch.fill('new york');
       await dialog.getByRole('button', {name: 'America/New York'}).click();
@@ -117,7 +117,7 @@ test.describe('Account Settings: Time zone', () => {
 
       await accountSettingsPage.chooseTimeZone('helsinki', 'Europe/Helsinki');
 
-      await expect(page.getByText('Your time zone could not be saved. Try again.')).toBeVisible();
+      await expect(page.getByText("Couldn't save your time zone. Try again.")).toBeVisible();
       await expect(page.getByRole('dialog')).toBeVisible();
       await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
     });

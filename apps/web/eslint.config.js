@@ -4,6 +4,7 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+import copy from './eslint-rules/copy.js';
 import design from './eslint-rules/design.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -107,6 +108,13 @@ export default [
     rules: {
       'design/exceptions': 'error',
     },
+  },
+  {
+    // Tests quote the text they look for, old wording included.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/routeTree.gen.ts'],
+    plugins: {copy},
+    rules: {'copy/text': 'error'},
   },
   {
     files: ['test/**/*.{ts,tsx}'],

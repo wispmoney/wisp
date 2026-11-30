@@ -77,7 +77,7 @@ import {RepeatedRows, StatementGap, gapsOutsideCoverage, joinStatements} from '.
 
 export const BANK_IMPORT_NOT_FOUND = 'Import not found.';
 export const BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND = 'Row not found.';
-const BANK_IMPORT_NOT_SAVED = 'The import could not be saved. Please try again.';
+const BANK_IMPORT_NOT_SAVED = "Couldn't save the import. Try again.";
 const BANK_IMPORT_DOUBTFUL_ROW_RESOLVED = 'This row has already been decided.';
 const BANK_IMPORT_NOT_A_CANDIDATE = 'Choose one of the transactions this row may be.';
 const BANK_IMPORT_ROW_ADDED = 'One of these rows has already been added.';

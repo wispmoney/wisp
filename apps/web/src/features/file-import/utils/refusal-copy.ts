@@ -29,7 +29,7 @@ const REFUSAL_COPY: Record<
   // A table in no layout Wisp knows, while its columns cannot be worked out here.
   layout_unknown: {
     title: "Wisp doesn't know this file's layout yet",
-    description: "It isn't a layout Wisp knows yet.",
+    description: 'Try another export format from your bank, such as CAMT.053 or MT940.',
   },
   // Working out the columns was tried and failed; the file stays chosen to try again.
   mapper_unavailable: {

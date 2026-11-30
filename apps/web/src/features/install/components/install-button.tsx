@@ -72,7 +72,7 @@ function HomeScreenSteps({
         <Share aria-hidden='true' />
         Share
       </span>{' '}
-      in the browser’s toolbar
+      in the browser&apos;s toolbar
     </>,
     <>
       Scroll and tap{' '}
@@ -98,7 +98,7 @@ function HomeScreenSteps({
         <ResponsiveDialogHeader className='text-start'>
           <ResponsiveDialogTitle>Add Wisp to your Home Screen</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>
-            It opens from its own icon, without the browser’s address bar.
+            It opens from its own icon, without the browser&apos;s address bar.
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         <ResponsiveDialogBody className='grid gap-3 pb-4 md:pb-0'>

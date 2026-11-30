@@ -7,7 +7,8 @@ export function SecureConnectionRequired() {
       <Logo className='h-16 w-16 text-primary' />
       <h1 className='text-page-title'>Wisp needs a secure connection</h1>
       <p className='max-w-sm text-body-small text-muted-foreground'>
-        This browser cannot coordinate sign-out between tabs here. Open Wisp over HTTPS.
+        On this connection, this browser can&apos;t log out all your Wisp tabs at once. Open Wisp
+        over HTTPS.
       </p>
     </div>
   );

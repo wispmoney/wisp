@@ -26,7 +26,7 @@ sheet at the import's first step. No copy calls import a fallback or assumes a b
   file**. The picker accepts any extension, since banks name their exports oddly. Files dragged
   over any signed-in page show a full-column overlay while the sheet is closed and no import runs;
   it is the only drop target outside the sheet.
-- **Check what we found.** Every drop is read first (`POST /bank-imports/preview`) and imported
+- **Check before you import.** Every drop is read first (`POST /bank-imports/preview`) and imported
   only from this step, one block per account it goes to. A name changed there is saved as the
   account's own name once the import is in, with the same write as Rename on Accounts. An import
   refused as busy or failed for a lost connection stays on this step with the names typed; Add data and Check on the failure's toast reopen it there.
@@ -55,6 +55,6 @@ sheet at the import's first step. No copy calls import a fallback or assumes a b
 - **Column preview.** The bank a layout is saved under is a `Select` of the owner's own banks, then
   **Other** with a "Bank name" input. A failed load of that list is a section `LoadErrorState` and
   no toast (`quiet`), and Looks right stays disabled until it loads. With no guess from Wisp nothing is picked.
-- **Imported files.** An imported-files account has "statement files" as its source, and its
+- **Imported files.** An imported-files account has "imported files" as its source, and its
   freshness line runs up to its newest import's last day. It never shows consent, sync or
   reconnecting.

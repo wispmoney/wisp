@@ -24,9 +24,9 @@ export const usePatchAccount = () => {
 
   const patchAccount = (dto: AccountUpdateRequest) => {
     return toastRequest(mutateAsync(dto), {
-      loading: 'Saving name...',
+      loading: 'Saving name…',
       success: 'Name saved.',
-      error: 'Your name could not be saved. Try again',
+      error: "Couldn't save your name. Try again.",
     });
   };
 
@@ -41,7 +41,7 @@ export const useUpdateTimeZone = () => {
     try {
       return await mutateAsync({timeZone});
     } catch (error) {
-      if (!wasToasted(error)) toast.error('Your time zone could not be saved. Try again.');
+      if (!wasToasted(error)) toast.error("Couldn't save your time zone. Try again.");
       throw error;
     }
   };

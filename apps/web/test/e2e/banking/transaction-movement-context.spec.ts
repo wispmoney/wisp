@@ -135,7 +135,7 @@ for (const width of [1440, 768, 390, 320]) {
         });
         await page.goto(`/transactions?transactionId=${OUT}`);
         const inspector = page.getByTestId('bank-transaction-inspector');
-        const movement = inspector.getByRole('region', {name: 'Money movement'});
+        const movement = inspector.getByRole('region', {name: 'Internal movement'});
         await expect(movement).toBeVisible();
         if (exchange) await expect(movement).toContainText('1 EUR ≈ 1.1499 USD');
         await animationsSettled(inspector);
@@ -255,7 +255,7 @@ test.describe('own transfer settings', () => {
         override: 'MARKED',
         ownTransfer: marked,
         recognition: {automatic: false, counterpartId: null},
-        decision: 'You marked this as an own transfer. Wisp wouldn’t recognise it on its own.',
+        decision: "You marked this as an own transfer. Wisp wouldn't recognize it on its own.",
         handBack: true,
       },
       {
@@ -269,7 +269,7 @@ test.describe('own transfer settings', () => {
         override: 'MARKED',
         ownTransfer: pairedWithIn,
         recognition: {automatic: true, counterpartId: IN},
-        decision: 'You marked this as an own transfer. Wisp recognises it too.',
+        decision: 'You marked this as an own transfer. Wisp recognizes it too.',
         handBack: false,
       },
       {
@@ -290,7 +290,7 @@ test.describe('own transfer settings', () => {
         override: 'UNMARKED',
         ownTransfer: null,
         recognition: {automatic: false, counterpartId: null},
-        decision: 'You marked this as not an own transfer. Wisp wouldn’t count it as one either.',
+        decision: "You marked this as not an own transfer. Wisp wouldn't count it as one either.",
         handBack: false,
       },
       {
@@ -298,7 +298,7 @@ test.describe('own transfer settings', () => {
         ownTransfer: null,
         recognition: {automatic: false, counterpartId: null},
         decision:
-          'Wisp doesn’t count this as an own transfer. Mark it to exclude it from income and spending.',
+          "Wisp doesn't count this as an own transfer. Mark it to exclude it from income and spending.",
         handBack: false,
       },
     ] as const) {

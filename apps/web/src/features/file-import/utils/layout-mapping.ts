@@ -48,7 +48,7 @@ export function mappingInWords(mapping: BankImportLayoutMapping): string[] {
     if (field === 'amount' && mapping.amount === 'signed')
       return `${words}, negative for money out`;
     if (field === 'direction' && mapping.direction)
-      return `${words}, “${mapping.direction.moneyOut}” for money out and “${mapping.direction.moneyIn}” for money in`;
+      return `${words}, "${mapping.direction.moneyOut}" for money out and "${mapping.direction.moneyIn}" for money in`;
     if (field === 'balance' && mapping.balance)
       return `${words}, ${mapping.balance === 'after' ? 'after' : 'before'} each transaction`;
     return words;

@@ -173,7 +173,7 @@ export function formatBankTransactionCategoryStatus(
 ) {
   const normalized = value?.toUpperCase();
   if (normalized === 'PENDING' || normalized === 'PROCESSING') return 'Categorizing…';
-  if (normalized === 'FAILED') return 'Categorization failed. Choose a category manually.';
+  if (normalized === 'FAILED') return 'Categorization failed. Choose a category.';
   if (normalized === 'COMPLETED') return 'Categorized';
   if (normalized === 'NOT_APPLICABLE') return 'Category not applicable';
   return BANK_TRANSACTION_UNCATEGORIZED_LABEL;

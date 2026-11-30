@@ -168,7 +168,7 @@ export function BulkCategoryAction({
                 Category for <span className='numeric'>{count}</span>
               </DrawerTitle>
               <DrawerDescription className='sr-only'>
-                Pick one category for the selected transactions
+                Choose one category for the selected transactions
               </DrawerDescription>
               <DrawerCornerClose />
             </DrawerHeader>

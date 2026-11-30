@@ -40,7 +40,7 @@ export function CountryStep({
         label='Search countries'
         placeholder={`Search ${countOf(countries.length, 'country', 'countries')}`}
       />
-      <List empty={shown.length === 0 ? `No country called “${query}”` : null}>
+      <List empty={shown.length === 0 ? `No country called "${query}"` : null}>
         {shown.map((country) => (
           <li key={country.code}>
             <button

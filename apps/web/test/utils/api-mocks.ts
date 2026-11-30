@@ -69,7 +69,7 @@ export async function expectFailedPageRetried(
   expect(new Set(later.pages).size).toBe(1);
 
   later.failing = false;
-  await toast.getByRole('button', {name: 'Retry'}).click();
+  await toast.getByRole('button', {name: 'Try again'}).click();
   await expect(rows).toHaveCount(after);
   await expect(toast).toHaveCount(0);
   expect(new Set(later.pages).size).toBe(1);

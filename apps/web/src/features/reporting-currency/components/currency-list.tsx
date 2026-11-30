@@ -50,7 +50,7 @@ export function CurrencyList({settings, value, onSelect, disabled, saving}: Curr
       <ScrollArea type='auto' className='-mx-2 min-h-0 flex-1'>
         {groups.length === 0 ? (
           <p className='px-4 py-8 text-center text-body-small text-muted-foreground'>
-            No currency called “{query}”
+            No currency called &quot;{query}&quot;
           </p>
         ) : (
           // Clear of the scrollbar on the right, so it never touches a row.

@@ -174,7 +174,7 @@ test('touch category filtering uses readable search text and finger-sized choice
 }) => {
   await page.goto('/transactions');
   const drawer = await openTransactionFilter(page, 'Categories');
-  const search = drawer.getByPlaceholder('Search categories...');
+  const search = drawer.getByPlaceholder('Search categories…');
   await swipeFilterUp(page);
   expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
     [],
@@ -249,7 +249,7 @@ test('reduced-motion touch selections commit quietly', async ({page}) => {
   await page.goto('/transactions');
   const drawer = await openTransactionFilter(page, 'Categories');
   await swipeFilterUp(page);
-  await drawer.getByPlaceholder('Search categories...').fill('Groc');
+  await drawer.getByPlaceholder('Search categories…').fill('Groc');
   await drawer.getByRole('option', {name: 'Groceries', exact: true}).tap();
   await expect(page).toHaveURL(/GROCERIES/);
   expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
@@ -278,7 +278,7 @@ for (const support of ['unavailable', 'restricted']) {
     await page.getByRole('link', {name: 'Transactions'}).tap();
     const drawer = await openTransactionFilter(page, 'Categories');
     await swipeFilterUp(page);
-    await drawer.getByPlaceholder('Search categories...').fill('Groc');
+    await drawer.getByPlaceholder('Search categories…').fill('Groc');
     await drawer.getByRole('option', {name: 'Groceries', exact: true}).tap();
     await expect(page).toHaveURL(/GROCERIES/);
   });
@@ -331,7 +331,7 @@ test.describe('precise-pointer controls', () => {
     await expect(size).toHaveText('1 year');
     await page.goto('/transactions');
     await openTransactionFilter(page, 'Categories');
-    const search = page.getByPlaceholder('Search categories...');
+    const search = page.getByPlaceholder('Search categories…');
     await expect(search).toHaveCSS('font-size', '14px');
     await search.fill('Groc');
     await page.getByRole('option', {name: 'Groceries', exact: true}).click();
@@ -377,6 +377,6 @@ test('pending touch token creation keeps its expiration locked and quiet', async
   } finally {
     release();
   }
-  await expect(dialog.getByRole('alert')).toContainText('Your token could not be created');
+  await expect(dialog.getByRole('alert')).toContainText("Couldn't create your token");
   await expect(expiration).toBeEnabled();
 });

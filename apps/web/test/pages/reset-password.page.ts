@@ -32,7 +32,7 @@ export class ResetPasswordPage {
     this.verifySuccessMessage = page.getByText('Password reset successful');
     this.passwordTooShortError = page.getByText('Too short. Must be at least 8 characters.');
     this.requiredError = page.getByText('Required');
-    this.invalidTokenError = page.getByText('Invalid or expired token');
+    this.invalidTokenError = page.getByText('Invalid or expired link');
     this.samePasswordError = page.getByText('Choose a different password from your current one.');
     this.requestNewLink = page.getByTestId('request-new-link');
   }

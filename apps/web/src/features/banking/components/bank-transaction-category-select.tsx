@@ -65,7 +65,7 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
         },
         onError: (error) => {
           if (!wasToasted(error)) {
-            toast.error('Category changes could not be previewed. Nothing was saved. Try again.');
+            toast.error("Couldn't preview the category changes. Nothing was saved. Try again.");
           }
         },
       },
@@ -112,7 +112,7 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
               {selectedCategory ? (
                 <BankTransactionCategoryOption category={selectedCategory} />
               ) : toCheck ? (
-                <span className='truncate text-muted-foreground'>Pick a category</span>
+                <span className='truncate text-muted-foreground'>Choose a category</span>
               ) : (
                 <span className='inline-flex min-w-0 items-center gap-2 text-muted-foreground'>
                   <BankTransactionCategoryIcon category={null} />

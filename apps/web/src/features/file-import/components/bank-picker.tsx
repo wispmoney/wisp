@@ -68,7 +68,7 @@ export function BankPicker({
         ))}
         {banks.length === 0 && (
           <li className='px-2 py-6 text-center text-body-small text-muted-foreground'>
-            No listed bank called “{query.trim()}”
+            No listed bank called &quot;{query.trim()}&quot;
           </li>
         )}
         <li className='mt-2 border-t pt-2'>
