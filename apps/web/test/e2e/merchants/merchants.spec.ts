@@ -408,7 +408,7 @@ test('a page of merchants in a currency changed elsewhere reloads the list inste
     const params = new URL(route.request().url()).searchParams;
     requests.push(params);
     const offset = Number(params.get('offset'));
-    // Another device switched to USD just before the next page was asked for, and its amounts are converted. Opening
+    // Another device switched to USD just before the next page was asked for. Opening
     // the list can read the first page twice, so an earlier switch could restart the list before Load more.
     if (offset > 0) {
       settings = {...settings, currency: 'USD'};
