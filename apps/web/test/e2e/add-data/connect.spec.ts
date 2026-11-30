@@ -6,6 +6,7 @@ import {API_URL, expect, test} from '../../fixtures';
 import {mockAccountsApi} from '../../utils/accounts';
 import {fulfillJson, fulfillRedirect, mockJson} from '../../utils/api-mocks';
 import {accountRow, routeMockedBankApp} from '../../utils/bank-connections';
+import {countAfterToasts} from '../../utils/toasts';
 
 const BANK = {name: 'Example Bank', country: 'NL', logoUrl: null};
 const AUTHORIZATION_URL = 'https://bank.example.test/authorize';
@@ -69,7 +70,7 @@ test.describe('Connect a bank from Add data', () => {
     await expect(row.getByTestId('account-freshness')).toHaveText('Synced just now');
   });
 
-  test('back from the bank unfinished, the sheet says nothing was connected and tries the same bank again', async ({
+  test('back from the bank unfinished, the sheet says nothing was connected and tries the same bank again, through a failed start', async ({
     page,
     baseURL,
   }) => {
@@ -89,6 +90,21 @@ test.describe('Connect a bank from Add data', () => {
     );
     await expect(page.getByTestId(/^account-row-/)).toHaveCount(0);
 
+    let failStart = true;
+    await page.route(`${API_URL}/bank-connections/authorize`, (route) => {
+      if (!failStart) return route.fallback();
+      failStart = false;
+      return fulfillJson(route, {message: 'Internal server error'}, 500);
+    });
+    await sheet.getByRole('button', {name: 'Try again'}).click();
+    const startFailed = "Couldn't add the bank connection. Try again in a moment.";
+    await expect(sheet.getByRole('alert')).toHaveText([
+      startFailed,
+      "Nothing was connectedYou left Example Bank's site before approving access.",
+    ]);
+    expect(await countAfterToasts(page, page.getByText(startFailed))).toBe(1);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
+
     await sheet.getByRole('button', {name: 'Try again'}).click();
     await expect(sheet.getByRole('heading', {name: "Example Bank didn't connect"})).toBeVisible();
     await expect(sheet.getByRole('alert')).toContainText("Couldn't finish the connection");
@@ -100,5 +116,64 @@ test.describe('Connect a bank from Add data', () => {
 
     await expect(page.getByText('Bank connection added')).toBeVisible();
     expect(authorizations).toHaveLength(3);
+  });
+
+  test('a hand-off that fails to start says so on the bank step while the sheet is open, also after a failed bank list refresh, or as a toast once it has closed', async ({
+    page,
+    baseURL,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await mockConnect(page, baseURL, () => 'connected');
+    let hold: Promise<void> | null = null;
+    let release!: () => void;
+    await page.route(`${API_URL}/bank-connections/authorize`, async (route) => {
+      await hold;
+      return fulfillJson(route, {message: 'Internal server error'}, 500);
+    });
+    let listFails = false;
+    await page.route('**/bank-connections/aspsps', (route) =>
+      listFails ? fulfillJson(route, {message: 'Unavailable'}, 500) : route.fallback(),
+    );
+    await page.clock.install();
+    await page.goto('/settings/profile');
+
+    await page.getByTestId('app-sidebar').getByRole('button', {name: 'Add data'}).click();
+    const sheet = page.getByTestId('add-data-sheet');
+    await sheet.getByRole('button', {name: /^Connect a bank/}).click();
+    await sheet.getByRole('button', {name: 'Example Bank', exact: true}).click();
+    await expect(sheet.getByRole('heading', {name: 'Connect Example Bank'})).toBeVisible();
+
+    // The bank list is kept for an hour; a refresh after that fails while the chosen bank is on screen.
+    listFails = true;
+    await page.clock.fastForward('01:01:00');
+    const refresh = page.waitForResponse('**/bank-connections/aspsps');
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    expect((await refresh).status()).toBe(500);
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await expect(sheet.getByText('Supported banks are unavailable.')).toHaveCount(0);
+    const continueButton = sheet.getByRole('button', {name: 'Continue to Example Bank'});
+    await continueButton.click();
+
+    const failure = "Couldn't add the bank connection. Try again in a moment.";
+    await expect(sheet.getByRole('alert')).toHaveText(failure);
+    await expect(continueButton).toBeEnabled();
+    expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
+    await expect(sheet.getByRole('heading', {name: 'Connect Example Bank'})).toBeVisible();
+
+    hold = new Promise<void>((resolve) => (release = resolve));
+    try {
+      await continueButton.click();
+      await expect(sheet.getByRole('alert')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+    } finally {
+      release();
+    }
+    const failedToast = page
+      .locator('[data-sonner-toast]')
+      .filter({hasText: "Couldn't add the bank connection"});
+    await expect(failedToast).toHaveText("Couldn't add the bank connectionTry again in a moment.");
+    expect(await countAfterToasts(page, failedToast)).toBe(1);
   });
 });

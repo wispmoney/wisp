@@ -3,6 +3,7 @@ import type {Locator} from '@playwright/test';
 import {expect, test} from '../../fixtures';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 
 const readRows = (current: Locator) =>
   current.evaluate((row) => {
@@ -108,17 +109,46 @@ test.describe('Account Settings: Time zone', () => {
       });
     });
 
-    test('reports a failed save and keeps the list open', async ({page, accountSettingsPage}) => {
-      await page.route('**/accounts/me', (route) =>
-        route.request().method() === 'PATCH'
-          ? route.fulfill({status: 500, json: {message: 'Internal server error'}})
-          : route.fallback(),
-      );
+    test('reports a failed save once: inside the open list, or as a toast once it has closed', async ({
+      page,
+      accountSettingsPage,
+    }) => {
+      let hold: Promise<void> | null = null;
+      let release!: () => void;
+      await page.route('**/accounts/me', async (route) => {
+        if (route.request().method() !== 'PATCH') return route.fallback();
+        await hold;
+        return route.fulfill({status: 500, json: {message: 'Internal server error'}});
+      });
 
       await accountSettingsPage.chooseTimeZone('helsinki', 'Europe/Helsinki');
 
-      await expect(page.getByText("Couldn't save your time zone. Try again.")).toBeVisible();
-      await expect(page.getByRole('dialog')).toBeVisible();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByRole('alert')).toHaveText(
+        "Couldn't save your time zone. Try again.",
+      );
+      expect(
+        await countAfterToasts(page, page.getByText("Couldn't save your time zone. Try again.")),
+      ).toBe(1);
+      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
+      await expect(dialog).toBeVisible();
+      await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
+
+      hold = new Promise<void>((resolve) => (release = resolve));
+      try {
+        await dialog.getByRole('button', {name: 'Europe/Helsinki'}).click();
+        await expect(dialog.getByRole('alert')).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+      } finally {
+        release();
+      }
+      await expect(page.locator('[data-sonner-toast]')).toHaveText(
+        "Couldn't save your time zone. Try again.",
+      );
+      expect(
+        await countAfterToasts(page, page.getByText("Couldn't save your time zone. Try again.")),
+      ).toBe(1);
       await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
     });
   });

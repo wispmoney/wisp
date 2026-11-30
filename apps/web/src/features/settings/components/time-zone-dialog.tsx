@@ -2,6 +2,7 @@ import type {Account} from '@wisp/contracts';
 import {Check, Search} from 'lucide-react';
 import {ReactElement, useMemo, useState} from 'react';
 
+import {FailureAlert} from '@/components/shared/failure-alert';
 import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
 import {Input} from '@/components/ui/input';
 import {
@@ -13,9 +14,10 @@ import {
   ResponsiveDialogTrigger,
 } from '@/components/ui/responsive-dialog';
 import {ScrollArea} from '@/components/ui/scroll-area';
+import {useFailureReport} from '@/hooks/use-failure-report';
 import {cn} from '@/utils/cn';
 
-import {useUpdateTimeZone} from '../api/use-patch-account';
+import {TIME_ZONE_SAVE_FAILED, useUpdateTimeZone} from '../api/use-patch-account';
 import {matchesTimeZone, timeZoneOptions} from '../utils/time-zones';
 
 const ROW = cn(CHOICE_ROW, 'grid grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-3');
@@ -30,6 +32,7 @@ export function TimeZoneDialog({currentTimeZone, trigger}: TimeZoneDialogProps) 
   const [query, setQuery] = useState('');
   const [saving, setSaving] = useState<string | null>(null);
   const {updateTimeZone, isPending} = useUpdateTimeZone();
+  const failure = useFailureReport(TIME_ZONE_SAVE_FAILED);
   // Offsets are read when the sheet opens, so they match today's daylight saving time.
   const options = useMemo(
     () => (isOpen ? timeZoneOptions(currentTimeZone) : []),
@@ -39,6 +42,7 @@ export function TimeZoneDialog({currentTimeZone, trigger}: TimeZoneDialogProps) 
 
   const handleOpenChange = (open: boolean) => {
     if (open) setQuery('');
+    failure.trackOpen(open);
     setIsOpen(open);
   };
 
@@ -54,15 +58,16 @@ export function TimeZoneDialog({currentTimeZone, trigger}: TimeZoneDialogProps) 
 
   const choose = async (timeZone: string) => {
     if (timeZone === currentTimeZone) {
-      setIsOpen(false);
+      handleOpenChange(false);
       return;
     }
     setSaving(timeZone);
+    const reportFailure = failure.attempt();
     try {
       await updateTimeZone(timeZone);
-      setIsOpen(false);
-    } catch {
-      // The toast reports the failure; keep the list open so the owner can try again.
+      handleOpenChange(false);
+    } catch (error) {
+      reportFailure(error);
     } finally {
       setSaving(null);
     }
@@ -83,6 +88,7 @@ export function TimeZoneDialog({currentTimeZone, trigger}: TimeZoneDialogProps) 
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         <div className='flex h-[min(60dvh,--spacing(112))] min-h-0 flex-col px-4 pb-[calc(--spacing(4)+env(safe-area-inset-bottom))] md:px-0 md:pb-0'>
+          {failure.failed && <FailureAlert className='mb-2'>{TIME_ZONE_SAVE_FAILED}</FailureAlert>}
           <label className='relative mb-2 block'>
             <span className='sr-only'>Search time zones</span>
             <Search

@@ -1,4 +1,3 @@
-import type {BankConnectionAspsp} from '@wisp/contracts';
 import {ChevronRight, FileUp, Landmark} from 'lucide-react';
 import {
   type Ref,
@@ -6,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useRef,
   useState,
 } from 'react';
 
@@ -15,10 +15,19 @@ import {
   ResponsiveDialogContent,
   ResponsiveDialogCornerClose,
 } from '@/components/ui/responsive-dialog';
-import {ConnectBankSteps, type ConnectStep} from '@/features/banking/components/connect-bank-steps';
+import {
+  CONNECT_START_FAILED,
+  CONNECT_START_FAILED_TOAST,
+} from '@/features/accounts/api/use-connect-bank';
+import {
+  ConnectBankSteps,
+  type ConnectStep,
+  type ConnectingBank,
+} from '@/features/banking/components/connect-bank-steps';
 import {FileImportSteps} from '@/features/file-import/components/file-import-steps';
 import {BUSY, isUnsettled, useFileImport} from '@/features/file-import/components/use-file-import';
 import {IMPORT_TILE} from '@/features/file-import/utils/import-tile';
+import {useFailureReport} from '@/hooks/use-failure-report';
 import {cn} from '@/utils/cn';
 
 import type {AddDataAsk, SheetState} from '../use-add-data';
@@ -42,7 +51,7 @@ export function AddDataSheet({
   openerRef: RefObject<HTMLElement | null>;
   firstRunRef: RefObject<boolean>;
   importOn: boolean;
-  onConnect: (bank: Pick<BankConnectionAspsp, 'name' | 'country'>) => void | Promise<void>;
+  onConnect: (bank: ConnectingBank) => Promise<void>;
   isStarting: boolean;
   onState: (state: SheetState) => void;
 }) {
@@ -68,6 +77,35 @@ export function AddDataSheet({
   const busy = BUSY.includes(step.kind);
   useEffect(() => onState({open, busy}), [busy, onState, open]);
 
+  const startFailure = useFailureReport(CONNECT_START_FAILED, {
+    toastId: 'bank-connection-start-failed',
+    toast: CONNECT_START_FAILED_TOAST,
+  });
+  const {trackOpen} = startFailure;
+  const connectShowing = open && (view === 'connect' || (view === 'import' && !importOn));
+  // Changes only, never the first render: a bank return opens its step before the sheet has rendered it.
+  const connectShowedRef = useRef(false);
+  useEffect(() => {
+    if (connectShowedRef.current !== connectShowing) trackOpen(connectShowing);
+    connectShowedRef.current = connectShowing;
+  }, [connectShowing, trackOpen]);
+  // Every connect step counts as an opening of its own.
+  const changeConnectStep = useCallback(
+    (next: ConnectStep) => {
+      trackOpen(true);
+      setConnectStep(next);
+    },
+    [trackOpen],
+  );
+  const connect = async (bank: ConnectingBank) => {
+    const reportFailure = startFailure.attempt();
+    try {
+      await onConnect(bank);
+    } catch (error) {
+      reportFailure(error);
+    }
+  };
+
   const answer = useCallback(
     (ask: AddDataAsk) => {
       const openImport = () => {
@@ -77,7 +115,7 @@ export function AddDataSheet({
       const openConnect = (next: ConnectStep = BANK_LIST) => {
         setView('connect');
         setFromMenu(false);
-        setConnectStep(next);
+        changeConnectStep(next);
         setOpen(true);
       };
       switch (ask.kind) {
@@ -106,7 +144,17 @@ export function AddDataSheet({
           return openConnect({kind: 'returned', result: ask.result, bank: ask.bank});
       }
     },
-    [importDropped, importOn, openNew, openerRef, setOpen, show, showImportSteps, step],
+    [
+      changeConnectStep,
+      importDropped,
+      importOn,
+      openNew,
+      openerRef,
+      setOpen,
+      show,
+      showImportSteps,
+      step,
+    ],
   );
   useImperativeHandle(ref, () => ({answer}), [answer]);
 
@@ -138,7 +186,7 @@ export function AddDataSheet({
           <AddDataMenu
             onImport={startImport}
             onConnect={() => {
-              setConnectStep(BANK_LIST);
+              changeConnectStep(BANK_LIST);
               setView('connect');
             }}
           />
@@ -151,12 +199,13 @@ export function AddDataSheet({
         ) : (
           <ConnectBankSteps
             step={connectStep}
-            onStep={setConnectStep}
+            onStep={changeConnectStep}
             countryCode={countryCode}
             onCountryCode={setCountryCode}
             onBack={fromMenu ? () => setView('menu') : undefined}
-            onConnect={onConnect}
+            onConnect={connect}
             isStarting={isStarting}
+            startFailure={startFailure.failed ? CONNECT_START_FAILED : null}
             onImportInstead={
               importOn
                 ? () => {

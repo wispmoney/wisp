@@ -4,6 +4,7 @@ import {ChevronRight, CircleAlert, CircleX, Loader, Plus, Search} from 'lucide-r
 import {type MouseEvent, useMemo, useState} from 'react';
 
 import {BankConnectionLine} from '@/components/shared/bank-connection-line';
+import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {StepFrame} from '@/components/shared/step-frame';
 import {Alert, AlertDescription, AlertTitle} from '@/components/ui/alert';
@@ -46,6 +47,7 @@ export function ConnectBankSteps({
   onBack,
   onConnect,
   isStarting,
+  startFailure,
   onImportInstead,
 }: {
   step: ConnectStep;
@@ -55,6 +57,8 @@ export function ConnectBankSteps({
   onBack?: () => void;
   onConnect: (bank: ConnectingBank) => void | Promise<void>;
   isStarting: boolean;
+  /** Why the last hand-off to the bank failed to start, shown on the step that tries again. */
+  startFailure: string | null;
   onImportInstead?: () => void;
 }) {
   const {supportedBanks, isPending, isError, refetch} = useGetSupportedBanks(true);
@@ -80,6 +84,7 @@ export function ConnectBankSteps({
         onPickBank={() => onStep({kind: 'bank'})}
         onConnect={onConnect}
         isStarting={isStarting}
+        startFailure={startFailure}
         onImportInstead={onImportInstead}
       />
     );
@@ -104,7 +109,15 @@ export function ConnectBankSteps({
       body={
         // On phones one height for every step and for loading; on desktop the sheet's own height.
         <div className='flex min-h-0 flex-col max-md:h-[min(68dvh,--spacing(128))] md:flex-1'>
-          {isError ? (
+          {/* The chosen bank needs nothing from the list, so a later refresh of it never replaces Continue. */}
+          {step.kind === 'confirm' ? (
+            <ConfirmStep
+              bank={step.bank}
+              isStarting={isStarting}
+              startFailure={startFailure}
+              onContinue={() => void onConnect(step.bank)}
+            />
+          ) : isError ? (
             <div
               role='alert'
               className='m-auto grid justify-items-center gap-3 text-center text-body-small text-muted-foreground'
@@ -128,13 +141,6 @@ export function ConnectBankSteps({
                 onCountryCode(code);
                 onStep({kind: 'bank'});
               }}
-            />
-          ) : step.kind === 'confirm' ? (
-            <ConfirmStep
-              bank={step.bank}
-              country={country}
-              isStarting={isStarting}
-              onContinue={() => void onConnect(step.bank)}
             />
           ) : (
             <BankStep
@@ -190,12 +196,14 @@ function ReturnedStep({
   onPickBank,
   onConnect,
   isStarting,
+  startFailure,
   onImportInstead,
 }: {
   step: Extract<ConnectStep, {kind: 'returned'}>;
   onPickBank: () => void;
   onConnect: (bank: ConnectingBank) => void | Promise<void>;
   isStarting: boolean;
+  startFailure: string | null;
   onImportInstead?: () => void;
 }) {
   const {result, bank} = step;
@@ -209,17 +217,20 @@ function ReturnedStep({
       }
       srDescription='Nothing was connected.'
       body={
-        <Alert role='alert' variant={cancelled ? 'warning' : 'destructive'}>
-          <Icon aria-hidden='true' />
-          <AlertTitle>
-            {cancelled ? 'Nothing was connected' : "Couldn't finish the connection"}
-          </AlertTitle>
-          <AlertDescription className='wrap-anywhere'>
-            {cancelled
-              ? `You left ${bank ? `${bank.name}'s` : "your bank's"} site before approving access.`
-              : 'Nothing was connected. Try again in a few minutes.'}
-          </AlertDescription>
-        </Alert>
+        <div className='grid gap-3'>
+          {startFailure && <FailureAlert>{startFailure}</FailureAlert>}
+          <Alert role='alert' variant={cancelled ? 'warning' : 'destructive'}>
+            <Icon aria-hidden='true' />
+            <AlertTitle>
+              {cancelled ? 'Nothing was connected' : "Couldn't finish the connection"}
+            </AlertTitle>
+            <AlertDescription className='wrap-anywhere'>
+              {cancelled
+                ? `You left ${bank ? `${bank.name}'s` : "your bank's"} site before approving access.`
+                : 'Nothing was connected. Try again in a few minutes.'}
+            </AlertDescription>
+          </Alert>
+        </div>
       }
       footer={
         <>
@@ -341,22 +352,24 @@ function BankStepSkeleton() {
 
 function ConfirmStep({
   bank,
-  country,
   isStarting,
+  startFailure,
   onContinue,
 }: {
   bank: BankConnectionAspsp;
-  country: CountryOption;
   isStarting: boolean;
+  startFailure: string | null;
   onContinue: () => void;
 }) {
   return (
-    <div className='flex flex-1 flex-col'>
+    // Scrolls on a short screen, so a failure above Continue never pushes it out of reach.
+    <div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
       <div className='grid flex-1 content-center justify-items-center gap-3 text-center'>
         <BankWordmark bank={bank} size='lg' />
-        <p className='text-body-small text-muted-foreground'>{country.label}</p>
+        <p className='text-body-small text-muted-foreground'>{countryName(bank.country)}</p>
       </div>
       <div className='grid gap-2'>
+        {startFailure && <FailureAlert>{startFailure}</FailureAlert>}
         <Button
           onClick={onContinue}
           disabled={isStarting}

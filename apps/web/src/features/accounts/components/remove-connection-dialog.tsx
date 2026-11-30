@@ -1,8 +1,9 @@
 import {useIsMutating} from '@tanstack/react-query';
 import type {BankConnection} from '@wisp/contracts';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {toast} from 'sonner';
 
+import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
 import {
@@ -19,12 +20,17 @@ import {
 } from '@/features/banking/api/use-delete-bank-connection';
 import {useBankConnectionRefreshState} from '@/features/banking/api/use-refresh-bank-connection';
 import {isFileConnection, isSyncInProgress} from '@/features/banking/utils/bank-sync-status';
-import {wasToasted} from '@/utils/api';
+import {useFailureReport} from '@/hooks/use-failure-report';
 import {cn} from '@/utils/cn';
 
 import {connectionName} from '../utils/account-labels';
 
 const DESTRUCTIVE_CONNECTION_STATUSES = ['AUTHORIZED', 'EXPIRED'] as const;
+const REMOVAL_FAILED = "Couldn't remove the bank connection. Try again in a moment.";
+const REMOVAL_FAILED_TOAST = {
+  title: "Couldn't remove the bank connection",
+  description: 'Try again in a moment.',
+};
 export const SYNC_IN_PROGRESS_REMOVAL =
   'Bank sync is in progress. Wait for it to finish before removing this connection.';
 
@@ -39,6 +45,13 @@ export function RemoveConnectionDialog({
   onOpenChange: (open: boolean) => void;
   onRemoved: (removal: {kept: boolean}) => void;
 }) {
+  // Kept here, not in the step: crossing the phone breakpoint swaps the dialog for a drawer and remounts the step.
+  const failure = useFailureReport(REMOVAL_FAILED, {
+    toastId: `bank-connection-remove-failed-${connection.id}`,
+    toast: REMOVAL_FAILED_TOAST,
+  });
+  const {trackOpen} = failure;
+  useEffect(() => trackOpen(open), [open, trackOpen]);
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
       <ResponsiveDialogContent dismiss='cancel' className='md:w-120'>
@@ -47,6 +60,7 @@ export function RemoveConnectionDialog({
           <RemoveStep
             key={String(open)}
             connection={connection}
+            failure={failure}
             onCancel={() => onOpenChange(false)}
             onRemoved={onRemoved}
           />
@@ -58,10 +72,12 @@ export function RemoveConnectionDialog({
 
 function RemoveStep({
   connection,
+  failure,
   onCancel,
   onRemoved,
 }: {
   connection: BankConnection;
+  failure: ReturnType<typeof useFailureReport>;
   onCancel: () => void;
   onRemoved: (removal: {kept: boolean}) => void;
 }) {
@@ -91,6 +107,7 @@ function RemoveStep({
 
   const remove = async () => {
     if (!canConfirm) return;
+    const reportFailure = failure.attempt();
     try {
       await deleteBankConnection(
         connection.id,
@@ -99,11 +116,7 @@ function RemoveStep({
       toast.success('Bank connection removed', {id: `bank-connection-removed-${connection.id}`});
       onRemoved({kept: keeping});
     } catch (error) {
-      if (wasToasted(error)) return;
-      toast.error("Couldn't remove the bank connection", {
-        description: 'Try again in a moment.',
-        id: `bank-connection-remove-failed-${connection.id}`,
-      });
+      reportFailure(error);
     }
   };
 
@@ -182,6 +195,7 @@ function RemoveStep({
               </div>
             </fieldset>
           )}
+          {failure.failed && <FailureAlert>{REMOVAL_FAILED}</FailureAlert>}
           {blocked && !isPending && (
             <p role='status' className='text-body-small text-muted-foreground'>
               {SYNC_IN_PROGRESS_REMOVAL}

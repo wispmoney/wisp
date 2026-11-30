@@ -5,7 +5,8 @@ import {wasToasted} from '@/utils/api';
 type ToastRequestMessages<T> = {
   loading: string;
   success: string | ((data: T) => string | Promise<string>);
-  error: string;
+  /** Left out when the caller reports the failure itself, such as in a dialog that is still open. */
+  error?: string;
 };
 
 /**
@@ -18,8 +19,8 @@ export async function toastRequest<T>(request: Promise<T>, messages: ToastReques
   try {
     data = await request;
   } catch (error) {
-    if (wasToasted(error)) toast.dismiss(id);
-    else toast.error(messages.error, {id});
+    if (messages.error && !wasToasted(error)) toast.error(messages.error, {id});
+    else toast.dismiss(id);
     throw error;
   }
   const {success} = messages;

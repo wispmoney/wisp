@@ -3,6 +3,7 @@ import type {Account} from '@wisp/contracts';
 import {ReactElement, useState} from 'react';
 import {useForm} from 'react-hook-form';
 
+import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
@@ -18,8 +19,9 @@ import {
   ResponsiveDialogTitle,
   ResponsiveDialogTrigger,
 } from '@/components/ui/responsive-dialog';
+import {useFailureReport} from '@/hooks/use-failure-report';
 
-import {usePatchAccount} from '../api/use-patch-account';
+import {NAME_SAVE_FAILED, usePatchAccount} from '../api/use-patch-account';
 import {NameChangeDto, nameChangeDtoSchema} from '../types/name-change.dto';
 
 type NameChangeDialogProps = {
@@ -30,6 +32,7 @@ type NameChangeDialogProps = {
 export function NameChangeDialog({currentName, trigger}: NameChangeDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const {patchAccount, isPending} = usePatchAccount();
+  const failure = useFailureReport(NAME_SAVE_FAILED);
 
   const form = useForm<NameChangeDto>({
     resolver: zodResolver(nameChangeDtoSchema),
@@ -37,24 +40,28 @@ export function NameChangeDialog({currentName, trigger}: NameChangeDialogProps) 
     defaultValues: {name: currentName},
   });
 
-  // Closing while a save runs is allowed: the toast reports its outcome.
+  // Closing while a save runs is allowed: a toast reports its outcome.
   const handleOpenChange = (open: boolean) => {
     // Start from the saved name every time, never from an abandoned edit.
     form.reset({name: currentName});
+    failure.trackOpen(open);
     setIsOpen(open);
   };
 
   const onSubmit = async ({name}: NameChangeDto) => {
     const trimmedName = name.trim();
     if (trimmedName === currentName.trim()) {
-      setIsOpen(false);
+      handleOpenChange(false);
       return;
     }
+    const reportFailure = failure.attempt();
     try {
       await patchAccount({name: trimmedName});
+      // Not through handleOpenChange: resetting to the name from before the save would flash it while closing.
+      failure.trackOpen(false);
       setIsOpen(false);
-    } catch {
-      // The toast reports the failure; keep the dialog open so the edit is not lost.
+    } catch (error) {
+      reportFailure(error);
     }
   };
 
@@ -70,7 +77,8 @@ export function NameChangeDialog({currentName, trigger}: NameChangeDialogProps) 
         </ResponsiveDialogHeader>
         <Form {...form}>
           <form className='grid gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
-            <ResponsiveDialogBody>
+            <ResponsiveDialogBody className='grid gap-4'>
+              {failure.failed && <FailureAlert>{NAME_SAVE_FAILED}</FailureAlert>}
               <FormField
                 control={form.control}
                 name='name'
