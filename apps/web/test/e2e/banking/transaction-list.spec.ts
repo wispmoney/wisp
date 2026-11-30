@@ -2041,7 +2041,7 @@ for (const theme of ['light', 'dark'] as const) {
           );
         }
         await expect(step.getByRole('button', {name: 'Change all 7'})).toBeVisible();
-        await expect(step).toContainText('AI picks again');
+        await expect(step).toContainText('AI re-checks');
         expect(await brokenAmounts(step), `step amounts at ${width}px`).toEqual([]);
         await expectNoHorizontalOverflow(page);
         await step.getByRole('button', {name: 'Cancel'}).click();

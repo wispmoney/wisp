@@ -136,6 +136,6 @@ file** does too. No copy calls import a fallback or assumes a bank is connected.
   Wisp's guess starts picked when it names a listed bank (ignoring case and spacing), else Other with
   the guess typed in; with no guess nothing is picked and Looks right stays disabled. A name the API
   refuses says why under the control.
-- **Imported files.** An imported-files account has the `Files` leading tile and "statement files"
+- **Imported files.** An imported-files account has the `Files` leading tile and "imported files"
   as its source, and its freshness line runs up to its newest import's last day. It never shows
   consent, sync or reconnecting; its page offers Import a newer file, and Remove account in its Settings card.

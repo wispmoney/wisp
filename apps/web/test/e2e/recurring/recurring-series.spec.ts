@@ -377,7 +377,7 @@ for (const viewport of [
     await expect(detail(page)).toContainText('A year, about€1,020');
     await expect(detail(page)).toContainText('Last 6 €48.00–€160.00');
     await expectFactsOnTwoLines(page);
-    await expect(detail(page)).toContainText('Last payment €160.00, higher than usual');
+    await expect(detail(page)).toContainText('Last payment €160.00, pricier than usual');
     await expect(detail(page)).toContainText('Expected 5 Oct, not paid yet');
     await expectNoHorizontalOverflow(page);
     await closeDetails(page);

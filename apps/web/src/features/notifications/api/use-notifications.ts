@@ -85,7 +85,7 @@ export function useAllowNotifications() {
     onError: (error) => {
       // A refused permission is shown on the settings screen itself.
       if (error instanceof NotificationPermissionError || wasToasted(error)) return;
-      toast.error("Couldn't turn on notifications for this device.");
+      toast.error("Couldn't turn on notifications for this device. Try again.");
     },
   });
 }
@@ -103,7 +103,8 @@ export function useTurnOffNotifications() {
     },
     onSettled: () => queryClient.invalidateQueries({queryKey: DEVICE_KEY}),
     onError: (error) => {
-      if (!wasToasted(error)) toast.error("Couldn't turn off notifications for this device.");
+      if (!wasToasted(error))
+        toast.error("Couldn't turn off notifications for this device. Try again.");
     },
   });
 }

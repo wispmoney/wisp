@@ -60,7 +60,7 @@ test.describe('own transfers', () => {
 
     await page.goto(`/transactions?transactionId=${IBAN_PAIR_OUTGOING_ID}`);
     const inspector = page.getByTestId('bank-transaction-inspector');
-    const movement = inspector.getByRole('region', {name: 'Money movement'});
+    const movement = inspector.getByRole('region', {name: 'Internal movement'});
     await expect(movement.getByRole('heading', {name: 'Own transfer'})).toBeVisible();
     await expect(movement).toContainText('Excluded from income and spending');
     await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toHaveCount(0);
@@ -100,7 +100,7 @@ test.describe('own transfers', () => {
     await expect(settings.getByTestId('transfer-decision')).toHaveText(
       "You marked this as an own transfer. Wisp wouldn't recognize it on its own.",
     );
-    await expect(inspector.getByRole('region', {name: 'Money movement'})).toContainText(
+    await expect(inspector.getByRole('region', {name: 'Internal movement'})).toContainText(
       'Excluded from income and spending',
     );
 
@@ -127,7 +127,7 @@ test.describe('own transfers', () => {
     await expect(await openDisclosure(page, 'Bank details')).toContainText(
       'Matched by account holder name',
     );
-    await expect(inspector.getByRole('region', {name: 'Money movement'})).toContainText(
+    await expect(inspector.getByRole('region', {name: 'Internal movement'})).toContainText(
       'Account not connected',
     );
 
@@ -145,7 +145,7 @@ test.describe('own transfers', () => {
     await page.goto(`/transactions?transactionId=${IBAN_PAIR_OUTGOING_ID}`);
     await expect(await openDisclosure(page, 'Bank details')).toContainText('Matched by IBAN');
     await page.goto(`/transactions?transactionId=${ONE_SIDED_ID}`);
-    const movement = page.getByRole('region', {name: 'Money movement'});
+    const movement = page.getByRole('region', {name: 'Internal movement'});
     const oneSided = movement.getByText('Account not connected');
     await expect(oneSided).toBeVisible();
     await expect

@@ -188,7 +188,7 @@ test.describe('bank transactions', () => {
     const inspector = page.getByTestId('bank-transaction-inspector');
     await expect(inspector).toBeVisible();
     await expect(inspector.getByText('Currency exchange', {exact: true}).first()).toBeVisible();
-    const movement = inspector.getByRole('region', {name: 'Money movement'});
+    const movement = inspector.getByRole('region', {name: 'Internal movement'});
     await expect(movement.getByRole('heading', {name: 'One currency to another'})).toBeVisible();
     await expect(movement).toContainText('Excluded from income and spending');
     await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toHaveCount(0);

@@ -25,8 +25,9 @@ export const useLogOut = () => {
     },
     onSuccess: (confirmed) => {
       if (!confirmed)
-        toast.error('Wisp removed your saved data from this device', {
-          description: 'Wisp will finish logging out once it is reachable.',
+        toast.error("Couldn't confirm the logout", {
+          description:
+            'Your saved data is removed from this device. Wisp finishes logging out once it is reachable.',
           id: 'logout-unconfirmed',
         });
     },

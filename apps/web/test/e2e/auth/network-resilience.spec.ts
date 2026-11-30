@@ -412,7 +412,7 @@ test('logging out while Wisp is unreachable clears saved data', async ({
   await homePage.logOut();
   await expect.poll(() => readCache(page)).toBe(null);
   await expect(homePage.accountName).not.toBeVisible();
-  await expect(page.getByText('Wisp removed your saved data from this device')).toBeVisible();
+  await expect(page.getByText("Couldn't confirm the logout")).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
   expect(errors).toEqual([]);
   await page.reload();

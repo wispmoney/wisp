@@ -190,7 +190,7 @@ function Badges({series}: {series: RecurringSeries}) {
   if (series.flags.includes('HIGHER_THAN_USUAL'))
     items.push(
       <Badge key='high' variant='outline' className='border-warning/60 text-warning'>
-        Last payment {formatMoney(series.latestAmount, series.currency)}, higher than usual
+        Last payment {formatMoney(series.latestAmount, series.currency)}, pricier than usual
       </Badge>,
     );
   if (series.amountRange)

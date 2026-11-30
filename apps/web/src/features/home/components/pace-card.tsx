@@ -181,7 +181,7 @@ function ChartKey({upTo, usual}: {upTo: string | null; usual: boolean}) {
             aria-hidden='true'
             className='w-3.5 border-t-2 border-dashed border-chart-secondary-edge'
           />
-          Your usual month
+          Usual month
         </li>
       )}
       <li className='flex items-center gap-1.5'>

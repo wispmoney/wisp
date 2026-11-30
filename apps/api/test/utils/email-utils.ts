@@ -175,7 +175,7 @@ ${emailFooterText(webUrl)}`;
 		webUrl: string,
 	) {
 		return `Your Wisp email was changed, ${name}
-You now sign in with ${newEmail} instead of ${oldEmail}.
+You now log in with ${newEmail} instead of ${oldEmail}.
 If you didn't make this change, reset your password and reply to this email right away.
 ${emailFooterText(webUrl)}`;
 	}

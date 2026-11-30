@@ -112,6 +112,13 @@ jobs:
             - name: Check living docs
               run: node .github/scripts/check-docs.mjs
 
+            - name: Test the copy check
+              run: node --test .github/scripts/copy-lint.test.mjs
+
+            # Lint reads the apps' TypeScript; the email templates get the same copy checks here.
+            - name: Check email copy
+              run: node .github/scripts/copy-lint.mjs apps/api/src/app/core/email/templates/*.hbs apps/api/src/app/core/email/templates/partials/*.hbs
+
             # actionlint checks every workflow's expressions, job outputs, action inputs and, with
             # the runner's shellcheck, its `run:` scripts. Pinned by version and checksum.
             - name: Lint workflows

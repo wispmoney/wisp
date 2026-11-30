@@ -151,7 +151,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 		[
 			'balance_trend',
 			'balanceTrend',
-			"Read the combined balance of the shown accounts, and each account's balance, at the end of each week, month or year.",
+			"Read the combined balance of the shown accounts, and each account's balance, at the end of each day, week, month or year. A period still running ends on to and is marked incomplete.",
 		],
 	] as const) {
 		server.registerTool(

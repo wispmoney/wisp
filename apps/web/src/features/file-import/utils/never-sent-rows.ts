@@ -42,11 +42,11 @@ export const NEVER_SENT_COPY: Record<
   removed_by_sync: {
     line: (count) =>
       count === 0
-        ? 'Added back every row your bank never sent'
-        : `Removed: ${plural(count, 'row')} your bank never sent`,
+        ? 'Added back every transaction your bank never sent'
+        : `Removed: ${plural(count, 'transaction')} your bank never sent`,
     intro:
       "Your bank sent every transaction for these days, and these weren't among them, so Wisp removed the file's copies. Add back any you know are real.",
-    loading: 'Loading the removed rows your bank never sent',
+    loading: 'Loading the removed transactions your bank never sent',
     add: 'Add back',
     adding: 'Adding back…',
     added: 'Added back',

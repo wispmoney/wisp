@@ -136,7 +136,7 @@ for (const width of [1440, 768, 390, 320]) {
         });
         await page.goto(`/transactions?transactionId=${OUT}`);
         const inspector = page.getByTestId('bank-transaction-inspector');
-        const movement = inspector.getByRole('region', {name: 'Money movement'});
+        const movement = inspector.getByRole('region', {name: 'Internal movement'});
         await expect(movement).toBeVisible();
         if (exchange) await expect(movement).toContainText('1 EUR ≈ 1.1499 USD');
         await animationsSettled(inspector);

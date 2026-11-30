@@ -333,7 +333,7 @@ function Movement({
     </div>
   );
   return (
-    <section aria-label='Money movement'>
+    <section aria-label='Internal movement'>
       <h2 className='px-4 pt-4 text-card-title'>
         {isExchange ? 'One currency to another' : 'Own transfer'}
       </h2>

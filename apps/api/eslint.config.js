@@ -88,6 +88,7 @@ module.exports = [
 			'src/app/modules/banking/mcp/**/*.ts',
 			'src/app/modules/file-import/bank-import-refusal.exception.ts',
 			'src/app/modules/file-import/api/bank-import-upload-queue.ts',
+			'src/app/modules/file-import/bank-import.service.ts',
 			'src/app/core/email/**/*.ts',
 		],
 		ignores: ['**/*.spec.ts'],

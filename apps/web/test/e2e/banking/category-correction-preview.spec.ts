@@ -308,9 +308,9 @@ for (const viewport of [
       await expect(step).toContainText('Each can end up in a different category.');
       await expect(step).toContainText('The 597 older payments stay as they are.');
       await expect(
-        step.getByRole('checkbox', {name: 'Shopping to AI picks again', exact: true}),
+        step.getByRole('checkbox', {name: 'Shopping to AI re-checks', exact: true}),
       ).toBeChecked();
-      await expect(step.getByText('AI picks again', {exact: true})).toHaveCount(2);
+      await expect(step.getByText('AI re-checks', {exact: true})).toHaveCount(2);
       // The outcome is unknown, so only the corrected payment's own swap carries an arrow.
       await expect(step.locator('svg.lucide-arrow-right')).toHaveCount(1);
       await step.getByRole('button', {name: 'Re-check newest 3', exact: true}).click();
