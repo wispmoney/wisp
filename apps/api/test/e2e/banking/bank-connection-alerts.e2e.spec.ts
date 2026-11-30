@@ -47,7 +47,6 @@ const ownerTime = (instant: Date) =>
 		hourCycle: 'h23',
 		timeZoneName: 'short',
 	}).format(instant);
-/** Email text with line wrapping undone. */
 const oneLine = (text: string) => text.replace(/\s+/g, ' ');
 
 describe('Bank connection email alerts', () => {

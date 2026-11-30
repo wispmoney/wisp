@@ -641,7 +641,6 @@ describe('Merchant logos', () => {
 			expect(await masks.getImage(source)).toEqual(images[0]);
 			expect(conversion).toHaveBeenCalledTimes(1);
 			expect(await redis.getBuffer(key)).toEqual(images[0]);
-			// Populate a full cache with synthetic entries, then exercise atomic eviction through the real writer.
 			const index = MASK_CACHE_PREFIX + 'index';
 			const old = await redis.zrange(index, 0, -1);
 			if (old.length) await redis.del(...old);

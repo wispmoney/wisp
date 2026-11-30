@@ -23,7 +23,6 @@ describe('Currency exchange recompute', () => {
 	let dataSource: DataSource;
 	const recompute = (ownerId: string) =>
 		dataSource.transaction((manager) => recomputeCurrencyExchanges(manager, ownerId));
-	/** How many rows' exchange classification or counterpart the recompute changed. */
 	const recomputeCount = async (ownerId: string) => (await recompute(ownerId)).transactionsChanged;
 
 	beforeAll(async () => {

@@ -150,7 +150,6 @@ describe('Processor-collected business identity', () => {
 			await migration!.up(runner);
 			expect(await physicalRows()).toEqual(once);
 			expect(await unrelatedTables()).toEqual(before.tables);
-			// The refreshed schema remains writable through TypeORM.
 			await runner.manager
 				.getRepository(BankTransaction)
 				.update(alreadyCurrent.id, {referenceNumber: 'example-after-up'});

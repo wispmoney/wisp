@@ -93,7 +93,6 @@ describe('RecurringSeries', () => {
 		thisMonth: {month: string; paid: string; remaining: string};
 		baseCurrency: string | null;
 	};
-	/** Bills and income come from one read. */
 	const lists = async (agent: TestAgent, asOf: string = AS_OF) =>
 		(await agent.get('/recurring-series').query({asOf}).expect(200)).body as {expenses: ListBody; income: ListBody};
 	const list = async (agent: TestAgent, direction: 'EXPENSE' | 'INCOME' = 'EXPENSE') => {
@@ -2394,7 +2393,6 @@ describe('RecurringSeries', () => {
 				expect(entry).not.toHaveProperty('flags');
 			}
 			detect.mockClear();
-			// Starting the app again keeps what was stored.
 			expect(await readRestarted()).toEqual(await lists(ownerAgent));
 			expect(detect).not.toHaveBeenCalled();
 
@@ -2504,7 +2502,6 @@ describe('RecurringSeries', () => {
 			expect(dating).not.toHaveBeenCalled();
 			expect(detect).not.toHaveBeenCalled();
 
-			// A new payment is detected on the next read.
 			const extra = await fixtures.createTransactions(
 				ownerBankAccount,
 				monthly('16', '-7.00', 'Example Cache Bill', {category: 'SERVICES'}),
@@ -2746,7 +2743,6 @@ describe('RecurringSeries', () => {
 			merchantLogoUrl: due[0].merchantLogoUrl,
 			flags: due[0].flags,
 		});
-		// Shown active bills that are late or higher than usual, in the bills list's order.
 		expect(result.flagged.map(({key}) => key)).toEqual(
 			expenses.series
 				.filter(({hidden, status, flags}) => !hidden && status === 'ACTIVE' && flags.length > 0)

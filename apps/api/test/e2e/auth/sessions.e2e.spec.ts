@@ -94,7 +94,6 @@ describe('AuthController - Sessions', () => {
 				isCurrent: expect.any(Boolean),
 			};
 
-			// Check structure and validity of all returned sessions
 			sessions.forEach((session) => {
 				expect(session).toEqual(expect.objectContaining(expectedSessionStructure));
 				expect(session.id.length).toBeGreaterThan(0);
@@ -102,13 +101,11 @@ describe('AuthController - Sessions', () => {
 				expect(Date.parse(session.lastSeenAt)).not.toBeNaN();
 			});
 
-			// Verify making the request with the second agent also works
 			const response2 = await verifiedAgent2.get('/auth/sessions').expect(200);
 			const sessions2: SessionResponseDto[] = response2.body;
 			expect(sessions2.length).toBeGreaterThanOrEqual(2);
 			const currentSessions2 = sessions2.filter((s) => s.isCurrent === true);
 			expect(currentSessions2).toHaveLength(1);
-			// Verify agent 2's current session ID is different
 			expect(currentSessions2[0].id).not.toEqual(currentSession.id);
 		});
 	});
@@ -154,7 +151,6 @@ describe('AuthController - Sessions', () => {
 
 			verifiedAgent3 = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
 
-			// Get current session ID for agent 1
 			const response = await verifiedAgent1.get('/auth/sessions').expect(200);
 			const sessions: SessionResponseDto[] = response.body;
 			const currentSession = sessions.find((s) => s.isCurrent);
@@ -180,7 +176,6 @@ describe('AuthController - Sessions', () => {
 					expect(res.body.message).toBe(ALL_OTHER_SESSIONS_REVOKED);
 				});
 
-			// Verify only agent 1's session remains
 			const finalResponse = await verifiedAgent1.get('/auth/sessions').expect(200);
 			const finalSessions: SessionResponseDto[] = finalResponse.body;
 			expect(finalSessions).toHaveLength(1);
@@ -214,25 +209,21 @@ describe('AuthController - Sessions', () => {
 	});
 
 	describe('DELETE /auth/sessions/:sessionId', () => {
-		let verifiedAgent1: TestAgent; // Agent making the revoke request
+		let verifiedAgent1: TestAgent;
 		let sessionToRevokeId: string | null = null;
 		let currentSessionId: string | null = null;
 
 		beforeEach(async () => {
-			// Login verified account - Session 1
 			verifiedAgent1 = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
 
-			// Login verified account - Session 2
 			await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
 
-			// Get sessions using agent 1 to identify IDs
 			const response = await verifiedAgent1.get('/auth/sessions').expect(200);
 			const sessions: SessionResponseDto[] = response.body;
 
 			const currentSession = sessions.find((s) => s.isCurrent);
 			const nonCurrentSession = sessions.find((s) => !s.isCurrent);
 
-			// Ensure we have two sessions
 			expect(currentSession).toBeDefined();
 			expect(nonCurrentSession).toBeDefined();
 
@@ -255,12 +246,10 @@ describe('AuthController - Sessions', () => {
 					expect(res.body.message).toEqual(SESSION_REVOKE_SUCCESS);
 				});
 
-			// Verify the session is gone
 			const responseAfter = await verifiedAgent1.get('/auth/sessions').expect(200);
 			const sessionsAfter: SessionResponseDto[] = responseAfter.body;
 			const revokedSession = sessionsAfter.find((s) => s.id === sessionToRevokeId);
 			expect(revokedSession).toBeUndefined();
-			// Ensure the current session still exists
 			expect(sessionsAfter.some((s) => s.id === currentSessionId)).toBe(true);
 			await request(httpServer).get('/bank-transactions').auth(pat.token, {type: 'bearer'}).expect(200);
 		});
@@ -310,7 +299,7 @@ describe('AuthController - Sessions', () => {
 		});
 
 		it('should fail with 404 Not Found for a non-existent session ID', async () => {
-			const nonExistentId = '00000000000000000000000000000000'; // 32 chars long
+			const nonExistentId = '00000000000000000000000000000000';
 
 			await verifiedAgent1
 				.delete(`/auth/sessions/${nonExistentId}`)

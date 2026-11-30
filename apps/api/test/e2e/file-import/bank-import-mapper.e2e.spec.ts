@@ -191,7 +191,6 @@ describe('Bank import column mapper', () => {
 		return upload.attach('files', file, 'upload-0.bin');
 	}
 
-	/** The owner's layout misses, oldest first, as stored. */
 	async function missesOf(owner: Account) {
 		const rows = await misses.find({where: {accountId: owner.id}, order: {createdAt: 'ASC', id: 'ASC'}});
 		return rows.map(({bankId, outcome, refusalCode}) => ({bankId, outcome, refusalCode}));
@@ -201,7 +200,6 @@ describe('Bank import column mapper', () => {
 		return agent.post(`/bank-imports/layout-proposals/${proposalId}/confirm`).set('Origin', ORIGIN).send(body);
 	}
 
-	/** Proposes and confirms a layout for the file, the model answering `answer`. */
 	function banksFor(agent: TestAgent, proposalId: string) {
 		return agent.get(`/bank-imports/layout-proposals/${proposalId}/banks`);
 	}

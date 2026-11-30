@@ -220,8 +220,6 @@ API_UID=10001
 # shellcheck disable=SC2016 # expanded by the bash -c that runs it
 HEALTH_WAIT='for _ in $(seq 60); do curl -fsS -o /dev/null http://127.0.0.1:8080/api/health && exit 0; sleep 5; done; exit 1'
 
-# ── Helpers ───────────────────────────────────────────────────────────────
-
 show_cmd() {
   printf '    %s$' "$BOLD"
   printf ' %q' "$@"
@@ -256,7 +254,6 @@ fail_stop() {
   exit 1
 }
 
-# ask_bool KEY "Prompt": like ask, for true or false.
 ask_bool() {
   while :; do
     ask "$1" "$2 (true/false):"
@@ -280,8 +277,6 @@ tailnet_only() {
   [[ -n $addresses ]] &&
     ! grep -vqE '^(100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9.]+|\[fd7a:115c:a1e0:[0-9a-f:]*\]):22$' <<<"$addresses"
 }
-
-# ── Server setup ──────────────────────────────────────────────────────────
 
 setup_wizard() {
 TOTAL_STAGES=16
@@ -545,8 +540,6 @@ note "Staging's feed (docs/staging-feed.md, Setting it up) needs the owner's acc
 pause
 finish
 }
-
-# ── The production env file ───────────────────────────────────────────────
 
 env_wizard() {
 TOTAL_STAGES=7

@@ -40,7 +40,6 @@ describe('AddBankAccountHidden migration', () => {
 			await runner.query(`UPDATE "bank_accounts" SET "isHidden" = true WHERE "id" = $1`, [second.id]);
 			expect(await flags()).toEqual({[bankAccount.id]: false, [second.id]: true});
 
-			// A second run keeps the choice.
 			await migration!.up(runner);
 			expect(await flags()).toEqual({[bankAccount.id]: false, [second.id]: true});
 		} finally {

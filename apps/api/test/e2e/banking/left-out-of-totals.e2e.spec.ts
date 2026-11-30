@@ -63,7 +63,6 @@ describe('Leave out of totals', () => {
 		return {owner, gym, shop, market, transfer, other, othersRow};
 	}
 
-	/** Every read that totals the owner's August, from the REST endpoints the app calls. */
 	async function reads(agent: TestAgent) {
 		const get = async (path: string, query: Record<string, string>) =>
 			(await agent.get(path).query(query).expect(200)).body as unknown;
@@ -96,7 +95,6 @@ describe('Leave out of totals', () => {
 		};
 	}
 
-	/** The same reads through the AI assistant's (MCP) tools. */
 	async function mcpReads(owner: Account) {
 		const reader = app.get(McpReaderService).forAccount(owner);
 		const august = {date: {from: '2026-08-01', to: '2026-08-31'}};
