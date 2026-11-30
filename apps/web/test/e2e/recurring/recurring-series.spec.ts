@@ -776,8 +776,6 @@ for (const wakeAfterMidnight of [false, true]) {
 test('a later page of a series’ payments that fails keeps the loaded ones and tries that page again', async ({
   page,
 }) => {
-  // The failed page is retried by the query client before Load more reports it.
-  test.slow();
   await mockRecurring(page);
   const payments = Array.from({length: 25}, (_, index) =>
     payment(index, {

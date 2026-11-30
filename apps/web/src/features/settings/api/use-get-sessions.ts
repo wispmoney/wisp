@@ -9,6 +9,7 @@ export const useGetSessions = () => {
   const {
     data: sessions,
     isError,
+    error,
     isPending,
     refetch,
   } = useQuery<Session[]>({
@@ -18,5 +19,5 @@ export const useGetSessions = () => {
     },
   });
 
-  return {sessions, isError, isPending, refetch};
+  return {sessions, isError, error, isPending, refetch};
 };

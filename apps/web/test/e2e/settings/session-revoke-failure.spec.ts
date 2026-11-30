@@ -173,3 +173,33 @@ test('a revocation of all other sessions that fails after its confirmation close
     1,
   );
 });
+
+test('a rate-limited session list says how long to wait, loads on Try again, and keeps the list when a refresh is limited', async ({
+  page,
+}) => {
+  let limited = true;
+  await page.route('**/auth/sessions', (route) =>
+    limited && route.request().method() === 'GET'
+      ? route.fulfill({status: 429, json: {retryAfterSeconds: 30}})
+      : route.fallback(),
+  );
+  await page.goto('/settings/security');
+
+  const sessions = page.getByRole('region', {name: 'Active sessions'});
+  await expect(sessions).toContainText(
+    "Couldn't load sessionsToo many requests for now. Try again in about 30 seconds.",
+  );
+  expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
+
+  limited = false;
+  await sessions.getByRole('button', {name: 'Try again'}).click();
+  await expect(page.getByTestId('session-card')).toHaveCount(2);
+
+  limited = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await expect(sessions.getByRole('status')).toContainText(
+    "Couldn't refresh sessionsShowing the last loaded list. Too many requests for now. Try again in about 30 seconds.",
+  );
+  expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
+  await expect(page.getByTestId('session-card')).toHaveCount(2);
+});

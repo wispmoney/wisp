@@ -1,6 +1,7 @@
 import {useEffect} from 'react';
 import {toast} from 'sonner';
 
+import {rateLimitDescription} from '@/components/shared/load-failure';
 import {Button} from '@/components/ui/button';
 import {wasToasted} from '@/utils/api';
 
@@ -24,6 +25,7 @@ export function LoadMore({query}: {query: NextPage}) {
     // Offline, expired sessions and the like are toasted by the api wrapper already.
     if (!isFetchNextPageError || (error && wasToasted(error))) return;
     toast.error("Couldn't load more.", {
+      description: rateLimitDescription(error),
       id: 'load-more-failed',
       action: {label: 'Try again', onClick: () => void fetchNextPage()},
     });

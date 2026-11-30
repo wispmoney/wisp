@@ -3,6 +3,7 @@ import {ChevronDown} from 'lucide-react';
 import {useState} from 'react';
 import {toast} from 'sonner';
 
+import {rateLimitDescription} from '@/components/shared/load-failure';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {wasToasted} from '@/utils/api';
 
@@ -65,7 +66,9 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
         },
         onError: (error) => {
           if (!wasToasted(error)) {
-            toast.error("Couldn't preview the category changes. Nothing was saved. Try again.");
+            toast.error("Couldn't preview the category changes. Nothing was saved. Try again.", {
+              description: rateLimitDescription(error),
+            });
           }
         },
       },

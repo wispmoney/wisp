@@ -1,4 +1,6 @@
 import {
+  type DefaultError,
+  type FetchQueryOptions,
   MutationCache,
   type Query,
   QueryCache,
@@ -20,6 +22,7 @@ import {
   changeSession,
   isAuthError,
   isSignedOut,
+  reportRateLimit,
 } from '@/utils/api';
 import {OFFLINE_MAX_AGE, dropSavedData, isAccountQuery} from '@/utils/offline-storage';
 
@@ -97,7 +100,38 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
   handleAuthError(error);
 };
 
-export const queryClient = new QueryClient({
+/**
+ * A page reports its own failed reads, so the api wrapper toasts a rate limit only for writes. A read an action
+ * waits on (`fetchQuery`, and so `ensureQueryData`) has no screen to show its failure, so it is toasted here like a
+ * write. A read nobody waits on, such as a prefetch or a check whose failure a screen shows later, passes
+ * `meta: {background: true}`.
+ */
+class WispQueryClient extends QueryClient {
+  override async fetchQuery<
+    TQueryFnData,
+    TError = DefaultError,
+    TData = TQueryFnData,
+    TQueryKey extends QueryKey = QueryKey,
+    TPageParam = never,
+  >(
+    options: FetchQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>,
+  ): Promise<TData> {
+    try {
+      return await super.fetchQuery(options);
+    } catch (error) {
+      if (
+        error instanceof HttpError &&
+        error.status === 429 &&
+        !error.toasted &&
+        !options.meta?.background
+      )
+        reportRateLimit(error);
+      throw error;
+    }
+  }
+}
+
+export const queryClient = new WispQueryClient({
   queryCache: new QueryCache({onError: handleQueryError}),
   mutationCache: new MutationCache({onError: handleAuthError}),
   defaultOptions: {

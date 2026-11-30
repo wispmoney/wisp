@@ -150,6 +150,59 @@ test('a refresh that fails keeps the loaded month, its parts and its merchants',
   await expect(view.getByText(/Couldn't load/)).toHaveCount(0);
 });
 
+for (const {view, failing, url, title} of [
+  {
+    view: 'a month',
+    failing: 'its categories',
+    url: '/insights/months/2025-06',
+    title: "Couldn't load this month",
+  },
+  {
+    view: 'a month',
+    failing: 'its history',
+    url: '/insights/months/2025-06',
+    title: "Couldn't load this month",
+  },
+  {
+    view: 'a category',
+    failing: 'its history',
+    url: '/insights/categories/GROCERIES',
+    title: "Couldn't load groceries",
+  },
+])
+  test(`${view} whose sources are rate-limited while ${failing} fail says how long to wait`, async ({
+    page,
+  }) => {
+    // The server error is retried before it counts as failed.
+    test.slow();
+    await mockSyntheticHome(page);
+    let serverErrorFinal!: () => void;
+    const serverErrorDone = new Promise<void>((resolve) => (serverErrorFinal = resolve));
+    let serverErrors = 0;
+    const failWithServerError = (route: Route) => {
+      // The query client retries a server error three times, so the fourth answer is final.
+      if (++serverErrors === 4) serverErrorFinal();
+      return fulfillJson(route, {message: 'Synthetic server error'}, 500);
+    };
+    await page.route('**/bank-transactions/breakdown?**', async (route) => {
+      const by = new URL(route.request().url()).searchParams.get('by');
+      if (by === 'source') {
+        // Answered once the other read has failed for good, so the view holds both failures.
+        await serverErrorDone;
+        return fulfillJson(route, {retryAfterSeconds: 30}, 429);
+      }
+      return failing === 'its categories' ? failWithServerError(route) : route.fallback();
+    });
+    if (failing === 'its history')
+      await page.route('**/bank-transactions/balance-trend?**', failWithServerError);
+    await page.goto(url);
+
+    await expect(page.getByRole('main').getByRole('alert')).toContainText(
+      `${title}Too many requests for now. Try again in about 30 seconds.`,
+      {timeout: 15_000},
+    );
+  });
+
 test('a month without a full year of history before it has no usual', async ({page, homePage}) => {
   await mockSyntheticHome(page, {history: homeHistory({sourceLogos: true})});
   await mockSourceLogo(page);

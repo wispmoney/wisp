@@ -12,6 +12,7 @@ import {
 } from '../../utils/api-mocks';
 import {expectBankConnectionLine} from '../../utils/bank-connections';
 import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 
 test.use({storageState: {cookies: [], origins: []}});
 
@@ -464,12 +465,15 @@ test.describe('Connect a bank', () => {
     let available = false;
     await page.route('**/bank-connections/aspsps', async (route) => {
       if (available) return route.fallback();
-      await fulfillJson(route, {message: 'Unavailable'}, 500);
+      await fulfillJson(route, {retryAfterSeconds: 30}, 429);
     });
     await page.goto('/accounts');
     await page.getByTestId('connect-bank-button').click();
     const picker = page.getByTestId('add-data-sheet');
-    await expect(picker.getByRole('alert')).toContainText('Supported banks are unavailable.');
+    await expect(picker.getByRole('alert')).toContainText(
+      'Supported banks are unavailable.Too many requests for now. Try again in about 30 seconds.',
+    );
+    expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
     const height = await sheetHeight(picker);
 
     available = true;

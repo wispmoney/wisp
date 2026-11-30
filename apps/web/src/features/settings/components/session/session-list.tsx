@@ -1,5 +1,6 @@
 import {CloudOff} from 'lucide-react';
 
+import {rateLimitDescription} from '@/components/shared/load-failure';
 import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
@@ -10,7 +11,8 @@ import {SessionCard} from './session-card';
 import {SessionRevokeAllDialog} from './session-revoke-all-dialog';
 
 export function SessionList() {
-  const {sessions, isError, isPending, refetch} = useGetSessions();
+  const {sessions, isError, error, isPending, refetch} = useGetSessions();
+  const rateLimit = rateLimitDescription(error);
 
   const ordered = [...(sessions ?? [])].sort(
     (a, b) =>
@@ -32,7 +34,7 @@ export function SessionList() {
       {isError && sessions === undefined ? (
         <SessionsErrorBanner
           title="Couldn't load sessions"
-          description='Check your connection and try again.'
+          description={rateLimit ?? 'Check your connection and try again.'}
           onRetry={() => void refetch()}
         />
       ) : (
@@ -41,7 +43,7 @@ export function SessionList() {
             <SessionsErrorBanner
               role='status'
               title="Couldn't refresh sessions"
-              description='Showing the last loaded list. Try again to refresh it.'
+              description={`Showing the last loaded list. ${rateLimit ?? 'Try again to refresh it.'}`}
               onRetry={() => void refetch()}
             />
           )}

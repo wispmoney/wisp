@@ -6,6 +6,7 @@ import {createBankTransaction} from '../../data/bank-transaction.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 
 const ID = '00000000-0000-4000-8000-000000000851';
 const OLDER_ID = '00000000-0000-4000-8000-000000000852';
@@ -299,16 +300,17 @@ for (const width of [320, 390, 1440]) {
       let reads = 0;
       await page.route(`**/bank-transactions/${ID}/recurring?**`, (route) =>
         ++reads === 1
-          ? route.fulfill({
-              status: 503,
-              contentType: 'application/json',
-              body: JSON.stringify({message: 'Unavailable'}),
-            })
+          ? fulfillJson(route, {retryAfterSeconds: 30}, 429)
           : fulfillJson(route, series),
       );
       await page.goto(`/transactions?transactionId=${ID}`);
       const inspector = page.getByTestId('bank-transaction-inspector');
-      await expect(inspector.getByText('Recurring details unavailable.')).toBeVisible();
+      await expect(
+        inspector.getByText(
+          'Recurring details unavailable. Too many requests for now. Try again in about 30 seconds.',
+        ),
+      ).toBeVisible();
+      expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
       await expect(inspector.getByTestId('bank-transaction-detail-amount')).toContainText('12.99');
       await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toBeEnabled();
       await inspector.getByRole('button', {name: 'Try again', exact: true}).click();

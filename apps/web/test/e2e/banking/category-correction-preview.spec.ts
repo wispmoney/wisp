@@ -6,6 +6,7 @@ import {createBankTransaction} from '../../data/bank-transaction.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockBankConnections, mockJson} from '../../utils/api-mocks';
 import {animationsSettled, expectNoHorizontalOverflow} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 
 const ID = '00000000-0000-4000-8000-000000000201';
 const FIRST_ID = '00000000-0000-4000-8000-000000000202';
@@ -432,11 +433,17 @@ for (const viewport of [
       ]);
     });
 
-    test('does not save after a preview failure', async ({page}) => {
+    test('does not save after a preview failure, and says when it was rate-limited', async ({
+      page,
+    }) => {
       const state = await mockCorrection(page);
-      state.previewStatus = 500;
+      state.previewStatus = 429;
       await chooseTravel(page);
-      await expect(page.getByText(PREVIEW_FAILED)).toBeVisible();
+      const toast = page.locator('[data-sonner-toast]');
+      await expect(toast).toContainText(
+        `${PREVIEW_FAILED}Too many requests for now. Try again in a moment.`,
+      );
+      expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
       await expect(categorySelect(page)).toHaveText('Not categorized');
       expect(state.writes).toEqual([]);
     });

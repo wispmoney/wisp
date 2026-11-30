@@ -4,6 +4,7 @@ import {ArrowDown, Check, ChevronRight, CircleSlash2} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
+import {rateLimitDescription} from '@/components/shared/load-failure';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
 import {Switch} from '@/components/ui/switch';
@@ -431,12 +432,21 @@ function MovementAccount({
 function Recurring({transaction}: {transaction: BankTransaction}) {
   const [expanded, setExpanded] = useState(false);
   const asOf = useLocalDate();
-  const {data: recurring, isError, refetch} = useGetBankTransactionRecurring(transaction.id, asOf);
+  const {
+    data: recurring,
+    isError,
+    error,
+    refetch,
+  } = useGetBankTransactionRecurring(transaction.id, asOf);
+  const rateLimit = rateLimitDescription(error);
   const historyId = `recurring-history-${transaction.id}`;
   if (isError)
     return (
       <div className='flex items-center gap-2 px-4 py-2 text-body-small text-muted-foreground'>
-        <span>Recurring details unavailable.</span>
+        <span>
+          Recurring details unavailable.
+          {rateLimit ? <> {rateLimit}</> : null}
+        </span>
         <Button variant='ghost' size='sm' onClick={() => void refetch()}>
           Try again
         </Button>

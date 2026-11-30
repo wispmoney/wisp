@@ -18,6 +18,7 @@ import {
 } from '@wisp/contracts';
 
 import {successfulBankRefresh} from '../data/bank-sync-run.data';
+import {countAfterToasts} from './toasts';
 
 export function fulfillJson(route: Route, body: unknown, status = 200) {
   return route.fulfill({status, contentType: 'application/json', body: JSON.stringify(body)});
@@ -44,7 +45,7 @@ export async function failLaterPages(
       : null;
     if (later === null) return route.fallback();
     state.pages.push(later);
-    if (state.failing) return fulfillJson(route, {message: 'Synthetic server error'}, 500);
+    if (state.failing) return fulfillJson(route, {retryAfterSeconds: 30}, 429);
     return route.fallback();
   });
   return state;
@@ -62,8 +63,8 @@ export async function expectFailedPageRetried(
     .page()
     .locator('[data-sonner-toast]')
     .filter({hasText: "Couldn't load more."});
-  // The query client retries a server error three times (about seven seconds) before giving up.
-  await expect(toast).toBeVisible({timeout: 15_000});
+  await expect(toast).toContainText('Too many requests for now. Try again in about 30 seconds.');
+  expect(await countAfterToasts(scope.page(), scope.page().getByText(/Too many requests/))).toBe(1);
   await expect(rows).toHaveCount(loaded);
   await expect(scope.getByRole('button', {name: 'Load more'})).toBeVisible();
   expect(new Set(later.pages).size).toBe(1);

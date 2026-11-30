@@ -40,6 +40,15 @@ export const isAuthError = (error: unknown) =>
 /** Whether the api wrapper already toasted this failure, so the call site must not add its own. */
 export const wasToasted = (error: unknown) => error instanceof HttpError && error.toasted;
 
+/** Tells the owner about a rate limit, with the server's wait, and marks the error as told. */
+export function reportRateLimit<E extends HttpError>(error: E): E {
+  toast.error('Too many requests', {
+    description: formatRetryAfter(error.retryAfterSeconds),
+    id: 'rate-limit-exceeded',
+  });
+  return toasted(error);
+}
+
 function toasted<E extends HttpError>(error: E): E {
   error.toasted = true;
   return error;
@@ -246,12 +255,9 @@ async function request<T = unknown>(
           }
         }
       }
-      if (init?.quiet) throw new HttpError(response.status, response.statusText, retryAfterSeconds);
-      toast.error('Too many requests', {
-        description: formatRetryAfter(retryAfterSeconds),
-        id: 'rate-limit-exceeded',
-      });
-      throw toasted(new HttpError(response.status, response.statusText, retryAfterSeconds));
+      if (!isWrite || init?.quiet)
+        throw new HttpError(response.status, response.statusText, retryAfterSeconds);
+      throw reportRateLimit(new HttpError(response.status, response.statusText, retryAfterSeconds));
     }
     if (response.status >= 500) {
       const unavailable = new HttpError(
