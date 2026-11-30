@@ -43,9 +43,8 @@ export async function animationsSettled(scope: Locator) {
         const running = element.getAnimations({subtree: true});
         for (let node = element.parentElement; node; node = node.parentElement)
           running.push(...node.getAnimations());
-        return running.filter(
-          (animation) => animation.effect?.getTiming().iterations !== Infinity,
-        ).length;
+        return running.filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+          .length;
       }),
     )
     .toBe(0);
