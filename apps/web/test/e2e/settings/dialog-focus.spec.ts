@@ -2,6 +2,7 @@ import type {Page} from '@playwright/test';
 
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
+import {animationsSettled} from '../../utils/layout';
 
 const account = createAccount({
   id: '00000000-0000-4000-8000-000000000001',
@@ -101,9 +102,7 @@ for (const drawer of drawers) {
     await trigger.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await dialog.evaluate(async (element) => {
-      await Promise.all(element.getAnimations().map((animation) => animation.finished));
-    });
+    await animationsSettled(dialog);
     const bounds = await dialog.boundingBox();
     expect(bounds).not.toBeNull();
     expect(bounds!.y).toBeGreaterThanOrEqual(0);

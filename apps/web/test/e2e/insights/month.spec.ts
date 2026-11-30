@@ -241,6 +241,7 @@ test('a month goes back to Insights, over the period it was opened with', async 
   await expect(homePage.monthPage('November 2026')).toBeVisible();
   await page.getByRole('main').getByRole('link', {name: 'Insights', exact: true}).click();
   await expect(page).toHaveURL('/insights?period=month');
+  await expect(page.getByRole('radio', {name: 'This month'})).toBeChecked();
 
   await page.goto('/insights/months/2026-09?period=6m');
   await expect(homePage.monthPage('September 2026')).toBeVisible();

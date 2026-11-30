@@ -3,7 +3,7 @@ import type {Page} from '@playwright/test';
 import {createAccount} from '../data/account.data';
 import {mockSyntheticHome} from '../data/home-history.data';
 import {expect, test} from '../fixtures';
-import {boxOf, expectNoHorizontalOverflow} from '../utils/layout';
+import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../utils/layout';
 import {openTransactionFilter} from '../utils/transaction-filters';
 
 test.use({
@@ -77,7 +77,7 @@ test('touch date selection fills the available seven-column calendar on a narrow
   const calendar = drawer.getByTestId('bank-transaction-mobile-calendar');
   await expect(calendar).toBeVisible();
   await expect(drawer).toHaveCSS('overflow-y', 'hidden');
-  await drawer.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  await animationsSettled(drawer);
   const sheet = await boxOf(drawer);
   expect(sheet.y).toBeGreaterThanOrEqual(0);
   expect(sheet.y + sheet.height).toBeLessThanOrEqual(page.viewportSize()!.height);
@@ -118,9 +118,7 @@ for (const width of [320, 820]) {
     await page.setViewportSize({width, height: 850});
     const trigger = await openExpirationSelect(page);
     // Measure once the dialog has opened: mid-animation, its boxes carry rounding from the moving transform.
-    await page
-      .getByRole('dialog')
-      .evaluate((element) => Promise.all(element.getAnimations().map((a) => a.finished)));
+    await animationsSettled(page.getByRole('dialog'));
     if (width < 640) expect((await boxOf(trigger)).height).toBeGreaterThanOrEqual(44);
     await trigger.tap();
     const option = page.getByRole('option', {name: '1 year', exact: true});

@@ -15,6 +15,7 @@ const LONG_BANK = {
 
 async function returnFromBank(page: Page, result: 'cancelled' | 'error') {
   await page.goto('/settings/profile');
+  await expect(page.getByTestId('edit-name-button')).toBeVisible();
   await page.evaluate(
     (bank) => sessionStorage.setItem('wisp-connecting-bank', JSON.stringify(bank)),
     LONG_BANK,

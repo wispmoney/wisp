@@ -1,7 +1,7 @@
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 import {mockJson} from '../../utils/api-mocks';
-import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {animationsSettled, expectNoHorizontalOverflow} from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}});
 
@@ -32,9 +32,7 @@ for (const viewport of [
     await page.getByTestId('connect-bank-button').click();
     const picker = page.getByTestId('add-data-sheet');
     await expect(picker).toBeVisible();
-    await picker.evaluate(async (element) => {
-      await Promise.all(element.getAnimations().map((animation) => animation.finished));
-    });
+    await animationsSettled(picker);
     await expectNoHorizontalOverflow(page);
     const bounds = await picker.boundingBox();
     expect(bounds!.y).toBeGreaterThanOrEqual(0);

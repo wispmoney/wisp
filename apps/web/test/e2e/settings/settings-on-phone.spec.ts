@@ -1,6 +1,6 @@
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
-import {expectWholeRowTarget} from '../../utils/layout';
+import {animationsSettled, expectWholeRowTarget} from '../../utils/layout';
 
 const account = createAccount({
   id: '00000000-0000-4000-8000-000000000001',
@@ -76,7 +76,7 @@ test('a pending name save can be closed without cancelling the save', async ({pa
   await edit.tap();
   const dialog = page.getByRole('dialog');
   // Measure once the drawer has slid in: mid-slide, its box carries rounding from the moving transform.
-  await dialog.evaluate((element) => Promise.all(element.getAnimations().map((a) => a.finished)));
+  await animationsSettled(dialog);
   await page.getByTestId('name-input').fill('Another Example');
   const save = page.getByTestId('save-name-button');
   expect((await save.boundingBox())!.height).toBeGreaterThanOrEqual(44);

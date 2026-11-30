@@ -15,6 +15,7 @@ export class HomePage {
   readonly paceFigure: Locator;
   readonly accountsTotal: Locator;
   readonly yearTable: Locator;
+  readonly title: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -33,6 +34,9 @@ export class HomePage {
     this.paceFigure = this.paceCard.getByTestId('pace-figure');
     this.accountsTotal = this.card('Accounts').getByTestId('accounts-card-total');
     this.yearTable = page.getByRole('region', {name: 'Year by year'});
+    this.title = page
+      .getByRole('main')
+      .getByRole('heading', {level: 1, name: /^(Home|Good (morning|afternoon|evening), .+)$/});
   }
 
   card(name: string) {
@@ -43,10 +47,16 @@ export class HomePage {
     return this.page.getByRole('article', {name: title});
   }
 
+  /**
+   * Waits for Home's own title, not only its URL. The previous page stays on screen while Home's code loads, and leaving
+   * before it has loaded makes WebKit abort the import. The router then reloads Home, which cancels the next
+   * `page.goto`.
+   */
   async expectToBeOnPage() {
     const url = '/';
     await this.page.waitForURL(url);
     await expect(this.page).toHaveURL(url);
+    await expect(this.title).toBeAttached();
   }
 
   async expectWelcomeMessage() {
