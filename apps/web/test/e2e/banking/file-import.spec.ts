@@ -584,7 +584,9 @@ test.describe('statement file import on Accounts', () => {
     try {
       await expect(group.getByRole('listitem').first().getByRole('status')).toHaveText('Added');
       await expect(group.getByRole('button', {name: 'Adding…'})).toBeDisabled();
-      await removedList.getByRole('button', {name: 'Removed: 1 row your bank never sent'}).click();
+      await removedList
+        .getByRole('button', {name: 'Removed: 1 transaction your bank never sent'})
+        .click();
       await removedList.getByRole('button', {name: /^Add back .* on 2 Jun$/}).click();
       await expect(removedList.getByRole('status')).toHaveText('Added back');
     } finally {
@@ -823,7 +825,9 @@ test.describe('statement file import on Accounts', () => {
     await removedList.getByRole('button', {name: 'Add back Example Fee on 2 Jun'}).click();
     await expect(removedList.getByRole('status')).toHaveText('Added back');
 
-    const line = summaryBody.getByRole('button', {name: 'Removed: 1 row your bank never sent'});
+    const line = summaryBody.getByRole('button', {
+      name: 'Removed: 1 transaction your bank never sent',
+    });
     await line.click();
     await expect(line).toHaveAttribute('aria-expanded', 'false');
     await line.click();
