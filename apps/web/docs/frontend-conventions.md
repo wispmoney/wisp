@@ -7,16 +7,16 @@ UI rules that the code follows but does not state. Anything visual (colours, typ
 Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 
 - Errors: an `Alert` when the surface the failure belongs to stays open and is where the retry happens (a dialog, form, page or import step). A toast when that surface has closed or never existed (inline edits, background saves, a dialog that closed while saving). A row that failed may carry its own short line instead of a toast when the line says which row failed.
-- Failures the `api` wrapper already toasted (offline writes, lost connections, expired sessions, rate limits, unverified email) get no `Alert` or toast at the call site: check `wasToasted(error)` (`src/utils/api.ts`) and leave the control ready to retry. A loading toast goes through `toastRequest` (`src/utils/toast-request.ts`). A write Wisp makes without a user action passes `quiet: true`, so being offline, a lost connection, an ended session or a rate limit throws without the wrapper's toast.
+- Failures the `api` wrapper (`src/utils/api.ts`) already toasted get no `Alert` or toast at the call site: check `wasToasted(error)` and leave the control ready to retry. A loading toast goes through `toastRequest` (`src/utils/toast-request.ts`). A write Wisp makes without a user action passes `quiet: true`, so it throws without the wrapper's toast.
 - Warnings: an `Alert` for a lasting state that needs action (a bank needing attention). A toast only for a passing condition with no place on screen (offline storage unavailable, keep Wisp open until logout is confirmed).
 - Info: neither by default. A toast only to explain a redirect (email already verified, log in to finish).
 - Success: neither when the screen shows the result where it was made. A toast for outcomes the screen does not show: email sent, session logged out, effects elsewhere, saves that can finish after a dialog closes.
 - Retry copy says what failed and "Try again", without "Please".
-- An edit whose result shows where it was made (category select, inline fields) shows progress and outcome on the control and its status line. `useUpdateBankTransactionCategory` is the reference: `toast.error` for non-wrapper failures.
+- An edit whose result shows where it was made (category select, inline fields) shows progress and outcome on the control and its status line.
 - A flow that can fail asserts its failure message appears exactly once.
 - A toast Undo is a shortcut only. Every reversible choice (hide, unlink, dismiss) also needs a persistent way back on the affected row.
-- Toasts must stay clickable over modals. `src/components/ui/sonner.tsx` sets `pointer-events-auto` on the Toaster and `src/components/ui/responsive-dialog.tsx` ignores outside clicks on `[data-sonner-toaster]`; keep both. Side sheets move toasts left (`data-side-sheet`, `src/index.css`).
-- Stepped sheets use `StepFrame` (`src/components/shared/step-frame.tsx`). The entry holds only `AddDataProvider`; `src/features/add-data/components/add-data-sheet.tsx` loads on first use, then stays mounted.
+- Toasts must stay clickable over modals: `src/components/ui/sonner.tsx` and `src/components/ui/responsive-dialog.tsx` each hold half of that; keep both.
+- Stepped sheets use `StepFrame` (`src/components/shared/step-frame.tsx`). The Add data sheet loads on first use, then stays mounted.
 - When a hook changes which `sonner` methods it calls, update the `sonner` stub in hook-harness specs (see `docs/e2e-helpers.md`).
 
 ## Merchant logo tiles
@@ -28,43 +28,37 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 
 ## Phone layouts
 
-- On an upright Android phone, Wisp draws edge to edge: `src/utils/edge-to-edge.ts` adds `viewport-fit=cover` to the viewport meta while the screen is in portrait, so the phone reports the strip under its gesture bar as `env(safe-area-inset-bottom)` instead of painting it light. Held sideways it drops the setting, since an installed app drawn edge to edge would also run under the camera cutout on the screen's side. The tab bar, the toasts above it and drawer footers pad with that inset, and anything new fixed to the bottom of a phone screen pads the same way. iPhones keep the default and fill the home-indicator strip with the page background. `test/e2e/navigation/app-shell.spec.ts` checks the setting on both and the tab bar under an emulated inset on Android.
+- On an upright Android phone, Wisp draws edge to edge (`src/utils/edge-to-edge.ts`), so the phone reports the strip under its gesture bar as `env(safe-area-inset-bottom)` instead of painting it light. Held sideways it does not, since an installed app drawn edge to edge would also run under the camera cutout on the screen's side. Anything fixed to the bottom of a phone screen pads with that inset. iPhones keep the default and fill the home-indicator strip with the page background.
 - Touch targets inside composite controls still need 44px on phones (`max-sm:h-12` on the token field).
 - Phones cannot hover: no information only in a `title` tooltip.
 - Calendar days fill their seven-column cells on narrow phones; do not force seven 44px columns into a 320px viewport.
-- Ordinary dialogs and drawers own bounded vertical scrolling: a centred dialog scrolls all its content in a `ScrollArea` once the window is too short. A dialog that lays itself out and scrolls its own parts (a fixed header over a scrolling body) passes `ownScroll` to `DialogContent` or `ResponsiveDialogContent`. Drawer content hides vaul's below-sheet `::after` filler, which otherwise creates empty scroll space. Drawer footers include the bottom safe area.
+- Ordinary dialogs and drawers scroll all their content once the window is too short. A dialog that scrolls its own parts (a fixed header over a scrolling body) passes `ownScroll`. Drawer content hides vaul's below-sheet `::after` filler, which otherwise creates empty scroll space.
 - Escape closes only the top dialog. Radix moves its Escape listener to a dialog opened over another one a render late, so `src/components/ui/responsive-dialog.tsx` makes the dialog beneath pass an early Escape to the top one instead of closing both. A `ResponsiveDialog` without an `open` prop keeps its open state there for that, and closes when it swaps between dialog and drawer.
 
 ## Scrolling and secondary disclosures
 
 - Use the shared `ScrollArea` for scrollable content; its overlay scrollbar must not add a gutter. Native scrollers stay for the page (iOS status-bar tap and Back restoration need it; styled in `src/index.css`), a full-screen phone sheet standing in for it (To check one by one), and a list in a vaul drawer, which tells scroll from swipe only on a native scroller. Don't add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent. Chrome on Linux still draws small arrow buttons on it; that is expected.
-- A content-sized flex dialog with a maximum height can constrain its ScrollArea with a local `min-h-0` grid and `grid-rows-[minmax(0,1fr)]`. Verify actual Radix viewport wheel/touch scrolling and reachability of the final action, not only programmatic scrolling.
-- Secondary folds reuse the existing ghost Button with a leading chevron and consistent hover/focus/touch targets; inside a grouped card, such as a transaction's details, a fold is instead a full-width row of the group, its chevron leading. Transaction category provenance sits at the right edge of its label row.
+- A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify real wheel and touch scrolling and that the final action is reachable, not only programmatic scrolling.
+- Secondary folds are a ghost Button with a leading chevron; inside a grouped card, such as a transaction's details, a fold is a full-width row of the group instead.
 - A paged list ends in `LoadMore` (`src/components/shared/load-more.tsx`), which also reports a failed later page; a failed first page shows the list's own error state.
-- Hoverable list rows keep their text on the section's edge: each row pads its sides and the list takes the same negative margin (`px-3` and `-mx-3` on a card's tile rows), so the hover wash extends past the text on both sides.
+- Hoverable list rows keep their text on the section's edge: each row pads its sides and the list takes the same negative margin, so the hover wash extends past the text.
 
 ## Interaction feedback and motion
 
-- Select and Command choices request a brief haptic only on committed touch selection. Mouse, keyboard, cancelled gestures and reduced-motion selections stay quiet. Vibration is optional; unsupported or restricted feedback never blocks the action. Do not add haptics to every Button or overlay opening.
-- Overlay primitives share `overlay-motion` (`src/index.css`). Preserve trigger transform origins, and let vaul own drag transforms and release behavior. Reduced motion disables overlay animation and transition, including vaul's injected styles.
+- Haptics are only for a committed touch selection in Select and Command, never for every Button or overlay opening; unsupported or restricted vibration never blocks the action.
+- Overlays let vaul own drag transforms and release behavior; reduced motion must also switch off vaul's injected styles.
 - Navigation, lists and financial values get no decorative entry motion.
 
 ## Charts
 
-Use `ChartContainer` and `ChartTooltip` for the shared pointer behavior. Mouse hover follows
-Recharts; touch inspection begins with a brief hold or a horizontal drag and ends on release
-or cancellation. Vertical gestures scroll the page and pinch zoom remains available. A short
-tap keeps the chart's click action; releasing an inspection must not navigate. Only x picks the
-period, so a finger on the axis labels inspects the period above them.
+Use `ChartContainer` and `ChartTooltip` for the shared pointer behavior: touch inspection begins
+with a brief hold or a horizontal drag, so vertical gestures still scroll the page and pinch zoom
+stays available. A short tap keeps the chart's click action; releasing an inspection must not
+navigate. Safari has no Vibration API, so the haptic on a period change is optional. Keep exact
+values and actions available through the chart's accessible table as well.
 
-Touch readouts sit at the top of the plot without movement animation. Supported browsers can
-request a brief vibration when the inspected period changes; Safari has no Vibration API.
-Keep exact values and actions available through the chart's accessible table as well.
-Pointer focus outlines on SVG marks are suppressed centrally, including Recharts z-index layers;
-ordinary controls and table links retain their keyboard focus indicators.
-
-Value axes take their ticks from `axisTicks` (`src/features/dashboard/utils/chart-axis.ts`): round steps from zero with
-about 6% headroom, passed as explicit `ticks` rather than `tickCount`. A Recharts `Bar` has no default fill: a `Cell`
+Value axes take their ticks from `axisTicks` (`src/features/dashboard/utils/chart-axis.ts`),
+passed as explicit `ticks` rather than `tickCount`. A Recharts `Bar` has no default fill: a `Cell`
 without `fill` takes the bar's, and with neither the bar renders black.
 
 HTML bars (Insights) use `axisTicks` too, and a pair is a link only while it is a 44px target.
@@ -76,7 +70,7 @@ Settings lists, secrets shown once and the AI tool setup: `docs/settings-screens
 ## Copy
 
 - Name a feature by its use and an item by convention (tab `Integrations`, item `Access tokens`). Explain the use once on the page; keep dialogs about the item.
-- Never name the services Wisp is built on (its bank-data, AI or logo providers) in UI copy, placeholders or hints, except the registered provider in the shared bank-connection line (`src/components/shared/bank-connection-line.tsx`). Do not name Wisp itself in descriptions ("Bills and income found in your history"). The user's own banks, export formats and AI tools may be named: account rows show bank names, and the bank picker names the file ("CSV").
+- Never name the services Wisp is built on (its bank-data, AI or logo providers) in UI copy, except the registered provider in `src/components/shared/bank-connection-line.tsx`. Do not name Wisp itself in descriptions ("Bills and income found in your history"). The user's own banks, export formats and AI tools may be named.
 - Do not ship setup snippets that need a local checkout path; only developers could use them.
 - When something is briefly busy or failed for a moment, say what the user can do, not which internal process is busy ("Wisp is busy right now", not "Other files are being imported"). Say "Try again in a moment." for a short wait; name a duration only when the server gives a real one (`formatRetryAfter`).
 
@@ -90,10 +84,10 @@ Settings lists, secrets shown once and the AI tool setup: `docs/settings-screens
 
 - `invalidateBankDerivedData` (`src/features/banking/api/invalidate-bank-derived-data.ts`) lists every cache derived from bank transactions; a new derived query goes under one of its roots.
 - A finished sync marks that data stale only when a connection leaves its in-progress status or its `lastSyncedAt` advances (`hasSyncAdvanced` in `src/features/banking/api/use-get-all-bank-connections.ts`), never on a first read or an unchanged poll. Ingestion finishing does not mean categorization, conversion or matching has.
-- Aggregates have their own key root (`['bank-dashboard']`, `src/features/banking/api/aggregate-query-keys.ts`). Code that scans the transaction-list root with `getQueriesData` reads every entry as a page list and breaks on another shape; grep `getQueriesData` and `setQueriesData` before caching under an existing root.
+- Aggregates have their own key root (`src/features/banking/api/aggregate-query-keys.ts`). Code that scans the transaction-list root with `getQueriesData` reads every entry as a page list and breaks on another shape; grep `getQueriesData` and `setQueriesData` before caching under an existing root.
 - A mutation that changes a server-filtered field can patch cached lists for an immediate result, then invalidates the derived data, since the server decides membership and totals (`src/features/banking/api/use-update-bank-transaction-category.ts`).
 - `keepPreviousData` is set per query. Where a period label or a total is shown, gate on `isPlaceholderData`, as the Transactions page does (`src/routes/transactions/index.tsx`), so old figures never stand under a new label.
-- A Transactions filter that reaches the API is an entry in `BANK_TRANSACTION_FILTER_KEYS` (`src/features/banking/types/bank-transaction.ts`). That list feeds the request, the filter count, Clear filters and the chip labels, so a param read outside it reaches none of them.
+- A Transactions filter that reaches the API is an entry in `BANK_TRANSACTION_FILTER_KEYS` (`src/features/banking/types/bank-transaction.ts`); a param read outside it misses the request, the filter count, Clear filters and the chips.
 
 ## Library traps
 

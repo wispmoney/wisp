@@ -4,22 +4,18 @@ The shared helpers of the Playwright suite under `test/`, and the rules for reus
 
 ## Helpers
 
-Look in these before writing a local helper:
+Look in `test/fixtures.ts`, `test/data/` (typed HTTP response fixtures, one module per contract) and `test/utils/` before writing a local helper. Fully mocked specs already get the defaults `test/fixtures.ts` registers; mock only what the scenario changes.
 
-- `test/fixtures.ts`: the page objects and test accounts as fixtures. Fully mocked specs already get empty Home data, no bank connections, file import off and no push from here; mock only what the scenario changes.
-- `test/data/`: complete typed HTTP response fixtures, one module per contract. Override the fields the scenario depends on; keep its actions and assertions in the spec.
-- `test/utils/`: route mocks (shared ones in `test/utils/api-mocks.ts`, then one module per surface), layout measurement, Mailpit codes, the hook harness and toast counting.
 - Home, Insights and the month page show placeholders of the loaded size while sections load, so measure only after `expectLoaded` (`test/utils/layout.ts`) or a loaded value.
-- `countAfterToasts(page, locator)` (`test/utils/toasts.ts`) counts matches once, after the toasts already raised have rendered. Use it to assert a message appears exactly once; a retrying `toHaveCount` would wait an extra toast out.
+- To assert a message appears exactly once, use `countAfterToasts` (`test/utils/toasts.ts`), not a retrying `toHaveCount`.
 
 ## Reusing fixtures
 
-- Tests that change account data or depend on an account having no bank data use `freshAccount` rather than a seeded account, so they do not depend on test order and stay safe to retry. Do not change seeded data another test reads. The exception is a flow that needs stored bank data the API cannot create: it signs in as an owner seeded for it alone and puts back what it changes, also at the start of a retry (`test/e2e/recurring/recurring-month.spec.ts`).
+- Tests that change account data or depend on an account having no bank data use `freshAccount`, so they do not depend on test order and stay safe to retry. Do not change seeded data another test reads. A flow that needs stored bank data the API cannot create signs in as an owner seeded for it alone and puts back what it changes, also at the start of a retry (`test/e2e/recurring/recurring-month.spec.ts`).
 - Password changes and session revocation must not invalidate an identity another test or browser project reuses. Request `freshAccount` in the setup hook before navigating.
-- Keep meaningful dates, amounts, category states, conversion evidence and linked identities explicit in the spec, not in fixture defaults. Use local helpers for repetition within one spec and shared helpers only for a contract multiple specs need.
-- Do not cast incomplete responses to a contract type or share a mutable fixture between tests. Do not use API entity factories or full database seeds to construct HTTP mocks: they represent different boundaries.
-- Write repeated validation cases as a `for` loop over a table of cases.
+- Keep meaningful dates, amounts, category states, conversion evidence and linked identities explicit in the spec, not in fixture defaults.
+- Do not cast incomplete responses to a contract type or share a mutable fixture between tests. Do not build HTTP mocks from API entity factories or database seeds: they represent different boundaries.
 
 ## Hook harness
 
-`createHookHarness` is for cache behaviour the UI cannot set up. A named import missing from a stub is `undefined` in the harness, so the failure-path test throws `TypeError` instead of the expected error. Add every named import a hook uses from a stubbed module to the stubs; for `@/utils/api` or `sonner` add it to every stub of that module (for example `isAuthError: () => false`, `toast.error: () => undefined`). Current users: `grep -rl createHookHarness test`.
+`createHookHarness` is for cache behaviour the UI cannot set up. A named import missing from a stub is `undefined` in the harness, so the failure-path test throws `TypeError` instead of the expected error. Add every named import a hook uses from a stubbed module to the stubs; for `@/utils/api` or `sonner` add it to every stub of that module (for example `isAuthError: () => false`).
