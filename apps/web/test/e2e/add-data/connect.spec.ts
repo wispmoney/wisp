@@ -90,7 +90,6 @@ test.describe('Connect a bank from Add data', () => {
     );
     await expect(page.getByTestId(/^account-row-/)).toHaveCount(0);
 
-    // Trying again fails to start once; the returned step says so and stays.
     let failStart = true;
     await page.route(`${API_URL}/bank-connections/authorize`, (route) => {
       if (!failStart) return route.fallback();

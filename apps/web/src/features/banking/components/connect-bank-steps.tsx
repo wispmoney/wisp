@@ -110,7 +110,15 @@ export function ConnectBankSteps({
         // On phones one height for every step and for loading; on desktop the sheet's own height.
         <div className='flex min-h-0 flex-col max-md:h-[min(68dvh,--spacing(128))] md:flex-1'>
           {startFailure && <FailureAlert className='mb-3'>{startFailure}</FailureAlert>}
-          {isError ? (
+          {/* A failed refresh of banks already listed leaves the chosen bank's Continue in place. */}
+          {step.kind === 'confirm' && country ? (
+            <ConfirmStep
+              bank={step.bank}
+              country={country}
+              isStarting={isStarting}
+              onContinue={() => void onConnect(step.bank)}
+            />
+          ) : isError ? (
             <div
               role='alert'
               className='m-auto grid justify-items-center gap-3 text-center text-body-small text-muted-foreground'
@@ -134,13 +142,6 @@ export function ConnectBankSteps({
                 onCountryCode(code);
                 onStep({kind: 'bank'});
               }}
-            />
-          ) : step.kind === 'confirm' ? (
-            <ConfirmStep
-              bank={step.bank}
-              country={country}
-              isStarting={isStarting}
-              onContinue={() => void onConnect(step.bank)}
             />
           ) : (
             <BankStep

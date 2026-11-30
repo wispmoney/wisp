@@ -71,7 +71,6 @@ test.describe('Account Settings: Name change', () => {
     expect(
       await countAfterToasts(page, page.getByText("Couldn't save your name. Try again.")),
     ).toBe(1);
-    // The progress toast closes; the failure shows only in the dialog.
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
     await expect(accountSettingsPage.nameInput).toHaveValue('Example Name');
 

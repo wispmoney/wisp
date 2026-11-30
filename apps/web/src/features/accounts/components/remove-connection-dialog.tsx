@@ -42,7 +42,9 @@ export function RemoveConnectionDialog({
   onRemoved: (removal: {kept: boolean}) => void;
 }) {
   // Kept here, not in the step: crossing the phone breakpoint swaps the dialog for a drawer and remounts the step.
-  const failure = useFailureReport(REMOVAL_FAILED);
+  const failure = useFailureReport(REMOVAL_FAILED, {
+    toastId: `bank-connection-remove-failed-${connection.id}`,
+  });
   const {trackOpen} = failure;
   useEffect(() => trackOpen(open), [open, trackOpen]);
   return (
