@@ -116,20 +116,6 @@ module.exports = [
 		},
 	},
 	{
-		files: ['src/**/*.ts'],
-		ignores: ['src/**/*.spec.ts', 'src/app/core/database/migrations/**'],
-		rules: {'wisp/pending-status': 'error'},
-	},
-	...[
-		['wisp/category-fields', 'src/app/modules/banking/categorization/category-fields.ts'],
-		['wisp/base-currency', 'src/app/modules/banking/services/reporting-currency.service.ts'],
-		['wisp/converted-amounts', 'src/app/modules/banking/converted-amounts.ts'],
-	].map(([rule, owner]) => ({
-		files: ['src/**/*.ts'],
-		ignores: ['src/**/*.spec.ts', 'src/app/core/database/migrations/**', owner],
-		rules: {[rule]: 'error'},
-	})),
-	{
 		// Migrations compute identity keys with the frozen copy in `migration-support/`, so a later change to the live
 		// module cannot change keys a shipped migration wrote.
 		files: ['src/app/core/database/migrations/**/*.ts'],

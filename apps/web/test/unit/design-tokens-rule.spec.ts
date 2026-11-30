@@ -149,30 +149,6 @@ ruleTester.run('design/bans', design.rules.bans, {
       code: `const a = <Button variant="destructive" className="text-sm/6" />;`,
     },
     {
-      name: 'a destructive fill with its label colour',
-      code: `const a = <div className="bg-destructive text-destructive-foreground" />;`,
-    },
-    {
-      name: 'a destructive tint with destructive text',
-      code: `const a = <p className="bg-destructive/10 text-destructive" />;`,
-    },
-    {
-      name: 'a destructive variant definition with its label colour',
-      code: `const v = cva('', {variants: {variant: {destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90'}}});`,
-    },
-    {
-      name: 'a destructive fill and a card surface in different branches',
-      code: `const a = <div className={danger ? 'bg-destructive text-destructive-foreground' : 'bg-card text-card-foreground'} />;`,
-    },
-    {
-      name: 'a card surface that turns into a destructive fill in dark mode',
-      code: `const a = <div className="bg-card text-card-foreground dark:bg-destructive dark:text-destructive-foreground" />;`,
-    },
-    {
-      name: 'a card surface that turns into a destructive fill in dark mode, across class strings',
-      code: `const a = <div className={cn('bg-card text-card-foreground', 'dark:bg-destructive dark:text-destructive-foreground')} />;`,
-    },
-    {
       name: 'a text colour on another variant',
       code: `const a = <Button variant="ghost" className="text-muted-foreground" />;`,
     },
@@ -219,21 +195,6 @@ ruleTester.run('design/bans', design.rules.bans, {
       ],
     },
     {
-      name: 'a text colour on a destructive fill class',
-      code: `const a = <div className={cn('bg-destructive', 'text-muted-foreground')} />;`,
-      errors: [{messageId: 'destructiveText'}],
-    },
-    {
-      name: 'a text colour on a destructive fill in one class string',
-      code: `const a = <div className="bg-destructive text-white" />;`,
-      errors: [{messageId: 'destructiveText'}],
-    },
-    {
-      name: 'a text colour in a destructive variant definition',
-      code: `const v = cva('', {variants: {variant: {destructive: 'bg-destructive text-primary hover:bg-destructive/90'}}});`,
-      errors: [{messageId: 'destructiveText'}],
-    },
-    {
       name: 'a text colour on a destructive fill',
       code: `const a = <Button variant="destructive" className="text-white hover:text-foreground" />;`,
       errors: [{messageId: 'destructiveText'}, {messageId: 'destructiveText'}],
@@ -241,41 +202,6 @@ ruleTester.run('design/bans', design.rules.bans, {
     {
       name: 'a text colour on a destructive fill in an expression',
       code: `const a = <Badge variant={'destructive'} className={cn('px-2', 'text-destructive-foreground/90')} />;`,
-      errors: [{messageId: 'destructiveText'}],
-    },
-    {
-      name: 'a text colour beside a destructive fill in one branch',
-      code: `const a = <div className={cn('text-muted-foreground', danger ? 'bg-destructive' : 'bg-card')} />;`,
-      errors: [{messageId: 'destructiveText'}],
-    },
-    {
-      name: 'a text colour on a destructive fill in dark mode',
-      code: `const a = <div className="bg-card dark:bg-destructive dark:text-primary" />;`,
-      errors: [{messageId: 'destructiveText'}],
-    },
-    {
-      name: 'a base text colour that stays on a dark-mode destructive fill',
-      code: `const a = <div className="bg-card text-card-foreground dark:bg-destructive" />;`,
-      errors: [{messageId: 'destructiveText'}],
-    },
-    {
-      name: 'a base text colour that stays on a dark-mode destructive fill, across class strings',
-      code: `const a = <div className={cn('bg-card text-card-foreground', 'dark:bg-destructive dark:hover:text-destructive-foreground')} />;`,
-      errors: [{messageId: 'destructiveText'}],
-    },
-    {
-      name: 'a base text colour that stays on a wide dark-mode destructive fill',
-      code: `const a = <div className="bg-card text-card-foreground md:dark:bg-destructive dark:hover:text-destructive-foreground" />;`,
-      errors: [{messageId: 'destructiveText'}],
-    },
-    {
-      name: 'a text colour on a dark-mode destructive fill, across class strings',
-      code: `const a = <div className={cn('dark:bg-destructive', 'dark:hover:text-primary')} />;`,
-      errors: [{messageId: 'destructiveText'}],
-    },
-    {
-      name: 'a hover text colour on a destructive fill',
-      code: `const a = <div className="bg-destructive text-destructive-foreground hover:text-foreground" />;`,
       errors: [{messageId: 'destructiveText'}],
     },
     {

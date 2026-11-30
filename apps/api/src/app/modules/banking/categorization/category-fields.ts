@@ -112,17 +112,11 @@ export function categoryResetSql(categoryStatus: ResetStatus): string {
 	return [...cleared, `"categoryStatus" = '${categoryStatus}'`, `"categoryUpdatedAt" = now()`].join(', ');
 }
 
-/**
- * The owner's own category for a row, applied for its current input: the hash, or a TypeORM raw-SQL setter for an
- * update whose rows each take their own.
- */
-export function manualCategoryValues<InputHash extends string | (() => string)>(
+/** The owner's own category for a row, applied for its current input. */
+export function manualCategoryValues(
 	category: BankTransactionCategory,
-	inputHash: InputHash,
-): Omit<CategoryFieldsUpdate, 'categoryAppliedInputHash'> & {
-	categoryInputHash: InputHash;
-	categoryAppliedInputHash: InputHash;
-} {
+	inputHash: string,
+): CategoryFieldsUpdate & {categoryInputHash: string} {
 	return {
 		...CLEARED_CATEGORY_FIELDS,
 		category,

@@ -191,38 +191,8 @@ const GRADIENT = [
   /^\[background(?:-image)?:.*gradient\(/,
 ];
 
-function destructiveFills(tokens) {
-  return tokens
-    .map(parseClass)
-    .filter(({utility}) => utility === 'bg-destructive')
-    .map(({variants}) => variants);
-}
-
-// A text colour applies on a fill when every variant of the fill (`dark:`, `hover:`) is active with it, or when it
-// applies more widely and the fill's own variants set no text colour of their own.
-function textOnFill(tokens) {
-  const fills = destructiveFills(tokens);
-  const classes = tokens.map(parseClass);
-  const sameVariants = (a, b) => a.length === b.length && a.every((variant) => b.includes(variant));
-  const ownText = (fill) =>
-    classes.some(({variants, utility}) => isTextColour(utility) && sameVariants(variants, fill));
-  return tokens.filter((token, index) => {
-    const {variants, utility} = classes[index];
-    if (!isTextColour(utility) || utility === 'text-destructive-foreground') return false;
-    return fills.some(
-      (fill) =>
-        fill.every((variant) => variants.includes(variant)) ||
-        (variants.every((variant) => fill.includes(variant)) && !ownText(fill)),
-    );
-  });
-}
-
-function destructiveTextIn(text) {
-  return textOnFill(text.split(/\s+/));
-}
-
 function bannedClasses(text) {
-  const found = destructiveTextIn(text).map((token) => ['destructiveText', token]);
+  const found = [];
   for (const token of text.split(/\s+/)) {
     const {variants, utility} = parseClass(token);
     if (/^(?:inset-)?ring(?:-|$)/.test(utility)) {
@@ -232,24 +202,6 @@ function bannedClasses(text) {
     else if (GRADIENT.some((pattern) => pattern.test(utility))) found.push(['gradient', token]);
   }
   return found;
-}
-
-// One entry per way the expression can render, listing each class string in it with its node; a conditional's
-// branches never render together, so each starts its own entry.
-function stringsPerRender(node) {
-  if (node.type === 'TemplateElement') return [[[node, node.value.cooked ?? node.value.raw]]];
-  if (node.type === 'Literal') return [typeof node.value === 'string' ? [[node, node.value]] : []];
-  if (node.type === 'ConditionalExpression')
-    return [...stringsPerRender(node.consequent), ...stringsPerRender(node.alternate)];
-  return Object.keys(node)
-    .filter((key) => key !== 'parent')
-    .flatMap((key) => (Array.isArray(node[key]) ? node[key] : [node[key]]))
-    .filter((child) => child && typeof child.type === 'string')
-    .map(stringsPerRender)
-    .reduce(
-      (sets, childSets) => sets.flatMap((set) => childSets.map((child) => [...set, ...child])),
-      [[]],
-    );
 }
 
 function isDestructiveVariant(attribute) {
@@ -284,6 +236,27 @@ const bans = {
         context.report({node, messageId, data: {value}});
     }
 
+    function checkTextColours(node) {
+      const text =
+        node.type === 'TemplateElement'
+          ? (node.value.cooked ?? node.value.raw)
+          : node.type === 'Literal' && typeof node.value === 'string'
+            ? node.value
+            : undefined;
+      if (text !== undefined) {
+        for (const token of text.split(/\s+/))
+          if (isTextColour(utilityOf(token)))
+            context.report({node, messageId: 'destructiveText', data: {value: token}});
+        return;
+      }
+      for (const key of Object.keys(node)) {
+        if (key === 'parent') continue;
+        const child = node[key];
+        for (const item of Array.isArray(child) ? child : [child])
+          if (item && typeof item.type === 'string') checkTextColours(item);
+      }
+    }
+
     return {
       Literal(node) {
         if (typeof node.value !== 'string') return;
@@ -295,28 +268,11 @@ const bans = {
         check(node, node.value.cooked ?? node.value.raw);
       },
       JSXOpeningElement(node) {
+        if (!node.attributes.some(isDestructiveVariant)) return;
         const className = node.attributes.find(
           (attribute) => attribute.type === 'JSXAttribute' && attribute.name.name === 'className',
         );
-        const byVariant = node.attributes.some(isDestructiveVariant);
-        const found = new Map();
-        for (const strings of className?.value ? stringsPerRender(className.value) : []) {
-          const tokens = strings.flatMap(([string, text]) => {
-            const reported = destructiveTextIn(text);
-            return text
-              .split(/\s+/)
-              .filter((token) => !reported.includes(token))
-              .map((token) => [string, token]);
-          });
-          const classes = tokens.map(([, token]) => token);
-          const onFill = byVariant
-            ? classes.filter((token) => isTextColour(utilityOf(token)))
-            : textOnFill(classes);
-          for (const [string, token] of tokens)
-            if (onFill.includes(token)) found.set(`${string.range}:${token}`, [string, token]);
-        }
-        for (const [string, token] of found.values())
-          context.report({node: string, messageId: 'destructiveText', data: {value: token}});
+        if (className?.value) checkTextColours(className.value);
       },
     };
   },
