@@ -55,9 +55,8 @@ export class CategorizationRowStore {
 	}
 
 	/**
-	 * Refreshes each row's input hash, then claims the claimable rows in one update. A row keeps its category, even one
-	 * given for an older input, until a new one is applied. Returns the claimed rows in batch order, and the first refresh failure, if any, so the rows
-	 * that were claimed are still categorized before the job fails and retries the rest.
+	 * A row keeps its category, even one given for an older input, until a new one is applied. The first refresh
+	 * failure comes back with the claimed rows, so those are still categorized before the job fails and retries the rest.
 	 */
 	async claim(transactions: readonly BankTransaction[]): Promise<{claimed: ClaimedTransaction[]; error?: unknown}> {
 		const prepared: ClaimedTransaction[] = [];
@@ -82,10 +81,7 @@ export class CategorizationRowStore {
 		return {claimed, error};
 	}
 
-	/**
-	 * Moves the claims of rows still being worked on forward, so no other worker takes them as stale. Returns the ids
-	 * still held: a row that was deleted, became a currency exchange or an own transfer, or changed input is not.
-	 */
+	/** A row that was deleted, became a currency exchange or an own transfer, or changed input is no longer held. */
 	async renewClaims(batch: readonly ClaimedTransaction[]): Promise<Set<string>> {
 		if (batch.length === 0) return new Set();
 		const result = await this.guardedUpdate(modelClaimRenewalValues(), claimedInputs(batch))
@@ -127,7 +123,6 @@ export class CategorizationRowStore {
 		);
 	}
 
-	/** The row's input and hash once its stored hash is current, or null when it is not for the model. */
 	private async prepare(transaction: BankTransaction): Promise<ClaimedTransaction | null> {
 		// Own transfers get their transfer category from the own-transfer rule, without a model call; the claim's guard
 		// skips manual rows.
@@ -185,7 +180,6 @@ export class CategorizationRowStore {
 	}
 }
 
-/** These rows, each only while it still has the input it was claimed with. */
 function claimedInputs(batch: readonly ClaimedTransaction[]): {sql: string; parameters: Record<string, unknown>} {
 	return {
 		sql: '("id", "categoryInputHash") IN (SELECT * FROM unnest(CAST(:claimedIds AS uuid[]), CAST(:claimedHashes AS text[])))',

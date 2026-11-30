@@ -184,7 +184,6 @@ export class BankTransactionService {
 		return this.findById(accountId, id);
 	}
 
-	/** What automatic recognition decides for one of the owner's rows; refuses (404) a row that is not theirs. */
 	async getOwnTransferRecognition(
 		accountId: Account['id'],
 		id: BankTransaction['id'],
@@ -195,7 +194,6 @@ export class BankTransactionService {
 	}
 
 	/**
-	 * Leaves one of the owner's rows out of every total, or counts it again; refuses (404) a row that is not theirs.
 	 * Recurring detection, the one stored value that reads the flag, detects again on its next read: the flag is part of
 	 * the owner's history version.
 	 */
@@ -210,9 +208,8 @@ export class BankTransactionService {
 	}
 
 	/**
-	 * Leaves the selected rows out of every total, or counts them again, in one write; a selection holding a row that is
-	 * not the owner's, or a filter matching none, is refused (404) and nothing is written. A filter is matched again
-	 * inside the write.
+	 * A selection holding a row that is not the owner's, or a filter matching none, is refused (404) and nothing is
+	 * written. A filter is matched again inside the write.
 	 */
 	async updateBulkLeftOutOfTotals(
 		accountId: Account['id'],

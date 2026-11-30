@@ -182,11 +182,9 @@ export type ReferenceProbe = {
 	 * too: rows whose twin, if stored, could show whether the two sources share references.
 	 */
 	probedRows: number;
-	/** Incoming rows whose reference equals the reference of any existing row in the other source's numbering. */
 	rowsWithStoredReference: number;
 };
 
-/** What the incoming rows' identity references have in common with the other source's (`identityReferences`). */
 export function probeReferences(
 	incomingRows: readonly MatchIncomingRow[],
 	existingRows: readonly MatchExistingRow[],
@@ -215,18 +213,14 @@ export type ReferenceFallbackMatch = {outcomes: MatchOutcome[]; referencesSetAsi
 
 export type ReferenceFallbackOptions = MatchOptions & {
 	pairLookAlikeGroups?: boolean;
-	/** Rows to probe before references are set aside; `REFERENCE_FALLBACK_MIN_PROBED_ROWS` by default. */
 	minProbedRows?: number;
 };
 
 /**
- * The ladder between two sources that may number payments in different schemes: a statement file against what bank
- * sync stored, a sync's rows against imported ones, or one statement format against another's imported rows. When at
- * least `minProbedRows` (`REFERENCE_FALLBACK_MIN_PROBED_ROWS` by default) rows were
- * probed and none of the incoming references is one the other source stored, the other source's references are set
- * aside and the ladder runs with `uniqueCandidatesOnly`: rows then match by balance or date, and same-day look-alike
- * groups are held as doubtful rather than paired in order. Rows marked `sameNumbering` keep their references, so
- * they still match or conflict. Otherwise the ladder runs with the given options.
+ * When at least `minProbedRows` rows were probed and none of the incoming references is one the other source stored,
+ * the other source's references are set aside and the ladder runs with `uniqueCandidatesOnly`: rows then match by
+ * balance or date, and same-day look-alike groups are held as doubtful rather than paired in order. Rows marked
+ * `sameNumbering` keep their references, so they still match or conflict.
  */
 export function matchWithReferenceFallback(
 	incomingRows: readonly MatchIncomingRow[],

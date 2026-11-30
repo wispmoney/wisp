@@ -107,10 +107,8 @@ export class ReportingCurrencyService {
 	}
 
 	/**
-	 * Brings the state up to date with the owner's active accounts, after anything that adds, removes or fills them
-	 * (authorization, sync, import, removal). `historySettled` says a sync or import of history has finished, so the
-	 * owner can be asked now; an authorization only knows the accounts. After a sync or import it also converts the
-	 * rows it wrote right away, rather than at the next 15-minute run. Never throws: the next event retries.
+	 * `historySettled` says a sync or import of history has finished, so the owner can be asked now; an authorization
+	 * only knows the accounts. Never throws: the next event retries.
 	 */
 	async reconcileSafely(ownerId: Account['id'], {historySettled}: {historySettled: boolean}): Promise<void> {
 		try {
@@ -148,10 +146,7 @@ export class ReportingCurrencyService {
 		}
 	}
 
-	/**
-	 * The single currency most recent booked transactions are in, other than `current` (one Wisp can no longer
-	 * convert into); null on a tie or without any.
-	 */
+	/** `current` is one Wisp can no longer convert into; null on a tie or without any. */
 	private async findSuggestion(
 		manager: EntityManager,
 		ownerId: string,
@@ -192,9 +187,8 @@ async function findConnectedCurrencies(manager: EntityManager, ownerId: string):
 }
 
 /**
- * Sets a new reporting currency and has every converted amount of the owner converted again (`convertAgainForChange`). When amounts are left to convert, bumps the
- * revision the conversion job has to finish before totals are ready again and returns it; otherwise the totals are
- * complete at once and it returns null. Runs under {@link lockReportingCurrencyForChange}.
+ * Returns the bumped revision the conversion job has to finish before totals are ready again, or null when nothing is
+ * left to convert. Runs under {@link lockReportingCurrencyForChange}.
  */
 async function changeBaseCurrency(
 	manager: EntityManager,

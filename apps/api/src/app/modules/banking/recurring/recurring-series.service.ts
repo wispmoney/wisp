@@ -81,7 +81,6 @@ const CANDIDATE_COLUMNS: readonly [sql: string, alias: keyof CandidateRow][] = [
 	['"transaction"."transactionType"', 'transactionType'],
 ];
 
-/** Two successive histories of one obligation: joined automatically, or kept apart because the owner unlinked them. */
 type Continuation = {
 	linked: boolean;
 	older: UndatedRecurringSeries;
@@ -169,10 +168,7 @@ export class RecurringSeriesService {
 		};
 	}
 
-	/**
-	 * Each series' payments through `asOf` that count in `asOf`'s calendar month, oldest first, in base-currency cents.
-	 * A payment a few days off its due date across a month boundary counts in the month it was due (`paymentMonth`).
-	 */
+	/** A payment a few days off its due date across a month boundary counts in the month it was due (`paymentMonth`). */
 	private async paidThisMonth(
 		accountId: Account['id'],
 		detected: readonly UndatedRecurringSeries[],
@@ -244,7 +240,7 @@ export class RecurringSeriesService {
 		};
 	}
 
-	/** Hides a series detected right now, or shows it again; an unknown or another owner's key is not found. */
+	/** An unknown or another owner's key is not found. */
 	async updateHidden(accountId: Account['id'], seriesKey: string, hidden: boolean) {
 		const {detected} = await this.readState(accountId);
 		const series = detected.find((entry) => entry.key === seriesKey);
@@ -271,10 +267,7 @@ export class RecurringSeriesService {
 		});
 	}
 
-	/**
-	 * Unlinks an automatically joined history (`linked: false`), or joins it again (`linked: true`). The key may be the
-	 * joined series or either history of the pair; the request must change the pair's state.
-	 */
+	/** The key may be the joined series or either history of the pair; the request must change the pair's state. */
 	async updateContinuation(accountId: Account['id'], seriesKey: string, linked: boolean) {
 		const {continuationBySeries, unlinkIds} = await this.readState(accountId);
 		const continuation = continuationBySeries.get(seriesKey);

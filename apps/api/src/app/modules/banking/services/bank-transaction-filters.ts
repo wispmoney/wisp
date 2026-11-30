@@ -25,7 +25,6 @@ export const SQL_PERIOD_START = `to_char(date_trunc(:interval, "transaction"."da
 
 // Provider writes persist canonical currency and direction codes.
 const INDICATOR_SQL = '"transaction"."creditDebitIndicator"';
-/** Own transfers and currency exchanges move money between the owner's accounts. */
 // Null-safe on purpose: these predicates are negated, and `NOT (NULL OR FALSE)` would drop ordinary rows.
 export const SQL_INTERNAL = `("transaction"."financialEventType" IS NOT DISTINCT FROM '${BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE}' OR "transaction"."ownTransferEvidence" IS NOT NULL)`;
 /** Rows the owner left out of totals: they stay in the list and in balances, and no total counts them. */
@@ -48,7 +47,6 @@ export const SQL_MISSING_BASE_AMOUNT = `(${SQL_COUNTED_IN_TOTALS} AND ${SQL_BASE
 
 /** The SQL form of getMerchantKeyName: the stored merchant key without its direction. */
 export const SQL_MERCHANT_KEY_NAME = `substring("transaction"."merchantKey" from position(':' in "transaction"."merchantKey") + 1)`;
-/** The name an identified merchant groups under: its company, or its brand until identification named a company. */
 export function sqlMerchantGroupName(alias: string): string {
 	return `COALESCE(NULLIF(btrim(${alias}."company"), ''), btrim(${alias}."brand"))`;
 }
@@ -81,7 +79,6 @@ const CATEGORY_STATUS_SQL: Record<BankTransactionCategoryStatusFilterValue, stri
 
 const anyOf = (conditions: string[]) => `(${conditions.join(' OR ')})`;
 
-/** An income source as the breakdown groups it: the merchant key, else the display name. */
 export const SQL_INCOME_SOURCE = `COALESCE(NULLIF("transaction"."merchantKey", ''), "transaction"."displayDescription")`;
 /** Rows to review or whose categorization failed: what the owner still has to settle, each row once. */
 export const SQL_NEEDS_ATTENTION = `("transaction"."category" = 'NEEDS_REVIEW' OR ${SQL_CATEGORIZATION_FAILED})`;
@@ -106,10 +103,7 @@ export async function findFirstTransactionDate(
 	return row?.first ?? null;
 }
 
-/**
- * Applies the Transactions list filters to an owner-scoped query whose transaction alias is `transaction` and whose
- * bank account alias is `bankAccount`. Shared so every summary number reconciles with a filtered list.
- */
+/** Shared so every summary number reconciles with a filtered list. */
 export function applyBankTransactionFilters(
 	query: SelectQueryBuilder<BankTransaction>,
 	filter: BankTransactionFilterQueryDto | undefined,

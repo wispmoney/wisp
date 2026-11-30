@@ -152,7 +152,6 @@ export function iconCandidates(
 	].slice(0, MAX_ICON_CANDIDATES);
 }
 
-/** Whether some run of a name's words, joined, spells a label of the domain ("A'DAM Toren" for adamtoren.example). */
 function namesDomain(name: string, domain: string): boolean {
 	const labels = domain
 		.split('.')
@@ -161,10 +160,7 @@ function namesDomain(name: string, domain: string): boolean {
 	return spellsAny(tokens(name), labels);
 }
 
-/**
- * Whether some run of consecutive words, joined, equals one of the spellings. A run stops as soon as no spelling
- * starts with it, so a long name costs time in proportion to its length.
- */
+/** A run stops as soon as no spelling starts with it, so a long name costs time in proportion to its length. */
 function spellsAny(words: readonly string[], spellings: readonly string[]): boolean {
 	for (let start = 0; start < words.length; start++) {
 		let joined = '';
@@ -222,10 +218,6 @@ export function siteMatchesBrand(brand: string, domain: string, siteNames: reado
 	);
 }
 
-/**
- * Decodes one icon to a square PNG on white, with the source's size in pixels: SVG (rendered), PNG, JPEG, WebP, GIF,
- * or a PNG or bitmap inside an ICO. Rejects icons too small to show, animations and icons that come out blank.
- */
 export async function encodeMerchantLogo(bytes: Buffer): Promise<MerchantLogoImage> {
 	const svg = isSvg(bytes);
 	const ico = svg ? null : largestIcoImage(bytes);
@@ -253,10 +245,6 @@ export async function encodeMerchantLogo(bytes: Buffer): Promise<MerchantLogoIma
 	return {png, size, monochrome: await isMonochrome(png)};
 }
 
-/**
- * Whether a logo has (almost) no colour: black, grey and white only, like the one-colour versions of logos made for
- * print or dark mode. Pixels count as coloured when their channels differ clearly and they are not near black.
- */
 async function isMonochrome(png: Buffer): Promise<boolean> {
 	const {data} = await sharp(png).removeAlpha().raw().toBuffer({resolveWithObject: true});
 	let coloured = 0;
@@ -321,7 +309,6 @@ export function chooseMerchantLogos(
 		!!brand && !!domain && logo?.status === 'READY' && !!logo.version;
 	const confirmed = (merchant: MerchantLogoCandidate) =>
 		usable(merchant) && isConfirmed(merchant.brand!, merchant.domain!, merchant.domainConfident, merchant.logo!);
-	// A brand's spelling with the logo's id: the sites each brand's own merchants confirmed.
 	const brandSite = (brand: string, logoId: string) => `${tokens(brand).join('')} ${logoId}`;
 	const confirmedSites = new Set(merchants.filter(confirmed).map(({brand, logo}) => brandSite(brand!, logo!.id)));
 	const trusted = (merchant: MerchantLogoCandidate) =>

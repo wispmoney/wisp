@@ -99,10 +99,7 @@ export class BankTransactionSummaryService {
 		private readonly dataCoverageService: DataCoverageService,
 	) {}
 
-	/**
-	 * This month's spending day by day through the last covered day, its income over the same days, and the usual pace
-	 * (`buildHomePace`). Days after the last covered day are not counted: their data has not come in.
-	 */
+	/** Days after the last covered day are not counted: their data has not come in. */
 	async getSpendingPace(owner: ReportingOwner & CoverageOwner, {asOf}: HomeReadQuery): Promise<SpendingPace> {
 		const month = asOf.slice(0, 7);
 		const monthStart = `${month}-01`;

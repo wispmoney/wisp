@@ -303,7 +303,6 @@ export function sourceForegroundMatte(
 	return {matte, background, dominance, frame};
 }
 
-/** A bounded tonal lift only for repeated, strongly separated ink in compact colour palettes. */
 function liftReadableInk(
 	rgb: Buffer,
 	alpha: Float64Array,
@@ -365,7 +364,6 @@ function liftReadableInk(
 	return true;
 }
 
-/** Pure cached-bitmap conversion. No source writes, identities, providers or runtime Python. */
 export async function createMerchantLogoMask(
 	image: Buffer,
 	version: MerchantLogoMaskVersion = MERCHANT_LOGO_MASK_VERSION,

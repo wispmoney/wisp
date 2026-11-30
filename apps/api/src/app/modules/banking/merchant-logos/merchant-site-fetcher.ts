@@ -58,9 +58,8 @@ export function toPublicHttpsUrl(input: string, base?: string): URL {
 }
 
 /**
- * Fetches a public website resource for a merchant logo: https only (a redirect to http is followed over https), every
- * hop resolved to public unicast addresses and connected to the checked address, bounded in redirects, size and time.
- * Sends no cookies or bank data.
+ * Every hop is resolved to public unicast addresses and connected to the checked address. Sends no cookies or bank
+ * data.
  */
 export class MerchantSiteFetcher {
 	private readonly network: MerchantSiteNetwork;

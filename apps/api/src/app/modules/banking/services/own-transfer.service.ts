@@ -10,7 +10,7 @@ import {recomputeOwnTransfersAndCategories} from '../own-transfer/own-transfer-c
 import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
 import {lockOwnTransfers, recognizesOwnTransfer} from '../own-transfer/own-transfer-recompute';
 
-/** The owner's own-transfer decisions; recomputes after history writes run in the derived-data refresh. */
+/** Recomputes after history writes run in the derived-data refresh. */
 @Injectable()
 export class OwnTransferService {
 	private readonly logger = new Logger(OwnTransferService.name);
@@ -20,10 +20,7 @@ export class OwnTransferService {
 		private readonly categorizationService: CategorizationScheduler,
 	) {}
 
-	/**
-	 * Stores the owner's decision for one transaction and recomputes the whole history in the same transaction, so
-	 * both legs of a pair change together. Returns false when the transaction is not the owner's.
-	 */
+	/** Recomputes the whole history in the same transaction, so both legs of a pair change together. */
 	async updateOverride(
 		ownerId: Account['id'],
 		transactionId: string,
@@ -54,7 +51,6 @@ export class OwnTransferService {
 		return true;
 	}
 
-	/** What automatic recognition alone makes of the row; null when it is not the owner's. */
 	recognizes(ownerId: Account['id'], transactionId: string): Promise<BankTransactionOwnTransferRecognition | null> {
 		return recognizesOwnTransfer(this.dataSource.manager, ownerId, transactionId);
 	}

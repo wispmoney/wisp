@@ -23,13 +23,11 @@ export function nameBankIdentity(name: string): BankIdentity {
 /** An institution BIC: institution, country and location, without the branch. */
 const INSTITUTION_BIC = /^[A-Z]{6}[A-Z0-9]{2}$/;
 
-/** The bank a statement's BIC names: its institution BIC, as the parsers give it; any other value is refused. */
 export function bicBankIdentity(bic: string): BankIdentity {
 	if (!INSTITUTION_BIC.test(bic)) throw new Error('Not an institution BIC');
 	return `${BIC_PREFIX}${bic}` as BankIdentity;
 }
 
-/** The bank name an identity records, case and spacing folded; null for a BIC or none. */
 export function identityBankName(identity: BankIdentity | null): string | null {
 	return identity?.startsWith(NAME_PREFIX) ? identity.slice(NAME_PREFIX.length) : null;
 }

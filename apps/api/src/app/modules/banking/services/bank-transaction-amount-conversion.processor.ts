@@ -17,7 +17,6 @@ import {
 import {BankTransactionAmountConversionService} from './bank-transaction-amount-conversion.service';
 import {DerivedDataRefreshService} from './derived-data-refresh.service';
 
-/** Owner-wide derived amounts and classifications, one job at a time. */
 @Processor(BANK_TRANSACTION_AMOUNT_CONVERSION_QUEUE, {concurrency: 1})
 export class BankTransactionAmountConversionProcessor extends WorkerHost {
 	constructor(

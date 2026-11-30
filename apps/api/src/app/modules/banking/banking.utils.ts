@@ -41,7 +41,6 @@ function compareDescending(left: string, right: string): number {
 	return left > right ? -1 : 1;
 }
 
-/** A provider balance or a stored one: the fields the preferred-balance rule compares. */
 type BalanceCandidate = {
 	name?: string | null;
 	balanceType: string;
@@ -117,7 +116,6 @@ export function toDateOnly(value: Date | string | undefined): string | null {
 
 const HOSTNAME_PATTERN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
-/** A lowercase DNS hostname ending in a letters-only label: no IP literal, port or trailing dot. */
 export function isHostname(value: string): boolean {
 	return HOSTNAME_PATTERN.test(value);
 }
@@ -130,10 +128,7 @@ export function chunkArray<T>(items: readonly T[], size: number): T[][] {
 	return chunks;
 }
 
-/**
- * Builds a parameterized Postgres `VALUES` list, e.g. `($1::uuid, $2::varchar), ($3::uuid, $4::varchar)`.
- * Every placeholder carries its column cast so the derived table has explicit types.
- */
+/** Every placeholder carries its column cast so the derived table has explicit types. */
 export function buildPostgresValuesList(
 	rows: readonly (readonly unknown[])[],
 	casts: readonly string[],

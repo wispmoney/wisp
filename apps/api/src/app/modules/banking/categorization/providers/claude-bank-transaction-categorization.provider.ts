@@ -54,7 +54,6 @@ const categorizationResponseSchema = z
 		),
 	})
 	.strict();
-/** What a stored search trace may hold: the one query that ran and well-formed source hostnames. */
 const searchTraceSchema = z.object({
 	queries: z
 		.array(
@@ -91,7 +90,6 @@ const CLAUDE_API = 'claude-api';
 type SearchTrace = Omit<BankTransactionCategorizationSearchTrace, 'evidenceType'>;
 
 type ClaudeClient = Pick<Anthropic, 'messages'>;
-/** What a request is for and how many rows or merchants it carries, for its usage log line. */
 type ApiCall = {kind: 'categorize' | 'merchant identification'; items: number};
 type RequestInput = {correlationId: string};
 type ClaudeEffort = NonNullable<NonNullable<MessageCreateParamsNonStreaming['output_config']>['effort']>;
@@ -220,9 +218,8 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 	}
 
 	/**
-	 * Names the business or payment service behind each merchant and its most likely official website. Fails like
-	 * categorization: the unavailable error, which leaves the merchants pending without counting an attempt, when the
-	 * API is unavailable; otherwise a provider error, so the attempt counts.
+	 * The unavailable error leaves the merchants pending without counting an attempt; any other failure is a provider
+	 * error, so the attempt counts.
 	 */
 	async identifyMerchants(
 		merchants: readonly MerchantIdentificationInput[],
@@ -311,7 +308,6 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		};
 	}
 
-	/** Sends a request that offers no tools and returns its reply text; a reply that used a tool is invalid. */
 	private async callApi(call: ApiCall, request: MessageCreateParamsNonStreaming): Promise<string> {
 		const response = await this.createMessage(call, request);
 		if (response.content.some((block) => !REPLY_BLOCKS.has(block.type)) || this.ranServerTool(response))
@@ -319,10 +315,7 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		return this.replyText(response);
 	}
 
-	/**
-	 * Sends a request that offers only the StructuredOutput tool and returns that tool call's input. The reply must
-	 * stop to call it exactly once; a reply without the call, with another tool or a server tool is invalid.
-	 */
+	/** The reply must stop to call the tool exactly once; a reply without the call, with another tool or a server tool is invalid. */
 	private async callStructuredOutput(call: ApiCall, request: MessageCreateParamsNonStreaming): Promise<unknown> {
 		const response = await this.createMessage(call, request, 'tool_use');
 		const calls = response.content.filter((block) => block.type === 'tool_use');
@@ -344,10 +337,7 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		return !!this.apiKey || !!this.client;
 	}
 
-	/**
-	 * Sends one API request and returns a complete reply, one that ended with the expected stop reason. Logs every reply
-	 * the API billed, cut-off ones included, with counts only: never request or reply content.
-	 */
+	/** Logs every reply the API billed, cut-off ones included, with counts only: never request or reply content. */
 	private async createMessage(
 		call: ApiCall,
 		request: MessageCreateParamsNonStreaming,

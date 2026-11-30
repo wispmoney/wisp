@@ -159,9 +159,8 @@ export class MerchantSpendingService {
 	}
 
 	/**
-	 * Groups with net spending in the period containing `period`, most spent first, each against its average over the
-	 * earlier periods. While the period runs, the earlier ones count through the same day of their period, like the
-	 * summary's category baselines.
+	 * While the period runs, the earlier ones count through the same day of their period, like the summary's category
+	 * baselines.
 	 */
 	async getRanking(
 		owner: ReportingOwner,
@@ -336,7 +335,6 @@ export class MerchantSpendingService {
 		return groups;
 	}
 
-	/** Each group's most common spelling of its company or brand among the owner's identified merchants, by group id. */
 	private async findBrandNames(accountId: string): Promise<Map<string, string>> {
 		const rows: Array<{id: string; name: string}> = await this.bankTransactionRepository.manager.query(
 			`SELECT 'b_' || md5(lower(${sqlMerchantGroupName('merchant')})) AS "id", mode() WITHIN GROUP (ORDER BY ${sqlMerchantGroupName('merchant')}) AS "name"

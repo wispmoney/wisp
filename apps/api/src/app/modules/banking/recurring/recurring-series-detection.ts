@@ -27,11 +27,9 @@ export type RecurringCandidate = {
 	 * transaction merchant key remains unchanged.
 	 */
 	recurringPayeeKey?: string;
-	/** True when the original bank text explicitly names a transfer to or from a person. */
 	personTransfer?: boolean;
 	/** Valid recipient identifiers retained from bank fields and structured text; never used as a name alias. */
 	recipientIbans?: readonly string[];
-	/** Set by detection on rows it groups under a payee key: the row's own merchant key. */
 	sourceMerchantKey?: string;
 	currency: string;
 	amountCents: bigint;
@@ -54,22 +52,15 @@ export type UndatedRecurringSeries = {
 	 * median of the recent payments.
 	 */
 	typicalAmount: string;
-	/** The most recent actual payment, including an isolated amount outside the established price. */
 	latestAmount: string;
-	/** The shown amount per month: the fixed price, or a variable amount's median. */
 	usualMonthlyEquivalent: bigint | null;
-	/** One usual payment in the base currency: the fixed price, or a variable amount's median. */
 	usualBaseAmount: bigint | null;
 	/** A variable monthly bill's cost in the month its latest payment was made: that payment. Null otherwise. */
 	paidMonthlyEquivalent: bigint | null;
-	/** A variable series' lowest and highest recent payment; null for a fixed price. */
 	amountRange: RecurringAmountRange | null;
-	/** A variable series' recent payments, oldest first; empty for a fixed price. */
 	recentPayments: RecurringPayment[];
-	/** A variable bill's latest payment is clearly above every recent one before it. */
 	higherThanUsual: boolean;
 	transactionIds: string[];
-	/** Payments that arrived after the series had stopped: later than their expected date plus the grace days. */
 	restartTransactionIds: string[];
 	firstDate: string;
 	lastDate: string;
@@ -79,7 +70,6 @@ export type UndatedRecurringSeries = {
 	 * from. Null for a weekly or four-weekly rhythm.
 	 */
 	anchorDay: number | null;
-	/** A fixed price's recent change against the price before it, until the new price has been paid three times. */
 	priceChange: RecurringPriceChange | null;
 	category: BankTransactionCategory | null;
 };
@@ -94,10 +84,8 @@ export type DetectedRecurringSeries = UndatedRecurringSeries & {
 
 type CadenceRule = {
 	cadence: RecurringCadence;
-	/** Accepted range for the median gap between payments, in days. */
 	medianGap: [number, number];
 	nominalDays: number;
-	/** Days a single payment may drift from its expected date. */
 	toleranceDays: number;
 	months: number;
 	monthlyRatio: readonly [bigint, bigint];
@@ -181,19 +169,15 @@ const AMOUNT_TOLERANCE_PERCENT = 15n;
 const AMOUNT_TOLERANCE_CENTS = 200n;
 /** Two amounts are different prices above 5% and 0.50 apart. */
 const PRICE_CHANGE: Threshold = {percent: 5n, cents: 50n};
-/** A price change is shown until the new price has been paid this many times. */
 const PRICE_CHANGE_SHOWN_PAYMENTS = 3;
 /** A payment over 50% and 5.00 away from the shown price is a one-off until a similar amount follows it. */
 const SPIKE: Threshold = {percent: 50n, cents: 500n};
 /** A jump that matches one of this many payments before it is an amount already paid, not a one-off. */
 const REPEAT_LOOKBACK_PAYMENTS = 3;
-/** A variable amount is summarized by this many latest payments: their median, range and history. */
 const RECENT_PAYMENTS = 6;
 /** A variable bill's latest payment is higher than usual over 10% and 5.00 above every recent payment before it. */
 const HIGHER_THAN_USUAL: Threshold = {percent: 10n, cents: 500n};
-/** Fewest earlier payments that make a usual range to compare the latest one with. */
 const MIN_USUAL_PAYMENTS = 3;
-/** Other payments to the same payee tolerated inside a yearly series' span. */
 const MAX_OTHER_PAYMENTS_IN_YEARLY_SPAN = 3;
 const DAY_MS = 86_400_000;
 /** A payment may arrive this many days after its expected date; the series shows as late until then, then stops. */
@@ -236,10 +220,8 @@ export function expectedDatesThrough(entry: UndatedRecurringSeries, until: strin
 }
 
 /**
- * The month (`YYYY-MM`) a payment counts in. A calendar rhythm's payment within the rhythm's tolerance of one of its
- * slots (the anchor day, every `months` months from the next expected date) counts in that slot's month, so one paid a
- * few days early or late across a month boundary pays the month it was due in; any other payment counts in the month
- * it was made.
+ * A calendar rhythm's payment within tolerance of one of its slots counts in that slot's month, so one paid a few days
+ * early or late across a month boundary pays the month it was due in.
  */
 export function paymentMonth(
 	entry: Pick<UndatedRecurringSeries, 'cadence' | 'anchorDay' | 'nextExpectedDate'>,
@@ -793,10 +775,7 @@ function rhythmStreams(
 	return second?.amountKind === 'FIXED' && second.rows.length === outside.length ? [main, second] : [];
 }
 
-/**
- * The longest run of payments, one per cycle, that follows a cadence. With `rhythmicLeftovers` false, payments left
- * outside it must not follow a cadence of their own.
- */
+/** With `rhythmicLeftovers` false, payments left outside the run must not follow a cadence of their own. */
 function rhythmStream(
 	rows: readonly RecurringCandidate[],
 	cadenceOf: (rows: readonly RecurringCandidate[]) => CadenceRule | null,
@@ -864,7 +843,7 @@ function hasOtherCadencePrice(rows: readonly RecurringCandidate[], rule: Cadence
 	});
 }
 
-/** The most payments that follow each other at a regular gap of the rule; ties go to the most even gaps. */
+/** Ties go to the most even gaps. */
 function rhythmPath(rows: readonly RecurringCandidate[], rule: CadenceRule): RecurringCandidate[] | null {
 	const days = rows.map((row) => toDayNumber(row.date));
 	const maxGap = rule.nominalDays * MAX_CYCLES_PER_GAP + rule.toleranceDays;
@@ -910,10 +889,6 @@ function priceRuns(rows: readonly RecurringCandidate[]): RecurringCandidate[][] 
 	return runs;
 }
 
-/**
- * Fixed when most payments sit in sustained prices and the current price is sustained or a fresh change after one;
- * otherwise the amount varies.
- */
 function streamAmountKind(rows: readonly RecurringCandidate[], rule: CadenceRule): RecurringAmountKind {
 	const runs = priceRuns(rows);
 	const sustained = (run: readonly RecurringCandidate[]) => run.length >= rule.minCount;
@@ -945,7 +920,6 @@ function hasOverlappingCycles(rows: readonly RecurringCandidate[], rule: Cadence
 	return shortGapRows(rows, rule).length > 0;
 }
 
-/** Payments that came sooner after the one before than the cadence allows: a second obligation in the same cycle. */
 function shortGapRows(rows: readonly RecurringCandidate[], rule: CadenceRule): RecurringCandidate[] {
 	return rows.filter(
 		(row, index) =>
@@ -1111,7 +1085,6 @@ function buildSeries(
 		priceRows = rows,
 	}: {
 		calendarRows?: (prefix: readonly RecurringCandidate[]) => readonly RecurringCandidate[];
-		/** The current naming period's payments for a varying amount; all payments by default. */
 		priceRows?: readonly RecurringCandidate[];
 	} = {},
 ): UndatedRecurringSeries {
@@ -1277,7 +1250,6 @@ function addCycles(rows: readonly RecurringCandidate[], rule: CadenceRule, cycle
 	return anchorDate(year, month - 1 + rule.months * cycles, anchorDay);
 }
 
-/** The usual day of the month of a calendar history, following the latest payment when the day moved. */
 function rowsAnchorDay(rows: readonly RecurringCandidate[]): number {
 	const days = rows.map((row) => Number(row.date.slice(8, 10)));
 	return calendarAnchorDay(days, days[days.length - 1]);

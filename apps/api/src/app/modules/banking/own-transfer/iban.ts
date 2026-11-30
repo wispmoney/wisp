@@ -32,7 +32,6 @@ export function parseSepaDescriptionIban(description: string | null | undefined)
 	return normalizeIban(match?.[1]);
 }
 
-/** Whether an identification hash has the IBAN-and-currency shape `verifyIbanAgainstIdentificationHash` checks. */
 export function isIbanIdentificationHash(identificationHash: string): boolean {
 	const [headerSegment, digestSegment, ...rest] = identificationHash.split('.');
 	if (!headerSegment || !digestSegment || rest.length > 0) return false;

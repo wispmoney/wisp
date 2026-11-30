@@ -22,7 +22,6 @@ const DEFAULT_DEPENDENCIES: Partial<Record<string, unknown>> = {
 	},
 };
 
-/** Builds the service with named test doubles; unspecified dependencies are empty objects. */
 function createBankConnectionRemovalService(
 	dependencies: Partial<Record<(typeof BANK_CONNECTION_REMOVAL_SERVICE_DEPENDENCIES)[number], unknown>> = {},
 ): BankConnectionRemovalService {

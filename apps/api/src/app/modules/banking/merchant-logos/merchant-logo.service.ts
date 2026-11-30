@@ -75,12 +75,7 @@ function logoPath(id: string, version: string): string {
 	return `/merchant-logos/${id}/${version}`;
 }
 
-/**
- * Shows a logo for the merchant of a transaction. A merchant is identified once per owner and merchant key by the
- * categorization model (brand and most likely official website), the website must call itself that brand, and the
- * logo comes from logo.dev, or from the site's own icons or a favicon service when those are larger. Display only:
- * categories, merchant keys and recurring payments never read it.
- */
+/** Display only: categories, merchant keys and recurring payments never read it. */
 @Injectable()
 export class MerchantLogoService implements OnApplicationBootstrap {
 	private readonly logger = new Logger(MerchantLogoService.name);
@@ -289,10 +284,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		});
 	}
 
-	/**
-	 * Logo URLs for the given transactions of one owner; absent when no confirmed logo exists. Own transfers and
-	 * currency exchanges move the owner's own money, so they never show a merchant's logo.
-	 */
+	/** Own transfers and currency exchanges move the owner's own money, so they never show a merchant's logo. */
 	async getLogoUrls(
 		accountId: string,
 		transactions: readonly Pick<
@@ -455,10 +447,9 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 	}
 
 	/**
-	 * The company a business of this brand groups under. One brand has one company per owner, the first one recorded,
-	 * because the model can name a different company for another key of the same brand, which would split its spending.
-	 * Brands match as grouping does, by lowercased trimmed name. Without one recorded yet, the proposed company or else
-	 * the brand itself.
+	 * One brand has one company per owner, the first one recorded, because the model can name a different company for
+	 * another key of the same brand, which would split its spending. Brands match as grouping does, by lowercased
+	 * trimmed name.
 	 */
 	private async toCompany(accountId: string, brand: string, proposed: string | null): Promise<string> {
 		const [sibling]: Array<{company: string}> = await this.dataSource.query(

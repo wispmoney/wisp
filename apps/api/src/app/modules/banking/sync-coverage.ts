@@ -54,7 +54,6 @@ export function isFinalSyncDay(day: string | null, finalDays: FinalSyncDays | nu
 	return day !== null && finalDays !== null && day >= finalDays.from && day <= finalDays.through;
 }
 
-/** The contiguous days an account's complete transaction fetches covered, both ends included. */
 export type SyncCoverage = {from: string; through: string};
 
 export type CompleteTransactionFetch = {

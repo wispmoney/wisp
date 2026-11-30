@@ -4,11 +4,7 @@ import type {WhereExpressionBuilder} from 'typeorm';
 import {CLAIMABLE_CATEGORIZATION_STATUSES} from './bank-transaction-categorization.types';
 import {modelCategorizableSql} from './category-fields';
 
-/**
- * What a manual correction does to the other rows from the same merchant that the owner selected in the preview:
- * `APPLY` sets the owner's single consistent choice, `RECHECK` sends selected rows filled from history back to the
- * model because the choices disagree or none is left. Rows the owner did not select never change.
- */
+/** Rows the owner did not select in the preview never change. */
 export type ManualCategoryFollowUp = {action: 'APPLY'; category: BankTransactionCategory} | {action: 'RECHECK'};
 export type ManualCategoryFollowUpAction = ManualCategoryFollowUp['action'];
 
@@ -39,11 +35,8 @@ export function planManualCategoryFollowUp(
 }
 
 /**
- * Limits a query on `bank_transactions` to the rows a follow-up may change: the owner's non-manual rows with the
- * merchant key (which includes the direction) that are not own transfers or currency exchanges, in a status
- * automation may write, and that the follow-up would actually change. `transactionIds` narrows this to the rows the
- * owner selected; ids outside these rules match nothing. Column names are unqualified, so the query must select from
- * `bank_transactions` alone.
+ * `transactionIds` narrows this to the rows the owner selected; ids outside these rules match nothing. Column names are
+ * unqualified, so the query must select from `bank_transactions` alone.
  */
 export function whereManualCategoryFollowUpCandidates<T extends WhereExpressionBuilder>(
 	query: T,
@@ -76,21 +69,13 @@ export function whereManualCategoryFollowUpCandidates<T extends WhereExpressionB
 	return query;
 }
 
-/**
- * The follow-ups of one bulk category for the selected rows' merchants. Every selected row counts as the owner's
- * choice of `category`, so a merchant whose choices agree applies `category` itself; the others are rechecked.
- */
 export type BulkCategoryFollowUps = {
 	category: BankTransactionCategory;
 	applyMerchantKeys: readonly string[];
 	recheckMerchantKeys: readonly string[];
 };
 
-/**
- * The rows a bulk category's follow-ups may change, under one correction's rules
- * (`whereManualCategoryFollowUpCandidates`), leaving out the selected rows themselves. `transactionIds` narrows it to
- * those rows. Column names are unqualified, so the query must select from `bank_transactions` alone.
- */
+/** Column names are unqualified, so the query must select from `bank_transactions` alone. */
 export function whereBulkCategoryFollowUpCandidates<T extends WhereExpressionBuilder>(
 	query: T,
 	{

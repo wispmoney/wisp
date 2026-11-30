@@ -150,7 +150,7 @@ export class BankingAuthorizationStateService {
 		return this.removeIndexedStates(indexKeys);
 	}
 
-	/** Deletes the states the index sets name and the sets themselves. Consumed markers stay. */
+	/** Consumed markers stay. */
 	private async removeIndexedStates(indexKeys: string[]): Promise<number> {
 		const members = await this.runRedisOperation(() =>
 			Promise.all(indexKeys.map((indexKey) => this.redis.smembers(indexKey))),

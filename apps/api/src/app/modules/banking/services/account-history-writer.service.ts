@@ -43,9 +43,7 @@ export type AccountHistoryWrite = {
 	fileConnection: BankConnection | null;
 };
 
-/** One account's transactions fetch in a sync run, as the run recorded it. */
 export type BankFetch = {
-	/** The account as the run found it, with its stored coverage. */
 	bankAccount: BankAccount;
 	connection: Pick<BankConnection, 'provider' | 'aspspName'>;
 	/** Every fetched row; after a failed later page, the rows of the pages before it. */
@@ -60,7 +58,6 @@ export type BankFetch = {
 };
 
 export type RecordedBankFetch = {
-	/** Rows the fetch inserted; the others already existed and were updated. */
 	transactionsAdded: number;
 	change: Extract<DerivedDataChange, {kind: 'sync-write'}>;
 };
@@ -84,10 +81,7 @@ export type FileRowsWrite = {
 	 * work can record the rows it leaves out there.
 	 */
 	finalDays: FinalSyncDays | null;
-	/**
-	 * Inserts the rows as new rows of the import, listed in the given order, and returns their ids in that order. A row
-	 * on a final day (`fileRowDay`) is left out unless the write adds them (`OnFinalSyncDays`).
-	 */
+	/** A row on a final day (`fileRowDay`) is left out unless the write adds them (`OnFinalSyncDays`). */
 	insert: (
 		transactions: readonly BankTransactionInput[],
 		numbering: Pick<ImportedTransactionsTarget, 'statementNumbering'>,
@@ -96,7 +90,6 @@ export type FileRowsWrite = {
 
 export type AddedFileRows<T> = {
 	result: T;
-	/** An imported-files account's balance after the rows; null for an account of a synced connection. */
 	balance: FileAccountBalance | null;
 	change: Extract<DerivedDataChange, {kind: 'file-write'}>;
 };
@@ -120,7 +113,6 @@ export class AccountHistoryWriterService {
 		private readonly importedRowRecords: ImportedRowRecordsRegistry,
 	) {}
 
-	/** Runs the work in one transaction under the write's locks; a lease not had in time refuses it as busy. */
 	async write<T>(
 		ownerId: Account['id'],
 		{syncedConnectionIds = [], heldLeases = [], fileConnection}: AccountHistoryWriteLocks,
@@ -271,11 +263,7 @@ export class AccountHistoryWriterService {
 		return {result, balance, change: {kind: 'file-write', writtenIds}};
 	}
 
-	/**
-	 * The days bank sync is final for on the account (`finalSyncDays`), from its coverage and the pending rows stored
-	 * now: sync reads again from the oldest one, so the days from it on are not final. Null for an account without
-	 * coverage or on a provider that records none.
-	 */
+	/** Sync reads again from the oldest stored pending row, so the days from it on are not final. */
 	private async findFinalSyncDays(
 		manager: EntityManager,
 		ownerId: Account['id'],
@@ -331,10 +319,7 @@ function fileRowDay(row: BankTransactionInput): string | null {
 	return (row.bookingDateFilled ? null : row.bookingDate) ?? row.valueDate ?? null;
 }
 
-/**
- * Holds one of the owner's accounts for the write, as its rows' foreign key does, so it stays until commit; refuses an
- * account that is not the owner's.
- */
+/** Locks the account as its rows' foreign key does, so it stays until commit. */
 async function lockOwnedAccount(
 	manager: EntityManager,
 	ownerId: Account['id'],

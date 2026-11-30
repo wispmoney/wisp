@@ -33,7 +33,6 @@ function ownedBankAccountId(accountId: string) {
 	);
 }
 
-/** The rows a correction would change on the owner's other transactions from the same merchant. */
 export type ManualCategoryPreview = {
 	followUp: ManualCategoryFollowUp | null;
 	transactions: BankTransaction[];
@@ -51,10 +50,7 @@ export class ManualCategoryService {
 		private readonly scheduler: CategorizationScheduler,
 	) {}
 
-	/**
-	 * Lists the owner's other rows that a manual correction would change, without writing anything or calling the
-	 * model. The follow-up is planned from the owner's choices as they would be once the correction is saved.
-	 */
+	/** The follow-up is planned from the owner's choices as they would be once the correction is saved. */
 	async previewManualCategory(
 		accountId: string,
 		transaction: BankTransaction,
@@ -96,11 +92,7 @@ export class ManualCategoryService {
 		return {followUp, transactions, total};
 	}
 
-	/**
-	 * Plans a bulk category on the owner's selected rows: per merchant of the selection, the follow-up its other rows
-	 * would get with every selected row counted as the owner's choice of `category`, under one correction's rules. A
-	 * merchant whose choices then disagree is rechecked, or left alone with AI categorization off.
-	 */
+	/** A merchant whose choices then disagree is rechecked, or left alone with AI categorization off. */
 	async planBulkCategory(
 		accountId: string,
 		selected: readonly Pick<BankTransaction, 'id' | 'merchantKey'>[],
@@ -121,10 +113,6 @@ export class ManualCategoryService {
 		return followUps;
 	}
 
-	/**
-	 * Lists the owner's other rows from the selection's merchants that a bulk category's follow-ups would change, newest
-	 * first and capped as one correction's preview is, without writing anything.
-	 */
 	async findBulkCategoryFollowUps(
 		accountId: string,
 		followUps: BulkCategoryFollowUps,
@@ -154,11 +142,7 @@ export class ManualCategoryService {
 		return {transactions, total};
 	}
 
-	/**
-	 * Writes a bulk category inside the caller's transaction: every selected row takes the owner's manual `category`,
-	 * then the listed follow-up rows take their follow-up (checked again against its rules, so a row that changed since
-	 * the preview is left alone). Returns how many rows changed, and the rechecked ids to enqueue once it commits.
-	 */
+	/** Follow-up rows are checked again against their rules, so a row that changed since the preview is left alone. */
 	async writeBulkCategory(
 		manager: EntityManager,
 		accountId: string,
@@ -224,10 +208,8 @@ export class ManualCategoryService {
 	}
 
 	/**
-	 * Saves the owner's manual category on an owned transaction, then applies the follow-up only to the selected rows
-	 * from the same merchant. Rows that are not selected keep their category and are not remembered, so a later
-	 * correction offers them again. Returns false when the row no longer exists. The owner's choice is kept even when
-	 * the follow-up fails; the follow-up is then queued and retried with backoff.
+	 * Rows that are not selected keep their category and are not remembered, so a later correction offers them again.
+	 * The owner's choice is kept even when the follow-up fails; the follow-up is then queued and retried with backoff.
 	 */
 	async setManualCategory(
 		accountId: string,
@@ -259,13 +241,10 @@ export class ManualCategoryService {
 	}
 
 	/**
-	 * Called after the owner sets a category manually, for the rows they selected. When all of the owner's manual
-	 * choices for this merchant agree, those rows take that category, without a model call. When the choices disagree,
-	 * or no reusable choice is left (for example after a correction to NEEDS_REVIEW), selected rows that were filled
-	 * from history go back to the model, which then sees any remaining choices. With AI categorization off they keep
-	 * their current category. Every selected id is checked against the same rules as the preview, so a stale or
-	 * foreign id changes nothing. Queued retries run it too; it reads the owner's current choices, so a late retry
-	 * applies the latest state.
+	 * When the choices disagree, or no reusable choice is left (for example after a correction to NEEDS_REVIEW),
+	 * selected rows that were filled from history go back to the model. Every selected id is checked against the same
+	 * rules as the preview, so a stale or foreign id changes nothing. Queued retries read the owner's current choices,
+	 * so a late retry applies the latest state.
 	 */
 	async processManualCategoryFollowUp({
 		accountId,

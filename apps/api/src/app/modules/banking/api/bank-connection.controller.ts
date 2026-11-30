@@ -165,7 +165,6 @@ export class BankConnectionController {
 		return updated;
 	}
 
-	/** Deletes an imported-files account with its rows and the imports that wrote only to it. */
 	@Delete(':connectionId/accounts/:accountId')
 	@HttpCode(204)
 	async removeAccount(

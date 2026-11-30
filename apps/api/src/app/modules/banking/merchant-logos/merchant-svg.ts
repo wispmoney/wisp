@@ -33,11 +33,7 @@ process.stdin.on('data', (chunk) => chunks.push(chunk)).on('end', async () => {
 });
 `;
 
-/**
- * Whether bytes are an SVG document rather than a raster image or an HTML page: within the first 4096 bytes, after an
- * optional byte order mark, an optional XML declaration, comments and an optional SVG doctype, the root element is
- * `<svg`. Scans forward only, so its time is linear in the head whatever the bytes are.
- */
+/** Scans forward only, so its time is linear in the head whatever the bytes are. */
 export function isSvg(bytes: Buffer): boolean {
 	const head = bytes
 		.subarray(0, 4096)

@@ -33,10 +33,7 @@ export class FileAccountBalanceService {
 		private readonly importedRowRecords: ImportedRowRecordsRegistry,
 	) {}
 
-	/**
-	 * Stores the balance the owner entered for an imported-files account, dated their today in their time zone, and
-	 * recomputes the account's balance. Refuses an account of a bank connection: bank sync reports its balance.
-	 */
+	/** Dated the owner's today in their time zone. Refuses an account of a bank connection: bank sync reports its balance. */
 	async setStatedBalance(
 		owner: Pick<Account, 'id' | 'timeZone'>,
 		connectionId: BankConnection['id'],
@@ -72,10 +69,7 @@ export class FileAccountBalanceService {
 			await this.recompute(manager, owner.id, account.id);
 		});
 	}
-	/**
-	 * Recomputes an imported-files account's balance fields from its stored rows and stated balance, in the caller's
-	 * transaction; returns them, or null (and changes nothing) for an account of another connection or none.
-	 */
+	/** Null, and nothing changed, for an account of another connection or none. */
 	async recompute(
 		manager: EntityManager,
 		ownerId: Account['id'],
@@ -168,7 +162,6 @@ export class FileAccountBalanceService {
 		return rowAnchor && rowAnchor.date >= statement.date ? rowAnchor : statement;
 	}
 
-	/** The anchor of the account's rows, from those of its newest `FILE_ANCHOR_MAX_DAYS` booking days with balances. */
 	private async findRowAnchor(manager: EntityManager, bankAccountId: BankAccount['id']): Promise<FileAnchor | null> {
 		const rows: StatedBalanceRow[] = await manager.query(
 			`SELECT to_char(t."bookingDate", 'YYYY-MM-DD') AS "bookingDate", t."amount"::text AS "amount",

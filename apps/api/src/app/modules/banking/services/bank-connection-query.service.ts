@@ -120,7 +120,6 @@ export class BankConnectionQueryService {
 		}));
 	}
 
-	/** One account of the owner's connection as `findAll` describes it; null when it is not theirs. */
 	async findAccount(
 		owner: ReportingOwner,
 		connectionId: BankConnection['id'],

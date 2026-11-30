@@ -24,10 +24,7 @@ export class BankAccountSettingsService {
 		private readonly importedRowRecords: ImportedRowRecordsRegistry,
 	) {}
 
-	/**
-	 * Writes the owner's name for the account (trimmed; null or blank goes back to the bank's name) and whether it is
-	 * hidden; a field left out stays. Refuses an account that is not the owner's under that connection (404).
-	 */
+	/** A null or blank name goes back to the bank's name; a field left out stays. */
 	async update(
 		ownerId: Account['id'],
 		connectionId: BankConnection['id'],
@@ -53,11 +50,8 @@ export class BankAccountSettingsService {
 	}
 
 	/**
-	 * Deletes one of the owner's imported-files accounts for good, through the history writer: its rows, balances and
-	 * open questions with it, and the imports that wrote to no other account; the imports it shares stop naming it.
-	 * No other account's rows are written, except that own-transfer and exchange pointers to its rows are cleared by
-	 * their foreign keys and decided again by the refresh after. Refuses an account that is not the owner's (404) and a
-	 * synced one (409), which goes with its connection's removal.
+	 * Own-transfer and exchange pointers to its rows are cleared by their foreign keys and decided again by the refresh
+	 * after. A synced account is refused (409): it goes with its connection's removal.
 	 */
 	async removeFileAccount(
 		ownerId: Account['id'],

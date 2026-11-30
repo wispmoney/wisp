@@ -57,9 +57,8 @@ const CATEGORIZE_JOB_OPTIONS = {
 } as const;
 
 /**
- * Delay before retrying a categorize job after its attempt number `attemptsMade` failed, or -1 to stop. Unavailable
- * routes are retried over about 38 minutes, leaving the rows PENDING in between and for the hourly sweep afterwards;
- * other failures get two quick retries.
+ * Unavailable routes are retried over about 38 minutes, leaving the rows PENDING in between and for the hourly sweep
+ * afterwards; other failures get two quick retries.
  */
 export function categorizationRetryDelay(attemptsMade: number, error: unknown): number {
 	if (error instanceof BankTransactionCategorizationUnavailableError)
@@ -142,8 +141,8 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 	}
 
 	/**
-	 * Re-enqueues rows that are waiting for the model. The hourly run skips FAILED rows so a row that keeps failing is
-	 * not sent to the provider every hour; those are retried on the next start.
+	 * The hourly run skips FAILED rows so a row that keeps failing is not sent to the provider every hour; those are
+	 * retried on the next start.
 	 */
 	async reconcilePendingTransactions({includeFailed = true}: {includeFailed?: boolean} = {}): Promise<void> {
 		if (!this.isEnabled()) return;

@@ -10,7 +10,6 @@ import {BankTransaction} from '../bank-transaction.entity';
 import type {RecurringSeriesService} from '../recurring/recurring-series.service';
 import {applyBankTransactionFilters} from './bank-transaction-filters';
 
-/** A selection as a write finds it: ids, or the filter with the recurring series' payments it names. */
 export type ResolvedBulkSelection =
 	| {transactionIds: readonly string[]}
 	| {filter: BankTransactionFilterQueryDto; recurringIds: readonly string[] | undefined};
@@ -27,10 +26,6 @@ export async function resolveBulkSelection(
 	return {filter: selection.filter, recurringIds};
 }
 
-/**
- * The owner's selected rows with their account and connection; refuses (404) an id that is not theirs, or a filter
- * that matches none of their rows.
- */
 export async function findSelectedTransactions(
 	manager: EntityManager,
 	accountId: Account['id'],

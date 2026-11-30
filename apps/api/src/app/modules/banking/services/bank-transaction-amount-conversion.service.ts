@@ -41,10 +41,7 @@ export class BankTransactionAmountConversionService {
 		private readonly derivedDataRefreshService: DerivedDataRefreshService,
 	) {}
 
-	/**
-	 * One pass over every owner with a reporting currency and either unconverted rows or a currency change to finish.
-	 * Owners without a reporting currency wait for one (`ReportingCurrencyService`); this never picks it.
-	 */
+	/** Owners without a reporting currency wait for one (`ReportingCurrencyService`); this never picks it. */
 	async backfill(now = new Date()): Promise<{scanned: number; converted: number}> {
 		const latestExpectedDate = latestExpectedEcbRateDate(now);
 		await this.refreshAccountCurrencyRates(latestExpectedDate);
@@ -106,11 +103,6 @@ export class BankTransactionAmountConversionService {
 		);
 	}
 
-	/**
-	 * Rows to convert or still on a stand-in rate, per owner and currency, with the rate-date range each currency needs
-	 * (fetched before the pass), plus owners whose reporting currency changed since the last finished pass (with or
-	 * without such rows).
-	 */
 	private async findOwnersToConvert(): Promise<Map<string, OwnerToConvert>> {
 		const rows = await this.bankTransactionRepository.query<Array<PendingCurrency & {accountId: string}>>(
 			`SELECT

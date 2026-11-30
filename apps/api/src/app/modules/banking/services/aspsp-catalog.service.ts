@@ -25,7 +25,6 @@ export class AspspCatalogService {
 		@Inject(REDIS) private readonly redis: Redis,
 	) {}
 
-	/** Every supported bank once per country and name, sorted for the bank picker. */
 	async findSupportedAspsps(): Promise<BankConnectionAspsp[]> {
 		ensureBankingIntegrationEnabled(this.configurationService);
 		const aspsps = await this.fetchAspsps();
@@ -52,10 +51,7 @@ export class AspspCatalogService {
 		);
 	}
 
-	/**
-	 * The country's catalog for authorization, sync and bank logos, shared through Redis for an hour so they do not
-	 * download it every time. Provider failures become a sanitized 502.
-	 */
+	/** Shared through Redis for an hour so readers do not download it every time. Provider failures become a sanitized 502. */
 	async getAspsps(country: string, signal?: AbortSignal): Promise<EnableBankingAspsp[]> {
 		const key = `banking:aspsp-catalog:${country}`;
 		try {
