@@ -47,7 +47,6 @@ function firstDraft(bankId: PickedBankId) {
   };
 }
 
-/** Nothing of the file goes with it, and the copy says no reply follows. */
 export function TellUsYourBankStep({
   bankId,
   onBack,
@@ -135,7 +134,6 @@ export function TellUsYourBankStep({
               aria-labelledby={ids.files}
               disabled={isPending}
               value={draft.fileTypes}
-              // Kept in the list's own order, whatever order they were pressed in.
               onValueChange={(values) =>
                 setDraft({
                   ...draft,

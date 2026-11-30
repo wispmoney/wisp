@@ -423,7 +423,6 @@ function camtDebit(amount: string, bookingDate: string, reference?: string): Cam
 	return {amount: amount.replace('-', ''), indicator: 'DBIT', bookingDate, reference, info: 'Example Shop'};
 }
 
-/** Opens at 1,000.00 and closes at what its rows leave. */
 function mt940Statement(account: string, rows: Array<{day: string; amount: string; reference: string}>): Buffer {
 	const cents = (amount: string) => Math.round(Number(amount) * 100);
 	const money = (value: number) => (Math.abs(value) / 100).toFixed(2).replace('.', ',');

@@ -4,7 +4,7 @@ Staging runs on real data from one account only: the owner's. The production ser
 
 ## The nightly copy
 
-`wisp-staging-copy.timer` runs `ops/wisp-staging-copy.sh` at 01:15, after the 00:30 backup, and catches up after downtime. It fails the unit on any problem, which emails the operator (`ops/README.md`, Failure emails). Each run:
+`wisp-staging-copy.timer` runs `ops/wisp-staging-copy.sh` nightly, scheduled after a backup run because it copies the newest backup (times in `ops/systemd/`). It fails the unit on any problem, which emails the operator (`ops/README.md`, Failure emails). Each run:
 
 1. Copies the filter `apps/api/wisp-staging-copy.sql` out of the running API container, so the rules always come from the release whose migrations shaped the database.
 2. Takes the newest local `wisp-<YYYYMMDD-HHMMSS>.dump` in `~/backups/wisp`, which `ops/backup.sh` publishes only after validating it.

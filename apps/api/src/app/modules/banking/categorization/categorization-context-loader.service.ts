@@ -107,7 +107,6 @@ export class CategorizationContextLoader {
 		return hintsByTransaction;
 	}
 
-	/** A lookup failure only drops the hints. */
 	async loadPaymentHistory(batch: readonly ClaimedTransaction[]): Promise<Map<string, PaymentHistory>> {
 		const batchByAccount = new Map<string, ClaimedTransaction[]>();
 		for (const claimed of batch) {

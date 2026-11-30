@@ -843,7 +843,6 @@ function hasOtherCadencePrice(rows: readonly RecurringCandidate[], rule: Cadence
 	});
 }
 
-/** Ties go to the most even gaps. */
 function rhythmPath(rows: readonly RecurringCandidate[], rule: CadenceRule): RecurringCandidate[] | null {
 	const days = rows.map((row) => toDayNumber(row.date));
 	const maxGap = rule.nominalDays * MAX_CYCLES_PER_GAP + rule.toleranceDays;

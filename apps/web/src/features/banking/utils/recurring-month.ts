@@ -61,9 +61,8 @@ const group = (id: MonthGroup['id'], entries: MonthEntry[]): MonthGroup => ({
 });
 
 /**
- * This month's Late, Coming up and Paid bills, then an Income group. A bill whose payments fall in more than one
- * group (a weekly bill paid twice with two still to come) is in each of them, so the groups add up to the month's
- * paid and still-due figures. An income series is one row with all of this month's payments.
+ * A bill whose payments fall in more than one group (a weekly bill paid twice with two still to come) is in each of
+ * them, so the groups add up to the month's paid and still-due figures.
  */
 export function monthGroups(lists: RecurringSeriesLists): MonthGroup[] {
   const bills: Record<MonthGroupId, MonthEntry[]> = {late: [], coming: [], paid: []};
@@ -141,7 +140,6 @@ export function notThisMonth(lists: RecurringSeriesLists): RecurringSeries[] {
     .sort((a, b) => a.nextExpectedDate.localeCompare(b.nextExpectedDate));
 }
 
-/** The flags a row shows, in this order: Late, Pricier, Ended. */
 export type SeriesFlag = 'late' | 'pricier' | 'ended';
 
 export function seriesFlags(series: RecurringSeries): SeriesFlag[] {

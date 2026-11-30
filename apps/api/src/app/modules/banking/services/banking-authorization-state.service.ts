@@ -150,7 +150,7 @@ export class BankingAuthorizationStateService {
 		return this.removeIndexedStates(indexKeys);
 	}
 
-	/** Consumed markers stay. */
+	/** Consumed markers stay so a callback racing this cleanup can tell consumption from expiry. */
 	private async removeIndexedStates(indexKeys: string[]): Promise<number> {
 		const members = await this.runRedisOperation(() =>
 			Promise.all(indexKeys.map((indexKey) => this.redis.smembers(indexKey))),

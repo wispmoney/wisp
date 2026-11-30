@@ -34,7 +34,6 @@ function RailHeader({title, action}: {title: string; action?: ReactNode}) {
   );
 }
 
-/** Without a `range` yet (the history that sets the period is still loading) it holds its place. */
 export function TopMerchants({
   range,
   onSelect,
@@ -52,7 +51,7 @@ export function TopMerchants({
     !range ||
     isPlaceholderData ||
     (!!page && page.merchants.length > 0 && !accepted(page.baseCurrency));
-  // Most spent first; a group that only paid the owner, such as an employer, spent nothing.
+  // A group that only paid the owner, such as an employer, spent nothing.
   const merchants = page?.merchants.filter((merchant) => toCents(merchant.spent) > 0) ?? [];
   return (
     <Card role='region' aria-label='Top merchants' className={CARD}>

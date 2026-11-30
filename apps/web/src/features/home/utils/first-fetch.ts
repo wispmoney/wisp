@@ -16,7 +16,6 @@ export function onFirstFetch(connections: readonly BankConnection[]) {
   return connections.some(isOnFirstFetch);
 }
 
-/** `hasTransactions` is undefined while that is not known, and Home waits until it is. */
 export function awaitingFirstFetch(
   connections: readonly BankConnection[],
   hasTransactions: boolean | undefined,

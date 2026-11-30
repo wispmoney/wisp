@@ -9,7 +9,7 @@ How `src/app/modules/banking/merchant-logos/` finds, trusts, stores and serves a
 - No per-merchant rules (aliases, domain overrides, exception lists). Fix a miss with a general rule and a synthetic test, or leave the category icon.
 - Own transfers and currency exchanges never show a logo, even when they share a key with a purchase: such rows are skipped at every step from `addMerchants` to `getLogoUrls`; keep an E2E row of that shape.
 - The browser loads originals from `GET /merchant-logos/:id/:version` or display-only masks from `GET /merchant-logos/:id/:version/<mask version>`, never from merchant sites or logo services.
-- `MERCHANT_LOGOS_ENABLED=true` requires `ANTHROPIC_API_KEY`, or merchants stay pending forever. `MERCHANT_LOGOS_CACHED_ONLY=true` serves existing originals and masks without model credentials, identification, acquisition or reconciliation; the feature flag and user checks govern reads in either mode.
+- `MERCHANT_LOGOS_ENABLED=true` without `MERCHANT_LOGOS_CACHED_ONLY` fails startup validation unless `ANTHROPIC_API_KEY` is set. `MERCHANT_LOGOS_CACHED_ONLY=true` serves existing originals and masks without model credentials, identification, acquisition or reconciliation; the feature flag and user checks govern reads in either mode.
 
 ## Data model
 

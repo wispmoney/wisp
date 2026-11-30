@@ -153,7 +153,6 @@ const OLDEST_FIRST_ROWS = [
 	['2026-03-04', '-50.00'],
 ] as const;
 
-/** The first statement opens at 1000.00. */
 function mt940OfArchiveAccount(
 	statements: ReadonlyArray<ReadonlyArray<readonly [day: string, amount: string]>>,
 ): Buffer {
@@ -192,7 +191,6 @@ const REVOLUT_HEADER = 'Type,Product,Started Date,Completed Date,Description,Amo
 
 type RevolutRow = readonly [day: string, amount: string, currency: string];
 
-/** Each currency's balance runs from 1000.00. */
 function revolutStatement(rows: readonly RevolutRow[]): Buffer {
 	const cents = new Map<string, number>();
 	const lines = rows.map(([day, amount, currency], index) => {

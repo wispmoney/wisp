@@ -18,9 +18,9 @@ sheet at the import's first step. No copy calls import a fallback or assumes a b
   of the same name, so a bank of several countries names its `logoCountry`. The picked bank's id
   goes as `bankId` with the upload and with working out the columns. A page drop skips the picker
   and sends no bank.
-- **Tell us your bank.** A file Wisp cannot read offers **Tell us your bank**, which posts JSON to
-  `POST /bank-imports/bank-requests` with no file; the form says the file isn't sent and no reply
-  comes.
+- **Tell us your bank.** A file Wisp cannot read offers **Tell us your bank**
+  (`src/features/file-import/components/tell-us-your-bank.tsx`); the file itself never goes with
+  the request.
 - **Drop area.** Touch screens and phone-width windows (`useIsMobile`) get no drop area: an `Alert`
   says banking apps usually can't export a statement but the bank's website can, then **Choose the
   file**. The picker accepts any extension, since banks name their exports oddly. Files dragged
@@ -48,11 +48,9 @@ sheet at the import's first step. No copy calls import a fallback or assumes a b
   does not.
 - **Account question.** Native radio rows, so arrow keys move between them; nothing is
   preselected, and Import stays disabled until every question has an answer.
-- **Rows to check.** Each file row and the stored rows it could be form one radio choice with "It's
-  a new transaction", nothing preselected. Choices change freely
-  until Save, which sends only the rows with one. A saved answer is final and collapses its block;
-  a failed one stays open with its choice. When every row is on a synced account, a line says they
-  are almost always in Wisp already and leaving them open loses nothing.
+- **Rows to check** (`src/features/file-import/components/doubtful-rows-review.tsx`). Nothing is
+  preselected, and a saved answer is final. When every row is on a synced account, a line says
+  they are almost always in Wisp already and leaving them open loses nothing.
 - **Imports list.** On Accounts' Imports tab, and on an account page for the imports that wrote to
   it. An undone import stays listed, muted, without the buttons.
 - **Column preview.** The bank a layout is saved under is a `Select` of the owner's own banks, then

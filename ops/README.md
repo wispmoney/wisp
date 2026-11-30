@@ -8,7 +8,7 @@ CI builds an image of each app a commit changes and publishes `ghcr.io/wispmoney
 
 The production host uses wisp names: Compose project `wisp-production`, database and database user `wisp`, units `wisp-*`, deploy tooling in `/usr/local/lib/wisp-deploy`, state in `/var/lib/wisp-deploy`, Compose files and secrets in `/etc/wisp`. Never run `sudo ops/install.sh production` on a host whose stack runs under another Compose project: the next deploy would start an empty stack beside the existing volumes.
 
-`wisp-deploy-production.timer` runs `deploy.sh production` every 5 minutes and deploys `:release`. Before any API image change it takes a validated database backup into `/var/lib/wisp-deploy/pre-deploy-backups` (`ops/targets/production.env`); a failed backup cancels the deploy. Images that fail to deploy are skipped until `:release` moves.
+`wisp-deploy-production.timer` (`ops/systemd/`) deploys `:release` within minutes of it moving. Before any API image change it takes a validated database backup into `/var/lib/wisp-deploy/pre-deploy-backups` (`ops/targets/production.env`); a failed backup cancels the deploy. Images that fail to deploy are skipped until `:release` moves.
 
 `wisp-release-trigger.timer` starts the `Release` workflow on `main` nightly, as GitHub's own schedule is best-effort; the next deploy picks up the new `:release`, and releasing by hand is in `docs/ci-and-images.md` (Release). Its token, `RELEASE_TRIGGER_TOKEN` in `/etc/wisp/release-trigger.env`, can only start this repository's workflows; a refused request (an expired token) fails the unit and sends the failure email.
 
@@ -52,7 +52,7 @@ The API calls the Anthropic API with `ANTHROPIC_API_KEY` from the production env
 
 ### Backups
 
-`wisp-backup.timer` runs `backup.sh` every 6 hours and catches up after downtime. Each run takes a validated `pg_dump` into `~/backups/wisp` (manual `wisp-pre-*.dump` files are never pruned) and uploads it with restic over SFTP to the Hetzner Storage Box in Helsinki, encrypted; retention is in `backup.sh`. A failed dump, upload or prune fails the unit; a failed upload keeps the local dump. The Storage Box's automatic snapshots (Hetzner console) keep copies the server cannot delete.
+`wisp-backup.timer` (`ops/systemd/`) schedules `backup.sh`. Each run takes a validated `pg_dump` into `~/backups/wisp` (manual `wisp-pre-*.dump` files are never pruned) and uploads it with restic over SFTP to the Hetzner Storage Box in Helsinki, encrypted; retention is in `backup.sh`. A failed dump, upload or prune fails the unit; a failed upload keeps the local dump. The Storage Box's automatic snapshots (Hetzner console) keep copies the server cannot delete.
 
 Restic reads `RESTIC_REPOSITORY` (such as `sftp:u000000.your-storagebox.de:wisp`) and `RESTIC_PASSWORD` (letters and digits, typed by the owner, who keeps a copy off the server) from `/etc/wisp/backup.env` (mode 600, owned by the deploy user). Setting up the repository, restoring by hand and rebuilding a lost server from Helsinki are in [`docs/backups.md`](../docs/backups.md).
 

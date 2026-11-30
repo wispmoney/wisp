@@ -137,7 +137,6 @@ export class AccountHistoryWriterService {
 		}
 	}
 
-	/** Refuses an account that is not the owner's (404) before anything is written. */
 	async recordBankFetch({ownerId, manager}: AccountHistoryWrite, fetch: BankFetch): Promise<RecordedBankFetch> {
 		const {bankAccount, connection} = fetch;
 		await lockOwnedAccount(manager, ownerId, bankAccount.id);
@@ -146,7 +145,6 @@ export class AccountHistoryWriterService {
 		const storedCoverage =
 			syncCoveredFrom && syncCoveredThrough ? {from: syncCoveredFrom, through: syncCoveredThrough} : null;
 		const recordsCoverage = recordsSyncCoverage(connection.provider);
-		// Only a complete fetch extends the coverage.
 		const coverage =
 			fetch.complete && recordsCoverage
 				? extendSyncCoverage(storedCoverage, {

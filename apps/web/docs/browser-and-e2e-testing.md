@@ -102,6 +102,7 @@ Every iPhone browser is WebKit, so `playwright.config.ts` runs every spec a seco
 - `toBeVisible()` passes for `sr-only` content. Assert geometry and a real Tab/Enter path for anything revealed on focus.
 - Tailwind `outline-hidden` sets `--tw-outline-style: none`. Overriding only outline width or colour (for example on the Recharts surface in `src/components/ui/chart.tsx`) shows nothing; add `outline-solid` locally and check the computed style.
 - Select Recharts 3 axis labels by `.recharts-cartesian-axis-tick-value`; tick-group selectors match nothing.
+- A plain block `Card` ignores `gap-*` unless its caller makes it a grid or flex container.
 - For colour contracts, compare the element's computed colour with a temporary `<span class="text-<token>">` probe in the page instead of hard-coding RGB.
 
 ## URL-backed search limits

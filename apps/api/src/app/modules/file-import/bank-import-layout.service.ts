@@ -146,7 +146,6 @@ export class BankImportLayoutService {
 		return this.configurationService.get('FILE_IMPORT_MAPPER_ENABLED') === true;
 	}
 
-	/** A stored layout that no longer validates as its own row is left out. */
 	async ownedLayouts(ownerId: Account['id']): Promise<CsvLayout[]> {
 		const rows = await this.dataSource.getRepository(BankImportLayout).find({
 			where: {accountId: ownerId},
@@ -176,10 +175,7 @@ export class BankImportLayoutService {
 		if (!result.affected) throw new NotFoundException(LAYOUT_NOT_FOUND);
 	}
 
-	/**
-	 * Every model call counts against the owner's daily limit; a refusal before it (off, not a table, a table the limits
-	 * do not allow, a header no layout can hold, a request over `MAX_MAPPER_INPUT_BYTES`) does not.
-	 */
+	/** Every model call counts against the owner's daily limit; a refusal before it does not. */
 	async propose(
 		ownerId: Account['id'],
 		file: Buffer,

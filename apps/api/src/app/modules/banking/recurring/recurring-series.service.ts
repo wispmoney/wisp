@@ -240,7 +240,6 @@ export class RecurringSeriesService {
 		};
 	}
 
-	/** An unknown or another owner's key is not found. */
 	async updateHidden(accountId: Account['id'], seriesKey: string, hidden: boolean) {
 		const {detected} = await this.readState(accountId);
 		const series = detected.find((entry) => entry.key === seriesKey);

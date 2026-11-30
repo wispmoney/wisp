@@ -55,7 +55,6 @@ export class FxRateService {
 		}
 	}
 
-	/** A currency with no stored rate fetches the last {@link FX_RATE_MAX_AGE_DAYS} days. */
 	async ensureLatestRates(currencies: Iterable<string>, latestExpectedDate: string): Promise<void> {
 		for (const rawCurrency of new Set(currencies)) {
 			const currency = normalizeCurrency(rawCurrency);
