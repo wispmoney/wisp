@@ -52,8 +52,7 @@ export class CategorizationPipeline {
 		// batchIds is capped at the batch size, so every claimed transaction fits in one provider call.
 		if (claimed.length > 0) await this.categorizeClaimedBatch(claimed);
 		// Rows already claimed are categorized first, so a failed claim retries only the rows it left unclaimed.
-		// The refresh's rejection reason is rethrown as is, so the queue retries it like any other job failure.
-		// eslint-disable-next-line @typescript-eslint/only-throw-error
+		// eslint-disable-next-line @typescript-eslint/only-throw-error -- the refresh's rejection reason is rethrown as is, so the queue retries it like any other job failure
 		if (error) throw error;
 	}
 

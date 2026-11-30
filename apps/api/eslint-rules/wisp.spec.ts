@@ -1,0 +1,121 @@
+import * as tsParser from '@typescript-eslint/parser';
+import {RuleTester} from 'eslint';
+import path from 'node:path';
+
+import wisp from './wisp';
+
+const API = path.join(__dirname, '..');
+const inApi = (file: string) => path.join(API, file);
+
+const ruleTester = new RuleTester({languageOptions: {parser: tsParser}});
+
+ruleTester.run('wisp/disable-reason', wisp.rules['disable-reason'], {
+	valid: [
+		'// eslint-disable-next-line no-console -- the CLI prints its result\nconsole.log(1);',
+		'/* eslint-disable no-console -- a CLI script */\nconsole.log(1);',
+		'// eslint-enable no-console\n',
+		'// eslint-disable-next-line -- the generated declaration needs this syntax\nconsole.log(1);',
+		'/* eslint-disable -- a generated file */\nconsole.log(1);',
+	],
+	invalid: [
+		{code: '// eslint-disable-next-line no-console\nconsole.log(1);', errors: [{messageId: 'reason'}]},
+		{code: 'console.log(1); /* eslint-disable-line no-console -- */', errors: [{messageId: 'reason'}]},
+		{code: '/* eslint-disable no-console */\nconsole.log(1);', errors: [{messageId: 'reason'}]},
+	],
+});
+
+ruleTester.run('wisp/module-boundaries', wisp.rules['module-boundaries'], {
+	valid: [
+		{
+			code: "import {normalizeIban} from '@modules/banking/own-transfer/iban';",
+			filename: inApi('src/app/modules/file-import/parsers/ofx.ts'),
+		},
+		{code: "import {checkedDate} from './dates';", filename: inApi('src/app/modules/file-import/parsers/ofx.ts')},
+		{
+			code: "import {normalizeIban} from '../../banking/own-transfer/iban';",
+			filename: inApi('src/app/modules/file-import/parsers/ofx.ts'),
+			options: [{allow: ['src/app/modules/banking/own-transfer/iban']}],
+		},
+		{
+			code: "import {BankAccount} from '../bank-account.entity';",
+			filename: inApi('src/app/modules/banking/services/x.service.ts'),
+		},
+		{
+			code: "import {Public} from '@modules/auth/decorators/public.decorator';",
+			filename: inApi('src/app/core/health/health.controller.ts'),
+		},
+	],
+	invalid: [
+		{
+			code: "import {normalizeIban} from '../../banking/own-transfer/iban';",
+			filename: inApi('src/app/modules/file-import/parsers/ofx.ts'),
+			errors: [{messageId: 'alias', data: {module: 'banking'}}],
+		},
+		{
+			code: "import {BankAccount} from '../../banking/bank-account.entity';",
+			filename: inApi('src/app/modules/file-import/parsers/ofx.ts'),
+			options: [{allow: ['src/app/modules/banking/own-transfer/iban']}],
+			errors: [{messageId: 'alias', data: {module: 'banking'}}],
+		},
+		{
+			code: "import contract from '../../modules/banking/categorization/contract.json';",
+			filename: inApi('src/app/core/config/config.schema.ts'),
+			errors: [{messageId: 'alias', data: {module: 'banking'}}],
+		},
+		{
+			code: "export {Account} from '../../account/account.entity';",
+			filename: inApi('src/app/modules/banking/services/x.ts'),
+			errors: [{messageId: 'alias', data: {module: 'account'}}],
+		},
+	],
+});
+
+ruleTester.run('wisp/service-errors', wisp.rules['service-errors'], {
+	valid: [
+		"throw new BankingAuthorizationStateError('state_superseded');",
+		'throw new BadRequestException(MESSAGE);',
+		'const error = new Error("kept for a cause");',
+	],
+	invalid: [
+		{code: "throw new Error('Bank connection authorization was superseded.');", errors: 1},
+		{code: "throw Error('superseded');", errors: 1},
+	],
+});
+
+ruleTester.run('wisp/positional-doubles', wisp.rules['positional-doubles'], {
+	valid: [
+		'buildAuthService({pushNotificationService: push as unknown as PushNotificationService});',
+		'layouts.save({accountId, layout: {} as never});',
+	],
+	invalid: [
+		{code: 'new AuthService({} as never, {} as never, push as never);', errors: 2},
+		{code: 'build({} as never);', errors: 1},
+	],
+});
+
+ruleTester.run('wisp/forward-ref', wisp.rules['forward-ref'], {
+	valid: ["import {Inject, Injectable} from '@nestjs/common';"],
+	invalid: [
+		{code: "import {Inject, forwardRef} from '@nestjs/common';", errors: 1},
+		{code: "import * as nest from '@nestjs/common';\nnest.forwardRef(() => ExampleModule);", errors: 1},
+	],
+});
+
+ruleTester.run('wisp/test-titles', wisp.rules['test-titles'], {
+	valid: [
+		"it('finds a monthly transfer to a person', () => {});",
+		"describe('images', () => {});",
+		"it('keeps still images', () => {});",
+		"it.each(['EUR'])('reports balances in %s', check);",
+	],
+	invalid: [
+		{code: "it('still finds a monthly transfer to a person', () => {});", errors: 1},
+		{code: "test.only('Still sends one email', () => {});", errors: 1},
+		{code: 'it(`still counts ${kind}`, () => {});', errors: 1},
+		{code: "it.each(['EUR'])('still reports balances in %s', check);", errors: 1},
+		{code: "test.each([1])('still handles %s', check);", errors: 1},
+		{code: "describe.each([1])('still handles %s', () => {});", errors: 1},
+		{code: "describe('still sends one email', () => {});", errors: 1},
+		{code: "it.each`a\n${1}`('still handles $a', check);", errors: 1},
+	],
+});

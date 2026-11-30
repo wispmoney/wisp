@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components */
+/* eslint-disable react-refresh/only-export-components -- shadcn/ui exports the variants next to the component */
 import * as TogglePrimitive from '@radix-ui/react-toggle';
 import {type VariantProps, cva} from 'class-variance-authority';
 import * as React from 'react';

@@ -3,8 +3,9 @@ import {QueryRunner} from 'typeorm';
 import {
 	assignBankTransactionStableIdentityKeys,
 	createBankTransactionStableIdentityGroupKey,
-} from '../../modules/banking/bank-transaction-identity';
-import type {BankTransactionIdentityInput} from '../../modules/banking/bank-transaction-identity';
+} from '@modules/banking/bank-transaction-identity';
+import type {BankTransactionIdentityInput} from '@modules/banking/bank-transaction-identity';
+
 import {AddBankTransactionStableIdentity20260928154959} from './migrations/20260928154959-add-bank-transaction-stable-identity';
 
 describe('AddBankTransactionStableIdentity migration', () => {

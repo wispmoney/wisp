@@ -23,9 +23,14 @@ This repository and everything attached to it (commits, PRs, comments, CI logs, 
 - One test per flow. A flow is a user journey in the UI, a request through an API endpoint, or a module's public contract. When a change adds or alters a step in an existing flow, extend that flow's test (action → pending state → result) instead of adding a test for the step. Add a separate test only for a distinct flow or outcome: a failure, a cancellation, another entry point, a different kind of input.
 - Regression tests follow the same rules. Strengthen the test for the flow where the bug happened so it fails on the old code, and name it for the behavior, not the bug.
 
+## Comments
+
+Comment only (1) a constraint from outside Wisp the code can't show: a bank file format, provider, browser or library behaviour; (2) a non-obvious invariant the code relies on: lock order, why a step runs first, a money rule; (3) doc comments on exported packages/contracts shapes; (4) an issue link for a constraint code can't express. Never describe what the code does or its history. When unsure, leave it out. Every eslint-disable gives `-- reason`.
+
 ## Docs
 
 - Living docs (`README.md`, `AGENTS.md`, `docs/`, `ops/README.md`, each app's docs) state current durable facts: no dates, decision history or rename narration. Edit Markdown by hand.
+- Docs hold what the code can't show: why a rule exists, outside constraints, runbooks and traps. Don't copy tables, lists, values or step-by-step flows the code already states; name the file instead.
 - After any doc edit run `node .github/scripts/check-docs.mjs` (`git add` a new doc first); what it checks is in `docs/ci-and-images.md`.
 
 ## Agent skills

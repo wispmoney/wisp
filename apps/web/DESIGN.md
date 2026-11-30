@@ -6,7 +6,7 @@ The design system's single document. Product scope is in `PRODUCT.md`; what scre
 The interface is quiet and trustworthy, data-forward, and distinctive through proportion, spacing
 and a few deliberate forms, never through effects. A signed-in screen makes the financial state, the
 next action and the path to detail obvious first. Never fabricate balances, transactions or sync
-outcomes, label synthetic data as synthetic, and use no decorative gradients.
+outcomes, and label synthetic data as synthetic.
 
 ## Brand
 
@@ -33,8 +33,8 @@ pixel-snapped 16 px cut (`favicon-16.png`).
 
 Logo files are copied from the approved masters: never redraw, recolour or decorate the mark. The favicons, app icons, maskable icon and apple-touch icon live
 in `public/`, listed in `config/app-icons.ts` and wired by `manifest.webmanifest` and
-`index.html` (`docs/pwa.md`). The browser's theme colour is the page background of each theme
-(`#F5F6FA` light, `#121420` dark); the manifest sets none (`docs/pwa.md`).
+`index.html`. The browser's theme colour is each theme's page background; the manifest sets none
+(`docs/pwa.md`).
 
 ## Foundations
 
@@ -50,101 +50,31 @@ sets `color-scheme: dark` so native controls and scrollbars follow.
 Midnight is for actions only, on cool neutrals; data is drawn in ink. Colour is built in three
 layers in `src/index.css`.
 
-**1. Scales.** Raw 12-step colours, both themes' values on `:root` (`--grey-1` … `--grey-12`,
-`--grey-dark-1` … `--grey-dark-12`). They are never used in components and no Tailwind class reaches
-them.
+**1. Scales.** Raw 12-step colours, both themes' values on `:root`, never used in components; no
+Tailwind class reaches them. Grey (cool neutrals) and Midnight follow Radix's custom-palette method
+with the Wisp anchors at their nearest steps; green, amber, red and blue are Radix's published
+scales, with light step 11 of green, amber and blue darkened slightly so status text clears 4.5:1 on
+the cool page. Each step's job follows Radix (backgrounds, fills, borders, solids, text). Category
+colours are one fixed colour per category and theme.
 
-- **Grey** (cool neutrals) and **Midnight** follow Radix's custom-palette method (Midnight `#232B66`
-  on `#FFFFFF` for light, `#AEB6F2` on `#121420` for dark, cool grey seeds), with the Wisp anchors
-  at their nearest steps. Midnight's step 9 is the button colour;
-  `--midnight-contrast` and `--midnight-dark-contrast` are the text on it.
-- **Green, amber, red and blue** are Radix's published scales, light and dark. Light step 11 of green,
-  amber and blue is darkened slightly so status text clears 4.5:1 on the cool page.
-- **Category colours** (`--hue-*`, `--hue-dark-*`) are one fixed colour per category and theme.
-- `--grey-dark-0` is one step below dark step 1, only for the dark modal backdrop.
-
-Each step has a job, as in Radix:
-
-| Steps | Job |
-| --- | --- |
-| 1–2 | App and surface backgrounds |
-| 3–5 | Component fills: rest, hover, pressed |
-| 6–8 | Borders and focus |
-| 9–10 | Solid fills and their hover |
-| 11–12 | Text: muted and default |
-
-The anchors sit at these steps:
-
-| Role | Light | Step | Dark | Step |
-| --- | --- | --- | --- | --- |
-| Surface (cards, overlays) | `#FFFFFF` | grey 1 | `#1A1D2B` | grey 3 |
-| Page | `#F5F6FA` | grey 2 | `#121420` | grey 1 |
-| Sunk | `#EEF0F5` | grey 3 | `#161826` | grey 2 |
-| Hairline | `#E2E5EE` | grey 5 | `#2A2E40` | grey 5 |
-| Faint | `#8A8FA0` | grey 9 | `#767C90` | grey 10 |
-| Muted text | `#5D6275` | grey 11 | `#A3A8BA` | grey 11 |
-| Ink | `#1D2140` | grey 12 | `#EEF0F7` | grey 12 |
-| Buttons | `#232B66`, white text | midnight 9 | `#AEB6F2`, `#14161A` text | midnight 9 |
-
-**2. Roles**, named by job in Primer's style. Light values are on `:root`, dark values under `.dark`;
-only this layer reads the scales.
-
-- **Foreground:** `fgColor-default` (ink), `fgColor-muted`, `fgColor-faint`, `fgColor-onEmphasis`
-  (text on a Midnight or status fill), `fgColor-accent`, `fgColor-success`, `fgColor-warning`,
-  `fgColor-danger`, `fgColor-info`, `fgColor-onPlate`.
-- **Background:** `bgColor-default` (page), `bgColor-surface`, `bgColor-sunk`, `bgColor-neutral-muted`
-  (quiet fills and hover), `bgColor-accent-muted` (selection),
-  `bgColor-accent-emphasis` (Midnight fills), each status's `-muted` and `-emphasis`,
-  `bgColor-backdrop`, `bgColor-plate`.
-- **Border:** `borderColor-default` (hairlines), `borderColor-muted`, `borderColor-emphasis` (control
-  boundaries and chart outlines, 3:1 on every background), `borderColor-accent`, `borderColor-plate`.
-- **Focus:** `focus-outlineColor` (Midnight).
-- **Data:** `data-series-primary` (ink), `data-series-secondary`, `data-heat`, and one
-  `categoryColor-*` per category.
+**2. Roles**, named by job in Primer's style (`fgColor-*`, `bgColor-*`, `borderColor-*`,
+`focus-outlineColor`, `data-*`, `categoryColor-*`). Light values are on `:root`, dark values under
+`.dark`; only this layer reads the scales.
 
 Status emphasis fills use step 11 in light, because Radix's step 9 is too light for white text at
 body size, so a status colour is one strong value for text, marks and fills.
 
-**3. Utilities.** Tailwind exposes only shadcn's names and our additions in the same style; each
-points at a role, and Tailwind's own palette is cleared. A part added with the shadcn tool takes on
-the Wisp look as installed.
+**3. Utilities.** Tailwind exposes only shadcn's names and our additions in the same style, each
+pointing at a role (`src/index.css`, section 3); Tailwind's own palette is cleared, so a part added
+with the shadcn tool takes on the Wisp look as installed. Inline styles and SVG attributes read
+`var(--color-…)`; a job with no utility gets a role and a utility first. `primary` (Midnight) is
+for actions, links and selected values only.
 
-| Utility | Role | Use |
-| --- | --- | --- |
-| `background`, `foreground` | page, ink | The page and its text |
-| `card`, `popover` (+ `-foreground`) | surface, ink | Cards, dialogs, menus, toasts |
-| `primary`, `primary-foreground` | Midnight fill, on-emphasis | Primary buttons, active navigation, links, selected values |
-| `secondary`, `muted`, `accent` (+ `-foreground`) | neutral-muted | Quiet fills, skeletons, hover |
-| `muted-foreground` | muted | Secondary text, placeholders |
-| `sunk` | sunk | Recessed areas inside a surface |
-| `faint` | faint | Decorative icons beside text on a card; never text |
-| `border` | hairline | Card edges, dividers, separators |
-| `input` | border emphasis | Control boundaries: inputs, checkboxes, outline buttons |
-| `ring` | focus | Focus outlines |
-| `destructive`, `success`, `warning`, `info` (+ `-foreground`, `-muted`) | status | Status text and marks; `-foreground` is the label on that fill; `-muted` is the field of an alert or toast |
-| `scrim` | backdrop | Modal backdrops: 60% on light, 85% on dark |
-| `chart-primary`, `chart-secondary`, `chart-secondary-edge`, `chart-heat` | data | Charts (below) |
-| `category-*` | category | Category icons and tiles (below) |
-| `transaction-tile` (+ `-foreground`, `-border`) | sunk, muted, hairline | The leading row tile |
-| `bank-logo-plate` (+ `-foreground`, `-border`) | plate | The light plate under bank artwork in both themes |
-
-Inline styles and SVG attributes read `var(--color-…)`; a job with no utility gets a role and a
-utility first.
-
-**Contrast.** Every pair the app renders clears WCAG AA in both themes, and
-`test/unit/theme-contrast.spec.ts` checks these pairs against the shipped theme file:
-
-- Text at 4.5:1: `foreground` and `muted-foreground` on `background`, `card`, `popover`, `muted`,
-  `sunk` and `accent`; each `-foreground` on its own fill; `primary` as text on the page, cards and
-  popovers; each status colour on the page, cards, popovers and its `-muted` field, with
-  `muted-foreground` descriptions on that field; bank initials on the plate; an amount on the
-  strongest heat cell (`chart-heat` at 45% on a card).
-- Graphics at 3:1: `input` and `ring` on the page, cards, popovers and `sunk`; `chart-primary` and
-  `chart-secondary-edge` on cards and the page; `faint` on cards; the transaction tile's icon on its
-  field; each category icon on its 10% tile over a card and over the page.
-
-Hairlines (`border`) are decorative separation and are not held to 3:1; anything a person must find
-to operate uses `input`. `faint` clears 3:1 only on cards, so it never carries text or meaning.
+**Contrast.** Every pair the app renders clears WCAG AA in both themes: text 4.5:1, graphics 3:1.
+`test/unit/theme-contrast.spec.ts` lists the pairs and checks them against the shipped theme file;
+a new pair goes there. Hairlines (`border`) are decorative separation and are not held to 3:1;
+anything a person must find to operate uses `input`. `faint` clears 3:1 only on cards, so it marks
+decorative icons and never carries text or meaning.
 
 Status is never colour alone: pair direction, sync state, categorisation state or an error with
 text, an icon or another cue.
@@ -159,10 +89,8 @@ selected period or an action, never a data series.
 In bars are `success`, Out bars `chart-primary`.
 
 Each category keeps one colour and icon everywhere, from
-`src/features/banking/utils/bank-transaction-category-meta.ts`: the icon in `category-*` on its
-colour at 10% with a 30% edge, and `color` for charts and dots. Colours stay clearly apart; no category
-borrows a navigation icon (`test/unit/category-colours.spec.ts`).
-The category label, its source (`Suggested by AI` or `Manual`) and pending or failed status are
+`src/features/banking/utils/bank-transaction-category-meta.ts`: colours stay clearly apart and no
+category borrows a navigation icon (`test/unit/category-colours.spec.ts`). The category label, its source (`Suggested by AI` or `Manual`) and pending or failed status are
 always text as well.
 
 ### Typography
@@ -174,16 +102,16 @@ error codes.
 The named styles are utilities in `src/index.css`, so a change there reaches every use; the page is
 set in body. Use them rather than size and weight classes, and add no sizes outside this scale.
 
-| Style | Utility | Value | Use |
-| --- | --- | --- | --- |
-| Page title | `text-page-title` | 700, 22px/26px, -0.02em | One per page (error and auth pages too), and a dialog that stands in for a page |
-| Section title | `text-section-title` | 600, 16px/1.35 | Dialog and drawer titles, detail views |
-| Card title | `text-card-title` | 600, 13px/1.4 | Card and group headings, empty and error states |
-| Body | `text-body` | 400, 14px/1.5 | Primary copy: row titles and amounts, menu items, navigation, field values |
-| Body small | `text-body-small` | 400, 13px/20px | Muted descriptions and second lines, badges, button and segment labels, tooltips |
-| Label | `text-label` | 500, 12px/1.33 | Metadata, field labels, table headings, compact status |
-| Caption | `text-caption` | 11px/1 | Fixed-space labels: tabs, axis ticks, flag codes |
-| Numeric | `numeric` | Tabular figures | Amounts and rates, so digits line up |
+| Utility | Use |
+| --- | --- |
+| `text-page-title` | One per page (error and auth pages too), and a dialog that stands in for a page |
+| `text-section-title` | Dialog and drawer titles, detail views |
+| `text-card-title` | Card and group headings, empty and error states |
+| `text-body` | Primary copy: row titles and amounts, menu items, navigation, field values |
+| `text-body-small` | Muted descriptions and second lines, badges, button and segment labels, tooltips |
+| `text-label` | Metadata, field labels, table headings, compact status |
+| `text-caption` | Fixed-space labels: tabs, axis ticks, flag codes |
+| `numeric` | Amounts and rates, so digits line up |
 
 Typed text is 16px below `md` (`text-base md:text-body`), because iOS zooms into smaller fields.
 Headline figures (a balance, a transaction's amount) are `numeric` display sizes set where drawn.
@@ -206,22 +134,16 @@ The financial record is the subject: no decorative headers, tile mosaics or hero
 
 ### Shape
 
-Corners are small: `--radius` is `8px`.
-
-| Utility | Radius | Use |
-| --- | --- | --- |
-| `rounded-lg` | 8px | Cards, grouped lists, dialogs, drawer tops, toasts |
-| `rounded-md` | 6px | Controls, menus, popovers, tooltips, alerts |
-| `rounded-sm` | 4px | Segments, menu items, checkboxes |
-| `rounded-full` | | Badges, avatars, leading tiles |
-
-Borders are 1px hairlines (`border`); a control's boundary uses `input`.
+Corners are small (`--radius` is 8px): `rounded-lg` for cards, grouped lists, dialogs, drawer tops
+and toasts; `rounded-md` for controls, menus, popovers, tooltips and alerts; `rounded-sm` for
+segments, menu items and checkboxes; `rounded-full` for badges, avatars and leading tiles. Borders
+are 1px hairlines (`border`); a control's boundary uses `input`.
 
 ### Elevation
 
 Flat tonal layering: page, surfaces, sunk areas, hairlines. Cards have no shadow; overlays and
 chart tips may lift (`shadow-sm` to `shadow-lg`). Modal backdrops use `scrim` (60% light, 85% dark).
-No glow, glass, backdrop blur or nested shadows.
+No glow, glass or nested shadows.
 
 ### Motion
 
@@ -236,148 +158,106 @@ Lucide icons, 16px in controls. A meaningful icon has a text equivalent; a decor
 
 ### Enforcement
 
-- **Lint** (`eslint-rules/design.js`): no raw colours, and no px or rem arbitrary values
-  (`text-[13px]`), in component source; use a role, a scale step or `--spacing(n)`. Relative values
-  (`90dvh`, `8em`), `var(--…)` and 1px pass.
-- **Contrast:** `test/unit/theme-contrast.spec.ts`, the pairs under Colour.
+- **Lint** (`eslint-rules/design.js`, `eslint.config.js`): design/tokens refuses raw colours and px
+  or rem arbitrary values (`text-[13px]`) in component source; use a role, a scale step or
+  `--spacing(n)`. Relative values (`90dvh`, `8em`), `var(--…)` and 1px pass. design/bans refuses
+  focus rings, a text colour in the className of a `variant="destructive"` element, backdrop blur and gradient backgrounds. An
+  exception is `// eslint-disable-next-line design/tokens -- <why>`; every disable gives its reason.
+- **Contrast and categories:** `test/unit/theme-contrast.spec.ts` and
+  `test/unit/category-colours.spec.ts`.
 - **Layout:** `test/e2e/home/layout.spec.ts` (Home, Insights, shell),
   `test/e2e/recurring/layout.spec.ts` and `test/e2e/settings/layout.spec.ts`: 1440 to 320px, both
   themes, demo and worst-case data.
 
-An exception needs a reason:
-
-```ts
-// eslint-disable-next-line design/tokens -- a fixed brand colour
-```
-
 ## Components
 
 Shared parts are shadcn parts in `src/components/ui`, restyled only through the utilities and sizes
-above; own components exist only for domain parts. A part has only the variants listed here.
+above; own components exist only for domain parts. A part's variants and sizes live in its file; add
+one there with its use, never as a per-call override.
 
 **Focus.** Every interactive control shows the same focus indicator on `:focus-visible`: a solid 2px
 outline in `ring`, offset 2px (`outline-2 outline-offset-2 outline-ring`). Where the control fills
 its container (nav tabs, rows, joined segments), the outline sits inside instead
-(`-outline-offset-2`). Use outlines, not box-shadow rings, for focus; they survive forced-colours
-mode. Never mark focus with a box-shadow ring.
+(`-outline-offset-2`). Outlines, not box-shadow rings, because they survive forced-colours mode.
 
 ### Buttons
 
-`Button`: `text-body-small` medium labels, control radius, 16px icons with an 8px gap, specific
-labels ("Connect a bank", "Reconnect"). Every size grows to 44px on phones and coarse pointers.
-
-| Size | Height | Use |
-| --- | --- | --- |
-| `default` | 32px, 12px sides | Actions in forms, dialogs, cards and page headers |
-| `sm` | 28px, 10px sides | Row actions, small actions inside a section, text actions |
-| `icon` | 32px square | An icon-only action, always with an `aria-label` |
-
-| Variant | Use |
-| --- | --- |
-| `default` | The view's one primary action, in Midnight |
-| `outline` | Secondary, row and empty-state actions; the `input` edge |
-| `secondary` | A quiet filled action beside a primary one |
-| `ghost` | Toolbar and dismiss actions; `accent` only on hover, focus and active |
-| `link` | An inline action inside text |
-| `destructive` | Confirming a destructive action; never override its label colour |
+`Button` labels are specific ("Connect a bank", "Reconnect"). `default` is the view's one primary
+action, in Midnight; `outline` serves secondary, row and empty-state actions; `secondary` is a quiet
+filled action beside a primary one; `ghost` serves toolbar and dismiss actions; `link` is an inline
+action inside text; `destructive` confirms a destructive action and keeps its own label colour. An
+`icon` button always has an `aria-label`. Every size grows to 44px on phones and coarse pointers.
 
 `TextAction` (`src/components/shared/text-action.tsx`) is the `sm` ghost button in `primary` text
 for "All" and "Open in Transactions". Pending states pair motion with text.
 
-### Tabs, switches and tables
-
-`Tabs`: a 32px `muted` track (44px on phones), `text-body-small` triggers, the chosen one on
-`card`. `Switch`: 20 by 36px, `primary` when on. `Table`: `text-body` cells with 16px sides and
-32px `text-label` headers. `Sheet`: a side overlay like the dialog.
-
-Pick lists (`src/components/ui/choice-list.ts`): rows 2px apart, 36px (44px on phones), `accent`
-hover, the saved choice on `selection`.
-
 ### Toggles and segmented controls
 
-`ToggleGroup` and `Toggle`, `text-body-small` labels; sizes `default` 32px and `sm` 28px (44px on
-phones and coarse pointers). Pick-one buttons are a `ToggleGroup`; chosen preview tiles
-add a 2px `primary` edge. Separate segments (interval, bills or income): `outline` `sm`,
-segment corners, `secondary` when chosen. The joined span switch rounds its group and clips
-square segments, the chosen one in `foreground`.
+Pick-one buttons are a `ToggleGroup`; chosen preview tiles add a 2px `primary` edge. Separate
+segments (interval, bills or income) are `outline` `sm` buttons, `secondary` when chosen.
 
 ### Cards and grouped surfaces
 
-`Card`: `rounded-lg`, `bg-card` and a hairline, no shadow or padding; content uses `p-4`
-with a `text-card-title` heading, and a table card insets its header and first column 16px
-instead. Grouped lists (settings, a day's transactions) are one `rounded-lg`
-bordered list of `divide-y` rows; one long feed (Transactions) runs them edge to edge on
-phones. A card is one record; never nest cards or build statistic-tile collections.
+`Card` (`src/components/ui/card.tsx`) is a flat bordered surface; a table card aligns its header and
+first column with the card's padding. Grouped lists (settings, a day's transactions) are one bordered
+list of divided rows; one long feed (Transactions) runs them edge to edge on phones. A card is one
+record; never nest cards or build statistic-tile collections.
 
 ### Inputs and fields
 
-`Input` and `SelectTrigger` match the control height (32px, 44px on phones and coarse pointers):
-page background, an `input` edge, control radius, 12px sides. `Label` is `text-label`. Errors: a
-plain-language destructive `FormMessage`. `Checkbox`: 16px, segment corners.
+Inputs and select triggers match the control height. Errors are a plain-language destructive
+`FormMessage`.
 
 ### Tables and transaction rows
 
-Quiet `text-label` headers, dividers, right-aligned `numeric` amounts. Long
-descriptions truncate where the row opens the full view; dialog selection rows wrap, keeping
-similar names distinct. Navigating rows show keyboard focus.
+Quiet `text-label` headers, dividers, right-aligned `numeric` amounts. Long descriptions truncate
+where the row opens the full view; dialog selection rows wrap, keeping similar names distinct.
+Navigating rows show keyboard focus.
 
-Every transaction and recurring row starts with a round `36px` tile: the merchant's logo, else
-the category glyph, in the category's colour on its tile (or brand colours on the
-`bank-logo-plate`). Transfers, exchanges, uncategorised rows, accounts, imports and empty states
-use the neutral `transaction-tile`. The shared `60px` row (`min-h-15`, `px-3 py-2`) is a
-`text-body` title over a muted `text-body-small` line whose category stays whole while the account yields; a
-wrapping selection row grows only for its description. Details centre a `56px` tile. Logo loading:
-`docs/frontend-conventions.md`.
-No per-merchant exceptions; logos are display only.
+Every transaction and recurring row starts with a round tile: the merchant's logo, else the category
+glyph, in the category's colour on its tile (or brand colours on the `bank-logo-plate`). Transfers,
+exchanges, uncategorised rows, accounts, imports and empty states use the neutral
+`transaction-tile`. The shared row is a `text-body` title over a muted `text-body-small` line whose
+category stays whole while the account yields; a wrapping selection row grows only for its
+description. Logo loading: `docs/frontend-conventions.md`. No per-merchant exceptions; logos are
+display only.
 
 Bank artwork keeps its original colours on the `bank-logo-plate`, a light plate in both themes.
 
 ### Overlays
 
-`ResponsiveDialog` is a `Dialog` on desktop (`side`: right `Sheet`) and a bottom `Drawer` on phones: `rounded-lg` on the
-page background, a `text-section-title` title over a muted `text-body-small` description.
+`ResponsiveDialog` is a `Dialog` on desktop (`side`: right `Sheet`) and a bottom `Drawer` on phones.
 One control closes it (`dismiss`): Cancel beside the confirm button, or only a corner × labelled
 Close when there is nothing to confirm; a stepped sheet's × leaves it, a step's Cancel goes back.
 Escape, clicking outside and swiping down close any overlay; every bottom overlay is a `Drawer`, so
 it drags. One by one fills a phone (a dialog from `lg`); outside taps close questions.
-`DropdownMenu`, `Popover`, `Select` content and `Tooltip` are `popover` surfaces with the control
-radius; items are `text-body` with segment corners, tooltips `text-body-small`.
 
-Details rails from `lg`, at their address: Transactions a full-height `20rem` panel
-(`26rem` from `xl`) narrowing the list (`Drawer` below), Recurring a 360px `card`
-(`ResponsiveDialog` below).
+Details rails from `lg`, at their address: Transactions a full-height panel narrowing the list
+(`Drawer` below), Recurring a `card` (`ResponsiveDialog` below).
 
 ### Badges
 
-`Badge`: a `text-body-small` semibold pill beside a name. `secondary` for neutral facts (a price range),
-`outline` tinted with a status colour for attention (late), `default` and `destructive` filled.
+`Badge` (`src/components/ui/badge.tsx`) sits beside a name: `secondary` for neutral facts (a price
+range), `outline` tinted with a status colour for attention (late).
 
 ### Alerts
 
-An inline message about the thing it sits in (a refused import, a failed save) is an `Alert` (`src/components/ui/alert.tsx`), never a hand-styled box or bare red text: 1px
-border, control radius, `10px 12px` padding, a leading 16px glyph, a `text-body` medium title, a muted
-`text-body-small` description, actions under the text on phones and to the right from `sm` up.
+An inline message about the thing it sits in (a refused import, a failed save) is an `Alert`
+(`src/components/ui/alert.tsx`), never a hand-styled box or bare red text.
 
-- **Variants.** `default` (surface field, muted glyph) explains or offers a next step; `warning`
-  (warning edge at 40%, field at 5%, warning glyph) is attention that is not a failure;
-  `destructive` (the same in destructive) is a refusal or a failed operation. Text stays foreground
-  and muted; the glyph and the edge carry the tone.
+- **Variants.** `default` explains or offers a next step; `warning` is attention that is not a
+  failure; `destructive` is a refusal or a failed operation. Text stays foreground and muted; the
+  glyph and the edge carry the tone.
 - **Glyph.** Names the subject (`FileX` a refused file, `Clock` consent ending, `CloudOff` a failed
   load), not the tone alone.
 - **Announcing.** `role='alert'` for a message that appears in answer to the user, `role='status'`
   for a quiet update, none for a notice present from the start.
 - A message about one field stays on the field; a failed list or section load is a `StateMessage`.
 
-### Toasts
+### Toasts and skeletons
 
-Sonner, following the in-app theme: a `popover` surface in `text-body` with a medium title, a muted
-description and `rounded-lg`; status toasts take that status's `-muted` field and colour. Action and
-cancel buttons are `text-body-small` medium, 32px tall (44px on phones), actions outlined in the
-toast's colour.
-
-### Skeletons
-
-`Skeleton`: a `muted` block with the control radius, sized as what it stands in for (Patterns).
+Toasts are Sonner, following the in-app theme; status toasts take that status's `-muted` field and
+colour. A `Skeleton` is sized as what it stands in for (Patterns).
 
 ## Patterns
 
@@ -393,29 +273,21 @@ imply data changed before the server confirms it. Which outcome gets an alert, a
 
 ### Empty and error states
 
-Empty, not-found and failed loads use `StateMessage` (`src/components/shared/state-message.tsx`),
-left-aligned like the record it stands in for: a round tile, a title, a muted description, an
-optional detail line and the next action. Never centre the state or float a large icon on its own.
+Empty, not-found and failed loads use `StateMessage`, and failed loads `LoadErrorState`
+(`src/components/shared/state-message.tsx`), which set the sizes, detail line and retry. The state
+is left-aligned like the record it stands in for: a round tile, a title, a muted description and
+the next action. Never centre the state or float a large icon on its own.
 
-- **Tile.** Round, 40px on a page and 36px in a section, with a 20/18px glyph at stroke 2. Empty and
-  not-found states use the leading transaction tile, as in the ledger rows. A failed load uses
-  `destructive` at 10% for the field, 30% for the edge and full strength for the glyph. The glyph
-  names the state (`CloudOff` for a server failure, `WifiOff` offline, `SearchX` no match,
-  `FileQuestion` not found, the feature's own glyph for nothing yet), never the action; the rotate
-  glyph belongs on Try again.
-- **Sizes.** `page` replaces a list or page as its own card with a `text-card-title` heading.
-  `section` sits inside a card or dialog without a frame, with a `text-body` medium title and small
-  buttons, at the section's loaded height. A one-line gap in a list stays plain muted text.
-- **Detail.** A failed load adds one monospace `text-label` line with the status code (or "No
-  response") and the time it failed: `503 · 14:02`. The 404 page shows `404 · <path>`.
-- **Failed loads.** `LoadErrorState` derives the glyph, description and detail from the error and
-  says "You're offline" when the device is. Try again hands back to the skeleton, or shows "Trying
-  again…" while it waits for the connection. Extra ways out follow as ghost buttons.
+- **Tile.** Empty and not-found states use the leading transaction tile, as in the ledger rows; a
+  failed load uses `destructive`. The glyph names the state (`CloudOff` for a server failure,
+  `WifiOff` offline, `SearchX` no match, `FileQuestion` not found, the feature's own glyph for
+  nothing yet), never the action.
+- **Gaps.** A one-line gap in a list stays plain muted text, not a state.
 - **Actions.** Outline buttons by default; a ghost button for a second, wider way out (Search all
   dates). The primary button appears only when the state carries the page's only action (Connect a
   bank, Create token).
-- **First run.** A list's nothing-yet state may show three static, fading rows in the 60px row shape
-  (`previewRows`), hidden from assistive technology and never pulsing.
+- **First run.** A list's nothing-yet state may preview static rows in the row shape, hidden from
+  assistive technology and never pulsing.
 
 ### Navigation
 
@@ -424,29 +296,25 @@ Pages: `/`, `/transactions`, `/insights` (with `categories/<key>`, `months/<YYYY
 `/accounts`, `/settings/<section>`; old `/bank-connections` and `/bank-transactions` redirect with
 their query.
 
-- **Desktop (`md` up):** the shadcn `Sidebar`, 240px on the page with a hairline edge, collapsing
-  to 56px of icons (kept per device; always icons below 1024px). Top: logo, collapse button, Add data in `primary`. Then the
-  pages in `text-body` (the current one on `card` with a hairline) and Plan dimmed, marked "Coming soon".
-  Bottom: the name and email, truncated, and the Settings gear.
-- **Phones:** a sticky 48px header with the logo, Add data (+) and Settings (gear) as 44px actions,
-  and a bottom bar of four tabs (Home, Transactions, Insights, Accounts): icon over label, the active
-  icon `primary` on `card` with a hairline, padded for the safe area. Toasts sit above it. Settings and sub-pages
-  show back and a centred `text-section-title` title, with muted month arrows beside a month.
-  Settings' back returns where it was opened.
+- **Desktop (`md` up):** the shadcn `Sidebar`, collapsing to icons (kept per device; always icons
+  below 1024px). Top: logo, collapse button, Add data in `primary`. Then the pages, and Plan dimmed,
+  marked "Coming soon". Bottom: the name and email, truncated, and the Settings gear.
+- **Phones:** a sticky header with the logo, Add data (+) and Settings (gear), and a bottom bar of
+  four tabs (Home, Transactions, Insights, Accounts), padded for the safe area. Toasts sit above it.
+  Settings and sub-pages show back and a centred title, with month arrows beside a month. Settings'
+  back returns where it was opened.
 - **Badges:** the count to check on Transactions (`99+` above 99), a `warning` dot on Accounts for
   a bank that needs attention; the link's name says what each means.
 
 Settings sections (`src/features/settings/sections.ts`) have addresses and sit in labelled groups
-(Account, App), then red Log out. Desktop: 208px list (176px below `lg`), the open one on `card`
-with a hairline; `/settings` opens Profile. Phones: 52px rows, bare 20px muted icons.
+(Account, App), then red Log out. `/settings` opens Profile on desktop.
 
 ### Settings lists and forms
 
-Settings are grouped rows: a `text-card-title` heading over one bordered `divide-y` list of rows at
-least 64px tall with 16px sides, a medium label over a muted value; the whole row is the target:
-`SettingsRowButton` opens an overlay, with a `faint` chevron; `SettingsSwitchRow` toggles in place;
-Log out and Delete account: `destructive` text rows without a chevron. Account deletion is its own
-group. Appearance tiles preview each theme (a phone on phones) and logo style, tinted when chosen.
+Settings are grouped rows built from `src/features/settings/components/settings-group.tsx`, with
+the screen rules in `docs/settings-screens.md`. Log out and Delete account are `destructive` rows,
+and account deletion is its own group. Appearance tiles preview each theme (a phone on phones) and
+logo style, tinted when chosen.
 
 ## Writing
 

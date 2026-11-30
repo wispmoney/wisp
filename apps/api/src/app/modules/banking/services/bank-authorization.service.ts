@@ -121,7 +121,7 @@ export class BankAuthorizationService {
 				{authorizationStateHash},
 			);
 			if (bindingResult.affected === 0) {
-				throw new Error('Bank connection authorization was superseded.');
+				throw new BankingAuthorizationStateError('state_superseded');
 			}
 
 			const authorization = await this.enableBankingClient.startAuthorization({

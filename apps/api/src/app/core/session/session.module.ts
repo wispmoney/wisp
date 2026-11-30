@@ -6,9 +6,8 @@ import ms from 'ms';
 import passport from 'passport';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {isBearerRequest} from '@core/personal-access-token/bearer-request';
-import {isMcpRequest} from '@core/personal-access-token/mcp-request';
 import {PersonalAccessTokenModule} from '@core/personal-access-token/personal-access-token.module';
+import {isTokenRequest} from '@core/personal-access-token/token-request';
 import {REDIS} from '@core/redis/redis.constants';
 import {RedisModule} from '@core/redis/redis.module';
 import {RevocationSafeRedisStore} from '@core/session/revocation-safe-redis.store';
@@ -33,7 +32,7 @@ export class SessionModule implements NestModule {
 		const sessionOnly =
 			(middleware: (req: Request, res: Response, next: NextFunction) => unknown) =>
 			(req: Request, res: Response, next: NextFunction) =>
-				isMcpRequest(req) || isBearerRequest(req) ? next() : middleware(req, res, next);
+				isTokenRequest(req) ? next() : middleware(req, res, next);
 
 		consumer
 			.apply(

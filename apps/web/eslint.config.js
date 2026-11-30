@@ -12,6 +12,20 @@ const compat = new FlatCompat({
   recommendedConfig: js.configs.recommended,
 });
 
+const NO_TOAST_PROMISE = {
+  object: 'toast',
+  property: 'promise',
+  message:
+    'Use toastRequest (src/utils/toast-request.ts): toast.promise toasts again a failure the api wrapper already toasted.',
+};
+const NO_ACTIVE_ELEMENT = {
+  object: 'document',
+  property: 'activeElement',
+  message:
+    'Take the focus-return target from event.currentTarget: Safari on iPhone does not focus a tapped button.',
+};
+const TEST_CALL = /^(test|it|describe)$/;
+
 export default [
   ...compat.config({
     env: {browser: true, es2020: true},
@@ -69,7 +83,60 @@ export default [
     plugins: {design},
     rules: {
       'design/tokens': 'error',
+      'design/bans': 'error',
+      'no-restricted-properties': ['error', NO_TOAST_PROMISE, NO_ACTIVE_ELEMENT],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXAttribute[name.name='shouldScaleBackground']",
+          message:
+            'Drawers never scale the background: it moves the fixed tab bar and blackens the body during close.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/utils/toast-request.ts'],
+    rules: {
+      'no-restricted-properties': ['error', NO_ACTIVE_ELEMENT],
+    },
+  },
+  {
+    files: ['{src,test}/**/*.{ts,tsx}'],
+    plugins: {design},
+    rules: {
       'design/exceptions': 'error',
+    },
+  },
+  {
+    files: ['test/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: `:matches(CallExpression[callee.name=${TEST_CALL}], CallExpression[callee.object.name=${TEST_CALL}], CallExpression[callee.object.object.name=${TEST_CALL}]) > :matches(Literal.arguments:first-child[value=/^still\\s/i], TemplateLiteral.arguments:first-child[quasis.0.value.raw=/^still\\s/i])`,
+          message: 'Name the behaviour the test checks now, not that it still holds.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['test/e2e/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              importNames: ['test', 'expect'],
+              allowTypeImports: true,
+              message:
+                'Import test and expect from test/fixtures.ts, which sets up the app fixtures.',
+            },
+          ],
+        },
+      ],
     },
   },
   {

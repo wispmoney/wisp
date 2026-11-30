@@ -1,7 +1,8 @@
 // A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
-import {test} from '@playwright/test';
+import {expect, test} from '@playwright/test';
 import tsParser from '@typescript-eslint/parser';
-import {RuleTester} from 'eslint';
+import {ESLint, Linter, RuleTester} from 'eslint';
+import {fileURLToPath} from 'node:url';
 
 import design from '../../eslint-rules/design.js';
 
@@ -123,6 +124,94 @@ ruleTester.run('design/tokens', design.rules.tokens, {
   ],
 });
 
+ruleTester.run('design/bans', design.rules.bans, {
+  valid: [
+    {
+      name: 'an outline for focus',
+      code: `const a = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';`,
+    },
+    {
+      name: 'a ring marking a selected state',
+      code: `const a = 'data-[state=on]:ring-1 data-[state=on]:ring-primary data-[state=on]:ring-inset';`,
+    },
+    {name: 'a decorative edge', code: `const a = 'ring-1 ring-inset ring-chart-secondary-edge';`},
+    {name: 'a flat background', code: `const a = <div className="bg-card backdrop-opacity-50" />;`},
+    {
+      name: 'a destructive button with layout and type classes',
+      code: `const a = <Button variant="destructive" className="w-full text-body-small text-left" />;`,
+    },
+    {
+      name: 'an image background',
+      code: `const a = 'bg-[url(/hero.png)] bg-cover bg-(image:--bank-artwork)';`,
+    },
+    {
+      name: 'a destructive button with a font size and line height',
+      code: `const a = <Button variant="destructive" className="text-sm/6" />;`,
+    },
+    {
+      name: 'a text colour on another variant',
+      code: `const a = <Button variant="ghost" className="text-muted-foreground" />;`,
+    },
+  ],
+  invalid: [
+    {
+      name: 'a ring for focus',
+      code: `const a = 'has-[select:focus-visible]:ring-2 has-[select:focus-visible]:ring-ring';`,
+      errors: [{messageId: 'focusRing'}, {messageId: 'focusRing'}],
+    },
+    {
+      name: 'a ring for the focused field of a group',
+      code: `const a = <div className="group-focus-within:ring-offset-2 focus:ring" />;`,
+      errors: [{messageId: 'focusRing'}, {messageId: 'focusRing'}],
+    },
+    {
+      name: 'a ring in the focus colour',
+      code: `const a = cn('relative', isActive && 'z-10 ring-2 ring-ring');`,
+      errors: [{messageId: 'focusRing'}],
+    },
+    {
+      name: 'a backdrop blur',
+      code: `const a = 'bg-background/80 md:backdrop-blur-sm';`,
+      errors: [{messageId: 'blur'}],
+    },
+    {
+      name: 'gradient backgrounds',
+      code: 'const a = `bg-gradient-to-r bg-linear-to-b bg-radial bg-conic-180 from-card`;',
+      errors: [
+        {messageId: 'gradient'},
+        {messageId: 'gradient'},
+        {messageId: 'gradient'},
+        {messageId: 'gradient'},
+      ],
+    },
+    {
+      name: 'arbitrary gradient backgrounds',
+      code: `const a = 'bg-[linear-gradient(var(--color-card),var(--color-background))] md:bg-[radial-gradient(circle,var(--color-card),transparent)] bg-[image:conic-gradient(var(--color-card),var(--color-muted))] [background-image:repeating-linear-gradient(var(--color-card),transparent)]';`,
+      errors: [
+        {messageId: 'gradient'},
+        {messageId: 'gradient'},
+        {messageId: 'gradient'},
+        {messageId: 'gradient'},
+      ],
+    },
+    {
+      name: 'a text colour on a destructive fill',
+      code: `const a = <Button variant="destructive" className="text-white hover:text-foreground" />;`,
+      errors: [{messageId: 'destructiveText'}, {messageId: 'destructiveText'}],
+    },
+    {
+      name: 'a text colour on a destructive fill in an expression',
+      code: `const a = <Badge variant={'destructive'} className={cn('px-2', 'text-destructive-foreground/90')} />;`,
+      errors: [{messageId: 'destructiveText'}],
+    },
+    {
+      name: 'a text colour on a destructive fill in a template',
+      code: 'const a = <Button variant="destructive" className={`${wide} text-primary-foreground`} />;',
+      errors: [{messageId: 'destructiveText'}],
+    },
+  ],
+});
+
 // Exception comments name the real design/tokens, so this suite loads the plugin they refer to.
 const exceptionTester = new RuleTester({
   languageOptions: {parser: tsParser},
@@ -136,8 +225,12 @@ exceptionTester.run('design/exceptions', design.rules.exceptions, {
       code: `// eslint-disable-next-line design/tokens -- recharts needs a real value\nconst a = 1;`,
     },
     {
-      name: 'a disable for another rule',
-      code: `// eslint-disable-next-line no-console\nconst a = 1;`,
+      name: 'a disable for another rule with a reason',
+      code: `/* eslint-disable no-console -- a script that reports to the terminal */\nconst a = 1;`,
+    },
+    {
+      name: 'a disable of every rule with a reason',
+      code: `// eslint-disable-next-line -- the generated declaration needs this syntax\nconst a = 1;`,
     },
   ],
   invalid: [
@@ -156,5 +249,57 @@ exceptionTester.run('design/exceptions', design.rules.exceptions, {
       code: `/* eslint-disable design/tokens -- reason */\nconst a = 1;`,
       errors: [{messageId: 'form'}],
     },
+    {
+      name: 'a disable for another rule without a reason',
+      code: `// eslint-disable-next-line no-console\nconst a = 1;`,
+      errors: [{messageId: 'reason'}],
+    },
+    {
+      name: 'a whole-file disable with its reason on the line above',
+      code: `// a script that reports to the terminal\n/* eslint-disable no-console */\nconst a = 1;`,
+      errors: [{messageId: 'reason'}],
+    },
+    {
+      name: 'a next-line disable of every rule without a reason',
+      code: `// eslint-disable-next-line\nconst a = 1;`,
+      errors: [{messageId: 'reason'}],
+    },
   ],
+});
+
+test.describe('the app lint config', () => {
+  const eslint = new ESLint({cwd: fileURLToPath(new URL('../..', import.meta.url))});
+
+  async function ruleIds(code: string, filePath: string) {
+    const config = (await eslint.calculateConfigForFile(filePath)) as {rules: Linter.RulesRecord};
+    const rules = Object.fromEntries(
+      Object.entries(config.rules).filter(([id]) => id.startsWith('no-restricted-')),
+    );
+    const messages = new Linter().verify(
+      code,
+      [{files: ['**/*.ts'], languageOptions: {parser: tsParser}, rules}],
+      filePath,
+    );
+    return messages.map((message) => message.ruleId);
+  }
+
+  test('only the toast-request helper calls toast.promise', async () => {
+    const code = `import {toast} from 'sonner';\nexport const a = toast.promise;\n`;
+    expect(await ruleIds(code, 'src/utils/toast-request.ts')).not.toContain(
+      'no-restricted-properties',
+    );
+    expect(await ruleIds(code, 'src/utils/api.ts')).toContain('no-restricted-properties');
+  });
+
+  test('a test title that says it still holds is refused, however the test is declared', async () => {
+    const code = [
+      `import {test} from '../fixtures';`,
+      `test('still shows the total', () => {});`,
+      `test.skip('still shows the total', () => {});`,
+      `test.describe.serial('still shows the total', () => {});`,
+      'test.describe.only(`still shows the total`, () => {});',
+    ].join('\n');
+    const ids = await ruleIds(code, 'test/e2e/focus-outlines.spec.ts');
+    expect(ids.filter((id) => id === 'no-restricted-syntax')).toHaveLength(4);
+  });
 });
