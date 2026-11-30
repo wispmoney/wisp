@@ -1067,6 +1067,39 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   await expect(listRows(page)).toHaveCount(1);
   await expect(page.getByTestId(`bank-transaction-row-${rows[5].id}`)).toBeVisible();
   await expectNoHorizontalOverflow(page);
+  await page.goBack();
+  await expect(tab).toHaveAttribute('aria-selected', 'false');
+  await expect(walk).toBeHidden();
+  await expect(page).not.toHaveURL(/oneByOne/);
+});
+
+test('the corner Close leaves One by one with no entry Back would reopen, opened from a link or from To check', async ({
+  page,
+}) => {
+  await mockLedger(page, history());
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/transactions');
+  await expect(listRows(page)).toHaveCount(50);
+  await page.goto('/transactions?needsAttention=true&oneByOne=true');
+  const walk = page.getByTestId('to-check-one-by-one');
+  await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
+
+  await walk.getByRole('button', {name: 'Close one by one'}).click();
+  await expect(walk).toBeHidden();
+  await expect(page).not.toHaveURL(/oneByOne/);
+  await expect(page.getByRole('tab', {name: /^To check/})).toHaveAttribute('aria-selected', 'true');
+  await expect(listRows(page)).toHaveCount(3);
+
+  await page.getByRole('button', {name: 'One by one'}).click();
+  await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
+  await walk.getByRole('button', {name: 'Close one by one'}).click();
+  await expect(walk).toBeHidden();
+  await expect(page).not.toHaveURL(/oneByOne/);
+
+  await page.goBack();
+  await expect(page).not.toHaveURL(/needsAttention|oneByOne/);
+  await expect(walk).toBeHidden();
+  await expect(listRows(page)).toHaveCount(50);
 });
 
 test('on a phone, one by one leaves a row it sent back for an AI re-check unsorted when Previous returns to it', async ({
