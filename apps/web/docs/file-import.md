@@ -45,7 +45,7 @@ file** does too. No copy calls import a fallback or assumes a bank is connected.
   their exports oddly. Files dragged over any signed-in page show a full-column overlay (dashed
   2px ring rule, page-field wash, "Drop to import") while the sheet is closed and no import runs;
   a drop opens the sheet and reads the files at once. It is the only drop target outside the sheet.
-- **Check what we found.** Every drop is read first (`POST /bank-imports/preview`, "Finding
+- **Check before you import.** Every drop is read first (`POST /bank-imports/preview`, "Finding
   accounts and dates…") and imported only from this step: a line with the drop's transactions and
   days ("Rename an account if you like"), then one bordered block per account it goes to, in the
   summary's order: a name field (labelled "Name of account N", the account's name as Accounts
@@ -63,11 +63,11 @@ file** does too. No copy calls import a fallback or assumes a bank is connected.
   (a bottom sheet on phones) instead of the side sheet. Its import shows "Building your Home", then
   the dialog closes on the filled Home once the account list has the new accounts, and the summary
   arrives as the toast.
-- **One sheet.** Choosing, reading, Check what we found, importing, working out and checking the
+- **One sheet.** Choosing, reading, Check before you import, importing, working out and checking the
   columns, the account question, the summary (with the rows the bank never sent and the balance), the rows to check
   and the undo confirmation are steps of the Add data sheet (a side sheet on desktop, one bottom sheet on
   phones), each with a scrolling body and a footer that stays in reach. It closes by itself only after a first run's import.
-  Closing it does not cancel an upload; the outcome then arrives as a toast (Check reopens Check what we found, View the
+  Closing it does not cancel an upload; the outcome then arrives as a toast (Check reopens Check before you import, View the
   summary), and Add data reopens at a running import or a refusal that kept its files. Focus
   returns to whatever opened it.
 - **Refusals.** A drop is all or nothing, so a refusal is a `destructive` `Alert` whose

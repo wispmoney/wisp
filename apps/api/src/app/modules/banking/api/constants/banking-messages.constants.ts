@@ -16,9 +16,9 @@ function rangeMessage(subject: string, intervals: readonly BalanceTrendInterval[
 }
 
 export const BANKING_SERVICE_UNAVAILABLE = 'Banking service is unavailable. Try again in a moment.';
-export const BANKING_INTERNAL_ERROR = 'Unable to process the bank connection.';
-export const BANKING_SUPPORTED_BANKS_UNAVAILABLE = 'Unable to load supported banks.';
-export const BANKING_AUTHORIZATION_START_FAILED = 'Unable to start bank authorization.';
+export const BANKING_INTERNAL_ERROR = "Couldn't process the bank connection.";
+export const BANKING_SUPPORTED_BANKS_UNAVAILABLE = "Couldn't load the supported banks.";
+export const BANKING_AUTHORIZATION_START_FAILED = "Couldn't start connecting the bank.";
 export const BANKING_SELECTED_BANK_UNAVAILABLE = 'The selected bank is not available.';
 
 export const BANKING_CONNECTION_NOT_FOUND = 'Bank connection not found.';

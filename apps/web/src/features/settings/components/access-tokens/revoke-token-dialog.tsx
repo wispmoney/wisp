@@ -36,7 +36,8 @@ export function RevokeTokenDialog({token}: {token: PersonalAccessToken}) {
       changeOpen(false);
     } catch (error) {
       // The token stays listed. An open confirmation shows the failure itself; a closed one toasts it.
-      if (!openRef.current && !wasToasted(error)) toast.error('The token could not be revoked.');
+      if (!openRef.current && !wasToasted(error))
+        toast.error("Couldn't revoke the token. Try again.");
     }
   };
 
@@ -64,7 +65,7 @@ export function RevokeTokenDialog({token}: {token: PersonalAccessToken}) {
             <Alert role='alert' variant='destructive'>
               <CircleAlert aria-hidden='true' />
               <AlertDescription className='text-foreground'>
-                The token could not be revoked. Try again.
+                Couldn&apos;t revoke the token. Try again.
               </AlertDescription>
             </Alert>
           </ResponsiveDialogBody>

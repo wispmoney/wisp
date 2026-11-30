@@ -380,6 +380,6 @@ test('pending touch token creation keeps its expiration locked and quiet', async
   } finally {
     release();
   }
-  await expect(dialog.getByRole('alert')).toContainText('Your token could not be created');
+  await expect(dialog.getByRole('alert')).toContainText("Couldn't create your token");
   await expect(expiration).toBeEnabled();
 });

@@ -4,6 +4,7 @@
 
 - Wisp is for real users at any bank and in any country Enable Banking covers. Sign-up is open (`docs/adr/`).
 - Automatic features use general, tested rules over stored transaction evidence, never hidden merchant or account exception lists. A user's own actions (category corrections, confirm or dismiss choices) are legitimate inputs.
+- User-facing text (UI, API messages, emails, AI tool descriptions) follows the Copy section of `apps/web/docs/frontend-conventions.md` and the names in `GLOSSARY.md`; `.github/scripts/copy-lint.mjs` checks part of it.
 - Commit messages follow Conventional Commits (`feat: ...`, `fix(web): ...`).
 - A change that touches both apps is one PR: CI runs web E2E against the API image built from the same commit.
 - Merging to `main` releases that night: CI tags the tested images of the apps that changed as `:main`, a nightly workflow (or a manual run on the owner's word) moves `:release` to the newest green `:main`, and production deploys `:release` within minutes. Keep `main` releasable at all times. Read `docs/ci-and-images.md` before touching workflows, Dockerfiles or image tags.

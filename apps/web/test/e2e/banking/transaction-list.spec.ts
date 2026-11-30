@@ -1182,12 +1182,10 @@ test('on a phone, a failed save from the payee question shows in the question, w
     name: 'Also put 1 other Example Shop 2 payment in Groceries?',
   });
   await question.getByRole('button', {name: 'All 2'}).click();
-  const failure = 'The category could not be saved. Try again.';
+  const failure = "Couldn't save the category. Try again.";
   await expect(question.getByRole('alert')).toHaveText(failure);
   expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
-  await expect(page.getByText('Transaction category could not be saved. Try again.')).toHaveCount(
-    0,
-  );
+  await expect(page.getByText("Couldn't save the transaction category. Try again.")).toHaveCount(0);
   await expect(progress).toHaveText('1 of 3');
 
   await question.getByRole('button', {name: 'All 2'}).click();

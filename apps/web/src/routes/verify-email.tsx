@@ -37,7 +37,7 @@ export const Route = createFileRoute('/verify-email')({
     if (!context.isAuthenticated) {
       if (!hasValidParams) {
         toast.error('Invalid verification link', {
-          description: 'Please log in to request a new link.',
+          description: 'Log in to request a new link.',
           id: 'invalid-verification-link',
         });
         throw redirect({to: '/login'});
@@ -115,7 +115,7 @@ function VerifyEmailIndex() {
           <p className='leading-6 text-muted-foreground'>
             We couldn&apos;t verify{' '}
             {email ? <span className='text-foreground'>{email}</span> : 'your email'} using this
-            link.{!isAuthenticated && ' Please request a new link by logging in.'}
+            link.{!isAuthenticated && ' Request a new link by logging in.'}
           </p>
           <div className='text-foreground'>
             {isAuthenticated ? (

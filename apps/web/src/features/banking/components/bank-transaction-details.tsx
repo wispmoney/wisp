@@ -118,7 +118,7 @@ export function BankTransactionDetails({transaction}: {transaction: BankTransact
                   transaction.valueDate ? formatBankTransactionDate(transaction.valueDate) : null
                 }
               />
-              <Detail label='Counterparty' value={transaction.counterpartyName} />
+              <Detail label='Other party' value={transaction.counterpartyName} />
               <Detail
                 label='Transaction type'
                 value={formatBankTransactionType(transaction.transactionType)}

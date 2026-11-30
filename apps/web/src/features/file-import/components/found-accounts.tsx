@@ -8,7 +8,7 @@ import {accountSubline} from '@/features/banking/utils/bank-account-name';
 import {formatDateRange, plural} from '../utils/import-format';
 
 /**
- * What Check what we found lists: one block per account the drop goes to, its name in a field to rename it, marked
+ * What Check before you import lists: one block per account the drop goes to, its name in a field to rename it, marked
  * New when the import creates it and Matched when it is already in Wisp, with its rows' count and days.
  */
 export function FoundAccounts({

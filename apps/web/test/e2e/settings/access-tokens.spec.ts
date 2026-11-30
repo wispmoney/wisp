@@ -526,11 +526,11 @@ test('a failed creation preserves the name for retry and clears the error when d
   // The shared rate-limit toast reports this failure; the dialog adds nothing.
   await expect(page.locator('[data-sonner-toast]')).toHaveText(/^Too many requests/);
   await expect(dialog.getByRole('button', {name: 'Create token', exact: true})).toBeEnabled();
-  expect(await countAfterToasts(page, page.getByText(/could not be created/))).toBe(0);
+  expect(await countAfterToasts(page, page.getByText(/Couldn't create your token/))).toBe(0);
   fail = 'refused';
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
-  await expect(dialog.getByRole('alert')).toContainText('could not be created');
-  expect(await countAfterToasts(page, page.getByText(/could not be created/))).toBe(1);
+  await expect(dialog.getByRole('alert')).toContainText("Couldn't create your token");
+  expect(await countAfterToasts(page, page.getByText(/Couldn't create your token/))).toBe(1);
   await expect(dialog.getByLabel('Name', {exact: true})).toHaveValue(tokenMetadata.name);
   await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
   await expect(dialog).toBeHidden();
@@ -629,11 +629,11 @@ test('retries a failed list load and retains a token until revocation succeeds',
   await expect(page.locator('[data-sonner-toast]')).toHaveText(/^Too many requests/);
   expect(await countAfterToasts(page, page.getByText(/^Too many requests/))).toBe(1);
   await expect(dialog.getByRole('button', {name: 'Revoke token', exact: true})).toBeEnabled();
-  expect(await countAfterToasts(page, page.getByText(/could not be revoked/))).toBe(0);
+  expect(await countAfterToasts(page, page.getByText(/Couldn't revoke the token/))).toBe(0);
   revokeFails = 'conflict';
   await dialog.getByRole('button', {name: 'Revoke token', exact: true}).click();
-  await expect(dialog.getByRole('alert')).toContainText('could not be revoked');
-  expect(await countAfterToasts(page, page.getByText(/could not be revoked/))).toBe(1);
+  await expect(dialog.getByRole('alert')).toContainText("Couldn't revoke the token");
+  expect(await countAfterToasts(page, page.getByText(/Couldn't revoke the token/))).toBe(1);
   await expect(row).toHaveCount(1);
   revokeFails = null;
   await dialog.getByRole('button', {name: 'Revoke token', exact: true}).focus();
@@ -665,7 +665,9 @@ test('reports a revocation that fails after its confirmation was closed', async 
   } finally {
     release();
   }
-  await expect(page.locator('[data-sonner-toast]')).toHaveText('The token could not be revoked.');
-  expect(await countAfterToasts(page, page.getByText(/could not be revoked/))).toBe(1);
+  await expect(page.locator('[data-sonner-toast]')).toHaveText(
+    "Couldn't revoke the token. Try again.",
+  );
+  expect(await countAfterToasts(page, page.getByText(/Couldn't revoke the token/))).toBe(1);
   await expect(row).toContainText(tokenMetadata.name);
 });

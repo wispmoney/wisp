@@ -251,7 +251,7 @@ test.describe('statement file import on Accounts', () => {
       ]);
 
     // Read first: the account the files go to, already in Wisp, with their rows and days, and nothing imported.
-    await expect(dialog.getByRole('heading', {name: 'Check what we found'})).toBeVisible();
+    await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
     await expect(dialog).toContainText(
       '313 transactions from 1 May – 30 Oct 2026. Rename an account if you like.',
     );
@@ -2301,7 +2301,7 @@ test.describe('statement file import on Accounts', () => {
     expect(api.uploads).toHaveLength(0);
   });
 
-  test('a server failure after the sheet closed is told in a toast, Import a file reopens Check what we found with the name typed, and Try again imports the same files and settles the toast', async ({
+  test('a server failure after the sheet closed is told in a toast, Import a file reopens Check before you import with the name typed, and Try again imports the same files and settles the toast', async ({
     page,
   }) => {
     const summary = importSummary({filesCount: 2});
@@ -2351,13 +2351,13 @@ test.describe('statement file import on Accounts', () => {
     const failed = page.getByText("Couldn't import these files");
     await expect(failed).toBeVisible();
     expect(await countAfterToasts(page, failed)).toBe(1);
-    // Import a file comes back to Check what we found as it was left, with why it failed.
+    // Import a file comes back to Check before you import as it was left, with why it failed.
     await page.getByRole('button', {name: 'Import a file'}).first().click();
     const alert = dialog.getByRole('alert');
     await expect(alert.getByText("Couldn't import these files")).toBeVisible();
     await expect(alert).toContainText('The server had an error.');
     await expect(alert).toContainText(/500 · \d{2}:\d{2}/);
-    await expect(dialog.getByRole('heading', {name: 'Check what we found'})).toBeVisible();
+    await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
     await expect(name).toHaveValue('Example everyday account');
     const found = dialog.getByTestId('bank-import-found-account');
     expect((await boxOf(alert)).y).toBeGreaterThanOrEqual(
@@ -2410,7 +2410,7 @@ test.describe('statement file import on Accounts', () => {
     ).toBeVisible();
   });
 
-  test('a lost connection keeps Check what we found for another try', async ({page}) => {
+  test('a lost connection keeps Check before you import for another try', async ({page}) => {
     await mockFileImport(page, {uploads: [(route) => route.abort('failed')]});
     await page.goto('/accounts');
     const dialog = await openImport(page);
@@ -2422,7 +2422,7 @@ test.describe('statement file import on Accounts', () => {
     // The api wrapper says the change was not confirmed; the dialog adds no second message.
     await expect(page.getByText(/Your change was not confirmed/)).toBeVisible();
     expect(await countAfterToasts(page, page.getByText(/Your change was not confirmed/))).toBe(1);
-    await expect(dialog.getByRole('heading', {name: 'Check what we found'})).toBeVisible();
+    await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
     await expect(dialog.getByRole('alert')).toHaveCount(0);
     await expect(dialog.getByRole('button', {name: /^Import [\d,]+ transactions?$/})).toBeEnabled();
   });
@@ -2626,7 +2626,7 @@ test.describe('statement file import on Accounts', () => {
         .setInputFiles(
           Array.from({length: 12}, (_, index) => statement(`${index}${LONG_NAME.slice(1)}`)),
         );
-      await expect(dialog.getByRole('heading', {name: 'Check what we found'})).toBeVisible();
+      await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
       await expectInsideViewport(
         page,
         dialog.getByRole('button', {name: /^Import [\d,]+ transactions$/}),

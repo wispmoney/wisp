@@ -398,7 +398,7 @@ function CheckCard({
         onError: (error) => {
           setPicked(given ?? null);
           if (!wasToasted(error)) {
-            toast.error('Category changes could not be previewed. Nothing was saved. Try again.');
+            toast.error("Couldn't preview the category changes. Nothing was saved. Try again.");
           }
         },
       },
@@ -589,7 +589,7 @@ function CheckCard({
           {failed && (
             <Alert variant='destructive' role='alert' className='mb-3'>
               <CircleAlert aria-hidden='true' />
-              <AlertDescription>The category could not be saved. Try again.</AlertDescription>
+              <AlertDescription>Couldn&apos;t save the category. Try again.</AlertDescription>
             </Alert>
           )}
           <div className='grid grid-cols-2 gap-2'>

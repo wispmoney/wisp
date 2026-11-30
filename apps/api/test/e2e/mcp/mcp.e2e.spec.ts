@@ -667,7 +667,7 @@ describe('Hosted MCP', () => {
 				try {
 					expect(await client.callTool({name: 'list_accounts', arguments: {}})).toMatchObject({
 						isError: true,
-						content: [{type: 'text', text: 'Wisp API HTTP 500: Wisp API unavailable. Retry later.'}],
+						content: [{type: 'text', text: 'Wisp API HTTP 500: Wisp API unavailable. Try again later.'}],
 					});
 					expect(log).toHaveBeenCalledTimes(1);
 					expect(log).toHaveBeenCalledWith(

@@ -54,10 +54,8 @@ test('a failed session logout is reported in its details, which stay open to try
   } finally {
     release();
   }
-  await expect(sheet.getByRole('alert')).toHaveText(
-    'The session could not be logged out. Try again.',
-  );
-  expect(await countAfterToasts(page, page.getByText(/could not be logged out/))).toBe(1);
+  await expect(sheet.getByRole('alert')).toHaveText("Couldn't log out the session. Try again.");
+  expect(await countAfterToasts(page, page.getByText(/Couldn't log out the session/))).toBe(1);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
   await expect(sheet).toBeVisible();
   await expect(logOut).toHaveText('Log out');
@@ -85,7 +83,7 @@ test('a session logout that fails after its details closed toasts once', async (
     release();
   }
   await expect(sheet).toBeHidden();
-  const failure = page.getByText('The session could not be logged out. Try again.');
+  const failure = page.getByText("Couldn't log out the session. Try again.");
   await expect(failure).toBeVisible();
   expect(await countAfterToasts(page, failure)).toBe(1);
 });
@@ -112,7 +110,7 @@ test('a session logout that fails after leaving Security toasts once', async ({p
   } finally {
     release();
   }
-  const failure = page.getByText('The session could not be logged out. Try again.');
+  const failure = page.getByText("Couldn't log out the session. Try again.");
   await expect(failure).toBeVisible();
   expect(await countAfterToasts(page, failure)).toBe(1);
 });
@@ -143,10 +141,8 @@ test('details reopened while a session logs out show it running, then its failur
   } finally {
     release();
   }
-  const failure = page.getByText('The session could not be logged out. Try again.');
-  await expect(sheet.getByRole('alert')).toHaveText(
-    'The session could not be logged out. Try again.',
-  );
+  const failure = page.getByText("Couldn't log out the session. Try again.");
+  await expect(sheet.getByRole('alert')).toHaveText("Couldn't log out the session. Try again.");
   expect(await countAfterToasts(page, failure)).toBe(1);
   await expect(logOut).toBeEnabled();
 });

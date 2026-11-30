@@ -167,7 +167,7 @@ export function CreateTokenDialog({open, onOpenChange, onClosed}: CreateTokenDia
                   <Alert role='alert' variant='destructive'>
                     <CircleAlert aria-hidden='true' />
                     <AlertDescription className='text-foreground'>
-                      Your token could not be created. Try again.
+                      Couldn&apos;t create your token. Try again.
                     </AlertDescription>
                   </Alert>
                 )}

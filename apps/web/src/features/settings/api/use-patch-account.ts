@@ -41,7 +41,7 @@ export const useUpdateTimeZone = () => {
     try {
       return await mutateAsync({timeZone});
     } catch (error) {
-      if (!wasToasted(error)) toast.error('Your time zone could not be saved. Try again.');
+      if (!wasToasted(error)) toast.error("Couldn't save your time zone. Try again.");
       throw error;
     }
   };

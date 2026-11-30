@@ -102,7 +102,7 @@ async function mockCorrection(
   return state;
 }
 
-const PREVIEW_FAILED = 'Category changes could not be previewed. Nothing was saved. Try again.';
+const PREVIEW_FAILED = "Couldn't preview the category changes. Nothing was saved. Try again.";
 const categorySelect = (page: Page) => page.getByRole('combobox', {name: 'Transaction category'});
 const impactStep = (page: Page) =>
   page.getByRole('region', {name: 'Move other Example Shop payments to Travel too?'});
@@ -522,7 +522,7 @@ for (const viewport of [
       {
         failure: 'failed',
         status: 500,
-        message: 'Transaction category could not be saved. Try again.',
+        message: "Couldn't save the transaction category. Try again.",
       },
       {failure: 'rate-limited', status: 429, message: 'Too many requests'},
     ]) {

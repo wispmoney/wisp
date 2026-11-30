@@ -53,8 +53,8 @@ Wisp fetching a live bank connection's new transactions and balances from the ba
 _Avoid_: synchronization, refresh, update
 
 **To check**:
-An owner's transactions that wait for them to pick a category: those the AI could not place (Needs review) and those whose categorisation failed. A transaction leaves To check when the owner picks its category; Wisp keeps no guess for it, so there is nothing to confirm.
-_Avoid_: to review, needs attention, uncategorised
+An owner's transactions that wait for them to pick a category: those the AI could not place (Needs review) and those whose categorization failed. A transaction leaves To check when the owner picks its category; Wisp keeps no guess for it, so there is nothing to confirm.
+_Avoid_: to review, needs attention, uncategorized
 
 **Usual pace**:
 How much an owner usually has spent by each day of a month: the average, day by day, of their newest six complete months before this one, shown once two complete months exist. A month is complete when their data covers every day of it, from the 1st to the last. This month's spending is compared with it up to the last covered day.

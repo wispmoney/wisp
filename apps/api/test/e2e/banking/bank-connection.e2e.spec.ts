@@ -1314,7 +1314,7 @@ describe('BankConnectionController', () => {
 
 		const response = await verifiedAgent.get('/bank-connections/aspsps').expect(502);
 
-		expect(response.body.message).toBe('Unable to load supported banks.');
+		expect(response.body.message).toBe("Couldn't load the supported banks.");
 		expect(JSON.stringify(response.body)).not.toContain('secret-provider-error');
 	});
 

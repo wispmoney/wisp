@@ -77,7 +77,7 @@ function getAutomaticSyncProblem(
     case 'PARTIAL':
       return {
         title: 'Automatic sync is partial',
-        description: error || 'Some bank data could not be refreshed.',
+        description: error || "Wisp couldn't sync some of this bank's data.",
       };
     default:
       return null;

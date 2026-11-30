@@ -24,7 +24,7 @@ const DUTCH = BANK_LIST.filter((bank) => bank.country === 'NL');
 const FRENCH = BANK_LIST.filter((bank) => bank.country === 'FR');
 const SEVERAL_COUNTRIES = BANK_LIST.filter((bank) => bank.country === null);
 const UNTESTED =
-  "We haven't seen a file from this bank yet. If we can't read it straight away, we'll ask you to check its columns once.";
+  "No file from this bank has been read yet. If one can't be read straight away, you'll be asked to check its columns once.";
 /** A 1×1 PNG, as a connectable bank's logo. */
 const LOGO =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==';

@@ -61,7 +61,7 @@ export const useUpdateBankTransactionOwnTransfer = () => {
         if (input.override === 'UNMARKED') return describeUnmarked(input.counterpartId);
         return 'Wisp decides this one again.';
       },
-      error: 'Own-transfer setting could not be saved. Try again.',
+      error: "Couldn't save the own-transfer setting. Try again.",
     });
 
   return {updateBankTransactionOwnTransfer, isPending};

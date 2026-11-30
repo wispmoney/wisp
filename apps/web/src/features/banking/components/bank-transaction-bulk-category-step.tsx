@@ -174,7 +174,7 @@ export function BulkCategoryStep({
         {failed && (
           <Alert variant='destructive' role='alert'>
             <CircleAlert aria-hidden='true' />
-            <AlertTitle>Categories couldn&apos;t be saved</AlertTitle>
+            <AlertTitle>Couldn&apos;t save the categories</AlertTitle>
             <AlertDescription>Nothing changed. Try again.</AlertDescription>
           </Alert>
         )}
