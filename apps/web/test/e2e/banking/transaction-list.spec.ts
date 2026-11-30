@@ -1001,6 +1001,16 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   const walk = page.getByTestId('to-check-one-by-one');
   const progress = walk.getByTestId('one-by-one-progress');
   await expect(progress).toHaveText('1 of 3');
+  await walk.getByRole('button', {name: 'Close one by one'}).click();
+  await expect(walk).toBeHidden();
+  await page.goBack();
+  await expect(tab).toHaveAttribute('aria-selected', 'false');
+  await expect(walk).toBeHidden();
+  await page.goForward();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  await expect(walk).toBeHidden();
+  await page.getByRole('button', {name: 'One by one'}).click();
+  await expect(progress).toHaveText('1 of 3');
   const card = walk.getByTestId('one-by-one-card');
   await expect(card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
   // Every category is a tile, a payment's everyday ones first; never the AI's own Needs review.
@@ -1073,7 +1083,7 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   await expect(page).not.toHaveURL(/oneByOne/);
 });
 
-test('the corner Close leaves One by one with no entry Back would reopen, opened from a link or from To check', async ({
+test('a link straight to One by one closes to To check, leaving no entry Back would reopen', async ({
   page,
 }) => {
   await mockLedger(page, history());
@@ -1089,12 +1099,6 @@ test('the corner Close leaves One by one with no entry Back would reopen, opened
   await expect(page).not.toHaveURL(/oneByOne/);
   await expect(page.getByRole('tab', {name: /^To check/})).toHaveAttribute('aria-selected', 'true');
   await expect(listRows(page)).toHaveCount(3);
-
-  await page.getByRole('button', {name: 'One by one'}).click();
-  await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
-  await walk.getByRole('button', {name: 'Close one by one'}).click();
-  await expect(walk).toBeHidden();
-  await expect(page).not.toHaveURL(/oneByOne/);
 
   await page.goBack();
   await expect(page).not.toHaveURL(/needsAttention|oneByOne/);
