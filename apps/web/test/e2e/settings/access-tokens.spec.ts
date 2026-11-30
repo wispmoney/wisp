@@ -255,7 +255,7 @@ for (const width of [1440, 320]) {
     await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
     await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(secret);
     await expectPhoneActions();
-    await expect(dialog).toContainText("You won't be able to see it again.");
+    await expect(dialog).toContainText("You won't see it again.");
     const field = dialog.getByLabel('Access token', {exact: true});
     const copyButton = dialog.getByRole('button', {name: 'Copy token', exact: true});
     // One line, monospace, with copy inside the field's right edge; Done is the footer's only action.

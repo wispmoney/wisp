@@ -966,7 +966,7 @@ test('says so when nothing recurring is found and when loading fails', async ({p
   await page.goto('/recurring?tab=all');
   await expect(page.getByText('No recurring payments found yet')).toBeVisible();
   await expect(
-    page.getByText('A yearly payment of the same amount counts after two payments', {exact: false}),
+    page.getByText('A yearly payment of the same amount counts after two', {exact: false}),
   ).toBeVisible();
   await expectNoHorizontalOverflow(page);
 

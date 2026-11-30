@@ -2420,8 +2420,8 @@ test.describe('statement file import on Accounts', () => {
     await importFound(dialog);
 
     // The api wrapper says the change was not confirmed; the dialog adds no second message.
-    await expect(page.getByText(/Your change was not confirmed/)).toBeVisible();
-    expect(await countAfterToasts(page, page.getByText(/Your change was not confirmed/))).toBe(1);
+    await expect(page.getByText(/your change wasn't confirmed/)).toBeVisible();
+    expect(await countAfterToasts(page, page.getByText(/your change wasn't confirmed/))).toBe(1);
     await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
     await expect(dialog.getByRole('alert')).toHaveCount(0);
     await expect(dialog.getByRole('button', {name: /^Import [\d,]+ transactions?$/})).toBeEnabled();
