@@ -10,10 +10,6 @@ import {accountRow, routeMockedBankApp} from '../../utils/bank-connections';
 const BANK = {name: 'Example Bank', country: 'NL', logoUrl: null};
 const AUTHORIZATION_URL = 'https://bank.example.test/authorize';
 
-/**
- * A signed-in owner with file import on and no accounts until the bank connects. Every hand-off to the bank comes
- * back to Accounts with `result`; the returned list records each authorization request.
- */
 async function mockConnect(page: Page, baseURL: string | undefined, result: () => string) {
   await routeMockedBankApp(page, baseURL);
   let connections: BankConnection[] = [];
@@ -40,7 +36,6 @@ async function mockConnect(page: Page, baseURL: string | undefined, result: () =
   return authorizations;
 }
 
-/** Add data in the sidebar, Connect a bank, the bank, then Continue: the hand-off to the bank's site. */
 async function connectFromAddData(page: Page) {
   await page.getByTestId('app-sidebar').getByRole('button', {name: 'Add data'}).click();
   const sheet = page.getByTestId('add-data-sheet');
@@ -97,7 +92,6 @@ test.describe('Connect a bank from Add data', () => {
     await sheet.getByRole('button', {name: 'Try again'}).click();
     await expect(sheet.getByRole('heading', {name: "Example Bank didn't connect"})).toBeVisible();
     await expect(sheet.getByRole('alert')).toContainText("Couldn't finish the connection");
-    // A failed connection offers the file instead, or another bank.
     await expect(sheet.getByRole('button', {name: 'Import a file instead'})).toBeVisible();
     await sheet.getByRole('button', {name: 'Choose another bank'}).click();
     await expect(sheet.getByRole('heading', {name: 'Connect a bank'})).toBeVisible();

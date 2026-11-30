@@ -5,7 +5,6 @@ import {
 	UploadWaitEnded,
 } from './bank-import-upload-queue';
 
-/** A waiting acquire, with whether it has settled yet. */
 function track(queue: BankImportUploadQueue, signal = new AbortController().signal) {
 	const state: {settled: boolean; error?: unknown; release?: () => void} = {settled: false};
 	const promise = queue.acquire(signal).then(

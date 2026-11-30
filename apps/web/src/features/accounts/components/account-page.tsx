@@ -32,16 +32,9 @@ import {AccountTile, FreshnessLine} from './account-parts';
 import {AccountSettingsCard} from './account-settings';
 import {RemoveConnectionDialog} from './remove-connection-dialog';
 
-/** Transactions the page lists before All in Transactions. */
 const RECENT = 5;
-/** Months of balance the chart shows, the running one included. */
 const CHART_MONTHS = 12;
 
-/**
- * One account: its balance and how it moved, its latest transactions, the imports that wrote to it, where its data
- * comes from and which dates it covers, its own settings (Rename, Hide, and Remove for an imported-files account), and
- * a synced account's connection with its Reconnect and Remove.
- */
 export function AccountPage({
   account,
   connection,
@@ -54,13 +47,9 @@ export function AccountPage({
 }: {
   account: BankAccount;
   connection: BankConnection;
-  /** The import list once it answers; undefined while file import is off or unknown. */
   imports?: BankImportSummary[];
-  /** This account's imports, with Review and Undo; absent while file import is off. */
   importsList?: ReactNode;
-  /** Starts an import; absent while file import is off. */
   onImport?: (event: MouseEvent<HTMLElement>) => void;
-  /** An imported-files account's Add balance or Edit; absent while file import is off. */
   balanceAction?: ReactNode;
   today: string;
   now: number;
@@ -168,7 +157,6 @@ export function AccountPage({
   );
 }
 
-/** The account isn't among the owner's: removed, undone or never theirs. */
 export function AccountNotFound() {
   return (
     <StateMessage
@@ -254,7 +242,6 @@ function BalanceCard({
   );
 }
 
-/** The account's newest transactions, a page of `RECENT`; its total counts them all. */
 function useAccountTransactions(accountId: string) {
   return useTransactionPages(
     [...dashboardQueryKeys.root, 'account-transactions', accountId],
@@ -432,7 +419,6 @@ function Facts({facts}: {facts: {label: string; value: string; warn?: boolean}[]
   );
 }
 
-/** The first and last booking day the account holds: `1 Dec 2025 – 20 Nov 2026`. */
 function useCoveredDates(accountId: string) {
   const filters = {'filter[bankAccountIds][]': accountId};
   const key = [...dashboardQueryKeys.root, 'account-transactions', accountId];

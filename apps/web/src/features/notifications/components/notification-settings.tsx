@@ -21,7 +21,6 @@ import {
 } from '../api/use-notifications';
 import {NotificationPermissionError, type PushSupport, getPushSupport} from '../utils/push-device';
 
-/** Why this device cannot get alerts, in the words of what to do about it. */
 const UNSUPPORTED: Record<Exclude<PushSupport, 'supported'>, string> = {
   'ios-add-to-home-screen':
     'On iPhone and iPad, add Wisp to your Home Screen first: tap Share, then Add to Home Screen, and open Wisp from there.',
@@ -31,7 +30,6 @@ const UNSUPPORTED: Record<Exclude<PushSupport, 'supported'>, string> = {
   unsupported: "This browser can't show notifications.",
 };
 
-/** Where notifications arrive only in the installed app. */
 const NEEDS_INSTALL: PushSupport[] = ['ios-add-to-home-screen', 'android-install'];
 
 function currentPermission(): NotificationPermission | null {
@@ -150,7 +148,6 @@ export function NotificationSettings() {
   const {publicKey, preferences} = settings;
   return (
     <div className='space-y-10'>
-      {/* Where notifications arrive, then what they are about. */}
       <SettingsGroup id='device-notifications-heading' title='This device'>
         <SettingsList>
           <ThisDevice publicKey={publicKey} />

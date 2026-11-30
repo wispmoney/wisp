@@ -44,7 +44,6 @@ const hasValue = (value: unknown) =>
       ? Object.values(value).some(Boolean)
       : Boolean(value);
 
-/** The filters "+ Add filter" offers, in order. */
 function useFacets(filters: BankTransactionFilterParams): Facet[] {
   const labels = useBankTransactionFilterLabels(filters);
   const summary = (key: FacetKey) => labels.find((label) => label.key === key)?.label;
@@ -86,10 +85,6 @@ function useFacets(filters: BankTransactionFilterParams): Facet[] {
     .map((facet) => ({...facet, isSet: hasValue(filters[facet.key])}));
 }
 
-/**
- * "+ Add filter": one stepped control, the filters first and then one filter's options at the same size, whose
- * options alone scroll. A popover on larger screens, one bottom sheet on phones. What it sets shows as chips.
- */
 export function BankTransactionAddFilter({
   filters,
   compact = false,
@@ -167,7 +162,6 @@ export function BankTransactionAddFilter({
     </div>
   );
 
-  // The chosen filter's pane scrolls its own options, under its search if it has one; the list of filters scrolls here.
   const body = shown ? (
     <div className='flex min-h-0 flex-auto flex-col'>{shown.pane}</div>
   ) : (
@@ -240,7 +234,6 @@ export function BankTransactionAddFilter({
   );
 }
 
-/** The step's name: the drawer's title on phones, a heading in the popover. */
 function FilterTitle({
   mobile,
   className,

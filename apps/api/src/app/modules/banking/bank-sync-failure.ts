@@ -6,12 +6,7 @@ import {EnableBankingClientError} from './services/enable-banking.client';
  * provider error codes and HTTP statuses: never provider messages, bodies or financial data.
  */
 export type BankSyncFailure = {
-	/**
-	 * The provider call that failed, `internal` for an unexpected exception, `cancelled` for an aborted refresh,
-	 * `interrupted` for a run whose process stopped before finishing it.
-	 */
 	kind: 'session' | 'balances' | 'transactions' | 'internal' | 'cancelled' | 'interrupted';
-	/** Wisp's bank account id for per-account calls. */
 	bankAccountId: string | null;
 	code: string;
 	httpStatus: number | null;
@@ -20,7 +15,6 @@ export type BankSyncFailure = {
 	droppedTransactions?: number;
 };
 
-/** A provider call a targeted retry repeats: the session read, or one account's balances or transactions. */
 export type BankSyncRetryCall = {
 	kind: 'session' | 'balances' | 'transactions';
 	/** Wisp's bank account id; null for the session read. */

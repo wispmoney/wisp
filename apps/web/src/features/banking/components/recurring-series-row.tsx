@@ -8,7 +8,6 @@ import {SeriesTile} from './recurring-series-tile';
 
 const FLAG_LABELS: Record<SeriesFlag, string> = {late: 'Late', pricier: 'Pricier', ended: 'Ended'};
 
-/** One series on the Recurring page: the shared 60px row, with its flags beside the name. */
 export function RecurringSeriesRow({
   series,
   detail,
@@ -20,10 +19,8 @@ export function RecurringSeriesRow({
   onOpen,
 }: {
   series: RecurringSeries;
-  /** The second line: rhythm and the date that matters here. */
   detail: string;
   amount: string;
-  /** A short line under the amount: a price change, a range or the monthly cost. */
   hint?: string | null;
   flags: SeriesFlag[];
   selected: boolean;

@@ -24,7 +24,6 @@ import {ImportedRowRecordsService} from './imported-row-records.service';
 import {LayoutMapper} from './mapper/layout-mapper';
 import {ParseRunnerService} from './runner/parse-runner.service';
 
-/** Statement file import into synced and imported-files accounts, behind `FILE_IMPORT_ENABLED`. */
 @Module({
 	imports: [
 		TypeOrmModule.forFeature([

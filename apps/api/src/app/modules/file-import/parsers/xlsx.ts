@@ -11,10 +11,8 @@ const RELATIONSHIPS_NAMESPACE = 'http://schemas.openxmlformats.org/officeDocumen
 const SHARED_STRINGS_TYPE = `${RELATIONSHIPS_NAMESPACE}/sharedStrings`;
 const CELL_REFERENCE = /^([A-Z]{1,3})\d+$/;
 
-/** A cell value: the text of a string cell, or the number of a numeric cell as written. */
 export type XlsxCell = {type: 'string' | 'number'; value: string};
 
-/** A zip whose entries include the workbook part of a spreadsheet. */
 export function isXlsx(bytes: Uint8Array): boolean {
 	return zipEntryNames(bytes).includes(WORKBOOK);
 }

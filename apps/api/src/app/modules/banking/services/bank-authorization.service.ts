@@ -54,7 +54,6 @@ import {EnableBankingClient, EnableBankingClientError} from './enable-banking.cl
 const PROVIDER = BANK_CONNECTION_PROVIDERS.ENABLE_BANKING;
 const AUTHORIZATION_LOCK_WAIT_MS = 10_000;
 
-/** Starts bank authorizations and turns the provider callback into an authorized connection. */
 @Injectable()
 export class BankAuthorizationService {
 	private readonly logger = new Logger(BankAuthorizationService.name);

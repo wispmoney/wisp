@@ -41,7 +41,6 @@ import {MerchantLogoTile} from './merchant-logo-tile';
 /** Rows loaded at a time; the next ones load when the walk reaches the end of these. */
 const QUEUE_SIZE = 100;
 
-/** The rows still to check that the walk has not reached, and how many rows To check held when they loaded. */
 type Batch = {rows: BankTransaction[]; remaining: number; sortedBefore: number};
 
 type Walked = {sorted: string[]; skipped: string[]};
@@ -68,24 +67,14 @@ async function loadBatch({sorted, skipped}: Walked): Promise<Batch> {
 
 type Asked = {category: BankTransactionCategory; impact: BankTransactionCategoryImpact};
 
-/**
- * Every category, in the groups the other pickers use. Money coming in leads with Money in and Transfers; money going
- * out with the everyday categories.
- */
 function categoryGroups(direction: BankTransaction['direction']) {
   const groups = groupCategories(PICKABLE_CATEGORIES);
   if (direction !== 'INCOME') return groups;
   return [...groups.filter((group) => group.label), ...groups.filter((group) => !group.label)];
 }
 
-/** Where the walk stands: each card passed in order, how many rows were done when it showed, and the one revisited. */
 type Trail = {ids: string[]; doneBefore: number[]; at: number | null};
 
-/**
- * Checking the To check rows one at a time, full screen on a phone and a dialog on a desktop: "1 of 12", every category as a tile, the choice to update the
- * payee's other transactions, Previous and Skip, and a done state. It goes on until no row waits that it has not
- * reached; a skipped row stays in To check. Previous returns to a passed row, showing the category it was given.
- */
 export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
   const [sorted, setSorted] = useState<string[]>([]);
   const [skipped, setSkipped] = useState<string[]>([]);
@@ -117,7 +106,6 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
   const {hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage} = queue;
   useEffect(() => {
     walkedRef.current = {sorted, skipped};
-    // A failed load waits for Try again.
     if (!current && hasNextPage && !isFetchingNextPage && !isFetchNextPageError)
       void fetchNextPage();
   }, [
@@ -130,7 +118,6 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
     fetchNextPage,
   ]);
 
-  /** Moves past the card on screen: on to the next passed one when revisiting, else to the next row to check. */
   const pass = (id: string) =>
     setTrail((walk) =>
       walk.at !== null
@@ -232,8 +219,6 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
     </>
   );
 
-  // On a desktop the walk is a dialog over the list, its card fixed above the categories that scroll; on a phone it
-  // fills the screen.
   return desktop ? (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -287,14 +272,10 @@ function CheckCard({
   desktop,
 }: {
   transaction: BankTransaction;
-  /** The category the walk already gave this row, when Previous returned to it. */
   given?: BankTransactionCategory;
-  /** Called with the ids the save settled (this row and any others it updated) and the category. */
   onSorted: (ids: string[], category: BankTransactionCategory, rechecked: string[]) => void;
-  /** Skip for now, or Next past a row the walk already sorted. */
   onNext: () => void;
   onBack?: () => void;
-  /** In the desktop dialog: three tiles a row under a card that stays put, and ← and → for Previous and Skip. */
   desktop: boolean;
 }) {
   const {previewBankTransactionCategory, isPending: isChecking} =
@@ -346,7 +327,6 @@ function CheckCard({
     if (covered > 0) listRef.current?.scrollBy({top: covered});
   }, [asked, drawerHeight, desktop]);
 
-  /** Takes the question back without saving: the row keeps the category it had, if any. */
   const dismiss = () => {
     setAsked(null);
     setFailed(false);
@@ -529,7 +509,6 @@ function CheckCard({
         }}
       >
         {desktop ? (
-          // The card stays at the top; only the categories under it scroll.
           <>
             <div className='shrink-0 px-4 pt-4'>{card}</div>
             <ScrollArea type='auto' className='min-h-0 flex-1'>
@@ -624,7 +603,6 @@ function CheckCard({
   );
 }
 
-/** How far down a swipe has to go before letting go closes the question. */
 const SWIPE_TO_CLOSE_PX = 72;
 
 /**
@@ -643,9 +621,7 @@ function QuestionPanel({
   question: string;
   note?: string;
   onHeight: (height: number) => void;
-  /** Absent while a save is on its way. */
   onDismiss?: () => void;
-  /** In the desktop dialog it rises over the dialog's foot, with no handle to drag. */
   desktop: boolean;
   children: React.ReactNode;
 }) {
@@ -719,10 +695,6 @@ function QuestionPanel({
   );
 }
 
-/**
- * The loading, error and done states: in the app's own scrollbar in the desktop dialog, natively in the phone walk,
- * whose full-screen sheet scrolls like the page.
- */
 function WalkStateScroll({desktop, children}: {desktop: boolean; children: ReactNode}) {
   return desktop ? (
     <ScrollArea type='auto' className='min-h-0 flex-1'>

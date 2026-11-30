@@ -14,7 +14,6 @@ import {cn} from '@/utils/cn';
 
 import {SettingsGroup} from './settings-group';
 
-/** Transactions per category over the whole history, in either direction, from the yearly breakdown. */
 function useCategoryCounts() {
   const today = useLocalDate();
   const {breakdown, isError, error, refetch} = useGetBankTransactionBreakdown(
@@ -30,7 +29,6 @@ function useCategoryCounts() {
   return {counts: breakdown ? counts : null, isError: isError && !breakdown, error, refetch};
 }
 
-/** Every category in its group, then transactions without one when there are any, each with how many it holds. */
 export function CategoryCounts() {
   const {counts, isError, error, refetch} = useCategoryCounts();
   const groups: {label: string | null; keys: string[]}[] = groupCategories(

@@ -67,7 +67,6 @@ const DropdownMenuContent = React.forwardRef<
       )}
       {...props}
     >
-      {/* A menu taller than the room left scrolls in the app's own scrollbar. */}
       <ScrollArea
         type='auto'
         className='flex min-h-0 flex-auto flex-col [&_[data-radix-scroll-area-viewport]>div]:block!'

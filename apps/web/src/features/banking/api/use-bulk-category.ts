@@ -29,7 +29,6 @@ export const usePreviewBulkCategory = () => {
   return {previewBulkCategory: mutate, isPending};
 };
 
-/** Gives the selected rows one category, and "all" the previewed rows too, in one write. */
 export const useUpdateBulkCategory = () => {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation<

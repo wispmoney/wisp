@@ -113,9 +113,7 @@ for (const width of [1440, 320]) {
     const tokensSection = page.getByRole('region', {name: 'Access tokens', exact: true});
     const connect = page.getByTestId('mcp-connection');
     const [tokensBox, connectBox] = await Promise.all([boxOf(tokensSection), boxOf(connect)]);
-    // The guide sits apart from the tokens, at the gap Settings keeps between groups.
     expect(connectBox.y - (tokensBox.y + tokensBox.height)).toBeCloseTo(40, 0);
-    // The steps stay closed until asked for, then open on the most used tool.
     const tools = connect.getByRole('radiogroup', {name: 'Your AI tool'});
     await expect(tools).toBeHidden();
     await connect.getByText('How to connect an AI tool', {exact: true}).click();
@@ -131,7 +129,6 @@ for (const width of [1440, 320]) {
       'aria-checked',
       'true',
     );
-    // The chosen tool's tile carries a primary-coloured edge; the others keep the hairline.
     const primaryEdge = await page.evaluate(() => {
       const probe = document.createElement('span');
       probe.className = 'border border-primary';
@@ -174,7 +171,6 @@ for (const width of [1440, 320]) {
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(claudeCommand);
     }
     await expect(copyCommand).toHaveText('Copy', {timeout: 4000});
-    // Each tool gets its own setup with the server URL filled in; none holds the token itself.
     await tools.getByRole('radio', {name: 'GitHub Copilot'}).click();
     await expect(steps).toHaveText([/Create an access token/, /Add Wisp to Copilot in VS Code/]);
     const vsCodeLink = await connect
@@ -213,10 +209,8 @@ for (const width of [1440, 320]) {
     await expect(tokensSection).toContainText(
       "Access tokens let AI tools, such as Claude Code, read your accounts and transactions. They can't change anything.",
     );
-    // With no tokens, the first setup step points up to the empty state's button instead of repeating it.
     await expect(steps.first()).toHaveText(/Create an access token\s*Use Create token above\./);
     await expect(connect.getByRole('button', {name: 'Create token', exact: true})).toHaveCount(0);
-    // Empty: the empty state owns the section's only create action.
     const createInSection = tokensSection.getByRole('button', {name: 'Create token', exact: true});
     await expect(createInSection).toHaveCount(1);
     const primaryBackground = await page.evaluate(() => {
@@ -241,7 +235,6 @@ for (const width of [1440, 320]) {
     };
     await expectPhoneActions();
     await dialog.getByLabel('Name', {exact: true}).fill(`  ${tokenMetadata.name}  `);
-    // Tokens default to 90 days; the creator can pick another lifetime.
     const expiration = dialog.getByRole('combobox', {name: 'Expiration'});
     await expect(expiration).toHaveText('90 days');
     await expiration.click();
@@ -258,19 +251,16 @@ for (const width of [1440, 320]) {
     await expect(dialog).toContainText("You won't see it again.");
     const field = dialog.getByLabel('Access token', {exact: true});
     const copyButton = dialog.getByRole('button', {name: 'Copy token', exact: true});
-    // One line, monospace, with copy inside the field's right edge; Done is the footer's only action.
     expect(await field.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono/i);
     const [fieldBox, copyBox] = await Promise.all([field.boundingBox(), copyButton.boundingBox()]);
     expect(fieldBox!.height).toBeLessThanOrEqual(48);
     expect(copyBox!.x).toBeGreaterThan(fieldBox!.x + fieldBox!.width - 1);
     expect(copyBox!.y).toBeGreaterThanOrEqual(fieldBox!.y - 1);
     expect(copyBox!.y + copyBox!.height).toBeLessThanOrEqual(fieldBox!.y + fieldBox!.height + 1);
-    // Focusing the field selects the whole token for keyboard copy.
     await field.focus();
     expect(
       await field.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd]),
     ).toEqual([0, secret.length]);
-    // Neither selecting the token nor clicking copy draws a ring around the field.
     const fieldFrame = field.locator('xpath=..');
     const ringless = async () =>
       expect(await fieldFrame.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
@@ -305,11 +295,8 @@ for (const width of [1440, 320]) {
     const nameBox = await viewToken.getByText(tokenMetadata.name, {exact: true}).boundingBox();
     const usageBox = await row.getByTestId('access-token-usage').boundingBox();
     expect(usageBox!.y).toBeGreaterThanOrEqual(nameBox!.y + nameBox!.height);
-    // With tokens listed, creation moves beside the heading, or on phones closes the list as a row in the primary
-    // colour, leaving the heading the full width.
     const headerCreate = createInSection;
     await expect(headerCreate).toHaveCount(1);
-    // Once a token exists, the first setup step offers its own Create token for the next tool.
     await expect(connect.getByRole('button', {name: 'Create token', exact: true})).toHaveCount(1);
     const createBox = (await headerCreate.boundingBox())!;
     const rowBox = (await row.boundingBox())!;
@@ -320,11 +307,8 @@ for (const width of [1440, 320]) {
     } else {
       await expect(headerCreate).toHaveCSS('background-color', primaryBackground);
       expect(createBox.y).toBeLessThan(rowBox.y);
-      // The last token closes the list on the list's own border alone.
       await expect(row).toHaveCSS('border-bottom-width', '0px');
     }
-    // The heading's rhythm: its description 2px under the title and the list 12px below, a button beside them
-    // overhanging rather than stretching the heading.
     const expectHeadingRhythm = async () => {
       const heading = await tokensSection.evaluate((section) => {
         const title = section.querySelector('h2')!;
@@ -350,7 +334,6 @@ for (const width of [1440, 320]) {
     await expectHeadingRhythm();
     await expect(headerCreate).toBeFocused();
     await expect(page.locator('body')).not.toContainText(secret);
-    // Opening it again starts from an empty form, without the revealed token.
     await headerCreate.click();
     const reopened = page.getByRole('dialog', {name: 'Create access token', exact: true});
     await expect(reopened.getByLabel('Name', {exact: true})).toHaveValue('');
@@ -381,7 +364,6 @@ for (const width of [1440, 320]) {
     ]);
     await expect(details).not.toContainText(secret);
     await expectPhoneActions();
-    // Revoke is the footer's one button, below the rows: across the drawer on phones, on the right of a dialog.
     await animationsSettled(details);
     const revokeBox = (await details.getByRole('button', {name: /^Revoke /}).boundingBox())!;
     const lastRowBox = (await details.locator('dl > div').last().boundingBox())!;

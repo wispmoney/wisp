@@ -12,26 +12,21 @@ import {MaskedTable, maskTable} from './table-mask';
 import {isXlsx, readFirstSheet} from './xlsx';
 import {isZip} from './zip-reader';
 
-/** Where a table sits in a file and how it is written, found without reading any of its values. */
 export type TableShape =
 	{source: 'text'; delimiter: CsvDelimiter; quote: '"' | "'"; encoding: CsvTextEncoding} | {source: 'xlsx'};
 
-/** A file's table: where it is, and what the column mapper may see of it (`maskTable`). */
 export type TableSample = {
 	shape: TableShape;
 	columnCount: number;
-	/** Lines above the header, or above the first row when there is none. */
 	skipBefore: number;
 	/**
 	 * Lines above the table that look like rows (`looksLikeRow`). A layout skipping them would drop them, so such a
 	 * table is not mapped.
 	 */
 	rowsAbove: number;
-	/** Lines below the last row. */
 	skipAfter: number;
 	/** Lines below the table that look like rows, such as a last row cut short; not mapped either. */
 	rowsBelow: number;
-	/** The header's cells as written, trimmed; null when the table has none. */
 	header: string[] | null;
 	rowCount: number;
 	masked: MaskedTable;
@@ -43,15 +38,8 @@ const DIGIT = /\p{Nd}/u;
 const LETTER = /\p{L}/u;
 
 /**
- * Finds the table in a file: delimited text whose longest run of lines with one column count (two or more) is at
- * least two lines, or the first sheet of a workbook. Lines whose every cell is empty are no lines. Null for anything
- * else, and for a table that rows of its width follow below a line of another width (skipping the lines below it
- * would drop them). The rows start at the run's first line with a cell that looks like a value, past lines padded
- * out to the run's width that hold only a few cells (`padded`); the line right above it is the header when none of
- * its cells does and it is no padded line, and lines of the run above the header are lines above the table. A header right above the run
- * that is narrower only by the empty cells the rows end in is the table's. Padded lines, and lines whose cell in a
- * date or amount column is no value, at the run's end are lines below it. A file whose first line looks like a row
- * has no header. Lines above and below the table that could be its rows are counted (`rowsAbove`, `rowsBelow`).
+ * Null for a table that rows of its width follow below a line of another width: skipping the lines below it would drop
+ * them. A file whose first line looks like a row has no header.
  */
 export function sampleTable(bytes: Uint8Array): TableSample | null {
 	const table = isZip(bytes) ? (isXlsx(bytes) ? workbookTable(bytes) : null) : textTable(bytes);
@@ -142,7 +130,6 @@ const DATE_WORDS: ReadonlySet<string> = new Set([
 /** Ends of compound words that name a date (`Buchungstag`, `Reskontradatum`, `Bokföringsdag`). */
 const DATE_WORD_ENDINGS = ['datum', 'dato', 'date', 'stag', 'sdag', 'päivä'];
 
-/** A header cell with a word for a date, camelCase split (`dateOp`). */
 function namesDate(cell: string): boolean {
 	return cell
 		.replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
@@ -155,7 +142,6 @@ function namesDate(cell: string): boolean {
 		);
 }
 
-/** The number of cells up to the last one that holds something. */
 function filledWidth(cells: readonly string[]): number {
 	let width = cells.length;
 	while (width > 0 && cells[width - 1].trim() === '') width--;
@@ -210,15 +196,10 @@ export function rowsOfTable(
 const DATE_SHAPE =
 	/^(?:\d{1,4}[./-]\d{1,2}[./-]\d{1,4}\.?|\d{1,2}[ -]\p{L}{3,4}\.?[ -]\d{2,4}|(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))(?:[ T].*)?$/u;
 
-/**
- * A line that looks like a transaction row rather than a title, an account line or a header: two or more of its cells
- * look like values (a date and an amount, say).
- */
 export function looksLikeRow(cells: readonly string[]): boolean {
 	return cells.filter(looksLikeValue).length >= 2;
 }
 
-/** A cell with a digit and at most three letters, like an amount or an account number, or a date (`05 Sept 2026`). */
 function looksLikeValue(cell: string): boolean {
 	return (DIGIT.test(cell) && (cell.match(/\p{L}/gu)?.length ?? 0) <= 3) || DATE_SHAPE.test(cell.trim());
 }
@@ -255,7 +236,6 @@ function textTable(bytes: Uint8Array): FoundTable | null {
 	return best && {shape: best.shape, records: best.records, start: best.start, end: best.end};
 }
 
-/** The records less those whose every cell is empty, as a line padded with delimiters is: no line at all. */
 export function withoutEmptyLines<T extends string | {text: string}>(records: T[][]): T[][] {
 	return records.filter((cells) => cells.some((cell) => (typeof cell === 'string' ? cell : cell.text).trim() !== ''));
 }

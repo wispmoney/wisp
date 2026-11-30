@@ -2,7 +2,7 @@
 
 ## Direction and workflow
 
-- Wisp is for real users at any bank and in any country Enable Banking covers. Sign-up is open (`docs/adr/`).
+- Wisp is for real users at any bank and in any country Enable Banking covers. Sign-up is meant to be open (`docs/adr/`); production refuses it until launch (`ops/Caddyfile`).
 - Automatic features use general, tested rules over stored transaction evidence, never hidden merchant or account exception lists. A user's own actions (category corrections, confirm or dismiss choices) are legitimate inputs.
 - User-facing text (UI, API messages, emails, AI tool descriptions) follows the Copy section of `apps/web/docs/frontend-conventions.md` and the names in `GLOSSARY.md`; `.github/scripts/copy-lint.mjs` checks part of it.
 - Commit messages follow Conventional Commits (`feat: ...`, `fix(web): ...`).

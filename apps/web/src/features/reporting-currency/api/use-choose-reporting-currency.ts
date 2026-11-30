@@ -11,7 +11,7 @@ import {
   resetMoneyFigures,
 } from './use-reporting-currency';
 
-/** Saves the reporting currency. Where it was chosen shows the result, so only a failure toasts. */
+/** Where it was chosen shows the result, so only a failure toasts. */
 export function useChooseReportingCurrency() {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation<ReportingCurrency, HttpError, string>({

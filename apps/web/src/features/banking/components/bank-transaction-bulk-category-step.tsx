@@ -19,9 +19,7 @@ import {useUpdateBulkCategory} from '../api/use-bulk-category';
 import {formatBankTransactionCategory, formatBankTransactionCompactDate} from '../utils/formatters';
 import {MerchantLogoTile} from './merchant-logo-tile';
 
-/** A category picked for the selected rows, with the other rows from their payees that could follow. */
 export type BulkCategoryDraft = {
-  /** The picked ids, or the list's filter when every matching row is picked. */
   selection: BankTransactionBulkSelection;
   category: BankTransactionCategory;
   preview: BankTransactionBulkCategoryPreview;
@@ -29,24 +27,17 @@ export type BulkCategoryDraft = {
 
 type PreviewRow = BankTransactionBulkCategoryPreview['transactions'][number];
 
-/** Payees named by the rows that could follow: one or two by name, more as "these payees". */
 function payeesOf(rows: PreviewRow[]) {
   const names = [...new Set(rows.map((row) => row.displayDescription))];
   return names.length <= 2 ? names.join(' and ') : 'these payees';
 }
 
-/**
- * "Change 3 to Eating out?": the step a bulk category takes, asked once in the rail (the phone sheet below `lg`). It
- * lists the other transactions from the same payees and offers Just these or Change all; the result shows as a toast.
- * Escape cancels it.
- */
 export function BulkCategoryStep({
   draft: {selection, category, preview},
   onDone,
   onCancel,
 }: {
   draft: BulkCategoryDraft;
-  /** Called once the write is saved. */
   onDone: () => void;
   onCancel: () => void;
 }) {

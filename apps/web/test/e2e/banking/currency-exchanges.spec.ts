@@ -18,7 +18,6 @@ test.describe('currency exchanges', () => {
     await expect(inspector.getByText('Currency exchange', {exact: true})).toBeVisible();
     await expect(exchange.getByRole('heading', {name: 'One currency to another'})).toBeVisible();
     await expect(exchange).toContainText('Excluded from income and spending');
-    // Exchanges are never offered as own transfers.
     await expect(
       inspector.getByRole('button', {name: 'Transfer settings', exact: true}),
     ).toHaveCount(0);

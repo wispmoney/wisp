@@ -131,7 +131,6 @@ test.describe('Home navigation badges', () => {
     await expect(page).toHaveURL(/\/transactions/);
   });
 
-  /** An authorized bank whose consent ends `days` after now. */
   const consentEndingIn = (id: string, days: number): BankConnection => ({
     ...HOME_CONNECTION,
     id,
@@ -240,7 +239,6 @@ test.describe('Home navigation badges', () => {
     await page.goto('/');
     const primary = page.getByRole('navigation', {name: 'Primary'}).first();
     await expect(homePage.paceFigure).toBeVisible();
-    // With nothing to check and the setup done, To do steps aside.
     await expect(homePage.card('Your data')).toBeVisible();
     await expect(homePage.card('To do')).toHaveCount(0);
     await expect(primary.getByRole('link', {name: 'Transactions', exact: true})).toHaveText(
@@ -292,7 +290,6 @@ test.describe('Home on a phone', () => {
     await expectLoaded(page.getByRole('main'));
     await expectNoHorizontalOverflow(page);
 
-    // Wider, the sync line has room again.
     await page.setViewportSize({width: 768, height: 1024});
     await expect(homePage.card('Accounts').getByText(/^Synced/)).toBeVisible();
   });

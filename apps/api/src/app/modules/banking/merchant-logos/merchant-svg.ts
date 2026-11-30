@@ -33,11 +33,7 @@ process.stdin.on('data', (chunk) => chunks.push(chunk)).on('end', async () => {
 });
 `;
 
-/**
- * Whether bytes are an SVG document rather than a raster image or an HTML page: within the first 4096 bytes, after an
- * optional byte order mark, an optional XML declaration, comments and an optional SVG doctype, the root element is
- * `<svg`. Scans forward only, so its time is linear in the head whatever the bytes are.
- */
+/** Scans forward only, so its time is linear in the head whatever the bytes are. */
 export function isSvg(bytes: Buffer): boolean {
 	const head = bytes
 		.subarray(0, 4096)
@@ -52,7 +48,6 @@ export function isSvg(bytes: Buffer): boolean {
 		whitespace.test(head);
 		at = whitespace.lastIndex;
 	};
-	/** Moves past the markup that starts here and ends at `close`; false when it never ends. */
 	const skipPast = (close: string, from: number) => {
 		const end = head.indexOf(close, from);
 		if (end < 0) return false;
@@ -83,7 +78,6 @@ export function isSvg(bytes: Buffer): boolean {
 	}
 }
 
-/** Renders an SVG to a PNG whose longer side is SVG_RENDER_SIZE; rejects anything that fails or takes too long. */
 export function rasterizeSvg(svg: Buffer): Promise<Buffer> {
 	if (svg.length > MAX_SVG_BYTES) return Promise.reject(new Error('SVG too large.'));
 	return new Promise((resolve, reject) => {

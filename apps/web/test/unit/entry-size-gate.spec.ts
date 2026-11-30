@@ -8,7 +8,6 @@ import {join} from 'node:path';
 
 const SCRIPT = new URL('../../scripts/check-entry-size.mjs', import.meta.url).pathname;
 
-/** A built app: an index.html that loads `entry` and preloads `preloaded`, plus a lazy chunk it never names. */
 function builtApp(sizes: {entry: number; preloaded: number; lazy: number}, base = '/') {
   const dist = mkdtempSync(join(tmpdir(), 'entry-size-'));
   mkdirSync(join(dist, 'assets'));

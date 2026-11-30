@@ -33,7 +33,6 @@ export class BankImportLayoutProposal {
 	@JoinColumn({name: 'accountId', foreignKeyConstraintName: 'fk_bank_import_layout_proposals_account'})
 	account?: Account;
 
-	/** sha256 hex of the file. */
 	@Column({type: 'varchar', length: 64})
 	fileHash: string;
 
@@ -44,15 +43,12 @@ export class BankImportLayoutProposal {
 	@Column({type: 'varchar', length: 32, nullable: true})
 	failureCode: string | null;
 
-	/** The header's cells; null when the table has none or none was found. */
 	@Column({type: 'jsonb', nullable: true})
 	headerCells: string[] | null;
 
-	/** Each column's first value with letters and digits masked. */
 	@Column({type: 'jsonb', nullable: true})
 	columnShapes: string[] | null;
 
-	/** The layout once it read the whole file; its currency is fixed by the owner on confirmation when needed. */
 	@Column({type: 'jsonb', nullable: true})
 	layout: CsvLayout | null;
 
@@ -60,7 +56,6 @@ export class BankImportLayoutProposal {
 	@Column({type: 'varchar', length: 64, nullable: true})
 	bankId: string | null;
 
-	/** The file states no currency, so confirming needs one. */
 	@Column({type: 'boolean', default: false})
 	currencyNeeded: boolean;
 

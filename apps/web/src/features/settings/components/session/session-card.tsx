@@ -37,7 +37,6 @@ function SessionStatus({session}: {session: Session}) {
   );
 }
 
-/** One row of the sessions list: it opens the session's details, where it can be logged out. */
 export function SessionCard({session}: {session: Session}) {
   const icon = () =>
     createElement(getSessionIcon(session), {className: 'size-5 shrink-0', 'aria-hidden': true});
@@ -119,7 +118,6 @@ function LogOutThisDevice() {
   );
 }
 
-/** Logs another session out: a failure shows in its details while they are open, or as a toast once they close. */
 function useLogOutSession(session: Session, openRef: RefObject<boolean>) {
   const {revokeSession, isPending} = useRevokeSession();
   const [failed, setFailed] = useState(false);

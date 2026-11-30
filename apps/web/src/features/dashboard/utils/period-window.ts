@@ -4,15 +4,11 @@ import {format, startOfWeek, subWeeks} from 'date-fns';
 import {parseCalendarDate} from './drill-links';
 import {localDate, shiftMonth} from './month';
 
-/** How many periods a merchant's chart shows at each zoom level. */
 const WEEKS_SHOWN = 26;
 const MONTHS_SHOWN = 12;
 const YEARS_SHOWN = 10;
 
-/**
- * The dates to load for the latest window of weeks, months or years, up to today. A caller tracking the day with
- * `useLocalDate` passes it, so the window and its `asOf` turn over together.
- */
+/** A caller tracking the day with `useLocalDate` passes it, so the window and its `asOf` turn over together. */
 export function latestWindow(interval: CashFlowInterval, today = localDate()) {
   if (interval === 'week') {
     const thisWeek = startOfWeek(parseCalendarDate(today), {weekStartsOn: 1});

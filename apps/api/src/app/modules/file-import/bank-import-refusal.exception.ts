@@ -91,12 +91,7 @@ const REFUSALS: Record<BankImportErrorCode, {status: HttpStatus; message: string
 	},
 };
 
-/**
- * A refused drop. Nothing was written; `file` names the refused file by its 1-based position, not its name.
- * `accountQuestions` lists the statements the owner must choose an account for; `layout` names the CSV layout a
- * file refused with `layout_not_recognized` looked like; `retryAt` says when an owner at the column mapper's daily
- * limit may ask again.
- */
+/** Nothing was written. `file` names the refused file by its 1-based position, not its name. */
 export class BankImportRefusalException extends HttpException {
 	constructor(
 		readonly code: BankImportErrorCode,

@@ -25,10 +25,6 @@ import {formatBankTransactionCategory} from '../utils/formatters';
 import {BankTransactionCategoryCommand} from './bank-transaction-category-command';
 import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
 
-/**
- * The bar under the list while rows are picked: "3 selected", a way to clear the selection, and the actions that
- * apply to every picked row. It sticks to the bottom of the view, above the phone tab bar.
- */
 export function BankTransactionBulkBar({
   count,
   tooMany,
@@ -39,7 +35,6 @@ export function BankTransactionBulkBar({
   /** More rows are picked one by one than an action takes; every row matching the filters has no limit. */
   tooMany: boolean;
   onClear: () => void;
-  /** The bulk actions, each a button in the bar. */
   children: ReactNode;
 }) {
   return (
@@ -79,7 +74,6 @@ export function BankTransactionBulkBar({
   );
 }
 
-/** The bar's buttons, light on its swapped colours. */
 const BAR_BUTTON =
   'text-background hover:bg-background/15 hover:text-background focus-visible:outline-background aria-expanded:bg-background/15 dark:hover:bg-background/15';
 
@@ -88,10 +82,6 @@ function BarLabel({children}: {children: ReactNode}) {
   return <span className='max-[360px]:sr-only'>{children}</span>;
 }
 
-/**
- * The bar's Leave out action, or Count in totals when every picked row is left out already. It applies at once; the
- * rows show the result.
- */
 export function BulkLeftOutAction({
   tooMany,
   allLeftOut,
@@ -99,7 +89,6 @@ export function BulkLeftOutAction({
   onApply,
 }: {
   tooMany: boolean;
-  /** Every picked row is left out, so the action counts them again. */
   allLeftOut: boolean;
   isSaving: boolean;
   onApply: (leftOutOfTotals: boolean) => void;
@@ -128,10 +117,6 @@ export function BulkLeftOutAction({
   );
 }
 
-/**
- * The bar's Category action: a searchable list of categories on desktop, a bottom sheet of them on phones. Picking one hands it
- * on; the step that follows asks which rows change.
- */
 export function BulkCategoryAction({
   count,
   tooMany,
@@ -141,9 +126,7 @@ export function BulkCategoryAction({
 }: {
   count: number;
   tooMany: boolean;
-  /** Phones pick from a bottom sheet. */
   sheet: boolean;
-  /** The pick's preview is loading. */
   isChecking: boolean;
   onPick: (category: BankTransactionCategory) => void;
 }) {

@@ -1,7 +1,6 @@
 import type {BankImportClosingBalance} from './bank-import.entity';
 import type {StatementBalance} from './parsers/parse-result';
 
-/** One statement group of a drop and the account it went to. */
 export type GroupAccount = {
 	bankAccountId: string;
 	created: boolean;
@@ -11,9 +10,8 @@ export type GroupAccount = {
 };
 
 /**
- * The accounts an import records, once each, in the order the drop first reached them. Two groups of one drop can
- * reach one account (a statement found by its IBAN and one the owner routed there); the account then keeps the
- * newest closing balance either states, the first group's on a tie.
+ * Two groups of one drop can reach one account (a statement found by its IBAN and one the owner routed there); the
+ * account then keeps the newest closing balance either states, the first group's on a tie.
  */
 export function recordedAccounts(groups: readonly GroupAccount[]): {
 	bankAccountIds: string[];

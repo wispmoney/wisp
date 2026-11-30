@@ -40,8 +40,6 @@ export class AccountDeletionService {
 		const account = await this.accountService.findById(accountId);
 		await this.accountService.verifyPassword(account.password, password);
 
-		// null for the current session id: revoke ALL of the account's sessions,
-		// including the caller's own (same primitive the password-reset flow uses).
 		await this.sessionService.revokeAllCredentials(accountId, null);
 
 		// Close every bank consent at the provider first: once the rows are gone, Wisp can no longer name the sessions.
@@ -73,7 +71,6 @@ export class AccountDeletionService {
 		return {message: ACCOUNT_DELETED_MESSAGE};
 	}
 
-	/** Ends the account's signup code, pending email change and password reset link. */
 	private async removeOutstandingTokens(accountId: Account['id']): Promise<void> {
 		const emailPrefix = this.configService.get('EMAIL_VERIFICATION_REDIS_KEY');
 		try {

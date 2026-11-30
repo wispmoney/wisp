@@ -12,14 +12,12 @@ const FIXTURES = join(__dirname, '../../../../../test/fixtures/file-import');
 // Read as Latin-1 so that every byte, including the Windows-1252 export's, survives a round trip.
 const fixture = (name: string) => readFileSync(join(FIXTURES, name)).toString('latin1');
 const file = (text: string) => Buffer.from(text, 'latin1');
-/** Every statement's IBAN and the dates and amounts of its rows. */
 const summary = (text: string) =>
 	parseFile(file(text)).statements.map(({accountIban, rows}) => ({
 		accountIban,
 		rows: rows.map(({bookingDate, amount, balanceAfter}) => [bookingDate, amount, balanceAfter]),
 	}));
 
-/** The refusal parsing the text ends in, with the layout a near miss names. */
 function refusal(text: string | Buffer, owned: CsvLayout[] = []): {code: string; layout: string | null} {
 	try {
 		parseFile(typeof text === 'string' ? file(text) : text, owned);
@@ -30,7 +28,6 @@ function refusal(text: string | Buffer, owned: CsvLayout[] = []): {code: string;
 	throw new Error('The file was read');
 }
 
-/** The refusal reading the text with these layouts alone ends in, as an owner's saved layouts are tried. */
 function ownedRefusal(text: string, layouts: CsvLayout[]): {code: string; layout: string | null} {
 	try {
 		const read = readCsvLayout(file(text), layouts, {owned: true, today: '2026-11-13'});
@@ -329,7 +326,6 @@ describe('bank CSV layouts', () => {
 	});
 });
 
-/** The owner's layouts the fixtures of other shapes are read with. */
 const DEBIT_CREDIT: CsvLayout = {
 	id: 'learned-debit-credit',
 	bank: 'Example Bank',

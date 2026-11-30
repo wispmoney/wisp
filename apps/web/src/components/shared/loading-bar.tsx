@@ -9,7 +9,6 @@ export function LoadingBar({isPending}: LoadingBarProps) {
   const [visible, setVisible] = useState(false);
   const animationFrameRef = useRef<number | null>(null);
 
-  // A new load restarts the bar from empty; the end of one fills it before it fades out.
   const [wasPending, setWasPending] = useState(false);
   if (isPending !== wasPending) {
     setWasPending(isPending);

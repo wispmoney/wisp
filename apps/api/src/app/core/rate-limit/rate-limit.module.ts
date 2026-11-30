@@ -12,8 +12,6 @@ import {RedisModule} from '@core/redis/redis.module';
 export const TEST_THROTTLER_NAME = 'test';
 
 /**
- * Builds the throttler options for the rate limit module.
- *
  * The test environment registers its limits under a named throttler so that route-level `@Throttle`
  * metadata (tuned for production) is ignored and test suites stay deterministic; the limits still
  * come from `THROTTLE_TTL`/`THROTTLE_LIMIT`, and the in-memory default storage keeps tests

@@ -148,7 +148,6 @@ for (const width of [320, 390, 1440]) {
         name: 'Recurring payment',
         exact: true,
       });
-      // Each part that opens is a whole row of its group, its label starting where the category field does.
       const [first, field] = await Promise.all([boxOf(recurringToggle), boxOf(category)]);
       for (const disclosure of [recurringToggle, bank, settings]) {
         const [box, chevron] = await Promise.all([
@@ -252,8 +251,6 @@ for (const width of [320, 390, 1440]) {
       await expect(page).toHaveURL(new RegExp(`transactionId=${OLDER_ID}`));
       const amount = inspector.getByTestId('bank-transaction-detail-amount');
       await expect(amount).toContainText('11.49');
-      // Opened in place from far down the details, it starts at its own top, its receipt in view, whether it
-      // loads fresh or was open before.
       const bodyScroll = inspector
         .getByTestId('bank-transaction-inspector-body')
         .locator('[data-radix-scroll-area-viewport]');

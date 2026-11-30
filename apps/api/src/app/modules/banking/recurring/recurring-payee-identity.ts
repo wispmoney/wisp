@@ -12,7 +12,6 @@ import {
 import {normalizeIban, parseSepaDescriptionIban} from '../own-transfer/iban';
 import {type RecurringCandidate, foldName, isPersonTransferCategory} from './recurring-series-detection';
 
-/** A recurring candidate with the bank's original naming evidence. */
 export type RecurringEvidence = RecurringCandidate & {
 	description: string | null;
 	counterpartyName: string | null;
@@ -28,14 +27,12 @@ type PayeeNode = {
 	categories: Set<string | null>;
 	accounts: Set<string>;
 	names: Set<string>;
-	/** Compact structured company names, and whether one of them carried a legal form. */
 	companies: Map<string, boolean>;
 };
 
 /**
- * Gives every candidate the payee identity its own bank evidence supports. Two merchant keys are one payee when the
- * bank declares the same name for both, or the same company in a structured SEPA record written with different
- * spacing. Direction, currency and a single shared payment purpose must also agree. Reads only the given rows.
+ * Two merchant keys are one payee when the bank declares the same name for both, or the same company in a structured
+ * SEPA record written with different spacing. Direction, currency and a single shared payment purpose must also agree.
  */
 export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): RecurringCandidate[] {
 	const nodes = new Map<string, PayeeNode>();

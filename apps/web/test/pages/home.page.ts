@@ -10,12 +10,10 @@ export class HomePage {
   readonly welcomeToastDescription: Locator;
   readonly alreadyVerifiedToastTitle: Locator;
   readonly emptyStateTitle: Locator;
-  /** The empty Home's way into the first run: the bank picker. */
   readonly chooseBankButton: Locator;
   readonly paceCard: Locator;
   readonly paceFigure: Locator;
   readonly accountsTotal: Locator;
-  /** Insights' table of years, shown over a span with the Table view. */
   readonly yearTable: Locator;
 
   constructor(page: Page) {
@@ -37,12 +35,10 @@ export class HomePage {
     this.yearTable = page.getByRole('region', {name: 'Year by year'});
   }
 
-  /** One of Home's cards, by its name ("Spending pace", "Your data", "To do"). */
   card(name: string) {
     return this.page.getByRole('main').getByRole('region', {name, exact: true});
   }
 
-  /** A month's page in Insights, named by its title ("March 2026"). */
   monthPage(title: string) {
     return this.page.getByRole('article', {name: title});
   }
@@ -63,7 +59,6 @@ export class HomePage {
     await expect(this.accountEmail).toBeVisible();
   }
 
-  /** Log out sits at the foot of the Settings list, reached from the sidebar's gear or the phone header's. */
   async logOut() {
     await this.settingsLink.click();
     await this.logOutButton.click();

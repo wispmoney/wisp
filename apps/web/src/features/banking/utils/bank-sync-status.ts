@@ -1,6 +1,5 @@
 import {type BankConnection, CONSENT_ENDING_SOON_MS, SYNC_BROKEN_AFTER_MS} from '@wisp/contracts';
 
-/** True when the ISO timestamp parses to a real moment that is not in the future. */
 function isPastTimestamp(value: string | null | undefined, now = Date.now()): boolean {
   if (!value) return true;
 
@@ -8,7 +7,6 @@ function isPastTimestamp(value: string | null | undefined, now = Date.now()): bo
   return !Number.isFinite(timestamp) || timestamp <= now;
 }
 
-/** The provider of the owner's imported-files connection; it holds accounts that statement files fill. */
 export const FILE_CONNECTION_PROVIDER = 'file';
 
 /** Imported files: no bank behind it, so it has no consent, sync or re-authorization. */

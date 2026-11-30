@@ -52,7 +52,6 @@ function CalendarSelect({value, onChange, children, 'aria-label': label}: Dropdo
   );
 }
 
-/** The Date filter's options inside "+ Add filter": quick ranges over a one-month range calendar. */
 export function BankTransactionDateFilter({filters}: {filters: BankTransactionFilterParams}) {
   const isMobile = useIsMobile();
   const navigate = useNavigate({from: '/transactions/'});

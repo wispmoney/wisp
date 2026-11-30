@@ -2,7 +2,6 @@ import type {MerchantGroupListItem} from '@wisp/contracts';
 
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
 
-/** A merchant group's round tile: its brand's logo, or the generic merchant icon. */
 export function MerchantTile({
   merchant,
   className,

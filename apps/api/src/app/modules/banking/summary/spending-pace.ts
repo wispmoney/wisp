@@ -15,12 +15,10 @@ import {
 
 import {averageCents, daysInMonth, formatCents, previousMonths} from './bank-transaction-summary';
 
-/** Spending of one calendar month, keyed by day of month. */
 export type DailyCents = ReadonlyMap<number, bigint>;
 
 export type SpendingPaceInput = {
 	daysInMonth: number;
-	/** Last day of the viewed month that counts. */
 	throughDay: number;
 	daily: DailyCents;
 	/** Earlier months to compare with, each with its own length so shorter months stop at their last day. */
@@ -74,19 +72,15 @@ export function usualPaceMonths(month: string, coveredDays: readonly DateRange[]
 }
 
 export type HomePaceInput = {
-	/** `YYYY-MM`: this month. */
 	month: string;
-	/** The newest day the owner's data covers, not after this month; null without any. */
 	lastCoveredDay: string | null;
-	/** The days the owner's data covers, merged and oldest first (`DataCoverageService.findCoveredDays`). */
 	coveredDays: readonly DateRange[];
 	/** Spending by month (`YYYY-MM`) and day; days after the last covered day are ignored. */
 	spending: ReadonlyMap<string, DailyCents>;
 };
 
 /**
- * This month's spending day by day through the last covered day, and the usual pace: the average of the complete
- * months before it, each added up through the same day of the month. No usual pace while fewer than
+ * Each earlier month is added up through the same day of the month. No usual pace while fewer than
  * `MIN_USUAL_PACE_MONTHS` complete months exist.
  */
 export function buildHomePace({month, lastCoveredDay, coveredDays, spending}: HomePaceInput): {
@@ -121,7 +115,6 @@ export function buildHomePace({month, lastCoveredDay, coveredDays, spending}: Ho
 	};
 }
 
-/** The runs of days 1 to `throughDay` of `month` that no covered range holds, as days of the month. */
 function uncoveredDays(
 	month: string,
 	throughDay: number,

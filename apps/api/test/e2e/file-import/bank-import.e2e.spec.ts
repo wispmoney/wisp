@@ -153,7 +153,6 @@ const OLDEST_FIRST_ROWS = [
 	['2026-03-04', '-50.00'],
 ] as const;
 
-/** An MT940 file of the archive's account holding the given statements, the first opening at 1000.00. */
 function mt940OfArchiveAccount(
 	statements: ReadonlyArray<ReadonlyArray<readonly [day: string, amount: string]>>,
 ): Buffer {
@@ -192,7 +191,6 @@ const REVOLUT_HEADER = 'Type,Product,Started Date,Completed Date,Description,Amo
 
 type RevolutRow = readonly [day: string, amount: string, currency: string];
 
-/** A Revolut CSV statement of completed current-account rows, each currency's balance running from 1000.00. */
 function revolutStatement(rows: readonly RevolutRow[]): Buffer {
 	const cents = new Map<string, number>();
 	const lines = rows.map(([day, amount, currency], index) => {
@@ -250,7 +248,6 @@ describe('Bank imports', () => {
 		bankRequests = app.get(getRepositoryToken(BankRequest));
 	});
 
-	/** The owner's layout misses, oldest first, as stored. */
 	async function missesOf(owner: Account) {
 		const rows = await misses.find({where: {accountId: owner.id}, order: {createdAt: 'ASC', id: 'ASC'}});
 		return rows.map(({bankId, outcome, refusalCode}) => ({bankId, outcome, refusalCode}));
@@ -327,7 +324,6 @@ describe('Bank imports', () => {
 		};
 	}
 
-	/** Records every request's wait for an upload slot, to tell which uploads hold one and which wait. */
 	function watchUploadSlots() {
 		const queue = app.get(BankImportUploadQueue);
 		const acquire = queue.acquire.bind(queue);
@@ -339,7 +335,6 @@ describe('Bank imports', () => {
 		});
 		return {
 			waits,
-			/** Resolves once `count` requests have asked for a slot. */
 			asked: async (count: number) => {
 				while (waits.length < count) await new Promise((resolve) => setTimeout(resolve, 10));
 			},
@@ -347,7 +342,7 @@ describe('Bank imports', () => {
 		};
 	}
 
-	/** Whether a promise has settled, checked after everything already queued has run. */
+	/** Checked after everything already queued has run. */
 	const hasSettled = (promise: Promise<unknown>) =>
 		Promise.race([
 			promise.then(
@@ -380,7 +375,6 @@ describe('Bank imports', () => {
 			.getMany();
 	}
 
-	/** The owner's transaction list, first page, as one stored field of its rows. */
 	async function listed(agent: TestAgent, field: 'entryReference' | 'amount') {
 		const page = await agent.get('/bank-transactions').expect(200);
 		const ids: string[] = page.body.transactions.map(({id}: {id: string}) => id);
@@ -394,12 +388,11 @@ describe('Bank imports', () => {
 		await new Promise<void>((resolve, reject) => httpServer.close((error) => (error ? reject(error) : resolve())));
 	});
 
-	/** Binds the app to a loopback port of its own until the test ends, so overlapping requests share one listener. */
+	/** Until the test ends, so overlapping requests share one listener. */
 	async function listen() {
 		if (!httpServer.listening) await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
 	}
 
-	/** A statement of the account with the other example IBAN, its rows paid at Example Shop. */
 	function ofOtherAccount(entries: Array<{amount: string; bookingDate: string}>): CamtStatement {
 		return {
 			iban: OTHER_EXAMPLE_IBAN,
@@ -428,7 +421,6 @@ describe('Bank imports', () => {
 		return {reached, release, restore: () => spy.mockRestore()};
 	}
 
-	/** The three fields the balance trend reads, as stored. */
 	async function balanceFields(bankAccountId: string) {
 		const {currentBalanceAmount, currentBalanceType, balanceUpdatedAt} = await bankAccounts.findOneByOrFail({
 			id: bankAccountId,
@@ -436,7 +428,6 @@ describe('Bank imports', () => {
 		return {currentBalanceAmount, currentBalanceType, balanceUpdatedAt};
 	}
 
-	/** An account as `GET /bank-connections` describes it. */
 	async function accountReply(agent: TestAgent, bankAccountId: string): Promise<BankAccountResponse | undefined> {
 		const reply = await agent.get('/bank-connections').expect(200);
 		return (reply.body as BankConnectionResponse[])
@@ -444,7 +435,6 @@ describe('Bank imports', () => {
 			.find(({id}) => id === bankAccountId);
 	}
 
-	/** The owner's balance trend at each day's end in March 2026, as [day, total] pairs. */
 	async function marchBalances(agent: TestAgent) {
 		const trend = await agent
 			.get('/bank-transactions/balance-trend?interval=day&from=2026-03-01&to=2026-03-31&asOf=2026-03-31')
@@ -459,7 +449,6 @@ describe('Bank imports', () => {
 			.send({amount});
 	}
 
-	/** A CAMT.053 statement of local account `001234`, which has no IBAN, stating its bank's BIC or none. */
 	function localAccountStatement(
 		servicerBic: string | null,
 		entries: CamtEntry[],
@@ -476,10 +465,6 @@ describe('Bank imports', () => {
 		return agent.delete(`/bank-imports/${importId}`).set('Origin', ORIGIN).expect(204);
 	}
 
-	/**
-	 * A statement of EXAMPLE_IBAN in EUR with signed amounts, without balances unless `balances` gives them, from ABN
-	 * AMRO unless `servicerBic` names another bank.
-	 */
 	function statement(
 		entries: Array<{amount: string; bookingDate: string | null; valueDate?: string; reference?: string}>,
 		balances: Pick<
@@ -503,7 +488,6 @@ describe('Bank imports', () => {
 		);
 	}
 
-	/** What a row says about the payment, without ids, account-scoped keys or timestamps. */
 	const rowContent = (row: BankTransaction) =>
 		Object.fromEntries(
 			(
@@ -2924,7 +2908,6 @@ describe('Bank imports', () => {
 				.map(({row, candidates}) => [row.bankReference, candidates.map(({id}) => id).sort()])
 				.sort();
 		expect(await heldReferences(unrelated.body.id)).toEqual([['FILE-NEXT', [earlierRow.id]]]);
-		// The new row keeps its statement reference; nothing stored changed.
 		expect(
 			(await transactions.find({where: {importId: unrelated.body.id}})).map(({entryReference}) => entryReference),
 		).toEqual(['FILE-NEW']);
@@ -3554,7 +3537,6 @@ describe('Bank imports', () => {
 				importId: null,
 				providerTransactionId: 'provider-group-2',
 			});
-			// The pending row stands next to the imported one.
 			const pendingSynced = await synced('provider-pending-1');
 			expect(await transactions.findOneByOrFail({id: pharmacy.id})).toMatchObject({importId: imported.body.id});
 			// The row the worker holds keeps its file fields and its import until a sync can write it.
@@ -4109,7 +4091,6 @@ describe('Bank imports', () => {
 				.expect(200);
 			const giftAdded = await transactions.findOneByOrFail({importId: later.body.id});
 
-			// The next syncs leave every row the owner added.
 			expect(await synchronize()).toMatchObject({status: 'SUCCEEDED'});
 			for (const added of [pharmacyBack, pocketBack, giftAdded, kiosk2]) {
 				expect(await transactions.findOneByOrFail({id: added.id})).toMatchObject({importId: added.importId});
@@ -4119,7 +4100,6 @@ describe('Bank imports', () => {
 			for (const spy of spies) spy.mockRestore();
 		}
 
-		// Undo takes the import's rows and the removed rows still listed.
 		await agent.delete(`/bank-imports/${importId}`).set('Origin', ORIGIN).expect(204);
 		expect(await doubtfulRows.countBy({importId, resolution: IsNull()})).toBe(0);
 		expect(await imports.findOneByOrFail({id: importId})).toMatchObject({rowsRemovedBySync: 0});
@@ -4584,7 +4564,6 @@ describe('Bank imports', () => {
 		await digest.send(now);
 		expect(await operatorEmails()).toHaveLength(1);
 
-		// The next day's digest lists it.
 		await digest.send(new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000));
 		const later = await operatorEmails();
 		expect(later).toHaveLength(2);

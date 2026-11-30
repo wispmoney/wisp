@@ -21,12 +21,10 @@ import {matchesTimeZone, timeZoneOptions} from '../utils/time-zones';
 const ROW = cn(CHOICE_ROW, 'grid grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-3');
 
 type TimeZoneDialogProps = {
-  /** What opens the dialog: the Settings row. */
   trigger: ReactElement;
   currentTimeZone: Account['timeZone'];
 };
 
-/** Picks the account's time zone from a searchable list; choosing one saves it and closes the sheet. */
 export function TimeZoneDialog({currentTimeZone, trigger}: TimeZoneDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');

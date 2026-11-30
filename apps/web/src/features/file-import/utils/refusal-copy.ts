@@ -17,10 +17,6 @@ export const NOTHING_IMPORTED = 'Nothing was imported.';
 
 type RefusalCopy = {title: string; description: string};
 
-/**
- * Copy for each refusal the dialog shows as a refused state. The two account questions ask instead; a file that
- * looks like a bank's CSV export names the bank (`layoutRefusalCopy`).
- */
 const REFUSAL_COPY: Record<
   Exclude<BankImportErrorCode, 'layout_not_recognized' | 'mapper_limit_reached' | 'too_many_files'>,
   RefusalCopy
@@ -120,7 +116,6 @@ const REFUSAL_COPY: Record<
   },
 };
 
-/** What working out the columns sends, said wherever it is offered. */
 const MAPPER_SENDS =
   'It sends the column headings and the shape of a few rows, with letters and digits masked, to its AI service.';
 
@@ -142,13 +137,11 @@ function layoutRefusalCopy(
   };
 }
 
-/** A file in no layout Wisp knows, when its columns can be worked out: the owner is offered that. */
 export const MAPPER_COPY: RefusalCopy = {
   title: "Wisp doesn't know this file's layout yet",
   description: `Wisp can work out which column is which. ${MAPPER_SENDS}`,
 };
 
-/** More files than one drop holds (`file` null), or an archive with more statements than one may hold. */
 function tooManyFilesCopy(file: number | null): RefusalCopy {
   return file === null
     ? {
@@ -161,7 +154,6 @@ function tooManyFilesCopy(file: number | null): RefusalCopy {
       };
 }
 
-/** After the owner said a proposed layout is not right. */
 export const LAYOUT_DISCARDED_COPY: RefusalCopy = {
   title: "Wisp didn't import anything",
   description: "This layout isn't supported yet.",
@@ -184,10 +176,8 @@ function limitCopy(retryAt: string | undefined, now = new Date()): RefusalCopy {
   };
 }
 
-/** Refusals whose copy already says nothing came in. */
 const SAYS_NOTHING_IMPORTED: readonly BankImportErrorCode[] = ['layout_not_mappable'];
 
-/** Refusals worth sending the same files again for, without choosing others. */
 const RETRYABLE_CODES: readonly BankImportErrorCode[] = ['account_busy', 'import_busy'];
 
 export type ImportFailure =
@@ -201,7 +191,6 @@ export type ImportFailure =
       /** The file (1-based) whose columns the owner is offered to work out; null when there is no such offer. */
       mapFile: number | null;
     }
-  /** The API asks which account each statement that names none goes to. */
   | {kind: 'question'; code: BankImportErrorCode; questions: BankImportAccountQuestion[]}
   /** No refusal: the request failed. `toasted` failures were already reported by the api wrapper. */
   | {kind: 'failed'; error: unknown; toasted: boolean};
@@ -294,7 +283,6 @@ export function describeRefusal(
   };
 }
 
-/** The `accountChoices` key a question is answered with. */
 export function accountQuestionKey(question: Pick<BankImportAccountQuestion, 'bank' | 'currency'>) {
   return `${question.bank}:${question.currency}`;
 }

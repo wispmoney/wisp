@@ -60,7 +60,6 @@ test.beforeEach(async ({page}) => {
   );
 });
 
-/** The token dialog's Expiration select, a Select every pointer type reaches; it starts on 90 days. */
 async function openExpirationSelect(page: Page) {
   await page.route('**/personal-access-tokens', (route) => route.fulfill({json: []}));
   await page.goto('/settings/integrations');
@@ -77,7 +76,6 @@ test('touch date selection fills the available seven-column calendar on a narrow
   const drawer = await openTransactionFilter(page, 'Date');
   const calendar = drawer.getByTestId('bank-transaction-mobile-calendar');
   await expect(calendar).toBeVisible();
-  // Only the filter's options scroll; the sheet keeps its title and actions in place.
   await expect(drawer).toHaveCSS('overflow-y', 'hidden');
   await drawer.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   const sheet = await boxOf(drawer);
@@ -123,7 +121,6 @@ for (const width of [320, 820]) {
     await page
       .getByRole('dialog')
       .evaluate((element) => Promise.all(element.getAnimations().map((a) => a.finished)));
-    // The token dialog sizes its trigger for phones; the options are finger-sized everywhere.
     if (width < 640) expect((await boxOf(trigger)).height).toBeGreaterThanOrEqual(44);
     await trigger.tap();
     const option = page.getByRole('option', {name: '1 year', exact: true});

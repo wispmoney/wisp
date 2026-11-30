@@ -14,7 +14,6 @@ const layouts = [
   {width: 320, theme: 'dark'},
 ] as const;
 
-/** Series rows that are not the shared 60px row with a 36px tile, by name. */
 const offRows = (page: Page) =>
   page.evaluate(() =>
     Array.from(
@@ -31,7 +30,6 @@ const offRows = (page: Page) =>
       .map((row) => row.getAttribute('aria-label')),
   );
 
-/** Calendar days whose payments run out of the day, and days narrower than the others. */
 const brokenDays = (page: Page) =>
   page.evaluate(() => {
     const days = Array.from(
@@ -68,11 +66,9 @@ for (const [name, lists] of [
       await expectLoaded(page);
       await page.evaluate(() => document.fonts.ready);
 
-      // This month as a list.
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await offRows(page)).toEqual([]);
-      // Demo figures share one line from 390px up; larger ones may wrap but are never cut short.
       const figures = page.getByTestId('recurring-summary').locator('dd');
       if (name === 'demo' && width >= 390) {
         const tops = await Promise.all(
@@ -81,13 +77,11 @@ for (const [name, lists] of [
         expect.soft(new Set(tops).size).toBe(1);
       }
 
-      // This month on a calendar: seven equal columns, every payment inside its day.
       await page.getByRole('radio', {name: 'Calendar'}).click();
       await expect(page.getByTestId('recurring-day-2026-10-01')).toBeVisible();
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await brokenDays(page)).toEqual({widths: 1, spilled: []});
-      // A day's payments open as rows under the calendar: on a phone by tapping the day, which is a touch target.
       const firstDay = page.getByTestId('recurring-day-2026-10-01');
       if (width < 768) {
         const dayButton = firstDay.getByRole('button');
@@ -99,14 +93,12 @@ for (const [name, lists] of [
         expect.soft(await brokenAmounts(page)).toEqual([]);
       }
 
-      // All recurring.
       await page.getByRole('tab', {name: /^All recurring/}).click();
       await expect(page.getByRole('region', {name: 'Bills', exact: true})).toBeVisible();
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await offRows(page)).toEqual([]);
 
-      // A series' details, in the rail or a sheet.
       const first = data.expenses.series[0];
       await page.getByTestId(`recurring-series-${first.key}`).getByRole('button').click();
       const detail = page.getByRole('region', {name: 'Recurring payment details'});
@@ -114,7 +106,6 @@ for (const [name, lists] of [
       await expectLoaded(detail);
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
-      // The close button stays inside the rail's card or the sheet.
       const [frameBox, closeBox] = await Promise.all([
         boxOf(detail.locator('..')),
         boxOf(detail.getByRole('button', {name: 'Close details'})),

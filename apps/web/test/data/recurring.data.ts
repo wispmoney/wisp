@@ -9,7 +9,6 @@ import type {
 import {fulfillJson, mockBankConnections, mockJson} from '../utils/api-mocks';
 import {createAccount} from './account.data';
 
-/** A synthetic monthly bill, due on the 3rd; tests override what they check. */
 export function recurringSeries(
   overrides: Partial<RecurringSeries> & Pick<RecurringSeries, 'key' | 'name'>,
 ) {
@@ -45,7 +44,6 @@ const sum = (payments: Pick<RecurringPaidPayment, 'amount'>[]) =>
     payments.reduce((total, {amount}) => total + Math.round(Number(amount ?? 0) * 100), 0) / 100
   ).toFixed(2);
 
-/** One direction as the API answers it: only counted series have a month, and the list's month adds theirs up. */
 function recurringList(entries: RecurringSeries[], month: string): RecurringSeriesList {
   const shown = entries.map((entry) =>
     !entry.hidden && entry.status === 'ACTIVE' ? entry : {...entry, thisMonth: null},
@@ -70,7 +68,6 @@ function recurringList(entries: RecurringSeries[], month: string): RecurringSeri
   };
 }
 
-/** The list response: bills and income from one read. */
 export function recurringLists(
   expenses: RecurringSeries[],
   income: RecurringSeries[] = [],
@@ -147,11 +144,6 @@ export function demoRecurring(): RecurringSeriesLists {
   );
 }
 
-/**
- * The worst realistic month, all synthetic: a long legal payee name with two flags, a weekly bill paid four times,
- * a large bill in another currency, one not converted yet, a non-Latin name, a one-letter name, eight bills on the
- * 1st, one still late from September, a six-figure salary and forty more bills.
- */
 export function worstCaseRecurring(): RecurringSeriesLists {
   const onTheFirst = Array.from({length: 8}, (_, index) =>
     recurringSeries({
@@ -295,7 +287,6 @@ export function worstCaseRecurring(): RecurringSeriesLists {
   );
 }
 
-/** Answers the Recurring page's reads from `lists`, with no payments behind any series. */
 export async function mockRecurringPage(page: Page, lists: RecurringSeriesLists) {
   await mockJson(
     page,

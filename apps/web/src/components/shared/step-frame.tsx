@@ -13,10 +13,6 @@ import {cn} from '@/utils/cn';
 const FOOTER =
   'flex shrink-0 flex-col gap-2 border-t px-4 pt-4 pb-[calc(--spacing(4)+env(safe-area-inset-bottom))] md:mt-auto md:flex-row md:items-center md:justify-end md:px-6 md:pb-4';
 
-/**
- * One step of a stepped sheet: its header with an optional way back, a body that scrolls on its own, and a footer
- * that stays in reach. A body with its own scrolling list (`scroll: false`) fills the space between them instead.
- */
 export function StepFrame({
   title,
   description,
@@ -32,7 +28,6 @@ export function StepFrame({
   title: string;
   /** One line, so a long name never makes the header taller; the body names it in full. */
   truncateTitle?: boolean;
-  /** Shown under the title. */
   description?: string;
   /** Without a shown description, what assistive technology hears the sheet is for. */
   srDescription?: string;

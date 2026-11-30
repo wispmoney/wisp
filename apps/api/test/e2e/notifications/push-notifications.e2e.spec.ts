@@ -86,7 +86,6 @@ describe('Push notifications', () => {
 		return agent.put('/notifications/subscriptions').set('Origin', ORIGIN).send(registration(name)).expect(204);
 	}
 
-	/** Every push the stubbed sender was asked to send: the endpoint and the decoded payload. */
 	function sentPushes() {
 		return send.mock.calls.map(([subscription, payload]) => ({
 			endpoint: subscription.endpoint,
@@ -94,7 +93,6 @@ describe('Push notifications', () => {
 		}));
 	}
 
-	/** Waits until the push worker has handled every job that is due now. */
 	async function deliverDuePushes() {
 		await waitFor(
 			() => pushQueue.getJobCounts('waiting', 'active', 'prioritized'),
@@ -105,7 +103,6 @@ describe('Push notifications', () => {
 	/** A time during the day for an owner in the default zone, at or just after now, so alerts are not held. */
 	const daytime = () => pushAlertDeliveryTime(new Date(), APP_TIME_ZONE);
 
-	/** A connection whose last successful sync was 25 hours ago, unless overridden. */
 	async function createBrokenConnection(accountId: string, overrides: DeepPartial<BankConnection> = {}) {
 		const connection = await fixtures.createConnection(
 			{id: accountId},
@@ -420,7 +417,6 @@ describe('Push notifications', () => {
 	});
 });
 
-/** The first whole half hour after now that reads `HH:MM` (`hourMinute`) in `timeZone`. */
 function nextWallTime(timeZone: string, hourMinute: string): Date {
 	const halfHour = 30 * 60 * 1000;
 	const start = Math.ceil(Date.now() / halfHour) * halfHour;
@@ -430,7 +426,6 @@ function nextWallTime(timeZone: string, hourMinute: string): Date {
 	throw new Error(`No ${hourMinute} in ${timeZone} within two days.`);
 }
 
-/** `HH:MM` in `timeZone`. */
 function alertTime(instant: Date, timeZone: string): string {
 	return new Intl.DateTimeFormat('en-GB', {
 		timeZone,

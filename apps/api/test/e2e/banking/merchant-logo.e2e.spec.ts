@@ -641,7 +641,6 @@ describe('Merchant logos', () => {
 			expect(await masks.getImage(source)).toEqual(images[0]);
 			expect(conversion).toHaveBeenCalledTimes(1);
 			expect(await redis.getBuffer(key)).toEqual(images[0]);
-			// Populate a full cache with synthetic entries, then exercise atomic eviction through the real writer.
 			const index = MASK_CACHE_PREFIX + 'index';
 			const old = await redis.zrange(index, 0, -1);
 			if (old.length) await redis.del(...old);
@@ -817,7 +816,6 @@ describe('Merchant logos', () => {
 		await app.get(MerchantLogoService).identifyMerchants([mine.id, theirs.id]);
 		expect(identifySpy).toHaveBeenCalledTimes(1);
 		expect(identifySpy.mock.calls[0][0]).toHaveLength(1);
-		// A merchant waiting out a retry delay is not sent before it ends.
 		await merchants.update(theirs.id, {retryAfter: new Date(Date.now() + DAY_MS)});
 		identifySpy.mockClear();
 		await app.get(MerchantLogoService).identifyMerchants([theirs.id]);

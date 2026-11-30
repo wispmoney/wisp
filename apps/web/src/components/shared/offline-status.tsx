@@ -4,7 +4,6 @@ import {CloudOff} from 'lucide-react';
 
 import {useIsOnline} from '@/hooks/use-connection';
 
-/** Says that Wisp is unreachable and how recent the data on screen is. */
 export function OfflineStatus() {
   const isOnline = useIsOnline();
   const queryClient = useQueryClient();

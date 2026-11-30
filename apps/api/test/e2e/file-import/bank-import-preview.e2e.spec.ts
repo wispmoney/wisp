@@ -68,7 +68,6 @@ describe('Bank import preview', () => {
 		return upload;
 	}
 
-	/** Everything an import writes for the owner, counted. */
 	async function written(owner: Account) {
 		const connections = await fixtures.connections.countBy({accountId: owner.id});
 		const ownImports = await imports.findBy({accountId: owner.id});
@@ -234,7 +233,6 @@ describe('Bank import preview', () => {
 		expect(summary).toMatchObject({rowsParsed: 24, rowsAdded: 8});
 	});
 
-	/** The drop previewed, then imported: the one account it lists, and the import's summary. */
 	async function previewThenImport(agent: TestAgent, drop: Buffer[], fields: Record<string, string> = {}) {
 		const preview = (await send(agent, '/bank-imports/preview', drop, fields).expect(200))
 			.body as BankImportPreview;
@@ -313,7 +311,6 @@ describe('Bank import preview', () => {
 		expect(account).toMatchObject({id: fileAccount.id, rowCount: 7});
 	});
 
-	/** Saves the owner's layout for the file under the bank, the model answering `answer`. */
 	async function saveLayout(agent: TestAgent, file: Buffer, answer: LayoutAnswer, bankName: string) {
 		mapLayout.mockResolvedValueOnce(answer);
 		const proposal = (await send(agent, '/bank-imports/layout-proposals', [file]).expect(201))
@@ -426,7 +423,6 @@ function camtDebit(amount: string, bookingDate: string, reference?: string): Cam
 	return {amount: amount.replace('-', ''), indicator: 'DBIT', bookingDate, reference, info: 'Example Shop'};
 }
 
-/** An MT940 statement of debits, opening at 1,000.00 and closing at what its rows leave. */
 function mt940Statement(account: string, rows: Array<{day: string; amount: string; reference: string}>): Buffer {
 	const cents = (amount: string) => Math.round(Number(amount) * 100);
 	const money = (value: number) => (Math.abs(value) / 100).toFixed(2).replace('.', ',');

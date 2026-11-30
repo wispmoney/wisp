@@ -35,7 +35,6 @@ test('a refusal names its file only among several, and always says nothing was i
     retry: false,
     mapFile: null,
   });
-  // One file needs no name; a refusal of the whole drop has none.
   for (const [file, fileNames] of [
     [1, ['statement-april.xml']],
     [null, names],
@@ -45,7 +44,6 @@ test('a refusal names its file only among several, and always says nothing was i
         "Something in it doesn't add up. Download it again from your bank and retry. Nothing was imported.",
     });
   }
-  // A busy bank or a busy import is worth trying again with the same files; the rest need other files.
   expect(describeRefusal(refusal({code: 'account_busy', statusCode: 409}), names)).toMatchObject({
     title: 'This bank is syncing right now',
     description: 'Try again in a moment. Nothing was imported.',
@@ -64,7 +62,6 @@ test('a refusal names its file only among several, and always says nothing was i
     retry: false,
     mapFile: null,
   });
-  // More files than one drop holds, or one archive with more statements than it may hold.
   expect(describeRefusal(refusal({code: 'too_many_files'}), names)).toMatchObject({
     title: 'Too many files at once',
     description:
@@ -92,7 +89,6 @@ test('a table in no layout Wisp knows is offered to have its columns worked out,
     retry: false,
     mapFile: 2,
   });
-  // A file that only looks like a bank's export keeps that bank's advice beside the offer.
   expect(
     describeRefusal(refusal({code: 'layout_not_recognized', file: 1, layout: 'ing-nl'}), names, {
       mapper: true,
@@ -123,7 +119,6 @@ test('a table in no layout Wisp knows is offered to have its columns worked out,
       'Nothing was imported. Try another export format from your bank, such as CAMT.053 or MT940.',
     mapFile: null,
   });
-  // A failed try says so and is offered again.
   expect(
     describeRefusal(refusal({code: 'mapper_unavailable', file: 1}), ['a.csv'], {mapper: true}),
   ).toMatchObject({
@@ -178,7 +173,6 @@ test('an account question asks, unless it has nothing to ask', () => {
   expect(
     describeRefusal(refusal({code: 'target_account_unconfirmed', accountQuestions: questions}), []),
   ).toEqual({kind: 'question', code: 'target_account_unconfirmed', questions});
-  // A statement that names its own account is not asked about; its refusal is told plainly.
   expect(
     describeRefusal(refusal({code: 'ambiguous_target_account', accountQuestions: []}), []),
   ).toMatchObject({

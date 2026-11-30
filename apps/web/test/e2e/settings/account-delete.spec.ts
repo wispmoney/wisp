@@ -20,7 +20,6 @@ test.describe('Account Settings: Delete account', () => {
       ),
     ).toBe('16px');
 
-    // An empty password is rejected before any request is made.
     let deleteRequests = 0;
     page.on('request', (request) => {
       if (request.method() === 'DELETE' && request.url().endsWith('/accounts/me')) deleteRequests++;
@@ -30,19 +29,16 @@ test.describe('Account Settings: Delete account', () => {
     await expect(page.getByRole('dialog')).toBeVisible();
     expect(deleteRequests).toBe(0);
 
-    // Cancelling clears the typed password.
     await accountSettingsPage.deletePasswordInput.fill('typed-then-cancelled');
     await deleteCancelButton.click();
     await accountSettingsPage.deleteAccountButton.click();
     await expect(accountSettingsPage.deletePasswordInput).toHaveValue('');
     await expect(accountSettingsPage.deleteMissingPasswordError).not.toBeVisible();
 
-    // Wrong password is rejected and the dialog stays open.
     await accountSettingsPage.deletePasswordInput.fill('wrong-password');
     await accountSettingsPage.deleteConfirmButton.click();
     await expect(accountSettingsPage.deleteInvalidPasswordError).toBeVisible();
 
-    // Correct password deletes the account and signs the user out.
     await accountSettingsPage.deletePasswordInput.fill(password);
     await accountSettingsPage.deleteConfirmButton.click();
 
@@ -50,7 +46,6 @@ test.describe('Account Settings: Delete account', () => {
     await loginPage.expectToBeOnPage();
     await expect(homePage.accountName).not.toBeVisible();
 
-    // The account is really gone: re-login fails.
     await loginPage.navigate();
     await loginPage.login(email, password);
     await expect(loginPage.invalidCredentialsError).toBeVisible();

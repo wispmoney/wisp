@@ -47,13 +47,11 @@ export class SecuritySettingsPage {
     this.passwordTooShortError = page.getByText('Too short. Must be at least 8 characters.');
   }
 
-  /** Opens another session's details and logs it out there. */
   async logOutSession(sessionCard: Locator) {
     await sessionCard.click();
     await this.page.getByRole('dialog').getByTestId('revoke-session-button').click();
   }
 
-  /** Opens this device's session details and logs out there. */
   async logOutThisDevice() {
     await this.currentSessionCard.click();
     await this.logOutButton.click();

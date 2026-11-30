@@ -97,7 +97,6 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
         </span>
       </dt>
       <dd className='mt-2'>
-        {/* A field that opens a searchable list, as the filters' pickers do. */}
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
             <button
@@ -115,7 +114,6 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
               ) : toCheck ? (
                 <span className='truncate text-muted-foreground'>Choose a category</span>
               ) : (
-                // Not categorized, in the boxed icon every list gives it.
                 <span className='inline-flex min-w-0 items-center gap-2 text-muted-foreground'>
                   <BankTransactionCategoryIcon category={null} />
                   <span className='truncate'>

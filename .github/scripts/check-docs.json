@@ -43,7 +43,7 @@
     },
     {
       "pattern": "apps/web/DESIGN.md",
-      "words": 3100
+      "words": 2370
     },
     {
       "pattern": "**/PRODUCT.md",
@@ -51,19 +51,19 @@
     },
     {
       "pattern": "apps/web/docs/frontend-conventions.md",
-      "words": 2200
-    },
-    {
-      "pattern": "apps/web/docs/product-ui-rules.md",
       "words": 1900
     },
     {
+      "pattern": "apps/web/docs/product-ui-rules.md",
+      "words": 1640
+    },
+    {
       "pattern": "apps/web/docs/file-import.md",
-      "words": 1550
+      "words": 920
     },
     {
       "pattern": "apps/web/docs/pwa.md",
-      "words": 1300
+      "words": 1120
     },
     {
       "pattern": "apps/web/docs/env-boundaries.md",
@@ -71,11 +71,15 @@
     },
     {
       "pattern": "apps/web/docs/e2e-helpers.md",
-      "words": 550
+      "words": 360
     },
     {
       "pattern": "apps/web/docs/settings-screens.md",
-      "words": 320
+      "words": 190
+    },
+    {
+      "pattern": "apps/web/docs/browser-and-e2e-testing.md",
+      "words": 2270
     },
     {
       "pattern": "docs/agents/issue-tracker.md",
@@ -83,7 +87,7 @@
     },
     {
       "pattern": "ops/README.md",
-      "words": 2400
+      "words": 2110
     },
     {
       "pattern": "apps/api/README.md",
@@ -95,11 +99,11 @@
     },
     {
       "pattern": "apps/api/docs/bank-logos.md",
-      "words": 400
+      "words": 260
     },
     {
       "pattern": "apps/api/docs/categorization.md",
-      "words": 2450
+      "words": 1950
     },
     {
       "pattern": "apps/api/docs/derived-data-writes.md",
@@ -107,19 +111,19 @@
     },
     {
       "pattern": "apps/api/docs/e2e-and-seeding.md",
-      "words": 1450
+      "words": 1300
     },
     {
       "pattern": "apps/api/docs/file-import-formats.md",
-      "words": 1550
+      "words": 1150
     },
     {
       "pattern": "apps/api/docs/mcp.md",
-      "words": 900
+      "words": 590
     },
     {
       "pattern": "apps/api/docs/merchant-logos.md",
-      "words": 1850
+      "words": 1520
     },
     {
       "pattern": "apps/api/docs/migrations-and-image.md",
@@ -138,12 +142,16 @@
       "words": 700
     },
     {
+      "pattern": "apps/api/docs/file-import.md",
+      "words": 2180
+    },
+    {
       "pattern": "packages/contracts/README.md",
       "words": 500
     },
     {
       "pattern": "docs/ci-and-images.md",
-      "words": 1800
+      "words": 1530
     },
     {
       "pattern": "docs/new-host.md",
@@ -151,7 +159,7 @@
     },
     {
       "pattern": "docs/staging-feed.md",
-      "words": 800
+      "words": 700
     },
     {
       "pattern": "ops/staging/README.md",
@@ -161,7 +169,7 @@
   "defaultBudget": 2500,
   "overrides": {
     "apps/api/docs/banking-invariants.md": {
-      "words": 4400,
+      "words": 3980,
       "reason": "every remaining line is a banking invariant that no test or other doc states"
     }
   },

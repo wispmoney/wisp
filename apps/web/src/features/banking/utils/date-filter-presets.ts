@@ -38,5 +38,4 @@ export const DATE_FILTER_PRESETS: DateFilterPreset[] = [
   },
 ];
 
-/** How many years back the date filter calendar's year dropdown reaches. */
 export const DATE_FILTER_HISTORY_YEARS = 10;

@@ -26,7 +26,6 @@ test.describe('the Transactions badge away from Home', () => {
         .getByRole('link', {name: `Transactions, ${needsAttention} to check`})
         .getByText(text, {exact: true});
       const box = await boxOf(badge);
-      // Fully rounded ends: a circle for one digit, a pill for more.
       expect(
         parseFloat(
           await badge.evaluate((element) => getComputedStyle(element).borderTopLeftRadius),
@@ -99,7 +98,6 @@ test.describe('the Wisp mark', () => {
     const mark = await boxOf(link.locator('svg'));
     expect(target).toMatchObject({width: 44, height: 44});
     expect(mark).toMatchObject({width: 28, height: 28});
-    // The header is 48px with its bottom border, the mark in the row's middle.
     expect(header.height).toBe(48);
     expect(Math.abs(mark.y + mark.height / 2 - (header.y + 24))).toBeLessThanOrEqual(1);
 

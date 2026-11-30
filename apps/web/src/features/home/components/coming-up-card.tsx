@@ -15,16 +15,11 @@ import {cn} from '@/utils/cn';
 
 import {type CardEditing, HomeCard} from './home-card';
 
-/** Payments listed at most: late bills first, then the next ones due. */
 const ROWS = 4;
 
 const ROW =
   'grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-left hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
 
-/**
- * The bills that are late and the payments due next, each opening its series on Recurring, and what this month's
- * bills still need.
- */
 export function ComingUpCard({
   today,
   summary,

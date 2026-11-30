@@ -15,7 +15,6 @@ import {type CardEditing, HomeCard} from './home-card';
 
 const shortDay = (date: string) => format(parseCalendarDate(date), 'd MMM');
 
-/** Accounts named as running behind before the rest are counted. */
 const BEHIND_NAMED = 2;
 
 const CELL: Record<CoverageState, string> = {
@@ -24,10 +23,6 @@ const CELL: Record<CoverageState, string> = {
   none: 'bg-muted',
 };
 
-/**
- * How far the owner's data runs: the newest covered day, the accounts that run behind it, and a strip of the last 30
- * days, each marked as covered by every account, by some, or by none. Import a newer file opens the import.
- */
 export function YourDataCard({
   coverage,
   connections,
@@ -130,7 +125,6 @@ const STATE_LABEL: Record<CoverageState, string> = {
   none: 'no data',
 };
 
-/** The loaded card's shape: the headline, the strip with its captions, and the import button when there is one. */
 function YourDataSkeleton({withImport}: {withImport: boolean}) {
   return (
     <div aria-busy='true' className='grid gap-3'>

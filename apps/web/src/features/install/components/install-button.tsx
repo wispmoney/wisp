@@ -22,11 +22,6 @@ import {iosVersion, promptInstall} from '@/utils/installed-app';
 
 import type {InstallWay} from '../use-install';
 
-/**
- * Installs Wisp the way this device allows: Chrome's own install dialog, or on iPhone and iPad the Share › Add to
- * Home Screen steps. Renders nothing where neither applies. `trigger` replaces the button with the caller's own
- * control, such as a Settings row.
- */
 export function InstallButton({
   way,
   children,

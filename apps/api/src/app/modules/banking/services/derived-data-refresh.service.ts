@@ -11,27 +11,22 @@ import {recomputeOwnTransfersAndCategories} from '../own-transfer/own-transfer-c
 import type {OwnTransferRecomputeScope} from '../own-transfer/own-transfer-recompute';
 import {ReportingCurrencyService} from './reporting-currency.service';
 
-/** What a write to an owner's transaction history changed, as the derived-data refresh needs to know it. */
 export type DerivedDataChange =
 	| {
-			/** A committed sync: the rows it wrote and the former counterparts of the pending rows it removed. */
 			kind: 'sync-write';
 			writtenIds: readonly string[];
 			formerCounterpartIds: readonly string[];
 	  }
 	/** A sync write that threw: its rows may have committed even so, and which ones is unknown. */
 	| {kind: 'failed-sync-write'}
-	/** A committed statement file import, doubtful-row resolution, never-sent-row addition or import undo. */
 	| {kind: 'file-write'; writtenIds: readonly string[]}
 	/** A bank authorization that committed a connection: account IBANs and currencies may have changed. */
 	| {kind: 'authorization'}
 	/** A committed connection removal: accounts may be gone, or moved onto the imported-files connection. */
 	| {kind: 'removal'}
-	/** A committed amount-conversion pass for the owner. */
 	| {kind: 'converted-amounts'; amountsConverted: boolean; reportingCurrencyChanged: boolean};
 
 type RefreshPlan = {
-	/** Reconcile the reporting currency, telling it whether the history is settled; null skips the reconcile. */
 	reconcile: {historySettled: boolean} | null;
 	/**
 	 * The rows own transfers can have changed around besides the reclassified exchanges; null is the whole history, and
@@ -44,7 +39,6 @@ type RefreshPlan = {
 	logoTransactionIds: readonly string[] | null;
 };
 
-/** The steps the change needs, or null when it needs none. */
 function planRefresh(change: DerivedDataChange): RefreshPlan | null {
 	switch (change.kind) {
 		case 'sync-write':
@@ -93,10 +87,6 @@ function planRefresh(change: DerivedDataChange): RefreshPlan | null {
 	}
 }
 
-/**
- * The own-transfer recompute's scope given the exchange recompute's reclassified rows (null when it failed or did not
- * run), or `skip` when own transfers cannot have changed.
- */
 function ownTransferScope(
 	ownTransferIds: RefreshPlan['ownTransferIds'],
 	reclassifiedIds: readonly string[] | null,
@@ -109,9 +99,8 @@ function ownTransferScope(
 }
 
 /**
- * Brings the values derived from an owner's transaction history up to date after a write has committed. Each step
- * tolerates the failure of an earlier one; the daily recompute corrects the exchanges and own transfers a failure left
- * behind.
+ * Each step tolerates the failure of an earlier one; the daily recompute corrects the exchanges and own transfers a
+ * failure left behind.
  */
 @Injectable()
 export class DerivedDataRefreshService {
@@ -148,9 +137,8 @@ export class DerivedDataRefreshService {
 	}
 
 	/**
-	 * Recomputes exchanges, then own transfers, then queues the written rows and the former exchange
-	 * legs for categorization. Exchanges go first: own-transfer detection skips exchange legs. Both run before the
-	 * enqueues, so new exchanges and own transfers are labelled before the worker can claim a row.
+	 * Exchanges go first: own-transfer detection skips exchange legs. Both run before the enqueues, so new exchanges and
+	 * own transfers are labelled before the worker can claim a row.
 	 */
 	private async recomputeLabels(
 		ownerId: Account['id'],
@@ -168,10 +156,7 @@ export class DerivedDataRefreshService {
 		await this.enqueueCategorization(formerLegIds, 'Former exchange');
 	}
 
-	/**
-	 * Returns the rows that became or stopped being exchanges (`reclassifiedIds`) and those that need a category again
-	 * (`requeuedIds`), or null when the recompute failed: it may still have committed, so which rows changed is unknown.
-	 */
+	/** Null when the recompute failed: it may still have committed, so which rows changed is unknown. */
 	private async recomputeExchanges(
 		ownerId: Account['id'],
 	): Promise<{reclassifiedIds: string[]; requeuedIds: string[]} | null> {
@@ -219,7 +204,6 @@ export class DerivedDataRefreshService {
 		}
 	}
 
-	/** Returns whether the rows are queued; `logLabel` names them in the warning when queueing fails. */
 	private async enqueueCategorization(transactionIds: readonly string[], logLabel: string): Promise<boolean> {
 		if (transactionIds.length === 0) return true;
 		try {

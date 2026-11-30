@@ -7,16 +7,13 @@ import {cn} from '@/utils/cn';
 const TIP_WIDTH = 'max-w-[min(--spacing(80),calc(100vw-(--spacing(8))))]';
 const TIP = cn(TIP_WIDTH, 'text-body-small');
 
-/** A readout's own box: on the card colour, its one column no wider than the box. */
 const READOUT =
   'grid min-w-48 grid-cols-1 gap-1 rounded-md border bg-card p-2.5 text-body-small text-card-foreground shadow-sm';
 
-/** Whether an element's text is cut off, by truncation or a line clamp. */
 const isCut = (element: HTMLElement | null) =>
   !!element &&
   (element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight);
 
-/** A name that may be cut off; hovering it shows it whole, but only when it is cut. */
 export function TruncatedText({children, className}: {children: string; className?: string}) {
   const ref = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
@@ -34,7 +31,6 @@ export function TruncatedText({children, className}: {children: string; classNam
   );
 }
 
-/** A figure's tip: a {@link Readout}'s title and rows, and the sentence screen readers hear instead. */
 export type ReadoutTip = {readout: ReactElement; label: string};
 
 /**
@@ -63,7 +59,6 @@ export function DataTip({tip, children}: {tip: string | ReadoutTip | false; chil
   );
 }
 
-/** A chart's readout box, the same as a figure's readout tip. */
 export function Readout({children}: {children: ReactNode}) {
   return (
     <div data-slot='readout' className={READOUT}>
@@ -72,7 +67,6 @@ export function Readout({children}: {children: ReactNode}) {
   );
 }
 
-/** A readout's title on one line: an optional icon, the name, cut short if it must be, then a muted note. */
 export function ReadoutTitle({
   icon,
   note,
@@ -98,7 +92,6 @@ export function ReadoutTitle({
   );
 }
 
-/** A readout row on one line: the label on the left, cut short if it must be, and the figure on the right. */
 export function ReadoutRow({
   label,
   value,
@@ -126,5 +119,4 @@ export function ReadoutRow({
   );
 }
 
-/** A focus outline for a figure that takes focus only to show its tip. */
 export const TIP_FOCUS = 'focus-visible:outline-2 focus-visible:outline-ring';

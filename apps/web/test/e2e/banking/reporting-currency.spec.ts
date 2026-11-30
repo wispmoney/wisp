@@ -25,7 +25,6 @@ import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/
 
 const QUESTION = 'Which currency should Wisp use for totals?';
 
-/** Accounts in EUR and GBP, no currency chosen yet, and recent transactions mostly in GBP. */
 const ASKING: ReportingCurrency = {
   currency: null,
   confirmed: false,
@@ -37,7 +36,6 @@ const ASKING: ReportingCurrency = {
   recalculating: false,
 };
 
-/** Answers the reporting currency from `state`, which a save changes as the API would. */
 async function mockReportingCurrency(
   page: Page,
   initial: ReportingCurrency,
@@ -87,7 +85,6 @@ test.describe('fully mocked', () => {
 
     const setup = page.getByRole('region', {name: QUESTION});
     await expect(setup).toContainText('Your accounts are in EUR and GBP.');
-    // Under the title, above the banks.
     const title = await boxOf(page.getByRole('heading', {name: 'Accounts', level: 1}));
     const bank = await boxOf(page.getByTestId('accounts-overview'));
     const box = await boxOf(setup);
@@ -150,7 +147,6 @@ test.describe('fully mocked', () => {
     await expect(setup.getByTestId('reporting-currency-picker')).toHaveText('EUR · Euro');
     await expect(setup.getByText('Suggested from your recent transactions.')).toBeVisible();
 
-    // Settings shows the currency in use, but its list marks none as the current choice.
     await page.goto('/settings/profile');
     await expect(page.getByTestId('account-reporting-currency')).toHaveText('RUB');
     await page.getByTestId('edit-reporting-currency-button').click();
@@ -205,7 +201,6 @@ test.describe('fully mocked', () => {
     await expect(homePage.paceCard).toBeHidden();
     await expect(month).toBeHidden();
 
-    // Once the amounts are converted, the figures and the month come back in GBP without a reload.
     currency = 'GBP';
     api.state = {...api.state, recalculating: false};
     await expect(month).toBeVisible({timeout: 10_000});
@@ -362,7 +357,6 @@ test.describe('fully mocked', () => {
     await setup.getByRole('button', {name: 'Use GBP'}).click();
     await expect.poll(() => api.saved).toEqual(['GBP']);
 
-    // The EUR figures are dropped and the GBP ones load now, not at Home's next refresh.
     await expect(homePage.paceFigure).toContainText('£', {timeout: 5_000});
   });
 
@@ -407,7 +401,6 @@ test.describe('fully mocked', () => {
 
     await expect(page).toHaveURL(/\/accounts$/);
     await expect(accountRow(page, gbpBank.bankAccounts[0].id)).toHaveCount(0);
-    // Once the removal dialog has closed, the page is readable again and asks nothing.
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText(QUESTION)).toHaveCount(0);
   });
@@ -429,7 +422,6 @@ test.describe('fully mocked', () => {
       suggestion: null,
       connectedCurrencies: ['EUR'],
     });
-    // Home's history answers in whichever currency the totals are in now.
     const history = homeHistory();
     let currency = 'EUR';
     let held: Promise<void> = Promise.resolve();
@@ -473,7 +465,6 @@ test.describe('fully mocked', () => {
     release();
     await expect(homePage.paceFigure).toContainText('$');
 
-    // Breakdowns still answering in EUR are not shown under the pace's USD, on Home or in a month.
     const categories = homePage.card('Top categories this month');
     await expect(categories.locator('[aria-busy="true"]')).toBeVisible();
     expect(await categories.innerText()).not.toContain('$');
@@ -525,7 +516,6 @@ test.describe('fully mocked', () => {
     currency = null;
     await page.clock.runFor(5 * 60_000 + 1_000);
 
-    // Home reads the settings again instead of showing the partial figures as plain numbers.
     await expect(page.getByRole('heading', {name: 'Recalculating totals in USD'})).toBeVisible();
     await expect(homePage.paceCard).toBeHidden();
   });
@@ -655,13 +645,11 @@ test.describe('against the API', () => {
     await expect(dialog).toContainText('A change recalculates totals, which can take a minute.');
     await expect(dialog.locator('[aria-current="true"]')).toHaveCount(0);
     await expect(dialog.getByTestId('currency-search')).not.toBeFocused();
-    // Closing without choosing saves nothing.
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await page.reload();
     await expect(value).toHaveText('Not chosen yet');
 
-    // Choosing a currency saves it at once: Saving… on its row, which keeps its size, then the sheet closes.
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route(`${API_URL}/reporting-currency`, async (route) => {
@@ -688,7 +676,6 @@ test.describe('against the API', () => {
 
     await page.reload();
     await expect(value).toHaveText('GBP');
-    // Reopening lands on the saved currency, not the search; choosing it again just closes.
     await edit.click();
     await expect(dialog.getByRole('button', {name: 'GBP British Pound'})).toBeFocused();
     await expect(dialog.getByRole('button', {name: 'GBP British Pound'})).toHaveAttribute(

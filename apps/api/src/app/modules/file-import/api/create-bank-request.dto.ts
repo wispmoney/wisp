@@ -6,7 +6,6 @@ import {ArrayMinSize, ArrayUnique, IsArray, IsISO31661Alpha2, IsIn, IsString, Le
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]+/g;
 
 export class CreateBankRequestDto implements CreateBankRequest {
-	/** Kept as plain text: control characters become spaces, and spacing is made single. */
 	@Transform(({value}: {value: unknown}) =>
 		typeof value === 'string' ? bankNameSpelling(value.replace(CONTROL_CHARACTERS, ' ')) : value,
 	)

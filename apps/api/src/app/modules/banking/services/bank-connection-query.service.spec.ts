@@ -22,7 +22,6 @@ const DEFAULT_DEPENDENCIES: Partial<Record<string, unknown>> = {
 	fileAccountBalanceService: new FileAccountBalanceService(unusedDataSource, new ImportedRowRecordsRegistry()),
 };
 
-/** Builds the service with named test doubles; unspecified dependencies are empty objects. */
 function createBankConnectionQueryService(
 	dependencies: Partial<Record<(typeof BANK_CONNECTION_QUERY_SERVICE_DEPENDENCIES)[number], unknown>> = {},
 ): BankConnectionQueryService {
@@ -34,7 +33,6 @@ function createBankConnectionQueryService(
 }
 
 describe('BankConnectionQueryService findAll', () => {
-	/** Chainable query builder double that records calls and resolves `getMany` with the given rows. */
 	function createQueryBuilderMock(rows: unknown[]) {
 		const queryBuilder = {
 			innerJoin: jest.fn().mockReturnThis(),
@@ -49,7 +47,6 @@ describe('BankConnectionQueryService findAll', () => {
 		return queryBuilder;
 	}
 
-	/** Data source double whose sync-run query builder resolves `getRawMany` with the given rows. */
 	function createRunHistoryMock(rows: unknown[]) {
 		const queryBuilder = {
 			innerJoin: jest.fn().mockReturnThis(),

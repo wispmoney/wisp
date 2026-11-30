@@ -81,9 +81,7 @@ const BANK_IMPORT_NOT_SAVED = "Couldn't save the import. Try again.";
 const BANK_IMPORT_DOUBTFUL_ROW_RESOLVED = 'This row has already been decided.';
 const BANK_IMPORT_NOT_A_CANDIDATE = 'Choose one of the transactions this row may be.';
 const BANK_IMPORT_ROW_ADDED = 'One of these rows has already been added.';
-/** How the identification hash of an account made from files starts. */
 const FILE_IDENTIFICATION_PREFIX = 'file:';
-/** An account question's preview of a headerless layout's rows: the first 2 of each file, at most 10 in all. */
 const PREVIEW_ROWS_PER_FILE = 2;
 const MAX_PREVIEW_ROWS = 10;
 /**
@@ -100,41 +98,26 @@ export const UNCONFIRMED_TARGET_MIN_OVERLAP_ROWS = 5;
  */
 export const UNCONFIRMED_TARGET_MIN_MATCH_SHARE = {numerator: 1, denominator: 2} as const;
 
-/** The `accountChoices` value that sends a statement to the imported-files account of its bank and currency. */
 export const ACCOUNT_CHOICE_NEW = 'new';
-/** The owner's answers to `accountQuestions`: `<bank>:<currency>` to a bank account id or `new`. */
 export type AccountChoices = ReadonlyMap<string, string>;
-/** Where the request says a drop goes: one named account, or a choice per statement that names no account. */
-/** `bankId`: the bank the owner picked (`BankImportPickedBank`), already checked against the list. */
 export type BankImportRequest = {
 	bankAccountId?: BankAccount['id'] | null;
 	accountChoices?: AccountChoices;
 	bankId?: string | null;
 };
 
-/**
- * The statements of one account in one drop: its rows per format (a bank CSV export per layout), in matching order
- * (`FORMAT_ORDER`, then layout id), each joined in statement order (`joinStatements`).
- */
 export type AccountRows = {
 	identifier: string;
 	iban: string | null;
-	/** The bank of a file that names no account (Revolut, or an owner's saved layout); null when it names one. */
 	bank: string | null;
 	/**
 	 * For a statement that names an account: the bank of the owner's saved layout that read it, null when no saved
 	 * layout did. Its IBAN then came from a column or line the model chose, so it must be confirmed like a bank.
 	 */
 	learnedBank: string | null;
-	/**
-	 * Each piece of bank evidence its statements give (`statementBankIdentity`), with the 1-based file of the first
-	 * statement giving it; never part of the account key. For an
-	 * account named by an id that is no IBAN, checked against the bank the stored account records, then against each
-	 * other (`refuseBankConflicts`).
-	 */
+	/** Never part of the account key. */
 	bankEvidence: Array<{identity: BankIdentity; file: number}>;
 	currency: string;
-	/** `learned`: read by one of the owner's saved layouts. */
 	byFormat: {
 		format: StatementFormat;
 		layout: string | null;
@@ -142,13 +125,10 @@ export type AccountRows = {
 		rows: NormalizedRow[];
 		/** `rows` as listed newest first (`joinStatements`): the order new rows are stored in. */
 		newestFirst: NormalizedRow[];
-		/** The rows of each of the part's statements (each file a layout read, also inside an archive), in order. */
 		byStatement: NormalizedRow[][];
 	}[];
-	/** Rows a later statement of the same format repeats from an earlier one, left out of `byFormat`. */
 	repeated: RepeatedRows;
 	gaps: StatementGap[];
-	/** The newest closing balance any format's statements state (`joinStatements`); the first format's on a tie. */
 	closingBalance: StatementBalance | null;
 };
 
@@ -167,28 +147,16 @@ const FORMAT_ORDER: readonly StatementFormat[] = [
 ];
 
 /**
- * Where an account's rows go: an account bank sync writes to, or an imported-files account found or created.
  * `confirmed`: the statement names the synced account (its IBAN, or a bank code and account number that IBAN holds)
  * or the owner chose it, the only cases its rows may be matched without the bank's references.
  */
 type Target =
-	| {kind: 'synced'; account: BankAccount; confirmed: boolean}
-	/**
-	 * `bank`: the imported-files account of this bank and currency, for a statement whose IBAN an owner's saved layout
-	 * read and the owner said is not its account.
-	 */
-	| {kind: 'file'; account?: BankAccount; bank?: string};
+	{kind: 'synced'; account: BankAccount; confirmed: boolean} | {kind: 'file'; account?: BankAccount; bank?: string};
 
-/**
- * A statement's target, and the rows the wrong-account guard compares with it: all of them for a statement found by
- * bank and currency alone, the rows an owner's saved layout read for one found by an IBAN that layout read. Null
- * when the target needs no check.
- */
 type RoutedTarget = {target: Target; check: AccountRows | null};
 
 type ImportedAccount = {account: BankAccount; connection: BankConnection; created: boolean};
 
-/** A kind of statement file: its format, and the layout of a bank's CSV export. */
 type FileKind = {format: StatementFormat; layout: string | null};
 
 type LadderCounts = Pick<
@@ -215,14 +183,6 @@ export class BankImportService {
 		private readonly derivedDataRefresh: DerivedDataRefreshService,
 	) {}
 
-	/**
-	 * Imports one drop, all or nothing. A statement goes to the account the request names (`bankAccountId`, or its
-	 * `accountChoices` entry), else to the owner's synced account with its IBAN and currency (for a file that names no
-	 * account, the one synced account at its bank in that currency, once the file's rows confirm it), or else to an
-	 * imported-files account. Each row runs the duplicate ladder against the account's stored rows: matched rows are
-	 * skipped, doubtful rows are held for the owner, and only new rows are inserted. On a day bank sync is final for,
-	 * a row the ladder did not match is kept beside history as one the bank never sent (`not_in_bank`).
-	 */
 	async importFiles(
 		ownerId: Account['id'],
 		files: readonly Buffer[],
@@ -235,7 +195,6 @@ export class BankImportService {
 		const bookingDates = allRows.flatMap(({bookingDate}) => (bookingDate ? [bookingDate] : [])).sort();
 		const rowsParsed = allRows.length;
 
-		// A drop without a synced target (even one without accounts) is recorded under the imported-files connection.
 		const toFiles = targets.length === 0 || targets.some(({kind}) => kind === 'file');
 		const result = await this.write(
 			ownerId,
@@ -267,7 +226,6 @@ export class BankImportService {
 						bankConnectionId: (syncedAccount?.connection ?? fileConnection!).id,
 						fileHash: hashDrop(files),
 						bankId,
-						// A drop of one kind of file records its format and, for a bank's CSV export, its layout.
 						format: kinds.size === 1 ? [...kinds.values()][0].format : 'mixed',
 						layout: kinds.size === 1 ? [...kinds.values()][0].layout : null,
 						filesCount: files.length,
@@ -407,10 +365,6 @@ export class BankImportService {
 		);
 	}
 
-	/**
-	 * What `importFiles` would do with the same drop and request, writing nothing: the accounts its statements go to,
-	 * found or to be created, each with its rows' count and days. Refuses as the import would, before its write.
-	 */
 	async previewFiles(
 		ownerId: Account['id'],
 		files: readonly Buffer[],
@@ -495,11 +449,6 @@ export class BankImportService {
 		};
 	}
 
-	/**
-	 * A drop read and routed, before anything is written, as the import and its preview both take it: its statements
-	 * by account and each account's target. Refuses what parsing or routing refuses, and a drop reaching two synced
-	 * connections.
-	 */
 	private async planDrop(
 		ownerId: Account['id'],
 		files: readonly Buffer[],
@@ -533,9 +482,8 @@ export class BankImportService {
 	}
 
 	/**
-	 * Deletes exactly the rows the import still owns (rows a sync took over are no longer its own) and its open
-	 * doubtful rows, then any imported-files account left without rows. Pointers to deleted rows (own-transfer and
-	 * exchange counterparts) are cleared by their foreign keys and recomputed after.
+	 * Rows a sync took over are no longer the import's own. Pointers to deleted rows (own-transfer and exchange
+	 * counterparts) are cleared by their foreign keys and recomputed after.
 	 */
 	async undo(ownerId: Account['id'], importId: BankImport['id']): Promise<void> {
 		const owned = await this.findOwnedImport(ownerId, importId);
@@ -594,7 +542,6 @@ export class BankImportService {
 							)`,
 						[fileConnection.id, ownerId],
 					);
-					// Accounts the delete just removed are skipped.
 					for (const account of ownedAccounts) {
 						if (account.bankConnection.id !== fileConnection.id) continue;
 						await this.fileAccountBalanceService.recompute(manager, ownerId, account.id);
@@ -606,7 +553,6 @@ export class BankImportService {
 		await this.derivedDataRefresh.refresh(ownerId, {kind: 'file-write', writtenIds: []});
 	}
 
-	/** The import's open doubtful rows in booking order, each with the candidates that still exist. */
 	async findDoubtfulRows(
 		ownerId: Account['id'],
 		importId: BankImport['id'],
@@ -664,10 +610,6 @@ export class BankImportService {
 			.sort((left, right) => (matchDay(left.row) ?? '').localeCompare(matchDay(right.row) ?? ''));
 	}
 
-	/**
-	 * Decides one doubtful row: `new` inserts it as a row of the import, `duplicate` records which candidate it is
-	 * and inserts nothing. A row is decided once.
-	 */
 	async resolveDoubtfulRow(
 		ownerId: Account['id'],
 		importId: BankImport['id'],
@@ -765,10 +707,6 @@ export class BankImportService {
 		return toSummary(resolved.record, await this.findOwnedAccounts(ownerId, resolved.record.bankAccountIds));
 	}
 
-	/**
-	 * The import's rows on days bank sync is final for that it never sent, not added (`not_in_bank`) or removed by a
-	 * later sync (`removed_by_sync`), that the owner has not added, in booking order.
-	 */
 	async findNeverSentRows(ownerId: Account['id'], importId: BankImport['id']): Promise<BankImportNeverSentRow[]> {
 		const record = await this.dataSource
 			.getRepository(BankImport)
@@ -788,11 +726,6 @@ export class BankImportService {
 			.sort((left, right) => (matchDay(left.row) ?? '').localeCompare(matchDay(right.row) ?? ''));
 	}
 
-	/**
-	 * Adds never-sent rows the owner chose as rows of the import, all or none, each resolved `new` with the row it
-	 * became, which bank sync never removes. A row a sync removed gets back its manual category and own-transfer
-	 * choice. A row is added once: any already added refuses the whole request.
-	 */
 	async addNeverSentRows(
 		ownerId: Account['id'],
 		importId: BankImport['id'],
@@ -903,22 +836,15 @@ export class BankImportService {
 		return toSummary(added.record, await this.findOwnedAccounts(ownerId, added.record.bankAccountIds));
 	}
 
-	/**
-	 * Parses every file in request order, with the owner's saved layouts after the built-in readers; the first refusal
-	 * names its file and nothing is written. `kinds` holds each kind of file read once: its format, and its layout when
-	 * it is a bank's CSV export or an owner's layout.
-	 */
 	private async parseDrop(
 		ownerId: Account['id'],
 		files: readonly Buffer[],
 		bankId: string | null,
 	): Promise<{
 		statements: NormalizedStatement[];
-		/** The 1-based file each statement's bank evidence came from: its own, or the copy that stated its BIC. */
 		evidenceFiles: ReadonlyMap<NormalizedStatement, number>;
 		kinds: Map<string, FileKind>;
 		learnedBanks: ReadonlyMap<string, string>;
-		/** The owner's saved layouts with no header that name no account (`unnamedHeaderlessLayout`), by id. */
 		headerlessLayouts: ReadonlySet<string>;
 	}> {
 		const owned = await this.layoutService.ownedLayouts(ownerId);
@@ -973,20 +899,6 @@ export class BankImportService {
 		return {statements, evidenceFiles, kinds, learnedBanks, headerlessLayouts};
 	}
 
-	/**
-	 * The target of each statement of a request that names no single account. A statement with an `accountChoices`
-	 * entry goes where the owner chose. The others go to the synced account with their IBAN and currency (stored IBAN,
-	 * or the identification hash); for one named by a bank code and account number (`bankCodeAndAccount`), the synced
-	 * account in its currency whose IBAN holds them; for a file that names no account, the synced account in its
-	 * currency at a connection of its bank, an active one when any fits. Otherwise an imported-files account.
-	 *
-	 * Refuses, listing every statement that needs an answer: `ambiguous_target_account` when two synced accounts fit
-	 * a statement, else `target_account_unconfirmed` when a statement routed by its bank alone, by a bank code and
-	 * account number, or by an IBAN an owner's saved layout read, is not confirmed by the account's stored rows
-	 * (`isTargetConfirmed`). Such a statement the owner answered `new` for before goes to that imported-files account
-	 * instead, once its rows confirm it. A statement one of the `headerlessLayouts` read is never confirmed by its rows:
-	 * without an `accountChoices` answer it is always asked about.
-	 */
 	private async findRoutedTargets(
 		ownerId: Account['id'],
 		accountRows: readonly AccountRows[],
@@ -1000,7 +912,6 @@ export class BankImportService {
 					order: {id: 'ASC'},
 				})
 			: [];
-		// The synced accounts whose IBAN holds the bank code and account number a statement names its account by.
 		const holders = accountRows.map((rows) => {
 			const parts = bankCodeAndAccount(rows);
 			return parts
@@ -1016,7 +927,6 @@ export class BankImportService {
 		}
 		const routed: Array<RoutedTarget | null> = [];
 		const ambiguous: Array<{index: number; matches: BankAccount[]}> = [];
-		/** The accounts of its bank that fit a statement asked about for a headerless layout, inactive ones too. */
 		const fittingByIndex = new Map<number, BankAccount[]>();
 		// Another bank's export of the same columns reads with such a layout, so only the owner places its rows.
 		const askOwner = accountRows.map(
@@ -1106,8 +1016,6 @@ export class BankImportService {
 			for (const index of unconfirmed) {
 				// Only a statement of a headerless layout may be asked about with no account routed to yet.
 				const routedTo = routed[index]!.target.account;
-				// The account the statement would have gone to first (or those of its bank that fit), then every other
-				// active account in its currency.
 				const first = routedTo ? [routedTo] : (fittingByIndex.get(index) ?? []);
 				questions.push({
 					index,
@@ -1153,7 +1061,6 @@ export class BankImportService {
 		);
 	}
 
-	/** The owner's `accountChoices` answer for a statement that names no account: any account of theirs in its currency. */
 	private async findChosenTarget(
 		ownerId: Account['id'],
 		choice: string,
@@ -1173,14 +1080,9 @@ export class BankImportService {
 	}
 
 	/**
-	 * Whether a statement found only by its bank and currency, by a bank code and account number, or by an IBAN an
-	 * owner's saved layout read, looks like the account's own history. It takes
-	 * the format with the most rows within the first and last day the account stores (on a tie, the earlier in
-	 * `FORMAT_ORDER`). With fewer than `UNCONFIRMED_TARGET_MIN_OVERLAP_ROWS` such rows, including a statement entirely
-	 * outside the stored dates, it is confirmed: there is too little to compare it with. Otherwise it is confirmed
-	 * only when the ladder matches at least `UNCONFIRMED_TARGET_MIN_MATCH_SHARE` of those rows against the stored
-	 * rows. A doubtful row is no match. A statement named by a bank code and account number carries the bank's
-	 * references in its own numbering, so its ladder is the reference fallback the import then runs.
+	 * With fewer than `UNCONFIRMED_TARGET_MIN_OVERLAP_ROWS` rows within the stored dates there is too little to compare,
+	 * so the statement is confirmed. A doubtful row is no match. A statement named by a bank code and account number
+	 * carries the bank's references in its own numbering, so its ladder is the reference fallback the import then runs.
 	 */
 	private async isTargetConfirmed(ownerId: Account['id'], account: BankAccount, rows: AccountRows): Promise<boolean> {
 		const range = (await this.dataSource
@@ -1221,7 +1123,6 @@ export class BankImportService {
 		return matched * denominator >= largest.inRange.length * numerator;
 	}
 
-	/** The account the request names; the drop must be one account in its currency that does not contradict it. */
 	private async findNamedTarget(
 		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
@@ -1247,11 +1148,9 @@ export class BankImportService {
 					!verifyIbanAgainstIdentificationHash(account.identificationHash, iban, currency)
 			: false;
 		if (contradicts) throw new BankImportRefusalException('target_account_mismatch');
-		// The owner named the account, and nothing in the statement contradicts it.
 		return {kind: 'synced', account, confirmed: true};
 	}
 
-	/** Opens a write to the owner's history (`AccountHistoryWriterService`); a sync holding a lease refuses it as busy. */
 	private async write<T>(
 		ownerId: Account['id'],
 		locks: AccountHistoryWriteLocks,
@@ -1266,21 +1165,19 @@ export class BankImportService {
 	}
 
 	/**
-	 * The account and connection for each statement inside the import transaction. Synced accounts are read again
-	 * under their sync lock; imported-files accounts are found or created under the locked imported-files connection.
+	 * Synced accounts are read again under their sync lock; imported-files accounts are found or created under the locked
+	 * imported-files connection.
 	 */
 	private async resolveTargets(
 		manager: EntityManager,
 		ownerId: Account['id'],
 		accountRows: readonly AccountRows[],
 		targets: readonly Target[],
-		/** The owner's locked imported-files connection, when a target is an imported-files account. */
 		fileConnection: BankConnection | null,
 	): Promise<ImportedAccount[]> {
 		const accounts: ImportedAccount[] = [];
 		for (const [index, target] of targets.entries()) {
 			if (target.kind === 'file' && target.account) {
-				// The imported-files account the request names, read again under the locked connection.
 				const account = await manager.getRepository(BankAccount).findOne({
 					where: {id: target.account.id, bankConnection: {id: fileConnection!.id, accountId: ownerId}},
 				});
@@ -1308,13 +1205,11 @@ export class BankImportService {
 		return accounts;
 	}
 
-	/** The owner's imported-files account the rows would go to, if it exists already (`findFileAccountIn`). */
 	private async findFileAccount(ownerId: Account['id'], rows: AccountRows): Promise<BankAccount | null> {
 		const {account} = await findFileAccountIn(this.dataSource.manager, ownerId, null, rows);
 		return account;
 	}
 
-	/** The imported-files account the rows go to (`findFileAccountIn`), created when it does not exist yet. */
 	private async findOrCreateFileAccount(
 		manager: EntityManager,
 		connection: BankConnection,
@@ -1342,10 +1237,6 @@ export class BankImportService {
 		return {account, connection, created: true};
 	}
 
-	/**
-	 * The account's stored rows, any status, whose day lies within the ladder's window around the file's days
-	 * (`matchWindow`), as the ladder compares them (`toMatchCandidate`).
-	 */
 	private async findMatchCandidates(
 		manager: EntityManager,
 		ownerId: Account['id'],
@@ -1386,11 +1277,6 @@ export class BankImportService {
 			.map((row) => toMatchCandidate(row, numbering));
 	}
 
-	/**
-	 * Answers a question a sync raised about one of the import's rows already in history. `duplicate`: the row is the
-	 * chosen synced candidate, so it is deleted after its manual category and own-transfer choice move to the
-	 * candidate where the candidate has none of its own. `new`: both are payments of their own and stay.
-	 */
 	private async resolveImportedRowQuestion(
 		manager: EntityManager,
 		ownerId: Account['id'],
@@ -1514,9 +1400,8 @@ export class BankImportService {
 }
 
 /**
- * Rows another import added to each held-out doubtful row's account since the question was asked, on its day with its
- * amount and currency: a re-dropped file's answer `new` may have stored the very payment this question is about.
- * Oldest first. Rows of the question's own import are other payments of the same file.
+ * A re-dropped file's answer `new` may have stored the very payment a held-out question is about. Rows of the
+ * question's own import are other payments of the same file.
  */
 async function findAddedSince(
 	manager: EntityManager,
@@ -1550,7 +1435,6 @@ async function findAddedSince(
 	return byDoubtful;
 }
 
-/** The question's candidates: those the ladder found, then rows added since (`findAddedSince`). */
 function candidateIdsOf(
 	doubtful: BankImportDoubtfulRow,
 	addedSince: ReadonlyMap<BankImportDoubtfulRow['id'], string[]>,
@@ -1587,11 +1471,6 @@ async function refuseMovedAccounts(
 	if (moved > 0) throw new BankImportRefusalException('account_busy');
 }
 
-/**
- * Orders statements by electronic sequence number, then first booking date, and joins each account's statements in
- * that order, per format (`joinStatements`). An account is one (IBAN, other id or bank; currency) pair.
- * `learnedBanks`: the bank of each of the owner's saved layouts, by layout id.
- */
 export function groupByAccount(
 	statements: readonly NormalizedStatement[],
 	learnedBanks: ReadonlyMap<string, string>,
@@ -1725,7 +1604,6 @@ function toTransactionInput(row: NormalizedRow, accountCurrency: string): BankTr
 	};
 }
 
-/** sha256 of the file, or of the sorted per-file hashes when the drop holds several files. */
 function hashDrop(files: readonly Buffer[]): string {
 	const hashes = files.map((file) => createHash('sha256').update(file).digest('hex'));
 	if (hashes.length === 1) return hashes[0];
@@ -1784,14 +1662,11 @@ function toSummary(record: BankImport, accounts: readonly BankAccount[]): BankIm
 	};
 }
 
-/** An account an import writes to, with the statements' rows it takes. */
 type AccountStatements = ImportedAccount & {rows: AccountRows};
 
 /**
- * Refuses the drop with `account_bank_conflict` when statements naming an account by an id that is no IBAN give
- * evidence of two banks of the same kind (`differentBanks`): the same id at another bank, which Wisp cannot tell
- * apart. A statement disagreeing with the bank the imported-files account records is named first, then a later
- * statement disagreeing with an earlier one of the drop.
+ * Evidence of two banks of the same kind for an id that is no IBAN means the same id at two banks, which Wisp cannot
+ * tell apart.
  */
 function refuseBankConflicts(
 	statementsByAccount: ReadonlyArray<{bankIdentity: BankIdentity | null; fromFiles: boolean; rows: AccountRows}>,
@@ -1811,10 +1686,8 @@ function refuseBankConflicts(
 }
 
 /**
- * Gives each account made from files that has no bank the strongest evidence of all the drop's statements routed to
- * it (`strongerBankIdentity`), written once per account inside the import's transaction. A bank once given stays while
- * the account has rows; it goes with the account when an undo leaves it none. An account kept from a bank connection
- * (its bank's hash, not a file one) keeps its connection's bank.
+ * A bank once given stays while the account has rows; it goes with the account when an undo leaves it none. An account
+ * kept from a bank connection (its bank's hash, not a file one) keeps its connection's bank.
  */
 async function recordBankIdentities(
 	manager: EntityManager,
@@ -1842,12 +1715,6 @@ async function recordBankIdentities(
 	}
 }
 
-/**
- * The owner's imported-files account the rows go to, if it exists, and the identity it has or gets
- * (`fileAccountIdentity`). Rows of a file that names no account go to the account of their bank, named ignoring case
- * and spacing, and currency; rows named by an IBAN or other id to the account of that id and currency.
- * `connectionId`: the owner's imported-files connection, when known.
- */
 async function findFileAccountIn(
 	manager: EntityManager,
 	ownerId: Account['id'],
@@ -1886,11 +1753,6 @@ async function findFileAccountIn(
 	};
 }
 
-/**
- * The bank a statement's account is held at, by the best evidence the file gives: the bank its format or CSV layout
- * belongs to (an owner's saved layout under the bank the owner named), else the servicer's BIC it states; null for any
- * other file.
- */
 function statementBankIdentity(
 	{format, layout, servicerBic}: NormalizedStatement,
 	learnedBanks: ReadonlyMap<string, string>,
@@ -1900,7 +1762,6 @@ function statementBankIdentity(
 	return servicerBic ? bicBankIdentity(servicerBic) : null;
 }
 
-/** The bank a format or CSV layout belongs to (an owner's saved layout under the bank the owner named), if any. */
 function formatBank(
 	format: StatementFormat,
 	layout: string | null,
@@ -1938,10 +1799,8 @@ function matchRows(
 	return {outcomes: matchTransactions(incoming, candidates), referencesSetAside: false};
 }
 
-/** One statement of a drop that reaches an account, and where it was routed. */
 type AccountStatement = {target: Target; rows: AccountRows};
 
-/** A stored row as the ladder reads it (`findMatchCandidates`). */
 type StoredMatchRow = Pick<
 	BankTransaction,
 	| 'id'
@@ -1959,13 +1818,8 @@ type StoredMatchRow = Pick<
 >;
 
 /**
- * The import's ladder over the statements of a drop that reach one account, in drop order and each by format: every
- * format's rows meet the stored rows `findCandidates` returns, which include those the formats before it added, the
- * way the import matches its statement there (`matchingOf`). Each format numbers its rows in a scheme of its own, so
- * whether the bank's references are set aside is decided per format; only on an imported-files account its IBAN found
- * are imported rows told apart by numbering, as elsewhere sync's set-aside decision rests on sync's references alone.
- * `record` takes each format's outcomes, with final days applied, and its new rows in the order they are stored,
- * before the next format is matched.
+ * Each format numbers its rows in a scheme of its own, so whether the bank's references are set aside is decided per
+ * format.
  */
 async function matchOnAccount(
 	statements: readonly AccountStatement[],
@@ -1996,14 +1850,11 @@ async function matchOnAccount(
 	}
 }
 
-/** The source of the rows `rowsAddedToEmpty` holds as stored: one import's. */
 const PREVIEWED_IMPORT_ID = 'preview';
 
 /**
- * The rows the import adds from these statements to an account that holds none yet: `matchOnAccount` over the rows
- * it adds, held as the import stores them (`toTransactionInput`, with its numbering and import), each stamped just
- * before the row stored before it as `insertImportedTransactions` stamps rows, so the ladder meets them in the same
- * order. A payment two statements state counts once; a row the import would ask about is not counted.
+ * Each row is stamped just before the row stored before it, as `insertImportedTransactions` stamps rows, so the ladder
+ * meets them in the stored order.
  */
 async function rowsAddedToEmpty(statements: readonly AccountStatement[]): Promise<number> {
 	const stored: Array<StoredMatchRow & Pick<BankTransaction, 'transactionDate'>> = [];
@@ -2048,11 +1899,8 @@ const FIRST_DAY = '0001-01-01';
 const LAST_DAY = '9999-12-31';
 
 /**
- * The stored rows the ladder compares a file's rows with: those whose day (booking date, else value date, else
- * transaction date) lies within `MATCH_WINDOW_DAYS` of the file's first and last day, bounds kept within
- * `FIRST_DAY` and `LAST_DAY`; null for rows without a day. `contains` decides it, for rows read from the database
- * (`findMatchCandidates`) and rows held in memory (`rowsAddedToEmpty`) alike; `where` only narrows the read to
- * rows with any date within the bounds.
+ * `contains` decides membership, for rows read from the database and rows held in memory alike; `where` only narrows
+ * the read to rows with any date within the bounds.
  */
 function matchWindow(rows: readonly NormalizedRow[]): MatchWindow | null {
 	const days = rows.flatMap((row) => matchDay(row) ?? []).sort();
@@ -2070,11 +1918,7 @@ function matchWindow(rows: readonly NormalizedRow[]): MatchWindow | null {
 	};
 }
 
-/**
- * A stored row as the ladder compares it with a file's rows. `numbering`: the file rows' (`statementNumbering`), or
- * null to count every imported row as the same numbering. With one, an imported row of another recorded numbering
- * is not; a row stored before numberings were recorded still is, so its reference conflicts.
- */
+/** A row stored before numberings were recorded counts as the file rows' numbering, so its reference conflicts. */
 function toMatchCandidate(row: StoredMatchRow, numbering: string | null): MatchExistingRow {
 	return {
 		id: row.id,
@@ -2093,7 +1937,6 @@ function toMatchCandidate(row: StoredMatchRow, numbering: string | null): MatchE
 	};
 }
 
-/** The bank an account's files name it at: the bank of a file that names no account, else of its first format. */
 function fileBankName(rows: AccountRows, learnedBanks: ReadonlyMap<string, string>): string | null {
 	if (rows.bank) return rows.bank;
 	for (const {format, layout} of rows.byFormat) {
@@ -2103,20 +1946,14 @@ function fileBankName(rows: AccountRows, learnedBanks: ReadonlyMap<string, strin
 	return null;
 }
 
-/** The scheme a statement numbers its rows in: its format, and the layout of a CSV-style file. */
 export function statementNumbering(format: StatementFormat, layout: string | null): string {
 	return layout ? `${format}:${layout}` : format;
 }
 
-/** The numbering of an import's rows, unknown for a drop of several formats or layouts. */
 function importNumbering({format, layout}: BankImport): string | null {
 	return format === 'mixed' ? null : statementNumbering(format, layout);
 }
 
-/**
- * How an imported-files account is found again on the next drop: by its IBAN or other id and currency, or, for a
- * bank whose files name no account, by that bank and currency (one such account per currency).
- */
 function fileAccountIdentity({identifier, iban, bank, currency}: AccountRows): FileAccountIdentity {
 	if (bank) {
 		return {
@@ -2136,7 +1973,6 @@ type FileAccountIdentity = {providerAccountId: string; hashSeed: string; name: s
 
 const FILE_BANK_ACCOUNT_PREFIX = 'file-bank:';
 
-/** Whether an account key is the bank-named account (`fileAccountIdentity`) of the bank, ignoring case and spacing. */
 function fileBankAccountOf(providerAccountId: string, bank: string, currency: string): boolean {
 	const suffix = `:${currency}`;
 	return (
@@ -2147,11 +1983,7 @@ function fileBankAccountOf(providerAccountId: string, bank: string, currency: st
 }
 
 /**
- * The bank the owner is asked about each statement under: the bank of a file that names no account; of the saved
- * layout that read every part of a statement's IBAN; or, for a statement named by a bank code and account number, of
- * the synced accounts whose IBAN holds them (`holderBanks`). The last two only when no other statement of the drop
- * has that bank and currency (an answer under a shared one would move them all). Null when the owner cannot be asked
- * about it.
+ * Only when no other statement of the drop has that bank and currency: an answer under a shared one would move them all.
  */
 function askedBanks(
 	accountRows: readonly AccountRows[],
@@ -2173,7 +2005,6 @@ function askedBanks(
 	);
 }
 
-/** The bank of the synced accounts holding a statement's account number, when they are at one bank. */
 function holdersBank(holders: readonly BankAccount[]): string | null {
 	const names = new Map(holders.map(({bankConnection: {aspspName}}) => [bankNameKey(aspspName), aspspName.trim()]));
 	return names.size === 1 ? [...names.values()][0] : null;
@@ -2213,12 +2044,10 @@ function unnamedHeaderlessLayout(layout: CsvLayout): boolean {
 	return !('header' in layout.recognize) && layout.accountIban === undefined && layout.accountIbanLine === undefined;
 }
 
-/** Whether a part of the rows was read by one of the owner's saved layouts with no header that name no account. */
 function headerlessPart({layout}: {layout: string | null}, headerlessLayouts: ReadonlySet<string>): boolean {
 	return layout !== null && headerlessLayouts.has(layout);
 }
 
-/** Whether one of the owner's saved layouts with no header that name no account read any part of the rows. */
 function readByHeaderlessLayout(rows: AccountRows, headerlessLayouts: ReadonlySet<string>): boolean {
 	return rows.byFormat.some((part) => headerlessPart(part, headerlessLayouts));
 }
@@ -2241,9 +2070,8 @@ function headerlessLayoutPreview(rows: AccountRows, headerlessLayouts: ReadonlyS
 }
 
 /**
- * The rows with their bank evidence as the account they go to may record it: none when only headerless layouts read
- * them and the owner placed them anywhere but that bank's own imported-files account, as nothing in such a file names
- * its bank. A statement another layout of that bank read is evidence of it.
+ * Nothing in a file only headerless layouts read names its bank, so its evidence is dropped unless the owner placed it
+ * in that bank's own imported-files account.
  */
 function placedEvidence(rows: AccountRows, account: BankAccount, headerlessLayouts: ReadonlySet<string>): AccountRows {
 	if (
@@ -2256,22 +2084,18 @@ function placedEvidence(rows: AccountRows, account: BankAccount, headerlessLayou
 	return {...rows, bankEvidence: []};
 }
 
-/** The parts of the rows the owner's saved layouts read. */
 function learnedPart(rows: AccountRows): AccountRows {
 	return {...rows, byFormat: rows.byFormat.filter(({learned}) => learned)};
 }
 
-/** The rows as a statement of the bank that names no account. */
 function withoutAccount(rows: AccountRows, bank: string): AccountRows {
 	return {...rows, identifier: bank, iban: null, bank, learnedBank: null};
 }
 
-/** The rows as the account the owner's answer `new` under `bank` creates for them. */
 function newAccountRows(rows: AccountRows, bank: string): AccountRows {
 	return rows.iban ? withoutAccount(rows, bank) : rows;
 }
 
-/** The `accountChoices` key of the statements of a file that names no account. */
 function accountChoiceKey(bank: string, currency: string): string {
 	return `${bank}:${currency}`;
 }
@@ -2320,7 +2144,6 @@ export function toMatchRow(row: NormalizedRow) {
 	};
 }
 
-/** What look-alike pairing compares, as sync builds it: counterparty and description. */
 function matchText(counterpartyName: string | null, description: string | null): string | null {
 	return [counterpartyName, description].filter(Boolean).join(' ') || null;
 }

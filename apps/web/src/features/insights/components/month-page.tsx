@@ -48,11 +48,6 @@ const USUAL_MONTHS = 12;
  */
 const SAME_DAY_USUAL_MONTHS = 3;
 
-/**
- * One month at `/insights/months/YYYY-MM`, keeping Insights' period for the way back: its money, where it went and
- * came from, its transactions and biggest merchants. The arrows (or ← →) put the month before or after in place of
- * this one, so Back leaves the month in one step.
- */
 export function MonthPage({month, search}: {month: string; search: InsightsPeriodSearch}) {
   const today = useLocalDate();
   return (
@@ -92,7 +87,6 @@ function MonthReport({
   );
 }
 
-/** The months before and after `month` in the history; none while it loads. */
 function neighbours(overview: Overview | null, month: string) {
   const index = overview ? overview.months.findIndex((point) => point.month === month) : -1;
   return {
@@ -104,7 +98,6 @@ function neighbours(overview: Overview | null, month: string) {
   };
 }
 
-/** The way back to Insights, then the month's name between its arrows. */
 function MonthTitle({
   month,
   search,
@@ -197,7 +190,6 @@ function StepButton({
   label: string;
   icon: typeof ChevronLeft;
   onStep: (month: string) => void;
-  /** Smaller and muted, beside the month in the phone header. */
   quiet?: boolean;
 }) {
   return (
@@ -217,10 +209,6 @@ function StepButton({
   );
 }
 
-/**
- * What came in and went out, what was kept and the balance the month ended on; where the money went (with each
- * category's usual), the transactions, where it came from and the biggest merchants.
- */
 function MonthView({
   month,
   today,
@@ -346,7 +334,6 @@ function MonthView({
   );
 }
 
-/** What came in and went out, what was kept and the balance; the labels stand while the figures load. */
 function MonthFigures({
   point,
   overview,
@@ -422,7 +409,6 @@ function MissingAmounts({from, to}: {from: string; to: string}) {
   );
 }
 
-/** One card in four cells, split by hairlines: two by two on a phone, one row when there is room. */
 function FigureCells({loading, children}: {loading?: boolean; children: ReactNode}) {
   return (
     <section
@@ -436,7 +422,6 @@ function FigureCells({loading, children}: {loading?: boolean; children: ReactNod
   );
 }
 
-/** A month's parts (categories or sources) while they load: the title and rows at their loaded height. */
 function PartsSkeleton({
   title,
   rows,
@@ -475,7 +460,6 @@ function Figure({
   sub,
 }: {
   label: string;
-  /** Null while it loads. */
   value: string | null;
   tone?: string;
   sub?: ReactNode;
@@ -498,7 +482,6 @@ function Figure({
   );
 }
 
-/** Each category's amount as a bar, with a tick at its usual. */
 function WhereItWent({
   period,
   usualOf,
@@ -509,7 +492,6 @@ function WhereItWent({
 }: {
   period: BankTransactionBreakdownPeriod | undefined;
   usualOf: (key: string) => number | null;
-  /** What the usual is, beside its legend line. */
   usualLabel: string;
   currency: string | null;
   from: string;
@@ -668,7 +650,6 @@ function WhereItCameFrom({
               search={sourceDrill(part.key, from, to, missingBaseAmounts)}
               className='grid min-h-11 grid-cols-[minmax(0,1fr)_6rem] items-center gap-x-3 px-2 text-body hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
             >
-              {/* The tile sits beside the name, as a category's icon does; the bar runs under the name. */}
               <span className='grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2'>
                 <SourceTile source={part} />
                 <span className='truncate'>{part.label}</span>

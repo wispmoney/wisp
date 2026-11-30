@@ -16,7 +16,6 @@ export function parseDecimal(text: string, separator: '.' | ','): Decimal | null
 	return {units: sign === '-' ? -units : units, scale: fraction.length};
 }
 
-/** Units as a decimal string with `scale` fraction digits (at most `AMOUNT_SCALE`). */
 export function formatUnits(units: bigint, scale: number): string {
 	const negative = units < 0n;
 	const absolute = (negative ? -units : units).toString().padStart(AMOUNT_SCALE + 1, '0');

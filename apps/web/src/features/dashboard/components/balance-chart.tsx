@@ -25,9 +25,7 @@ import {Bone} from './loading';
 /** The plot's insets, which the loading placeholder keeps too. */
 const TOP = 10;
 const RIGHT = 12;
-/** The date axis under the line. */
 const X_HEIGHT = 30;
-/** Between the y axis' labels, which end against the plot, and the plot. */
 const Y_GAP = 6;
 /** The y axis' room before its labels are measured: about what `€32K` takes. */
 const Y_PLACEHOLDER = 34;
@@ -41,7 +39,6 @@ const POINTER = '[@media(hover:hover)_and_(pointer:fine)]:cursor-pointer';
  */
 const BALANCE_BOX =
   'relative flex min-h-72 flex-1 flex-col sm:min-h-80 @[60rem]:max-h-160 @[60rem]:min-h-48';
-/** The y axis' labels, which {@link useLabelWidth} measures in the same type. */
 const Y_TICK = 'numeric text-caption';
 
 /**
@@ -78,10 +75,6 @@ function useLabelWidth(labels: string[]) {
   return {width, measurer};
 }
 
-/**
- * The balance at each month end, or at each day end over the last month. Hovering, or pressing and sliding on touch,
- * reads out a point; a click or a quick tap opens its month.
- */
 export function BalanceChart({
   points,
   unit,
@@ -164,7 +157,6 @@ export function BalanceChart({
           <XAxis
             dataKey='index'
             type='number'
-            // A lone point sits in the middle.
             domain={n > 1 ? [0, n - 1] : [-1, 1]}
             padding={{left: X_PAD, right: X_PAD}}
             ticks={xTicks}
@@ -266,7 +258,6 @@ export function BalanceChart({
           <tbody>
             {points.map((point, index) => {
               const before = points[index - 1]?.balance;
-              // As the readout: what was kept in a month, or the change since the day before.
               const delta =
                 unit === 'day'
                   ? point.balance !== null && before != null
@@ -291,11 +282,9 @@ export function BalanceChart({
   );
 }
 
-/** Cents in full, or a dash when unknown. */
 const exact = (cents: number | null, currency: string | null) =>
   cents === null ? '—' : formatMoney(cents / 100, currency);
 
-/** Cents in full with a + or − sign. */
 const signedExact = (cents: number, currency: string | null) =>
   `${cents > 0 ? '+' : cents < 0 ? '−' : ''}${formatMoney(Math.abs(cents) / 100, currency)}`;
 
@@ -309,11 +298,9 @@ function nearestIndex(x: number, width: number, count: number) {
   return Math.min(count - 1, Math.max(0, Math.round((x - X_PAD) / step)));
 }
 
-/** The line's box at its loaded size, with a quiet placeholder where the plot will be, or `children` instead. */
 export function BalanceChartSkeleton({children}: {children?: ReactNode}) {
   return (
     <div className={BALANCE_BOX}>
-      {/* The plot, inside the axes' room. */}
       <div
         data-slot='plot-placeholder'
         className='flex min-h-0 flex-1'
@@ -325,7 +312,6 @@ export function BalanceChartSkeleton({children}: {children?: ReactNode}) {
   );
 }
 
-/** The line's cursor: the stretch of the plot the active point owns, behind the grid and the line. */
 function PointBand({
   count,
   points,

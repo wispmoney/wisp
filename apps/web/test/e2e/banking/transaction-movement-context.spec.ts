@@ -51,7 +51,6 @@ function counterpart(transaction: BankTransaction): BankTransactionCounterpart {
   return {id, bankName, bankAccountName, bankAccountAlias, amount, currency, bookingDate};
 }
 
-// The rail and every sheet stack the two accounts, the money's route read from top to bottom.
 for (const width of [1440, 768, 390, 320]) {
   for (const exchange of [false, true]) {
     test.describe(`${exchange ? 'exchange' : 'own transfer'} account context at ${width}px`, () => {
@@ -164,8 +163,6 @@ for (const width of [1440, 768, 390, 320]) {
           logos.Alpha,
         );
         await expect(to.getByTestId('bank-logo').locator('img')).toHaveAttribute('src', logos.Beta);
-        // Each side is its alias, else its bank; under it the direction, the bank behind an alias, the account's own
-        // name where another account shares bank and currency, and the currency.
         await expect(from.getByTestId('movement-account')).toHaveText(
           'Example international household spending account',
         );
@@ -187,7 +184,6 @@ for (const width of [1440, 768, 390, 320]) {
             `movement-${row}`,
           );
           expect(Math.abs(top.x - bottom.x)).toBeLessThan(1);
-          // One line each: a long alias is cut short, not wrapped.
           expect(top.height).toBeLessThan(24);
         }
         // Amounts show only when the two sides differ in currency; the summary above already says a transfer's.
@@ -320,7 +316,6 @@ test.describe('own transfer settings', () => {
       await expect(inspector.getByRole('button', {name: 'Let Wisp decide'})).toHaveCount(
         state.handBack ? 1 : 0,
       );
-      // An own transfer is out of income and spending with Leave out off, and its line says so.
       await expect(inspector.getByTestId('left-out-setting')).toContainText(
         state.ownTransfer ? 'Outside income and spending already.' : 'Counted in every total.',
       );

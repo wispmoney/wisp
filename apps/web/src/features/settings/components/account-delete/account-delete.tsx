@@ -1,7 +1,6 @@
 import {SettingsList, SettingsRowButton} from '../settings-group';
 import {AccountDeleteDialog} from './account-delete-dialog';
 
-/** A separate one-row group; the confirmation dialog carries the full consequences. */
 export function AccountDelete() {
   return (
     <section aria-label='Delete account'>

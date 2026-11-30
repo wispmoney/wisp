@@ -20,7 +20,6 @@ export class MerchantLogo {
 	@Column({type: 'jsonb', default: () => "'[]'"})
 	siteNames: string[];
 
-	/** A normalized square PNG. */
 	@Column({type: 'bytea', nullable: true, select: false})
 	image: Buffer | null;
 

@@ -6,14 +6,11 @@ import {cn} from '@/utils/cn';
 
 import type {CategoryBar} from '../utils/category-figures';
 
-/** The bars' height; the ticks sit below it. */
 const PLOT = 'h-40';
 /** About the width of a caption figure's character, in px, to tell whether labels fit their column. */
 const CAPTION_CHAR = 6.5;
-/** The narrowest bar that is a link of its own. */
 const TARGET = 44;
 
-/** The plot's width in px, measured before paint and on every resize. */
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -28,11 +25,6 @@ function useWidth() {
   return {ref, width};
 }
 
-/**
- * A category's spending per month (or per year over a long period) on one fixed scale with round gridlines, and a
- * dashed line at a usual month. A part period is drawn lighter and called "so far". Each bar opens its month, or
- * switches the period to its year.
- */
 export function CategoryBars({
   bars,
   usual,

@@ -4,14 +4,7 @@ Staging runs on real data from one account only: the owner's. The production ser
 
 ## The nightly copy
 
-`wisp-staging-copy.timer` runs `ops/wisp-staging-copy.sh` at 01:15, after the 00:30 backup, and catches up after downtime. It fails the unit on any problem, which emails the operator (`ops/README.md`, Failure emails). Each run:
-
-1. Copies the filter `apps/api/wisp-staging-copy.sql` out of the running API container, so the rules always come from the release whose migrations shaped the database.
-2. Takes the newest local `wisp-<YYYYMMDD-HHMMSS>.dump` in `~/backups/wisp`, which `ops/backup.sh` publishes only after validating it.
-3. Restores it into a throwaway PostgreSQL container: the live image, no network, a random password, removed afterwards.
-4. Runs the filter there with the account `STAGING_COPY_OWNER_ACCOUNT_ID` from `/etc/wisp/staging-copy.env`.
-5. Dumps the result, checks the archive reads back, and encrypts it with `gpg` to staging's public key at `/etc/wisp/staging-copy.pub.asc`.
-6. Keeps the newest 3 `wisp-staging-copy-<YYYYMMDD-HHMMSS>.dump.gpg` in `/var/lib/wisp-staging-copy`.
+`wisp-staging-copy.timer` runs `ops/wisp-staging-copy.sh` nightly, scheduled after a backup run because it copies the newest validated backup rather than the live database (times in `ops/systemd/`). It takes the filter `apps/api/wisp-staging-copy.sql` from the running API image, so the rules always come from the release whose migrations shaped the database. Its steps are in the script. It fails the unit on any problem, which emails the operator (`ops/README.md`, Failure emails).
 
 The job refuses a key file that holds a secret key, so nothing on the server can decrypt a copy. The decryption key exists only on the laptop.
 

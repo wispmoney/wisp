@@ -8,7 +8,6 @@ import {parseFile} from './parse-file';
 import {MAX_FILE_BYTES, MAX_ROWS_PER_DROP} from './parse-limits';
 import {NormalizedRow, ParseRefusal} from './parse-result';
 
-/** A synthetic Polish IBAN. */
 const POLISH_IBAN = 'PL4910900000000000000000001234';
 const FIXTURES = join(__dirname, '../../../../../test/fixtures/file-import');
 const fixture = (name: string) => readFileSync(join(FIXTURES, name));

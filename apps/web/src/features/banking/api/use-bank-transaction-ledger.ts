@@ -17,13 +17,8 @@ import {appendBankTransactionFilterParams} from './bank-transaction-filter-param
 import {bankQueryKeys} from './query-keys';
 import {useTransactionPages} from './use-transaction-pages';
 
-/** Transactions per "Load more" on the Transactions page. */
 const LEDGER_PAGE_SIZE = 50;
 
-/**
- * The Transactions page's rows, 50 at a time, the totals of every row the filters match, and, in date order, the
- * totals of each loaded day.
- */
 export function useBankTransactionLedger(searchParams: BankTransactionSearchParams) {
   // Query keys compare by value, so a fresh object each render selects the same cached pages.
   const filters = Object.fromEntries(
@@ -92,9 +87,7 @@ export function useBankTransactionLedger(searchParams: BankTransactionSearchPara
     transactions,
     total: pages.data?.pages[0]?.total ?? 0,
     totals: totals.data,
-    /** The totals still belong to the previous filters, or have not arrived, while the new ones load. */
     totalsPlaceholder: totals.isPlaceholderData || totals.isPending,
-    /** Each loaded day's totals by its date, in the reporting currency; absent until they arrive or without one. */
     dayTotals: days,
     isFiltered,
     filters,

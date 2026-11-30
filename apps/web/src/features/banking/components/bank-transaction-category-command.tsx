@@ -19,10 +19,6 @@ import {
 } from '../utils/bank-transaction-category-meta';
 import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
 
-/**
- * The pickable categories in their groups under a search that stays put while only the list scrolls. The current
- * category, when there is one, carries a check.
- */
 export function BankTransactionCategoryCommand({
   selected,
   onPick,
@@ -33,7 +29,6 @@ export function BankTransactionCategoryCommand({
   return (
     <Command className='bg-transparent'>
       <CommandInput placeholder='Search categories…' />
-      {/* The app's own scrollbar, as tall as the categories need up to its cap. */}
       <ScrollArea
         type='auto'
         className='grid [&_[data-radix-scroll-area-viewport]>div]:block! [&>[data-radix-scroll-area-viewport]]:max-h-72'

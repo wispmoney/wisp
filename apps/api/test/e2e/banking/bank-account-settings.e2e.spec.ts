@@ -77,7 +77,6 @@ describe('Bank account settings', () => {
 		return {owner, card, market, salary, gym, shop, transfer, other, othersRow};
 	}
 
-	/** Every read that totals the owner's history, from the REST endpoints the app calls. */
 	async function reads(agent: TestAgent) {
 		const get = async (path: string, query: Record<string, string>) =>
 			(await agent.get(path).query(query).expect(200)).body as unknown;

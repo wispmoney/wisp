@@ -25,7 +25,6 @@ import {useChangeEmailRequest} from '../../api/use-change-email-request';
 import {EmailChangeDto, emailChangeDtoSchema} from '../../types/email-change.dto';
 
 type EmailChangeDialogProps = {
-  /** What opens the dialog: the Settings row. */
   trigger: ReactElement;
   currentEmail: Account['email'];
 };

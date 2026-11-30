@@ -16,11 +16,9 @@ type CurrencyListProps = {
   value: string | null;
   onSelect: (currency: string) => void;
   disabled?: boolean;
-  /** The currency being saved, which shows Saving… in place of its name. */
   saving?: string | null;
 };
 
-/** Every currency the owner can choose, their accounts' first, searchable by code and name. */
 export function CurrencyList({settings, value, onSelect, disabled, saving}: CurrencyListProps) {
   const [query, setQuery] = useState('');
   const own = settings.options.filter((code) => settings.connectedCurrencies.includes(code));

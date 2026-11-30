@@ -12,11 +12,6 @@ test.use({storageState: {cookies: [], origins: []}});
 
 type Counts = Record<string, number>;
 
-/**
- * Demo: a year and a half of everyday spending. Worst case, all synthetic: twenty years of a busy household, with six
- * digits in the biggest category, one transaction in another, rows without a category, a long hyphenated name with
- * diacritics and an email at a long company domain.
- */
 const data = {
   demo: {
     account: createAccount({name: 'Alex Example', email: 'alex@example.com'}),
@@ -70,7 +65,6 @@ function breakdown(years: Counts[], today: string): BankTransactionBreakdown {
   };
 }
 
-/** Links and buttons inside `root` smaller than a 44px tap target. */
 const smallTargets = (root: Locator) =>
   root.evaluate((element) =>
     Array.from(element.querySelectorAll<HTMLElement>('a, button'))
@@ -82,7 +76,6 @@ const smallTargets = (root: Locator) =>
       .map((child) => child.getAttribute('aria-label') ?? child.textContent?.trim()),
   );
 
-/** Each row's count: on one line, whole, and inside its row past the name. */
 const countFits = (list: Locator) =>
   list.getByRole('listitem').evaluateAll((rows) =>
     rows
@@ -140,7 +133,6 @@ for (const [name, {account, years}] of Object.entries(data)) {
       const main = page.getByRole('main');
 
       if (phone) {
-        // The list to tap into: whole rows, each a full tap target.
         await page.goto('/settings');
         const list = page.getByRole('navigation', {name: 'Settings sections'});
         await expect(list).toBeVisible();
@@ -149,8 +141,6 @@ for (const [name, {account, years}] of Object.entries(data)) {
         expect.soft(await smallTargets(list)).toEqual([]);
       }
 
-      // Profile: a long name and email wrap inside their rows, and every action stays whole beside them, one shared
-      // width in one right-hand column.
       await page.goto('/settings/profile');
       await expect(page.getByTestId('edit-name-button')).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
@@ -165,14 +155,12 @@ for (const [name, {account, years}] of Object.entries(data)) {
       expect.soft(new Set(actions.map((action) => JSON.stringify(action))).size).toBe(1);
       if (phone) expect.soft(await smallTargets(main)).toEqual([]);
       else {
-        // The section list and the open section side by side, the section's title level with the list's first row.
         const nav = await boxOf(page.getByRole('navigation', {name: 'Settings sections'}));
         const column = await boxOf(main.getByRole('heading', {level: 2}));
         expect(column.x).toBeGreaterThan(nav.x + nav.width);
         expect(Math.abs(column.y - nav.y)).toBeLessThan(8);
       }
 
-      // Categories: every count whole on one line beside its name.
       await page.goto('/settings/categories');
       const list = page.getByRole('region', {name: 'All categories'});
       await expect(list.getByRole('listitem').first()).toBeVisible();

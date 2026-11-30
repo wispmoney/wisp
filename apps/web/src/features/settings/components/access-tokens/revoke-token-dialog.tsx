@@ -21,7 +21,6 @@ import {wasToasted} from '@/utils/api';
 import {useRevokePersonalAccessToken} from '../../api/use-personal-access-tokens';
 import {DetailAction} from '../detail-sheet';
 
-/** The token sheet's Revoke button and its confirmation: a client using the token loses access for good. */
 export function RevokeTokenDialog({token}: {token: PersonalAccessToken}) {
   const [open, setOpen] = useState(false);
   const openRef = useRef(false);

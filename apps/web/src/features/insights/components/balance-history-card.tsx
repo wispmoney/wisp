@@ -5,10 +5,6 @@ import {Card} from '@/components/ui/card';
 import {BalanceChart, BalanceChartSkeleton} from '@/features/dashboard/components/balance-chart';
 import type {BalancePoint} from '@/features/dashboard/utils/overview';
 
-/**
- * The total balance across shown accounts over the period, at each month end or, over This month, each day end; a
- * point opens its month. A period without any balance says so rather than drawing zero.
- */
 export function BalanceHistoryCard({
   points,
   unit,
@@ -17,11 +13,9 @@ export function BalanceHistoryCard({
   onRetry,
   onPick,
 }: {
-  /** Null while loading. */
   points: BalancePoint[] | null;
   unit: 'month' | 'day';
   currency: string | null;
-  /** Set when the points failed to load. */
   error?: unknown;
   onRetry: () => unknown;
   onPick: (month: string) => void;

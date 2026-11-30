@@ -158,7 +158,6 @@ describe('AccountController - DELETE /accounts/me', () => {
 		const resetEmail = await EmailUtils.findEmailByRecipient(email, mailpitApiUrl, 'Reset your Wisp password');
 		const resetToken = EmailUtils.extractToken(resetEmail?.Text);
 
-		// Wrong password is rejected and the account survives.
 		const wrongPasswordResponse = await agent.delete('/accounts/me').send({password: 'wrong-password'}).expect(401);
 		expect(wrongPasswordResponse.body.message).toBe(INVALID_PASSWORD);
 		expect(await countOwnedAccounts(connectionRepository, accountId)).toBe(3);
@@ -193,7 +192,6 @@ describe('AccountController - DELETE /accounts/me', () => {
 		for (const table of ['bank_import_layout_misses', 'bank_requests'])
 			expect(await dataSource.query(`SELECT 1 FROM "${table}" WHERE "accountId" = $1`, [accountId])).toEqual([]);
 
-		// The owned pending authorization state is gone; the other account's survives.
 		expect(await redis.get(ownedStateKey)).toBeNull();
 		expect(await redis.get(otherStateKey)).not.toBeNull();
 		await redis.del(otherStateKey);
@@ -205,14 +203,11 @@ describe('AccountController - DELETE /accounts/me', () => {
 			.expect(400);
 		expect(resetResponse.body.message).toBe(PASSWORD_RESET_INVALID_TOKEN);
 
-		// All sessions (including the caller's and the second session's) were revoked.
 		await agent.get('/accounts/me').expect(401);
 		await secondSessionAgent.get('/accounts/me').expect(401);
 
-		// The account can no longer log in.
 		await request(httpServer).post('/auth/login').set('Origin', webOrigin()).send({email, password}).expect(401);
 
-		// A farewell email is delivered to the deleted address.
 		const farewellEmail = await EmailUtils.findEmailByRecipient(
 			email,
 			mailpitApiUrl,

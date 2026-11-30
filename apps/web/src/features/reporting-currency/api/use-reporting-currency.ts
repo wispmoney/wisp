@@ -18,7 +18,6 @@ const MONEY_QUERY_ROOTS = [
   bankQueryKeys.connections,
 ];
 
-/** How often a currency change in progress is checked on. */
 const RECALCULATING_POLL_INTERVAL_MS = 3_000;
 
 export const reportingCurrencyQueryKey = bankQueryKeys.reportingCurrency;
@@ -79,10 +78,6 @@ export function noteReportingCurrency(queryClient: QueryClient, settings: Seen) 
   );
 }
 
-/**
- * The owner's reporting currency. While amounts are being converted into a new one it checks back every few seconds.
- * Whenever it changes, or its amounts become ready, it drops every figure that adds amounts up.
- */
 export function useReportingCurrency() {
   const queryClient = useQueryClient();
   const query = useQuery({
@@ -111,7 +106,6 @@ export function figuresCurrencyAccepted(
   return !settings || (!settings.recalculating && currency === settings.currency);
 }
 
-/** {@link figuresCurrencyAccepted} for the cached settings, without loading them. */
 export function useFiguresCurrencyAccepted() {
   const {data: settings} = useQuery({...reportingCurrencyQueryOptions, enabled: false});
   return (currency: string | null | undefined) => figuresCurrencyAccepted(settings, currency);
@@ -140,7 +134,6 @@ export function useWatchTotalsCurrency() {
   useEffect(() => {
     const cache = queryClient.getQueryCache();
     let landedDuringRead = false;
-    /** Whether every cached money response is in a currency the settings accept. */
     const moneyAccepted = (settings: ReportingCurrency) =>
       cache
         .findAll()

@@ -20,10 +20,6 @@ const shortDay = (date: string) => format(parseCalendarDate(date), 'd MMM');
 /** Within this many cents of the usual pace, spending is on it. */
 const ON_PACE_CENTS = 100;
 
-/**
- * Spending this month up to the last covered day against the usual pace, with the days after that day hatched, and
- * this month's income. Without two complete months there is no usual pace to compare with.
- */
 export function PaceCard({
   month,
   pace,
@@ -165,7 +161,6 @@ function PaceComparison({
   );
 }
 
-/** What the chart's lines and hatching stand for. */
 function ChartKey({upTo, usual}: {upTo: string | null; usual: boolean}) {
   return (
     <ul className='-mt-1 flex flex-wrap gap-x-4 gap-y-1 text-label text-muted-foreground'>
@@ -203,7 +198,6 @@ function Fact({label, value, className}: {label: string; value: string; classNam
   );
 }
 
-/** The loaded card line for line: figure and label, comparison, chart, key and facts, each wrapping where theirs do. */
 function PaceSkeleton() {
   const line = (className: string, widths: string[]) => (
     <p className={cn('flex flex-wrap gap-x-4 gap-y-1', className)}>

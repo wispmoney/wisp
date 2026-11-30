@@ -16,7 +16,6 @@ export class MerchantLogoMaskService {
 		this.cache = new LogoCache(redis);
 	}
 
-	/** Each algorithm version has its own key prefix and bounded index. */
 	getImage(original: Buffer, version: MerchantLogoMaskVersion = MERCHANT_LOGO_MASK_VERSION): Promise<Buffer> {
 		return this.cache.getOrCreate(
 			`merchant-logo:${version}:`,

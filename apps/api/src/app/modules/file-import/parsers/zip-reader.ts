@@ -26,7 +26,6 @@ export type ZipFile = {name: string; content: Buffer};
 
 const DEFAULT_LIMITS: ZipLimits = {maxEntries: MAX_ARCHIVE_ENTRIES, maxUnpackedBytes: MAX_ARCHIVE_UNPACKED_BYTES};
 
-/** The names of the file entries, in central-directory order, without unpacking any. */
 export function zipEntryNames(bytes: Uint8Array): string[] {
 	const names: string[] = [];
 	readZipEntries(bytes, DEFAULT_LIMITS, (name) => {
@@ -37,9 +36,8 @@ export function zipEntryNames(bytes: Uint8Array): string[] {
 }
 
 /**
- * The file entries `select` picks by name (all by default), in central-directory order; directories are skipped
- * and only picked entries are unpacked. Declared sizes are not trusted; inflation is capped by the bytes left in
- * the archive budget, so a zip bomb stops at the cap instead of filling memory.
+ * Declared sizes are not trusted; inflation is capped by the bytes left in the archive budget, so a zip bomb stops at
+ * the cap instead of filling memory.
  */
 export function readZipEntries(
 	bytes: Uint8Array,

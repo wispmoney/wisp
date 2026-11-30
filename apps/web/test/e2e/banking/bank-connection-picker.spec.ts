@@ -55,7 +55,6 @@ const LONG_NAME =
 const UNBROKEN_NAME = 'Volksbankbeispielmusterstadtgenossenschaftsbankfiliale';
 const BROKEN_LOGO_URL = 'https://logos.example.test/missing-wordmark.png';
 
-/** Worst cases: long and unbroken names, missing and failing logos, a long list and a country without a flag. */
 const WORST_CASE_BANKS: BankConnectionAspsp[] = [
   {name: LONG_NAME, country: 'DE'},
   {name: UNBROKEN_NAME, country: 'DE', logoUrl: wordmark('VOLKSBANKBEISPIEL')},
@@ -137,7 +136,6 @@ async function expectNothingFocused(picker: Locator) {
   expect(await picker.locator(':focus-visible').count()).toBe(0);
 }
 
-/** Every list row is 56px tall, and rows keep 10px clear of the list's scrollbar. */
 async function expectListRows(picker: Locator) {
   const rows = picker.getByRole('list').getByRole('button');
   const heights = await rows.evaluateAll((elements) => [
@@ -150,7 +148,6 @@ async function expectListRows(picker: Locator) {
   expect(bar.x - (row.x + row.width)).toBeGreaterThanOrEqual(10);
 }
 
-/** A flat 4:3 flag at 28×21 with rounded corners. */
 async function expectFlag(scope: Locator) {
   const flag = scope.locator('img');
   await expect(flag).toBeVisible();
@@ -210,13 +207,11 @@ test.describe('Connect a bank', () => {
 
       await page.goto('/accounts');
       const trigger = page.getByTestId('connect-bank-button');
-      // Pointing at the button starts loading the banks.
       await trigger.hover();
       await expect.poll(() => bankRequests).toBe(1);
       await trigger.click();
       const picker = page.getByTestId('add-data-sheet');
       await expect(picker.getByRole('heading', {name: 'Connect a bank'})).toBeVisible();
-      // While the banks load, the sheet holds the bank step's shape and announces one status.
       const loading = picker.getByRole('status');
       expect(await loading.ariaSnapshot()).toBe('- status: Loading banks…');
       const skeleton = picker.getByTestId('bank-step-skeleton');
@@ -229,7 +224,6 @@ test.describe('Connect a bank', () => {
       const height = await sheetHeight(picker);
 
       releaseBanks();
-      // The country of the connected bank comes first.
       const country = picker.getByTestId('bank-connection-country');
       await expect(country).toHaveText('NetherlandsChange');
       await expectFlag(country);
@@ -238,7 +232,6 @@ test.describe('Connect a bank', () => {
       const search = picker.getByRole('searchbox', {name: 'Search banks in Netherlands'});
       await expect(search).toHaveAttribute('placeholder', 'Search 15 banks');
       await expectListRows(picker);
-      // The loaded step fills the skeleton's places, so nothing moves.
       expect(await boxOf(country)).toEqual(skeletonCountry);
       expect(await boxOf(search)).toEqual(skeletonSearch);
       expect(await boxOf(picker.getByRole('list').getByRole('button').first())).toEqual(
@@ -275,7 +268,6 @@ test.describe('Connect a bank', () => {
       }
       await page.evaluate(() => document.documentElement.classList.remove('dark'));
 
-      // Only visible rows acquire artwork; scrolling reveals and loads more.
       expect(metadataRequests.length).toBeLessThan(12);
       await picker
         .getByRole('button', {name: 'Example Regional Bank 12', exact: true})
@@ -349,7 +341,6 @@ test.describe('Connect a bank', () => {
       await expect(country).toHaveText('FinlandChange');
       await picker.getByRole('button', {name: 'Esimerkki Pankki', exact: true}).click();
 
-      // Before leaving for the bank, the step says who makes the connection and links its register entry.
       await expectBankConnectionLine(picker);
       const confirm = picker.getByTestId('bank-connection-confirm');
       await expect(confirm).toHaveText('Continue to Esimerkki Pankki');
@@ -587,7 +578,6 @@ test.describe('Connect a bank', () => {
       await expect(rows.filter({hasText: 'Broken Logo Example Bank'})).toContainText('BL');
       await expect(rows.filter({hasText: /^Q/})).toContainText('Q');
 
-      // The whole long list scrolls inside the sheet.
       const last = rows.filter({hasText: 'Example Regional Bank 246'});
       await rows.first().hover();
       await page.mouse.wheel(0, 20_000);
@@ -598,7 +588,6 @@ test.describe('Connect a bank', () => {
       const countries = picker.getByRole('list');
       for (const name of [/^Germany/, /^Kosovo/, /^Switzerland/])
         await expectFlag(countries.getByRole('button', {name}));
-      // A country without a flag, and a flag that fails to load, show the code in the flag's box.
       for (const [name, code] of [
         [/^Outlying Oceania/, 'QO'],
         [/^Netherlands/, 'NL'],
@@ -621,7 +610,6 @@ test.describe('Connect a bank', () => {
         pickerBox.x + pickerBox.width - 16,
       );
       await expect(confirm).toBeInViewport({ratio: 1});
-      // The long name's title stays on one line inside the sheet, clear of the close button.
       const title = picker.getByRole('heading', {name: `Connect ${LONG_NAME}`});
       const titleBox = await boxOf(title);
       expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(pickerBox.x + pickerBox.width - 16);
@@ -629,7 +617,6 @@ test.describe('Connect a bank', () => {
       if (await close.isVisible())
         expect(titleBox.x + titleBox.width).toBeLessThanOrEqual((await boxOf(close)).x);
 
-      // A name without spaces still wraps inside the button and the hint.
       await picker.getByRole('button', {name: 'Back'}).click();
       await rows.filter({hasText: UNBROKEN_NAME}).click();
       await expect(confirm).toHaveText(`Continue to ${UNBROKEN_NAME}`);

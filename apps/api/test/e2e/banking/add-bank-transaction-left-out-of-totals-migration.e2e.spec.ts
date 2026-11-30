@@ -59,7 +59,6 @@ describe('AddBankTransactionLeftOutOfTotals migration', () => {
 			await migration!.up(runner);
 			expect(await flags()).toEqual({[shop.id]: false, [salary.id]: false});
 
-			// A second run changes nothing.
 			const second = await countWrites(runner, () => migration!.up(runner));
 			expect(second).toBe(0);
 		} finally {

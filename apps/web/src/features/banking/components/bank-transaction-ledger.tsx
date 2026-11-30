@@ -25,28 +25,19 @@ import {MerchantLogoTile} from './merchant-logo-tile';
 
 type LedgerProps = {
   transactions: BankTransaction[];
-  /** Newest or oldest first: rows sit under their day. Amount order lists them flat with dates on the rows. */
   groupByDay: boolean;
-  /** Shown in place of the rows when there are none. */
   empty: ReactNode;
   onTransactionSelect: (id: BankTransaction['id'], trigger: HTMLButtonElement) => void;
-  /** The row whose details are open beside the list. */
   selectedId?: BankTransaction['id'];
-  /** Each day's totals by date, in the reporting currency; a day without one shows its label alone. */
   dayTotals?: Map<string, BankTransactionDayTotal & {currency: string}>;
-  /** Rows picked for a bulk action; without it the list has no checkboxes. */
   selection?: LedgerSelection;
 };
 
 type LedgerSelection = {
   rows: RowSelection;
-  /** A press on a row picks it instead of opening it: in Select mode, or while any row is picked. */
   picking: boolean;
-  /** How many rows the list's filters match; more than are loaded offers to select every one. */
   matching: number;
-  /** Whether a filter or search narrows the list, so selecting every row means every matching one. */
   filtered: boolean;
-  /** The page shows "Select all" in its own toolbar, so the list starts with its rows. */
   selectAllElsewhere?: boolean;
 };
 
@@ -67,7 +58,6 @@ function formatLedgerDay(value: string) {
   return format(date, isThisYear(date) ? 'EEEE d MMMM' : 'EEEE d MMMM yyyy');
 }
 
-/** What a day spent and earned, as its header shows it: "-€54.12", "+€2,000.00" in green, or both. */
 function DayTotal({day}: {day: BankTransactionDayTotal & {currency: string}}) {
   const spent = Number(day.spending) !== 0;
   const earned = Number(day.income) !== 0;
@@ -82,7 +72,6 @@ function DayTotal({day}: {day: BankTransactionDayTotal & {currency: string}}) {
   );
 }
 
-/** The Transactions page's rows: one card per day under its total, every row the shared 60px row with its 36px tile. */
 export function BankTransactionLedger({
   transactions,
   groupByDay,
@@ -163,10 +152,6 @@ export function BankTransactionLedger({
   );
 }
 
-/**
- * "Select all 50" picks the loaded rows; once they are all picked and the list holds more, "Select all 1240
- * transactions" (or "Select all 1240 matching" under a filter or search) picks every one of those too.
- */
 export function SelectAllRow({
   selection,
   count,
@@ -213,10 +198,6 @@ export function SelectAllRow({
   );
 }
 
-/**
- * Under the struck-through amount of a row no total counts: left out by the owner, or on an account they hid, whose
- * eye matches the Accounts pages.
- */
 function LeftOutTag({hiddenAccount}: {hiddenAccount: boolean}) {
   const Icon = hiddenAccount ? EyeOff : CircleSlash2;
   return (
@@ -390,7 +371,6 @@ function LedgerRow({
         (picked || selected) && 'bg-accent hover:bg-accent',
       )}
     >
-      {/* Its own cell, wide enough to press; faint until the row is hovered, the box focused or checked. */}
       <span className='flex items-center pr-3 pl-3 max-sm:pr-2 max-sm:pl-4'>
         <Checkbox
           checked={picked}

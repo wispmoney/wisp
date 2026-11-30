@@ -57,13 +57,11 @@ for (const viewport of [
     await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
     await page.goto('/recurring');
 
-    // The month's bills, what is paid and what is still to pay, as the API counts the seeded payments.
     await expect(summaryOf(page)).toContainText('Bills in October€146.99');
     await expect(summaryOf(page)).toContainText('Paid€29.99');
     await expect(summaryOf(page)).toContainText('Still to pay€117.00');
     await expect(summaryOf(page)).toContainText('Income +€2,500.00 · €2,500.00 still to come');
 
-    // Late and coming up add up to what is still to pay, paid to what is paid; salary has its own group.
     await expect(group(page, 'Late').getByRole('heading')).toHaveText('Late€77.00');
     await expect(row(group(page, 'Late'), ENERGY)).toContainText('Monthly · expected 12 Oct');
     await expect(row(group(page, 'Late'), ENERGY)).toContainText('about €77');
@@ -79,14 +77,12 @@ for (const viewport of [
     await expect(group(page, 'Income').getByTestId(/^recurring-series-/)).toHaveText([
       /Example Employer.*Monthly · next 25 Oct.*\+€2,500\.00/,
     ]);
-    // A quarterly bill between payments is listed apart, beside a year of bills.
     await expect(page.getByRole('region', {name: 'Not this month'})).toContainText(
       'Example InsurerQuarterly · next 25 Nov 2026',
     );
     await expect(page.getByRole('region', {name: 'A year of bills'})).toContainText('€2,124');
     await expectNoHorizontalOverflow(page);
 
-    // The calendar places each payment on its paid or expected day.
     await page.getByRole('radio', {name: 'Calendar'}).click();
     await expect(page).toHaveURL(/[?&]view=calendar/);
     await expect(group(page, 'Late')).toBeHidden();
@@ -105,7 +101,6 @@ for (const viewport of [
     await expect(energy).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
-    // A series opens at its own address: in the rail beside the calendar, or a sheet on a phone.
     await energy.click();
     await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
     await expect(detail(page)).toContainText('Example Energy');
@@ -115,7 +110,6 @@ for (const viewport of [
     await page.reload();
     await expect(detail(page)).toContainText('Example Energy');
 
-    // Hiding takes it out of the month's figures and groups; Undo brings it back.
     await detail(page).getByRole('button', {name: 'Not recurring'}).click();
     await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
     await closeDetails(page);

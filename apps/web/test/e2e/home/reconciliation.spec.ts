@@ -78,7 +78,6 @@ test('a real income source reconciles with its drill, from its month and from it
     if (!part) throw new Error('Missing seeded income');
     return part;
   };
-  /** Follows a source's link and checks it lists exactly the rows behind `part` between the two dates. */
   const expectDrill = async (
     link: Locator,
     part: BankTransactionBreakdown['periods'][number]['parts'][number],

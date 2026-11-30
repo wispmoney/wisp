@@ -55,12 +55,9 @@ test('Categories lists every category under its group with the transactions the 
   // Income counts as any other category, and a category whose amounts cancel out still counts its rows.
   await expect(count('Income')).toHaveText(/13$/);
   await expect(count('Shopping')).toHaveText(/2$/);
-  // A category with no transactions still shows, counted as none.
   await expect(count('Education')).toHaveText(/0$/);
-  // Rows without a category are listed after the categories while there are any.
   await expect(list.getByRole('listitem').last()).toHaveText(/^Not categorized\s*1$/);
   await expect(list.getByRole('listitem')).toHaveCount(BANK_TRANSACTION_CATEGORIES.length + 1);
-  // The categories a payment in either direction can take first, unlabelled, then Money in, Transfers and Other.
   await expect(list.getByRole('list')).toHaveCount(4);
   const group = (name: string) => list.getByRole('list', {name, exact: true}).getByRole('listitem');
   await expect(group('Categories').first()).toHaveText(/^Housing and utilities/);
@@ -75,7 +72,6 @@ test('Categories lists every category under its group with the transactions the 
   ).toEqual(['Categories', 'Money in', 'Transfers', 'Other']);
   await expect(list.getByText('Money in', {exact: true})).toBeVisible();
 
-  // The whole history, by year, every category in either direction.
   const [params] = requests;
   expect(Object.fromEntries(params)).toMatchObject({interval: 'year', by: 'allCategories'});
   expect(params.get('to')).toBe(params.get('asOf'));

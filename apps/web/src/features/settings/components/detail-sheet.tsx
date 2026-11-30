@@ -8,11 +8,6 @@ import {
 } from '@/components/ui/responsive-dialog';
 import {cn} from '@/utils/cn';
 
-/*
- * The parts a settings item's detail sheet shares (a session, an access token): its icon on a 40px tile beside the
- * name and a status line, label-and-value rows, and one destructive action in the footer.
- */
-
 export function DetailHeader({
   icon,
   title,
@@ -53,10 +48,7 @@ export function DetailRow({label, children}: {label: string; children: ReactNode
   );
 }
 
-/**
- * The sheet's one destructive action, a footer button: across the drawer on phones, on the right of a dialog. Outlined
- * with red text, quieter than a confirmation's solid red, since the sheet is about the item.
- */
+/** Outlined with red text, quieter than a confirmation's solid red, since the sheet is about the item. */
 export const DetailAction = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<'button'>>(
   ({className, ...props}, ref) => (
     <Button

@@ -112,7 +112,6 @@ function useIsActive() {
     item.to === '/' ? pathname === '/' : pathname === item.to || pathname.startsWith(`${item.to}/`);
 }
 
-/** The logo, linking Home. */
 function HomeLink({className}: {className?: string}) {
   return (
     <Link
@@ -131,7 +130,6 @@ function HomeLink({className}: {className?: string}) {
 /** A label that names its item while the sidebar is open and stays readable to assistive technology when collapsed. */
 const LABEL = 'min-w-0 truncate group-data-[collapsible=icon]:sr-only';
 
-/** Desktop navigation, from `md` up: Add data, the pages, Plan coming soon, and who is signed in with Settings. */
 export function AppSidebar() {
   const {openMenu: addData} = useAddData();
   const isActive = useIsActive();
@@ -254,10 +252,6 @@ export function AppSidebar() {
 const HEADER_ACTION =
   'grid size-11 place-items-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&_svg]:size-5';
 
-/**
- * The phone header: the logo, then Add data and Settings, which have no tab. A sub-page replaces all three with its way
- * back and its title.
- */
 export function AppPhoneHeader() {
   const {openMenu: addData} = useAddData();
   const slotRef = usePhoneSubPageSlotRef();
@@ -285,7 +279,6 @@ export function AppPhoneHeader() {
   );
 }
 
-/** Phone navigation: four tabs, with the current one always visible. */
 export function AppTabBar() {
   const isActive = useIsActive();
   const badgeOf = useNavBadges();
@@ -313,7 +306,6 @@ export function AppTabBar() {
                     active && 'font-medium text-foreground',
                   )}
                 >
-                  {/* The sidebar's current-page look, a card with a hairline, behind the icon. */}
                   <span
                     className={cn(
                       'relative grid h-7 w-12 max-w-full place-items-center rounded-md',

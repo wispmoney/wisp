@@ -26,7 +26,6 @@ const DEFAULT_DEPENDENCIES: Partial<Record<string, unknown>> = {
 	derivedDataRefresh: {refresh: jest.fn().mockResolvedValue(undefined)},
 };
 
-/** Builds the service with named test doubles; unspecified dependencies are empty objects. */
 function createBankAuthorizationService(
 	dependencies: Partial<Record<(typeof BANK_AUTHORIZATION_SERVICE_DEPENDENCIES)[number], unknown>> = {},
 ): BankAuthorizationService {

@@ -43,7 +43,6 @@ export function useSetAccountBalance() {
   return {setAccountBalance: mutateAsync, isPending};
 }
 
-/** The account is no longer among the owner's, for example after an undo elsewhere. */
 export class AccountGoneError extends Error {
   constructor() {
     super('Bank account not found.');

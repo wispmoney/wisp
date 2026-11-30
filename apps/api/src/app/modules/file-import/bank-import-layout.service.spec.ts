@@ -37,7 +37,6 @@ describe('buildLayout', () => {
 		pending: null,
 	};
 
-	/** The file's statements as the proposal previews them, with the layout the answer builds on it. */
 	function propose(file: string | Buffer, answer: Partial<LayoutAnswer>) {
 		const bytes = typeof file === 'string' ? Buffer.from(file) : file;
 		const sample = sampleTable(bytes)!;
@@ -580,11 +579,9 @@ describe('buildLayout', () => {
 
 		// A valid code the file never shows: the owner picks the currency, starting from their own.
 		expect(built(plain, 'CHF')).toMatchObject({currencyNeeded: true, layout: {currency: {fixed: 'GBP'}}});
-		// A code masked in a longer cell is not shown either.
 		expect(built(file('Datum;Betrag;Text', ['-12,50 CHF', '-4,20 CHF']), 'CHF')).toMatchObject({
 			currencyNeeded: true,
 		});
-		// The code in the header, as a cell of a line above the table, or as a row's cell.
 		for (const shown of [
 			file('Datum;Betrag (CHF);Text', ['-12,50', '-4,20']),
 			file('Datum;Betrag;Text', ['-12,50', '-4,20'], ['Waehrung;CHF']),

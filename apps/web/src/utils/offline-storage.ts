@@ -36,10 +36,8 @@ let saveFailed = false;
 
 type SavedQuery = PersistedClient['clientState']['queries'][number];
 
-/** JSON length of each saved data object: data unchanged since the last save is not measured again. */
 const dataSizes = new WeakMap<object, number>();
 
-/** The JSON length of a saved query. */
 function savedSize(query: SavedQuery) {
   const {data} = query.state;
   if (typeof data !== 'object' || data === null) return JSON.stringify(query).length;
@@ -65,7 +63,6 @@ function clearOfflineCache() {
   }
 }
 
-/** Whether this browser kept a signed-in account's data from an earlier visit. */
 export function hasSavedAccount() {
   try {
     return localStorage.getItem(CACHE_KEY) !== null;
@@ -74,7 +71,6 @@ export function hasSavedAccount() {
   }
 }
 
-/** Removes the account and all loaded data from this tab and from storage. */
 export function dropSavedData(queryClient: QueryClient) {
   queryClient.removeQueries({predicate: (query) => !isAccountQuery(query)});
   queryClient.setQueryData(CURRENT_ACCOUNT_KEY, null);
@@ -91,7 +87,6 @@ export function createOfflinePersistence(
     savedQueryRoots.get(query.queryKey[0]) === 'kept' || isShown(query);
 
   let hasShownRecent = false;
-  /** Saves kept data and the newest other data that fits the budget. */
   const withinBudget = (queries: SavedQuery[]) => {
     // While the app starts, the view shown before a reload is not on screen yet, so the saved data
     // is kept as it was until a view is.

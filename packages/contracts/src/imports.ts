@@ -134,7 +134,6 @@ export type BankImportAccount = {
 	id: string;
 	name: string | null;
 	currency: string;
-	/** Whether this import created the account. */
 	created: boolean;
 };
 
@@ -363,7 +362,6 @@ export type BankImportList = {
 	mapper: boolean;
 };
 
-/** What a column of a proposed layout holds. */
 export const BANK_IMPORT_LAYOUT_FIELDS = [
 	'date',
 	/** The date the payment was made, besides the date it was booked: a card purchase date. */
@@ -396,7 +394,6 @@ export type BankImportLayoutColumn = {
 	onlyFor?: 'moneyIn' | 'moneyOut';
 };
 
-/** How a proposed layout reads the file. */
 export type BankImportLayoutMapping = {
 	columns: BankImportLayoutColumn[];
 	/** One signed amount, an unsigned amount and a direction, or money out and money in in two columns. */

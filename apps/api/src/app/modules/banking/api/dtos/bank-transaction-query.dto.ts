@@ -131,17 +131,14 @@ export class BankTransactionFilterQueryDto implements BankTransactionFilter {
 	@IsIn(BANK_TRANSACTION_CATEGORY_STATUS_FILTER_VALUES, {each: true})
 	categoryStatuses?: BankTransactionCategoryStatusFilterValue[];
 
-	/** Only the payments of one detected recurring series. */
 	@IsOptional()
 	@Matches(SERIES_KEY_PATTERN)
 	recurringSeriesKey?: string;
 
-	/** Only the rows of one merchant group. */
 	@IsOptional()
 	@Matches(new RegExp(MERCHANT_GROUP_ID_PATTERN))
 	merchantGroup?: string;
 
-	/** Only the rows of one income source, by the key the breakdown gives it. */
 	@IsOptional()
 	@IsString()
 	@MaxLength(BANK_TRANSACTION_SEARCH_MAX_LENGTH)
@@ -154,7 +151,6 @@ export class BankTransactionFilterQueryDto implements BankTransactionFilter {
 	needsAttention?: true;
 }
 
-/** Totals use the list's filter contract, without sort or pagination inputs. */
 export class BankTransactionTotalsQueryDto implements BankTransactionTotalsQuery {
 	@IsOptional()
 	@ValidateNested()

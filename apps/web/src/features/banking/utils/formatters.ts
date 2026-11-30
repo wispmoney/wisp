@@ -51,7 +51,6 @@ export function isPendingBankTransaction(transaction: Pick<BankTransaction, 'tra
   return transaction.transactionStatus?.trim().toUpperCase() === 'PDNG';
 }
 
-/** Day and month, with the year only when it is not the current one. */
 export function formatBankTransactionCompactDate(value: string | null) {
   return formatBankTransactionDateValue(value, (date) =>
     isThisYear(date) ? 'd MMM' : 'd MMM yyyy',
@@ -74,7 +73,6 @@ export function formatBankTransactionFinancialEvent(
   return value ? BANK_TRANSACTION_FINANCIAL_EVENT_LABELS[value] : null;
 }
 
-/** Activity label for the table and details: a financial event, else an own transfer. */
 export function formatBankTransactionActivity(transaction: {
   financialEventType: BankTransactionFinancialEventType | null | undefined;
   ownTransfer?: {evidence: OwnTransferEvidence} | null;
@@ -151,7 +149,6 @@ export function isBankTransactionCategory(value: string): value is BankTransacti
   return (BANK_TRANSACTION_CATEGORIES as readonly string[]).includes(value);
 }
 
-/** The category when it is one the app knows, otherwise null. */
 export function toBankTransactionCategory(value: string | null | undefined) {
   return value && isBankTransactionCategory(value) ? value : null;
 }

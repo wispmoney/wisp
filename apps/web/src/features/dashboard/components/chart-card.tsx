@@ -7,11 +7,9 @@ type ChartCardHeaderProps = {
   interval: CashFlowInterval;
   onIntervalChange: (interval: CashFlowInterval) => void;
   toggleLabel: string;
-  /** The summary under the title row, spanning the card. */
   children?: React.ReactNode;
 };
 
-/** The title and interval switch share the first row; the summary spans the card below them. */
 export function ChartCardHeader({
   title,
   interval,

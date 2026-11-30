@@ -1,13 +1,11 @@
 import {Locator, Page, expect} from '@playwright/test';
 
-/** Returns the element's bounding box, failing the test if the element is not rendered. */
 export async function boxOf(locator: Locator) {
   const box = await locator.boundingBox();
   expect(box).not.toBeNull();
   return box!;
 }
 
-/** Expects a phone sub-page's header: its title centred on the screen, back in place of the logo and header actions. */
 export async function expectSubPageHeader(page: Page, title: string) {
   const header = page.getByTestId('app-phone-header');
   const heading = header.getByRole('heading', {level: 1});
@@ -24,7 +22,6 @@ export async function expectSubPageHeader(page: Page, title: string) {
   await expect(header.getByRole('link', {name: 'Settings', exact: true})).toBeHidden();
 }
 
-/** Waits until no part of `scope` is still loading (`aria-busy`), so checks see the loaded layout, not placeholders. */
 export async function expectLoaded(scope: Page | Locator) {
   if (!('goto' in scope)) {
     await expect(scope).toBeVisible();
@@ -57,8 +54,6 @@ export async function animationsSettled(scope: Locator) {
  * ignores drags for half a second after it opens, so a swipe that comes too early is made again.
  */
 export async function swipeDrawerDown(page: Page, drawer: Locator) {
-  // Touches need Chromium's DevTools protocol; elsewhere the swipe is skipped and Escape closes the drawer, so the flow
-  // goes on.
   if (page.context().browser()?.browserType().name() !== 'chromium') {
     // Pressed before the drawer is open, Escape would close whatever lies under it.
     await expect(drawer).toBeVisible();
@@ -86,7 +81,6 @@ export async function swipeDrawerDown(page: Page, drawer: Locator) {
   }).toPass({intervals: [500]});
 }
 
-/** Checks a tappable row fills its list inside the border, so the whole row is the target, with no second control in it. */
 export async function expectWholeRowTarget(row: Locator) {
   const fit = await row.evaluate((element: HTMLElement) => {
     const list = element.parentElement!;
@@ -103,7 +97,6 @@ export async function expectWholeRowTarget(row: Locator) {
   await expect(row.getByRole('button')).toHaveCount(0);
 }
 
-/** Checks the 20px decorative icon beside a category's name: centred on it, 8px before it. */
 export async function expectCategoryIcon(scope: Locator, name: string) {
   const label = scope.getByText(name, {exact: true});
   const icon = label.locator('xpath=preceding-sibling::*[@aria-hidden="true"][1]');
@@ -116,10 +109,6 @@ export async function expectCategoryIcon(scope: Locator, name: string) {
   expect(labelBox.x - (iconBox.x + iconBox.width)).toBe(8);
 }
 
-/**
- * Checks that the income source `name` in `scope` has its tile where a category's icon would be: 20px, centred
- * on the name and 8px before it, showing the logo image or, without one, the fallback icon.
- */
 export async function expectSourceTile(scope: Locator, name: string, shows: 'logo' | 'icon') {
   const label = scope.getByText(name, {exact: true});
   const tileTest = '@data-testid="merchant-logo-tile"';
@@ -143,14 +132,12 @@ export async function expectSourceTile(scope: Locator, name: string, shows: 'log
   expect(labelBox.x - (tileBox.x + tileBox.width)).toBe(8);
 }
 
-/** Waits until the page no longer scrolls horizontally. */
 export async function expectNoHorizontalOverflow(page: Page) {
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
     .toBe(true);
 }
 
-/** Visible amounts that are cut short, run out of their box or break across lines. */
 export const brokenAmounts = (page: Page) =>
   page.evaluate(() =>
     Array.from(document.querySelectorAll<HTMLElement>('main .numeric, [role="dialog"] .numeric'))
@@ -164,7 +151,6 @@ export const brokenAmounts = (page: Page) =>
           Array.from(range.getClientRects()).map((rect) => Math.round(rect.bottom)),
         );
         if (lines.size > 1) return true;
-        // The text stays inside every box around it, up to the one that scrolls or clips.
         const text = range.getBoundingClientRect();
         for (let box: HTMLElement | null = element; box; box = box.parentElement) {
           const overflow = getComputedStyle(box).overflowX;
@@ -178,7 +164,6 @@ export const brokenAmounts = (page: Page) =>
       .map((element) => element.textContent),
   );
 
-/** How opaque an element shows on screen: its own opacity times every ancestor's. */
 export function effectiveOpacity(locator: Locator) {
   return locator.evaluate((element) => {
     let opacity = 1;

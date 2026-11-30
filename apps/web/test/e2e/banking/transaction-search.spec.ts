@@ -27,7 +27,6 @@ test('searches with a long description and restores it from the URL', async ({pa
   const search = page.getByRole('searchbox', {name: 'Search transactions'});
   await search.fill(description);
   await expect.poll(() => searches[searches.length - 1]).toBe(description);
-  // The description repeats a long search only in part.
   await expect(page.getByText(`Nothing matches "${description.slice(0, 40)}…".`)).toBeVisible();
   await expectNoHorizontalOverflow(page);
   expect(new URL(page.url()).searchParams.get('search')).toBe(description);
@@ -45,8 +44,6 @@ test('searches with a long description and restores it from the URL', async ({pa
   await expect(page.getByRole('heading', {name: 'No transactions yet'})).toBeVisible();
   expect(new URL(page.url()).searchParams.has('search')).toBe(false);
 
-  // Another filter keeps the toolbar on screen once the search is gone. The button clears a filled field and leaves
-  // the cursor in it.
   await page.goto('/transactions?needsAttention=true&search=bakery');
   const clear = page.getByRole('button', {name: 'Clear search'});
   await clear.click();
@@ -54,7 +51,6 @@ test('searches with a long description and restores it from the URL', async ({pa
   await expect(search).toBeFocused();
   await expect(clear).toBeHidden();
   await expect.poll(() => new URL(page.url()).searchParams.has('search')).toBe(false);
-  // Escape clears it too.
   await search.fill('bakery');
   await expect.poll(() => new URL(page.url()).searchParams.get('search')).toBe('bakery');
   await search.press('Escape');

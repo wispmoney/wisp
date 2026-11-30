@@ -9,7 +9,6 @@ import {LoadingLabel, TileRowsSkeleton} from '@/features/dashboard/components/lo
 import {RECENT_TRANSACTIONS} from '../api/use-home-reads';
 import {type CardEditing, HomeCard} from './home-card';
 
-/** The newest transactions; each opens in Transactions. */
 export function RecentTransactionsCard({
   transactions,
   failure,

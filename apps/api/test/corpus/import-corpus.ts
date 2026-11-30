@@ -81,7 +81,6 @@ export type FileResult = {
 	/** What read the file: built-in layout ids and standard formats; empty when it was refused. */
 	readers: string[];
 	rows: number;
-	/** Field problems against the truth; empty when every field matches. */
 	problems: string[];
 	/** Rows the second import of the same file added (or left doubtful). */
 	reimportAdded: number | null;
@@ -310,7 +309,6 @@ function compareBalances(balances: Map<string, string | null>, closing: Record<s
 	return {checked, wrong};
 }
 
-/** The account of a truth's closing balance for a file that names no account. */
 const TRUTH_NO_ACCOUNT = 'None';
 
 function splitKey(key: string): [string, string] {

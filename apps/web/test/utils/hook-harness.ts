@@ -19,7 +19,6 @@ export function createHookHarness(stubs: Record<string, unknown>) {
   const require = createRequire(resolve('package.json'));
   const modules = new Map<string, {exports: ModuleExports}>();
 
-  /** Loads a `src` module with the stubs applied, for helpers that are not hooks. */
   function load(path: string): ModuleExports {
     const filename = resolve(path);
     const cached = modules.get(filename);
@@ -50,7 +49,6 @@ export function createHookHarness(stubs: Record<string, unknown>) {
     return module.exports;
   }
 
-  /** Renders the hook once inside the client's provider and returns its result. */
   function renderHook<T>(path: string, exportName: string, ...args: unknown[]): T {
     let result: T;
     const useHook = load(path)[exportName] as (...args: unknown[]) => T;

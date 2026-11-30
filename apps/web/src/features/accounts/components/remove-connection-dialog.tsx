@@ -28,10 +28,6 @@ const DESTRUCTIVE_CONNECTION_STATUSES = ['AUTHORIZED', 'EXPIRED'] as const;
 export const SYNC_IN_PROGRESS_REMOVAL =
   'Bank sync is in progress. Wait for it to finish before removing this connection.';
 
-/**
- * Removes a connection after asking. A bank with accounts offers to keep them and their history as imported files
- * or to delete everything; imported files and a bank holding nothing are deleted outright.
- */
 export function RemoveConnectionDialog({
   connection,
   open,
@@ -41,7 +37,6 @@ export function RemoveConnectionDialog({
   connection: BankConnection;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** `kept`: its accounts stay, now as imported files. */
   onRemoved: (removal: {kept: boolean}) => void;
 }) {
   return (

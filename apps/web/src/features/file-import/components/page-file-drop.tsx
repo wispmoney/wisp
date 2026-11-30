@@ -9,7 +9,6 @@ import {droppedFiles, folderNotRead} from '../utils/dropped-files';
 import {IMPORT_TILE} from '../utils/import-tile';
 import {dragHasFiles, useCanDropFiles} from './drop-files';
 
-/** The page's Import a file button: an outline button beside Connect a bank. */
 export function ImportFileButton({
   ref,
   onClick,

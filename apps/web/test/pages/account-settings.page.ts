@@ -53,12 +53,10 @@ export class AccountSettingsPage {
     this.timeZoneSearch = page.getByTestId('time-zone-search');
   }
 
-  /** Profile: name, email, time zone and reporting currency. */
   async navigate() {
     await this.page.goto('/settings/profile');
   }
 
-  /** Your data, where the account is deleted. */
   async navigateToYourData() {
     await this.page.goto('/settings/data');
   }
@@ -69,7 +67,6 @@ export class AccountSettingsPage {
     await this.saveNameButton.click();
   }
 
-  /** Opens the time zone list, searches it and picks the one option whose name is `label`. */
   async chooseTimeZone(search: string, label: string) {
     await this.editTimeZoneButton.click();
     await this.timeZoneSearch.fill(search);

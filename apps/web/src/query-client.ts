@@ -26,8 +26,8 @@ import {OFFLINE_MAX_AGE, dropSavedData, isAccountQuery} from '@/utils/offline-st
 import {router} from './router';
 
 /**
- * Switches this tab to another session. Replies to requests started before the switch are
- * discarded, so they cannot restore the previous account or sign out the next one.
+ * Replies to requests started before the switch are discarded, so they cannot restore the previous
+ * account or sign out the next one.
  */
 function changeAccount(account: Account | null) {
   changeSession(!!account);
@@ -43,7 +43,6 @@ export function signIn(account: Account) {
   changeAccount(account);
 }
 
-/** Removes the account and its saved data from this tab and sends it to /login. */
 export function signOut() {
   changeAccount(null);
   void router.navigate({to: '/login'});

@@ -8,7 +8,6 @@ const INTERVALS: {value: CashFlowInterval; label: string}[] = [
   {value: 'year', label: 'Year'},
 ];
 
-/** The Week · Month · Year switch shared by the Home charts. */
 export function IntervalToggle({
   value,
   onChange,

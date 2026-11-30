@@ -89,38 +89,27 @@ export const IMPORTED_FILES: BankConnection = {
 
 export type ImportApi = {
   imports: BankImportSummary[];
-  /** The drops imported (`POST /bank-imports`). */
   uploads: Request[];
-  /** The drops read for Check before you import (`POST /bank-imports/preview`), refused ones included. */
   previews: Request[];
   resolves: ResolveBankImportDoubtfulRowRequest[];
-  /** The bodies of never-sent rows added, and how often the list of them was read. */
   adds: AddBankImportNeverSentRowsRequest[];
   neverSentReads: number;
-  /** The never-sent rows added, which the list of them no longer holds. */
   added: Set<string>;
   undos: string[];
   proposals: Request[];
   confirms: ConfirmBankImportLayoutProposalRequest[];
-  /** How often a proposal's list of banks was read. */
   banksReads: number;
   rejects: string[];
   layouts: BankImportLayout[];
   removed: string[];
 };
 
-/** An answer to a drop: what the import replies, and what its preview replies before it. */
 export type UploadAnswer = ((route: Route, api: ImportApi) => Promise<void>) & {
   /** A refusal answers the preview, and the drop is never imported. */
   refusal?: true;
-  /** The summary the import replies with, which the preview describes. */
   summary?: BankImportSummary;
 };
 
-/**
- * What the preview of a drop the import answers with `summary` says: its accounts, the ones the import created as new,
- * with the summary's rows and days.
- */
 export function previewOf(summary: BankImportSummary = importSummary()): BankImportPreview {
   const count = summary.accounts.length;
   return {
@@ -128,7 +117,6 @@ export function previewOf(summary: BankImportSummary = importSummary()): BankImp
     dateFrom: summary.dateFrom,
     dateTo: summary.dateTo,
     accounts: summary.accounts.map((account, index) => {
-      // A found account as Accounts lists it, when it is one of the mocked ones.
       const stored = account.created
         ? undefined
         : [...MOCK_CONNECTION.bankAccounts, ...IMPORTED_FILES.bankAccounts].find(
@@ -145,7 +133,6 @@ export function previewOf(summary: BankImportSummary = importSummary()): BankImp
         currency: account.currency,
         bankName: synced ? MOCK_CONNECTION.aspspName : null,
         imported: !synced,
-        // The rows spread over the accounts, the first taking any left over.
         rowCount:
           Math.floor(summary.rowsParsed / count) + (index === 0 ? summary.rowsParsed % count : 0),
         dateFrom: summary.dateFrom,
@@ -155,12 +142,6 @@ export function previewOf(summary: BankImportSummary = importSummary()): BankImp
   };
 }
 
-/**
- * File import on: the import list, then `answer` for each drop in turn. Each drop is read first (its preview): a
- * refusal answers there and takes its turn; any other answer lets the preview through, described by its summary when
- * it has one, and answers the import that follows. Doubtful rows and their answers, and undo, keep the list in step
- * like the API does.
- */
 export async function mockFileImport(
   page: Page,
   {
@@ -180,16 +161,12 @@ export async function mockFileImport(
     uploads?: UploadAnswer[];
     doubtfulRows?: BankImportDoubtfulRow[];
     neverSentRows?: BankImportNeverSentRow[];
-    /** Holds each add of never-sent rows until it resolves. */
     holdAdd?: () => Promise<void>;
-    /** The status each add of never-sent rows that fails answers with, by the add's index from 0. */
     failAdds?: Record<number, number>;
     /** Whether the deployment works out the columns of a table it does not know. */
     mapper?: boolean;
-    /** The answer to each proposal in turn. */
     proposals?: ((route: Route) => Promise<void>)[];
     layouts?: BankImportLayout[];
-    /** The banks `GET /bank-imports/layout-proposals/:proposalId/banks` lists. */
     banks?: string[];
     /** How many reads of the banks fail first (429, which the query does not retry). */
     banksFailures?: number;
@@ -246,7 +223,6 @@ export async function mockFileImport(
   });
   await page.route(`${API_URL}/bank-imports/*/never-sent-rows`, (route) => {
     api.neverSentReads += 1;
-    // Like the API, the list holds only the rows not added yet.
     return fulfillJson(
       route,
       neverSentRows.filter(({id}) => !api.added.has(id)),
@@ -332,10 +308,6 @@ export async function mockFileImport(
   return api;
 }
 
-/**
- * The balance route of the imported-files account: answers each request with the account and the balance it was
- * sent, after `hold` when given, and records the amounts.
- */
 export async function mockSetBalance(
   page: Page,
   onSaved: (account: BankConnection['bankAccounts'][number]) => void,
@@ -364,7 +336,6 @@ export async function mockSetBalance(
   return amounts;
 }
 
-/** A drop the API imported: it heads the import list from then on. */
 export const created = (summary: BankImportSummary): UploadAnswer =>
   Object.assign(
     (route: Route, api: ImportApi) => {
@@ -373,7 +344,6 @@ export const created = (summary: BankImportSummary): UploadAnswer =>
     },
     {summary},
   );
-/** A drop the API refused, as its preview already does. */
 export const refused = (
   error: Partial<BankImportError> & Pick<BankImportError, 'code'>,
 ): ((route: Route) => Promise<void>) & {refusal: true} =>
@@ -387,16 +357,11 @@ export const refused = (
     {refusal: true as const},
   );
 
-/** Check before you import: its one Import, named for the drop's rows. */
 export async function importFound(dialog: Locator) {
   await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
   await dialog.getByRole('button', {name: /^Import [\d,]+ transactions?$/}).click();
 }
 
-/**
- * A balance field shows its currency inside, at the far right, over the padding its value scrolls short of; and
- * names it in its description.
- */
 export async function expectCurrencyInside(field: Locator, currency: string) {
   const suffix = field.locator('xpath=..').getByText(currency, {exact: true});
   await expect(suffix).toBeVisible();
@@ -410,7 +375,6 @@ export async function expectCurrencyInside(field: Locator, currency: string) {
   expect(box.x + box.width - paddingRight).toBeLessThanOrEqual(suffixBox.x);
 }
 
-/** The multipart form an upload sent: its file names in order and its text fields. */
 export function sentForm(request: Request) {
   const body = request.postDataBuffer()?.toString('latin1') ?? '';
   const files = [...body.matchAll(/name="files"; filename="([^"]*)"/g)].map((match) => match[1]);
@@ -420,14 +384,12 @@ export function sentForm(request: Request) {
   return {files, fields};
 }
 
-/** The bank picker's Another bank: the import's file choice, under the steps for any bank. */
 export async function pickAnotherBank(sheet: Locator) {
   await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
   await sheet.getByRole('button', {name: /^Another bank/}).click();
   await expect(sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
 }
 
-/** Add data in the sidebar, Import a statement file, then Another bank: the file choice, on any page. */
 export async function openImportFromAddData(page: Page) {
   await page.getByTestId('app-sidebar').getByRole('button', {name: 'Add data'}).click();
   const sheet = page.getByTestId('add-data-sheet');
@@ -436,7 +398,6 @@ export async function openImportFromAddData(page: Page) {
   return sheet;
 }
 
-/** Accounts' Import a file, then Another bank: the file choice. */
 export async function openImport(page: Page) {
   await page.getByRole('button', {name: 'Import a file'}).first().click();
   const dialog = page.getByRole('dialog');

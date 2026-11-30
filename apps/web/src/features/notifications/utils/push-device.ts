@@ -40,7 +40,6 @@ async function getRegistration() {
   return navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
 }
 
-/** This browser's push subscription for Wisp, if it has one and notifications are still allowed. */
 export async function getDeviceSubscription(): Promise<PushSubscription | null> {
   if (!('Notification' in window) || Notification.permission !== 'granted') return null;
   const registration = await getRegistration();
@@ -96,7 +95,6 @@ export function toRegistration(subscription: PushSubscription): PushSubscription
   return {endpoint, keys: {p256dh: keys.p256dh, auth: keys.auth}};
 }
 
-/** Ends this browser's subscription; resolves to the endpoint it had, if any. */
 export async function unsubscribeDevice(): Promise<string | null> {
   const registration = await getRegistration();
   const subscription = await registration?.pushManager.getSubscription();

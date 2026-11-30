@@ -35,7 +35,6 @@ export function useNotificationSettings({enabled = true, background = false} = {
   });
 }
 
-/** Saves the alert choice, showing it at once and putting it back if the save fails. */
 export function useUpdateNotificationPreferences() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -60,7 +59,6 @@ export function useUpdateNotificationPreferences() {
   });
 }
 
-/** Whether this browser gets alerts: the endpoint of its subscription, or null. */
 export function useDeviceSubscription() {
   return useQuery({
     queryKey: DEVICE_KEY,
@@ -71,7 +69,7 @@ export function useDeviceSubscription() {
   });
 }
 
-/** Asks for permission and subscribes this browser. Only call it from a click. */
+/** Only call it from a click. */
 export function useAllowNotifications() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -90,7 +88,6 @@ export function useAllowNotifications() {
   });
 }
 
-/** Unsubscribes this browser and removes it from Wisp; Wisp leaves it off until Allow is tapped again. */
 export function useTurnOffNotifications() {
   const queryClient = useQueryClient();
   return useMutation({

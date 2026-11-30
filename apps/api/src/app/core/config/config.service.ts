@@ -7,7 +7,6 @@ import {Config} from './config.schema';
 export class ConfigurationService {
 	constructor(private configService: ConfigService<Config, true>) {}
 
-	/** Get a configuration value. */
 	get<K extends keyof Config>(key: K): Config[K] {
 		return this.configService.get(key, {infer: true});
 	}

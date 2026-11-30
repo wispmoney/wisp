@@ -6,10 +6,6 @@ import {api} from '@/utils/api';
 
 import {HOME_REFRESH_INTERVAL_MS} from './refresh-interval';
 
-/**
- * `month` (YYYY-MM) cut at the local date `asOf`, with each category's usual by that day of the month. Requested
- * only while `enabled`.
- */
 export const useGetBankTransactionSummary = (
   month: string,
   asOf: string,

@@ -27,13 +27,8 @@ type View = 'menu' | 'import' | 'connect';
 
 const BANK_LIST: ConnectStep = {kind: 'bank'};
 
-/** How the shell asks the loaded sheet for something. */
 export type SheetHandle = {answer: (ask: AddDataAsk) => void};
 
-/**
- * The Add data sheet: the ways in (import a statement file, connect a bank), the import's steps and the bank
- * list. The shell asks it through `ref`, and it owns the import's state from its first opening on.
- */
 export function AddDataSheet({
   ref,
   openerRef,
@@ -44,9 +39,7 @@ export function AddDataSheet({
   onState,
 }: {
   ref: Ref<SheetHandle>;
-  /** Where focus goes back to when the sheet closes; the shell sets it from the click that asked. */
   openerRef: RefObject<HTMLElement | null>;
-  /** Whether the empty Home is shown, read as the sheet opens: it then opens as the first run. */
   firstRunRef: RefObject<boolean>;
   importOn: boolean;
   onConnect: (bank: Pick<BankConnectionAspsp, 'name' | 'country'>) => void | Promise<void>;
@@ -150,7 +143,6 @@ export function AddDataSheet({
             }}
           />
         ) : view === 'import' && importOn ? (
-          // The ways in lead on, and each flow's first step leads back to them when the sheet opened there.
           <FileImportSteps
             controller={fileImport}
             onBack={fromMenu ? () => setView('menu') : undefined}
@@ -183,7 +175,6 @@ export function AddDataSheet({
 const OPTION =
   'grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-left hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
 
-/** The ways in: importing a statement file, or connecting a bank. */
 function AddDataMenu({onImport, onConnect}: {onImport: () => void; onConnect: () => void}) {
   const options = [
     {

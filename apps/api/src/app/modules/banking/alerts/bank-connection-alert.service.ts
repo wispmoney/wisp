@@ -74,7 +74,6 @@ export class BankConnectionAlertService implements OnModuleInit {
 		);
 	}
 
-	/** Emails and pushes each verified owner about connections whose consent is ending or that stopped syncing. */
 	async scan(now = new Date()): Promise<number> {
 		if (!this.isEnabled()) return 0;
 
@@ -146,10 +145,7 @@ export class BankConnectionAlertService implements OnModuleInit {
 		});
 	}
 
-	/**
-	 * Whether an alert raised earlier still applies at `now`: the owner's connection is in the same episode and the
-	 * alert would be due if it had not been sent. A reauthorization or successful sync since then ends it.
-	 */
+	/** A reauthorization or successful sync since the alert was raised ends it. */
 	async isStillDue(
 		accountId: Account['id'],
 		connectionId: BankConnection['id'],

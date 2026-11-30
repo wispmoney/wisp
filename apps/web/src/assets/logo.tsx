@@ -1,6 +1,5 @@
 import {SVGProps} from 'react';
 
-// The Wisp symbol's fills are fixed brand colours in every theme, not theme roles (DESIGN.md, Brand).
 // eslint-disable-next-line design/tokens -- the logo's Midnight is a fixed brand colour, not a theme role
 const MIDNIGHT = '#232B66';
 // eslint-disable-next-line design/tokens -- the reversed logo's bars are fixed white, not a theme role

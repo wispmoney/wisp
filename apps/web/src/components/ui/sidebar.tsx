@@ -16,7 +16,6 @@ const SIDEBAR_KEYBOARD_SHORTCUT = 'b';
 type SidebarContextProps = {
   state: 'expanded' | 'collapsed';
   open: boolean;
-  /** Whether there is room to expand it; narrower windows keep it collapsed. */
   wide: boolean;
   setOpen: (open: boolean) => void;
   toggleSidebar: () => void;
@@ -61,7 +60,6 @@ function saveOpen(open: boolean) {
   }
 }
 
-/** The desktop sidebar's state. Collapsed or expanded is remembered per device. */
 const SidebarProvider = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'>>(
   ({className, style, children, ...props}, ref) => {
     const [chosen, setOpenState] = React.useState(readOpen);
@@ -117,7 +115,6 @@ const SidebarProvider = React.forwardRef<HTMLDivElement, React.ComponentProps<'d
 );
 SidebarProvider.displayName = 'SidebarProvider';
 
-/** A left sidebar from `md` up that collapses to its icons. Below `md` it is not shown. */
 const Sidebar = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'>>(
   ({className, children, ...props}, ref) => {
     const {state} = useSidebar();
@@ -268,7 +265,6 @@ const SidebarMenuButton = React.forwardRef<
   React.ComponentProps<'button'> & {
     asChild?: boolean;
     isActive?: boolean;
-    /** Shown beside the icon while the sidebar is collapsed to its icons. */
     tooltip?: string;
   }
 >(({asChild = false, isActive = false, tooltip, className, ...props}, ref) => {

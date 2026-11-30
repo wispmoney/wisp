@@ -9,16 +9,10 @@ import type {StatementFormat} from './parsers/parse-result';
 
 export type LayoutMiss = {outcome: LayoutMissOutcome; refusalCode: BankImportErrorCode | null};
 
-/** The bank a request picked when it is a verified one; null for none, an unverified bank or another bank. */
 function verifiedBank(bankId: string | null): Bank | null {
 	return BANK_LIST.find((bank) => bank.id === bankId && bank.status === 'verified') ?? null;
 }
 
-/**
- * How a drop's files missed the picked verified bank's own readers, each way once: read by the owner's saved layout,
- * or by a built-in layout or standard format the bank's entry does not name. Empty when every file was read by one of
- * its readers, or when the pick is no verified bank.
- */
 export function readerMisses(
 	bankId: string | null,
 	kinds: Iterable<{format: StatementFormat; layout: string | null}>,

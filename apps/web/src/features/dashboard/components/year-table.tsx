@@ -12,11 +12,7 @@ import {formatMonth} from '../utils/month';
 import type {MonthPoint, Overview, YearRow} from '../utils/overview';
 import {Bone, LoadingLabel, TextBone} from './loading';
 
-/**
- * Years newest first; a click anywhere on a year opens it into its months, and a month opens its page, carrying
- * Insights' `period` when the table stands on Insights. Columns drop away on narrow screens, and the layout is fixed,
- * so opening a year never moves a column.
- */
+/** The layout is fixed, so opening a year never moves a column. */
 export function YearTable({
   overview,
   search = {},
@@ -106,10 +102,8 @@ export function YearTable({
   );
 }
 
-/** Month rows a loading table holds under its open year, about what a year in progress shows. */
 const SKELETON_MONTHS = 6;
 
-/** The table while the history loads: its header, the open year with some months, and the year before. */
 export function YearTableSkeleton() {
   const year = (
     <tr className='border-b'>
@@ -162,10 +156,6 @@ export function YearTableSkeleton() {
   );
 }
 
-/**
- * The column headings. Given the figures' widths, each figure column fits its longest figure on a phone (see
- * {@link FIGURE_WIDTH}); without them, as while loading, each is a fifth of the table.
- */
 function YearTableHead({widths}: {widths?: {kept: string; balance: string}}) {
   const figure = widths ? FIGURE_WIDTH : 'w-1/5';
   const fitStyle = (width?: string) => (width ? ({'--fit': width} as CSSProperties) : undefined);
@@ -192,7 +182,6 @@ function YearTableHead({widths}: {widths?: {kept: string; balance: string}}) {
 
 /** The year column's least width: the year's chevron and label with a phone-sized line beside it. */
 const YEAR_MIN = '8.5rem';
-/** A year's label, then its line, which takes the room up to the figures. */
 const YEAR_CELL = 'flex items-center gap-2';
 /**
  * A year's balance line. Every year row has the same label width in the same column, so every line is as wide as
@@ -201,9 +190,8 @@ const YEAR_CELL = 'flex items-center gap-2';
 const SPARKLINE = 'h-5 min-w-0 flex-1 max-w-16 sm:h-6 sm:max-w-24';
 
 /**
- * The year's month-end balances, the main chart's line for its months alone, on the year's own scale: its shape,
- * while the Balance column gives the level. Months sit at their place in the year, so a part year fills only its
- * part. Decoration; the row's figures say it.
+ * On the year's own scale: its shape, while the Balance column gives the level. Decoration; the row's figures say
+ * it.
  */
 function YearSparkline({months}: {months: MonthPoint[]}) {
   const known = months.flatMap((point) => (point.balance === null ? [] : [point.balance]));
@@ -251,7 +239,6 @@ function YearSparkline({months}: {months: MonthPoint[]}) {
  */
 const FIGURE_WIDTH = 'w-(--fit) min-[34rem]:w-[18%] md:w-1/5';
 
-/** A column width that fits the longest of `texts` in the table's figures, plus `padding` rem. */
 function fit(texts: string[], padding: number) {
   return figureColumnWidth(texts, {perChar: FIGURE_CHAR, padding});
 }

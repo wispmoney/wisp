@@ -17,7 +17,6 @@ import {
 } from '@wisp/contracts';
 import {z} from 'zod';
 
-/** The activity part of the cash-flow filter, in picker order. */
 export const BANK_TRANSACTION_ACTIVITY_FILTER_VALUES =
   BANK_TRANSACTION_FINANCIAL_EVENT_FILTER_VALUES;
 export type BankTransactionActivityFilterValue = BankTransactionFinancialEventFilterValue;
@@ -61,10 +60,8 @@ export const BANK_TRANSACTION_CATEGORY_LABELS: Record<BankTransactionCategory, s
   NEEDS_REVIEW: 'Needs review',
 };
 
-/** What every screen calls a transaction without a category. */
 export const BANK_TRANSACTION_UNCATEGORIZED_LABEL = 'Not categorized';
 
-/** The two kinds of internal movement in the cash-flow filter. */
 export const BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS = [
   'CURRENCY_EXCHANGE',
   'OWN_TRANSFER',
@@ -112,16 +109,12 @@ export const bankTransactionSearchParamsSchema = z.object({
   baseAmount: z.enum(BANK_TRANSACTION_BASE_AMOUNT_FILTER_VALUES).optional(),
   categoryStatuses: z.array(z.enum(BANK_TRANSACTION_CATEGORY_STATUS_FILTER_VALUES)).optional(),
   search: z.string().max(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
-  /** Only the payments of one recurring series, from the recurring payments list. */
   recurringSeriesKey: recurringSeriesKeySchema.optional(),
-  /** Only one merchant group's rows, from a merchant page. */
   merchantGroup: z.string().regex(new RegExp(MERCHANT_GROUP_ID_PATTERN)).optional(),
-  /** Only one income source's rows, by its breakdown key, from Home. */
   incomeSource: z.string().max(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
   /** Only the rows the nav badge counts: to review or failed to categorize. */
   needsAttention: z.literal(true).optional(),
   transactionId: z.string().optional(),
-  /** The phone's one-by-one checking of the To check rows. */
   oneByOne: z.literal(true).optional(),
   /** The orders the page offers; an older link's category or source order falls back to newest first. */
   sort: z
@@ -135,7 +128,6 @@ export const bankTransactionSearchParamsSchema = z.object({
 
 export type BankTransactionSearchParams = z.infer<typeof bankTransactionSearchParamsSchema>;
 
-/** The search params that filter the transaction list; `search` is the free-text query. */
 export const BANK_TRANSACTION_FILTER_KEYS = [
   'date',
   'bankAccountIds',

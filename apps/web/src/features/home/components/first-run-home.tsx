@@ -13,10 +13,6 @@ import {cn} from '@/utils/cn';
 
 import {IMPORT_STEP, setupSteps} from '../utils/to-do-rows';
 
-/**
- * Home before any data: one Add data panel and Getting started. While it is shown, Add data opens as the first run,
- * a centred dialog that closes on the filled Home after its import.
- */
 export function EmptyHome() {
   const addData = useAddData();
   const {setFirstRun} = addData;
@@ -43,7 +39,6 @@ export function EmptyHome() {
   );
 }
 
-/** The one thing to do first: pick the bank and its file, or drop a file on desktop. */
 function AddDataPanel() {
   const {importOn, openImport, openMenu, openConnect} = useAddData();
   const canDrop = useCanDropFiles();
@@ -96,7 +91,6 @@ function AddDataPanel() {
   );
 }
 
-/** The setup steps whose features exist, none done yet before any data. */
 function GettingStarted() {
   const {importOn} = useAddData();
   const steps = setupSteps({hasData: false, toCheck: 0}).filter(

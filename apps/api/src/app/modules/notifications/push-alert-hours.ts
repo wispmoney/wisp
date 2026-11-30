@@ -27,16 +27,11 @@ function wallTime(instant: Date, timeZone: string): WallTime {
 	return parts;
 }
 
-/** Milliseconds the time zone is ahead of UTC at `instant`. */
 function offsetAt(instant: Date, timeZone: string): number {
 	const {year, month, day, hour, minute, second} = wallTime(instant, timeZone);
 	return Date.UTC(year, month - 1, day, hour, minute, second) - Math.floor(instant.getTime() / 1000) * 1000;
 }
 
-/**
- * When an alert raised at `now` may arrive for an owner in `timeZone` (an IANA name): `now`, or 09:00 there when it
- * is raised between 21:00 and 09:00 there.
- */
 export function pushAlertDeliveryTime(now: Date, timeZone: string): Date {
 	const {year, month, day, hour} = wallTime(now, timeZone);
 	if (hour >= QUIET_UNTIL_HOUR && hour < QUIET_FROM_HOUR) return now;

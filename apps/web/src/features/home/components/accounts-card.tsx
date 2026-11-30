@@ -10,19 +10,16 @@ import {formatCurrency} from '@/utils/format-currency';
 
 import {type CardEditing, HomeCard} from './home-card';
 
-/** Accounts listed before the rest are counted. */
 const ROWS = 4;
 
 const money = (value: Money) => formatCurrency(value.amount, value.currency);
 
-/** The total across every account, then each account's balance and how current its data is; each opens its page. */
 export function AccountsCard({
   connections,
   imports,
   now,
   editing,
 }: {
-  /** The owner's connected banks and imported files; undefined while they load. */
   connections: BankConnection[] | undefined;
   imports?: BankImportSummary[];
   now: number;

@@ -17,7 +17,6 @@ type ViewTotalsProps = {
   totals: Totals | undefined;
   /** The totals belong to the list on screen; until then the last settled ones stay. */
   settled: boolean;
-  /** Whether the rows a total leaves out can be listed; not while the list already shows only them. */
   missingLinked: boolean;
 };
 
@@ -42,14 +41,12 @@ function useSettledTotals(totals: Totals | undefined, settled: boolean) {
 const signed = (value: string, currency: string) =>
   `${toCents(value) > 0 ? '+' : ''}${formatMoney(value, currency)}`;
 
-/** The list's summary: how many rows are in view and what they spent and earned, each figure under its label, following the filters; a list narrower than 28rem leaves out their net. */
 export function SummaryStrip({
   totals,
   settled,
   missingLinked,
   align = 'start',
 }: ViewTotalsProps & {
-  /** `end` keeps the columns against the right edge, as the desktop toolbar shows them. */
   align?: 'start' | 'end';
 }) {
   const shown = useSettledTotals(totals, settled);
@@ -116,7 +113,6 @@ export function SummaryStrip({
   );
 }
 
-/** The rows a total leaves out, listed under the same filters. */
 function MissingAmountsLink({
   count,
   currency,

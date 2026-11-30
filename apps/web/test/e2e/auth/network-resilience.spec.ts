@@ -15,7 +15,6 @@ import {
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
-/** Ends the page's session on the server, as another tab of the app would. */
 function logOutOnServer(page: Page) {
   return page.request.post(`${API_URL}/auth/logout`, {
     headers: {Origin: new URL(page.url()).origin},
@@ -488,7 +487,6 @@ test('a logout that could not reach Wisp is completed once it is reachable again
   await expect.poll(() => readCache(page)).toBe(null);
 
   await context.setOffline(false);
-  // The server session ends, so neither this tab nor a reload signs the user back in.
   await expect
     .poll(() => serverSessionStatus(page), {
       timeout: 20_000,
@@ -564,7 +562,6 @@ test('two reconnecting tabs finish a pending logout only once', async ({
     await route.fulfill({response});
   });
   await context.setOffline(false);
-  // One tab's logout is in flight while the other waits for it.
   await expect.poll(() => logoutLocks(page)).toEqual({held: 1, pending: 1});
   await expect.poll(() => requests).toBe(1);
   release();
@@ -694,7 +691,6 @@ test('a signed-out tab that finds a new session signs out again when that sessio
   await homePage.logOut();
   await expect(page).toHaveURL(/\/login$/);
 
-  // Another tab signs in again, and this one finds that session when its connection comes back.
   const other = await context.newPage();
   await new LoginPage(other).login(freshAccount.email, freshAccount.password);
   await expect(new HomePage(other).accountName).toHaveText(freshAccount.name);
@@ -707,7 +703,6 @@ test('a signed-out tab that finds a new session signs out again when that sessio
   await page.getByRole('link', {name: 'Wisp home'}).click();
   await expect(homePage.accountName).toHaveText(freshAccount.name);
 
-  // Once that session ends too, this tab's next request finds it gone and returns to the login page.
   await logOutOnServer(page);
   await refocus(page);
   await expect(page).toHaveURL(/\/login$/);

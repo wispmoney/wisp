@@ -17,10 +17,6 @@ import {MAX_DROP_BYTES, MAX_FILES_PER_DROP, MAX_FILE_BYTES, MULTIPART_ALLOWANCE_
 import {BankImportUploadQueue, ReleaseUploadSlot, UploadWaitEnded} from './bank-import-upload-queue';
 
 export const BANK_IMPORT_FILES_FIELD = 'files';
-/**
- * The text fields the routes read: the account to import into, or the account per statement that names none, and the
- * bank the owner picked.
- */
 export const BANK_IMPORT_ACCOUNT_FIELD = 'bankAccountId';
 export const BANK_IMPORT_ACCOUNT_CHOICES_FIELD = 'accountChoices';
 export const BANK_IMPORT_BANK_FIELD = 'bankId';
@@ -29,9 +25,7 @@ const TEXT_FIELDS: readonly string[] = [
 	BANK_IMPORT_ACCOUNT_CHOICES_FIELD,
 	BANK_IMPORT_BANK_FIELD,
 ];
-/** The most an upload's body may hold: the drop's files together, plus the multipart framing around them. */
 const MAX_UPLOAD_BYTES = MAX_DROP_BYTES + MULTIPART_ALLOWANCE_BYTES;
-/** Seconds a busy refusal asks the client to wait before sending the same files again. */
 const BUSY_RETRY_AFTER_SECONDS = 10;
 const FILES_SEEN = Symbol('bankImportFilesSeen');
 const RELEASE_SLOT = Symbol('bankImportReleaseSlot');
@@ -91,13 +85,9 @@ function discardBody(request: Request): Promise<void> {
 }
 
 /**
- * Reads the `files` field into memory with the drop's limits, refuses any text field but `bankAccountId`, `bankId` and
- * `accountChoices`, and turns multer's limit errors into typed refusals. Nothing reaches disk.
- *
- * Each upload first takes one of the queue's slots and keeps it until its import has finished or failed, so at most
- * two drops are held in memory at once. A drop declared larger than 25 MB together is refused without waiting for a
- * slot, its body read and dropped so the client can read the refusal; one counted larger as it streams is refused
- * then, keeping nothing more of it.
+ * Nothing reaches disk. Each upload holds one of the queue's slots until its import has finished or failed, so no more
+ * drops are held in memory at once than the queue has slots. A drop declared too large is refused without waiting for
+ * a slot, its body read and dropped so the client can read the refusal.
  */
 @Injectable()
 export class BankImportUploadInterceptor implements NestInterceptor {
@@ -130,7 +120,6 @@ export class BankImportUploadInterceptor implements NestInterceptor {
 			};
 			const handled = await this.upload.intercept(context, checkedNext);
 			handedOver = true;
-			// The files stay in memory until the import is done, whether it succeeds, is refused or fails.
 			return handled.pipe(finalize(release));
 		} catch (error) {
 			if (error instanceof PayloadTooLargeException) {

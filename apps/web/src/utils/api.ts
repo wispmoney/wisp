@@ -8,13 +8,11 @@ export class HttpError extends Error {
     public status: number,
     message: string,
     public retryAfterSeconds?: number,
-    /** The `code` an error body names its cause with, when it has one. */
     public code?: string,
   ) {
     super(message);
   }
 
-  /** The api wrapper already showed a toast for this failure. */
   toasted = false;
 
   /** The error reply's JSON body, when it had one: routes with typed refusals carry more than a message. */
@@ -36,14 +34,12 @@ export class SessionChangedError extends Error {}
 /** The API refused the request until the email is verified; handled app-wide via /verify-email. */
 export class EmailNotVerifiedError extends HttpError {}
 
-/** Errors the query client handles app-wide with its own toast and redirect. */
 export const isAuthError = (error: unknown) =>
   error instanceof SessionExpiredError || error instanceof EmailNotVerifiedError;
 
 /** Whether the api wrapper already toasted this failure, so the call site must not add its own. */
 export const wasToasted = (error: unknown) => error instanceof HttpError && error.toasted;
 
-/** Marks an error the wrapper has just toasted. */
 function toasted<E extends HttpError>(error: E): E {
   error.toasted = true;
   return error;
@@ -59,7 +55,6 @@ const API_BASE_URL = import.meta.env.VITE_API_URL;
 
 let sessionEpoch = 0;
 let sessionController = new AbortController();
-/** This tab has signed out (or its session ended) and has not signed in since. */
 let signedOut = false;
 
 /** Whether this tab has signed out and not signed in since, so a 401 is expected rather than news. */
@@ -70,7 +65,6 @@ export const markSignedIn = () => {
   signedOut = false;
 };
 
-/** Cancels foreground work at logout intent and whenever this tab changes sessions. */
 export const getSessionSignal = () => sessionController.signal;
 const PENDING_LOGOUT_KEY = 'wisp-pending-logout';
 let logoutRequest: Promise<void> | undefined;
@@ -163,14 +157,10 @@ type RequestOptions = RequestInit & {
    */
   quiet?: boolean;
 };
-/** Options for post/put/patch/delete, which take the JSON body as a value and serialize it. */
 type WriteOptions = Omit<RequestOptions, 'body'>;
 
-/** API request with parseJson disabled; returns a Response. */
 function request(resource: string, init?: RequestOptions & {parseJson: false}): Promise<Response>;
-/** API request with parseJson enabled (or default); returns a parsed JSON of type T. */
 function request<T = unknown>(resource: string, init?: RequestOptions): Promise<T>;
-/** Implementation of API request */
 async function request<T = unknown>(
   resource: string,
   init?: RequestOptions,
@@ -311,7 +301,6 @@ async function request<T = unknown>(
   return body;
 }
 
-/** HEAD request; returns the raw Response. */
 function head(resource: string, init: RequestOptions = {}): Promise<Response> {
   return request(resource, {...init, method: 'HEAD', parseJson: false});
 }
@@ -320,7 +309,6 @@ function get<T = unknown>(resource: string, init?: RequestOptions): Promise<T> {
   return request<T>(resource, {...init, method: 'GET'});
 }
 
-/** A JSON body is serialized; a multipart form is sent as it is. */
 const json = (body: unknown) =>
   body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body);
 

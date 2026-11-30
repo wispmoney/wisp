@@ -17,7 +17,6 @@ import {
 // Every response is synthetic: these checks never read or mutate a shared API stack.
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
-/** Where the text in each of a row's cells starts and ends, in px; a cell without text has nulls. */
 const textEdges = (row: Locator) =>
   row.locator('th, td').evaluateAll((cells) =>
     cells.map((cell) => {
@@ -52,7 +51,6 @@ const scrollIntoView = (region: Locator) =>
 const openReadout = (page: Page) =>
   page.locator('[data-slot="readout"]:not([data-state="closed"])');
 
-/** The open readout tip's lines, each checked to sit on one line of text. */
 async function readoutLines(page: Page) {
   const readout = openReadout(page);
   await expect(readout).toBeVisible();
@@ -68,7 +66,6 @@ async function readoutLines(page: Page) {
   return lines.map((item) => item.text);
 }
 
-/** A table row's cells as one line of text each, once the row is on screen. */
 async function cells(row: Locator) {
   await expect(row).toBeVisible();
   const texts = await row.locator('th, td').allInnerTexts();
@@ -88,8 +85,6 @@ test('year by year shows each year, newest first and open; a click anywhere on a
     .or(table.getByRole('button', {expanded: false}));
   await expect(years).toHaveText(['2026so far', '2025', '2024']);
   await expect(years.nth(0)).toHaveAttribute('aria-expanded', 'true');
-  // Each year has a line of its month ends beside its label, for its own months only: a single month draws none.
-  // Month rows have none.
   const lines = table.locator('[data-slot="year-sparkline"]');
   await expect(lines).toHaveCount(3);
   await expect(lines.first()).toHaveAttribute('aria-hidden', 'true');
@@ -105,7 +100,6 @@ test('year by year shows each year, newest first and open; a click anywhere on a
     '+€7,300 24% of income',
     '€24,300 +€7,300',
   ]);
-  // The open year lists its months, newest first.
   const months = table.getByRole('link', {name: /^[A-Z][a-z]+$/});
   await expect(months).toHaveText([
     'November',
@@ -121,7 +115,6 @@ test('year by year shows each year, newest first and open; a click anywhere on a
     'January',
   ]);
 
-  // The whole row is the control: a click on its balance closes it, with a hover state on every cell.
   const current = table.getByRole('row').nth(1);
   const balance = current.getByRole('cell').last();
   const idle = await current.evaluate((row) => getComputedStyle(row).backgroundColor);
@@ -130,7 +123,6 @@ test('year by year shows each year, newest first and open; a click anywhere on a
   await balance.click();
   await expect(years.nth(0)).toHaveAttribute('aria-expanded', 'false');
   await expect(months).toHaveCount(0);
-  // From the keyboard, the year's button opens it, and the focused row is outlined.
   await years.nth(0).focus();
   await page.keyboard.press('Enter');
   await expect(years.nth(0)).toHaveAttribute('aria-expanded', 'true');
@@ -169,7 +161,6 @@ test('a month’s whole row in year by year opens it, and its link opens it from
   const year = table.getByRole('button', {name: /^2025/});
   await year.click();
   await expect(year).toHaveAttribute('aria-expanded', 'true');
-  // The whole row opens the month, with a hover state on every cell.
   const june = table.getByRole('row').filter({has: page.getByRole('link', {name: 'June'})});
   const kept = june.getByRole('cell').nth(3);
   const plain = await june.evaluate((row) => getComputedStyle(row).backgroundColor);
@@ -231,8 +222,6 @@ test('spending by category shows a month on average per year, with small categor
     'Housing and utilities, 2026: €1,298 a month · €13,200 in the year so far',
   );
   await expect(housing.nth(0)).toHaveCSS('font-weight', '600');
-  // A focused cell reads out its year as a tip, each figure on its own line, and the change on the year before;
-  // screen readers hear it as one sentence. Figures carry no native browser tooltips.
   await scrollIntoView(table);
   await housing.nth(0).focus();
   await expect(page.getByRole('tooltip')).toHaveText(
@@ -246,7 +235,6 @@ test('spending by category shows a month on average per year, with small categor
   ]);
   await expect(page.locator('[data-slot="readout"] svg')).toBeVisible();
   await expect(page.getByRole('main').locator('[title]')).toHaveCount(0);
-  // Hovering does the same; the first year has no year before it.
   await housing.nth(2).hover();
   await expect(openReadout(page)).toContainText('2024 from Dec');
   expect(await readoutLines(page)).toEqual([
@@ -254,7 +242,6 @@ test('spending by category shows a month on average per year, with small categor
     'A month€1,200',
     'In the year€1,200',
   ]);
-  // The folded row names its largest categories in that year.
   await rows.nth(5).getByText('€100').first().focus();
   await expect(openReadout(page)).toContainText('3 more categories · 2025');
   expect(await readoutLines(page)).toEqual([
@@ -265,7 +252,6 @@ test('spending by category shows a month on average per year, with small categor
     'Entertainment€30 a month',
     'Health and fitness€10 a month',
   ]);
-  // So does a figure without a link, such as a year's total.
   await page.keyboard.press('Escape');
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   await rows.last().getByText('€2,233').focus();
@@ -319,7 +305,6 @@ test('on a phone, each category shows its latest year and change, and opens into
   for (const row of await rows.all()) expect((await boxOf(row)).height).toBeGreaterThanOrEqual(44);
   await expectCategoryIcon(rows.first(), 'Housing and utilities');
 
-  // A row opens in place into each year, newest first, each opening its transactions.
   await rows.first().click();
   await expect(rows.first()).toHaveAttribute('aria-expanded', 'true');
   const years = table.getByRole('list', {name: 'Housing and utilities by year'}).getByRole('link');
@@ -356,7 +341,6 @@ test('income by source names each source with its logo or icon and lines up with
 
   const table = page.getByRole('region', {name: 'Income by source'});
   const rows = table.getByRole('row');
-  // A name cut short shows in full on hover; one that fits has no tip.
   await rows.nth(2).getByText('Example Bonus').hover();
   await page.waitForTimeout(500);
   await expect(page.getByRole('tooltip')).toHaveCount(0);
@@ -364,7 +348,6 @@ test('income by source names each source with its logo or icon and lines up with
   await expect(page.getByRole('tooltip')).toHaveText(long);
   expect(await cells(rows.nth(1))).toEqual([long, '−2%', '€2,951', '€3,000', '€3,000']);
   expect(await cells(rows.nth(2))).toEqual(['Example Bonus', '−100%', '–', '€333', '–']);
-  // A year opens the rows of that source, by the key the breakdown groups them by, whatever their names.
   const drill = new URL(
     (await rows.nth(1).getByRole('link').first().getAttribute('href'))!,
     page.url(),
@@ -373,7 +356,6 @@ test('income by source names each source with its logo or icon and lines up with
   expect(JSON.parse(drill.get('cashFlows')!)).toEqual(['INCOME']);
   await expectSourceTile(rows.nth(1), long, 'logo');
   await expectSourceTile(rows.nth(2), 'Example Bonus', 'icon');
-  // A cell's tip leads with the source's tile; a long name is cut short and every line stays one line.
   await page.keyboard.press('Escape');
   await scrollIntoView(table);
   await rows.nth(1).getByRole('link').nth(1).focus();
@@ -401,7 +383,6 @@ test('income by source names each source with its logo or icon and lines up with
     expect(Math.round(b!.x)).toBe(Math.round(a!.x));
   }
 
-  // On a phone each source row shows the same tile.
   await page.setViewportSize({width: 390, height: 900});
   const phoneRows = table.getByRole('button');
   await expect(phoneRows.first()).toBeVisible();
@@ -431,7 +412,6 @@ test('a single month of history is one part year with no comparison', async ({pa
     '',
     '2026 from Nov · so far',
   ]);
-  // Nothing came in, so there is no income table.
   await expect(page.getByRole('region', {name: 'Income by source'})).toHaveCount(0);
 });
 
@@ -455,7 +435,6 @@ for (const width of [1440, 1024]) {
           const shown = name.tagName === 'A' ? name.firstElementChild! : name;
           return shown.getBoundingClientRect().left;
         });
-      // The name column starts where its names (and their icons) do; every figure ends under its heading.
       expect.soft(Math.abs(heads[0].left! - first), `${title} name`).toBeLessThanOrEqual(1);
       for (let index = 1; index < heads.length; index++)
         expect
@@ -481,7 +460,6 @@ for (const width of [1440, 390]) {
             return {x: box.x, width: box.width};
           }),
       );
-    // Every year's line has one fixed size, open or not.
     const lines = () =>
       table.locator('[data-slot="year-sparkline"]').evaluateAll((svgs) =>
         svgs.map((svg) => {

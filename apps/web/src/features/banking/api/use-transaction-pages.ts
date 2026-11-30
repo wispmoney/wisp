@@ -10,15 +10,9 @@ type TransactionPagesOptions = {
   refetchInterval?: number;
   staleTime?: number;
   pageSize?: number;
-  /** Keeps the previous key's rows on screen while a new key's first page loads. */
   keepPrevious?: boolean;
 };
 
-/**
- * The transactions matching `filters` (`filter[...]` and optional `sort[...]` query parameters), newest first
- * unless sorted, a page at a time, under the caller's own key. `refetchInterval` refreshes only the first page;
- * once more are loaded the list stays put until something invalidates it.
- */
 export const useTransactionPages = (
   queryKey: QueryKey,
   filters: Record<string, string> | URLSearchParams,

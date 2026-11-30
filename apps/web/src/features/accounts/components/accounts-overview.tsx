@@ -29,15 +29,9 @@ import {accountSource, headlineFigure} from '../utils/account-labels';
 import {AccountTile, FreshnessLine} from './account-parts';
 import {RemoveConnectionDialog} from './remove-connection-dialog';
 
-/** The shared 60px row's grid, with a trailing chevron on wider screens; it grows for a wrapped freshness line. */
 const ROW =
   'relative grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto_auto] max-sm:grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-left hover:bg-accent/50 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-ring';
 
-/**
- * The Accounts tab: the total across every shown account, then the accounts grouped by type. Each row names its bank
- * and how its data arrives, says how current it is, and opens the account's page. A bank connection that holds no
- * account is listed on its own, to reconnect or remove. Hidden accounts come last, under Hidden, to show again.
- */
 export function AccountsOverview({
   connections,
   isPending,
@@ -55,13 +49,9 @@ export function AccountsOverview({
   isError: boolean;
   error: unknown;
   onRetry: () => unknown;
-  /** The import list once it answers; undefined while file import is off or unknown. */
   imports?: BankImportSummary[];
-  /** Starts an import; absent while file import is off. */
   onImport?: (event: MouseEvent<HTMLElement>) => void;
-  /** An imported-files account's Add balance or Edit; absent while file import is off. */
   balanceAction?: (account: BankAccount) => ReactNode;
-  /** The empty page's ways to add data. */
   emptyActions: ReactNode;
   now: number;
 }) {
@@ -179,7 +169,6 @@ export function AccountsOverview({
   );
 }
 
-/** Accounts the owner hid: in no list or total elsewhere, each with its balance and Show. */
 function HiddenAccounts({entries, bankLogos}: {entries: AccountEntry[]; bankLogos: BankLogos}) {
   const {updateBankAccount, isPending, variables} = useUpdateBankAccount();
   const show = async ({account, connection}: AccountEntry) => {
@@ -239,7 +228,6 @@ function HiddenAccounts({entries, bankLogos}: {entries: AccountEntry[]; bankLogo
                   {accountSource(account, connection)}
                 </span>
               </span>
-              {/* On phones the balance and Show take the line under the name, Show wrapping under a long balance. */}
               <span className='flex flex-wrap items-center justify-end gap-x-3 gap-y-1 max-sm:col-start-2 max-sm:justify-between'>
                 <span className='numeric text-body whitespace-nowrap text-muted-foreground'>
                   {balance ? money(balance) : null}
@@ -347,7 +335,6 @@ function AccountRow({
   );
 }
 
-/** Bank connections that hold no account: only what is wrong, if anything, its Reconnect, and Remove. */
 function UnlinkedConnections({
   connections,
   bankLogos,
