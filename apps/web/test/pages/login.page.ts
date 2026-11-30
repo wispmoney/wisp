@@ -25,10 +25,12 @@ export class LoginPage {
     await this.page.goto('/login');
   }
 
+  /** Waits for the form too, for the reason in `HomePage.expectToBeOnPage`. */
   async expectToBeOnPage() {
     const url = '/login';
     await this.page.waitForURL(url);
     await expect(this.page).toHaveURL(url);
+    await expect(this.emailInput).toBeVisible();
   }
 
   async login(email: string, password?: string) {

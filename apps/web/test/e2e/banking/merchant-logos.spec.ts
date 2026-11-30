@@ -19,7 +19,7 @@ import {
   mockJson,
   mockMerchantRanking,
 } from '../../utils/api-mocks';
-import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 
 const CONNECTION_ID = '00000000-0000-4000-8000-000000000720';
 const LOGO = `/merchant-logos/00000000-0000-4000-8000-000000000730/${'a'.repeat(64)}`;
@@ -436,9 +436,7 @@ for (const width of [1440, 390]) {
           'Suggested by AI',
         );
         await expectLogo(inspectorTile, theme);
-        await inspector.evaluate((el) =>
-          Promise.all(el.getAnimations({subtree: true}).map((animation) => animation.finished)),
-        );
+        await animationsSettled(inspector);
         await expectTintedPixels(inspectorTile, theme);
         expect(await boxOf(inspectorTile)).toMatchObject({width: 56, height: 56});
         await test.info().attach(`inspector-${width}-${theme}`, {

@@ -783,7 +783,7 @@ test.describe('bank transactions', () => {
     await page.getByTestId('bank-transaction-filters-trigger').click();
     const sheet = page.getByTestId('bank-transaction-filters');
     await expect(sheet.getByRole('heading', {name: 'Filters', exact: true})).toBeVisible();
-    await sheet.evaluate((element) => Promise.all(element.getAnimations().map((a) => a.finished)));
+    await animationsSettled(sheet);
     const listHeight = (await boxOf(sheet)).height;
     const facets = sheet.getByRole('list').getByRole('button');
     await expect(facets).toHaveText([
@@ -912,7 +912,7 @@ test.describe('bank transactions', () => {
     await order.click();
     const orderSheet = page.getByTestId('bank-transaction-order');
     const largestOut = orderSheet.getByRole('radio', {name: 'Largest out first'});
-    await orderSheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    await animationsSettled(orderSheet);
     for (const option of await orderSheet.getByRole('radio').all()) {
       expect((await boxOf(option)).height).toBeGreaterThanOrEqual(44);
     }
@@ -1230,9 +1230,7 @@ test.describe('bank transactions', () => {
         const inspector = page.getByTestId('bank-transaction-inspector');
         const amount = inspector.getByTestId('bank-transaction-detail-amount');
         await expect(amount).toBeVisible();
-        await inspector.evaluate((el) =>
-          Promise.all(el.getAnimations({subtree: true}).map((animation) => animation.finished)),
-        );
+        await animationsSettled(inspector);
         const [inspectorBox, amountBox] = await Promise.all([
           boxOf(inspector),
           boxOf(amount.locator('span')),

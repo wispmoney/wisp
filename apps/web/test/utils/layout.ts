@@ -31,19 +31,22 @@ export async function expectLoaded(scope: Page | Locator) {
 }
 
 /**
- * Waits until `scope` has no finite animation left running (open, fold or slide), so boxes read
- * afterwards come from one settled frame. Polls rather than awaiting `finished`, which WebKit
- * rejects when an animation is cancelled; endless ones such as spinners are ignored.
+ * Waits until `scope`, its contents and its ancestors have no finite animation left running (open, fold or slide), so
+ * boxes read afterwards come from one settled frame: a container sliding in moves everything inside it. Polls rather
+ * than awaiting `finished`, which WebKit rejects when an animation is cancelled; endless ones such as spinners are
+ * ignored.
  */
 export async function animationsSettled(scope: Locator) {
   await expect
     .poll(() =>
-      scope.evaluate(
-        (element) =>
-          element
-            .getAnimations({subtree: true})
-            .filter((animation) => animation.effect?.getTiming().iterations !== Infinity).length,
-      ),
+      scope.evaluate((element) => {
+        const running = element.getAnimations({subtree: true});
+        for (let node = element.parentElement; node; node = node.parentElement)
+          running.push(...node.getAnimations());
+        return running.filter(
+          (animation) => animation.effect?.getTiming().iterations !== Infinity,
+        ).length;
+      }),
     )
     .toBe(0);
 }

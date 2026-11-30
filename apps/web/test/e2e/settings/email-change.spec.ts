@@ -8,7 +8,7 @@ import {
 } from '../../constants/seed.constants';
 import {expect, test} from '../../fixtures';
 import {EmailUtils} from '../../utils/email-utils';
-import {boxOf} from '../../utils/layout';
+import {animationsSettled, boxOf} from '../../utils/layout';
 
 test.describe('Account Settings: Email change', () => {
   test('should change email through the emailed link', async ({
@@ -141,11 +141,7 @@ test.describe('Account Settings: Email change', () => {
         await expect(dialog).toBeVisible();
         // Relative alignment can pass while everything is still scaled by the opening animation.
         // Settle it before saving input geometry for the confirmation-screen assertions.
-        await dialog.evaluate(async (element) => {
-          await Promise.all(
-            element.getAnimations({subtree: true}).map((animation) => animation.finished),
-          );
-        });
+        await animationsSettled(dialog);
         const cancelButton = page.getByRole('button', {name: 'Cancel', exact: true});
         await expect
           .poll(async () => {

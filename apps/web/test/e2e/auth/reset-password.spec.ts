@@ -27,6 +27,7 @@ test.describe.serial('Password Reset', () => {
       await expect(resetPasswordPage.verifySuccessMessage).toBeVisible();
 
       await resetPasswordPage.returnToLoginLink.click();
+      await loginPage.expectToBeOnPage();
       await loginPage.login(account.email, newPassword);
       await homePage.expectToBeOnPage();
       await homePage.expectUserLoggedIn();
