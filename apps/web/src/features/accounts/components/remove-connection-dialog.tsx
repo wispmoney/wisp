@@ -27,6 +27,10 @@ import {connectionName} from '../utils/account-labels';
 
 const DESTRUCTIVE_CONNECTION_STATUSES = ['AUTHORIZED', 'EXPIRED'] as const;
 const REMOVAL_FAILED = "Couldn't remove the bank connection. Try again in a moment.";
+const REMOVAL_FAILED_TOAST = {
+  title: "Couldn't remove the bank connection",
+  description: 'Try again in a moment.',
+};
 export const SYNC_IN_PROGRESS_REMOVAL =
   'Bank sync is in progress. Wait for it to finish before removing this connection.';
 
@@ -44,6 +48,7 @@ export function RemoveConnectionDialog({
   // Kept here, not in the step: crossing the phone breakpoint swaps the dialog for a drawer and remounts the step.
   const failure = useFailureReport(REMOVAL_FAILED, {
     toastId: `bank-connection-remove-failed-${connection.id}`,
+    toast: REMOVAL_FAILED_TOAST,
   });
   const {trackOpen} = failure;
   useEffect(() => trackOpen(open), [open, trackOpen]);

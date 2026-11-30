@@ -27,6 +27,10 @@ export function takeConnectingBank(): Bank | null {
 }
 
 export const CONNECT_START_FAILED = "Couldn't add the bank connection. Try again in a moment.";
+export const CONNECT_START_FAILED_TOAST = {
+  title: "Couldn't add the bank connection",
+  description: 'Try again in a moment.',
+};
 
 /**
  * Hands off to a bank's own site to connect it, or to reconnect a connection whose access has ended or never
@@ -57,8 +61,8 @@ export function useConnectBank() {
       await connect({name: connection.aspspName, country: connection.aspspCountry});
     } catch (error) {
       if (wasToasted(error)) return;
-      toast.error("Couldn't add the bank connection", {
-        description: 'Try again in a moment.',
+      toast.error(CONNECT_START_FAILED_TOAST.title, {
+        description: CONNECT_START_FAILED_TOAST.description,
         id: 'bank-connection-start-failed',
       });
     }

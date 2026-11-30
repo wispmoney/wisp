@@ -315,8 +315,7 @@ test.describe('accounts', () => {
     const emptyConnectionId = '00000000-0000-4000-8000-000000000098';
     let emptyConnectionVisible = true;
     const failures = [500, 429, 'held', 'held'];
-    let release!: () => void;
-    let held = new Promise<void>((resolve) => (release = resolve));
+    const releases: Array<() => void> = [];
     const emptyConnection = {
       id: emptyConnectionId,
       provider: 'enable-banking',
@@ -345,7 +344,7 @@ test.describe('accounts', () => {
       if (failure === 500) return fulfillJson(route, {message: 'Internal server error'}, 500);
       if (failure === 429) return fulfillJson(route, {retryAfterSeconds: 30}, 429);
       if (failure === 'held') {
-        await held;
+        await new Promise<void>((resolve) => releases.push(resolve));
         return fulfillJson(route, {message: 'Internal server error'}, 500);
       }
 
@@ -381,32 +380,36 @@ test.describe('accounts', () => {
 
     try {
       await confirm.click();
-      await expect(confirm).toBeDisabled();
+      await expect.poll(() => releases.length).toBe(1);
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
     } finally {
-      release();
+      releases.shift()?.();
     }
-    await expect(page.locator('[data-sonner-toast]').filter({hasText: 'remove'})).toHaveText(
-      "Couldn't remove the bank connection. Try again in a moment.",
+    const failedToast = page
+      .locator('[data-sonner-toast]')
+      .filter({hasText: "Couldn't remove the bank connection"});
+    await expect(failedToast).toHaveText(
+      "Couldn't remove the bank connectionTry again in a moment.",
     );
-    expect(await countAfterToasts(page, failed)).toBe(1);
+    expect(await countAfterToasts(page, failedToast)).toBe(1);
 
-    // A second removal that fails after closing replaces that toast instead of adding one.
-    held = new Promise<void>((resolve) => (release = resolve));
+    const secondFailure = page.waitForResponse(
+      (response) =>
+        response.url().endsWith(`/bank-connections/${emptyConnectionId}`) &&
+        response.request().method() === 'DELETE',
+    );
     try {
       await empty.getByRole('button', {name: 'Remove ABN AMRO'}).click();
       await confirm.click();
-      await expect(confirm).toBeDisabled();
+      await expect.poll(() => releases.length).toBe(1);
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
     } finally {
-      release();
+      releases.shift()?.();
     }
-    await expect(page.locator('[data-sonner-toast]').filter({hasText: 'remove'})).toHaveText(
-      "Couldn't remove the bank connection. Try again in a moment.",
-    );
-    expect(await countAfterToasts(page, failed)).toBe(1);
+    await secondFailure;
+    expect(await countAfterToasts(page, failedToast)).toBe(1);
 
     await empty.getByRole('button', {name: 'Remove ABN AMRO'}).click();
     await expect(dialog.getByRole('alert')).toHaveCount(0);
@@ -675,12 +678,19 @@ test.describe('mocked Enable Banking bank connection', () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test('reconnects an expired bank from its row and from its account page', async ({page}) => {
+  test('reconnects an expired bank from its row after a failed start, and from its account page', async ({
+    page,
+  }) => {
     const expired = {...MOCK_CONNECTION, status: 'EXPIRED' as const};
     let reconnected = false;
+    let startFails = true;
     const authorizations: unknown[] = [];
     await mockAccountsApi(page, () => ({connections: [reconnected ? MOCK_CONNECTION : expired]}));
     await page.route('**/bank-connections/authorize', async (route) => {
+      if (startFails) {
+        startFails = false;
+        return fulfillJson(route, {message: 'Internal server error'}, 500);
+      }
       authorizations.push(route.request().postDataJSON());
       await fulfillJson(route, {authorizationUrl: `${MOCK_PROVIDER_ORIGIN}/consent`}, 201);
     });
@@ -693,6 +703,13 @@ test.describe('mocked Enable Banking bank connection', () => {
 
     const row = accountRow(page, CHECKING.id);
     await expect(row.getByTestId('account-freshness')).toContainText('Access expired');
+    await row.getByRole('button', {name: 'Reconnect'}).click();
+    const startFailed = page
+      .locator('[data-sonner-toast]')
+      .filter({hasText: "Couldn't add the bank connection"});
+    await expect(startFailed).toHaveText("Couldn't add the bank connectionTry again in a moment.");
+    expect(await countAfterToasts(page, startFailed)).toBe(1);
+
     await row.getByRole('button', {name: 'Reconnect'}).click();
     await expect(page.getByText('Bank connection added')).toBeVisible();
     await expect(page).toHaveURL(/\/accounts$/);

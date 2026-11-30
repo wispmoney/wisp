@@ -57,7 +57,9 @@ export function NameChangeDialog({currentName, trigger}: NameChangeDialogProps) 
     const reportFailure = failure.attempt();
     try {
       await patchAccount({name: trimmedName});
-      handleOpenChange(false);
+      // Not through handleOpenChange: resetting to the name from before the save would flash it while closing.
+      failure.trackOpen(false);
+      setIsOpen(false);
     } catch (error) {
       reportFailure(error);
     }

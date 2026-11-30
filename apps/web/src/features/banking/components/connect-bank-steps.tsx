@@ -109,11 +109,10 @@ export function ConnectBankSteps({
       body={
         // On phones one height for every step and for loading; on desktop the sheet's own height.
         <div className='flex min-h-0 flex-col max-md:h-[min(68dvh,--spacing(128))] md:flex-1'>
-          {/* A failed refresh of banks already listed leaves the chosen bank's Continue in place. */}
-          {step.kind === 'confirm' && country ? (
+          {/* The chosen bank needs nothing from the list, so a later refresh of it never replaces Continue. */}
+          {step.kind === 'confirm' ? (
             <ConfirmStep
               bank={step.bank}
-              country={country}
               isStarting={isStarting}
               startFailure={startFailure}
               onContinue={() => void onConnect(step.bank)}
@@ -353,22 +352,21 @@ function BankStepSkeleton() {
 
 function ConfirmStep({
   bank,
-  country,
   isStarting,
   startFailure,
   onContinue,
 }: {
   bank: BankConnectionAspsp;
-  country: CountryOption;
   isStarting: boolean;
   startFailure: string | null;
   onContinue: () => void;
 }) {
   return (
-    <div className='flex flex-1 flex-col'>
+    // Scrolls on a short screen, so a failure above Continue never pushes it out of reach.
+    <div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
       <div className='grid flex-1 content-center justify-items-center gap-3 text-center'>
         <BankWordmark bank={bank} size='lg' />
-        <p className='text-body-small text-muted-foreground'>{country.label}</p>
+        <p className='text-body-small text-muted-foreground'>{countryName(bank.country)}</p>
       </div>
       <div className='grid gap-2'>
         {startFailure && <FailureAlert>{startFailure}</FailureAlert>}

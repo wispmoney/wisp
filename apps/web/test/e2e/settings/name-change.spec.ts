@@ -83,7 +83,9 @@ test.describe('Account Settings: Name change', () => {
     } finally {
       release();
     }
-    await expect(page.getByText("Couldn't save your name. Try again.")).toBeVisible();
+    await expect(
+      page.locator('[data-sonner-toast]').filter({hasText: "Couldn't save your name. Try again."}),
+    ).toBeVisible();
     expect(
       await countAfterToasts(page, page.getByText("Couldn't save your name. Try again.")),
     ).toBe(1);

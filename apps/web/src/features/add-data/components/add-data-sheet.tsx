@@ -15,7 +15,10 @@ import {
   ResponsiveDialogContent,
   ResponsiveDialogCornerClose,
 } from '@/components/ui/responsive-dialog';
-import {CONNECT_START_FAILED} from '@/features/accounts/api/use-connect-bank';
+import {
+  CONNECT_START_FAILED,
+  CONNECT_START_FAILED_TOAST,
+} from '@/features/accounts/api/use-connect-bank';
 import {
   ConnectBankSteps,
   type ConnectStep,
@@ -76,9 +79,9 @@ export function AddDataSheet({
 
   const startFailure = useFailureReport(CONNECT_START_FAILED, {
     toastId: 'bank-connection-start-failed',
+    toast: CONNECT_START_FAILED_TOAST,
   });
   const {trackOpen} = startFailure;
-  // With import off, the import view shows the bank steps too.
   const connectShowing = open && (view === 'connect' || (view === 'import' && !importOn));
   // Changes only, never the first render: a bank return opens its step before the sheet has rendered it.
   const connectShowedRef = useRef(false);

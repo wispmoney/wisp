@@ -146,9 +146,10 @@ test.describe('Connect a bank from Add data', () => {
     // The bank list is kept for an hour; a refresh after that fails while the chosen bank is on screen.
     listFails = true;
     await page.clock.fastForward('01:01:00');
-    const refresh = page.waitForRequest('**/bank-connections/aspsps');
+    const refresh = page.waitForResponse('**/bank-connections/aspsps');
     await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
-    await refresh;
+    expect((await refresh).status()).toBe(500);
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
     await expect(sheet.getByText('Supported banks are unavailable.')).toHaveCount(0);
     const continueButton = sheet.getByRole('button', {name: 'Continue to Example Bank'});
     await continueButton.click();
@@ -169,7 +170,10 @@ test.describe('Connect a bank from Add data', () => {
     } finally {
       release();
     }
-    await expect(page.locator('[data-sonner-toast]')).toHaveText(failure);
-    expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
+    const failedToast = page
+      .locator('[data-sonner-toast]')
+      .filter({hasText: "Couldn't add the bank connection"});
+    await expect(failedToast).toHaveText("Couldn't add the bank connectionTry again in a moment.");
+    expect(await countAfterToasts(page, failedToast)).toBe(1);
   });
 });
