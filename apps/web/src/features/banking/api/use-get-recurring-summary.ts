@@ -6,7 +6,6 @@ import {api} from '@/utils/api';
 
 import {recurringQueryKeys} from './recurring-query-keys';
 
-/** Recurring bills and income totals with the next payments due, judged at `asOf`. */
 export const useGetRecurringSummary = (asOf: string) => {
   const {data, isPending, isError, error, refetch} = useQuery<RecurringSummary>({
     queryKey: recurringQueryKeys.summary(asOf),

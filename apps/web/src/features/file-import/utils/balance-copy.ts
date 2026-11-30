@@ -26,7 +26,6 @@ export function balanceActionOf(
   return account.balanceSource === 'stated' ? 'edit' : null;
 }
 
-/** Shown under the field, before anything is sent. */
 export const INVALID_BALANCE: BalanceCopy = {
   title: 'Enter an amount',
   description: 'Use digits with at most two decimals, such as 1250.00 or -40.50.',

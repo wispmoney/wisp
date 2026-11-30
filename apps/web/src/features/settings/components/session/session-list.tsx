@@ -12,7 +12,6 @@ import {SessionRevokeAllDialog} from './session-revoke-all-dialog';
 export function SessionList() {
   const {sessions, isError, isPending, refetch} = useGetSessions();
 
-  // This device first, then the others, the most recently used first.
   const ordered = [...(sessions ?? [])].sort(
     (a, b) =>
       Number(b.isCurrent) - Number(a.isCurrent) ||

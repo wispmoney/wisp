@@ -8,7 +8,6 @@ import {stepsBackTo} from '@/utils/history-trail';
 
 import {SetSlotContext, SlotContext} from './phone-sub-page-slot';
 
-/** Gives the phone header a place a sub-page fills with its way back and its title. */
 export function PhoneSubPageSlotProvider({children}: {children: ReactNode}) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
@@ -25,7 +24,6 @@ type PhoneSubPageBarProps = {
    */
   back:
     ({label: string; to: '/settings' | '/insights'} & Pick<LinkProps, 'search'>) | {leave: string};
-  /** The page's title, centred in the bar. */
   title?: string;
   /** Centred in place of the title when the title comes with its own controls, such as the month and its arrows. */
   centre?: ReactNode;
@@ -34,10 +32,6 @@ type PhoneSubPageBarProps = {
 const BACK =
   'grid size-11 shrink-0 place-items-center rounded-md text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&_svg]:size-6';
 
-/**
- * On phones, a sub-page's header: back and the page's title, centred, replace the logo, Add data and Settings.
- * Renders nothing on desktop, where the page keeps its own way back.
- */
 export function PhoneSubPageBar({back, title, centre}: PhoneSubPageBarProps) {
   const slot = useContext(SlotContext);
   const isMobile = useIsMobile();

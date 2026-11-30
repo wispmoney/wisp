@@ -36,14 +36,10 @@ type Refused = Extract<ImportFailure, {kind: 'refused'}>;
 
 /** Where the import dialog is. The files stay in memory until a drop is imported or other files are chosen. */
 export type ImportStep =
-  /** Which bank the file is from, before choosing it. */
   | {kind: 'bank'}
-  /** Another country for the bank picker. */
   | {kind: 'bankCountry'}
   | {kind: 'choose'; files: File[]; failure: ImportFailure | null}
-  /** Reading the drop: which accounts it goes to, with nothing imported yet. */
   | {kind: 'reading'; files: File[]}
-  /** "Check what we found": the accounts the drop goes to, before one Import imports it as previewed. */
   | {
       kind: 'found';
       files: File[];
@@ -53,7 +49,6 @@ export type ImportStep =
       preview: BankImportPreview;
       /** The names typed, kept when the import failed and can be tried again. */
       names?: readonly string[];
-      /** Why the last try at importing it failed, when it can be tried again as it is. */
       failure?: ImportFailure;
     }
   | {kind: 'importing'; files: File[]}
@@ -65,7 +60,6 @@ export type ImportStep =
     }
   /** Working out the columns of `file` (1-based) of the kept drop; Cancel goes back to `failure`. */
   | {kind: 'proposing'; files: File[]; file: number; failure: Refused}
-  /** The owner checks the proposal against their own rows before it is saved. */
   | {
       kind: 'preview';
       files: File[];
@@ -77,16 +71,12 @@ export type ImportStep =
   /** `count` is how many rows there were to check when the review opened; answered rows stay listed. */
   | {kind: 'review'; summary: BankImportSummary; count: number}
   | {kind: 'undo'; summary: BankImportSummary}
-  /** "Tell us your bank" after a file Wisp cannot read; `back` is the refusal it came from. */
   | {kind: 'tell'; back: Extract<ImportStep, {kind: 'choose'}>}
   | {kind: 'told'};
 
-/** A fresh start: the bank picker. */
 const START: ImportStep = {kind: 'bank'};
-/** Choosing files again, for the bank already picked. */
 const FRESH: ImportStep = {kind: 'choose', files: [], failure: null};
 
-/** Steps a drop on the page does not interrupt. */
 export const BUSY: readonly ImportStep['kind'][] = ['reading', 'importing', 'proposing'];
 
 /**
@@ -147,7 +137,6 @@ export function useFileImport({
   // The picked bank goes with every upload and proposal of the drop; the ref is what a request in flight reads.
   const [bankId, setBankIdState] = useState<PickedBankId>(null);
   const bankRef = useRef<PickedBankId>(null);
-  // The picker's country: the likely one until the owner chooses, which stays while the sheet closes and opens.
   const {currentAccount} = useCurrentAccount({skipFetch: true});
   const [chosenCountry, setPickerCountry] = useState<string | null>(null);
   const pickerCountry = chosenCountry ?? likelyPickerCountry(currentAccount?.timeZone);
@@ -166,7 +155,6 @@ export function useFileImport({
     enabled: false,
     select: (list) => list.mapper,
   });
-  // The wait for a proposal, which Cancel or closing the dialog ends.
   const proposing = useRef<AbortController | null>(null);
 
   const setOpen = useCallback(
@@ -221,7 +209,6 @@ export function useFileImport({
     [setStep],
   );
 
-  /** What the failed request of a drop means: a question to answer, or a refusal or failure shown on the files. */
   const showFailed = useCallback(
     (error: unknown, files: File[]) => {
       // A reply for a session this tab has left belongs to no one here.
@@ -245,7 +232,6 @@ export function useFileImport({
     [mapper, reopen, setBankId, setStep, showFailure],
   );
 
-  /** Check what we found again, under the bank it was read for. */
   const showFound = useCallback(
     (found: Extract<ImportStep, {kind: 'found'}>) => {
       if (BUSY.includes(stepRef.current.kind)) return show(stepRef.current);
@@ -255,7 +241,6 @@ export function useFileImport({
     [setBankId, show],
   );
 
-  /** Reads a drop without importing it, then shows what it found. */
   const run = useCallback(
     async (files: File[], accountChoices?: Record<string, string>) => {
       // A choice the API would refuse for its size is refused here, without uploading it.
@@ -290,7 +275,6 @@ export function useFileImport({
     [previewFiles, setStep, showFailed, showFailure, showFound],
   );
 
-  /** The names typed in Check what we found, saved on the accounts the import wrote to; a failed one is told. */
   const nameAccounts = useCallback(
     async (found: BankImportPreview, names: readonly string[], summary: BankImportSummary) => {
       const accountIds = importedAccountIds(found.accounts, summary);
@@ -331,7 +315,6 @@ export function useFileImport({
     [queryClient, updateBankAccount],
   );
 
-  /** Imports a drop as Check what we found showed it, naming its accounts as the owner typed. */
   const importFound = useCallback(
     async (found: Extract<ImportStep, {kind: 'found'}>, names: readonly string[]) => {
       const {files, accountChoices, bankId, preview} = found;
@@ -387,7 +370,6 @@ export function useFileImport({
     ],
   );
 
-  /** Works out the columns of the refused file `failure` offers, then previews them. */
   const propose = useCallback(
     async (files: File[], failure: Refused) => {
       const file = failure.mapFile;
@@ -417,7 +399,6 @@ export function useFileImport({
     [mapper, proposeLayout, setStep],
   );
 
-  /** Stops waiting for a proposal: back to the refusal, with the files still chosen. */
   const cancelProposal = useCallback(() => {
     proposing.current?.abort();
     proposing.current = null;
@@ -450,7 +431,6 @@ export function useFileImport({
     [confirmLayout, mapper, run, setStep],
   );
 
-  /** Not right: the proposal is discarded and nothing is imported. */
   const rejectProposal = useCallback(
     (step: Extract<ImportStep, {kind: 'preview'}>) => {
       // The proposal expires on its own within the hour, so a failed discard changes nothing for the owner.
@@ -470,7 +450,6 @@ export function useFileImport({
     [rejectLayout, setStep],
   );
 
-  /** The bank the file is from: its export steps and the file choice follow. */
   const pickBank = useCallback(
     (id: string) => {
       setBankId(id);
@@ -479,7 +458,6 @@ export function useFileImport({
     [setBankId, setStep],
   );
 
-  /** The Import a file button: a fresh start at the bank picker, unless the import is unsettled. */
   const openNew = useCallback(() => {
     if (!isUnsettled(stepRef.current)) {
       setBankId(null);
@@ -488,7 +466,6 @@ export function useFileImport({
     setOpen(true);
   }, [setBankId, setOpen, setStep]);
 
-  /** Files dropped on the page start importing at once, unless an import is still running; no bank was picked. */
   const importDropped = useCallback(
     (files: File[]) => {
       onShow?.();

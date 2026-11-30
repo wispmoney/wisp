@@ -5,17 +5,14 @@ import {formatCurrency} from '@/utils/format-currency';
 
 const countFormat = new Intl.NumberFormat();
 
-/** A count with the locale's thousands separator. */
 export function formatCount(value: number) {
   return countFormat.format(value);
 }
 
-/** `1 file`, `3 files`. */
 export function plural(count: number, one: string, many = `${one}s`) {
   return `${formatCount(count)} ${count === 1 ? one : many}`;
 }
 
-/** A file's size in bytes, KB or MB, as a file list shows it. */
 export function formatFileSize(bytes: number) {
   if (bytes < 1024) return `${formatCount(bytes)} bytes`;
   if (bytes < 1024 * 1024) return `${formatCount(Math.round(bytes / 1024))} KB`;
@@ -31,13 +28,11 @@ export function fileNameTail(name: string) {
   };
 }
 
-/** A day and month, with the year only when it is not this year: `12 Nov`, `30 Dec 2025`. */
 export function formatShortDate(value: string) {
   const date = parseISO(value);
   return format(date, isThisYear(date) ? 'd MMM' : 'd MMM yyyy');
 }
 
-/** When an import ran: `Today`, `Yesterday` or a date. */
 export function formatImportedDay(value: string) {
   const date = parseISO(value);
   if (isToday(date)) return 'Today';
@@ -45,7 +40,6 @@ export function formatImportedDay(value: string) {
   return formatShortDate(value);
 }
 
-/** The booking dates a drop covers: `1 May – 30 Oct 2026`, with each year when they differ. */
 export function formatDateRange(from: string | null, to: string | null) {
   if (!from || !to) return null;
   const start = parseISO(from);
@@ -69,25 +63,21 @@ export function nameEndsWithCurrency(name: string, currency: string) {
   );
 }
 
-/** What the summary says where a statement does not open at the balance the one before it closed at. */
 export const STATEMENT_GAPS_COPY = {
   title: 'Some days are missing',
   description:
     "These statements skip some days, so their transactions aren't in Wisp. Everything else was imported. Import the statements for these days to add them.",
 };
 
-/** A gap's amount as its line ends: `-€1,200.00 missing`. */
 export function missingAmount(amount: string, currency: string) {
   return `${formatCurrency(Number(amount), currency)} missing`;
 }
 
-/** `Imported 3 files`; an undone import's summary says it was undone instead. */
 export function summaryTitle(summary: Pick<BankImportSummary, 'filesCount' | 'undoneAt'>) {
   if (summary.undoneAt) return 'Import undone';
   return `Imported ${plural(summary.filesCount, 'file')}`;
 }
 
-/** Nothing was added, nothing waits for the owner and nothing is offered to add. */
 export function isNothingNew(
   summary: Pick<
     BankImportSummary,
@@ -131,7 +121,6 @@ export function importHeadline(
   return `${files} · ${added}`;
 }
 
-/** `3 need a look`, `1 needs a look`. */
 export function needALook(count: number) {
   return `${formatCount(count)} ${count === 1 ? 'needs' : 'need'} a look`;
 }
@@ -162,7 +151,6 @@ export function undoDescription(
     .join(' ');
 }
 
-/** The title of an undone import's summary: `This import was undone today`, `… on 3 Oct`. */
 export function undoneTitle(undoneAt: string) {
   const date = parseISO(undoneAt);
   const when = isToday(date)
@@ -173,7 +161,6 @@ export function undoneTitle(undoneAt: string) {
   return `This import was undone ${when}`;
 }
 
-/** What undoing an import did, in the past tense of `undoDescription`. */
 export function undoneDescription(
   summary: Pick<BankImportSummary, 'rowsAdded'>,
   {intoSyncedAccount}: {intoSyncedAccount: boolean},

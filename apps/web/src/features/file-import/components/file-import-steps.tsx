@@ -36,11 +36,6 @@ import {
 } from './use-file-import';
 import {useUndoImport} from './use-undo-import';
 
-/**
- * Importing statement files, as steps of the Add data sheet: from picking the bank and choosing files, through Check
- * what we found, to the summary, the account question and the rows to check. `onBack` leads from the bank picker back
- * to what the sheet offered first. A first run (`firstRun`) shows its import as Building your Home.
- */
 export function FileImportSteps({
   controller,
   onBack,
@@ -256,7 +251,6 @@ function ChooseStep({
           {bankId && <BankExportSteps bankId={bankId} onChange={onChangeBank} />}
           {files.length > 0 && <FileList files={files} />}
           <FileChoice onFiles={onFiles} />
-          {/* Why the last drop was not imported, at the end under Supported files. */}
           {failure && <FailureAlert failure={failure} onRetry={() => onFiles(files)} />}
         </div>
       }
@@ -287,16 +281,11 @@ const cannotReadLayout = (failure: Extract<ImportFailure, {kind: 'refused'}>) =>
   failure.code === 'layout_not_mappable' ||
   (failure.code === 'layout_unknown' && failure.mapFile === null);
 
-/** Refusals that offer to work out a file's columns, rather than report a try at it that failed. */
 const NO_BANKS: readonly string[] = [];
 
 const offersColumns = (failure: Extract<ImportFailure, {kind: 'refused'}>) =>
   failure.mapFile !== null && failure.code !== 'mapper_unavailable';
 
-/**
- * Why a drop or a try at working out its columns was not imported. A refusal says what to do next, which is the
- * footer's action when there is one; a failed request offers Try again.
- */
 function FailureAlert({failure, onRetry}: {failure: ImportFailure; onRetry: () => void}) {
   const ref = useRef<HTMLDivElement>(null);
   // Below the chosen files the alert can start out of view; it is what the owner reads next. Only the body's own
@@ -448,7 +437,6 @@ function PreviewStep({
   );
 }
 
-/** The accounts a drop goes to, renameable, and one Import for the whole drop. */
 function FoundStep({
   step,
   onBack,

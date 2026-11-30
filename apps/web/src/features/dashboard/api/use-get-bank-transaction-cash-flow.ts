@@ -6,7 +6,6 @@ import {api} from '@/utils/api';
 
 import {HOME_REFRESH_INTERVAL_MS} from './refresh-interval';
 
-/** Spending and income per week, month or year between two local dates (`YYYY-MM-DD`), as of today. */
 export const useGetBankTransactionCashFlow = (
   interval: CashFlowInterval,
   from: string,

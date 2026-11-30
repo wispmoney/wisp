@@ -16,10 +16,6 @@ export const Route = createFileRoute('/settings')({
   },
 });
 
-/**
- * Desktop: the title over the section list and the open section. Phones: the list or one section, with the way back
- * and the title in the header.
- */
 function SettingsLayout() {
   // The location being opened, which Link also marks: matchRoute keeps the previous section until the next one loads.
   const section = useLocation({select: (location) => settingsSectionAt(location.pathname)});

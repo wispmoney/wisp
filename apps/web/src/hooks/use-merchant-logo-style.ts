@@ -1,6 +1,5 @@
 import {useSyncExternalStore} from 'react';
 
-/** `category`: logos drawn in their category's colour on its tile. `brand`: the logos' own colours. */
 export type MerchantLogoStyle = 'category' | 'brand';
 
 const STORAGE_KEY = 'merchant-logo-style';
@@ -20,7 +19,6 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** How merchant logos look on this device, kept like the theme; every tile follows a change at once. */
 export function useMerchantLogoStyle() {
   const style = useSyncExternalStore(subscribe, readStyle);
   const setStyle = (next: MerchantLogoStyle) => {

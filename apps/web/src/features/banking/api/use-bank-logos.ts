@@ -7,7 +7,6 @@ import {bankQueryKeys} from './query-keys';
 import {bankConnectionsQueryOptions} from './use-get-all-bank-connections';
 import {useGetSupportedBanks} from './use-get-supported-banks';
 
-/** Logo URLs by `bankLogoKey`. */
 export type BankLogos = Record<string, Pick<BankConnectionAspsp, 'logoUrl' | 'logo'>>;
 
 export function bankLogoKey(name: string, country: string) {

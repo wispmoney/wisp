@@ -9,7 +9,6 @@ import {TruncatedText} from './data-tip';
 
 const ICON_SIZE = 'size-5';
 
-/** A category's icon at the height of a readout's line. */
 export function ReadoutCategoryIcon({category}: {category: string}) {
   return (
     <BankTransactionCategoryIcon
@@ -20,13 +19,11 @@ export function ReadoutCategoryIcon({category}: {category: string}) {
   );
 }
 
-/** The category's icon, as in the Transactions category filter, then its name. */
 export function CategoryName({
   category,
   className,
   labelClassName = 'truncate',
 }: {
-  /** A category, or `UNCATEGORIZED`. */
   category: string;
   className?: string;
   labelClassName?: string;
@@ -43,13 +40,11 @@ export function CategoryName({
   );
 }
 
-/** An income source's tile, as on its transactions: its latest merchant's logo, else that income's category icon. */
 export function SourceTile({
   source,
   small,
 }: {
   source: Pick<BankTransactionBreakdownPart, 'merchantLogoUrl' | 'category'> | undefined;
-  /** At the height of a readout's line. */
   small?: boolean;
 }) {
   return (
@@ -65,7 +60,6 @@ export function SourceTile({
   );
 }
 
-/** An income source's tile, then its name, in the place and size of a category's icon and name. */
 export function SourceName({
   source,
   label,

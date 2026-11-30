@@ -4,7 +4,6 @@ type BankAccountLabelProps = {
   currency: string;
 };
 
-/** The account's name, with "Bank · Currency" under it. */
 export function BankAccountLabel({accountName, bankName, currency}: BankAccountLabelProps) {
   return (
     <div className='min-w-0'>

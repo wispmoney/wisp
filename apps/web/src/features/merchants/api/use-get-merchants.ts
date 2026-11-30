@@ -9,10 +9,6 @@ import {api} from '@/utils/api';
 
 import {merchantQueryKeys} from './merchant-query-keys';
 
-/**
- * Every merchant group with rows between two local dates, most spent first, `limit` at a time; `search` narrows by
- * name and `category` counts only that category's rows. Waits while `range` is null.
- */
 export const useGetMerchants = (
   search: string,
   range: {from: string; to: string} | null,

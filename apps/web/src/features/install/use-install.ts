@@ -60,15 +60,10 @@ function dismiss() {
   dismissListeners.forEach((listener) => listener());
 }
 
-/** Whether the owner closed Home's install card on this device, which hides it for good. */
 export function useInstallCardDismissed() {
   return {dismissed: useSyncExternalStore(subscribeDismissed, getDismissed), dismiss};
 }
 
-/**
- * Whether Home offers the install card: on a phone that can install Wisp and does not run it installed, until the
- * owner closes the card on this device.
- */
 export function useInstallCard(phone: boolean) {
   const way = useInstallWay();
   const {dismissed} = useInstallCardDismissed();

@@ -6,7 +6,6 @@ import {api} from '@/utils/api';
 
 import {merchantQueryKeys} from './merchant-query-keys';
 
-/** Merchant groups ranked by net spending in the period containing `period`, against their usual. */
 export const useGetMerchantRanking = (
   interval: CashFlowInterval,
   period: string,

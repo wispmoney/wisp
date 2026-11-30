@@ -36,7 +36,6 @@ export function importedAccountIds(
   });
 }
 
-/** The first summary account not yet taken with the previewed account's name and currency, created or found. */
 function sameNamed(
   summary: Pick<BankImportSummary, 'accounts'>,
   account: BankImportPreviewAccount,

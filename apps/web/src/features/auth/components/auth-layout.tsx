@@ -9,7 +9,6 @@ type AuthLayoutProps = {
   title: string;
   children: React.ReactNode;
   disabledLogoLink?: boolean;
-  /** A footer link to the official-addresses page, under the card. */
   officialLink?: boolean;
 };
 

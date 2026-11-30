@@ -26,7 +26,6 @@ export function BankTransactionFilterActions({
 }: {
   filters: BankTransactionFilterParams;
   onClear: () => void;
-  /** "+ Add filter" shows only its +: always, or `narrow` while the nearest container is under 28rem. */
   compact?: boolean | 'narrow';
 }) {
   const hasChips = useChips(filters).length > 0;

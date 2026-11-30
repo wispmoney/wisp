@@ -82,7 +82,6 @@ export const Route = createFileRoute('/transactions/')({
   },
 });
 
-/** What the chips' Clear removes: every filter except the tab and the search, which have their own controls. */
 const CHIP_FILTER_KEYS = BANK_TRANSACTION_FILTER_KEYS.filter(
   (key) => key !== 'needsAttention' && key !== 'search',
 );
@@ -115,7 +114,6 @@ function TransactionsPage() {
   );
   const picked = selection.allMatching ? total : selection.selectedIds.length;
   const tooMany = !selection.allMatching && picked > BANK_TRANSACTION_BULK_MAX_IDS;
-  // Phones show checkboxes only in Select mode; desktop always does.
   const [selectMode, setSelectMode] = useState(false);
   const showCheckboxes = hasRail || selectMode;
   const [bulkDraft, setBulkDraft] = useState<BulkCategoryDraft | null>(null);
@@ -342,8 +340,6 @@ function TransactionsPage() {
             ) : (
               <Tabs value={tab} onValueChange={showTab}>
                 {hasRail ? (
-                  // On a desktop: what the list is (title, tab, search, order), then what it holds (select all, filters,
-                  // totals), then any filters in force on a row of their own.
                   <div className='grid gap-4'>
                     <div className='flex flex-wrap items-center gap-x-4 gap-y-3'>
                       <h1 className='text-page-title'>Transactions</h1>
@@ -374,8 +370,6 @@ function TransactionsPage() {
                     <BankTransactionFilterChips filters={filters} />
                   </div>
                 ) : (
-                  // On a phone: the title with Select, the search with the order, the tab with + Add filter, the chips on
-                  // one sideways-scrolling line, then totals.
                   <div className='grid gap-4'>
                     {/* Select overhangs the title's 26px row (44px tall on phones and touch screens, 32px otherwise), so the
                         title starts where other pages' do; the padding keeps the next row clear of it. */}
@@ -505,7 +499,6 @@ function TransactionsPage() {
   );
 }
 
-/** Filters in force besides the tab and the search. */
 function countOtherFilters(filters: ReturnType<typeof useBankTransactionLedger>['filters']) {
   return (
     CHIP_FILTER_KEYS.filter((key) => {
@@ -573,7 +566,6 @@ function LedgerSearch({search}: {search: string | undefined}) {
   );
 }
 
-/** Placeholder days shaped like the list: a day label over a card of rows. */
 function LedgerSkeleton() {
   return (
     <div className='grid gap-5' aria-busy='true'>

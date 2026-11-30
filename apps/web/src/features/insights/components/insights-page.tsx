@@ -74,11 +74,6 @@ export type InsightsNavigation = {
   setSearch: (search: Partial<InsightsSearch>) => void;
 };
 
-/**
- * Cash flow over one period kept in the address: In, Out and Kept with monthly bars or the year and heat tables,
- * the total balance over the period, where the money went, and the categories. The rail holds top merchants, bills
- * and the balance, and opens a merchant's details in place (in a sheet below the rail's width).
- */
 export function InsightsPage({
   search,
   navigation,
@@ -98,10 +93,6 @@ export function InsightsPage({
   );
 }
 
-/**
- * What stands in for a page of Insights until its figures can be shown: a failed bank read, no bank yet, a reporting
- * currency to pick, or totals being recalculated, each under the page's `title`.
- */
 export function InsightsGate({title, children}: {title: ReactNode; children: ReactNode}) {
   const reporting = useReportingCurrency();
   const {bankConnections, isError, error, refetch} = useGetAllBankConnections();
@@ -416,7 +407,6 @@ function InsightsReport({
   );
 }
 
-/** The title over a state that stands in for the report. */
 function PageTitle() {
   return <h1 className='mb-5 text-page-title max-md:mb-4'>Insights</h1>;
 }
@@ -435,7 +425,6 @@ function Section({title, loaded, children}: {title: string; loaded: boolean; chi
   );
 }
 
-/** Behind Table: the period's years and months, and its spending and income by year. */
 function PeriodTables({
   search,
   sliced,

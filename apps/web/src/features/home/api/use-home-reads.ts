@@ -6,14 +6,12 @@ import {useTransactionPages} from '@/features/banking/api/use-transaction-pages'
 import {HOME_REFRESH_INTERVAL_MS} from '@/features/dashboard/api/refresh-interval';
 import {api} from '@/utils/api';
 
-/** Home's reads refresh with its other figures, and data kept while offline is refetched on reconnect. */
 const FRESHNESS = {
   refetchInterval: HOME_REFRESH_INTERVAL_MS,
   staleTime: HOME_REFRESH_INTERVAL_MS,
   refetchOnReconnect: 'always',
 } as const;
 
-/** This month's spending day by day through the last covered day, against the usual pace, as of `asOf`. */
 export function useSpendingPace(asOf: string) {
   const {data, isError, error, refetch} = useQuery<SpendingPace>({
     queryKey: dashboardQueryKeys.spendingPace(asOf),
@@ -26,7 +24,6 @@ export function useSpendingPace(asOf: string) {
   return {pace: data, isError, error, refetch};
 }
 
-/** Which of the last 30 days each account's data covers, as of `asOf`. */
 export function useDataCoverage(asOf: string) {
   const {data, isError, error, refetch} = useQuery<DataCoverage>({
     queryKey: dashboardQueryKeys.coverage(asOf),
@@ -39,10 +36,8 @@ export function useDataCoverage(asOf: string) {
   return {coverage: data, isError, error, refetch};
 }
 
-/** Transactions Home lists, newest first. */
 export const RECENT_TRANSACTIONS = 5;
 
-/** The newest transactions, one page. */
 export function useRecentTransactions() {
   const query = useTransactionPages(
     dashboardQueryKeys.recentTransactions,

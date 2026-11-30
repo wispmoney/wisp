@@ -11,7 +11,6 @@ import {cn} from '@/utils/cn';
 
 import type {AccountFreshness} from '../utils/account-freshness';
 
-/** The account's leading tile: its bank's logo, or for imported files the files glyph in the same square. */
 export function AccountTile({
   connection,
   artwork,
@@ -36,9 +35,8 @@ export function AccountTile({
 const DOT = {ok: 'bg-success', warning: 'bg-warning', quiet: 'bg-faint'} as const;
 
 /**
- * The freshness line: a status dot, what it says and its one action. The dot repeats the tone; the words carry it.
- * `onImport` is absent where import is off, and the line then offers nothing to import. In a list, `names` puts the
- * account and its bank into the actions' accessible names, so each row's action can be told apart.
+ * The dot repeats the tone; the words carry it. In a list, `names` puts the account and its bank into the actions'
+ * accessible names, so each row's action can be told apart.
  */
 export function FreshnessLine({
   freshness,

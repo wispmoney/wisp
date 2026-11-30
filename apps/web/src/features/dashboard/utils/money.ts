@@ -20,7 +20,6 @@ export function toCents(value: string) {
   return Math.round(Number(value) * 100);
 }
 
-/** A base-currency amount without cents, for chart labels and yearly totals. */
 export function formatWholeMoney(value: string | number, currency: string | null) {
   return getFormatter(`whole:${currency ?? ''}`, {
     maximumFractionDigits: 0,

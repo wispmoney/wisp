@@ -8,12 +8,10 @@ type SettingsGroupProps = {
   id: string;
   title: string;
   description?: ReactNode;
-  /** A group-level action, such as creating an item, beside the heading. */
   action?: ReactNode;
   children: ReactNode;
 };
 
-/** A titled settings group: a small heading, optional one-line context, and an optional action beside them. */
 export function SettingsGroup({id, title, description, action, children}: SettingsGroupProps) {
   return (
     <section aria-labelledby={id}>
@@ -37,7 +35,6 @@ export function SettingsGroup({id, title, description, action, children}: Settin
   );
 }
 
-/** Rows of one group share a single bordered surface, the same pattern as bank account lists. */
 export function SettingsList({children}: {children: ReactNode}) {
   return <div className='divide-y overflow-hidden rounded-lg border bg-card'>{children}</div>;
 }
@@ -47,7 +44,6 @@ type SettingsRowProps = {
   value?: ReactNode;
 };
 
-/** A row that only shows its value, such as a setting still loading or one this device can't change. */
 export function SettingsRow({label, value}: SettingsRowProps) {
   return (
     <div className='min-h-16 px-4 py-3'>
@@ -62,17 +58,9 @@ export function SettingsRow({label, value}: SettingsRowProps) {
 type SettingsRowButtonProps = Omit<ComponentPropsWithoutRef<'button'>, 'value'> & {
   label: ReactNode;
   value?: ReactNode;
-  /**
-   * `destructive`: an action that ends or removes something, in red with no chevron. `create`: a list's closing row that
-   * adds an item to it, in the primary colour with no chevron.
-   */
   tone?: 'default' | 'destructive' | 'create';
 };
 
-/**
- * A whole row that opens its edit sheet or runs its action, as in the phone section list: the label over the current
- * value, and a chevron when it opens something.
- */
 export const SettingsRowButton = forwardRef<HTMLButtonElement, SettingsRowButtonProps>(
   ({label, value, tone = 'default', className, ...props}, ref) => (
     <button
@@ -117,7 +105,6 @@ type SettingsSwitchRowProps = {
   'data-testid'?: string;
 };
 
-/** A setting that turns on and off in place: the whole row toggles its switch. */
 export function SettingsSwitchRow({
   label,
   value,

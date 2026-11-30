@@ -32,7 +32,6 @@ interface BaseProps {
 interface RootResponsiveDialogProps extends BaseProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** On desktop, a sheet along the window's right edge instead of a centred dialog; phones keep the bottom sheet. */
   side?: boolean;
 }
 
@@ -115,7 +114,6 @@ const ResponsiveDialogClose = ({className, children, ...props}: ResponsiveDialog
   );
 };
 
-/** A 44px close button in the top corner of a full-height sheet whose own close button is hidden. */
 const ResponsiveDialogCornerClose = ({label, className}: {label: string; className?: string}) => (
   <ResponsiveDialogClose
     aria-label={label}
@@ -142,7 +140,6 @@ const keepOpenForToasts = (event: {target: EventTarget | null; preventDefault: (
  */
 type Dismiss = 'cancel' | 'close' | 'own';
 
-/** Whether the open dialog has a corner × its header must stay clear of. */
 const CornerCloseContext = React.createContext(false);
 
 const ResponsiveDialogContent = ({
@@ -153,10 +150,8 @@ const ResponsiveDialogContent = ({
   ...props
 }: ResponsiveDialogProps & {
   dismiss: Dismiss;
-  /** The centred dialog's content scrolls its own parts (`DialogContent`); sheets always do. */
   ownScroll?: boolean;
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
-  /** Where focus goes once it closes, for a dialog opened from more than one place. */
   onCloseAutoFocus?: (event: Event) => void;
   /** Replaces focusing the first control on open; call `preventDefault` and focus something else. */
   onOpenAutoFocus?: (event: Event) => void;

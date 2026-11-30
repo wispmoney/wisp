@@ -10,11 +10,9 @@ export type ImportFilesRequest = {
   files: readonly File[];
   /** Answers to the API's account questions, by `<bank>:<currency>`: an account id or `new`. */
   accountChoices?: Record<string, string>;
-  /** The bank the owner picked for the drop (`BankImportPickedBank`), when they picked one. */
   bankId?: PickedBankId;
 };
 
-/** A drop as the import and its preview both take it. */
 export function dropForm({files, accountChoices, bankId}: ImportFilesRequest) {
   const form = new FormData();
   for (const file of files) form.append('files', file);

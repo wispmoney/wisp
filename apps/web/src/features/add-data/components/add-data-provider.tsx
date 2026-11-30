@@ -23,11 +23,6 @@ const AddDataSheet = lazy(() =>
   import('./add-data-sheet').then((module) => ({default: module.AddDataSheet})),
 );
 
-/**
- * Add data for the signed-in shell: the actions every page calls, and files dropped on any page. The sheet itself
- * (along the right edge on desktop, a bottom sheet on phones) loads on first use and then stays mounted, so an
- * import keeps going while it is closed or the owner moves to another page.
- */
 export function AddDataProvider({children}: {children: ReactNode}) {
   const imports = useBankImports();
   const importOn = imports.state === 'on';
@@ -43,7 +38,6 @@ export function AddDataProvider({children}: {children: ReactNode}) {
   const openerRef = useRef<HTMLElement | null>(null);
   // A second report of the same return (React's development double run) keeps the bank the first one read.
   const returnedBank = useRef<ConnectingBank | null>(null);
-  // Whether the empty Home is shown: the sheet reads it as it opens.
   const firstRunRef = useRef(false);
 
   const ask = useCallback((next: AddDataAsk, event?: Opener) => {
@@ -53,7 +47,6 @@ export function AddDataProvider({children}: {children: ReactNode}) {
     if (pending.current?.kind !== 'drop') pending.current = next;
     setWanted(true);
   }, []);
-  // The loaded sheet takes the ask that waited for it.
   const attach = useCallback((handle: SheetHandle | null) => {
     sheetRef.current = handle;
     const waiting = pending.current;
@@ -116,10 +109,6 @@ export function AddDataProvider({children}: {children: ReactNode}) {
   );
 }
 
-/**
- * Files dragged anywhere over the page column import in the Add data sheet, while file import is on, the sheet is
- * closed and no import is running. A drop before the sheet has loaded waits for it.
- */
 export function AddDataDrop() {
   const {importOn, dropEnabled, importDropped} = useAddData();
   if (!importOn) return null;

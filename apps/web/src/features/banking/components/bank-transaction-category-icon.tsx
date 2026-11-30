@@ -6,9 +6,7 @@ import {cn} from '@/utils/cn';
 import {BANK_TRANSACTION_CATEGORY_META} from '../utils/bank-transaction-category-meta';
 
 type BankTransactionCategoryIconProps = {
-  /** Null renders the neutral icon used for uncategorized transactions. */
   category: BankTransactionCategory | null;
-  /** Own transfers and currency exchanges show a neutral activity icon instead of the category. */
   activity?: boolean;
   className?: string;
   iconClassName?: string;

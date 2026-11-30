@@ -9,7 +9,6 @@ import {useKnownAccounts} from './use-known-accounts';
 
 export const UNDO_FAILED = "Couldn't undo the import";
 
-/** Undoing an import from its row or its summary: the confirmation's copy, the request and its outcome toast. */
 export function useUndoImport() {
   const {undoBankImport, isPending} = useUndoBankImport();
   const known = useKnownAccounts();
@@ -31,7 +30,6 @@ export function useUndoImport() {
     }
   };
 
-  /** Whether the import is undone now; a failure is a toast. */
   const undo = async (summary: BankImportSummary) => {
     try {
       await undoOrThrow(summary);

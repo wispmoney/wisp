@@ -35,14 +35,8 @@ import {InsightsBackLink} from './insights-back-link';
 import {InsightsGate} from './insights-page';
 import {PeriodPicker} from './period-picker';
 
-/** Merchants the page lists. */
 const TOP = 6;
 
-/**
- * One category at `/insights/categories/<category>` over Insights' period, kept in the address: what was spent each
- * month against a usual month, its biggest merchants and its transactions, with the way to Transactions filtered to
- * it.
- */
 export function CategoryPage({category, search}: {category: string; search: InsightsPeriodSearch}) {
   const title = <CategoryTitle category={category} search={search} />;
   return (
@@ -82,7 +76,6 @@ function CategoryTitle({
 }: {
   category: string;
   search: InsightsPeriodSearch;
-  /** The period's months in words, once the history has set them. */
   span?: string;
 }) {
   return (
@@ -221,7 +214,6 @@ function Figure({label, children}: {label: string; children: ReactNode}) {
   );
 }
 
-/** The period's merchants by what was spent with them in this category; each opens its details in Insights. */
 function CategoryMerchants({
   category,
   range,
@@ -282,7 +274,6 @@ function CategoryMerchants({
   );
 }
 
-/** The category's spending rows of the period, a page at a time, with the way to Transactions filtered to them. */
 function CategoryTransactions({
   category,
   range,

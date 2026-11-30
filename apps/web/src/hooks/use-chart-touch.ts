@@ -29,7 +29,6 @@ function inspectChartAt(area: Element | null, x: number) {
   );
 }
 
-/** Hides the readout of the chart inside `area`. */
 function endChartInspection(area: Element | null) {
   area
     ?.querySelector('.recharts-wrapper')

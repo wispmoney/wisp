@@ -28,16 +28,11 @@ const ONLY_FOR: Record<'moneyIn' | 'moneyOut', string> = {
   moneyOut: 'on money out',
 };
 
-/** `column 4`, `columns 4 and 5`, `columns 3, 4 and 6`. */
 function columnsInWords(columns: number[]) {
   if (columns.length === 1) return `column ${columns[0]}`;
   return `columns ${columns.slice(0, -1).join(', ')} and ${columns[columns.length - 1]}`;
 }
 
-/**
- * A proposed layout in words, one part per field in the order the API lists them: `Date: column 1 · Amount:
- * column 4, negative for money out · …`.
- */
 export function mappingInWords(mapping: BankImportLayoutMapping): string[] {
   const fields = new Map<string, {field: BankImportLayoutField; name: string; columns: number[]}>();
   for (const {field, column, onlyFor} of mapping.columns) {
@@ -64,7 +59,6 @@ export function mappingInWords(mapping: BankImportLayoutMapping): string[] {
   return parts;
 }
 
-/** The title a preview row shows, as the transaction rows do: its description, else its name. */
 export function previewRowTitle(row: BankImportLayoutPreviewRow) {
   return row.description || row.counterparty || 'Transaction';
 }
@@ -83,10 +77,6 @@ export function dateCheckCopy({written, date}: {written: string; date: string}) 
 /** The bank choice that reveals a field for a bank Wisp does not list; no bank name holds a control character. */
 export const OTHER_BANK = '\u0000other';
 
-/**
- * The choice a proposal's guessed bank starts from: the listed bank it names, else Other with the guess typed in,
- * else none.
- */
 export function guessedBankChoice(guess: string | null, banks: readonly string[]): string {
   if (!guess?.trim()) return '';
   return banks.find((bank) => bankNameKey(bank) === bankNameKey(guess)) ?? OTHER_BANK;

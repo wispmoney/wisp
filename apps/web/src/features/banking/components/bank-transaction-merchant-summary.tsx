@@ -18,17 +18,11 @@ import {formatCurrency} from '@/utils/format-currency';
 
 import {formatBankTransactionDate} from '../utils/formatters';
 
-/**
- * The payment's merchant or person over time, at the top of its group in the details: what was paid there in all,
- * over how many payments since when and about how much each, then the last twelve months as bars on one round
- * scale, this month in full colour and money in green. Payment history opens the merchant in Insights.
- */
 export function BankTransactionMerchantSummary({
   merchantGroupId,
   children,
 }: {
   merchantGroupId: string;
-  /** Rows between the figures and Payment history, such as the series the payment repeats in. */
   children?: ReactNode;
 }) {
   return (
@@ -120,7 +114,6 @@ function MerchantFigures({merchantGroupId}: {merchantGroupId: string}) {
   );
 }
 
-/** No payments out, only money in: pay, or a friend paying back. */
 function receivesOnly(merchant: Pick<MerchantGroup, 'paymentCount' | 'received'>) {
   return merchant.paymentCount === 0 && Number(merchant.received) > 0;
 }
@@ -201,7 +194,6 @@ function MonthBars({merchantGroupId}: {merchantGroupId: string}) {
             key={period.start}
             className={cn(
               'flex-1 rounded-t-xs',
-              // Money in is green, money out the series colour; this month in full colour.
               incoming ? 'bg-success' : 'bg-chart-primary',
               index !== shown.length - 1 && 'opacity-60',
             )}

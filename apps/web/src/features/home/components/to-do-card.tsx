@@ -39,14 +39,12 @@ const VIEWS: {[K in ToDoRow['kind']]: (row: Extract<ToDoRow, {kind: K}>) => RowV
   }),
 };
 
-/** One card for everything that needs the owner, each row typed by what it asks; hidden when nothing does. */
 export function ToDoCard({
   rows,
   failure,
   editing,
 }: {
   rows: ToDoRow[] | undefined;
-  /** Set when what needs checking could not be read. */
   failure?: {error: unknown; retry: () => unknown};
   editing?: CardEditing;
 }) {
@@ -85,7 +83,6 @@ export function ToDoCard({
   );
 }
 
-/** Add, and the × that hides the card for good on this device. */
 function InstallActions() {
   const way = useInstallWay();
   const {dismiss} = useInstallCardDismissed();

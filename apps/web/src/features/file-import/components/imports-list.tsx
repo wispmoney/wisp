@@ -19,15 +19,10 @@ import {IMPORT_TILE} from '../utils/import-tile';
 import {importAccountName, useKnownAccounts} from './use-known-accounts';
 import {UNDO_FAILED, useUndoImport} from './use-undo-import';
 
-/** How many imports show before Show all. */
 const SHOWN = 5;
 /** The settings-list row: 16px each side, so the always-visible action keeps its 16px too. */
 const ROW = 'grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2';
 
-/**
- * The owner's imports, newest first: shown once there is one. An undone import stays listed. A row opens its summary;
- * Review opens the rows still to check; Undo asks first. With `accountId`, only the imports that wrote to that account.
- */
 export function ImportsList({
   query,
   onOpen,
@@ -205,7 +200,6 @@ function ImportRow({
   );
 }
 
-/** An import row while the list loads, in the loaded row's height. */
 function ImportRowSkeleton() {
   return (
     <li aria-hidden='true' className={ROW}>

@@ -37,11 +37,6 @@ type BankTransactionDetailsPanelProps = {
   pinClose?: boolean;
 };
 
-/**
- * One transaction's details: its payment summary over the editable facts. The Transactions page shows it in the
- * right rail on desktop and in a bottom sheet on phones. Choosing a category that would move other payments turns
- * the whole panel into the "update other transactions" step until it is saved or cancelled.
- */
 export function BankTransactionDetailsPanel({
   transactionId,
   onClose,
@@ -109,7 +104,6 @@ export function BankTransactionDetailsPanel({
 
   return (
     <CategoryDraftContext.Provider value={setDraft}>
-      {/* Everything scrolls as one, the payment told like a receipt at its top; a pinned Close stays in its corner. */}
       <div className='relative flex min-h-0 flex-1 flex-col'>
         {pinClose && closeButton}
         <ScrollArea

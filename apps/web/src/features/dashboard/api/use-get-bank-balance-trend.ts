@@ -10,7 +10,6 @@ import {api} from '@/utils/api';
  */
 const BALANCE_TREND_REFRESH_MS = 5 * 60_000;
 
-/** Combined balance at the end of each day, week, month or year between two local dates, as of today. */
 export const useGetBankBalanceTrend = (
   interval: BalanceTrendInterval,
   from: string,

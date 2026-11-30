@@ -13,7 +13,6 @@ import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
 import {FilterCommand} from './bank-transaction-filter-pane';
 import {FilterCheckIndicator} from './bank-transaction-multi-select-filter';
 
-/** The category options for "+ Add filter", under their search. */
 export function BankTransactionCategoryFilter({filters}: {filters: BankTransactionFilterParams}) {
   const {selectedValues, toggle: handleSelect} = useBankTransactionArrayFilter(
     filters,

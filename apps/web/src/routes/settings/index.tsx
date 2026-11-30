@@ -7,7 +7,6 @@ export const Route = createFileRoute('/settings/')({
   component: SettingsIndex,
 });
 
-/** Desktop opens the first section; phones show the list to tap into. */
 function SettingsIndex() {
   const isMobile = useIsMobile();
   if (!isMobile) return <Navigate to='/settings/profile' replace />;

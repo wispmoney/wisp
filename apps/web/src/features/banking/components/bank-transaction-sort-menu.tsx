@@ -38,7 +38,6 @@ const sortIdOf = (sort: NonNullable<BankTransactionSortParams>): SortId =>
   SORT_IDS.find((id) => SORTS[id].sort.by === sort.by && SORTS[id].sort.order === sort.order) ??
   'newest';
 
-/** The list's order: by date (grouped by day) or by amount (flat, dates on the rows). A sheet on phones. */
 export function BankTransactionSortMenu({sort}: {sort: NonNullable<BankTransactionSortParams>}) {
   const navigate = useNavigate({from: '/transactions/'});
   const isMobile = useIsMobile();

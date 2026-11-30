@@ -11,7 +11,6 @@ import {api} from '@/utils/api';
 
 import {HOME_REFRESH_INTERVAL_MS} from './refresh-interval';
 
-/** Spending by category or income by source per month or year between two local dates, as of today. */
 export const useGetBankTransactionBreakdown = (
   interval: BreakdownInterval,
   by: BreakdownDimension,

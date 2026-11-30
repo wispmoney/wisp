@@ -20,10 +20,8 @@ const FOLD_SHARE = 0.03;
 /** ...keeping at least this many rows and at most this many. */
 const MIN_ROWS = 3;
 const MAX_ROWS = 8;
-/** How many of the folded rows a "more" cell's tip names. */
 const TIP_FOLDED = 3;
 
-/** A year column: its year, and what a part year says under it. */
 export type HeatYear = {
   period: Period;
   year: string;
@@ -31,23 +29,16 @@ export type HeatYear = {
   note: string;
 };
 
-/** What a cell's readout tip shows. */
 export type HeatTip = {
-  /** The sentence screen readers hear. */
   label: string;
-  /** The year and its part-year note, beside the row's name. */
   note: string;
-  /** A month on average, and the year's total. */
   month: string;
   year: string;
   soFar: boolean;
-  /** The change on the year before, for a category or source with a year before. */
   versus?: {label: string; value: string};
-  /** A "more" cell's largest folded rows that year, a month on average each. */
   folded: {key: string; name: string; month: string}[];
 };
 
-/** A row's figures for one year: the monthly average, its shading, its tip, and where it links. */
 export type HeatCell = {
   period: Period;
   /** Cents in the year. */
@@ -58,42 +49,27 @@ export type HeatCell = {
   search?: BankTransactionDrillSearch;
 };
 
-/** One row of the table: a category or source, the folded rest, or the total. */
 export type HeatRow = {
   key: string;
-  /** The row's heading, which also names it in tooltips. */
   name: string;
-  /** The category a category row is, shown with its icon. */
   category?: string;
-  /** The source a source row is, shown with its logo or icon. */
   source?: BankTransactionBreakdownPart;
-  /** `more` opens the folded rows; `total` is plain. */
   role?: 'more' | 'total';
-  /** The latest year against the one before, as the change column shows it; empty with one year. */
   change: string;
-  /** One per year, newest first. */
   cells: HeatCell[];
 };
 
 export type HeatTableModel = {
   kind: 'category' | 'source';
-  /** Years with history, newest first. */
   years: HeatYear[];
   latest: HeatYear;
   previous?: HeatYear;
-  /** The rows shown while small rows are folded, then the rows they fold, largest first. */
   top: HeatRow[];
   folded: HeatRow[];
-  /** The row standing in for `folded`; none when nothing folds. */
   more?: HeatRow;
   total: HeatRow;
 };
 
-/**
- * Rows are categories (or sources), years newest first. A cell is a month on average in that year, so a part year
- * compares fairly with a whole one, shaded against the row's highest year. Rows under a small share of all time
- * fold into one "more" row. Null when no year has history or no part has an amount.
- */
 export function buildHeatTable({
   periods: oldestFirst,
   months,
@@ -113,7 +89,6 @@ export function buildHeatTable({
   const keys = [...new Set(periods.flatMap((period) => period.parts.map((part) => part.key)))];
   if (keys.length === 0 || months.length === 0) return null;
 
-  // Each part's cents by year, read once; a year without the part has none.
   const cents = new Map(
     periods.map((period) => {
       const parts = new Map<string, number>();
@@ -161,17 +136,14 @@ export function buildHeatTable({
   }));
 
   type Heading = Omit<HeatRow, 'change' | 'cells'>;
-  /** A row's cents in a year. */
   type Values = (period: Period) => number;
 
-  /** A row's monthly average in `period` against the year before's, as the change column shows it. */
   const changeIn = (values: Values, period: Period, before: Period) => {
     const now = monthly(period, values(period));
     const then = monthly(before, values(before));
     return then > 0 ? signedPct((now - then) / then) : now > 0 ? 'new' : '–';
   };
 
-  /** A cell's readout: the row and year, a month on average, the year's total, and the change on the year before. */
   const tipOf = (
     row: Heading,
     values: Values,

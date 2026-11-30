@@ -43,11 +43,9 @@ const integrations: SettingsSection = {
 };
 const data: SettingsSection = {to: '/settings/data', label: 'Your data', icon: Database};
 
-/** A section announced but not built: listed as a disabled "Coming soon" row in its group. */
 export type UpcomingSettingsSection = {label: string; icon: LucideIcon; upcoming: true};
 
 export type SettingsGroup = {
-  /** Shown above the group. */
   label: string;
   sections: readonly (SettingsSection | UpcomingSettingsSection)[];
 };
@@ -61,12 +59,10 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   {label: 'App', sections: [appearance, notifications, categories, integrations]},
 ];
 
-/** Every section that has a page, in list order. */
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = SETTINGS_GROUPS.flatMap((group) =>
   group.sections.filter((section): section is SettingsSection => !('upcoming' in section)),
 );
 
-/** The section `pathname` is in, if any. */
 export function settingsSectionAt(pathname: string) {
   return SETTINGS_SECTIONS.find(
     (section) => pathname === section.to || pathname.startsWith(`${section.to}/`),

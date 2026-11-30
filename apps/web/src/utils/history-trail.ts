@@ -1,6 +1,5 @@
 import type {RouterHistory} from '@tanstack/react-router';
 
-/** The path at each history entry this tab has shown since it loaded, by the entry's index. */
 const trail = new Map<number, string>();
 
 const indexOf = (history: RouterHistory) => history.location.state.__TSR_index;
