@@ -48,7 +48,7 @@ Handled traps; keep them tested:
 The model can name a plausible domain that belongs to someone else, so only the site's own words confirm it (`chooseMerchantLogos`, `siteMatchesBrand`):
 
 - Site names come from the same homepage fetch as the image.
-- If the site states names, one must spell the brand in whole tokens: a run of consecutive tokens, joined, equals the brand's joined tokens ("Example Shop" matches "ExampleShop Online", "Example Mart" not "Example Martin Plumbing"). Never prefix or substring matching (`src/app/modules/banking/merchant-logos/merchant-site.spec.ts`).
+- If the site states names, one must spell the brand in whole tokens: a run of consecutive tokens, joined, equals the brand's joined tokens, or for a brand of six or more characters its trailing-s variant ("Example Shop" matches "ExampleShop Online", "Example Mart" not "Example Martin Plumbing"). Never prefix or substring matching (`src/app/modules/banking/merchant-logos/merchant-site.spec.ts`).
 - Sub-brand on a parent's site: confident domain and a site name spelling the domain's **first** label, joined or as initials; later labels can be a public suffix (`co` in `.co.uk`) that any two-word name's initials spell.
 - Product on its company's site: the merchant's `company` spells (joined tokens) the brand of another merchant whose own rules confirmed the same logo, however the product's own check went. A company whose merchant points at another site lends nothing.
 - Loaded, no names: hostname spelling or a confident domain. Homepage not loaded: confident domain only. A site naming itself something else never confirms, however confident the domain (a lapsed domain serving spam).

@@ -12,7 +12,7 @@ The manifest has no `theme_color`. Chrome on Android colours an installed app's 
 
 ## Page titles and link previews
 
-Each signed-in route sets its tab title with `pageHead` (`src/utils/page-title.ts`).
+Routes set their tab title with `pageHead` (`src/utils/page-title.ts`); one without `head` keeps the root's "Wisp".
 
 `index.html` also carries the link-preview tags. Link-preview crawlers need an absolute `og:image` address, so it is built from `VITE_APP_URL` (`docs/env-boundaries.md`); `public/social-preview.png` is rendered from the logo masters' lockup.
 
