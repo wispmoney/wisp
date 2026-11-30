@@ -45,7 +45,6 @@ const CURLY = /[‘’“”]/;
 const THREE_DOTS = /(?<!\(:)\.\.\./;
 const PLEASE_RETRY = /\bplease,? try again\b/i;
 
-/** Every problem in one piece of UI text, as rule message ids with their data. */
 function copyProblems(value) {
   const problems = [];
   if (CURLY.test(value)) problems.push({messageId: 'curly'});
@@ -100,7 +99,6 @@ const text = {
 
 export default {rules: {text}};
 
-/** Each problem in the given files, as `path: message` lines. */
 export function checkFiles(paths) {
   return paths.flatMap((file) =>
     copyProblems(readFileSync(file, 'utf8')).map(({messageId, data = {}}) => {

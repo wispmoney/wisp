@@ -25,7 +25,7 @@ An account the owner hid: it leaves the account lists and the balance total, its
 _Avoid_: archived, closed, inactive
 
 **Imported files**:
-The connection that holds an owner's accounts made from statement files they import, beside their live bank connections. Its accounts change only when the owner imports or removes files.
+The connection that holds an owner's accounts made from bank files they import, beside their live bank connections. Its accounts change only when the owner imports or removes files.
 _Avoid_: statement files, file connection
 
 **Internal movement**:

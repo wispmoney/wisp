@@ -110,7 +110,7 @@ export default [
     },
   },
   {
-    // UI text follows the Copy section of docs/frontend-conventions.md; tests quote what they find.
+    // Tests quote the text they look for, old wording included.
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/routeTree.gen.ts'],
     plugins: {copy},
