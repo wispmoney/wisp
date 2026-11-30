@@ -22,6 +22,7 @@ import {
   routeMockedBankApp,
 } from '../../utils/bank-connections';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 
 const QUESTION = 'Which currency should Wisp use for totals?';
 
@@ -41,8 +42,12 @@ async function mockReportingCurrency(
   initial: ReportingCurrency,
   {recalculates = true}: {recalculates?: boolean} = {},
 ) {
-  const api = {state: initial, saved: [] as string[], reads: 0};
+  const api = {state: initial, saved: [] as string[], reads: 0, failSaves: 0};
   await page.route('**/reporting-currency', async (route) => {
+    if (route.request().method() === 'PUT' && api.failSaves > 0) {
+      api.failSaves -= 1;
+      return fulfillJson(route, {message: 'Internal server error'}, 500);
+    }
     if (route.request().method() === 'PUT') {
       const {currency} = route.request().postDataJSON() as {currency: string};
       api.saved.push(currency);
@@ -66,7 +71,7 @@ async function mockReportingCurrency(
 test.describe('fully mocked', () => {
   test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
-  test('asks on Connections which currency totals use, keeps the pick through a refetch and saves it', async ({
+  test('asks on Connections which currency totals use, keeps the pick through a refetch and a failed save, and saves it', async ({
     page,
     baseURL,
   }) => {
@@ -116,6 +121,15 @@ test.describe('fully mocked', () => {
     const reads = api.reads;
     syncing = false;
     await expect.poll(() => api.reads, {timeout: 10_000}).toBeGreaterThan(reads);
+    await expect(picker).toHaveText('EUR · Euro');
+
+    api.failSaves = 1;
+    await save.click();
+    await expect(setup.getByRole('alert')).toHaveText("Couldn't save the currency. Try again.");
+    expect(
+      await countAfterToasts(page, page.getByText("Couldn't save the currency. Try again.")),
+    ).toBe(1);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
     await expect(picker).toHaveText('EUR · Euro');
 
     await save.click();
@@ -696,5 +710,43 @@ test.describe('against the API', () => {
     } finally {
       await other.close();
     }
+  });
+
+  test('reports a failed save from Settings once: inside the open list, or as a toast once it has closed', async ({
+    page,
+    freshAccount: _account,
+    accountSettingsPage,
+  }) => {
+    await accountSettingsPage.navigate();
+    await expect(page.getByTestId('account-reporting-currency')).toHaveText('Not chosen yet');
+    const failure = "Couldn't save the currency. Try again.";
+    let release!: () => void;
+    let hold: Promise<void> | null = null;
+    await page.route(`${API_URL}/reporting-currency`, async (route) => {
+      if (route.request().method() !== 'PUT') return route.fallback();
+      await hold;
+      return fulfillJson(route, {message: 'Internal server error'}, 500);
+    });
+
+    await page.getByTestId('edit-reporting-currency-button').click();
+    const dialog = page.getByRole('dialog', {name: 'Main currency'});
+    await dialog.getByTestId('currency-search').fill('pound');
+    await dialog.getByRole('button', {name: 'GBP British Pound'}).click();
+    await expect(dialog.getByRole('alert')).toHaveText(failure);
+    expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
+
+    hold = new Promise<void>((resolve) => (release = resolve));
+    try {
+      await dialog.getByRole('button', {name: 'GBP British Pound'}).click();
+      await expect(dialog.getByRole('alert')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+    } finally {
+      release();
+    }
+    await expect(page.locator('[data-sonner-toast]')).toHaveText(failure);
+    expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
+    await expect(page.getByTestId('account-reporting-currency')).toHaveText('Not chosen yet');
   });
 });

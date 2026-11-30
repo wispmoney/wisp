@@ -1,6 +1,7 @@
 import {faker} from '@faker-js/faker';
 
 import {expect, test} from '../../fixtures';
+import {countAfterToasts} from '../../utils/toasts';
 
 test.describe('Account Settings: Name change', () => {
   // A fresh account per test, so renaming never touches the seeded accounts other specs use.
@@ -50,6 +51,43 @@ test.describe('Account Settings: Name change', () => {
     await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
     await expect(page.getByRole('dialog')).toBeVisible();
+  });
+
+  test('reports a failed save once: inside the open dialog, keeping the edit, or as a toast once it has closed', async ({
+    page,
+    accountSettingsPage,
+  }) => {
+    let hold: Promise<void> | null = null;
+    let release!: () => void;
+    await page.route('**/accounts/me', async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      await hold;
+      return route.fulfill({status: 500, json: {message: 'Internal server error'}});
+    });
+    await accountSettingsPage.changeName('Example Name');
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('alert')).toHaveText("Couldn't save your name. Try again.");
+    expect(
+      await countAfterToasts(page, page.getByText("Couldn't save your name. Try again.")),
+    ).toBe(1);
+    // The progress toast closes; the failure shows only in the dialog.
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+    await expect(accountSettingsPage.nameInput).toHaveValue('Example Name');
+
+    hold = new Promise<void>((resolve) => (release = resolve));
+    try {
+      await accountSettingsPage.saveNameButton.click();
+      await expect(dialog.getByRole('alert')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+    } finally {
+      release();
+    }
+    await expect(page.getByText("Couldn't save your name. Try again.")).toBeVisible();
+    expect(
+      await countAfterToasts(page, page.getByText("Couldn't save your name. Try again.")),
+    ).toBe(1);
   });
 
   test('should show error for empty name', async ({page, accountSettingsPage}) => {

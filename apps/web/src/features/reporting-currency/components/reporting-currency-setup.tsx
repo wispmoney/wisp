@@ -1,7 +1,8 @@
 import type {ReportingCurrency} from '@wisp/contracts';
 import {ChevronDown, RefreshCw} from 'lucide-react';
-import {useId, useState} from 'react';
+import {useEffect, useId, useState} from 'react';
 
+import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
@@ -13,9 +14,13 @@ import {
   ResponsiveDialogTitle,
   ResponsiveDialogTrigger,
 } from '@/components/ui/responsive-dialog';
+import {useFailureReport} from '@/hooks/use-failure-report';
 import {cn} from '@/utils/cn';
 
-import {useChooseReportingCurrency} from '../api/use-choose-reporting-currency';
+import {
+  CURRENCY_SAVE_FAILED,
+  useChooseReportingCurrency,
+} from '../api/use-choose-reporting-currency';
 import {useReportingCurrency} from '../api/use-reporting-currency';
 import {currencyLabel} from '../utils/currency-names';
 import {CurrencyList} from './currency-list';
@@ -42,6 +47,9 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
   const [picked, setPicked] = useState<{value: string | null} | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const {choose, isPending} = useChooseReportingCurrency();
+  const failure = useFailureReport(CURRENCY_SAVE_FAILED);
+  const {trackOpen} = failure;
+  useEffect(() => trackOpen(true), [trackOpen]);
   // A currency Wisp can't convert into any more is never offered, so it isn't preselected either.
   const current = settings.currencyUnavailable ? null : settings.currency;
   const selected = picked ? picked.value : (current ?? settings.suggestion);
@@ -57,10 +65,11 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
       openPicker();
       return;
     }
+    const reportFailure = failure.attempt();
     try {
       await choose(selected);
-    } catch {
-      // The toast reports the failure; the choice stays so the owner can try again.
+    } catch (error) {
+      reportFailure(error);
     }
   };
 
@@ -140,6 +149,7 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
             )}
           </Button>
         </div>
+        {failure.failed && <FailureAlert>{CURRENCY_SAVE_FAILED}</FailureAlert>}
         {hint && (
           <p id={hintId} className='text-body-small text-muted-foreground'>
             {hint}

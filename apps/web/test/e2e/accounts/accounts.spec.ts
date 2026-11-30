@@ -29,6 +29,7 @@ import {
 } from '../../utils/bank-connections';
 import {connectThroughPicker} from '../../utils/bank-picker';
 import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 
 const MOCK_PROVIDER_ORIGIN = 'https://enablebanking.test';
 const PROVIDER_LOGO_URL = 'https://enablebanking.com/brands/NL/ABN-AMRO/';
@@ -308,12 +309,14 @@ test.describe('accounts', () => {
     await expect(page.getByRole('button', {name: 'Reconnect'}).first()).toBeVisible();
   });
 
-  test('removes a bank connection that holds no account after a rate-limited attempt', async ({
+  test('removes a bank connection that holds no account after failed attempts: in the open dialog, rate-limited, and after closing', async ({
     page,
   }) => {
     const emptyConnectionId = '00000000-0000-4000-8000-000000000098';
     let emptyConnectionVisible = true;
-    let rateLimited = true;
+    const failures = [500, 429, 'held'];
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
     const emptyConnection = {
       id: emptyConnectionId,
       provider: 'enable-banking',
@@ -338,10 +341,12 @@ test.describe('accounts', () => {
         await route.continue();
         return;
       }
-      if (rateLimited) {
-        rateLimited = false;
-        await fulfillJson(route, {retryAfterSeconds: 30}, 429);
-        return;
+      const failure = failures.shift();
+      if (failure === 500) return fulfillJson(route, {message: 'Internal server error'}, 500);
+      if (failure === 429) return fulfillJson(route, {retryAfterSeconds: 30}, 429);
+      if (failure === 'held') {
+        await held;
+        return fulfillJson(route, {message: 'Internal server error'}, 500);
       }
 
       emptyConnectionVisible = false;
@@ -358,14 +363,37 @@ test.describe('accounts', () => {
     // The connection holds no accounts, so removing it offers no choice.
     await expect(dialog.getByRole('radio')).toHaveCount(0);
     const confirm = dialog.getByRole('button', {name: 'Delete permanently'});
+    const failed = page.getByText("Couldn't remove the bank connection. Try again in a moment.");
     await confirm.click();
 
-    await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
-    await expect(page.getByText("Couldn't remove the bank connection", {exact: true})).toHaveCount(
-      0,
+    await expect(dialog.getByRole('alert')).toHaveText(
+      "Couldn't remove the bank connection. Try again in a moment.",
     );
+    expect(await countAfterToasts(page, failed)).toBe(1);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
+
+    await confirm.click();
+    const rateLimited = page.getByText('Too many requests', {exact: true});
+    await expect(rateLimited).toBeVisible();
+    expect(await countAfterToasts(page, rateLimited)).toBe(1);
+    await expect(failed).toHaveCount(0);
     await expect(dialog).toBeVisible();
 
+    try {
+      await confirm.click();
+      await expect(confirm).toBeDisabled();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+    } finally {
+      release();
+    }
+    await expect(page.locator('[data-sonner-toast]').filter({hasText: 'remove'})).toHaveText(
+      "Couldn't remove the bank connection. Try again in a moment.",
+    );
+    expect(await countAfterToasts(page, failed)).toBe(1);
+
+    await empty.getByRole('button', {name: 'Remove ABN AMRO'}).click();
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
     await confirm.click();
     await expect(page.getByText('Bank connection removed', {exact: true})).toBeVisible();
     await expect(dialog).toBeHidden();
