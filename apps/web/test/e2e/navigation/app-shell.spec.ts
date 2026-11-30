@@ -40,10 +40,8 @@ test('the desktop sidebar reaches every page under its own tab title, collapses 
   const nav = sidebar.getByRole('navigation', {name: 'Primary'});
   await expect(page.getByTestId('app-tab-bar')).toBeHidden();
   await expect(sidebar.getByRole('button', {name: 'Add data'})).toBeVisible();
-  // Plan is shown for later, not reachable.
   await expect(sidebar.getByText('Plan')).toBeVisible();
   await expect(sidebar.getByText('Coming soon')).toBeVisible();
-  // Plan's name is dimmed; its Coming soon label stays at full strength to be read.
   expect(await effectiveOpacity(sidebar.getByText('Coming soon'))).toBe(1);
   expect(await effectiveOpacity(sidebar.getByText('Plan', {exact: true}))).toBeLessThan(1);
   await expect(sidebar.getByRole('link', {name: /Plan/})).toHaveCount(0);
@@ -61,7 +59,6 @@ test('the desktop sidebar reaches every page under its own tab title, collapses 
     if (heading) await expect(page.getByRole('heading', {level: 1})).toHaveText(heading);
   }
 
-  // Collapsed, the sidebar keeps its icons and their names, and this device remembers it.
   const wide = (await boxOf(page.getByTestId('app-sidebar'))).width;
   await sidebar.getByRole('button', {name: 'Collapse sidebar'}).click();
   await expect(sidebar.getByRole('button', {name: 'Expand sidebar'})).toBeVisible();
@@ -95,7 +92,6 @@ test('the phone tabs reach every page, with Settings and Add data in the header'
 
   const tabBar = page.getByTestId('app-tab-bar');
   await expect(page.getByTestId('app-sidebar')).toBeHidden();
-  // A screen reader hears each tab's label, Transactions with its To check count; the count badge itself is hidden.
   const tabs = tabBar.getByRole('link');
   await expect(tabs).toHaveCount(4);
   for (const [index, name] of [
@@ -120,7 +116,6 @@ test('the phone tabs reach every page, with Settings and Add data in the header'
   }
 
   const header = page.getByTestId('app-phone-header');
-  // With file import off, Add data opens on its one way in, over the page.
   await header.getByRole('button', {name: 'Add data'}).click();
   const sheet = page.getByTestId('add-data-sheet');
   await expect(sheet.getByRole('heading', {name: 'Connect a bank'})).toBeVisible();
@@ -131,7 +126,6 @@ test('the phone tabs reach every page, with Settings and Add data in the header'
   await expect(page).toHaveURL(/\/settings$/);
   await expect(tabBar.locator('[aria-current="page"]')).toHaveCount(0);
 
-  // The page reserves room for the fixed tab bar, so the last content is never hidden behind it.
   const mainPadding = await page
     .locator('main')
     .evaluate((main) => parseFloat(getComputedStyle(main).paddingBottom));
@@ -145,7 +139,6 @@ const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 const EDGE_TO_EDGE = /(?:^|,)\s*viewport-fit=cover\s*(?:,|$)/;
 
-/** Opens Home on a dark-mode phone screen. */
 async function openDarkPhoneHome(page: Page) {
   await page.setViewportSize({width: 390, height: 844});
   await page.addInitScript(() => localStorage.setItem('vite-ui-theme', 'dark'));
@@ -206,7 +199,6 @@ test.describe('on an Android phone', () => {
         };
       })
       .toEqual({belowBar: 0, belowTabs: inset});
-    // The strip shows the dark page colour: the bar's colour, checked against a probe of the page's background token.
     const colours = await tabBar.evaluate((nav) => {
       const probe = document.createElement('span');
       probe.className = 'bg-background';
@@ -217,7 +209,6 @@ test.describe('on an Android phone', () => {
     });
     expect(colours.page).not.toBe('rgba(0, 0, 0, 0)');
     expect(colours.bar).toBe(colours.page);
-    // The page's last content stays above the tabs and the strip.
     const mainPadding = await page
       .locator('main')
       .evaluate((main) => parseFloat(getComputedStyle(main).paddingBottom));
@@ -281,7 +272,6 @@ test('old Connections, Transactions, merchants and recurring links open the page
   await expect(page).toHaveURL(/\/transactions\?search=Example(?:\+|%20)Market$/);
   await expect(page.getByTestId('bank-transactions-search')).toHaveValue('Example Market');
 
-  // A merchant or series link over any page opens Insights or Recurring with it.
   await page.goto('/transactions?merchants=open');
   await expect(page).toHaveURL(/\/insights$/);
   await expect(page.getByRole('heading', {name: 'Insights', level: 1})).toBeVisible();

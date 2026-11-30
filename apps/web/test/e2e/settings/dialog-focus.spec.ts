@@ -72,7 +72,6 @@ for (const drawer of drawers) {
       const dialog = page.getByRole('dialog');
       await expect(dialog).toBeVisible();
       expect(await readPlacement()).toEqual(before);
-      // One control closes it: a drawer that confirms something has Cancel, a details drawer the corner Close.
       await expect(
         dialog.getByRole('button', {name: cancel === 'Cancel' ? 'Close' : 'Cancel', exact: true}),
       ).toHaveCount(0);

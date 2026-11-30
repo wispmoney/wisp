@@ -14,7 +14,6 @@ const account = MOCK_CONNECTION.bankAccounts[0];
 const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString();
 const dateAgo = (days: number) => ago(days).slice(0, 10);
 
-/** The kind data the page was designed with: two synced accounts and one file account, all current. */
 function demo() {
   const fileAccount = {
     ...account,
@@ -32,10 +31,6 @@ function demo() {
   };
 }
 
-/**
- * Realistic worst cases spread over the rows: long and one-letter names and banks, every connection problem, a bank with no account, a
- * stale file and one never imported, no balance, huge and foreign amounts, an IBAN-length number, non-Latin text.
- */
 function worstCase() {
   const longAlias = 'Gezamenlijke huishoudrekening voor vaste lasten, boodschappen en vakanties';
   const connections: BankConnection[] = [
@@ -199,9 +194,7 @@ test.describe('accounts layout', () => {
           expect(rowBox.height, name).toBeGreaterThanOrEqual(60);
           expect(tileBox, name).toMatchObject({width: 36, height: 36});
           expect(rowBox.x + rowBox.width, name).toBeLessThanOrEqual(width);
-          // The name truncates; it never pushes the amount out.
           expect(linkBox.x + linkBox.width, name).toBeLessThanOrEqual(rowBox.x + rowBox.width);
-          // Amounts are never cut short: each fits its own box.
           for (const amount of await row.locator('.numeric').all())
             expect(await amount.evaluate((el) => el.scrollWidth <= el.clientWidth), name).toBe(
               true,
@@ -219,7 +212,6 @@ test.describe('accounts layout', () => {
           expect(await figure.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
         }
         if (name === 'worst case') {
-          // Mixed currencies without every conversion have no total; the bank that shared no account stands apart.
           await expect(total).toHaveCount(0);
           await expect(page.getByTestId('accounts-unlinked')).toContainText('No accounts shared');
           await expect(page.getByRole('button', {name: 'Reconnect'})).toHaveCount(4);
@@ -248,7 +240,6 @@ test.describe('accounts layout', () => {
           expect(box.x + box.width, name).toBeLessThanOrEqual(width);
         }
         expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth), name).toBe(true);
-        // Desktop puts About and the connection beside the balance; phones stack them under it.
         const [balanceBox, aboutBox] = await Promise.all([
           boxOf(balance),
           boxOf(page.getByTestId('account-about')),

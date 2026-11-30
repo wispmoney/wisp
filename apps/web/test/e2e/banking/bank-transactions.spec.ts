@@ -40,14 +40,12 @@ test.describe('bank transactions', () => {
     await expect(
       page.getByTestId('bank-transactions-summary-strip').getByRole('definition').first(),
     ).toHaveText(/^[\d,]+$/);
-    // Rows sit under their day, this year's without the year.
     const day = page.getByRole('region', {name: 'Monday 24 August', exact: true});
     await expect(day.getByRole('heading', {name: 'Monday 24 August'})).toBeVisible();
     await expect(day.getByTestId(/^bank-transaction-row-/)).toContainText(['Coffee shop']);
     await expect(firstTransactionRow.getByTestId('ledger-row-category')).toHaveText(
       'Categorizing…',
     );
-    // With one account the rows name no account.
     await expect(firstTransactionRow.getByTestId('ledger-row-account')).toHaveCount(0);
 
     await page.getByTestId('bank-transactions-search').fill('does not exist');
@@ -460,7 +458,6 @@ test.describe('bank transactions', () => {
       const inspector = page.getByTestId('bank-transaction-inspector');
       await expect(inspector).toBeVisible();
       expect(new URL(page.url()).searchParams.get('transactionId')).toBe(DETAIL_TRANSACTION_ID);
-      // Beside the list from 1024px; below it, a bottom sheet over the list.
       expect(await inspector.getAttribute('role')).toBe(viewport.width < 1024 ? 'dialog' : null);
       await expect(inspector.getByRole('heading', {name: 'Coffee shop'})).toBeVisible();
       await expect(inspector.getByRole('region', {name: 'Category', exact: true})).toBeVisible();
@@ -492,7 +489,6 @@ test.describe('bank transactions', () => {
       expect(await inspectorViewport.evaluate((element) => element.scrollHeight)).toBeGreaterThan(
         await inspectorViewport.evaluate((element) => element.clientHeight),
       );
-      // The receipt at the top scrolls away with the rest; the rail's Close stays in its corner, the sheet's goes with it.
       const close = inspector.getByRole('button', {name: 'Close transaction details'});
       const [closeBeforeScroll, amountBeforeScroll] = await Promise.all([
         boxOf(close),
@@ -512,7 +508,6 @@ test.describe('bank transactions', () => {
         inspector.getByRole('button', {name: 'Transfer settings', exact: true}),
       ).toBeVisible();
 
-      // The rail closes by its ×; a phone's drawer also swipes down like every other drawer.
       if (viewport.width < 1024) await swipeDrawerDown(page, inspector);
       else await inspector.getByRole('button', {name: 'Close transaction details'}).click();
       await expect(inspector).toBeHidden();
@@ -723,7 +718,6 @@ test.describe('bank transactions', () => {
     const reviewRow = page
       .getByTestId(/^bank-transaction-row-/)
       .filter({hasText: 'Provider purchase'});
-    // A row the AI could not place shows no category: it waits in To check.
     await expect(reviewRow).toContainText('To check');
 
     await page.getByRole('option', {name: 'Not categorized', exact: true}).click();
@@ -741,10 +735,8 @@ test.describe('bank transactions', () => {
     await expect(page.getByText('Uncategorized purchase', {exact: true})).toBeVisible();
 
     await expect(page.getByRole('button', {name: 'Remove filter: 4 categories'})).toBeVisible();
-    // Reset sits in the control's fixed footer: in view with the options scrolled to the top.
     const resetCategories = filters.getByRole('button', {name: 'Reset Categories', exact: true});
     await expect(resetCategories).toBeInViewport();
-    // Outside the scrolling options, so it never sits at the end of the list.
     expect(
       await resetCategories.evaluate((button) =>
         Boolean(button.closest('[data-radix-scroll-area-viewport]')),
@@ -793,7 +785,6 @@ test.describe('bank transactions', () => {
     await expect(sheet.getByRole('heading', {name: 'Filters', exact: true})).toBeVisible();
     await sheet.evaluate((element) => Promise.all(element.getAnimations().map((a) => a.finished)));
     const listHeight = (await boxOf(sheet)).height;
-    // The date is the first filter; each names its values.
     const facets = sheet.getByRole('list').getByRole('button');
     await expect(facets).toHaveText([
       /^DateAny/,
@@ -807,7 +798,6 @@ test.describe('bank transactions', () => {
 
     await facets.filter({hasText: 'Categories'}).click();
     await expect(sheet.getByRole('heading', {name: 'Categories', exact: true})).toBeVisible();
-    // The sheet grows to the step's options, up to its cap of 85% of the screen, and the options are finger-sized.
     await animationsSettled(sheet);
     const stepHeight = (await boxOf(sheet)).height;
     expect(stepHeight).toBeGreaterThan(listHeight);
@@ -828,7 +818,6 @@ test.describe('bank transactions', () => {
       'Not categorized, Needs review',
     );
 
-    // The list step has no Reset; a filter's own step has one in the fixed footer.
     await expect(sheet.getByRole('button', {name: /^Reset /})).toHaveCount(0);
     await openTransactionFilter(page, 'Category source');
     const resetSource = sheet.getByRole('button', {name: 'Reset Category source', exact: true});
@@ -849,7 +838,6 @@ test.describe('bank transactions', () => {
     await sheet.getByRole('option', {name: 'Manual', exact: true}).click();
     await expect(page).toHaveURL(/categorySources=/);
 
-    // The booking date's Reset is the footer's too.
     await openTransactionFilter(page, 'Date');
     await sheet.getByRole('radio', {name: 'This month', exact: true}).click();
     await expect(page).toHaveURL(/[?&]date=/);
@@ -858,7 +846,6 @@ test.describe('bank transactions', () => {
 
     await sheet.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(sheet).toBeHidden();
-    // Each filter set in the sheet shows as a chip under the search.
     await expect(
       page
         .getByRole('list', {name: 'Filters in force'})
@@ -887,7 +874,6 @@ test.describe('bank transactions', () => {
       page.getByRole('heading', {name: 'Transactions', exact: true, level: 1}),
     ).toBeVisible();
     await expect(page.getByTestId('bank-transactions-summary-strip')).toBeVisible();
-    // Phones keep search and Order on one line, with the tabs and "+ Add filter" on the line under them.
     const search = page.getByTestId('bank-transactions-search');
     const order = page.getByRole('button', {name: 'Order: Newest first'});
     const filtersTrigger = page.getByTestId('bank-transaction-filters-trigger');
@@ -902,7 +888,6 @@ test.describe('bank transactions', () => {
     expect(filtersBox.y).toBeGreaterThan(searchBox.y + searchBox.height);
     expect(filtersBox.x + filtersBox.width).toBeLessThanOrEqual(393 - 16);
 
-    // The category moves under the title, beside its icon; one account names no account.
     const meta = firstTransactionRow.getByTestId('ledger-row-meta');
     await expect(meta).toHaveText('Categorizing…');
     await expect(meta.locator('svg')).toHaveCount(1);
@@ -924,7 +909,6 @@ test.describe('bank transactions', () => {
     await expect(inspector).toBeHidden();
     await expect(descriptionTrigger).toBeFocused();
 
-    // Ordered by amount the list is flat, and each row carries its date.
     await order.click();
     const orderSheet = page.getByTestId('bank-transaction-order');
     const largestOut = orderSheet.getByRole('radio', {name: 'Largest out first'});
@@ -1011,7 +995,6 @@ test.describe('bank transactions', () => {
       by: 'amount',
       order: 'DESC',
     });
-    // One list without day headings; each row names its date instead.
     await expect(page.getByRole('region', {name: /August/})).toHaveCount(0);
     await expect(page.getByRole('list', {name: 'Transactions'})).toBeVisible();
     await expect(rows.filter({hasText: 'Coffee shop'})).toContainText('24 Aug');
@@ -1177,12 +1160,10 @@ test.describe('bank transactions', () => {
     });
 
     const rows = page.getByTestId(/^bank-transaction-row-/);
-    // An amount is never cut short: it fits its own box, which fits the row.
     const readClippedAmounts = () =>
       rows.evaluateAll((elements) =>
         elements.flatMap((row) => {
           const amount = row.querySelector('[data-testid="ledger-row-amount"]');
-          // The row: its button, or its checkbox and button together where the list has checkboxes.
           const rowElement = row.firstElementChild;
           if (!amount || !rowElement) return [];
           const rowBox = rowElement.getBoundingClientRect();
@@ -1232,7 +1213,6 @@ test.describe('bank transactions', () => {
       }
       await expect(rows.nth(3)).toContainText('€0.00');
       await expect(rows.nth(3)).not.toContainText('-€0.00');
-      // A payment the bank has not booked yet says so beside its details, on phones and wide screens alike.
       await expect(
         rows
           .nth(2)
@@ -1393,7 +1373,6 @@ test.describe('bank transaction inspector on a fresh account', () => {
       'Transfer in',
       'Transfer out',
     ]);
-    // Every option has a category icon; the selected one also shows a check mark.
     await expect(page.getByRole('option').filter({has: page.locator('svg')})).toHaveCount(22);
     const targetOption = page.getByRole('option', {name: target.name, exact: true});
     await expect(

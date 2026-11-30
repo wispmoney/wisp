@@ -79,7 +79,6 @@ test('Home refreshes its figures and the review badge every 30 seconds while vis
   await expect(homePage.paceFigure).toHaveText('€1,600');
   await expect(page.getByRole('link', {name: 'Transactions', exact: true}).first()).toBeVisible();
   await expect.poll(() => state.reads).toEqual({pace: 2, categories: 2, review: 2});
-  // A background refresh keeps the rendered cards instead of flashing skeletons.
   await expect(homePage.accountsTotal).toHaveText('€24,300.00');
 });
 

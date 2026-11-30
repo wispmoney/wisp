@@ -20,7 +20,6 @@ const over = (top: string, alpha: number, below: string) =>
     .map((c) => c.toString(16).padStart(2, '0'))
     .join('')}`;
 
-/** A background: a utility, or a utility at an opacity over another (`bg-category-x/10` on a card). */
 type Ground = string | {color: string; alpha: number; over: string};
 type Pair = {fg: string; on: Ground[]; min: 4.5 | 3; job: string};
 

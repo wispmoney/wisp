@@ -112,7 +112,6 @@ async function chooseTravel(page: Page) {
   await page.getByRole('option', {name: 'Travel', exact: true}).click();
 }
 
-/** Holds the preview until the returned function is called, then answers with `body`. */
 async function holdPreview(page: Page, body: unknown) {
   let release!: () => void;
   const held = new Promise<void>((resolve) => {
@@ -125,7 +124,6 @@ async function holdPreview(page: Page, body: unknown) {
   return release;
 }
 
-/** Holds the save until the returned function is called, then lets the mocked save answer. */
 async function holdSave(page: Page) {
   let release!: () => void;
   const held = new Promise<void>((resolve) => {
@@ -159,7 +157,6 @@ for (const viewport of [
       const food = step.getByRole('checkbox', {name: 'Eating out to Travel', exact: true});
       await expect(shopping).toBeChecked();
       await expect(food).toBeChecked();
-      // Each group's payments stay folded until its count is opened.
       await expect(step.getByRole('checkbox')).toHaveCount(2);
       await expect(step.getByRole('button', {name: 'Only this one', exact: true})).toBeVisible();
       const moveAll = step.getByRole('button', {name: 'Move all 3 to Travel', exact: true});
@@ -216,7 +213,6 @@ for (const viewport of [
       await step.getByRole('button', {name: 'Move 1 to Travel', exact: true}).click();
       try {
         await expect(step.getByRole('button', {name: 'Saving…'})).toBeVisible();
-        // Escape while saving keeps the step and the details open.
         await page.keyboard.press('Escape');
         await expect(step.getByRole('button', {name: 'Saving…'})).toBeVisible();
         await expect.poll(() => state.writes.length).toBe(1);
@@ -244,7 +240,6 @@ for (const viewport of [
         await expect(page.getByTestId('bank-transaction-inspector')).toBeVisible();
         await expect(categorySelect(page)).toHaveText('Not categorized');
         expect(state.writes).toEqual([]);
-        // A cancelled selection is not held locally: a fresh correction starts with all ticked again.
         await chooseTravel(page);
         await expect(
           step.getByRole('checkbox', {name: 'Eating out to Travel', exact: true}),
@@ -325,7 +320,6 @@ for (const viewport of [
       browserName,
     }) => {
       const phone = page.viewportSize()!.width < 768;
-      // The longest category name, on the narrowest phone this run covers.
       if (phone) await page.setViewportSize({width: 320, height: 640});
       const rows = Array.from({length: 100}, (_, index) => ({
         ...impact.transactions[0],
@@ -361,9 +355,7 @@ for (const viewport of [
       const isCut = (element: HTMLElement) =>
         element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight;
       expect(await move.evaluate(isCut)).toBe(false);
-      // The widest amount leaves its row's date whole.
       expect(await step.getByText('Sep 28, 2025', {exact: true}).evaluate(isCut)).toBe(false);
-      // With the browser's text at 150%, the widest amount and a long category name still show whole.
       await page.addStyleTag({content: 'html { font-size: 150%; }'});
       await step
         .getByRole('checkbox', {
@@ -426,7 +418,6 @@ for (const viewport of [
         .poll(() => viewport.evaluate((element) => element.scrollTop))
         .toBeGreaterThan(100);
 
-      // On a short landscape phone the header scrolls away with the list; every action stays on screen.
       if (phone) await page.setViewportSize({width: 667, height: 300});
       for (const name of ['Cancel', 'Only this one']) {
         const box = await step.getByRole('button', {name, exact: true}).boundingBox();

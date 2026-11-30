@@ -22,7 +22,6 @@ test.beforeEach(async ({page}) => {
   await page.route('**/personal-access-tokens', (route) => route.fulfill({json: []}));
 });
 
-/** Each section by its address and its name, with something only it shows. */
 const SECTIONS = [
   {path: 'profile', label: 'Profile', shows: (page: Page) => page.getByTestId('edit-name-button')},
   {
@@ -57,7 +56,6 @@ const SECTIONS = [
   },
 ] as const;
 
-/** Holds back lazily loaded route code, keeping the next navigation pending for a moment. */
 async function delayRouteCode(page: Page) {
   await page.route(/\/assets\/.+\.js$/, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 750));
@@ -65,14 +63,12 @@ async function delayRouteCode(page: Page) {
   });
 }
 
-/** Labels of the links currently marked as the open page, read in one pass. */
 function currentLabels(nav: Locator) {
   return nav
     .locator('a[aria-current="page"]')
     .evaluateAll((links) => links.map((link) => link.textContent?.trim()));
 }
 
-/** The groups in order, and the announced section that has not shipped: listed as coming soon, not a link. */
 async function expectGroups(nav: Locator) {
   expect(
     await nav.getByRole('list').evaluateAll((lists) => lists.map((list) => list.ariaLabel)),
@@ -85,11 +81,9 @@ async function expectGroups(nav: Locator) {
     /^Your data/,
     /^Billing\s*Coming soon$/,
   ]);
-  // Log out comes last, apart from the groups.
   await expect(nav.getByRole('button').last()).toHaveText('Log out');
   await expect(nav.getByRole('link', {name: /Billing/})).toHaveCount(0);
   await expect(nav.getByText('Coming soon', {exact: true})).toHaveCount(1);
-  // The section's name is dimmed; its Coming soon label stays at full strength to be read.
   expect(await effectiveOpacity(nav.getByText('Coming soon', {exact: true}))).toBe(1);
   expect(await effectiveOpacity(nav.getByText('Billing', {exact: true}))).toBeLessThan(1);
   await expect(nav.getByText('Tags')).toHaveCount(0);
@@ -124,7 +118,6 @@ test.describe('Settings navigation', () => {
       expect(await currentLabels(nav)).toEqual([section.label]);
     }
 
-    // Account's earlier address opens Profile.
     await page.goto('/settings/account');
     await expect(page).toHaveURL(/\/settings\/profile$/);
   });
@@ -154,12 +147,10 @@ test.describe('Settings navigation', () => {
       await expect(page).toHaveURL(/\/settings$/);
       await expect(list).toBeVisible();
     }
-    // However many sections were opened, back from the list returns to the page Settings was opened on.
     await header.getByRole('button', {name: 'Back', exact: true}).click();
     await expect(page).toHaveURL(/\/accounts$/);
     await expect(header.getByRole('link', {name: 'Wisp home'})).toBeVisible();
 
-    // A section's address opens it directly: back leads to the list, and from there, with nothing before it, Home.
     await page.goto('/settings/integrations');
     await expectSubPageHeader(page, 'Integrations');
     await expect(page.getByRole('navigation', {name: 'Settings sections'})).toHaveCount(0);

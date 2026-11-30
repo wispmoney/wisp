@@ -8,7 +8,6 @@ const IPHONE_SAFARI =
 const ANDROID_CHROME =
   'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 
-/** Home's To do card: its rows in order. */
 const toDoRows = (page: Page) =>
   page.getByRole('main').getByRole('region', {name: 'To do', exact: true}).getByRole('listitem');
 
@@ -60,7 +59,6 @@ test.describe('Installing Wisp on an iPhone', () => {
     await page.goto('/');
     await expect(toDoRows(page).nth(1)).toContainText('Add Wisp to your Home Screen');
 
-    // Another tab closes it while this one is on Settings: back on Home, it stays closed.
     await page.getByTestId('app-phone-header').getByRole('link', {name: 'Settings'}).click();
     await expect(page).toHaveURL(/\/settings$/);
     await page.evaluate(() => localStorage.setItem('wisp-install-card-dismissed', '1'));

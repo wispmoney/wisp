@@ -3,7 +3,6 @@ import type {Page} from '@playwright/test';
 import {expect, test} from '../../fixtures';
 import {importFound} from '../../utils/file-import';
 
-/** A synthetic CAMT.053 statement for a published example IBAN: three booked payments in March 2026. */
 const STATEMENT = [
   '<?xml version="1.0" encoding="UTF-8"?>',
   '<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt>',
@@ -33,7 +32,6 @@ async function openWithImportOn(page: Page, path: string) {
   await importList;
 }
 
-/** Drags `file` over the page column and drops it there, as a file dragged in from the desktop. */
 async function dropOnPage(page: Page, file: {name: string; content: string}) {
   const transfer = await page.evaluateHandle(({name, content}) => {
     const data = new DataTransfer();
@@ -78,10 +76,8 @@ test.describe('Add data', () => {
     } finally {
       release();
     }
-    // The drop is read first, then imported on the owner's word.
     await importFound(sheet);
     await expect(sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
-    // A side sheet over the page, not a centred dialog: it runs the window's full height.
     const box = (await sheet.boundingBox())!;
     expect(box.x).toBeGreaterThan(720);
     expect(Math.round(box.height)).toBe(900);

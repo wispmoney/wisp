@@ -23,7 +23,6 @@ import {
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
-/** Whether the whole element shows inside the scroll area holding it. */
 const isInView = (element: Element) => {
   const box = element.getBoundingClientRect();
   const area = element.closest('[data-radix-scroll-area-viewport]')!.getBoundingClientRect();
@@ -41,7 +40,6 @@ const EMPLOYER = `k_${'5'.repeat(32)}`;
 const LONG_NAME = 'Example Długoszewska-Przykładowa Catering & Events International Holdings';
 const UNBROKEN_NAME = 'ExampleSuperLongMerchantNameWithoutAnySpacesAtAllBV';
 
-/** Worst-case rows first: long and unbreakable names, a large amount, a count of one and none. */
 const ranking: MerchantRanking = {
   baseCurrency: 'EUR',
   interval: 'month',
@@ -287,7 +285,6 @@ async function mockSignedIn(page: Page) {
   ]);
 }
 
-/** Answers the merchant endpoints and records each request's query. */
 async function mockMerchants(page: Page) {
   const requests: URLSearchParams[] = [];
   await page.route(`${API_URL}/merchants/ranking?**`, (route) => {
@@ -345,7 +342,6 @@ async function mockMerchants(page: Page) {
   return requests;
 }
 
-/** A merchant or the merchant list: in the Insights rail from 1280px, in a sheet narrower. */
 const panel = (page: Page) =>
   page
     .getByRole('complementary', {name: /^Merchants?$/})
@@ -384,7 +380,6 @@ for (const viewport of [
     await expect(rows.nth(2)).toContainText('1,284 transactions · about usual');
     await expect(rows.nth(3)).toContainText('usually €12.00');
     await expect(rows.nth(4)).toHaveText(/^Jo1 transaction€0\.01$/);
-    // Amounts are never truncated, however long the name.
     for (const amount of await card.locator('.numeric').all()) {
       expect(await amount.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
         true,
@@ -392,7 +387,6 @@ for (const viewport of [
     }
     await expectNoHorizontalOverflow(page);
 
-    // A merchant opens in Insights, and Back returns to the month.
     await rows.nth(1).getByRole('button').click();
     await expect(page).toHaveURL(`/insights?merchant=${BRAND}`);
     await expect(panel(page).getByRole('heading', {name: 'Example Burger'})).toBeVisible();
@@ -449,7 +443,6 @@ test('every merchant of the period is listed, searchable, and opens in the rail'
   const requests = await mockMerchants(page);
   await page.goto('/insights?period=2025&merchants=all');
 
-  // The list covers the period the page shows.
   await expect
     .poll(() =>
       requests.some(
@@ -467,7 +460,6 @@ test('every merchant of the period is listed, searchable, and opens in the rail'
   await expect(all.getByRole('listitem')).toHaveCount(4);
   await all.getByRole('button', {name: 'Load more'}).click();
   await expect(all.getByRole('listitem')).toHaveCount(5);
-  // A group that only paid the owner shows what came in.
   await expect(all.getByRole('listitem').nth(4)).toContainText(
     'Example Employer3 transactions+€98,765.43',
   );
@@ -478,7 +470,6 @@ test('every merchant of the period is listed, searchable, and opens in the rail'
   const results = panel(page).getByRole('region', {name: 'Search results'});
   await expect(results).toContainText('1 match');
   await expect(results.getByRole('listitem')).toHaveCount(1);
-  // Opening a result and coming back keeps the search.
   await results.getByRole('button').click();
   await expect(panel(page).getByRole('heading', {name: 'Example Burger'})).toBeVisible();
   await panel(page).getByRole('button', {name: 'All merchants'}).click();
@@ -489,7 +480,6 @@ test('every merchant of the period is listed, searchable, and opens in the rail'
   await panel(page).getByRole('searchbox', {name: 'Search merchants and people'}).fill('nobody');
   await expect(results).toContainText('No merchant or person matches that name.');
 
-  // The clear button is a full touch target and brings the whole list back.
   const search = panel(page).getByRole('searchbox', {name: 'Search merchants and people'});
   const clear = panel(page).getByRole('button', {name: 'Clear search'});
   const clearBox = await boxOf(clear);
@@ -500,7 +490,6 @@ test('every merchant of the period is listed, searchable, and opens in the rail'
   await expect(search).toBeFocused();
   await expect(clear).toBeHidden();
   await expect(panel(page).getByRole('region', {name: 'All merchants'})).toBeVisible();
-  // Escape clears a filled search without closing the sheet; on an empty one it closes the sheet.
   await search.fill('burger');
   await expect(results).toContainText('1 match');
   await search.press('Escape');
@@ -661,7 +650,6 @@ for (const scenario of [
     );
     expect(dateBox.y).toBeGreaterThanOrEqual(amountBox.y + amountBox.height);
     if (scenario.scale === 1) expect(Math.abs(dateBox.y - typeBox.y)).toBeLessThan(1);
-    // In the rail and the sheet alike, the link sits under the date and type, a full-height target on phones.
     expect(historyBox.y).toBeGreaterThanOrEqual(
       Math.max(dateBox.y + dateBox.height, typeBox.y + typeBox.height),
     );
@@ -686,7 +674,6 @@ for (const scenario of [
       line: parseFloat(getComputedStyle(el).lineHeight),
       root: parseFloat(getComputedStyle(document.documentElement).fontSize),
     }));
-    // The headline amount keeps its display size; an eight-figure one steps down to stay on one line.
     if (scenario.amount) {
       await expect(amount).toContainText('12,345,678.90');
       expect(amountBox.height).toBeLessThan(font.line * 1.5);
@@ -698,7 +685,6 @@ for (const scenario of [
     } else {
       await history.click();
     }
-    // The merchant opens in Insights, and Back returns to the transaction it was opened from.
     await expect(page).toHaveURL(`/insights?merchant=${BRAND}`);
     await expect(panel(page).getByRole('heading', {name: 'Example Burger'})).toBeVisible();
     await page.goBack();
@@ -730,7 +716,6 @@ test('a merchant can be closed while it loads, and one that fails offers to try 
   });
   await page.goto(`/insights?merchant=${BRAND}`);
   try {
-    // While it loads, the panel can already be closed.
     await expect(panel(page).getByRole('img', {name: 'Loading merchant'})).toBeVisible();
     await expect(panel(page).getByRole('button', {name: 'Close merchant'})).toBeVisible();
   } finally {
@@ -774,7 +759,6 @@ async function mockHeldSettings(page: Page) {
   return {api, began, release: () => releaseRead()};
 }
 
-/** Answers the merchants list in `state.currency`, each answer waiting for `state.answer`. */
 async function mockMerchantsIn(page: Page, requests: URLSearchParams[]) {
   const state = {currency: 'EUR', answer: Promise.resolve()};
   await page.route(`${API_URL}/merchants?**`, async (route) => {
@@ -817,7 +801,6 @@ test('a list answering in a currency changed elsewhere while the settings are be
   await expect(all.getByRole('img', {name: 'Loading merchants'})).toBeVisible();
   settings.release();
 
-  // The settings are read once more at once, and the list shows in USD well before its next refresh.
   await expect(all.getByRole('listitem').first()).toContainText('$', {timeout: 5_000});
   for (const item of await all.getByRole('listitem').all())
     await expect(item).not.toContainText('€');

@@ -97,7 +97,6 @@ function utilityOf(token) {
   return parseClass(token).utility;
 }
 
-/** Arbitrary-value classes in a string that the design system covers. */
 function arbitraryClasses(text) {
   const found = [];
   for (const token of text.split(/\s+/)) {

@@ -9,10 +9,6 @@ import type {
 import {API_URL} from '../fixtures';
 import {fulfillJson, mockBankConnections} from './api-mocks';
 
-/**
- * Answers what Accounts and an account page read, on top of `routeMockedBankApp`: the connections, the import list
- * (file import on), an account's transactions and the balance trend. Each answer can change between reloads.
- */
 export async function mockAccountsApi(
   page: Page,
   data: () => {
@@ -50,7 +46,6 @@ export async function mockAccountsApi(
   );
 }
 
-/** A month-end balance trend over the last `months` months in which each account moves by its own step. */
 export function balanceTrend(
   accounts: {id: string; start: number; step: number}[],
   months = 12,

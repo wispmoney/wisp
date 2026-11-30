@@ -1,6 +1,5 @@
 import type {Account} from '@wisp/contracts';
 
-/** Synthetic HTTP account response; each call returns a fresh object. */
 export function createAccount(overrides: Partial<Account> = {}): Account {
   return {
     id: '00000000-0000-4000-8000-000000000001',

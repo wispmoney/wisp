@@ -23,7 +23,6 @@ function mutationHarness(response: Record<string, unknown>, reject = false) {
   return {client, hook};
 }
 
-/** A Transactions list as its cache holds it: every page loaded so far. */
 const pagesOf = (...pages: {transactions: unknown[]; total: number}[]) => ({
   pages,
   pageParams: pages.map((_, index) => index),

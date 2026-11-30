@@ -174,7 +174,6 @@ test.describe('mocked Enable Banking bank connection', () => {
         }
       });
       await expect.poll(() => reads).toBeGreaterThan(before);
-      // Reopened while the removal is still running, the dialog shows it rather than a second one.
       dialog = await reopenRemoval();
       await expect(dialog.getByRole('button', {name: 'Removing...'})).toBeDisabled();
       expect(requests).toEqual([MOCK_CONNECTION.id]);
@@ -198,7 +197,6 @@ test.describe('mocked Enable Banking bank connection', () => {
       await chooseDeleteEverything(dialog);
       await dialog.getByRole('button', {name: 'Remove permanently', exact: true}).click();
       await expect(dialog.getByRole('button', {name: 'Removing...'})).toBeDisabled();
-      // Another bank's account opened meanwhile stays open when this removal completes.
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
       await page
@@ -631,7 +629,6 @@ test.describe('mocked Enable Banking bank connection', () => {
         await expect(page.getByRole('region', {name: 'Spending pace'})).toBeVisible();
         readsBeforeRun = listReads;
         releases.get(MOCK_CONNECTION.id)!();
-        // The next bank starts only after the previous refresh has settled.
         await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id, second.id]);
         expect(reviewCountReads).toBe(1);
         expect(listReads).toBe(readsBeforeRun);

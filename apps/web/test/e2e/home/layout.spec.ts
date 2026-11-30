@@ -36,10 +36,6 @@ const LONG_SOURCE = 'INCOME:example payroll';
 const SCALE = 1000;
 const FIRST_MONTH = '2007-01';
 
-/**
- * Worst-case Home: twenty years of history, every amount a thousand times the demo's (balances in the tens of
- * millions) and forty income sources, one with a long legal name, all synthetic.
- */
 function worstCase() {
   const spending = (month: string): Record<string, number> => {
     const base: Record<string, number> =
@@ -81,7 +77,6 @@ function worstCase() {
   return history;
 }
 
-/** Six accounts at one bank, each with a long name and a balance in the tens of millions, all synthetic. */
 const worstConnections = () => [
   {
     ...HOME_CONNECTION,
@@ -98,11 +93,6 @@ const worstConnections = () => [
 
 const LONG_PAYEE = 'Example Municipal Water, Waste and Energy Services Cooperative Netherlands';
 
-/**
- * The rest of worst-case Home, all synthetic: an owner with a long first name, six accounts' data running out on
- * different days (one with none yet), bills with long names and amounts in the tens of thousands, the newest
- * transactions with long descriptions and amounts in the millions, and more to check than fits a badge.
- */
 async function mockWorstHomeCards(page: Page) {
   await mockJson(
     page,
@@ -166,7 +156,6 @@ async function mockWorstHomeCards(page: Page) {
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
-/** Visible links and buttons under 44px in either direction, inside `selector`. */
 const smallTargets = (page: Page, selector: string) =>
   page.evaluate(
     (root) =>
@@ -180,7 +169,6 @@ const smallTargets = (page: Page, selector: string) =>
     selector,
   );
 
-/** Home's cards in page order: each a 1px hairline with 8px corners and no shadow, its heading 16px in from the edge. */
 const homeCards = (page: Page) =>
   page.evaluate(() => {
     const cards = Array.from(document.querySelectorAll<HTMLElement>('main [role="region"]')).filter(
@@ -213,7 +201,6 @@ const card = (name: string) => ({
   heading: '13px 600',
 });
 
-/** Wide, the main column then the rail; narrower, one column that opens with Your data and To do. */
 const WIDE_ORDER = [
   'Spending pace',
   'Top categories this month',
@@ -271,7 +258,6 @@ for (const [name, history, connections] of [
         .soft(await homeCards(page))
         .toEqual((width >= 1024 ? WIDE_ORDER : NARROW_ORDER).map(card));
       expect.soft(await brokenAmounts(page)).toEqual([]);
-      // Each pace fact puts its label above its value.
       for (const fact of await homePage.paceCard.locator('dl > div').all()) {
         const [label, value] = await Promise.all([
           boxOf(fact.locator('dt')),
@@ -279,21 +265,16 @@ for (const [name, history, connections] of [
         ]);
         expect.soft(label.y + label.height).toBeLessThanOrEqual(value.y);
       }
-      // The greeting stays on one line, however long the name.
       expect.soft((await boxOf(page.getByRole('heading', {level: 1}))).height).toBeLessThan(30);
-      // The month's line stays inside the chart, below zero too.
       const chart = await boxOf(homePage.paceCard.getByRole('img'));
       const line = await boxOf(homePage.paceCard.getByTestId('pace-spent'));
       expect.soft(line.y).toBeGreaterThanOrEqual(chart.y);
       expect.soft(line.y + line.height).toBeLessThanOrEqual(chart.y + chart.height);
       if (name === 'worst-case') {
         await expect(homePage.card('To do')).toContainText('Check 1,284 transactions');
-        // The days no data covers are hatched, inside the month as after its last covered day.
         await expect(homePage.paceCard.getByTestId('pace-not-covered')).toHaveCount(2);
       }
-      // Every control is a full tap target on a phone.
       if (width < 640) expect.soft(await smallTargets(page, 'main')).toEqual([]);
-      // Customizing puts move and hide buttons in every card's header without pushing anything out.
       await page.getByRole('button', {name: 'Customize'}).click();
       await expect(
         homePage.card('Accounts').getByRole('button', {name: 'Hide Accounts'}),
@@ -308,7 +289,6 @@ for (const [name, history, connections] of [
       await expectLoaded(dialog);
       await capture('month');
       expect.soft(await brokenAmounts(page)).toEqual([]);
-      // Every transaction row has the shared row height, past its divider.
       const rowHeights = await dialog
         .getByRole('region', {name: 'Transactions'})
         .getByRole('listitem')
@@ -349,7 +329,6 @@ for (const {width, rows} of [
       }),
     );
     expect(cells).toHaveLength(4);
-    // Rows of cells, top to bottom, each as wide as the card and split by hairlines.
     const lines = [...new Set(cells.map((cell) => cell.y))];
     expect(lines.map((y) => cells.filter((cell) => cell.y === y).length)).toEqual(rows);
     for (const y of lines) {
@@ -398,10 +377,8 @@ test('Home’s text actions and Load more buttons share one style with the month
   const transactions = homePage.monthPage('March 2026').getByRole('region', {name: 'Transactions'});
   styles.push(await style(transactions.getByRole('link', {name: 'Open in Transactions'})));
   const headings = [await heading(transactions.getByRole('heading', {name: 'Transactions'}))];
-  // Paged lists end in a full-width Load more.
   const loadMores = [await style(transactions.getByRole('button', {name: 'Load more'}))];
 
-  // A merchant's and a recurring payment's transactions: more pages than one, opening in Transactions.
   await page.route(`**/merchants/${MARKET_ID}`, (route) =>
     fulfillJson(route, {
       id: MARKET_ID,
@@ -457,11 +434,6 @@ test('Home’s text actions and Load more buttons share one style with the month
   for (const item of headings) expect(item).toEqual(headings[0]);
 });
 
-/**
- * The shell's data: who is signed in and what the badges count. The worst case is a long hyphenated name with
- * diacritics, an email at a long company domain, more transactions to review than the badge shows, and two banks
- * that need attention, all synthetic.
- */
 const shellData = {
   demo: {
     account: createAccount({email: 'owner@example.com'}),
@@ -488,7 +460,6 @@ const shellData = {
   },
 };
 
-/** Elements inside `root` whose box runs past `root`'s, by their label or text. */
 const outside = (root: Locator, selector: string) =>
   root.evaluate((element, inner) => {
     const box = element.getBoundingClientRect();
@@ -534,11 +505,9 @@ for (const [name, data] of Object.entries(shellData)) {
 
       if (width >= 768) {
         const sidebar = page.locator('[data-sidebar="sidebar"]');
-        // The sidebar, with its hairline, runs the window's height from its left edge; the column starts 16px past it.
         const edge = await boxOf(sidebar.locator('xpath=..'));
         expect({x: edge.x, height: edge.height}).toEqual({x: 0, height: 900});
         expect(title.x).toBe(edge.x + edge.width + 16);
-        // A long name and email truncate inside the sidebar, and the gear stays whole beside them.
         expect.soft(await outside(sidebar, 'a, button, span')).toEqual([]);
         const gear = await boxOf(sidebar.getByRole('link', {name: 'Settings'}));
         expect(gear).toMatchObject({width: 36, height: 36});
@@ -547,7 +516,6 @@ for (const [name, data] of Object.entries(shellData)) {
           expect.soft(text.x + text.width, id).toBeLessThanOrEqual(gear.x);
           expect.soft(text.height, id).toBe(20);
         }
-        // The count stays a one-line pill inside its row, after the label.
         const transactions = sidebar.getByRole('link', {name: /^Transactions, /});
         const badge = await boxOf(transactions.getByText(badgeText, {exact: true}));
         const row = await boxOf(transactions);
@@ -561,11 +529,9 @@ for (const [name, data] of Object.entries(shellData)) {
         const bar = await boxOf(tabs);
         expect({x: header.x, width: header.width}).toEqual({x: 0, width});
         expect({x: bar.x, width: bar.width}).toEqual({x: 0, width});
-        // The page title starts 16px in, and every header action and tab is a full tap target.
         expect(title.x).toBe(16);
         expect.soft(await smallTargets(page, '[data-testid="app-phone-header"]')).toEqual([]);
         expect.soft(await smallTargets(page, '[data-testid="app-tab-bar"]')).toEqual([]);
-        // Each badge stays inside its own tab, on one line.
         for (const label of [/^Transactions, /, ...(data.bankProblem ? [/^Accounts, /] : [])]) {
           const tab = tabs.getByRole('link', {name: label});
           expect.soft(await outside(tab, 'span, i'), String(label)).toEqual([]);
@@ -576,11 +542,6 @@ for (const [name, data] of Object.entries(shellData)) {
   }
 }
 
-/**
- * Worst-case Insights: the worst-case history with spending in many more categories (one only ever refunded), so the
- * money flow merges many small ones and the list runs long, and a rail of top merchants with a long legal name, an
- * unbroken one, a two-letter one, a count of 1 and of 1,284, and bills in the millions; all synthetic.
- */
 function worstInsights() {
   const base = worstCase();
   const extra = [
@@ -769,28 +730,23 @@ for (const [name, data] of Object.entries(insightsData)) {
         await expectNoHorizontalOverflow(page);
         expect.soft(await brokenAmounts(page)).toEqual([]);
         if (width < 640) expect.soft(await smallTargets(page, 'main')).toEqual([]);
-        // The diagram on wider screens; on a phone the money flow is one stacked bar over its legend.
         const sources = await flow.getByTestId('money-flow-source').count();
         if (width < 768) expect(sources).toBe(0);
         else expect(sources).toBeGreaterThan(0);
         await expect(flow.getByRole('list', {name: 'Went to'})).toBeVisible();
-        // The balance line and its axis labels keep inside their card.
         const balance = page.getByRole('region', {name: 'Balance over time'});
         await expect(
           balance.getByRole('img', {name: /^Total balance at each month end/}),
         ).toBeVisible();
         expect.soft(await outside(balance, 'svg, text')).toEqual([]);
-        // Every money-flow label and rail row keeps inside its column.
         expect.soft(await outside(flow, 'li span')).toEqual([]);
         expect.soft(await outside(rail, 'button, a, span')).toEqual([]);
         const main = await boxOf(page.getByRole('region', {name: 'Cash flow'}));
         const side = await boxOf(rail);
-        // From 1280px the rail stands beside the page; narrower, it follows it.
         if (width >= 1280) expect(side.x).toBeGreaterThan(main.x + main.width);
         else expect(side.y).toBeGreaterThan(main.y + main.height);
       }
 
-      // A merchant's details: in the rail beside the page, in a sheet narrower.
       await top
         .getByRole('button', {name: /Example/})
         .first()
@@ -806,7 +762,6 @@ for (const [name, data] of Object.entries(insightsData)) {
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await outside(details, 'button, a, h2, dd')).toEqual([]);
 
-      // A category's page, by month and (over the whole history) by year, with the longest category name.
       for (const period of ['12m', 'all']) {
         await page.goto(
           `/insights/categories/HOUSING_AND_UTILITIES${period === 'all' ? '?period=all' : ''}`,
@@ -824,7 +779,6 @@ for (const [name, data] of Object.entries(insightsData)) {
         if (width < 640) expect.soft(await smallTargets(page, 'main')).toEqual([]);
         expect.soft(await outside(spending, 'dd, li, span')).toEqual([]);
         expect.soft(await outside(merchants, 'button, span')).toEqual([]);
-        // Transaction rows keep the shared row height.
         const rowHeights = await transactions
           .getByRole('listitem')
           .evaluateAll((rows) => rows.map((row) => row.clientHeight));

@@ -39,7 +39,6 @@ test.describe('Theme Switcher', () => {
     await expect(appearanceSettingsPage.htmlElement).toHaveClass(/light/);
     await expectSelected(appearanceSettingsPage, 'system');
     await expect(appearanceSettingsPage.themeOptions).toHaveText(['Light', 'Dark', 'System']);
-    // Each choice previews its theme shaped like the screen it is chosen on: a page on a computer, a phone on a phone.
     const previewShapes = () =>
       appearanceSettingsPage.themeOptions.evaluateAll((options) =>
         options.map((option) => {
@@ -51,7 +50,6 @@ test.describe('Theme Switcher', () => {
     await expect.poll(previewShapes).toEqual(['landscape', 'landscape', 'landscape']);
     await page.setViewportSize({width: 390, height: 844});
     await expect.poll(previewShapes).toEqual(['portrait', 'portrait', 'portrait']);
-    // Whatever the app's own theme, Light previews a light page and Dark a dark one.
     const pageBrightness = (name: string) =>
       page.getByRole('radio', {name}).evaluate((option) => {
         const miniature = option.querySelector('[aria-hidden="true"] > span')!;
@@ -71,7 +69,6 @@ test.describe('Theme Switcher', () => {
     expect(await appearanceSettingsPage.getStoredTheme()).toBe('light');
     await expectSelected(appearanceSettingsPage, 'light');
 
-    // Clicking the active option again keeps it selected.
     await appearanceSettingsPage.lightThemeButton.click();
     await expectSelected(appearanceSettingsPage, 'light');
     expect(await appearanceSettingsPage.getStoredTheme()).toBe('light');
@@ -83,7 +80,6 @@ test.describe('Theme Switcher', () => {
     accountSettingsPage,
   }) => {
     await page.emulateMedia({colorScheme: 'light'});
-    // first switch to light to ensure a state change will occur
     await appearanceSettingsPage.lightThemeButton.click();
     await expect(appearanceSettingsPage.htmlElement).toHaveClass(/light/);
     await appearanceSettingsPage.darkThemeButton.click();

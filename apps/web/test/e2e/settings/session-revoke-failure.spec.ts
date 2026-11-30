@@ -106,7 +106,6 @@ test('a session logout that fails after leaving Security toasts once', async ({p
     .click();
   await page.getByRole('dialog').getByTestId('revoke-session-button').click();
   try {
-    // Back leaves Security in the app, taking the open details with it.
     await page.goBack();
     await expect(page).toHaveURL(/\/settings\/appearance$/);
   } finally {

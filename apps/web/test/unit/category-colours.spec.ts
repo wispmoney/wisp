@@ -18,7 +18,6 @@ import {resolve} from '../utils/theme-css';
 /** To check is a state, not a category: it stays muted, so it has no colour of its own. */
 const CATEGORIES = BANK_TRANSACTION_CATEGORIES.filter((category) => category !== 'NEEDS_REVIEW');
 
-/** The colour a category reads in one theme, through the `var()` its entry names. */
 function colourOf(category: (typeof CATEGORIES)[number], theme: 'light' | 'dark') {
   const reference = BANK_TRANSACTION_CATEGORY_META[category].color.match(/^var\((--[\w-]+)\)$/);
   if (!reference) throw new Error(`${category} names no colour variable`);
