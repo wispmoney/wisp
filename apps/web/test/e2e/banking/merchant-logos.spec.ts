@@ -181,7 +181,6 @@ async function mockMerchantLogos(page: Page) {
       return fulfillJson(route, {}, 500);
     },
   );
-  // Home's own reads answer empty; the routes below give the payments and logos.
   await mockEmptyHome(page);
   await mockJson(
     page,
@@ -252,7 +251,6 @@ async function expectPalette(tile: Locator, theme: Theme) {
   await expect(tile).toHaveCSS('border-color', `rgb(${edge.join(', ')})`);
 }
 
-/** A logo sits on its category's tile, like the category's icon. */
 async function expectLogo(tile: Locator, theme: Theme, src = LOGO) {
   const image = tile.locator('img');
   await expect(image).toHaveAttribute('src', `${API_URL}${src}/mask-v3`);
@@ -314,7 +312,6 @@ async function expectIcon(tile: Locator) {
   await expect(tile.locator('img')).toHaveCount(0);
 }
 
-/** Checks the tile of each row: the logo and the category icon on the same category tile, the icon after a failed image, the neutral activity icon. */
 async function expectRowTiles(tileOf: (row: BankTransaction) => Locator, theme: Theme) {
   await expectLogo(tileOf(withLogo), theme);
   await expectTintedPixels(tileOf(withLogo), theme);
@@ -330,7 +327,6 @@ async function expectRowTiles(tileOf: (row: BankTransaction) => Locator, theme: 
   );
 }
 
-/** Every list of transactions uses one row height and one tile size; the row may add a 1px divider. */
 async function expectTransactionRowSize(row: Locator, tile: Locator) {
   const [rowBox, tileBox] = await Promise.all([boxOf(row), boxOf(tile)]);
   expect({width: tileBox.width, height: tileBox.height}).toEqual({width: 36, height: 36});
@@ -338,7 +334,6 @@ async function expectTransactionRowSize(row: Locator, tile: Locator) {
   expect(rowBox.height).toBeLessThanOrEqual(61);
 }
 
-/** The tile sits before the title on the same row and does not push the amount off screen. */
 async function expectTileBeforeTitle(tile: Locator, title: Locator) {
   const [tileBox, titleBox] = await Promise.all([boxOf(tile), boxOf(title)]);
   expect(tileBox.x + tileBox.width).toBeLessThanOrEqual(titleBox.x);
@@ -412,15 +407,12 @@ for (const width of [1440, 390]) {
           tableRow(withLogo).getByText('Example Market', {exact: true}),
         );
         await expectTransactionRowSize(tableRow(withLogo), tableTile(withLogo));
-        // An own transfer, labelled with its activity instead of a category, keeps the same height.
         await expectTransactionRowSize(tableRow(ownTransfer), tableTile(ownTransfer));
-        // Every row of the list is the same shared row.
         const rowHeights = await page
           .getByTestId(/^bank-transaction-row-/)
           .evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)));
         expect([...new Set(rowHeights)]).toEqual([60]);
         if (width < 1024) {
-          // Phones keep the small category icon in the meta line under the title.
           const meta = tableRow(withLogo).getByTestId('ledger-row-meta');
           await expect(meta).toContainText('Groceries');
           await expect(meta.locator('svg')).toHaveCount(1);
@@ -453,7 +445,6 @@ for (const width of [1440, 390]) {
           body: await page.screenshot({fullPage: true}),
           contentType: 'image/png',
         });
-        // The details tell the payment like a receipt: the tile centred over the title.
         const [tileBox, titleBox] = await Promise.all([
           boxOf(inspectorTile),
           boxOf(inspector.getByRole('heading', {name: 'Example Market', exact: true})),
@@ -491,7 +482,6 @@ for (const width of [1440, 390]) {
         await expect(inspector).toBeHidden();
         await expect(page).toHaveURL(listUrl);
 
-        // Following the other leg keeps Back between transactions; Close leaves the inspector.
         const transferTrigger = tableRow(ownTransfer).getByRole('button', {
           name: 'View Example Savings transaction details',
         });
@@ -512,7 +502,6 @@ for (const width of [1440, 390]) {
         await expect(inspector).toBeHidden();
         await expect(page).toHaveURL(listUrl);
         await expect(transferTrigger).toBeFocused();
-        // Returning to the other leg through history, or reloading it, still closes in one step.
         for (const reload of [false, true]) {
           await page.goForward();
           await page.goForward();
@@ -551,7 +540,6 @@ for (const width of [1440, 390]) {
         await expect(
           inspector.getByRole('heading', {name: 'Example Market', exact: true}),
         ).toBeVisible();
-        // A month's row opens the transaction in Transactions; Back returns to the month.
         await page.goBack();
         await expect(page).toHaveURL(homeUrl);
         await expect(recent).toBeVisible();
@@ -585,7 +573,6 @@ for (const width of [1440, 390]) {
         await expect(inspector).toBeHidden();
         deepLink.searchParams.delete('transactionId');
         await expect(page).toHaveURL(deepLink.href);
-        // Home's next payment shows its latest payment's logo.
         await page.goto('/');
         const upcoming = page
           .getByRole('main')
@@ -620,7 +607,6 @@ test.describe('merchant logo style', () => {
     await expect(category).toHaveAttribute('aria-checked', 'true');
     await brand.click();
     await expect(brand).toHaveAttribute('aria-checked', 'true');
-    // Clicking the chosen style again keeps it.
     await brand.click();
     await expect(brand).toHaveAttribute('aria-checked', 'true');
 
@@ -635,7 +621,6 @@ test.describe('merchant logo style', () => {
     await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(128);
     await expect(image).toHaveCSS('filter', 'none');
     await expect(tileOf(withLogo)).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-    // A row without a logo keeps its category icon.
     await expectIcon(tileOf(withoutLogo));
     await expectCategoryTint(tileOf(withoutLogo), 'light');
 

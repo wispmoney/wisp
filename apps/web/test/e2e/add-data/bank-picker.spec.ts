@@ -25,11 +25,9 @@ const FRENCH = BANK_LIST.filter((bank) => bank.country === 'FR');
 const SEVERAL_COUNTRIES = BANK_LIST.filter((bank) => bank.country === null);
 const UNTESTED =
   "We haven't seen a file from this bank yet. If we can't read it straight away, we'll ask you to check its columns once.";
-/** A 1×1 PNG, as a connectable bank's logo. */
 const LOGO =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==';
 
-/** Add data, then Import a statement file: the bank picker. */
 async function openPicker(page: Page) {
   await page.goto('/accounts');
   await page.getByRole('button', {name: 'Add data'}).click();
@@ -69,7 +67,6 @@ test.describe('the bank picker in Add data', () => {
     });
     const sheet = await openPicker(page);
 
-    // Search waits for a tap: nothing is focused for the owner.
     const search = sheet.getByRole('searchbox', {name: 'Search banks in every country'});
     await expect(search).not.toBeFocused();
 
@@ -82,9 +79,7 @@ test.describe('the bank picker in Add data', () => {
       await expect(rows.nth(index)).toContainText(bank.name);
     await expect(rows.nth(DUTCH.length)).toContainText('Several countries');
     await expect(rows.last()).toHaveText(/^Another bank/);
-    // Rows a thumb can hit: 56px on phones.
     expect((await boxOf(rows.first())).height).toBeGreaterThanOrEqual(56);
-    // A bank Connect a bank has a logo for shows it; any other gets the plain bank glyph.
     const logo = (name: string) =>
       sheet.getByRole('button', {name}).getByTestId('bank-wordmark').locator('img');
     await expect(logo(RABOBANK.name)).toHaveAttribute('src', LOGO);
@@ -92,7 +87,6 @@ test.describe('the bank picker in Add data', () => {
     await expect(logo('Knab')).toHaveCount(0);
     await expect(logo('Another bank')).toHaveCount(0);
 
-    // Another country lists its own banks.
     await country.click();
     await expect(sheet.getByRole('heading', {name: 'Choose a country'})).toBeVisible();
     await sheet.getByRole('button', {name: /^France/}).click();
@@ -100,19 +94,16 @@ test.describe('the bank picker in Add data', () => {
     await expect(rows).toHaveCount(FRENCH.length + SEVERAL_COUNTRIES.length + 1);
     await expect(rows.first()).toContainText(FRENCH[0].name);
 
-    // A search covers every country and always leaves Another bank.
     await search.fill('sparkasse');
     await expect(rows).toHaveText([/^Sparkasse\s*Germany$/, /^Another bank/]);
     await search.fill('bourso');
 
-    // A bank no file of which has been read yet shows its researched steps and says what happens if it can't be read.
     await sheet.getByRole('button', {name: BOURSOBANK.name}).click();
     await expect(sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
     const steps = sheet.getByRole('list', {name: `How to get the file from ${BOURSOBANK.name}`});
     await expect(steps.getByRole('listitem')).toHaveText([...BOURSOBANK.exportSteps.steps]);
     await expect(sheet.getByText(UNTESTED)).toBeVisible();
 
-    // Changing the bank goes back to the picker, where a verified bank's steps follow the same way.
     await sheet.getByRole('button', {name: 'Change bank'}).click();
     await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
     await expect(country).toContainText('France');
@@ -128,7 +119,6 @@ test.describe('the bank picker in Add data', () => {
     await sheet.getByTestId('bank-import-file-input').setInputFiles([statement('rabobank.csv')]);
     await importFound(sheet);
     await expect(sheet.getByRole('heading', {name: /^Imported/})).toBeVisible();
-    // The drop is read, then imported, with the picked bank's id.
     for (const request of [api.previews[0], api.uploads[0]])
       expect(sentForm(request)).toEqual({
         files: ['rabobank.csv'],
@@ -153,7 +143,6 @@ test.describe('the bank picker in Add data', () => {
         contentType: await route.request().headerValue('content-type'),
         body: route.request().postDataJSON(),
       });
-      // The first send fails; the one after it goes through.
       if (requests.length === 1)
         return route.fulfill({status: 500, json: {statusCode: 500, message: 'Server error'}});
       await held;
@@ -161,7 +150,6 @@ test.describe('the bank picker in Add data', () => {
     });
     const sheet = await openPicker(page);
 
-    // Another bank: one text for any bank.
     await sheet.getByRole('button', {name: /^Another bank/}).click();
     await expect(sheet.getByText(OTHER_BANK_EXPORT_TEXT)).toBeVisible();
     await sheet.getByTestId('bank-import-file-input').setInputFiles([statement('export.csv')]);
@@ -192,7 +180,6 @@ test.describe('the bank picker in Add data', () => {
       'true',
     );
 
-    // A failed send says so in the form, which keeps what was typed.
     await send.click();
     await expect(sheet.getByRole('alert')).toContainText("Couldn't send this");
     expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);

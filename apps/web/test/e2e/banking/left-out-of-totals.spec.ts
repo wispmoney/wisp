@@ -24,11 +24,9 @@ async function restoreSeed(page: Page) {
   expect(response.status()).toBe(200);
 }
 
-/** What a card reads, one space between its lines. */
 const textOf = (locator: Locator) =>
   locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
 const row = (page: Page, id: string) => page.getByTestId(`bank-transaction-row-${id}`);
-// The row's marker, under its amount.
 const marker = (page: Page, id: string) =>
   row(page, id).getByTestId('ledger-row-left-out').filter({visible: true});
 
@@ -47,7 +45,6 @@ test.describe('leave out of totals', () => {
     await expect.poll(() => textOf(totals)).toContain('Income +€1,500.00');
     await expect(page.getByTestId('ledger-row-left-out')).toHaveCount(0);
 
-    // One row, from its details in the rail.
     await row(page, CAFE)
       .getByRole('button', {name: 'View Example Cafe transaction details'})
       .click();
@@ -60,7 +57,6 @@ test.describe('leave out of totals', () => {
     await leaveOut.click();
     await expect(leaveOut).toBeChecked();
     await expect(setting).toContainText('Balances still include it.');
-    // Turning it on changes the line under the label, not the row's height.
     expect((await boxOf(setting)).height).toBe(heightBefore);
     await expect(marker(page, CAFE)).toHaveText('Left out');
     await expect(row(page, CAFE).getByTestId('ledger-row-amount')).toHaveCSS(
@@ -70,7 +66,6 @@ test.describe('leave out of totals', () => {
     await details.getByRole('button', {name: 'Close transaction details'}).click();
     await expect.poll(() => textOf(totals)).toContain('Spent €35.40');
 
-    // Two more, from the bulk bar.
     await row(page, BOOKSHOP).getByRole('checkbox', {name: 'Select Example Bookshop'}).click();
     await row(page, MARKET).getByRole('checkbox', {name: 'Select Example Market'}).click();
     const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
@@ -83,7 +78,6 @@ test.describe('leave out of totals', () => {
     await expect.poll(() => textOf(totals)).toContain('Spent €0.00');
     await expect.poll(() => textOf(totals)).toContain('Income +€1,500.00');
 
-    // Picked rows that are all left out are counted again by the same bar.
     for (const [id, name] of [
       [CAFE, 'Example Cafe'],
       [BOOKSHOP, 'Example Bookshop'],
@@ -137,7 +131,6 @@ test.describe('leave out every matching row', () => {
     await expect(bar).toBeHidden();
     await expect(markers).toHaveCount(50);
 
-    // Every matching row is left out now, so the same selection counts them in totals again.
     await page.getByRole('checkbox', {name: 'Select all 50'}).click();
     await page.getByRole('button', {name: `Select all ${BOOKSHOP_COUNT} matching`}).click();
     await bar.getByRole('button', {name: 'Count in totals'}).click();

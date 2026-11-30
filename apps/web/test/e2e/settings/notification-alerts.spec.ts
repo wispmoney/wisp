@@ -109,7 +109,6 @@ test.describe('Alerts from the service worker', () => {
       },
     ]);
 
-    // A click on the notification: Wisp's open window goes to the alert's screen.
     await worker.evaluate(async () => {
       const scope = self as unknown as WorkerScope;
       const [notification] = await scope.registration.getNotifications();

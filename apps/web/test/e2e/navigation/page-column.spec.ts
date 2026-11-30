@@ -18,7 +18,6 @@ const scrolls = (page: Page) =>
 
 // CSS locators: an open menu or dialog hides the page from the accessibility tree.
 const column = async (page: Page) => {
-  // The sidebar's edge from `md` up; the phone header's logo below it.
   const sidebar = await page.locator('[data-sidebar="sidebar"]').boundingBox();
   const shellX = sidebar
     ? sidebar.x + sidebar.width
@@ -28,7 +27,6 @@ const column = async (page: Page) => {
   return {shellX, contentX: content.x, contentWidth: content.width, top: content.y};
 };
 
-/** Where the page title starts, and where the content below its row starts. */
 const title = (page: Page) =>
   page.locator('main h1').evaluate((heading) => ({
     x: heading.getBoundingClientRect().x,
@@ -67,7 +65,6 @@ for (const width of [1440, 1280]) {
     await expect(page.getByRole('heading', {name: 'Accounts', exact: true})).toBeVisible();
     expect(await scrolls(page)).toBe(false);
     expect(await column(page)).toEqual(home);
-    // Every page's title starts where Home's does; the Connect button overhangs the title's row.
     const connections = await title(page);
     expect(connections).toMatchObject({x: home.contentX + 16, y: home.top});
 
@@ -90,7 +87,6 @@ for (const width of [1440, 1280]) {
     expect(await column(page)).toEqual(home);
     expect(await title(page)).toEqual(connections);
 
-    // Settings narrows its own content, inside the same column.
     await page.goto('/settings/profile');
     await expect(page.getByRole('heading', {name: 'Settings', exact: true})).toBeVisible();
     expect(await column(page)).toEqual(home);
@@ -115,7 +111,6 @@ for (const width of [320, 390]) {
       await expect(page.getByRole('heading', {name, exact: true})).toBeVisible();
       expect(await title(page), path).toMatchObject({x: 16, y: home.top});
     }
-    // The Connect button sits beside the title, centred on its row, and the cards start 16px below it.
     await page.goto('/accounts');
     await expect(page.getByRole('heading', {name: 'Accounts', exact: true})).toBeVisible();
     const [heading, button] = await Promise.all([

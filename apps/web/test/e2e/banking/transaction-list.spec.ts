@@ -34,12 +34,10 @@ import {
 import {countAfterToasts} from '../../utils/toasts';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
-// The Transactions page against synthetic lists: day groups, paging, the rail, To check, filter chips and layout.
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
 const NOW = new Date('2026-11-10T12:00:00+01:00');
 const [CURRENT_ACCOUNT, SAVINGS_ACCOUNT] = MOCK_CONNECTION.bankAccounts;
-/** A closed account at the same bank and in the same currency: its rows stay in the list. */
 const CLOSED_ACCOUNT = {
   ...SAVINGS_ACCOUNT,
   id: '00000000-0000-4000-8000-000000000099',
@@ -49,7 +47,6 @@ const CLOSED_ACCOUNT = {
 
 type Row = BankTransaction;
 
-/** One synthetic row on `bookingDate`, booked to the current account unless it says otherwise. */
 const row = (index: number, bookingDate: string, overrides: Partial<Row> = {}): Row => ({
   ...createBankTransaction({
     id: `00000000-0000-4000-8000-${String(5000 + index).padStart(12, '0')}`,
@@ -68,12 +65,10 @@ const row = (index: number, bookingDate: string, overrides: Partial<Row> = {}): 
   ...overrides,
 });
 
-/** The rows To check holds: the AI could not place them, or their categorisation failed. */
 const toCheck = (candidate: Row) =>
   candidate.category === 'NEEDS_REVIEW' ||
   (candidate.categoryStatus === 'FAILED' && candidate.category === null);
 
-/** 120 rows: two today, two yesterday, two on Sunday, a block on 1 October and the rest last year. */
 const history = (): Row[] =>
   Array.from({length: 120}, (_, index) =>
     row(
@@ -89,7 +84,6 @@ const history = (): Row[] =>
               : index < 50
                 ? '2025-12-31'
                 : '2025-06-01',
-      // Three rows to check: two the AI could not place, one of them income, and one that failed.
       index === 1
         ? {category: 'NEEDS_REVIEW'}
         : index === 4
@@ -115,11 +109,6 @@ const connection = (accounts: 'one' | 'several'): BankConnection => ({
     accounts === 'one' ? [CURRENT_ACCOUNT] : [CURRENT_ACCOUNT, SAVINGS_ACCOUNT, CLOSED_ACCOUNT],
 });
 
-/**
- * Answers the list, its totals, its day totals, the review counts, each row's details and category corrections from
- * `rows`, the way the API filters, pages and saves them. A correction's preview offers the other rows with the same
- * name.
- */
 async function mockLedger(
   page: Page,
   rows: Row[],
@@ -159,7 +148,6 @@ async function mockLedger(
         (!to || candidate.date! <= to),
     );
   };
-  /** Spent and earned in EUR, as the API sums them: rows without a EUR amount count in neither. */
   const sums = (selected: Row[]) => {
     const sum = (sign: number) =>
       selected
@@ -251,7 +239,6 @@ async function mockLedger(
       })),
     } satisfies BankTransactionCategoryImpact);
   });
-  // A bulk category's preview offers the rows the test puts in `bulkOthers`.
   await page.route('**/bank-transactions/bulk-category/preview', (route) =>
     fulfillJson(route, {
       transactions: bulkOthers.map((other) => ({
@@ -298,7 +285,6 @@ const listRows = (page: Page) => page.getByTestId(/^bank-transaction-row-/);
 const ledger = (page: Page) => page.getByTestId('bank-transaction-ledger');
 const summaryLine = (page: Page) => page.getByTestId('bank-transactions-summary-strip');
 const last = <T>(items: T[]) => items[items.length - 1];
-/** What a card reads, one space between its lines. */
 const textOf = (locator: Locator) =>
   locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
 
@@ -348,9 +334,7 @@ test('groups rows by day under each day’s total and loads fifty more at a time
   ]);
   expect(last(requests.dayTotals)?.get('filter[date][from]')).toBe('2025-12-31');
   expect(last(requests.dayTotals)?.get('filter[date][to]')).toBe('2026-11-10');
-  // The summary line above the list shows the whole list's totals.
   await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
-  // A day's money in is green, like income in the summary line.
   const colorOf = (locator: Locator) =>
     locator.evaluate((element) => getComputedStyle(element).color);
   const income = await colorOf(summaryLine(page).getByText('+€25.00', {exact: true}));
@@ -398,7 +382,6 @@ test('groups rows by day under each day’s total and loads fifty more at a time
   }
   await page.keyboard.press('Escape');
 
-  // Ordered by amount the list is one card, each row with its date beside the counterparty.
   await page.getByRole('button', {name: 'Order: Newest first'}).click();
   await page.getByRole('menuitemradio', {name: 'Largest in first'}).click();
   await expect(ledger(page).getByRole('heading')).toHaveCount(0);
@@ -488,7 +471,6 @@ test('the summary line follows the filters, swapping once both list and totals a
 test('names the rows a total leaves out without an amount in the reporting currency, and lists them', async ({
   page,
 }) => {
-  // Two shopping rows in another currency that has no EUR amount yet.
   const rows = history().map((candidate, index) =>
     index === 9 || index === 12
       ? {...candidate, currency: 'CHF', amount: '-30.00', amountInBaseCurrency: null}
@@ -530,7 +512,6 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
   await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
   const fullList = await boxOf(ledger(page));
 
-  // A row opens in the rail down the window's right side, at its own address; the list narrows beside it.
   const opened = page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button');
   await opened.click();
   await expect(page).toHaveURL(new RegExp(`transactionId=${rows[2].id}`));
@@ -563,7 +544,6 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
   await expect(rail).toHaveCount(0);
   await expect.poll(async () => (await boxOf(ledger(page))).width).toBe(fullList.width);
 
-  // To check is a tab with its count and a way through its rows one by one; its rows show no guessed category.
   const tab = page.getByRole('tab', {name: /^To check/});
   await expect(tab).toHaveText(/^To check\s*3$/);
   await tab.click();
@@ -577,7 +557,6 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
       page.getByTestId(`bank-transaction-row-${rows[index].id}`).getByTestId('ledger-row-category'),
     ).toHaveText('To check');
 
-  // Checking a row is picking its category; there is no guess to confirm.
   await page.getByTestId(`bank-transaction-row-${rows[1].id}`).getByRole('button').click();
   const category = rail.getByRole('combobox', {name: 'Transaction category'});
   await expect(category).toHaveText('Pick a category');
@@ -586,11 +565,9 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
   await category.click();
   await expect(category).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('option', {name: 'Needs review'})).toHaveCount(0);
-  // The list has its own search.
   await page.getByPlaceholder('Search categories...').fill('groc');
   await expect(page.getByRole('option')).toHaveText(['Groceries']);
   await page.getByRole('option', {name: 'Groceries', exact: true}).click();
-  // Updating the payee's other transactions happens in the rail.
   const step = rail.getByRole('region', {
     name: 'Move other Example Shop 2 payments to Groceries too?',
   });
@@ -614,13 +591,11 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
   expect(requests.writes).toEqual([
     {id: rows[1].id, category: 'GROCERIES', applyToTransactionIds: [rows[4].id]},
   ]);
-  // Both rows leave To check, and its count follows.
   await expect(listRows(page)).toHaveCount(1);
   await expect(tab).toHaveText(/^To check\s*1$/);
   await page.keyboard.press('Escape');
   await expect(page).not.toHaveURL(/transactionId/);
 
-  // The list stays usable beside an open row; Close then keeps the list as it was changed.
   await page.getByTestId(`bank-transaction-row-${rows[5].id}`).getByRole('button').click();
   await expect(rail.getByRole('heading', {name: 'Example Shop 6'})).toBeVisible();
   await page.getByRole('tab', {name: 'All'}).click();
@@ -632,7 +607,6 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
   await expect(page.getByRole('tab', {name: 'All'})).toHaveAttribute('aria-selected', 'true');
   await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
 
-  // Filters are chips kept in the address; the totals follow them.
   await openTransactionFilter(page, 'Categories');
   await page.getByRole('option', {name: 'Shopping', exact: true}).click();
   await page.keyboard.press('Escape');
@@ -669,7 +643,6 @@ test('on a desktop, One by one opens as a dialog whose categories scroll under i
   await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
   const walkCard = walk.getByTestId('one-by-one-card');
   await animationsSettled(walk);
-  // A long description scrolls in its own box under the card's figures, so the categories keep their room.
   const description = walk.getByTestId('one-by-one-description');
   expect((await boxOf(description)).height).toBeLessThanOrEqual(112);
   const descriptionScroll = description.locator('[data-radix-scroll-area-viewport]');
@@ -703,7 +676,6 @@ test('on a desktop, One by one opens as a dialog whose categories scroll under i
   await page.keyboard.press('ArrowLeft');
   await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
   await expect(walk.getByRole('button', {name: 'Close one by one'})).not.toBeFocused();
-  // The payee question rises over the dialog's foot and sits right under the categories, which keep the rest.
   await walk.locator('[data-category-tile]').first().click();
   const asking = walk.getByRole('dialog', {name: /^Also put 1 other /});
   await animationsSettled(asking);
@@ -741,7 +713,6 @@ test('on a desktop, One by one opens as a dialog whose categories scroll under i
 test('one Close leaves the rail and keeps a list changed beside it, after a link to a row or a link inside its details', async ({
   page,
 }) => {
-  // Two legs of an own transfer, each linking to the other from its details.
   const rows = history();
   const leg = (from: Row, to: Row): Row => ({
     ...from,
@@ -781,12 +752,10 @@ test('one Close leaves the rail and keeps a list changed beside it, after a link
   await expect(page).not.toHaveURL(/transactionId/);
   await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
 
-  // A link to one row, then the list changed beside it.
   await page.goto(`/transactions?transactionId=${rows[2].id}`);
   await expect(rail.getByRole('heading', {name: 'Example Shop 3'})).toBeVisible();
   await toCheckTab.click();
   await expect(listRows(page)).toHaveCount(3);
-  // A reload keeps what Close does.
   await page.reload();
   await expect(rail.getByRole('heading', {name: 'Example Shop 3'})).toBeVisible();
   await close.click();
@@ -794,7 +763,6 @@ test('one Close leaves the rail and keeps a list changed beside it, after a link
   await expect(page).toHaveURL(/needsAttention=true/);
   await expect.poll(() => textOf(summaryLine(page))).toMatch(/^Transactions 3 /);
 
-  // A row opened from the list, the list changed, then a link inside the details to the other leg.
   await page.getByRole('tab', {name: 'All'}).click();
   await page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button').click();
   await expect(rail.getByRole('heading', {name: 'Example Shop 3'})).toBeVisible();
@@ -855,11 +823,9 @@ test('+ Add filter lists the filters, then one filter’s options under a fixed 
     /^Bank accounts\s*Any/,
     /^Category source\s*Any/,
   ]);
-  // The list of filters is only as tall as its five rows.
   const listHeight = (await boxOf(panel)).height;
   expect(listHeight).toBeLessThan(400);
 
-  // One scroll region: the chosen filter's options, never a box of their own inside it, and never the search.
   const scrollers = () =>
     panel.evaluate((root) => ({
       areas: root.querySelectorAll('[data-radix-scroll-area-viewport]').length,
@@ -873,7 +839,6 @@ test('+ Add filter lists the filters, then one filter’s options under a fixed 
       }).length,
     }));
   const viewport = panel.locator('[data-radix-scroll-area-viewport]');
-  // The list keeps 8px above its first filter and below its last, as each filter's options do.
   const [listBox, firstFilter, lastFilter] = await Promise.all([
     boxOf(viewport),
     boxOf(filters.first()),
@@ -882,11 +847,9 @@ test('+ Add filter lists the filters, then one filter’s options under a fixed 
   expect(Math.round(firstFilter.y - listBox.y)).toBe(8);
   expect(Math.round(listBox.y + listBox.height - lastFilter.y - lastFilter.height)).toBe(8);
 
-  // Date: the quick ranges and a whole month fit without scrolling, the month and year in the app's own menus.
   await openTransactionFilter(page, 'Date');
   await expect(panel.getByRole('combobox', {name: 'Month', exact: true})).toBeVisible();
   await expect(panel.locator('select')).toHaveCount(0);
-  // A quick range keeps its text colour under the pointer.
   const lastMonth = panel.getByRole('radio', {name: 'Last 30 days'});
   const restingColour = await lastMonth.evaluate((element) => getComputedStyle(element).color);
   await lastMonth.hover();
@@ -898,7 +861,6 @@ test('+ Add filter lists the filters, then one filter’s options under a fixed 
   expect(await viewport.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(
     true,
   );
-  // So does a month that spans six weeks.
   await panel.getByRole('combobox', {name: 'Month', exact: true}).click();
   await page.getByRole('option', {name: 'May', exact: true}).click();
   await expect(panel.getByRole('grid').getByRole('row')).toHaveCount(7);
@@ -907,7 +869,6 @@ test('+ Add filter lists the filters, then one filter’s options under a fixed 
     .toBe(true);
   await panel.getByRole('button', {name: 'Back to filters'}).click();
 
-  // Categories: more than fit, so the panel takes its full height and only the options scroll under the search.
   await openTransactionFilter(page, 'Categories');
   await expect.poll(scrollers).toEqual({areas: 1, nested: 0});
   await expect.poll(async () => (await boxOf(panel)).height).toBeGreaterThan(listHeight);
@@ -919,7 +880,6 @@ test('+ Add filter lists the filters, then one filter’s options under a fixed 
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   expect((await boxOf(search)).y).toBeCloseTo(searchBefore.y, 0);
   await page.mouse.wheel(0, -2000);
-  // Not categorized wears the same boxed icon as every category.
   const icon = (name: string) =>
     panel
       .getByRole('option', {name, exact: true})
@@ -938,7 +898,6 @@ test('+ Add filter lists the filters, then one filter’s options under a fixed 
     }),
   ).toBeVisible();
   await panel.getByRole('button', {name: 'Back to filters'}).click();
-  // Two long names are cut short inside the row, which keeps the panel's width.
   await expect(filters.nth(1)).toHaveText(/^Categories\s*Home improvement, Taxes and government/);
   const [row, panelBox] = await Promise.all([boxOf(filters.nth(1)), boxOf(panel)]);
   expect(row.x + row.width).toBeLessThanOrEqual(panelBox.x + panelBox.width);
@@ -946,7 +905,6 @@ test('+ Add filter lists the filters, then one filter’s options under a fixed 
     await filters.nth(1).evaluate((element) => element.scrollWidth <= element.clientWidth),
   ).toBe(true);
 
-  // Bank accounts: each by its own name over its bank and currency, the twins apart, and the panel fits the three.
   await openTransactionFilter(page, 'Bank accounts');
   await expect.poll(scrollers).toEqual({areas: 1, nested: 0});
   const accounts = panel.getByRole('option');
@@ -1056,9 +1014,6 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   await expect(progress).toHaveText('2 of 3');
   await expect(card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
 
-  // Picking a category asks, in a drawer over the foot of the screen, whether the payee's other row to check follows.
-  // The tiles stay live under it: another tile asks about that category, the same one takes the question back, and a
-  // tap anywhere else closes it. None of those saves anything.
   const groceries = tiles.getByRole('button', {name: 'Groceries'});
   const question = (category: string) =>
     page.getByRole('dialog', {name: `Also put 1 other Example Shop 2 payment in ${category}?`});
@@ -1073,7 +1028,6 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   await expect(question('Groceries')).toBeVisible();
   await card.getByRole('heading', {name: 'Example Shop 2'}).click();
   await expect(question('Groceries')).toHaveCount(0);
-  // Escape closes only the question, and it swipes down like a drawer.
   await groceries.click();
   await expect(question('Groceries')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -1083,7 +1037,6 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   await swipeDrawerDown(page, question('Groceries'));
   await expect(groceries).toHaveAttribute('aria-pressed', 'false');
   expect(requests.writes).toEqual([]);
-  // Both rows leave the walk, the skipped one included.
   await groceries.click();
   await question('Groceries').getByRole('button', {name: 'All 2'}).click();
   await expect(progress).toHaveText('3 of 3');
@@ -1091,8 +1044,6 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
     {id: rows[4].id, category: 'GROCERIES', applyToTransactionIds: [rows[1].id]},
   ]);
 
-  // Previous returns to each row with the category it now has marked, the one sorted along with it too; Next leaves
-  // them as they are.
   for (const position of ['2 of 3', '1 of 3']) {
     await walk.getByRole('button', {name: 'Previous'}).click();
     await expect(progress).toHaveText(position);
@@ -1104,7 +1055,6 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   await expect(progress).toHaveText('3 of 3');
   expect(requests.writes).toHaveLength(1);
 
-  // Money coming in leads with Money in.
   await expect(card.getByRole('heading', {name: 'Example Shop 6'})).toBeVisible();
   await expect(tiles.getByRole('button').first()).toHaveText('Income');
   await walk.getByRole('button', {name: 'Skip for now'}).click();
@@ -1146,7 +1096,6 @@ test('on a phone, one by one leaves a row it sent back for an AI re-check unsort
   expect(requests.writes).toEqual([
     {id: rows[4].id, category: 'GROCERIES', applyToTransactionIds: [rows[1].id]},
   ]);
-  // The row it was sorted from shows Groceries; the re-checked one waits for the AI, with no category marked.
   await walk.getByRole('button', {name: 'Previous'}).click();
   await expect(progress).toHaveText('2 of 3');
   await expect(groceries).toHaveAttribute('aria-pressed', 'true');
@@ -1259,13 +1208,8 @@ test('a later page that fails keeps the loaded rows and tries that page again', 
   });
 });
 
-/**
- * Realistic extremes: long names, an unbreakable reference, huge amounts in several currencies, no merchant, a row to
- * check, and day and view totals in the tens of millions.
- */
 const WORST_MERCHANT = 'b_00000000000000000000000000000001';
 const UNCONVERTED_MERCHANT = 'b_00000000000000000000000000000002';
-/** A payer the owner has only ever received money from. */
 const INCOME_MERCHANT = 'b_00000000000000000000000000000003';
 
 /** Wheels the details' scroller, as a person would, until the element is wholly in view. */
@@ -1293,10 +1237,6 @@ async function wheelIntoView(page: Page, locator: Locator) {
   }).toPass();
 }
 
-/**
- * The worst payee's all-time totals: nine figures over exactly one payment; the other's one payment with no rate yet;
- * the payer's all received.
- */
 const worstMerchant = (id: string): MerchantGroup =>
   id === INCOME_MERCHANT
     ? {
@@ -1339,7 +1279,6 @@ const worstMerchant = (id: string): MerchantGroup =>
         variants: [],
       };
 
-/** Twelve months with nothing until a refunded one and a nine-figure one, this month still running. */
 const worstMerchantMonths = (): MerchantGroupPeriods => ({
   baseCurrency: 'EUR',
   interval: 'month',
@@ -1404,7 +1343,6 @@ const worstCase = (): Row[] => [
   }),
 ];
 
-/** Other rows from the worst-case payees: a long name, an unbreakable reference with a huge amount, a recheck. */
 const worstCaseOthers = (): Row[] => [
   row(10, '2026-10-30', {
     displayDescription: 'Aleksandra Wiśniewska-Kowalczyk Interior Design and Renovation Studio',
@@ -1422,7 +1360,6 @@ const worstCaseOthers = (): Row[] => [
   row(12, '2026-10-28', {displayDescription: 'Jo', amount: '-1.00', category: null}),
 ];
 
-/** Visible amounts inside `scope` that break across lines or run out of their box. */
 const brokenAmounts = (scope: Locator) =>
   scope.evaluate((root) =>
     Array.from(root.querySelectorAll<HTMLElement>('.numeric'))
@@ -1542,7 +1479,6 @@ test('past midnight into a new month, a payee’s months in History wait for the
   } finally {
     held.forEach((release) => release());
   }
-  // December's own months replace November's.
   await expect(months.getByRole('listitem').last()).toHaveText('December 2026 so far: €45.00');
   await expect(months.getByRole('listitem').nth(10)).toHaveText('November 2026: €123,456,789.01');
 });
@@ -1588,8 +1524,6 @@ test('keeps rows, tiles and the Category column in place beside the rail with wo
     await page.goto('/transactions');
     await expect(listRows(page)).toHaveCount(4);
     const account = (index: number) => listRows(page).nth(index).getByTestId('ledger-row-account');
-    // Several accounts in one bank and currency: each row names its own account, whatever the payment's
-    // currency, and so does a closed account's row.
     if (accounts === 'several') {
       await expect(account(1)).toHaveText(SAVINGS_ACCOUNT.name!);
       await expect(account(2)).toHaveText(CURRENT_ACCOUNT.name!);
@@ -1598,8 +1532,6 @@ test('keeps rows, tiles and the Category column in place beside the rail with wo
     lefts.push(
       Math.round((await boxOf(listRows(page).first().getByTestId('ledger-row-category'))).x),
     );
-    // Every row's Category and amount start at the same x whatever its amount, and a long category is cut short in
-    // its column rather than pushing past it.
     for (const testId of ['ledger-row-category', 'ledger-row-amount']) {
       const xs = await Promise.all(
         (await listRows(page).all()).map(async (row) =>
@@ -1708,7 +1640,6 @@ for (const theme of ['light', 'dark'] as const) {
           await page.goto('/transactions');
           await expect(listRows(page)).toHaveCount(4);
         }
-        // Every row has the shared row height and tile, and its amount whole on its line.
         const sizes = await listRows(page).evaluateAll((rows) =>
           rows.map((candidate) => ({
             row: Math.round(
@@ -1730,7 +1661,6 @@ for (const theme of ['light', 'dark'] as const) {
           })),
         );
         expect(sizes, `${width}px`).toEqual(Array(4).fill({row: 60, tile: 36, amountFits: true}));
-        // A left-out row says so under its struck-through amount, so its second line keeps the category.
         const leftOutRow = listRows(page).nth(2);
         const [amountBox, markerBox] = await Promise.all([
           boxOf(leftOutRow.getByTestId('ledger-row-amount')),
@@ -1743,7 +1673,6 @@ for (const theme of ['light', 'dark'] as const) {
         expect(
           Math.abs(markerBox.x + markerBox.width - amountBox.x - amountBox.width),
         ).toBeLessThan(1);
-        // It hugs its words at the amount's right edge, under a longer amount.
         expect(markerBox.width).toBeLessThan(amountBox.width / 2);
         if (width < 1440) {
           const [meta, metaCategory] = await Promise.all([
@@ -1758,8 +1687,6 @@ for (const theme of ['light', 'dark'] as const) {
         expect(await brokenAmounts(page.locator('main'))).toEqual([]);
         await expectNoHorizontalOverflow(page);
 
-        // The longest name and the widest amounts open in the rail or the sheet without spilling out, each amount
-        // on one line.
         for (const [index, figure] of [
           [0, '-€12,345,678.90'],
           [1, '+€98,765,432.10'],
@@ -1777,8 +1704,6 @@ for (const theme of ['light', 'dark'] as const) {
           ]);
           expect(heading.x + heading.width).toBeLessThanOrEqual(panel.x + panel.width + 1);
           expect(await brokenAmounts(amount), `${figure} at ${width}px`).toEqual([]);
-          // The payee's history: a nine-figure total over one payment fits its group, as do its twelve months; a payer
-          // is told by what came in; a payee whose totals are still converting says how many payments, without an amount.
           const summary = inspector.getByTestId('merchant-summary');
           if (index === 0) {
             await expect(summary).toContainText('€123,456,789.01 across 1 payment');
@@ -1816,7 +1741,6 @@ for (const theme of ['light', 'dark'] as const) {
               .evaluate((bar) => getComputedStyle(bar).backgroundColor);
           } else if (index === 1) {
             await expect(summary.locator('p').first()).toHaveText('€98,765,432.10 received');
-            // Money in is drawn apart from money out.
             await expect(summary.getByRole('list', {name: 'Received per month'})).toHaveCount(1);
             expect(
               await summary
@@ -1839,13 +1763,11 @@ for (const theme of ['light', 'dark'] as const) {
             expect(heights[10]).toBeGreaterThan(0);
             expect(heights[10]).toBe(heights[11]);
           } else {
-            // No payee and no series: no History group at all.
             await expect(summary).toHaveCount(0);
             await expect(
               inspector.getByRole('heading', {name: 'History', exact: true}),
             ).toBeHidden();
           }
-          // Not categorized keeps its boxed icon in the field, beside the field's own arrow.
           if (index === 1) {
             const field = inspector.getByRole('combobox', {name: 'Transaction category'});
             await expect(field).toContainText('Not categorized');
@@ -1869,7 +1791,6 @@ for (const theme of ['light', 'dark'] as const) {
             );
             expect(figures).toBe(true);
           }
-          // Every part opened, nothing runs past the panel: long names are cut short, the description wraps.
           for (const part of ['Bank details', 'Transfer settings']) {
             const disclosure = inspector.getByRole('button', {name: part, exact: true});
             await wheelIntoView(page, disclosure);
@@ -1919,7 +1840,6 @@ for (const theme of ['light', 'dark'] as const) {
               ).toBe(true);
               expect((await boxOf(line)).height, `${text} on one line`).toBeLessThan(24);
             }
-          // Bank details give the account's name in full, for the one cut short above.
           if (index === 0) {
             const full = inspector.locator('dd', {
               hasText: 'Gezamenlijke rekening huishouden, vaste lasten en vakanties 2026',
@@ -1929,25 +1849,19 @@ for (const theme of ['light', 'dark'] as const) {
               await full.evaluate((element) => element.scrollWidth <= element.clientWidth),
             ).toBe(true);
           }
-          // A hidden account's row is out of totals with the switch off, and its line says why.
           if (index === 3)
             await expect(inspector.getByTestId('left-out-setting')).toContainText(
               'Its account is hidden from totals.',
             );
-          // Leave out of totals keeps one height whether it is on or off.
           leftOutHeights.push((await boxOf(inspector.getByTestId('left-out-setting'))).height);
           await expectNoHorizontalOverflow(page);
           await page.keyboard.press('Escape');
           await expect(page).not.toHaveURL(/transactionId/);
         }
 
-        // The left-out row's switch row is as tall as the others'.
         expect(new Set(leftOutHeights.map(Math.round)).size, `${width}px left-out rows`).toBe(1);
 
-        // Every row picked, the longest category, and the payees' other rows: the bar and the step fit.
         if (width < 1440) {
-          // Select and Done are one button the same width; in select mode Select all's box and each row's box share the
-          // row's inset, 8px before the logo.
           const toggle = page.getByRole('button', {name: 'Select', exact: true});
           const selectWidth = (await boxOf(toggle)).width;
           await toggle.click();
@@ -1991,7 +1905,6 @@ for (const theme of ['light', 'dark'] as const) {
             end: box.right - buttons[buttons.length - 1].right,
             left: box.left - main.left,
             right: main.right - box.right,
-            // The search box starts at the page's content edge.
             gutter:
               document.querySelector('input[placeholder="Search..."]')!.getBoundingClientRect()
                 .left - main.left,
@@ -2008,7 +1921,6 @@ for (const theme of ['light', 'dark'] as const) {
         await expectNoHorizontalOverflow(page);
         await bar.getByRole('button', {name: 'Category'}).click();
         if (width >= 1440) {
-          // The categories scroll under a search that stays put, in a list no taller than its cap.
           const search = page.getByPlaceholder('Search categories...');
           const list = page
             .getByTestId('category-command-scroll')
@@ -2114,11 +2026,9 @@ test('keeps the toolbar to its rows with every filter in force, a selection and 
       expect(new Set(tops).size, `${width}px chip rows`).toBeLessThanOrEqual(open ? 4 : 3);
       expect(scrolls).toBe(false);
     } else {
-      // A narrow list keeps them on one line that scrolls sideways.
       expect(new Set(tops).size, `${width}px chip rows`).toBe(1);
       expect(scrolls, `${width}px chips scroll`).toBe(true);
     }
-    // The toolbar keeps its controls and totals on their rows, and the first transaction shows on the screen.
     if (width >= 1024) {
       const [selectAll, addFilter, totals] = await Promise.all([
         boxOf(page.getByTestId('ledger-selection-count')),
@@ -2141,7 +2051,6 @@ test('keeps the toolbar to its rows with every filter in force, a selection and 
     expect((await boxOf(listRows(page).first())).y, `${width}px first row`).toBeLessThan(
       width >= 1024 ? 420 : 520,
     );
-    // A chip cut short shows its whole label on hover and keeps it as its name.
     const twoCategories = chips.filter({hasText: 'Housing and utilities'});
     await expect(twoCategories).toHaveAttribute(
       'title',
@@ -2153,8 +2062,6 @@ test('keeps the toolbar to its rows with every filter in force, a selection and 
     expect(await brokenAmounts(page.locator('main'))).toEqual([]);
     await expectNoHorizontalOverflow(page);
 
-    // Every filter's value is cut short inside its row, and on a phone each filter's options sit straight on the
-    // sheet in thumb-sized rows under a search that stays put.
     await page.getByTestId('bank-transaction-filters-trigger').click();
     const panel = page.getByTestId('bank-transaction-filters');
     await animationsSettled(panel);

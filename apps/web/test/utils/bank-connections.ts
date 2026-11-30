@@ -10,11 +10,9 @@ import {
   fulfillJson,
 } from './api-mocks';
 
-/** Who makes the bank connection: the one line every bank-connection surface shows. */
 export const BANK_CONNECTION_LINE =
   "Bank connection by Enable Banking Oy, an account information service provider registered with the Finnish Financial Supervisory Authority. Wisp can only read your accounts; it can't move money.";
 
-/** The bank-connection line, with the provider's name linking its entry in the EBA payments register. */
 export async function expectBankConnectionLine(scope: Locator) {
   await expect(scope).toContainText(BANK_CONNECTION_LINE);
   await expect(scope.getByRole('link', {name: 'Enable Banking Oy'})).toHaveAttribute(
@@ -23,15 +21,12 @@ export async function expectBankConnectionLine(scope: Locator) {
   );
 }
 
-/** An account's row on Accounts. */
 export const accountRow = (page: Page, accountId: string) =>
   page.getByTestId(`account-row-${accountId}`);
 
-/** The freshness lines that need attention: a connection in trouble, a stale file or a long-quiet sync. */
 export const attentionLines = (scope: Page | Locator) =>
   scope.locator('[data-testid="account-freshness"][data-tone="warning"]');
 
-/** Opens an account's page from its row on Accounts, and returns its connection card. */
 export async function openAccount(page: Page, accountId: string) {
   await accountRow(page, accountId).getByRole('link').click();
   await expect(page).toHaveURL(new RegExp(`/accounts/${accountId}$`));
@@ -39,7 +34,6 @@ export async function openAccount(page: Page, accountId: string) {
   return page.getByTestId('account-connection');
 }
 
-/** Opens the removal of a synced account's connection from the account's page: the bank's Remove connection. */
 export async function openRemoval(page: Page, accountId: string) {
   await openAccount(page, accountId);
   await page.getByRole('button', {name: 'Remove connection', exact: true}).click();
@@ -48,13 +42,11 @@ export async function openRemoval(page: Page, accountId: string) {
   return dialog;
 }
 
-/** Chooses to delete the bank's accounts and history in its removal step. */
 export async function chooseDeleteEverything(dialog: Locator) {
   await dialog.getByText('Delete everything', {exact: true}).click();
   await expect(dialog.getByRole('radio', {name: /^Delete everything/})).toBeChecked();
 }
 
-/** Signs in a mocked account and answers the app-wide API reads; any other non-app request fails the test. */
 export async function routeMockedBankApp(page: Page, baseURL: string | undefined) {
   // Every non-app request is intercepted; an incomplete mock must never reach a real bank/API.
   await page.route('**/*', async (route) => {

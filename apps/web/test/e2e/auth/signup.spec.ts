@@ -46,7 +46,6 @@ test.describe('Signup', () => {
       await homePage.expectWelcomeMessage();
       await homePage.expectUserLoggedIn();
 
-      // Try reusing the link
       await page.goto(verificationLink);
       await homePage.expectToBeOnPage();
       await homePage.expectUserLoggedIn();

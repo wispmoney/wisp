@@ -4,7 +4,6 @@ import {expect, test} from '../../fixtures';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled} from '../../utils/layout';
 
-/** The current zone and the row after it: their height, the gap between them and each one's background. */
 const readRows = (current: Locator) =>
   current.evaluate((row) => {
     const next = row.closest('li')!.nextElementSibling!.querySelector('button')!;
@@ -55,14 +54,11 @@ test.describe('Account Settings: Time zone', () => {
       await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
       await accountSettingsPage.editTimeZoneButton.click();
       const dialog = page.getByRole('dialog');
-      // The list opens on the current zone, which is marked.
       const current = dialog.getByRole('button', {name: 'Europe/Amsterdam'});
       await expect(current).toHaveAttribute('aria-current', 'true');
       await expect(current).toBeFocused();
       await expect(current).toBeInViewport();
       await animationsSettled(dialog);
-      // Rows sit 2px apart, 36px tall with a mouse. The current zone has the selection tint, a shade deeper under
-      // the pointer; the zone after it turns neutral under the pointer, never the selection's colour.
       const idle = await readRows(current);
       expect(idle).toMatchObject({height: 36, gap: 2, next: 'rgba(0, 0, 0, 0)'});
       expect(idle.current).not.toBe('rgba(0, 0, 0, 0)');

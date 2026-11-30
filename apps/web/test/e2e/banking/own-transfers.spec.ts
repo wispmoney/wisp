@@ -50,7 +50,6 @@ test.describe('own transfers', () => {
     const ibanRow = page.getByTestId(`bank-transaction-row-${IBAN_PAIR_OUTGOING_ID}`);
     const ibanCategory = ibanRow.getByTestId('ledger-row-category');
     await expect(ibanCategory).toHaveText('Own transfer');
-    // The activity icon uses the same boxed tile as category icons, so labels line up.
     const activityTile = ibanCategory.locator('svg.lucide-refresh-cw').locator('..');
     expect(await boxOf(activityTile)).toMatchObject({width: 20, height: 20});
     const coincidenceRow = page.getByTestId(`bank-transaction-row-${COINCIDENCE_OUTGOING_ID}`);
@@ -66,7 +65,6 @@ test.describe('own transfers', () => {
     await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toHaveCount(0);
     await expect(await openDisclosure(page, 'Bank details')).toContainText('Matched by IBAN');
 
-    // The other side's account and amount name the link to it.
     const counterpartCard = movement.getByTestId('movement-counterpart');
     await expect(counterpartCard).toHaveAccessibleName(/€200\.00/);
     await expect
@@ -115,14 +113,12 @@ test.describe('own transfers', () => {
     await expect(settings.getByTestId('transfer-decision')).toHaveText(
       'You marked this as not an own transfer. Wisp would count it as one.',
     );
-    // The other leg keeps its own name evidence, and the toast says so.
     await expect(
       page.getByText(
         'Unmarked. The other side is still an own transfer; unmark it too if neither is.',
       ),
     ).toBeVisible();
 
-    // Unmarking one leg unpairs the other; it keeps its own evidence and stays undoable on its own.
     await page.goto(`/transactions?transactionId=${IBAN_PAIR_INCOMING_ID}`);
     await expect(await openDisclosure(page, 'Bank details')).toContainText(
       'Matched by account holder name',

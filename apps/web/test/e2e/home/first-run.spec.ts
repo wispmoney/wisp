@@ -8,7 +8,6 @@ import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {sentForm} from '../../utils/file-import';
 import {animationsSettled, boxOf} from '../../utils/layout';
 
-/** A synthetic CAMT.053 statement for a published example IBAN: three booked payments in March 2026. */
 const STATEMENT = [
   '<?xml version="1.0" encoding="UTF-8"?>',
   '<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt>',
@@ -46,7 +45,6 @@ async function openHome(page: Page) {
   await importList;
 }
 
-/** Drops `FILE` on `area`, as a file dragged in from the desktop. */
 async function dropOn(page: Page, area: Locator) {
   const transfer = await page.evaluateHandle(
     ({name, content}) => {
@@ -89,14 +87,12 @@ async function holdImports(page: Page) {
   return {imports, release};
 }
 
-/** The picker's ABN AMRO, whose export steps follow. */
 async function pickAbnAmro(sheet: Locator) {
   await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
   await sheet.getByRole('button', {name: /^ABN AMRO/}).click();
   await expect(sheet.getByRole('list', {name: 'How to get the file from ABN AMRO'})).toBeVisible();
 }
 
-/** Check what we found for the statement: its one new account, renamed, then Import. */
 async function checkAndImport(sheet: Locator) {
   await expect(sheet.getByRole('heading', {name: 'Check what we found'})).toBeVisible();
   await expect(sheet).toContainText(
@@ -113,7 +109,6 @@ async function checkAndImport(sheet: Locator) {
   await sheet.getByRole('button', {name: 'Import 3 transactions'}).click();
 }
 
-/** The filled Home: the toast, "Check N transactions" first in To do, and the account under its new name. */
 async function expectFilledHome(page: Page) {
   await expect(page.getByText('Imported 1 file')).toBeVisible();
   const toDo = page.getByRole('main').getByRole('region', {name: 'To do', exact: true});
@@ -136,7 +131,6 @@ test.describe('First run', () => {
     const {imports, release} = await holdImports(page);
     await openHome(page);
 
-    // A greeting by first name, one Add data panel and Getting started with the steps that exist.
     await expect(page.getByRole('heading', {level: 1})).toHaveText(
       new RegExp(`^Good (morning|afternoon|evening), ${freshAccount.name.split(' ')[0]}$`),
     );
@@ -150,12 +144,10 @@ test.describe('First run', () => {
     await expect(page.getByRole('button', {name: 'Customize'})).toHaveCount(0);
 
     await homePage.chooseBankButton.click();
-    // The first run keeps a centred dialog, not the side sheet.
     const sheet = page.getByTestId('add-data-sheet');
     await pickAbnAmro(sheet);
     await animationsSettled(sheet);
     const box = await boxOf(sheet);
-    // Clear of both edges, with the page above and below it.
     expect(box.x).toBeGreaterThan(400);
     expect(1440 - box.x - box.width).toBeGreaterThan(400);
     expect(box.height).toBeLessThan(900);
@@ -168,13 +160,11 @@ test.describe('First run', () => {
       release();
     }
 
-    // Only Check what we found stood between the drop and the filled Home.
     await expect(sheet).toBeHidden();
     await expectFilledHome(page);
     expect(imports).toHaveLength(1);
     expect(sentForm(imports[0])).toEqual({files: [FILE.name], fields: {bankId: 'abn-amro'}});
 
-    // The name typed stays the account's name.
     await page.reload();
     await expect(
       page.getByRole('main').getByRole('region', {name: 'Accounts', exact: true}),
@@ -239,7 +229,6 @@ test.describe('Home while a new bank fetches', () => {
       syncStatus: 'RATE_LIMITED',
     };
     await mockSyntheticHome(page, {connections: () => [connection], clock: 'installed'});
-    // Nothing is in until the bank has fetched: the newest transactions are none.
     await page.route('**/bank-transactions?**', (route) =>
       ['fetch', 'xhr'].includes(route.request().resourceType()) &&
       connection.lastSyncedAt === null &&
@@ -261,7 +250,6 @@ test.describe('Home while a new bank fetches', () => {
     await expect(title).toHaveText('Home');
     expect((await boxOf(title)).height).toBeLessThanOrEqual(1);
 
-    // The list is read again while the fetch runs; once it has fetched, Home shows its cards.
     connection = {...HOME_CONNECTION};
     await page.clock.runFor(5_000);
     await expect(homePage.paceFigure).toBeVisible();

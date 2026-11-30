@@ -16,7 +16,6 @@ test.describe('Account Settings: Password change', () => {
     await securitySettingsPage.changePasswordButton.click();
     const dialog = securitySettingsPage.page.getByRole('dialog');
     await expect(dialog.getByLabel('Current password', {exact: true})).toBeVisible();
-    // The length rule is stated up front, under the field it applies to.
     await expect(dialog.getByLabel('New password', {exact: true})).toHaveAccessibleDescription(
       'Use at least 8 characters.',
     );
