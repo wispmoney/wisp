@@ -30,22 +30,14 @@ import {
   countOf,
 } from './picker-parts';
 
-/** A bank as the hand-off to it remembers it, enough to try it again. */
 export type ConnectingBank = Pick<BankConnectionAspsp, 'name' | 'country'>;
 
-/** Where connecting a bank is: the bank list (in the likely country), another country, the hand-off, or the return. */
 export type ConnectStep =
   | {kind: 'bank'}
   | {kind: 'country'}
   | {kind: 'confirm'; bank: BankConnectionAspsp}
-  /** Back from the bank without a connection; `bank` is the one left for, when this tab remembers it. */
   | {kind: 'returned'; result: 'cancelled' | 'error'; bank: ConnectingBank | null};
 
-/**
- * Connecting a bank, one step at a time in the Add data sheet: pick a bank in the likely country (changing it is a
- * step of its own), confirm, then leave for the bank; it sends the owner back with the result. On phones the steps
- * keep one height, so nothing jumps under a thumb.
- */
 export function ConnectBankSteps({
   step,
   onStep,
@@ -58,14 +50,11 @@ export function ConnectBankSteps({
 }: {
   step: ConnectStep;
   onStep: (step: ConnectStep) => void;
-  /** The country the owner chose; it stays while the sheet closes and opens again. */
   countryCode: string | undefined;
   onCountryCode: (code: string) => void;
-  /** From the bank list back to what the sheet offered first. */
   onBack?: () => void;
   onConnect: (bank: ConnectingBank) => void | Promise<void>;
   isStarting: boolean;
-  /** Offered when the bank failed to connect, while file import is on. */
   onImportInstead?: () => void;
 }) {
   const {supportedBanks, isPending, isError, refetch} = useGetSupportedBanks(true);
@@ -167,7 +156,6 @@ export function ConnectBankSteps({
   );
 }
 
-/** Connect a bank on a page: it opens the steps in the Add data sheet, loading the banks once pointed at. */
 export function ConnectBankButton({
   onClick,
   isStarting,
@@ -197,7 +185,6 @@ export function ConnectBankButton({
   );
 }
 
-/** Back from the bank's site without a connection: what happened, and the ways on from there. */
 function ReturnedStep({
   step,
   onPickBank,
@@ -318,7 +305,6 @@ function BankStep({
 
 const SKELETON_NAME_WIDTHS = ['w-32', 'w-40', 'w-24', 'w-36', 'w-28', 'w-44', 'w-32', 'w-24'];
 
-/** The bank step's shape while the banks load: its static labels, with placeholders where the data goes. */
 function BankStepSkeleton() {
   return (
     <div role='status' className='flex min-h-0 flex-1 flex-col'>

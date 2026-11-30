@@ -1,4 +1,3 @@
-/** The parts of the browser's file system entries that reading a dropped folder needs. */
 export type DroppedEntry = {
   isFile: boolean;
   isDirectory: boolean;
@@ -17,7 +16,6 @@ const MAX_FOLDER_FILES = 200;
 /** Entries looked at before a folder counts as too big to read, however few of them are files. */
 const MAX_FOLDER_ENTRIES = 2000;
 
-/** A dropped folder that could not be read, or holds too much to look through. */
 export class FolderReadError extends Error {
   constructor() {
     super('The dropped folder could not be read.');
@@ -25,7 +23,6 @@ export class FolderReadError extends Error {
   }
 }
 
-/** Tells the owner a dropped folder was not read; the drop imports nothing. */
 export function folderNotRead(notify: (title: string, options: {description: string}) => void) {
   notify("Couldn't read that folder", {
     description: 'Nothing was imported. Choose the files inside it instead.',

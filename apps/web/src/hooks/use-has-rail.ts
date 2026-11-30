@@ -13,5 +13,4 @@ const subscribe = (onChange: () => void) => {
 };
 const getSnapshot = () => getRailQuery().matches;
 
-/** Whether the page shows details in its right rail; below it they open in a bottom sheet. */
 export const useHasRail = () => useSyncExternalStore(subscribe, getSnapshot);

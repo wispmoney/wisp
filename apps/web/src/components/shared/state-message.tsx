@@ -8,24 +8,19 @@ import {Card} from '@/components/ui/card';
 import {cn} from '@/utils/cn';
 
 type StateMessageProps = {
-  /** `error` marks a failed load: the tile takes the destructive colour. */
   tone?: 'empty' | 'error';
-  /** `page` replaces a list or page and is its own card; `section` sits inside a card or dialog. */
   size?: 'page' | 'section';
   icon: React.ElementType;
   title: string;
   description: React.ReactNode;
-  /** One quiet technical line, such as a status code and the time it failed. */
   detail?: React.ReactNode;
   /** The title's heading level; a page's only state is its `h1`. */
   titleAs?: 'h1' | 'h2' | 'h3';
-  /** A list's first run: static rows in the list's row shape under the message. */
   previewRows?: boolean;
   className?: string;
   children?: React.ReactNode;
 };
 
-/** The empty, not-found and failed-load state: a round tile, a title, a muted description and the next action. */
 export function StateMessage({
   tone = 'empty',
   size = 'page',
@@ -105,16 +100,13 @@ function PreviewRows() {
 
 type LoadErrorStateProps = {
   title: string;
-  /** The failed query's error; it picks the description and the status code. */
   error: unknown;
   onRetry: () => unknown;
   size?: StateMessageProps['size'];
   className?: string;
-  /** Actions after Try again, such as Clear filters. */
   children?: React.ReactNode;
 };
 
-/** A load that failed with nothing saved to show: why, when, and Try again with its pending state. */
 export function LoadErrorState({
   title,
   error,

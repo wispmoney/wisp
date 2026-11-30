@@ -9,7 +9,6 @@ import {cn} from '@/utils/cn';
 
 import {type CalendarItem, MONTH_KIND_LABELS, type MonthGroupId} from '../utils/recurring-month';
 
-/** Chips a day shows before "+N more"; the rest are listed under the calendar. */
 const DAY_CHIPS = 3;
 /** On phones a day is too narrow to tap a payment in it, so it shows names only and opens its list. */
 const PHONE_DAY_LABELS = 2;
@@ -31,7 +30,6 @@ export function RecurringCalendar({
   asOf: string;
   items: CalendarItem[];
   formatItemAmount: (item: CalendarItem) => string;
-  /** The shared row for a payment in a day's list. */
   rowFor: (item: CalendarItem) => ReactNode;
   selectedKey: string | null;
   onOpen: (key: string) => void;

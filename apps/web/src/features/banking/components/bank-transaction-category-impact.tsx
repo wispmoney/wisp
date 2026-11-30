@@ -28,10 +28,8 @@ import {MerchantLogoTile} from './merchant-logo-tile';
 type ImpactRow = BankTransactionCategoryImpact['transactions'][number];
 
 type BankTransactionCategoryImpactStepProps = {
-  /** The transaction being corrected, before the correction is saved. */
   transaction: Pick<BankTransaction, 'id' | 'displayDescription' | 'category' | 'merchantLogoUrl'>;
   draft: CategoryDraft;
-  /** Called once the correction is saved, or when it is cancelled. */
   onDone: () => void;
 };
 
@@ -71,7 +69,6 @@ function Checkbox({
   );
 }
 
-/** A category's 20px icon and name, the size used beside category names across the app. */
 function CategoryChip({category}: {category: string | null}) {
   return (
     <span className='inline-flex min-w-0 items-center gap-1.5 text-body font-medium text-foreground'>
@@ -136,7 +133,6 @@ function SwapGroup({
   onToggle,
 }: {
   from: string | null;
-  /** Null for an AI re-check, whose outcome is unknown. */
   to: BankTransactionCategory | null;
   rows: ImpactRow[];
   selected: Set<string>;
@@ -239,11 +235,6 @@ function SwapGroup({
   );
 }
 
-/**
- * "Update other transactions": the step a category correction takes when other payments from the same payee could
- * follow it. It fills the transaction's details panel (the rail, or the phone sheet) until it is saved or cancelled;
- * Escape cancels it without closing the panel.
- */
 export function BankTransactionCategoryImpactStep({
   transaction,
   draft: {category, impact},
@@ -371,7 +362,6 @@ export function BankTransactionCategoryImpactStep({
       <footer className='grid shrink-0 gap-2 border-t p-5'>
         <Button
           disabled={isPending || count === 0}
-          // A long category name wraps on narrow phones instead of being cut off.
           className='h-auto min-h-10 py-2 text-center whitespace-normal'
           onClick={() => void onConfirm(rows.filter(({id}) => selected.has(id)).map(({id}) => id))}
         >

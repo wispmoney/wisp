@@ -8,7 +8,6 @@ import {wasToasted} from '@/utils/api';
 /** The bank this tab last left for, so its return can offer to try it again. */
 const CONNECTING_KEY = 'wisp-connecting-bank';
 
-/** The bank this tab left for, once: read on its return, then forgotten. Null when the tab does not remember one. */
 export function takeConnectingBank(): Bank | null {
   try {
     const saved = sessionStorage.getItem(CONNECTING_KEY);

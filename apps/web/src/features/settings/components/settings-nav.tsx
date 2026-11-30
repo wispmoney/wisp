@@ -10,10 +10,7 @@ const COMING_SOON = <span className='ml-auto text-label text-muted-foreground'>C
 /** A group's label, shown above it; the list it labels carries the same name for assistive technology. */
 const GROUP_LABEL = 'text-body-small font-medium text-muted-foreground';
 
-/**
- * Desktop: the grouped sections down the left of the content, the open one on a card with a hairline, then Log out.
- * Every row keeps a transparent hairline so all icons share one column.
- */
+/** Every row keeps a transparent hairline so all icons share one column. */
 export function SettingsSectionNav({current}: {current: SettingsSection | undefined}) {
   return (
     <div className='sticky top-8'>
@@ -68,7 +65,6 @@ const ROW = 'flex min-h-13 items-center gap-3 px-4 py-2';
 /** The section's icon, bare in a 20px column so the labels line up. */
 const ICON = 'size-5 shrink-0 text-muted-foreground';
 
-/** Phones: each group as one card of rows to tap into, under its label, then Log out. */
 export function SettingsSectionList() {
   return (
     <nav aria-label='Settings sections' className='space-y-6'>
@@ -118,7 +114,6 @@ export function SettingsSectionList() {
   );
 }
 
-/** Logging out of this device, at the foot of the Settings list: red, apart from the sections. */
 function LogOutAction({className}: {className: string}) {
   const {logOut, isPending} = useLogOut();
   return (

@@ -34,7 +34,6 @@ export type BankTransactionCategoryMeta = {
   icon: LucideIcon;
   /** The category's colour for charts, dots and inline styles: a theme variable, so it follows light and dark. */
   color: string;
-  /** Its tile: the icon in the colour on the same colour at 10%, with a 30% edge. */
   colorClassName: string;
 };
 
@@ -213,10 +212,8 @@ const CATEGORY_GROUP_OF: Partial<Record<BankTransactionCategory, string>> = {
   NEEDS_REVIEW: 'Other',
 };
 
-/** How a category group's label looks above it, in lists and pickers alike. */
 export const CATEGORY_GROUP_LABEL = 'text-body-small font-medium text-muted-foreground';
 
-/** The categories in their usual order, split into groups: the unlabelled first, then Money in, Transfers and Other. */
 export function groupCategories(categories: readonly BankTransactionCategory[]) {
   const groups: {label: string | null; categories: BankTransactionCategory[]}[] = [];
   for (const category of categories) {

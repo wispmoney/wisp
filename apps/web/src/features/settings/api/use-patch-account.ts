@@ -33,7 +33,7 @@ export const usePatchAccount = () => {
   return {patchAccount, isPending};
 };
 
-/** Saves the account's time zone. The row shows the result, so only a failure toasts. */
+/** The row shows the result, so only a failure toasts. */
 export const useUpdateTimeZone = () => {
   const {mutateAsync, isPending} = useAccountMutation();
 

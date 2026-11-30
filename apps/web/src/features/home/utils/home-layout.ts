@@ -1,4 +1,3 @@
-/** Home's cards. The main column holds the figures; the rail what needs the owner and what comes next. */
 export const HOME_CARDS = {
   pace: {name: 'Spending pace', zone: 'main'},
   categories: {name: 'Top categories this month', zone: 'main'},
@@ -11,7 +10,6 @@ export const HOME_CARDS = {
 
 export type HomeCardId = keyof typeof HOME_CARDS;
 
-/** The rail's cards that lead on a phone, above the main ones; the rest of the rail follows them. */
 const PHONE_FIRST: readonly HomeCardId[] = ['data', 'todo'];
 
 export type HomeLayout = {order: HomeCardId[]; hidden: HomeCardId[]};
@@ -45,7 +43,6 @@ export function readHomeLayout(saved: string | null): HomeLayout {
   };
 }
 
-/** The cards shown, by column on a wide screen. */
 export function visibleCards({order, hidden}: HomeLayout) {
   const shown = order.filter((card) => !hidden.includes(card));
   return {
@@ -54,10 +51,6 @@ export function visibleCards({order, hidden}: HomeLayout) {
   };
 }
 
-/**
- * The cards shown in one column on a phone, in runs a card moves within: Your data and To do first, then the main
- * cards, then the rest of the rail.
- */
 export function phoneRuns(layout: HomeLayout): HomeCardId[][] {
   const {main, rail} = visibleCards(layout);
   const first = rail.filter((card) => PHONE_FIRST.includes(card));
@@ -66,10 +59,6 @@ export function phoneRuns(layout: HomeLayout): HomeCardId[][] {
   );
 }
 
-/**
- * Swaps `card` with the card before (`-1`) or after (`1`) it in `run`, the shown cards it moves among; at either end
- * of the run, no change.
- */
 export function moveCard(
   layout: HomeLayout,
   run: readonly HomeCardId[],

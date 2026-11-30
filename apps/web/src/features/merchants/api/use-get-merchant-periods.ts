@@ -9,7 +9,6 @@ import {api} from '@/utils/api';
 
 import {merchantQueryKeys} from './merchant-query-keys';
 
-/** One merchant group's totals per week, month or year between two local dates. */
 export const useGetMerchantPeriods = (
   id: string,
   interval: CashFlowInterval,

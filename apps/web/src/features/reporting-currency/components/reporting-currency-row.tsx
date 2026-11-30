@@ -4,7 +4,6 @@ import {SettingsRow, SettingsRowButton} from '@/features/settings/components/set
 import {useReportingCurrency} from '../api/use-reporting-currency';
 import {ReportingCurrencyDialog} from './reporting-currency-dialog';
 
-/** The Settings row for the currency totals use: it opens the picker once the setting has loaded. */
 export function ReportingCurrencyRow() {
   const {data: settings, isError} = useReportingCurrency();
   if (!settings) {

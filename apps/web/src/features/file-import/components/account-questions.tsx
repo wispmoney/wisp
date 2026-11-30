@@ -21,16 +21,13 @@ import {cn} from '@/utils/cn';
 import {accountQuestionKey} from '../utils/refusal-copy';
 import {PreviewRows} from './layout-preview';
 
-/** The `accountChoices` value for the imported-files account of the question's bank and currency. */
 export const NEW_ACCOUNT = 'new';
 
-/** The account as Accounts names it, and where it is. */
 const candidateDetail = (candidate: BankImportAccountCandidate) =>
   [accountSubline(candidate), candidate.imported ? 'Imported files' : candidate.bankName]
     .filter(Boolean)
     .join(' · ');
 
-/** The logo of each account's bank by account id, as its Connections card shows it, from the loaded list. */
 function useAccountBankArtwork() {
   const {data: connections} = useQuery({...bankConnectionsQueryOptions, enabled: false});
   const logos = useBankLogos(true);
@@ -44,10 +41,6 @@ function useAccountBankArtwork() {
   }, [connections, logos]);
 }
 
-/**
- * A candidate's leading tile: its bank's logo (imported files: the files tile), as on its Connections card, with
- * the account's type in a small tile on its corner, as on its Connections row.
- */
 function CandidateTile({
   candidate,
   artwork,

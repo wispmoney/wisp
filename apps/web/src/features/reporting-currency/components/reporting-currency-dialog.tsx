@@ -13,13 +13,11 @@ import {
 import {useChooseReportingCurrency} from '../api/use-choose-reporting-currency';
 import {CurrencyList} from './currency-list';
 
-/** Changes the reporting currency from a searchable list; choosing one saves it and closes the sheet. */
 export function ReportingCurrencyDialog({
   settings,
   trigger,
 }: {
   settings: ReportingCurrency;
-  /** What opens the dialog: the Settings row. */
   trigger: ReactElement;
 }) {
   const [isOpen, setIsOpen] = useState(false);

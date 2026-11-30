@@ -89,7 +89,6 @@ function lastUsed(value: string) {
   return formatDay(date);
 }
 
-/** When the token stops working; an expired one in red. The row's short form drops the date once it has passed. */
 function TokenExpiry({
   expiresAt,
   expired,

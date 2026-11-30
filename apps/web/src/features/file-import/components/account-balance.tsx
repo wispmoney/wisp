@@ -35,11 +35,6 @@ import {importAccountName, useKnownAccounts} from './use-known-accounts';
 
 type AccountWithoutBalance = BankImportSummary['accountsWithoutBalance'][number];
 
-/**
- * An amount field with its currency inside, at the far right, and Save for one account's balance today: invalid
- * input is told under the field, a failed save in a toast. Answers the saved account. Save sits under the field:
- * on its own row in the summary, in the dialog's footer with Cancel.
- */
 function BalanceForm({
   accountId,
   label,
@@ -234,10 +229,6 @@ function toTwoDecimals(amount: string) {
   return `${whole}.${fraction.padEnd(2, '0').slice(0, 2)}`;
 }
 
-/**
- * The balance action of an imported-files account on its card (`balanceActionOf`): Add balance or Edit. The form
- * opens in a dialog.
- */
 export function AccountBalanceAction({
   account,
   action,

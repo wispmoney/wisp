@@ -4,7 +4,6 @@ import {AccessTokenSettings} from './access-token-settings';
 import {CreateTokenDialog} from './create-token-dialog';
 import {McpConnectionSettings} from './mcp-connection-settings';
 
-/** Access tokens and the steps to connect an AI tool, which share one Create token dialog. */
 export function IntegrationsSettings() {
   // The dialog lives outside both sections, so the one-time reveal survives the list refresh.
   const [creating, setCreating] = useState(false);

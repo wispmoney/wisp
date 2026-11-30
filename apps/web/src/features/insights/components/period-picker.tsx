@@ -4,10 +4,6 @@ import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 
 import type {PeriodOption} from '../utils/insights-period';
 
-/**
- * The one period every figure on Insights covers: the spans, each calendar year with history, and All. It scrolls
- * sideways when the years outgrow the column.
- */
 export function PeriodPicker({
   options,
   value,

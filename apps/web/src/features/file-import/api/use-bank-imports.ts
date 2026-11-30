@@ -49,14 +49,10 @@ export function useBankImports() {
         : error instanceof HttpError && isApiServerError(error.status, error.body)
           ? 'on'
           : 'unknown';
-  // Whether a table in no layout Wisp knows can have its columns worked out.
   const mapper = list?.mapper ?? false;
   return {data, error, isError, isFetching, refetch, state, mapper};
 }
 
-/**
- * After an import, a resolved row or an undo: the same caches a finished bank refresh reloads, plus the imports.
- */
 export function invalidateAfterImportChange(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({queryKey: bankQueryKeys.connections}),
@@ -65,7 +61,6 @@ export function invalidateAfterImportChange(queryClient: QueryClient) {
   ]);
 }
 
-/** Puts an import's latest summary into the list, newest first, without waiting for the reload. */
 export function storeImportSummary(queryClient: QueryClient, summary: BankImportSummary) {
   updateImports(queryClient, (imports) =>
     imports.some(({id}) => id === summary.id)
@@ -74,7 +69,6 @@ export function storeImportSummary(queryClient: QueryClient, summary: BankImport
   );
 }
 
-/** Changes the cached import list, keeping whether the mapper is on. */
 export function updateImports(
   queryClient: QueryClient,
   update: (imports: BankImportSummary[]) => BankImportSummary[],

@@ -1,4 +1,3 @@
-/** This browser's IANA time zone, which signup sends; undefined when the browser does not say. */
 export function browserTimeZone(): string | undefined {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
@@ -10,13 +9,10 @@ export function browserTimeZone(): string | undefined {
 export type TimeZoneOption = {
   /** The IANA name the API stores. */
   value: string;
-  /** The name for people: `America/New York`. */
   label: string;
-  /** The zone's offset now, such as `GMT+2`. */
   offset: string;
 };
 
-/** A time zone's name for people: the IANA name with spaces for underscores. */
 export function formatTimeZone(timeZone: string): string {
   return timeZone.replace(/_/g, ' ');
 }
@@ -48,7 +44,6 @@ export function timeZoneOptions(current: string, now = new Date()): TimeZoneOpti
     .map((value) => ({value, label: formatTimeZone(value), offset: offsetNow(value, now)}));
 }
 
-/** Whether a time zone matches what the owner typed: every word appears in its name or offset. */
 export function matchesTimeZone(option: TimeZoneOption, query: string): boolean {
   const haystack = `${option.label} ${option.value} ${option.offset}`.toLocaleLowerCase();
   return query

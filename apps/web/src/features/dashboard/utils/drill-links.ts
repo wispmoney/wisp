@@ -7,7 +7,6 @@ import {parse} from 'date-fns';
 
 import type {BankTransactionSearchParams} from '@/features/banking/types/bank-transaction';
 
-/** Search params for a `/bank-transactions/` link; the list fills in pagination defaults. */
 export type BankTransactionDrillSearch = Partial<BankTransactionSearchParams>;
 
 /** A local-midnight date for a `YYYY-MM-DD` string, matching what the date filter produces. */
@@ -19,7 +18,6 @@ function dateRange(from: string, to: string) {
   return {from: parseCalendarDate(from), to: parseCalendarDate(to)};
 }
 
-/** Every transaction made between two calendar dates. */
 export function periodDrill(from: string, to: string): BankTransactionDrillSearch {
   return {date: dateRange(from, to)};
 }
@@ -41,7 +39,6 @@ export function flowDrill(
   };
 }
 
-/** Exactly the rows behind one income source's total between two dates, by the key the breakdown gives it. */
 export function sourceDrill(
   source: string,
   from: string,

@@ -12,10 +12,7 @@ import {HttpError, api, wasToasted} from '@/utils/api';
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
 import {bankQueryKeys} from './query-keys';
 
-/**
- * Leaves one row out of every total, or counts it again. The switch shows progress and the saved state, so only a
- * failure the `api` wrapper did not report toasts.
- */
+/** The switch shows progress and the saved state, so only a failure the `api` wrapper did not report toasts. */
 export const useUpdateLeftOutOfTotals = () => {
   const queryClient = useQueryClient();
   const {mutate, isPending, variables} = useMutation<
@@ -39,7 +36,6 @@ export const useUpdateLeftOutOfTotals = () => {
   return {updateLeftOutOfTotals: mutate, isPending, pendingValue: variables?.leftOutOfTotals};
 };
 
-/** Leaves the selected rows out of every total, or counts them again, in one write. */
 export const useUpdateBulkLeftOutOfTotals = () => {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation<

@@ -7,9 +7,8 @@ import {useGetBankBalanceTrend} from './use-get-bank-balance-trend';
 import {useGetBankTransactionCashFlow} from './use-get-bank-transaction-cash-flow';
 
 /**
- * The whole history Insights reads as of the local date `today`: monthly balances and flows, by month and year. Requested
- * only while `enabled`; a disabled caller still reads what is cached. `isPlaceholderData` while either read still
- * shows the history as of an earlier day (kept after midnight until today's arrives).
+ * Requested only while `enabled`; a disabled caller still reads what is cached. `isPlaceholderData` while either
+ * read still shows the history as of an earlier day (kept after midnight until today's arrives).
  */
 export function useOverview(today: string, {enabled = true}: {enabled?: boolean} = {}) {
   const from = historyFrom(today);
@@ -40,7 +39,6 @@ export function useOverview(today: string, {enabled = true}: {enabled?: boolean}
   };
 }
 
-/** Failed while `result` is still missing, the first failure's error, and a refetch of only the queries that failed. */
 function settled(
   queries: {isError: boolean; error: unknown; refetch: () => Promise<unknown>}[],
   result: object | null,

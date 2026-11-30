@@ -9,7 +9,6 @@ import {bankQueryKeys} from './query-keys';
 
 const AUTOMATIC_SYNC_POLL_INTERVAL_MS = 5_000;
 
-/** Whether a saved connection finished a sync between two reads of the connection list. */
 export function hasSyncAdvanced(
   previous: BankConnection[] | undefined,
   connections: BankConnection[] | undefined,

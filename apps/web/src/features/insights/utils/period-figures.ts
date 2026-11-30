@@ -92,7 +92,6 @@ export function yearPeriods(
   });
 }
 
-/** How many months a sparkline shows. */
 export const SPARK_MONTHS = 12;
 
 export type CategoryRow = {
@@ -105,7 +104,6 @@ export type CategoryRow = {
   spark: {month: string; cents: number; complete: boolean}[];
 };
 
-/** Spending by category over the period, largest first, each with its average month and its last 12 months. */
 export function categoryRows(
   periods: BankTransactionBreakdownPeriod[],
   from: string,

@@ -15,7 +15,6 @@ import {useReportingCurrency} from '@/features/reporting-currency/api/use-report
 
 export type BankTransactionFilterKey = (typeof BANK_TRANSACTION_FILTER_KEYS)[number];
 
-/** One filter in force as the chips and "+ Add filter" name it. */
 export type FilterLabel = {key: BankTransactionFilterKey; label: string};
 
 const list = (labels: string[], noun: string) =>
@@ -35,7 +34,6 @@ function dateLabel(range: NonNullable<BankTransactionFilterParams['date']>) {
     : from;
 }
 
-/** One short label per filter in force, in the order the chips show them; "+ Add filter" summarizes with them. */
 export function useBankTransactionFilterLabels(filters: BankTransactionFilterParams) {
   const {accounts, needsAccountName} = useActiveBankAccounts();
   const currency = useReportingCurrency().data?.currency ?? 'main currency';

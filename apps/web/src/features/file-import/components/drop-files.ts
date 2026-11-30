@@ -19,7 +19,6 @@ export function useCanDropFiles() {
   return fine && !isMobile;
 }
 
-/** Whether a drag carries files, rather than text or a link. */
 export function dragHasFiles(event: {dataTransfer: DataTransfer | null}) {
   return !!event.dataTransfer && Array.from(event.dataTransfer.types).includes('Files');
 }

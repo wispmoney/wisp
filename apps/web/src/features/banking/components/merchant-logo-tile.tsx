@@ -11,7 +11,6 @@ import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
 type MerchantLogoTileProps = {
   transaction: Pick<BankTransaction, 'merchantLogoUrl' | 'category' | 'cashFlowTreatment'>;
   className?: string;
-  /** The fallback icon's size, for tiles smaller than the default. */
   iconClassName?: string;
 };
 
@@ -21,11 +20,8 @@ const NEUTRAL_TILE =
 const PLATE_TILE = 'border border-bank-logo-plate-border bg-bank-logo-plate';
 
 /**
- * The round tile before a transaction's name: the merchant's logo when the API has one, otherwise
- * the category icon. By default either is drawn in the category's colour on its tile, so logos and
- * icons read as one set; with brand colours chosen in Appearance, the original logo sits on a
- * plate. Own transfers and currency exchanges (internal movements) and uncategorised rows,
- * including merchant groups, use the neutral tile.
+ * Logos and icons share the category's colour so they read as one set. Own transfers and currency exchanges
+ * (internal movements) and uncategorised rows, including merchant groups, use the neutral tile.
  */
 export function MerchantLogoTile({
   transaction,

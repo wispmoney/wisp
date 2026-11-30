@@ -19,9 +19,7 @@ export function historyFrom(today: string) {
 }
 
 export type MonthPoint = {
-  /** `YYYY-MM`. */
   month: string;
-  /** The day the balance is for: the month's last day, or today while it runs. */
   end: string;
   complete: boolean;
   /** Cents; null when an account had no exchange rate that day. */
@@ -52,7 +50,6 @@ export type Overview = {
   total: number | null;
 };
 
-/** Month-end balances and monthly flows on one monthly axis, and the same rolled up by year. */
 export function buildOverview({
   today,
   trend,
@@ -114,11 +111,8 @@ export function buildOverview({
   };
 }
 
-/** A point on the balance line: a month end, or a day end over the last month. */
 export type BalancePoint = {
-  /** The month a click opens, `YYYY-MM`. */
   month: string;
-  /** The day the balance is for. */
   end: string;
   complete: boolean;
   /** Cents; null when an account had no exchange rate that day. */
@@ -127,7 +121,6 @@ export type BalancePoint = {
   kept?: number;
 };
 
-/** The total balance at each day end of a `day` balance trend, oldest first. */
 export const dayBalancePoints = (trend: BankBalanceTrend): BalancePoint[] =>
   trend.periods.map((period) => ({
     month: period.end.slice(0, 7),
@@ -136,7 +129,6 @@ export const dayBalancePoints = (trend: BankBalanceTrend): BalancePoint[] =>
     balance: period.total === null ? null : toCents(period.total),
   }));
 
-/** A breakdown part's amount in cents, zero when the period has no such part. */
 export function partCents(period: BankTransactionBreakdownPeriod, key: string) {
   return toCents(period.parts.find((part) => part.key === key)?.amount ?? '0');
 }

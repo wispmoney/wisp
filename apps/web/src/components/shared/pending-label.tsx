@@ -1,6 +1,5 @@
 import {Loader} from 'lucide-react';
 
-/** Button content while its action is running: the progress text followed by a spinner. */
 export function PendingLabel({children}: {children: React.ReactNode}) {
   return (
     <>

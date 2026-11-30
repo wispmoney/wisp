@@ -19,7 +19,6 @@ export function FilterPaneScroll({children}: {children: ReactNode}) {
   );
 }
 
-/** A filter's pick list: its search, if it has one, stays above the options that scroll. */
 export function FilterCommand({search, children}: {search?: string; children: ReactNode}) {
   return (
     // On a phone each option is a 48px row, a thumb's reach apart, with a box big enough to see at a glance.

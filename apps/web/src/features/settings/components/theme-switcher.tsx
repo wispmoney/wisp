@@ -12,7 +12,6 @@ const OPTIONS: {value: Theme; label: string}[] = [
   {value: 'system', label: 'System'},
 ];
 
-/** Wisp on a computer, in miniature: the sidebar with its chosen page beside two summary cards and a list. */
 function DesktopMiniature() {
   return (
     <span className='flex size-full gap-1.5 p-1.5'>
@@ -47,7 +46,6 @@ function MiniCard() {
   );
 }
 
-/** Wisp on a phone, in miniature: a card with an action, another card, and the tab bar. */
 function PhoneMiniature() {
   return (
     <span className='flex size-full flex-col'>
@@ -90,7 +88,6 @@ function Miniature({
   );
 }
 
-/** The theme in miniature, shaped like the screen it is chosen on: a page on a computer, a phone on a phone. */
 function Preview({theme, phone}: {theme: Theme; phone: boolean}) {
   return (
     <span
@@ -119,7 +116,6 @@ function Preview({theme, phone}: {theme: Theme; phone: boolean}) {
   );
 }
 
-/** The theme as preview tiles, the chosen one in the pick lists' selection tint with a 2px primary edge. */
 export function ThemeSwitcher() {
   const {theme, setTheme} = useTheme();
   const phone = useIsMobile();

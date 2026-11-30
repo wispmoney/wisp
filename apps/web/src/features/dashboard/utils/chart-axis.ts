@@ -15,7 +15,6 @@ export function axisTicks(minCents: number, maxCents: number) {
   return Array.from({length: last - first + 1}, (_, index) => (first + index) * step);
 }
 
-/** "€4K" on the axis; a plain "4K" before the owner has a base currency. */
 export function axisFormatter(currency: string | null) {
   return getFormatter(`axis:${currency ?? ''}`, {
     notation: 'compact',

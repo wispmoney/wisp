@@ -56,7 +56,6 @@ export function BankTransactionDetails({transaction}: {transaction: BankTransact
         </div>
       )}
       {!isMovement && (
-        // The payee over time and the series it repeats in; a row with neither leaves the group out.
         <section
           aria-labelledby={`history-${transaction.id}`}
           className='grid gap-2 has-[>div:empty]:hidden'
@@ -176,10 +175,8 @@ export function BankTransactionDetails({transaction}: {transaction: BankTransact
   );
 }
 
-/** Grouped rows, as in settings: one bordered card per group, its rows split by hairlines. */
 const GROUP = 'divide-y overflow-hidden rounded-lg border bg-card';
 
-/** A row that opens the part under it, the whole width of its group. */
 function DisclosureButton({
   expanded,
   controls,
@@ -208,7 +205,6 @@ function DisclosureButton({
   );
 }
 
-/** Where the money came from or went: the account with its bank's logo, and the bank and currency. */
 function Account({transaction}: {transaction: BankTransaction}) {
   const bankLogos = useBankLogos(true);
   return (
@@ -365,7 +361,6 @@ function Movement({
   );
 }
 
-/** The other side's account and amount, which name the link to it. */
 function counterpartLabel(counterpart: BankTransactionCounterpart) {
   const account = counterpart.bankAccountAlias || counterpart.bankName;
   return `${account}, ${formatCurrency(Number(counterpart.amount), counterpart.currency)}`;
@@ -379,7 +374,6 @@ type MovementAccountParts = {
   name: string | null;
 };
 
-/** One side of the movement: the account as its alias, else its bank, over From or To and its currency. */
 function MovementAccount({
   testId,
   label,
@@ -649,7 +643,6 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
   );
 }
 
-/** Who decided whether the payment is an own transfer and, once the owner has, what Wisp would make of it alone. */
 function transferDecision(
   override: BankTransaction['ownTransferOverride'],
   own: boolean,

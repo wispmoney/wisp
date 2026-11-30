@@ -20,7 +20,6 @@ import {useReportingCurrency} from '../api/use-reporting-currency';
 import {currencyLabel} from '../utils/currency-names';
 import {CurrencyList} from './currency-list';
 
-/** `EUR`, `EUR and GBP`, `CHF, EUR and GBP`. */
 const codeList = (codes: string[]) =>
   codes.length < 2
     ? codes.join('')
@@ -151,7 +150,6 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
   );
 }
 
-/** Stands in for combined figures while their amounts are converted into a newly chosen currency. */
 export function RecalculatingTotals({currency}: {currency: string | null}) {
   return (
     <StateMessage

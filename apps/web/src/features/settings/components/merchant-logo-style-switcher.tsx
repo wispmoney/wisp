@@ -51,7 +51,6 @@ const MERCHANTS: {
   },
 ];
 
-/** A short transaction list in miniature: each row's tile in the style, a name and an amount. */
 function Preview({style}: {style: MerchantLogoStyle}) {
   return (
     <span
@@ -83,7 +82,6 @@ function Preview({style}: {style: MerchantLogoStyle}) {
   );
 }
 
-/** How merchant logos look before transactions, as preview tiles beside the theme's. */
 export function MerchantLogoStyleSwitcher() {
   const [style, setStyle] = useMerchantLogoStyle();
 

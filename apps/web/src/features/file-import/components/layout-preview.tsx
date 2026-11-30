@@ -27,14 +27,8 @@ import {formatCount, formatDateRange, plural} from '../utils/import-format';
 import {IMPORT_TILE} from '../utils/import-tile';
 import {OTHER_BANK, dateCheckCopy, mappingInWords, previewRowTitle} from '../utils/layout-mapping';
 
-/** The shared 60px row shape, as a plain row: preview rows open nothing. */
 const ROW = 'grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-2';
 
-/**
- * A proposed layout read through the owner's own file: how it reads the columns, the first and last rows as they
- * would be stored, the totals, and the bank and currency the owner confirms it with. The bank is picked from the
- * owner's banks, or typed after Other.
- */
 export function LayoutPreview({
   proposal,
   banks,
@@ -48,17 +42,11 @@ export function LayoutPreview({
   disabled,
 }: {
   proposal: BankImportLayoutProposal;
-  /**
-   * The banks to pick from, sorted (`useBankImportBanks`): `pending` while they load, or the failed load's error, which
-   * takes the picker's place with Try again.
-   */
   banks: readonly string[] | 'pending' | {error: unknown; retry: () => unknown};
-  /** One of `banks`, `OTHER_BANK`, or empty while none is picked. */
   bankChoice: string;
   onBankChoice: (value: string) => void;
   otherBankName: string;
   onOtherBankName: (value: string) => void;
-  /** Why the API refused the name, shown under the bank. */
   bankError: string | null;
   currency: string;
   onCurrency: (value: string) => void;

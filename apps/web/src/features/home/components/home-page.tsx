@@ -52,11 +52,6 @@ import {ToDoCard} from './to-do-card';
 import {TopCategoriesCard} from './top-categories-card';
 import {YourDataCard} from './your-data-card';
 
-/**
- * Home: how this month's spending compares with the usual pace, how far the data runs, and what needs the owner. A
- * main column of figures beside a sticky rail; on narrower screens one column with Your data and To do first. The
- * owner hides and reorders the cards, kept on this device.
- */
 export function HomePage() {
   const reporting = useReportingCurrency();
   const {bankConnections, isError, error, refetch} = useGetAllBankConnections();
@@ -130,10 +125,6 @@ function HomeTitle({
   );
 }
 
-/**
- * Home while a bank is on its first fetch: it waits for the data instead of showing empty figures, unless transactions
- * are already in (another bank's, or a file's), and then shows its cards.
- */
 function FirstFetchHome({
   connections,
   editing,
@@ -166,7 +157,6 @@ function HomeCards({
   connections,
   editing,
 }: {
-  /** Undefined while the banks load; each card shows its own placeholder meanwhile. */
   connections: ReturnType<typeof useGetAllBankConnections>['bankConnections'];
   editing: boolean;
 }) {
@@ -296,7 +286,6 @@ function HomeCards({
   const {main, rail} = visibleCards(layout);
   return (
     <>
-      {/* Asks which currency to add up in while a figure in another one needs an answer; nothing otherwise. */}
       <ReportingCurrencySetup />
       {editing && (
         <CustomizeTray
@@ -320,10 +309,6 @@ function HomeCards({
   );
 }
 
-/**
- * The main column's cards in order: the pace and recent transactions take the full width, and two half-width cards
- * in a row (Top categories and Accounts by default) sit side by side once the column has the room.
- */
 function MainColumn({
   cards,
   render,
@@ -347,7 +332,6 @@ function MainColumn({
 
 const HALF = new Set<HomeCardId>(['categories', 'accounts']);
 
-/** While customizing: how to move cards, the hidden ones to show again, and where the layout is kept. */
 function CustomizeTray({layout, onShow}: {layout: HomeLayout; onShow: (card: HomeCardId) => void}) {
   return (
     <section

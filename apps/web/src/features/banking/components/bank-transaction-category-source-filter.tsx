@@ -15,7 +15,6 @@ function getSourceLabel(source: BankTransactionCategorizationSource) {
   return formatBankTransactionCategorySource(source) ?? source;
 }
 
-/** The category source options for "+ Add filter". */
 export function BankTransactionCategorySourceFilter({
   filters,
 }: {

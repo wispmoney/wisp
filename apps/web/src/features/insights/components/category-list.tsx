@@ -13,10 +13,6 @@ import type {CategoryRow} from '../utils/period-figures';
 const ROW =
   'grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-2 @[34rem]:grid-cols-[minmax(0,1fr)_7rem_var(--month)_var(--total)]';
 
-/**
- * Spending by category over the period, largest first: each row's last 12 months as a sparkline, a month on average
- * and the period's total. A row opens its category's page.
- */
 export function CategoryList({
   rows,
   currency,
@@ -25,7 +21,6 @@ export function CategoryList({
 }: {
   rows: CategoryRow[];
   currency: string | null;
-  /** The period the category's page opens on. */
   search: InsightsPeriodSearch;
   periodLabel: string;
 }) {
@@ -95,7 +90,6 @@ export function CategoryList({
   );
 }
 
-/** A bar a month on the row's own scale; the running month is lighter. */
 function Sparkline({row, className}: {row: CategoryRow; className?: string}) {
   const highest = Math.max(1, ...row.spark.map((point) => point.cents));
   return (

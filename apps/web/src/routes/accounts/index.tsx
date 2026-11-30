@@ -27,7 +27,6 @@ const bankConnectionResultSchema = z.enum(['connected', 'cancelled', 'error']);
 
 const searchSchema = z.object({
   result: bankConnectionResultSchema.optional(),
-  /** The Imports tab; the Accounts tab has no key. */
   tab: z.enum(['imports']).optional().catch(undefined),
 });
 
@@ -40,7 +39,6 @@ export const Route = createFileRoute('/accounts/')({
   },
 });
 
-/** Every account, grouped by type, with how current each is; and, while file import is on, every import. */
 function AccountsIndex() {
   const navigate = useNavigate();
   const {result, tab} = Route.useSearch();

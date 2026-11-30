@@ -10,16 +10,11 @@ import {useGetAllBankConnections} from './use-get-all-bank-connections';
 export type ActiveBankAccount = {
   id: string;
   label: string;
-  /** The account's own name as the Accounts pages show it. */
   name: string;
   bankName: string;
   currency: string;
 };
 
-/**
- * Active accounts across all bank connections, plus whether an account shares its bank and currency with
- * another active account and therefore needs its own name to be told apart.
- */
 export const useActiveBankAccounts = () => {
   const {bankConnections, ...query} = useGetAllBankConnections();
   const {isPending, isError} = savedDataStatus({...query, data: bankConnections});

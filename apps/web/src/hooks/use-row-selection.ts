@@ -4,7 +4,6 @@ type Selection = {
   key: string;
   ids: ReadonlySet<string>;
   anchor: string | null;
-  /** Every row the list's filters match, loaded or not. */
   allMatching: boolean;
 };
 

@@ -6,7 +6,6 @@ import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
 
 import {useCopy} from './use-copy';
 
-/** A command or config to paste elsewhere: its name and Copy in a bar above monospace text that scrolls sideways. */
 export function CodeBlock({label, code}: {label: string; code: string}) {
   const {copy, copied, failed} = useCopy(code);
   return (

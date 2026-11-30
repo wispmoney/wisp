@@ -8,12 +8,9 @@ import {axisFormatter, axisTicks} from '@/features/dashboard/utils/chart-axis';
 import {pct, signed, wholeCents} from '@/features/dashboard/utils/format';
 import {cn} from '@/utils/cn';
 
-/** One pair of bars: a month, or a year over a long period. */
 export type FlowBar = {
   key: string;
-  /** Under the pair. */
   tick: string;
-  /** What the pair is, in words: "October 2026". */
   name: string;
   income: number;
   spending: number;
@@ -23,17 +20,12 @@ export type FlowBar = {
   onOpen?: () => void;
 };
 
-/** The bars' height; the kept figures sit above it and the ticks below. */
 const PLOT = 'h-40';
 /** About the width of a caption figure's character, in px, to tell whether labels fit their column. */
 const CAPTION_CHAR = 6.5;
 /** The narrowest pair that is a link of its own; narrower, the months open from the table. */
 const TARGET = 44;
 
-/**
- * In, Out and Kept over the period, then the money in and out per month (or per year over a long period), each pair
- * with what was kept above it. The Chart / Table switch swaps the bars for the year and heat tables.
- */
 export function CashFlowCard({
   figures,
   currency,
@@ -116,7 +108,6 @@ function Figure({label, note, children}: {label: string; note?: ReactNode; child
   );
 }
 
-/** The plot's width in px, measured before paint and on every resize. */
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -131,10 +122,6 @@ function useWidth() {
   return {ref, width};
 }
 
-/**
- * Paired bars on one fixed scale with round gridlines: In in green, Out in ink. A part month (the running one, or one
- * cut short where history starts) is drawn lighter and called "so far". Each pair opens its month or year.
- */
 function PairedBars({
   bars,
   unit,
@@ -150,7 +137,6 @@ function PairedBars({
   const top = ticks[ticks.length - 1] * 100;
   const height = (cents: number) => `${Math.max(0, (cents / top) * 100)}%`;
   const keptLabels = bars.map((bar) => signed(bar.income - bar.spending, currency));
-  // The kept figures show only while the longest fits its column.
   const showKept =
     width > 0 &&
     width / bars.length >= Math.max(...keptLabels.map((label) => label.length)) * CAPTION_CHAR + 4;
@@ -166,7 +152,6 @@ function PairedBars({
   return (
     <div className='grid gap-3'>
       <div className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-2'>
-        {/* The y axis: round steps on the bars' scale, level with their gridlines. */}
         <div aria-hidden='true' className='relative mt-5 mb-5'>
           {/* Sizes the column to the widest label; the labels drawn sit level with their gridlines. */}
           <div className='invisible flex h-0 flex-col overflow-hidden'>

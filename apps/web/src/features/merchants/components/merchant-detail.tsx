@@ -29,17 +29,12 @@ import {useGetMerchantTransactions} from '../api/use-get-merchant-transactions';
 import {countLabel, formatFrequency} from '../utils/merchant-format';
 import {MerchantTile} from './merchant-tile';
 
-/**
- * One merchant or person: what was paid all time, per period, under which names, and every transaction. Laid out
- * for the width it gets, from the Insights rail to a phone's sheet.
- */
 export function MerchantDetail({
   merchant,
   onBack,
   onClose,
 }: {
   merchant: MerchantGroup;
-  /** Back to the list it was opened from, when there is one. */
   onBack?: () => void;
   onClose: () => void;
 }) {
@@ -174,7 +169,6 @@ export function MerchantDetail({
   );
 }
 
-/** A label over one value; both stay on one line each, however narrow the cell. */
 function Fact({label, value, numeric = false}: {label: string; value: string; numeric?: boolean}) {
   return (
     <div data-testid='merchant-fact' className='min-w-0 bg-card px-3 py-2.5'>

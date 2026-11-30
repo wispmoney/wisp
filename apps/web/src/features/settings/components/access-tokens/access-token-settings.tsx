@@ -60,7 +60,6 @@ export function AccessTokenSettings({
           {tokens?.map((token) => (
             <AccessTokenCard key={token.id} token={token} />
           ))}
-          {/* On phones the heading keeps the full width, and adding closes the list as a row of its own. */}
           {isMobile && (
             <SettingsRowButton
               ref={listedCreateRef}

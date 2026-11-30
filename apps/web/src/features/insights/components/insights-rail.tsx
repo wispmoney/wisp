@@ -21,7 +21,6 @@ import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {HttpError} from '@/utils/api';
 
-/** Merchants the rail lists before "All". */
 const TOP = 5;
 
 const CARD = 'grid min-w-0 content-start gap-3 p-4';
@@ -35,10 +34,7 @@ function RailHeader({title, action}: {title: string; action?: ReactNode}) {
   );
 }
 
-/**
- * The period's biggest merchants by what was spent with them; each opens its details. Without a `range` yet (the
- * history that sets the period is still loading) it holds its place.
- */
+/** Without a `range` yet (the history that sets the period is still loading) it holds its place. */
 export function TopMerchants({
   range,
   onSelect,
@@ -102,7 +98,6 @@ export function TopMerchants({
   );
 }
 
-/** What recurring bills come to a month, with the way to Recurring. */
 export function BillsCard({today}: {today: string}) {
   const {summary: loaded, error, refetch} = useGetRecurringSummary(today);
   const accepted = useFiguresCurrencyAccepted();
@@ -144,7 +139,6 @@ export function BillsCard({today}: {today: string}) {
   );
 }
 
-/** The balance across accounts where the period ends, with the way to Accounts. */
 export function BalanceCard({
   balance,
   end,
@@ -152,7 +146,6 @@ export function BalanceCard({
   currency,
 }: {
   balance: number | null | undefined;
-  /** The day the balance is for. */
   end: string | undefined;
   running: boolean;
   currency: string | null;
@@ -188,7 +181,6 @@ export function BalanceCard({
   );
 }
 
-/** One merchant's details, loading, missing or failed, in the rail or its sheet. */
 export function MerchantPanel({
   id,
   onBack,
@@ -247,7 +239,6 @@ export function MerchantPanel({
   return <MerchantDetail key={merchant.id} merchant={merchant} onBack={onBack} onClose={onClose} />;
 }
 
-/** Every merchant of the period, searchable, in the rail or its sheet. */
 export function AllMerchantsPanel({
   range,
   periodLabel,

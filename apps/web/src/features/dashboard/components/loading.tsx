@@ -16,7 +16,6 @@ export function TextBone({className}: {className?: string}) {
   );
 }
 
-/** A placeholder block for a mark (a chart, a tile, a bar) still loading. */
 export function Bone({className}: {className?: string}) {
   return (
     <span
@@ -26,10 +25,6 @@ export function Bone({className}: {className?: string}) {
   );
 }
 
-/**
- * Placeholder rows as tall as a transaction's or merchant's row: a round tile (unless `tile` is false), two lines and
- * an amount.
- */
 export function TileRowsSkeleton({count, tile = true}: {count: number; tile?: boolean}) {
   return Array.from({length: count}, (_, index) => (
     <li

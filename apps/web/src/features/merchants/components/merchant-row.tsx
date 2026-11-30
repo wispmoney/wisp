@@ -4,7 +4,6 @@ import {cn} from '@/utils/cn';
 
 import {MerchantTile} from './merchant-tile';
 
-/** One merchant group in a list: tile, name over a detail line, amount. Opens its details. */
 export function MerchantRow({
   merchant,
   detail,

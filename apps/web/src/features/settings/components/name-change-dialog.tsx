@@ -23,7 +23,6 @@ import {usePatchAccount} from '../api/use-patch-account';
 import {NameChangeDto, nameChangeDtoSchema} from '../types/name-change.dto';
 
 type NameChangeDialogProps = {
-  /** What opens the dialog: the Settings row. */
   trigger: ReactElement;
   currentName: Account['name'];
 };

@@ -8,11 +8,9 @@ import type {BankTransactionsResponse} from '@wisp/contracts';
 export type CachedTransactionList =
   BankTransactionsResponse | InfiniteData<BankTransactionsResponse>;
 
-/** The pages a cached list holds, in order. */
 export const listedPages = (list: CachedTransactionList | undefined): BankTransactionsResponse[] =>
   !list ? [] : 'pages' in list ? list.pages : [list];
 
-/** The list with `update` applied to each of its pages, in the shape it was cached in. */
 export const mapListedPages = (
   list: CachedTransactionList,
   update: (page: BankTransactionsResponse) => BankTransactionsResponse,

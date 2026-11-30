@@ -81,7 +81,6 @@ const vsCodeServer = (url: string) => ({
 const vsCodeInstallLink = (url: string) =>
   `vscode:mcp/install?${encodeURIComponent(JSON.stringify({name: 'wisp', ...vsCodeServer(url), inputs: [VS_CODE_TOKEN_INPUT]}))}`;
 
-/** A one-click install that opens the tool itself, with its mark. */
 function InstallLink({
   href,
   icon: Icon,
@@ -101,7 +100,6 @@ function InstallLink({
   );
 }
 
-/** One tool's steps after creating the token: what to paste where, with Wisp's server URL filled in. */
 function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] {
   switch (tool) {
     case 'claude-code':
@@ -255,7 +253,6 @@ export function McpConnectionSettings({
         <p className='text-body-small text-muted-foreground'>
           Choose your tool; any that accepts an access token works.
         </p>
-        {/* Logo tiles, 3 across on phones and one row from md; the chosen one in the pick lists' selection tint with a 2px primary edge. */}
         <ToggleGroup
           type='single'
           value={tool}
