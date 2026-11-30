@@ -32,7 +32,7 @@ describe('the bank list and the built-in readers', () => {
 		expect(layoutIds.filter((id) => !listed.has(id))).toEqual([]);
 	});
 
-	it('reads every built-in layout from a fixture with a parse result and a row in the fixture sources', () => {
+	it('gives every built-in layout a CSV fixture in expected.json, and every CSV fixture a row in SOURCES.md', () => {
 		const expected = JSON.parse(readFileSync(join(FIXTURES, 'expected.json'), 'utf8')) as Record<
 			string,
 			{format: string; statements: {layout?: string | null}[]}

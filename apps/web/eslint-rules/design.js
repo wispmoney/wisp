@@ -178,7 +178,6 @@ const tokens = {
   },
 };
 
-// `text-*` utilities that set type, alignment or wrapping rather than a colour, including the named type styles.
 const TEXT_NOT_COLOUR = new Set([
   ...['xs', 'sm', 'base', 'lg', 'xl', ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => `${n}xl`)],
   ...['left', 'center', 'right', 'justify', 'start', 'end'],
@@ -223,14 +222,21 @@ function bannedClasses(text) {
   return found;
 }
 
-function classStrings(node) {
-  if (node.type === 'TemplateElement') return [[node, node.value.cooked ?? node.value.raw]];
-  if (node.type === 'Literal') return typeof node.value === 'string' ? [[node, node.value]] : [];
+// A conditional's branches never render together, so each starts its own set.
+function classSets(node) {
+  if (node.type === 'TemplateElement') return [[[node, node.value.cooked ?? node.value.raw]]];
+  if (node.type === 'Literal') return [typeof node.value === 'string' ? [[node, node.value]] : []];
+  if (node.type === 'ConditionalExpression')
+    return [...classSets(node.consequent), ...classSets(node.alternate)];
   return Object.keys(node)
     .filter((key) => key !== 'parent')
     .flatMap((key) => (Array.isArray(node[key]) ? node[key] : [node[key]]))
     .filter((child) => child && typeof child.type === 'string')
-    .flatMap(classStrings);
+    .map(classSets)
+    .reduce(
+      (sets, childSets) => sets.flatMap((set) => childSets.map((child) => [...set, ...child])),
+      [[]],
+    );
 }
 
 function isDestructiveVariant(attribute) {
@@ -279,24 +285,28 @@ const bans = {
         const className = node.attributes.find(
           (attribute) => attribute.type === 'JSXAttribute' && attribute.name.name === 'className',
         );
-        const strings = className?.value ? classStrings(className.value) : [];
-        // Each string's own check reports these already; skip them so each is reported once.
-        const tokens = strings.flatMap(([string, text]) => {
-          const reported = destructiveTextIn(text);
-          return text
-            .split(/\s+/)
-            .filter((token) => !reported.includes(token))
-            .map((token) => [string, token]);
-        });
         const byVariant = node.attributes.some(isDestructiveVariant);
-        // A plain element with the fill sets its label colour itself.
-        const byClass = tokens.some(([, token]) => utilityOf(token) === 'bg-destructive');
-        if (!byVariant && !byClass) return;
-        for (const [string, token] of tokens) {
-          const utility = utilityOf(token);
-          if (isTextColour(utility) && (byVariant || utility !== 'text-destructive-foreground'))
-            context.report({node: string, messageId: 'destructiveText', data: {value: token}});
+        const found = new Map();
+        for (const strings of className?.value ? classSets(className.value) : []) {
+          // Each string's own check reports these already; skip them so each is reported once.
+          const tokens = strings.flatMap(([string, text]) => {
+            const reported = destructiveTextIn(text);
+            return text
+              .split(/\s+/)
+              .filter((token) => !reported.includes(token))
+              .map((token) => [string, token]);
+          });
+          // A plain element with the fill sets its label colour itself.
+          const byClass = tokens.some(([, token]) => utilityOf(token) === 'bg-destructive');
+          if (!byVariant && !byClass) continue;
+          for (const [string, token] of tokens) {
+            const utility = utilityOf(token);
+            if (isTextColour(utility) && (byVariant || utility !== 'text-destructive-foreground'))
+              found.set(`${string.range}:${token}`, [string, token]);
+          }
         }
+        for (const [string, token] of found.values())
+          context.report({node: string, messageId: 'destructiveText', data: {value: token}});
       },
     };
   },

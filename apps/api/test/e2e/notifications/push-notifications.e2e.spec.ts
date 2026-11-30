@@ -122,22 +122,19 @@ describe('Push notifications', () => {
 	}
 
 	async function addAccountWithReviewRow(connection: BankConnection) {
-		const bankAccount = await fixtures.createBankAccount(connection, {
-			name: 'Synthetic Savings',
-			iban: 'NL91ABNA0417164300',
-		});
-		await fixtures.createTransaction(bankAccount, {
-			amount: '-987.65',
-			counterpartyName: 'Example Shop',
+		const account = {name: 'Synthetic Savings', iban: 'NL91ABNA0417164300'};
+		const row = {amount: '-987.65', counterpartyName: 'Example Shop'};
+		await fixtures.createTransaction(await fixtures.createBankAccount(connection, account), {
+			...row,
 			category: 'NEEDS_REVIEW',
 		});
 		return [
 			BANK_NAME,
-			'Synthetic Savings',
-			'NL91ABNA0417164300',
-			'0417164300',
-			'Example Shop',
-			'987',
+			account.name,
+			account.iban,
+			account.iban.slice(-10),
+			row.counterpartyName,
+			row.amount.replace(/^-|\.\d+$/g, ''),
 			connection.id,
 		];
 	}

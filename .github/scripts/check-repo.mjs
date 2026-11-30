@@ -56,27 +56,68 @@ function jestMatcher({file, key}, read) {
   };
 }
 
-function endsInsideString(line) {
+// A template literal runs across lines, with code in its `${}`; a quoted string ends at its line, so a quote in a
+// regex literal can't swallow the rest of the file.
+function commentStarts(text) {
+  const starts = [];
+  const templates = [];
+  let depth = 0;
   let quote = null;
-  for (let index = 0; index < line.length; index++) {
-    const char = line[index];
-    if (quote === null) {
-      if (`'"\``.includes(char)) quote = char;
-    } else if (char === '\\') index++;
-    else if (char === quote) quote = null;
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index];
+    if (quote === '`') {
+      if (char === '\\') index++;
+      else if (char === '`') quote = null;
+      else if (char === '$' && text[index + 1] === '{') {
+        templates.push(depth);
+        depth = 0;
+        quote = null;
+        index++;
+      }
+    } else if (quote !== null) {
+      if (char === '\\') index++;
+      else if (char === quote || char === '\n') quote = null;
+    } else if (char === '/' && (text[index + 1] === '/' || text[index + 1] === '*')) {
+      starts.push(index);
+      const end = text[index + 1] === '/' ? text.indexOf('\n', index) : text.indexOf('*/', index + 2) + 1;
+      index = end <= 0 ? text.length : end;
+    } else if (`'"\``.includes(char)) quote = char;
+    else if (char === '{') depth++;
+    else if (char === '}') {
+      if (depth > 0) depth--;
+      else if (templates.length > 0) {
+        depth = templates.pop();
+        quote = '`';
+      }
+    }
   }
-  return quote !== null;
+  return new Set(starts);
+}
+
+// A block scalar's text (`run: |`) is a string, not YAML keys; blanking it keeps every other line where it was.
+function withoutBlockScalars(text) {
+  let keyColumn = null;
+  return text
+    .split('\n')
+    .map((line) => {
+      if (keyColumn !== null && (line.trim() === '' || line.search(/\S/) > keyColumn)) return '';
+      keyColumn = null;
+      const block = line.match(/^(\s*(?:-\s+)?)[^\s#][^#]*:\s+[|>][-+\d]*\s*(?:#.*)?$/);
+      if (block) keyColumn = block[1].length;
+      return line;
+    })
+    .join('\n');
 }
 
 // ESLint hides every report a disable comment covers, so a blanket `/* eslint-disable */` or a bare
-// `// eslint-disable-line` also hides the lint report of its own missing reason. Directive text inside a string (a
-// lint rule's test fixture) follows an unclosed quote on its line.
+// `// eslint-disable-line` also hides the lint report of its own missing reason.
 function unreasonedDisables(text) {
   const lines = [];
+  const comments = commentStarts(text);
   for (const match of text.matchAll(DISABLE_DIRECTIVE)) {
+    if (!comments.has(match.index)) continue;
     const before = text.slice(text.lastIndexOf('\n', match.index) + 1, match.index);
     if (before !== '' && !/[\s{]$/.test(before)) continue;
-    if (endsInsideString(before)) continue;
     const bodyStart = match.index + match[0].length;
     const end = match[1] === '//' ? text.indexOf('\n', bodyStart) : text.indexOf('*/', bodyStart);
     const body = text.slice(bodyStart, end === -1 ? undefined : end);
@@ -109,7 +150,7 @@ export function checkRepo({tracked, read}) {
   }
 
   for (const workflow of tracked.filter((file) => WORKFLOW.test(file))) {
-    const text = read(workflow);
+    const text = withoutBlockScalars(read(workflow));
     for (const match of text.matchAll(USES)) {
       const action = match[1];
       if (action.startsWith('./') || PINNED.test(action)) continue;

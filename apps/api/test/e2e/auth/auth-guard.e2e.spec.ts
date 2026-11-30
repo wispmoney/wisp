@@ -199,7 +199,7 @@ function routeFor(routes: readonly RegisteredRoute[], method: string, url: strin
 	for (const candidate of methods) {
 		const matches = routes
 			.filter((route) => route.method === candidate && pattern(route.path).test(path))
-			.sort((a, b) => parameters(a.path) - parameters(b.path));
+			.sort((a, b) => countPathParameters(a.path) - countPathParameters(b.path));
 		if (matches.length > 0) return matches[0];
 	}
 	return undefined;
@@ -212,7 +212,7 @@ function pattern(path: string): RegExp {
 	return new RegExp(`^${escaped.join('/')}$`);
 }
 
-function parameters(path: string): number {
+function countPathParameters(path: string): number {
 	return path.split('/').filter((part) => part.startsWith(':')).length;
 }
 

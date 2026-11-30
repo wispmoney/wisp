@@ -7,7 +7,7 @@ const MIGRATIONS = join(__dirname, 'migrations');
 const CREATES_TRIGGER_OR_FUNCTION = /\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:CONSTRAINT\s+)?(?:TRIGGER|FUNCTION)\b/i;
 
 describe('SCHEMA_EXTRA_MIGRATIONS', () => {
-	it('reruns every migration that creates a trigger or a function, which synchronize cannot', () => {
+	it('lists every migration that creates a trigger or a function, which synchronize cannot', () => {
 		const installing = readdirSync(MIGRATIONS)
 			.filter((fileName) => fileName.endsWith('.ts'))
 			.map((fileName) => readFileSync(join(MIGRATIONS, fileName), 'utf8'))

@@ -161,6 +161,10 @@ ruleTester.run('design/bans', design.rules.bans, {
       code: `const v = cva('', {variants: {variant: {destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90'}}});`,
     },
     {
+      name: 'a destructive fill and a card surface in different branches',
+      code: `const a = <div className={danger ? 'bg-destructive text-destructive-foreground' : 'bg-card text-card-foreground'} />;`,
+    },
+    {
       name: 'a text colour on another variant',
       code: `const a = <Button variant="ghost" className="text-muted-foreground" />;`,
     },
@@ -230,6 +234,11 @@ ruleTester.run('design/bans', design.rules.bans, {
     {
       name: 'a text colour on a destructive fill in an expression',
       code: `const a = <Badge variant={'destructive'} className={cn('px-2', 'text-destructive-foreground/90')} />;`,
+      errors: [{messageId: 'destructiveText'}],
+    },
+    {
+      name: 'a text colour beside a destructive fill in one branch',
+      code: `const a = <div className={cn('text-muted-foreground', danger ? 'bg-destructive' : 'bg-card')} />;`,
       errors: [{messageId: 'destructiveText'}],
     },
     {

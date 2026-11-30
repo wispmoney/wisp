@@ -4,7 +4,7 @@ Rules for `src/app/modules/auth/`, `src/app/core/session/` and `src/app/core/per
 
 ## Bearer tokens and sessions
 
-- `isTokenRequest` (`src/app/core/personal-access-token/token-request.ts`, cases in its spec) is the one test for a token request: the session middleware skips those, and `AuthGuard` handles `@McpTokenOnly()` routes, then token requests, before any session check. A new token auth path goes there.
+- `isTokenRequest` (`src/app/core/personal-access-token/token-request.ts`, cases in its spec) is the one test for a token request: the session middleware skips those, and `AuthGuard` checks it first, before any session check: a token request to an `@McpTokenOnly()` route gets the MCP token rules, any other token request the reader rules, and a request to an `@McpTokenOnly()` route without a token is refused. A new token auth path goes there.
 - Password change, password reset and account deletion revoke personal access tokens (`revokeAllCredentials`); logout and revoking sessions keep them. `test/e2e/auth/personal-access-tokens.e2e.spec.ts` and `test/e2e/auth/sessions.e2e.spec.ts` pin both sides.
 - Emailed secrets (signup codes, reset and email-change tokens) are stored in Redis only as SHA-256 hashes under the per-account keys in `src/app/modules/account/auth-secret-keys.ts`: one live secret of each kind per account, consumed atomically. Password change, password reset and a confirmed email change end the reset link; account deletion removes all three. Verifying an email never creates a session, and changing the email requires the current password. Extend those flow tests when changing either side.
 

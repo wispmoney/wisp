@@ -1,20 +1,6 @@
-/* eslint-disable react-refresh/only-export-components -- the theme context and its options live with their provider */
-import {ReactNode, createContext, useEffect, useState} from 'react';
+import {ReactNode, useEffect, useState} from 'react';
 
-export const themes = ['system', 'dark', 'light'] as const;
-export type Theme = (typeof themes)[number];
-
-type ThemeContextState = {
-  theme: Theme;
-  setTheme: (theme: Theme) => void;
-};
-
-const initialState: ThemeContextState = {
-  theme: 'system',
-  setTheme: () => null,
-};
-
-export const ThemeContext = createContext<ThemeContextState>(initialState);
+import {Theme, ThemeContext} from '@/providers/theme-context';
 
 type ThemeProviderProps = {
   children: ReactNode;

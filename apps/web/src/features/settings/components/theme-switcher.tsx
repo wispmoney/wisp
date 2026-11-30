@@ -1,7 +1,7 @@
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useTheme} from '@/hooks/use-theme';
-import {Theme} from '@/providers/theme.provider';
+import {Theme} from '@/providers/theme-context';
 import {cn} from '@/utils/cn';
 
 import {PREVIEW_OPTION_CLASS} from '../utils/preview-option';

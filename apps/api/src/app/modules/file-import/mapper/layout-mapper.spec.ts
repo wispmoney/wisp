@@ -59,15 +59,18 @@ function reply(text: string, overrides: Record<string, unknown> = {}) {
 	return {stop_reason: 'end_turn', content: [{type: 'text', text}], usage: {}, ...overrides};
 }
 
-function setup(apiKey: string | null = 'synthetic-api-key') {
-	const create = jest.fn();
-	const config = {
+function mapperConfig(apiKey: string | null = 'synthetic-api-key') {
+	return {
 		get: (key: string) =>
 			({ANTHROPIC_API_KEY: apiKey ?? undefined, FILE_IMPORT_MAPPER_MODEL: 'claude-sonnet-5-5'})[
 				key as 'ANTHROPIC_API_KEY'
 			],
 	} as unknown as ConfigurationService;
-	return {mapper: new LayoutMapper(config, {messages: {create}} as never), create};
+}
+
+function setup(apiKey?: string | null) {
+	const create = jest.fn();
+	return {mapper: new LayoutMapper(mapperConfig(apiKey), {messages: {create}} as never), create};
 }
 
 const input = () => toMapperInput(sampleTable(FIXTURE)!);
@@ -172,14 +175,7 @@ describe('LayoutMapper', () => {
 			jest.spyOn(console, method).mockImplementation(() => undefined),
 		);
 		try {
-			const config = {
-				get: (key: string) =>
-					({ANTHROPIC_API_KEY: 'synthetic-api-key', FILE_IMPORT_MAPPER_MODEL: 'claude-sonnet-5-5'})[
-						key as 'ANTHROPIC_API_KEY'
-					],
-			} as unknown as ConfigurationService;
-
-			await expect(new LayoutMapper(config).mapLayout(input())).rejects.toEqual(
+			await expect(new LayoutMapper(mapperConfig()).mapLayout(input())).rejects.toEqual(
 				new LayoutMapperError('unavailable'),
 			);
 			const logged = JSON.stringify(spies.flatMap((spy) => spy.mock.calls));
