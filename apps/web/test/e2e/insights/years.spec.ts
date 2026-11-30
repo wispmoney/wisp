@@ -102,7 +102,7 @@ test('year by year shows each year, newest first and open; a click anywhere on a
     '2026 so far',
     '€30,000',
     '€22,700',
-    '+€7,300 24% of in',
+    '+€7,300 24% of income',
     '€24,300 +€7,300',
   ]);
   // The open year lists its months, newest first.
@@ -143,12 +143,18 @@ test('year by year shows each year, newest first and open; a click anywhere on a
     '2025',
     '€40,000',
     '€24,000',
-    '+€16,000 40% of in',
+    '+€16,000 40% of income',
     '€17,000 +€16,000',
   ]);
   // The history's first year has no balance before it, so its change is left out instead of counted from zero.
   const first = table.getByRole('row').filter({has: page.getByRole('button', {name: /^2024/})});
-  expect(await cells(first)).toEqual(['2024', '€3,000', '€2,000', '+€1,000 33% of in', '€1,000']);
+  expect(await cells(first)).toEqual([
+    '2024',
+    '€3,000',
+    '€2,000',
+    '+€1,000 33% of income',
+    '€1,000',
+  ]);
 });
 
 test('a month’s whole row in year by year opens it, and its link opens it from the keyboard', async ({

@@ -56,7 +56,7 @@ export function ComingUpCard({
         <ul className='-mx-3 grid'>
           <TileRowsSkeleton count={3} />
         </ul>
-        <LoadingLabel>Loading what’s coming up</LoadingLabel>
+        <LoadingLabel>Loading what&apos;s coming up</LoadingLabel>
       </div>,
     );
 
@@ -70,7 +70,7 @@ export function ComingUpCard({
   if (late.length + next.length === 0)
     return card(
       <p className='text-body-small text-muted-foreground'>
-        Nothing recurring is due. Bills show here once they’ve repeated a few times.
+        Nothing recurring is due. Payments show here once they&apos;ve repeated a few times.
       </p>,
     );
 

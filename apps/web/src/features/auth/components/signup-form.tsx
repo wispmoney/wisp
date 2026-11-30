@@ -96,7 +96,7 @@ export function SignUpForm() {
           <Button type='submit' data-testid='signup-submit' disabled={isPending} className='mt-1'>
             {isPending ? (
               <>
-                <span>Creating account...</span>
+                <span>Creating account…</span>
                 <Loader className='h-4 w-4 animate-slow-spin' />
               </>
             ) : (

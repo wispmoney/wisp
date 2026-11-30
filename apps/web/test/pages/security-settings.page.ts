@@ -31,7 +31,7 @@ export class SecuritySettingsPage {
       .and(page.locator('[data-current-session="true"]'));
     this.sessionsDescription = page
       .getByRole('region', {name: 'Active sessions'})
-      .getByText(/signed in to your account/);
+      .getByText(/logged in to your account/);
     this.revokeAllButton = this.page.getByTestId('revoke-all-sessions-button');
     this.revokeAllButtonConfirm = this.page.getByTestId('revoke-all-sessions-button-confirm');
     this.sessionRevokeSuccessToast = this.page.getByText('Session logged out.');

@@ -255,7 +255,7 @@ function RenameForm({
           className='max-sm:h-12'
         />
         <p id={`${id}-help`} className='text-body-small wrap-anywhere text-muted-foreground'>
-          Leave it empty to use the bank’s name, {bankName}.
+          Leave it empty to use the bank&apos;s name, {bankName}.
         </p>
         {failed && <FailedAlert title="Couldn't rename the account" className='mt-2' />}
       </ResponsiveDialogBody>
@@ -390,7 +390,7 @@ function RemoveStep({
           ))}
         </dl>
         <p className='text-body-small text-muted-foreground'>
-          Imports shared with another account stay for that account. This cannot be undone.
+          Imports shared with another account stay for that account. This can&apos;t be undone.
         </p>
         {failure && (
           <FailedAlert

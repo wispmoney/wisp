@@ -315,8 +315,8 @@ describe('Push notifications', () => {
 			await deliverDuePushes();
 
 			expect(sentPushes().map(({payload}) => payload.body)).toEqual([
-				'A bank needs re-authorizing soon',
-				'Last day to re-authorize a bank',
+				'A bank needs reconnecting soon',
+				'Last day to reconnect a bank',
 			]);
 			expectPushesOmit(privateValues);
 		});

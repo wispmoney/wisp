@@ -79,7 +79,7 @@ export function PasswordChangeForm({setIsOpen}: PasswordChangeFormProps) {
             className='order-1 md:order-2'
             data-testid='change-password-confirm'
           >
-            {isPending ? <PendingLabel>Changing password...</PendingLabel> : 'Change password'}
+            {isPending ? <PendingLabel>Changing password…</PendingLabel> : 'Change password'}
           </Button>
           <ResponsiveDialogClose asChild className='order-2 md:order-1'>
             <Button variant='outline' type='button'>

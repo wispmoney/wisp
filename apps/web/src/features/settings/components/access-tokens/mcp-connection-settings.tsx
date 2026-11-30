@@ -197,7 +197,7 @@ function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] 
           ),
         },
         {
-          title: 'Sign in with your token',
+          title: 'Log in with your token',
           body: (
             <>
               <p className='mb-3'>

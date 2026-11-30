@@ -99,7 +99,7 @@ test.describe('Connect a bank from Add data', () => {
     await expect(sheet.getByRole('alert')).toContainText("Couldn't finish the connection");
     // A failed connection offers the file instead, or another bank.
     await expect(sheet.getByRole('button', {name: 'Import a file instead'})).toBeVisible();
-    await sheet.getByRole('button', {name: 'Pick another bank'}).click();
+    await sheet.getByRole('button', {name: 'Choose another bank'}).click();
     await expect(sheet.getByRole('heading', {name: 'Connect a bank'})).toBeVisible();
     await sheet.getByRole('button', {name: 'Example Bank', exact: true}).click();
     await sheet.getByRole('button', {name: 'Continue to Example Bank'}).click();

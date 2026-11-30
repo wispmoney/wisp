@@ -103,7 +103,7 @@ test.describe('Theme Switcher', () => {
     );
     await accountSettingsPage.navigate();
     await accountSettingsPage.changeName('Example Name');
-    await expect(page.getByText('Rate limit exceeded', {exact: true})).toBeVisible();
+    await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
     await expect(page.locator('[data-sonner-toaster]')).toHaveAttribute(
       'data-sonner-theme',
       'dark',

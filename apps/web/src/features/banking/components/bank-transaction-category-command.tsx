@@ -32,7 +32,7 @@ export function BankTransactionCategoryCommand({
 }) {
   return (
     <Command className='bg-transparent'>
-      <CommandInput placeholder='Search categories...' />
+      <CommandInput placeholder='Search categories…' />
       {/* The app's own scrollbar, as tall as the categories need up to its cap. */}
       <ScrollArea
         type='auto'

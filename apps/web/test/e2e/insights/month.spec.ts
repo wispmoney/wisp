@@ -36,7 +36,7 @@ test('a month shows its money, where it went against the usual, where it came fr
   const view = homePage.monthPage('March 2026');
   const figures = view.getByRole('region', {name: 'The month'});
   await expect(figures).toHaveText(
-    'In€3,000Out€3,500Kept−€500−17% of inBalance at month end€18,500−€500 on Feb',
+    'In€3,000Out€3,500Kept−€500−17% of incomeBalance at month end€18,500−€500 on Feb',
   );
 
   const went = view.getByRole('region', {name: 'Where it went'});

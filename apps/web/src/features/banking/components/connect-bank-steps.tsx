@@ -108,7 +108,7 @@ export function ConnectBankSteps({
     <StepFrame
       title={title}
       truncateTitle
-      srDescription='Pick your bank, then approve access at the bank.'
+      srDescription='Choose your bank, then approve access at the bank.'
       onBack={back}
       backLabel={step.kind === 'bank' ? 'Back to Add data' : 'Back'}
       scroll={false}
@@ -252,7 +252,7 @@ function ReturnedStep({
             onClick={onPickBank}
             className='order-2'
           >
-            {bank ? 'Pick another bank' : 'Pick a bank'}
+            {bank ? 'Choose another bank' : 'Choose a bank'}
           </Button>
           {bank && (
             <Button
@@ -301,7 +301,7 @@ function BankStep({
         label={`Search banks in ${country.label}`}
         placeholder={`Search ${countOf(banks.length, 'bank', 'banks')}`}
       />
-      <List empty={shown.length === 0 ? `No bank called “${query}” in ${country.label}` : null}>
+      <List empty={shown.length === 0 ? `No bank called "${query}" in ${country.label}` : null}>
         {shown.map((bank) => (
           <li key={`${bank.country}:${bank.name}`}>
             <button type='button' className={ROW} onClick={() => onSelect(bank)}>

@@ -26,7 +26,7 @@ export class SignupPage {
     this.emailAlreadyInUseError = page.getByText('This email is already in use');
     this.nameTooLongError = page.getByText('Name must be less than 256 characters.');
     this.passwordTooShortError = page.getByText('Too short. Must be at least 8 characters.');
-    this.passwordTooLongError = page.getByText('Too long. Must be less than 256 characters.');
+    this.passwordTooLongError = page.getByText('Use 255 characters or fewer.');
     this.loginLink = page.getByTestId('login-link');
   }
 

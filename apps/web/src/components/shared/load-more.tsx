@@ -14,7 +14,7 @@ type NextPage = {
 
 /**
  * The next page of a paged list, under its rows: "Load more" while there is one. A later page that fails keeps
- * the rows already loaded and says so in a toast with Retry; the button stays, so it can be tried again there too.
+ * the rows already loaded and says so in a toast with Try again; the button stays, so it can be tried again there too.
  */
 export function LoadMore({query}: {query: NextPage}) {
   // Only these are read, so the list re-renders only when one of them changes.
@@ -25,7 +25,7 @@ export function LoadMore({query}: {query: NextPage}) {
     if (!isFetchNextPageError || (error && wasToasted(error))) return;
     toast.error("Couldn't load more.", {
       id: 'load-more-failed',
-      action: {label: 'Retry', onClick: () => void fetchNextPage()},
+      action: {label: 'Try again', onClick: () => void fetchNextPage()},
     });
   }, [error, fetchNextPage, isFetchNextPageError]);
 

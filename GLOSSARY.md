@@ -24,13 +24,37 @@ _Avoid_: post-sync hook, follow-up steps, after-write steps
 An account the owner hid: it leaves the account lists and the balance total, its transactions count in no total (as if each were left out of totals), and it shows under Hidden on Accounts, where it can be shown again. Its transactions stay in the list, marked, and its balance stays on the account. Removing an account deletes it instead, and only an imported-files account can be removed on its own.
 _Avoid_: archived, closed, inactive
 
+**Imported files**:
+The connection that holds an owner's accounts made from bank files they import, beside their live bank connections. Its accounts change only when the owner imports or removes files.
+_Avoid_: statement files, file connection
+
+**Internal movement**:
+An own transfer or a currency exchange: money that moves between an owner's own accounts or currencies, which counts in no spending or income total.
+_Avoid_: own transfer (for the pair), money movement
+
 **Leave out of totals**:
 An owner's choice that one of their transactions counts in no total (spending, income, merchants, recurring payments, the AI assistant's reads), as own transfers and currency exchanges never do; the transaction stays in their list, marked as left out, and in their balances, because the money did move. Putting it back counts it again.
 _Avoid_: exclude, hide, ignore
 
+**Main currency**:
+The one currency an owner's totals are shown in; amounts in other currencies are converted into it.
+_Avoid_: reporting currency (in the UI), base currency, currency for totals
+
+**Own transfer**:
+A transaction that moves money between two of an owner's own accounts. Wisp recognizes it or the owner marks it, and it counts in no spending or income total.
+_Avoid_: money movement, transfer between accounts
+
+**Reconnect**:
+Giving Wisp a bank's access again after it ends or before it runs out, so that the bank connection can sync again.
+_Avoid_: re-authorize, renew consent
+
+**Sync**:
+Wisp fetching a live bank connection's new transactions and balances from the bank.
+_Avoid_: synchronization, refresh, update
+
 **To check**:
-An owner's transactions that wait for them to pick a category: those the AI could not place (Needs review) and those whose categorisation failed. A transaction leaves To check when the owner picks its category; Wisp keeps no guess for it, so there is nothing to confirm.
-_Avoid_: to review, needs attention, uncategorised
+An owner's transactions that wait for them to pick a category: those the AI could not place (Needs review) and those whose categorization failed. A transaction leaves To check when the owner picks its category; Wisp keeps no guess for it, so there is nothing to confirm.
+_Avoid_: to review, needs attention, uncategorized
 
 **Usual pace**:
 How much an owner usually has spent by each day of a month: the average, day by day, of their newest six complete months before this one, shown once two complete months exist. A month is complete when their data covers every day of it, from the 1st to the last. This month's spending is compared with it up to the last covered day.

@@ -60,8 +60,8 @@ test.describe('own transfers', () => {
 
     await page.goto(`/transactions?transactionId=${IBAN_PAIR_OUTGOING_ID}`);
     const inspector = page.getByTestId('bank-transaction-inspector');
-    const movement = inspector.getByRole('region', {name: 'Money movement'});
-    await expect(movement.getByRole('heading', {name: 'Between your accounts'})).toBeVisible();
+    const movement = inspector.getByRole('region', {name: 'Internal movement'});
+    await expect(movement.getByRole('heading', {name: 'Own transfer'})).toBeVisible();
     await expect(movement).toContainText('Excluded from income and spending');
     await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toHaveCount(0);
     await expect(await openDisclosure(page, 'Bank details')).toContainText('Matched by IBAN');
@@ -98,9 +98,9 @@ test.describe('own transfers', () => {
     await settings.getByRole('button', {name: 'Mark as own transfer'}).click();
     await expect(await openDisclosure(page, 'Bank details')).toContainText('Marked by you');
     await expect(settings.getByTestId('transfer-decision')).toHaveText(
-      'You marked this as an own transfer. Wisp wouldn’t recognise it on its own.',
+      "You marked this as an own transfer. Wisp wouldn't recognize it on its own.",
     );
-    await expect(inspector.getByRole('region', {name: 'Money movement'})).toContainText(
+    await expect(inspector.getByRole('region', {name: 'Internal movement'})).toContainText(
       'Excluded from income and spending',
     );
 
@@ -118,7 +118,7 @@ test.describe('own transfers', () => {
     // The other leg keeps its own name evidence, and the toast says so.
     await expect(
       page.getByText(
-        'Unmarked. The other side is still an own transfer; unmark it too if neither is.',
+        'Unmarked. The other side is still an own transfer. Unmark it too if neither is.',
       ),
     ).toBeVisible();
 
@@ -127,7 +127,7 @@ test.describe('own transfers', () => {
     await expect(await openDisclosure(page, 'Bank details')).toContainText(
       'Matched by account holder name',
     );
-    await expect(inspector.getByRole('region', {name: 'Money movement'})).toContainText(
+    await expect(inspector.getByRole('region', {name: 'Internal movement'})).toContainText(
       'Account not connected',
     );
 
@@ -135,7 +135,7 @@ test.describe('own transfers', () => {
     settings = await openDisclosure(page, 'Transfer settings');
     await settings.getByRole('button', {name: 'Let Wisp decide'}).click();
     await expect(settings.getByTestId('transfer-decision')).toHaveText(
-      'Wisp recognised this as movement between your own accounts.',
+      'Wisp recognized this as an own transfer.',
     );
     await expect(await openDisclosure(page, 'Bank details')).toContainText('Matched by IBAN');
   });
@@ -145,7 +145,7 @@ test.describe('own transfers', () => {
     await page.goto(`/transactions?transactionId=${IBAN_PAIR_OUTGOING_ID}`);
     await expect(await openDisclosure(page, 'Bank details')).toContainText('Matched by IBAN');
     await page.goto(`/transactions?transactionId=${ONE_SIDED_ID}`);
-    const movement = page.getByRole('region', {name: 'Money movement'});
+    const movement = page.getByRole('region', {name: 'Internal movement'});
     const oneSided = movement.getByText('Account not connected');
     await expect(oneSided).toBeVisible();
     await expect

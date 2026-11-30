@@ -40,7 +40,7 @@ Wisp is a read-only financial record for each user, on any of their devices. It 
 
 - Bank sync is authoritative and never asks the user about what it fetched; questions to the user concern only rows from imported files.
 - Recurring payments keep merchant identity apart from payment-stream continuity: no fuzzy name matching, alias registry, merchant-specific code or manual combine control.
-- Notifications interrupt only for what the user must act on now: push covers bank re-authorization and stopped sync. Wisp sends no spending, large-transaction, low-balance, budget or digest alerts.
+- Notifications interrupt only for what the user must act on now: push covers reconnecting a bank and stopped sync. Wisp sends no spending, large-transaction, low-balance, budget or digest alerts.
 - Settings and Profile have no data-cleanup controls.
 - Public copy outside the app addresses the whole EU, leads with product value rather than privacy, and never names a specific bank.
 - Never imply bank coverage, financial insight, or prediction quality that the integration and data cannot support.

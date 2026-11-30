@@ -14,7 +14,7 @@ function SettingsAppearanceIndex() {
       <SettingsGroup
         id='theme-heading'
         title='Theme'
-        description='System follows your device’s light or dark setting.'
+        description="System follows your device's light or dark setting."
       >
         <ThemeSwitcher />
       </SettingsGroup>

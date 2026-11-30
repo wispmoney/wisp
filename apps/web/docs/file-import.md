@@ -33,7 +33,7 @@ sheet at the import's first step. No copy calls import a fallback or assumes a b
   file**. The picker accepts any extension, since banks name their exports oddly. Files dragged
   over any signed-in page show a full-column overlay while the sheet is closed and no import runs;
   a drop opens the sheet and reads the files at once. It is the only drop target outside the sheet.
-- **Check what we found.** Every drop is read first (`POST /bank-imports/preview`) and imported
+- **Check before you import.** Every drop is read first (`POST /bank-imports/preview`) and imported
   only from this step: one block per account it goes to, in the summary's order, with a name
   field, a `New` or `Matched` badge and the account's details. A name changed there is saved as the
   account's own name once the import is in (the same write as Rename on Accounts: left empty or
@@ -87,6 +87,6 @@ sheet at the import's first step. No copy calls import a fallback or assumes a b
   guess starts picked when it names a listed bank (ignoring case and spacing), else Other with the
   guess typed in; with no guess nothing is picked and Looks right stays disabled. A name the API
   refuses says why under the control.
-- **Imported files.** An imported-files account has "statement files" as its source, and its
+- **Imported files.** An imported-files account has "imported files" as its source, and its
   freshness line runs up to its newest import's last day. It never shows consent, sync or
   reconnecting; its page offers Import a newer file, and Remove account in its Settings card.

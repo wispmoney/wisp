@@ -94,7 +94,7 @@ export function AccountDeleteDialog({children}: AccountDeleteDialogProps) {
                   className='order-1 md:order-2'
                   data-testid='delete-account-confirm'
                 >
-                  {isPending ? <PendingLabel>Deleting account...</PendingLabel> : 'Delete account'}
+                  {isPending ? <PendingLabel>Deleting account…</PendingLabel> : 'Delete account'}
                 </Button>
                 <ResponsiveDialogClose asChild className='order-2 md:order-1'>
                   <Button variant='outline' type='button'>

@@ -55,7 +55,7 @@ export function useUpdateNotificationPreferences() {
     onSuccess: (settings) => queryClient.setQueryData(SETTINGS_KEY, settings),
     onError: (error, _update, context) => {
       if (context?.previous) queryClient.setQueryData(SETTINGS_KEY, context.previous);
-      if (!wasToasted(error)) toast.error('The alert setting could not be saved. Try again.');
+      if (!wasToasted(error)) toast.error("Couldn't save the notification setting. Try again.");
     },
   });
 }
@@ -85,7 +85,7 @@ export function useAllowNotifications() {
     onError: (error) => {
       // A refused permission is shown on the settings screen itself.
       if (error instanceof NotificationPermissionError || wasToasted(error)) return;
-      toast.error('Notifications could not be turned on for this device.');
+      toast.error("Couldn't turn on notifications for this device. Try again.");
     },
   });
 }
@@ -103,7 +103,8 @@ export function useTurnOffNotifications() {
     },
     onSettled: () => queryClient.invalidateQueries({queryKey: DEVICE_KEY}),
     onError: (error) => {
-      if (!wasToasted(error)) toast.error('Notifications could not be turned off for this device.');
+      if (!wasToasted(error))
+        toast.error("Couldn't turn off notifications for this device. Try again.");
     },
   });
 }

@@ -111,7 +111,7 @@ export function LogInForm({redirectTo, defaultEmail}: LogInFormProps) {
           <Button type='submit' disabled={isPending} className='mt-1' data-testid='login-submit'>
             {isPending ? (
               <>
-                <span>Logging in...</span>
+                <span>Logging in…</span>
                 <Loader className='h-4 w-4 animate-slow-spin' />
               </>
             ) : (

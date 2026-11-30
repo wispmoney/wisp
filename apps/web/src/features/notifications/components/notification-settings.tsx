@@ -28,7 +28,7 @@ const UNSUPPORTED: Record<Exclude<PushSupport, 'supported'>, string> = {
   'ios-update': 'Notifications need iOS 16.4 or later. Update this device to turn them on.',
   'android-install':
     'On Android, install Wisp first: open the browser menu, choose Install app, and open Wisp from your home screen.',
-  unsupported: 'This browser can’t show notifications.',
+  unsupported: "This browser can't show notifications.",
 };
 
 /** Where notifications arrive only in the installed app. */
@@ -50,7 +50,7 @@ function ThisDevice({publicKey}: {publicKey: string | null}) {
     return (
       <SettingsRow
         label='Notifications'
-        value={<Status>This server isn’t set up to send notifications.</Status>}
+        value={<Status>This server isn&apos;t set up to send notifications.</Status>}
       />
     );
   }
@@ -122,7 +122,7 @@ export function NotificationSettings() {
       trigger={
         <SettingsRowButton
           label='Install Wisp'
-          value='Opens from its own icon, without the browser’s address bar.'
+          value="Opens from its own icon, without the browser's address bar."
         />
       }
     />
@@ -165,16 +165,14 @@ export function NotificationSettings() {
         <SettingsGroup
           id='notification-topics-heading'
           title='Notify me about'
-          description='Only what needs you and can’t wait, on every device you turned on.'
+          description="Only what needs you and can't wait, on every device you turned on."
         >
           <SettingsList>
             <SettingsSwitchRow
               label='Bank connections'
               // The switch moves at once; the line says the choice is still on its way until it is saved.
               value={
-                update.isPending
-                  ? 'Saving…'
-                  : 'When a bank needs you to sign in again or stops syncing'
+                update.isPending ? 'Saving…' : 'When a bank needs reconnecting or stops syncing'
               }
               checked={preferences.bankConnections}
               disabled={update.isPending}

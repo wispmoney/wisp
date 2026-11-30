@@ -490,7 +490,7 @@ test.describe('Notification settings', () => {
     await expect(deviceSwitch(page)).toBeVisible();
     const install = device.getByRole('button', {name: /^Install Wisp/});
     await expect(install).toHaveText(
-      /^Install WispOpens from its own icon, without the browser’s address bar\.$/,
+      /^Install WispOpens from its own icon, without the browser's address bar\.$/,
     );
     await install.click();
     await expect
@@ -508,7 +508,7 @@ test.describe('Notification settings', () => {
 
     await page.goto('/settings/notifications');
 
-    await expect(deviceRow(page)).toHaveText('This server isn’t set up to send notifications.');
+    await expect(deviceRow(page)).toHaveText("This server isn't set up to send notifications.");
     await expect(deviceSwitch(page)).toHaveCount(0);
     await expect(page.getByRole('switch', {name: /^Bank connections/})).toHaveCount(0);
   });
@@ -602,9 +602,7 @@ test.describe('Notification settings', () => {
     await page.goto('/settings/notifications');
     const topics = page.getByRole('region', {name: 'Notify me about', exact: true});
     const banks = topics.getByRole('switch', {name: /^Bank connections/});
-    const line = topics.getByText(
-      /^(Saving…|When a bank needs you to sign in again or stops syncing)$/,
-    );
+    const line = topics.getByText(/^(Saving…|When a bank needs reconnecting or stops syncing)$/);
     await expect(banks).toBeChecked();
 
     // The switch moves at once and waits, saying so, until the choice is saved.
@@ -616,13 +614,13 @@ test.describe('Notification settings', () => {
     } finally {
       release();
     }
-    await expect(line).toHaveText('When a bank needs you to sign in again or stops syncing');
+    await expect(line).toHaveText('When a bank needs reconnecting or stops syncing');
     await expect(banks).not.toBeChecked();
     expect(saves).toEqual([{bankConnections: false}]);
 
     fail = true;
     await banks.click();
-    const failure = page.getByText('The alert setting could not be saved. Try again.');
+    const failure = page.getByText("Couldn't save the notification setting. Try again.");
     await expect(failure).toBeVisible();
     expect(await countAfterToasts(page, failure)).toBe(1);
     await expect(banks).not.toBeChecked();

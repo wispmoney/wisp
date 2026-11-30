@@ -118,7 +118,7 @@ export function BankTransactionDetails({transaction}: {transaction: BankTransact
                   transaction.valueDate ? formatBankTransactionDate(transaction.valueDate) : null
                 }
               />
-              <Detail label='Counterparty' value={transaction.counterpartyName} />
+              <Detail label='Other party' value={transaction.counterpartyName} />
               <Detail
                 label='Transaction type'
                 value={formatBankTransactionType(transaction.transactionType)}
@@ -333,9 +333,9 @@ function Movement({
     </div>
   );
   return (
-    <section aria-label='Money movement'>
+    <section aria-label='Internal movement'>
       <h2 className='px-4 pt-4 text-card-title'>
-        {isExchange ? 'One currency to another' : 'Between your accounts'}
+        {isExchange ? 'One currency to another' : 'Own transfer'}
       </h2>
       <div className='py-1'>
         {incoming ? other : own}
@@ -661,16 +661,16 @@ function transferDecision(
     if (pairsElsewhere)
       return 'You marked this as an own transfer. Wisp would pair it with another payment.';
     return automatic
-      ? 'You marked this as an own transfer. Wisp recognises it too.'
-      : 'You marked this as an own transfer. Wisp wouldn’t recognise it on its own.';
+      ? 'You marked this as an own transfer. Wisp recognizes it too.'
+      : "You marked this as an own transfer. Wisp wouldn't recognize it on its own.";
   }
   if (override === 'UNMARKED') {
     if (automatic === undefined) return 'You marked this as not an own transfer.';
     return automatic
       ? 'You marked this as not an own transfer. Wisp would count it as one.'
-      : 'You marked this as not an own transfer. Wisp wouldn’t count it as one either.';
+      : "You marked this as not an own transfer. Wisp wouldn't count it as one either.";
   }
   return own
-    ? 'Wisp recognised this as movement between your own accounts.'
-    : 'Wisp doesn’t count this as an own transfer. Mark it to exclude it from income and spending.';
+    ? 'Wisp recognized this as an own transfer.'
+    : "Wisp doesn't count this as an own transfer. Mark it to exclude it from income and spending.";
 }

@@ -358,12 +358,14 @@ test.describe('accounts', () => {
     const dialog = page.getByRole('dialog');
     // The connection holds no accounts, so removing it offers no choice.
     await expect(dialog.getByRole('radio')).toHaveCount(0);
-    const confirm = dialog.getByRole('button', {name: 'Remove permanently'});
+    const confirm = dialog.getByRole('button', {name: 'Delete permanently'});
     await confirm.click();
 
     // The rate limit has its own toast and the removal adds none; the dialog stays for a retry.
-    await expect(page.getByText('Rate limit exceeded', {exact: true})).toBeVisible();
-    await expect(page.getByText('Unable to remove bank connection', {exact: true})).toHaveCount(0);
+    await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
+    await expect(page.getByText("Couldn't remove the bank connection", {exact: true})).toHaveCount(
+      0,
+    );
     await expect(dialog).toBeVisible();
 
     await confirm.click();
@@ -423,10 +425,10 @@ test.describe('accounts', () => {
     await chooseDeleteEverything(dialog);
     await expect(
       dialog.getByText(
-        'Permanently deletes the account and its transactions. This cannot be undone.',
+        "Permanently deletes the account and its transactions. This can't be undone.",
       ),
     ).toBeVisible();
-    await expect(confirmButton).toHaveText('Remove permanently');
+    await expect(confirmButton).toHaveText('Delete permanently');
     await expect(confirmButton).toBeEnabled();
     await confirmButton.click();
 
@@ -702,12 +704,12 @@ test.describe('mocked Enable Banking bank connection', () => {
     expect(removal).toEqual({keepAccounts: true});
     // The account stays, now from statement files, so its page stays open.
     await expect(page).toHaveURL(new RegExp(`/accounts/${CHECKING.id}$`));
-    await expect(about).toContainText('Statement files');
+    await expect(about).toContainText('Imported files');
     // A file-only account has no bank connection to describe.
     await expect(about).not.toContainText(BANK_CONNECTION_LINE);
     await expect(page.getByTestId('account-connection')).toHaveCount(0);
     await page.goto('/accounts');
-    await expect(accountRow(page, CHECKING.id)).toContainText('statement files');
+    await expect(accountRow(page, CHECKING.id)).toContainText('imported files');
   });
 
   test('renames an account, hides it under Hidden with the total dropping, and shows it again', async ({
@@ -739,7 +741,7 @@ test.describe('mocked Enable Banking bank connection', () => {
 
     await settings.getByRole('button', {name: 'Hide from lists and totals'}).click();
     await expect(page.getByTestId('account-hidden-note')).toHaveText(
-      'Hidden: not in your lists or totals',
+      'Hidden from your lists and totals',
     );
     await expect(settings.getByRole('button', {name: 'Show in lists and totals'})).toBeVisible();
     expect(updates).toEqual([
@@ -808,7 +810,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     await expect(dialog.getByTestId('remove-account-summary')).toHaveText(
       'The accountExample CardTransactions3Imports1',
     );
-    await expect(dialog).toContainText('This cannot be undone.');
+    await expect(dialog).toContainText("This can't be undone.");
     await dialog.getByRole('button', {name: 'Hide it instead'}).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByTestId('account-hidden-note')).toBeVisible();
@@ -850,7 +852,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     }));
     await page.goto('/accounts');
     await chooseDeleteEverything(await openRemoval(page, CHECKING.id));
-    const confirm = page.getByRole('button', {name: 'Remove permanently', exact: true});
+    const confirm = page.getByRole('button', {name: 'Delete permanently', exact: true});
     await expect(confirm).toBeEnabled();
     running = true;
     await page.evaluate(() => {
@@ -877,7 +879,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       const dialog = await openRemoval(page, CHECKING.id);
       await expect(dialog.getByRole('status')).toHaveText(SYNC_IN_PROGRESS_REMOVAL);
       await chooseDeleteEverything(dialog);
-      const confirm = dialog.getByRole('button', {name: 'Remove permanently'});
+      const confirm = dialog.getByRole('button', {name: 'Delete permanently'});
       await expect(confirm).toBeDisabled();
       await dialog.locator('form').evaluate((form: HTMLFormElement) => form.requestSubmit());
       await expect(dialog).toBeVisible();
@@ -1202,7 +1204,7 @@ test.describe('account loading errors', () => {
     await expect(page.getByRole('heading', {name: 'Accounts', exact: true})).toBeVisible();
     const alert = page.getByRole('alert');
     await expect(alert.getByRole('heading', {name: "Couldn't load accounts"})).toBeVisible();
-    await expect(alert).toContainText('The server ran into a problem.');
+    await expect(alert).toContainText('The server had an error.');
     await expect(alert).toContainText(/503 · \d{2}:\d{2}/);
     expect(connectionRequests).toBe(1);
 

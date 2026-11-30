@@ -96,9 +96,9 @@ async function pickAbnAmro(sheet: Locator) {
   await expect(sheet.getByRole('list', {name: 'How to get the file from ABN AMRO'})).toBeVisible();
 }
 
-/** Check what we found for the statement: its one new account, renamed, then Import. */
+/** Check before you import for the statement: its one new account, renamed, then Import. */
 async function checkAndImport(sheet: Locator) {
-  await expect(sheet.getByRole('heading', {name: 'Check what we found'})).toBeVisible();
+  await expect(sheet.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
   await expect(sheet).toContainText(
     '3 transactions from 2 Mar – 10 Mar 2026. Rename an account if you like.',
   );
@@ -127,7 +127,7 @@ test.describe('First run', () => {
   // The offline shell's worker would answer the sheet's chunk past page.route.
   test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
-  test('a new account goes from the empty Home through its bank, a dropped file and Check what we found to a filled Home', async ({
+  test('a new account goes from the empty Home through its bank, a dropped file and Check before you import to a filled Home', async ({
     page,
     homePage,
     freshAccount,
@@ -168,7 +168,7 @@ test.describe('First run', () => {
       release();
     }
 
-    // Only Check what we found stood between the drop and the filled Home.
+    // Only Check before you import stood between the drop and the filled Home.
     await expect(sheet).toBeHidden();
     await expectFilledHome(page);
     expect(imports).toHaveLength(1);
@@ -201,7 +201,7 @@ test.describe('First run on an iPhone', () => {
     const sheet = page.getByTestId('add-data-sheet');
     await pickAbnAmro(sheet);
     await expect(sheet).toContainText(
-      'Banking apps usually can’t export a statement, but your bank’s website can. Open it in your browser, download the file, then choose it here.',
+      "Banking apps usually can't export a statement, but your bank's website can. Open it in your browser, download the file, then choose it here.",
     );
     await expect(sheet.getByTestId('bank-import-drop-area')).toHaveCount(0);
     const choose = sheet.getByRole('button', {name: 'Choose the file'});

@@ -91,7 +91,7 @@ export type ImportApi = {
   imports: BankImportSummary[];
   /** The drops imported (`POST /bank-imports`). */
   uploads: Request[];
-  /** The drops read for Check what we found (`POST /bank-imports/preview`), refused ones included. */
+  /** The drops read for Check before you import (`POST /bank-imports/preview`), refused ones included. */
   previews: Request[];
   resolves: ResolveBankImportDoubtfulRowRequest[];
   /** The bodies of never-sent rows added, and how often the list of them was read. */
@@ -387,9 +387,9 @@ export const refused = (
     {refusal: true as const},
   );
 
-/** Check what we found: its one Import, named for the drop's rows. */
+/** Check before you import: its one Import, named for the drop's rows. */
 export async function importFound(dialog: Locator) {
-  await expect(dialog.getByRole('heading', {name: 'Check what we found'})).toBeVisible();
+  await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
   await dialog.getByRole('button', {name: /^Import [\d,]+ transactions?$/}).click();
 }
 

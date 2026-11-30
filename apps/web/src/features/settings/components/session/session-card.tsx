@@ -92,7 +92,7 @@ export function SessionCard({session}: {session: Session}) {
             <DetailRow label='IP address'>
               <span className='font-mono'>{session.ip}</span>
             </DetailRow>
-            <DetailRow label='Signed in'>{formatMoment(session.createdAt)}</DetailRow>
+            <DetailRow label='Logged in'>{formatMoment(session.createdAt)}</DetailRow>
             {!session.isCurrent && (
               <DetailRow label='Last active'>{formatMoment(session.lastSeenAt)}</DetailRow>
             )}
@@ -130,7 +130,7 @@ function useLogOutSession(session: Session, openRef: RefObject<boolean>) {
     } catch (error) {
       if (wasToasted(error)) return;
       if (openRef.current) setFailed(true);
-      else toast.error('The session could not be logged out. Try again.');
+      else toast.error("Couldn't log out the session. Try again.");
     }
   };
   return {logOut, isPending, failed};
@@ -154,7 +154,7 @@ function LogOutSession({
       {failed && (
         <Alert variant='destructive' role='alert'>
           <CircleAlert aria-hidden='true' />
-          <AlertDescription>The session could not be logged out. Try again.</AlertDescription>
+          <AlertDescription>Couldn&apos;t log out the session. Try again.</AlertDescription>
         </Alert>
       )}
       <DetailAction

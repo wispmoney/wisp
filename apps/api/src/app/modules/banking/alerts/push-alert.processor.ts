@@ -13,8 +13,8 @@ import type {BankConnectionAlert} from './bank-connection-alerts';
 const TITLE = 'Wisp';
 /** What each alert says. Vague on purpose: a notification can be read on a locked screen without opening Wisp. */
 const BODIES: Record<BankConnectionAlert, string> = {
-	CONSENT_EXPIRING: 'A bank needs re-authorizing soon',
-	CONSENT_FINAL: 'Last day to re-authorize a bank',
+	CONSENT_EXPIRING: 'A bank needs reconnecting soon',
+	CONSENT_FINAL: 'Last day to reconnect a bank',
 	SYNC_BROKEN: 'A bank has stopped syncing',
 };
 

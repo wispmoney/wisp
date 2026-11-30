@@ -8,7 +8,7 @@ export type PickedBankId = string | null;
 
 /** What the steps of a listed bank no file of which has been read yet (an unverified bank) say about it. */
 export const UNTESTED_NOTE =
-  "We haven't seen a file from this bank yet. If we can't read it straight away, we'll ask you to check its columns once.";
+  "No file from this bank has been read yet. If one can't be read straight away, you'll be asked to check its columns once.";
 
 /** The listed bank a pick names; null for Another bank or no pick. */
 export function pickedBank(id: PickedBankId): Bank | null {

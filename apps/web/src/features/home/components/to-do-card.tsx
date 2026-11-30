@@ -17,7 +17,7 @@ const VIEWS: {[K in ToDoRow['kind']]: (row: Extract<ToDoRow, {kind: K}>) => RowV
   check: ({count}) => ({
     icon: ListChecks,
     title: `Check ${count.toLocaleString()} ${count === 1 ? 'transaction' : 'transactions'}`,
-    detail: 'Pick their categories',
+    detail: 'Choose their categories',
     action: (
       <Button asChild size='sm'>
         <Link to='/transactions' search={{needsAttention: true}}>
@@ -97,7 +97,7 @@ function InstallActions() {
       <Button
         variant='ghost'
         size='icon'
-        aria-label='Don’t show again'
+        aria-label="Don't show again"
         className='-mr-2 size-11'
         onClick={dismiss}
       >

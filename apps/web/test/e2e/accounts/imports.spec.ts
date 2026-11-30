@@ -185,7 +185,7 @@ test.describe('imports on Accounts', () => {
     const imports = page.getByRole('region', {name: 'Imports for this account'});
     await expect(imports.getByTestId('bank-import-row')).toHaveCount(1);
     const about = page.getByTestId('account-about');
-    await expect(about).toContainText('Statement files');
+    await expect(about).toContainText('Imported files');
     await expect(about.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
     await expect(page.getByTestId('account-connection')).toHaveCount(0);
 
@@ -337,18 +337,18 @@ test.describe('imports on Accounts', () => {
 
     const row = accountRow(page, FILE_ACCOUNT_ID);
     await expect(row.getByRole('link', {name: 'Example Card · EUR'})).toBeVisible();
-    await expect(row).toContainText('statement files');
+    await expect(row).toContainText('imported files');
     await expect(row.getByTestId('account-bank-logo').locator('svg')).toBeVisible();
     await expect(row.getByTestId('account-freshness')).toHaveText(
       'No statement file yetImport a file',
     );
     await expect(row.getByRole('button', {name: 'Reconnect'})).toHaveCount(0);
     // No bank needs attention, so the navigation carries no dot.
-    await expect(page.getByRole('link', {name: /needs attention|re-authorizing/})).toHaveCount(0);
+    await expect(page.getByRole('link', {name: /needs attention|reconnecting/})).toHaveCount(0);
 
     await openAccount(page, FILE_ACCOUNT_ID);
     const about = page.getByTestId('account-about');
-    await expect(about).toContainText('Statement files');
+    await expect(about).toContainText('Imported files');
     for (const label of ['Country', 'Access until', 'Updated'])
       await expect(page.getByText(label, {exact: true})).toHaveCount(0);
     await expect(page.getByRole('button', {name: 'Reconnect'})).toHaveCount(0);

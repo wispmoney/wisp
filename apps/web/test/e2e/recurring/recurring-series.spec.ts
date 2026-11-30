@@ -377,7 +377,7 @@ for (const viewport of [
     await expect(detail(page)).toContainText('A year, about€1,020');
     await expect(detail(page)).toContainText('Last 6 €48.00–€160.00');
     await expectFactsOnTwoLines(page);
-    await expect(detail(page)).toContainText('Last payment €160.00, higher than usual');
+    await expect(detail(page)).toContainText('Last payment €160.00, pricier than usual');
     await expect(detail(page)).toContainText('Expected 5 Oct, not paid yet');
     await expectNoHorizontalOverflow(page);
     await closeDetails(page);
@@ -966,7 +966,7 @@ test('says so when nothing recurring is found and when loading fails', async ({p
   await page.goto('/recurring?tab=all');
   await expect(page.getByText('No recurring payments found yet')).toBeVisible();
   await expect(
-    page.getByText('A yearly payment of the same amount counts after two payments', {exact: false}),
+    page.getByText('A yearly payment of the same amount counts after two', {exact: false}),
   ).toBeVisible();
   await expectNoHorizontalOverflow(page);
 

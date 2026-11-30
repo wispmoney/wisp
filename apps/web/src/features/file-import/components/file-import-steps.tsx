@@ -38,7 +38,7 @@ import {useUndoImport} from './use-undo-import';
 
 /**
  * Importing statement files, as steps of the Add data sheet: from picking the bank and choosing files, through Check
- * what we found, to the summary, the account question and the rows to check. `onBack` leads from the bank picker back
+ * before you import, to the summary, the account question and the rows to check. `onBack` leads from the bank picker back
  * to what the sheet offered first. A first run (`firstRun`) shows its import as Building your Home.
  */
 export function FileImportSteps({
@@ -566,7 +566,7 @@ function SummaryStep({
               onClick={() => onStep({kind: 'review', summary, count: summary.rowsDoubtful})}
               className='order-1 md:order-3'
             >
-              Review {plural(summary.rowsDoubtful, 'row')}
+              Check {plural(summary.rowsDoubtful, 'transaction')}
             </Button>
           )}
         </>

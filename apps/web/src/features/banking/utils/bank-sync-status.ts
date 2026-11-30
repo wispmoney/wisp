@@ -66,18 +66,18 @@ function getAutomaticSyncProblem(
       };
     case 'EXPIRED':
       return {
-        title: 'Re-authorization required',
-        description: 'Consent expired. Re-authorize this bank connection to resume automatic sync.',
+        title: 'Reconnection required',
+        description: 'Consent expired. Reconnect this bank to resume automatic sync.',
       };
     case 'FAILED':
       return {
         title: 'Automatic sync needs attention',
-        description: error || 'The next automatic attempt will retry in the background.',
+        description: error || 'Trying again in the background.',
       };
     case 'PARTIAL':
       return {
         title: 'Automatic sync is partial',
-        description: error || 'Some bank data could not be refreshed.',
+        description: error || "Wisp couldn't sync some of this bank's data.",
       };
     default:
       return null;

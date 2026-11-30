@@ -73,7 +73,7 @@ export function nameEndsWithCurrency(name: string, currency: string) {
 export const STATEMENT_GAPS_COPY = {
   title: 'Some days are missing',
   description:
-    "These statements skip some days, so their transactions aren't in Wisp. Everything else was imported. Import the statements for these days to add them.",
+    "These statements skip some days, so the transactions from those days aren't in Wisp. Everything else was imported. Import the statements for these days to add them.",
 };
 
 /** A gap's amount as its line ends: `-€1,200.00 missing`. */

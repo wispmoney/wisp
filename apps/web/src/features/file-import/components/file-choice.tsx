@@ -124,8 +124,8 @@ export function FileChoice({
           <Alert>
             <Info aria-hidden='true' />
             <AlertDescription>
-              Banking apps usually can’t export a statement, but your bank’s website can. Open it in
-              your browser, download the file, then choose it here.
+              Banking apps usually can&apos;t export a statement, but your bank&apos;s website can.
+              Open it in your browser, download the file, then choose it here.
             </AlertDescription>
           </Alert>
           {chooseButton}

@@ -230,7 +230,7 @@ describe('Bank connection email alerts', () => {
 		await scanAndDeliver();
 
 		const [message] = await expectMessages(OWNER_EMAIL, 1);
-		expect(message.Text).toContain('It has not synced successfully since you connected it.');
+		expect(message.Text).toContain("It hasn't completed a sync since you connected it.");
 	});
 
 	it('alerts about a new broken-sync episode only after a successful sync', async () => {
