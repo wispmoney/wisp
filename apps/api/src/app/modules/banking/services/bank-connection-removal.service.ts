@@ -40,10 +40,6 @@ function keepsAccounts(connection: BankConnection, {keepAccounts}: BankConnectio
 	return keepAccounts === true && connection.provider !== BANK_CONNECTION_PROVIDERS.FILE;
 }
 
-/**
- * Removes an owner's bank connection: revokes its consent, deletes it and cleans its pending authorizations. Its
- * accounts are deleted with it, or kept as imported-files accounts (`keepAccounts`).
- */
 @Injectable()
 export class BankConnectionRemovalService {
 	private readonly logger = new Logger(BankConnectionRemovalService.name);
@@ -168,13 +164,10 @@ export class BankConnectionRemovalService {
 	}
 
 	/**
-	 * Moves the connection's accounts, their history and its import records onto the owner's imported-files
-	 * connection, in the removal's transaction; returns the moved account ids. Each account keeps its bank
-	 * identification hash, so authorizing the same bank again picks it up, and takes the imported-files identity of
-	 * its IBAN unless another imported-files account holds it, so a statement with that IBAN goes to it, and records the
-	 * connection's bank, so its exchanges pair only with legs of the same bank there. The bank's
-	 * last reported balance becomes its stated balance, dated the day the bank reported it. Its bank balance reports
-	 * go with the connection's sync runs.
+	 * Each account keeps its bank identification hash, so authorizing the same bank again picks it up, and takes the
+	 * imported-files identity of its IBAN unless another imported-files account holds it, so a statement with that IBAN
+	 * goes to it, and records the connection's bank, so its exchanges pair only with legs of the same bank there. The
+	 * bank's last reported balance becomes its stated balance, dated the day the bank reported it.
 	 */
 	private async moveAccountsToFileConnection(
 		manager: EntityManager,
@@ -228,7 +221,6 @@ export class BankConnectionRemovalService {
 		return ids;
 	}
 
-	/** Refuses a removal the connection's status or the confirmation does not allow; returns whether it is destructive. */
 	private async assertRemovable(
 		connection: BankConnection,
 		{confirmation, keepAccounts}: BankConnectionRemoveRequest,

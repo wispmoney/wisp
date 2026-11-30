@@ -17,7 +17,6 @@ import {CategorizationContextLoader} from './categorization-context-loader.servi
 import {CategorizationRowStore, ClaimedTransaction} from './categorization-row-store.service';
 import {CategorizationScheduler} from './categorization-scheduler.service';
 
-/** Rows of one batch that go to the model in one call, sharing the one web search query they allow, if any. */
 type RowGroup = {searchQuery?: string; rows: ClaimedTransaction[]};
 
 /**

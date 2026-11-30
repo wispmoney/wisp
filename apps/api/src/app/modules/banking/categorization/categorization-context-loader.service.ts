@@ -31,7 +31,6 @@ type ManualCategoryExample = PreviousManualCategory['recentExamples'][number];
 /** An IBAN the owner's rows show under this many merchant names is a payment processor's collection account. */
 const MIN_COLLECTION_ACCOUNT_MERCHANTS = 2;
 
-/** The hints a transaction gets from the owner's earlier payments. */
 export type PaymentHistory = {
 	sameAmountPayments?: SameAmountPayment[];
 	counterpartyHistory?: CounterpartyHistoryEntry[];
@@ -57,12 +56,10 @@ type CounterpartyRow = {
 	date: string;
 };
 
-/** The date a transaction is shown under: when it happened, else when it was booked, else its value date. */
 export function transactionDateSql(alias = 'transaction'): string {
 	return `COALESCE(${alias}."transactionDate", ${alias}."bookingDate", ${alias}."valueDate")`;
 }
 
-/** Loads the owner's history that the model sees as hints next to a transaction. */
 @Injectable()
 export class CategorizationContextLoader {
 	private readonly logger = new Logger(CategorizationContextLoader.name);
@@ -73,10 +70,8 @@ export class CategorizationContextLoader {
 	) {}
 
 	/**
-	 * Returns, per batch transaction id, every manual choice of the account owner for the same merchant as a model
-	 * hint: raw counts and recent examples, one-offs included, for the model to weigh. Batches built by reconciliation
-	 * can contain several accounts, so history is loaded and matched per account. A history failure only drops the
-	 * hint; the batch still goes to the model.
+	 * Batches built by reconciliation can contain several accounts, so history is loaded and matched per account. A
+	 * history failure only drops the hint; the batch still goes to the model.
 	 */
 	async loadManualCategoryHistory(
 		batch: readonly ClaimedTransaction[],
@@ -112,13 +107,7 @@ export class CategorizationContextLoader {
 		return hintsByTransaction;
 	}
 
-	/**
-	 * Returns, per batch transaction, the owner's earlier payments it sends as hints: `sameAmountPayments` for an
-	 * outgoing payment with enough earlier completed payments to the same payee of exactly its amount and currency, and
-	 * `counterpartyHistory` with the newest earlier categorized payments in either direction with the same counterparty,
-	 * leaving out the ones already in `sameAmountPayments`. Like the manual history, a lookup failure only drops the
-	 * hints.
-	 */
+	/** A lookup failure only drops the hints. */
 	async loadPaymentHistory(batch: readonly ClaimedTransaction[]): Promise<Map<string, PaymentHistory>> {
 		const batchByAccount = new Map<string, ClaimedTransaction[]>();
 		for (const claimed of batch) {
@@ -162,11 +151,6 @@ export class CategorizationContextLoader {
 		return historyByTransaction;
 	}
 
-	/**
-	 * Per outgoing transaction, the owner's earlier completed payments to the same payee with exactly the same amount
-	 * and currency, when there are enough of them: the owner's picks newest first, then the two oldest AI rows per
-	 * category.
-	 */
 	private async loadSameAmountPayments(
 		accountId: string,
 		batch: readonly ClaimedTransaction[],
@@ -226,11 +210,8 @@ export class CategorizationContextLoader {
 	}
 
 	/**
-	 * The owner's categorized rows that can be counterparty history for a batch row: the same counterparty IBAN or the
-	 * same merchant name in either direction, dated within the history window of the batch's rows, newest first. A row
-	 * whose stored category is no longer in the category list is left out. Own transfers and financial events are not
-	 * payments to a counterparty. A payment processor's collection account names no counterparty, so rows on one match
-	 * by merchant name only; it is returned with the rows.
+	 * A row whose stored category is no longer in the category list is left out. A payment processor's collection
+	 * account names no counterparty, so rows on one match by merchant name only.
 	 */
 	private async loadCounterpartyRows(
 		accountId: string,
@@ -283,10 +264,7 @@ export class CategorizationContextLoader {
 		return {rows, collectionIbans};
 	}
 
-	/**
-	 * Counts the owner's reusable manual categories per merchant key. With a `correction`, its rows count as if the
-	 * owner had already set them manually to that category, under the same rules as every other manual row.
-	 */
+	/** With a `correction`, its rows count as if the owner had already set them manually to that category. */
 	async loadManualCategoryCounts(
 		accountId: string,
 		merchantKeys: readonly string[],
@@ -319,10 +297,7 @@ export class CategorizationContextLoader {
 		return history;
 	}
 
-	/**
-	 * The owner's rows for these merchants that can count as history: a reusable category, and not an own transfer or
-	 * financial event. `category` lets a correction preview count one row under its new category.
-	 */
+	/** `category` lets a correction preview count one row under its new category. */
 	private merchantHistoryQuery(
 		accountId: string,
 		merchantKeys: readonly string[],
@@ -333,10 +308,6 @@ export class CategorizationContextLoader {
 			.andWhere('transaction."merchantKey" IN (:...merchantKeys)', {merchantKeys});
 	}
 
-	/**
-	 * The owner's rows that can be history for another row: payments to or from a counterparty, so not own transfers or
-	 * financial events. Every history lookup starts here.
-	 */
 	private ownerHistoryQuery(accountId: string): SelectQueryBuilder<BankTransaction> {
 		return this.repository
 			.createQueryBuilder('transaction')
@@ -346,10 +317,6 @@ export class CategorizationContextLoader {
 			.andWhere(counterpartyPaymentSql('transaction'));
 	}
 
-	/**
-	 * Of these IBANs, the ones the owner's rows show under at least {@link MIN_COLLECTION_ACCOUNT_MERCHANTS} merchant
-	 * names in either direction: a payment processor's collection account, which names no single counterparty.
-	 */
 	private async loadCollectionAccountIbans(accountId: string, ibans: readonly string[]): Promise<Set<string>> {
 		const merchantName = `SUBSTRING(transaction."merchantKey" FROM STRPOS(transaction."merchantKey", ':') + 1)`;
 		const rows = await this.ownerHistoryQuery(accountId)
@@ -364,11 +331,7 @@ export class CategorizationContextLoader {
 		);
 	}
 
-	/**
-	 * The amounts, currencies, dates and notes of the owner's most recent manual choices per merchant and category, so
-	 * the model can tell apart different kinds of payments to the same payee. Uses the same eligibility rules as the
-	 * counts.
-	 */
+	/** Lets the model tell apart different kinds of payments to the same payee. */
 	private async loadManualCategoryExamples(
 		accountId: string,
 		merchantKeys: readonly string[],
@@ -414,12 +377,7 @@ export class CategorizationContextLoader {
 	}
 }
 
-/**
- * The newest rows of `rows` with the transaction's counterparty (its IBAN unless that is a collection account, or its
- * merchant name), dated on or before it and within the history window,
- * up to the limit per direction relative to it, newest first. Rows in `shown` are already in the transaction's
- * `sameAmountPayments`.
- */
+/** Rows in `shown` are already in the transaction's `sameAmountPayments`. */
 function toCounterpartyHistory(
 	{transaction, input}: ClaimedTransaction,
 	{rows, collectionIbans}: {rows: readonly CounterpartyRow[]; collectionIbans: ReadonlySet<string>},

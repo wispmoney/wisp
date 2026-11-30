@@ -12,7 +12,6 @@ const DERIVED_DATA_REFRESH_SERVICE_DEPENDENCIES = [
 	'merchantLogoService',
 ] as const;
 
-/** Builds the service with named test doubles; unspecified dependencies are empty objects. */
 function createDerivedDataRefreshService(
 	dependencies: Partial<Record<(typeof DERIVED_DATA_REFRESH_SERVICE_DEPENDENCIES)[number], unknown>>,
 ): DerivedDataRefreshService {
@@ -26,15 +25,11 @@ function createDerivedDataRefreshService(
 type RecordingOptions = {
 	/** The exchange recompute's result, or `fail` to make it throw. */
 	exchanges?: {reclassifiedIds: string[]; requeuedIds: string[]} | 'fail';
-	/** Which own-transfer recomputes throw. */
 	ownTransfersFail?: (ownerId: string, scope?: {transactionIds: readonly string[]}) => boolean;
-	/** Makes the first categorization enqueue throw. */
 	failFirstEnqueue?: boolean;
-	/** The owners the daily job finds. */
 	owners?: readonly string[];
 };
 
-/** A refresh whose steps record, in order, what they did. */
 function createRecordingRefresh(options: RecordingOptions = {}) {
 	const steps: string[] = [];
 	const exchanges = options.exchanges ?? {reclassifiedIds: ['former-leg'], requeuedIds: ['written', 'former-leg']};

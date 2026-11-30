@@ -16,7 +16,6 @@ const PROCESSOR_DEPENDENCIES = [
 	'recurringSeriesService',
 ] as const;
 
-/** Builds the processor with named test doubles, in constructor order. */
 function createProcessor(
 	dependencies: Record<(typeof PROCESSOR_DEPENDENCIES)[number], unknown>,
 ): BankTransactionAmountConversionProcessor {

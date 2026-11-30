@@ -16,11 +16,8 @@ const OWNER_ACCOUNTS_SQL = `SELECT account."id" FROM "bank_accounts" account
 	WHERE connection."accountId" = $1`;
 
 /**
- * Gives every detected own transfer of the owner the matching transfer category (TRANSFER_IN for money in,
- * TRANSFER_OUT for money out) without a model call, and returns rows this rule categorized earlier that are no longer
- * own transfers to the model. Manual categories and currency exchanges are never touched. Returns the ids sent back,
- * which the caller enqueues after its transaction commits. With ids, only those rows are checked: the ones whose
- * own-transfer evidence a scoped recompute may have changed.
+ * Manual categories and currency exchanges are never touched. The caller enqueues the returned ids after its
+ * transaction commits.
  */
 export async function applyOwnTransferCategories(
 	executor: OwnTransferSqlExecutor,
@@ -63,11 +60,7 @@ export async function applyOwnTransferCategories(
 	return rows.map(({id}) => id);
 }
 
-/**
- * Recomputes the owner's own transfers and their categories inside the caller's transaction. In scope only the scoped
- * rows and the rows whose evidence changed can need a new category. Returns the rows sent back to the model, which the
- * caller enqueues after its transaction commits.
- */
+/** The caller enqueues the returned rows after its transaction commits. */
 export async function recomputeOwnTransfersAndCategories(
 	executor: OwnTransferSqlExecutor,
 	ownerId: string,

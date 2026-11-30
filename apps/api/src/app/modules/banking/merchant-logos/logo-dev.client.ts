@@ -22,10 +22,7 @@ const OUT_OF_CREDITS_RETRY_MS = 7 * DAY_MS;
 export type LogoDevResult =
 	{status: 'found'; url: string; size: number} | {status: 'none'} | {status: 'later'; retryAfterMs: number};
 
-/**
- * logo.dev's logo API, asked with the merchant's domain only. Used only when a secret key is configured; its download
- * URL is fetched through the merchant site fetcher like any other icon.
- */
+/** Asked with the merchant's domain only; its download URL is fetched through the merchant site fetcher like any icon. */
 @Injectable()
 export class LogoDevClient {
 	private readonly logger = new Logger(LogoDevClient.name);
@@ -59,7 +56,6 @@ type LogoResponse = {
 	data?: {url?: unknown; source?: {width?: unknown; height?: unknown; is_vector?: unknown}};
 };
 
-/** Reads the API's answer: a logo with its original's size, none for this domain, or try again later. */
 export function toLogoDevResult(status: number, body: unknown): LogoDevResult {
 	if (status === 404) return {status: 'none'};
 	if (status === 402) return {status: 'later', retryAfterMs: OUT_OF_CREDITS_RETRY_MS};

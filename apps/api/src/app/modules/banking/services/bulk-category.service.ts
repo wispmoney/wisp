@@ -22,12 +22,7 @@ import {toCategoryImpactTransaction} from './bank-transaction.service';
 import {BANK_CONNECTION_PROVIDERS} from './banking-sync.constants';
 import {type ResolvedBulkSelection, findSelectedTransactions, resolveBulkSelection} from './bulk-selection';
 
-/**
- * One category for several of the owner's rows at once: the preview of the other rows from their payees, and the write
- * that changes just the selected rows or all of them. The learned choices follow one correction's rules
- * (`ManualCategoryService`): every selected row becomes the owner's manual choice, and the other rows take the
- * follow-up their payee's choices allow.
- */
+/** The learned choices follow one correction's rules (`ManualCategoryService`). */
 @Injectable()
 export class BulkCategoryService {
 	private readonly logger = new Logger(BulkCategoryService.name);
@@ -41,7 +36,6 @@ export class BulkCategoryService {
 		private readonly recurringSeriesService: RecurringSeriesService,
 	) {}
 
-	/** Lists the other rows from the selected rows' payees that changing all of them would change; writes nothing. */
 	async preview(
 		accountId: Account['id'],
 		selection: BulkSelection,
@@ -70,8 +64,7 @@ export class BulkCategoryService {
 	}
 
 	/**
-	 * Gives the selected rows the category, and with `ALL` the rows the preview lists too, in one history write: a
-	 * selection holding a row that is not the owner's, or a filter that matches none, is refused (404) and nothing is
+	 * A selection holding a row that is not the owner's, or a filter that matches none, is refused (404) and nothing is
 	 * written. A filter is matched again inside the write.
 	 */
 	async update(
@@ -119,7 +112,6 @@ export class BulkCategoryService {
 		return {updated};
 	}
 
-	/** The write itself, on the selected rows as they are inside it. */
 	private async writeSelection(
 		manager: EntityManager,
 		accountId: Account['id'],
@@ -132,7 +124,6 @@ export class BulkCategoryService {
 	}
 }
 
-/** The owner's bank-synced connections holding these accounts, whose sync leases the write takes. */
 async function findSyncedConnectionIds(
 	manager: EntityManager,
 	accountId: Account['id'],

@@ -10,7 +10,6 @@ export type {
 	SameAmountPayment,
 } from './bank-transaction-categorization-input.schema';
 
-/** Statuses a categorization worker may claim a row from. */
 export const CLAIMABLE_CATEGORIZATION_STATUSES = ['PENDING', 'FAILED'] as const;
 
 /** Manual categories belong to the owner: nothing automatic may overwrite them. */
@@ -39,7 +38,6 @@ export type BankTransactionCategorizationResult = {
 	correlationId: string;
 	category: BankTransactionCategory;
 	confidence: number;
-	/** The route that answered. */
 	provider: string;
 	model: string;
 	searchTrace?: BankTransactionCategorizationSearchTrace;
@@ -55,7 +53,6 @@ export type MerchantIdentificationInput = {
 	location: string | null;
 	transactionType: string;
 	direction: BankTransactionDirection;
-	/** Hostnames an earlier categorization web search returned for this merchant. */
 	searchSourceDomains: readonly string[];
 };
 
@@ -68,6 +65,5 @@ export type MerchantIdentification = {
 	company: string | null;
 	/** A well-formed lowercase hostname without `www.`, set with a brand; not yet confirmed by its site. */
 	domain: string | null;
-	/** Whether the model was sure the domain is the brand's own site rather than its best guess. */
 	domainConfident: boolean;
 };

@@ -49,10 +49,6 @@ const DEFAULT_DEPENDENCIES: Partial<Record<string, unknown>> = {
 	derivedDataRefresh: {refresh: jest.fn().mockResolvedValue(undefined)},
 };
 
-/**
- * Builds the service with named test doubles; unspecified dependencies are empty objects, except the history writer,
- * which opens its writes on the given data source.
- */
 function createBankingSyncService(
 	dependencies: Partial<Record<(typeof BANKING_SYNC_SERVICE_DEPENDENCIES)[number], unknown>> = {},
 ): BankingSyncService {

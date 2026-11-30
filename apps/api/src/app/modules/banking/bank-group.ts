@@ -1,6 +1,5 @@
 import {BANK_CONNECTION_PROVIDERS} from './services/banking-sync.constants';
 
-/** The accounts one bank reports together; null for an imported account that records no bank. */
 export type BankGroup = string | null;
 
 /**

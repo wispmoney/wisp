@@ -179,7 +179,6 @@ export class BankTransactionController {
 		return recurring;
 	}
 
-	/** Lists the other rows from the selected rows' payees that a bulk category could change too, without saving. */
 	@Post('bulk-category/preview')
 	@HttpCode(200)
 	previewBulkCategory(
@@ -209,7 +208,6 @@ export class BankTransactionController {
 		);
 	}
 
-	/** Lists the owner's other rows a category correction would change, without saving anything. */
 	@Get(':id/category-impact')
 	getCategoryImpact(
 		@CurrentAccount() account: Account,

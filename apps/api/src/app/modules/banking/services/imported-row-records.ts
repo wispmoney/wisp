@@ -8,10 +8,8 @@ import type {BankConnection} from '../bank-connection.entity';
 import type {BankTransaction} from '../bank-transaction.entity';
 import type {OwnerEdits} from './bank-transaction-persistence.service';
 
-/** An imported row sync could not settle alone, and the synced rows it may be. */
 export type ImportedRowQuestion = {imported: BankTransaction; candidateIds: string[]};
 
-/** An imported row sync removed from a day it is final for, with the owner's edits it had. */
 export type RemovedImportedRow = {row: BankTransaction; ownerEdits: OwnerEdits | null};
 
 /** A closing balance a statement stated for an account: the signed decimal as of the end of `date`. */
@@ -47,10 +45,7 @@ export interface ImportedRowRecords {
 		bankAccountId: BankAccount['id'],
 		transactionIds: readonly string[],
 	): Promise<void>;
-	/**
-	 * Asks the owner about each imported row on its own import, or adds the candidates to the row's open question.
-	 * Returns how many rows were newly asked about.
-	 */
+	/** Returns how many rows were newly asked about. */
 	askAbout(
 		manager: EntityManager,
 		ownerId: Account['id'],
@@ -76,9 +71,7 @@ export interface ImportedRowRecords {
 		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
 	): Promise<StatementClosingBalance | null>;
-	/** Per account the owner's imports not undone wrote to, their newest end date and their statement gaps there. */
 	findImportCoverage(manager: EntityManager, ownerId: Account['id']): Promise<AccountImportCoverage[]>;
-	/** The accounts with a closing balance recorded by an import under the owner's connection. */
 	findAccountsWithClosingBalances(
 		manager: EntityManager,
 		ownerId: Account['id'],
@@ -94,7 +87,6 @@ export interface ImportedRowRecords {
 	 * go, and the others stop naming it, their counts losing its open rows.
 	 */
 	forgetAccount(manager: EntityManager, ownerId: Account['id'], bankAccountId: BankAccount['id']): Promise<void>;
-	/** The owner's imports under one connection move to another, as the accounts they wrote to did. */
 	moveToConnection(
 		manager: EntityManager,
 		ownerId: Account['id'],

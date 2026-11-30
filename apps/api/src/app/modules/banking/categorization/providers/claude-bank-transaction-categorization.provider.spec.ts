@@ -124,7 +124,6 @@ const STRUCTURED_OUTPUT_REQUEST = {
 	tool_choice: {type: 'auto', disable_parallel_tool_use: true},
 };
 
-/** Top web results as the search client returns them. */
 const SEARCH_RESULTS = [
 	{title: 'Example Cafe', hostname: 'cafe.example.test', snippet: 'A cafe serving coffee and pastries.'},
 	{title: null, hostname: 'reviews.example.test', snippet: 'Reviews of Example Cafe.'},

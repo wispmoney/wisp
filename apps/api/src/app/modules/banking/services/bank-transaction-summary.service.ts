@@ -82,7 +82,6 @@ type FlowRow = {
 };
 type CategoryTotal = {cents: bigint; count: number};
 
-/** Spending and income as signed cent sums, the way the totals query reads them. */
 type TotalsRow = {spending: string; income: string};
 
 function toTotals(row: TotalsRow) {
@@ -100,10 +99,7 @@ export class BankTransactionSummaryService {
 		private readonly dataCoverageService: DataCoverageService,
 	) {}
 
-	/**
-	 * This month's spending day by day through the last covered day, its income over the same days, and the usual pace
-	 * (`buildHomePace`). Days after the last covered day are not counted: their data has not come in.
-	 */
+	/** Days after the last covered day are not counted: their data has not come in. */
 	async getSpendingPace(owner: ReportingOwner & CoverageOwner, {asOf}: HomeReadQuery): Promise<SpendingPace> {
 		const month = asOf.slice(0, 7);
 		const monthStart = `${month}-01`;
@@ -401,7 +397,6 @@ export class BankTransactionSummaryService {
 		};
 	}
 
-	/** The totals of each day the filtered list has rows on, newest first, as its day headers show them. */
 	async getDayTotals(
 		owner: ReportingOwner,
 		{filter}: BankTransactionTotalsQueryDto,
@@ -417,7 +412,6 @@ export class BankTransactionSummaryService {
 		return {baseCurrency: totalsCurrency(owner), days: rows.map((row) => ({date: row.date, ...toTotals(row)}))};
 	}
 
-	/** Spending and income in cents over the list's filters; callers add their own grouping. */
 	private async createTotalsQuery(accountId: Account['id'], filter: BankTransactionTotalsQueryDto['filter']) {
 		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId);
 		const recurringIds = filter?.recurringSeriesKey
@@ -453,7 +447,6 @@ export class BankTransactionSummaryService {
 		return query;
 	}
 
-	/** Spending and income per month, day and category key; amounts are raw base-currency sums. */
 	private findFlows(accountId: string, from: string, to: string): Promise<FlowRow[]> {
 		return this.createFlowQuery(accountId, from, to)
 			.select(`to_char("transaction"."date", 'YYYY-MM')`, 'month')
@@ -469,7 +462,6 @@ export class BankTransactionSummaryService {
 			.getRawMany<FlowRow>();
 	}
 
-	/** Raw signed spending and income sums per period, on the same filters as {@link findFlows}. */
 	private findPeriodFlows(accountId: string, interval: CashFlowInterval, from: string, to: string) {
 		return this.createFlowQuery(accountId, from, to)
 			.select(SQL_PERIOD_START, 'start')
@@ -497,7 +489,6 @@ export class BankTransactionSummaryService {
 	}
 }
 
-/** The sum of the balances, or null when any of them could not be converted. */
 function sumBalances(rows: Array<{balance: string | null}>): string | null {
 	let cents = 0n;
 	for (const {balance} of rows) {
@@ -511,7 +502,6 @@ function addTo<K>(map: Map<K, bigint>, key: K, cents: bigint): Map<K, bigint> {
 	return map.set(key, (map.get(key) ?? 0n) + cents);
 }
 
-/** Spending descending, then name; refunds always last. */
 function compareCategories(
 	[leftKey, left]: [BankTransactionCategoryFilterValue, CategoryTotal],
 	[rightKey, right]: [BankTransactionCategoryFilterValue, CategoryTotal],

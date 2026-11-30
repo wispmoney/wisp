@@ -98,7 +98,6 @@ export function createBankTransactionStableIdentityKeyForGroup(groupKey: string,
 	return createHash('sha256').update(identity).digest('hex');
 }
 
-/** The keys of `count` consecutive occurrences of a group, starting at `firstOccurrence`. */
 export function bankTransactionStableIdentityKeyRange(
 	groupKey: string,
 	firstOccurrence: number,
@@ -125,7 +124,6 @@ export function allocateNextBankTransactionStableIdentityKey(
 export function assignBankTransactionStableIdentityKeys<T extends BankTransactionIdentityInput>(
 	transactions: T[],
 	existingTransactions: Array<BankTransactionIdentityInput & BankTransactionStableIdentityFields> = [],
-	/** Stored keys among the occurrences new rows could take (see `bankTransactionStableIdentityKeyRange`). */
 	occupiedIdentityKeys: ReadonlySet<string> = new Set(),
 ): Array<T & BankTransactionStableIdentityFields> {
 	const incomingByGroup = new Map<string, Array<{index: number; transaction: T; contentKey: string}>>();
@@ -331,7 +329,6 @@ function normalizeReference(value: string | null | undefined): string {
 	return value?.trim() ?? '';
 }
 
-/** Provider text as a person would compare it: surrounding and repeated whitespace and letter case don't count. */
 function normalizeIdentityText(value: string | null): string {
 	return (value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 }

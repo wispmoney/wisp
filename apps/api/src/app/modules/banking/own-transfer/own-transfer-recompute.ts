@@ -5,7 +5,6 @@ import {BATCH_WRITE_CHUNK_SIZE, buildPostgresValuesList, chunkArray} from '../ba
 import {verifyIbanAgainstIdentificationHash} from './iban';
 import {OwnTransferAccount, OwnTransferTransaction, compareIds, detectOwnTransfers} from './own-transfer-detection';
 
-/** Anything that can run parameterized SQL inside the caller's transaction (EntityManager or QueryRunner). */
 export type OwnTransferSqlExecutor = {
 	query(sql: string, parameters?: unknown[]): Promise<unknown>;
 };
@@ -13,7 +12,6 @@ export type OwnTransferSqlExecutor = {
 export type OwnTransferRecomputeResult = {
 	accountIbansAdded: number;
 	transactionsChanged: number;
-	/** The rows whose evidence or counterpart changed. */
 	changedIds: string[];
 };
 

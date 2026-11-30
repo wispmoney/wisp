@@ -19,10 +19,7 @@ export function convertEcbAmountSql(amount: string, sourceRate: string, baseRate
 	return `ROUND(${amount} / ${sourceRate} * ${baseRate}, 2)`;
 }
 
-/**
- * Subquery for the newest ECB rate date on or before `onOrBefore` at which both `currency` and `base`
- * were published, selecting `rateDate`, `source` and `base`. Use as `LEFT JOIN LATERAL (...) rate ON TRUE`.
- */
+/** Use as `LEFT JOIN LATERAL (...) rate ON TRUE`. */
 export function newestEcbRatePairSql(currency: string, base: string, onOrBefore: string): string {
 	return `
 		SELECT dates."rateDate",
@@ -65,7 +62,6 @@ export function latestExpectedEcbRateDate(now: Date): string {
 	return toWeekday(addDays(localDate, -1), -1);
 }
 
-/** The date itself when it is a weekday, otherwise the nearest weekday in the given direction. */
 export function toWeekday(date: string, direction: 1 | -1): string {
 	let candidate = date;
 	while (!isBusinessDay(candidate)) candidate = addDays(candidate, direction);

@@ -110,10 +110,7 @@ export function toBankTransactionCategorizationInput(
 	};
 }
 
-/**
- * The web search a transaction allows: its sanitized merchant name and location, and the one query built from them.
- * Null when no merchant text survives sanitizing, such as a card line that names only a tap identifier.
- */
+/** Null when no merchant text survives sanitizing, such as a card line that names only a tap identifier. */
 export function toCategorizationSearch(
 	input: BankTransactionCategorizationInput,
 ): {merchantName: string; merchantLocation: string | null; searchQuery: string} | null {

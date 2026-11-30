@@ -38,7 +38,6 @@ type LegRow = {
 };
 
 export type CurrencyExchangeRecomputeResult = {
-	/** Rows whose exchange classification or counterpart changed. */
 	transactionsChanged: number;
 	/** Rows that became or stopped being exchanges; own-transfer detection reads that classification. */
 	reclassifiedIds: string[];
@@ -53,10 +52,9 @@ const OWNER_ACCOUNTS_SQL = `SELECT account."id" FROM "bank_accounts" account
 	WHERE connection."accountId" = $1`;
 
 /**
- * Recomputes which of one owner's rows are currency exchanges, and their pairs. Must run inside a transaction: the
- * advisory lock serializes concurrent recomputes for the same owner and is released on commit or rollback. Only rows
- * whose classification or counterpart changed are written. A row that becomes an exchange leaves categorization
- * unless its category is manual; one that stops being an exchange goes back to the model.
+ * Must run inside a transaction: the advisory lock serializes concurrent recomputes for the same owner and is released
+ * on commit or rollback. A row that becomes an exchange leaves categorization unless its category is manual; one that
+ * stops being an exchange goes back to the model.
  */
 export async function recomputeCurrencyExchanges(
 	executor: OwnTransferSqlExecutor,

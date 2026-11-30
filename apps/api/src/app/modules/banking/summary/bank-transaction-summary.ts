@@ -6,7 +6,6 @@ import {type BalanceTrendInterval, MAX_RANGE_PERIODS} from '@wisp/contracts';
 
 import {addDays} from '../banking.utils';
 
-/** The `count` calendar months before `month` (`YYYY-MM`), oldest first. */
 export function previousMonths(month: string, count: number): string[] {
 	const [year, monthNumber] = month.split('-').map(Number);
 	return Array.from({length: count}, (_, index) =>
@@ -68,7 +67,6 @@ export function periodStarts(interval: BalanceTrendInterval, from: string, to: s
 	return from > to || to > asOf || starts.length > MAX_RANGE_PERIODS[interval] ? null : starts;
 }
 
-/** A period of a cash-flow style response: its start, its end clamped to the requested range, and whether it is whole. */
 export type PeriodWindow = {start: string; end: string; complete: boolean};
 
 /**
