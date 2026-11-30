@@ -1,4 +1,4 @@
-import {rateLimitDescription} from '@/components/shared/load-failure';
+import {LoadErrorState} from '@/components/shared/state-message';
 import {CommandEmpty, CommandGroup, CommandItem} from '@/components/ui/command';
 import {useBankTransactionArrayFilter} from '@/hooks/use-bank-transaction-array-filter';
 
@@ -13,20 +13,30 @@ import {FilterCheckIndicator} from './bank-transaction-multi-select-filter';
  * the filter out (`showsAccountFilter`); while accounts load or fail, it says so instead.
  */
 export function BankTransactionAccountFilter({filters}: {filters: BankTransactionFilterParams}) {
-  const {accounts, isPending, isError, error} = useActiveBankAccounts();
-  const rateLimit = rateLimitDescription(error);
+  const {accounts, isPending, isError, error, refetch} = useActiveBankAccounts();
   const {selectedValues, toggle: handleSelect} = useBankTransactionArrayFilter(
     filters,
     'bankAccountIds',
   );
 
-  if (isPending || isError || accounts.length === 0) {
+  if (isError) {
+    return (
+      <FilterPaneScroll>
+        <LoadErrorState
+          size='section'
+          className='px-2'
+          title="Couldn't load bank accounts"
+          error={error}
+          onRetry={refetch}
+        />
+      </FilterPaneScroll>
+    );
+  }
+  if (isPending || accounts.length === 0) {
     return (
       <FilterPaneScroll>
         <p className='text-body-small text-muted-foreground'>
-          {isPending
-            ? 'Loading bank accounts…'
-            : `Bank accounts are unavailable.${isError && rateLimit ? ` ${rateLimit}` : ''}`}
+          {isPending ? 'Loading bank accounts…' : 'Bank accounts are unavailable.'}
         </p>
       </FilterPaneScroll>
     );

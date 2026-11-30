@@ -5,8 +5,8 @@ import {type MouseEvent, useMemo, useState} from 'react';
 
 import {BankConnectionLine} from '@/components/shared/bank-connection-line';
 import {FailureAlert} from '@/components/shared/failure-alert';
-import {rateLimitDescription} from '@/components/shared/load-failure';
 import {PendingLabel} from '@/components/shared/pending-label';
+import {LoadErrorState} from '@/components/shared/state-message';
 import {StepFrame} from '@/components/shared/step-frame';
 import {Alert, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
@@ -65,7 +65,6 @@ export function ConnectBankSteps({
   onImportInstead?: () => void;
 }) {
   const {supportedBanks, isPending, isError, error, refetch} = useGetSupportedBanks(true);
-  const rateLimit = rateLimitDescription(error);
   // The pages already load the connections; read them without fetching again.
   const {data: bankConnections} = useQuery({...bankConnectionsQueryOptions, enabled: false});
 
@@ -122,16 +121,12 @@ export function ConnectBankSteps({
               onContinue={() => void onConnect(step.bank)}
             />
           ) : isError ? (
-            <div
-              role='alert'
-              className='m-auto grid justify-items-center gap-3 text-center text-body-small text-muted-foreground'
-            >
-              <p>Supported banks are unavailable.</p>
-              {rateLimit ? <p>{rateLimit}</p> : null}
-              <Button variant='outline' onClick={() => void refetch()}>
-                Try again
-              </Button>
-            </div>
+            <LoadErrorState
+              size='section'
+              title="Couldn't load banks"
+              error={error}
+              onRetry={refetch}
+            />
           ) : isPending ? (
             <BankStepSkeleton />
           ) : !country ? (

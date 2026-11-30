@@ -470,14 +470,15 @@ test.describe('Connect a bank', () => {
     await page.goto('/accounts');
     await page.getByTestId('connect-bank-button').click();
     const picker = page.getByTestId('add-data-sheet');
-    await expect(picker.getByRole('alert')).toContainText(
-      'Supported banks are unavailable.Too many requests for now. Try again in about 30 seconds.',
-    );
+    const alert = picker.getByRole('alert');
+    await expect(alert.getByRole('heading')).toHaveText("Couldn't load banks");
+    await expect(alert).toContainText('Too many requests for now. Try again in about 30 seconds.');
+    await expect(alert).toContainText(/429 · \d{2}:\d{2}/);
     expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
     const height = await sheetHeight(picker);
 
     available = true;
-    await picker.getByRole('button', {name: 'Try again'}).click();
+    await alert.getByRole('button', {name: 'Try again'}).click();
     await expect(picker.getByTestId('bank-connection-country')).toHaveText('NetherlandsChange');
     expect(await sheetHeight(picker)).toBe(height);
   });

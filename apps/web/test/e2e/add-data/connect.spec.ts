@@ -150,7 +150,7 @@ test.describe('Connect a bank from Add data', () => {
     await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
     expect((await refresh).status()).toBe(500);
     await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
-    await expect(sheet.getByText('Supported banks are unavailable.')).toHaveCount(0);
+    await expect(sheet.getByText("Couldn't load banks")).toHaveCount(0);
     const continueButton = sheet.getByRole('button', {name: 'Continue to Example Bank'});
     await continueButton.click();
 

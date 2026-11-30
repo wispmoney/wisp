@@ -38,6 +38,7 @@ export function App() {
   useAppOpenBankRefresh();
   useWatchTotalsCurrency();
   const isShowingSavedSession = isSavedSessionUnconfirmed && !isOnline;
+  const rateLimitMessage = navigator.onLine ? rateLimitDescription(error) : undefined;
   useEffect(() => {
     if (isShowingSavedSession) markSavedSessionShown();
   }, [isShowingSavedSession]);
@@ -58,11 +59,10 @@ export function App() {
             tone='error'
             titleAs='h1'
             icon={navigator.onLine ? CloudOff : WifiOff}
-            title="Can't reach Wisp"
+            title={rateLimitMessage ? "Couldn't open Wisp" : "Can't reach Wisp"}
             description={
               navigator.onLine
-                ? (rateLimitDescription(error) ??
-                  "Wisp isn't answering right now. Try again in a moment.")
+                ? (rateLimitMessage ?? "Wisp isn't answering right now. Try again in a moment.")
                 : "You're offline. Connect to the internet, then try again."
             }
           >

@@ -11,6 +11,7 @@ import {
   fulfillJson,
   mockBankRefresh,
   mockJson,
+  routeBankConnectionsApi,
   transformBankConnections,
 } from '../../utils/api-mocks';
 import {
@@ -254,17 +255,27 @@ test.describe('bank transactions', () => {
     await expect(filters.getByRole('button', {name: /^Bank accounts/})).toHaveCount(0);
   });
 
-  test('says in the filters when bank accounts cannot be loaded, and how long to wait', async ({
+  test('says in the filters when bank accounts cannot be loaded and how long to wait, and loads them on Try again', async ({
     page,
   }) => {
-    await mockJson(page, '**/bank-connections', {retryAfterSeconds: 30}, 429);
+    let available = false;
+    await routeBankConnectionsApi(page, async (route) => {
+      if (available) return route.fallback();
+      await fulfillJson(route, {retryAfterSeconds: 30}, 429);
+    });
 
     await page.goto('/transactions');
     const filters = await openTransactionFilter(page, 'Bank accounts');
-    await expect(filters.getByTestId('bank-transaction-filters-scroll-area')).toHaveText(
-      'Bank accounts are unavailable. Too many requests for now. Try again in about 30 seconds.',
-    );
+    const alert = filters.getByRole('alert');
+    await expect(alert.getByRole('heading')).toHaveText("Couldn't load bank accounts");
+    await expect(alert).toContainText('Too many requests for now. Try again in about 30 seconds.');
+    await expect(alert).toContainText(/429 · \d{2}:\d{2}/);
     expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
+
+    available = true;
+    await alert.getByRole('button', {name: 'Try again'}).click();
+    await expect(filters.getByRole('button', {name: /^Cash flow/})).toBeVisible();
+    await expect(filters.getByRole('button', {name: /^Bank accounts/})).toHaveCount(0);
   });
 
   test('uses concise display descriptions while keeping raw descriptions in details', async ({

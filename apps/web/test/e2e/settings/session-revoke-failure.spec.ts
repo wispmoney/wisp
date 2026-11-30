@@ -186,13 +186,14 @@ test('a rate-limited session list says how long to wait, loads on Try again, and
   await page.goto('/settings/security');
 
   const sessions = page.getByRole('region', {name: 'Active sessions'});
-  await expect(sessions).toContainText(
-    "Couldn't load sessionsToo many requests for now. Try again in about 30 seconds.",
-  );
+  const failure = sessions.getByRole('alert');
+  await expect(failure.getByRole('heading')).toHaveText("Couldn't load sessions");
+  await expect(failure).toContainText('Too many requests for now. Try again in about 30 seconds.');
+  await expect(failure).toContainText(/429 · \d{2}:\d{2}/);
   expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
 
   limited = false;
-  await sessions.getByRole('button', {name: 'Try again'}).click();
+  await failure.getByRole('button', {name: 'Try again'}).click();
   await expect(page.getByTestId('session-card')).toHaveCount(2);
 
   limited = true;
