@@ -1,6 +1,11 @@
 import {faker} from '@faker-js/faker';
 import {APIRequestContext, type Page, test as base, expect} from '@playwright/test';
-import type {NotificationSettings, SignUpRequest, TagWithCount} from '@wisp/contracts';
+import type {
+  NotificationSettings,
+  SignUpRequest,
+  SupportBanner,
+  TagWithCount,
+} from '@wisp/contracts';
 import {loadEnv} from 'vite';
 
 import {AccountSettingsPage} from './pages/account-settings.page';
@@ -81,6 +86,8 @@ export async function mockDefaultApi(page: Page) {
   } satisfies NotificationSettings);
   // Transactions name the owner's tags in the Tags filter.
   await mockJson(page, `${API_URL}/tags`, [] satisfies TagWithCount[]);
+  // Help and Settings show the operator's support banner; none is set.
+  await mockJson(page, `${API_URL}/support-banner`, {text: null} satisfies SupportBanner);
 }
 
 export const test = base.extend<Fixtures>({

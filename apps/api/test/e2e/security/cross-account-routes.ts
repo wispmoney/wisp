@@ -63,6 +63,7 @@ const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
  */
 export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	{route: 'get /health', request: () => ({path: '/health'}), status: 200},
+	{route: 'get /support-banner', request: () => ({path: '/support-banner'}), status: 200},
 	{route: 'get /accounts/me', request: () => ({path: '/accounts/me'}), status: 200},
 	{
 		route: 'patch /accounts/me',
