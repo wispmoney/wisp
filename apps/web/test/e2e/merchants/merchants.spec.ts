@@ -634,13 +634,14 @@ for (const scenario of [
     });
     await mockJson(page, `${API_URL}/bank-transactions/${transaction.id}`, transaction);
     await page.setViewportSize({width: scenario.width, height: 844});
-    const sort = encodeURIComponent('{"by":"amount","order":"desc"}');
+    const sort = encodeURIComponent('{"by":"amount","order":"DESC"}');
     await page.goto(`/transactions?search=Burger&sort=${sort}&transactionId=${transaction.id}`);
-    const listView = new URL(page.url()).search;
-
     const inspector = page.getByTestId('bank-transaction-inspector');
     const history = inspector.getByRole('button', {name: 'Payment history'});
     await expect(history).toBeVisible();
+    const listView = new URL(page.url()).search;
+    expect(listView).toContain('search=Burger');
+    expect(listView).toContain('amount');
     if (scenario.scale > 1) {
       // Enlarge text without also doubling rem-based padding and icon dimensions.
       await inspector.evaluate((root, scale) => {
