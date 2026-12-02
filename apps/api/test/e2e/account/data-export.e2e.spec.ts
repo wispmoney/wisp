@@ -184,7 +184,8 @@ describe('Export all data', () => {
 		await importFile(other.agent, Buffer.from(csv, 'utf8'));
 		const reimported = await transactionsOf(other.agent);
 		expect(byAccount(reimported)).toEqual(byAccount(imported));
-		const descriptions = (rows: readonly BankTransaction[]) => rows.map(({displayDescription}) => displayDescription).sort();
+		const descriptions = (rows: readonly BankTransaction[]) =>
+			rows.map(({displayDescription}) => displayDescription).sort();
 		expect(descriptions(reimported)).toEqual(descriptions(imported));
 		expect(descriptions(reimported)).toEqual(expect.arrayContaining(['=Example Bakery', '+Example Refund']));
 

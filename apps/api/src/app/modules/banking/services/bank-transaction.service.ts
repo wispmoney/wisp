@@ -363,7 +363,8 @@ export class BankTransactionService {
 		return {
 			...this.toSharedResponseFields(transaction, merchantLogoUrl),
 			categorySkipped:
-				transaction.categoryStatus === 'FAILED' && transaction.categoryLastError === AI_CATEGORIZATION_OFF_ERROR,
+				transaction.categoryStatus === 'FAILED' &&
+				transaction.categoryLastError === AI_CATEGORIZATION_OFF_ERROR,
 			merchantGroupId,
 			date: transaction.date,
 			transactionDate: transaction.transactionDate,
