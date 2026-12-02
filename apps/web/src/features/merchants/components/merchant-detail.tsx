@@ -33,11 +33,14 @@ export function MerchantDetail({
   merchant,
   onBack,
   backLabel,
+  keepListView = false,
   onClose,
 }: {
   merchant: MerchantGroup;
   onBack?: () => void;
   backLabel: string;
+  /** Opens a payment in the Transactions list as it is now, instead of filtering it to this merchant. */
+  keepListView?: boolean;
   onClose: () => void;
 }) {
   const currency = merchant.baseCurrency;
@@ -166,7 +169,7 @@ export function MerchantDetail({
         </section>
       )}
 
-      <Transactions merchant={merchant} />
+      <Transactions merchant={merchant} keepListView={keepListView} />
     </div>
   );
 }
@@ -384,7 +387,7 @@ function PeriodsChart({
   );
 }
 
-function Transactions({merchant}: {merchant: MerchantGroup}) {
+function Transactions({merchant, keepListView}: {merchant: MerchantGroup; keepListView: boolean}) {
   const query = useGetMerchantTransactions(merchant.id);
   const {data, isPending, error, refetch} = query;
   const transactions = data?.pages.flatMap((page) => page.transactions) ?? [];
@@ -419,10 +422,17 @@ function Transactions({merchant}: {merchant: MerchantGroup}) {
               <li key={transaction.id}>
                 <TransactionListRow
                   transaction={transaction}
-                  link={{
-                    to: '/transactions',
-                    search: {merchantGroup: merchant.id, transactionId: transaction.id},
-                  }}
+                  link={
+                    keepListView
+                      ? {
+                          to: '/transactions',
+                          search: (prev) => ({...prev, transactionId: transaction.id}),
+                        }
+                      : {
+                          to: '/transactions',
+                          search: {merchantGroup: merchant.id, transactionId: transaction.id},
+                        }
+                  }
                 />
               </li>
             ))}

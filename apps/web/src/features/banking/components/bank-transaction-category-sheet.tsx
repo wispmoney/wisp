@@ -12,7 +12,7 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from '@/components/ui/drawer';
-import {useEscapeToTopmost} from '@/components/ui/escape-to-topmost';
+import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {cn} from '@/utils/cn';
 
 import {

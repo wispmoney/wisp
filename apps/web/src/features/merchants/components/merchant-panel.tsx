@@ -13,16 +13,17 @@ export function MerchantPanel({
   id,
   onBack,
   backLabel = 'All merchants',
+  keepListView,
   onClose,
 }: {
   id: string;
   onBack?: () => void;
   backLabel?: string;
+  keepListView?: boolean;
   onClose: () => void;
 }) {
   const {merchant, isPending, isError, error, refetch} = useGetMerchant(id);
   const accepted = useFiguresCurrencyAccepted();
-  // A panel opened from another view goes back to it from every state, not only once the merchant has loaded.
   const back = onBack && (
     <Button
       variant='ghost'
@@ -34,7 +35,7 @@ export function MerchantPanel({
       {backLabel}
     </Button>
   );
-  const leave = back ?? (
+  const close = (
     <Button variant='outline' size='sm' onClick={onClose}>
       Close
     </Button>
@@ -55,7 +56,18 @@ export function MerchantPanel({
             <X aria-hidden />
           </Button>
         </div>
-        <Skeleton className='h-96' role='img' aria-label='Loading merchant' />
+        <div role='img' aria-label='Loading merchant' className='grid grid-cols-1 gap-6'>
+          <div className='flex items-center gap-3'>
+            <Skeleton className='size-12 shrink-0 rounded-lg' />
+            <Skeleton className='h-6 w-1/2' />
+          </div>
+          <div className='grid gap-5'>
+            <Skeleton className='h-12 w-2/5' />
+            <Skeleton className='h-34 rounded-lg' />
+          </div>
+          <Skeleton className='h-72 rounded-lg' />
+          <Skeleton className='h-40 rounded-lg' />
+        </div>
       </div>
     );
   if (error instanceof HttpError && error.status === 404)
@@ -66,7 +78,8 @@ export function MerchantPanel({
         title='Merchant not found'
         description='There are no transactions with this merchant, or its name changed.'
       >
-        {leave}
+        {back}
+        {close}
       </StateMessage>
     );
   if (isError || !merchant)
@@ -77,11 +90,10 @@ export function MerchantPanel({
         error={error}
         onRetry={refetch}
       >
-        {back ?? (
-          <Button variant='ghost' size='sm' onClick={onClose}>
-            Close
-          </Button>
-        )}
+        {back}
+        <Button variant='ghost' size='sm' onClick={onClose}>
+          Close
+        </Button>
       </LoadErrorState>
     );
   return (
@@ -90,6 +102,7 @@ export function MerchantPanel({
       merchant={merchant}
       onBack={onBack}
       backLabel={backLabel}
+      keepListView={keepListView}
       onClose={onClose}
     />
   );

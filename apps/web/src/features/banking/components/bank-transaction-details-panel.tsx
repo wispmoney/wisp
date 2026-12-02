@@ -77,7 +77,6 @@ export function BankTransactionDetailsPanel({
     returnFocusRef.current = from;
     setHistoryMerchantId(merchantGroupId);
   };
-  // Leaving for something other than Back: the details come back without taking focus to the history button.
   const dropHistory = () => {
     returnFocusRef.current = null;
     setHistoryMerchantId(null);
@@ -224,7 +223,10 @@ export function BankTransactionDetailsPanel({
               tabIndex={-1}
               // A payment picked from the history opens in these details, even when it is the one already open.
               onClickCapture={(event) => {
-                if (event.target instanceof Element && event.target.closest('a')) dropHistory();
+                const newTab =
+                  event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey;
+                if (!newTab && event.target instanceof Element && event.target.closest('a'))
+                  dropHistory();
               }}
               role='region'
               aria-label='Payment history'
@@ -234,6 +236,7 @@ export function BankTransactionDetailsPanel({
                 id={historyMerchantId}
                 onBack={() => setHistoryMerchantId(null)}
                 backLabel='Transaction'
+                keepListView
                 onClose={onClose}
               />
             </div>

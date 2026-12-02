@@ -17,7 +17,6 @@ import {SearchInput} from '@/components/shared/search-input';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
-import {useEscapeToTopmost} from '@/components/ui/escape-to-topmost';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
@@ -55,6 +54,7 @@ import {
 } from '@/features/banking/types/bank-transaction';
 import {Bone, LoadingLabel, TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
+import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {useRowSelection} from '@/hooks/use-row-selection';
 import {wasToasted} from '@/utils/api';

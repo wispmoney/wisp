@@ -692,7 +692,9 @@ for (const scenario of [
     await expect(page).toHaveURL(new RegExp(`/transactions\\?transactionId=${transaction.id}$`));
     await expect(amount).toBeHidden();
     await expectNoHorizontalOverflow(page);
-    const rows = merchant.getByRole('region', {name: 'Transactions'}).getByRole('link');
+    const rows = merchant
+      .getByRole('region', {name: 'Transactions'})
+      .getByRole('link', {name: /Example Burger NL/});
     if (scenario.scale === 1) {
       const [rowBox, tileBox] = await Promise.all([
         boxOf(rows.first()),
@@ -703,7 +705,6 @@ for (const scenario of [
         tile: [36, 36],
       });
     }
-    // The last payment is reached the way a person does: the wheel over the history.
     const last = rows.last();
     await merchant.hover();
     await expect(async () => {
@@ -714,6 +715,15 @@ for (const scenario of [
     await expect(merchant).toHaveCount(0);
     await expect(history).toBeFocused();
     await expect(history).toBeInViewport();
+
+    await history.click();
+    await merchant
+      .getByRole('link', {name: /Example Burger NL/})
+      .first()
+      .click();
+    await expect(merchant).toHaveCount(0);
+    await expect(amount).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/transactions\\?transactionId=${transaction.id}$`));
   });
 }
 
@@ -741,22 +751,34 @@ test.describe('on a touch phone', () => {
       const transactions = sheet.getByRole('region', {name: 'Transactions'});
       await expect(transactions.getByRole('heading', {name: '2 transactions'})).toBeAttached();
       await animationsSettled(sheet);
-      const [box, before] = await Promise.all([boxOf(sheet), boxOf(transactions)]);
+      const box = await boxOf(sheet);
+      const last = transactions.getByRole('link', {name: /Example Burger NL/}).last();
+      const lastInSheet = async () =>
+        (await boxOf(last)).y + (await boxOf(last)).height <= box.y + box.height;
 
       const cdp = await page.context().newCDPSession(page);
       const x = box.x + box.width / 2;
       const [from, to] = [box.y + box.height - 40, box.y + 120];
-      await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y: from}]});
-      for (let step = 1; step <= 10; step++) {
+      const swipeUp = async () => {
         await cdp.send('Input.dispatchTouchEvent', {
-          type: 'touchMove',
-          touchPoints: [{x, y: from + ((to - from) * step) / 10}],
+          type: 'touchStart',
+          touchPoints: [{x, y: from}],
         });
-        await page.evaluate(() => new Promise(requestAnimationFrame));
-      }
-      await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+        for (let step = 1; step <= 10; step++) {
+          await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [{x, y: from + ((to - from) * step) / 10}],
+          });
+          await page.evaluate(() => new Promise(requestAnimationFrame));
+        }
+        await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+      };
 
-      await expect.poll(async () => (await boxOf(transactions)).y).toBeLessThan(before.y - 200);
+      expect(await lastInSheet()).toBe(false);
+      await expect(async () => {
+        if (!(await lastInSheet())) await swipeUp();
+        expect(await lastInSheet()).toBe(true);
+      }).toPass();
       expect((await boxOf(sheet)).y).toBe(box.y);
     });
   }

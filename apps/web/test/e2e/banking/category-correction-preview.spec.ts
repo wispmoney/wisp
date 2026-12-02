@@ -5,7 +5,7 @@ import {createAccount} from '../../data/account.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockBankConnections, mockJson} from '../../utils/api-mocks';
-import {animationsSettled, expectNoHorizontalOverflow} from '../../utils/layout';
+import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {pickTransactionCategory} from '../../utils/transaction-category';
 
@@ -147,6 +147,17 @@ for (const viewport of [
       if (page.viewportSize()!.width < 1024) {
         await categorySelect(page).click();
         const sheet = page.getByTestId('category-sheet');
+        const lastChoice = sheet.getByRole('listitem').last();
+        const lastInSheet = async () => {
+          const [choice, frame] = await Promise.all([boxOf(lastChoice), boxOf(sheet)]);
+          return choice.y + choice.height <= frame.y + frame.height;
+        };
+        expect(await lastInSheet()).toBe(false);
+        await sheet.getByRole('listitem').first().hover();
+        await expect(async () => {
+          if (!(await lastInSheet())) await page.mouse.wheel(0, 120);
+          expect(await lastInSheet()).toBe(true);
+        }).toPass();
         await page.keyboard.press('Escape');
         await expect(sheet).toBeHidden();
         await expect(categorySelect(page)).toBeFocused();

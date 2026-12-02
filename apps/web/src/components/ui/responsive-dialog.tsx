@@ -21,8 +21,8 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from '@/components/ui/drawer';
-import {useEscapeToTopmost} from '@/components/ui/escape-to-topmost';
 import {SheetContent} from '@/components/ui/sheet';
+import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {cn} from '@/utils/cn';
 
