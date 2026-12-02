@@ -12,6 +12,7 @@ import {BankTransaction} from '../bank-transaction.entity';
 import {ManualCategoryService} from '../categorization/manual-category.service';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
+import {TagService} from '../tags/tag.service';
 import {BankTransactionService} from './bank-transaction.service';
 import {OwnTransferService} from './own-transfer.service';
 
@@ -69,6 +70,7 @@ function createService(
 		{} as ManualCategoryService,
 		{} as RecurringSeriesService,
 		{getLogoUrls: async () => new Map()} as unknown as MerchantLogoService,
+		{findForTransactions: async () => new Map()} as unknown as TagService,
 	);
 }
 

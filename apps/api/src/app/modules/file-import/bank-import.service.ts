@@ -48,6 +48,7 @@ import {
 import {
 	BankTransactionInput,
 	BankTransactionPersistenceService,
+	findTagIds,
 } from '@modules/banking/services/bank-transaction-persistence.service';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
 import {DerivedDataRefreshService} from '@modules/banking/services/derived-data-refresh.service';
@@ -1316,6 +1317,8 @@ export class BankImportService {
 					category: isManualCategorySource(imported.categorySource) ? imported.category : null,
 					ownTransferOverride: imported.ownTransferOverride,
 					leftOutOfTotals: imported.leftOutOfTotals,
+					note: imported.note,
+					tagIds: (await findTagIds(manager, [imported.id])).get(imported.id) ?? [],
 				},
 				candidate.bankAccount?.bankConnection?.aspspName,
 			);

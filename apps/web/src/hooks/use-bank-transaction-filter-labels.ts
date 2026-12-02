@@ -2,6 +2,7 @@ import {BANK_TRANSACTION_UNCATEGORIZED} from '@wisp/contracts';
 import {format, isSameDay, startOfDay} from 'date-fns';
 
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
+import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
 import {
   BANK_TRANSACTION_CATEGORY_LABELS,
   BANK_TRANSACTION_FILTER_KEYS,
@@ -37,6 +38,7 @@ function dateLabel(range: NonNullable<BankTransactionFilterParams['date']>) {
 export function useBankTransactionFilterLabels(filters: BankTransactionFilterParams) {
   const {accounts, needsAccountName} = useActiveBankAccounts();
   const currency = useReportingCurrency().data?.currency ?? 'main currency';
+  const {tags} = useGetTags();
   const chips: FilterLabel[] = [];
   if (filters.needsAttention) chips.push({key: 'needsAttention', label: 'To check'});
   if (filters.date?.from) chips.push({key: 'date', label: dateLabel(filters.date)});
@@ -96,6 +98,21 @@ export function useBankTransactionFilterLabels(filters: BankTransactionFilterPar
     chips.push({key: 'recurringSeriesKey', label: 'One recurring payment'});
   if (filters.merchantGroup) chips.push({key: 'merchantGroup', label: 'One merchant'});
   if (filters.incomeSource) chips.push({key: 'incomeSource', label: 'One income source'});
+  if (filters.tagIds?.length) {
+    // A link can name a tag deleted since; it still filters, so the chip says how many tags it holds.
+    const names = (tags ?? [])
+      .filter((tag) => filters.tagIds!.includes(tag.id))
+      .map((tag) => tag.name);
+    chips.push({
+      key: 'tagIds',
+      label:
+        names.length === filters.tagIds.length
+          ? list(names, 'tags')
+          : filters.tagIds.length === 1
+            ? 'One tag'
+            : `${filters.tagIds.length} tags`,
+    });
+  }
 
   return chips;
 }

@@ -69,6 +69,8 @@ const OWNED_ROWS: Record<string, string> = {
 	push_preferences: 't."accountId" = $1',
 	push_subscriptions: 't."accountId" = $1',
 	bank_history_changes: 't."accountId" = $1',
+	tags: 't."accountId" = $1',
+	bank_transaction_tags: 't."tagId" IN (SELECT id FROM tags WHERE "accountId" = $1)',
 };
 /**
  * Tables no account owns: exchange rates, logos (shared by every merchant with that domain), the operator's settings,
@@ -298,6 +300,22 @@ describe('Cross-account access', () => {
 			newerTransactionIds: [transaction.id],
 		});
 
+		// A note and a tag on the first imported payment.
+		const tagId: string = (
+			await agent
+				.post('/tags')
+				.send({name: `${label} Example trip`})
+				.expect(201)
+		).body.id;
+		await agent
+			.put(`/bank-transactions/${transaction.id}/tags`)
+			.send({tagIds: [tagId]})
+			.expect(200);
+		await agent
+			.patch(`/bank-transactions/${transaction.id}/note`)
+			.send({note: `${label} example note about the gym`})
+			.expect(200);
+
 		// The gym's merchant with a logo of its own domain.
 		await settle();
 		const merchantGroupId: string = (await agent.get('/merchants').expect(200)).body.merchants.find(
@@ -341,6 +359,7 @@ describe('Cross-account access', () => {
 			proposalId,
 			merchantGroupId,
 			seriesKey,
+			tagId,
 			logoPath: `/merchant-logos/${logo.id}/${logo.version}`,
 		};
 	}

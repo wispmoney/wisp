@@ -40,6 +40,10 @@ _Avoid_: exclude, hide, ignore
 The one currency an owner's totals are shown in; amounts in other currencies are converted into it.
 _Avoid_: reporting currency (in the UI), base currency, currency for totals
 
+**Note**:
+An owner's own free text on one of their transactions. It goes with the transaction and changes nothing Wisp computes.
+_Avoid_: comment, memo, description
+
 **Own transfer**:
 A transaction that moves money between two of an owner's own accounts. Wisp recognizes it or the owner marks it, and it counts in no spending or income total.
 _Avoid_: money movement, transfer between accounts
@@ -63,6 +67,10 @@ _Avoid_: campaign, UTM, attribution
 **Sync**:
 Wisp fetching a live bank connection's new transactions and balances from the bank.
 _Avoid_: synchronization, refresh, update
+
+**Tag**:
+A label an owner makes and puts on any of their transactions, across categories, to group them (a trip, a renovation). A transaction can carry several; filtering by a tag lists its transactions with their total. Deleting a tag takes it off every transaction and leaves the transactions. Not the same as a source tag.
+_Avoid_: label, group, project
 
 **To check**:
 An owner's transactions that wait for them to pick a category: those the AI could not place (Needs review) and those whose categorization failed. A transaction leaves To check when the owner picks its category; Wisp keeps no guess for it, so there is nothing to confirm.

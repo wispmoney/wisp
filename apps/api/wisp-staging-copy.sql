@@ -56,11 +56,19 @@ BEGIN
             'EXISTS (SELECT 1 FROM bank_imports i WHERE i."id" = t."importId" AND i."accountId" = $1)
                 AND EXISTS (SELECT 1 FROM bank_accounts a JOIN bank_connections c ON c."id" = a."bankConnectionId"
                     WHERE a."id" = t."bankAccountId" AND c."accountId" = $1)'),
+        ('tags', 'owned', 't."accountId" = $1'),
+        ('bank_transaction_tags', 'owned',
+            'EXISTS (SELECT 1 FROM tags g WHERE g."id" = t."tagId" AND g."accountId" = $1)
+                AND EXISTS (SELECT 1 FROM bank_transactions x JOIN bank_accounts a ON a."id" = x."bankAccountId"
+                    JOIN bank_connections c ON c."id" = a."bankConnectionId"
+                    WHERE x."id" = t."transactionId" AND c."accountId" = $1)'),
         -- Written by triggers on bank_transactions, so it is cut after them.
         ('bank_history_changes', 'owned', 't."accountId" = $1'),
         ('merchant_logos', 'shared', 'EXISTS (SELECT 1 FROM merchants m WHERE m."logoId" = t."id")'),
         ('bank_transaction_fx_rates', 'global', NULL),
         ('migrations', 'global', NULL),
+        ('operator_settings', 'global', NULL),
+        ('sign_up_days', 'global', NULL),
         ('typeorm_metadata', 'global', NULL);
 
     SELECT string_agg(format('%I.%I', n.nspname, c.relname), ', ' ORDER BY n.nspname, c.relname)

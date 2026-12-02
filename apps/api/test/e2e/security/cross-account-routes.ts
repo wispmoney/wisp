@@ -20,6 +20,7 @@ export type SeededOwner = {
 	proposalId: string;
 	merchantGroupId: string;
 	seriesKey: string;
+	tagId: string;
 	/** `/merchant-logos/<logo id>/<version>`. */
 	logoPath: string;
 };
@@ -320,6 +321,48 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		}),
 		status: 404,
 	},
+	{
+		route: 'get /bank-transactions',
+		request: (a) => ({path: `/bank-transactions?filter[tagIds][]=${a.tagId}`}),
+		status: 200,
+	},
+	{
+		route: 'patch /bank-transactions/:id/note',
+		request: (a) => ({path: `/bank-transactions/${a.transactionId}/note`, body: {note: 'Example note'}}),
+		status: 404,
+	},
+	{
+		route: 'put /bank-transactions/:id/tags',
+		request: (a, b) => ({path: `/bank-transactions/${a.transactionId}/tags`, body: {tagIds: [b.tagId]}}),
+		status: 404,
+	},
+	{
+		route: 'put /bank-transactions/:id/tags',
+		request: (a, b) => ({path: `/bank-transactions/${b.transactionId}/tags`, body: {tagIds: [a.tagId]}}),
+		status: 404,
+	},
+	{
+		route: 'patch /bank-transactions/bulk-tag',
+		request: (a, b) => ({
+			path: '/bank-transactions/bulk-tag',
+			body: {transactionIds: [a.transactionId], tagId: b.tagId},
+		}),
+		status: 404,
+	},
+	{
+		route: 'patch /bank-transactions/bulk-tag',
+		request: (a, b) => ({
+			path: '/bank-transactions/bulk-tag',
+			body: {transactionIds: [b.transactionId], tagId: a.tagId},
+		}),
+		status: 404,
+	},
+
+	// Tags
+	{route: 'get /tags', request: () => ({path: '/tags'}), status: 200},
+	{route: 'post /tags', request: () => ({path: '/tags', body: {name: 'Example second tag'}}), status: 201},
+	{route: 'patch /tags/:id', request: (a) => ({path: `/tags/${a.tagId}`, body: {name: 'Example tag'}}), status: 404},
+	{route: 'delete /tags/:id', request: (a) => ({path: `/tags/${a.tagId}`}), status: 404},
 
 	// Merchants and recurring payments
 	{route: 'get /merchants', request: () => ({path: '/merchants'}), status: 200},

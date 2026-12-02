@@ -1,5 +1,9 @@
-import {BANK_TRANSACTION_BULK_MAX_IDS, type BankTransactionCategory} from '@wisp/contracts';
-import {CircleCheck, CircleSlash2, Tag, X} from 'lucide-react';
+import {
+  BANK_TRANSACTION_BULK_MAX_IDS,
+  type BankTransactionCategory,
+  type Tag as TagItem,
+} from '@wisp/contracts';
+import {CircleCheck, CircleSlash2, Shapes, Tag, X} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
 import {PendingLabel} from '@/components/shared/pending-label';
@@ -24,6 +28,7 @@ import {
 import {formatBankTransactionCategory} from '../utils/formatters';
 import {BankTransactionCategoryCommand} from './bank-transaction-category-command';
 import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
+import {TagPicker} from './tag-picker';
 
 export function BankTransactionBulkBar({
   count,
@@ -143,7 +148,7 @@ export function BulkCategoryAction({
         <PendingLabel>Checking…</PendingLabel>
       ) : (
         <>
-          <Tag aria-hidden='true' />
+          <Shapes aria-hidden='true' />
           <BarLabel>Category</BarLabel>
         </>
       )}
@@ -217,6 +222,88 @@ export function BulkCategoryAction({
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent side='top' align='start' className='w-64 p-0'>
         <BankTransactionCategoryCommand onPick={pick} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** Adds one tag to every picked row: an existing one, or one created from the typed name. */
+export function BulkTagAction({
+  count,
+  tooMany,
+  sheet,
+  isSaving,
+  onPick,
+  onCreate,
+}: {
+  count: number;
+  tooMany: boolean;
+  sheet: boolean;
+  isSaving: boolean;
+  onPick: (tag: TagItem) => void;
+  onCreate: (name: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const trigger = (
+    <Button
+      variant='ghost'
+      disabled={isSaving || tooMany}
+      onClick={sheet ? () => setOpen(true) : undefined}
+      className={cn(BAR_BUTTON, 'shrink-0')}
+    >
+      {isSaving ? (
+        <PendingLabel>Saving…</PendingLabel>
+      ) : (
+        <>
+          <Tag aria-hidden='true' />
+          <BarLabel>Tag</BarLabel>
+        </>
+      )}
+    </Button>
+  );
+  const picker = (
+    <TagPicker
+      onPick={(tag) => {
+        setOpen(false);
+        onPick(tag);
+      }}
+      onCreate={(name) => {
+        setOpen(false);
+        onCreate(name);
+      }}
+    />
+  );
+
+  if (sheet) {
+    return (
+      <>
+        {trigger}
+        <Drawer open={open} onOpenChange={setOpen}>
+          <DrawerContent
+            data-testid='bulk-tag-sheet'
+            className='gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'
+          >
+            <DrawerHeader className='relative flex h-14 shrink-0 flex-row items-center border-b px-4 py-0 pr-14 text-left'>
+              <DrawerTitle>
+                Tag <span className='numeric'>{count}</span>
+              </DrawerTitle>
+              <DrawerDescription className='sr-only'>
+                Choose or create a tag for the selected transactions
+              </DrawerDescription>
+              <DrawerCornerClose />
+            </DrawerHeader>
+            <div className='p-2'>{picker}</div>
+          </DrawerContent>
+        </Drawer>
+      </>
+    );
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      <PopoverContent side='top' align='start' className='w-64 p-0'>
+        {picker}
       </PopoverContent>
     </Popover>
   );

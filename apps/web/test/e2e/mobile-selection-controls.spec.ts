@@ -52,6 +52,8 @@ test.beforeEach(async ({page}) => {
             categorySource: 'MANUAL',
             financialEventType: null,
             cashFlowTreatment: 'EXPENSE',
+            note: null,
+            tags: [],
           },
         ],
         total: 1,

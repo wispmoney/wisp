@@ -819,6 +819,7 @@ test('+ Add filter lists the filters, then one filter’s options under a fixed 
   await expect(filters).toHaveText([
     /^Date\s*Any/,
     /^Categories\s*Any/,
+    /^Tags\s*Any/,
     /^Cash flow\s*Any/,
     /^Bank accounts\s*Any/,
     /^Category source\s*Any/,

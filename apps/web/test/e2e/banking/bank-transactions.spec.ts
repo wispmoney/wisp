@@ -802,6 +802,7 @@ test.describe('bank transactions', () => {
     await expect(facets).toHaveText([
       /^DateAny/,
       /^CategoriesAny/,
+      /^TagsAny/,
       /^Cash flowAny/,
       /^Category sourceAny/,
     ]);

@@ -11,7 +11,13 @@ const COPY_DATABASE = 'wisp_staging_copy';
 // The filter the production server's staging-copy job runs on a restored backup.
 const FILTER_SQL = readFileSync(join(__dirname, '../../../wisp-staging-copy.sql'), 'utf8');
 // Reference data no account owns; the copy keeps it whole.
-const GLOBAL_TABLES = ['bank_transaction_fx_rates', 'migrations', 'typeorm_metadata'];
+const GLOBAL_TABLES = [
+	'bank_transaction_fx_rates',
+	'migrations',
+	'operator_settings',
+	'sign_up_days',
+	'typeorm_metadata',
+];
 const LOGOS = 'merchant_logos';
 
 type Snapshot = Map<string, string[]>;
@@ -222,6 +228,13 @@ async function seedAccount(dataSource: DataSource, label: string): Promise<strin
 		`INSERT INTO "recurring_snapshots" ("accountId", "inputVersion", "rulesVersion", "payload") VALUES ($1, 'v1', 'v1', '{}')`,
 		[accountId],
 	);
+	const tagId = await one(`INSERT INTO "tags" ("accountId", "name") VALUES ($1, 'Example trip') RETURNING "id"`, [
+		accountId,
+	]);
+	await dataSource.query(`INSERT INTO "bank_transaction_tags" ("transactionId", "tagId") VALUES ($1, $2)`, [
+		transactionId,
+		tagId,
+	]);
 	await dataSource.query(`INSERT INTO "push_preferences" ("accountId") VALUES ($1)`, [accountId]);
 	await dataSource.query(
 		`INSERT INTO "push_subscriptions" ("accountId", "endpoint", "p256dh", "auth", "sessionId") VALUES ($1, $2, 'example-key', 'example-auth', $3)`,
