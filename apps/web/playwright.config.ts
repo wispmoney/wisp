@@ -2,6 +2,7 @@ import {defineConfig, devices} from '@playwright/test';
 import {loadEnv} from 'vite';
 
 const env = loadEnv('development', process.cwd(), '');
+const backForwardCacheSpec = 'e2e/navigation/back-forward-cache.spec.ts';
 
 export default defineConfig({
   webServer: {
@@ -27,8 +28,27 @@ export default defineConfig({
     },
     {
       name: 'chromium',
+      // The headless shell never restores pages from the back-forward cache.
+      testIgnore: backForwardCacheSpec,
       use: {...devices['Desktop Chrome']},
       dependencies: ['setup'],
+    },
+    {
+      name: 'chrome',
+      testMatch: backForwardCacheSpec,
+      use: {
+        ...devices['Desktop Chrome'],
+        channel: 'chromium',
+        // Playwright turns Chrome's back-forward cache off by default.
+        launchOptions: {ignoreDefaultArgs: ['--disable-back-forward-cache']},
+      },
+    },
+    {
+      name: 'firefox',
+      // Playwright's Firefox build keeps every page out of the back-forward cache, so this checks
+      // what Back shows, not a restore.
+      testMatch: backForwardCacheSpec,
+      use: {...devices['Desktop Firefox']},
     },
     {
       // Every iPhone browser is WebKit. Specs that set a phone width cover iPhone layouts here.

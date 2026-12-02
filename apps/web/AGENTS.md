@@ -13,7 +13,7 @@ Paths are relative to `apps/web` unless they start at the repository root.
 
 ## Commands and traps
 
-- Fresh worktree: `npm ci`, `npx playwright install chromium webkit`, then `npm run generate-routes`. `src/routeTree.gen.ts` is generated and ignored by Git; when it is missing or stale (rerun after adding, renaming or deleting a route), `lint:check` shows dozens of `no-unsafe-*` or implicit-`any` errors in untouched files.
+- Fresh worktree: `npm ci`, `npx playwright install chromium firefox webkit`, then `npm run generate-routes`. `src/routeTree.gen.ts` is generated and ignored by Git; when it is missing or stale (rerun after adding, renaming or deleting a route), `lint:check` shows dozens of `no-unsafe-*` or implicit-`any` errors in untouched files.
 - There is no unit-test runner; all tests are Playwright specs under `test/` (`test/unit` holds pure-module specs). Find the e2e specs for a change by grepping `test/e2e` for the route, component or label; most e2e specs do not import `src`, so `--only-changed` misses them.
 - `npm run test:e2e:local` resets the Docker services (`down -v`), seeds and runs the whole suite on the stack every worktree shares. Locally, run only the specs for your change, and start a run only when `pgrep -af 'playwright test'` shows no other.
 - `.env.*` is ignored, so a fresh worktree has no `VITE_*` values. Pass them inline for the process (`docs/env-boundaries.md`); do not create or edit env files for a run.

@@ -42,7 +42,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 
 - Paged lists: seed more rows than one page, then assert the page length, the full `total`, the next page and that ids do not repeat. A 200 proves nothing.
 - Server-side sort or filter: assert the request sent and the order of the rendered rows. A query that keeps previous data shows the old order while the new request is pending, so a sort that was never sent can look applied.
-- When splitting or moving specs, compare `npx playwright test --list --reporter=json` before and after: it counts cases (each table row, in both browser projects), not files.
+- When splitting or moving specs, compare `npx playwright test --list --reporter=json` before and after: it counts cases (each table row, in each browser project that runs it), not files.
 
 ## Fixtures and RED runs
 
@@ -87,6 +87,14 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 ## Merchant logo rendering
 
 Run `test/e2e/banking/merchant-logos.spec.ts` locally with localhost for both the web and API URLs, or its image server's cookie and same-site origin do not match. It mocks the API, so verify logo authorization against the API itself.
+
+## Back-forward cache
+
+`test/e2e/navigation/back-forward-cache.spec.ts` has its own `chrome` and `firefox` projects in `playwright.config.ts`; run it with `--project=chrome --project=firefox --project=webkit` instead of `--project=chromium`.
+
+- Playwright launches Chromium with the back-forward cache turned off, and the headless shell never restores a page. The `chrome` project runs full Chromium without Playwright's `--disable-back-forward-cache` flag.
+- Playwright's Firefox build turns the cache off and can't turn it back on; stock Firefox driven over WebDriver BiDi (`channel: 'moz-firefox'`) loses track of the page after Back. The `firefox` project checks the outcome only.
+- A restored page fires no `load`, so `page.goBack()` waits forever. Pass `waitUntil: 'commit'` and assert on the page.
 
 ## WebKit project
 

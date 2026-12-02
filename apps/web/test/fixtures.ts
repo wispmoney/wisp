@@ -1,5 +1,5 @@
 import {faker} from '@faker-js/faker';
-import {APIRequestContext, test as base, expect} from '@playwright/test';
+import {APIRequestContext, type Page, test as base, expect} from '@playwright/test';
 import type {NotificationSettings} from '@wisp/contracts';
 import {loadEnv} from 'vite';
 
@@ -54,7 +54,7 @@ type Fixtures = {
    * Fully mocked specs (empty `storageState`) start with no bank connections and no push, so
    * opening the app never reaches the real API for them. A spec's own bank-connection mock takes precedence.
    */
-  defaultBankConnections: void;
+  defaultApi: void;
   /** A new verified account without bank data; the test's browser context is logged in as it. */
   freshAccount: TestAccount;
   accountSettingsPage: AccountSettingsPage;
@@ -68,26 +68,30 @@ type Fixtures = {
   verifyEmailPage: VerifyEmailPage;
 };
 
+/** The `page` fixture of a spec without a saved login has these mocks; a spec that opens another tab adds them to it. */
+export async function mockDefaultApi(page: Page) {
+  await mockBankConnections(page, []);
+  await mockEmptyHome(page);
+  // The shell asks whether file import is on; specs of import turn it on with their own route.
+  await mockFileImportOff(page, API_URL);
+  // Account settings read alert choices; this server sends no push.
+  await mockJson(page, `${API_URL}/notifications`, {
+    publicKey: null,
+    preferences: {bankConnections: true},
+  } satisfies NotificationSettings);
+}
+
 export const test = base.extend<Fixtures>({
   page: async ({page}, provide) => {
     await provide(page);
     // A route handler still awaiting `route.fetch()` would otherwise fail the test as it closes.
     await page.unrouteAll({behavior: 'ignoreErrors'});
   },
-  defaultBankConnections: [
+  defaultApi: [
     async ({page, storageState}, provide) => {
       // Registered before the test body, so any later route for the same request wins.
-      if (typeof storageState === 'object' && storageState.cookies.length === 0) {
-        await mockBankConnections(page, []);
-        await mockEmptyHome(page);
-        // The shell asks whether file import is on; specs of import turn it on with their own route.
-        await mockFileImportOff(page, API_URL);
-        // Account settings read alert choices; this server sends no push.
-        await mockJson(page, `${API_URL}/notifications`, {
-          publicKey: null,
-          preferences: {bankConnections: true},
-        } satisfies NotificationSettings);
-      }
+      if (typeof storageState === 'object' && storageState.cookies.length === 0)
+        await mockDefaultApi(page);
       await provide();
     },
     {auto: true},

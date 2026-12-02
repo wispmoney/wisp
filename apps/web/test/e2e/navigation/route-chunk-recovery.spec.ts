@@ -3,6 +3,7 @@ import type {Locator, Page, Route} from '@playwright/test';
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
+import {documentRequests} from '../../utils/documents';
 import {countAfterToasts} from '../../utils/toasts';
 
 const appearancePath = '/settings/appearance';
@@ -11,16 +12,6 @@ const destination = '/example-destination';
 const appearanceChunk = '**/assets/appearance-*.js';
 const loginChunk = '**/assets/login-*.js';
 const securityChunk = '**/assets/security-*.js';
-
-function documentRequests(page: Page) {
-  const paths: string[] = [];
-  page.on('request', (request) => {
-    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
-      paths.push(new URL(request.url()).pathname);
-    }
-  });
-  return paths;
-}
 
 function reloadKeys(page: Page) {
   return page.evaluate(() =>
@@ -189,24 +180,6 @@ for (const {input, followLink} of [
     await expectMissingChunkRecovery(page, documents);
   });
 }
-
-test('a missing route chunk reloads after a page is restored', async ({page}) => {
-  const documents = documentRequests(page);
-  const release = await holdResponse(page, securityChunk, (route) => route.fulfill({status: 404}));
-
-  try {
-    await startRouteDownload(page);
-    await page.evaluate(() => {
-      window.dispatchEvent(new Event('beforeunload', {cancelable: true}));
-      window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true}));
-      window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}));
-    });
-  } finally {
-    release();
-  }
-
-  await expectMissingChunkRecovery(page, documents);
-});
 
 test('leaving preserves other preload failure payloads', async ({page}) => {
   const release = await holdResponse(page, securityChunk, (route) => route.fulfill({status: 404}));
