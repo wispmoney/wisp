@@ -117,7 +117,7 @@ const REFUSAL_COPY: Record<
 };
 
 const MAPPER_SENDS =
-  'It sends the column headings and the shape of a few rows, with letters and digits masked, to its AI service.';
+  'It sends the column headings and a sample of rows, with letters and digits masked except in currency codes and words such as Debit, to its AI service.';
 
 /**
  * A file laid out like a bank's CSV export whose rows do not read as that export's. Without the offer to work out

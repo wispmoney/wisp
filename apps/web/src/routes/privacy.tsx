@@ -109,8 +109,12 @@ function Privacy() {
               for it through Brave Search.
             </li>
             <li>
-              Reading the columns of a file Wisp doesn&apos;t know sends the file&apos;s column
-              headers and the shape of a few of its rows, with every letter and digit replaced.
+              Reading the columns of a file Wisp doesn&apos;t know sends its column headers, how
+              many rows and columns it has, and with every letter and digit replaced: its first,
+              middle and last rows, the lines just above and below the table, and a few values from
+              each column. Currency codes and words such as Debit, Credit or Pending are sent as
+              written. Headers with a number in them, or that don&apos;t look like a bank&apos;s,
+              are replaced like the rows.
             </li>
           </ul>
           <p>

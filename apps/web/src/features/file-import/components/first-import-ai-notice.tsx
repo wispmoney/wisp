@@ -32,8 +32,9 @@ export function FirstImportAiNotice() {
           </p>
         )}
         <p>
-          Reading a file Wisp doesn&apos;t know sends its column names and the shape of a few rows.
-          Finding logos sends merchant names.
+          Reading a file Wisp doesn&apos;t know sends its column names and a sample of its rows,
+          with every letter and digit replaced except in currency codes and words such as Debit.
+          Finding logos sends merchant names and locations.
         </p>
         <p>
           You can turn AI categorization {categorizing ? 'off' : 'on'} in Settings, under
