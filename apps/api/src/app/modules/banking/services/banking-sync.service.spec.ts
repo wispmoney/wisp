@@ -147,7 +147,12 @@ describe('BankingSyncService automatic sync eligibility', () => {
 		['has no scheduled sync', {status: 'AUTHORIZED', nextSyncAt: null}],
 		['is not authorized', {status: 'EXPIRED', nextSyncAt: new Date(0)}],
 	])('skips a connection that %s without claiming it', async (_case, state) => {
-		const connection = {id: 'connection-id', account: {id: 'account-id', bankSyncEnabled: true}, providerSessionId: 'encrypted', ...state};
+		const connection = {
+			id: 'connection-id',
+			account: {id: 'account-id', bankSyncEnabled: true},
+			providerSessionId: 'encrypted',
+			...state,
+		};
 		const bankConnectionRepository = {findOne: jest.fn().mockResolvedValue(connection), update: jest.fn()};
 		const lockLease = {assertHealthy: jest.fn(), stop: jest.fn(), release: jest.fn().mockResolvedValue(undefined)};
 		const service = createBankingSyncService({
