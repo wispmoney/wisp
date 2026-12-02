@@ -2,7 +2,8 @@ import {z} from 'zod';
 
 import {twoStepCodeSchema} from '@/utils/reauth';
 
-export const accountDeleteDtoSchema = z.object({
+/** The password asked again before a risky action, with the two-step code when two-step login is on. */
+export const passwordReauthDtoSchema = z.object({
   password: z
     .string()
     .min(1, 'Please enter your password.')
@@ -10,4 +11,4 @@ export const accountDeleteDtoSchema = z.object({
   twoStepCode: twoStepCodeSchema,
 });
 
-export type AccountDeleteDto = z.infer<typeof accountDeleteDtoSchema>;
+export type PasswordReauthDto = z.infer<typeof passwordReauthDtoSchema>;

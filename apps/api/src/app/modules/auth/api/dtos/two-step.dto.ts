@@ -1,4 +1,10 @@
-import type {ReauthRequest, TwoStepDisableRequest, TwoStepEnableRequest, TwoStepSetupRequest} from '@wisp/contracts';
+import type {
+	PasswordReauthRequest,
+	ReauthRequest,
+	TwoStepDisableRequest,
+	TwoStepEnableRequest,
+	TwoStepSetupRequest,
+} from '@wisp/contracts';
 import {IsNotEmpty, IsOptional, IsString, Length, Matches} from 'class-validator';
 
 import {Account} from '@modules/account/account.entity';
@@ -17,12 +23,15 @@ export class TwoStepEnableDto implements TwoStepEnableRequest {
 	code: string;
 }
 
-export class TwoStepDisableDto extends ReauthDto implements TwoStepDisableRequest {
+/** The password asked again before a risky action, with the two-step code when it is on. */
+export class PasswordReauthDto extends ReauthDto implements PasswordReauthRequest {
 	@IsNotEmpty()
 	@IsString()
 	@Length(8, 255)
 	password: Account['password'];
 }
+
+export class TwoStepDisableDto extends PasswordReauthDto implements TwoStepDisableRequest {}
 
 export class TwoStepSetupDto implements TwoStepSetupRequest {
 	@IsNotEmpty()

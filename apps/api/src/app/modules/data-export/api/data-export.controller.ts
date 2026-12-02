@@ -5,21 +5,15 @@ import type {
 	DataExport as DataExportResponse,
 	LatestDataExportResponse,
 } from '@wisp/contracts';
-import {IsNotEmpty, IsString, Length} from 'class-validator';
 import {Response} from 'express';
 
 import {Account} from '@modules/account/account.entity';
-import {ReauthDto} from '@modules/auth/api/dtos/two-step.dto';
+import {PasswordReauthDto} from '@modules/auth/api/dtos/two-step.dto';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 
 import {DataExportService} from '../data-export.service';
 
-export class DataExportCreateDto extends ReauthDto implements DataExportCreateRequest {
-	@IsNotEmpty()
-	@IsString()
-	@Length(8, 255)
-	password: Account['password'];
-}
+export class DataExportCreateDto extends PasswordReauthDto implements DataExportCreateRequest {}
 
 @Controller('data-exports')
 export class DataExportController {

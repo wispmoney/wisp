@@ -62,9 +62,12 @@ export type TwoStepEnabled = {
 };
 
 /** `POST /auth/two-step/disable` */
-export type TwoStepDisableRequest = ReauthRequest & {
+/** The password asked again before a risky action, with the two-step code when it is on. */
+export type PasswordReauthRequest = ReauthRequest & {
 	password: string;
 };
+
+export type TwoStepDisableRequest = PasswordReauthRequest;
 
 /** `POST /auth/signup/verify` */
 export type EmailVerifyRequest = {

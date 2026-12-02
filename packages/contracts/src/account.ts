@@ -1,4 +1,4 @@
-import type {ReauthRequest} from './auth.js';
+import type {PasswordReauthRequest} from './auth.js';
 
 /** `GET /accounts/me`, also returned by signup, login and `PATCH /accounts/me`. */
 export type Account = {
@@ -39,9 +39,7 @@ export type AccountUpdateRequest = {
 };
 
 /** `DELETE /accounts/me` */
-export type AccountDeleteRequest = ReauthRequest & {
-	password: string;
-};
+export type AccountDeleteRequest = PasswordReauthRequest;
 
 /** The confirmation most account, auth and session actions return. */
 export type MessageResponse = {

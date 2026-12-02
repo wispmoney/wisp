@@ -1,4 +1,4 @@
-import type {ReauthRequest} from './auth.js';
+import type {PasswordReauthRequest} from './auth.js';
 
 export const DATA_EXPORT_STATUSES = ['building', 'ready', 'failed'] as const;
 export type DataExportStatus = (typeof DATA_EXPORT_STATUSES)[number];
@@ -16,9 +16,7 @@ export type DataExport = {
 };
 
 /** `POST /data-exports`: the password, and the two-step code when it is on. */
-export type DataExportCreateRequest = ReauthRequest & {
-	password: string;
-};
+export type DataExportCreateRequest = PasswordReauthRequest;
 
 /** `GET /data-exports/latest`: the newest export still kept, or null. */
 export type LatestDataExportResponse = {
