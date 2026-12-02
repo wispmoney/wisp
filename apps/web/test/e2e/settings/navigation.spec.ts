@@ -50,6 +50,11 @@ const SECTIONS = [
     shows: (page: Page) => page.getByRole('region', {name: 'All categories'}),
   },
   {
+    path: 'tags',
+    label: 'Tags',
+    shows: (page: Page) => page.getByRole('region', {name: 'Your tags'}),
+  },
+  {
     path: 'integrations',
     label: 'Integrations',
     shows: (page: Page) => page.getByRole('heading', {name: 'Access tokens', exact: true}),
@@ -86,7 +91,6 @@ async function expectGroups(nav: Locator) {
   await expect(nav.getByText('Coming soon', {exact: true})).toHaveCount(1);
   expect(await effectiveOpacity(nav.getByText('Coming soon', {exact: true}))).toBe(1);
   expect(await effectiveOpacity(nav.getByText('Billing', {exact: true}))).toBeLessThan(1);
-  await expect(nav.getByText('Tags')).toHaveCount(0);
 }
 
 test.describe('Settings navigation', () => {

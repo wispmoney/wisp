@@ -5,6 +5,7 @@ import {
   BANK_TRANSACTION_SEARCH_MAX_LENGTH,
   type BankTransactionBulkSelection,
   BankTransactionCategory,
+  type Tag,
 } from '@wisp/contracts';
 import {Check, CircleCheck, Layers, ListChecks} from 'lucide-react';
 import {useEffect, useState} from 'react';
@@ -23,10 +24,12 @@ import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transact
 import {usePreviewBulkCategory} from '@/features/banking/api/use-bulk-category';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useUpdateBulkLeftOutOfTotals} from '@/features/banking/api/use-left-out-of-totals';
+import {useBulkTag, useCreateTag} from '@/features/banking/api/use-notes-and-tags';
 import {
   BankTransactionBulkBar,
   BulkCategoryAction,
   BulkLeftOutAction,
+  BulkTagAction,
 } from '@/features/banking/components/bank-transaction-bulk-bar';
 import {
   type BulkCategoryDraft,
@@ -56,7 +59,7 @@ import {Bone, LoadingLabel, TileRowsSkeleton} from '@/features/dashboard/compone
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {useRowSelection} from '@/hooks/use-row-selection';
-import {wasToasted} from '@/utils/api';
+import {HttpError, wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {pageHead} from '@/utils/page-title';
@@ -162,6 +165,29 @@ function TransactionsPage() {
       if (!wasToasted(error)) toast.error("Couldn't change what counts in totals. Try again.");
     }
   };
+  const {bulkTag, isPending: isTagging} = useBulkTag();
+  const {createTag, isPending: isCreatingTag} = useCreateTag();
+  const applyTag = async (tag: Tag) => {
+    try {
+      await bulkTag({...bulkSelection(), tagId: tag.id});
+      toast.success(`Tagged ${picked} with ${tag.name}`);
+      endSelection();
+    } catch (error) {
+      if (!wasToasted(error)) toast.error("Couldn't add the tag. Try again.");
+    }
+  };
+  const createAndApplyTag = async (name: string) => {
+    try {
+      await applyTag(await createTag({name}));
+    } catch (error) {
+      if (wasToasted(error)) return;
+      toast.error(
+        error instanceof HttpError && error.status === 409
+          ? 'You already have a tag with this name.'
+          : "Couldn't create the tag. Try again.",
+      );
+    }
+  };
   // The step stands for the rows it was asked for: picking or dropping a row, or another view, ends it.
   const isDraftSelection = ({selection: {transactionIds}}: BulkCategoryDraft) =>
     transactionIds
@@ -265,6 +291,14 @@ function TransactionsPage() {
             allLeftOut={allLeftOut}
             isSaving={isSavingLeftOut}
             onApply={(leftOutOfTotals) => void applyLeftOut(leftOutOfTotals)}
+          />
+          <BulkTagAction
+            count={picked}
+            tooMany={tooMany}
+            sheet={!hasRail}
+            isSaving={isTagging || isCreatingTag}
+            onPick={(tag) => void applyTag(tag)}
+            onCreate={(name) => void createAndApplyTag(name)}
           />
         </BankTransactionBulkBar>
       )}

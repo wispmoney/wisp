@@ -1,5 +1,6 @@
 import type {BankTransactionCategory, BankTransactionCategoryFilterValue} from './categories.js';
 import type {RecurringCadence, RecurringSeriesStatus} from './recurring.js';
+import type {Tag} from './tags.js';
 
 /** `GET /bank-transactions/:id/recurring`; null when the payment has no visible detected series. */
 export type BankTransactionRecurring = {
@@ -159,6 +160,10 @@ export type BankTransaction = {
 	currencyExchangeCounterpart: BankTransactionCounterpart | null;
 	/** The owner left the row out of totals: it stays in the list and in balances, and counts in no total. */
 	leftOutOfTotals: boolean;
+	/** The owner's own note; null when there is none. */
+	note: string | null;
+	/** The owner's tags on the row, by name. */
+	tags: Tag[];
 	categoryConfidence: string | null;
 	providerTransactionDescription: string | null;
 	merchantCategoryCode: string | null;
@@ -217,6 +222,8 @@ export type BankTransactionFilter = {
 	incomeSource?: string;
 	/** Only the rows review counts count as `needsAttention`: to review or failed to categorize. */
 	needsAttention?: true;
+	/** Only the rows carrying any of these tags. */
+	tagIds?: string[];
 };
 
 /** `GET /bank-transactions/totals` query: the list's filters without sort or pagination. */
@@ -334,3 +341,27 @@ export type BankTransactionBulkLeftOutOfTotalsUpdate = BankTransactionBulkSelect
 
 /** `PATCH /bank-transactions/bulk-left-out-of-totals`: how many selected rows the write changed; rows already so are not. */
 export type BankTransactionBulkLeftOutOfTotalsResult = {updated: number};
+
+/** Longest note, in characters. */
+export const BANK_TRANSACTION_NOTE_MAX_LENGTH = 1000;
+
+/**
+ * `PATCH /bank-transactions/:id/note` body; the response is the updated {@link BankTransaction}. The note is trimmed,
+ * and an empty one or `null` removes it.
+ */
+export type BankTransactionNoteUpdate = {note: string | null};
+
+/** Most tags one transaction carries. */
+export const BANK_TRANSACTION_MAX_TAGS = 20;
+
+/**
+ * `PUT /bank-transactions/:id/tags` body: every tag the row carries from now on; the response is the updated
+ * {@link BankTransaction}. A tag that is not the owner's refuses the request (404).
+ */
+export type BankTransactionTagsUpdate = {tagIds: string[]};
+
+/** `PATCH /bank-transactions/bulk-tag` body: adds one of the owner's tags to the selected rows. */
+export type BankTransactionBulkTagUpdate = BankTransactionBulkSelection & {tagId: string};
+
+/** `PATCH /bank-transactions/bulk-tag`: how many selected rows the write tagged; rows carrying the tag already are not. */
+export type BankTransactionBulkTagResult = {updated: number};

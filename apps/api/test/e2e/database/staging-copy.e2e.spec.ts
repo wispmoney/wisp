@@ -245,6 +245,13 @@ async function seedAccount(dataSource: DataSource, label: string): Promise<strin
 		VALUES ($1, 'CATEGORIZE', 'claude-haiku-5-5', 1000, 0, 0, 100, 0, 0.00015)`,
 		[accountId],
 	);
+	const tagId = await one(`INSERT INTO "tags" ("accountId", "name") VALUES ($1, 'Example trip') RETURNING "id"`, [
+		accountId,
+	]);
+	await dataSource.query(`INSERT INTO "bank_transaction_tags" ("transactionId", "tagId") VALUES ($1, $2)`, [
+		transactionId,
+		tagId,
+	]);
 	await dataSource.query(`INSERT INTO "push_preferences" ("accountId") VALUES ($1)`, [accountId]);
 	await dataSource.query(
 		`INSERT INTO "push_subscriptions" ("accountId", "endpoint", "p256dh", "auth", "sessionId") VALUES ($1, $2, 'example-key', 'example-auth', $3)`,

@@ -207,7 +207,9 @@ export function createOfflinePersistence(
   return {
     persister,
     maxAge: OFFLINE_MAX_AGE,
-    buster: 'wisp-offline-v5',
+    // Raised whenever saved responses lack a field the app reads without a fallback, so data an older build saved is
+    // dropped instead of shown.
+    buster: 'wisp-offline-v6',
     dehydrateOptions: {
       shouldDehydrateMutation: () => false,
       shouldDehydrateQuery: (query) =>

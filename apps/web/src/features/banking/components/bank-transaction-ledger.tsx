@@ -1,6 +1,6 @@
 import type {BankTransaction, BankTransactionDayTotal} from '@wisp/contracts';
 import {format, isThisYear, isToday, isYesterday, parseISO} from 'date-fns';
-import {CircleSlash2, EyeOff} from 'lucide-react';
+import {CircleSlash2, EyeOff, StickyNote} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
@@ -198,6 +198,33 @@ export function SelectAllRow({
   );
 }
 
+/** A note icon and the row's first tag, with how many more it has; both give way to the title. */
+function NoteAndTagMarks({transaction}: {transaction: BankTransaction}) {
+  const [first, ...more] = transaction.tags;
+  if (!transaction.note && !first) return null;
+  return (
+    <span className='flex min-w-0 shrink items-center gap-1' data-testid='ledger-row-marks'>
+      {transaction.note && (
+        <StickyNote
+          aria-hidden='true'
+          className='size-3.5 shrink-0 text-muted-foreground'
+          data-testid='ledger-row-note'
+        />
+      )}
+      {first && (
+        <span
+          className='flex h-4.5 max-w-28 min-w-0 items-center rounded-full bg-secondary px-1.5 text-caption text-secondary-foreground'
+          title={transaction.tags.map(({name}) => name).join(', ')}
+          data-testid='ledger-row-tags'
+        >
+          <span className='truncate'>{first.name}</span>
+          {more.length > 0 && <span className='shrink-0 numeric'>&nbsp;+{more.length}</span>}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function LeftOutTag({hiddenAccount}: {hiddenAccount: boolean}) {
   const Icon = hiddenAccount ? EyeOff : CircleSlash2;
   return (
@@ -274,7 +301,7 @@ function LedgerRow({
       aria-label={
         selection?.picking
           ? `${picked ? 'Unselect' : 'Select'} ${title}`
-          : `View ${title} transaction details${hiddenAccount ? ', on a hidden account' : leftOut ? ', left out of totals' : ''}`
+          : `View ${title} transaction details${hiddenAccount ? ', on a hidden account' : leftOut ? ', left out of totals' : ''}${transaction.note ? ', with a note' : ''}${transaction.tags.length > 0 ? `, tagged ${transaction.tags.map(({name}) => name).join(', ')}` : ''}`
       }
       aria-current={selected || undefined}
       aria-pressed={selection?.picking ? picked : undefined}
@@ -292,7 +319,15 @@ function LedgerRow({
     >
       <MerchantLogoTile transaction={transaction} />
       <div className='min-w-0'>
-        <p className={cn('truncate text-body', leftOut && 'text-muted-foreground')}>{title}</p>
+        <p
+          className={cn(
+            'flex min-w-0 items-center gap-1.5 text-body',
+            leftOut && 'text-muted-foreground',
+          )}
+        >
+          <span className='truncate'>{title}</span>
+          <NoteAndTagMarks transaction={transaction} />
+        </p>
         <p
           // One line: anything that wraps past it is clipped, which is how an account with no room leaves the line.
           className='flex h-4 min-w-0 flex-wrap items-center gap-x-1 overflow-hidden text-body-small text-muted-foreground @3xl:hidden'

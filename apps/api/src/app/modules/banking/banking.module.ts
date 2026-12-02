@@ -23,6 +23,7 @@ import {McpController} from './api/mcp.controller';
 import {MerchantController} from './api/merchant.controller';
 import {RecurringSeriesController} from './api/recurring-series.controller';
 import {ReportingCurrencyController} from './api/reporting-currency.controller';
+import {TagController} from './api/tag.controller';
 import {BankAccountBalance} from './bank-account-balance.entity';
 import {BankAccount} from './bank-account.entity';
 import {BankConnection} from './bank-connection.entity';
@@ -67,6 +68,9 @@ import {McpReaderService} from './services/mcp-reader.service';
 import {MerchantSpendingService} from './services/merchant-spending.service';
 import {OwnTransferService} from './services/own-transfer.service';
 import {ReportingCurrencyService} from './services/reporting-currency.service';
+import {BankTransactionTag} from './tags/bank-transaction-tag.entity';
+import {Tag} from './tags/tag.entity';
+import {TagService} from './tags/tag.service';
 
 @Module({
 	imports: [
@@ -81,6 +85,8 @@ import {ReportingCurrencyService} from './services/reporting-currency.service';
 			RecurringSeriesHide,
 			RecurringContinuationUnlink,
 			RecurringSnapshot,
+			Tag,
+			BankTransactionTag,
 		]),
 		BullModule.registerQueue({name: BANK_CONNECTION_SYNC_QUEUE}),
 		BullModule.registerQueue({name: BANK_TRANSACTION_AMOUNT_CONVERSION_QUEUE}),
@@ -129,6 +135,7 @@ import {ReportingCurrencyService} from './services/reporting-currency.service';
 		PushAlertProcessor,
 		RecurringSeriesService,
 		ReportingCurrencyService,
+		TagService,
 	],
 	exports: [
 		AccountHistoryWriterService,
@@ -149,6 +156,7 @@ import {ReportingCurrencyService} from './services/reporting-currency.service';
 		MerchantController,
 		RecurringSeriesController,
 		ReportingCurrencyController,
+		TagController,
 		McpController,
 	],
 })

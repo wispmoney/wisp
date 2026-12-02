@@ -30,11 +30,16 @@ export const BANK_IMPORT_NEVER_SENT_ROW_KINDS = [
 	'removed_by_sync',
 ] as const satisfies readonly BankImportRowKind[];
 
-/** The owner's choices on a row sync removed, restored when it is added back; older rows lack `leftOutOfTotals`. */
+/**
+ * The owner's choices on a row sync removed, restored when it is added back; rows recorded before a choice existed lack
+ * it.
+ */
 export type BankImportRowOwnerEdits = {
 	category: string | null;
 	ownTransferOverride: OwnTransferOverride | null;
 	leftOutOfTotals?: boolean;
+	note?: string | null;
+	tagIds?: string[];
 };
 
 /**

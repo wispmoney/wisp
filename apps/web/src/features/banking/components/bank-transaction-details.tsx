@@ -28,6 +28,7 @@ import {
 import {type BankArtwork, BankLogo} from './bank-logo';
 import {BankTransactionCategorySelect} from './bank-transaction-category-select';
 import {BankTransactionMerchantSummary} from './bank-transaction-merchant-summary';
+import {BankTransactionNoteAndTags} from './bank-transaction-note-and-tags';
 import {MerchantLogoTile} from './merchant-logo-tile';
 
 export function BankTransactionDetails({transaction}: {transaction: BankTransaction}) {
@@ -75,6 +76,7 @@ export function BankTransactionDetails({transaction}: {transaction: BankTransact
           </div>
         </section>
       )}
+      <BankTransactionNoteAndTags transaction={transaction} />
       <div className={GROUP}>
         <LeftOutSetting transaction={transaction} />
         {!isExchange && <TransferSetting transaction={transaction} />}

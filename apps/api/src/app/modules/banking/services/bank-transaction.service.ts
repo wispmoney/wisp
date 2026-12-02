@@ -3,6 +3,7 @@ import {InjectRepository} from '@nestjs/typeorm';
 import type {
 	BankConnectionTransactionsResponse,
 	BankTransactionBulkLeftOutOfTotalsResult,
+	BankTransactionBulkTagResult,
 	BankTransactionCategorizationSource,
 	BankTransactionCategorizationStatus,
 	BankTransactionCategory,
@@ -35,6 +36,7 @@ import {ManualCategoryService} from '../categorization/manual-category.service';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
+import {TagService} from '../tags/tag.service';
 import {
 	SQL_MERCHANT_GROUP,
 	applyBankTransactionFilters,
@@ -55,6 +57,7 @@ export class BankTransactionService {
 		private readonly manualCategoryService: ManualCategoryService,
 		private readonly recurringSeriesService: RecurringSeriesService,
 		private readonly merchantLogoService: MerchantLogoService,
+		private readonly tagService: TagService,
 	) {}
 
 	async findAll(accountId: Account['id'], queryParams: BankTransactionQueryDto): Promise<BankTransactionsResponse> {
@@ -229,6 +232,57 @@ export class BankTransactionService {
 		return {updated};
 	}
 
+	async updateNote(
+		accountId: Account['id'],
+		id: BankTransaction['id'],
+		note: string | null,
+	): Promise<BankTransactionResponse> {
+		await this.findOwnedTransaction(accountId, id);
+		await this.bankTransactionRepository.manager.query(
+			`UPDATE "bank_transactions" transaction SET "note" = $1
+			FROM "bank_accounts" account, "bank_connections" connection
+			WHERE transaction."id" = $2 AND account."id" = transaction."bankAccountId"
+				AND connection."id" = account."bankConnectionId" AND connection."accountId" = $3
+				AND transaction."note" IS DISTINCT FROM $1`,
+			[note, id, accountId],
+		);
+		return this.findById(accountId, id);
+	}
+
+	async updateTags(
+		accountId: Account['id'],
+		id: BankTransaction['id'],
+		tagIds: readonly string[],
+	): Promise<BankTransactionResponse> {
+		await this.findOwnedTransaction(accountId, id);
+		await this.bankTransactionRepository.manager.transaction((manager) =>
+			this.tagService.setTransactionTags(manager, accountId, id, tagIds),
+		);
+		return this.findById(accountId, id);
+	}
+
+	/**
+	 * A selection holding a row that is not the owner's, a filter matching none, or a tag that is not the owner's is
+	 * refused (404) and nothing is written. A filter is matched again inside the write.
+	 */
+	async tagBulk(
+		accountId: Account['id'],
+		selection: BulkSelection,
+		tagId: string,
+	): Promise<BankTransactionBulkTagResult> {
+		const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
+		const updated = await this.bankTransactionRepository.manager.transaction(async (manager) => {
+			const selected = await findSelectedTransactions(manager, accountId, resolved);
+			return this.tagService.tagTransactions(
+				manager,
+				accountId,
+				selected.map(({id}) => id),
+				tagId,
+			);
+		});
+		return {updated};
+	}
+
 	private async findOwnedTransaction(accountId: Account['id'], id: BankTransaction['id']) {
 		const transaction = await this.createOwnerScopedQuery(accountId)
 			.andWhere('transaction.id = :transactionId', {transactionId: id})
@@ -260,13 +314,18 @@ export class BankTransactionService {
 		accountId: Account['id'],
 		transactions: BankTransaction[],
 	): Promise<BankTransactionResponse[]> {
-		const [logos, groups] = await Promise.all([
+		const [logos, groups, tags] = await Promise.all([
 			this.merchantLogoService.getLogoUrls(accountId, transactions),
 			this.findMerchantGroupIds(accountId, transactions),
+			this.tagService.findForTransactions(
+				accountId,
+				transactions.map(({id}) => id),
+			),
 		]);
-		return transactions.map((transaction) =>
-			this.toResponse(transaction, logos.get(transaction.id) ?? null, groups.get(transaction.id) ?? null),
-		);
+		return transactions.map((transaction) => ({
+			...this.toResponse(transaction, logos.get(transaction.id) ?? null, groups.get(transaction.id) ?? null),
+			tags: tags.get(transaction.id) ?? [],
+		}));
 	}
 
 	private async findMerchantGroupIds(
@@ -287,7 +346,7 @@ export class BankTransactionService {
 		transaction: BankTransaction,
 		merchantLogoUrl: string | null,
 		merchantGroupId: string | null,
-	): BankTransactionResponse {
+	): Omit<BankTransactionResponse, 'tags'> {
 		return {
 			...this.toSharedResponseFields(transaction, merchantLogoUrl),
 			merchantGroupId,
@@ -318,6 +377,7 @@ export class BankTransactionService {
 			ownTransferOverride: transaction.ownTransferOverride ?? null,
 			currencyExchangeCounterpart: this.toCounterpartResponse(transaction.currencyExchangeCounterpart),
 			leftOutOfTotals: transaction.leftOutOfTotals,
+			note: transaction.note,
 		};
 	}
 

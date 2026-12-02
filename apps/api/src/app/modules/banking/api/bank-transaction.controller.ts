@@ -7,6 +7,7 @@ import {
 	ParseUUIDPipe,
 	Patch,
 	Post,
+	Put,
 	Query,
 	Res,
 	UseInterceptors,
@@ -19,6 +20,7 @@ import type {
 	BankTransactionBulkCategoryPreview,
 	BankTransactionBulkCategoryResult,
 	BankTransactionBulkLeftOutOfTotalsResult,
+	BankTransactionBulkTagResult,
 	BankTransactionCashFlow,
 	BankTransactionCategoryImpact,
 	BankTransactionDayTotals,
@@ -58,6 +60,11 @@ import {BankTransactionOwnTransferUpdateDto} from './dtos/bank-transaction-own-t
 import {BankTransactionQueryDto, BankTransactionTotalsQueryDto} from './dtos/bank-transaction-query.dto';
 import {BankTransactionSummaryQueryDto} from './dtos/bank-transaction-summary-query.dto';
 import {HomeReadQueryDto} from './dtos/home-read-query.dto';
+import {
+	BankTransactionBulkTagUpdateDto,
+	BankTransactionNoteUpdateDto,
+	BankTransactionTagsUpdateDto,
+} from './dtos/notes-and-tags.dto';
 import {RecurringSeriesQueryDto} from './dtos/recurring-series.dto';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
 
@@ -206,6 +213,32 @@ export class BankTransactionController {
 			toBulkSelection(dto),
 			dto.leftOutOfTotals,
 		);
+	}
+
+	@Patch('bulk-tag')
+	tagBulk(
+		@CurrentAccount() account: Account,
+		@Body() dto: BankTransactionBulkTagUpdateDto,
+	): Promise<BankTransactionBulkTagResult> {
+		return this.bankTransactionService.tagBulk(account.id, toBulkSelection(dto), dto.tagId);
+	}
+
+	@Patch(':id/note')
+	updateNote(
+		@CurrentAccount() account: Account,
+		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
+		@Body() dto: BankTransactionNoteUpdateDto,
+	): Promise<BankTransaction> {
+		return this.bankTransactionService.updateNote(account.id, id, dto.note);
+	}
+
+	@Put(':id/tags')
+	updateTags(
+		@CurrentAccount() account: Account,
+		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
+		@Body() dto: BankTransactionTagsUpdateDto,
+	): Promise<BankTransaction> {
+		return this.bankTransactionService.updateTags(account.id, id, dto.tagIds);
 	}
 
 	@Get(':id/category-impact')

@@ -149,6 +149,11 @@ export class BankTransactionFilterQueryDto implements BankTransactionFilter {
 	@Transform(({value}: {value: unknown}) => (value === 'true' ? true : value))
 	@IsIn([true])
 	needsAttention?: true;
+
+	@IsOptional()
+	@IsArray()
+	@IsUUID('4', {each: true})
+	tagIds?: string[];
 }
 
 export class BankTransactionTotalsQueryDto implements BankTransactionTotalsQuery {
