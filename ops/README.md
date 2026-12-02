@@ -96,6 +96,10 @@ The `proxy` network has a fixed subnet so Caddy gets a static address outside th
 
 Every production container runs with `no-new-privileges` and drops all Linux capabilities. The API runs as uid and gid 10001, set by number in the host-owned Compose file so an image cannot switch itself to root. Production uses the root Docker daemon without user namespaces, so a container uid is the same host uid: 10001 belongs to no host account, while the image's own `node` user (1000) would be the production server's admin user, who can use sudo. The API reads the banking key as that uid, so the key file at `ENABLE_BANKING_PRIVATE_KEY_HOST_PATH` belongs to that admin user and group 10001, mode 0440, which also keeps it readable for uid 1000 during a switch or rollback. A uid change goes into the Compose file and the key's group together. The official PostgreSQL, Redis and Nginx images start as root to fix ownership and switch to their service user, and Caddy binds ports 80 and 443, so each keeps only the capabilities that needs (`cap_add`). Like network changes, these reach running containers only when recreated: after `sudo ops/install.sh production`, recreate PostgreSQL, Redis, API and web, then Caddy. Set the key's group before the API moves to a new uid; it also works for the old one, so a rollback only reinstalls the previous Compose file.
 
+### Logs
+
+Containers log to the host journal (`production.compose.yml`). Web's access log holds client IP addresses, so `sudo ops/install.sh production` installs `ops/journald/wisp.conf` (30 days, host-wide) and restarts journald when it changed; recreate services to switch their driver.
+
 ### Read-only database access
 
 `wisp_readonly` reads every `public` table, read-only, 30-second timeout. Dumps omit roles; a rebuilt server recreates it (`docs/backups.md`).

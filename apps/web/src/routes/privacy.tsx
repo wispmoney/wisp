@@ -219,6 +219,10 @@ function Privacy() {
             <li>An account whose email address is never confirmed is deleted after 7 days.</li>
             <li>Encrypted backups are deleted within 30 days.</li>
             <li>A session ends 30 days after its last use.</li>
+            <li>
+              Server logs, with each request&apos;s IP address, page address and browser, are
+              deleted after 30 days.
+            </li>
             <li>Sent emails leave Wisp&apos;s email queue after 7 days.</li>
             <li>
               Sign-up counts per IP address are kept for 24 hours, with the address stored as a
