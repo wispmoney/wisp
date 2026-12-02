@@ -10,24 +10,17 @@ import {DataSource} from 'typeorm';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
-import {COUNTED_ACCOUNTS_SQL, WEEK_FOUR_LAST_DAY} from '@modules/account/launch-counts';
+import {COUNTED_ACCOUNTS_SQL} from '@modules/account/launch-counts';
 
-/** The month-3 kill criteria: 50 activated accounts, 10% of them back in week 4, and 10 returning accounts. */
-export const KILL_CRITERIA_BARS: OperatorBars = {activated: 50, backInWeekFourShare: 0.1, returning: 10};
+/** The month-3 kill criteria: 50 activated accounts and 10 returning accounts. */
+export const KILL_CRITERIA_BARS: OperatorBars = {activated: 50, returning: 10};
 
-/**
- * Live counted accounts and the tally deleted ones left, in one shape. An account joins the week-4 base once its day
- * 35 has passed; a tally row keeps only its activation week, so it joins once that week's Sunday is 35 days past.
- */
+/** Live counted accounts and the tally deleted ones left, in one shape. */
 const COUNTED_SQL = `
-	SELECT c."source", c."signUpWeek", date_trunc('week', c."activatedOn")::date AS "activationWeek",
-		c."activatedOn" IS NOT NULL AND c."activatedOn" < $1::date - ${WEEK_FOUR_LAST_DAY} AS "inBase",
-		c."backInWeekFour", c."returning"
+	SELECT c."source", c."signUpWeek", date_trunc('week', c."activatedOn")::date AS "activationWeek", c."returning"
 	FROM (${COUNTED_ACCOUNTS_SQL}) c
 	UNION ALL
-	SELECT t."source", t."signUpWeek", t."activationWeek",
-		t."activationWeek" IS NOT NULL AND t."activationWeek" + 6 < $1::date - ${WEEK_FOUR_LAST_DAY},
-		t."backInWeekFour", t."returning"
+	SELECT t."source", t."signUpWeek", t."activationWeek", t."returning"
 	FROM account_tallies t`;
 
 type SourceRow = Omit<OperatorSourceCounts, 'weeks'>;
@@ -49,8 +42,6 @@ export class OperatorStatsService {
 				`SELECT "source",
 					count(*)::int AS "signUps",
 					count("activationWeek")::int AS "activated",
-					(count(*) FILTER (WHERE "inBase" AND "backInWeekFour"))::int AS "backInWeekFour",
-					(count(*) FILTER (WHERE "inBase"))::int AS "backInWeekFourBase",
 					(count(*) FILTER (WHERE "returning"))::int AS "returning"
 				FROM (${COUNTED_SQL}) counted
 				GROUP BY "source"
@@ -81,8 +72,6 @@ export class OperatorStatsService {
 		const total: OperatorCounts = {
 			signUps: sum(sourceRows, 'signUps'),
 			activated: sum(sourceRows, 'activated'),
-			backInWeekFour: sum(sourceRows, 'backInWeekFour'),
-			backInWeekFourBase: sum(sourceRows, 'backInWeekFourBase'),
 			returning: sum(sourceRows, 'returning'),
 			weeks: weekSeries(weekRows, thisWeek),
 		};

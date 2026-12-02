@@ -9,7 +9,7 @@ The one way a write to an owner's transaction history (a sync, an import, a doub
 _Avoid_: import transaction, sync transaction, lock helper
 
 **Activated account**:
-An account with at least one completed file import, undone ones included. Its activation day is the day of its first import, and the launch counts measure week 4 and returning from it.
+An account that has completed a file import. Its activation day is the day of that first import, stored on the account and kept when the import is undone or its account removed. The launch counts measure returning from it.
 _Avoid_: active user, onboarded
 
 **AI usage record**:
@@ -17,12 +17,8 @@ What one billed model call cost: its account, its kind (categorizing, categorizi
 _Avoid_: AI log, call log, spend row
 
 **Anonymous tally**:
-The row a deleted account leaves for the launch counts: its source tag, sign-up week, activation week, and whether it was back in week 4 and returning. It holds nothing that leads back to the account.
+The row a deleted account leaves for the launch counts: its source tag, sign-up week, activation week, and whether it was returning. It holds nothing that leads back to the account.
 _Avoid_: deleted-account log, archive
-
-**Back in week 4**:
-An activated account that opened the app on days 22 to 35 after its activation day. The share is counted over activated accounts whose day 35 has passed.
-_Avoid_: retained, week-4 retention
 
 **Bank identity**:
 The bank an account is held at, as Wisp records it: the institution name of its connection, of the bank a statement format belongs to or of the bank an owner named for a layout, or a BIC a statement states. A name never equals a BIC. A currency exchange happens inside one bank, so exchanges among imported files pair only within one bank identity. It never names an account: a statement giving an id that is no IBAN another bank than its account records is refused. An account made from files takes its bank from the first drop giving one (the strongest evidence of that drop) and keeps it while it has rows; it goes only with the account.

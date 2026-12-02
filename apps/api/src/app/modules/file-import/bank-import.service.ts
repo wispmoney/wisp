@@ -16,7 +16,10 @@ import {bankNameKey} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import {Between, DataSource, EntityManager, FindOperator, In, IsNull, Not} from 'typeorm';
 
+import {dateInAppTimeZone} from '@core/time/app-time-zone';
+import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
+import {recordFirstImport} from '@modules/account/launch-counts';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {
@@ -182,6 +185,7 @@ export class BankImportService {
 		private readonly fileAccountBalanceService: FileAccountBalanceService,
 		private readonly layoutService: BankImportLayoutService,
 		private readonly derivedDataRefresh: DerivedDataRefreshService,
+		private readonly clock: Clock,
 	) {}
 
 	async importFiles(
@@ -266,6 +270,7 @@ export class BankImportService {
 					}),
 				);
 
+				await recordFirstImport(manager, ownerId, dateInAppTimeZone(this.clock.now()));
 				await recordBankIdentities(manager, ownerId, accountStatements);
 				// Recorded with the import, so a drop refused here and sent again counts once.
 				await recordLayoutMisses(manager, ownerId, bankId, readerMisses(bankId, kinds.values(), learnedBanks));
