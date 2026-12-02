@@ -28,6 +28,10 @@ _Avoid_: deleted-account log, archive
 The bank an account is held at, as Wisp records it: the institution name of its connection, of the bank a statement format belongs to or of the bank an owner named for a layout, or a BIC a statement states. A name never equals a BIC. A currency exchange happens inside one bank, so exchanges among imported files pair only within one bank identity. It never names an account: a statement giving an id that is no IBAN another bank than its account records is refused. An account made from files takes its bank from the first drop giving one (the strongest evidence of that drop) and keeps it while it has rows; it goes only with the account.
 _Avoid_: institution key, bank code
 
+**Bank sync**:
+An account's permission to connect banks and have them synced. Accounts made before file-first sign-up keep it; new accounts get the server's default (off) and import statement files. Taking it away ends every bank access the account gave and keeps all its data.
+_Avoid_: live sync tier, banking enabled, integration
+
 **Data coverage**:
 The days an owner's data has come in for, per shown account (a hidden one covers nothing): from its first transaction (or the earlier day its sync recorded covering) through its own last covered day, the newest day its sync fetched transactions for or its newest imported statement runs to. Only gaps something recorded are left out: missing entries between two imported statements (until the bank's sync covers those days), and the days before a reconnect's sync took over. A gap nothing records counts as covered. The newest covered day across accounts is the **last covered day**; a day after it is not in yet, which is not the same as a day with no spending.
 _Avoid_: freshness, sync range, data gap
@@ -87,10 +91,6 @@ _Avoid_: money movement, transfer between accounts
 **Reconnect**:
 Giving Wisp a bank's access again after it ends or before it runs out, so that the bank connection can sync again.
 _Avoid_: re-authorize, renew consent
-
-**Bank sync**:
-An account's permission to connect banks and have them synced. Accounts made before file-first sign-up keep it; new accounts get the server's default (off) and import statement files. Taking it away ends every bank access the account gave and keeps all its data.
-_Avoid_: live sync tier, banking enabled, integration
 
 **Returning account**:
 An activated account that, at least 21 days after its activation day, added rows with an import it kept, or opened the app within the last 30 days.
