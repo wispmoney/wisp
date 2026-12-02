@@ -43,6 +43,7 @@ import {BankAccountSettingsService} from './services/bank-account-settings.servi
 import {BankAuthorizationService} from './services/bank-authorization.service';
 import {BankConnectionQueryService} from './services/bank-connection-query.service';
 import {BankConnectionRemovalService} from './services/bank-connection-removal.service';
+import {BankSyncCapabilityService} from './services/bank-sync-capability.service';
 import {BankTransactionAmountConversionProcessor} from './services/bank-transaction-amount-conversion.processor';
 import {BankTransactionAmountConversionQueueService} from './services/bank-transaction-amount-conversion.queue.service';
 import {BankTransactionAmountConversionService} from './services/bank-transaction-amount-conversion.service';
@@ -102,6 +103,7 @@ import {ReportingCurrencyService} from './services/reporting-currency.service';
 		BankConnectionQueryService,
 		FileAccountBalanceService,
 		BankConnectionRemovalService,
+		BankSyncCapabilityService,
 		BankLogoService,
 		McpReaderService,
 		BankingConnectionLockService,
@@ -130,6 +132,7 @@ import {ReportingCurrencyService} from './services/reporting-currency.service';
 	],
 	exports: [
 		AccountHistoryWriterService,
+		BankSyncCapabilityService,
 		BankTransactionPersistenceService,
 		ImportedRowRecordsRegistry,
 		FileAccountBalanceService,

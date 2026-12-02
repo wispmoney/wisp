@@ -3,6 +3,7 @@ import {InjectRepository} from '@nestjs/typeorm';
 import argon2 from 'argon2';
 import {Repository} from 'typeorm';
 
+import {ConfigurationService} from '@core/config/config.service';
 import {EMAIL_ALREADY_IN_USE, INVALID_PASSWORD} from '@modules/auth/api/constants/api-messages.constants';
 
 import {Account} from './account.entity';
@@ -12,6 +13,7 @@ export class AccountService {
 	constructor(
 		@InjectRepository(Account)
 		private readonly accountRepository: Repository<Account>,
+		private readonly configurationService: ConfigurationService,
 	) {}
 
 	async findById(id: Account['id']) {
@@ -69,7 +71,10 @@ export class AccountService {
 		password: Account['password'],
 		timeZone: Account['timeZone'],
 	) {
-		return this.accountRepository.save(this.accountRepository.create({name, email, password, timeZone}));
+		const bankSyncEnabled = this.configurationService.get('BANK_SYNC_DEFAULT');
+		return this.accountRepository.save(
+			this.accountRepository.create({name, email, password, timeZone, bankSyncEnabled}),
+		);
 	}
 
 	async update(id: Account['id'], updates: Partial<Account>) {

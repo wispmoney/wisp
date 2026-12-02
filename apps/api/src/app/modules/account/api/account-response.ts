@@ -12,6 +12,7 @@ export function toAccountResponse(account: Account): AccountResponse {
 		// A freshly saved signup entity omits the column.
 		baseCurrency: account.baseCurrency ?? null,
 		timeZone: account.timeZone,
+		bankSyncEnabled: account.bankSyncEnabled,
 		createdAt: account.createdAt.toISOString(),
 		updatedAt: account.updatedAt.toISOString(),
 	};

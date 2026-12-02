@@ -37,6 +37,7 @@ describe('Account controller - /me', () => {
 			expect(account.name).toEqual('Verified Account');
 			expect(account.isEmailVerified).toBe(true);
 			expect(account.timeZone).toBe('Europe/Amsterdam');
+			expect(account.bankSyncEnabled).toBe(true);
 			expect(account.createdAt).toBeDefined();
 			expect(account.password).toBeUndefined();
 		});

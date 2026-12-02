@@ -89,7 +89,9 @@ export class BankingSyncQueueService implements OnModuleInit {
 		const staleBefore = new Date(now.getTime() - this.getRunningTimeoutMs());
 		const connections = await this.bankConnectionRepository
 			.createQueryBuilder('connection')
+			.innerJoin('connection.account', 'account')
 			.where('connection.status = :status', {status: BANK_CONNECTION_STATUSES.AUTHORIZED})
+			.andWhere('account.bankSyncEnabled = true')
 			.andWhere('connection.provider = :provider', {provider: BANK_CONNECTION_PROVIDERS.ENABLE_BANKING})
 			.andWhere(
 				'(connection.nextSyncAt <= :now OR (connection.syncStatus = :running AND connection.syncStartedAt <= :staleBefore))',

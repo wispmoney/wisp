@@ -38,6 +38,10 @@ The API calls the Anthropic API with `ANTHROPIC_API_KEY` from the production env
 
 `MERCHANT_LOGOS_ENABLED=true` in `/etc/wisp/production.env` turns merchant logos on. The first start identifies every existing merchant and fetches each confirmed site's icon, so expect a few minutes of model calls and outbound HTTPS requests to merchant sites, DuckDuckGo's icon service and, with `LOGO_DEV_SECRET_KEY` set, logo.dev. logo.dev's free plan has a monthly credit allowance; when it runs out, logos come from the merchants' sites and logo.dev is asked again the next day.
 
+### Bank sync
+
+`BANKING_INTEGRATION_ENABLED` (on unless set to `false`) lets the API talk to Enable Banking and needs `ENABLE_BANKING_API_URL`, `ENABLE_BANKING_APPLICATION_ID`, `ENABLE_BANKING_REDIRECT_URL` and the key; with it off none of them is needed. Each account also needs its own bank sync: accounts made before it existed have it, and new accounts get `BANK_SYNC_DEFAULT` (off unless `true`). The API refuses to start with `BANK_SYNC_DEFAULT=true` and the integration off, or with `BANK_SYNC_DEFAULT` and `FILE_IMPORT_ENABLED` both off, so production's env file needs `FILE_IMPORT_ENABLED=true`.
+
 ### Statement file import
 
 `FILE_IMPORT_ENABLED=true` in `/etc/wisp/production.env` turns statement file import on, and `FILE_IMPORT_MAPPER_ENABLED=true` lets a file in no known layout have its columns worked out by one model call on a masked sample; the mapper needs `ANTHROPIC_API_KEY`.

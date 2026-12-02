@@ -8,6 +8,8 @@ export type Account = {
 	baseCurrency: string | null;
 	/** IANA name of the owner's time zone (`Europe/Lisbon`); alert quiet hours and the MCP default date follow it. */
 	timeZone: string;
+	/** Whether the account may connect and sync banks; without it, it imports statement files only. */
+	bankSyncEnabled: boolean;
 	createdAt: string;
 	updatedAt: string;
 };

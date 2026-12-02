@@ -50,6 +50,13 @@ export class Account {
 	@Column({type: 'varchar', length: 64, default: APP_TIME_ZONE})
 	timeZone: string;
 
+	/**
+	 * Whether the account may connect banks and sync them. Without it the account imports files only; new accounts
+	 * take `BANK_SYNC_DEFAULT` (`AccountService.save`), and `BankSyncCapabilityService` switches it.
+	 */
+	@Column({type: 'boolean', default: false})
+	bankSyncEnabled: boolean;
+
 	@Column({type: 'varchar', length: 255})
 	@Exclude()
 	password: string;

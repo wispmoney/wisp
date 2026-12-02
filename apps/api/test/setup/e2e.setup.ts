@@ -20,6 +20,7 @@ let merchantLogosEnabled = false;
 let webPushEnabled = false;
 let fileImportEnabled = false;
 let fileImportMapperEnabled = false;
+let bankSyncDefault = true;
 let operatorAlertsEnabled = false;
 let emailSenderConfigured = false;
 
@@ -45,6 +46,12 @@ export function enableFileImportMapperE2e(): void {
 	fileImportMapperEnabled = true;
 }
 
+/** New accounts get no bank sync and import files, as in production; test stacks otherwise give it to them. */
+export function startNewAccountsFileFirstE2e(): void {
+	bankSyncDefault = false;
+	fileImportEnabled = true;
+}
+
 /** Gives the app an operator address, so operator alerts reach Mailpit. */
 export function enableOperatorAlertsE2e(): void {
 	operatorAlertsEnabled = true;
@@ -67,6 +74,7 @@ beforeAll(async () => {
 	process.env.MERCHANT_LOGOS_ENABLED = String(merchantLogosEnabled);
 	process.env.FILE_IMPORT_ENABLED = String(fileImportEnabled);
 	process.env.FILE_IMPORT_MAPPER_ENABLED = String(fileImportMapperEnabled);
+	process.env.BANK_SYNC_DEFAULT = String(bankSyncDefault);
 
 	if (operatorAlertsEnabled) process.env.OPERATOR_ALERT_EMAIL = OPERATOR_ALERT_E2E_EMAIL;
 	else delete process.env.OPERATOR_ALERT_EMAIL;

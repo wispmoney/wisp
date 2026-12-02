@@ -57,6 +57,8 @@ services:
       SESSION_REDIS_KEY: sess
       REDIS_URL: redis://redis:6379
       BANKING_INTEGRATION_ENABLED: 'true'
+      # New accounts get bank sync, so the banking specs can connect banks.
+      BANK_SYNC_DEFAULT: 'true'
       ENABLE_BANKING_API_URL: https://api.example.invalid
       ENABLE_BANKING_APPLICATION_ID: wisp-web-e2e-application
       ENABLE_BANKING_PRIVATE_KEY_B64: dGVzdA==

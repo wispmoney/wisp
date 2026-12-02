@@ -28,6 +28,7 @@ import {BankConnection} from '../bank-connection.entity';
 import {BankIdentity, nameBankIdentity} from '../bank-identity';
 import {normalizeBankCode, truncate} from '../banking.utils';
 import {EnableBankingAccount, EnableBankingSession} from '../enable-banking.types';
+import {BankSyncNotEnabledException} from '../errors/bank-sync-not-enabled.exception';
 import {BankingAuthorizationStateError} from '../errors/banking-authorization-state.error';
 import {FileConnectionNotSyncableException} from '../errors/file-connection-not-syncable.exception';
 import {AspspCatalogService} from './aspsp-catalog.service';
@@ -125,7 +126,8 @@ export class BankAuthorizationService {
 
 			const authorization = await this.enableBankingClient.startAuthorization({
 				state,
-				redirectUrl: this.configurationService.get('ENABLE_BANKING_REDIRECT_URL'),
+				// Required by the config schema while the integration is enabled, which this method checked first.
+				redirectUrl: this.configurationService.get('ENABLE_BANKING_REDIRECT_URL') as string,
 				psuId: account.id,
 				aspsp: {name: aspsp.name, country: aspsp.country},
 				validUntil: new Date(Date.now() + aspsp.maximumConsentValiditySeconds * 1000).toISOString(),
@@ -200,13 +202,14 @@ export class BankAuthorizationService {
 			return transitioned && status === BANK_CONNECTION_STATUSES.CANCELLED ? 'cancelled' : 'error';
 		}
 
-		if (!query.code) {
+		if (!query.code || !(await this.accountService.findById(state.accountId)).bankSyncEnabled) {
 			await this.updatePendingAuthorization(pendingConnectionCriteria, BANK_CONNECTION_STATUSES.FAILED);
 			return 'error';
 		}
 
+		let session: EnableBankingSession | undefined;
 		try {
-			const session = await this.enableBankingClient.createSession(query.code);
+			session = await this.enableBankingClient.createSession(query.code);
 			await this.persistAuthorizedSession(
 				state.accountId,
 				connection.id,
@@ -218,6 +221,10 @@ export class BankAuthorizationService {
 		} catch (error) {
 			this.logger.warn(`Enable Banking authorization failed: ${safeErrorCode(error)}`);
 			await this.updatePendingAuthorization(pendingConnectionCriteria, BANK_CONNECTION_STATUSES.FAILED);
+			// Bank sync was switched off while the bank answered: close the consent the bank just gave.
+			if (session && error instanceof BankSyncNotEnabledException) {
+				await this.enableBankingClient.deleteSession(session.sessionId).catch(() => undefined);
+			}
 			return 'error';
 		}
 	}
@@ -267,7 +274,11 @@ export class BankAuthorizationService {
 				// below also takes, as account deletion and removal take it; then the imported-files connection before
 				// the bank's connections, as removal and history writes take them, so taking a kept account back cannot
 				// deadlock with them.
-				await manager.query('SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [accountId]);
+				const [owner] = await manager.query<Array<Pick<Account, 'bankSyncEnabled'>>>(
+					'SELECT "bankSyncEnabled" FROM "accounts" WHERE "id" = $1 FOR UPDATE',
+					[accountId],
+				);
+				if (!owner?.bankSyncEnabled) throw new BankSyncNotEnabledException();
 				const fileConnection = await connectionRepository.findOne({
 					where: {accountId, provider: BANK_CONNECTION_PROVIDERS.FILE},
 					lock: {mode: 'pessimistic_write'},

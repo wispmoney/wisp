@@ -8,6 +8,12 @@ Rules for `src/app/modules/banking/` that the code relies on but does not state 
 - Derived state is per user. Own-transfer recognition and currency-exchange pairing take a per-user transaction advisory lock (`pg_advisory_xact_lock(hashtext('own-transfer:' || ownerId))`, `'currency-exchange:'`); categorization history hints only read the same user's rows. Money moving between two different Wisp users stays ordinary spending/income.
 - Unauthorized callers get 404, never a lock-conflict signal: do the user-scoped precheck before taking any shared lock.
 
+## Bank-sync capability
+
+- `BANKING_INTEGRATION_ENABLED` says whether this server talks to Enable Banking at all (and needs its credentials); `accounts.bankSyncEnabled` says which accounts may. New accounts take `BANK_SYNC_DEFAULT`; the config refuses a sync default without the integration, and new accounts with neither sync nor file import (`src/app/core/config/config.schema.ts`).
+- Without the capability, connecting (`authorize`), the bank list (`aspsps`) and refresh answer 403 `bank_sync_not_enabled`; the callback connects nothing, rechecking under the account row lock. Reads, bank logos and removal stay open, so leftover bank accounts remain the owner's to keep or remove. The dispatcher, the automatic sync job, the alert scan and the push re-check skip such accounts.
+- `BankSyncCapabilityService.setBankSync` is the only switch. Off ends the account's Enable Banking connections like an ended session (EXPIRED, no next sync, no stored session), closes their consents after commit, removes pending authorization states, and keeps every row. On grants it again; connections stay EXPIRED until the owner reconnects.
+
 ## Provider account identity (Enable Banking)
 
 From `src/app/modules/banking/services/enable-banking.client.ts` `parseAccount()`:
