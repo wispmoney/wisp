@@ -49,7 +49,8 @@ export type CrossAccountCall = {
 
 const AS_OF = 'asOf=2026-10-18';
 const RANGE = `from=2026-01-01&to=2026-10-18&${AS_OF}`;
-const PUSH_KEYS = {
+/** A browser's Web Push keys, as the push tests send them. */
+export const PUSH_KEYS = {
 	p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM',
 	auth: 'tBHItJI5svbpez7KI4CCXg',
 };

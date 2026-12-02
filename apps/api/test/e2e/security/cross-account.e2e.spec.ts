@@ -36,7 +36,7 @@ import {
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 import {registeredRoutes} from '../../utils/registered-routes';
-import {CROSS_ACCOUNT_CALLS, CrossAccountCall, SeededOwner, layoutFile} from './cross-account-routes';
+import {CROSS_ACCOUNT_CALLS, CrossAccountCall, PUSH_KEYS, SeededOwner, layoutFile} from './cross-account-routes';
 
 // Every feature a route can sit behind is on, so each route reaches its ownership check.
 enableFileImportMapperE2e();
@@ -177,10 +177,7 @@ describe('Cross-account access', () => {
 			.put('/notifications/subscriptions')
 			.send({
 				endpoint: pushEndpoint,
-				keys: {
-					p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM',
-					auth: 'tBHItJI5svbpez7KI4CCXg',
-				},
+				keys: PUSH_KEYS,
 			})
 			.expect(204);
 		await agent
@@ -286,13 +283,11 @@ describe('Cross-account access', () => {
 		const recurring = (await agent.get('/recurring-series?asOf=2026-10-18').expect(200)).body;
 		const seriesKey: string = recurring.expenses.series.find(({name}: {name: string}) => name.includes(label)).key;
 		await agent.patch(`/recurring-series/${seriesKey}/hidden`).send({hidden: true}).expect(204);
-		await app
-			.get<Repository<RecurringContinuationUnlink>>(getRepositoryToken(RecurringContinuationUnlink))
-			.save({
-				accountId: account.id,
-				olderTransactionIds: [transaction.id],
-				newerTransactionIds: [transaction.id],
-			});
+		await app.get<Repository<RecurringContinuationUnlink>>(getRepositoryToken(RecurringContinuationUnlink)).save({
+			accountId: account.id,
+			olderTransactionIds: [transaction.id],
+			newerTransactionIds: [transaction.id],
+		});
 
 		// The gym's merchant with a logo of its own domain.
 		await settle();

@@ -1,0 +1,20 @@
+# Secret scan rules for `Secret scan` in .github/workflows/ci.yml: gitleaks' default rules, minus the synthetic
+# values tests and examples use on purpose. Allow a value here only when it is invented; a real key that leaked is
+# revoked, not allowed.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic test and example values"
+regexes = [
+    # The Web Push auth secret of the API's push tests.
+    '''^tBHItJI5svbpez7KI4CCXg$''',
+    # A recurring series key made of repeated hex digits.
+    '''^(0123456789abcdef)+$''',
+    # Base64 keys whose text starts with "synthetic".
+    '''^c3ludGhldGlj[A-Za-z0-9+/]*=*$''',
+    # The web E2E stack's banking session key, "tempo-web-e2e-synthetic-key-0032".
+    '''^dGVtcG8td2ViLWUyZS1zeW50aGV0aWMta2V5LTAwMzI=$''',
+    # An environment variable's name, where a value would follow.
+    '''^[A-Z][A-Z0-9_]*$''',
+]
