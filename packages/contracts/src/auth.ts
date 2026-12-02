@@ -1,11 +1,20 @@
 /** `POST /auth/signup` */
 export type SignUpRequest = {
-	name: string;
 	email: string;
 	password: string;
 	/** The browser's IANA time zone; a missing or unsupported one stores the default (`Europe/Amsterdam`). */
 	timeZone?: string;
+	/** The `?ref=` the visitor arrived with (letters, digits, `.`, `_`, `-`, up to 64); any other value is dropped. */
+	ref?: string;
+	/** The host of the site that linked to Wisp; a full address is cut to its host, and a value that is neither is dropped. */
+	referrer?: string;
 };
+
+/**
+ * Why sign-up was refused: `disposable_email` (400) for an address on the disposable-domain list, `sign_up_paused`
+ * (503) once the day's sign-ups reach the operator's limit, or always while that limit is 0.
+ */
+export type SignUpErrorCode = 'disposable_email' | 'sign_up_paused';
 
 /** `POST /auth/login` */
 export type LogInRequest = {
@@ -17,6 +26,11 @@ export type LogInRequest = {
 export type EmailVerifyRequest = {
 	/** Six digits. */
 	code: string;
+	email: string;
+};
+
+/** `POST /auth/signup/change-email`: corrects the address of an account not yet confirmed and sends it a new code. */
+export type SignUpEmailChangeRequest = {
 	email: string;
 };
 

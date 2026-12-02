@@ -12,6 +12,11 @@ export const EMAIL_ALREADY_IN_USE = 'This email is already in use.';
 export const EMAIL_CHANGE_SUCCESS = 'Email has been changed.';
 export const EMAIL_NOT_VERIFIED = 'Email not verified.';
 
+export const DISPOSABLE_EMAIL_REFUSED =
+	"This looks like a disposable email address. Sign up with an address you'll keep.";
+export const SIGN_UP_PAUSED = 'Sign-ups are paused for today. Try again tomorrow.';
+export const SIGN_UP_PAUSED_ALERT_SUBJECT = 'Wisp: sign-ups paused for today';
+
 export const LOGOUT_SUCCESS = 'User logged out.';
 export const LOGIN_SUCCESS = 'User logged in.';
 

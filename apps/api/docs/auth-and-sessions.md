@@ -8,6 +8,10 @@ Rules for `src/app/modules/auth/`, `src/app/core/session/` and `src/app/core/per
 - Password change, password reset and account deletion revoke personal access tokens (`revokeAllCredentials`); logout and revoking sessions keep them. `test/e2e/auth/personal-access-tokens.e2e.spec.ts` and `test/e2e/auth/sessions.e2e.spec.ts` pin both sides.
 - Emailed secrets (signup codes, reset and email-change tokens) are stored in Redis only as SHA-256 hashes under the per-account keys in `src/app/modules/account/auth-secret-keys.ts`: one live secret of each kind per account, consumed atomically. Password change, password reset and a confirmed email change end the reset link; account deletion removes all three. Verifying an email never creates a session, and changing the email requires the current password. Extend those flow tests when changing either side.
 
+## Sign-up
+
+- `src/app/modules/auth/sign-up/disposable-email-domains.json` comes from GitHub's CC0 disposable-email-domains list; `npm run disposable-domains:refresh` updates it.
+
 ## Origin checks
 
 - Every session-authenticated request other than GET, HEAD and OPTIONS must carry the exact origin of `WEB_BASE_URL`; `AuthGuard` refuses it with 403 otherwise. `SameSite=Strict` alone does not stop sibling hosts of the same site: every host under one registrable domain shares a site (`app.example.com` and `other.example.com`, or every device on one tailnet under `ts.net`, which is on the Public Suffix List).

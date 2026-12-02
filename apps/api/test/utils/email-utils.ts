@@ -45,6 +45,16 @@ export class EmailUtils {
 		return (await fullEmail.json()) as MailpitMessageSummaryResponse;
 	}
 
+	/** Every email to the address, oldest first, once the queue has sent what was asked for. */
+	static async findEmailsByRecipient(recipientEmail: string, apiUrl: string) {
+		await this.waitForEmailQueue();
+		const res = await fetch(`${apiUrl}/api/v1/messages`);
+		const data = (await res.json()) as MailpitResponse;
+		return data.messages
+			.filter((msg) => msg.To.some((r) => r.Address.toLowerCase() === recipientEmail.toLowerCase()))
+			.reverse();
+	}
+
 	/**
 	 * Resolves once the email queue has sent, or given up on, every email queued so far, so Mailpit holds every email
 	 * the earlier requests asked for.
@@ -134,7 +144,7 @@ export class EmailUtils {
 	) {
 		const ex = ms(ms(expiration as ms.StringValue), {long: true});
 
-		return `Welcome to Wisp, ${name}
+		return `Welcome to Wisp${name ? `, ${name}` : ''}
 Confirm your email address to finish signing up.
 Confirm email ( ${webUrl}/verify-email?email=${encodeURIComponent(email)}&code=${code} )
 The link and code expire in ${ex}. You can also enter the code below.

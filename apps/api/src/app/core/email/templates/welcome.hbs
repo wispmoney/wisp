@@ -2,7 +2,7 @@
     subject="Confirm your email for Wisp"
     preheader=(concat "Your Wisp code is " code ". It expires in " expiration ".")
 }}
-  <h1>Welcome to Wisp, {{name}}</h1>
+  <h1>Welcome to Wisp{{#if name}}, {{name}}{{/if}}</h1>
   <p>Confirm your email address to finish signing up.</p>
   {{> button
       url=verificationUrl

@@ -25,6 +25,7 @@ import {PasswordChangeDto} from './dtos/password-change.dto';
 import {PasswordResetRequestDto} from './dtos/password-reset-request.dto';
 import {PasswordResetVerifyDto} from './dtos/password-reset-verify.dto';
 import {SessionRevokeDto} from './dtos/session-revoke.dto';
+import {SignUpEmailChangeDto} from './dtos/signup-email-change.dto';
 import {SignUpDto} from './dtos/signup.dto';
 
 @Controller('auth')
@@ -70,7 +71,18 @@ export class AuthController {
 	@SkipEmailVerification()
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
 	async resendWelcomeEmail(@CurrentAccount() account: Account): Promise<MessageResponse> {
-		return await this.emailVerifierService.sendWelcomeEmail(account);
+		return await this.emailVerifierService.resendWelcomeEmail(account);
+	}
+
+	@Post('signup/change-email')
+	@HttpCode(200)
+	@SkipEmailVerification()
+	@Throttle({default: {limit: 6, ttl: minutes(1)}})
+	async changeSignUpEmail(
+		@CurrentAccount() account: Account,
+		@Body() dto: SignUpEmailChangeDto,
+	): Promise<AccountResponse> {
+		return toAccountResponse(await this.emailVerifierService.changeSignUpEmail(account, dto.email));
 	}
 
 	@Public()

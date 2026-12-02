@@ -70,8 +70,17 @@ const OWNED_ROWS: Record<string, string> = {
 	push_subscriptions: 't."accountId" = $1',
 	bank_history_changes: 't."accountId" = $1',
 };
-/** Tables no account owns: exchange rates, logos (shared by every merchant with that domain) and TypeORM's own. */
-const SHARED_TABLES = ['bank_transaction_fx_rates', 'merchant_logos', 'typeorm_metadata'];
+/**
+ * Tables no account owns: exchange rates, logos (shared by every merchant with that domain), the operator's settings,
+ * the daily sign-up counts and TypeORM's own.
+ */
+const SHARED_TABLES = [
+	'bank_transaction_fx_rates',
+	'merchant_logos',
+	'operator_settings',
+	'sign_up_days',
+	'typeorm_metadata',
+];
 
 const LAYOUT_ANSWER: LayoutAnswer = {
 	bankName: null,

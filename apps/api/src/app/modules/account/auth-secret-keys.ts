@@ -18,6 +18,11 @@ export function signupCodeKey(prefix: string, accountId: Account['id']) {
 	return `${prefix}:signup:${accountId}`;
 }
 
+/** Redis sorted set of when the account was last sent a new signup code, for the resend limits. */
+export function signupCodeSendsKey(prefix: string, accountId: Account['id']) {
+	return `${prefix}:signup-sends:${accountId}`;
+}
+
 export function passwordResetAccountKey(prefix: string, accountId: Account['id']) {
 	return `${prefix}:account:${accountId}`;
 }

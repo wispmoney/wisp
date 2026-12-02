@@ -37,3 +37,7 @@ export const BANK_COVERAGE_DIGEST_SCHEDULER_ID = 'bank-coverage-digest-scheduler
 
 export const PUSH_NOTIFICATION_QUEUE = 'push-notifications';
 export const DELIVER_PUSH_ALERT_JOB = 'deliver-push-alert';
+
+export const ACCOUNT_CLEANUP_QUEUE = 'account-cleanup';
+export const DELETE_UNCONFIRMED_ACCOUNTS_JOB = 'delete-unconfirmed-accounts';
+export const UNCONFIRMED_ACCOUNT_CLEANUP_SCHEDULER_ID = 'unconfirmed-account-cleanup-scheduler';

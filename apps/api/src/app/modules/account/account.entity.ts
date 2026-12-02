@@ -57,6 +57,14 @@ export class Account {
 	@Column({type: 'boolean', default: false})
 	bankSyncEnabled: boolean;
 
+	/** The `?ref=` the account signed up with: where its owner heard of Wisp. Null when untagged. */
+	@Column({type: 'varchar', length: 64, nullable: true})
+	signUpRef: string | null;
+
+	/** The host of the site that sent the owner to sign-up, never the page; null when none was known. */
+	@Column({type: 'varchar', length: 255, nullable: true})
+	signUpReferrer: string | null;
+
 	@Column({type: 'varchar', length: 255})
 	@Exclude()
 	password: string;

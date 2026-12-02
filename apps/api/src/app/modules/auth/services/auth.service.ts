@@ -10,6 +10,8 @@ import {PushNotificationService} from '@modules/notifications/push-notification.
 import {LOGIN_SUCCESS, LOGOUT_SUCCESS, PASSWORD_CHANGE_SUCCESS} from '../api/constants/api-messages.constants';
 import {PasswordChangeDto} from '../api/dtos/password-change.dto';
 import {SignUpDto} from '../api/dtos/signup.dto';
+import {SignUpLimitsService} from '../sign-up/sign-up-limits.service';
+import {sourceTag} from '../sign-up/source-tag';
 import {EmailVerifierService} from './email-verifier.service';
 import {PasswordResetService} from './password-reset.service';
 
@@ -23,13 +25,22 @@ export class AuthService {
 		private readonly sessionService: SessionService,
 		private readonly pushNotificationService: PushNotificationService,
 		private readonly passwordResetService: PasswordResetService,
+		private readonly signUpLimitsService: SignUpLimitsService,
 	) {}
 
-	async signUp({name, email, password, timeZone}: SignUpDto, request: Request) {
+	async signUp({email, password, timeZone, ref, referrer}: SignUpDto, request: Request) {
+		await this.signUpLimitsService.countAttempt(request.ip);
+		this.signUpLimitsService.ensureNotDisposable(email);
 		await this.accountService.validateEmailIsUnique(email);
+		await this.signUpLimitsService.takeDailySlot();
 
 		const hash = await this.accountService.hashPassword(password);
-		const account = await this.accountService.save(name, email, hash, supportedTimeZone(timeZone) ?? APP_TIME_ZONE);
+		const account = await this.accountService.save({
+			email,
+			password: hash,
+			timeZone: supportedTimeZone(timeZone) ?? APP_TIME_ZONE,
+			...sourceTag(ref, referrer),
+		});
 
 		await this.emailVerifierService.sendWelcomeEmail(account);
 		await this.logIn(account, request);

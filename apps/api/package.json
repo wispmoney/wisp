@@ -29,6 +29,7 @@
 		"db:schema": "ts-node -r tsconfig-paths/register ./scripts/schema.ts",
 		"contract:input": "ts-node -r tsconfig-paths/register ./scripts/contract-input.ts",
 		"contracts:build": "tsc -p ../../packages/contracts",
+		"disposable-domains:refresh": "node scripts/refresh-disposable-email-domains.mjs",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"pretypecheck": "npm run contracts:build",
 		"prebuild": "npm run contracts:build",

@@ -142,6 +142,11 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 200,
 	},
 	{route: 'post /auth/signup/resend', request: () => ({path: '/auth/signup/resend'}), status: 400},
+	{
+		route: 'post /auth/signup/change-email',
+		request: (a) => ({path: '/auth/signup/change-email', body: {email: a.email}}),
+		status: 400,
+	},
 
 	// Bank connections and accounts
 	{route: 'get /bank-connections', request: () => ({path: '/bank-connections'}), status: 200},
@@ -463,7 +468,7 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		route: 'post /auth/signup',
 		request: (a) => ({
 			path: '/auth/signup',
-			body: {name: 'Example Name', email: a.email, password: 'example-password'},
+			body: {email: a.email, password: 'example-password'},
 		}),
 		status: 409,
 	},
