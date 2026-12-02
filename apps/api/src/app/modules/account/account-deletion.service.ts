@@ -7,6 +7,8 @@ import {ConfigurationService} from '@core/config/config.service';
 import {EmailService} from '@core/email/email.service';
 import {REDIS} from '@core/redis/redis.constants';
 import {SessionService} from '@core/session/session.service';
+import {dateInAppTimeZone} from '@core/time/app-time-zone';
+import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankingAuthorizationStateService} from '@modules/banking/services/banking-authorization-state.service';
@@ -20,6 +22,7 @@ import {
 	signupCodeSendsKey,
 	twoStepSetupKey,
 } from './auth-secret-keys';
+import {writeAccountTally} from './launch-counts';
 import {TwoStepService} from './two-step.service';
 
 const ACCOUNT_DELETED_EMAIL_SUBJECT = 'Your Wisp account has been deleted';
@@ -42,6 +45,7 @@ export class AccountDeletionService {
 		@InjectRepository(BankConnection)
 		private readonly bankConnectionRepository: Repository<BankConnection>,
 		private readonly twoStepService: TwoStepService,
+		private readonly clock: Clock,
 	) {}
 
 	async deleteAccount(accountId: Account['id'], password: Account['password'], twoStepCode: string | undefined) {
@@ -69,6 +73,7 @@ export class AccountDeletionService {
 		);
 
 		await this.dataSource.transaction(async (manager) => {
+			await writeAccountTally(manager, accountId, dateInAppTimeZone(this.clock.now()));
 			await manager.delete(Account, {id: accountId});
 		});
 

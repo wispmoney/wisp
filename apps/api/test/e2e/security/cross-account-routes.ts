@@ -164,6 +164,9 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 200,
 	},
 
+	// Operator pages refuse every other account
+	{route: 'get /operator/stats', request: () => ({path: '/operator/stats'}), status: 403},
+
 	// Bank connections and accounts
 	{route: 'get /bank-connections', request: () => ({path: '/bank-connections'}), status: 200},
 	{

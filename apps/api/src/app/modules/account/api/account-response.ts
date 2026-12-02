@@ -14,6 +14,7 @@ export function toAccountResponse(account: Account): AccountResponse {
 		timeZone: account.timeZone,
 		bankSyncEnabled: account.bankSyncEnabled,
 		twoStepEnabled: Boolean(account.twoStepSecret),
+		isOperator: account.isOperator ?? false,
 		createdAt: account.createdAt.toISOString(),
 		updatedAt: account.updatedAt.toISOString(),
 	};

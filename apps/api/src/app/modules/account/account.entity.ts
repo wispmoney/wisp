@@ -84,6 +84,22 @@ export class Account {
 	@Exclude()
 	twoStepLastStep: string | null;
 
+	/** May open the operator stats page, with two-step login. Set only by ops, never through the API. */
+	@Column({type: 'boolean', default: false})
+	isOperator: boolean;
+
+	/** Left out of every launch count, and of the anonymous tally when deleted: the owner's and test accounts. */
+	@Column({type: 'boolean', default: false})
+	notCounted: boolean;
+
+	/** The last day (Amsterdam time) a signed-in session used the app (`AccountVisitService`). */
+	@Column({type: 'date', nullable: true})
+	lastVisitOn: string | null;
+
+	/** Whether the account opened the app on days 22–35 after its first file import. */
+	@Column({type: 'boolean', default: false})
+	backInWeekFour: boolean;
+
 	@CreateDateColumn({type: 'timestamp'})
 	@Expose()
 	createdAt: Date;

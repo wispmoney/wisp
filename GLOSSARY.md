@@ -8,6 +8,18 @@ Wisp shows people their spending and income across the bank accounts they connec
 The one way a write to an owner's transaction history (a sync, an import, a doubtful or never-sent row, an undo) starts: it takes the write's locks in one fixed order before any row is touched. Inside it, recording a bank fetch for an account, or adding file rows to an account, runs that account's steps in one fixed order too.
 _Avoid_: import transaction, sync transaction, lock helper
 
+**Activated account**:
+An account with at least one completed file import, undone ones included. Its activation day is the day of its first import, and the launch counts measure week 4 and returning from it.
+_Avoid_: active user, onboarded
+
+**Anonymous tally**:
+The row a deleted account leaves for the launch counts: its source tag, sign-up week, activation week, and whether it was back in week 4 and returning. It holds nothing that leads back to the account.
+_Avoid_: deleted-account log, archive
+
+**Back in week 4**:
+An activated account that opened the app on days 22 to 35 after its activation day. The share is counted over activated accounts whose day 35 has passed.
+_Avoid_: retained, week-4 retention
+
 **Bank identity**:
 The bank an account is held at, as Wisp records it: the institution name of its connection, of the bank a statement format belongs to or of the bank an owner named for a layout, or a BIC a statement states. A name never equals a BIC. A currency exchange happens inside one bank, so exchanges among imported files pair only within one bank identity. It never names an account: a statement giving an id that is no IBAN another bank than its account records is refused. An account made from files takes its bank from the first drop giving one (the strongest evidence of that drop) and keeps it while it has rows; it goes only with the account.
 _Avoid_: institution key, bank code
@@ -40,6 +52,14 @@ _Avoid_: exclude, hide, ignore
 The one currency an owner's totals are shown in; amounts in other currencies are converted into it.
 _Avoid_: reporting currency (in the UI), base currency, currency for totals
 
+**Not counted**:
+An account the launch counts leave out, such as the owner's own and test accounts. Deleting it leaves no anonymous tally.
+_Avoid_: excluded, internal account
+
+**Operator**:
+The account that runs Wisp, set by ops and never through the app. It opens the stats page only from a session that passed two-step login.
+_Avoid_: admin, superuser
+
 **Own transfer**:
 A transaction that moves money between two of an owner's own accounts. Wisp recognizes it or the owner marks it, and it counts in no spending or income total.
 _Avoid_: money movement, transfer between accounts
@@ -51,6 +71,10 @@ _Avoid_: re-authorize, renew consent
 **Bank sync**:
 An account's permission to connect banks and have them synced. Accounts made before file-first sign-up keep it; new accounts get the server's default (off) and import statement files. Taking it away ends every bank access the account gave and keeps all its data.
 _Avoid_: live sync tier, banking enabled, integration
+
+**Returning account**:
+An activated account that, at least 21 days after its activation day, added rows with an import it kept, or opened the app within the last 30 days.
+_Avoid_: retained, active user
 
 **Sign-up pause**:
 Sign-up refusing new accounts for the rest of the day (Amsterdam time) once the day's sign-ups reach the operator's daily limit; the operator is emailed when it starts. A limit of 0 closes sign-up until it is raised.

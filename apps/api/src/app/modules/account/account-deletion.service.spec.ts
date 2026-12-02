@@ -5,6 +5,7 @@ import {DataSource, Repository} from 'typeorm';
 import {ConfigurationService} from '@core/config/config.service';
 import {EmailService} from '@core/email/email.service';
 import {SessionService} from '@core/session/session.service';
+import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankingAuthorizationStateService} from '@modules/banking/services/banking-authorization-state.service';
@@ -39,7 +40,7 @@ function buildService() {
 	};
 	const dataSource = {
 		transaction: jest.fn(async (callback: (manager: unknown) => Promise<void>) =>
-			callback({delete: jest.fn().mockResolvedValue({affected: 1})}),
+			callback({delete: jest.fn().mockResolvedValue({affected: 1}), query: jest.fn().mockResolvedValue([])}),
 		),
 	};
 	const emailService = {
@@ -71,6 +72,7 @@ function buildService() {
 		consentRevocationService as unknown as BankingConsentRevocationService,
 		bankConnectionRepository as unknown as Repository<BankConnection>,
 		twoStepService as unknown as TwoStepService,
+		new Clock(),
 	);
 
 	return {

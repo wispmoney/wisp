@@ -1,7 +1,9 @@
-import {Body, Controller, HttpCode, Post} from '@nestjs/common';
+import {Body, Controller, HttpCode, Post, Req} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
 import type {MessageResponse, TwoStepEnabled, TwoStepSetup} from '@wisp/contracts';
+import {Request} from 'express';
 
+import {AuthenticatedSession} from '@core/session/authenticated-session.interface';
 import {Account} from '@modules/account/account.entity';
 import {TwoStepService} from '@modules/account/two-step.service';
 
@@ -23,8 +25,14 @@ export class TwoStepController {
 	@Post('enable')
 	@HttpCode(200)
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
-	enable(@CurrentAccount() account: Account, @Body() dto: TwoStepEnableDto): Promise<TwoStepEnabled> {
-		return this.twoStepService.enable(account, dto.code);
+	async enable(
+		@CurrentAccount() account: Account,
+		@Body() dto: TwoStepEnableDto,
+		@Req() request: Request,
+	): Promise<TwoStepEnabled> {
+		const enabled = await this.twoStepService.enable(account, dto.code);
+		(request.session as AuthenticatedSession).twoStepPassed = true;
+		return enabled;
 	}
 
 	@Post('disable')

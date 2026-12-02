@@ -14,6 +14,8 @@ export type Account = {
 	bankSyncEnabled: boolean;
 	/** Whether login asks for an authenticator app's code after the password. */
 	twoStepEnabled: boolean;
+	/** Whether the account may open the operator stats page, once its session passed two-step login. */
+	isOperator: boolean;
 	createdAt: string;
 	updatedAt: string;
 };

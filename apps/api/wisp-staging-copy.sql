@@ -59,7 +59,11 @@ BEGIN
         -- Written by triggers on bank_transactions, so it is cut after them.
         ('bank_history_changes', 'owned', 't."accountId" = $1'),
         ('merchant_logos', 'shared', 'EXISTS (SELECT 1 FROM merchants m WHERE m."logoId" = t."id")'),
+        -- Deleted accounts' anonymous counts: none belong to the owner, so none are kept.
+        ('account_tallies', 'shared', 'false'),
         ('bank_transaction_fx_rates', 'global', NULL),
+        ('operator_settings', 'global', NULL),
+        ('sign_up_days', 'global', NULL),
         ('migrations', 'global', NULL),
         ('typeorm_metadata', 'global', NULL);
 
