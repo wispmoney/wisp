@@ -3,6 +3,7 @@ import type {Page} from '@playwright/test';
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 import {mockJson} from '../../utils/api-mocks';
+import {countAfterToasts} from '../../utils/toasts';
 
 const start = '/settings/appearance';
 const pending = '/settings/security';
@@ -25,6 +26,27 @@ function reloadKeys(page: Page) {
   );
 }
 
+async function startRouteDownload(page: Page) {
+  await page.goto(start);
+  const downloading = page.waitForRequest(securityChunk);
+  await page.getByRole('link', {name: 'Security', exact: true}).first().click();
+  await downloading;
+  await expect(page).toHaveURL(pending);
+}
+
+async function expectFailureMessage(page: Page) {
+  const message = page.getByText('Something went wrong!', {exact: true});
+  await expect(message).toBeVisible();
+  expect(await countAfterToasts(page, message)).toBe(1);
+}
+
+async function expectMissingChunkRecovery(page: Page, documents: string[], paths: string[]) {
+  await expect.poll(() => documents).toEqual(paths);
+  await expectFailureMessage(page);
+  expect(documents).toEqual(paths);
+  expect(await reloadKeys(page)).toHaveLength(1);
+}
+
 test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
 
 test.beforeEach(async ({page}) => {
@@ -33,37 +55,81 @@ test.beforeEach(async ({page}) => {
   await mockJson(page, '**/health', {status: 'ok'});
 });
 
-test('leaving during a route download opens the new address', async ({page}) => {
-  const documents = documentRequests(page);
-  await page.route(destination, (route) =>
-    route.fulfill({contentType: 'text/html', body: '<h1>Example destination</h1>'}),
-  );
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route(securityChunk, async (route) => {
-    await held;
-    await route.fallback();
-  });
-
-  try {
-    await page.goto(start);
-    const downloading = page.waitForRequest(securityChunk);
-    await page.getByRole('link', {name: 'Security', exact: true}).first().click();
-    await downloading;
-    await expect(page).toHaveURL(pending);
-
-    const navigationError = await page.goto(destination).then(
-      () => null,
-      (error: Error) => error.message,
+for (const {title, delay} of [
+  {title: 'leaving during a route download opens the new address', delay: 0},
+  {title: 'leaving opens the new address when the route import rejects late', delay: 4000},
+]) {
+  test(title, async ({page, browserName}) => {
+    test.skip(delay > 0 && browserName !== 'webkit', 'WebKit aborts the import during departure.');
+    const documents = documentRequests(page);
+    await page.route(destination, (route) =>
+      route.fulfill({contentType: 'text/html', body: '<h1>Example destination</h1>'}),
     );
-    expect(navigationError).toBeNull();
-    await expect(page).toHaveURL(destination);
-    await expect(page.getByRole('heading', {name: 'Example destination'})).toBeVisible();
-    expect(documents).toEqual([start, destination]);
-    expect(await reloadKeys(page)).toEqual([]);
-  } finally {
-    release();
-  }
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(securityChunk, async (route) => {
+      await held;
+      await route.fallback();
+    });
+
+    try {
+      await startRouteDownload(page);
+      if (delay > 0) {
+        await page.evaluate(async (delay) => {
+          // WebKit ties the native import rejection to navigation, so deliver beforeunload early.
+          window.dispatchEvent(new Event('beforeunload', {cancelable: true}));
+          window.addEventListener('beforeunload', (event) => event.stopImmediatePropagation(), {
+            capture: true,
+            once: true,
+          });
+          await new Promise((resolve) => window.setTimeout(resolve, delay));
+        }, delay);
+      }
+
+      await page.goto(destination);
+      await expect(page).toHaveURL(destination);
+      await expect(page.getByRole('heading', {name: 'Example destination'})).toBeVisible();
+      expect(documents).toEqual([start, destination]);
+      expect(await reloadKeys(page)).toEqual([]);
+    } finally {
+      release();
+    }
+  });
+}
+
+test('a missing route chunk reloads after a page is restored', async ({page, browserName}) => {
+  test.skip(
+    browserName !== 'webkit',
+    'WebKit uses the same error for aborted and missing imports.',
+  );
+  const documents = documentRequests(page);
+  await page.route(securityChunk, (route) => route.fulfill({status: 404}));
+
+  await page.goto(start);
+  await expect(page.getByRole('link', {name: 'Security', exact: true}).first()).toBeVisible();
+  await page.evaluate(() => {
+    // Playwright does not restore this WebKit document from its back-forward cache.
+    window.dispatchEvent(new Event('beforeunload', {cancelable: true}));
+    window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true}));
+    window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}));
+  });
+  await page.getByRole('link', {name: 'Security', exact: true}).first().click();
+
+  await expectMissingChunkRecovery(page, documents, [start, pending]);
+});
+
+test('leaving preserves other preload failure payloads', async ({page}) => {
+  await page.goto(start);
+  await expect(page.getByRole('link', {name: 'Security', exact: true}).first()).toBeVisible();
+  const messages = await page.evaluate(() => {
+    window.dispatchEvent(new Event('beforeunload', {cancelable: true}));
+    const payloads = [{message: 'Importing a module script failed.'}, new Error('Example failure')];
+    return payloads.map((payload) => {
+      window.dispatchEvent(Object.assign(new Event('vite:preloadError'), {payload}));
+      return payload.message;
+    });
+  });
+  expect(messages).toEqual(['Importing a module script failed.', 'Example failure']);
 });
 
 test('a missing route chunk reloads once per tab', async ({page}) => {
@@ -77,9 +143,7 @@ test('a missing route chunk reloads once per tab', async ({page}) => {
   await page.goto(start);
   await page.getByRole('link', {name: 'Security', exact: true}).first().click();
   await expect.poll(() => missingResponses).toBeGreaterThanOrEqual(2);
-  await expect(page.getByText('Something went wrong!', {exact: true})).toBeVisible();
-  expect(documents).toEqual([start, pending]);
-  expect(await reloadKeys(page)).toHaveLength(1);
+  await expectMissingChunkRecovery(page, documents, [start, pending]);
 });
 
 test('a missing route chunk reloads after cancelling a leave', async ({page}) => {
@@ -94,11 +158,7 @@ test('a missing route chunk reloads after cancelling a leave', async ({page}) =>
   });
 
   try {
-    await page.goto(start);
-    const downloading = page.waitForRequest(securityChunk);
-    await page.getByRole('link', {name: 'Security', exact: true}).first().click();
-    await downloading;
-    await expect(page).toHaveURL(pending);
+    await startRouteDownload(page);
     await page.evaluate(() => {
       window.addEventListener('beforeunload', (event) => event.preventDefault(), {once: true});
     });
@@ -118,7 +178,5 @@ test('a missing route chunk reloads after cancelling a leave', async ({page}) =>
   }
 
   await expect.poll(() => missingResponses).toBeGreaterThanOrEqual(2);
-  await expect(page.getByText('Something went wrong!', {exact: true})).toBeVisible();
-  expect(documents).toEqual([start, pending]);
-  expect(await reloadKeys(page)).toHaveLength(1);
+  await expectMissingChunkRecovery(page, documents, [start, pending]);
 });

@@ -19,21 +19,21 @@ import {createOfflinePersistence, hasSavedAccount} from './utils/offline-storage
 import {registerOfflineShell} from './utils/register-offline-shell';
 
 let leaveAttempt: BeforeUnloadEvent | undefined;
+
 window.addEventListener('beforeunload', (event) => {
   leaveAttempt = event;
-  // WebKit can deliver the import rejection in a separate task after beforeunload.
-  window.setTimeout(() => {
-    if (leaveAttempt === event) leaveAttempt = undefined;
-  }, 50);
+});
+window.addEventListener('pagehide', () => {
+  leaveAttempt = undefined;
 });
 window.addEventListener('vite:preloadError', ({payload}) => {
   if (
-    leaveAttempt &&
-    !leaveAttempt.defaultPrevented &&
+    leaveAttempt?.defaultPrevented === false &&
     payload instanceof Error &&
     payload.message === 'Importing a module script failed.'
   ) {
-    // TanStack Router identifies missing chunks by the import error's message prefix.
+    // WebKit can reject the import after beforeunload. TanStack Router recognizes missing chunks
+    // by their error message prefix and would reload the departing document.
     payload.message = `Document navigation interrupted the import: ${payload.message}`;
   }
 });
