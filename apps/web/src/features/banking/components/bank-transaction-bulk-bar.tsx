@@ -8,7 +8,6 @@ import {type ReactNode, useState} from 'react';
 
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
-import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
 import {
   Drawer,
   DrawerContent,
@@ -20,14 +19,8 @@ import {
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {cn} from '@/utils/cn';
 
-import {
-  CATEGORY_GROUP_LABEL,
-  PICKABLE_CATEGORIES,
-  groupCategories,
-} from '../utils/bank-transaction-category-meta';
-import {formatBankTransactionCategory} from '../utils/formatters';
 import {BankTransactionCategoryCommand} from './bank-transaction-category-command';
-import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
+import {BankTransactionCategorySheet} from './bank-transaction-category-sheet';
 import {TagPicker} from './tag-picker';
 
 export function BankTransactionBulkBar({
@@ -138,12 +131,7 @@ export function BulkCategoryAction({
   const [open, setOpen] = useState(false);
   const disabled = isChecking || tooMany;
   const trigger = (
-    <Button
-      variant='ghost'
-      disabled={disabled}
-      onClick={sheet ? () => setOpen(true) : undefined}
-      className={cn(BAR_BUTTON, 'shrink-0')}
-    >
+    <Button variant='ghost' disabled={disabled} className={cn(BAR_BUTTON, 'shrink-0')}>
       {isChecking ? (
         <PendingLabel>Checking…</PendingLabel>
       ) : (
@@ -161,59 +149,19 @@ export function BulkCategoryAction({
 
   if (sheet) {
     return (
-      <>
-        {trigger}
-        <Drawer open={open} onOpenChange={setOpen}>
-          <DrawerContent
-            data-testid='bulk-category-sheet'
-            className='gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'
-          >
-            <DrawerHeader className='relative flex h-14 shrink-0 flex-row items-center border-b px-4 py-0 pr-14 text-left'>
-              <DrawerTitle>
-                Category for <span className='numeric'>{count}</span>
-              </DrawerTitle>
-              <DrawerDescription className='sr-only'>
-                Choose one category for the selected transactions
-              </DrawerDescription>
-              <DrawerCornerClose />
-            </DrawerHeader>
-            {/* A plain scroller: the drawer tells a scroll from a drag down by it. */}
-            <div className='min-h-0 overflow-y-auto overscroll-contain'>
-              <div className='grid gap-2 p-2'>
-                {groupCategories(PICKABLE_CATEGORIES).map((group) => (
-                  <div key={group.label ?? 'categories'}>
-                    {group.label && (
-                      <p aria-hidden='true' className={cn(CATEGORY_GROUP_LABEL, 'px-2 pt-2 pb-1')}>
-                        {group.label}
-                      </p>
-                    )}
-                    <ul aria-label={group.label ?? 'Categories'} className={CHOICE_LIST}>
-                      {group.categories.map((category) => (
-                        <li key={category}>
-                          <button
-                            type='button'
-                            onClick={() => pick(category)}
-                            className={cn(CHOICE_ROW, 'flex items-center gap-3')}
-                          >
-                            <BankTransactionCategoryIcon
-                              category={category}
-                              className='size-8 shrink-0'
-                              iconClassName='size-4'
-                            />
-                            <span className='min-w-0 truncate'>
-                              {formatBankTransactionCategory(category)}
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </DrawerContent>
-        </Drawer>
-      </>
+      <BankTransactionCategorySheet
+        trigger={trigger}
+        open={open}
+        onOpenChange={setOpen}
+        data-testid='bulk-category-sheet'
+        title={
+          <>
+            Category for <span className='numeric'>{count}</span>
+          </>
+        }
+        description='Choose one category for the selected transactions'
+        onPick={pick}
+      />
     );
   }
 

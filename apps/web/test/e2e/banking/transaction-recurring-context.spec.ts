@@ -7,6 +7,7 @@ import {expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
+import {pickTransactionCategory} from '../../utils/transaction-category';
 
 const ID = '00000000-0000-4000-8000-000000000851';
 const OLDER_ID = '00000000-0000-4000-8000-000000000852';
@@ -273,8 +274,7 @@ for (const width of [320, 390, 1440]) {
       await page.goBack();
       await page.goBack();
       await page.clock.resume();
-      await inspector.getByRole('combobox', {name: 'Transaction category'}).click();
-      await page.getByRole('option', {name: 'Shopping', exact: true}).click();
+      await pickTransactionCategory(page, 'Shopping');
       await expect(source).toHaveText('Manual');
       await expect.poll(() => reads).toBeGreaterThan(1);
       await expect(

@@ -17,6 +17,7 @@ import {HeatTable, HeatTableSkeleton} from '@/features/dashboard/components/heat
 import {YearTable, YearTableSkeleton} from '@/features/dashboard/components/year-table';
 import {formatMonth, monthDates} from '@/features/dashboard/utils/month';
 import {yearColumnWidth} from '@/features/dashboard/utils/overview';
+import {MerchantPanel} from '@/features/merchants/components/merchant-panel';
 import {
   reportingCurrencyKnown,
   useReportingCurrency,
@@ -44,13 +45,7 @@ import {
 import {BalanceHistoryCard} from './balance-history-card';
 import {CashFlowCard, type FlowBar} from './cash-flow-card';
 import {CategoryList} from './category-list';
-import {
-  AllMerchantsPanel,
-  BalanceCard,
-  BillsCard,
-  MerchantPanel,
-  TopMerchants,
-} from './insights-rail';
+import {AllMerchantsPanel, BalanceCard, BillsCard, TopMerchants} from './insights-rail';
 import {MoneyFlowView} from './money-flow';
 import {PeriodPicker} from './period-picker';
 
@@ -389,14 +384,14 @@ function InsightsReport({
               if (!open) closeRail();
             }}
           >
-            <DrawerContent
-              aria-describedby={undefined}
-              className='max-h-[90dvh] px-6 pt-4 pb-[calc(--spacing(6)+env(safe-area-inset-bottom))]'
-            >
+            <DrawerContent aria-describedby={undefined} className='max-h-[90dvh] overflow-hidden'>
               <DrawerTitle className='sr-only'>
                 {search.merchant ? 'Merchant' : 'Merchants'}
               </DrawerTitle>
-              {detail}
+              {/* The drawer itself takes no touch scrolling, so its content scrolls in here. */}
+              <div className='min-h-0 overflow-y-auto overscroll-contain px-6 pt-4 pb-[calc(--spacing(6)+env(safe-area-inset-bottom))]'>
+                {detail}
+              </div>
             </DrawerContent>
           </Drawer>
         ) : (

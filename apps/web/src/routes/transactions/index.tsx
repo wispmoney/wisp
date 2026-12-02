@@ -58,6 +58,7 @@ import {
 } from '@/features/banking/types/bank-transaction';
 import {Bone, LoadingLabel, TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
+import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {useRowSelection} from '@/hooks/use-row-selection';
 import {HttpError, wasToasted} from '@/utils/api';
@@ -97,6 +98,9 @@ function TransactionsPage() {
   const hasRail = useHasRail();
   const transactionId = searchParams.transactionId;
   const {openTransaction, closeTransaction} = useBankTransactionInspector();
+  const [detailsEscapeRef, detailsEscapeToTopmost] = useEscapeToTopmost(() =>
+    closeTransaction(false),
+  );
   const {
     pages,
     transactions,
@@ -494,6 +498,8 @@ function TransactionsPage() {
       {!hasRail && (
         <Drawer open={Boolean(transactionId)} onOpenChange={closeTransaction}>
           <DrawerContent
+            ref={detailsEscapeRef}
+            onEscapeKeyDown={detailsEscapeToTopmost}
             data-testid='bank-transaction-inspector'
             className='max-h-[90dvh] gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'
           >
