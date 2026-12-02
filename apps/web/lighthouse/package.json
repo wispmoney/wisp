@@ -1,0 +1,11 @@
+{
+  "name": "wisp-web-lighthouse",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "devDependencies": {
+    "@lhci/cli": "^0.16.1"
+  }
+}
