@@ -17,12 +17,14 @@ export const wasSavedSessionShown = () => savedSessionShown;
 
 export const currentAccountQuery = {
   queryKey: CURRENT_ACCOUNT_KEY,
-  queryFn: async ({client}: {client: QueryClient}) => {
+  queryFn: async ({client, signal}: {client: QueryClient; signal: AbortSignal}) => {
     const account = await api.get<Account>('/accounts/me', {expectUnauthorized: true});
     // Saved data is keyed without the account, so data saved for another account must go before
     // this one is shown. The saved copy in storage is left to be overwritten: another tab may be
     // showing the right account, and clearing storage signs such tabs out.
     const previous = client.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
+    // A cancelled check's account is discarded, so it must not clear the data of the check that replaced it.
+    signal.throwIfAborted();
     if (previous && previous.id !== account.id)
       client.removeQueries({predicate: ({queryKey}) => queryKey[0] !== CURRENT_ACCOUNT_KEY[0]});
     return account;

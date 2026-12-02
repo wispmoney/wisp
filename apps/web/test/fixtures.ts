@@ -68,10 +68,7 @@ type Fixtures = {
   verifyEmailPage: VerifyEmailPage;
 };
 
-/**
- * Answers the requests every signed-in screen sends, for specs that mock the API instead of logging in. The `page`
- * fixture has them already; a spec that opens another tab adds them to it.
- */
+/** The `page` fixture of a spec without a saved login has these mocks; a spec that opens another tab adds them to it. */
 export async function mockDefaultApi(page: Page) {
   await mockBankConnections(page, []);
   await mockEmptyHome(page);

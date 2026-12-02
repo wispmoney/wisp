@@ -3,10 +3,10 @@ import type {Account, BankConnection} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
-import {expect, mockDefaultApi, test} from '../../fixtures';
-import {mockAccountsApi} from '../../utils/accounts';
+import {API_URL, expect, mockDefaultApi, test} from '../../fixtures';
 import {
   fulfillJson,
+  mockBankConnections,
   mockBankRefresh,
   mockJson,
   routeBankConnectionsApi,
@@ -43,16 +43,19 @@ const secondConnection: BankConnection = {
 
 async function mockSession(context: BrowserContext) {
   const session: {account: Account | null} = {account: firstAccount};
-  await context.route('**/accounts/me', (route) =>
-    session.account
-      ? fulfillJson(route, session.account)
-      : fulfillJson(route, {message: 'Unauthorized'}, 401),
+  await context.route(
+    (url) => url.origin === API_URL && url.pathname === '/accounts/me',
+    (route) =>
+      session.account
+        ? fulfillJson(route, session.account)
+        : fulfillJson(route, {message: 'Unauthorized'}, 401),
   );
-  // Records, for each restore, whether the restored page was still visible once Wisp's own pageshow listener ran.
+  // Records, for each restore, whether the restored page is visible. Added once the page has loaded, after Wisp's own
+  // listener, so it runs after that listener on the same event.
   await context.addInitScript((key) => {
-    window.addEventListener('pageshow', (event) => {
-      if (!event.persisted) return;
-      setTimeout(() => {
+    window.addEventListener('load', () => {
+      window.addEventListener('pageshow', (event) => {
+        if (!event.persisted) return;
         const restores = JSON.parse(sessionStorage.getItem(key) ?? '[]') as string[];
         restores.push(getComputedStyle(document.documentElement).visibility);
         sessionStorage.setItem(key, JSON.stringify(restores));
@@ -120,9 +123,9 @@ test('Back to Wisp as another account never shows the data saved for the account
   const session = await mockSession(context);
   let releaseSecond!: () => void;
   const secondHeld = new Promise<void>((resolve) => (releaseSecond = resolve));
-  await mockAccountsApi(page, () => ({
-    connections: session.account?.id === secondAccount.id ? [secondConnection] : [firstConnection],
-  }));
+  await mockBankConnections(page, () =>
+    session.account?.id === secondAccount.id ? [secondConnection] : [firstConnection],
+  );
   await mockBankRefresh(page);
   await mockJson(page, '**/bank-connections/aspsps', []);
   await routeBankConnectionsApi(page, async (route) => {
@@ -136,6 +139,12 @@ test('Back to Wisp as another account never shows the data saved for the account
     .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache') ?? ''))
     .toContain(firstBankAccount);
   await leaveWisp(page);
+  const afterLeaving: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.origin === API_URL) afterLeaving.push(`${request.method()} ${url.pathname}`);
+    else if (request.isNavigationRequest()) afterLeaving.push(`document ${url.pathname}`);
+  });
 
   session.account = secondAccount;
   const askingForSecond = page.waitForRequest(
@@ -152,6 +161,7 @@ test('Back to Wisp as another account never shows the data saved for the account
   }
   await expect(page.getByText(secondBankAccount)).toBeVisible();
   await expect(page.getByText(firstBankAccount)).toHaveCount(0);
+  expect(afterLeaving[0]).toBe('document /accounts');
   await expectRestoredHiddenByChrome(page);
 });
 
@@ -167,10 +177,7 @@ test('Back to Wisp after its session ended opens login', async ({context, page})
   await expectRestoredHiddenByChrome(page);
 });
 
-test('a restored page leaves the saved data other tabs use alone while it reloads', async ({
-  context,
-  page,
-}) => {
+test('a page kept for Back leaves the saved data other tabs use alone', async ({context, page}) => {
   await mockSession(context);
   const otherTab = await context.newPage();
   await mockDefaultApi(otherTab);
@@ -178,10 +185,11 @@ test('a restored page leaves the saved data other tabs use alone while it reload
   await openProfile(page, firstAccount);
   const documents = documentRequests(page);
 
-  // A tab frozen in the back-forward cache can be handed storage events it missed once restored.
+  // A page frozen in the back-forward cache can be handed storage events it missed when restored.
   await page.evaluate(() => {
-    window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}));
+    window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true}));
     window.dispatchEvent(new StorageEvent('storage', {key: 'wisp-offline-cache', newValue: null}));
+    window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}));
   });
 
   await expect.poll(() => documents).toEqual([profilePath]);

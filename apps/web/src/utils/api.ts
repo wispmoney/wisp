@@ -148,6 +148,20 @@ export function changeSession(signedIn?: boolean) {
   sessionController = new AbortController();
 }
 
+let pageLeft = false;
+
+/**
+ * The browser froze this page in its back-forward cache. If it is restored, it reloads, and until then the session's
+ * cookie may belong to another account, so it sends nothing, drops replies to what it sent, and leaves the data all
+ * tabs share alone.
+ */
+export function leavePage() {
+  pageLeft = true;
+  changeSession();
+}
+
+export const hasLeftPage = () => pageLeft;
+
 function assertSameSession(epoch: number) {
   if (epoch !== sessionEpoch) throw new SessionChangedError('Session changed');
 }
@@ -174,6 +188,7 @@ async function request<T = unknown>(
   resource: string,
   init?: RequestOptions,
 ): Promise<T | Response> {
+  if (pageLeft) throw new SessionChangedError('Page left');
   init?.signal?.throwIfAborted();
   await completePendingLogout();
   init?.signal?.throwIfAborted();
