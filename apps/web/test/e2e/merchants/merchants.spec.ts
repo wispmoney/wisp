@@ -20,7 +20,12 @@ import {
   mockBankRefresh,
   mockJson,
 } from '../../utils/api-mocks';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  isInScroller,
+} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
 const isInView = (element: Element) => {
@@ -598,6 +603,26 @@ test('merchant details show all-time totals, periods, grouped names and transact
   await expect(rows.nth(1)).not.toContainText('Pending');
   expect(requests.some((params) => params.get('filter[merchantGroup]') === BRAND)).toBe(true);
   await expectNoHorizontalOverflow(page);
+  await animationsSettled(details);
+  const rowAndTile = async () => {
+    const [row, tile] = await Promise.all([
+      boxOf(rows.first()),
+      boxOf(rows.first().getByTestId('merchant-logo-tile')),
+    ]);
+    return {row: row.height, tile: [tile.width, tile.height]};
+  };
+  expect(await rowAndTile()).toEqual({row: 60, tile: [36, 36]});
+  const lastRow = rows.last();
+  const lastInDrawer = () => lastRow.evaluate(isInScroller);
+  expect(await lastInDrawer()).toBe(false);
+  await details.getByRole('heading', {name: 'Example Burger'}).hover();
+  await expect(async () => {
+    if (!(await lastInDrawer())) await page.mouse.wheel(0, 120);
+    expect(await lastInDrawer()).toBe(true);
+  }).toPass();
+  await page.setViewportSize({width: 1440, height: 900});
+  await expect(page.getByRole('complementary', {name: 'Merchant'})).toBeVisible();
+  expect(await rowAndTile()).toEqual({row: 60, tile: [36, 36]});
 
   await transactions.getByRole('link', {name: 'Open in Transactions'}).click();
   await expect(page).toHaveURL(new RegExp(`/transactions\\?merchantGroup=${BRAND}`));
@@ -612,7 +637,7 @@ for (const scenario of [
   {name: 'large amounts', width: 320, scale: 1, amount: '-12345678.90', currency: 'CHF'},
   {name: 'large text', width: 320, scale: 2},
 ]) {
-  test(`transaction details open the payment history of their merchant on ${scenario.name}`, async ({
+  test(`transaction details open the payment history of their merchant in place on ${scenario.name}`, async ({
     page,
   }) => {
     await mockSignedIn(page);
@@ -623,11 +648,18 @@ for (const scenario of [
     });
     await mockJson(page, `${API_URL}/bank-transactions/${transaction.id}`, transaction);
     await page.setViewportSize({width: scenario.width, height: 844});
-    await page.goto(`/transactions?transactionId=${transaction.id}`);
-
+    const sort = encodeURIComponent('{"by":"amount","order":"DESC"}');
+    await page.goto(`/transactions?search=Burger&sort=${sort}`);
+    await page
+      .getByTestId(`bank-transaction-row-${transaction.id}`)
+      .getByRole('button', {name: /transaction details/})
+      .click();
     const inspector = page.getByTestId('bank-transaction-inspector');
-    const history = inspector.getByRole('link', {name: 'Payment history'});
+    const history = inspector.getByRole('button', {name: 'Payment history'});
     await expect(history).toBeVisible();
+    const listView = new URL(page.url()).search;
+    expect(listView).toContain('search=Burger');
+    expect(listView).toContain('amount');
     if (scenario.scale > 1) {
       // Enlarge text without also doubling rem-based padding and icon dimensions.
       await inspector.evaluate((root, scale) => {
@@ -686,12 +718,142 @@ for (const scenario of [
     } else {
       await history.click();
     }
-    await expect(page).toHaveURL(`/insights?merchant=${BRAND}`);
-    await expect(panel(page).getByRole('heading', {name: 'Example Burger'})).toBeVisible();
+    const merchant = inspector.getByRole('region', {name: 'Payment history'});
+    await expect(merchant.getByRole('heading', {name: 'Example Burger'})).toBeVisible();
+    await expect(merchant).toBeFocused();
+    expect(new URL(page.url()).search).toBe(listView);
+    await expect(amount).toBeHidden();
+    await expectNoHorizontalOverflow(page);
+    const rows = merchant
+      .getByRole('region', {name: 'Transactions'})
+      .getByRole('link', {name: /Example Burger NL/});
+    if (scenario.scale === 1) {
+      const [rowBox, tileBox] = await Promise.all([
+        boxOf(rows.first()),
+        boxOf(rows.first().getByTestId('merchant-logo-tile')),
+      ]);
+      expect({row: rowBox.height, tile: [tileBox.width, tileBox.height]}).toEqual({
+        row: 60,
+        tile: [36, 36],
+      });
+    }
+    const last = rows.last();
+    await merchant.hover();
+    expect(await last.evaluate(isInView)).toBe(false);
+    await expect(async () => {
+      if (!(await last.evaluate(isInView))) await page.mouse.wheel(0, 120);
+      expect(await last.evaluate(isInView)).toBe(true);
+    }).toPass();
+    await merchant.getByRole('button', {name: 'Transaction'}).click();
+    await expect(merchant).toHaveCount(0);
+    await expect(history).toBeFocused();
+    await expect(history).toBeInViewport();
+
+    await history.click();
+    await page.evaluate(() => ((window as {samePage?: boolean}).samePage = true));
+    await rows.first().click();
+    await expect(merchant).toHaveCount(0);
+    await expect(amount).toBeVisible();
+    await expect(history).toBeFocused();
+    expect(new URL(page.url()).search).toBe(listView);
+    expect(await page.evaluate(() => (window as {samePage?: boolean}).samePage)).toBe(true);
+
+    const refund = burgerTransaction(2, {amount: '10.00', category: 'REFUND'});
+    await mockJson(page, `${API_URL}/bank-transactions/${refund.id}`, refund);
+    await history.click();
+    await rows.nth(1).click();
+    await expect(merchant).toHaveCount(0);
+    await expect(amount).toContainText('10.00');
+    await expect(
+      inspector.getByTestId('bank-transaction-inspector-body').getByRole('heading', {level: 2}),
+    ).toBeFocused();
+    expect(new URL(page.url()).search).toBe(listView.replace(transaction.id, refund.id));
+    await page.keyboard.press('Escape');
+    await expect(inspector).toHaveCount(0);
+    expect(new URL(page.url()).search).toBe(
+      listView.replace(`&transactionId=${transaction.id}`, ''),
+    );
     await page.goBack();
-    await expect(page).toHaveURL(new RegExp(`transactionId=${transaction.id}`));
+    expect(page.url()).not.toContain('/transactions');
   });
 }
+
+test('payment history that fails to load says so once and goes back to the transaction', async ({
+  page,
+}) => {
+  await mockSignedIn(page);
+  await mockMerchants(page);
+  await page.route(`${API_URL}/merchants/${BRAND}`, (route) =>
+    fulfillJson(route, {message: 'Internal server error'}, 500),
+  );
+  const transaction = burgerTransaction(4);
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto(`/transactions?transactionId=${transaction.id}`);
+  const inspector = page.getByTestId('bank-transaction-inspector');
+  await inspector.getByRole('button', {name: 'Payment history'}).click();
+  const merchant = inspector.getByRole('region', {name: 'Payment history'});
+  await expect(merchant.getByText("Couldn't load this merchant")).toHaveCount(1);
+  await expect(page.getByText("Couldn't load this merchant")).toHaveCount(1);
+  await merchant.getByRole('button', {name: 'Transaction'}).click();
+  await expect(merchant).toHaveCount(0);
+  await expect(inspector.getByTestId('bank-transaction-detail-amount')).toBeVisible();
+});
+
+test.describe('on a touch phone', () => {
+  test.use({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
+
+  for (const entry of ['Insights', 'transaction details'] as const) {
+    test(`a finger scrolls a merchant's payment history opened from ${entry}`, async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
+      await mockSignedIn(page);
+      await mockMerchants(page);
+      const sheet =
+        entry === 'Insights' ? panel(page) : page.getByTestId('bank-transaction-inspector');
+      if (entry === 'Insights') {
+        await page.goto(`/insights?merchant=${BRAND}`);
+      } else {
+        const transaction = burgerTransaction(4);
+        await mockJson(page, `${API_URL}/bank-transactions/${transaction.id}`, transaction);
+        await page.goto(`/transactions?transactionId=${transaction.id}`);
+        await sheet.getByRole('button', {name: 'Payment history'}).click();
+      }
+      const transactions = sheet.getByRole('region', {name: 'Transactions'});
+      await expect(transactions.getByRole('heading', {name: '2 transactions'})).toBeAttached();
+      await animationsSettled(sheet);
+      const box = await boxOf(sheet);
+      const last = transactions.getByRole('link', {name: /Example Burger NL/}).last();
+      const lastInSheet = () => last.evaluate(isInScroller);
+
+      const cdp = await page.context().newCDPSession(page);
+      const x = box.x + box.width / 2;
+      const [from, to] = [box.y + box.height - 40, box.y + 120];
+      const swipeUp = async () => {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [{x, y: from}],
+        });
+        for (let step = 1; step <= 10; step++) {
+          await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [{x, y: from + ((to - from) * step) / 10}],
+          });
+          await page.evaluate(() => new Promise(requestAnimationFrame));
+        }
+        await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+      };
+
+      expect(await lastInSheet()).toBe(false);
+      await expect(async () => {
+        if (!(await lastInSheet())) await swipeUp();
+        expect(await lastInSheet()).toBe(true);
+      }).toPass();
+      expect((await boxOf(sheet)).y).toBe(box.y);
+    });
+  }
+});
 
 test('a merchant without transactions shows not found', async ({page}) => {
   await mockSignedIn(page);

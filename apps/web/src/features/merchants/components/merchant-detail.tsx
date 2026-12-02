@@ -15,6 +15,7 @@ import {Skeleton} from '@/components/ui/skeleton';
 import {TransactionListRow} from '@/features/banking/components/transaction-list-row';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {ChartCardHeader} from '@/features/dashboard/components/chart-card';
+import {TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {axisFormatter, axisTicks} from '@/features/dashboard/utils/chart-axis';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
@@ -32,10 +33,15 @@ import {MerchantTile} from './merchant-tile';
 export function MerchantDetail({
   merchant,
   onBack,
+  backLabel,
+  keepListView = false,
   onClose,
 }: {
   merchant: MerchantGroup;
   onBack?: () => void;
+  backLabel: string;
+  /** Opens a payment in the Transactions list as it is now, instead of filtering it to this merchant. */
+  keepListView?: boolean;
   onClose: () => void;
 }) {
   const currency = merchant.baseCurrency;
@@ -56,7 +62,7 @@ export function MerchantDetail({
               className='-ml-2.5 text-muted-foreground max-sm:h-11'
             >
               <ArrowLeft aria-hidden />
-              All merchants
+              {backLabel}
             </Button>
           )}
           <h2 className='text-section-title wrap-anywhere'>{merchant.name}</h2>
@@ -164,7 +170,7 @@ export function MerchantDetail({
         </section>
       )}
 
-      <Transactions merchant={merchant} />
+      <Transactions merchant={merchant} keepListView={keepListView} />
     </div>
   );
 }
@@ -382,7 +388,7 @@ function PeriodsChart({
   );
 }
 
-function Transactions({merchant}: {merchant: MerchantGroup}) {
+function Transactions({merchant, keepListView}: {merchant: MerchantGroup; keepListView: boolean}) {
   const query = useGetMerchantTransactions(merchant.id);
   const {data, isPending, error, refetch} = query;
   const transactions = data?.pages.flatMap((page) => page.transactions) ?? [];
@@ -399,7 +405,9 @@ function Transactions({merchant}: {merchant: MerchantGroup}) {
         </TextAction>
       </header>
       {isPending ? (
-        <Skeleton className='h-40' aria-label='Loading transactions' />
+        <ul role='status' aria-label='Loading transactions' className='-mx-3'>
+          <TileRowsSkeleton count={3} />
+        </ul>
       ) : !data ? (
         <LoadErrorState
           size='section'
@@ -417,10 +425,18 @@ function Transactions({merchant}: {merchant: MerchantGroup}) {
               <li key={transaction.id}>
                 <TransactionListRow
                   transaction={transaction}
-                  link={{
-                    to: '/transactions',
-                    search: {merchantGroup: merchant.id, transactionId: transaction.id},
-                  }}
+                  link={
+                    keepListView
+                      ? {
+                          to: '/transactions',
+                          search: (prev) => ({...prev, transactionId: transaction.id}),
+                          state: (prev) => ({transactionOpenedAt: prev.transactionOpenedAt}),
+                        }
+                      : {
+                          to: '/transactions',
+                          search: {merchantGroup: merchant.id, transactionId: transaction.id},
+                        }
+                  }
                 />
               </li>
             ))}

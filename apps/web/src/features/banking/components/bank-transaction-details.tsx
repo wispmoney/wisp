@@ -30,7 +30,13 @@ import {BankTransactionCategorySelect} from './bank-transaction-category-select'
 import {BankTransactionMerchantSummary} from './bank-transaction-merchant-summary';
 import {MerchantLogoTile} from './merchant-logo-tile';
 
-export function BankTransactionDetails({transaction}: {transaction: BankTransaction}) {
+export function BankTransactionDetails({
+  transaction,
+  onPaymentHistory,
+}: {
+  transaction: BankTransaction;
+  onPaymentHistory: (merchantGroupId: string, from: HTMLElement) => void;
+}) {
   const [bankDetailsOpen, setBankDetailsOpen] = useState(false);
   const exchangeRate = formatBankTransactionExchangeRate(transaction);
   const bankDetailsId = `bank-details-${transaction.id}`;
@@ -66,7 +72,10 @@ export function BankTransactionDetails({transaction}: {transaction: BankTransact
           </h3>
           <div className={GROUP}>
             {transaction.merchantGroupId ? (
-              <BankTransactionMerchantSummary merchantGroupId={transaction.merchantGroupId}>
+              <BankTransactionMerchantSummary
+                merchantGroupId={transaction.merchantGroupId}
+                onOpenHistory={onPaymentHistory}
+              >
                 <Recurring transaction={transaction} />
               </BankTransactionMerchantSummary>
             ) : (

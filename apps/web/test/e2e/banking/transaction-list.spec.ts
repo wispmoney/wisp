@@ -1542,8 +1542,8 @@ test('past midnight into a new month, a payee’s months in History wait for the
   await expect(months.getByRole('listitem').nth(10)).toHaveText('November 2026: €123,456,789.01');
 });
 
-test.describe('on a touch phone with a keyboard', () => {
-  test.use({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
+test.describe('on a touch tablet with a keyboard', () => {
+  test.use({viewport: {width: 1024, height: 768}, hasTouch: true});
 
   test('the category list marks the option Enter picks once its search has focus', async ({
     page,

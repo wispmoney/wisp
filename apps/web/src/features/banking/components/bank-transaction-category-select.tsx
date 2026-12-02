@@ -5,6 +5,7 @@ import {toast} from 'sonner';
 
 import {rateLimitDescription} from '@/components/shared/load-failure';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
+import {useHasRail} from '@/hooks/use-has-rail';
 import {wasToasted} from '@/utils/api';
 
 import {usePreviewBankTransactionCategory} from '../api/use-preview-bank-transaction-category';
@@ -23,6 +24,7 @@ import {
 } from './bank-transaction-category-command';
 import {useStartCategoryDraft} from './bank-transaction-category-draft';
 import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
+import {BankTransactionCategorySheet} from './bank-transaction-category-sheet';
 
 type BankTransactionCategorySelectProps = {
   transaction: BankTransaction;
@@ -42,6 +44,7 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
   const sourceLabel = formatBankTransactionCategorySource(transaction.categorySource);
   const [open, setOpen] = useState(false);
   const busy = isPending || isChecking;
+  const sheet = !useHasRail();
 
   const save = async (category: BankTransactionCategory) => {
     try {
@@ -75,6 +78,42 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
     );
   };
 
+  const pick = (category: BankTransactionCategory) => {
+    setOpen(false);
+    if (category !== selectedCategory) handleValueChange(category);
+  };
+  const trigger = (
+    <button
+      type='button'
+      id={selectId}
+      role='combobox'
+      aria-expanded={open}
+      aria-label='Transaction category'
+      aria-describedby={statusId}
+      // Kept focusable while it saves, so focus can come back to it when the list closes.
+      aria-disabled={busy || undefined}
+      onClick={(event) => {
+        if (busy) event.preventDefault();
+      }}
+      className='group flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left text-body hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-50 data-[state=open]:border-ring max-sm:min-h-11 pointer-coarse:min-h-11'
+    >
+      {selectedCategory ? (
+        <BankTransactionCategoryOption category={selectedCategory} />
+      ) : toCheck ? (
+        <span className='truncate text-muted-foreground'>Choose a category</span>
+      ) : (
+        <span className='inline-flex min-w-0 items-center gap-2 text-muted-foreground'>
+          <BankTransactionCategoryIcon category={null} />
+          <span className='truncate'>{formatBankTransactionCategory(transaction.category)}</span>
+        </span>
+      )}
+      <ChevronDown
+        aria-hidden='true'
+        className='size-4 shrink-0 opacity-50 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none'
+      />
+    </button>
+  );
+
   return (
     <div className='col-span-2 min-w-0' data-testid='bank-transaction-category-control'>
       <dt className='flex items-center justify-between gap-3 text-body-small font-medium text-muted-foreground'>
@@ -100,53 +139,32 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
         </span>
       </dt>
       <dd className='mt-2'>
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <button
-              type='button'
-              id={selectId}
-              role='combobox'
-              aria-expanded={open}
-              aria-label='Transaction category'
-              aria-describedby={statusId}
-              disabled={busy}
-              className='group flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left text-body hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 data-[state=open]:border-ring max-sm:min-h-11 pointer-coarse:min-h-11'
-            >
-              {selectedCategory ? (
-                <BankTransactionCategoryOption category={selectedCategory} />
-              ) : toCheck ? (
-                <span className='truncate text-muted-foreground'>Choose a category</span>
-              ) : (
-                <span className='inline-flex min-w-0 items-center gap-2 text-muted-foreground'>
-                  <BankTransactionCategoryIcon category={null} />
-                  <span className='truncate'>
-                    {formatBankTransactionCategory(transaction.category)}
-                  </span>
-                </span>
-              )}
-              <ChevronDown
-                aria-hidden='true'
-                className='size-4 shrink-0 opacity-50 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none'
-              />
-            </button>
-          </PopoverTrigger>
-          <PopoverContent
-            align='start'
-            className='w-(--radix-popover-trigger-width) min-w-64 p-0'
-            // A phone keeps its keyboard closed until the search is tapped.
-            onOpenAutoFocus={(event) => {
-              if (matchMedia('(pointer: coarse)').matches) event.preventDefault();
-            }}
-          >
-            <BankTransactionCategoryCommand
-              selected={selectedCategory}
-              onPick={(category) => {
-                setOpen(false);
-                if (category !== selectedCategory) handleValueChange(category);
+        {sheet ? (
+          <BankTransactionCategorySheet
+            trigger={trigger}
+            open={open}
+            onOpenChange={setOpen}
+            data-testid='category-sheet'
+            title='Transaction category'
+            description='Choose the category for this transaction'
+            selected={selectedCategory}
+            onPick={pick}
+          />
+        ) : (
+          <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+            <PopoverContent
+              align='start'
+              className='w-(--radix-popover-trigger-width) min-w-64 p-0'
+              // A phone keeps its keyboard closed until the search is tapped.
+              onOpenAutoFocus={(event) => {
+                if (matchMedia('(pointer: coarse)').matches) event.preventDefault();
               }}
-            />
-          </PopoverContent>
-        </Popover>
+            >
+              <BankTransactionCategoryCommand selected={selectedCategory} onPick={pick} />
+            </PopoverContent>
+          </Popover>
+        )}
       </dd>
     </div>
   );
