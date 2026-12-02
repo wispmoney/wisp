@@ -23,7 +23,6 @@ export function uniqueName(): string {
 
 export function createAccountCredentials(): SignUpDto {
 	return {
-		name: uniqueName(),
 		email: uniqueEmail(),
 		password: uniquePassword(),
 	};

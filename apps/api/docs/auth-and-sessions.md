@@ -8,6 +8,10 @@ Rules for `src/app/modules/auth/`, `src/app/core/session/` and `src/app/core/per
 - Password change, password reset and account deletion revoke personal access tokens (`revokeAllCredentials`); logout and revoking sessions keep them. `test/e2e/auth/personal-access-tokens.e2e.spec.ts` and `test/e2e/auth/sessions.e2e.spec.ts` pin both sides.
 - Emailed secrets (signup codes, reset and email-change tokens) are stored in Redis only as SHA-256 hashes under the per-account keys in `src/app/modules/account/auth-secret-keys.ts`: one live secret of each kind per account, consumed atomically. Password change, password reset and a confirmed email change end the reset link; account deletion removes all three. Verifying an email never creates a session, and changing the email requires the current password. Extend those flow tests when changing either side.
 
+## Sign-up
+
+- `src/app/modules/auth/sign-up/disposable-email-domains.json` comes from GitHub's CC0 disposable-email-domains list; `npm run disposable-domains:refresh` updates it.
+
 ## Two-step login and the re-ask
 
 - Two-step login (`src/app/modules/account/two-step.service.ts`) is off until the owner turns it on. Its secret is encrypted with a key derived from `BANKING_SESSION_ENCRYPTION_KEY_B64`: rotating that key ends every account's two-step login.

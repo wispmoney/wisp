@@ -6,11 +6,6 @@ import {Account} from '@modules/account/account.entity';
 import {NormalizeEmail} from './normalize-email';
 
 export class SignUpDto implements SignUpRequest {
-	@IsNotEmpty()
-	@IsString()
-	@Length(1, 255)
-	name: Account['name'];
-
 	@NormalizeEmail()
 	@IsNotEmpty()
 	@IsEmail()
@@ -25,4 +20,11 @@ export class SignUpDto implements SignUpRequest {
 	/** Never refused: signup stores the default zone for a missing or unsupported value. */
 	@Allow()
 	timeZone?: Account['timeZone'];
+
+	/** Never refused: a value that is not a source tag is dropped (`sourceTag`). */
+	@Allow()
+	ref?: string;
+
+	@Allow()
+	referrer?: string;
 }

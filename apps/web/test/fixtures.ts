@@ -1,6 +1,6 @@
 import {faker} from '@faker-js/faker';
 import {APIRequestContext, type Page, test as base, expect} from '@playwright/test';
-import type {NotificationSettings} from '@wisp/contracts';
+import type {NotificationSettings, SignUpRequest} from '@wisp/contracts';
 import {loadEnv} from 'vite';
 
 import {AccountSettingsPage} from './pages/account-settings.page';
@@ -29,12 +29,12 @@ export type TestAccount = {name: string; email: string; password: string};
  */
 export async function createVerifiedAccount(request: APIRequestContext): Promise<TestAccount> {
   const account = {
-    name: faker.person.fullName(),
+    name: '',
     email: faker.internet.email().toLowerCase(),
     password: faker.internet.password({length: 12}),
   };
   const signup = await request.post(`${API_URL}/auth/signup`, {
-    data: account,
+    data: {email: account.email, password: account.password} satisfies SignUpRequest,
     headers: APP_ORIGIN_HEADERS,
   });
   expect(signup.status()).toBe(201);
@@ -112,7 +112,14 @@ export const test = base.extend<Fixtures>({
       headers: APP_ORIGIN_HEADERS,
     });
     expect(login.status()).toBe(200);
-    await provide(account);
+    // Sign-up asks for no name; tests that show the account name read this one.
+    const name = faker.person.fullName();
+    const named = await page.request.patch(`${API_URL}/accounts/me`, {
+      data: {name},
+      headers: APP_ORIGIN_HEADERS,
+    });
+    expect(named.status()).toBe(200);
+    await provide({...account, name});
   },
 });
 

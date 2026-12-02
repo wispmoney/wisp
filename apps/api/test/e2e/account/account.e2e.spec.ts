@@ -96,17 +96,18 @@ describe('Account controller - /me', () => {
 
 		it('should update the time zone alone, keeping the name', async () => {
 			const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+			await owner.agent.patch('/accounts/me').send({name: 'Example Name'}).expect(200);
 
 			const {body: updated} = await owner.agent
 				.patch('/accounts/me')
 				.send({timeZone: 'Europe/Helsinki'})
 				.expect(200);
-			expect(updated).toMatchObject({name: owner.credentials.name, timeZone: 'Europe/Helsinki'});
+			expect(updated).toMatchObject({name: 'Example Name', timeZone: 'Europe/Helsinki'});
 
 			// Another spelling of a supported zone is stored in the API's spelling.
 			await owner.agent.patch('/accounts/me').send({timeZone: 'europe/lisbon'}).expect(200);
 			const {body: read} = await owner.agent.get('/accounts/me').expect(200);
-			expect(read).toMatchObject({name: owner.credentials.name, timeZone: 'Europe/Lisbon'});
+			expect(read).toMatchObject({name: 'Example Name', timeZone: 'Europe/Lisbon'});
 		});
 
 		it.each([

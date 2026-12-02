@@ -37,6 +37,7 @@ const MCP_TOKEN_ROUTES: GuardedRoute[] = [
 const SESSION_ROUTES: GuardedRoute[] = [
 	['post', '/auth/logout'],
 	['post', '/auth/signup/resend'],
+	['post', '/auth/signup/change-email'],
 	['get', '/accounts/me'],
 ];
 

@@ -1,7 +1,9 @@
+import {BullModule} from '@nestjs/bullmq';
 import {Module} from '@nestjs/common';
 import {TypeOrmModule} from '@nestjs/typeorm';
 
 import {EmailModule} from '@core/email/email.module';
+import {ACCOUNT_CLEANUP_QUEUE} from '@core/queue/queue.constants';
 import {RedisModule} from '@core/redis/redis.module';
 import {SessionModule} from '@core/session/session.module';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
@@ -14,17 +16,27 @@ import {AccountService} from './account.service';
 import {AccountController} from './api/account.controller';
 import {SecurityEmailService} from './security-email.service';
 import {TwoStepService} from './two-step.service';
+import {UnconfirmedAccountCleanupProcessor} from './unconfirmed-account-cleanup.processor';
+import {UnconfirmedAccountCleanupService} from './unconfirmed-account-cleanup.service';
 
 @Module({
 	imports: [
 		TypeOrmModule.forFeature([Account, BankConnection]),
+		BullModule.registerQueue({name: ACCOUNT_CLEANUP_QUEUE}),
 		EmailModule,
 		RedisModule,
 		SessionModule,
 		BankingAuthorizationStateModule,
 		BankingConsentRevocationModule,
 	],
-	providers: [AccountService, AccountDeletionService, SecurityEmailService, TwoStepService],
+	providers: [
+		AccountService,
+		AccountDeletionService,
+		SecurityEmailService,
+		TwoStepService,
+		UnconfirmedAccountCleanupService,
+		UnconfirmedAccountCleanupProcessor,
+	],
 	controllers: [AccountController],
 	exports: [AccountService, SecurityEmailService, TwoStepService],
 })

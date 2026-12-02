@@ -117,6 +117,9 @@ export const configSchema = z
 
 		THROTTLE_TTL: durationSchema,
 		THROTTLE_LIMIT: z.coerce.number().int().positive(),
+		/** Sign-ups one client address may make in an hour and in a day; test stacks raise them, as every request comes from one address. */
+		SIGN_UP_LIMIT_PER_IP_HOUR: z.coerce.number().int().positive().default(5),
+		SIGN_UP_LIMIT_PER_IP_DAY: z.coerce.number().int().positive().default(20),
 	})
 	.superRefine((config, context) => {
 		// Production schema changes go through migrations only.

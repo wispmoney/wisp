@@ -65,16 +65,10 @@ export class AccountService {
 		}
 	}
 
-	async save(
-		name: Account['name'],
-		email: Account['email'],
-		password: Account['password'],
-		timeZone: Account['timeZone'],
-	) {
+	/** A new account: bank sync from `BANK_SYNC_DEFAULT`, every other column its default. */
+	async save(fields: Pick<Account, 'email' | 'password' | 'timeZone' | 'signUpRef' | 'signUpReferrer'>) {
 		const bankSyncEnabled = this.configurationService.get('BANK_SYNC_DEFAULT');
-		return this.accountRepository.save(
-			this.accountRepository.create({name, email, password, timeZone, bankSyncEnabled}),
-		);
+		return this.accountRepository.save(this.accountRepository.create({...fields, name: '', bankSyncEnabled}));
 	}
 
 	async update(id: Account['id'], updates: Partial<Account>) {

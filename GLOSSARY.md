@@ -52,6 +52,14 @@ _Avoid_: re-authorize, renew consent
 An account's permission to connect banks and have them synced. Accounts made before file-first sign-up keep it; new accounts get the server's default (off) and import statement files. Taking it away ends every bank access the account gave and keeps all its data.
 _Avoid_: live sync tier, banking enabled, integration
 
+**Sign-up pause**:
+Sign-up refusing new accounts for the rest of the day (Amsterdam time) once the day's sign-ups reach the operator's daily limit; the operator is emailed when it starts. A limit of 0 closes sign-up until it is raised.
+_Avoid_: sign-up cap, freeze, closed beta
+
+**Source tag**:
+Where an account's owner came from, saved at sign-up: the `ref` the visitor's link carried and the host of the site that sent them. An account with neither is "direct".
+_Avoid_: campaign, UTM, attribution
+
 **Sync**:
 Wisp fetching a live bank connection's new transactions and balances from the bank.
 _Avoid_: synchronization, refresh, update

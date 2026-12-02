@@ -13,7 +13,13 @@ import {BankingAuthorizationStateService} from '@modules/banking/services/bankin
 import {BankingConsentRevocationService} from '@modules/banking/services/banking-consent-revocation.service';
 
 import {AccountService} from './account.service';
-import {emailChangeKey, revokePasswordResetToken, signupCodeKey, twoStepSetupKey} from './auth-secret-keys';
+import {
+	emailChangeKey,
+	revokePasswordResetToken,
+	signupCodeKey,
+	signupCodeSendsKey,
+	twoStepSetupKey,
+} from './auth-secret-keys';
 import {TwoStepService} from './two-step.service';
 
 const ACCOUNT_DELETED_EMAIL_SUBJECT = 'Your Wisp account has been deleted';
@@ -41,7 +47,16 @@ export class AccountDeletionService {
 	async deleteAccount(accountId: Account['id'], password: Account['password'], twoStepCode: string | undefined) {
 		const account = await this.accountService.findById(accountId);
 		await this.twoStepService.confirmIdentity(account, password, twoStepCode);
+		await this.remove(account, {farewell: true});
+		return {message: ACCOUNT_DELETED_MESSAGE};
+	}
 
+	/**
+	 * Deletes the account and everything it holds, ending its sessions, tokens and bank consents. `farewell` emails the
+	 * address once the account is gone.
+	 */
+	async remove(account: Account, {farewell}: {farewell: boolean}): Promise<void> {
+		const accountId = account.id;
 		await this.sessionService.revokeAllCredentials(accountId, null);
 
 		// Close every bank consent at the provider first: once the rows are gone, Wisp can no longer name the sessions.
@@ -69,8 +84,7 @@ export class AccountDeletionService {
 			this.logger.warn('Failed to cancel pending emails during account deletion.');
 		}
 
-		await this.sendFarewellEmail(account);
-		return {message: ACCOUNT_DELETED_MESSAGE};
+		if (farewell) await this.sendFarewellEmail(account);
 	}
 
 	private async removeOutstandingTokens(accountId: Account['id']): Promise<void> {
@@ -78,6 +92,7 @@ export class AccountDeletionService {
 		try {
 			await this.redis.del(
 				signupCodeKey(emailPrefix, accountId),
+				signupCodeSendsKey(emailPrefix, accountId),
 				emailChangeKey(emailPrefix, accountId),
 				twoStepSetupKey(emailPrefix, accountId),
 			);

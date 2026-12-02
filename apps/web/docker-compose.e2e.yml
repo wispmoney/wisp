@@ -72,6 +72,9 @@ services:
       PASSWORD_RESET_REDIS_KEY: pwd_reset
       THROTTLE_TTL: 1m
       THROTTLE_LIMIT: 400
+      # Every browser test signs up from one address.
+      SIGN_UP_LIMIT_PER_IP_HOUR: 100000
+      SIGN_UP_LIMIT_PER_IP_DAY: 100000
       AI_CATEGORIZATION_ENABLED: 'false'
       # Statement file import is on, as on staging; a file in no known layout is refused rather than sent to a model.
       FILE_IMPORT_ENABLED: 'true'

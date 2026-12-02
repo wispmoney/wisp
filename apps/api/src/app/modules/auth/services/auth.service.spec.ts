@@ -6,6 +6,7 @@ import {SecurityEmailService} from '@modules/account/security-email.service';
 import {TwoStepService} from '@modules/account/two-step.service';
 import {PushNotificationService} from '@modules/notifications/push-notification.service';
 
+import {SignUpLimitsService} from '../sign-up/sign-up-limits.service';
 import {AuthService} from './auth.service';
 import {EmailVerifierService} from './email-verifier.service';
 import {PasswordResetService} from './password-reset.service';
@@ -18,6 +19,7 @@ type AuthServiceDependencies = {
 	passwordResetService: PasswordResetService;
 	twoStepService: TwoStepService;
 	securityEmailService: SecurityEmailService;
+	signUpLimitsService: SignUpLimitsService;
 };
 
 function buildAuthService(overrides: Partial<AuthServiceDependencies>) {
@@ -29,6 +31,7 @@ function buildAuthService(overrides: Partial<AuthServiceDependencies>) {
 		passwordResetService: {} as PasswordResetService,
 		twoStepService: {} as TwoStepService,
 		securityEmailService: {} as SecurityEmailService,
+		signUpLimitsService: {} as SignUpLimitsService,
 		...overrides,
 	};
 	return new AuthService(
@@ -39,6 +42,7 @@ function buildAuthService(overrides: Partial<AuthServiceDependencies>) {
 		dependencies.passwordResetService,
 		dependencies.twoStepService,
 		dependencies.securityEmailService,
+		dependencies.signUpLimitsService,
 	);
 }
 

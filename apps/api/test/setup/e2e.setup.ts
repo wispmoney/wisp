@@ -23,6 +23,7 @@ let fileImportMapperEnabled = false;
 let bankSyncDefault = true;
 let operatorAlertsEnabled = false;
 let emailSenderConfigured = false;
+let productionSignUpLimits = false;
 
 export function enableAiCategorizationE2e(): void {
 	aiCategorizationEnabled = true;
@@ -62,6 +63,11 @@ export function configureEmailSenderE2e(): void {
 	emailSenderConfigured = true;
 }
 
+/** Keeps production's per-address sign-up limits; other specs sign up many times from the one test address. */
+export function limitSignUpsPerIpE2e(): void {
+	productionSignUpLimits = true;
+}
+
 /** Gives the app throwaway VAPID keys; specs replace `WebPushSender.send`, so no push service is contacted. */
 export function enableWebPushE2e(): void {
 	webPushEnabled = true;
@@ -75,6 +81,14 @@ beforeAll(async () => {
 	process.env.FILE_IMPORT_ENABLED = String(fileImportEnabled);
 	process.env.FILE_IMPORT_MAPPER_ENABLED = String(fileImportMapperEnabled);
 	process.env.BANK_SYNC_DEFAULT = String(bankSyncDefault);
+
+	if (productionSignUpLimits) {
+		delete process.env.SIGN_UP_LIMIT_PER_IP_HOUR;
+		delete process.env.SIGN_UP_LIMIT_PER_IP_DAY;
+	} else {
+		process.env.SIGN_UP_LIMIT_PER_IP_HOUR = '100000';
+		process.env.SIGN_UP_LIMIT_PER_IP_DAY = '100000';
+	}
 
 	if (operatorAlertsEnabled) process.env.OPERATOR_ALERT_EMAIL = OPERATOR_ALERT_E2E_EMAIL;
 	else delete process.env.OPERATOR_ALERT_EMAIL;
