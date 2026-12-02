@@ -1,0 +1,21 @@
+{
+  "ci": {
+    "collect": {
+      "url": ["http://127.0.0.1:4173/login", "http://127.0.0.1:4173/signup"],
+      "numberOfRuns": 5
+    },
+    "assert": {
+      "assertions": {
+        "largest-contentful-paint": [
+          "warn",
+          {"maxNumericValue": 2500, "aggregationMethod": "median"}
+        ],
+        "cumulative-layout-shift": [
+          "warn",
+          {"maxNumericValue": 0.1, "aggregationMethod": "median"}
+        ],
+        "total-blocking-time": ["warn", {"maxNumericValue": 200, "aggregationMethod": "median"}]
+      }
+    }
+  }
+}

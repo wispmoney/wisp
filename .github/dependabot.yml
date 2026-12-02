@@ -73,6 +73,17 @@ updates:
       - dependency-name: zod
         versions: ['4.x.x']
 
+  # Lighthouse CI, installed only by the Lighthouse job.
+  - package-ecosystem: npm
+    directory: /apps/web/lighthouse
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
   # Compose images are pinned by tag@digest; the production deploy rolls a changed pin out.
   - package-ecosystem: docker-compose
     directories: [/apps/api, /ops, /ops/staging]
