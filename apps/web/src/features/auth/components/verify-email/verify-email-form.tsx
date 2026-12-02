@@ -33,10 +33,7 @@ export function VerifyEmailForm() {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} noValidate className='mt-4 flex flex-col gap-3'>
-        <p className='text-center text-body-small leading-5 text-muted-foreground'>
-          Enter the 6-digit code from the email.
-        </p>
+      <form onSubmit={form.handleSubmit(onSubmit)} noValidate className='flex flex-col gap-3'>
         <FormField
           control={form.control}
           name='code'

@@ -204,7 +204,6 @@ test('touch verification-code entry uses readable digits across the phone field'
     }),
   );
   await page.goto('/verify-email');
-  await page.getByTestId('enter-code-manually-button').tap();
   const input = page.getByTestId('input-otp');
   await expect(input).toBeVisible();
   await input.tap();

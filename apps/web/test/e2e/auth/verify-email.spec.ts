@@ -1,7 +1,6 @@
 import {faker} from '@faker-js/faker';
 
 import {UNVERIFIED_USER_AUTH_FILE, VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
-import {UNVERIFIED_ACCOUNT_EMAIL} from '../../constants/seed.constants';
 import {invalidEmailVerifySearchParams} from '../../data/verify-email-params.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {fulfillJson} from '../../utils/api-mocks';
@@ -127,8 +126,15 @@ test.describe('Email Verification', () => {
 
       test('should show "Invalid or expired verification link" error for valid but incorrect params', async ({
         page,
+        context,
+        signupPage,
         verifyEmailPage,
       }) => {
+        // A new code is limited per account, so this sends one for an account of its own.
+        await context.clearCookies();
+        await signupPage.navigate();
+        await signupPage.fillAndSubmitForm();
+        await verifyEmailPage.expectToBeOnPage();
         await page.goto(verifyEmailUrl({email: faker.internet.email(), code: '000000'}));
 
         await expect(verifyEmailPage.invalidOrExpiredLinkError).toBeVisible();
@@ -185,11 +191,22 @@ test.describe('Email Verification', () => {
         await verifyEmailPage.expectToBeOnPage();
       });
 
-      test('should resend verification email successfully', async ({verifyEmailPage}) => {
+      test('should resend verification email successfully', async ({
+        context,
+        signupPage,
+        verifyEmailPage,
+      }) => {
+        // A new code is limited per account, so this sends one for an account of its own.
+        await context.clearCookies();
+        await signupPage.navigate();
+        const email = await signupPage.fillAndSubmitForm();
+        await verifyEmailPage.expectToBeOnPage();
+        await EmailUtils.getVerificationCode(email);
         await EmailUtils.clearEmails();
+
         await verifyEmailPage.resendCodeButton.click();
         await expect(verifyEmailPage.resendSuccessToastTitle).toBeVisible();
-        const emails = await EmailUtils.countEmailsByRecipient(UNVERIFIED_ACCOUNT_EMAIL, 1);
+        const emails = await EmailUtils.countEmailsByRecipient(email, 1);
         expect(emails).toBe(1);
       });
 

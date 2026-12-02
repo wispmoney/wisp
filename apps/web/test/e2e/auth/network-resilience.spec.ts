@@ -657,7 +657,7 @@ test('a save finishing after logout and a new login does not sign out the new ac
   await loginPage.emailInput.fill(next.email);
   await loginPage.passwordInput.fill(next.password);
   await loginPage.submitButton.click();
-  await expect(homePage.accountName).toHaveText(next.name);
+  await expect(homePage.accountEmail).toHaveText(next.email);
   await expect.poll(() => readCache(page)).not.toBe(null);
 
   releaseSave();
@@ -665,7 +665,7 @@ test('a save finishing after logout and a new login does not sign out the new ac
   await expect(nameSaveOutcome(page)).toHaveText(/Couldn't save your name/);
   expect(await readCache(page)).not.toBe(null);
   await expect(page).not.toHaveURL(/\/login$/);
-  await expect(homePage.accountName).toHaveText(next.name);
+  await expect(homePage.accountEmail).toHaveText(next.email);
   expect(await serverSessionStatus(page)).toBe(200);
 });
 
@@ -727,7 +727,7 @@ test('a logout in another tab leaves a signed-out tab where it is', async ({
   await context.clearCookies();
   const other = new SignupPage(await context.newPage());
   await other.navigate();
-  await other.nameInput.fill('Example Person');
+  await other.emailInput.fill('person@example.com');
   await new LoginPage(page).login(freshAccount.email, freshAccount.password);
   await expect(homePage.accountName).toHaveText(freshAccount.name);
   await expect.poll(() => readCache(page)).not.toBe(null);
@@ -741,7 +741,7 @@ test('a logout in another tab leaves a signed-out tab where it is', async ({
   await expect(page).toHaveURL(/\/login$/);
   await expect(other.page.locator('body[data-cache-removed]')).toBeAttached();
   await expect(other.page).toHaveURL(/\/signup$/);
-  await expect(other.nameInput).toHaveValue('Example Person');
+  await expect(other.emailInput).toHaveValue('person@example.com');
 });
 
 test('a session check answered after a logout in another tab does not sign that tab in', async ({

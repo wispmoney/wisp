@@ -27,7 +27,7 @@ function SettingsProfile() {
         trigger={
           <SettingsRowButton
             label='Name'
-            value={currentAccount.name}
+            value={currentAccount.name || 'Not set'}
             data-testid='edit-name-button'
           />
         }

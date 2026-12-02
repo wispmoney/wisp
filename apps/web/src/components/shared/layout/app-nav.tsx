@@ -213,13 +213,15 @@ export function AppSidebar() {
         <div className='flex items-center gap-2 group-data-[collapsible=icon]:justify-center'>
           {currentAccount && (
             <div className='grid min-w-0 flex-1 pl-0.5 group-data-[collapsible=icon]:hidden'>
-              <span
-                className='truncate text-body-small font-medium'
-                data-testid='current-account-name'
-                title={currentAccount.name}
-              >
-                {currentAccount.name}
-              </span>
+              {currentAccount.name && (
+                <span
+                  className='truncate text-body-small font-medium'
+                  data-testid='current-account-name'
+                  title={currentAccount.name}
+                >
+                  {currentAccount.name}
+                </span>
+              )}
               <span
                 className='truncate text-body-small text-muted-foreground'
                 data-testid='current-account-email'

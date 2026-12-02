@@ -23,22 +23,21 @@ function SignUp() {
         className='flex w-full flex-col'
       >
         <SignUpForm />
-        <div className='px-2 pt-2 text-center text-body-small leading-5 text-muted-foreground'>
-          <p>
-            By signing up, you agree to our{' '}
-            <Button variant='link' asChild className='h-fit px-1 py-0'>
-              <Link to='/signup' className='text-foreground'>
-                Terms of Service
-              </Link>
-            </Button>{' '}
-            and{' '}
-            <Button variant='link' asChild className='h-fit px-1 py-0'>
-              <Link to='/signup' className='text-foreground'>
-                Privacy Policy.
-              </Link>
-            </Button>
-          </p>
-        </div>
+        <p className='px-2 pt-2 text-center text-body-small leading-5 text-muted-foreground'>
+          By signing up, you agree to the{' '}
+          <Button variant='link' asChild className='h-fit px-0 py-0'>
+            <a href='/terms' className='text-foreground'>
+              Terms
+            </a>
+          </Button>{' '}
+          and have read the{' '}
+          <Button variant='link' asChild className='h-fit px-0 py-0'>
+            <a href='/privacy' className='text-foreground'>
+              Privacy notice
+            </a>
+          </Button>
+          .
+        </p>
         <p className='pt-1 text-center text-body-small text-muted-foreground'>
           Already have an account?{' '}
           <Button variant='link' asChild className='h-fit px-1 py-0'>

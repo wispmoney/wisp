@@ -65,7 +65,6 @@ export class HomePage {
   }
 
   async expectUserLoggedIn() {
-    await expect(this.accountName).toBeVisible();
     await expect(this.accountEmail).toBeVisible();
   }
 
