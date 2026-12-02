@@ -41,6 +41,8 @@ export const DELIVER_PUSH_ALERT_JOB = 'deliver-push-alert';
 export const ACCOUNT_CLEANUP_QUEUE = 'account-cleanup';
 export const DELETE_UNCONFIRMED_ACCOUNTS_JOB = 'delete-unconfirmed-accounts';
 export const UNCONFIRMED_ACCOUNT_CLEANUP_SCHEDULER_ID = 'unconfirmed-account-cleanup-scheduler';
+export const CLEAN_UP_INACTIVE_ACCOUNTS_JOB = 'clean-up-inactive-accounts';
+export const INACTIVE_ACCOUNT_CLEANUP_SCHEDULER_ID = 'inactive-account-cleanup-scheduler';
 
 export const BANK_DISCONNECT_QUEUE = 'bank-disconnect';
 export const RETRY_BANK_DISCONNECT_JOB = 'retry-bank-disconnect';

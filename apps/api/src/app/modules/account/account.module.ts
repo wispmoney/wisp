@@ -11,15 +11,16 @@ import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankingAuthorizationStateModule} from '@modules/banking/services/banking-authorization-state.module';
 import {BankingConsentRevocationModule} from '@modules/banking/services/banking-consent-revocation.module';
 
+import {AccountCleanupProcessor} from './account-cleanup.processor';
 import {AccountDeletionService} from './account-deletion.service';
 import {AccountTally} from './account-tally.entity';
 import {AccountVisitInterceptor} from './account-visit.interceptor';
 import {Account} from './account.entity';
 import {AccountService} from './account.service';
 import {AccountController} from './api/account.controller';
+import {InactiveAccountService} from './inactive-account.service';
 import {SecurityEmailService} from './security-email.service';
 import {TwoStepService} from './two-step.service';
-import {UnconfirmedAccountCleanupProcessor} from './unconfirmed-account-cleanup.processor';
 import {UnconfirmedAccountCleanupService} from './unconfirmed-account-cleanup.service';
 
 @Module({
@@ -38,7 +39,8 @@ import {UnconfirmedAccountCleanupService} from './unconfirmed-account-cleanup.se
 		SecurityEmailService,
 		TwoStepService,
 		UnconfirmedAccountCleanupService,
-		UnconfirmedAccountCleanupProcessor,
+		InactiveAccountService,
+		AccountCleanupProcessor,
 		{provide: APP_INTERCEPTOR, useClass: AccountVisitInterceptor},
 	],
 	controllers: [AccountController],

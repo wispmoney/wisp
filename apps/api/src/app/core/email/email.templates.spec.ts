@@ -49,6 +49,16 @@ const emailTemplates: Array<{name: string; context: Record<string, string>}> = [
 		context: {name: 'Example User', oldEmail: 'old@example.test', newEmail: 'new@example.test'},
 	},
 	{
+		name: 'inactive-account-warning',
+		context: {
+			subject: 'Your Wisp account will be deleted on 1 January 2030',
+			email: 'user@example.test',
+			deleteOn: '1 January 2030',
+			loginUrl: 'https://wisp.example.test/login',
+			last: 'yes',
+		},
+	},
+	{
 		name: 'password-changed',
 		context: {email: 'user@example.test'},
 	},

@@ -52,6 +52,10 @@ _Avoid_: statement files, file connection
 An owner's monthly email for one of their imported-files accounts, off until they turn it on in Settings › Notifications, on a day of the month they choose from 1 to 28. A reminder day within 14 days after an import into that account sends nothing and counts for nothing. It stops after two in a row with no import into that account, and that account's next import starts it again; the link in each email turns it off without logging in. Only accounts made after import reminders existed get the Getting started step that sets one. Separately, Home lists an imported-files account whose newest import is more than 35 days old as a statement to import.
 _Avoid_: statement reminder, nudge, digest
 
+**Inactive account**:
+An account with no visit and no import, kept or undone, for 24 months. Wisp emails its owner at 23 months and again 15 days before the deletion day, then deletes it the normal way, leaving its anonymous tally. The deletion day is always at least a month after the first email and 14 days after the second, and a visit or an import voids both emails. The operator and not-counted accounts are never deleted this way. Accounts made before the rule count their unused time from the day it began, since no visit was stored before.
+_Avoid_: dormant, abandoned, expired
+
 **Internal movement**:
 An own transfer or a currency exchange: money that moves between an owner's own accounts or currencies, which counts in no spending or income total.
 _Avoid_: own transfer (for the pair), money movement
