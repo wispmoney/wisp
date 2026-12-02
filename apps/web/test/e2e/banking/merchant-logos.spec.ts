@@ -1,5 +1,10 @@
 import type {Locator, Page} from '@playwright/test';
-import {type BankConnection, BankTransaction} from '@wisp/contracts';
+import {
+  type BankConnection,
+  BankTransaction,
+  type ErrorTrackingConfig,
+  type TagWithCount,
+} from '@wisp/contracts';
 import {type Server, createServer} from 'node:http';
 import type {AddressInfo} from 'node:net';
 
@@ -192,6 +197,8 @@ async function mockMerchantLogos(page: Page) {
     }),
   );
   await mockJson(page, '**/health', {});
+  await mockJson(page, '**/error-tracking', {dsn: null} satisfies ErrorTrackingConfig);
+  await mockJson(page, '**/tags', [] satisfies TagWithCount[]);
   await mockFileImportOff(page, API_URL);
   await mockBankConnections(page, [connection]);
   await mockBankRefresh(page);

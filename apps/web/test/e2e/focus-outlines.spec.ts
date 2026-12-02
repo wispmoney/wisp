@@ -75,7 +75,6 @@ for (const width of [1440, 390]) {
         await signInAs(page, false);
         await page.goto('/verify-email');
         await expect(page.locator('html')).toContainClass(colorScheme);
-        await page.getByRole('button', {name: 'Enter code manually'}).click();
         const code = page.getByRole('textbox', {name: '6-digit verification code'});
         await code.focus();
         await code.pressSequentially('12');
