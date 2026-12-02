@@ -21,9 +21,14 @@ import {registerOfflineShell} from './utils/register-offline-shell';
 
 let leaveAttempt: BeforeUnloadEvent | undefined;
 
-window.addEventListener('beforeunload', (event) => {
+const recordLeaveAttempt = (event: BeforeUnloadEvent) => {
   leaveAttempt = event;
-});
+};
+const watchForLeave = () => window.addEventListener('beforeunload', recordLeaveAttempt);
+const stopWatchingForLeave = () => window.removeEventListener('beforeunload', recordLeaveAttempt);
+
+router.subscribe('onBeforeLoad', watchForLeave);
+router.subscribe('onLoad', stopWatchingForLeave);
 window.addEventListener('pagehide', () => {
   leaveAttempt = undefined;
 });
@@ -63,10 +68,13 @@ if (!('locks' in navigator)) {
   // lets the page subscribe to the opening requests (useAppOpenBankRefresh) while they are in
   // flight, instead of mounting after they finish and fetching again.
   const [initialRoutes] = router.getMatchedRoutes(router.state.location.pathname);
-  const loadInitialPage = () =>
-    Promise.all(initialRoutes.map(async (route) => router.loadRouteChunk(route))).catch(() => {
-      /* The router loads the chunk again, and reloads the page if it is gone. */
-    });
+  const loadInitialPage = () => {
+    watchForLeave();
+    // The router retries failed chunks when it mounts.
+    return Promise.allSettled(
+      initialRoutes.map(async (route) => router.loadRouteChunk(route)),
+    ).finally(stopWatchingForLeave);
+  };
   // Without a saved account this browser is often signed out (new, or its data was cleared), so the
   // session check comes first. When Wisp answers that there is no session, it renders at once and
   // the router shows login. Otherwise the early result is dropped and the start continues as with a
