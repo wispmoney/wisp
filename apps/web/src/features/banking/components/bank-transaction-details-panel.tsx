@@ -68,9 +68,10 @@ export function BankTransactionDetailsPanel({
   }, [focusOnOpen, transactionId]);
   // The details stay mounted under the payment history, so Back returns to the same scroll and the same button.
   const historyRef = useRef<HTMLDivElement>(null);
-  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const returnFocusRef = useRef<HTMLElement | 'heading' | null>(null);
   useEffect(() => {
     if (historyMerchantId) historyRef.current?.focus({preventScroll: true});
+    else if (returnFocusRef.current === 'heading') headingRef.current?.focus({preventScroll: true});
     else returnFocusRef.current?.focus({preventScroll: true});
   }, [historyMerchantId]);
   const openHistory = (merchantGroupId: string, from: HTMLElement) => {
@@ -224,9 +225,15 @@ export function BankTransactionDetailsPanel({
               // A payment picked from the history opens in these details, even when it is the one already open.
               onClick={(event) => {
                 const newTab =
-                  event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey;
-                if (!newTab && event.target instanceof Element && event.target.closest('a'))
-                  dropHistory();
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey;
+                if (newTab || !(event.target instanceof Element) || !event.target.closest('a'))
+                  return;
+                dropHistory();
+                returnFocusRef.current = 'heading';
               }}
               role='region'
               aria-label='Payment history'

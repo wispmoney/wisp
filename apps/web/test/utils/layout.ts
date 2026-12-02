@@ -174,3 +174,13 @@ export function effectiveOpacity(locator: Locator) {
     return opacity;
   });
 }
+
+/** Whether an element sits fully inside the nearest ancestor that scrolls it. Pass to `locator.evaluate`. */
+export function isInScroller(element: Element) {
+  let scroller = element.parentElement;
+  while (scroller && !['auto', 'scroll'].includes(getComputedStyle(scroller).overflowY))
+    scroller = scroller.parentElement;
+  const area = (scroller ?? document.documentElement).getBoundingClientRect();
+  const box = element.getBoundingClientRect();
+  return box.top >= area.top - 1 && box.bottom <= area.bottom + 1;
+}

@@ -15,6 +15,7 @@ import {Skeleton} from '@/components/ui/skeleton';
 import {TransactionListRow} from '@/features/banking/components/transaction-list-row';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {ChartCardHeader} from '@/features/dashboard/components/chart-card';
+import {TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {axisFormatter, axisTicks} from '@/features/dashboard/utils/chart-axis';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
@@ -404,7 +405,9 @@ function Transactions({merchant, keepListView}: {merchant: MerchantGroup; keepLi
         </TextAction>
       </header>
       {isPending ? (
-        <Skeleton className='h-40' aria-label='Loading transactions' />
+        <ul role='status' aria-label='Loading transactions' className='-mx-3'>
+          <TileRowsSkeleton count={3} />
+        </ul>
       ) : !data ? (
         <LoadErrorState
           size='section'

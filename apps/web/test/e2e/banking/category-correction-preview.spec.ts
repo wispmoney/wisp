@@ -5,7 +5,12 @@ import {createAccount} from '../../data/account.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockBankConnections, mockJson} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  isInScroller,
+} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {pickTransactionCategory} from '../../utils/transaction-category';
 
@@ -155,10 +160,7 @@ test.describe('on a touch phone', () => {
     await animationsSettled(sheet);
     const frame = await boxOf(sheet);
     const last = sheet.getByRole('listitem').last();
-    const lastInSheet = async () => {
-      const choice = await boxOf(last);
-      return choice.y + choice.height <= frame.y + frame.height;
-    };
+    const lastInSheet = () => last.evaluate(isInScroller);
     expect(await lastInSheet()).toBe(false);
 
     const cdp = await page.context().newCDPSession(page);
@@ -201,10 +203,8 @@ for (const viewport of [
         await categorySelect(page).click();
         const sheet = page.getByTestId('category-sheet');
         const lastChoice = sheet.getByRole('listitem').last();
-        const lastInSheet = async () => {
-          const [choice, frame] = await Promise.all([boxOf(lastChoice), boxOf(sheet)]);
-          return choice.y + choice.height <= frame.y + frame.height;
-        };
+        await animationsSettled(sheet);
+        const lastInSheet = () => lastChoice.evaluate(isInScroller);
         expect(await lastInSheet()).toBe(false);
         await sheet.getByRole('listitem').first().hover();
         await expect(async () => {
@@ -339,11 +339,13 @@ for (const viewport of [
         await pickTransactionCategory(page, 'Travel');
         await expect(status).toHaveText('Saving…');
         await expect(categorySelect(page)).toBeDisabled();
+        await expect(categorySelect(page)).toBeFocused();
         await expect(page.getByTestId('category-impact')).toHaveCount(0);
       } finally {
         releaseSave();
       }
       await expect(categorySelect(page)).toHaveText('Travel');
+      await expect(categorySelect(page)).toBeFocused();
       await expect(status).toHaveText('Manual');
       const labelBox = await page.getByText('Transaction category', {exact: true}).boundingBox();
       const statusBox = await status.boundingBox();

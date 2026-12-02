@@ -90,8 +90,12 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
       aria-expanded={open}
       aria-label='Transaction category'
       aria-describedby={statusId}
-      disabled={busy}
-      className='group flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left text-body hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 data-[state=open]:border-ring max-sm:min-h-11 pointer-coarse:min-h-11'
+      // Kept focusable while it saves, so focus can come back to it when the list closes.
+      aria-disabled={busy || undefined}
+      onClick={(event) => {
+        if (busy) event.preventDefault();
+      }}
+      className='group flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left text-body hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-50 data-[state=open]:border-ring max-sm:min-h-11 pointer-coarse:min-h-11'
     >
       {selectedCategory ? (
         <BankTransactionCategoryOption category={selectedCategory} />

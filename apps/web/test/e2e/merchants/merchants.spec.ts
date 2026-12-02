@@ -20,7 +20,12 @@ import {
   mockBankRefresh,
   mockJson,
 } from '../../utils/api-mocks';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  isInScroller,
+} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
 const isInView = (element: Element) => {
@@ -598,11 +603,17 @@ test('merchant details show all-time totals, periods, grouped names and transact
   await expect(rows.nth(1)).not.toContainText('Pending');
   expect(requests.some((params) => params.get('filter[merchantGroup]') === BRAND)).toBe(true);
   await expectNoHorizontalOverflow(page);
+  const [firstBox, tileBox] = await Promise.all([
+    boxOf(rows.first()),
+    boxOf(rows.first().getByTestId('merchant-logo-tile')),
+  ]);
+  expect({row: firstBox.height, tile: [tileBox.width, tileBox.height]}).toEqual({
+    row: 60,
+    tile: [36, 36],
+  });
+  await animationsSettled(details);
   const lastRow = rows.last();
-  const lastInDrawer = async () => {
-    const [row, drawer] = await Promise.all([boxOf(lastRow), boxOf(details)]);
-    return row.y + row.height <= drawer.y + drawer.height;
-  };
+  const lastInDrawer = () => lastRow.evaluate(isInScroller);
   expect(await lastInDrawer()).toBe(false);
   await details.getByRole('heading', {name: 'Example Burger'}).hover();
   await expect(async () => {
@@ -735,8 +746,24 @@ for (const scenario of [
     await rows.first().click();
     await expect(merchant).toHaveCount(0);
     await expect(amount).toBeVisible();
+    await expect(
+      inspector.getByTestId('bank-transaction-inspector-body').getByRole('heading', {level: 2}),
+    ).toBeFocused();
     expect(new URL(page.url()).search).toBe(listView);
     expect(await page.evaluate(() => (window as {samePage?: boolean}).samePage)).toBe(true);
+
+    const refund = burgerTransaction(2, {amount: '10.00', category: 'REFUND'});
+    await mockJson(page, `${API_URL}/bank-transactions/${refund.id}`, refund);
+    await history.click();
+    await rows.nth(1).click();
+    await expect(merchant).toHaveCount(0);
+    await expect(amount).toContainText('10.00');
+    expect(new URL(page.url()).search).toBe(listView.replace(transaction.id, refund.id));
+    await page.keyboard.press('Escape');
+    await expect(inspector).toHaveCount(0);
+    expect(new URL(page.url()).search).toBe(
+      listView.replace(`&transactionId=${transaction.id}`, ''),
+    );
   });
 }
 
@@ -766,8 +793,7 @@ test.describe('on a touch phone', () => {
       await animationsSettled(sheet);
       const box = await boxOf(sheet);
       const last = transactions.getByRole('link', {name: /Example Burger NL/}).last();
-      const lastInSheet = async () =>
-        (await boxOf(last)).y + (await boxOf(last)).height <= box.y + box.height;
+      const lastInSheet = () => last.evaluate(isInScroller);
 
       const cdp = await page.context().newCDPSession(page);
       const x = box.x + box.width / 2;
