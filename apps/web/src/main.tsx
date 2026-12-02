@@ -13,7 +13,7 @@ import {App} from './app';
 import './index.css';
 import {queryClient, signOut} from './query-client';
 import {router} from './router';
-import {HttpError, leavePage} from './utils/api';
+import {HttpError, keepRestoredPageForLogout, leavePage} from './utils/api';
 import {drawUnderAndroidGestureBar} from './utils/edge-to-edge';
 import {keepInstallPrompt} from './utils/installed-app';
 import {createOfflinePersistence, hasSavedAccount} from './utils/offline-storage';
@@ -45,7 +45,7 @@ window.addEventListener('pagehide', (event) => {
   if (event.persisted) leavePage();
 });
 window.addEventListener('pageshow', (event) => {
-  if (!event.persisted) return;
+  if (!event.persisted || keepRestoredPageForLogout()) return;
   document.documentElement.style.visibility = 'hidden';
   location.reload();
 });

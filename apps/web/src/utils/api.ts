@@ -76,6 +76,10 @@ export const markSignedIn = () => {
 
 export const getSessionSignal = () => sessionController.signal;
 
+const PENDING_LOGOUT_KEY = 'wisp-pending-logout';
+let logoutRequest: Promise<void> | undefined;
+let unpersistedLogout = false;
+
 let pageLeft = false;
 
 /**
@@ -90,9 +94,15 @@ export function leavePage() {
 
 export const hasLeftPage = () => pageLeft;
 
-const PENDING_LOGOUT_KEY = 'wisp-pending-logout';
-let logoutRequest: Promise<void> | undefined;
-let unpersistedLogout = false;
+/**
+ * A logout this browser refused to save lives only in this page. The page signed out when it began, so a restored
+ * page holding one is kept instead of reloaded, and finishes the logout before any other request.
+ */
+export function keepRestoredPageForLogout() {
+  if (!unpersistedLogout) return false;
+  pageLeft = false;
+  return true;
+}
 
 function hasPendingLogout() {
   try {
