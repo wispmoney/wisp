@@ -11,6 +11,7 @@ export function createAccount(overrides: Partial<Account> = {}): Account {
     bankSyncEnabled: true,
     twoStepEnabled: false,
     isOperator: false,
+    aiCategorizationEnabled: true,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...overrides,

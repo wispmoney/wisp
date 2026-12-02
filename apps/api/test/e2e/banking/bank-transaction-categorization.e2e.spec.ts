@@ -29,6 +29,7 @@ import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/cate
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
+import {camt053} from '../../fixtures/statement-file.fixture';
 import {
 	CATEGORIZATION_E2E_AI_TRANSACTION_ID,
 	CATEGORIZATION_E2E_COUNTERPARTY_TRANSACTION_ID,
@@ -46,12 +47,21 @@ import {
 	CATEGORIZATION_E2E_WEB_TRANSACTION_ID,
 	seedBankTransactionCategorizationData,
 } from '../../setup/e2e-categorization-data';
-import {enableAiCategorizationE2e, enableAiCategorizationWebSearchE2e, getApp, loginAgent} from '../../setup/e2e.setup';
+import {
+	enableAiCategorizationE2e,
+	enableAiCategorizationWebSearchE2e,
+	enableFileImportE2e,
+	getApp,
+	loginAgent,
+} from '../../setup/e2e.setup';
+import {createVerifiedAccount} from '../../utils/auth-utils';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {MAILPIT_API_URL} from '../../utils/email-utils';
 import {waitFor} from '../../utils/wait-utils';
 
 enableAiCategorizationE2e();
 enableAiCategorizationWebSearchE2e();
+enableFileImportE2e();
 
 const AI_CATEGORY = 'EATING_OUT' as const;
 const AI_CONFIDENCE = 0.875;
@@ -247,6 +257,48 @@ describe('Bank transaction categorization integration', () => {
 			categoryPromptVersion: BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION,
 			categorySearchTrace: null,
 		});
+	});
+
+	it('with AI categorization off, imports rows into To check without any model call', async () => {
+		const {agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const account = await agent.get('/accounts/me').expect(200);
+		expect(account.body.aiCategorizationEnabled).toBe(true);
+
+		const switched = await agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200);
+		expect(switched.body.aiCategorizationEnabled).toBe(false);
+		await agent
+			.post('/bank-imports')
+			.set('Origin', 'http://localhost:5173')
+			.attach(
+				'files',
+				Buffer.from(
+					camt053([
+						{
+							iban: 'NL91ABNA0417164300',
+							entries: [
+								{amount: '12.40', indicator: 'DBIT', bookingDate: '2026-10-05', info: 'Example Bakery'},
+								{amount: '30.00', indicator: 'DBIT', bookingDate: '2026-10-06', info: 'Example Garage'},
+							],
+						},
+					]),
+				),
+				'upload-0.bin',
+			)
+			.expect(201);
+
+		const counts = await waitFor(
+			() => agent.get('/bank-transactions/review-counts'),
+			(response) => response.status === 200 && response.body.needsAttention === 2,
+		);
+		expect(counts.body).toMatchObject({categorizing: 0, needsAttention: 2});
+		const listed = await agent.get('/bank-transactions?filter[needsAttention]=true').expect(200);
+		expect(
+			listed.body.transactions.map(({category, categoryStatus}: BankTransaction) => ({category, categoryStatus})),
+		).toEqual([
+			{category: null, categoryStatus: 'FAILED'},
+			{category: null, categoryStatus: 'FAILED'},
+		]);
+		expect(categorizeSpy).not.toHaveBeenCalled();
 	});
 
 	it("never applies the owner's manual category to another row; it is only a hint for the model", async () => {

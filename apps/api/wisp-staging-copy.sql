@@ -38,6 +38,7 @@ BEGIN
         ('bank_import_layout_proposals', 'owned', 't."accountId" = $1'),
         ('bank_import_layout_misses', 'owned', 't."accountId" = $1'),
         ('bank_requests', 'owned', 't."accountId" = $1'),
+        ('data_exports', 'owned', 't."accountId" = $1'),
         -- Usage a deleted account left has no account, so the copy keeps none of it.
         ('ai_usage_records', 'owned', 't."accountId" = $1'),
         ('merchants', 'owned', 't."accountId" = $1'),

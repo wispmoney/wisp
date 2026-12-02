@@ -1,0 +1,5 @@
+Booking date,Value date,Transaction date,Account,Account IBAN,Currency,Amount,Status,Counterparty,Counterparty IBAN,Description,Category,Note,Tags
+2026-03-02,2026-03-02,,Example current account,NL91ABNA0417164300,EUR,2500.00,booked,Example Employer BV,NL20INGB0001234567,Salary March,Income,,
+2026-03-03,2026-03-03,2026-03-01,Example current account,NL91ABNA0417164300,EUR,-24.95,booked,Example Shop,,"Example Shop, Main Street",Shopping,"Gift for a friend, wrapped",Birthday;Gifts
+2026-03-04,,,Example card,,EUR,-12.40,booked,,,Example Bakery,Groceries,,
+,,2026-03-05,Example card,,EUR,-8.00,pending,,,Example Cafe,,,

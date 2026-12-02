@@ -50,6 +50,7 @@ import {
 } from '@/features/banking/components/bank-transaction-ledger';
 import {BankTransactionSortMenu} from '@/features/banking/components/bank-transaction-sort-menu';
 import {SummaryStrip} from '@/features/banking/components/bank-transaction-view-totals';
+import {ExportViewButton} from '@/features/banking/components/export-view-button';
 import {ToCheckOneByOne} from '@/features/banking/components/to-check-one-by-one';
 import {
   BANK_TRANSACTION_FILTER_KEYS,
@@ -382,6 +383,7 @@ function TransactionsPage() {
                       <div className='ml-auto flex min-w-0 items-center gap-2'>
                         <LedgerSearch search={filters.search} />
                         <BankTransactionSortMenu sort={sort} />
+                        <ExportViewButton filters={filters} />
                       </div>
                     </div>
                     {/* A container, so a list narrowed by the rail keeps + Add filter to its +. */}
@@ -441,6 +443,7 @@ function TransactionsPage() {
                     <div className='flex min-w-0 items-center gap-2'>
                       <LedgerSearch search={filters.search} />
                       <BankTransactionSortMenu sort={sort} />
+                      <ExportViewButton filters={filters} />
                     </div>
                     <div className='flex flex-wrap items-center gap-2'>
                       {tabs}

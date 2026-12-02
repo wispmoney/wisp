@@ -21,6 +21,7 @@ export type SeededOwner = {
 	merchantGroupId: string;
 	seriesKey: string;
 	tagId: string;
+	exportId: string;
 	/** `/merchant-logos/<logo id>/<version>`. */
 	logoPath: string;
 };
@@ -243,6 +244,12 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	// Transactions
 	{route: 'get /bank-transactions', request: () => ({path: '/bank-transactions'}), status: 200},
 	{route: 'get /bank-transactions/totals', request: () => ({path: '/bank-transactions/totals'}), status: 200},
+	{route: 'get /bank-transactions/export', request: () => ({path: '/bank-transactions/export'}), status: 200},
+	{
+		route: 'get /bank-transactions/export',
+		request: (a) => ({path: `/bank-transactions/export?filter[bankAccountIds][]=${a.bankAccountId}`}),
+		status: 200,
+	},
 	{route: 'get /bank-transactions/day-totals', request: () => ({path: '/bank-transactions/day-totals'}), status: 200},
 	{
 		route: 'get /bank-transactions/summary',
@@ -379,6 +386,15 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 			body: {transactionIds: [b.transactionId], tagId: a.tagId},
 		}),
 		status: 404,
+	},
+
+	// Your data
+	{route: 'get /data-exports/latest', request: () => ({path: '/data-exports/latest'}), status: 200},
+	{route: 'get /data-exports/:id/file', request: (a) => ({path: `/data-exports/${a.exportId}/file`}), status: 404},
+	{
+		route: 'post /data-exports',
+		request: (_a, b) => ({path: '/data-exports', body: {password: b.password}}),
+		status: 202,
 	},
 
 	// Tags

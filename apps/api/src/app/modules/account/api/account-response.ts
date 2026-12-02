@@ -15,6 +15,7 @@ export function toAccountResponse(account: Account): AccountResponse {
 		bankSyncEnabled: account.bankSyncEnabled,
 		twoStepEnabled: Boolean(account.twoStepSecret),
 		isOperator: account.isOperator ?? false,
+		aiCategorizationEnabled: account.aiCategorizationEnabled ?? true,
 		createdAt: account.createdAt.toISOString(),
 		updatedAt: account.updatedAt.toISOString(),
 	};

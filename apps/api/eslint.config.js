@@ -118,7 +118,17 @@ module.exports = [
 		// The file parsers run in the parse child, which a source checkout starts through ts-node without the path
 		// aliases.
 		files: ['src/app/modules/file-import/parsers/**/*.ts'],
-		rules: {'wisp/module-boundaries': ['error', {allow: ['src/app/modules/banking/own-transfer/iban']}]},
+		rules: {
+			'wisp/module-boundaries': [
+				'error',
+				{
+					allow: [
+						'src/app/modules/banking/own-transfer/iban',
+						'src/app/modules/banking/export/wisp-export-header',
+					],
+				},
+			],
+		},
 	},
 	{
 		files: ['src/**/*.service.ts'],

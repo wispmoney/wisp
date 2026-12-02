@@ -73,6 +73,7 @@ const OWNED_ROWS: Record<string, string> = {
 	ai_usage_records: 't."accountId" = $1',
 	tags: 't."accountId" = $1',
 	bank_transaction_tags: 't."tagId" IN (SELECT id FROM tags WHERE "accountId" = $1)',
+	data_exports: 't."accountId" = $1',
 };
 /**
  * Tables no account owns: exchange rates, logos (shared by every merchant with that domain), the operator's settings,
@@ -351,6 +352,12 @@ describe('Cross-account access', () => {
 				{status: 'IDENTIFIED', domain: logo.domain, domainConfident: true, logoId: logo.id},
 			);
 
+		// An "Export all data" file, built.
+		const exportId: string = (
+			await agent.post('/data-exports').send({password: fresh.credentials.password}).expect(202)
+		).body.id;
+		await settle();
+
 		const sessionId: string = (await agent.get('/auth/sessions').expect(200)).body[0].id;
 		return {
 			accountId: account.id,
@@ -374,6 +381,7 @@ describe('Cross-account access', () => {
 			merchantGroupId,
 			seriesKey,
 			tagId,
+			exportId,
 			logoPath: `/merchant-logos/${logo.id}/${logo.version}`,
 		};
 	}

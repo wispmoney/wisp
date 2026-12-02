@@ -16,6 +16,11 @@ export type Account = {
 	twoStepEnabled: boolean;
 	/** Whether the account may open the operator stats page, once its session passed two-step login. */
 	isOperator: boolean;
+	/**
+	 * Whether new transactions go to the AI provider to be categorized. Off, they get only the own-transfer and
+	 * exchange rules and the owner's own picks, and land in To check.
+	 */
+	aiCategorizationEnabled: boolean;
 	createdAt: string;
 	updatedAt: string;
 };
@@ -25,6 +30,7 @@ export type AccountUpdateRequest = {
 	name?: string;
 	/** An IANA name the API supports, or `UTC`; anything else is a 400. */
 	timeZone?: string;
+	aiCategorizationEnabled?: boolean;
 };
 
 /** `DELETE /accounts/me` */

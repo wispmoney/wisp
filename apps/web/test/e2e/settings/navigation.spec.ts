@@ -20,6 +20,7 @@ test.beforeEach(async ({page}) => {
   );
   await page.route('**/auth/sessions', (route) => route.fulfill({json: []}));
   await page.route('**/personal-access-tokens', (route) => route.fulfill({json: []}));
+  await page.route('**/data-exports/latest', (route) => route.fulfill({json: {export: null}}));
 });
 
 const SECTIONS = [

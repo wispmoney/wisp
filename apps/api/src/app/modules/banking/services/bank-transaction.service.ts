@@ -33,6 +33,7 @@ import {getBankTransactionCashFlowTreatment} from '../bank-transaction-financial
 import {BANK_TRANSACTION_TYPES} from '../bank-transaction-type';
 import {BankTransaction} from '../bank-transaction.entity';
 import {ManualCategoryService} from '../categorization/manual-category.service';
+import {findExportedTransactions, toTransactionsCsv} from '../export/transactions-csv';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
@@ -97,6 +98,17 @@ export class BankTransactionService {
 
 		const [transactions, total] = await query.getManyAndCount();
 		return {transactions: await this.toResponses(accountId, transactions), total};
+	}
+
+	/** The Transactions list's filter as Wisp's own CSV, every matching row. */
+	async exportCsv(accountId: Account['id'], filter: BankTransactionQueryDto['filter']): Promise<string> {
+		const seriesKey = filter?.recurringSeriesKey;
+		const recurringIds = seriesKey
+			? await this.recurringSeriesService.findTransactionIds(accountId, seriesKey)
+			: undefined;
+		return toTransactionsCsv(
+			await findExportedTransactions(this.bankTransactionRepository, accountId, filter, recurringIds),
+		);
 	}
 
 	async findAllByConnectionId(

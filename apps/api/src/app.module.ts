@@ -15,6 +15,7 @@ import {AccountModule} from '@modules/account/account.module';
 import {AuthModule} from '@modules/auth/auth.module';
 import {McpExceptionFilter} from '@modules/banking/api/mcp-exception.filter';
 import {BankingModule} from '@modules/banking/banking.module';
+import {DataExportModule} from '@modules/data-export/data-export.module';
 import {FileImportModule} from '@modules/file-import/file-import.module';
 import {NotificationsModule} from '@modules/notifications/notifications.module';
 import {OperatorModule} from '@modules/operator/operator.module';
@@ -34,6 +35,7 @@ import {OperatorModule} from '@modules/operator/operator.module';
 		AccountModule,
 		BankingModule,
 		FileImportModule,
+		DataExportModule,
 		NotificationsModule,
 		OperatorModule,
 	],

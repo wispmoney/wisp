@@ -57,6 +57,13 @@ export class Account {
 	@Column({type: 'boolean', default: false})
 	bankSyncEnabled: boolean;
 
+	/**
+	 * Whether new transactions go to the AI provider to be categorized (`CategorizationScheduler`). Off, they land in
+	 * To check; categories already given stay. The column mapper and merchant logos do not read it.
+	 */
+	@Column({type: 'boolean', default: true})
+	aiCategorizationEnabled: boolean;
+
 	/** The `?ref=` the account signed up with: where its owner heard of Wisp. Null when untagged. */
 	@Column({type: 'varchar', length: 64, nullable: true})
 	signUpRef: string | null;

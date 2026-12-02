@@ -31,7 +31,7 @@ describe('BankingConsentRevocationService', () => {
 		jest.restoreAllMocks();
 	});
 
-	it('treats a session the provider no longer has as revoked and logs other failures by code only', async () => {
+	it('treats a session the provider no longer has as revoked, logs other failures by code only and returns them', async () => {
 		const failures: Record<string, Error> = {
 			missing: new EnableBankingClientError('provider_request_failed', 404),
 			closed: new EnableBankingClientError('CLOSED_SESSION', 422),
@@ -50,7 +50,7 @@ describe('BankingConsentRevocationService', () => {
 				...Object.keys(failures).map((sessionId) => ({providerSessionId: `encrypted:${sessionId}`})),
 				{providerSessionId: 'unreadable'},
 			]),
-		).resolves.toBeUndefined();
+		).resolves.toEqual(['encrypted:broken', 'encrypted:offline', 'unreadable']);
 
 		expect(client.deleteSession.mock.calls.map(([sessionId]) => sessionId)).toEqual([
 			'revoked',
@@ -87,6 +87,6 @@ describe('BankingConsentRevocationService', () => {
 		expect(client.deleteSession.mock.calls.map(([, signal]) => signal)).toEqual([deadline.signal, deadline.signal]);
 
 		deadline.abort();
-		await expect(revocation).resolves.toBeUndefined();
+		await expect(revocation).resolves.toEqual(['encrypted:first', 'encrypted:second']);
 	});
 });
