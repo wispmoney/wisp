@@ -6,7 +6,7 @@ import {HOME_CONNECTION, mockSyntheticHome, monthTransactions} from '../../data/
 import {API_URL, expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {sentForm} from '../../utils/file-import';
-import {animationsSettled, boxOf} from '../../utils/layout';
+import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 
 const STATEMENT = [
   '<?xml version="1.0" encoding="UTF-8"?>',
@@ -211,6 +211,28 @@ test.describe('First run on an iPhone', () => {
         .getByRole('listitem')
         .nth(1),
     ).toContainText('Add Wisp to your Home Screen');
+  });
+});
+
+test.describe('First run without bank sync', () => {
+  test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
+
+  test('offers only a statement file on the empty Home at 320px, with no way to a bank', async ({
+    page,
+    homePage,
+  }) => {
+    await page.setViewportSize({width: 320, height: 700});
+    await mockJson(page, '**/accounts/me', createAccount({bankSyncEnabled: false}));
+    await mockJson(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
+    await page.goto('/');
+
+    await expect(homePage.emptyStateTitle).toBeVisible();
+    await expect(homePage.chooseBankButton).toBeVisible();
+    await expect(page.getByRole('button', {name: /Connect/})).toHaveCount(0);
+    await expect(
+      page.getByRole('region', {name: 'Getting started'}).getByRole('listitem'),
+    ).toHaveText(['Import a statement', 'Check your categories']);
+    await expectNoHorizontalOverflow(page);
   });
 });
 

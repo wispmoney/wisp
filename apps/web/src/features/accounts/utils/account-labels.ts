@@ -8,12 +8,12 @@ export function connectionName(connection: BankConnection) {
   return isFileConnection(connection) ? 'Imported files' : connection.aspspName;
 }
 
-export function accountSource(account: BankAccount, connection: BankConnection) {
+export function accountSource(account: BankAccount, connection: BankConnection, bankSync: boolean) {
   const files = isFileConnection(connection);
   return [
     !files && connection.aspspName,
     accountSubline(account) || account.currency,
-    files ? 'imported files' : 'live sync',
+    files ? 'imported files' : bankSync && 'live sync',
   ]
     .filter(Boolean)
     .join(' · ');

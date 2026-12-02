@@ -29,7 +29,7 @@ import {
   getAutomaticSyncProblemForConnection,
   isConsentEndingSoon,
 } from '@/features/banking/utils/bank-sync-status';
-import {useCurrentAccount} from '@/hooks/use-current-account';
+import {useBankSync, useCurrentAccount} from '@/hooks/use-current-account';
 import {cn} from '@/utils/cn';
 
 import {usePhoneSubPageSlotRef} from './phone-sub-page-slot';
@@ -63,7 +63,8 @@ function useNavBadges() {
   const {bankConnections} = useGetAllBankConnections();
   // One row can be in several review groups, so the badge counts what needs the owner once per row.
   const review = reviewCounts?.needsAttention ?? 0;
-  const connections = bankConnections ?? [];
+  // Without bank sync, a bank left from before has no access to end or sync to fail.
+  const connections = useBankSync() ? (bankConnections ?? []) : [];
   const problems = connections.filter(getAutomaticSyncProblemForConnection).length;
   const endingSoon = connections.filter(isConsentEndingSoon).length;
   const banksLabel = [

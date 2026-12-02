@@ -40,7 +40,7 @@ export function EmptyHome() {
 }
 
 function AddDataPanel() {
-  const {importOn, openImport, openMenu, openConnect} = useAddData();
+  const {importOn, bankSync, openImport, openMenu, openConnect} = useAddData();
   const canDrop = useCanDropFiles();
   return (
     <Card role='region' aria-labelledby='first-run-title' className='grid gap-3 p-4 md:p-6'>
@@ -77,9 +77,11 @@ function AddDataPanel() {
               <Landmark aria-hidden='true' />
               Choose your bank
             </Button>
-            <Button variant='ghost' onClick={(event) => openConnect(event)}>
-              Connect a bank instead
-            </Button>
+            {bankSync && (
+              <Button variant='ghost' onClick={(event) => openConnect(event)}>
+                Connect a bank instead
+              </Button>
+            )}
           </div>
         </>
       ) : (

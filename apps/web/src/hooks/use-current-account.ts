@@ -32,6 +32,14 @@ export const currentAccountQuery = {
   retry: false,
 };
 
+/**
+ * Whether the signed-in account may connect and sync banks. Without bank sync the app offers file import only and
+ * shows the account's remaining banks as plain accounts. An account saved before the API reported it keeps bank sync,
+ * as every account made then has it.
+ */
+export const useBankSync = () =>
+  useCurrentAccount({skipFetch: true}).currentAccount?.bankSyncEnabled !== false;
+
 export const useCurrentAccount = ({skipFetch = false} = {}) => {
   // Read only fields that change with the result: a re-render when a refetch merely starts would
   // push this stale account into the router context while a caller is about to navigate.

@@ -6,6 +6,7 @@ import {accountFreshness} from '@/features/accounts/utils/account-freshness';
 import {type Money, accountBalance, groupAccounts} from '@/features/accounts/utils/account-groups';
 import {accountName} from '@/features/banking/utils/bank-account-name';
 import {LoadingLabel, TextBone, TileRowsSkeleton} from '@/features/dashboard/components/loading';
+import {useBankSync} from '@/hooks/use-current-account';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {type CardEditing, HomeCard} from './home-card';
@@ -25,6 +26,7 @@ export function AccountsCard({
   now: number;
   editing?: CardEditing;
 }) {
+  const bankSync = useBankSync();
   const card = (children: ReactNode) => (
     <HomeCard name='Accounts' editing={editing} link={<Link to='/accounts'>Accounts</Link>}>
       {children}
@@ -43,7 +45,7 @@ export function AccountsCard({
       </div>,
     );
 
-  const {groups, total} = groupAccounts(connections, now);
+  const {groups, total} = groupAccounts(connections, now, bankSync);
   const entries = groups.flatMap((group) => group.accounts);
   const shown = entries.slice(0, ROWS);
   return card(
@@ -62,7 +64,13 @@ export function AccountsCard({
       <ul className='-mx-3 grid divide-y divide-border/60'>
         {shown.map(({account, connection}) => {
           const balance = accountBalance(account);
-          const freshness = accountFreshness({connection, accountId: account.id, imports, now});
+          const freshness = accountFreshness({
+            connection,
+            accountId: account.id,
+            imports,
+            now,
+            bankSync,
+          });
           return (
             <li key={account.id}>
               <Link

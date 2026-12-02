@@ -5,8 +5,9 @@ import {
   AFTER_SEEDED_TRANSACTION_YEAR_NOW,
   SEEDED_TRANSACTION_YEAR_NOW,
 } from '../../constants/seed.constants';
+import {createAccount} from '../../data/account.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
-import {expect, test} from '../../fixtures';
+import {API_URL, expect, test} from '../../fixtures';
 import {
   fulfillJson,
   mockBankRefresh,
@@ -1302,6 +1303,30 @@ test.describe('bank transactions without synced data', () => {
     ).toBeVisible();
     await page.getByRole('link', {name: 'Connect a bank'}).click();
     await expect(page).toHaveURL(/\/accounts$/);
+  });
+});
+
+test.describe('bank transactions of an account without bank sync', () => {
+  test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
+
+  test('asks for a statement file when there are no transactions yet, at 320px', async ({page}) => {
+    await page.setViewportSize({width: 320, height: 700});
+    await mockJson(page, '**/accounts/me', createAccount({bankSyncEnabled: false}));
+    await mockJson(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
+    await page.goto('/transactions');
+
+    await expect(page.getByRole('heading', {name: 'No transactions yet'})).toBeVisible();
+    await expect(
+      page.getByText('Import a statement file from your bank and its transactions appear here.'),
+    ).toBeVisible();
+    await expect(page.getByText(/sync|Connect/)).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await page.getByRole('main').getByRole('button', {name: 'Import a file'}).click();
+    await expect(
+      page
+        .getByTestId('add-data-sheet')
+        .getByRole('heading', {name: 'Which bank is the file from?'}),
+    ).toBeVisible();
   });
 });
 
