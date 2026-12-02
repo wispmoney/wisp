@@ -56,7 +56,7 @@ describe('Operator stats', () => {
 	async function signedInOperator(): Promise<TestAgent> {
 		const {id, credentials, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 		await accounts.update({id}, {isOperator: true, notCounted: true});
-		const {secret} = await enableTwoStep(agent);
+		const {secret} = await enableTwoStep(agent, credentials.password);
 		const signedIn = request.agent(httpServer).set('Origin', webOrigin());
 		await signedIn
 			.post('/auth/login')
@@ -115,7 +115,7 @@ describe('Operator stats', () => {
 		expect(twoStepOff.body.code).toBe('operator_two_step_off');
 
 		const earlierSession = await loginAgent(httpServer, credentials.email, credentials.password);
-		const {secret} = await enableTwoStep(agent);
+		const {secret} = await enableTwoStep(agent, credentials.password);
 		const {body: stats} = await agent.get('/operator/stats').expect(200);
 		expect(stats.bars).toEqual({activated: 50, backInWeekFourShare: 0.1, returning: 10});
 
