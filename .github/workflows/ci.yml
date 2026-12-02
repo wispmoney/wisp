@@ -170,7 +170,7 @@ jobs:
                       range='-1 HEAD'
                   fi
                   echo "Scanning $range"
-                  "$RUNNER_TEMP/gitleaks" git --redact --no-banner --config .gitleaks.toml --log-opts="$range" .
+                  "$RUNNER_TEMP/gitleaks" git --redact --verbose --no-banner --config .gitleaks.toml --log-opts="$range" .
 
     ops:
         name: Ops checks
