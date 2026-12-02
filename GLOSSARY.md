@@ -48,6 +48,10 @@ _Avoid_: money movement, transfer between accounts
 Giving Wisp a bank's access again after it ends or before it runs out, so that the bank connection can sync again.
 _Avoid_: re-authorize, renew consent
 
+**Bank sync**:
+An account's permission to connect banks and have them synced. Accounts made before file-first sign-up keep it; new accounts get the server's default (off) and import statement files. Taking it away ends every bank access the account gave and keeps all its data.
+_Avoid_: live sync tier, banking enabled, integration
+
 **Sync**:
 Wisp fetching a live bank connection's new transactions and balances from the bank.
 _Avoid_: synchronization, refresh, update

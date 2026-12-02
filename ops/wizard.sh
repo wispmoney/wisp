@@ -612,7 +612,7 @@ pause
 
 stage "Claude categorization and features"
 say "Same choices as production's env file (ops/README.md describes each)."
-for flag in AI_CATEGORIZATION_ENABLED AI_CATEGORIZATION_WEB_SEARCH_ENABLED MERCHANT_LOGOS_ENABLED FILE_IMPORT_ENABLED FILE_IMPORT_MAPPER_ENABLED; do
+for flag in AI_CATEGORIZATION_ENABLED AI_CATEGORIZATION_WEB_SEARCH_ENABLED MERCHANT_LOGOS_ENABLED FILE_IMPORT_ENABLED FILE_IMPORT_MAPPER_ENABLED BANK_SYNC_DEFAULT; do
   ask_bool "$flag" "$flag"
   write_env "$flag" "${!flag}"
 done

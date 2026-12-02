@@ -4,6 +4,7 @@
 
 - `NODE_ENV` picks the env files (`src/app/core/config/config.module.ts`): `.env.<env>.local` first, then `.env.<env>`. Variables already in the process environment win over both, so an inherited `NODE_ENV=production` or exported `DB_*`/`ENABLE_BANKING_*` values silently retarget jest, `db:seed` or `build`. Prefix test commands with `NODE_ENV=test` when the shell may carry other values, and never `export` a one-off env file into a long-lived shell.
 - `test/setup/e2e.setup.ts` sets `NODE_ENV=test` and the AI flags before importing `AppModule`.
+- Test stacks (`.env.test`, `apps/web/docker-compose.e2e.yml`) give new accounts bank sync (`BANK_SYNC_DEFAULT=true`), and seeded accounts take the same default. A spec about file-first accounts calls `startNewAccountsFileFirstE2e()`, which turns the default off and file import on, as in production. Accounts a spec saves through the repository get the column default, no bank sync.
 
 ## Schema behavior per environment
 

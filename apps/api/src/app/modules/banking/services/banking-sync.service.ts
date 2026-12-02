@@ -163,6 +163,7 @@ export class BankingSyncService {
 		});
 		if (
 			!connection ||
+			!connection.account.bankSyncEnabled ||
 			connection.provider === BANK_CONNECTION_PROVIDERS.FILE ||
 			connection.status !== BANK_CONNECTION_STATUSES.AUTHORIZED
 		) {

@@ -34,6 +34,7 @@ import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {Public} from '@modules/auth/decorators/public.decorator';
 import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 
+import {ensureBankSyncEnabled} from '../errors/bank-sync-not-enabled.exception';
 import {BankingSyncCooldownError} from '../errors/banking-sync-cooldown.error';
 import {AspspCatalogService} from '../services/aspsp-catalog.service';
 import {BankAccountSettingsService} from '../services/bank-account-settings.service';
@@ -78,11 +79,13 @@ export class BankConnectionController {
 		@Body() dto: BankConnectionAuthorizeDto,
 		@CurrentAccount() account: Account,
 	): Promise<BankConnectionAuthorizationResponse> {
+		ensureBankSyncEnabled(account);
 		return this.bankAuthorizationService.startAuthorization(account.id, dto);
 	}
 
 	@Get('aspsps')
-	async getSupportedAspsps(): Promise<BankConnectionAspsp[]> {
+	async getSupportedAspsps(@CurrentAccount() account: Account): Promise<BankConnectionAspsp[]> {
+		ensureBankSyncEnabled(account);
 		return this.aspspCatalogService.findSupportedAspsps();
 	}
 
@@ -107,6 +110,7 @@ export class BankConnectionController {
 		@Req() request: Request,
 		@Res({passthrough: true}) response: Response,
 	): Promise<BankSyncRun | null> {
+		ensureBankSyncEnabled(account);
 		const abortController = new AbortController();
 		const abort = () => abortController.abort();
 		const close = () => {

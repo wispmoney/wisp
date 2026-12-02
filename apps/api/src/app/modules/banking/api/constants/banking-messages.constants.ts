@@ -25,6 +25,7 @@ export const BANKING_CONNECTION_NOT_REMOVABLE = "This bank connection can't be r
 export const BANKING_CONNECTION_REMOVAL_CONFIRMATION_REQUIRED = 'Type DELETE to remove this bank connection.';
 export const BANKING_CONNECTION_NOT_AUTHORIZED = 'Bank connection is not authorized.';
 export const BANKING_CONNECTION_SESSION_UNAVAILABLE = 'Bank connection session is unavailable. Reconnect the bank.';
+export const BANKING_BANK_SYNC_NOT_ENABLED = "This account doesn't have bank sync. Import a statement file instead.";
 export const BANKING_FILE_CONNECTION_NOT_SYNCABLE = 'Imported files are not synced with a bank.';
 export const BANKING_BALANCE_FROM_BANK = "This account's balance comes from its bank.";
 export const BANKING_ACCOUNT_NOT_FOUND = 'Bank account not found.';

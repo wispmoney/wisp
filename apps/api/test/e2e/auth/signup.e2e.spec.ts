@@ -96,6 +96,8 @@ describe('AuthController - Signup', () => {
 			expect(response.body?.isEmailVerified).toBe(false);
 			expect(response.body?.baseCurrency).toBeNull();
 			expect(response.body?.timeZone).toBe('Europe/Lisbon');
+			// Test stacks give new accounts bank sync (BANK_SYNC_DEFAULT).
+			expect(response.body?.bankSyncEnabled).toBe(true);
 			expect(response.body?.createdAt).toBeDefined();
 			expect(response.body?.password).toBeUndefined();
 			expect(await storedTimeZone(response.body.id)).toBe('Europe/Lisbon');

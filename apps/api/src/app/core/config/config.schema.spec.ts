@@ -15,6 +15,7 @@ const baseConfig = {
 	SESSION_EXPIRATION: '30d',
 	SESSION_REDIS_KEY: 'sess',
 	REDIS_URL: 'redis://redis:6379',
+	FILE_IMPORT_ENABLED: 'true',
 	ENABLE_BANKING_API_URL: 'https://api.enablebanking.com',
 	ENABLE_BANKING_APPLICATION_ID: 'test-application',
 	ENABLE_BANKING_PRIVATE_KEY_B64: 'test-private-key',
@@ -344,6 +345,56 @@ describe('banking integration configuration', () => {
 
 	it('rejects a private provider key when banking is disabled', () => {
 		expect(() => configSchema.parse({...baseConfig, BANKING_INTEGRATION_ENABLED: 'false'})).toThrow();
+	});
+
+	it('allows disabled banking without any Enable Banking setting', () => {
+		const {
+			ENABLE_BANKING_API_URL: _apiUrl,
+			ENABLE_BANKING_APPLICATION_ID: _applicationId,
+			ENABLE_BANKING_PRIVATE_KEY_B64: _privateKey,
+			ENABLE_BANKING_REDIRECT_URL: _redirectUrl,
+			...withoutEnableBanking
+		} = baseConfig;
+
+		expect(configSchema.safeParse({...withoutEnableBanking, BANKING_INTEGRATION_ENABLED: 'false'}).success).toBe(
+			true,
+		);
+	});
+
+	it.each(['ENABLE_BANKING_API_URL', 'ENABLE_BANKING_APPLICATION_ID', 'ENABLE_BANKING_REDIRECT_URL'])(
+		'requires %s when banking integration is enabled',
+		(missing) => {
+			const result = configSchema.safeParse({...baseConfig, [missing]: undefined});
+
+			expect(result.success).toBe(false);
+			expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual([missing]);
+		},
+	);
+
+	it('defaults new accounts to file import only', () => {
+		expect(configSchema.parse(baseConfig).BANK_SYNC_DEFAULT).toBe(false);
+	});
+
+	it('accepts bank sync by default for new accounts when banking integration is enabled', () => {
+		expect(configSchema.parse({...baseConfig, BANK_SYNC_DEFAULT: 'true'}).BANK_SYNC_DEFAULT).toBe(true);
+	});
+
+	it.each([
+		[
+			'bank sync by default without banking integration',
+			{
+				BANK_SYNC_DEFAULT: 'true',
+				BANKING_INTEGRATION_ENABLED: 'false',
+				ENABLE_BANKING_PRIVATE_KEY_B64: undefined,
+			},
+			'BANK_SYNC_DEFAULT',
+		],
+		['new accounts with neither bank sync nor file import', {FILE_IMPORT_ENABLED: 'false'}, 'FILE_IMPORT_ENABLED'],
+	])('rejects %s', (_description, override, path) => {
+		const result = configSchema.safeParse({...baseConfig, ...override});
+
+		expect(result.success).toBe(false);
+		expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual([path]);
 	});
 
 	it('requires a provider private key when banking integration is enabled', () => {

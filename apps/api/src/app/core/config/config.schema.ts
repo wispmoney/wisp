@@ -60,17 +60,21 @@ export const configSchema = z
 		/** logo.dev's secret key; without it logos come from the merchants' own sites only. */
 		LOGO_DEV_SECRET_KEY: z.string().min(1).optional(),
 
+		/** Whether this server talks to Enable Banking at all; each account also needs its own bank-sync capability. */
 		BANKING_INTEGRATION_ENABLED: strictBooleanEnvSchema.default(true),
+		/** The bank-sync capability a new account gets; without it the account imports files only. */
+		BANK_SYNC_DEFAULT: strictBooleanEnvSchema.default(false),
 		// Statement file upload (`/bank-imports`); every import route answers 404 while it is off.
 		FILE_IMPORT_ENABLED: strictBooleanEnvSchema.default(false),
 		// Working out an unknown table's columns with one Anthropic API call per file; needs ANTHROPIC_API_KEY.
 		FILE_IMPORT_MAPPER_ENABLED: strictBooleanEnvSchema.default(false),
 		FILE_IMPORT_MAPPER_MODEL: z.string().min(1).max(128).default('claude-sonnet-5-5'),
-		ENABLE_BANKING_API_URL: z.string().url(),
-		ENABLE_BANKING_APPLICATION_ID: z.string().min(1),
+		// Enable Banking credentials: all required while BANKING_INTEGRATION_ENABLED, none needed without it.
+		ENABLE_BANKING_API_URL: z.string().url().optional(),
+		ENABLE_BANKING_APPLICATION_ID: z.string().min(1).optional(),
 		ENABLE_BANKING_PRIVATE_KEY_B64: z.string().min(1).optional(),
 		ENABLE_BANKING_PRIVATE_KEY_PATH: z.string().min(1).optional(),
-		ENABLE_BANKING_REDIRECT_URL: z.string().url(),
+		ENABLE_BANKING_REDIRECT_URL: z.string().url().optional(),
 		/** AES-256-GCM key for stored provider sessions: base64 of exactly 32 bytes. */
 		BANKING_SESSION_ENCRYPTION_KEY_B64: z
 			.string()
@@ -183,6 +187,38 @@ export const configSchema = z
 				code: 'custom',
 				path: ['ENABLE_BANKING_PRIVATE_KEY_B64'],
 				message: 'Configure exactly one of ENABLE_BANKING_PRIVATE_KEY_B64 or ENABLE_BANKING_PRIVATE_KEY_PATH.',
+			});
+		}
+
+		if (config.BANKING_INTEGRATION_ENABLED) {
+			for (const key of [
+				'ENABLE_BANKING_API_URL',
+				'ENABLE_BANKING_APPLICATION_ID',
+				'ENABLE_BANKING_REDIRECT_URL',
+			] as const) {
+				if (config[key] === undefined) {
+					context.addIssue({
+						code: 'custom',
+						path: [key],
+						message: `Configure ${key} when banking integration is enabled.`,
+					});
+				}
+			}
+		}
+
+		if (config.BANK_SYNC_DEFAULT && !config.BANKING_INTEGRATION_ENABLED) {
+			context.addIssue({
+				code: 'custom',
+				path: ['BANK_SYNC_DEFAULT'],
+				message: 'BANK_SYNC_DEFAULT needs banking integration and its Enable Banking credentials.',
+			});
+		}
+
+		if (!config.BANK_SYNC_DEFAULT && !config.FILE_IMPORT_ENABLED) {
+			context.addIssue({
+				code: 'custom',
+				path: ['FILE_IMPORT_ENABLED'],
+				message: 'Turn on FILE_IMPORT_ENABLED or BANK_SYNC_DEFAULT, or new accounts can add no data.',
 			});
 		}
 
