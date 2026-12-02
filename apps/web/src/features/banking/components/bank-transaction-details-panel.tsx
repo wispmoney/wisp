@@ -69,6 +69,8 @@ export function BankTransactionDetailsPanel({
   // The details stay mounted under the payment history, so Back returns to the same scroll and the same button.
   const historyRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  // Safari resets the scroll of a hidden element, so the details' scroll is put back by hand.
+  const returnScrollRef = useRef<{viewport: Element; top: number} | null>(null);
   // Another payment picked from the history: its details replace these, and focus goes to their heading.
   const focusHeadingRef = useRef(false);
   useEffect(() => {
@@ -78,16 +80,22 @@ export function BankTransactionDetailsPanel({
       focusHeadingRef.current = false;
       headingRef.current?.focus();
     } else {
+      const scroll = returnScrollRef.current;
+      if (scroll) scroll.viewport.scrollTop = scroll.top;
+      returnScrollRef.current = null;
       returnFocusRef.current?.focus({preventScroll: true});
       returnFocusRef.current = null;
     }
   }, [historyMerchantId, transactionId]);
   const openHistory = (merchantGroupId: string, from: HTMLElement) => {
     returnFocusRef.current = from;
+    const viewport = from.closest('[data-radix-scroll-area-viewport]');
+    returnScrollRef.current = viewport && {viewport, top: viewport.scrollTop};
     setHistoryMerchantId(merchantGroupId);
   };
   const dropHistory = () => {
     returnFocusRef.current = null;
+    returnScrollRef.current = null;
     setHistoryMerchantId(null);
   };
   // A category picked before the history opened can still ask to move other payments; that step comes first.
@@ -244,6 +252,7 @@ export function BankTransactionDetailsPanel({
                   setHistoryMerchantId(null);
                 } else {
                   returnFocusRef.current = null;
+                  returnScrollRef.current = null;
                   focusHeadingRef.current = true;
                 }
               }}
