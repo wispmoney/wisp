@@ -8,11 +8,11 @@ const MIGRATION_NAME = 'AddImportReminders20261205090000';
 const COLUMNS = ['importReminderDay', 'importRemindersUnanswered', 'importReminderSentAt', 'importReminderToken'];
 
 describe('AddImportReminders migration', () => {
-	it('leaves every existing reminder off, keeps the accounts’ other fields, and refuses a code two reminders share', async () => {
+	it('leaves every existing reminder off and the reminder step out of older accounts’ setup, keeps the other fields, and refuses a code two reminders share', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
 		const fixtures = new BankingFixtures(app);
-		const {connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const second = await fixtures.createBankAccount(connection, {name: 'Second account'});
 
 		const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
@@ -22,6 +22,7 @@ describe('AddImportReminders migration', () => {
 		try {
 			await migration!.down(runner);
 			for (const column of COLUMNS) expect(await runner.hasColumn('bank_accounts', column)).toBe(false);
+			expect(await runner.hasColumn('accounts', 'importReminderStep')).toBe(false);
 			const accounts = (): Promise<Array<{state: Record<string, unknown>}>> =>
 				runner.query(
 					'SELECT to_jsonb(a) AS state FROM bank_accounts a WHERE a."id" = ANY($1) ORDER BY a."id"',
@@ -41,6 +42,20 @@ describe('AddImportReminders migration', () => {
 					Object.fromEntries(Object.entries(state).filter(([key]) => !COLUMNS.includes(key))),
 				);
 			expect(withoutReminders(await accounts())).toEqual(withoutReminders(before));
+
+			// The account made before the migration finished setup without the step; one made after it gets it.
+			const steps = async (ids: string[]) =>
+				(
+					(await runner.query(
+						'SELECT "importReminderStep" FROM "accounts" WHERE "id" = ANY($1) ORDER BY "createdAt"',
+						[ids],
+					)) as {importReminderStep: boolean}[]
+				).map(({importReminderStep}) => importReminderStep);
+			const [later] = (await runner.query(
+				`INSERT INTO "accounts" ("email", "password", "name") VALUES ('later@example.test', 'x', 'Later')
+				RETURNING "id"`,
+			)) as {id: string}[];
+			expect(await steps([owner.id, later.id])).toEqual([false, true]);
 
 			const token = 'A'.repeat(43);
 			await runner.query(

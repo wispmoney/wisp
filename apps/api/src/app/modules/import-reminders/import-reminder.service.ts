@@ -25,7 +25,10 @@ export const IMPORT_REMINDER_NOT_FOUND = 'This reminder no longer exists.';
 export const REMINDER_OFF_PATH = '/reminder-off';
 /** Reminders go out from this hour on the owner's clock, so none arrives at night. */
 const SEND_FROM_HOUR = 9;
+/** A reminder day this soon after an import into the account sends nothing and counts nothing: the owner just did it. */
+const RECENT_IMPORT_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const IBAN = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
 
 type ReminderRow = {
 	id: string;
@@ -39,6 +42,9 @@ type DueRow = {
 	alias: string | null;
 	details: string | null;
 	name: string | null;
+	maskedIdentifier: string | null;
+	iban: string | null;
+	lastImportedAt: Date | null;
 	day: number;
 	sentAt: Date | null;
 	token: string;
@@ -116,7 +122,10 @@ export class ImportReminderService implements OnModuleInit {
 	async sendDue(): Promise<number> {
 		const now = this.clock.now();
 		const due = await this.dataSource.query<DueRow[]>(
-			`SELECT a."id", a."alias", a."details", a."name", a."importReminderDay" AS "day",
+			`SELECT a."id", a."alias", a."details", a."name", a."maskedIdentifier", a."iban",
+				(SELECT max(i."createdAt") FROM "bank_imports" i
+					WHERE i."accountId" = o."id" AND i."undoneAt" IS NULL AND a."id" = ANY(i."bankAccountIds")) AS "lastImportedAt",
+				a."importReminderDay" AS "day",
 				a."importReminderSentAt" AS "sentAt", a."importReminderToken" AS "token",
 				o."id" AS "accountId", o."email", o."timeZone"
 			FROM "bank_accounts" a
@@ -131,6 +140,8 @@ export class ImportReminderService implements OnModuleInit {
 			const today = dateInTimeZone(now, row.timeZone);
 			if (Number(today.slice(8)) !== row.day || hourInTimeZone(now, row.timeZone) < SEND_FROM_HOUR) continue;
 			if (row.sentAt && dateInTimeZone(row.sentAt, row.timeZone) === today) continue;
+			if (row.lastImportedAt && now.getTime() - row.lastImportedAt.getTime() < RECENT_IMPORT_DAYS * DAY_MS)
+				continue;
 			// Claimed before sending, so a run that overlaps this one sends nothing for the same reminder.
 			const [, claimed] = await this.dataSource.query<[unknown, number]>(
 				`UPDATE "bank_accounts"
@@ -182,7 +193,15 @@ export class ImportReminderService implements OnModuleInit {
 
 	private reminderText(row: DueRow): string {
 		const webBaseUrl = this.configurationService.get('WEB_BASE_URL');
-		const account = row.alias || row.details || row.name || 'your imported account';
+		// An unnamed imported account is named by its IBAN, which an email shows only as its last four characters.
+		const named = row.alias || row.details || row.name;
+		const digits = (row.maskedIdentifier ?? row.iban ?? named ?? '').replace(/[^0-9A-Za-z]/g, '').slice(-4);
+		const account =
+			named && !IBAN.test(named.replace(/\s/g, '').toUpperCase())
+				? named
+				: digits
+					? `Bank account ••${digits}`
+					: 'your imported account';
 		return [
 			`It's time to import the newest statement for ${account}.`,
 			'',
