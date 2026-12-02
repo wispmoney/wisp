@@ -1636,25 +1636,29 @@ test('keeps rows, tiles and the Category column in place beside the rail with wo
 });
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`fits the worst-case list, day totals, summary line and details at 1440, 390 and 320px in ${theme}`, async ({
-    page,
-  }) => {
-    test.slow();
-    await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
-    await mockLedger(page, worstCase(), {accounts: 'several', bulkOthers: worstCaseOthers()});
-    // The months wait until the first details have shown their room kept for them.
-    let releaseMonths!: () => void;
-    const monthsHeld = new Promise<void>((resolve) => (releaseMonths = resolve));
-    await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, async (route) => {
-      await monthsHeld;
-      await fulfillJson(route, worstMerchantMonths());
-    });
-    await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
-      fulfillJson(route, worstMerchant(new URL(route.request().url()).pathname.split('/').pop()!)),
-    );
-    // A held request is let go even when an assertion fails first.
-    try {
-      for (const width of [1440, 390, 320]) {
+  for (const width of [1440, 390, 320]) {
+    test(`fits the worst-case list, day totals, summary line and details at ${width}px in ${theme}`, async ({
+      page,
+    }) => {
+      test.slow();
+      await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+      await mockLedger(page, worstCase(), {accounts: 'several', bulkOthers: worstCaseOthers()});
+      // At 1440px the months wait until the first details have shown their room kept for them.
+      let releaseMonths!: () => void;
+      const monthsHeld = new Promise<void>((resolve) => (releaseMonths = resolve));
+      if (width !== 1440) releaseMonths();
+      await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, async (route) => {
+        await monthsHeld;
+        await fulfillJson(route, worstMerchantMonths());
+      });
+      await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
+        fulfillJson(
+          route,
+          worstMerchant(new URL(route.request().url()).pathname.split('/').pop()!),
+        ),
+      );
+      // A held request is let go even when an assertion fails first.
+      try {
         const leftOutHeights: number[] = [];
         let outflowBar = '';
         await page.setViewportSize({width, height: 900});
@@ -2043,11 +2047,11 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(step).toBeHidden();
         await bar.getByRole('button', {name: 'Clear the selection'}).click();
         await expect(bar).toBeHidden();
+      } finally {
+        releaseMonths();
       }
-    } finally {
-      releaseMonths();
-    }
-  });
+    });
+  }
 }
 
 test('keeps the toolbar to its rows with every filter in force, a selection and the rail at 1440, 1024, 390 and 320px', async ({
