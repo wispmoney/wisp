@@ -26,9 +26,6 @@ const SOURCE_LABEL_LENGTH = 18;
 
 type Row = OperatorCounts & {source: string};
 
-const percent = (share: number) => `${Math.round(share * 100)}%`;
-const share = ({backInWeekFour, backInWeekFourBase}: OperatorCounts) =>
-  backInWeekFourBase === 0 ? 0 : backInWeekFour / backInWeekFourBase;
 const weekLabel = (week: string) => format(parseCalendarDate(week), 'd MMM');
 const sourceLabel = (source: string) =>
   source.length > SOURCE_LABEL_LENGTH ? `${source.slice(0, SOURCE_LABEL_LENGTH - 1)}…` : source;
@@ -76,30 +73,16 @@ function Stats({stats}: {stats: OperatorStats}) {
         counted are left out. Deleted accounts still count through their anonymous tally.
       </p>
       <WeeklyCard rows={rows} bar={stats.bars.activated} />
-      <div className='grid grid-cols-1 gap-3 lg:grid-cols-2'>
-        <SourceBarsCard
-          title='Back in week 4'
-          description={`Activated accounts past day 35 that opened the app on days 22 to 35 after their first import. The bar is ${percent(stats.bars.backInWeekFourShare)}.`}
-          rows={rows}
-          bar={stats.bars.backInWeekFourShare}
-          value={share}
-          label={(row) =>
-            `${percent(share(row))} · ${row.backInWeekFour} of ${row.backInWeekFourBase}`
-          }
-          formatAxis={percent}
-          minimum={0.2}
-        />
-        <SourceBarsCard
-          title='Returning'
-          description={`Activated accounts with a kept import, or a visit in the last 30 days, at least 21 days after their first import. The bar is ${stats.bars.returning}.`}
-          rows={rows}
-          bar={stats.bars.returning}
-          value={(row) => row.returning}
-          label={(row) => String(row.returning)}
-          formatAxis={String}
-          minimum={stats.bars.returning * 1.5}
-        />
-      </div>
+      <SourceBarsCard
+        title='Returning'
+        description={`Activated accounts with a kept import, or a visit in the last 30 days, at least 21 days after their first import. The bar is ${stats.bars.returning}.`}
+        rows={rows}
+        bar={stats.bars.returning}
+        value={(row) => row.returning}
+        label={(row) => String(row.returning)}
+        formatAxis={String}
+        minimum={stats.bars.returning * 1.5}
+      />
       <CountsTable rows={rows} />
     </div>
   );
@@ -358,7 +341,6 @@ function CountsTable({rows}: {rows: Row[]}) {
               <th className='text-left'>Source</th>
               <th>Sign-ups</th>
               <th>Activated</th>
-              <th>Back in week 4</th>
               <th>Returning</th>
             </tr>
           </thead>
@@ -370,9 +352,6 @@ function CountsTable({rows}: {rows: Row[]}) {
                 </td>
                 <td>{row.signUps}</td>
                 <td>{row.activated}</td>
-                <td>
-                  {row.backInWeekFour} of {row.backInWeekFourBase}
-                </td>
                 <td>{row.returning}</td>
               </tr>
             ))}

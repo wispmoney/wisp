@@ -96,9 +96,12 @@ export class Account {
 	@Column({type: 'date', nullable: true})
 	lastVisitOn: string | null;
 
-	/** Whether the account opened the app on days 22–35 after its first file import. */
-	@Column({type: 'boolean', default: false})
-	backInWeekFour: boolean;
+	/**
+	 * The day (Amsterdam time) of the account's first completed file import: its activation. Set once and never
+	 * cleared, so undoing that import or removing its account keeps it.
+	 */
+	@Column({type: 'date', nullable: true})
+	firstImportOn: string | null;
 
 	@CreateDateColumn({type: 'timestamp'})
 	@Expose()

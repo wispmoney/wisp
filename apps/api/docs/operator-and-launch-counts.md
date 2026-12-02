@@ -1,6 +1,6 @@
 # Operator and launch counts
 
-The operator stats page and the counts behind it. The terms (operator, not counted, activated, back in week 4, returning, anonymous tally) are defined in the root `GLOSSARY.md`; the rules that compute them are in `src/app/modules/account/launch-counts.ts`.
+The operator stats page and the counts behind it. The terms (operator, not counted, activated, returning, anonymous tally) are defined in the root `GLOSSARY.md`; the rules that compute them are in `src/app/modules/account/launch-counts.ts`.
 
 ## Operator routes
 
@@ -9,7 +9,7 @@ The operator stats page and the counts behind it. The terms (operator, not count
 
 ## What is stored
 
-- A signed-in session's first request of the day (Amsterdam time) stores `lastVisitOn` and sets `backInWeekFour` when that day is 22 to 35 days after the first import (`AccountVisitInterceptor`). Personal access tokens are not visits. No visit history is kept.
-- The activation day is read from `bank_imports`, so removing the imported-files connection, which removes its import records, moves it.
-- Account deletion writes the anonymous tally in its delete transaction, from the same rules as the live counts. Unconfirmed and not-counted accounts leave none. A tally keeps the activation week only, so it joins the week-4 base once that whole week is 35 days past.
+- A signed-in session's first request of the day (Amsterdam time) stores `lastVisitOn` (`AccountVisitInterceptor`). Personal access tokens are not visits. No visit history is kept.
+- The first completed import stores `firstImportOn` in its own transaction, and nothing clears it. Import records go when their connection is removed, so the counts never read activation from them; the migration that added the column backfilled it from them once.
+- Account deletion writes the anonymous tally in its delete transaction, from the same rules as the live counts. Unconfirmed and not-counted accounts leave none.
 - E2E specs set the day the rules compare against through `Clock` (`src/app/core/time/clock.ts`).

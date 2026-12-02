@@ -54,8 +54,8 @@ describe('Staging copy filter', () => {
 		await copy.query(`INSERT INTO "operator_settings" ("id") VALUES (1)`);
 		await copy.query(`INSERT INTO "sign_up_days" ("day", "count") VALUES ('2026-01-02', 3)`);
 		await copy.query(
-			`INSERT INTO "account_tallies" ("source", "signUpWeek", "activationWeek", "backInWeekFour", "returning")
-			VALUES ('direct', '2025-12-29', '2025-12-29', true, false)`,
+			`INSERT INTO "account_tallies" ("source", "signUpWeek", "activationWeek", "returning")
+			VALUES ('direct', '2025-12-29', '2025-12-29', false)`,
 		);
 		ownerId = await seedAccount(copy, 'owner');
 		ownerRows = await snapshot(copy);

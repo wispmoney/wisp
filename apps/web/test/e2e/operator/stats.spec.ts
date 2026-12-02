@@ -26,7 +26,7 @@ for (const width of [1280, 390]) {
     test.describe(`at ${width}px in ${colorScheme}`, () => {
       test.use({viewport: {width, height: 900}, colorScheme});
 
-      test('shows the operator the three charts, each with its kill-criteria line, and the counts by source', async ({
+      test('shows the operator both charts, each with its kill-criteria line, and the counts by source', async ({
         page,
       }) => {
         await signInAsOperator(page);
@@ -40,7 +40,6 @@ for (const width of [1280, 390]) {
             name: /^Sign-ups per week and accounts activated so far for All sources/,
             line: 'Bar: 50',
           },
-          {name: /^Back in week 4 per source/, line: 'Bar: 10%'},
           {name: /^Returning per source/, line: 'Bar: 10'},
         ];
         for (const {name, line} of charts) {
@@ -48,13 +47,12 @@ for (const width of [1280, 390]) {
           await expect(chart.locator('.kill-line')).toHaveCount(1);
           await expect(chart).toContainText(line);
         }
-        const week4 = page.getByRole('img', {name: /^Back in week 4 per source/});
-        await expect(week4).toContainText('20% · 3 of 15');
-        await expect(week4).toContainText('a-very-long-refer…');
+        const returning = page.getByRole('img', {name: /^Returning per source/});
+        await expect(returning).toContainText('a-very-long-refer…');
 
         const table = page.getByRole('table');
         await expect(table.getByRole('row').nth(1)).toHaveText(
-          ['All sources', '54', '28', '3 of 15', '5'].join(''),
+          ['All sources', '54', '28', '5'].join(''),
         );
         await expect(table.getByRole('row')).toHaveCount(5);
 
