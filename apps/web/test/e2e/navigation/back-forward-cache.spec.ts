@@ -199,48 +199,60 @@ test('a page kept for Back leaves the saved data other tabs use alone', async ({
   expect(await otherTab.evaluate(() => localStorage.getItem('wisp-offline-cache'))).not.toBeNull();
 });
 
-test('a restored page finishes a logout the browser could not save', async ({context, page}) => {
-  test.skip(
-    test.info().project.name !== 'chrome',
-    'Only a page the browser restores still holds a logout kept in memory.',
-  );
-  test.setTimeout(30_000);
-  const session = await mockSession(context);
-  let reachable = false;
-  let logouts = 0;
-  const isApi = (path: string) => (url: URL) => url.origin === API_URL && url.pathname === path;
-  await context.route(isApi('/health'), (route) =>
-    reachable ? fulfillJson(route, {}) : route.abort('failed'),
-  );
-  await context.route(isApi('/auth/logout'), (route) => {
-    if (!reachable) return route.abort('failed');
-    logouts++;
-    session.account = null;
-    return fulfillJson(route, {});
-  });
-  await openProfile(page, firstAccount);
-  await page.evaluate(() => {
-    const original = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')!.value as (
-      this: Storage,
-      key: string,
-      value: string,
-    ) => void;
-    Storage.prototype.setItem = function (key: string, value: string) {
-      if (key === 'wisp-pending-logout') throw new DOMException('Full', 'QuotaExceededError');
-      original.call(this, key, value);
-    };
-  });
-  await page.getByTestId('log-out-button').click();
-  await expect(page).toHaveURL(/\/login$/);
-  await leaveWisp(page);
-
-  reachable = true;
-  await page.goBack({waitUntil: 'commit'});
+for (const {failure, retryWithin} of [
   // A page that found Wisp unreachable checks again every 10 seconds.
-  await expect.poll(() => logouts, {timeout: 15_000}).toBe(1);
-  expect(await page.evaluate((key) => sessionStorage.getItem(key), RESTORES_KEY)).toBe(
-    JSON.stringify(['visible']),
-  );
-  await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByText(firstAccount.name)).toHaveCount(0);
-});
+  {failure: 'unreachable', retryWithin: 15_000},
+  // Wisp answered, so the page stays online and only the restore retries the logout.
+  {failure: 'answering with an error', retryWithin: 5_000},
+] as const) {
+  test(`a restored page finishes a logout the browser could not save, sent while Wisp was ${failure}`, async ({
+    context,
+    page,
+  }) => {
+    test.skip(
+      test.info().project.name !== 'chrome',
+      'Only a page the browser restores still holds a logout kept in memory.',
+    );
+    test.setTimeout(30_000);
+    const session = await mockSession(context);
+    let reachable = false;
+    let logouts = 0;
+    const isApi = (path: string) => (url: URL) => url.origin === API_URL && url.pathname === path;
+    await context.route(isApi('/health'), (route) =>
+      reachable ? fulfillJson(route, {}) : route.abort('failed'),
+    );
+    await context.route(isApi('/auth/logout'), (route) => {
+      if (!reachable)
+        return failure === 'unreachable'
+          ? route.abort('failed')
+          : fulfillJson(route, {message: 'Unavailable'}, 503);
+      logouts++;
+      session.account = null;
+      return fulfillJson(route, {});
+    });
+    await openProfile(page, firstAccount);
+    await page.evaluate(() => {
+      const original = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')!.value as (
+        this: Storage,
+        key: string,
+        value: string,
+      ) => void;
+      Storage.prototype.setItem = function (key: string, value: string) {
+        if (key === 'wisp-pending-logout') throw new DOMException('Full', 'QuotaExceededError');
+        original.call(this, key, value);
+      };
+    });
+    await page.getByTestId('log-out-button').click();
+    await expect(page).toHaveURL(/\/login$/);
+    await leaveWisp(page);
+
+    reachable = true;
+    await page.goBack({waitUntil: 'commit'});
+    await expect.poll(() => logouts, {timeout: retryWithin}).toBe(1);
+    expect(await page.evaluate((key) => sessionStorage.getItem(key), RESTORES_KEY)).toBe(
+      JSON.stringify(['visible']),
+    );
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByText(firstAccount.name)).toHaveCount(0);
+  });
+}

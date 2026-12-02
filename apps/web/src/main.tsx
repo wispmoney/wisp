@@ -13,7 +13,7 @@ import {App} from './app';
 import './index.css';
 import {queryClient, signOut} from './query-client';
 import {router} from './router';
-import {HttpError, keepRestoredPageForLogout, leavePage} from './utils/api';
+import {HttpError, completePendingLogout, keepRestoredPageForLogout, leavePage} from './utils/api';
 import {drawUnderAndroidGestureBar} from './utils/edge-to-edge';
 import {keepInstallPrompt} from './utils/installed-app';
 import {createOfflinePersistence, hasSavedAccount} from './utils/offline-storage';
@@ -45,7 +45,13 @@ window.addEventListener('pagehide', (event) => {
   if (event.persisted) leavePage();
 });
 window.addEventListener('pageshow', (event) => {
-  if (!event.persisted || keepRestoredPageForLogout()) return;
+  if (!event.persisted) return;
+  if (keepRestoredPageForLogout()) {
+    void completePendingLogout().catch(() => {
+      /* Retried on reconnect or the next request, as after any unconfirmed logout. */
+    });
+    return;
+  }
   document.documentElement.style.visibility = 'hidden';
   location.reload();
 });
