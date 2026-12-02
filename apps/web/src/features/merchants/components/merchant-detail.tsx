@@ -32,10 +32,12 @@ import {MerchantTile} from './merchant-tile';
 export function MerchantDetail({
   merchant,
   onBack,
+  backLabel,
   onClose,
 }: {
   merchant: MerchantGroup;
   onBack?: () => void;
+  backLabel: string;
   onClose: () => void;
 }) {
   const currency = merchant.baseCurrency;
@@ -56,7 +58,7 @@ export function MerchantDetail({
               className='-ml-2.5 text-muted-foreground max-sm:h-11'
             >
               <ArrowLeft aria-hidden />
-              All merchants
+              {backLabel}
             </Button>
           )}
           <h2 className='text-section-title wrap-anywhere'>{merchant.name}</h2>

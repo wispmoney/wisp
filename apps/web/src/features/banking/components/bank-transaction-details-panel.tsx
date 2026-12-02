@@ -7,6 +7,7 @@ import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {Skeleton} from '@/components/ui/skeleton';
+import {MerchantPanel} from '@/features/merchants/components/merchant-panel';
 import {useIsOnline} from '@/hooks/use-connection';
 import {HttpError} from '@/utils/api';
 import {cn} from '@/utils/cn';
@@ -22,6 +23,9 @@ import {type CategoryDraft, CategoryDraftContext} from './bank-transaction-categ
 import {BankTransactionCategoryImpactStep} from './bank-transaction-category-impact';
 import {BankTransactionDetails} from './bank-transaction-details';
 import {MerchantLogoTile} from './merchant-logo-tile';
+
+const SCROLL_AREA =
+  'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] [&_[data-radix-scroll-area-viewport]>div]:block! [&>[data-radix-scroll-area-viewport]]:min-h-0 [&>[data-radix-scroll-area-viewport]]:overscroll-contain';
 
 type BankTransactionDetailsPanelProps = {
   transactionId: BankTransaction['id'];
@@ -50,16 +54,39 @@ export function BankTransactionDetailsPanel({
     true,
   );
   const [draft, setDraft] = useState<CategoryDraft | null>(null);
+  const [historyMerchantId, setHistoryMerchantId] = useState<string | null>(null);
   const [shownId, setShownId] = useState(transactionId);
   // Another row opened in the panel drops a step started on the previous one.
   if (shownId !== transactionId) {
     setShownId(transactionId);
     setDraft(null);
+    setHistoryMerchantId(null);
   }
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (focusOnOpen) headingRef.current?.focus({preventScroll: true});
   }, [focusOnOpen, transactionId]);
+  // The details stay mounted under the payment history, so Back returns to the same scroll and the same button.
+  const historyRef = useRef<HTMLDivElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (historyMerchantId) historyRef.current?.focus({preventScroll: true});
+    else returnFocusRef.current?.focus({preventScroll: true});
+  }, [historyMerchantId]);
+  const openHistory = (merchantGroupId: string, from: HTMLElement) => {
+    returnFocusRef.current = from;
+    setHistoryMerchantId(merchantGroupId);
+  };
+  // Leaving for something other than Back: the details come back without taking focus to the history button.
+  const dropHistory = () => {
+    returnFocusRef.current = null;
+    setHistoryMerchantId(null);
+  };
+  // A category picked before the history opened can still ask to move other payments; that step comes first.
+  const startDraft = (next: CategoryDraft) => {
+    dropHistory();
+    setDraft(next);
+  };
 
   const isNotFound = error instanceof HttpError && error.status === 404;
   const isLoading = isPending || (isFetching && !transaction);
@@ -103,15 +130,16 @@ export function BankTransactionDetailsPanel({
   );
 
   return (
-    <CategoryDraftContext.Provider value={setDraft}>
+    <CategoryDraftContext.Provider value={startDraft}>
       <div className='relative flex min-h-0 flex-1 flex-col'>
-        {pinClose && closeButton}
+        {pinClose && !historyMerchantId && closeButton}
         <ScrollArea
           // Another payment opened in the panel starts at its own top.
           key={transactionId}
           type='auto'
           data-testid='bank-transaction-inspector-body'
-          className='grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] [&_[data-radix-scroll-area-viewport]>div]:block! [&>[data-radix-scroll-area-viewport]]:min-h-0 [&>[data-radix-scroll-area-viewport]]:overscroll-contain'
+          hidden={historyMerchantId !== null}
+          className={SCROLL_AREA}
           aria-busy={isPending || isFetching}
         >
           <div className='@container relative grid gap-5 px-4 pt-6 pb-6'>
@@ -181,10 +209,36 @@ export function BankTransactionDetailsPanel({
                 />
               )
             ) : (
-              <BankTransactionDetails key={transaction.id} transaction={transaction} />
+              <BankTransactionDetails
+                key={transaction.id}
+                transaction={transaction}
+                onPaymentHistory={openHistory}
+              />
             )}
           </div>
         </ScrollArea>
+        {historyMerchantId && (
+          <ScrollArea type='auto' className={SCROLL_AREA}>
+            <div
+              ref={historyRef}
+              tabIndex={-1}
+              // A payment picked from the history opens in these details, even when it is the one already open.
+              onClickCapture={(event) => {
+                if (event.target instanceof Element && event.target.closest('a')) dropHistory();
+              }}
+              role='region'
+              aria-label='Payment history'
+              className='px-4 pt-6 pb-6 focus-visible:outline-none'
+            >
+              <MerchantPanel
+                id={historyMerchantId}
+                onBack={() => setHistoryMerchantId(null)}
+                backLabel='Transaction'
+                onClose={onClose}
+              />
+            </div>
+          </ScrollArea>
+        )}
       </div>
     </CategoryDraftContext.Provider>
   );

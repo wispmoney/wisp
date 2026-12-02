@@ -17,6 +17,7 @@ import {SearchInput} from '@/components/shared/search-input';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
+import {useEscapeToTopmost} from '@/components/ui/escape-to-topmost';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
@@ -93,6 +94,9 @@ function TransactionsPage() {
   const hasRail = useHasRail();
   const transactionId = searchParams.transactionId;
   const {openTransaction, closeTransaction} = useBankTransactionInspector();
+  const [detailsEscapeRef, detailsEscapeToTopmost] = useEscapeToTopmost(() =>
+    closeTransaction(false),
+  );
   const {
     pages,
     transactions,
@@ -457,6 +461,8 @@ function TransactionsPage() {
       {!hasRail && (
         <Drawer open={Boolean(transactionId)} onOpenChange={closeTransaction}>
           <DrawerContent
+            ref={detailsEscapeRef}
+            onEscapeKeyDown={detailsEscapeToTopmost}
             data-testid='bank-transaction-inspector'
             className='max-h-[90dvh] gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'
           >

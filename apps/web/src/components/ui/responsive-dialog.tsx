@@ -21,6 +21,7 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from '@/components/ui/drawer';
+import {useEscapeToTopmost} from '@/components/ui/escape-to-topmost';
 import {SheetContent} from '@/components/ui/sheet';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {cn} from '@/utils/cn';
@@ -51,9 +52,6 @@ const ResponsiveDialogContext = React.createContext<{
   side: false,
   close: () => {},
 });
-
-/** How each open dialog closes, by its content element, so Escape can reach the dialog on top. */
-const closeByContent = new WeakMap<Element, () => void>();
 
 const useResponsiveDialogContext = () => {
   const context = React.useContext(ResponsiveDialogContext);
@@ -158,30 +156,11 @@ const ResponsiveDialogContent = ({
 }) => {
   const {isDesktop, side, close} = useResponsiveDialogContext();
   const ResponsiveDialogContent = !isDesktop ? DrawerContent : side ? SheetContent : DialogContent;
-  const contentRef = React.useRef<HTMLDivElement | null>(null);
-  const closeRef = React.useRef(close);
-  React.useEffect(() => {
-    closeRef.current = close;
-  });
-  const registerContent = React.useCallback((node: HTMLDivElement | null) => {
-    contentRef.current = node;
-    if (node) closeByContent.set(node, () => closeRef.current());
-  }, []);
-  /**
-   * Escape closes the dialog on top. Radix hands its Escape listener to a dialog opened over another one a render
-   * later, so until then the dialog beneath gets the key; it closes the top one instead of itself and everything on it.
-   */
-  const escapeToTopmost = (event: KeyboardEvent) => {
-    const open = document.querySelectorAll('[role="dialog"][data-state="open"]');
-    const topmost = open[open.length - 1];
-    if (!topmost || topmost === contentRef.current) return;
-    event.preventDefault();
-    closeByContent.get(topmost)?.();
-  };
+  const [escapeRef, escapeToTopmost] = useEscapeToTopmost(close);
 
   return (
     <ResponsiveDialogContent
-      ref={registerContent}
+      ref={escapeRef}
       className={className}
       onInteractOutside={keepOpenForToasts}
       onEscapeKeyDown={escapeToTopmost}

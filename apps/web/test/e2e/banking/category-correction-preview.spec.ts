@@ -7,6 +7,7 @@ import {expect, test} from '../../fixtures';
 import {fulfillJson, mockBankConnections, mockJson} from '../../utils/api-mocks';
 import {animationsSettled, expectNoHorizontalOverflow} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
+import {pickTransactionCategory} from '../../utils/transaction-category';
 
 const ID = '00000000-0000-4000-8000-000000000201';
 const FIRST_ID = '00000000-0000-4000-8000-000000000202';
@@ -108,11 +109,6 @@ const categorySelect = (page: Page) => page.getByRole('combobox', {name: 'Transa
 const impactStep = (page: Page) =>
   page.getByRole('region', {name: 'Move other Example Shop payments to Travel too?'});
 
-async function chooseTravel(page: Page) {
-  await categorySelect(page).click();
-  await page.getByRole('option', {name: 'Travel', exact: true}).click();
-}
-
 async function holdPreview(page: Page, body: unknown) {
   let release!: () => void;
   const held = new Promise<void>((resolve) => {
@@ -148,7 +144,14 @@ for (const viewport of [
       page,
     }, testInfo) => {
       const state = await mockCorrection(page);
-      await chooseTravel(page);
+      if (page.viewportSize()!.width < 1024) {
+        await categorySelect(page).click();
+        const sheet = page.getByTestId('category-sheet');
+        await page.keyboard.press('Escape');
+        await expect(sheet).toBeHidden();
+        await expect(categorySelect(page)).toBeFocused();
+      }
+      await pickTransactionCategory(page, 'Travel');
       const step = impactStep(page);
       await expect(step).toBeVisible();
       expect(state.writes).toEqual([]);
@@ -231,7 +234,7 @@ for (const viewport of [
         page,
       }) => {
         const state = await mockCorrection(page);
-        await chooseTravel(page);
+        await pickTransactionCategory(page, 'Travel');
         const step = impactStep(page);
         await expect(step).toBeVisible();
         if (dismissal === 'Cancel')
@@ -241,7 +244,7 @@ for (const viewport of [
         await expect(page.getByTestId('bank-transaction-inspector')).toBeVisible();
         await expect(categorySelect(page)).toHaveText('Not categorized');
         expect(state.writes).toEqual([]);
-        await chooseTravel(page);
+        await pickTransactionCategory(page, 'Travel');
         await expect(
           step.getByRole('checkbox', {name: 'Eating out to Travel', exact: true}),
         ).toBeChecked();
@@ -250,7 +253,7 @@ for (const viewport of [
 
     test('Just this one sends an empty selection', async ({page}) => {
       const state = await mockCorrection(page);
-      await chooseTravel(page);
+      await pickTransactionCategory(page, 'Travel');
       const step = impactStep(page);
       await step.getByRole('button', {name: 'Just this one', exact: true}).click();
       await expect(step).toBeHidden();
@@ -269,7 +272,7 @@ for (const viewport of [
       const releaseSave = await holdSave(page);
       const status = page.getByTestId('bank-transaction-category-status');
       try {
-        await chooseTravel(page);
+        await pickTransactionCategory(page, 'Travel');
         await expect(status).toHaveText('Saving…');
         await expect(categorySelect(page)).toBeDisabled();
         await expect(page.getByTestId('category-impact')).toHaveCount(0);
@@ -297,7 +300,7 @@ for (const viewport of [
         category: null,
         total: 600,
       });
-      await chooseTravel(page);
+      await pickTransactionCategory(page, 'Travel');
       const step = page.getByRole('region', {
         name: 'Let AI re-check the newest 3 of 600 other Example Shop payments?',
       });
@@ -339,7 +342,7 @@ for (const viewport of [
         total: 600,
         transactions: rows,
       });
-      await chooseTravel(page);
+      await pickTransactionCategory(page, 'Travel');
       const step = page.getByRole('region', {
         name: 'Move other matching payments to Taxes and government too?',
       });
@@ -438,7 +441,7 @@ for (const viewport of [
     }) => {
       const state = await mockCorrection(page);
       state.previewStatus = 429;
-      await chooseTravel(page);
+      await pickTransactionCategory(page, 'Travel');
       const toast = page.locator('[data-sonner-toast]');
       await expect(toast).toContainText(
         `${PREVIEW_FAILED}Too many requests for now. Try again in a moment.`,
@@ -451,7 +454,7 @@ for (const viewport of [
     test('an expired session during the preview signs out without saving', async ({page}) => {
       const state = await mockCorrection(page);
       state.previewStatus = 401;
-      await chooseTravel(page);
+      await pickTransactionCategory(page, 'Travel');
       await expect(page.getByText('Your session has expired')).toBeVisible();
       await expect(page).toHaveURL(/\/login/);
       await expect(page.getByText(PREVIEW_FAILED)).toHaveCount(0);
@@ -475,7 +478,7 @@ for (const viewport of [
       });
       try {
         const requested = page.waitForRequest(`**/bank-transactions/${ID}/category-impact?**`);
-        await chooseTravel(page);
+        await pickTransactionCategory(page, 'Travel');
         await requested;
         await page.getByRole('button', {name: 'Close transaction details'}).click();
         await expect(page.getByTestId('bank-transaction-inspector')).toBeHidden();
@@ -504,7 +507,7 @@ for (const viewport of [
       const state = await mockCorrection(page);
       const releasePreview = await holdPreview(page, impact);
       try {
-        await chooseTravel(page);
+        await pickTransactionCategory(page, 'Travel');
         await expect(page.getByTestId('bank-transaction-category-status')).toContainText(
           'Checking other transactions',
         );
@@ -529,7 +532,7 @@ for (const viewport of [
       }) => {
         const state = await mockCorrection(page);
         state.saveStatus = status;
-        await chooseTravel(page);
+        await pickTransactionCategory(page, 'Travel');
         const step = impactStep(page);
         const food = step.getByRole('checkbox', {name: 'Eating out to Travel', exact: true});
         await food.uncheck();

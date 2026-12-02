@@ -1,25 +1,21 @@
 import {Link} from '@tanstack/react-router';
-import {ChevronRight, FileQuestion, X} from 'lucide-react';
+import {ChevronRight, X} from 'lucide-react';
 import type {ReactNode} from 'react';
 
-import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
+import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
 import {Card} from '@/components/ui/card';
-import {Skeleton} from '@/components/ui/skeleton';
 import {useGetRecurringSummary} from '@/features/banking/api/use-get-recurring-summary';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {LoadingLabel, TextBone, TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {wholeCents} from '@/features/dashboard/utils/format';
 import {formatMoney, toCents} from '@/features/dashboard/utils/money';
-import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useGetMerchants} from '@/features/merchants/api/use-get-merchants';
-import {MerchantDetail} from '@/features/merchants/components/merchant-detail';
 import {MerchantRow} from '@/features/merchants/components/merchant-row';
 import {MerchantsOverview} from '@/features/merchants/components/merchants-overview';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
-import {HttpError} from '@/utils/api';
 
 const TOP = 5;
 
@@ -177,64 +173,6 @@ export function BalanceCard({
       </p>
     </Card>
   );
-}
-
-export function MerchantPanel({
-  id,
-  onBack,
-  onClose,
-}: {
-  id: string;
-  onBack?: () => void;
-  onClose: () => void;
-}) {
-  const {merchant, isPending, isError, error, refetch} = useGetMerchant(id);
-  const accepted = useFiguresCurrencyAccepted();
-  if (isPending || (merchant && !accepted(merchant.baseCurrency)))
-    return (
-      // Close stays where the loaded merchant puts it, so the panel can be left before it loads.
-      <div className='grid gap-3'>
-        <div className='flex justify-end'>
-          <Button
-            variant='ghost'
-            size='icon'
-            onClick={onClose}
-            aria-label='Close merchant'
-            className='-mt-1 -mr-2 max-sm:size-11'
-          >
-            <X aria-hidden />
-          </Button>
-        </div>
-        <Skeleton className='h-96' role='img' aria-label='Loading merchant' />
-      </div>
-    );
-  if (error instanceof HttpError && error.status === 404)
-    return (
-      <StateMessage
-        size='section'
-        icon={FileQuestion}
-        title='Merchant not found'
-        description='There are no transactions with this merchant, or its name changed.'
-      >
-        <Button variant='outline' size='sm' onClick={onClose}>
-          Close
-        </Button>
-      </StateMessage>
-    );
-  if (isError || !merchant)
-    return (
-      <LoadErrorState
-        size='section'
-        title="Couldn't load this merchant"
-        error={error}
-        onRetry={refetch}
-      >
-        <Button variant='ghost' size='sm' onClick={onClose}>
-          Close
-        </Button>
-      </LoadErrorState>
-    );
-  return <MerchantDetail key={merchant.id} merchant={merchant} onBack={onBack} onClose={onClose} />;
 }
 
 export function AllMerchantsPanel({

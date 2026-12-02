@@ -612,7 +612,7 @@ for (const scenario of [
   {name: 'large amounts', width: 320, scale: 1, amount: '-12345678.90', currency: 'CHF'},
   {name: 'large text', width: 320, scale: 2},
 ]) {
-  test(`transaction details open the payment history of their merchant on ${scenario.name}`, async ({
+  test(`transaction details open the payment history of their merchant in place on ${scenario.name}`, async ({
     page,
   }) => {
     await mockSignedIn(page);
@@ -626,7 +626,7 @@ for (const scenario of [
     await page.goto(`/transactions?transactionId=${transaction.id}`);
 
     const inspector = page.getByTestId('bank-transaction-inspector');
-    const history = inspector.getByRole('link', {name: 'Payment history'});
+    const history = inspector.getByRole('button', {name: 'Payment history'});
     await expect(history).toBeVisible();
     if (scenario.scale > 1) {
       // Enlarge text without also doubling rem-based padding and icon dimensions.
@@ -686,12 +686,81 @@ for (const scenario of [
     } else {
       await history.click();
     }
-    await expect(page).toHaveURL(`/insights?merchant=${BRAND}`);
-    await expect(panel(page).getByRole('heading', {name: 'Example Burger'})).toBeVisible();
-    await page.goBack();
-    await expect(page).toHaveURL(new RegExp(`transactionId=${transaction.id}`));
+    const merchant = inspector.getByRole('region', {name: 'Payment history'});
+    await expect(merchant.getByRole('heading', {name: 'Example Burger'})).toBeVisible();
+    await expect(merchant).toBeFocused();
+    await expect(page).toHaveURL(new RegExp(`/transactions\\?transactionId=${transaction.id}$`));
+    await expect(amount).toBeHidden();
+    await expectNoHorizontalOverflow(page);
+    const rows = merchant.getByRole('region', {name: 'Transactions'}).getByRole('link');
+    if (scenario.scale === 1) {
+      const [rowBox, tileBox] = await Promise.all([
+        boxOf(rows.first()),
+        boxOf(rows.first().getByTestId('merchant-logo-tile')),
+      ]);
+      expect({row: rowBox.height, tile: [tileBox.width, tileBox.height]}).toEqual({
+        row: 60,
+        tile: [36, 36],
+      });
+    }
+    // The last payment is reached the way a person does: the wheel over the history.
+    const last = rows.last();
+    await merchant.hover();
+    await expect(async () => {
+      if (!(await last.evaluate(isInView))) await page.mouse.wheel(0, 120);
+      expect(await last.evaluate(isInView)).toBe(true);
+    }).toPass();
+    await merchant.getByRole('button', {name: 'Transaction'}).click();
+    await expect(merchant).toHaveCount(0);
+    await expect(history).toBeFocused();
+    await expect(history).toBeInViewport();
   });
 }
+
+test.describe('on a touch phone', () => {
+  test.use({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
+
+  for (const entry of ['Insights', 'transaction details'] as const) {
+    test(`a finger scrolls a merchant's payment history opened from ${entry}`, async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
+      await mockSignedIn(page);
+      await mockMerchants(page);
+      const sheet =
+        entry === 'Insights' ? panel(page) : page.getByTestId('bank-transaction-inspector');
+      if (entry === 'Insights') {
+        await page.goto(`/insights?merchant=${BRAND}`);
+      } else {
+        const transaction = burgerTransaction(4);
+        await mockJson(page, `${API_URL}/bank-transactions/${transaction.id}`, transaction);
+        await page.goto(`/transactions?transactionId=${transaction.id}`);
+        await sheet.getByRole('button', {name: 'Payment history'}).click();
+      }
+      const transactions = sheet.getByRole('region', {name: 'Transactions'});
+      await expect(transactions.getByRole('heading', {name: '2 transactions'})).toBeAttached();
+      await animationsSettled(sheet);
+      const [box, before] = await Promise.all([boxOf(sheet), boxOf(transactions)]);
+
+      const cdp = await page.context().newCDPSession(page);
+      const x = box.x + box.width / 2;
+      const [from, to] = [box.y + box.height - 40, box.y + 120];
+      await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y: from}]});
+      for (let step = 1; step <= 10; step++) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{x, y: from + ((to - from) * step) / 10}],
+        });
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+      }
+      await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+
+      await expect.poll(async () => (await boxOf(transactions)).y).toBeLessThan(before.y - 200);
+      expect((await boxOf(sheet)).y).toBe(box.y);
+    });
+  }
+});
 
 test('a merchant without transactions shows not found', async ({page}) => {
   await mockSignedIn(page);
