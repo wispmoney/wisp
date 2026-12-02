@@ -15,6 +15,8 @@ regexes = [
     '''^c3ludGhldGlj[A-Za-z0-9+/]*=*$''',
     # The web E2E stack's banking session key, "tempo-web-e2e-synthetic-key-0032".
     '''^dGVtcG8td2ViLWUyZS1zeW50aGV0aWMta2V5LTAwMzI=$''',
+    # An earlier web E2E stack's two-step key, "wisp-web-e2e-two-step-key-000032", still in this branch's history.
+    '''^d2lzcC13ZWItZTJlLXR3by1zdGVwLWtleS0wMDAwMzI=$''',
     # An environment variable's name, where a value would follow.
     '''^[A-Z][A-Z0-9_]*$''',
 ]
