@@ -49,7 +49,7 @@ The connection that holds an owner's accounts made from bank files they import, 
 _Avoid_: statement files, file connection
 
 **Import reminder**:
-An owner's monthly email for one of their imported-files accounts, off until they turn it on in Settings › Notifications, on a day of the month they choose from 1 to 28. It stops after two in a row with no import into that account, and that account's next import starts it again; the link in each email turns it off without logging in. Separately, Home lists an imported-files account whose newest import is more than 35 days old as a statement to import.
+An owner's monthly email for one of their imported-files accounts, off until they turn it on in Settings › Notifications, on a day of the month they choose from 1 to 28. A reminder day within 14 days after an import into that account sends nothing and counts for nothing. It stops after two in a row with no import into that account, and that account's next import starts it again; the link in each email turns it off without logging in. Only accounts made after import reminders existed get the Getting started step that sets one. Separately, Home lists an imported-files account whose newest import is more than 35 days old as a statement to import.
 _Avoid_: statement reminder, nudge, digest
 
 **Internal movement**:

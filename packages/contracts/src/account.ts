@@ -21,6 +21,11 @@ export type Account = {
 	 * exchange rules and the owner's own picks, and land in To check.
 	 */
 	aiCategorizationEnabled: boolean;
+	/**
+	 * Whether Getting started has the step to set an import reminder. Accounts made before the step existed finished
+	 * setup without it and never get it.
+	 */
+	importReminderStep: boolean;
 	createdAt: string;
 	updatedAt: string;
 };

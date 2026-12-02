@@ -40,6 +40,10 @@ export const currentAccountQuery = {
 export const useBankSync = () =>
   useCurrentAccount({skipFetch: true}).currentAccount?.bankSyncEnabled !== false;
 
+/** Whether Getting started has the import reminder step; accounts made before it existed finished setup without it. */
+export const useImportReminderStep = () =>
+  useCurrentAccount({skipFetch: true}).currentAccount?.importReminderStep === true;
+
 /** Whether login, and the re-ask before risky actions, take a two-step code after the password. */
 export const useTwoStepEnabled = () =>
   useCurrentAccount({skipFetch: true}).currentAccount?.twoStepEnabled === true;

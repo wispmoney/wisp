@@ -64,6 +64,10 @@ export class Account {
 	@Column({type: 'boolean', default: true})
 	aiCategorizationEnabled: boolean;
 
+	/** Getting started offers setting an import reminder; the migration that added it turned it off for older accounts. */
+	@Column({type: 'boolean', default: true})
+	importReminderStep: boolean;
+
 	/** The `?ref=` the account signed up with: where its owner heard of Wisp. Null when untagged. */
 	@Column({type: 'varchar', length: 64, nullable: true})
 	signUpRef: string | null;

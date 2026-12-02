@@ -10,6 +10,7 @@ import {useAddData} from '@/features/add-data/use-add-data';
 import {useCanDropFiles} from '@/features/file-import/components/drop-files';
 import {IMPORT_TILE} from '@/features/file-import/utils/import-tile';
 import {TEXT_LINK} from '@/features/support/constants';
+import {useImportReminderStep} from '@/hooks/use-current-account';
 import {useIsWide} from '@/hooks/use-is-wide';
 import {cn} from '@/utils/cn';
 
@@ -97,10 +98,11 @@ function AddDataPanel() {
 
 function GettingStarted() {
   const {importOn} = useAddData();
+  const reminderStep = useImportReminderStep();
   const steps = setupSteps({
     hasData: false,
     toCheck: 0,
-    reminderSet: importOn ? false : undefined,
+    reminderSet: importOn && reminderStep ? false : undefined,
   }).filter(({label}) => importOn || label !== IMPORT_STEP);
   return (
     <Card role='region' aria-label='Getting started' className='grid gap-3 p-4'>

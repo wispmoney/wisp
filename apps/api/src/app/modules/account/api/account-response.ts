@@ -16,6 +16,7 @@ export function toAccountResponse(account: Account): AccountResponse {
 		twoStepEnabled: Boolean(account.twoStepSecret),
 		isOperator: account.isOperator ?? false,
 		aiCategorizationEnabled: account.aiCategorizationEnabled ?? true,
+		importReminderStep: account.importReminderStep ?? true,
 		createdAt: account.createdAt.toISOString(),
 		updatedAt: account.updatedAt.toISOString(),
 	};

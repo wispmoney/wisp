@@ -79,6 +79,8 @@ describe('Import reminders', () => {
 
 	it('lists each imported-files account, out of date once its newest import is more than 35 days old, and saves its reminder day', async () => {
 		const owner = await ownerWithTwoAccounts();
+		// A new account gets the Getting started step that sets a reminder.
+		expect((await owner.agent.get('/accounts/me').expect(200)).body).toMatchObject({importReminderStep: true});
 
 		now.mockReturnValue(at('2027-02-08'));
 		expect((await listOf(owner.agent)).reminders).toEqual([
@@ -110,7 +112,7 @@ describe('Import reminders', () => {
 		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: null});
 	}, 30_000);
 
-	it('emails on the picked day, never for an account left off, and stops after two with no import until the next import', async () => {
+	it('emails on the picked day unless an import came in the 14 days before, never for an account left off, and stops after two with no import until the next import', async () => {
 		await EmailUtils.clearEmails(MAILPIT_API_URL);
 		const owner = await ownerWithTwoAccounts();
 		const email = owner.credentials.email;
@@ -123,8 +125,9 @@ describe('Import reminders', () => {
 		expect(first).toBeDefined();
 		const message = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, IMPORT_REMINDER_SUBJECT);
 		expect(message?.HTML).toBe('');
-		expect(message?.Text).toContain('the newest statement for NL91 ABNA 0417 1643 00.');
-		expect(message?.Text).not.toContain('DE89');
+		// The unnamed account is named by its IBAN, which the email shows only by its last four characters.
+		expect(message?.Text).toContain('the newest statement for Bank account ••4300.');
+		expect(message?.Text).not.toMatch(/NL91|0417|DE89/);
 		expect(message?.Text).toMatch(new RegExp(`${webOrigin()}/reminder-off#[A-Za-z0-9_-]{43}`));
 		// The job runs every hour: one email a day.
 		expect(await runAt(new Date('2027-02-05T15:00:00Z'), email)).toHaveLength(1);
@@ -133,9 +136,13 @@ describe('Import reminders', () => {
 		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 5, paused: true});
 		expect(await runAt(at('2027-04-05'), email)).toHaveLength(2);
 
-		await importFile(owner.agent, statement(EXAMPLE_IBAN, '2027-03-31', 'Example Market'));
+		await importFile(owner.agent, statement(EXAMPLE_IBAN, '2027-04-20', 'Example Market'), at('2027-04-22'));
 		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 5, paused: false});
-		expect(await runAt(at('2027-05-05'), email)).toHaveLength(3);
+		// 13 days after that import the day passes without an email, and it counts toward nothing.
+		expect(await runAt(at('2027-05-05'), email)).toHaveLength(2);
+		expect(await runAt(at('2027-06-05'), email)).toHaveLength(3);
+		expect(await runAt(at('2027-07-05'), email)).toHaveLength(4);
+		expect(await runAt(at('2027-08-05'), email)).toHaveLength(4);
 	}, 30_000);
 
 	it('turns the reminder off from the link in its email, without logging in', async () => {
@@ -148,7 +155,7 @@ describe('Import reminders', () => {
 		expect(sent).toHaveLength(2);
 		const message = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, IMPORT_REMINDER_SUBJECT);
 		const token = message!.Text.match(/\/reminder-off#([A-Za-z0-9_-]+)/)![1];
-		const remindedAccount = message!.Text.includes('NL91 ABNA') ? owner.first : owner.second;
+		const remindedAccount = message!.Text.includes('••4300') ? owner.first : owner.second;
 		const otherAccount = remindedAccount === owner.first ? owner.second : owner.first;
 
 		const unsubscribe = (body: object) =>

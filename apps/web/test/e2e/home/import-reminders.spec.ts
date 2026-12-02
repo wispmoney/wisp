@@ -7,10 +7,16 @@ import type {
   ImportReminderUpdate,
 } from '@wisp/contracts';
 
+import {createAccount} from '../../data/account.data';
 import {HOME_CONNECTION, HOME_NOW, mockSyntheticHome} from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {EMPTY_REVIEW_COUNTS, fulfillJson, mockJson} from '../../utils/api-mocks';
+import {
+  EMPTY_REVIEW_COUNTS,
+  fulfillJson,
+  mockBankConnections,
+  mockJson,
+} from '../../utils/api-mocks';
 import {IMPORTED_FILES, mockFileImport} from '../../utils/file-import';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 
@@ -127,6 +133,36 @@ test.describe('Import reminders', () => {
       ]);
     });
   }
+
+  test('an account made before the reminder step lists out-of-date accounts but has no setup left', async ({
+    page,
+  }) => {
+    await mockSyntheticHome(page, {
+      connections: [HOME_CONNECTION, FILES],
+      reviewCounts: EMPTY_REVIEW_COUNTS,
+    });
+    await mockJson(
+      page,
+      `${API_URL}/accounts/me`,
+      createAccount({email: 'owner@example.com', importReminderStep: false}),
+    );
+    await mockFileImport(page);
+    await mockReminders(page);
+    await page.goto('/');
+
+    await expect(toDo(page)).toHaveText([
+      /^Import your Example Card statement/,
+      /^Import your Example Savings statement/,
+    ]);
+    await expect(page.getByText('Finish setting up')).toHaveCount(0);
+
+    // Without data yet, its Getting started has the first two steps only.
+    await mockBankConnections(page, []);
+    await page.goto('/');
+    await expect(
+      page.getByRole('region', {name: 'Getting started'}).getByRole('listitem'),
+    ).toHaveText(['Import a statement', 'Check your categories']);
+  });
 
   test('the link in a reminder email turns it off without logging in, and says so when the link no longer works', async ({
     page,

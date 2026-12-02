@@ -23,7 +23,7 @@ import {
   RecalculatingTotals,
   ReportingCurrencySetup,
 } from '@/features/reporting-currency/components/reporting-currency-setup';
-import {useCurrentAccount} from '@/hooks/use-current-account';
+import {useCurrentAccount, useImportReminderStep} from '@/hooks/use-current-account';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useIsWide} from '@/hooks/use-is-wide';
 import {useLocalDate} from '@/hooks/use-local-date';
@@ -186,6 +186,7 @@ function HomeCards({
   const {reviewCounts} = review;
   const install = useInstallCard(useIsMobile());
   const reminders = useImportReminders({enabled: imports.state === 'on'});
+  const reminderStep = useImportReminderStep();
 
   // Figures read on the other side of a currency change wait for their refetch.
   const paceShown = pace.pace && accepted(pace.pace.baseCurrency) ? pace.pace : undefined;
@@ -209,7 +210,13 @@ function HomeCards({
         : undefined;
   const rows =
     reviewCounts && hasData !== undefined && reminderRows
-      ? toDoRows({hasData, toCheck: reviewCounts.needsAttention, install, ...reminderRows})
+      ? toDoRows({
+          hasData,
+          toCheck: reviewCounts.needsAttention,
+          install,
+          outOfDate: reminderRows.outOfDate,
+          reminderSet: reminderStep ? reminderRows.reminderSet : undefined,
+        })
       : undefined;
 
   const runs = wide ? Object.values(visibleCards(layout)) : phoneRuns(layout);
