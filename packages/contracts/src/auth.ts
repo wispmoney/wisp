@@ -36,6 +36,12 @@ export type ReauthRequest = {
 	twoStepCode?: string;
 };
 
+/** `POST /auth/two-step/setup` */
+export type TwoStepSetupRequest = {
+	/** The account's password, asked again before two-step login can be turned on. */
+	password: string;
+};
+
 /** `POST /auth/two-step/setup`: a new secret for an authenticator app. Two-step login turns on only after `enable`. */
 export type TwoStepSetup = {
 	/** Base32, for typing into the app by hand. */

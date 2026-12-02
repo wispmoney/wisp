@@ -1,7 +1,7 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import {Check, CircleAlert, Copy, Download} from 'lucide-react';
 import {QRCodeSVG} from 'qrcode.react';
-import {useEffect, useState} from 'react';
+import {useState} from 'react';
 import {useForm} from 'react-hook-form';
 import {z} from 'zod';
 
@@ -10,6 +10,7 @@ import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
 import {Input} from '@/components/ui/input';
+import {PasswordInputField} from '@/components/ui/password-input-field';
 import {
   ResponsiveDialog,
   ResponsiveDialogBody,
@@ -20,9 +21,9 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
-import {Skeleton} from '@/components/ui/skeleton';
-import {wasToasted} from '@/utils/api';
-import {TWO_STEP_INVALID_MESSAGE} from '@/utils/reauth';
+import {passwordSchema} from '@/types/validation';
+import {HttpError, wasToasted} from '@/utils/api';
+import {TWO_STEP_INVALID_MESSAGE, reauthFailure} from '@/utils/reauth';
 
 import {useEnableTwoStep, useStartTwoStepSetup} from '../../api/use-two-step';
 import {CopyField} from '../access-tokens/copy-field';
@@ -35,6 +36,9 @@ const enableSchema = z.object({
     .regex(/^\d{6}$/, 'Enter the 6-digit code from your authenticator app.'),
 });
 type EnableDto = z.infer<typeof enableSchema>;
+
+const passwordStepSchema = z.object({password: passwordSchema()});
+type PasswordStepDto = z.infer<typeof passwordStepSchema>;
 
 type TwoStepSetupDialogProps = {
   open: boolean;
@@ -50,15 +54,26 @@ export function TwoStepSetupDialog({open, onOpenChange}: TwoStepSetupDialogProps
   const enable = useEnableTwoStep();
   const [backupCodes, setBackupCodes] = useState<string[]>();
   const form = useForm<EnableDto>({resolver: zodResolver(enableSchema), defaultValues: {code: ''}});
-  const {mutate: startSetup} = setup;
-
-  useEffect(() => {
-    if (open) startSetup();
-  }, [open, startSetup]);
+  const passwordForm = useForm<PasswordStepDto>({
+    resolver: zodResolver(passwordStepSchema),
+    defaultValues: {password: ''},
+  });
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (enable.isPending) return;
+    if (enable.isPending || setup.isPending) return;
     onOpenChange(nextOpen);
+  };
+
+  const confirmPassword = async ({password}: PasswordStepDto) => {
+    try {
+      await setup.mutateAsync({password});
+      // The password is not needed again; drop it from the form.
+      passwordForm.reset();
+    } catch (error) {
+      const failure = error instanceof HttpError ? reauthFailure(error) : null;
+      if (failure)
+        passwordForm.setError('password', {message: failure.message}, {shouldFocus: true});
+    }
   };
 
   const submit = async ({code}: EnableDto) => {
@@ -77,6 +92,66 @@ export function TwoStepSetupDialog({open, onOpenChange}: TwoStepSetupDialogProps
       <ResponsiveDialogContent dismiss='cancel' className='md:max-w-md'>
         {backupCodes ? (
           <BackupCodes codes={backupCodes} />
+        ) : !setup.data ? (
+          <>
+            <ResponsiveDialogHeader className='text-start'>
+              <ResponsiveDialogTitle>Turn on two-step login</ResponsiveDialogTitle>
+              <ResponsiveDialogDescription>
+                Enter your password to set up two-step login.
+              </ResponsiveDialogDescription>
+            </ResponsiveDialogHeader>
+            <Form {...passwordForm}>
+              <form
+                onSubmit={passwordForm.handleSubmit(confirmPassword)}
+                className='grid gap-4'
+                noValidate
+              >
+                <ResponsiveDialogBody className='space-y-5'>
+                  <FormField
+                    control={passwordForm.control}
+                    name='password'
+                    render={({field, fieldState}) => (
+                      <PasswordInputField<PasswordStepDto, 'password'>
+                        field={field}
+                        fieldState={fieldState}
+                        label='Your password'
+                        id='two-step-setup-password'
+                        autoComplete='current-password'
+                        disabled={setup.isPending}
+                      />
+                    )}
+                  />
+                  {setup.isError && !reauthFailure(setup.error) && !wasToasted(setup.error) && (
+                    <Alert role='alert' variant='destructive'>
+                      <CircleAlert aria-hidden='true' />
+                      <AlertDescription className='text-foreground'>
+                        Couldn&apos;t start two-step login. Try again.
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                </ResponsiveDialogBody>
+                <ResponsiveDialogFooter className='gap-2'>
+                  <Button
+                    type='submit'
+                    disabled={setup.isPending}
+                    className='max-sm:h-11 md:order-2'
+                  >
+                    {setup.isPending ? <PendingLabel>Checking…</PendingLabel> : 'Continue'}
+                  </Button>
+                  <ResponsiveDialogClose asChild>
+                    <Button
+                      type='button'
+                      variant='outline'
+                      disabled={setup.isPending}
+                      className='max-sm:h-11 md:order-1'
+                    >
+                      Cancel
+                    </Button>
+                  </ResponsiveDialogClose>
+                </ResponsiveDialogFooter>
+              </form>
+            </Form>
+          </>
         ) : (
           <>
             <ResponsiveDialogHeader className='text-start'>
@@ -88,43 +163,22 @@ export function TwoStepSetupDialog({open, onOpenChange}: TwoStepSetupDialogProps
             <Form {...form}>
               <form onSubmit={form.handleSubmit(submit)} className='grid gap-4' noValidate>
                 <ResponsiveDialogBody className='space-y-5'>
-                  {setup.data ? (
-                    <>
-                      {/* Authenticator apps read dark modules on a light field, so the code keeps white in dark mode. */}
-                      <div className='bg-white mx-auto w-fit rounded-md border p-3'>
-                        <QRCodeSVG
-                          value={setup.data.otpauthUrl}
-                          size={176}
-                          title='QR code for your authenticator app'
-                          data-testid='two-step-qr-code'
-                        />
-                      </div>
-                      <CopyField
-                        id='two-step-secret'
-                        label="Can't scan it? Enter this key in the app"
-                        value={setup.data.secret}
-                        copyLabel='Copy key'
-                        errorMessage="Couldn't copy. Select the key and copy it."
-                      />
-                    </>
-                  ) : setup.isError ? (
-                    <Alert role='alert' variant='destructive'>
-                      <CircleAlert aria-hidden='true' />
-                      <AlertDescription className='text-foreground'>
-                        Couldn&apos;t start two-step login.
-                        <Button
-                          type='button'
-                          variant='link'
-                          className='h-fit p-0 pl-1'
-                          onClick={() => startSetup()}
-                        >
-                          Try again
-                        </Button>
-                      </AlertDescription>
-                    </Alert>
-                  ) : (
-                    <Skeleton className='mx-auto size-50 rounded-md' />
-                  )}
+                  {/* Authenticator apps read dark modules on a light field, so the code keeps white in dark mode. */}
+                  <div className='bg-white mx-auto w-fit rounded-md border p-3'>
+                    <QRCodeSVG
+                      value={setup.data.otpauthUrl}
+                      size={176}
+                      title='QR code for your authenticator app'
+                      data-testid='two-step-qr-code'
+                    />
+                  </div>
+                  <CopyField
+                    id='two-step-secret'
+                    label="Can't scan it? Enter this key in the app"
+                    value={setup.data.secret}
+                    copyLabel='Copy key'
+                    errorMessage="Couldn't copy. Select the key and copy it."
+                  />
                   <FormField
                     control={form.control}
                     name='code'
@@ -137,7 +191,7 @@ export function TwoStepSetupDialog({open, onOpenChange}: TwoStepSetupDialogProps
                             id='two-step-enable-code'
                             inputMode='numeric'
                             autoComplete='one-time-code'
-                            disabled={!setup.data || enable.isPending}
+                            disabled={enable.isPending}
                             data-testid='two-step-enable-code'
                           />
                         </FormControl>
@@ -159,7 +213,7 @@ export function TwoStepSetupDialog({open, onOpenChange}: TwoStepSetupDialogProps
                 <ResponsiveDialogFooter className='gap-2'>
                   <Button
                     type='submit'
-                    disabled={!setup.data || enable.isPending}
+                    disabled={enable.isPending}
                     className='max-sm:h-11 md:order-2'
                     data-testid='two-step-enable-submit'
                   >

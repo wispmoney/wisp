@@ -5,6 +5,7 @@ import type {
   TwoStepEnableRequest,
   TwoStepEnabled,
   TwoStepSetup,
+  TwoStepSetupRequest,
 } from '@wisp/contracts';
 import {toast} from 'sonner';
 
@@ -19,10 +20,13 @@ const useSetTwoStepEnabled = () => {
     );
 };
 
-/** A new secret for the authenticator app; two-step login stays off until `useEnableTwoStep`. */
+/** A new secret for the authenticator app, after the password; two-step login stays off until `useEnableTwoStep`. */
 export const useStartTwoStepSetup = () =>
-  useMutation<TwoStepSetup, HttpError>({
-    mutationFn: () => api.post<TwoStepSetup>('/auth/two-step/setup'),
+  useMutation<TwoStepSetup, HttpError, TwoStepSetupRequest>({
+    mutationFn: (dto) =>
+      api.post<TwoStepSetup>('/auth/two-step/setup', dto, {
+        expectUnauthorized: INVALID_PASSWORD_MESSAGE,
+      }),
   });
 
 export const useEnableTwoStep = () => {
