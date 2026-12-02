@@ -12,7 +12,7 @@ import {
 	Res,
 	UseInterceptors,
 } from '@nestjs/common';
-import {Throttle} from '@nestjs/throttler';
+import {Throttle, minutes} from '@nestjs/throttler';
 import type {
 	BankBalanceTrend,
 	BankTransaction,
@@ -97,6 +97,22 @@ export class BankTransactionController {
 		@Query() query: BankTransactionTotalsQueryDto,
 	): Promise<BankTransactionTotals> {
 		return this.bankTransactionSummaryService.getTotals(account, query);
+	}
+
+	/** The Transactions list's filter as Wisp's own CSV, downloaded as a file. */
+	@Get('export')
+	@Throttle({default: {limit: 10, ttl: minutes(1)}})
+	async exportCsv(
+		@CurrentAccount() account: Account,
+		@Query() query: BankTransactionTotalsQueryDto,
+		@Res() response: Response,
+	): Promise<void> {
+		const csv = await this.bankTransactionService.exportCsv(account.id, query.filter);
+		response
+			.status(200)
+			.type('text/csv; charset=utf-8')
+			.attachment(`wisp-transactions-${new Date().toISOString().slice(0, 10)}.csv`)
+			.send(csv);
 	}
 
 	@Get('day-totals')

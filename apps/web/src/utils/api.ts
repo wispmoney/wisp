@@ -377,4 +377,26 @@ function _delete<T = unknown>(resource: string, body?: unknown, init?: WriteOpti
   return request<T>(resource, {...init, method: 'DELETE', body: json(body)});
 }
 
-export const api = {head, get, post, put, patch, delete: _delete};
+/**
+ * Downloads a file the API sends, saved under the name its reply gives (else `fallbackName`). Waits up to a minute,
+ * since a file is built for the request.
+ */
+async function download(resource: string, fallbackName: string): Promise<void> {
+  const response = await request(resource, {
+    method: 'GET',
+    parseJson: false,
+    signal: AbortSignal.timeout(60_000),
+  });
+  const name =
+    /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ??
+    fallbackName;
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  // The browser reads the file after the click returns.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export const api = {head, get, post, put, patch, delete: _delete, download};

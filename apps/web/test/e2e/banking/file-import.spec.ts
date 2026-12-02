@@ -233,6 +233,22 @@ test.describe('statement file import on Accounts', () => {
     await expect(
       dialog.getByText('Statement files from your bank, several at once or in a zip.'),
     ).toBeVisible();
+    // Before the first import, the dialog says what goes to the AI and where to turn it off.
+    const aiNotice = dialog.getByTestId('first-import-ai-notice');
+    await expect(aiNotice).toContainText('What Wisp sends to the AI');
+    await expect(aiNotice).toContainText(
+      'Wisp sends each new transaction to Anthropic, in the United States, so the AI can pick its category. Transactions can reveal sensitive information, such as your health or religion.',
+    );
+    await expect(aiNotice).toContainText(
+      "Reading a file Wisp doesn't know sends its column names and the shape of a few rows. Finding logos sends merchant names.",
+    );
+    await expect(aiNotice).toContainText(
+      'You can turn AI categorization off in Settings, under Categories.',
+    );
+    await expect(aiNotice.getByRole('link', {name: 'privacy notice'})).toHaveAttribute(
+      'href',
+      '/privacy',
+    );
     await dialog
       .getByTestId('bank-import-file-input')
       .setInputFiles([
@@ -305,6 +321,10 @@ test.describe('statement file import on Accounts', () => {
     const row = page.getByTestId('bank-import-row').first();
     await expect(row).toContainText('3 files · 212 new');
     await expect(row).toContainText('Today · Example everyday account · 3 need a look');
+
+    const next = await openImport(page);
+    await expect(next.getByText('Drop statement files here')).toBeVisible();
+    await expect(next.getByTestId('first-import-ai-notice')).toHaveCount(0);
   });
 
   test('says when everything in the files was already there', async ({page}) => {

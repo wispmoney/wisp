@@ -259,6 +259,10 @@ async function seedAccount(dataSource: DataSource, label: string): Promise<strin
 		transactionId,
 		tagId,
 	]);
+	await dataSource.query(
+		`INSERT INTO "data_exports" ("accountId", "status", "content", "expiresAt") VALUES ($1, 'ready', '\\x00', now())`,
+		[accountId],
+	);
 	await dataSource.query(`INSERT INTO "push_preferences" ("accountId") VALUES ($1)`, [accountId]);
 	await dataSource.query(
 		`INSERT INTO "push_subscriptions" ("accountId", "endpoint", "p256dh", "auth", "sessionId") VALUES ($1, $2, 'example-key', 'example-auth', $3)`,

@@ -167,6 +167,15 @@ describe('Two-step login', () => {
 			},
 		],
 		[
+			'exporting all data',
+			{
+				method: 'post',
+				path: '/data-exports',
+				status: 202,
+				body: (password, code) => ({password, ...withCode(code)}),
+			},
+		],
+		[
 			'deleting the account',
 			{
 				method: 'delete',

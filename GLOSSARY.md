@@ -12,6 +12,10 @@ _Avoid_: import transaction, sync transaction, lock helper
 An account that has completed a file import. Its activation day is the day of that first import, stored on the account and kept when the import is undone or its account removed. The launch counts measure returning from it.
 _Avoid_: active user, onboarded
 
+**AI categorization**:
+The owner's switch in Settings › Categories, on by default. Off, new transactions are never sent to the AI to be categorized and land in To check; the own-transfer and exchange rules still run, and categories already given stay. Reading a new file's columns and finding merchant logos still use the AI.
+_Avoid_: AI switch, smart categories
+
 **AI usage record**:
 What one billed model call cost: its account, its kind (categorizing, categorizing again after a merchant lookup, identifying merchants, mapping a file's columns), the model, its token counts, the searches it read and its cost at list price. It holds no transaction, merchant or file content. A deleted account's records stay without the account, because the money was spent.
 _Avoid_: AI log, call log, spend row
@@ -31,6 +35,10 @@ _Avoid_: freshness, sync range, data gap
 **Derived-data refresh**:
 Bringing the values Wisp computes from an owner's transaction history (reporting currency, currency exchanges, own transfers, categories, merchant logos) up to date after a write to that history.
 _Avoid_: post-sync hook, follow-up steps, after-write steps
+
+**Export all data**:
+A zip the owner asks for in Settings › Your data, with the password asked again: the transactions as Wisp's own CSV, which imports again, and a JSON of everything the account holds. It is built in the background, emailed about, and downloadable by the owner for 24 hours, then deleted. **Export this view** is the Transactions list's filter as the same CSV, downloaded at once.
+_Avoid_: backup, takeout
 
 **Hidden account**:
 An account the owner hid: it leaves the account lists and the balance total, its transactions count in no total (as if each were left out of totals), and it shows under Hidden on Accounts, where it can be shown again. Its transactions stay in the list, marked, and its balance stays on the account. Removing an account deletes it instead, and only an imported-files account can be removed on its own.
@@ -101,7 +109,7 @@ A label an owner makes and puts on any of their transactions, across categories,
 _Avoid_: label, group, project
 
 **To check**:
-An owner's transactions that wait for them to pick a category: those the AI could not place (Needs review) and those whose categorization failed. A transaction leaves To check when the owner picks its category; Wisp keeps no guess for it, so there is nothing to confirm.
+An owner's transactions that wait for them to pick a category: those the AI could not place (Needs review), those whose categorization failed, and those imported while the owner had AI categorization off. A transaction leaves To check when the owner picks its category; Wisp keeps no guess for it, so there is nothing to confirm.
 _Avoid_: to review, needs attention, uncategorized
 
 **Two-step login**:

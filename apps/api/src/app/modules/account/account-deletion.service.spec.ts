@@ -8,6 +8,7 @@ import {SessionService} from '@core/session/session.service';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
+import {BankDisconnectRetryService} from '@modules/banking/services/bank-disconnect-retry.service';
 import {BankingAuthorizationStateService} from '@modules/banking/services/banking-authorization-state.service';
 import {BankingConsentRevocationService} from '@modules/banking/services/banking-consent-revocation.service';
 
@@ -55,7 +56,7 @@ function buildService() {
 		get: jest.fn().mockReturnValue('test-key-prefix'),
 	};
 	const consentRevocationService = {
-		revokeSessions: jest.fn().mockResolvedValue(undefined),
+		revokeSessions: jest.fn().mockResolvedValue([]),
 	};
 	const bankConnectionRepository = {
 		find: jest.fn().mockResolvedValue([]),
@@ -73,6 +74,7 @@ function buildService() {
 		bankConnectionRepository as unknown as Repository<BankConnection>,
 		twoStepService as unknown as TwoStepService,
 		new Clock(),
+		{retryLater: jest.fn().mockResolvedValue(undefined)} as unknown as BankDisconnectRetryService,
 	);
 
 	return {

@@ -1,7 +1,11 @@
 import {CsvLayout} from './csv-layout';
+import {WISP_EXPORT_LAYOUT} from './wisp-export-layout';
 
-export const namesNoAccount = (layout: Pick<CsvLayout, 'accountIban' | 'accountIbanLine'>): boolean =>
-	layout.accountIban === undefined && layout.accountIbanLine === undefined;
+/** Whether the layout's files may name no account, so their rows go to an account by bank and currency. */
+export const namesNoAccount = (
+	layout: Pick<CsvLayout, 'accountIban' | 'accountIbanMayBeBlank' | 'accountIbanLine'>,
+): boolean =>
+	(layout.accountIban === undefined || layout.accountIbanMayBeBlank === true) && layout.accountIbanLine === undefined;
 
 /**
  * The bank CSV exports Wisp reads, each established from a public description and sample of the export (see
@@ -1607,6 +1611,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		balance: {column: 4, when: 'after'},
 		description: [2],
 	},
+	WISP_EXPORT_LAYOUT,
 ];
 
 /** The banks of the built-in layouts whose files name no account: an owner's layout naming none cannot take them. */

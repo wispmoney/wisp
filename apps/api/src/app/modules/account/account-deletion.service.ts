@@ -11,6 +11,7 @@ import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
+import {BankDisconnectRetryService} from '@modules/banking/services/bank-disconnect-retry.service';
 import {BankingAuthorizationStateService} from '@modules/banking/services/banking-authorization-state.service';
 import {BankingConsentRevocationService} from '@modules/banking/services/banking-consent-revocation.service';
 
@@ -46,6 +47,7 @@ export class AccountDeletionService {
 		private readonly bankConnectionRepository: Repository<BankConnection>,
 		private readonly twoStepService: TwoStepService,
 		private readonly clock: Clock,
+		private readonly bankDisconnectRetryService: BankDisconnectRetryService,
 	) {}
 
 	async deleteAccount(accountId: Account['id'], password: Account['password'], twoStepCode: string | undefined) {
@@ -63,14 +65,22 @@ export class AccountDeletionService {
 		const accountId = account.id;
 		await this.sessionService.revokeAllCredentials(accountId, null);
 
-		// Close every bank consent at the provider first: once the rows are gone, Wisp can no longer name the sessions.
-		// This takes no sync lease. A sync still running finds its connection gone at its fenced write and rolls back.
-		await this.consentRevocationService.revokeSessions(
+		// Close every bank consent at the provider first: once the rows are gone, Wisp can no longer name the sessions,
+		// so the ones the provider did not confirm are kept in retry jobs. This takes no sync lease. A sync still
+		// running finds its connection gone at its fenced write and rolls back.
+		const unconfirmed = await this.consentRevocationService.revokeSessions(
 			await this.bankConnectionRepository.find({
 				select: {id: true, providerSessionId: true},
 				where: {accountId, providerSessionId: Not(IsNull())},
 			}),
 		);
+		try {
+			await this.bankDisconnectRetryService.retryLater(unconfirmed);
+		} catch {
+			this.logger.error(
+				`Failed to schedule ${unconfirmed.length} bank disconnect retries during account deletion.`,
+			);
+		}
 
 		await this.dataSource.transaction(async (manager) => {
 			await writeAccountTally(manager, accountId, dateInAppTimeZone(this.clock.now()));

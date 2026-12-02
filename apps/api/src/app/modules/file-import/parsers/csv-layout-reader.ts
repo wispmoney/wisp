@@ -450,7 +450,7 @@ function readRow(
 		column === undefined || cell(column) === '' ? null : date(column);
 
 	let iban: string | null = lineIban;
-	if (layout.accountIban !== undefined) {
+	if (layout.accountIban !== undefined && !(layout.accountIbanMayBeBlank && cell(layout.accountIban) === '')) {
 		iban = normalizeIban(cell(layout.accountIban));
 		if (!iban) throw new RowProblem();
 		if (
