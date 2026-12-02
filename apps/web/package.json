@@ -8,6 +8,13 @@
     "node": ">=26.0.0",
     "npm": ">=10.8.2"
   },
+  "browserslist": [
+    "last 2 Chrome major versions",
+    "last 2 Edge major versions",
+    "last 2 Firefox major versions",
+    "last 2 Safari major versions",
+    "last 2 iOS major versions"
+  ],
   "scripts": {
     "generate-routes": "tsr generate",
     "dev": "tsr generate && vite",
@@ -82,6 +89,7 @@
     "@typescript-eslint/eslint-plugin": "^8.73.0",
     "@typescript-eslint/parser": "^8.69.0",
     "@vitejs/plugin-react-swc": "^4.3.3",
+    "browserslist": "^4.28.8",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react": "^7.37.5",
