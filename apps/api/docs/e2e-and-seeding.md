@@ -50,6 +50,13 @@ Web E2E (`apps/web`) runs an API image and seeds it inside the container. In CI 
 - If only the changed feature fails in web E2E while auth and unrelated pages pass, check the image first: inspect `dist` in the pulled image for the route, field or seed marker. A missing route is version skew; never weaken web assertions to match an older API.
 - The runtime image ships no env files (`scripts/runtime-image-smoke.js`). Consumers that run it with `NODE_ENV=test` pass their own synthetic config; before dropping a file or default from the image, grep `apps/web/docker-compose.e2e.yml` and `.github/workflows/ci.yml` for what they rely on.
 
+## Cross-account suite
+
+`test/e2e/security/cross-account.e2e.spec.ts` seeds two owners with a row in every table an account owns, then calls every route as the second owner with the first owner's ids. Each reply must have its exact status and none of the first owner's stored values, and the first owner's rows must stay unchanged. It fails on a route missing from `test/e2e/security/cross-account-routes.ts` and on a table missing from `OWNED_ROWS` or `SHARED_TABLES`.
+
+- A route that takes an id expects the refusal its ownership check gives (usually 404); a validation error proves nothing.
+- A new account-owned table needs its ownership clause and a row in `seedOwner`.
+
 ## Timeouts
 
 - `test/setup/e2e.setup.ts` gives app boot a long timeout because a cold CI runner exceeds Jest's 5 s default. If CI repeats an identical mass failure in one spec, grep the log for `Exceeded timeout of 5000 ms for a hook` before calling it a flake.
