@@ -24,9 +24,6 @@ let leaveAttempt: BeforeUnloadEvent | undefined;
 window.addEventListener('beforeunload', (event) => {
   leaveAttempt = event;
 });
-window.addEventListener('pagehide', () => {
-  leaveAttempt = undefined;
-});
 const clearLeaveAttempt = () => {
   leaveAttempt = undefined;
 };
@@ -38,6 +35,15 @@ window.addEventListener('vite:preloadError', ({payload}) => {
     // by their error message prefix and would reload the departing document.
     payload.message = `Document navigation interrupted the import: ${payload.message}`;
   }
+});
+
+// Back can restore this page from the browser's back-forward cache with the account and data it
+// had when it was left, which need not match this browser's session any more
+// (docs/adr/0004-back-reloads-restored-pages.md).
+window.addEventListener('pageshow', (event) => {
+  if (!event.persisted) return;
+  document.documentElement.style.visibility = 'hidden';
+  location.reload();
 });
 
 drawUnderAndroidGestureBar();
