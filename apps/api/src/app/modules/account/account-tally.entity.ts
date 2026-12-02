@@ -21,9 +21,6 @@ export class AccountTally {
 	@Column({type: 'date', nullable: true})
 	activationWeek: string | null;
 
-	@Column({type: 'boolean'})
-	backInWeekFour: boolean;
-
 	/** Whether the account counted as returning on the day it was deleted. */
 	@Column({type: 'boolean'})
 	returning: boolean;

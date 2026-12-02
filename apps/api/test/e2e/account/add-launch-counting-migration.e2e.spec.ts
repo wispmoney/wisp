@@ -1,5 +1,9 @@
-import {DataSource, QueryRunner} from 'typeorm';
+import {getRepositoryToken} from '@nestjs/typeorm';
+import {DataSource, QueryRunner, Repository} from 'typeorm';
 
+import {BankImport} from '@modules/file-import/bank-import.entity';
+
+import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
@@ -26,10 +30,30 @@ async function schemaOf(runner: QueryRunner) {
 }
 
 describe('AddLaunchCounting migration', () => {
-	it('builds the schema the entities describe, starts existing accounts counted with no marks, and runs again without change', async () => {
+	it('builds the schema the entities describe, starts existing accounts counted, dates their first import, and runs again without change', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
 		const existing = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const neverImported = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const files = await new BankingFixtures(app).createConnection({id: existing.id}, {provider: 'file'});
+		const imports = app.get<Repository<BankImport>>(getRepositoryToken(BankImport));
+		// 23:30 UTC on 2 March is 3 March in Amsterdam.
+		for (const [index, createdAt] of ['2026-03-05T10:00:00.000Z', '2026-03-02T23:30:00.000Z'].entries()) {
+			await imports.save({
+				accountId: existing.id,
+				bankConnectionId: files.id,
+				fileHash: String(index).repeat(64),
+				format: 'camt053',
+				filesCount: 1,
+				rowsParsed: 1,
+				rowsAdded: 1,
+				rowsAlreadyPresent: 0,
+				bankAccountIds: [],
+				createdBankAccountIds: [],
+				createdAt: new Date(createdAt),
+				undoneAt: new Date('2026-03-06T10:00:00.000Z'),
+			});
+		}
 
 		const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
 		expect(migration).toBeDefined();
@@ -44,6 +68,7 @@ describe('AddLaunchCounting migration', () => {
 			expect(await runner.hasTable('account_tallies')).toBe(false);
 			expect(await runner.hasColumn('accounts', 'isOperator')).toBe(false);
 			const before = await state(existing.id);
+			const neverImportedBefore = await state(neverImported.id);
 
 			await migration!.up(runner);
 			expect(await schemaOf(runner)).toEqual(synchronized);
@@ -52,7 +77,14 @@ describe('AddLaunchCounting migration', () => {
 				isOperator: false,
 				notCounted: false,
 				lastVisitOn: null,
-				backInWeekFour: false,
+				firstImportOn: '2026-03-03',
+			});
+			expect(await state(neverImported.id)).toEqual({
+				...neverImportedBefore,
+				isOperator: false,
+				notCounted: false,
+				lastVisitOn: null,
+				firstImportOn: null,
 			});
 
 			await migration!.up(runner);

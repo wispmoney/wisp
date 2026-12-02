@@ -16,12 +16,8 @@ export type OperatorWeekCounts = {
  */
 export type OperatorCounts = {
 	signUps: number;
-	/** Accounts with at least one completed file import, undone ones included. */
+	/** Accounts with a first-import date: a completed file import, even one later undone or removed. */
 	activated: number;
-	/** Of `backInWeekFourBase`, those that opened the app on days 22–35 after activation. */
-	backInWeekFour: number;
-	/** Activated accounts whose day 35 has passed. */
-	backInWeekFourBase: number;
 	/**
 	 * Activated accounts with a kept import adding rows, or a visit in the last 30 days, at least 21 days after
 	 * activation.
@@ -39,8 +35,6 @@ export type OperatorSourceCounts = OperatorCounts & {
 /** The kill-criteria bars the counts are judged against at the month-3 checkpoint. */
 export type OperatorBars = {
 	activated: number;
-	/** A share between 0 and 1. */
-	backInWeekFourShare: number;
 	returning: number;
 };
 

@@ -7,12 +7,14 @@ import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
 
+import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
-import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
+import {camt053} from '../../fixtures/statement-file.fixture';
+import {enableFileImportE2e, getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 import {authenticatorCode, enableTwoStep} from '../../utils/two-step-utils';
@@ -23,6 +25,8 @@ const ACTIVATION = new Date('2026-03-02T10:00:00.000Z');
 const onDay = (day: number) => new Date(ACTIVATION.getTime() + day * DAY_MS);
 /** The weeks without a sign-up or an activation, `Mondays` given as `YYYY-MM-DD`. */
 const emptyWeeks = (...mondays: string[]) => mondays.map((week) => ({week, signUps: 0, activated: 0}));
+
+enableFileImportE2e();
 
 describe('Operator stats', () => {
 	jest.setTimeout(60_000);
@@ -72,6 +76,12 @@ describe('Operator stats', () => {
 		return created;
 	}
 
+	/** What a first completed import stores on the account, for accounts whose imports this spec records directly. */
+	async function activate(accountId: string, day: number) {
+		await recordImport(accountId, day);
+		await accounts.update({id: accountId}, {firstImportOn: dateInAppTimeZone(onDay(day))});
+	}
+
 	async function recordImport(accountId: string, day: number, values: Partial<BankImport> = {}) {
 		const connection =
 			(await fixtures.connections.findOneBy({accountId, provider: 'file'})) ??
@@ -117,7 +127,7 @@ describe('Operator stats', () => {
 		const earlierSession = await loginAgent(httpServer, credentials.email, credentials.password);
 		const {secret} = await enableTwoStep(agent, credentials.password);
 		const {body: stats} = await agent.get('/operator/stats').expect(200);
-		expect(stats.bars).toEqual({activated: 50, backInWeekFourShare: 0.1, returning: 10});
+		expect(stats.bars).toEqual({activated: 50, returning: 10});
 
 		const notPassed = await earlierSession.get('/operator/stats').expect(403);
 		expect(notPassed.body.code).toBe('operator_two_step_session');
@@ -130,28 +140,31 @@ describe('Operator stats', () => {
 		await withCode.get('/operator/stats').expect(200);
 	});
 
-	it('counts accounts back on days 22 to 35 after activation, over those whose day 35 has passed', async () => {
-		const ref = `week4-${randomUUID().slice(0, 8)}`;
-		for (const visitDay of [21, 22, 35, 36, null]) {
-			const {id, agent} = await signUp(ref);
-			await recordImport(id, 0);
-			if (visitDay !== null) await visit(agent, visitDay);
-		}
-		const notYetDay35 = await signUp(ref);
-		await recordImport(notYetDay35.id, 5);
-		await visit(notYetDay35.agent, 5 + 25);
-		const neverImported = await signUp(ref);
-		await visit(neverImported.agent, 25);
+	it('activates an account on its first completed import and keeps that day after the import is undone and its account removed', async () => {
+		const ref = `activation-${randomUUID().slice(0, 8)}`;
+		const {id, agent} = await signUp(ref);
+		const drop = (day: number, amount: string) => {
+			now.mockReturnValue(onDay(day));
+			const file = camt053([{entries: [{amount, indicator: 'DBIT', bookingDate: '2026-02-20'}]}]);
+			return agent.post('/bank-imports').attach('files', Buffer.from(file), 'statement.xml').expect(201);
+		};
+		const first = await drop(0, '5.00');
+		const second = await drop(3, '6.00');
+		await agent.delete(`/bank-imports/${second.body.id}`).expect(204);
+		await agent.delete(`/bank-imports/${first.body.id}`).expect(204);
+		const files = await fixtures.connections.findOneByOrFail({accountId: id, provider: 'file'});
+		await agent.delete(`/bank-connections/${files.id}`).send({confirmation: 'DELETE'}).expect(204);
+		expect(await imports.countBy({accountId: id})).toBe(0);
+		await visit(agent, 21);
 
-		expect(await countsFor(ref, 40)).toMatchObject({
-			signUps: 7,
-			activated: 6,
-			backInWeekFour: 2,
-			backInWeekFourBase: 5,
+		expect(await countsFor(ref, 25)).toMatchObject({
+			signUps: 1,
+			activated: 1,
+			returning: 1,
 			weeks: [
-				{week: '2026-02-23', signUps: 7, activated: 0},
-				{week: '2026-03-02', signUps: 0, activated: 6},
-				...emptyWeeks('2026-03-09', '2026-03-16', '2026-03-23', '2026-03-30', '2026-04-06'),
+				{week: '2026-02-23', signUps: 1, activated: 0},
+				{week: '2026-03-02', signUps: 0, activated: 1},
+				...emptyWeeks('2026-03-09', '2026-03-16', '2026-03-23'),
 			],
 		});
 	});
@@ -159,22 +172,22 @@ describe('Operator stats', () => {
 	it('counts returning accounts by a later kept import or a recent visit, each at least 21 days after activation', async () => {
 		const ref = `returning-${randomUUID().slice(0, 8)}`;
 		const keptImportDay21 = await signUp(ref);
-		await recordImport(keptImportDay21.id, 0);
+		await activate(keptImportDay21.id, 0);
 		await recordImport(keptImportDay21.id, 21);
 		const keptImportDay20 = await signUp(ref);
-		await recordImport(keptImportDay20.id, 0);
+		await activate(keptImportDay20.id, 0);
 		await recordImport(keptImportDay20.id, 20);
 		const undoneImport = await signUp(ref);
-		await recordImport(undoneImport.id, 0);
+		await activate(undoneImport.id, 0);
 		await recordImport(undoneImport.id, 25, {undoneAt: onDay(26)});
 		const nothingAdded = await signUp(ref);
-		await recordImport(nothingAdded.id, 0);
+		await activate(nothingAdded.id, 0);
 		await recordImport(nothingAdded.id, 25, {rowsAdded: 0, rowsAlreadyPresent: 2});
 		const visitDay21 = await signUp(ref);
-		await recordImport(visitDay21.id, 0);
+		await activate(visitDay21.id, 0);
 		await visit(visitDay21.agent, 21);
 		const visitDay20 = await signUp(ref);
-		await recordImport(visitDay20.id, 0);
+		await activate(visitDay20.id, 0);
 		await visit(visitDay20.agent, 20);
 
 		expect(await countsFor(ref, 45)).toMatchObject({activated: 6, returning: 2});
@@ -184,12 +197,12 @@ describe('Operator stats', () => {
 	it('leaves not-counted accounts out and keeps deleted accounts through the anonymous tally', async () => {
 		const ref = `tally-${randomUUID().slice(0, 8)}`;
 		const notCounted = await signUp(ref);
-		await recordImport(notCounted.id, 0);
+		await activate(notCounted.id, 0);
 		await visit(notCounted.agent, 25);
 		await accounts.update({id: notCounted.id}, {notCounted: true});
 
 		const deleted = await signUp(ref);
-		await recordImport(deleted.id, 0);
+		await activate(deleted.id, 0);
 		await visit(deleted.agent, 25);
 		now.mockReturnValue(onDay(30));
 		await deleted.agent.delete('/accounts/me').send({password: deleted.credentials.password}).expect(200);
@@ -202,13 +215,9 @@ describe('Operator stats', () => {
 			.send({password: neverActivated.credentials.password})
 			.expect(200);
 
-		// A deleted account keeps only its activation week, so it joins the week-4 base once that whole week is 35 days past.
-		expect(await countsFor(ref, 41)).toMatchObject({backInWeekFour: 0, backInWeekFourBase: 0});
 		expect(await countsFor(ref, 45)).toMatchObject({
 			signUps: 2,
 			activated: 1,
-			backInWeekFour: 1,
-			backInWeekFourBase: 1,
 			returning: 1,
 			weeks: [
 				{week: '2026-02-23', signUps: 2, activated: 0},
@@ -223,7 +232,7 @@ describe('Operator stats', () => {
 		const viaSite = await createVerifiedAccount(httpServer, MAILPIT_API_URL, {
 			referrer: `https://${referred}/a-post`,
 		});
-		await recordImport(viaSite.id, 0);
+		await activate(viaSite.id, 0);
 		const direct = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 
 		now.mockReturnValue(new Date());
