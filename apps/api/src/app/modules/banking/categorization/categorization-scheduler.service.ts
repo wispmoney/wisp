@@ -20,10 +20,13 @@ import {BankTransaction} from '../bank-transaction.entity';
 import {chunkArray, safeErrorName} from '../banking.utils';
 import {BankTransactionCategorizationUnavailableError} from './bank-transaction-categorization.provider';
 import {CLAIMABLE_CATEGORIZATION_STATUSES} from './bank-transaction-categorization.types';
-import {claimableCondition, isModelCategorizable, modelCategorizableSql, modelFailureValues} from './category-fields';
-
-/** The `categoryLastError` of a row not sent because its owner turned AI categorization off. */
-export const AI_CATEGORIZATION_OFF_ERROR = 'ai_categorization_off';
+import {
+	AI_CATEGORIZATION_OFF_ERROR,
+	claimableCondition,
+	isModelCategorizable,
+	modelCategorizableSql,
+	modelFailureValues,
+} from './category-fields';
 
 export type BankTransactionCategorizationJobData = {
 	transactionIds: string[];

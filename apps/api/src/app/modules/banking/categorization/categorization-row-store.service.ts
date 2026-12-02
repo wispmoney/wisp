@@ -15,6 +15,7 @@ import {
 } from './bank-transaction-categorization.provider';
 import {BankTransactionCategorizationInput} from './bank-transaction-categorization.types';
 import {
+	AI_CATEGORIZATION_OFF_ERROR,
 	CategoryFieldsUpdate,
 	claimableCondition,
 	isCounterpartyPayment,
@@ -86,6 +87,28 @@ export class CategorizationRowStore {
 		if (batch.length === 0) return new Set();
 		const result = await this.guardedUpdate(modelClaimRenewalValues(), claimedInputs(batch))
 			.andWhere('"categoryStatus" = :processingStatus', {processingStatus: 'PROCESSING'})
+			.returning('id')
+			.execute();
+		return new Set(((result.raw ?? []) as {id: string}[]).map(({id}) => id));
+	}
+
+	/**
+	 * Hands back the held rows of an owner who has AI categorization off, unsent and in To check, as the scheduler does
+	 * for rows it has not queued yet. Resolves the rows it handed back.
+	 */
+	async leaveForOwner(batch: readonly ClaimedTransaction[], accountId: string): Promise<Set<string>> {
+		if (batch.length === 0) return new Set();
+		const result = await this.guardedUpdate(
+			modelFailureValues('FAILED', AI_CATEGORIZATION_OFF_ERROR),
+			claimedInputs(batch),
+		)
+			.andWhere('"categoryStatus" = :processingStatus', {processingStatus: 'PROCESSING'})
+			.andWhere(
+				'EXISTS (SELECT 1 FROM "accounts" WHERE "id" = :accountId AND "aiCategorizationEnabled" = false)',
+				{
+					accountId,
+				},
+			)
 			.returning('id')
 			.execute();
 		return new Set(((result.raw ?? []) as {id: string}[]).map(({id}) => id));

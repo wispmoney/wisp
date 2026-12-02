@@ -150,6 +150,8 @@ export type BankTransaction = {
 	category: BankTransactionCategory | null;
 	categoryStatus: BankTransactionCategorizationStatus;
 	categorySource: BankTransactionCategorizationSource | null;
+	/** The row was not sent to be categorized because its owner had AI categorization off; it waits for the owner. */
+	categorySkipped: boolean;
 	financialEventType: BankTransactionFinancialEventType | null;
 	financialEventSource: BankTransactionFinancialEventSource | null;
 	financialEventRuleVersion: string | null;

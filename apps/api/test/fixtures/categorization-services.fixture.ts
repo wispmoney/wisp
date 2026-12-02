@@ -25,14 +25,17 @@ export function claimedRows(...ids: string[]) {
 }
 
 /**
- * A query builder double shared by every query. `results` answer the next `execute` calls in order; after that, an
- * update succeeds, and a claim takes every row it asked for.
+ * A query builder double shared by every query. Every owner has AI categorization on, so an update limited to owners
+ * with it off takes no row. `results` answer (or, as errors, fail) the next other `execute` calls in order; after that, an update succeeds,
+ * and a claim takes every row it asked for.
  */
 export function createUpdateQueryBuilder(
-	results: readonly {affected: number; raw?: readonly {id: string}[]}[] = [],
+	results: readonly ({affected: number; raw?: readonly {id: string}[]} | Error)[] = [],
 	rawRows: readonly {id: string}[] = [],
 ) {
 	let requestedIds: string[] = [];
+	let aiOffOwnersOnly = false;
+	const queued = [...results];
 	const builder = {
 		update: jest.fn().mockReturnThis(),
 		select: jest.fn().mockReturnThis(),
@@ -49,18 +52,23 @@ export function createUpdateQueryBuilder(
 		addOrderBy: jest.fn().mockReturnThis(),
 		take: jest.fn().mockReturnThis(),
 		returning: jest.fn().mockReturnThis(),
-		execute: jest.fn(async () => ({
-			affected: Math.max(requestedIds.length, 1),
-			raw: requestedIds.map((id) => ({id})),
-		})),
+		execute: jest.fn(async () => {
+			if (aiOffOwnersOnly) {
+				aiOffOwnersOnly = false;
+				return {affected: 0, raw: []};
+			}
+			const next = queued.shift();
+			if (next instanceof Error) throw next;
+			return next ?? {affected: Math.max(requestedIds.length, 1), raw: requestedIds.map((id) => ({id}))};
+		}),
 		getRawMany: jest.fn().mockResolvedValue(rawRows),
 	};
 	for (const condition of [builder.where, builder.andWhere])
-		condition.mockImplementation((_sql: string, parameters?: {claimedIds?: string[]}) => {
+		condition.mockImplementation((sql: string, parameters?: {claimedIds?: string[]}) => {
 			if (parameters?.claimedIds) requestedIds = parameters.claimedIds;
+			if (sql.includes('"aiCategorizationEnabled" = false')) aiOffOwnersOnly = true;
 			return builder;
 		});
-	for (const result of results) builder.execute.mockResolvedValueOnce(result as never);
 	return builder;
 }
 

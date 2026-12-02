@@ -86,13 +86,15 @@ export class CategorizationPipeline {
 				continue;
 			}
 			// Each call can take minutes, and the batch stays claimed until the last one ends. A row the batch no
-			// longer holds is not sent.
+			// longer holds is not sent, nor is one whose owner has turned AI categorization off since it was queued.
 			let held = rows;
 			if (index > 0) {
 				const heldIds = await this.rowStore.renewClaims(groups.slice(index).flatMap((group) => group.rows));
 				held = rows.filter(({transaction}) => heldIds.has(transaction.id));
-				if (held.length === 0) continue;
 			}
+			const leftIds = await this.rowStore.leaveForOwner(held, accountId);
+			held = held.filter(({transaction}) => !leftIds.has(transaction.id));
+			if (held.length === 0) continue;
 			let results: readonly BankTransactionCategorizationResult[];
 			try {
 				results = await this.provider.categorize(

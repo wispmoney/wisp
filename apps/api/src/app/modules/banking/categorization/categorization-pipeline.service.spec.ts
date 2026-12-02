@@ -219,11 +219,8 @@ describe('CategorizationPipeline', () => {
 	it('fails the job when a result cannot be saved, so the queue retries it', async () => {
 		const transaction = createBankTransaction({id: 'unsaved-result', counterpartyName: 'Example Cafe'});
 		// The claim takes the row; the write that completes it fails.
-		const queryBuilder = createUpdateQueryBuilder();
 		const writeError = new Error('synthetic connection lost');
-		queryBuilder.execute
-			.mockResolvedValueOnce(claimedRows(transaction.id) as never)
-			.mockRejectedValueOnce(writeError);
+		const queryBuilder = createUpdateQueryBuilder([claimedRows(transaction.id), writeError]);
 		const {pipeline, provider} = createCategorizationServices({
 			rows: [transaction],
 			webSearchEnabled: true,
