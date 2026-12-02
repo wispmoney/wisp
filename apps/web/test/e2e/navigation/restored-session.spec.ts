@@ -5,7 +5,7 @@ import type {AddressInfo} from 'node:net';
 
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {EMPTY_REVIEW_COUNTS, fulfillJson} from '../../utils/api-mocks';
 
 const profilePath = '/settings/profile';
 
@@ -30,21 +30,39 @@ test.use({
   },
 });
 
-for (const {title, status} of [
+for (const {title, status, switchesAccount} of [
   {title: 'Back restores the profile with a valid session and its data intact', status: 200},
   {title: 'Back sends a restored profile with a revoked session to login', status: 401},
+  {
+    title: 'Back restores the profile with the new account and its data',
+    status: 200,
+    switchesAccount: true,
+  },
 ]) {
-  test(title, async ({page}) => {
+  test(title, async ({page, accountSettingsPage}) => {
     const account = createAccount();
+    const restoredAccount = switchesAccount
+      ? createAccount({id: '00000000-0000-4000-8000-000000000002', name: 'Example Second Owner'})
+      : account;
     let accountStatus = 200;
+    let activeAccount = account;
     await page.route('**/accounts/me', (route) =>
       accountStatus === 401
         ? fulfillJson(route, {message: 'Unauthorized'}, 401)
-        : fulfillJson(route, account),
+        : fulfillJson(route, activeAccount),
+    );
+    await page.route('**/bank-transactions/review-counts', (route) =>
+      fulfillJson(route, {
+        ...EMPTY_REVIEW_COUNTS,
+        needsReview: activeAccount === account ? 3 : 7,
+        needsAttention: activeAccount === account ? 3 : 7,
+      }),
     );
 
     let restored: boolean | undefined;
-    let restoredView: {path: string; name: string | null; heading: string | null} | undefined;
+    let restoredView:
+      | {path: string; name: string | null; reviewLabel: string | null; heading: string | null}
+      | undefined;
     const server = createServer((request, response) => {
       if (request.method === 'POST' && request.url?.startsWith('/pageshow/')) {
         restored = request.url === '/pageshow/true';
@@ -54,6 +72,7 @@ for (const {title, status} of [
         restoredView = {
           path: view.get('path') ?? '',
           name: view.get('name'),
+          reviewLabel: view.get('reviewLabel'),
           heading: view.get('heading'),
         };
         response.writeHead(204).end();
@@ -79,6 +98,10 @@ for (const {title, status} of [
               const view = new URLSearchParams({
                 path: location.pathname,
                 name: document.querySelector('[data-testid="edit-name-button"]')?.textContent ?? '',
+                reviewLabel:
+                  document
+                    .querySelector('nav[aria-label="Primary"] a[href="/transactions"]')
+                    ?.getAttribute('aria-label') ?? '',
                 heading: document.querySelector('h1')?.textContent ?? '',
               }).toString();
               if (lastView === view) return;
@@ -90,6 +113,7 @@ for (const {title, status} of [
               subtree: true,
               childList: true,
               characterData: true,
+              attributeFilter: ['aria-label'],
             });
             window.addEventListener('pagehide', () => observer.disconnect(), {once: true});
             reportView();
@@ -103,10 +127,10 @@ for (const {title, status} of [
       page.on('request', (request) => inFlight.add(request));
       page.on('requestfinished', (request) => inFlight.delete(request));
       page.on('requestfailed', (request) => inFlight.delete(request));
-      const name = page.getByTestId('edit-name-button');
+      const {editNameButton} = accountSettingsPage;
       await page.goto(profilePath);
       await expect.poll(() => restored).toBe(false);
-      await expect(name).toContainText(account.name);
+      await expect(editNameButton).toContainText(account.name);
       page.on('response', (response) => {
         if (new URL(response.url()).pathname === '/accounts/me')
           checkedStatuses.push(response.status());
@@ -115,14 +139,17 @@ for (const {title, status} of [
       await page.getByRole('link', {name: 'Appearance', exact: true}).first().click();
       await expect(page.getByRole('heading', {name: 'Theme', exact: true})).toBeVisible();
       await page.goBack();
-      await expect(name).toContainText(account.name);
+      await expect(editNameButton).toContainText(account.name);
+      await expect(page.getByRole('link', {name: 'Transactions, 3 to check'})).toBeVisible();
 
       await expect
         .poll(() => [...inFlight].map((request) => new URL(request.url()).pathname))
         .toEqual([]);
+      expect(checkedStatuses).toEqual([]);
       await page.goto(otherSite);
       await expect(page.getByRole('heading', {name: 'Example destination'})).toBeVisible();
       accountStatus = status;
+      activeAccount = restoredAccount;
       await page.evaluate(() => window.history.back());
       await expect.poll(() => restored).toBe(true);
       await expect.poll(() => checkedStatuses).toEqual([status]);
@@ -139,7 +166,8 @@ for (const {title, status} of [
           .poll(() => restoredView)
           .toMatchObject({
             path: profilePath,
-            name: expect.stringContaining(account.name),
+            name: expect.stringContaining(restoredAccount.name),
+            reviewLabel: switchesAccount ? 'Transactions, 7 to check' : 'Transactions, 3 to check',
           });
       }
     } finally {

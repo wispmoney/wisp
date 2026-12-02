@@ -17,6 +17,7 @@ import {
 } from '@/hooks/use-current-account';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {ThemeProvider} from '@/providers/theme.provider';
+import {signIn} from '@/query-client';
 import {markSignedIn} from '@/utils/api';
 
 import Logo from './assets/logo';
@@ -27,6 +28,7 @@ const TAB_BAR_TOAST_OFFSET = 'calc(4.5rem + env(safe-area-inset-bottom))';
 export function App() {
   const isOnline = useConnection();
   const {
+    currentAccount,
     isAuthenticated,
     isPending,
     isEmailVerified,
@@ -34,7 +36,12 @@ export function App() {
     error,
     isSavedSessionUnconfirmed,
     refetch,
-  } = useCurrentAccount();
+  } = useCurrentAccount({
+    onAccountChange: (account) => {
+      signIn(account);
+      void router.invalidate();
+    },
+  });
   useAppOpenBankRefresh();
   useWatchTotalsCurrency();
   const isShowingSavedSession = isSavedSessionUnconfirmed && !isOnline;
@@ -83,7 +90,11 @@ export function App() {
         <LoadingScreen />
       ) : (
         <React.Suspense fallback={<LoadingScreen />}>
-          <RouterProvider router={router} context={{isAuthenticated, isEmailVerified}} />
+          <RouterProvider
+            key={currentAccount?.id}
+            router={router}
+            context={{isAuthenticated, isEmailVerified}}
+          />
         </React.Suspense>
       )}
       <Toaster

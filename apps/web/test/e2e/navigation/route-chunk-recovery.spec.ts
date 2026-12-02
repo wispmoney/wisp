@@ -58,7 +58,7 @@ function mockDestination(page: Page) {
   );
 }
 
-async function expectDeparture(page: Page, documents: string[]) {
+async function navigateAndExpectDeparture(page: Page, documents: string[]) {
   await page.goto(destination);
   await expect(page.getByRole('heading', {name: 'Example destination'})).toBeVisible();
   expect(documents).toEqual([appearancePath, destination]);
@@ -104,7 +104,7 @@ test('leaving during the first page preload opens the new address', async ({page
     await recordUncancelledLeave(page);
     releaseAppearance();
     await expectFailureMessage(page);
-    await expectDeparture(page, documents);
+    await navigateAndExpectDeparture(page, documents);
   } finally {
     releaseAppearance();
   }
@@ -117,7 +117,7 @@ test('leaving while a client route is downloading opens the new address', async 
 
   try {
     await startRouteDownload(page);
-    await expectDeparture(page, documents);
+    await navigateAndExpectDeparture(page, documents);
   } finally {
     releaseSecurity();
   }
@@ -136,7 +136,7 @@ test('leaving opens the new address after a delayed chunk failure', async ({page
     await new Promise((resolve) => setTimeout(resolve, 4000));
     releaseSecurity();
     await expectFailureMessage(page);
-    await expectDeparture(page, documents);
+    await navigateAndExpectDeparture(page, documents);
   } finally {
     releaseSecurity();
   }
