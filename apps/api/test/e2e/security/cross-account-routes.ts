@@ -545,6 +545,18 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		request: (a) => ({path: '/notifications/subscriptions', body: {endpoint: a.pushEndpoint}}),
 		status: 204,
 	},
+	{route: 'get /import-reminders', request: () => ({path: '/import-reminders'}), status: 200},
+	{
+		route: 'put /import-reminders/:bankAccountId',
+		request: (a) => ({path: `/import-reminders/${a.fileBankAccountId}`, body: {day: null}}),
+		status: 404,
+	},
+	{
+		// The owner's reminder is on, but only the code in its email turns it off.
+		route: 'post /import-reminders/unsubscribe',
+		request: () => ({path: '/import-reminders/unsubscribe', body: {token: 'A'.repeat(43)}}),
+		status: 404,
+	},
 
 	// Signed-out routes, naming the owner's address.
 	{

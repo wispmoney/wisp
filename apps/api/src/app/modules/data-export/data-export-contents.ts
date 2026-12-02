@@ -12,7 +12,7 @@ export const DATA_EXPORT_JSON_NAME = 'wisp-data.json';
 /**
  * Everything the account holds that its owner gave or Wisp keeps for them, as files: the transactions CSV that imports
  * again, and a JSON of the account, its bank accounts, transactions with their categories, notes and tags, tags,
- * recurring payment choices, saved file layouts, imports and notification settings. Secrets (password, two-step,
+ * recurring payment choices, saved file layouts, imports, import reminder days and notification settings. Secrets (password, two-step,
  * tokens, bank sessions) and Wisp's own bookkeeping are left out.
  */
 export async function buildDataExport(
@@ -32,7 +32,7 @@ export async function buildDataExport(
 		bankAccounts: await one(
 			`SELECT a."id", c."aspspName" AS "bank", c."aspspCountry" AS "country", a."name", a."alias", a."iban",
 				a."currency", a."currentBalanceAmount" AS "balance", a."balanceUpdatedAt", a."isHidden" AS "hidden",
-				c."provider" = 'file' AS "fromFiles", a."createdAt"
+				c."provider" = 'file' AS "fromFiles", a."importReminderDay", a."createdAt"
 			FROM "bank_accounts" a JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
 			WHERE c."accountId" = $1 ORDER BY a."createdAt", a."id"`,
 		),

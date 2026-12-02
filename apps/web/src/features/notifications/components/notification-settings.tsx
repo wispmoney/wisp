@@ -21,6 +21,7 @@ import {
   useUpdateNotificationPreferences,
 } from '../api/use-notifications';
 import {NotificationPermissionError, type PushSupport, getPushSupport} from '../utils/push-device';
+import {EmailSettings} from './email-settings';
 
 const UNSUPPORTED: Record<Exclude<PushSupport, 'supported'>, string> = {
   'ios-add-to-home-screen':
@@ -143,6 +144,7 @@ export function NotificationSettings() {
             <SettingsList>{install}</SettingsList>
           </SettingsGroup>
         )}
+        <EmailSettings />
       </div>
     );
   }
@@ -182,6 +184,7 @@ export function NotificationSettings() {
           </SettingsList>
         </SettingsGroup>
       )}
+      <EmailSettings />
     </div>
   );
 }

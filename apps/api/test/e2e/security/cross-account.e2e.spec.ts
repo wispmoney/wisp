@@ -233,6 +233,7 @@ describe('Cross-account access', () => {
 				.expect(201)
 		).body;
 		const fileBankAccountId: string = imported.accounts[0].id;
+		await agent.put(`/import-reminders/${fileBankAccountId}`).send({day: 5}).expect(200);
 		const fileConnectionId = (await fixtures.bankAccounts.findOneOrFail({
 			where: {id: fileBankAccountId},
 			relations: {bankConnection: true},

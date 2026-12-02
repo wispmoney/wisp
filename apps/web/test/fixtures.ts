@@ -1,6 +1,7 @@
 import {faker} from '@faker-js/faker';
 import {APIRequestContext, type Page, test as base, expect} from '@playwright/test';
 import type {
+  ImportReminderList,
   NotificationSettings,
   SignUpRequest,
   SupportBanner,
@@ -86,6 +87,8 @@ export async function mockDefaultApi(page: Page) {
   } satisfies NotificationSettings);
   // Transactions name the owner's tags in the Tags filter.
   await mockJson(page, `${API_URL}/tags`, [] satisfies TagWithCount[]);
+  // Home and Notifications read the import reminders once a spec turns file import on; there are none.
+  await mockJson(page, `${API_URL}/import-reminders`, {reminders: []} satisfies ImportReminderList);
   // Help and Settings show the operator's support banner; none is set.
   await mockJson(page, `${API_URL}/support-banner`, {text: null} satisfies SupportBanner);
 }

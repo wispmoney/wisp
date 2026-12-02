@@ -28,6 +28,18 @@ export function dateInTimeZone(instant: Date, timeZone: string): string {
 	return format.format(instant);
 }
 
+const hourFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** The hour of the day, 0 to 23, that `instant` falls in on clocks in `timeZone`. */
+export function hourInTimeZone(instant: Date, timeZone: string): number {
+	let format = hourFormats.get(timeZone);
+	if (!format) {
+		format = new Intl.DateTimeFormat('en-GB', {timeZone, hour: '2-digit', hourCycle: 'h23'});
+		hourFormats.set(timeZone, format);
+	}
+	return Number(format.format(instant));
+}
+
 export function dateInAppTimeZone(instant: Date): string {
 	return dateInTimeZone(instant, APP_TIME_ZONE);
 }

@@ -140,7 +140,7 @@ test.describe('First run', () => {
     );
     await expect(
       page.getByRole('region', {name: 'Getting started'}).getByRole('listitem'),
-    ).toHaveText(['Import a statement', 'Check your categories']);
+    ).toHaveText(['Import a statement', 'Check your categories', 'Set an import reminder']);
     await expect(page.getByRole('button', {name: 'Customize'})).toHaveCount(0);
 
     await homePage.chooseBankButton.click();
@@ -231,7 +231,14 @@ test.describe('First run without bank sync', () => {
     await expect(page.getByRole('button', {name: /Connect/})).toHaveCount(0);
     await expect(
       page.getByRole('region', {name: 'Getting started'}).getByRole('listitem'),
-    ).toHaveText(['Import a statement', 'Check your categories']);
+    ).toHaveText(['Import a statement', 'Check your categories', 'Set an import reminder']);
+    await expectNoHorizontalOverflow(page);
+
+    await page.getByRole('link', {name: 'Set an import reminder'}).click();
+    await expect(page).toHaveURL(/\/settings\/notifications$/);
+    await expect(page.getByRole('region', {name: 'Emails'})).toContainText(
+      'Import a statement first, then turn on a reminder for its account here.',
+    );
     await expectNoHorizontalOverflow(page);
   });
 });

@@ -3,6 +3,7 @@ import type {BankImportList, BankImportSummary} from '@wisp/contracts';
 
 import {invalidateBankDerivedData} from '@/features/banking/api/invalidate-bank-derived-data';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
+import {IMPORT_REMINDERS_KEY} from '@/features/notifications/api/use-import-reminders';
 import {HttpError, NetworkError, SessionChangedError, api, isAuthError} from '@/utils/api';
 
 import {isApiServerError} from '../utils/import-availability';
@@ -57,6 +58,7 @@ export function invalidateAfterImportChange(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({queryKey: bankQueryKeys.connections}),
     queryClient.invalidateQueries({queryKey: bankImportQueryKeys.list}),
+    queryClient.invalidateQueries({queryKey: IMPORT_REMINDERS_KEY}),
     invalidateBankDerivedData(queryClient),
   ]);
 }

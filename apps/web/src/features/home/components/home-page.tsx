@@ -13,6 +13,7 @@ import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {useGetBankTransactionBreakdown} from '@/features/dashboard/api/use-get-bank-transaction-breakdown';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {useInstallCard} from '@/features/install/use-install';
+import {useImportReminders} from '@/features/notifications/api/use-import-reminders';
 import {
   reportingCurrencyKnown,
   useFiguresCurrencyAccepted,
@@ -41,6 +42,7 @@ import {
   setCardHidden,
   visibleCards,
 } from '../utils/home-layout';
+import {reminderToDos} from '../utils/reminder-to-dos';
 import {toDoRows} from '../utils/to-do-rows';
 import {AccountsCard} from './accounts-card';
 import {ComingUpCard} from './coming-up-card';
@@ -183,6 +185,7 @@ function HomeCards({
   const review = useGetBankTransactionReviewCounts();
   const {reviewCounts} = review;
   const install = useInstallCard(useIsMobile());
+  const reminders = useImportReminders({enabled: imports.state === 'on'});
 
   // Figures read on the other side of a currency change wait for their refetch.
   const paceShown = pace.pace && accepted(pace.pace.baseCurrency) ? pace.pace : undefined;
@@ -196,9 +199,17 @@ function HomeCards({
     query.isError ? {error: query.error, retry: () => query.refetch()} : undefined;
   // Without the newest transactions to say whether any exist, a bank or file is connected, so data is taken as in.
   const hasData = recent.isError ? true : recent.total === undefined ? undefined : recent.total > 0;
+  // Without the reminders the card still shows what else needs the owner, with no reminder rows.
+  const noReminders = {outOfDate: [], reminderSet: undefined};
+  const reminderRows =
+    imports.state === 'off' || (imports.state === 'unknown' && imports.isError) || reminders.isError
+      ? noReminders
+      : reminders.data && connections
+        ? reminderToDos(reminders.data, connections, now)
+        : undefined;
   const rows =
-    reviewCounts && hasData !== undefined
-      ? toDoRows({hasData, toCheck: reviewCounts.needsAttention, install})
+    reviewCounts && hasData !== undefined && reminderRows
+      ? toDoRows({hasData, toCheck: reviewCounts.needsAttention, install, ...reminderRows})
       : undefined;
 
   const runs = wide ? Object.values(visibleCards(layout)) : phoneRuns(layout);

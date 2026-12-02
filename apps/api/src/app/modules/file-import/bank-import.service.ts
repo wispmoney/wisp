@@ -58,6 +58,7 @@ import {DerivedDataRefreshService} from '@modules/banking/services/derived-data-
 import {FileAccountBalanceService} from '@modules/banking/services/file-account-balance.service';
 import {fileAccountProviderId} from '@modules/banking/services/file-connection';
 import type {FinalSyncDays} from '@modules/banking/sync-coverage';
+import {answerImportReminders} from '@modules/import-reminders/import-reminder.service';
 
 import {BANK_IMPORT_NEVER_SENT_ROW_KINDS, BankImportDoubtfulRow} from './bank-import-doubtful-row.entity';
 import {BankImportLayoutService, previewOfRows, previewRow} from './bank-import-layout.service';
@@ -272,6 +273,10 @@ export class BankImportService {
 
 				await recordFirstImport(manager, ownerId, dateInAppTimeZone(this.clock.now()));
 				await recordBankIdentities(manager, ownerId, accountStatements);
+				await answerImportReminders(
+					manager,
+					accounts.map(({account}) => account.id),
+				);
 				// Recorded with the import, so a drop refused here and sent again counts once.
 				await recordLayoutMisses(manager, ownerId, bankId, readerMisses(bankId, kinds.values(), learnedBanks));
 

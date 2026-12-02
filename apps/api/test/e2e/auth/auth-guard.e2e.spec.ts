@@ -138,6 +138,8 @@ const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
 	['patch', '/notifications/preferences'],
 	['put', '/notifications/subscriptions'],
 	['delete', '/notifications/subscriptions'],
+	['get', '/import-reminders'],
+	['put', `/import-reminders/${RESOURCE_ID}`],
 ];
 
 const VERIFIED_ROUTES: GuardedRoute[] = [
@@ -150,6 +152,7 @@ const TOKEN_DENIED_ROUTES: GuardedRoute[] = [
 	['get', '/bank-connections/callback'],
 	['get', '/health'],
 	['get', '/support-banner'],
+	['post', '/import-reminders/unsubscribe'],
 	['head', '/bank-transactions'],
 	['post', '/auth/login'],
 	['post', '/auth/signup'],
@@ -171,6 +174,7 @@ const PUBLIC_CHANGE_ROUTES: [path: string, body: object, status: number][] = [
 	['/auth/signup/verify', {}, 400],
 	['/auth/reset-password/request', {}, 400],
 	['/auth/reset-password/verify', {}, 400],
+	['/import-reminders/unsubscribe', {}, 400],
 ];
 
 // HEAD requests cannot carry a body, and their responses omit it.

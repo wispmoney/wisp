@@ -1,0 +1,166 @@
+import {INestApplication} from '@nestjs/common';
+import {getRepositoryToken} from '@nestjs/typeorm';
+import type {ImportReminder, ImportReminderList} from '@wisp/contracts';
+import {Server} from 'node:net';
+import request from 'supertest';
+import TestAgent from 'supertest/lib/agent';
+import {Repository} from 'typeorm';
+
+import {Clock} from '@core/time/clock';
+import {BankImport} from '@modules/file-import/bank-import.entity';
+import {IMPORT_REMINDER_SUBJECT, ImportReminderService} from '@modules/import-reminders/import-reminder.service';
+
+import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
+import {enableFileImportE2e, getApp, webOrigin} from '../../setup/e2e.setup';
+import {createVerifiedAccount} from '../../utils/auth-utils';
+import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+
+enableFileImportE2e();
+
+/** 10:00 in Amsterdam, the owners' time zone, on `day`. */
+const at = (day: string) => new Date(`${day}T09:00:00Z`);
+const IMPORTED_AT = at('2027-01-04');
+
+function statement(iban: string, bookingDate: string, info: string) {
+	return Buffer.from(camt053([{iban, entries: [{amount: '12.40', indicator: 'DBIT', bookingDate, info}]}]));
+}
+
+describe('Import reminders', () => {
+	let app: INestApplication<Server>;
+	let httpServer: Server;
+	let imports: Repository<BankImport>;
+	let reminders: ImportReminderService;
+	let now: jest.SpyInstance<Date, []>;
+
+	beforeAll(() => {
+		app = getApp();
+		httpServer = app.getHttpServer();
+		imports = app.get(getRepositoryToken(BankImport));
+		reminders = app.get(ImportReminderService);
+		now = jest.spyOn(app.get(Clock), 'now').mockImplementation(() => new Date());
+	});
+
+	afterEach(() => now.mockImplementation(() => new Date()));
+	afterAll(() => now.mockRestore());
+
+	/** An owner with two imported-files accounts, both imported on `IMPORTED_AT`. */
+	async function ownerWithTwoAccounts() {
+		const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL, {timeZone: 'Europe/Amsterdam'});
+		await importFile(owner.agent, statement(EXAMPLE_IBAN, '2026-12-20', 'Example Bakery'));
+		await importFile(owner.agent, statement(OTHER_EXAMPLE_IBAN, '2026-12-21', 'Example Garage'));
+		await imports.update({accountId: owner.id}, {createdAt: IMPORTED_AT});
+		const {reminders: list} = await listOf(owner.agent);
+		expect(list).toHaveLength(2);
+		return {...owner, first: list[0].bankAccountId, second: list[1].bankAccountId};
+	}
+
+	/** Imports the file, recorded as run at `importedAt` when given. */
+	async function importFile(agent: TestAgent, file: Buffer, importedAt?: Date) {
+		const {id} = (await agent.post('/bank-imports').attach('files', file, 'statement.xml').expect(201)).body;
+		if (importedAt) await imports.update({id}, {createdAt: importedAt});
+	}
+
+	async function listOf(agent: TestAgent): Promise<ImportReminderList> {
+		return (await agent.get('/import-reminders').expect(200)).body;
+	}
+
+	async function reminderOf(agent: TestAgent, bankAccountId: string): Promise<ImportReminder> {
+		return (await listOf(agent)).reminders.find((reminder) => reminder.bankAccountId === bankAccountId)!;
+	}
+
+	/** Runs the hourly job at `instant` and answers the reminder emails the owner holds afterwards. */
+	async function runAt(instant: Date, email: string) {
+		now.mockReturnValue(instant);
+		await reminders.sendDue();
+		return (await EmailUtils.findEmailsByRecipient(email, MAILPIT_API_URL)).filter(
+			({Subject}) => Subject === IMPORT_REMINDER_SUBJECT,
+		);
+	}
+
+	it('lists each imported-files account, out of date once its newest import is more than 35 days old, and saves its reminder day', async () => {
+		const owner = await ownerWithTwoAccounts();
+
+		now.mockReturnValue(at('2027-02-08'));
+		expect((await listOf(owner.agent)).reminders).toEqual([
+			{
+				bankAccountId: owner.first,
+				lastImportedAt: IMPORTED_AT.toISOString(),
+				outOfDate: false,
+				day: null,
+				paused: false,
+			},
+			expect.objectContaining({bankAccountId: owner.second, outOfDate: false, day: null}),
+		]);
+		now.mockReturnValue(at('2027-02-09'));
+		expect((await listOf(owner.agent)).reminders.map(({outOfDate}) => outOfDate)).toEqual([true, true]);
+
+		// An import into one account brings only that one up to date.
+		await importFile(owner.agent, statement(EXAMPLE_IBAN, '2027-01-31', 'Example Market'), at('2027-02-09'));
+		expect((await listOf(owner.agent)).reminders.map(({outOfDate}) => outOfDate)).toEqual([false, true]);
+
+		for (const day of [0, 29, 1.5, '5']) {
+			await owner.agent.put(`/import-reminders/${owner.first}`).send({day}).expect(400);
+		}
+		const saved = await owner.agent.put(`/import-reminders/${owner.first}`).send({day: 28}).expect(200);
+		expect(saved.body).toMatchObject({bankAccountId: owner.first, day: 28, paused: false});
+		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 28});
+		expect(await reminderOf(owner.agent, owner.second)).toMatchObject({day: null});
+
+		await owner.agent.put(`/import-reminders/${owner.first}`).send({day: null}).expect(200);
+		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: null});
+	}, 30_000);
+
+	it('emails on the picked day, never for an account left off, and stops after two with no import until the next import', async () => {
+		await EmailUtils.clearEmails(MAILPIT_API_URL);
+		const owner = await ownerWithTwoAccounts();
+		const email = owner.credentials.email;
+		await owner.agent.put(`/import-reminders/${owner.first}`).send({day: 5}).expect(200);
+
+		expect(await runAt(at('2027-02-04'), email)).toHaveLength(0);
+		// 07:00 on the owner's clock: it waits for the morning.
+		expect(await runAt(new Date('2027-02-05T06:00:00Z'), email)).toHaveLength(0);
+		const [first] = await runAt(at('2027-02-05'), email);
+		expect(first).toBeDefined();
+		const message = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, IMPORT_REMINDER_SUBJECT);
+		expect(message?.HTML).toBe('');
+		expect(message?.Text).toContain('the newest statement for NL91 ABNA 0417 1643 00.');
+		expect(message?.Text).not.toContain('DE89');
+		expect(message?.Text).toMatch(new RegExp(`${webOrigin()}/reminder-off#[A-Za-z0-9_-]{43}`));
+		// The job runs every hour: one email a day.
+		expect(await runAt(new Date('2027-02-05T15:00:00Z'), email)).toHaveLength(1);
+
+		expect(await runAt(at('2027-03-05'), email)).toHaveLength(2);
+		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 5, paused: true});
+		expect(await runAt(at('2027-04-05'), email)).toHaveLength(2);
+
+		await importFile(owner.agent, statement(EXAMPLE_IBAN, '2027-03-31', 'Example Market'));
+		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 5, paused: false});
+		expect(await runAt(at('2027-05-05'), email)).toHaveLength(3);
+	}, 30_000);
+
+	it('turns the reminder off from the link in its email, without logging in', async () => {
+		await EmailUtils.clearEmails(MAILPIT_API_URL);
+		const owner = await ownerWithTwoAccounts();
+		const email = owner.credentials.email;
+		await owner.agent.put(`/import-reminders/${owner.first}`).send({day: 5}).expect(200);
+		await owner.agent.put(`/import-reminders/${owner.second}`).send({day: 5}).expect(200);
+		const sent = await runAt(at('2027-02-05'), email);
+		expect(sent).toHaveLength(2);
+		const message = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, IMPORT_REMINDER_SUBJECT);
+		const token = message!.Text.match(/\/reminder-off#([A-Za-z0-9_-]+)/)![1];
+		const remindedAccount = message!.Text.includes('NL91 ABNA') ? owner.first : owner.second;
+		const otherAccount = remindedAccount === owner.first ? owner.second : owner.first;
+
+		const unsubscribe = (body: object) =>
+			request(httpServer).post('/import-reminders/unsubscribe').set('Origin', webOrigin()).send(body);
+		await unsubscribe({token: 'A'.repeat(43)}).expect(404);
+		await unsubscribe({}).expect(400);
+		await unsubscribe({token}).expect(204);
+		// A second click finds it already off.
+		await unsubscribe({token}).expect(204);
+
+		expect(await reminderOf(owner.agent, remindedAccount)).toMatchObject({day: null});
+		expect(await reminderOf(owner.agent, otherAccount)).toMatchObject({day: 5});
+		expect(await runAt(at('2027-03-05'), email)).toHaveLength(3);
+	}, 30_000);
+});

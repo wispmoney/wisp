@@ -68,6 +68,11 @@ function Privacy() {
               alerts.
             </li>
             <li>
+              Your import reminders: for each imported account you turn one on for, its day of the
+              month, when it last emailed you, and the code in its email&apos;s link that turns it
+              off.
+            </li>
+            <li>
               Where you came from: the tag in the link you signed up through and the address of the
               site that sent you, saved once at sign-up.
             </li>

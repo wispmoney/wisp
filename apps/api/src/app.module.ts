@@ -17,6 +17,7 @@ import {McpExceptionFilter} from '@modules/banking/api/mcp-exception.filter';
 import {BankingModule} from '@modules/banking/banking.module';
 import {DataExportModule} from '@modules/data-export/data-export.module';
 import {FileImportModule} from '@modules/file-import/file-import.module';
+import {ImportRemindersModule} from '@modules/import-reminders/import-reminders.module';
 import {NotificationsModule} from '@modules/notifications/notifications.module';
 import {OperatorModule} from '@modules/operator/operator.module';
 
@@ -35,6 +36,7 @@ import {OperatorModule} from '@modules/operator/operator.module';
 		AccountModule,
 		BankingModule,
 		FileImportModule,
+		ImportRemindersModule,
 		DataExportModule,
 		NotificationsModule,
 		OperatorModule,

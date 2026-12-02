@@ -75,6 +75,8 @@ describe('Export all data', () => {
 		);
 		const imported = await transactionsOf(owner.agent);
 		expect(imported).toHaveLength(3);
+		const [bankAccountId] = imported.map((transaction) => transaction.bankAccountId);
+		await owner.agent.put(`/import-reminders/${bankAccountId}`).send({day: 5}).expect(200);
 		const garage = imported.find(({amount}) => Number(amount) === -30)!;
 		await owner.agent
 			.patch(`/bank-transactions/${garage.id}/note`)
@@ -125,7 +127,9 @@ describe('Export all data', () => {
 		expect(csv).toContain(`"'=Example Bakery"`);
 		const data = JSON.parse(files['wisp-data.json']);
 		expect(data.account).toMatchObject({email: owner.credentials.email, aiCategorizationEnabled: true});
-		expect(data.bankAccounts).toEqual([expect.objectContaining({iban: 'NL91ABNA0417164300', currency: 'EUR'})]);
+		expect(data.bankAccounts).toEqual([
+			expect.objectContaining({iban: 'NL91ABNA0417164300', currency: 'EUR', importReminderDay: 5}),
+		]);
 		expect(data.tags).toEqual([expect.objectContaining({id: tag.id, name: 'Example car'})]);
 		expect(data.transactions).toHaveLength(3);
 		expect(data.transactions.find(({id}: {id: string}) => id === garage.id)).toMatchObject({
@@ -134,7 +138,7 @@ describe('Export all data', () => {
 			tags: ['Example car'],
 			status: 'booked',
 		});
-		expect(JSON.stringify(data)).not.toMatch(/password|twoStep|providerSessionId/i);
+		expect(JSON.stringify(data)).not.toMatch(/password|twoStep|providerSessionId|importReminderToken/i);
 
 		// Another account can neither see nor download it.
 		expect((await other.agent.get('/data-exports/latest').expect(200)).body).toEqual({export: null});

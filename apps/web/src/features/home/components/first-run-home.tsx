@@ -1,3 +1,4 @@
+import {Link} from '@tanstack/react-router';
 import type {BankConnection} from '@wisp/contracts';
 import {Circle, FileUp, Hourglass, Landmark} from 'lucide-react';
 import {useEffect} from 'react';
@@ -8,6 +9,7 @@ import {Card} from '@/components/ui/card';
 import {useAddData} from '@/features/add-data/use-add-data';
 import {useCanDropFiles} from '@/features/file-import/components/drop-files';
 import {IMPORT_TILE} from '@/features/file-import/utils/import-tile';
+import {TEXT_LINK} from '@/features/support/constants';
 import {useIsWide} from '@/hooks/use-is-wide';
 import {cn} from '@/utils/cn';
 
@@ -95,17 +97,25 @@ function AddDataPanel() {
 
 function GettingStarted() {
   const {importOn} = useAddData();
-  const steps = setupSteps({hasData: false, toCheck: 0}).filter(
-    ({label}) => importOn || label !== IMPORT_STEP,
-  );
+  const steps = setupSteps({
+    hasData: false,
+    toCheck: 0,
+    reminderSet: importOn ? false : undefined,
+  }).filter(({label}) => importOn || label !== IMPORT_STEP);
   return (
     <Card role='region' aria-label='Getting started' className='grid gap-3 p-4'>
       <h2 className='text-card-title'>Getting started</h2>
       <ol className='grid gap-2'>
-        {steps.map(({label}) => (
+        {steps.map(({label, to}) => (
           <li key={label} className='flex items-center gap-2 text-body'>
             <Circle aria-hidden='true' className='size-4 text-muted-foreground' />
-            {label}
+            {to ? (
+              <Link to={to} className={TEXT_LINK}>
+                {label}
+              </Link>
+            ) : (
+              label
+            )}
           </li>
         ))}
       </ol>
