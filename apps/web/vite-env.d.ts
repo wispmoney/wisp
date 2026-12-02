@@ -6,6 +6,7 @@ interface ImportMetaEnv {
   readonly VITE_API_URL: string;
   readonly VITE_APP_URL: string;
   readonly VITE_EMAIL_UI_URL: string;
+  readonly VITE_RELEASE?: string;
 }
 
 interface ImportMeta {

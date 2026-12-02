@@ -5,6 +5,7 @@ import {ThrottlerGuard} from '@nestjs/throttler';
 import {ConfigurationModule} from '@core/config/config.module';
 import {DatabaseModule} from '@core/database/database.module';
 import {EmailModule} from '@core/email/email.module';
+import {ErrorTrackingModule} from '@core/error-tracking/error-tracking.module';
 import {HealthModule} from '@core/health/health.module';
 import {QueueModule} from '@core/queue/queue.module';
 import {RateLimitModule} from '@core/rate-limit/rate-limit.module';
@@ -18,10 +19,12 @@ import {BankingModule} from '@modules/banking/banking.module';
 import {FileImportModule} from '@modules/file-import/file-import.module';
 import {NotificationsModule} from '@modules/notifications/notifications.module';
 import {OperatorModule} from '@modules/operator/operator.module';
+import {WebVitalsModule} from '@modules/web-vitals/web-vitals.module';
 
 @Module({
 	imports: [
 		ConfigurationModule,
+		ErrorTrackingModule,
 		TimeModule,
 		DatabaseModule,
 		RedisModule,
@@ -36,6 +39,7 @@ import {OperatorModule} from '@modules/operator/operator.module';
 		FileImportModule,
 		NotificationsModule,
 		OperatorModule,
+		WebVitalsModule,
 	],
 	providers: [
 		{provide: APP_FILTER, useClass: McpExceptionFilter},

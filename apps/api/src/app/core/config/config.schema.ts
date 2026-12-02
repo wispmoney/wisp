@@ -119,6 +119,15 @@ export const configSchema = z
 		PASSWORD_RESET_EXPIRATION: durationSchema,
 		PASSWORD_RESET_REDIS_KEY: z.string().min(1),
 
+		/**
+		 * Where the API sends its unexpected errors (a Sentry-protocol DSN, Bugsink in production) and the address it
+		 * hands the web app for the same. Unset or empty sends nothing.
+		 */
+		BUGSINK_DSN: emptyAsUnset(z.string().url().optional()),
+		BUGSINK_WEB_DSN: emptyAsUnset(z.string().url().optional()),
+		/** The commit the running image was built from; error events carry it as their release. */
+		IMAGE_REVISION: emptyAsUnset(z.string().trim().min(1).max(64).optional()),
+
 		THROTTLE_TTL: durationSchema,
 		THROTTLE_LIMIT: z.coerce.number().int().positive(),
 		/** Sign-ups one client address may make in an hour and in a day; test stacks raise them, as every request comes from one address. */

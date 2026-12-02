@@ -1,6 +1,6 @@
 # Testing external providers
 
-Enable Banking, Claude and the browsers' push services are paid, credentialed or privacy-sensitive. Automated tests never reach them; push specs opt in with `enableWebPushE2e()` (throwaway VAPID keys) and replace `WebPushSender.send`.
+Enable Banking, Claude, the browsers' push services and the error tracker are paid, credentialed or privacy-sensitive. Automated tests never reach them; push specs opt in with `enableWebPushE2e()` (throwaway VAPID keys) and replace `WebPushSender.send`, and error tracking specs opt in with `enableErrorTrackingE2e()`, which sends to a local receiver (`test/utils/error-tracking-receiver.ts`).
 
 ## Rules
 

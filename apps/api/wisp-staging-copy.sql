@@ -69,6 +69,8 @@ BEGIN
         ('merchant_logos', 'shared', 'EXISTS (SELECT 1 FROM merchants m WHERE m."logoId" = t."id")'),
         -- Deleted accounts' anonymous counts: none belong to the owner, so none are kept.
         ('account_tallies', 'shared', 'false'),
+        -- Real-user speed samples link to no account, so none can be told to be the owner's; none are kept.
+        ('web_vital_samples', 'shared', 'false'),
         ('bank_transaction_fx_rates', 'global', NULL),
         ('operator_settings', 'global', NULL),
         ('sign_up_days', 'global', NULL),
