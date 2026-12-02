@@ -149,6 +149,7 @@ const TOKEN_DENIED_ROUTES: GuardedRoute[] = [
 	...VERIFIED_SESSION_ONLY_ROUTES,
 	['get', '/bank-connections/callback'],
 	['get', '/health'],
+	['get', '/support-banner'],
 	['head', '/bank-transactions'],
 	['post', '/auth/login'],
 	['post', '/auth/signup'],

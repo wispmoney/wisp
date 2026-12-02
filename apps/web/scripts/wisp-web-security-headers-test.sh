@@ -147,6 +147,25 @@ for element in root.iter():
     assert not any(k.endswith('href') for k in element.attrib), f'{element.tag} links outside the file'
 print('wisp BIMI logo: PASS')
 PY
+# RFC 9116: security.txt is plain text naming a contact and a future expiry. GitHub private vulnerability reporting
+# is the only channel, as in SECURITY.md. An expired file fails here: renew Expires, at most a year ahead.
+curl -fsS --max-time 5 -D "$tmp_dir/security-txt.headers" -o "$tmp_dir/security.txt" "http://127.0.0.1:$port/.well-known/security.txt"
+grep -qiE '^content-type: text/plain' "$tmp_dir/security-txt.headers" || { echo 'security.txt not served as text/plain' >&2; exit 1; }
+python3 - "$tmp_dir/security.txt" <<'PY'
+import sys
+from datetime import datetime, timedelta, timezone
+
+fields = {}
+for line in open(sys.argv[1], encoding='utf-8').read().splitlines():
+    name, _, value = line.partition(': ')
+    fields.setdefault(name, []).append(value)
+assert fields.get('Contact') == ['https://github.com/wispmoney/wisp/security/advisories/new'], fields.get('Contact')
+assert len(fields.get('Expires', [])) == 1, 'security.txt needs exactly one Expires'
+expires = datetime.fromisoformat(fields['Expires'][0].replace('Z', '+00:00'))
+now = datetime.now(timezone.utc)
+assert now < expires <= now + timedelta(days=366), f'security.txt Expires {expires} is not within the next year'
+print('wisp security.txt: PASS')
+PY
 check deep-link /bank-transactions spa
 encoded_search=$(python3 -c 'from urllib.parse import quote; print(quote("€" * 1000))')
 check unicode-api-search "/api/bank-transactions?filter%5Bsearch%5D=$encoded_search" proxy

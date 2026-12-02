@@ -96,6 +96,10 @@ _Avoid_: sign-up cap, freeze, closed beta
 Where an account's owner came from, saved at sign-up: the `ref` the visitor's link carried and the host of the site that sent them. An account with neither is "direct".
 _Avoid_: campaign, UTM, attribution
 
+**Support banner**:
+One line of text the operator sets for every owner and visitor when something is broken or the operator is away. It shows on Help and at the top of Settings; empty means none. Owners whose data is affected are also emailed.
+_Avoid_: announcement, status message, incident notice
+
 **Sync**:
 Wisp fetching a live bank connection's new transactions and balances from the bank.
 _Avoid_: synchronization, refresh, update

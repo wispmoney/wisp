@@ -1,10 +1,17 @@
 import {Link} from '@tanstack/react-router';
-import {ChevronRight, LogOut} from 'lucide-react';
+import {BadgeCheck, ChevronRight, LifeBuoy, LogOut} from 'lucide-react';
 
+import {SupportBanner} from '@/features/support/components/support-banner';
 import {useLogOut} from '@/hooks/use-logout';
 import {cn} from '@/utils/cn';
 
 import {SETTINGS_GROUPS, type SettingsSection} from '../sections';
+
+/** Links at the foot of the section list, to pages outside Settings. */
+const SUPPORT_LINKS = [
+  {to: '/help', label: 'Help and support', icon: LifeBuoy},
+  {to: '/official', label: 'Official addresses', icon: BadgeCheck},
+] as const;
 
 const COMING_SOON = <span className='ml-auto text-label text-muted-foreground'>Coming soon</span>;
 /** A group's label, shown above it; the list it labels carries the same name for assistive technology. */
@@ -55,6 +62,19 @@ export function SettingsSectionNav({current}: {current: SettingsSection | undefi
             </ul>
           </div>
         ))}
+        <ul className='flex flex-col gap-0.5' aria-label='Support'>
+          {SUPPORT_LINKS.map((link) => (
+            <li key={link.to}>
+              <Link
+                to={link.to}
+                className='flex h-8 items-center gap-3 rounded-md border border-transparent px-2.5 text-body text-muted-foreground transition-colors hover:bg-sunk hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0'
+              >
+                <link.icon aria-hidden='true' />
+                <span className='min-w-0 truncate'>{link.label}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
         <LogOutAction className='flex h-8 w-full items-center gap-3 rounded-md border border-transparent px-2.5 text-body hover:bg-sunk pointer-coarse:min-h-11 [&>svg]:size-4' />
       </nav>
     </div>
@@ -68,6 +88,7 @@ const ICON = 'size-5 shrink-0 text-muted-foreground';
 export function SettingsSectionList() {
   return (
     <nav aria-label='Settings sections' className='space-y-6'>
+      <SupportBanner />
       {SETTINGS_GROUPS.map((group) => (
         <div key={group.label}>
           <p aria-hidden='true' className={cn(GROUP_LABEL, 'px-4 pb-2')}>
@@ -105,6 +126,23 @@ export function SettingsSectionList() {
           </ul>
         </div>
       ))}
+      <ul className='divide-y overflow-hidden rounded-lg border bg-card' aria-label='Support'>
+        {SUPPORT_LINKS.map((link) => (
+          <li key={link.to}>
+            <Link
+              to={link.to}
+              className={cn(
+                ROW,
+                'press-feedback hover:bg-sunk focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+              )}
+            >
+              <link.icon aria-hidden='true' className={ICON} />
+              <span className='min-w-0 flex-1 text-body font-medium'>{link.label}</span>
+              <ChevronRight className='size-4 shrink-0 text-faint' aria-hidden='true' />
+            </Link>
+          </li>
+        ))}
+      </ul>
       <div className='overflow-hidden rounded-lg border bg-card'>
         <LogOutAction
           className={cn(ROW, 'press-feedback w-full font-medium hover:bg-sunk [&>svg]:size-5')}

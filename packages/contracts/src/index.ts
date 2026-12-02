@@ -11,6 +11,7 @@ export * from './notifications.js';
 export * from './operator.js';
 export * from './recurring.js';
 export * from './reporting-currency.js';
+export * from './support.js';
 export * from './tags.js';
 export * from './tokens.js';
 export * from './transactions.js';

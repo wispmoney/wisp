@@ -11,6 +11,10 @@ export class OperatorSettings {
 	@Column({type: 'integer', default: 100})
 	signUpDailyLimit: number;
 
+	/** The support banner every owner sees on Help and in Settings; empty means none. */
+	@Column({type: 'text', default: ''})
+	supportBanner: string;
+
 	@UpdateDateColumn({type: 'timestamptz'})
 	updatedAt: Date;
 }
