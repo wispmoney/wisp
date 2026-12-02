@@ -53,10 +53,7 @@ Web E2E (`apps/web`) runs an API image and seeds it inside the container. In CI 
 
 ## Cross-account suite
 
-`test/e2e/security/cross-account.e2e.spec.ts` seeds two owners with a row in every table an account owns, then calls every route as the second owner with the first owner's ids. Each reply must have its exact status and none of the first owner's stored values, and the first owner's rows must stay unchanged. It fails on a route missing from `test/e2e/security/cross-account-routes.ts` and on a table missing from `OWNED_ROWS` or `SHARED_TABLES`.
-
-- A route that takes an id expects the refusal its ownership check gives (usually 404); a validation error proves nothing.
-- A new account-owned table needs its ownership clause and a row in `seedOwner`.
+`test/e2e/security/cross-account.e2e.spec.ts` seeds two owners with rows in every owned table and calls every route as one with the other's ids: exact status, none of the other's values in the reply, the other's rows unchanged. A route missing from `test/e2e/security/cross-account-routes.ts`, or a table from `OWNED_ROWS` or `SHARED_TABLES`, fails it. An id route expects its ownership refusal (usually 404), not a validation error.
 
 ## Timeouts
 
