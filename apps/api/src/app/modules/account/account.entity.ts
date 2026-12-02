@@ -114,6 +114,21 @@ export class Account {
 	@Column({type: 'date', nullable: true})
 	firstImportOn: string | null;
 
+	/**
+	 * The day an account's unused time can start from, at the earliest: its sign-up day, or for accounts older than
+	 * the inactive-account rule, the day the rule began, since no visit was stored before (`InactiveAccountService`).
+	 */
+	@Column({type: 'date', default: () => 'CURRENT_DATE'})
+	inactivityCountsFrom: string;
+
+	/** The day the first warning before an inactive-account deletion went out; a later visit or import voids it. */
+	@Column({type: 'date', nullable: true})
+	inactivityFirstWarningOn: string | null;
+
+	/** The day the second and last warning went out, for the first warning it follows. */
+	@Column({type: 'date', nullable: true})
+	inactivitySecondWarningOn: string | null;
+
 	@CreateDateColumn({type: 'timestamp'})
 	@Expose()
 	createdAt: Date;
