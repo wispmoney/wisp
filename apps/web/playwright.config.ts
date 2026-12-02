@@ -3,6 +3,15 @@ import {loadEnv} from 'vite';
 
 const env = loadEnv('development', process.cwd(), '');
 const backForwardCacheSpec = 'e2e/navigation/back-forward-cache.spec.ts';
+/** Sign-up and confirm, first import, Home, Transactions and Settings › Security, which run axe and also run in Firefox. */
+const mainFlowSpecs = [
+  'e2e/auth/signup.spec.ts',
+  'e2e/home/first-run.spec.ts',
+  'e2e/home/home.spec.ts',
+  'e2e/home/import-reminders.spec.ts',
+  'e2e/banking/notes-and-tags.spec.ts',
+  'e2e/settings/two-step.spec.ts',
+];
 
 export default defineConfig({
   webServer: {
@@ -45,10 +54,11 @@ export default defineConfig({
     },
     {
       name: 'firefox',
-      // Playwright's Firefox build keeps every page out of the back-forward cache, so this checks
+      // Playwright's Firefox build keeps every page out of the back-forward cache, so that spec checks
       // what Back shows, not a restore.
-      testMatch: backForwardCacheSpec,
+      testMatch: [backForwardCacheSpec, ...mainFlowSpecs],
       use: {...devices['Desktop Firefox']},
+      dependencies: ['setup'],
     },
     {
       // Every iPhone browser is WebKit. Specs that set a phone width cover iPhone layouts here.

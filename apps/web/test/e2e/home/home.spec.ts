@@ -3,7 +3,8 @@ import type {BankConnection} from '@wisp/contracts';
 import {HOME_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {createAccount} from '../../data/account.data';
 import {HOME_CONNECTION, HOME_NOW, mockSyntheticHome} from '../../data/home-history.data';
-import {expect, test} from '../../fixtures';
+import {API_URL, expect, test} from '../../fixtures';
+import {expectAccessible} from '../../utils/accessibility';
 import {mockJson} from '../../utils/api-mocks';
 import {expectLoaded, expectNoHorizontalOverflow} from '../../utils/layout';
 
@@ -68,6 +69,7 @@ test.describe('Home', () => {
 
     const toDo = homePage.card('To do');
     await expect(toDo).toContainText('Check 2 transactions');
+    await expectAccessible(page);
     await toDo.getByRole('link', {name: 'Check'}).click();
     await expect(page).toHaveURL(/\/transactions\?needsAttention=true$/);
   });
@@ -101,6 +103,50 @@ test.describe('Home', () => {
   });
 });
 
+test.describe('Home on reopen', () => {
+  test.use({storageState: HOME_USER_AUTH_FILE, timezoneId: 'Europe/Amsterdam'});
+
+  test('reopening the app lands on Home with its saved figures while they refresh', async ({
+    page,
+    homePage,
+  }) => {
+    // A running clock: saving for offline use waits a second between saves.
+    await page.clock.install({time: new Date('2026-10-20T12:00:00.000Z')});
+    await page.goto('/');
+    await expect(homePage.paceFigure).toHaveText('€1,119');
+    await expect
+      .poll(() =>
+        page.evaluate(() => localStorage.getItem('wisp-offline-cache')?.includes('spending-pace')),
+      )
+      .toBe(true);
+    await page
+      .getByRole('navigation', {name: 'Primary'})
+      .getByRole('link', {name: 'Transactions'})
+      .click();
+    await expect(page).toHaveURL(/\/transactions/);
+    await page.goto('about:blank');
+
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    // The saved account decides nothing until Wisp confirms it; every other read waits.
+    await page.route(`${API_URL}/**`, async (route) => {
+      const {pathname} = new URL(route.request().url());
+      if (['fetch', 'xhr'].includes(route.request().resourceType()) && pathname !== '/accounts/me')
+        await held;
+      await route.fallback();
+    });
+    try {
+      await page.goto('/');
+      await homePage.expectToBeOnPage();
+      await expect(page.getByRole('heading', {level: 1})).toHaveText('Good afternoon, Alex');
+      await expect(homePage.paceFigure).toHaveText('€1,119');
+      await expect(homePage.accountsTotal).toHaveText('€7,584.60');
+    } finally {
+      release();
+    }
+  });
+});
+
 test.describe('Home navigation badges', () => {
   test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
@@ -121,7 +167,7 @@ test.describe('Home navigation badges', () => {
     const primary = page.getByRole('navigation', {name: 'Primary'}).first();
     // Two to check and one failed; the five still categorizing are not counted.
     const transactions = primary.getByRole('link', {name: 'Transactions, 3 to check'});
-    await expect(transactions).toHaveText('Transactions3');
+    await expect(transactions.getByText('3', {exact: true})).toBeVisible();
     await expect(
       primary.getByRole('link', {name: 'Accounts, a bank needs attention'}),
     ).toBeVisible();

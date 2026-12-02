@@ -296,13 +296,10 @@ function LedgerRow({
 
   const picked = selection?.rows.isSelected(transaction.id) ?? false;
   const row = (
+    // The row's visible text is its name, so speech input can say what it shows (WCAG 2.5.3); what the marks stand for
+    // is added after it.
     <button
       type='button'
-      aria-label={
-        selection?.picking
-          ? `${picked ? 'Unselect' : 'Select'} ${title}`
-          : `View ${title} transaction details${hiddenAccount ? ', on a hidden account' : leftOut ? ', left out of totals' : ''}${transaction.note ? ', with a note' : ''}${transaction.tags.length > 0 ? `, tagged ${transaction.tags.map(({name}) => name).join(', ')}` : ''}`
-      }
       aria-current={selected || undefined}
       aria-pressed={selection?.picking ? picked : undefined}
       onClick={(event) => {
@@ -395,6 +392,14 @@ function LedgerRow({
         </span>
         {leftOut && <LeftOutTag hiddenAccount={hiddenAccount} />}
       </span>
+      {(transaction.note || transaction.tags.length > 0) && (
+        <span className='sr-only'>
+          {transaction.note ? ', with a note' : ''}
+          {transaction.tags.length > 0
+            ? `, tagged ${transaction.tags.map(({name}) => name).join(', ')}`
+            : ''}
+        </span>
+      )}
     </button>
   );
   if (!selection) return row;

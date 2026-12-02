@@ -94,6 +94,16 @@ export async function mockDefaultApi(page: Page) {
 }
 
 export const test = base.extend<Fixtures>({
+  context: async ({context, browserName}, provide) => {
+    // Playwright's Firefox 159 (build 1572) crashes the page once both the page and Playwright's own script read an
+    // element's `ariaLabelledByElements`, as axe and named locators do on any aria-labelledby. The page falls back to
+    // the attribute instead (https://github.com/microsoft/playwright/issues/43967, fixed from Firefox build 1575).
+    if (browserName === 'firefox')
+      await context.addInitScript(() => {
+        delete (Element.prototype as {ariaLabelledByElements?: unknown}).ariaLabelledByElements;
+      });
+    await provide(context);
+  },
   page: async ({page}, provide) => {
     await provide(page);
     // A route handler still awaiting `route.fetch()` would otherwise fail the test as it closes.

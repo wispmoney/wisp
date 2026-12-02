@@ -1,6 +1,7 @@
 import {readFile} from 'node:fs/promises';
 
 import {expect, test} from '../../fixtures';
+import {expectAccessible} from '../../utils/accessibility';
 import {authenticatorCode} from '../../utils/two-step';
 
 test.describe('Settings: two-step login', () => {
@@ -17,6 +18,7 @@ test.describe('Settings: two-step login', () => {
     await expect(homePage.accountEmail).toHaveText(freshAccount.email);
     const row = page.getByTestId('two-step-button');
     await expect(row).toContainText('Off');
+    await expectAccessible(page);
 
     await row.click();
     const setup = page.getByRole('dialog', {name: 'Turn on two-step login'});
@@ -31,6 +33,7 @@ test.describe('Settings: two-step login', () => {
     ).toBeVisible();
     const key = setup.getByLabel("Can't scan it? Enter this key in the app", {exact: true});
     await expect(key).toHaveValue(/^[A-Z2-7]{32}$/);
+    await expectAccessible(page);
     const secret = await key.inputValue();
     const code = setup.getByLabel('6-digit code', {exact: true});
     await code.fill('000000');
@@ -43,6 +46,7 @@ test.describe('Settings: two-step login', () => {
     const codes = saved.getByRole('list', {name: 'Backup codes'}).getByRole('listitem');
     await expect(codes).toHaveCount(10);
     const backupCodes = await codes.allInnerTexts();
+    await expectAccessible(page);
     const download = page.waitForEvent('download');
     await saved.getByRole('button', {name: 'Download', exact: true}).click();
     const file = await download;
@@ -57,6 +61,7 @@ test.describe('Settings: two-step login', () => {
     await loginPage.login(freshAccount.email, freshAccount.password);
     const twoStepCode = page.getByLabel('Code from your authenticator app', {exact: true});
     await expect(twoStepCode).toBeFocused();
+    await expectAccessible(page);
     await twoStepCode.fill('000000');
     await loginPage.submitButton.click();
     await expect(page.getByText("That code didn't work. Enter a new one.")).toBeVisible();

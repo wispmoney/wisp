@@ -425,7 +425,7 @@ for (const width of [1440, 390]) {
         });
 
         const transactionTrigger = tableRow(withLogo).getByRole('button', {
-          name: 'View Example Market transaction details',
+          name: /^Example Market /,
         });
         await transactionTrigger.click();
         const inspector = page.getByTestId('bank-transaction-inspector');
@@ -481,7 +481,7 @@ for (const width of [1440, 390]) {
         await expect(page).toHaveURL(listUrl);
 
         const transferTrigger = tableRow(ownTransfer).getByRole('button', {
-          name: 'View Example Savings transaction details',
+          name: /^Example Savings /,
         });
         await transferTrigger.click();
         await inspector.getByTestId('movement-counterpart').click();

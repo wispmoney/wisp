@@ -9,6 +9,7 @@ import type {
 
 import {HOME_CONNECTION, HOME_NOW, mockSyntheticHome} from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
+import {expectAccessible} from '../../utils/accessibility';
 import {EMPTY_REVIEW_COUNTS, fulfillJson, mockJson} from '../../utils/api-mocks';
 import {IMPORTED_FILES, mockFileImport} from '../../utils/file-import';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
@@ -89,6 +90,7 @@ test.describe('Import reminders', () => {
         /^Finish setting up2 of 3 done · next: set an import reminderSet$/,
       ]);
       await expectNoHorizontalOverflow(page);
+      await expectAccessible(page);
 
       await toDo(page).first().getByRole('button', {name: 'Import'}).click();
       const sheet = page.getByTestId('add-data-sheet');
@@ -114,6 +116,7 @@ test.describe('Import reminders', () => {
         {id: ids[1], day: 12},
       ]);
       await expectNoHorizontalOverflow(page);
+      await expectAccessible(page);
 
       await page.reload();
       await expect(rows.nth(1)).toContainText('Reminder on day 12 of each month');

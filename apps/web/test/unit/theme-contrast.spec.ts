@@ -55,9 +55,9 @@ const PAIRS: Pair[] = [
   ...STATUSES.flatMap((status): Pair[] => [
     {
       fg: status,
-      on: [...PAGES, `${status}-muted`],
+      on: [...PAGES, `${status}-muted`, 'accent'],
       min: TEXT,
-      job: `${status} text, alerts and toasts`,
+      job: `${status} text, alerts and toasts, and on a hovered or open row`,
     },
     {
       fg: 'muted-foreground',

@@ -62,7 +62,7 @@ test.describe('bank transactions', () => {
     await expect(page.getByText('Coffee shop')).toBeVisible();
 
     await firstTransactionRow
-      .getByRole('button', {name: 'View Coffee shop transaction details'})
+      .getByRole('button', {name: /^Coffee shop /})
       .click({position: {x: 8, y: 8}});
     const inspector = page.getByTestId('bank-transaction-inspector');
     await expect(page).toHaveURL(/\/transactions(?:\?.*)?$/);
@@ -183,9 +183,7 @@ test.describe('bank transactions', () => {
     await expect(exchangeRow).toHaveCount(1);
     await expect(exchangeRow.getByTestId('ledger-row-category')).toHaveText('Currency exchange');
 
-    await exchangeRow
-      .getByRole('button', {name: 'View Exchanged to GBP transaction details'})
-      .click();
+    await exchangeRow.getByRole('button', {name: /^Exchanged to GBP /}).click();
     const inspector = page.getByTestId('bank-transaction-inspector');
     await expect(inspector).toBeVisible();
     await expect(inspector.getByText('Currency exchange', {exact: true}).first()).toBeVisible();
@@ -399,7 +397,7 @@ test.describe('bank transactions', () => {
 
     await rows
       .nth(0)
-      .getByRole('button', {name: 'View Synthetic Market,PAS998 transaction details'})
+      .getByRole('button', {name: /^Synthetic Market,PAS998 /})
       .click();
     const inspector = page.getByTestId('bank-transaction-inspector');
     await expect(inspector.getByRole('heading', {name: 'API detail title'})).toBeVisible();
@@ -413,7 +411,7 @@ test.describe('bank transactions', () => {
     const transactionTrigger = page
       .getByTestId(/^bank-transaction-row-/)
       .filter({hasText: 'Coffee shop'})
-      .getByRole('button', {name: 'View Coffee shop transaction details'});
+      .getByRole('button', {name: /^Coffee shop /});
     await transactionTrigger.click();
 
     const sharedUrl = page.url();
@@ -464,7 +462,7 @@ test.describe('bank transactions', () => {
         .getByTestId(/^bank-transaction-row-/)
         .filter({hasText: 'Coffee shop'});
       const descriptionTrigger = firstTransactionRow.getByRole('button', {
-        name: 'View Coffee shop transaction details',
+        name: /^Coffee shop /,
       });
       await descriptionTrigger.click();
 
@@ -541,9 +539,7 @@ test.describe('bank transactions', () => {
     const transactionRow = page
       .getByTestId(/^bank-transaction-row-/)
       .filter({hasText: 'Coffee shop'});
-    await transactionRow
-      .getByRole('button', {name: 'View Coffee shop transaction details'})
-      .click();
+    await transactionRow.getByRole('button', {name: /^Coffee shop /}).click();
     const inspector = page.getByTestId('bank-transaction-inspector');
     await expect(
       inspector.getByRole('heading', {name: "Couldn't load this transaction"}),
@@ -563,9 +559,7 @@ test.describe('bank transactions', () => {
     const transactionRow = page
       .getByTestId(/^bank-transaction-row-/)
       .filter({hasText: 'Coffee shop'});
-    await transactionRow
-      .getByRole('button', {name: 'View Coffee shop transaction details'})
-      .click();
+    await transactionRow.getByRole('button', {name: /^Coffee shop /}).click();
     const inspector = page.getByTestId('bank-transaction-inspector');
     await expect(inspector.getByRole('heading', {name: 'Transaction not found'})).toBeVisible();
     await expect(inspector.getByRole('button', {name: 'Close transaction details'})).toBeVisible();
@@ -881,7 +875,7 @@ test.describe('bank transactions', () => {
       .getByTestId(/^bank-transaction-row-/)
       .filter({hasText: 'Coffee shop'});
     const descriptionTrigger = firstTransactionRow.getByRole('button', {
-      name: 'View Coffee shop transaction details',
+      name: /^Coffee shop /,
     });
 
     await expect(
@@ -1237,10 +1231,7 @@ test.describe('bank transactions', () => {
       expect(await readClippedAmounts()).toEqual([]);
       await expectNoHorizontalOverflow(page);
       for (const index of [0, 1]) {
-        await rows
-          .nth(index)
-          .getByRole('button', {name: /^View .* transaction details$/})
-          .click();
+        await rows.nth(index).getByRole('button').click();
         const inspector = page.getByTestId('bank-transaction-inspector');
         const amount = inspector.getByTestId('bank-transaction-detail-amount');
         await expect(amount).toBeVisible();
@@ -1269,19 +1260,13 @@ test.describe('bank transactions', () => {
       }
     }
 
-    await rows
-      .nth(3)
-      .getByRole('button', {name: /^View .* transaction details$/})
-      .click();
+    await rows.nth(3).getByRole('button').click();
     const zeroInspector = page.getByTestId('bank-transaction-inspector');
     await expect(zeroInspector.getByTestId('bank-transaction-detail-amount')).toHaveText('€0.00');
 
     await page.setViewportSize({width: 393, height: 852});
     await page.goto('/transactions');
-    await rows
-      .nth(2)
-      .getByRole('button', {name: /^View .* transaction details$/})
-      .click();
+    await rows.nth(2).getByRole('button').click();
     const inspector = page.getByTestId('bank-transaction-inspector');
     const title = inspector.getByRole('heading', {name: sepaReference});
     await expect(title).toBeVisible();
@@ -1376,9 +1361,7 @@ test.describe('bank transaction inspector on a fresh account', () => {
     const rowCategory = transactionRow.getByTestId('ledger-row-category');
     await expect(rowCategory).toBeVisible();
 
-    await transactionRow
-      .getByRole('button', {name: `View ${transactionName} transaction details`})
-      .click();
+    await transactionRow.getByRole('button', {name: new RegExp(`^${transactionName} `)}).click();
 
     const inspector = page.getByTestId('bank-transaction-inspector');
     const categorySelect = inspector.getByRole('combobox', {name: 'Transaction category'});
@@ -1424,9 +1407,7 @@ test.describe('bank transaction inspector on a fresh account', () => {
     await expect(inspector).toBeHidden();
     await expect(rowCategory).toHaveText(target.name);
     await expect(rowCategory.locator('svg').locator('..')).toHaveClass(target.className);
-    await transactionRow
-      .getByRole('button', {name: `View ${transactionName} transaction details`})
-      .click();
+    await transactionRow.getByRole('button', {name: new RegExp(`^${transactionName} `)}).click();
     await expect(inspector).toBeVisible();
     await expect(categorySelect).toHaveText(target.name);
     await expect(inspector.getByTestId('bank-transaction-category-status')).toHaveText('Manual');
