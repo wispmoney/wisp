@@ -4,6 +4,7 @@ import {BANK_TRANSACTION_CATEGORIES, BANK_TRANSACTION_CATEGORY_DEFINITIONS} from
 import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
 
+import type {AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.service';
 import {ConfigurationService} from '@core/config/config.service';
 
 import {toBankTransactionCategorizationInput} from '../bank-transaction-categorization-input';
@@ -28,6 +29,7 @@ import contract from './claude-categorization-contract.json';
 import merchantContract from './claude-merchant-contract.json';
 
 const SEARCH_QUERY = 'Example Cafe';
+const ACCOUNT_ID = '00000000-0000-4000-8000-0000000000a1';
 
 function input(correlationId = 'transaction-1'): BankTransactionCategorizationInput {
 	return {
@@ -57,7 +59,7 @@ function categorizeOn(provider: ClaudeBankTransactionCategorizationProvider, kin
 	return provider.categorize(
 		[input()],
 		BANK_TRANSACTION_CATEGORY_DEFINITIONS,
-		kind === 'search' ? {searchQuery: SEARCH_QUERY} : {},
+		kind === 'search' ? {accountId: ACCOUNT_ID, searchQuery: SEARCH_QUERY} : {accountId: ACCOUNT_ID},
 	);
 }
 
@@ -92,8 +94,11 @@ function setup(overrides: Record<string, unknown> = {}) {
 			})[key],
 	} as unknown as ConfigurationService;
 	const webSearch = {search} as unknown as BraveWebSearchClient;
+	const usage = {record: jest.fn()} as unknown as AiUsageRecorder;
 	return {
-		provider: new ClaudeBankTransactionCategorizationProvider(config, webSearch, {messages: {create}} as never),
+		provider: new ClaudeBankTransactionCategorizationProvider(config, webSearch, usage, {
+			messages: {create},
+		} as never),
 		create,
 		search,
 	};
@@ -185,7 +190,9 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 				},
 			],
 		};
-		await expect(provider.categorize([transaction], BANK_TRANSACTION_CATEGORY_DEFINITIONS)).resolves.toEqual([
+		await expect(
+			provider.categorize([transaction], BANK_TRANSACTION_CATEGORY_DEFINITIONS, {accountId: ACCOUNT_ID}),
+		).resolves.toEqual([
 			{
 				correlationId: 'transaction-1',
 				category: 'EATING_OUT',
@@ -261,10 +268,11 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 				}),
 			);
 		try {
-			await provider.categorize([input()], BANK_TRANSACTION_CATEGORY_DEFINITIONS);
+			await provider.categorize([input()], BANK_TRANSACTION_CATEGORY_DEFINITIONS, {accountId: ACCOUNT_ID});
 			await provider.categorize(
 				[{...input('transaction-2'), amount: '-99.00', ownerBank: {name: 'Example Bank', country: 'BE'}}],
 				BANK_TRANSACTION_CATEGORY_DEFINITIONS,
+				{accountId: ACCOUNT_ID},
 			);
 			const [[first], [second]] = create.mock.calls;
 			expect(JSON.stringify([second.tools, second.system])).toBe(JSON.stringify([first.tools, first.system]));
@@ -366,7 +374,10 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			],
 		};
 		await expect(
-			provider.categorize([transaction], BANK_TRANSACTION_CATEGORY_DEFINITIONS, {searchQuery: SEARCH_QUERY}),
+			provider.categorize([transaction], BANK_TRANSACTION_CATEGORY_DEFINITIONS, {
+				accountId: ACCOUNT_ID,
+				searchQuery: SEARCH_QUERY,
+			}),
 		).resolves.toEqual([
 			{
 				correlationId: 'transaction-1',
@@ -450,7 +461,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 				},
 			],
 			BANK_TRANSACTION_CATEGORY_DEFINITIONS,
-			kind === 'search' ? {searchQuery: SEARCH_QUERY} : {},
+			kind === 'search' ? {accountId: ACCOUNT_ID, searchQuery: SEARCH_QUERY} : {accountId: ACCOUNT_ID},
 		);
 		expect(result).toMatchObject({category});
 		expect(result).not.toHaveProperty('searchTrace');
@@ -495,7 +506,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 				{...input('transaction-2'), ownerBank: {name: 'Example Bank', country: 'DE'}},
 			],
 			BANK_TRANSACTION_CATEGORY_DEFINITIONS,
-			{searchQuery: SEARCH_QUERY},
+			{accountId: ACCOUNT_ID, searchQuery: SEARCH_QUERY},
 		);
 		expect(search.mock.calls).toEqual([[SEARCH_QUERY, undefined]]);
 	});
@@ -563,12 +574,13 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 		it('does not dispatch invalid or oversized input batches', async () => {
 			const {provider, create} = setup();
 			await expect(
-				provider.categorize([input(), input()], BANK_TRANSACTION_CATEGORY_DEFINITIONS),
+				provider.categorize([input(), input()], BANK_TRANSACTION_CATEGORY_DEFINITIONS, {accountId: ACCOUNT_ID}),
 			).rejects.toThrow();
 			await expect(
 				provider.categorize(
 					Array.from({length: 51}, (_, n) => input(String(n))),
 					BANK_TRANSACTION_CATEGORY_DEFINITIONS,
+					{accountId: ACCOUNT_ID},
 				),
 			).rejects.toThrow();
 			expect(create).not.toHaveBeenCalled();
@@ -585,7 +597,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 				'Example Shop IBAN: NL00 TEST 0000 0000 00 Ref: ABCD-123456 https://shop.example/private?token=sample-token seller@example.test',
 			counterpartyName: 'Example Merchant Order: 7654321',
 		});
-		await provider.categorize([transaction], BANK_TRANSACTION_CATEGORY_DEFINITIONS);
+		await provider.categorize([transaction], BANK_TRANSACTION_CATEGORY_DEFINITIONS, {accountId: ACCOUNT_ID});
 		const sent = create.mock.calls[0][0].messages[0].content;
 		expect(sent).toContain('Example Shop');
 		expect(sent).not.toMatch(/NL00|ABCD|123456|7654321|private-id|sample-token|seller@example/);
@@ -680,7 +692,13 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 						AI_CATEGORIZATION_EFFORT: 'high',
 					})[key],
 			} as unknown as ConfigurationService;
-			const provider = new ClaudeBankTransactionCategorizationProvider(config, {} as BraveWebSearchClient);
+			const provider = new ClaudeBankTransactionCategorizationProvider(
+				config,
+				{} as BraveWebSearchClient,
+				{
+					record: jest.fn(),
+				} as unknown as AiUsageRecorder,
+			);
 			await expect(outcomeOf(provider, 'plain')).resolves.toBe('failed');
 			const logged = JSON.stringify(spies.flatMap((spy) => spy.mock.calls));
 			expect(logged).not.toContain('synthetic-leaked-transaction-text');
@@ -698,7 +716,9 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 	it('returns a sanitized pending-retry error when the API is unavailable', async () => {
 		const {provider, create} = setup();
 		create.mockRejectedValue({status: 429, message: 'synthetic-api-key raw transaction'});
-		await expect(provider.categorize([input()], BANK_TRANSACTION_CATEGORY_DEFINITIONS)).rejects.toMatchObject({
+		await expect(
+			provider.categorize([input()], BANK_TRANSACTION_CATEGORY_DEFINITIONS, {accountId: ACCOUNT_ID}),
+		).rejects.toMatchObject({
 			name: 'BankTransactionCategorizationUnavailableError',
 			message: 'Claude categorization is temporarily unavailable.',
 			retryable: true,
@@ -762,7 +782,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 				]),
 			);
 			await expect(
-				provider.identifyMerchants([merchant('a'), merchant('b'), merchant('c'), merchant('d')]),
+				provider.identifyMerchants([merchant('a'), merchant('b'), merchant('c'), merchant('d')], ACCOUNT_ID),
 			).resolves.toEqual([
 				{
 					correlationId: 'a',
@@ -810,7 +830,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 		])('leaves merchants pending when %s', async (_case, error) => {
 			const {provider, create} = setup();
 			create.mockRejectedValue(error);
-			await expect(provider.identifyMerchants([merchant()])).rejects.toBeInstanceOf(
+			await expect(provider.identifyMerchants([merchant()], ACCOUNT_ID)).rejects.toBeInstanceOf(
 				BankTransactionCategorizationUnavailableError,
 			);
 		});
@@ -822,7 +842,9 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 		])('counts an attempt when %s', async (_case, error) => {
 			const {provider, create} = setup();
 			create.mockRejectedValue(error);
-			const failure = await provider.identifyMerchants([merchant()]).catch((caught: unknown) => caught);
+			const failure = await provider
+				.identifyMerchants([merchant()], ACCOUNT_ID)
+				.catch((caught: unknown) => caught);
 			expect(failure).toBeInstanceOf(BankTransactionCategorizationProviderError);
 			expect(failure).not.toBeInstanceOf(BankTransactionCategorizationUnavailableError);
 		});
@@ -841,7 +863,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 					},
 				]),
 			);
-			await expect(provider.identifyMerchants([merchant()])).rejects.toMatchObject({
+			await expect(provider.identifyMerchants([merchant()], ACCOUNT_ID)).rejects.toMatchObject({
 				name: 'BankTransactionCategorizationProviderError',
 			});
 		});

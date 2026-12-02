@@ -16,6 +16,7 @@ export const EMAIL_REPLY_TO_E2E = 'support@example.test';
 let app: INestApplication<Server>;
 let aiCategorizationEnabled = false;
 let aiCategorizationWebSearchEnabled = false;
+let aiCategorizationModel = 'test-model';
 let merchantLogosEnabled = false;
 let webPushEnabled = false;
 let fileImportEnabled = false;
@@ -27,6 +28,11 @@ let productionSignUpLimits = false;
 
 export function enableAiCategorizationE2e(): void {
 	aiCategorizationEnabled = true;
+}
+
+/** Categorizes with a model that has a list price, so usage records carry a cost; others use `test-model`. */
+export function useAiCategorizationModelE2e(model: string): void {
+	aiCategorizationModel = model;
 }
 
 export function enableAiCategorizationWebSearchE2e(): void {
@@ -114,7 +120,7 @@ beforeAll(async () => {
 
 	// Merchant logos and the column mapper call the same model API, so they need a key; their specs replace the call.
 	if (aiCategorizationEnabled || merchantLogosEnabled || fileImportMapperEnabled) {
-		process.env.AI_CATEGORIZATION_MODEL = 'test-model';
+		process.env.AI_CATEGORIZATION_MODEL = aiCategorizationModel;
 		process.env.ANTHROPIC_API_KEY = 'test-only-placeholder';
 	} else {
 		delete process.env.ANTHROPIC_API_KEY;

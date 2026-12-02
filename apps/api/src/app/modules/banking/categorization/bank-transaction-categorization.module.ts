@@ -2,6 +2,7 @@ import {BullModule} from '@nestjs/bullmq';
 import {Module} from '@nestjs/common';
 import {TypeOrmModule} from '@nestjs/typeorm';
 
+import {AiUsageModule} from '@core/anthropic/ai-usage.module';
 import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@core/queue/queue.constants';
 
 import {BankTransaction} from '../bank-transaction.entity';
@@ -17,6 +18,7 @@ import {ClaudeBankTransactionCategorizationProvider} from './providers/claude-ba
 
 @Module({
 	imports: [
+		AiUsageModule,
 		BullModule.registerQueue({name: BANK_TRANSACTION_CATEGORIZATION_QUEUE}),
 		TypeOrmModule.forFeature([BankTransaction]),
 	],

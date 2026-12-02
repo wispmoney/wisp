@@ -55,7 +55,7 @@ An imported-files account's balance is an anchor plus the rows booked after the 
 
 ## The column mapper
 
-For a table no reader claims, one Anthropic API call with no tools and a fixed answer schema proposes a layout (`src/app/modules/file-import/mapper/layout-mapper.ts`). A proposal that does not validate or read the whole file is never offered.
+For a table no reader claims, one Anthropic API call with no tools and a fixed answer schema proposes a layout (`src/app/modules/file-import/mapper/layout-mapper.ts`). A proposal that does not validate or read the whole file is never offered. Every billed reply writes a usage record under the uploader's account, as categorization's calls do (`docs/categorization.md` § Calls and failure handling).
 
 Before any call, a table with lines above or below it that look like rows (cells like values, or a last row cut short) is refused with `layout_not_mappable`: a layout skipping those lines would silently drop them from every later file. For the same reason a saved layout that would skip such lines is passed over. Oversized headers and model inputs are refused too (`src/app/modules/file-import/mapper/layout-mapper.contract.ts`).
 

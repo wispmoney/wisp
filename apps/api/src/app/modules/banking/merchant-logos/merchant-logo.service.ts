@@ -164,7 +164,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		if (!inputs.length) return;
 		let results;
 		try {
-			results = await this.provider.identifyMerchants(inputs);
+			results = await this.provider.identifyMerchants(inputs, merchants[0].accountId);
 		} catch (error) {
 			// Both routes unavailable: stay pending for the hourly retry. Anything else counts as a failed attempt.
 			if (error instanceof BankTransactionCategorizationUnavailableError) return;

@@ -5,6 +5,7 @@ import {
 
 import {createBankTransaction} from '../../../../../test/fixtures/bank-transaction.fixture';
 import {
+	CATEGORIZATION_OWNER_ID,
 	claimedRows,
 	createCategorizationServices,
 	createUpdateQueryBuilder,
@@ -103,12 +104,12 @@ describe('CategorizationPipeline', () => {
 			}),
 			expect.objectContaining({correlationId: cafeDinner.id}),
 		]);
-		expect(cafeCall[2]).toEqual({searchQuery: 'Example Cafe'});
+		expect(cafeCall[2]).toEqual({accountId: CATEGORIZATION_OWNER_ID, searchQuery: 'Example Cafe'});
 		expect(shopCall[0]).toEqual([expect.objectContaining({correlationId: shop.id})]);
-		expect(shopCall[2]).toEqual({searchQuery: 'Example Shop'});
+		expect(shopCall[2]).toEqual({accountId: CATEGORIZATION_OWNER_ID, searchQuery: 'Example Shop'});
 		// Without merchant text there is nothing to search for.
 		expect(unnamedCall[0]).toEqual([expect.objectContaining({correlationId: unnamed.id})]);
-		expect(unnamedCall[2]).toEqual({});
+		expect(unnamedCall[2]).toEqual({accountId: CATEGORIZATION_OWNER_ID});
 		for (const row of [cafeLunch, cafeDinner])
 			expect(row).toMatchObject({
 				category: 'EATING_OUT',
@@ -125,18 +126,23 @@ describe('CategorizationPipeline', () => {
 			});
 	});
 
-	it('sends the whole batch in one call without search when web search is off', async () => {
+	it("sends each account's rows of the batch in one call without search when web search is off", async () => {
+		const otherOwner = {bankConnection: {accountId: 'other-account-id'}} as never;
 		const rows = [
 			createBankTransaction({id: 'cafe', counterpartyName: 'Example Cafe'}),
+			createBankTransaction({id: 'other-cafe', counterpartyName: 'Example Cafe', bankAccount: otherOwner}),
 			createBankTransaction({id: 'shop', counterpartyName: 'Example Shop'}),
 		];
 		const {pipeline, provider} = createCategorizationServices({rows});
 
 		await pipeline.processTransactionJob(rows.map(({id}) => id));
 
-		expect(provider.categorize).toHaveBeenCalledTimes(1);
-		expect(provider.categorize.mock.calls[0][0]).toHaveLength(2);
-		expect(provider.categorize.mock.calls[0][2]).toEqual({});
+		expect(provider.categorize).toHaveBeenCalledTimes(2);
+		const [ownerCall, otherCall] = provider.categorize.mock.calls;
+		expect(ownerCall[0].map(({correlationId}: {correlationId: string}) => correlationId)).toEqual(['cafe', 'shop']);
+		expect(ownerCall[2]).toEqual({accountId: CATEGORIZATION_OWNER_ID});
+		expect(otherCall[0]).toEqual([expect.objectContaining({correlationId: 'other-cafe'})]);
+		expect(otherCall[2]).toEqual({accountId: 'other-account-id'});
 		expect(
 			rows.every(
 				({categoryPromptVersion}) => categoryPromptVersion === BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION,

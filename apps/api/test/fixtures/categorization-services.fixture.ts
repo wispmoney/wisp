@@ -64,6 +64,9 @@ export function createUpdateQueryBuilder(
 	return builder;
 }
 
+/** The account every row belongs to unless a test gives it another. */
+export const CATEGORIZATION_OWNER_ID = 'owner-account-id';
+
 /** The categorization services over one repository, queue, provider and configuration double. */
 export function createCategorizationServices({
 	enabled = true,
@@ -113,6 +116,8 @@ export function createCategorizationServices({
 			throw new Error(`Unexpected config key: ${key}`);
 		}),
 	} as unknown as ConfigurationService;
+	// The owner `loadBatch` joins in; a test that needs another owner gives its rows their own.
+	for (const row of rows) row.bankAccount ??= {bankConnection: {accountId: CATEGORIZATION_OWNER_ID}} as never;
 	const repository = {
 		find: jest.fn().mockResolvedValue(rows),
 		update: jest.fn().mockResolvedValue({affected: 1}),

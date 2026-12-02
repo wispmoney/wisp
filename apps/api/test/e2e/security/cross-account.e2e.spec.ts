@@ -9,6 +9,7 @@ import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource, Repository} from 'typeorm';
 
+import {AiUsageRecord} from '@core/anthropic/ai-usage-record.entity';
 import * as queues from '@core/queue/queue.constants';
 import {Account} from '@modules/account/account.entity';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
@@ -69,6 +70,7 @@ const OWNED_ROWS: Record<string, string> = {
 	push_preferences: 't."accountId" = $1',
 	push_subscriptions: 't."accountId" = $1',
 	bank_history_changes: 't."accountId" = $1',
+	ai_usage_records: 't."accountId" = $1',
 };
 /**
  * Tables no account owns: exchange rates, logos (shared by every merchant with that domain), the operator's settings,
@@ -288,6 +290,17 @@ describe('Cross-account access', () => {
 		await app
 			.get<Repository<BankImportLayoutMiss>>(getRepositoryToken(BankImportLayoutMiss))
 			.save({accountId: account.id, bankId: 'abn-amro', outcome: 'mapper'});
+		await app.get<Repository<AiUsageRecord>>(getRepositoryToken(AiUsageRecord)).save({
+			accountId: account.id,
+			kind: 'COLUMN_MAPPER',
+			model: 'claude-sonnet-5-5',
+			inputTokens: 900,
+			cacheReadTokens: 0,
+			cacheWriteTokens: 0,
+			outputTokens: 120,
+			searches: 0,
+			costUsd: '0.003000000',
+		});
 
 		// The monthly payment as a hidden recurring series, and an answer about two histories.
 		const recurring = (await agent.get('/recurring-series?asOf=2026-10-18').expect(200)).body;

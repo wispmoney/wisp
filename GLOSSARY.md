@@ -12,6 +12,10 @@ _Avoid_: import transaction, sync transaction, lock helper
 An account with at least one completed file import, undone ones included. Its activation day is the day of its first import, and the launch counts measure week 4 and returning from it.
 _Avoid_: active user, onboarded
 
+**AI usage record**:
+What one billed model call cost: its account, its kind (categorizing, categorizing again after a merchant lookup, identifying merchants, mapping a file's columns), the model, its token counts, the searches it read and its cost at list price. It holds no transaction, merchant or file content. A deleted account's records stay without the account, because the money was spent.
+_Avoid_: AI log, call log, spend row
+
 **Anonymous tally**:
 The row a deleted account leaves for the launch counts: its source tag, sign-up week, activation week, and whether it was back in week 4 and returning. It holds nothing that leads back to the account.
 _Avoid_: deleted-account log, archive
