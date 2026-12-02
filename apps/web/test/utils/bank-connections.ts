@@ -75,6 +75,9 @@ export async function routeMockedBankApp(page: Page, baseURL: string | undefined
         publicKey: null,
         preferences: {bankConnections: true},
       });
+    // Settings and Help show the operator's support banner; none is set.
+    if (url.origin === API_URL && url.pathname === '/support-banner')
+      return fulfillJson(route, {text: null});
     // Log out sits in Settings › Security, beside the session list.
     if (url.origin === API_URL && url.pathname === '/auth/sessions') return fulfillJson(route, []);
     await route.abort('blockedbyclient');

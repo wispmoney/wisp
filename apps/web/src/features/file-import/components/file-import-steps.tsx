@@ -23,6 +23,7 @@ import {AccountQuestions} from './account-questions';
 import {BankExportSteps, BankPicker} from './bank-picker';
 import {DoubtfulRowsReview} from './doubtful-rows-review';
 import {FileChoice, FileList} from './file-choice';
+import {FirstImportAiNotice} from './first-import-ai-notice';
 import {FoundAccounts} from './found-accounts';
 import {ImportSummaryBody} from './import-summary';
 import {LayoutPreview} from './layout-preview';
@@ -251,6 +252,7 @@ function ChooseStep({
           {bankId && <BankExportSteps bankId={bankId} onChange={onChangeBank} />}
           {files.length > 0 && <FileList files={files} />}
           <FileChoice onFiles={onFiles} />
+          {files.length === 0 && <FirstImportAiNotice />}
           {failure && <FailureAlert failure={failure} onRetry={() => onFiles(files)} />}
         </div>
       }
