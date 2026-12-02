@@ -26,11 +26,20 @@ describe('Two-step login', () => {
 			.send({email, password, ...(twoStepCode !== undefined && {twoStepCode})});
 	}
 
-	it('turns on with a code from the app, then login takes an app code or each backup code once', async () => {
+	it('turns on with the password and a code from the app, then login takes an app code or each backup code once', async () => {
 		const {credentials, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 		expect((await agent.get('/accounts/me').expect(200)).body.twoStepEnabled).toBe(false);
 
-		const {body: setup} = await agent.post('/auth/two-step/setup').expect(201);
+		await agent.post('/auth/two-step/setup').send({}).expect(400);
+		const wrongSetupPassword = await agent
+			.post('/auth/two-step/setup')
+			.send({password: 'example-wrong-password'})
+			.expect(401);
+		expect(wrongSetupPassword.body.message).toBe(INVALID_PASSWORD);
+		const {body: setup} = await agent
+			.post('/auth/two-step/setup')
+			.send({password: credentials.password})
+			.expect(201);
 		expect(setup.secret).toMatch(/^[A-Z2-7]{32}$/);
 		const [label, query] = setup.otpauthUrl.split('?');
 		expect(label).toBe(`otpauth://totp/Wisp:${encodeURIComponent(credentials.email)}`);
@@ -48,7 +57,7 @@ describe('Two-step login', () => {
 		expect(new Set(enabled.backupCodes).size).toBe(10);
 		enabled.backupCodes.forEach((code: string) => expect(code).toMatch(/^[a-z2-9]{5}-[a-z2-9]{5}$/));
 		expect((await agent.get('/accounts/me').expect(200)).body.twoStepEnabled).toBe(true);
-		await agent.post('/auth/two-step/setup').expect(409);
+		await agent.post('/auth/two-step/setup').send({password: credentials.password}).expect(409);
 
 		const missing = await logIn(credentials.email, credentials.password).expect(401);
 		expect(missing.body.code).toBe('two_step_required');
@@ -88,7 +97,7 @@ describe('Two-step login', () => {
 
 	it('turns off only with the password and a code, then login takes the password alone and the account is emailed', async () => {
 		const {credentials, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
-		const {secret, backupCodes} = await enableTwoStep(agent);
+		const {secret, backupCodes} = await enableTwoStep(agent, credentials.password);
 
 		const wrongPassword = await agent
 			.post('/auth/two-step/disable')
@@ -168,7 +177,7 @@ describe('Two-step login', () => {
 		],
 	])('asks for the password and a code again before %s', async (_action, {method, path, status, body}) => {
 		const {credentials, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
-		const {secret} = await enableTwoStep(agent);
+		const {secret} = await enableTwoStep(agent, credentials.password);
 		const code = authenticatorCode(secret, 1);
 
 		const wrongPassword = await agent[method](path).send(body('example-wrong-password', code)).expect(401);

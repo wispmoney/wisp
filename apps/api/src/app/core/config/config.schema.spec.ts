@@ -21,6 +21,7 @@ const baseConfig = {
 	ENABLE_BANKING_PRIVATE_KEY_B64: 'test-private-key',
 	ENABLE_BANKING_REDIRECT_URL: 'https://example.test/callback',
 	BANKING_SESSION_ENCRYPTION_KEY_B64: Buffer.alloc(32, 7).toString('base64'),
+	TWO_STEP_ENCRYPTION_KEY_B64: Buffer.alloc(32, 9).toString('base64'),
 	EMAIL_HOST: 'mailpit',
 	EMAIL_PORT: '1025',
 	EMAIL_VERIFICATION_EXPIRATION: '1d',
@@ -32,10 +33,11 @@ const baseConfig = {
 };
 
 describe('secrets and schema configuration', () => {
-	it('accepts a 32-character session secret and a 32-byte banking key', () => {
+	it('accepts a 32-character session secret and 32-byte banking and two-step keys', () => {
 		expect(configSchema.parse(baseConfig)).toMatchObject({
 			SESSION_SECRET: baseConfig.SESSION_SECRET,
 			BANKING_SESSION_ENCRYPTION_KEY_B64: baseConfig.BANKING_SESSION_ENCRYPTION_KEY_B64,
+			TWO_STEP_ENCRYPTION_KEY_B64: baseConfig.TWO_STEP_ENCRYPTION_KEY_B64,
 		});
 	});
 
@@ -55,6 +57,12 @@ describe('secrets and schema configuration', () => {
 			'a banking key that is not base64 of a key',
 			{BANKING_SESSION_ENCRYPTION_KEY_B64: 'synthetic-key'},
 			'BANKING_SESSION_ENCRYPTION_KEY_B64',
+		],
+		['a missing two-step key', {TWO_STEP_ENCRYPTION_KEY_B64: undefined}, 'TWO_STEP_ENCRYPTION_KEY_B64'],
+		[
+			'a two-step key of 31 bytes',
+			{TWO_STEP_ENCRYPTION_KEY_B64: Buffer.alloc(31, 9).toString('base64')},
+			'TWO_STEP_ENCRYPTION_KEY_B64',
 		],
 		['schema sync in production', {NODE_ENV: 'production', DB_SYNCHRONIZE: 'true'}, 'DB_SYNCHRONIZE'],
 	])('rejects %s', (_description, override, path) => {

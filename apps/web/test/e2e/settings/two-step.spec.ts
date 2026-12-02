@@ -4,13 +4,15 @@ import {expect, test} from '../../fixtures';
 import {authenticatorCode} from '../../utils/two-step';
 
 test.describe('Settings: two-step login', () => {
-  test('turns on with a code from the app, saves the backup codes, then login asks for a code', async ({
+  test('turns on with the password and a code from the app, saves the backup codes, then login asks for a code', async ({
     page,
     freshAccount,
     securitySettingsPage,
     homePage,
     loginPage,
   }) => {
+    // The whole journey: password, setup, backup codes, log out, log in with a code, turn off.
+    test.setTimeout(20_000);
     await securitySettingsPage.navigate();
     await expect(homePage.accountEmail).toHaveText(freshAccount.email);
     const row = page.getByTestId('two-step-button');
@@ -18,6 +20,12 @@ test.describe('Settings: two-step login', () => {
 
     await row.click();
     const setup = page.getByRole('dialog', {name: 'Turn on two-step login'});
+    const password = setup.getByLabel('Your password', {exact: true});
+    await password.fill('example-wrong-password');
+    await setup.getByRole('button', {name: 'Continue', exact: true}).click();
+    await expect(setup.getByText('Invalid password.', {exact: true})).toBeVisible();
+    await password.fill(freshAccount.password);
+    await setup.getByRole('button', {name: 'Continue', exact: true}).click();
     await expect(
       setup.getByRole('img', {name: 'QR code for your authenticator app'}),
     ).toBeVisible();

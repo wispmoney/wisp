@@ -2,7 +2,7 @@ import {BadRequestException, ConflictException, Inject, Injectable, Unauthorized
 import {InjectRepository} from '@nestjs/typeorm';
 import type {CodedErrorResponse, TwoStepEnabled, TwoStepErrorCode, TwoStepSetup} from '@wisp/contracts';
 import Redis from 'ioredis';
-import {createCipheriv, createDecipheriv, hkdfSync, randomBytes, randomInt} from 'node:crypto';
+import {createCipheriv, createDecipheriv, randomBytes, randomInt} from 'node:crypto';
 import {Secret, TOTP} from 'otpauth';
 import {IsNull, Not, Repository} from 'typeorm';
 
@@ -40,7 +40,7 @@ const twoStepError = (code: TwoStepErrorCode, message: string, status: 400 | 401
 
 /**
  * Authenticator-app (TOTP) two-step login, its backup codes, and the re-ask before risky actions. The secret is stored
- * encrypted with a key derived from `BANKING_SESSION_ENCRYPTION_KEY_B64`, so a database copy alone can't make codes.
+ * encrypted with `TWO_STEP_ENCRYPTION_KEY_B64`, so a database copy alone can't make codes.
  */
 @Injectable()
 export class TwoStepService {
@@ -54,8 +54,7 @@ export class TwoStepService {
 		private readonly securityEmailService: SecurityEmailService,
 		configService: ConfigurationService,
 	) {
-		const rootKey = Buffer.from(configService.get('BANKING_SESSION_ENCRYPTION_KEY_B64'), 'base64');
-		this.key = Buffer.from(hkdfSync('sha256', rootKey, Buffer.alloc(0), 'wisp two-step secret', 32));
+		this.key = Buffer.from(configService.get('TWO_STEP_ENCRYPTION_KEY_B64'), 'base64');
 		this.redisPrefix = configService.get('EMAIL_VERIFICATION_REDIS_KEY');
 	}
 
@@ -63,9 +62,10 @@ export class TwoStepService {
 		return Boolean(account.twoStepSecret);
 	}
 
-	/** A new secret for the app. It replaces any earlier setup that wasn't finished. */
-	async startSetup(account: Account): Promise<TwoStepSetup> {
+	/** A new secret for the app, after the password. It replaces any earlier setup that wasn't finished. */
+	async startSetup(account: Account, password: string): Promise<TwoStepSetup> {
 		if (this.isEnabled(account)) throw new ConflictException(TWO_STEP_ALREADY_ON);
+		await this.confirmIdentity(account, password, undefined);
 		const secret = new Secret({size: 20});
 		await this.redis.set(
 			twoStepSetupKey(this.redisPrefix, account.id),

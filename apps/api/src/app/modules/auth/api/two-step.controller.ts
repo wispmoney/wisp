@@ -7,7 +7,7 @@ import {TwoStepService} from '@modules/account/two-step.service';
 
 import {CurrentAccount} from '../decorators/current-user.decorator';
 import {TWO_STEP_DISABLED} from './constants/api-messages.constants';
-import {TwoStepDisableDto, TwoStepEnableDto} from './dtos/two-step.dto';
+import {TwoStepDisableDto, TwoStepEnableDto, TwoStepSetupDto} from './dtos/two-step.dto';
 
 @Controller('auth/two-step')
 export class TwoStepController {
@@ -16,8 +16,8 @@ export class TwoStepController {
 	@Post('setup')
 	@HttpCode(201)
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
-	setUp(@CurrentAccount() account: Account): Promise<TwoStepSetup> {
-		return this.twoStepService.startSetup(account);
+	setUp(@CurrentAccount() account: Account, @Body() dto: TwoStepSetupDto): Promise<TwoStepSetup> {
+		return this.twoStepService.startSetup(account, dto.password);
 	}
 
 	@Post('enable')
