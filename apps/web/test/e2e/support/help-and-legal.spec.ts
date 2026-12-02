@@ -90,9 +90,7 @@ test('a support banner the operator set shows on Help and atop the Settings sect
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 900}, hasTouch: true, isMobile: true});
 
-  test('the Settings list shows the banner first and ends with Help and support', async ({
-    page,
-  }) => {
+  test('the Settings list shows the banner above its sections', async ({page}) => {
     await mockApi(page, '**/accounts/me', createAccount());
     await mockBanner(page, BANNER);
     await page.goto('/settings');
@@ -102,10 +100,6 @@ test.describe('on a phone', () => {
     const bannerBox = (await banner.boundingBox())!;
     const firstGroup = (await sections.getByRole('list', {name: 'Account'}).boundingBox())!;
     expect(bannerBox.y + bannerBox.height).toBeLessThanOrEqual(firstGroup.y);
-    await expect(sections.getByRole('link', {name: 'Help and support'})).toHaveAttribute(
-      'href',
-      '/help',
-    );
     await expectNoHorizontalOverflow(page);
   });
 });
