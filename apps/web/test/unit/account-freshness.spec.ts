@@ -46,7 +46,7 @@ function anImport(overrides: Partial<BankImportSummary>): BankImportSummary {
 }
 
 const freshness = (connection: BankConnection, imports?: BankImportSummary[]) =>
-  accountFreshness({connection, accountId: account.id, imports, now: NOW});
+  accountFreshness({connection, accountId: account.id, imports, now: NOW, bankSync: true});
 
 test('a file account runs up to its newest import that is not undone, and says when it was imported', () => {
   expect(
@@ -170,6 +170,7 @@ test('access that ends within a week asks to reconnect before it stops', () => {
       },
       accountId: account.id,
       now: Date.now(),
+      bankSync: true,
     }),
   ).toEqual({
     tone: 'warning',

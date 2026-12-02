@@ -1,6 +1,7 @@
 import type {BankConnection} from '@wisp/contracts';
 
 import {HOME_USER_AUTH_FILE} from '../../constants/auth.constants';
+import {createAccount} from '../../data/account.data';
 import {HOME_CONNECTION, HOME_NOW, mockSyntheticHome} from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {mockJson} from '../../utils/api-mocks';
@@ -129,6 +130,29 @@ test.describe('Home navigation badges', () => {
 
     await transactions.click();
     await expect(page).toHaveURL(/\/transactions/);
+  });
+
+  test('without bank sync, a bank left from before flags nothing and its account shows how far it runs', async ({
+    page,
+    homePage,
+  }) => {
+    const leftover: BankConnection = {
+      ...HOME_CONNECTION,
+      status: 'EXPIRED',
+      syncStatus: 'EXPIRED',
+      lastSuccessfulSyncAt: '2025-10-14T09:00:00.000Z',
+    };
+    await mockSyntheticHome(page, {connections: [leftover]});
+    await mockJson(page, '**/accounts/me', createAccount({bankSyncEnabled: false}));
+    await page.goto('/');
+
+    const primary = page.getByRole('navigation', {name: 'Primary'}).first();
+    await expect(primary.getByRole('link', {name: 'Transactions, 3 to check'})).toBeVisible();
+    await expect(primary.getByRole('link', {name: /attention|reconnecting/})).toHaveCount(0);
+    const accounts = page.getByRole('main').getByRole('region', {name: 'Accounts', exact: true});
+    await expect(accounts).toContainText('Up to 14 Oct 2025');
+    await expect(accounts).not.toContainText(/Access|Synced|sync/);
+    await expect(homePage.accountsTotal).toHaveText('€24,300.00');
   });
 
   const consentEndingIn = (id: string, days: number): BankConnection => ({

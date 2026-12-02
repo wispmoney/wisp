@@ -43,6 +43,7 @@ export function AddDataSheet({
   openerRef,
   firstRunRef,
   importOn,
+  bankSync,
   onConnect,
   isStarting,
   onState,
@@ -51,6 +52,7 @@ export function AddDataSheet({
   openerRef: RefObject<HTMLElement | null>;
   firstRunRef: RefObject<boolean>;
   importOn: boolean;
+  bankSync: boolean;
   onConnect: (bank: ConnectingBank) => Promise<void>;
   isStarting: boolean;
   onState: (state: SheetState) => void;
@@ -82,7 +84,10 @@ export function AddDataSheet({
     toast: CONNECT_START_FAILED_TOAST,
   });
   const {trackOpen} = startFailure;
-  const connectShowing = open && (view === 'connect' || (view === 'import' && !importOn));
+  // An account without bank sync always has file import, so its sheet waits for the import list rather than
+  // offering banks.
+  const importShown = importOn || !bankSync;
+  const connectShowing = open && (view === 'connect' || (view === 'import' && !importShown));
   // Changes only, never the first render: a bank return opens its step before the sheet has rendered it.
   const connectShowedRef = useRef(false);
   useEffect(() => {
@@ -120,7 +125,8 @@ export function AddDataSheet({
       };
       switch (ask.kind) {
         case 'menu':
-          // With import off there is one way in; an unsettled import is where the sheet was left.
+          // With import off or without bank sync there is one way in; an unsettled import is where the sheet was left.
+          if (!bankSync) return openImport();
           if (!importOn) return openConnect();
           if (isUnsettled(step)) return openImport();
           setView('menu');
@@ -145,6 +151,7 @@ export function AddDataSheet({
       }
     },
     [
+      bankSync,
       changeConnectStep,
       importDropped,
       importOn,
@@ -190,7 +197,7 @@ export function AddDataSheet({
               setView('connect');
             }}
           />
-        ) : view === 'import' && importOn ? (
+        ) : view === 'import' && importShown ? (
           <FileImportSteps
             controller={fileImport}
             onBack={fromMenu ? () => setView('menu') : undefined}

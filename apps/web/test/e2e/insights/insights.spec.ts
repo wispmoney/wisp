@@ -8,10 +8,11 @@ import type {
 
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {SEEDED_TRANSACTION_YEAR_NOW} from '../../constants/seed.constants';
+import {createAccount} from '../../data/account.data';
 import {MARKET_ID, homeHistory, mockSyntheticHome} from '../../data/home-history.data';
-import {expect, test} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
-import {boxOf, swipeDrawerDown} from '../../utils/layout';
+import {API_URL, expect, test} from '../../fixtures';
+import {fulfillJson, mockJson} from '../../utils/api-mocks';
+import {boxOf, expectNoHorizontalOverflow, swipeDrawerDown} from '../../utils/layout';
 
 const figures = (page: Page) =>
   page.getByRole('region', {name: 'Cash flow'}).getByTestId('cash-flow-figure');
@@ -472,4 +473,27 @@ test.describe('Insights over a synthetic multi-year history', () => {
       await expect(balance.getByRole('row').nth(1)).toHaveText(after);
     });
   }
+});
+
+test.describe('Insights of an account without bank sync', () => {
+  test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
+
+  test('asks for a statement file before there is any data, at 320px', async ({page}) => {
+    await page.setViewportSize({width: 320, height: 700});
+    await mockJson(page, '**/accounts/me', createAccount({bankSyncEnabled: false}));
+    await mockJson(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
+    await page.goto('/insights');
+
+    await expect(
+      page.getByRole('heading', {name: 'Import a statement file to see your cash flow'}),
+    ).toBeVisible();
+    await expect(page.getByText(/sync|Connect/)).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await page.getByRole('main').getByRole('button', {name: 'Import a file'}).click();
+    await expect(
+      page
+        .getByTestId('add-data-sheet')
+        .getByRole('heading', {name: 'Which bank is the file from?'}),
+    ).toBeVisible();
+  });
 });

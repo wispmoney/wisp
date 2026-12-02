@@ -1,6 +1,7 @@
 import {queryOptions, useQuery} from '@tanstack/react-query';
 import {BankConnectionAspsp} from '@wisp/contracts';
 
+import {useBankSync} from '@/hooks/use-current-account';
 import {api} from '@/utils/api';
 
 import {bankQueryKeys} from './query-keys';
@@ -15,7 +16,9 @@ export const supportedBanksQueryOptions = queryOptions({
   retry: false,
 });
 
+/** The API refuses the bank list to an account without bank sync, so such an account never asks for it. */
 export const useGetSupportedBanks = (enabled: boolean) => {
+  const bankSync = useBankSync();
   const {
     data: supportedBanks,
     dataUpdatedAt,
@@ -23,7 +26,7 @@ export const useGetSupportedBanks = (enabled: boolean) => {
     isError,
     error,
     refetch,
-  } = useQuery({...supportedBanksQueryOptions, enabled});
+  } = useQuery({...supportedBanksQueryOptions, enabled: enabled && bankSync});
 
   return {supportedBanks, dataUpdatedAt, isPending, isError, error, refetch};
 };

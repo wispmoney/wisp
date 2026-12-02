@@ -150,7 +150,7 @@ control fills its container (nav tabs, rows, joined segments), it sits inside in
 ### Buttons
 
 `Button` labels are specific ("Connect a bank", "Reconnect"). `default` is the view's one primary
-action, in Midnight; `outline` serves secondary, row and empty-state actions; `secondary` is a quiet
+action, in Midnight (on Accounts, Connect a bank, or Import a file for an account without bank sync); `outline` serves secondary, row and empty-state actions; `secondary` is a quiet
 filled action beside a primary one; `ghost` serves toolbar and dismiss actions; `link` is an inline
 action inside text; `destructive` confirms a destructive action. An `icon` button always has an
 `aria-label`.

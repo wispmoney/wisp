@@ -12,16 +12,18 @@ import {dragHasFiles, useCanDropFiles} from './drop-files';
 export function ImportFileButton({
   ref,
   onClick,
+  primary = false,
   className,
 }: {
   ref?: Ref<HTMLButtonElement>;
   onClick: (event: MouseEvent<HTMLElement>) => void;
+  primary?: boolean;
   className?: string;
 }) {
   return (
     <Button
       ref={ref}
-      variant='outline'
+      variant={primary ? 'default' : 'outline'}
       onClick={onClick}
       data-testid='import-file-button'
       className={cn(

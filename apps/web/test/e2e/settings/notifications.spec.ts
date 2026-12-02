@@ -508,6 +508,18 @@ test.describe('Notification settings', () => {
     await expect(page.getByRole('switch', {name: /^Bank connections/})).toHaveCount(0);
   });
 
+  test('offers no bank alerts to an account without bank sync', async ({page}) => {
+    await stubPush(page);
+    await mockJson(page, '**/accounts/me', {...account, bankSyncEnabled: false});
+    await mockJson(page, `${API_URL}/notifications`, settings());
+
+    await page.goto('/settings/notifications');
+
+    await expect(deviceSwitch(page)).toBeVisible();
+    await expect(page.getByRole('switch', {name: /^Bank connections/})).toHaveCount(0);
+    await expect(page.getByRole('region', {name: 'Notify me about'})).toHaveCount(0);
+  });
+
   for (const {device, userAgent, status, install} of [
     {
       device: 'an iPhone before iOS 16.4',

@@ -1,8 +1,9 @@
 import {Link, useNavigate} from '@tanstack/react-router';
-import {ReceiptText, SearchX} from 'lucide-react';
+import {FileUp, ReceiptText, SearchX} from 'lucide-react';
 
 import {StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
+import {useAddData} from '@/features/add-data/use-add-data';
 
 import {useGetAllBankConnections} from '../api/use-get-all-bank-connections';
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
@@ -12,7 +13,24 @@ import {countActiveFilters} from '../utils/drill-filters';
 const SEARCH_SHOWN = 40;
 
 export function NoTransactionsYet() {
+  const {bankSync, importOn, openImport} = useAddData();
   const {bankConnections} = useGetAllBankConnections();
+  if (!bankSync)
+    return (
+      <StateMessage
+        previewRows
+        icon={ReceiptText}
+        title='No transactions yet'
+        description='Import a statement file from your bank and its transactions appear here.'
+      >
+        {importOn && (
+          <Button onClick={openImport}>
+            <FileUp />
+            Import a file
+          </Button>
+        )}
+      </StateMessage>
+    );
   const needsBank = bankConnections?.filter(isConnectedBank).length === 0;
   return (
     <StateMessage
