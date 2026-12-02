@@ -54,7 +54,7 @@ type Fixtures = {
    * Fully mocked specs (empty `storageState`) start with no bank connections and no push, so
    * opening the app never reaches the real API for them. A spec's own bank-connection mock takes precedence.
    */
-  defaultBankConnections: void;
+  defaultApi: void;
   /** A new verified account without bank data; the test's browser context is logged in as it. */
   freshAccount: TestAccount;
   accountSettingsPage: AccountSettingsPage;
@@ -90,7 +90,7 @@ export const test = base.extend<Fixtures>({
     // A route handler still awaiting `route.fetch()` would otherwise fail the test as it closes.
     await page.unrouteAll({behavior: 'ignoreErrors'});
   },
-  defaultBankConnections: [
+  defaultApi: [
     async ({page, storageState}, provide) => {
       // Registered before the test body, so any later route for the same request wins.
       if (typeof storageState === 'object' && storageState.cookies.length === 0)

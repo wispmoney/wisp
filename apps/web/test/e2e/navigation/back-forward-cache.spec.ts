@@ -5,7 +5,12 @@ import {createAccount} from '../../data/account.data';
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {expect, mockDefaultApi, test} from '../../fixtures';
 import {mockAccountsApi} from '../../utils/accounts';
-import {fulfillJson, mockBankRefresh, mockJson} from '../../utils/api-mocks';
+import {
+  fulfillJson,
+  mockBankRefresh,
+  mockJson,
+  routeBankConnectionsApi,
+} from '../../utils/api-mocks';
 import {documentRequests} from '../../utils/documents';
 
 const profilePath = '/settings/profile';
@@ -43,19 +48,24 @@ async function mockSession(context: BrowserContext) {
       ? fulfillJson(route, session.account)
       : fulfillJson(route, {message: 'Unauthorized'}, 401),
   );
-  // Each document counts the times the browser restores it from the back-forward cache.
+  // Records, for each restore, whether the restored page was still visible once Wisp's own pageshow listener ran.
   await context.addInitScript((key) => {
     window.addEventListener('pageshow', (event) => {
-      if (event.persisted) sessionStorage.setItem(key, String(Number(sessionStorage.getItem(key)) + 1));
+      if (!event.persisted) return;
+      setTimeout(() => {
+        const restores = JSON.parse(sessionStorage.getItem(key) ?? '[]') as string[];
+        restores.push(getComputedStyle(document.documentElement).visibility);
+        sessionStorage.setItem(key, JSON.stringify(restores));
+      });
     });
   }, RESTORES_KEY);
   return session;
 }
 
 /** Only the chrome project lets the browser restore a page; the others load it again on Back. */
-async function expectRestoredByChrome(page: Page) {
-  const restores = await page.evaluate((key) => Number(sessionStorage.getItem(key)), RESTORES_KEY);
-  expect(restores).toBe(test.info().project.name === 'chrome' ? 1 : 0);
+async function expectRestoredHiddenByChrome(page: Page) {
+  const restores = await page.evaluate((key) => sessionStorage.getItem(key), RESTORES_KEY);
+  expect(JSON.parse(restores ?? '[]')).toEqual(test.info().project.name === 'chrome' ? ['hidden'] : []);
 }
 
 async function openProfile(page: Page, account: Account) {
@@ -94,7 +104,7 @@ test('Back to Wisp loads it again as the account signed in now, leaving its othe
   await expect(page.getByTestId('edit-name-button')).toContainText(secondAccount.name);
   await expect(page.getByText(firstAccount.name)).toHaveCount(0);
   expect(documents).toEqual([profilePath, '/', profilePath]);
-  await expectRestoredByChrome(page);
+  await expectRestoredHiddenByChrome(page);
 
   await otherTab.bringToFront();
   await expect(otherTab).toHaveURL(profilePath);
@@ -113,7 +123,7 @@ test('Back to Wisp as another account never shows the data saved for the account
   }));
   await mockBankRefresh(page);
   await mockJson(page, '**/bank-connections/aspsps', []);
-  await page.route('**/bank-connections', async (route) => {
+  await routeBankConnectionsApi(page, async (route) => {
     if (session.account?.id === secondAccount.id) await secondHeld;
     await route.fallback();
   });
@@ -140,7 +150,7 @@ test('Back to Wisp as another account never shows the data saved for the account
   }
   await expect(page.getByText(secondBankAccount)).toBeVisible();
   await expect(page.getByText(firstBankAccount)).toHaveCount(0);
-  await expectRestoredByChrome(page);
+  await expectRestoredHiddenByChrome(page);
 });
 
 test('Back to Wisp after its session ended opens login', async ({context, page}) => {
@@ -152,5 +162,30 @@ test('Back to Wisp after its session ended opens login', async ({context, page})
   await page.goBack({waitUntil: 'commit'});
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByText(firstAccount.name)).toHaveCount(0);
-  await expectRestoredByChrome(page);
+  await expectRestoredHiddenByChrome(page);
+});
+
+test('a restored page leaves the saved data other tabs use alone while it reloads', async ({
+  context,
+  page,
+}) => {
+  await mockSession(context);
+  const otherTab = await context.newPage();
+  await mockDefaultApi(otherTab);
+  await openProfile(otherTab, firstAccount);
+  await openProfile(page, firstAccount);
+  const documents = documentRequests(page);
+
+  // A tab frozen in the back-forward cache can be handed storage events it missed once restored.
+  await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}));
+    window.dispatchEvent(new StorageEvent('storage', {key: 'wisp-offline-cache', newValue: null}));
+  });
+
+  await expect.poll(() => documents).toEqual([profilePath]);
+  await expect(page.getByTestId('edit-name-button')).toContainText(firstAccount.name);
+  await otherTab.bringToFront();
+  await expect(otherTab).toHaveURL(profilePath);
+  await expect(otherTab.getByTestId('edit-name-button')).toContainText(firstAccount.name);
+  expect(await otherTab.evaluate(() => localStorage.getItem('wisp-offline-cache'))).not.toBeNull();
 });

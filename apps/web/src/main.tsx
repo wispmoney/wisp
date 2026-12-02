@@ -16,7 +16,11 @@ import {router} from './router';
 import {HttpError} from './utils/api';
 import {drawUnderAndroidGestureBar} from './utils/edge-to-edge';
 import {keepInstallPrompt} from './utils/installed-app';
-import {createOfflinePersistence, hasSavedAccount} from './utils/offline-storage';
+import {
+  createOfflinePersistence,
+  hasSavedAccount,
+  stopSharingSavedData,
+} from './utils/offline-storage';
 import {registerOfflineShell} from './utils/register-offline-shell';
 
 let leaveAttempt: BeforeUnloadEvent | undefined;
@@ -42,6 +46,7 @@ window.addEventListener('vite:preloadError', ({payload}) => {
 // (docs/adr/0004-back-reloads-restored-pages.md).
 window.addEventListener('pageshow', (event) => {
   if (!event.persisted) return;
+  stopSharingSavedData();
   document.documentElement.style.visibility = 'hidden';
   location.reload();
 });

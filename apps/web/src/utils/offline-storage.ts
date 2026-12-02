@@ -53,7 +53,18 @@ function savedSize(query: SavedQuery) {
 export const isAccountQuery = ({queryKey}: {queryKey: QueryKey}) =>
   queryKey[0] === CURRENT_ACCOUNT_KEY[0];
 
+let isDiscarded = false;
+
+/**
+ * The saved data is shared by every tab. A page the browser restored from its back-forward cache is about to
+ * reload and may hold another account's data, so from then on it neither saves nor clears it.
+ */
+export function stopSharingSavedData() {
+  isDiscarded = true;
+}
+
 function clearOfflineCache() {
+  if (isDiscarded) return;
   if (saveFailed) toast.dismiss(SAVE_FAILED_TOAST);
   saveFailed = false;
   try {
@@ -184,7 +195,7 @@ export function createOfflinePersistence(
         // A throttled save from the previous login must not resurrect private data after logout.
         // Skip it without removing storage: another tab may still be signed in and own that data.
         const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
-        if (!account || account.id !== serializedAccountId) return;
+        if (isDiscarded || !account || account.id !== serializedAccountId) return;
         localStorage.setItem(key, value);
         if (saveFailed) toast.dismiss(SAVE_FAILED_TOAST);
         saveFailed = false;
