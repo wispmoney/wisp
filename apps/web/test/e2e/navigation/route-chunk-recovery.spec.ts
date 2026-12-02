@@ -59,8 +59,7 @@ for (const {title, delay} of [
   {title: 'leaving during a route download opens the new address', delay: 0},
   {title: 'leaving opens the new address when the route import rejects late', delay: 4000},
 ]) {
-  test(title, async ({page, browserName}) => {
-    test.skip(delay > 0 && browserName !== 'webkit', 'WebKit aborts the import during departure.');
+  test(title, async ({page}) => {
     const documents = documentRequests(page);
     await page.route(destination, (route) =>
       route.fulfill({contentType: 'text/html', body: '<h1>Example destination</h1>'}),
@@ -69,21 +68,22 @@ for (const {title, delay} of [
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route(securityChunk, async (route) => {
       await held;
-      await route.fallback();
+      if (delay > 0) {
+        await route.fulfill({status: 404});
+      } else {
+        await route.fallback();
+      }
     });
 
     try {
       await startRouteDownload(page);
       if (delay > 0) {
         await page.evaluate(async (delay) => {
-          // WebKit ties the native import rejection to navigation, so deliver beforeunload early.
           window.dispatchEvent(new Event('beforeunload', {cancelable: true}));
-          window.addEventListener('beforeunload', (event) => event.stopImmediatePropagation(), {
-            capture: true,
-            once: true,
-          });
           await new Promise((resolve) => window.setTimeout(resolve, delay));
         }, delay);
+        release();
+        await expectFailureMessage(page);
       }
 
       await page.goto(destination);
@@ -97,18 +97,13 @@ for (const {title, delay} of [
   });
 }
 
-test('a missing route chunk reloads after a page is restored', async ({page, browserName}) => {
-  test.skip(
-    browserName !== 'webkit',
-    'WebKit uses the same error for aborted and missing imports.',
-  );
+test('a missing route chunk reloads after a page is restored', async ({page}) => {
   const documents = documentRequests(page);
   await page.route(securityChunk, (route) => route.fulfill({status: 404}));
 
   await page.goto(start);
   await expect(page.getByRole('link', {name: 'Security', exact: true}).first()).toBeVisible();
   await page.evaluate(() => {
-    // Playwright does not restore this WebKit document from its back-forward cache.
     window.dispatchEvent(new Event('beforeunload', {cancelable: true}));
     window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true}));
     window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}));
@@ -123,13 +118,19 @@ test('leaving preserves other preload failure payloads', async ({page}) => {
   await expect(page.getByRole('link', {name: 'Security', exact: true}).first()).toBeVisible();
   const messages = await page.evaluate(() => {
     window.dispatchEvent(new Event('beforeunload', {cancelable: true}));
-    const payloads = [{message: 'Importing a module script failed.'}, new Error('Example failure')];
+    const payloads = [
+      {message: 'Example non-Error payload'},
+      new Error('Example failure: error loading dynamically imported module'),
+    ];
     return payloads.map((payload) => {
       window.dispatchEvent(Object.assign(new Event('vite:preloadError'), {payload}));
       return payload.message;
     });
   });
-  expect(messages).toEqual(['Importing a module script failed.', 'Example failure']);
+  expect(messages).toEqual([
+    'Example non-Error payload',
+    'Example failure: error loading dynamically imported module',
+  ]);
 });
 
 test('a missing route chunk reloads once per tab', async ({page}) => {

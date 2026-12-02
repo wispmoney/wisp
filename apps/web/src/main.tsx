@@ -1,6 +1,7 @@
 import '@fontsource-variable/inter';
 import {onlineManager} from '@tanstack/react-query';
 import {PersistQueryClientProvider} from '@tanstack/react-query-persist-client';
+import {isModuleNotFoundError} from '@tanstack/router-core';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 
@@ -27,12 +28,8 @@ window.addEventListener('pagehide', () => {
   leaveAttempt = undefined;
 });
 window.addEventListener('vite:preloadError', ({payload}) => {
-  if (
-    leaveAttempt?.defaultPrevented === false &&
-    payload instanceof Error &&
-    payload.message === 'Importing a module script failed.'
-  ) {
-    // WebKit can reject the import after beforeunload. TanStack Router recognizes missing chunks
+  if (leaveAttempt?.defaultPrevented === false && isModuleNotFoundError(payload)) {
+    // Browsers can reject the import after beforeunload. TanStack Router recognizes missing chunks
     // by their error message prefix and would reload the departing document.
     payload.message = `Document navigation interrupted the import: ${payload.message}`;
   }
