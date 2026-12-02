@@ -68,12 +68,20 @@ export function BankTransactionDetailsPanel({
   }, [focusOnOpen, transactionId]);
   // The details stay mounted under the payment history, so Back returns to the same scroll and the same button.
   const historyRef = useRef<HTMLDivElement>(null);
-  const returnFocusRef = useRef<HTMLElement | 'heading' | null>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  // Another payment picked from the history: its details replace these, and focus goes to their heading.
+  const focusHeadingRef = useRef(false);
   useEffect(() => {
-    if (historyMerchantId) historyRef.current?.focus({preventScroll: true});
-    else if (returnFocusRef.current === 'heading') headingRef.current?.focus({preventScroll: true});
-    else returnFocusRef.current?.focus({preventScroll: true});
-  }, [historyMerchantId]);
+    if (historyMerchantId) {
+      historyRef.current?.focus({preventScroll: true});
+    } else if (focusHeadingRef.current) {
+      focusHeadingRef.current = false;
+      headingRef.current?.focus();
+    } else {
+      returnFocusRef.current?.focus({preventScroll: true});
+      returnFocusRef.current = null;
+    }
+  }, [historyMerchantId, transactionId]);
   const openHistory = (merchantGroupId: string, from: HTMLElement) => {
     returnFocusRef.current = from;
     setHistoryMerchantId(merchantGroupId);
@@ -230,10 +238,14 @@ export function BankTransactionDetailsPanel({
                   event.ctrlKey ||
                   event.shiftKey ||
                   event.altKey;
-                if (newTab || !(event.target instanceof Element) || !event.target.closest('a'))
-                  return;
-                dropHistory();
-                returnFocusRef.current = 'heading';
+                const link = event.target instanceof Element && event.target.closest('a');
+                if (newTab || !link) return;
+                if (new URL(link.href).searchParams.get('transactionId') === transactionId) {
+                  setHistoryMerchantId(null);
+                } else {
+                  returnFocusRef.current = null;
+                  focusHeadingRef.current = true;
+                }
               }}
               role='region'
               aria-label='Payment history'

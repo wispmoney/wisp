@@ -51,6 +51,15 @@ export function BankTransactionCategorySheet({
       <DrawerContent
         ref={escapeRef}
         onEscapeKeyDown={escapeToTopmost}
+        // The drawer focuses nothing by itself; a keyboard starts on the saved category, or the first.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          const content = event.target as HTMLElement;
+          const choice =
+            content.querySelector<HTMLElement>('[aria-current="true"]') ??
+            content.querySelector<HTMLElement>('li button');
+          choice?.focus({preventScroll: false});
+        }}
         data-testid={testId}
         className='gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'
       >

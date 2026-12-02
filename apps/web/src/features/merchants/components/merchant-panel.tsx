@@ -3,7 +3,7 @@ import {ArrowLeft, FileQuestion, X} from 'lucide-react';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
-import {TileRowsSkeleton} from '@/features/dashboard/components/loading';
+import {TextBone, TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {HttpError} from '@/utils/api';
 
@@ -64,7 +64,18 @@ export function MerchantPanel({
           </div>
           <div className='grid gap-5'>
             <Skeleton className='h-12 w-2/5' />
-            <Skeleton className='h-34 rounded-lg' />
+            <div className='@container'>
+              <div className='grid grid-cols-1 gap-px overflow-hidden rounded-lg border bg-border @xs:grid-cols-2 @lg:grid-cols-4'>
+                {['Payments', 'Average payment', 'Since', 'How often'].map((label) => (
+                  <div key={label} className='min-w-0 bg-card px-3 py-2.5'>
+                    <p className='truncate text-body-small text-muted-foreground'>{label}</p>
+                    <p className='mt-0.5 text-body'>
+                      <TextBone className='w-[5em]' />
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
           <div className='grid gap-3'>
             <p className='text-card-title text-muted-foreground'>Over time</p>

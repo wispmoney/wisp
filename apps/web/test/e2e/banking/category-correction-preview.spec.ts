@@ -204,6 +204,7 @@ for (const viewport of [
         const sheet = page.getByTestId('category-sheet');
         const lastChoice = sheet.getByRole('listitem').last();
         await animationsSettled(sheet);
+        await expect(sheet.getByRole('listitem').first().getByRole('button')).toBeFocused();
         const lastInSheet = () => lastChoice.evaluate(isInScroller);
         expect(await lastInSheet()).toBe(false);
         await sheet.getByRole('listitem').first().hover();
