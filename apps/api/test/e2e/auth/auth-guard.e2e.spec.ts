@@ -74,11 +74,15 @@ const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
 	['post', '/auth/change-email/request'],
 	['post', '/auth/change-email/verify'],
 	['post', '/auth/change-password'],
+	['post', '/auth/two-step/setup'],
+	['post', '/auth/two-step/enable'],
+	['post', '/auth/two-step/disable'],
 	['get', '/auth/sessions'],
 	['delete', '/auth/sessions'],
 	['delete', `/auth/sessions/${SESSION_ID}`],
 	['patch', '/accounts/me'],
 	['delete', '/accounts/me'],
+	['get', '/operator/stats'],
 	['get', '/personal-access-tokens'],
 	['post', '/personal-access-tokens'],
 	['delete', `/personal-access-tokens/${RESOURCE_ID}`],
@@ -185,7 +189,7 @@ describe('AuthGuard - protected routes', () => {
 			await agent
 				.post('/personal-access-tokens')
 				.set('Origin', 'http://localhost:5173')
-				.send({name: 'Example route guard client'})
+				.send({name: 'Example route guard client', password: VERIFIED_ACCOUNT_PASSWORD})
 				.expect(201)
 		).body.token;
 		const unverified = await getApp()

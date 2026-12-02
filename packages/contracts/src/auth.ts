@@ -20,6 +20,50 @@ export type SignUpErrorCode = 'disposable_email' | 'sign_up_paused';
 export type LogInRequest = {
 	email: string;
 	password: string;
+	/** Required when the account has two-step login: the authenticator app's six digits or an unused backup code. */
+	twoStepCode?: string;
+};
+
+/**
+ * Why a login or a risky action answered 401 about the second step: the account has two-step login and the request
+ * carried no code, or a wrong or already used one.
+ */
+export type TwoStepErrorCode = 'two_step_required' | 'two_step_invalid';
+
+/** Sent with the password before a risky action. */
+export type ReauthRequest = {
+	/** Required when the account has two-step login: the authenticator app's six digits or an unused backup code. */
+	twoStepCode?: string;
+};
+
+/** `POST /auth/two-step/setup` */
+export type TwoStepSetupRequest = {
+	/** The account's password, asked again before two-step login can be turned on. */
+	password: string;
+};
+
+/** `POST /auth/two-step/setup`: a new secret for an authenticator app. Two-step login turns on only after `enable`. */
+export type TwoStepSetup = {
+	/** Base32, for typing into the app by hand. */
+	secret: string;
+	/** The `otpauth://` URI the QR code holds. */
+	otpauthUrl: string;
+};
+
+/** `POST /auth/two-step/enable` */
+export type TwoStepEnableRequest = {
+	/** Six digits from the app, proving it holds the secret from `setup`. */
+	code: string;
+};
+
+/** `POST /auth/two-step/enable`: the backup codes, shown once. Each one works once in place of the app's code. */
+export type TwoStepEnabled = {
+	backupCodes: string[];
+};
+
+/** `POST /auth/two-step/disable` */
+export type TwoStepDisableRequest = ReauthRequest & {
+	password: string;
 };
 
 /** `POST /auth/signup/verify` */
@@ -40,7 +84,7 @@ export type EmailCheckQuery = {
 };
 
 /** `POST /auth/change-email/request` */
-export type EmailChangeRequest = {
+export type EmailChangeRequest = ReauthRequest & {
 	newEmail: string;
 	/** Confirms the change, so a session alone cannot move the account to another inbox. */
 	currentPassword: string;
@@ -53,7 +97,7 @@ export type EmailChangeVerifyRequest = {
 };
 
 /** `POST /auth/change-password` */
-export type PasswordChangeRequest = {
+export type PasswordChangeRequest = ReauthRequest & {
 	currentPassword: string;
 	newPassword: string;
 };

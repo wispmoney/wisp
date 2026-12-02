@@ -19,6 +19,8 @@ const GLOBAL_TABLES = [
 	'typeorm_metadata',
 ];
 const LOGOS = 'merchant_logos';
+// Deleted accounts' anonymous counts, which no account owns; the copy keeps none.
+const TALLIES = 'account_tallies';
 
 type Snapshot = Map<string, string[]>;
 
@@ -49,6 +51,12 @@ describe('Staging copy filter', () => {
 			`INSERT INTO "bank_transaction_fx_rates" ("currency", "rateDate", "rateToEur", "provider") VALUES ('USD', '2026-01-02', 0.9, 'test')`,
 		);
 		await copy.query(`INSERT INTO "merchant_logos" ("domain") VALUES ('shared-shop.example')`);
+		await copy.query(`INSERT INTO "operator_settings" ("id") VALUES (1)`);
+		await copy.query(`INSERT INTO "sign_up_days" ("day", "count") VALUES ('2026-01-02', 3)`);
+		await copy.query(
+			`INSERT INTO "account_tallies" ("source", "signUpWeek", "activationWeek", "backInWeekFour", "returning")
+			VALUES ('direct', '2025-12-29', '2025-12-29', true, false)`,
+		);
 		ownerId = await seedAccount(copy, 'owner');
 		ownerRows = await snapshot(copy);
 		otherId = await seedAccount(copy, 'other');
@@ -62,7 +70,9 @@ describe('Staging copy filter', () => {
 	});
 
 	it('keeps exactly the configured account, its rows, the logos its merchants use and all reference data', async () => {
-		const accountTables = [...allRows.keys()].filter((table) => !GLOBAL_TABLES.includes(table) && table !== LOGOS);
+		const accountTables = [...allRows.keys()].filter(
+			(table) => !GLOBAL_TABLES.includes(table) && table !== LOGOS && table !== TALLIES,
+		);
 		for (const table of accountTables) {
 			expect({table, ownerRows: ownerRows.get(table)!.length > 0}).toEqual({table, ownerRows: true});
 			expect({table, otherRows: allRows.get(table)!.length > ownerRows.get(table)!.length}).toEqual({
@@ -71,11 +81,13 @@ describe('Staging copy filter', () => {
 			});
 		}
 		expect(allRows.get('bank_transaction_fx_rates')).toHaveLength(1);
+		expect(allRows.get(TALLIES)).toHaveLength(1);
 
 		await runFilter(copy, ownerId);
 
 		const kept = await snapshot(copy);
 		expect(await copy.query(`SELECT "id" FROM "accounts"`)).toEqual([{id: ownerId}]);
+		expect(kept.get(TALLIES)).toEqual([]);
 		for (const table of accountTables)
 			expect({table, rows: kept.get(table)}).toEqual({table, rows: ownerRows.get(table)});
 		for (const table of GLOBAL_TABLES.filter((name) => allRows.has(name))) {

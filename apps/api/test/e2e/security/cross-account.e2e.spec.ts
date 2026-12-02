@@ -74,9 +74,10 @@ const OWNED_ROWS: Record<string, string> = {
 };
 /**
  * Tables no account owns: exchange rates, logos (shared by every merchant with that domain), the operator's settings,
- * the daily sign-up counts and TypeORM's own.
+ * the daily sign-up counts, the anonymous tally of deleted accounts and TypeORM's own.
  */
 const SHARED_TABLES = [
+	'account_tallies',
 	'bank_transaction_fx_rates',
 	'merchant_logos',
 	'operator_settings',
@@ -179,7 +180,7 @@ describe('Cross-account access', () => {
 		const token = (
 			await agent
 				.post('/personal-access-tokens')
-				.send({name: `${label} example client`})
+				.send({name: `${label} example client`, password: fresh.credentials.password})
 				.expect(201)
 		).body;
 		await agent.patch('/notifications/preferences').send({bankConnections: false}).expect(200);

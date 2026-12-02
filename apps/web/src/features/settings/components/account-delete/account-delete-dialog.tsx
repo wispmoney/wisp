@@ -3,6 +3,7 @@ import {isValidElement, useState} from 'react';
 import {useForm} from 'react-hook-form';
 
 import {PendingLabel} from '@/components/shared/pending-label';
+import {TwoStepCodeField} from '@/components/shared/two-step-code-field';
 import {Button} from '@/components/ui/button';
 import {Form, FormField} from '@/components/ui/form';
 import {PasswordInputField} from '@/components/ui/password-input-field';
@@ -16,7 +17,8 @@ import {
   ResponsiveDialogTitle,
   ResponsiveDialogTrigger,
 } from '@/components/ui/responsive-dialog';
-import {isAuthError} from '@/utils/api';
+import {useTwoStepEnabled} from '@/hooks/use-current-account';
+import {reauthFailure, twoStepCodeOrNothing} from '@/utils/reauth';
 
 import {useDeleteAccount} from '../../api/use-delete-account';
 import {AccountDeleteDto, accountDeleteDtoSchema} from '../../types/account-delete.dto';
@@ -28,6 +30,7 @@ type AccountDeleteDialogProps = {
 export function AccountDeleteDialog({children}: AccountDeleteDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const {deleteAccount, isPending} = useDeleteAccount();
+  const twoStepEnabled = useTwoStepEnabled();
 
   const form = useForm<AccountDeleteDto>({
     resolver: zodResolver(accountDeleteDtoSchema),
@@ -41,15 +44,18 @@ export function AccountDeleteDialog({children}: AccountDeleteDialogProps) {
     if (!open) form.reset();
   };
 
-  const onSubmit = async (dto: AccountDeleteDto) => {
-    await deleteAccount(dto, {
-      onError: (error) => {
-        if (error.status === 401 && !isAuthError(error)) {
-          form.setError('password', {message: 'Invalid password.'}, {shouldFocus: true});
-        }
+  const onSubmit = async ({password, twoStepCode}: AccountDeleteDto) => {
+    await deleteAccount(
+      {password, ...twoStepCodeOrNothing(twoStepCode)},
+      {
+        onError: (error) => {
+          const failure = reauthFailure(error);
+          if (failure)
+            form.setError(failure.field, {message: failure.message}, {shouldFocus: true});
+        },
+        onSuccess: () => setIsOpen(false),
       },
-      onSuccess: () => setIsOpen(false),
-    });
+    );
   };
 
   return (
@@ -86,6 +92,14 @@ export function AccountDeleteDialog({children}: AccountDeleteDialogProps) {
                   />
                 )}
               />
+              {twoStepEnabled && (
+                <TwoStepCodeField<AccountDeleteDto>
+                  control={form.control}
+                  name='twoStepCode'
+                  id='delete-account-two-step-code'
+                  disabled={isPending}
+                />
+              )}
               <div className='mt-2 flex flex-col justify-end gap-4 pb-4 md:flex-row md:pb-0'>
                 <Button
                   type='submit'

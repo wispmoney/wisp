@@ -35,7 +35,7 @@ export function expectValidationMessage(response: Response, pattern: RegExp): vo
 export async function createVerifiedAccount(
 	httpServer: Server,
 	mailpitApiUrl: string,
-	signup: Pick<SignUpDto, 'timeZone'> = {},
+	signup: Pick<SignUpDto, 'timeZone' | 'ref' | 'referrer'> = {},
 ): Promise<{id: string; credentials: SignUpDto; agent: TestAgent}> {
 	const credentials = {...createAccountCredentials(), ...signup};
 	const signupResponse = await request(httpServer)

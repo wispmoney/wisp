@@ -1,5 +1,5 @@
 import type {LogInRequest} from '@wisp/contracts';
-import {IsEmail, IsNotEmpty, IsString, Length, MaxLength, MinLength} from 'class-validator';
+import {IsEmail, IsNotEmpty, IsOptional, IsString, Length, MaxLength, MinLength} from 'class-validator';
 
 import {Account} from '@modules/account/account.entity';
 
@@ -17,4 +17,9 @@ export class LogInDto implements LogInRequest {
 	@MinLength(8)
 	@MaxLength(255)
 	password: Account['password'];
+
+	@IsOptional()
+	@IsString()
+	@Length(1, 32)
+	twoStepCode?: string;
 }

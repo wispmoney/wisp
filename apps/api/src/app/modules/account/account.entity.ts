@@ -69,6 +69,37 @@ export class Account {
 	@Exclude()
 	password: string;
 
+	/** The authenticator app's TOTP secret, encrypted (`TwoStepService`); null while two-step login is off. */
+	@Column({type: 'varchar', length: 255, nullable: true})
+	@Exclude()
+	twoStepSecret: string | null;
+
+	/** SHA-256 hashes of the unused backup codes; a used code leaves the list. */
+	@Column({type: 'text', array: true, default: () => "'{}'"})
+	@Exclude()
+	twoStepBackupCodeHashes: string[];
+
+	/** The TOTP time step of the last accepted code, so a code works once. */
+	@Column({type: 'bigint', nullable: true})
+	@Exclude()
+	twoStepLastStep: string | null;
+
+	/** May open the operator stats page, with two-step login. Set only by ops, never through the API. */
+	@Column({type: 'boolean', default: false})
+	isOperator: boolean;
+
+	/** Left out of every launch count, and of the anonymous tally when deleted: the owner's and test accounts. */
+	@Column({type: 'boolean', default: false})
+	notCounted: boolean;
+
+	/** The last day (Amsterdam time) a signed-in session used the app (`AccountVisitService`). */
+	@Column({type: 'date', nullable: true})
+	lastVisitOn: string | null;
+
+	/** Whether the account opened the app on days 22–35 after its first file import. */
+	@Column({type: 'boolean', default: false})
+	backInWeekFour: boolean;
+
 	@CreateDateColumn({type: 'timestamp'})
 	@Expose()
 	createdAt: Date;

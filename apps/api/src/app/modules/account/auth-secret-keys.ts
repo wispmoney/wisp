@@ -35,3 +35,8 @@ export async function revokePasswordResetToken(redis: Redis, prefix: string, acc
 	const tokenHash = await redis.getdel(passwordResetAccountKey(prefix, accountId));
 	if (tokenHash) await redis.del(passwordResetTokenKey(prefix, tokenHash));
 }
+
+/** Redis key of an account's unfinished two-step setup: the new secret, encrypted, until the app's first code. */
+export function twoStepSetupKey(prefix: string, accountId: Account['id']) {
+	return `${prefix}:two-step-setup:${accountId}`;
+}

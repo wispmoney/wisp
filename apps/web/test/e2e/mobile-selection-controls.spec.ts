@@ -361,6 +361,7 @@ test('pending touch token creation keeps its expiration locked and quiet', async
   await page.getByRole('button', {name: 'Create token', exact: true}).tap();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', {name: 'Name', exact: true}).fill('Example client');
+  await dialog.getByLabel('Your password', {exact: true}).fill('example-password');
   const expiration = dialog.getByRole('combobox', {name: 'Expiration'});
   const selectedExpiration = await expiration.innerText();
   await dialog.getByRole('button', {name: 'Create token', exact: true}).tap();

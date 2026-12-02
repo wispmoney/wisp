@@ -86,7 +86,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 		const {body: pat} = await agent
 			.post('/personal-access-tokens')
 			.set('Origin', 'http://localhost:5173')
-			.send({name: 'Example deletion client'})
+			.send({name: 'Example deletion client', password})
 			.expect(201);
 		await seedBankingData(app, {accountEmail: email});
 		await connectionRepository.update(

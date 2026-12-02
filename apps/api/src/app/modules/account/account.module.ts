@@ -1,5 +1,6 @@
 import {BullModule} from '@nestjs/bullmq';
 import {Module} from '@nestjs/common';
+import {APP_INTERCEPTOR} from '@nestjs/core';
 import {TypeOrmModule} from '@nestjs/typeorm';
 
 import {EmailModule} from '@core/email/email.module';
@@ -11,15 +12,19 @@ import {BankingAuthorizationStateModule} from '@modules/banking/services/banking
 import {BankingConsentRevocationModule} from '@modules/banking/services/banking-consent-revocation.module';
 
 import {AccountDeletionService} from './account-deletion.service';
+import {AccountTally} from './account-tally.entity';
+import {AccountVisitInterceptor} from './account-visit.interceptor';
 import {Account} from './account.entity';
 import {AccountService} from './account.service';
 import {AccountController} from './api/account.controller';
+import {SecurityEmailService} from './security-email.service';
+import {TwoStepService} from './two-step.service';
 import {UnconfirmedAccountCleanupProcessor} from './unconfirmed-account-cleanup.processor';
 import {UnconfirmedAccountCleanupService} from './unconfirmed-account-cleanup.service';
 
 @Module({
 	imports: [
-		TypeOrmModule.forFeature([Account, BankConnection]),
+		TypeOrmModule.forFeature([Account, AccountTally, BankConnection]),
 		BullModule.registerQueue({name: ACCOUNT_CLEANUP_QUEUE}),
 		EmailModule,
 		RedisModule,
@@ -30,10 +35,13 @@ import {UnconfirmedAccountCleanupService} from './unconfirmed-account-cleanup.se
 	providers: [
 		AccountService,
 		AccountDeletionService,
+		SecurityEmailService,
+		TwoStepService,
 		UnconfirmedAccountCleanupService,
 		UnconfirmedAccountCleanupProcessor,
+		{provide: APP_INTERCEPTOR, useClass: AccountVisitInterceptor},
 	],
 	controllers: [AccountController],
-	exports: [AccountService],
+	exports: [AccountService, SecurityEmailService, TwoStepService],
 })
 export class AccountModule {}

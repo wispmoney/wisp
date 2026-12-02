@@ -6,6 +6,8 @@ export interface AuthenticatedSession extends SessionData {
 	passport?: {
 		user?: Account['id'];
 	};
+	/** Set when this session signed in, or turned two-step login on, with an authenticator code. */
+	twoStepPassed?: boolean;
 	metadata?: {
 		ip: string;
 		deviceType: string;

@@ -1,3 +1,5 @@
+import type {ReauthRequest} from './auth.js';
+
 /** Days a new personal access token lives; null keeps it until revoked. */
 export const PERSONAL_ACCESS_TOKEN_LIFETIMES = [30, 90, 365] as const;
 export type PersonalAccessTokenLifetime = (typeof PERSONAL_ACCESS_TOKEN_LIFETIMES)[number];
@@ -21,7 +23,9 @@ export type PersonalAccessToken = {
 export type CreatedPersonalAccessToken = PersonalAccessToken & {token: string};
 
 /** `POST /personal-access-tokens` */
-export type PersonalAccessTokenCreateRequest = {
+export type PersonalAccessTokenCreateRequest = ReauthRequest & {
+	/** The account's password: a token reads the account's data without a session, so creating one asks again. */
+	password: string;
 	name: string;
 	/** Omitted means 90. */
 	expiresInDays?: PersonalAccessTokenLifetime | null;

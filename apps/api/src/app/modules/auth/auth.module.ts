@@ -15,6 +15,7 @@ import {NotificationsModule} from '@modules/notifications/notifications.module';
 
 import {AuthController} from './api/auth.controller';
 import {PersonalAccessTokenController} from './api/personal-access-token.controller';
+import {TwoStepController} from './api/two-step.controller';
 import {AuthGuard} from './guards/auth.guard';
 import {AuthService} from './services/auth.service';
 import {EmailVerifierService} from './services/email-verifier.service';
@@ -47,6 +48,6 @@ import {LocalStrategy} from './strategies/local.strategy';
 		SlidingWindowLimiter,
 		{provide: APP_GUARD, useClass: AuthGuard},
 	],
-	controllers: [AuthController, PersonalAccessTokenController],
+	controllers: [AuthController, PersonalAccessTokenController, TwoStepController],
 })
 export class AuthModule {}

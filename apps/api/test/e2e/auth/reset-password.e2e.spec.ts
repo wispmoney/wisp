@@ -5,6 +5,7 @@ import request from 'supertest';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {REDIS} from '@core/redis/redis.constants';
+import {PASSWORD_CHANGED_SUBJECT} from '@modules/account/security-email.service';
 import {
 	PASSWORD_RESET_CONFIRMATION,
 	PASSWORD_RESET_INVALID_TOKEN,
@@ -113,18 +114,26 @@ describe('AuthController - Reset Password', () => {
 			await login(newPassword).expect(200);
 		});
 
-		it('resets the password and revokes personal access tokens with a valid reset token', async () => {
+		it('resets the password, revokes personal access tokens and emails the account with a valid reset token', async () => {
 			const agent = await loginAgent(httpServer, PW_RESET_ACCOUNT_EMAIL, currentPassword);
 			const {body: pat} = await agent
 				.post('/personal-access-tokens')
 				.set('Origin', 'http://localhost:5173')
-				.send({name: 'Example reset client'})
+				.send({name: 'Example reset client', password: currentPassword})
 				.expect(201);
 			const newPassword = uniquePassword();
 
 			const response = await verifyReset({token: resetToken, newPassword}).expect(200);
 			expect(response.body.message).toBe(PASSWORD_RESET_SUCCESS);
 			await request(httpServer).get('/bank-transactions').auth(pat.token, {type: 'bearer'}).expect(401);
+			const notice = await EmailUtils.findEmailByRecipient(
+				PW_RESET_ACCOUNT_EMAIL,
+				mailpitApiUrl,
+				PASSWORD_CHANGED_SUBJECT,
+			);
+			expect(EmailUtils.normalizeEmailText(notice?.Text)).toBe(
+				EmailUtils.getPasswordChangedBody(PW_RESET_ACCOUNT_EMAIL, webUrl),
+			);
 
 			await login(currentPassword).expect(401);
 			await login(newPassword).expect(200);

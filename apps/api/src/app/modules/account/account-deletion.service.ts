@@ -7,13 +7,23 @@ import {ConfigurationService} from '@core/config/config.service';
 import {EmailService} from '@core/email/email.service';
 import {REDIS} from '@core/redis/redis.constants';
 import {SessionService} from '@core/session/session.service';
+import {dateInAppTimeZone} from '@core/time/app-time-zone';
+import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankingAuthorizationStateService} from '@modules/banking/services/banking-authorization-state.service';
 import {BankingConsentRevocationService} from '@modules/banking/services/banking-consent-revocation.service';
 
 import {AccountService} from './account.service';
-import {emailChangeKey, revokePasswordResetToken, signupCodeKey, signupCodeSendsKey} from './auth-secret-keys';
+import {
+	emailChangeKey,
+	revokePasswordResetToken,
+	signupCodeKey,
+	signupCodeSendsKey,
+	twoStepSetupKey,
+} from './auth-secret-keys';
+import {writeAccountTally} from './launch-counts';
+import {TwoStepService} from './two-step.service';
 
 const ACCOUNT_DELETED_EMAIL_SUBJECT = 'Your Wisp account has been deleted';
 export {ACCOUNT_DELETED_EMAIL_SUBJECT};
@@ -34,11 +44,13 @@ export class AccountDeletionService {
 		private readonly consentRevocationService: BankingConsentRevocationService,
 		@InjectRepository(BankConnection)
 		private readonly bankConnectionRepository: Repository<BankConnection>,
+		private readonly twoStepService: TwoStepService,
+		private readonly clock: Clock,
 	) {}
 
-	async deleteAccount(accountId: Account['id'], password: Account['password']) {
+	async deleteAccount(accountId: Account['id'], password: Account['password'], twoStepCode: string | undefined) {
 		const account = await this.accountService.findById(accountId);
-		await this.accountService.verifyPassword(account.password, password);
+		await this.twoStepService.confirmIdentity(account, password, twoStepCode);
 		await this.remove(account, {farewell: true});
 		return {message: ACCOUNT_DELETED_MESSAGE};
 	}
@@ -61,6 +73,7 @@ export class AccountDeletionService {
 		);
 
 		await this.dataSource.transaction(async (manager) => {
+			await writeAccountTally(manager, accountId, dateInAppTimeZone(this.clock.now()));
 			await manager.delete(Account, {id: accountId});
 		});
 
@@ -86,6 +99,7 @@ export class AccountDeletionService {
 				signupCodeKey(emailPrefix, accountId),
 				signupCodeSendsKey(emailPrefix, accountId),
 				emailChangeKey(emailPrefix, accountId),
+				twoStepSetupKey(emailPrefix, accountId),
 			);
 			await revokePasswordResetToken(this.redis, this.configService.get('PASSWORD_RESET_REDIS_KEY'), accountId);
 		} catch {

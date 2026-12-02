@@ -85,6 +85,7 @@ Object.assign(process.env, {
 	ENABLE_BANKING_APPLICATION_ID: 'synthetic',
 	ENABLE_BANKING_REDIRECT_URL: 'https://web.example.invalid/callback',
 	BANKING_SESSION_ENCRYPTION_KEY_B64: 'c3ludGhldGljLW9ubHktYmFua2luZy1rZXktMDAwMzI=',
+	TWO_STEP_ENCRYPTION_KEY_B64: 'c3ludGhldGljLW9ubHktdHdvLXN0ZXAta2V5LTAwMzI=',
 	EMAIL_HOST: 'mailpit',
 	EMAIL_PORT: '1025',
 	EMAIL_VERIFICATION_EXPIRATION: '1d',

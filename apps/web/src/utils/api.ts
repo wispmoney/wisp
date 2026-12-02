@@ -1,4 +1,5 @@
 import {onlineManager} from '@tanstack/react-query';
+import type {TwoStepErrorCode} from '@wisp/contracts';
 import {toast} from 'sonner';
 
 import {formatRetryAfter, parseRetryAfter} from './retry-after';
@@ -59,6 +60,11 @@ const EMAIL_NOT_VERIFIED_MESSAGE = 'Email not verified.';
 
 /** Message the API sends with a 401 when a signed-in account's password confirmation is wrong. */
 export const INVALID_PASSWORD_MESSAGE = 'Invalid password.';
+
+const TWO_STEP_ERROR_CODES: readonly TwoStepErrorCode[] = ['two_step_required', 'two_step_invalid'];
+
+export const isTwoStepErrorCode = (code: unknown): code is TwoStepErrorCode =>
+  TWO_STEP_ERROR_CODES.includes(code as TwoStepErrorCode);
 
 const API_BASE_URL = import.meta.env.VITE_API_URL;
 
@@ -254,6 +260,16 @@ async function request<T = unknown>(
           body.message === expectedMessage
         )
           throw new HttpError(response.status, expectedMessage);
+        // A route that asks for the password again also asks for the two-step code when it's on.
+        if (
+          body !== null &&
+          typeof body === 'object' &&
+          'code' in body &&
+          'message' in body &&
+          typeof body.message === 'string' &&
+          isTwoStepErrorCode(body.code)
+        )
+          throw new HttpError(response.status, body.message, undefined, body.code);
       }
       // Views still on screen while a signed-out tab leaves for /login are refused too; that is no news.
       if (init?.quiet || signedOut)

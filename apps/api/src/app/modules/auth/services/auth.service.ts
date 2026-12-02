@@ -5,6 +5,8 @@ import {SessionService} from '@core/session/session.service';
 import {APP_TIME_ZONE, supportedTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
+import {SecurityEmailService} from '@modules/account/security-email.service';
+import {TwoStepService} from '@modules/account/two-step.service';
 import {PushNotificationService} from '@modules/notifications/push-notification.service';
 
 import {LOGIN_SUCCESS, LOGOUT_SUCCESS, PASSWORD_CHANGE_SUCCESS} from '../api/constants/api-messages.constants';
@@ -25,6 +27,8 @@ export class AuthService {
 		private readonly sessionService: SessionService,
 		private readonly pushNotificationService: PushNotificationService,
 		private readonly passwordResetService: PasswordResetService,
+		private readonly twoStepService: TwoStepService,
+		private readonly securityEmailService: SecurityEmailService,
 		private readonly signUpLimitsService: SignUpLimitsService,
 	) {}
 
@@ -72,12 +76,13 @@ export class AuthService {
 	}
 
 	async changePassword(account: Account, dto: PasswordChangeDto, currentSessionId: string) {
-		await this.accountService.verifyPassword(account.password, dto.currentPassword);
+		await this.twoStepService.confirmIdentity(account, dto.currentPassword, dto.twoStepCode);
 
 		const hash = await this.accountService.hashPassword(dto.newPassword);
 		await this.accountService.updateFields(account.id, {password: hash});
 		await this.passwordResetService.revokeForAccount(account.id);
 		await this.sessionService.revokeAllCredentials(account.id, currentSessionId);
+		await this.securityEmailService.passwordChanged(account);
 		return {message: PASSWORD_CHANGE_SUCCESS};
 	}
 }

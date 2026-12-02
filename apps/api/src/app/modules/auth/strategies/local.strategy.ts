@@ -2,11 +2,13 @@ import {BadRequestException, Injectable, UnauthorizedException} from '@nestjs/co
 import {PassportStrategy} from '@nestjs/passport';
 import {plainToClass} from 'class-transformer';
 import {validate} from 'class-validator';
+import {Request} from 'express';
 import {randomBytes} from 'node:crypto';
 import {Strategy} from 'passport-local';
 
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
+import {TwoStepService} from '@modules/account/two-step.service';
 
 import {INVALID_CREDENTIALS} from '../api/constants/api-messages.constants';
 import {LogInDto} from '../api/dtos/login.dto';
@@ -16,13 +18,17 @@ export class LocalStrategy extends PassportStrategy(Strategy) {
 	/** Hash of a random secret with the same cost as real passwords, verified when the email is unknown. */
 	private readonly dummyPasswordHash: Promise<string>;
 
-	constructor(private readonly accountService: AccountService) {
-		super({usernameField: 'email'});
+	constructor(
+		private readonly accountService: AccountService,
+		private readonly twoStepService: TwoStepService,
+	) {
+		super({usernameField: 'email', passReqToCallback: true});
 		this.dummyPasswordHash = accountService.hashPassword(randomBytes(32).toString('base64url'));
 	}
 
-	async validate(email: Account['email'], password: Account['password']) {
-		const credentials = plainToClass(LogInDto, {email, password});
+	async validate(request: Request, email: Account['email'], password: Account['password']) {
+		const {twoStepCode} = request.body as Partial<LogInDto>;
+		const credentials = plainToClass(LogInDto, {email, password, twoStepCode});
 		const errors = await validate(credentials);
 
 		if (errors.length > 0) {
@@ -38,6 +44,7 @@ export class LocalStrategy extends PassportStrategy(Strategy) {
 		if (!account || !isPasswordValid) {
 			throw new UnauthorizedException(INVALID_CREDENTIALS);
 		}
+		await this.twoStepService.checkCode(account, credentials.twoStepCode);
 		return account;
 	}
 }
