@@ -78,7 +78,6 @@ test.describe('Settings: two-step login', () => {
       .fill(backupCodes[0]);
     await turnOff.getByRole('button', {name: 'Turn off', exact: true}).click();
     await expect(turnOff).toBeHidden();
-    await expect(page.getByText('Two-step login turned off.')).toBeVisible();
     await expect(row).toContainText('Off');
   });
 });

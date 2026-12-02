@@ -7,7 +7,6 @@ import type {
   TwoStepSetup,
   TwoStepSetupRequest,
 } from '@wisp/contracts';
-import {toast} from 'sonner';
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {HttpError, INVALID_PASSWORD_MESSAGE, api} from '@/utils/api';
@@ -43,9 +42,6 @@ export const useDisableTwoStep = () => {
     mutationFn: async (dto) => {
       await api.post('/auth/two-step/disable', dto, {expectUnauthorized: INVALID_PASSWORD_MESSAGE});
     },
-    onSuccess: () => {
-      setTwoStepEnabled(false);
-      toast.success('Two-step login turned off.');
-    },
+    onSuccess: () => setTwoStepEnabled(false),
   });
 };
