@@ -8,8 +8,8 @@ import {pageHead} from '@/utils/page-title';
 export const Route = createFileRoute('/stats/')({
   head: pageHead('Stats'),
   component: Stats,
-  beforeLoad: ({context}) => {
-    handleAuthenticatedRedirect(context);
+  beforeLoad: ({context, location}) => {
+    handleAuthenticatedRedirect(context, location);
   },
 });
 

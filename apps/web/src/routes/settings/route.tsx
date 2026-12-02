@@ -12,8 +12,8 @@ import {pageHead} from '@/utils/page-title';
 export const Route = createFileRoute('/settings')({
   head: pageHead('Settings'),
   component: SettingsLayout,
-  beforeLoad: ({context}) => {
-    handleAuthenticatedRedirect(context);
+  beforeLoad: ({context, location}) => {
+    handleAuthenticatedRedirect(context, location);
   },
 });
 

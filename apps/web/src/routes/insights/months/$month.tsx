@@ -11,8 +11,8 @@ export const Route = createFileRoute('/insights/months/$month')({
   head: pageHead('Insights'),
   component: Month,
   validateSearch: zodValidator(insightsPeriodSearchSchema),
-  beforeLoad: ({context, params, search}) => {
-    handleAuthenticatedRedirect(context);
+  beforeLoad: ({context, location, params, search}) => {
+    handleAuthenticatedRedirect(context, location);
     // An address that names no month opens Insights over the same period.
     if (!MONTH_PATTERN.test(params.month)) throw redirect({to: '/insights', search, replace: true});
   },

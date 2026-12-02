@@ -17,13 +17,23 @@ test.describe('Signup', () => {
   });
 
   test.describe('Successful signup flow', () => {
-    test('signs up with an email and password alone, corrects the address and confirms it with the code', async ({
+    test('signs up with an email and password alone from a link with a source tag, corrects the address and confirms it with the code', async ({
       page,
       signupPage,
       verifyEmailPage,
       homePage,
+      loginPage,
     }) => {
-      await signupPage.navigate('?ref=example-newsletter');
+      await page.goto('/accounts?ref=example-newsletter');
+      await expect(page).toHaveURL(/\/login\?ref=example-newsletter$/);
+      await loginPage.signupLink.click();
+      await expect(page).toHaveURL(/\/signup\?ref=example-newsletter$/);
+      await expect(signupPage.loginLink).toHaveAttribute('href', '/login?ref=example-newsletter');
+      const kept = JSON.stringify([
+        await page.context().cookies(),
+        await page.evaluate(() => [{...localStorage}, {...sessionStorage}]),
+      ]);
+      expect(kept).not.toContain('example-newsletter');
       await expect(signupPage.termsLink).toHaveAttribute('href', '/terms');
       await expect(signupPage.privacyLink).toHaveAttribute('href', '/privacy');
       await expectAccessible(page);

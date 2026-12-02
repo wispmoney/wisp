@@ -34,8 +34,8 @@ export const Route = createFileRoute('/accounts/')({
   head: pageHead('Accounts'),
   component: AccountsIndex,
   validateSearch: zodValidator(searchSchema),
-  beforeLoad: ({context}) => {
-    handleAuthenticatedRedirect(context);
+  beforeLoad: ({context, location}) => {
+    handleAuthenticatedRedirect(context, location);
   },
 });
 

@@ -1,19 +1,24 @@
 import {Link, createFileRoute} from '@tanstack/react-router';
+import {zodValidator} from '@tanstack/zod-adapter';
+import {z} from 'zod';
 
 import {Button} from '@/components/ui/button';
 import {AuthLayout} from '@/features/auth/components/auth-layout';
 import {FadeSwitch} from '@/features/auth/components/fade-switch';
 import {SignUpForm} from '@/features/auth/components/signup-form';
+import {sourceTagSearch} from '@/features/auth/types/source-tag';
 import {handleUnauthenticatedRedirect} from '@/utils/handle-redirect';
 
 export const Route = createFileRoute('/signup')({
   component: SignUp,
+  validateSearch: zodValidator(z.object(sourceTagSearch)),
   beforeLoad: ({context}) => {
     handleUnauthenticatedRedirect(context);
   },
 });
 
 function SignUp() {
+  const {ref} = Route.useSearch();
   return (
     <AuthLayout title='Create your Wisp account' officialLink>
       <FadeSwitch
@@ -41,7 +46,12 @@ function SignUp() {
         <p className='pt-1 text-center text-body-small text-muted-foreground'>
           Already have an account?{' '}
           <Button variant='link' asChild className='h-fit px-1 py-0'>
-            <Link to='/login' className='text-foreground' data-testid='login-link'>
+            <Link
+              to='/login'
+              search={ref === undefined ? {} : {ref}}
+              className='text-foreground'
+              data-testid='login-link'
+            >
               Log in
             </Link>
           </Button>

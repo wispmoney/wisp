@@ -6,6 +6,7 @@ import {Button} from '@/components/ui/button';
 import {AuthLayout} from '@/features/auth/components/auth-layout';
 import {FadeSwitch} from '@/features/auth/components/fade-switch';
 import {LogInForm} from '@/features/auth/components/login-form';
+import {sourceTagSearch} from '@/features/auth/types/source-tag';
 import {handleUnauthenticatedRedirect} from '@/utils/handle-redirect';
 
 const searchParamsSchema = z.object({
@@ -17,6 +18,7 @@ const searchParamsSchema = z.object({
     .regex(/^\/(?![/\\])/)
     .optional()
     .catch(undefined),
+  ...sourceTagSearch,
 });
 
 export const Route = createFileRoute('/login')({
@@ -28,7 +30,7 @@ export const Route = createFileRoute('/login')({
 });
 
 function LogIn() {
-  const {redirect, email} = Route.useSearch();
+  const {redirect, email, ref} = Route.useSearch();
 
   return (
     <AuthLayout title='Log in to Wisp' officialLink>
@@ -42,7 +44,12 @@ function LogIn() {
         <p className='pt-3 text-center text-body-small text-muted-foreground'>
           Don&apos;t have an account?{' '}
           <Button variant='link' asChild className='h-fit px-1 py-0'>
-            <Link to='/signup' className='text-foreground' data-testid='signup-link'>
+            <Link
+              to='/signup'
+              search={ref === undefined ? {} : {ref}}
+              className='text-foreground'
+              data-testid='signup-link'
+            >
               Sign up
             </Link>
           </Button>

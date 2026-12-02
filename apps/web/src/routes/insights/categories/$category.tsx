@@ -10,8 +10,8 @@ export const Route = createFileRoute('/insights/categories/$category')({
   head: pageHead('Insights'),
   component: Category,
   validateSearch: zodValidator(insightsPeriodSearchSchema),
-  beforeLoad: ({context}) => {
-    handleAuthenticatedRedirect(context);
+  beforeLoad: ({context, location}) => {
+    handleAuthenticatedRedirect(context, location);
   },
 });
 

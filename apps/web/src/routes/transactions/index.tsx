@@ -81,8 +81,8 @@ export const Route = createFileRoute('/transactions/')({
   search: {
     middlewares: [stripSearchParams(['pageIndex', 'pageSize'] as never)],
   },
-  beforeLoad: ({context}) => {
-    handleAuthenticatedRedirect(context);
+  beforeLoad: ({context, location}) => {
+    handleAuthenticatedRedirect(context, location);
   },
 });
 
