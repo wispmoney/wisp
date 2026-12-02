@@ -75,6 +75,21 @@ export const markSignedIn = () => {
 };
 
 export const getSessionSignal = () => sessionController.signal;
+
+let pageLeft = false;
+
+/**
+ * The browser froze this page in its back-forward cache. If it is restored, it reloads, and until then the session's
+ * cookie may belong to another account, so it sends nothing, drops replies to what it sent, and leaves the data all
+ * tabs share alone.
+ */
+export function leavePage() {
+  pageLeft = true;
+  changeSession();
+}
+
+export const hasLeftPage = () => pageLeft;
+
 const PENDING_LOGOUT_KEY = 'wisp-pending-logout';
 let logoutRequest: Promise<void> | undefined;
 let unpersistedLogout = false;
@@ -89,12 +104,12 @@ function hasPendingLogout() {
 
 /** Only logout is completed after reconnection. User changes are never queued or replayed. */
 export async function completePendingLogout() {
-  if (!hasPendingLogout()) return;
+  if (pageLeft || !hasPendingLogout()) return;
   if (logoutRequest) return logoutRequest;
   logoutRequest = (async () => {
     await navigator.locks.request('wisp-logout', async () => {
       // Another tab may have completed the logout while this tab waited for the lock.
-      if (!hasPendingLogout()) return;
+      if (pageLeft || !hasPendingLogout()) return;
       if (!onlineManager.isOnline()) throw new NetworkError();
       const response = await fetch(`${API_BASE_URL}/auth/logout`, {
         method: 'POST',
@@ -148,20 +163,6 @@ export function changeSession(signedIn?: boolean) {
   sessionController = new AbortController();
 }
 
-let pageLeft = false;
-
-/**
- * The browser froze this page in its back-forward cache. If it is restored, it reloads, and until then the session's
- * cookie may belong to another account, so it sends nothing, drops replies to what it sent, and leaves the data all
- * tabs share alone.
- */
-export function leavePage() {
-  pageLeft = true;
-  changeSession();
-}
-
-export const hasLeftPage = () => pageLeft;
-
 function assertSameSession(epoch: number) {
   if (epoch !== sessionEpoch) throw new SessionChangedError('Session changed');
 }
@@ -191,6 +192,7 @@ async function request<T = unknown>(
   if (pageLeft) throw new SessionChangedError('Page left');
   init?.signal?.throwIfAborted();
   await completePendingLogout();
+  if (pageLeft) throw new SessionChangedError('Page left');
   init?.signal?.throwIfAborted();
   const url = API_BASE_URL + resource;
   // A multipart body sets its own content type with the boundary.

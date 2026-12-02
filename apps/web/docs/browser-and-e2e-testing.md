@@ -90,7 +90,7 @@ Run `test/e2e/banking/merchant-logos.spec.ts` locally with localhost for both th
 
 ## Back-forward cache
 
-`test/e2e/navigation/back-forward-cache.spec.ts` has its own `chrome` and `firefox` projects in `playwright.config.ts`.
+`test/e2e/navigation/back-forward-cache.spec.ts` has its own `chrome` and `firefox` projects in `playwright.config.ts`; run it with `--project=chrome --project=firefox --project=webkit` instead of `--project=chromium`.
 
 - Playwright launches Chromium with the back-forward cache turned off, and the headless shell never restores a page. The `chrome` project runs full Chromium without Playwright's `--disable-back-forward-cache` flag.
 - Playwright's Firefox build turns the cache off and can't turn it back on; stock Firefox driven over WebDriver BiDi (`channel: 'moz-firefox'`) loses track of the page after Back. The `firefox` project checks the outcome only.

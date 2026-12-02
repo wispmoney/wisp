@@ -50,8 +50,7 @@ async function mockSession(context: BrowserContext) {
         ? fulfillJson(route, session.account)
         : fulfillJson(route, {message: 'Unauthorized'}, 401),
   );
-  // Records, for each restore, whether the restored page is visible. Added once the page has loaded, after Wisp's own
-  // listener, so it runs after that listener on the same event.
+  // Added once the page has loaded, so it runs after Wisp's own pageshow listener on the same event.
   await context.addInitScript((key) => {
     window.addEventListener('load', () => {
       window.addEventListener('pageshow', (event) => {
