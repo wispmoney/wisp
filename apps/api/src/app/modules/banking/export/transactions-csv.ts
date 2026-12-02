@@ -7,7 +7,7 @@ import type {BankTransactionFilterQueryDto} from '../api/dtos/bank-transaction-q
 import type {BankTransaction} from '../bank-transaction.entity';
 import {normalizeIban} from '../own-transfer/iban';
 import {applyBankTransactionFilters, createOwnerScopedQuery} from '../services/bank-transaction-filters';
-import {WISP_EXPORT_HEADER} from './wisp-export-header';
+import {WISP_EXPORT_HEADER, guardFormula} from './wisp-export-header';
 
 /** One of the owner's transactions as the export writes it. */
 export type ExportedTransaction = {
@@ -157,13 +157,8 @@ function plainAmount(amount: string): string {
 	return `${whole}.${fraction.replace(/0+$/, '').padEnd(2, '0')}`;
 }
 
-/**
- * A quoted text cell, on one line. A spreadsheet runs a cell that starts with `=`, `+`, `-` or `@` as a formula, and
- * bank text comes from anyone who can send a payment, so such a cell starts with an apostrophe instead.
- */
+/** A quoted text cell, on one line, that a spreadsheet does not run as a formula. */
 function text(value: string | null): string {
 	if (!value) return '';
-	const oneLine = value.replace(/[\r\n]+/g, ' ');
-	const safe = /^[=+\-@\t]/.test(oneLine) ? `'${oneLine}` : oneLine;
-	return `"${safe.replace(/"/g, '""')}"`;
+	return `"${guardFormula(value.replace(/[\r\n]+/g, ' ')).replace(/"/g, '""')}"`;
 }

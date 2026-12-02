@@ -75,6 +75,9 @@ export function institutionBic(bic: string | null): string | null {
 	return bic && BIC.test(bic) ? bic.slice(0, 8) : null;
 }
 
+/** CAMT's other id has at most 34 characters; OFX's bank, branch and account ids together at most 55. */
+export const MAX_ACCOUNT_OTHER_ID_LENGTH = 55;
+
 export type NormalizedStatement = {
 	format: StatementFormat;
 	layout: string | null;

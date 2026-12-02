@@ -38,6 +38,18 @@ async function transactionsOf(agent: TestAgent): Promise<BankTransaction[]> {
 const ledger = (transactions: readonly BankTransaction[]) =>
 	transactions.map(({date, amount, currency}) => `${date} ${Number(amount).toFixed(2)} ${currency}`).sort();
 
+/** Each account's ledger and total, by the account's name. */
+const byAccount = (transactions: readonly BankTransaction[]) =>
+	Object.fromEntries(
+		[...new Set(transactions.map(({bankAccountName}) => bankAccountName))].map((name) => {
+			const rows = transactions.filter(({bankAccountName}) => bankAccountName === name);
+			return [
+				name,
+				{ledger: ledger(rows), total: rows.reduce((sum, {amount}) => sum + Number(amount), 0).toFixed(2)},
+			];
+		}),
+	);
+
 describe('Export all data', () => {
 	let app: INestApplication<Server>;
 	let httpServer: Server;
@@ -73,9 +85,30 @@ describe('Export all data', () => {
 				]),
 			),
 		);
+		const [bankAccountId] = (await transactionsOf(owner.agent)).map((transaction) => transaction.bankAccountId);
+		// Two accounts without an IBAN, in the same currency at the same bank.
+		await importFile(
+			owner.agent,
+			Buffer.from(
+				camt053([
+					{
+						otherId: '123456789',
+						entries: [
+							{amount: '40.00', indicator: 'CRDT', bookingDate: '2026-10-02', info: '+Example Refund'},
+						],
+					},
+					{
+						otherId: '987654321',
+						entries: [
+							{amount: '7.50', indicator: 'DBIT', bookingDate: '2026-10-03', info: 'Example Kiosk'},
+						],
+					},
+				]),
+			),
+		);
 		const imported = await transactionsOf(owner.agent);
-		expect(imported).toHaveLength(3);
-		const [bankAccountId] = imported.map((transaction) => transaction.bankAccountId);
+		expect(imported).toHaveLength(5);
+		expect(Object.keys(byAccount(imported))).toHaveLength(3);
 		await owner.agent.put(`/import-reminders/${bankAccountId}`).send({day: 5}).expect(200);
 		const garage = imported.find(({amount}) => Number(amount) === -30)!;
 		await owner.agent
@@ -127,11 +160,13 @@ describe('Export all data', () => {
 		expect(csv).toContain(`"'=Example Bakery"`);
 		const data = JSON.parse(files['wisp-data.json']);
 		expect(data.account).toMatchObject({email: owner.credentials.email, aiCategorizationEnabled: true});
-		expect(data.bankAccounts).toEqual([
-			expect.objectContaining({iban: 'NL91ABNA0417164300', currency: 'EUR', importReminderDay: 5}),
-		]);
+		expect(data.bankAccounts).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({iban: 'NL91ABNA0417164300', currency: 'EUR', importReminderDay: 5}),
+			]),
+		);
 		expect(data.tags).toEqual([expect.objectContaining({id: tag.id, name: 'Example car'})]);
-		expect(data.transactions).toHaveLength(3);
+		expect(data.transactions).toHaveLength(5);
 		expect(data.transactions.find(({id}: {id: string}) => id === garage.id)).toMatchObject({
 			amount: '-30.00',
 			note: 'Winter tyres, "both"',
@@ -145,12 +180,13 @@ describe('Export all data', () => {
 		await other.agent.get(`/data-exports/${ready.id}/file`).expect(404);
 		await request(httpServer).get(`/data-exports/${ready.id}/file`).expect(401);
 
-		// The CSV imports into a fresh account with the same rows and totals.
+		// The CSV imports into a fresh account as the same accounts, with the same rows and totals and the text as it was.
 		await importFile(other.agent, Buffer.from(csv, 'utf8'));
 		const reimported = await transactionsOf(other.agent);
-		expect(ledger(reimported)).toEqual(ledger(imported));
-		const total = (rows: readonly BankTransaction[]) => rows.reduce((sum, {amount}) => sum + Number(amount), 0);
-		expect(total(reimported)).toBeCloseTo(total(imported), 2);
+		expect(byAccount(reimported)).toEqual(byAccount(imported));
+		const descriptions = (rows: readonly BankTransaction[]) => rows.map(({displayDescription}) => displayDescription).sort();
+		expect(descriptions(reimported)).toEqual(descriptions(imported));
+		expect(descriptions(reimported)).toEqual(expect.arrayContaining(['=Example Bakery', '+Example Refund']));
 
 		// After 24 hours the file is gone.
 		const clock = app.get(Clock);

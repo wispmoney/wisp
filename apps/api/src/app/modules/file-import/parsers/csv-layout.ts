@@ -39,8 +39,14 @@ type CsvLayoutColumns = {
 	/** Any of these may be followed by a time of day, which is ignored. */
 	dateFormat: CsvDateFormat;
 	accountIban?: number;
-	/** A blank `accountIban` cell names no account (a Wisp export's account without an IBAN): the row goes by bank. */
+	/**
+	 * A blank `accountIban` cell names no account (a Wisp export's account without an IBAN): the row goes to the account
+	 * `accountNameColumn` names, or by bank without one.
+	 */
 	accountIbanMayBeBlank?: true;
+	accountNameColumn?: number;
+	/** Text cells may start with the apostrophe a Wisp export puts before formula text (`guardFormula`); it is taken off. */
+	formulaGuard?: true;
 	/** Which of the `skipBefore` lines (0-based) holds the account's IBAN. Without either, rows name no account. */
 	accountIbanLine?: number;
 	/**
@@ -253,6 +259,8 @@ function layoutOf(value: unknown): CsvLayout {
 			'amountStyle',
 			'accountIban',
 			'accountIbanMayBeBlank',
+			'accountNameColumn',
+			'formulaGuard',
 			'accountIbanLine',
 			'oneAccountColumn',
 			'valueDate',
@@ -331,6 +339,11 @@ function layoutOf(value: unknown): CsvLayout {
 	) {
 		throw new LayoutProblem('accountIbanMayBeBlank');
 	}
+	const accountNameColumn = optionalColumn(layout.accountNameColumn, 'accountNameColumn');
+	if (accountNameColumn !== undefined && layout.accountIbanMayBeBlank !== true) {
+		throw new LayoutProblem('accountNameColumn');
+	}
+	if (layout.formulaGuard !== undefined && layout.formulaGuard !== true) throw new LayoutProblem('formulaGuard');
 	const accountIbanLine = count(layout.accountIbanLine, MAX_SKIP_BEFORE - 1, 'accountIbanLine');
 	if (accountIbanLine !== undefined && (accountIban !== undefined || accountIbanLine >= (skipBefore ?? 0))) {
 		throw new LayoutProblem('accountIbanLine');
@@ -356,6 +369,8 @@ function layoutOf(value: unknown): CsvLayout {
 		dateFormat: oneOf(layout.dateFormat, CSV_DATE_FORMATS, 'dateFormat'),
 		...defined('accountIban', accountIban),
 		...(layout.accountIbanMayBeBlank ? {accountIbanMayBeBlank: true as const} : {}),
+		...defined('accountNameColumn', accountNameColumn),
+		...(layout.formulaGuard ? {formulaGuard: true as const} : {}),
 		...defined('accountIbanLine', accountIbanLine),
 		...defined('oneAccountColumn', oneAccountColumn),
 		currency,

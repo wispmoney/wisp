@@ -18,6 +18,8 @@ export const WISP_EXPORT_LAYOUT: CsvLayout = {
 	dateFormat: 'YYYY-MM-DD',
 	accountIban: column('Account IBAN'),
 	accountIbanMayBeBlank: true,
+	accountNameColumn: column('Account'),
+	formulaGuard: true,
 	currency: {column: column('Currency')},
 	bookingDate: column('Booking date'),
 	valueDate: column('Value date'),

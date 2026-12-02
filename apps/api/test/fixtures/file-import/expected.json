@@ -8255,14 +8255,14 @@
 				]
 			},
 			{
-				"accountOtherId": null,
+				"accountOtherId": "Example card",
 				"accountCurrency": "EUR",
 				"sequenceNumber": null,
 				"openingBalance": null,
 				"closingBalance": null,
 				"layout": "wisp-export",
 				"accountIban": null,
-				"bank": "Wisp",
+				"bank": null,
 				"entriesSkipped": 0,
 				"rows": [
 					{
@@ -8277,7 +8277,7 @@
 						"counterpartyName": null,
 						"counterpartyIban": null,
 						"remittanceInformation": null,
-						"description": "Example Bakery",
+						"description": "=Example Bakery",
 						"bankTransactionCode": null,
 						"bankTransactionSubCode": null,
 						"referenceNumber": null
