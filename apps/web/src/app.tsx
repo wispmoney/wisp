@@ -40,6 +40,13 @@ export function App() {
   const isShowingSavedSession = isSavedSessionUnconfirmed && !isOnline;
   const rateLimitMessage = navigator.onLine ? rateLimitDescription(error) : undefined;
   useEffect(() => {
+    const checkRestoredSession = (event: PageTransitionEvent) => {
+      if (event.persisted) void refetch();
+    };
+    window.addEventListener('pageshow', checkRestoredSession);
+    return () => window.removeEventListener('pageshow', checkRestoredSession);
+  }, [refetch]);
+  useEffect(() => {
     if (isShowingSavedSession) markSavedSessionShown();
   }, [isShowingSavedSession]);
   // A session the account check finds, such as one another tab signed in, ends like any other.

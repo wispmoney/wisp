@@ -17,6 +17,7 @@ import {HttpError} from './utils/api';
 import {drawUnderAndroidGestureBar} from './utils/edge-to-edge';
 import {keepInstallPrompt} from './utils/installed-app';
 import {createOfflinePersistence, hasSavedAccount} from './utils/offline-storage';
+import {preloadRouteChunks} from './utils/preload-route-chunks';
 import {registerOfflineShell} from './utils/register-offline-shell';
 
 let leaveAttempt: BeforeUnloadEvent | undefined;
@@ -27,7 +28,10 @@ const recordLeaveAttempt = (event: BeforeUnloadEvent) => {
 const watchForLeave = () => window.addEventListener('beforeunload', recordLeaveAttempt);
 const stopWatchingForLeave = () => window.removeEventListener('beforeunload', recordLeaveAttempt);
 
-router.subscribe('onBeforeLoad', watchForLeave);
+router.subscribe('onBeforeLoad', () => {
+  leaveAttempt = undefined;
+  watchForLeave();
+});
 router.subscribe('onLoad', stopWatchingForLeave);
 window.addEventListener('pagehide', () => {
   leaveAttempt = undefined;
@@ -70,10 +74,10 @@ if (!('locks' in navigator)) {
   const [initialRoutes] = router.getMatchedRoutes(router.state.location.pathname);
   const loadInitialPage = () => {
     watchForLeave();
-    // The router retries failed chunks when it mounts.
-    return Promise.allSettled(
+    return preloadRouteChunks(
       initialRoutes.map(async (route) => router.loadRouteChunk(route)),
-    ).finally(stopWatchingForLeave);
+      stopWatchingForLeave,
+    );
   };
   // Without a saved account this browser is often signed out (new, or its data was cleared), so the
   // session check comes first. When Wisp answers that there is no session, it renders at once and
