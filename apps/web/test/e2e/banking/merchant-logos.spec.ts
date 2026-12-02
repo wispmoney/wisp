@@ -198,6 +198,8 @@ async function mockMerchantLogos(page: Page) {
   );
   await mockJson(page, '**/health', {});
   await mockJson(page, '**/error-tracking', {dsn: null} satisfies ErrorTrackingConfig);
+  // A signed-in page sends its speed samples as it is hidden.
+  await page.route('**/web-vitals', (route) => route.fulfill({status: 204}));
   await mockJson(page, '**/tags', [] satisfies TagWithCount[]);
   await mockFileImportOff(page, API_URL);
   await mockBankConnections(page, [connection]);

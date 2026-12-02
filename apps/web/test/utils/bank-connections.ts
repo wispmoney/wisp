@@ -81,6 +81,9 @@ export async function routeMockedBankApp(page: Page, baseURL: string | undefined
     // Every page load asks whether errors are reported; none are.
     if (url.origin === API_URL && url.pathname === '/error-tracking')
       return fulfillJson(route, {dsn: null});
+    // A signed-in page sends its speed samples as it is hidden, as on a reload.
+    if (url.origin === API_URL && url.pathname === '/web-vitals')
+      return route.fulfill({status: 204});
     // Log out sits in Settings › Security, beside the session list.
     if (url.origin === API_URL && url.pathname === '/auth/sessions') return fulfillJson(route, []);
     await route.abort('blockedbyclient');

@@ -2,6 +2,7 @@ import {faker} from '@faker-js/faker';
 import {APIRequestContext, type Page, test as base, expect} from '@playwright/test';
 import type {
   ImportReminderList,
+  LatestDataExportResponse,
   NotificationSettings,
   SignUpRequest,
   SupportBanner,
@@ -91,6 +92,10 @@ export async function mockDefaultApi(page: Page) {
   await mockJson(page, `${API_URL}/import-reminders`, {reminders: []} satisfies ImportReminderList);
   // Help and Settings show the operator's support banner; none is set.
   await mockJson(page, `${API_URL}/support-banner`, {text: null} satisfies SupportBanner);
+  // Settings › Data shows the latest export; there is none.
+  await mockJson(page, `${API_URL}/data-exports/latest`, {
+    export: null,
+  } satisfies LatestDataExportResponse);
 }
 
 export const test = base.extend<Fixtures>({
