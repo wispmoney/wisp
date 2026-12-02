@@ -65,7 +65,9 @@ async function mockSession(context: BrowserContext) {
 /** Only the chrome project lets the browser restore a page; the others load it again on Back. */
 async function expectRestoredHiddenByChrome(page: Page) {
   const restores = await page.evaluate((key) => sessionStorage.getItem(key), RESTORES_KEY);
-  expect(JSON.parse(restores ?? '[]')).toEqual(test.info().project.name === 'chrome' ? ['hidden'] : []);
+  expect(JSON.parse(restores ?? '[]')).toEqual(
+    test.info().project.name === 'chrome' ? ['hidden'] : [],
+  );
 }
 
 async function openProfile(page: Page, account: Account) {
