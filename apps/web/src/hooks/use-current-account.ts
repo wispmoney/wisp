@@ -21,21 +21,11 @@ export const currentAccountQuery = {
   retry: false,
 };
 
-export const useCurrentAccount = ({
-  skipFetch = false,
-  onAccountChange,
-}: {skipFetch?: boolean; onAccountChange?: (account: Account) => void} = {}) => {
+export const useCurrentAccount = ({skipFetch = false} = {}) => {
   // Read only fields that change with the result: a re-render when a refetch merely starts would
   // push this stale account into the router context while a caller is about to navigate.
   const {data, isPending, error, refetch, dataUpdatedAt} = useQuery<Account, HttpError>({
     ...currentAccountQuery,
-    queryFn: async ({client, signal}) => {
-      const account = await currentAccountQuery.queryFn();
-      const previous = client.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
-      // Drop the previous account's data before the query publishes a new account to persistence.
-      if (!signal.aborted && previous && previous.id !== account.id) onAccountChange?.(account);
-      return account;
-    },
     enabled: !skipFetch,
     refetchOnWindowFocus: false,
   });

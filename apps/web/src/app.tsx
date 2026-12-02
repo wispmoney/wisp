@@ -17,7 +17,6 @@ import {
 } from '@/hooks/use-current-account';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {ThemeProvider} from '@/providers/theme.provider';
-import {signIn} from '@/query-client';
 import {markSignedIn} from '@/utils/api';
 
 import Logo from './assets/logo';
@@ -28,7 +27,6 @@ const TAB_BAR_TOAST_OFFSET = 'calc(4.5rem + env(safe-area-inset-bottom))';
 export function App() {
   const isOnline = useConnection();
   const {
-    currentAccount,
     isAuthenticated,
     isPending,
     isEmailVerified,
@@ -36,23 +34,11 @@ export function App() {
     error,
     isSavedSessionUnconfirmed,
     refetch,
-  } = useCurrentAccount({
-    onAccountChange: (account) => {
-      signIn(account);
-      void router.invalidate();
-    },
-  });
+  } = useCurrentAccount();
   useAppOpenBankRefresh();
   useWatchTotalsCurrency();
   const isShowingSavedSession = isSavedSessionUnconfirmed && !isOnline;
   const rateLimitMessage = navigator.onLine ? rateLimitDescription(error) : undefined;
-  useEffect(() => {
-    const checkRestoredSession = (event: PageTransitionEvent) => {
-      if (event.persisted) void refetch();
-    };
-    window.addEventListener('pageshow', checkRestoredSession);
-    return () => window.removeEventListener('pageshow', checkRestoredSession);
-  }, [refetch]);
   useEffect(() => {
     if (isShowingSavedSession) markSavedSessionShown();
   }, [isShowingSavedSession]);
@@ -90,11 +76,7 @@ export function App() {
         <LoadingScreen />
       ) : (
         <React.Suspense fallback={<LoadingScreen />}>
-          <RouterProvider
-            key={currentAccount?.id}
-            router={router}
-            context={{isAuthenticated, isEmailVerified}}
-          />
+          <RouterProvider router={router} context={{isAuthenticated, isEmailVerified}} />
         </React.Suspense>
       )}
       <Toaster
