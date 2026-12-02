@@ -32,22 +32,26 @@ export class OperatorPanelsService {
 	) {}
 
 	async aiSpend(): Promise<OperatorAiSpend> {
-		const month = dateInAppTimeZone(this.clock.now()).slice(0, 7);
+		const {periodStart, periodEnd} = creditPeriod(
+			dateInAppTimeZone(this.clock.now()),
+			this.configurationService.get('AI_CREDIT_RENEWAL_DAY'),
+		);
 		const rows = await this.dataSource.query<
 			{kind: AiCallKind; calls: number; costUsd: string; unpriced: number}[]
 		>(
 			`SELECT "kind", count(*)::int AS "calls", COALESCE(sum("costUsd"), 0) AS "costUsd",
 				(count(*) FILTER (WHERE "costUsd" IS NULL))::int AS "unpriced"
 			FROM ai_usage_records
-			WHERE to_char("createdAt" AT TIME ZONE '${APP_TIME_ZONE}', 'YYYY-MM') = $1
+			WHERE ("createdAt" AT TIME ZONE '${APP_TIME_ZONE}')::date BETWEEN $1::date AND $2::date
 			GROUP BY "kind"`,
-			[month],
+			[periodStart, periodEnd],
 		);
 		const kinds = rows
 			.map(({kind, calls, costUsd}) => ({kind, calls, costUsd: Number(costUsd)}))
 			.sort((a, b) => b.costUsd - a.costUsd || a.kind.localeCompare(b.kind));
 		return {
-			month,
+			periodStart,
+			periodEnd,
 			creditUsd: this.configurationService.get('AI_CREDIT_USD'),
 			spentUsd: kinds.reduce((sum, {costUsd}) => sum + costUsd, 0),
 			unpricedCalls: rows.reduce((sum, {unpriced}) => sum + unpriced, 0),
@@ -121,4 +125,13 @@ export class OperatorPanelsService {
 		);
 		return rows.map((row) => ({...row, bank: LISTED_BANKS.get(row.bankId)?.name ?? row.bankId}));
 	}
+}
+
+/** The credit period `today` falls in: from the last renewal day on or before it through the day before the next. */
+function creditPeriod(today: string, renewalDay: number): {periodStart: string; periodEnd: string} {
+	const [year, month, day] = today.split('-').map(Number);
+	const start = new Date(Date.UTC(year, month - 1 - (day < renewalDay ? 1 : 0), renewalDay));
+	const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, renewalDay - 1));
+	const iso = (date: Date) => date.toISOString().slice(0, 10);
+	return {periodStart: iso(start), periodEnd: iso(end)};
 }

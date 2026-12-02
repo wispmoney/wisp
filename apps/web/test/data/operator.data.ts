@@ -55,10 +55,11 @@ export function createOperatorStats(): OperatorStats {
   };
 }
 
-/** A month part-spent, with one call no list price covers. */
+/** A credit period part-spent, with one call no list price covers. */
 export function createOperatorAiSpend(): OperatorAiSpend {
   return {
-    month: '2026-10',
+    periodStart: '2026-10-15',
+    periodEnd: '2026-11-14',
     creditUsd: 100,
     spentUsd: 23.4,
     unpricedCalls: 1,

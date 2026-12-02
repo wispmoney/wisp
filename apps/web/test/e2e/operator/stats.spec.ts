@@ -83,6 +83,7 @@ for (const width of [1280, 390]) {
           }),
         ).toBeVisible();
 
+        await expect(page.getByText('of the $100.00 credit from 15 Oct to 14 Nov')).toBeVisible();
         await expect(
           page.getByRole('meter', {name: 'AI spend against the credit'}),
         ).toHaveAttribute('aria-valuetext', '$23.40 of $100.00');

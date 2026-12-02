@@ -50,8 +50,10 @@ export const configSchema = z
 		AI_CATEGORIZATION_EFFORT: z.enum(categorizationContract.efforts).default('xhigh'),
 		AI_CATEGORIZATION_WEB_SEARCH_ENABLED: strictBooleanEnvSchema.default(false),
 		ANTHROPIC_API_KEY: z.string().min(1).optional(),
-		/** The model-call credit, in USD, the stats page measures a month's AI spend against. */
+		/** The model-call credit, in USD, the stats page measures a credit period's AI spend against. */
 		AI_CREDIT_USD: z.coerce.number().positive().default(100),
+		/** The day of the month (Amsterdam time) the credit renews, which starts its next period. */
+		AI_CREDIT_RENEWAL_DAY: z.coerce.number().int().min(1).max(28).default(1),
 		BRAVE_SEARCH_API_KEY: z.string().min(1).optional(),
 
 		MERCHANT_LOGOS_ENABLED: strictBooleanEnvSchema.default(false),

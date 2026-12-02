@@ -122,14 +122,13 @@ function Table({
 export function AiSpendPanel() {
   const query = useOperatorAiSpend();
   return (
-    <PanelCard
-      title='AI spend this month'
-      description='Model calls at list price, from every account.'
-    >
+    <PanelCard title='AI spend' description='Model calls at list price, from every account.'>
       <Loaded query={query} failure="Couldn't load the AI spend">
         {(spend) => {
           const share = Math.min(1, spend.spentUsd / spend.creditUsd);
-          const month = format(parseCalendarDate(`${spend.month}-01`), 'MMMM yyyy');
+          const [from, to] = [spend.periodStart, spend.periodEnd].map((day) =>
+            format(parseCalendarDate(day), 'd MMM'),
+          );
           return (
             <>
               <div className='grid gap-2'>
@@ -138,7 +137,7 @@ export function AiSpendPanel() {
                     {usd(spend.spentUsd)}
                   </span>{' '}
                   <span className='text-muted-foreground'>
-                    of the {usd(spend.creditUsd)} credit in {month}
+                    of the {usd(spend.creditUsd)} credit from {from} to {to}
                   </span>
                 </p>
                 <div
@@ -166,7 +165,7 @@ export function AiSpendPanel() {
                 )}
               </div>
               {spend.kinds.length === 0 ? (
-                <Empty>No model calls this month.</Empty>
+                <Empty>No model calls since {from}.</Empty>
               ) : (
                 <Table
                   label='AI spend by use'

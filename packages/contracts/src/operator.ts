@@ -115,14 +115,18 @@ export type OperatorAiSpendByKind = {
 
 /** `GET /operator/ai-spend`: this month's model calls, every account included, against the AI credit. */
 export type OperatorAiSpend = {
-	/** `YYYY-MM`, Amsterdam time. */
-	month: string;
+	/**
+	 * The credit's current period, from its renewal day through the day before the next one (`YYYY-MM-DD`, Amsterdam
+	 * time).
+	 */
+	periodStart: string;
+	periodEnd: string;
 	creditUsd: number;
 	/** USD at list price. */
 	spentUsd: number;
 	/** Calls to a model without a list price, so missing from `spentUsd`. */
 	unpricedCalls: number;
-	/** Every kind with a call this month, most spent first. */
+	/** Every kind with a call this period, most spent first. */
 	kinds: OperatorAiSpendByKind[];
 };
 
