@@ -1,6 +1,8 @@
 import {Server} from 'node:net';
 import request from 'supertest';
 
+import {ConfigurationService} from '@core/config/config.service';
+import {PASSWORD_CHANGED_SUBJECT} from '@modules/account/security-email.service';
 import {
 	INVALID_PASSWORD,
 	PASSWORD_CHANGE_SUCCESS,
@@ -26,7 +28,7 @@ describe('AuthController - Change password', () => {
 	});
 
 	describe('POST /auth/change-password', () => {
-		it('should change password, revoke other sessions and reset links, and allow login with new password', async () => {
+		it('should change password, revoke other sessions and reset links, email the account, and allow login with new password', async () => {
 			const mailpitApiUrl = MAILPIT_API_URL;
 			await EmailUtils.clearEmails(mailpitApiUrl);
 			await request(httpServer)
@@ -40,7 +42,7 @@ describe('AuthController - Change password', () => {
 			const {body: pat} = await agent
 				.post('/personal-access-tokens')
 				.set('Origin', 'http://localhost:5173')
-				.send({name: 'Example password client'})
+				.send({name: 'Example password client', password: PW_CHANGE_ACCOUNT_PASSWORD})
 				.expect(201);
 
 			const newPassword = uniquePassword();
@@ -58,6 +60,17 @@ describe('AuthController - Change password', () => {
 				});
 
 			await request(httpServer).get('/bank-transactions').auth(pat.token, {type: 'bearer'}).expect(401);
+			const notice = await EmailUtils.findEmailByRecipient(
+				PW_CHANGE_ACCOUNT_EMAIL,
+				mailpitApiUrl,
+				PASSWORD_CHANGED_SUBJECT,
+			);
+			expect(EmailUtils.normalizeEmailText(notice?.Text)).toBe(
+				EmailUtils.getPasswordChangedBody(
+					PW_CHANGE_ACCOUNT_EMAIL,
+					getApp().get(ConfigurationService).get('WEB_BASE_URL'),
+				),
+			);
 			const resetResponse = await request(httpServer)
 				.post('/auth/reset-password/verify')
 				.set('Origin', webOrigin())

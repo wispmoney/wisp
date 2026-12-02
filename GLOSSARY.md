@@ -60,6 +60,10 @@ _Avoid_: synchronization, refresh, update
 An owner's transactions that wait for them to pick a category: those the AI could not place (Needs review) and those whose categorization failed. A transaction leaves To check when the owner picks its category; Wisp keeps no guess for it, so there is nothing to confirm.
 _Avoid_: to review, needs attention, uncategorized
 
+**Two-step login**:
+An owner's choice that login asks, after the password, for a code from an authenticator app or one of 10 backup codes, each code working once. The same code is asked again with the password before a risky action (the re-ask).
+_Avoid_: two-factor, 2FA, MFA
+
 **Usual pace**:
 How much an owner usually has spent by each day of a month: the average, day by day, of their newest six complete months before this one, shown once two complete months exist. A month is complete when their data covers every day of it, from the 1st to the last. This month's spending is compared with it up to the last covered day.
 _Avoid_: baseline, typical spending, average month

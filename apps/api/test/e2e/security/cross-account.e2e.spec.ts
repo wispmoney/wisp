@@ -168,7 +168,7 @@ describe('Cross-account access', () => {
 		const token = (
 			await agent
 				.post('/personal-access-tokens')
-				.send({name: `${label} example client`})
+				.send({name: `${label} example client`, password: fresh.credentials.password})
 				.expect(201)
 		).body;
 		await agent.patch('/notifications/preferences').send({bankConnections: false}).expect(200);

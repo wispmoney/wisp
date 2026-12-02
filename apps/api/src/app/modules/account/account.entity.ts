@@ -61,6 +61,21 @@ export class Account {
 	@Exclude()
 	password: string;
 
+	/** The authenticator app's TOTP secret, encrypted (`TwoStepService`); null while two-step login is off. */
+	@Column({type: 'varchar', length: 255, nullable: true})
+	@Exclude()
+	twoStepSecret: string | null;
+
+	/** SHA-256 hashes of the unused backup codes; a used code leaves the list. */
+	@Column({type: 'text', array: true, default: () => "'{}'"})
+	@Exclude()
+	twoStepBackupCodeHashes: string[];
+
+	/** The TOTP time step of the last accepted code, so a code works once. */
+	@Column({type: 'bigint', nullable: true})
+	@Exclude()
+	twoStepLastStep: string | null;
+
 	@CreateDateColumn({type: 'timestamp'})
 	@Expose()
 	createdAt: Date;

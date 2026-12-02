@@ -10,6 +10,7 @@ import {REDIS} from '@core/redis/redis.constants';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 import {emailChangeKey, hashSecret, signupCodeKey} from '@modules/account/auth-secret-keys';
+import {TwoStepService} from '@modules/account/two-step.service';
 
 import {
 	EMAIL_ALREADY_VERIFIED,
@@ -57,6 +58,7 @@ export class EmailVerifierService {
 		private readonly emailService: EmailService,
 		private readonly accountService: AccountService,
 		private readonly passwordResetService: PasswordResetService,
+		private readonly twoStepService: TwoStepService,
 	) {
 		this.EXPIRATION_MS = ms(this.configService.get('EMAIL_VERIFICATION_EXPIRATION') as ms.StringValue);
 		this.REDIS_KEY = this.configService.get('EMAIL_VERIFICATION_REDIS_KEY');
@@ -115,8 +117,13 @@ export class EmailVerifierService {
 		return {message: EMAIL_VERIFICATION_SENT};
 	}
 
-	async requestEmailChange(account: Account, newEmail: Account['email'], currentPassword: Account['password']) {
-		await this.accountService.verifyPassword(account.password, currentPassword);
+	async requestEmailChange(
+		account: Account,
+		newEmail: Account['email'],
+		currentPassword: Account['password'],
+		twoStepCode: string | undefined,
+	) {
+		await this.twoStepService.confirmIdentity(account, currentPassword, twoStepCode);
 		await this.accountService.validateEmailIsUnique(newEmail);
 
 		const token = await this.accountService.withLockedAccount(account.id, () =>

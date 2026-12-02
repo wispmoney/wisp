@@ -285,7 +285,7 @@ describe('AuthController - Change email', () => {
 				await enteredValidation;
 				let requestCompleted = false;
 				const requesting = verifier
-					.requestEmailChange(account!, newerEmail, EMAIL_CHANGE_ACCOUNT_PASSWORD)
+					.requestEmailChange(account!, newerEmail, EMAIL_CHANGE_ACCOUNT_PASSWORD, undefined)
 					.then(() => {
 						requestCompleted = true;
 					});

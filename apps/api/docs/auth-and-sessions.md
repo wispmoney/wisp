@@ -8,6 +8,13 @@ Rules for `src/app/modules/auth/`, `src/app/core/session/` and `src/app/core/per
 - Password change, password reset and account deletion revoke personal access tokens (`revokeAllCredentials`); logout and revoking sessions keep them. `test/e2e/auth/personal-access-tokens.e2e.spec.ts` and `test/e2e/auth/sessions.e2e.spec.ts` pin both sides.
 - Emailed secrets (signup codes, reset and email-change tokens) are stored in Redis only as SHA-256 hashes under the per-account keys in `src/app/modules/account/auth-secret-keys.ts`: one live secret of each kind per account, consumed atomically. Password change, password reset and a confirmed email change end the reset link; account deletion removes all three. Verifying an email never creates a session, and changing the email requires the current password. Extend those flow tests when changing either side.
 
+## Two-step login and the re-ask
+
+- Two-step login (`src/app/modules/account/two-step.service.ts`) is off until the owner turns it on. Its secret is encrypted with a key derived from `BANKING_SESSION_ENCRYPTION_KEY_B64`: rotating that key ends every account's two-step login.
+- A code works once: an app code moves `twoStepLastStep` forward in one conditional `UPDATE`, a backup code leaves its list in one `array_remove`, so racing requests can't both pass. A test needing a second app code takes the next step (`test/utils/two-step-utils.ts`), then backup codes.
+- `confirmIdentity` is the re-ask: the password, plus the code when two-step login is on, in the same request. Every risky action calls it before its first write and gets a row in the re-ask table of `test/e2e/auth/two-step.e2e.spec.ts`.
+- Security notices (`SecurityEmailService`) are always sent. Like the "email was changed" notice, each is queued after its change is committed, and a queue failure is logged without failing the change.
+
 ## Origin checks
 
 - Every session-authenticated request other than GET, HEAD and OPTIONS must carry the exact origin of `WEB_BASE_URL`; `AuthGuard` refuses it with 403 otherwise. `SameSite=Strict` alone does not stop sibling hosts of the same site: every host under one registrable domain shares a site (`app.example.com` and `other.example.com`, or every device on one tailnet under `ts.net`, which is on the Public Suffix List).

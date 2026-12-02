@@ -235,6 +235,7 @@ for (const width of [1440, 320]) {
     };
     await expectPhoneActions();
     await dialog.getByLabel('Name', {exact: true}).fill(`  ${tokenMetadata.name}  `);
+    await dialog.getByLabel('Your password', {exact: true}).fill('example-password');
     const expiration = dialog.getByRole('combobox', {name: 'Expiration'});
     await expect(expiration).toHaveText('90 days');
     await expiration.click();
@@ -458,6 +459,7 @@ test('validates names, keeps creation open while pending, and offers manual copy
   const dialog = page.getByRole('dialog');
   const name = dialog.getByLabel('Name', {exact: true});
   const submit = dialog.getByRole('button', {name: 'Create token', exact: true});
+  await dialog.getByLabel('Your password', {exact: true}).fill('example-password');
   await name.fill('   ');
   await submit.click();
   await expect(dialog.getByText('Enter a token name.', {exact: true})).toBeVisible();
@@ -504,6 +506,7 @@ test('a failed creation preserves the name for retry and clears the error when d
   await trigger.click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
+  await dialog.getByLabel('Your password', {exact: true}).fill('example-password');
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
   // The shared rate-limit toast reports this failure; the dialog adds nothing.
   await expect(page.locator('[data-sonner-toast]')).toHaveText(/^Too many requests/);
@@ -521,6 +524,7 @@ test('a failed creation preserves the name for retry and clears the error when d
   await expect(dialog.getByLabel('Name', {exact: true})).toHaveValue('');
   fail = null;
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
+  await dialog.getByLabel('Your password', {exact: true}).fill('example-password');
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
   await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(secret);
 });

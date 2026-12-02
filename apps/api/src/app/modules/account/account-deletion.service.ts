@@ -13,7 +13,8 @@ import {BankingAuthorizationStateService} from '@modules/banking/services/bankin
 import {BankingConsentRevocationService} from '@modules/banking/services/banking-consent-revocation.service';
 
 import {AccountService} from './account.service';
-import {emailChangeKey, revokePasswordResetToken, signupCodeKey} from './auth-secret-keys';
+import {emailChangeKey, revokePasswordResetToken, signupCodeKey, twoStepSetupKey} from './auth-secret-keys';
+import {TwoStepService} from './two-step.service';
 
 const ACCOUNT_DELETED_EMAIL_SUBJECT = 'Your Wisp account has been deleted';
 export {ACCOUNT_DELETED_EMAIL_SUBJECT};
@@ -34,11 +35,12 @@ export class AccountDeletionService {
 		private readonly consentRevocationService: BankingConsentRevocationService,
 		@InjectRepository(BankConnection)
 		private readonly bankConnectionRepository: Repository<BankConnection>,
+		private readonly twoStepService: TwoStepService,
 	) {}
 
-	async deleteAccount(accountId: Account['id'], password: Account['password']) {
+	async deleteAccount(accountId: Account['id'], password: Account['password'], twoStepCode: string | undefined) {
 		const account = await this.accountService.findById(accountId);
-		await this.accountService.verifyPassword(account.password, password);
+		await this.twoStepService.confirmIdentity(account, password, twoStepCode);
 
 		await this.sessionService.revokeAllCredentials(accountId, null);
 
@@ -74,7 +76,11 @@ export class AccountDeletionService {
 	private async removeOutstandingTokens(accountId: Account['id']): Promise<void> {
 		const emailPrefix = this.configService.get('EMAIL_VERIFICATION_REDIS_KEY');
 		try {
-			await this.redis.del(signupCodeKey(emailPrefix, accountId), emailChangeKey(emailPrefix, accountId));
+			await this.redis.del(
+				signupCodeKey(emailPrefix, accountId),
+				emailChangeKey(emailPrefix, accountId),
+				twoStepSetupKey(emailPrefix, accountId),
+			);
 			await revokePasswordResetToken(this.redis, this.configService.get('PASSWORD_RESET_REDIS_KEY'), accountId);
 		} catch {
 			this.logger.warn('Failed to remove outstanding codes and links during account deletion.');

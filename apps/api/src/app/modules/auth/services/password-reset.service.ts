@@ -17,6 +17,7 @@ import {
 	passwordResetTokenKey,
 	revokePasswordResetToken,
 } from '@modules/account/auth-secret-keys';
+import {SecurityEmailService} from '@modules/account/security-email.service';
 
 import {
 	PASSWORD_RESET_CONFIRMATION,
@@ -49,6 +50,7 @@ export class PasswordResetService {
 		private readonly configService: ConfigurationService,
 		@Inject(REDIS) private readonly redisClient: Redis,
 		private readonly sessionService: SessionService,
+		private readonly securityEmailService: SecurityEmailService,
 	) {
 		this.REDIS_KEY = this.configService.get('PASSWORD_RESET_REDIS_KEY');
 		this.WEB_BASE_URL = this.configService.get('WEB_BASE_URL');
@@ -85,7 +87,7 @@ export class PasswordResetService {
 		}
 
 		// Checked before the token is consumed, so the link still works with a different password.
-		await this._assertPasswordIsNew(accountId, password);
+		const account = await this._assertPasswordIsNew(accountId, password);
 		const hash = await this.accountService.hashPassword(password);
 
 		// GETDEL lets exactly one of concurrent submissions of the same link through.
@@ -95,6 +97,7 @@ export class PasswordResetService {
 		await this.accountService.updateFields(accountId, {password: hash});
 		await this.revokeForAccount(accountId);
 		await this.sessionService.revokeAllCredentials(accountId, null);
+		await this.securityEmailService.passwordChanged(account);
 
 		return {message: PASSWORD_RESET_SUCCESS};
 	}
@@ -135,5 +138,6 @@ export class PasswordResetService {
 		if (await this.accountService.isPasswordValid(account.password, newPassword)) {
 			throw resetError('password_unchanged', PASSWORD_SAME_AS_OLD);
 		}
+		return account;
 	}
 }

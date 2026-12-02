@@ -4,6 +4,7 @@ import {ReactElement, useState} from 'react';
 import {useForm} from 'react-hook-form';
 
 import {PendingLabel} from '@/components/shared/pending-label';
+import {TwoStepCodeField} from '@/components/shared/two-step-code-field';
 import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
 import {Input} from '@/components/ui/input';
@@ -19,7 +20,8 @@ import {
   ResponsiveDialogTitle,
   ResponsiveDialogTrigger,
 } from '@/components/ui/responsive-dialog';
-import {isAuthError} from '@/utils/api';
+import {useTwoStepEnabled} from '@/hooks/use-current-account';
+import {reauthFailure, twoStepCodeOrNothing} from '@/utils/reauth';
 
 import {useChangeEmailRequest} from '../../api/use-change-email-request';
 import {EmailChangeDto, emailChangeDtoSchema} from '../../types/email-change.dto';
@@ -35,6 +37,7 @@ export function EmailChangeDialog({currentEmail, trigger}: EmailChangeDialogProp
   const [isOpen, setIsOpen] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const {changeEmailRequest, isPending} = useChangeEmailRequest();
+  const twoStepEnabled = useTwoStepEnabled();
 
   const form = useForm<EmailChangeDto>({
     resolver: zodResolver(emailChangeDtoSchema),
@@ -51,7 +54,7 @@ export function EmailChangeDialog({currentEmail, trigger}: EmailChangeDialogProp
     }
   };
 
-  const onSubmit = ({newEmail, currentPassword}: EmailChangeDto) => {
+  const onSubmit = ({newEmail, currentPassword, twoStepCode}: EmailChangeDto) => {
     const email = normalizeEmail(newEmail);
     if (email === normalizeEmail(currentEmail)) {
       form.setError('newEmail', {message: 'This is already your email.'}, {shouldFocus: true});
@@ -59,13 +62,16 @@ export function EmailChangeDialog({currentEmail, trigger}: EmailChangeDialogProp
     }
 
     changeEmailRequest(
-      {newEmail: email, currentPassword},
+      {newEmail: email, currentPassword, ...twoStepCodeOrNothing(twoStepCode)},
       {
         onSuccess: () => setSentTo(email),
         onError: (error) => {
           if (error.status === 401) {
-            if (!isAuthError(error)) {
-              form.setError('currentPassword', {message: 'Invalid password.'}, {shouldFocus: true});
+            const failure = reauthFailure(error);
+            if (failure?.field === 'twoStepCode') {
+              form.setError('twoStepCode', {message: failure.message}, {shouldFocus: true});
+            } else if (failure) {
+              form.setError('currentPassword', {message: failure.message}, {shouldFocus: true});
             }
             return;
           }
@@ -172,6 +178,14 @@ export function EmailChangeDialog({currentEmail, trigger}: EmailChangeDialogProp
                       />
                     )}
                   />
+                  {twoStepEnabled && (
+                    <TwoStepCodeField<EmailChangeDto>
+                      control={form.control}
+                      name='twoStepCode'
+                      id='email-change-two-step-code'
+                      disabled={isPending}
+                    />
+                  )}
                 </ResponsiveDialogBody>
                 <ResponsiveDialogFooter className='gap-2'>
                   <Button

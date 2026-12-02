@@ -165,6 +165,20 @@ If you didn't ask for this, you can ignore this email.
 ${emailFooterText(webUrl)}`;
 	}
 
+	static getPasswordChangedBody(email: Account['email'], webUrl: string) {
+		return `Your Wisp password was changed
+The password for ${email} was changed, and your other devices were logged out.
+If you didn't make this change, reset your password and reply to this email right away.
+${emailFooterText(webUrl)}`;
+	}
+
+	static getTwoStepTurnedOffBody(email: Account['email'], webUrl: string) {
+		return `Two-step login was turned off
+Logging in to ${email} now asks only for the password.
+If you didn't make this change, reset your password and reply to this email right away.
+${emailFooterText(webUrl)}`;
+	}
+
 	static getEmailChangedBody(
 		name: Account['name'],
 		oldEmail: Account['email'],

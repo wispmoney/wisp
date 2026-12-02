@@ -49,8 +49,16 @@ const emailTemplates: Array<{name: string; context: Record<string, string>}> = [
 		context: {name: 'Example User', oldEmail: 'old@example.test', newEmail: 'new@example.test'},
 	},
 	{
+		name: 'password-changed',
+		context: {email: 'user@example.test'},
+	},
+	{
 		name: 'reset-password',
 		context: resetPasswordContext,
+	},
+	{
+		name: 'two-step-turned-off',
+		context: {email: 'user@example.test'},
 	},
 	{
 		name: 'verify-new-email',

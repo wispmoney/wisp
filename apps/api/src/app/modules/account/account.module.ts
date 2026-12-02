@@ -12,6 +12,8 @@ import {AccountDeletionService} from './account-deletion.service';
 import {Account} from './account.entity';
 import {AccountService} from './account.service';
 import {AccountController} from './api/account.controller';
+import {SecurityEmailService} from './security-email.service';
+import {TwoStepService} from './two-step.service';
 
 @Module({
 	imports: [
@@ -22,8 +24,8 @@ import {AccountController} from './api/account.controller';
 		BankingAuthorizationStateModule,
 		BankingConsentRevocationModule,
 	],
-	providers: [AccountService, AccountDeletionService],
+	providers: [AccountService, AccountDeletionService, SecurityEmailService, TwoStepService],
 	controllers: [AccountController],
-	exports: [AccountService],
+	exports: [AccountService, SecurityEmailService, TwoStepService],
 })
 export class AccountModule {}

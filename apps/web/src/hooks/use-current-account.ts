@@ -40,6 +40,10 @@ export const currentAccountQuery = {
 export const useBankSync = () =>
   useCurrentAccount({skipFetch: true}).currentAccount?.bankSyncEnabled !== false;
 
+/** Whether login, and the re-ask before risky actions, take a two-step code after the password. */
+export const useTwoStepEnabled = () =>
+  useCurrentAccount({skipFetch: true}).currentAccount?.twoStepEnabled === true;
+
 export const useCurrentAccount = ({skipFetch = false} = {}) => {
   // Read only fields that change with the result: a re-render when a refetch merely starts would
   // push this stale account into the router context while a caller is about to navigate.

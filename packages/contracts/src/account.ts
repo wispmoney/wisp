@@ -1,3 +1,5 @@
+import type {ReauthRequest} from './auth.js';
+
 /** `GET /accounts/me`, also returned by signup, login and `PATCH /accounts/me`. */
 export type Account = {
 	id: string;
@@ -10,6 +12,8 @@ export type Account = {
 	timeZone: string;
 	/** Whether the account may connect and sync banks; without it, it imports statement files only. */
 	bankSyncEnabled: boolean;
+	/** Whether login asks for an authenticator app's code after the password. */
+	twoStepEnabled: boolean;
 	createdAt: string;
 	updatedAt: string;
 };
@@ -22,7 +26,7 @@ export type AccountUpdateRequest = {
 };
 
 /** `DELETE /accounts/me` */
-export type AccountDeleteRequest = {
+export type AccountDeleteRequest = ReauthRequest & {
 	password: string;
 };
 

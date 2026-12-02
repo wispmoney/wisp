@@ -79,7 +79,10 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	{route: 'get /personal-access-tokens', request: () => ({path: '/personal-access-tokens'}), status: 200},
 	{
 		route: 'post /personal-access-tokens',
-		request: () => ({path: '/personal-access-tokens', body: {name: 'Example second client'}}),
+		request: (_a, b) => ({
+			path: '/personal-access-tokens',
+			body: {name: 'Example second client', password: b.password},
+		}),
 		status: 201,
 	},
 	{
@@ -142,6 +145,19 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 200,
 	},
 	{route: 'post /auth/signup/resend', request: () => ({path: '/auth/signup/resend'}), status: 400},
+
+	// Two-step login, on the caller's own account.
+	{route: 'post /auth/two-step/setup', request: () => ({path: '/auth/two-step/setup'}), status: 201},
+	{
+		route: 'post /auth/two-step/enable',
+		request: () => ({path: '/auth/two-step/enable', body: {code: '000000'}}),
+		status: 400,
+	},
+	{
+		route: 'post /auth/two-step/disable',
+		request: (_a, b) => ({path: '/auth/two-step/disable', body: {password: b.password}}),
+		status: 200,
+	},
 
 	// Bank connections and accounts
 	{route: 'get /bank-connections', request: () => ({path: '/bank-connections'}), status: 200},

@@ -97,7 +97,12 @@ export class AuthController {
 		@CurrentAccount() account: Account,
 		@Body() dto: EmailChangeRequestDto,
 	): Promise<MessageResponse> {
-		return await this.emailVerifierService.requestEmailChange(account, dto.newEmail, dto.currentPassword);
+		return await this.emailVerifierService.requestEmailChange(
+			account,
+			dto.newEmail,
+			dto.currentPassword,
+			dto.twoStepCode,
+		);
 	}
 
 	@Post('change-email/verify')

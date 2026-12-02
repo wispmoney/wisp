@@ -101,7 +101,7 @@ describe('Personal access tokens', () => {
 		const {body: created} = await agent
 			.post(PATH)
 			.set('Origin', ORIGIN)
-			.send({name: 'Example read client'})
+			.send({name: 'Example read client', password: VERIFIED_ACCOUNT_PASSWORD})
 			.expect(201);
 		const otherAgent = await loginAgent(server, SESSION_TEST_ACCOUNT_EMAIL, SESSION_TEST_ACCOUNT_PASSWORD);
 		const redis = app.get<Redis>(REDIS);
@@ -187,13 +187,17 @@ describe('Personal access tokens', () => {
 		{name: 'Example client', expiresInDays: 0},
 	])('rejects an invalid token name or lifetime %j', async (body) => {
 		const agent = await loginAgent(getApp().getHttpServer(), VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
-		await agent.post(PATH).set('Origin', ORIGIN).send(body).expect(400);
+		await agent
+			.post(PATH)
+			.set('Origin', ORIGIN)
+			.send({password: VERIFIED_ACCOUNT_PASSWORD, ...body})
+			.expect(400);
 	});
 
 	it('requires the configured web origin for token creation and revocation', async () => {
 		const agent = await loginAgent(getApp().getHttpServer(), VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
 		for (const origin of [undefined, 'null', 'https://untrusted.example.test']) {
-			const create = agent.post(PATH).send({name: 'Example denied client'});
+			const create = agent.post(PATH).send({name: 'Example denied client', password: VERIFIED_ACCOUNT_PASSWORD});
 			if (origin) create.set('Origin', origin);
 			else create.unset('Origin');
 			await create.expect(403);
@@ -201,7 +205,7 @@ describe('Personal access tokens', () => {
 		const {body: created} = await agent
 			.post(PATH)
 			.set('Origin', ORIGIN)
-			.send({name: 'x'.repeat(100)})
+			.send({name: 'x'.repeat(100), password: VERIFIED_ACCOUNT_PASSWORD})
 			.expect(201);
 		for (const origin of [undefined, 'null', 'https://untrusted.example.test']) {
 			const remove = agent.delete(`${PATH}/${created.id}`);
@@ -219,7 +223,7 @@ describe('Personal access tokens', () => {
 		const {body: created} = await agent
 			.post(PATH)
 			.set('Origin', ORIGIN)
-			.send({name: '  Example client  '})
+			.send({name: '  Example client  ', password: VERIFIED_ACCOUNT_PASSWORD})
 			.expect(201);
 		expect(created).toMatchObject({name: 'Example client', scopes: ['read'], lastUsedAt: null});
 		expect(Object.keys(created).sort()).toEqual(
@@ -252,7 +256,11 @@ describe('Personal access tokens', () => {
 	it('refuses a stored token with the tempo_pat_ prefix', async () => {
 		const app = getApp();
 		const agent = await loginAgent(app.getHttpServer(), VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
-		const {body: created} = await agent.post(PATH).set('Origin', ORIGIN).send({name: 'Example client'}).expect(201);
+		const {body: created} = await agent
+			.post(PATH)
+			.set('Origin', ORIGIN)
+			.send({name: 'Example client', password: VERIFIED_ACCOUNT_PASSWORD})
+			.expect(201);
 		await agent.delete(`${PATH}/${created.id}`).set('Origin', ORIGIN).expect(204);
 		const oldToken = `tempo_pat_${'A'.repeat(43)}`;
 		const tokens = app.get(DataSource).getRepository(PersonalAccessToken);
@@ -276,7 +284,11 @@ describe('Personal access tokens', () => {
 				await agent
 					.post(PATH)
 					.set('Origin', ORIGIN)
-					.send({name: `Example ${expiresInDays ?? 'lasting'} client`, expiresInDays})
+					.send({
+						name: `Example ${expiresInDays ?? 'lasting'} client`,
+						expiresInDays,
+						password: VERIFIED_ACCOUNT_PASSWORD,
+					})
 					.expect(201)
 			).body;
 		const days = (token: {createdAt: string; expiresAt: string}) =>

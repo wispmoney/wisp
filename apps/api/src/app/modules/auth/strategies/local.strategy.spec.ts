@@ -1,14 +1,17 @@
 import {UnauthorizedException} from '@nestjs/common';
 import argon2 from 'argon2';
+import {Request} from 'express';
 
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
+import {TwoStepService} from '@modules/account/two-step.service';
 
 import {INVALID_CREDENTIALS} from '../api/constants/api-messages.constants';
 import {LocalStrategy} from './local.strategy';
 
 describe('LocalStrategy', () => {
 	const password = 'synthetic-password';
+	const loginRequest = {body: {}} as Request;
 
 	async function build(account: Account | null) {
 		const accountService = {
@@ -16,14 +19,21 @@ describe('LocalStrategy', () => {
 			hashPassword: (value: string) => argon2.hash(value),
 			isPasswordValid: jest.fn((hash: string, value: string) => argon2.verify(hash, value)),
 		};
-		return {strategy: new LocalStrategy(accountService as unknown as AccountService), accountService};
+		const twoStepService = {checkCode: jest.fn().mockResolvedValue(undefined)};
+		return {
+			strategy: new LocalStrategy(
+				accountService as unknown as AccountService,
+				twoStepService as unknown as TwoStepService,
+			),
+			accountService,
+		};
 	}
 
 	it('returns the account for the right password', async () => {
 		const account = {id: 'account-id', password: await argon2.hash(password)} as Account;
 		const {strategy} = await build(account);
 
-		await expect(strategy.validate('user@example.test', password)).resolves.toBe(account);
+		await expect(strategy.validate(loginRequest, 'user@example.test', password)).resolves.toBe(account);
 	});
 
 	it.each([
@@ -33,7 +43,11 @@ describe('LocalStrategy', () => {
 		const account = accountExists ? ({id: 'account-id', password: await argon2.hash(password)} as Account) : null;
 		const {strategy, accountService} = await build(account);
 
-		const refusal = strategy.validate('user@example.test', accountExists ? 'other-password' : password);
+		const refusal = strategy.validate(
+			loginRequest,
+			'user@example.test',
+			accountExists ? 'other-password' : password,
+		);
 
 		await expect(refusal).rejects.toThrow(new UnauthorizedException(INVALID_CREDENTIALS));
 		expect(accountService.isPasswordValid).toHaveBeenCalledTimes(1);

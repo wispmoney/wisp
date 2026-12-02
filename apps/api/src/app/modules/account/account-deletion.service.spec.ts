@@ -12,6 +12,7 @@ import {BankingConsentRevocationService} from '@modules/banking/services/banking
 
 import {AccountDeletionService} from './account-deletion.service';
 import {AccountService} from './account.service';
+import {TwoStepService} from './two-step.service';
 
 function buildService() {
 	const account = {
@@ -26,7 +27,9 @@ function buildService() {
 
 	const accountService = {
 		findById: jest.fn().mockResolvedValue(account),
-		verifyPassword: jest.fn().mockResolvedValue(undefined),
+	};
+	const twoStepService = {
+		confirmIdentity: jest.fn().mockResolvedValue(undefined),
 	};
 	const sessionService = {
 		revokeAllCredentials: jest.fn().mockResolvedValue({message: ''}),
@@ -67,6 +70,7 @@ function buildService() {
 		configService as unknown as ConfigurationService,
 		consentRevocationService as unknown as BankingConsentRevocationService,
 		bankConnectionRepository as unknown as Repository<BankConnection>,
+		twoStepService as unknown as TwoStepService,
 	);
 
 	return {
@@ -79,15 +83,18 @@ function buildService() {
 		emailService,
 		redis,
 		consentRevocationService,
+		twoStepService,
 	};
 }
 
 describe('AccountDeletionService', () => {
 	it('rejects with UnauthorizedException when the password confirmation fails and performs no destructive step', async () => {
-		const {service, accountService, sessionService, dataSource, consentRevocationService} = buildService();
-		accountService.verifyPassword.mockRejectedValue(new UnauthorizedException());
+		const {service, twoStepService, sessionService, dataSource, consentRevocationService} = buildService();
+		twoStepService.confirmIdentity.mockRejectedValue(new UnauthorizedException());
 
-		await expect(service.deleteAccount('account-id', 'wrong-password')).rejects.toThrow(UnauthorizedException);
+		await expect(service.deleteAccount('account-id', 'wrong-password', undefined)).rejects.toThrow(
+			UnauthorizedException,
+		);
 		expect(sessionService.revokeAllCredentials).not.toHaveBeenCalled();
 		expect(consentRevocationService.revokeSessions).not.toHaveBeenCalled();
 		expect(dataSource.transaction).not.toHaveBeenCalled();
@@ -96,7 +103,7 @@ describe('AccountDeletionService', () => {
 	it('cancels pending emails for the deleted account', async () => {
 		const {service, account, emailService} = buildService();
 
-		await service.deleteAccount(account.id, 'correct-password');
+		await service.deleteAccount(account.id, 'correct-password', undefined);
 
 		expect(emailService.cancelPendingForAccount).toHaveBeenCalledWith(account.id);
 	});
@@ -107,7 +114,7 @@ describe('AccountDeletionService', () => {
 		authorizationStateService.removeForAccount.mockRejectedValue(new Error('redis down'));
 		emailService.send.mockRejectedValue(new Error('queue down'));
 
-		await expect(service.deleteAccount(account.id, 'correct-password')).resolves.toEqual({
+		await expect(service.deleteAccount(account.id, 'correct-password', undefined)).resolves.toEqual({
 			message: 'Account has been deleted.',
 		});
 	});
