@@ -11,6 +11,7 @@ How the build, the E2E stack and the API image fit together, and the traps at ea
 | `VITE_API_URL` | `src/utils/api.ts` | `Dockerfile.production` builds with `/api`; Nginx proxies `/api/` to the API. |
 | `VITE_APP_URL` | `playwright.config.ts` (`webServer.url`, `baseURL`), `index.html` | The app's own origin. `index.html` builds the link-preview image's absolute address from it; `Dockerfile.production` defaults it to `https://app.wispmoney.com`. Empty means `page.goto('/login')` fails with "Cannot navigate to invalid URL". |
 | `VITE_EMAIL_UI_URL` | `test/utils/email-utils.ts` | Mailpit UI. |
+| `VITE_RELEASE` | `src/utils/error-tracking.ts` | The commit error events name; `Dockerfile.production` sets it from `IMAGE_REVISION`. Empty sends events without a release. |
 | `VITE_BASE_PATH` | `vite.config.ts` | Optional, default `/`. Sets Vite `base`, the generated manifest and the offline shell. See `docs/pwa.md`. |
 
 `playwright.config.ts` and `test/fixtures.ts` read these with `loadEnv('development', ...)`, so they come from `.env.development`/`.env.development.local` or the process environment. `.env.*` is ignored by Git, so a fresh clone or worktree has none. `npm run test:e2e:specs -- <spec>` passes the CI values for that process, keeping any already set, instead of env files.
@@ -54,4 +55,4 @@ E2E runs the API image named in `docker-compose.e2e.yml`: `${WISP_API_E2E_IMAGE:
 
 ## Production image
 
-`Dockerfile.production` builds with `VITE_API_URL=/api` and `VITE_BASE_PATH=/`, then serves `dist` from Nginx on port 8080 with `nginx/wisp.conf`. `nginx/wisp.conf` proxies `/api/` and `/bank-connections/callback` to `api:3000` and applies `nginx/security-headers.conf` to the SPA. Integrations derives the absolute MCP server URL from `VITE_API_URL` and the browser origin.
+`Dockerfile.production` builds with `VITE_API_URL=/api` and `VITE_BASE_PATH=/`, keeps the hidden source maps out of the served files (CI uploads them from the build stage), then serves `dist` from Nginx on port 8080 with `nginx/wisp.conf`. `nginx/wisp.conf` proxies `/api/` and `/bank-connections/callback` to `api:3000` and applies `nginx/security-headers.conf` to the SPA. Integrations derives the absolute MCP server URL from `VITE_API_URL` and the browser origin.

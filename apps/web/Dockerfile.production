@@ -13,11 +13,20 @@ ARG VITE_API_URL=/api
 ARG VITE_BASE_PATH=/
 # The app's public origin, which link previews name in their absolute image address.
 ARG VITE_APP_URL=https://app.wispmoney.com
+# The commit this image is built from; error events carry it as their release.
+ARG IMAGE_REVISION=
 ENV VITE_API_URL=$VITE_API_URL \
     VITE_BASE_PATH=$VITE_BASE_PATH \
-    VITE_APP_URL=$VITE_APP_URL
+    VITE_APP_URL=$VITE_APP_URL \
+    VITE_RELEASE=$IMAGE_REVISION
 
-RUN npm run build
+# Debug ids tie each script to its source map. The maps move to /sourcemaps, which the CI `Web image` job uploads to
+# the error tracker from this stage; the served files keep none.
+RUN npm run build \
+    && npx sentry-cli sourcemaps inject dist \
+    && mkdir /sourcemaps \
+    && cp -R dist/. /sourcemaps/ \
+    && find dist -name '*.map' -delete
 
 FROM nginx:1.31.9-alpine@sha256:fb4658584bd9a916ffb6f6e365f97c25cfdb2923801f551ea08356e695f14ff7
 COPY --from=builder /usr/src/app/dist /usr/share/nginx/html

@@ -21,6 +21,8 @@ const GLOBAL_TABLES = [
 const LOGOS = 'merchant_logos';
 // Deleted accounts' anonymous counts, which no account owns; the copy keeps none.
 const TALLIES = 'account_tallies';
+// Real-user speed samples, which link to no account; the copy keeps none.
+const WEB_VITALS = 'web_vital_samples';
 
 type Snapshot = Map<string, string[]>;
 
@@ -57,6 +59,9 @@ describe('Staging copy filter', () => {
 			`INSERT INTO "account_tallies" ("source", "signUpWeek", "activationWeek", "returning")
 			VALUES ('direct', '2025-12-29', '2025-12-29', false)`,
 		);
+		await copy.query(
+			`INSERT INTO "web_vital_samples" ("route", "metric", "value", "day") VALUES ('/transactions', 'LCP', 1200, '2026-01-02')`,
+		);
 		ownerId = await seedAccount(copy, 'owner');
 		ownerRows = await snapshot(copy);
 		otherId = await seedAccount(copy, 'other');
@@ -71,7 +76,7 @@ describe('Staging copy filter', () => {
 
 	it('keeps exactly the configured account, its rows, the logos its merchants use and all reference data', async () => {
 		const accountTables = [...allRows.keys()].filter(
-			(table) => !GLOBAL_TABLES.includes(table) && table !== LOGOS && table !== TALLIES,
+			(table) => !GLOBAL_TABLES.includes(table) && ![LOGOS, TALLIES, WEB_VITALS].includes(table),
 		);
 		for (const table of accountTables) {
 			expect({table, ownerRows: ownerRows.get(table)!.length > 0}).toEqual({table, ownerRows: true});
@@ -82,12 +87,14 @@ describe('Staging copy filter', () => {
 		}
 		expect(allRows.get('bank_transaction_fx_rates')).toHaveLength(1);
 		expect(allRows.get(TALLIES)).toHaveLength(1);
+		expect(allRows.get(WEB_VITALS)).toHaveLength(1);
 
 		await runFilter(copy, ownerId);
 
 		const kept = await snapshot(copy);
 		expect(await copy.query(`SELECT "id" FROM "accounts"`)).toEqual([{id: ownerId}]);
 		expect(kept.get(TALLIES)).toEqual([]);
+		expect(kept.get(WEB_VITALS)).toEqual([]);
 		for (const table of accountTables)
 			expect({table, rows: kept.get(table)}).toEqual({table, rows: ownerRows.get(table)});
 		for (const table of GLOBAL_TABLES.filter((name) => allRows.has(name))) {

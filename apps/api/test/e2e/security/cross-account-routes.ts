@@ -65,6 +65,7 @@ const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
 export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	{route: 'get /health', request: () => ({path: '/health'}), status: 200},
 	{route: 'get /support-banner', request: () => ({path: '/support-banner'}), status: 200},
+	{route: 'get /error-tracking', request: () => ({path: '/error-tracking'}), status: 200},
 	{route: 'get /accounts/me', request: () => ({path: '/accounts/me'}), status: 200},
 	{
 		route: 'patch /accounts/me',
@@ -173,6 +174,14 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 
 	// Operator pages refuse every other account
 	{route: 'get /operator/stats', request: () => ({path: '/operator/stats'}), status: 403},
+	{route: 'get /operator/web-vitals', request: () => ({path: '/operator/web-vitals'}), status: 403},
+
+	// Speed samples belong to no account
+	{
+		route: 'post /web-vitals',
+		request: () => ({path: '/web-vitals', body: {route: '/transactions', samples: [{metric: 'LCP', value: 900}]}}),
+		status: 204,
+	},
 
 	// Bank connections and accounts
 	{route: 'get /bank-connections', request: () => ({path: '/bank-connections'}), status: 200},

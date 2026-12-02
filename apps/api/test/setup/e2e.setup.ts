@@ -9,6 +9,8 @@ import webPush from 'web-push';
 import {ConfigurationService} from '@core/config/config.service';
 import {mcpOriginMiddleware} from '@core/personal-access-token/mcp-origin.middleware';
 
+import {ErrorTrackingReceiver, startErrorTrackingReceiver} from '../utils/error-tracking-receiver';
+
 export const OPERATOR_ALERT_E2E_EMAIL = 'operator@example.test';
 export const EMAIL_FROM_E2E = {name: 'Wisp', address: 'no-reply@example.test'};
 export const EMAIL_REPLY_TO_E2E = 'support@example.test';
@@ -25,6 +27,13 @@ let bankSyncDefault = true;
 let operatorAlertsEnabled = false;
 let emailSenderConfigured = false;
 let productionSignUpLimits = false;
+let errorTrackingEnabled = false;
+let errorTrackingReceiver: ErrorTrackingReceiver | undefined;
+
+/** The web app's error tracking address the API hands out when error tracking is on; nothing is sent to it. */
+export const WEB_ERROR_TRACKING_E2E_DSN = 'https://e2e0web0key@errors.example.test/2';
+/** The image revision error tracking tags events with. */
+export const IMAGE_REVISION_E2E = '0123456789abcdef0123456789abcdef01234567';
 
 export function enableAiCategorizationE2e(): void {
 	aiCategorizationEnabled = true;
@@ -79,6 +88,16 @@ export function enableWebPushE2e(): void {
 	webPushEnabled = true;
 }
 
+/** Sends the API's errors to a local receiver, read with `receivedErrors()`, and gives the web app an address. */
+export function enableErrorTrackingE2e(): void {
+	errorTrackingEnabled = true;
+}
+
+export function receivedErrors(): ErrorTrackingReceiver {
+	if (!errorTrackingReceiver) throw new Error('Call enableErrorTrackingE2e() in the spec first.');
+	return errorTrackingReceiver;
+}
+
 beforeAll(async () => {
 	process.env.NODE_ENV = 'test';
 	process.env.AI_CATEGORIZATION_ENABLED = String(aiCategorizationEnabled);
@@ -118,6 +137,17 @@ beforeAll(async () => {
 		delete process.env.WEB_PUSH_VAPID_SUBJECT;
 	}
 
+	if (errorTrackingEnabled) {
+		errorTrackingReceiver = await startErrorTrackingReceiver();
+		process.env.BUGSINK_DSN = errorTrackingReceiver.dsn;
+		process.env.BUGSINK_WEB_DSN = WEB_ERROR_TRACKING_E2E_DSN;
+		process.env.IMAGE_REVISION = IMAGE_REVISION_E2E;
+	} else {
+		delete process.env.BUGSINK_DSN;
+		delete process.env.BUGSINK_WEB_DSN;
+		delete process.env.IMAGE_REVISION;
+	}
+
 	// Merchant logos and the column mapper call the same model API, so they need a key; their specs replace the call.
 	if (aiCategorizationEnabled || merchantLogosEnabled || fileImportMapperEnabled) {
 		process.env.AI_CATEGORIZATION_MODEL = aiCategorizationModel;
@@ -149,6 +179,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
 	if (app) await app.close();
+	await errorTrackingReceiver?.close();
 });
 
 export function getApp() {

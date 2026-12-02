@@ -50,6 +50,11 @@ COPY apps/api/scripts/runtime-image-smoke.js /tmp/runtime-image-smoke.js
 RUN node /tmp/runtime-image-smoke.js \
     && rm /tmp/dev-dependencies.json /tmp/runtime-image-smoke.js
 
+# The commit this image is built from; error events carry it as their release. Set last, so a new commit reuses
+# every cached layer above.
+ARG IMAGE_REVISION=
+ENV IMAGE_REVISION=$IMAGE_REVISION
+
 USER node
 
 EXPOSE 3000

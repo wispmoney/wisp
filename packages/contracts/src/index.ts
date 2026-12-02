@@ -7,6 +7,7 @@ export * from './dashboard.js';
 export * from './data-export.js';
 export * from './imports.js';
 export * from './merchants.js';
+export * from './monitoring.js';
 export * from './notifications.js';
 export * from './operator.js';
 export * from './recurring.js';

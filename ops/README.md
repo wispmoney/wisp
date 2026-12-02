@@ -54,6 +54,10 @@ The API calls the Anthropic API with `ANTHROPIC_API_KEY` from the production env
 
 `OPERATOR_ALERT_EMAIL` in `/etc/wisp/production.env` is where the API emails failures no user sees through the app's SMTP settings: a scheduled bank sync run that fails as a whole or can't start, at most once a day per kind of failure. Unset, nothing is sent.
 
+### Error tracking
+
+`BUGSINK_DSN` and `BUGSINK_WEB_DSN` (the `api` and `web` projects' DSNs) in `/etc/wisp/production.env` send unexpected errors from the API and the web app to Bugsink, without request or account data; unset, nothing is sent. CI's `Web image` job uploads the web app's source maps with the repository secret `BUGSINK_AUTH_TOKEN`, a Bugsink token limited to creating releases and uploading files.
+
 ### Backups
 
 `wisp-backup.timer` (`ops/systemd/`) schedules `backup.sh`. Each run takes a validated `pg_dump` into `~/backups/wisp` (manual `wisp-pre-*.dump` files are never pruned) and uploads it with restic over SFTP to the Hetzner Storage Box in Helsinki, encrypted; retention is in `backup.sh`. A failed dump, upload or prune fails the unit; a failed upload keeps the local dump. The Storage Box's automatic snapshots (Hetzner console) keep copies the server cannot delete.
