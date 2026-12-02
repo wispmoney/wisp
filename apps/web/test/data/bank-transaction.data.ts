@@ -23,6 +23,7 @@ export function createBankTransaction(overrides: Partial<BankTransaction> = {}):
     category: null,
     categoryStatus: 'PENDING',
     categorySource: null,
+    categorySkipped: false,
     financialEventType: null,
     financialEventSource: null,
     financialEventRuleVersion: null,

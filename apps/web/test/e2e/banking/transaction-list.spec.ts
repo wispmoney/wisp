@@ -795,6 +795,29 @@ test('To check says all checked and shows no count while nothing waits', async (
   await expect(listRows(page)).toHaveCount(0);
 });
 
+test('a row that keeps its category says when its re-check failed, and shows the source when it was skipped with AI categorization off', async ({
+  page,
+}) => {
+  const rows = history();
+  const kept = {category: 'GROCERIES', categoryStatus: 'FAILED', categorySource: 'AI'} as const;
+  rows[2] = {...rows[2], ...kept};
+  rows[3] = {...rows[3], ...kept, categorySkipped: true};
+  await mockLedger(page, rows);
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  const rail = page.getByRole('complementary', {name: 'Transaction details'});
+  const status = rail.getByTestId('bank-transaction-category-status');
+
+  await page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button').click();
+  await expect(rail.getByRole('combobox', {name: 'Transaction category'})).toHaveText('Groceries');
+  await expect(status).toHaveText('Categorization failed. Choose a category.');
+
+  await page.getByTestId(`bank-transaction-row-${rows[3].id}`).getByRole('button').click();
+  await expect(rail.getByRole('heading', {name: 'Example Shop 4'})).toBeVisible();
+  await expect(rail.getByRole('combobox', {name: 'Transaction category'})).toHaveText('Groceries');
+  await expect(status).toHaveText('Suggested by AI');
+});
+
 test('+ Add filter lists the filters, then one filter’s options under a fixed search, as tall as they need up to its cap', async ({
   page,
 }) => {
