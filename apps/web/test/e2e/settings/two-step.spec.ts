@@ -18,7 +18,9 @@ test.describe('Settings: two-step login', () => {
 
     await row.click();
     const setup = page.getByRole('dialog', {name: 'Turn on two-step login'});
-    await expect(setup.getByTitle('QR code for your authenticator app')).toBeVisible();
+    await expect(
+      setup.getByRole('img', {name: 'QR code for your authenticator app'}),
+    ).toBeVisible();
     const key = setup.getByLabel("Can't scan it? Enter this key in the app", {exact: true});
     await expect(key).toHaveValue(/^[A-Z2-7]{32}$/);
     const secret = await key.inputValue();

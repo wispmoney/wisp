@@ -96,6 +96,7 @@ for (const width of [1440, 320]) {
         expect(route.request().postDataJSON()).toEqual({
           name: tokenMetadata.name,
           expiresInDays: 365,
+          password: 'example-password',
         });
         tokens = [tokenMetadata];
         return route.fulfill({status: 201, json: {...tokenMetadata, token: secret}});
