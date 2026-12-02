@@ -80,6 +80,7 @@ Object.assign(process.env, {
 	SESSION_REDIS_KEY: 'synthetic:session',
 	REDIS_URL: 'redis://redis:6379',
 	BANKING_INTEGRATION_ENABLED: 'false',
+	FILE_IMPORT_ENABLED: 'true',
 	ENABLE_BANKING_API_URL: 'https://banking.example.invalid',
 	ENABLE_BANKING_APPLICATION_ID: 'synthetic',
 	ENABLE_BANKING_REDIRECT_URL: 'https://web.example.invalid/callback',
