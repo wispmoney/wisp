@@ -15,7 +15,7 @@ export function TransactionListRow({
   link,
 }: {
   transaction: BankTransaction;
-  link: Pick<LinkProps, 'to' | 'search'>;
+  link: Pick<LinkProps, 'to' | 'search' | 'state'>;
 }) {
   return (
     <Link

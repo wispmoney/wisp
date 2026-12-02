@@ -427,6 +427,7 @@ function Transactions({merchant, keepListView}: {merchant: MerchantGroup; keepLi
                       ? {
                           to: '/transactions',
                           search: (prev) => ({...prev, transactionId: transaction.id}),
+                          state: (prev) => ({transactionOpenedAt: prev.transactionOpenedAt}),
                         }
                       : {
                           to: '/transactions',

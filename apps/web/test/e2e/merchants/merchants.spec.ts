@@ -598,6 +598,17 @@ test('merchant details show all-time totals, periods, grouped names and transact
   await expect(rows.nth(1)).not.toContainText('Pending');
   expect(requests.some((params) => params.get('filter[merchantGroup]') === BRAND)).toBe(true);
   await expectNoHorizontalOverflow(page);
+  const lastRow = rows.last();
+  const lastInDrawer = async () => {
+    const [row, drawer] = await Promise.all([boxOf(lastRow), boxOf(details)]);
+    return row.y + row.height <= drawer.y + drawer.height;
+  };
+  expect(await lastInDrawer()).toBe(false);
+  await details.getByRole('heading', {name: 'Example Burger'}).hover();
+  await expect(async () => {
+    if (!(await lastInDrawer())) await page.mouse.wheel(0, 120);
+    expect(await lastInDrawer()).toBe(true);
+  }).toPass();
 
   await transactions.getByRole('link', {name: 'Open in Transactions'}).click();
   await expect(page).toHaveURL(new RegExp(`/transactions\\?merchantGroup=${BRAND}`));
@@ -623,7 +634,9 @@ for (const scenario of [
     });
     await mockJson(page, `${API_URL}/bank-transactions/${transaction.id}`, transaction);
     await page.setViewportSize({width: scenario.width, height: 844});
-    await page.goto(`/transactions?transactionId=${transaction.id}`);
+    const sort = encodeURIComponent('{"by":"amount","order":"desc"}');
+    await page.goto(`/transactions?search=Burger&sort=${sort}&transactionId=${transaction.id}`);
+    const listView = new URL(page.url()).search;
 
     const inspector = page.getByTestId('bank-transaction-inspector');
     const history = inspector.getByRole('button', {name: 'Payment history'});
@@ -689,7 +702,7 @@ for (const scenario of [
     const merchant = inspector.getByRole('region', {name: 'Payment history'});
     await expect(merchant.getByRole('heading', {name: 'Example Burger'})).toBeVisible();
     await expect(merchant).toBeFocused();
-    await expect(page).toHaveURL(new RegExp(`/transactions\\?transactionId=${transaction.id}$`));
+    expect(new URL(page.url()).search).toBe(listView);
     await expect(amount).toBeHidden();
     await expectNoHorizontalOverflow(page);
     const rows = merchant
@@ -717,13 +730,12 @@ for (const scenario of [
     await expect(history).toBeInViewport();
 
     await history.click();
-    await merchant
-      .getByRole('link', {name: /Example Burger NL/})
-      .first()
-      .click();
+    await page.evaluate(() => ((window as {samePage?: boolean}).samePage = true));
+    await rows.first().click();
     await expect(merchant).toHaveCount(0);
     await expect(amount).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/transactions\\?transactionId=${transaction.id}$`));
+    expect(new URL(page.url()).search).toBe(listView);
+    expect(await page.evaluate(() => (window as {samePage?: boolean}).samePage)).toBe(true);
   });
 }
 

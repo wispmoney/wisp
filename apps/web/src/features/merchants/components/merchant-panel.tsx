@@ -3,6 +3,7 @@ import {ArrowLeft, FileQuestion, X} from 'lucide-react';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
+import {TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {HttpError} from '@/utils/api';
 
@@ -65,8 +66,16 @@ export function MerchantPanel({
             <Skeleton className='h-12 w-2/5' />
             <Skeleton className='h-34 rounded-lg' />
           </div>
-          <Skeleton className='h-72 rounded-lg' />
-          <Skeleton className='h-40 rounded-lg' />
+          <div className='grid gap-3'>
+            <p className='text-card-title text-muted-foreground'>Over time</p>
+            <Skeleton className='h-56 rounded-lg' />
+          </div>
+          <div className='grid gap-3'>
+            <p className='text-card-title text-muted-foreground'>Transactions</p>
+            <ul className='-mx-3'>
+              <TileRowsSkeleton count={3} />
+            </ul>
+          </div>
         </div>
       </div>
     );

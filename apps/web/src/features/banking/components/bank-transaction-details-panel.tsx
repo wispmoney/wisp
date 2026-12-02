@@ -222,7 +222,7 @@ export function BankTransactionDetailsPanel({
               ref={historyRef}
               tabIndex={-1}
               // A payment picked from the history opens in these details, even when it is the one already open.
-              onClickCapture={(event) => {
+              onClick={(event) => {
                 const newTab =
                   event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey;
                 if (!newTab && event.target instanceof Element && event.target.closest('a'))

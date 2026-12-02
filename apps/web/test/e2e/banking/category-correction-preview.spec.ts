@@ -142,6 +142,7 @@ for (const viewport of [
 
     test('previews before saving, groups the other payments by the category they move from, and applies only ticked rows', async ({
       page,
+      browserName,
     }, testInfo) => {
       const state = await mockCorrection(page);
       if (page.viewportSize()!.width < 1024) {
@@ -153,7 +154,38 @@ for (const viewport of [
           return choice.y + choice.height <= frame.y + frame.height;
         };
         expect(await lastInSheet()).toBe(false);
-        await sheet.getByRole('listitem').first().hover();
+        const frame = await boxOf(sheet);
+        const x = frame.x + frame.width / 2;
+        // Touch gestures are sent with Chromium DevTools; WebKit scrolls with the wheel.
+        if (browserName === 'chromium') {
+          const cdp = await page.context().newCDPSession(page);
+          await cdp.send('Emulation.setTouchEmulationEnabled', {enabled: true});
+          const [from, to] = [frame.y + frame.height - 40, frame.y + 120];
+          await expect(async () => {
+            if (!(await lastInSheet())) {
+              await cdp.send('Input.dispatchTouchEvent', {
+                type: 'touchStart',
+                touchPoints: [{x, y: from}],
+              });
+              for (let step = 1; step <= 10; step++) {
+                await cdp.send('Input.dispatchTouchEvent', {
+                  type: 'touchMove',
+                  touchPoints: [{x, y: from + ((to - from) * step) / 10}],
+                });
+                await page.evaluate(() => new Promise(requestAnimationFrame));
+              }
+              await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+            }
+            expect(await lastInSheet()).toBe(true);
+          }).toPass();
+          await cdp.send('Emulation.setTouchEmulationEnabled', {enabled: false});
+          expect((await boxOf(sheet)).y).toBe(frame.y);
+        }
+        await page.mouse.move(x, frame.y + frame.height / 2);
+        await expect(async () => {
+          await page.mouse.wheel(0, -120);
+          expect(await lastInSheet()).toBe(false);
+        }).toPass();
         await expect(async () => {
           if (!(await lastInSheet())) await page.mouse.wheel(0, 120);
           expect(await lastInSheet()).toBe(true);
