@@ -1,15 +1,15 @@
-import type {Page, Route} from '@playwright/test';
+import type {Locator, Page, Route} from '@playwright/test';
 
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
-import {mockJson} from '../../utils/api-mocks';
+import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {countAfterToasts} from '../../utils/toasts';
 
 const appearancePath = '/settings/appearance';
 const securityPath = '/settings/security';
 const destination = '/example-destination';
 const appearanceChunk = '**/assets/appearance-*.js';
-const profileChunk = '**/assets/profile-*.js';
+const loginChunk = '**/assets/login-*.js';
 const securityChunk = '**/assets/security-*.js';
 
 function documentRequests(page: Page) {
@@ -110,6 +110,29 @@ test('leaving during the first page preload opens the new address', async ({page
   }
 });
 
+test('a missing login chunk during a leave does not reload the document', async ({page}) => {
+  const documents = documentRequests(page);
+  const releaseAccount = await holdResponse(page, '**/accounts/me', (route) =>
+    fulfillJson(route, {message: 'Unauthorized'}, 401),
+  );
+  await page.route(loginChunk, (route) => route.fulfill({status: 404}));
+
+  try {
+    const checkingAccount = page.waitForRequest('**/accounts/me');
+    await page.goto(appearancePath, {waitUntil: 'domcontentloaded'});
+    await checkingAccount;
+    await recordUncancelledLeave(page);
+    releaseAccount();
+
+    await expect(page).toHaveURL('/login');
+    await expectFailureMessage(page);
+    expect(await reloadKeys(page)).toEqual([]);
+    expect(documents).toEqual([appearancePath]);
+  } finally {
+    releaseAccount();
+  }
+});
+
 test('leaving while a client route is downloading opens the new address', async ({page}) => {
   const documents = documentRequests(page);
   await mockDestination(page);
@@ -142,25 +165,30 @@ test('leaving opens the new address after a delayed chunk failure', async ({page
   }
 });
 
-test('a missing route chunk reloads on the next client navigation after a stopped leave', async ({
-  page,
-}) => {
-  const documents = documentRequests(page);
-  const releaseProfile = await holdResponse(page, profileChunk, (route) => route.fallback());
-  await page.route(securityChunk, (route) => route.fulfill({status: 404}));
+for (const {input, followLink} of [
+  {input: 'click', followLink: (link: Locator) => link.click()},
+  {
+    input: 'Enter',
+    followLink: async (link: Locator) => {
+      await link.focus();
+      await link.press('Enter');
+    },
+  },
+]) {
+  test(`following a link with ${input} after a stopped leave recovers its missing chunk`, async ({
+    page,
+  }) => {
+    const documents = documentRequests(page);
+    await page.route(securityChunk, (route) => route.fulfill({status: 404}));
 
-  try {
     await page.goto(appearancePath);
-    const downloadingProfile = page.waitForRequest(profileChunk);
-    await page.getByRole('link', {name: 'Profile', exact: true}).first().click();
-    await downloadingProfile;
+    const securityLink = page.getByRole('link', {name: 'Security', exact: true}).first();
+    await expect(securityLink).toBeVisible();
     await recordUncancelledLeave(page);
-    await page.getByRole('link', {name: 'Security', exact: true}).first().click();
+    await followLink(securityLink);
     await expectMissingChunkRecovery(page, documents);
-  } finally {
-    releaseProfile();
-  }
-});
+  });
+}
 
 test('a missing route chunk reloads after a page is restored', async ({page}) => {
   const documents = documentRequests(page);

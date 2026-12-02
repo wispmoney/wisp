@@ -27,9 +27,11 @@ window.addEventListener('beforeunload', (event) => {
 window.addEventListener('pagehide', () => {
   leaveAttempt = undefined;
 });
-router.subscribe('onBeforeLoad', () => {
+const clearLeaveAttempt = () => {
   leaveAttempt = undefined;
-});
+};
+window.addEventListener('pointerdown', clearLeaveAttempt, {capture: true, passive: true});
+window.addEventListener('keydown', clearLeaveAttempt, {capture: true, passive: true});
 window.addEventListener('vite:preloadError', ({payload}) => {
   if (leaveAttempt?.defaultPrevented === false && isModuleNotFoundError(payload)) {
     // Browsers can reject the import after beforeunload. TanStack Router recognizes missing chunks
