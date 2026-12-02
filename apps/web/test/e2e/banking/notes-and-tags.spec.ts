@@ -1,6 +1,7 @@
 import type {Locator, Page} from '@playwright/test';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
+import {expectAccessible} from '../../utils/accessibility';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
 const PAYMENTS = [
@@ -42,7 +43,7 @@ async function importPayments(page: Page) {
 const textOf = (locator: Locator) =>
   locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
 const rowButton = (page: Page, name: string) =>
-  page.getByRole('button', {name: new RegExp(`^View ${name} transaction details`)});
+  page.getByRole('button', {name: new RegExp(`^${name} `)});
 const pageScrollsSideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 
@@ -61,6 +62,7 @@ test.describe('notes and tags', () => {
     await note.fill('Two nights, shared with Example Friend');
     await note.blur();
     await expect(details.getByRole('status').filter({hasText: 'Saved'})).toBeVisible();
+    await expectAccessible(page);
     await expect(rowButton(page, 'Example Hotel')).toHaveAccessibleName(/with a note/);
     await details.getByRole('button', {name: 'Close transaction details'}).click();
 
@@ -70,6 +72,7 @@ test.describe('notes and tags', () => {
     await expect(bar).toContainText('2 selected');
     await bar.getByRole('button', {name: 'Tag'}).click();
     await page.getByPlaceholder('Search or create a tag…').fill('Rome trip');
+    await expectAccessible(page);
     await page.getByRole('option', {name: 'Create "Rome trip"'}).click();
     await expect(page.getByText('Tagged 2 with Rome trip')).toBeVisible();
     await expect(bar).toBeHidden();
@@ -85,6 +88,7 @@ test.describe('notes and tags', () => {
     const totals = page.getByTestId('bank-transactions-summary-strip');
     await expect.poll(() => textOf(totals)).toContain('Spent €300.50');
     await expect(rowButton(page, 'Example Museum')).toBeHidden();
+    await expectAccessible(page);
 
     await page.reload();
     await expect(chips.getByRole('button', {name: 'Remove filter: Rome trip'})).toBeVisible();
@@ -136,6 +140,7 @@ test.describe('notes and tags', () => {
         tags.getByRole('button', {name: 'Remove tag A rather long tag name for work'}),
       ).toBeVisible();
       expect(await pageScrollsSideways(page)).toBe(false);
+      await expectAccessible(page);
       const box = await tags.boundingBox();
       expect(box!.x + box!.width).toBeLessThanOrEqual(320);
 

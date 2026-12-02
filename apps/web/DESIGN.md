@@ -47,8 +47,8 @@ layers in `src/index.css`.
 
 **1. Scales.** Raw 12-step colours that components never use. Grey (cool neutrals) and Midnight
 follow Radix's custom-palette method with the Wisp anchors at their nearest steps; green, amber, red
-and blue are Radix's published scales, with light step 11 of green, amber and blue darkened slightly
-so status text clears 4.5:1 on the cool page. Status emphasis fills use step 11 in light, because
+and blue are Radix's published scales, with light step 11 of green, amber, red and blue darkened
+slightly so status text clears 4.5:1 on the cool page and on a hovered or open row (`accent`). Status emphasis fills use step 11 in light, because
 Radix's step 9 is too light for white text at body size, so a status colour is one strong value for
 text, marks and fills.
 

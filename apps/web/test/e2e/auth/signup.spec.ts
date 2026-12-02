@@ -6,6 +6,7 @@ import {VERIFIED_ACCOUNT_EMAIL} from '../../constants/seed.constants';
 import {expect, test} from '../../fixtures';
 import {HomePage} from '../../pages/home.page';
 import {LoginPage} from '../../pages/login.page';
+import {expectAccessible} from '../../utils/accessibility';
 import {fulfillJson} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
 
@@ -25,6 +26,7 @@ test.describe('Signup', () => {
       await signupPage.navigate('?ref=example-newsletter');
       await expect(signupPage.termsLink).toHaveAttribute('href', '/terms');
       await expect(signupPage.privacyLink).toHaveAttribute('href', '/privacy');
+      await expectAccessible(page);
 
       const signUpRequest = page.waitForRequest(
         (request) => request.url().endsWith('/auth/signup') && request.method() === 'POST',
@@ -37,6 +39,7 @@ test.describe('Signup', () => {
 
       await verifyEmailPage.expectToBeOnPage();
       await expect(verifyEmailPage.sentToEmail).toHaveText(mistyped.toLowerCase());
+      await expectAccessible(page);
       const corrected = faker.internet.email().toLowerCase();
       await verifyEmailPage.changeAddress(corrected);
       await expect(verifyEmailPage.sentToEmail).toHaveText(corrected);
@@ -46,6 +49,7 @@ test.describe('Signup', () => {
       await homePage.expectToBeOnPage();
       await homePage.expectWelcomeMessage();
       await homePage.expectUserLoggedIn();
+      await expectAccessible(page);
     });
 
     test('should create account, verify email via LINK, and land on home page', async ({
@@ -142,6 +146,7 @@ test.describe('Signup', () => {
     const email = await signupPage.fillAndSubmitForm();
 
     await expect(signupPage.pausedMessage).toBeVisible();
+    await expectAccessible(page);
     await expect(signupPage.emailInput).toHaveValue(email);
     await expect(page).toHaveURL(/\/signup/);
   });

@@ -105,6 +105,14 @@ function Badge({badge, className}: {badge: NavBadge; className?: string}) {
   );
 }
 
+/**
+ * The item's name with its badge in words, in one text so the comma follows the name directly. Its visible name and
+ * badge are hidden from assistive technology instead.
+ */
+function BadgeLabel({label, badge}: {label: string; badge: NavBadge}) {
+  return <span className='sr-only'>{`${label}, ${badge.label}`}</span>;
+}
+
 function useIsActive() {
   // The location being opened, which Link also marks: matchRoute keeps the previous page until the next one loads.
   const pathname = useLocation({select: (location) => location.pathname});
@@ -165,11 +173,7 @@ export function AppSidebar() {
               return (
                 <SidebarMenuItem key={item.to}>
                   <SidebarMenuButton asChild isActive={active} tooltip={item.label}>
-                    <Link
-                      to={item.to}
-                      aria-current={active ? 'page' : undefined}
-                      aria-label={badge ? `${item.label}, ${badge.label}` : undefined}
-                    >
+                    <Link to={item.to} aria-current={active ? 'page' : undefined}>
                       <span className='relative grid shrink-0 place-items-center'>
                         <item.icon className='size-4' aria-hidden='true' />
                         {badge && (
@@ -182,7 +186,10 @@ export function AppSidebar() {
                           />
                         )}
                       </span>
-                      <span className={LABEL}>{item.label}</span>
+                      <span className={LABEL} aria-hidden={badge ? true : undefined}>
+                        {item.label}
+                      </span>
+                      {badge && <BadgeLabel label={item.label} badge={badge} />}
                       {badge && (
                         <Badge
                           badge={badge}
@@ -303,7 +310,6 @@ export function AppTabBar() {
                 <Link
                   to={item.to}
                   aria-current={active ? 'page' : undefined}
-                  aria-label={badge ? `${item.label}, ${badge.label}` : undefined}
                   className={cn(
                     'press-feedback flex h-14 flex-col items-center justify-center gap-0.5 px-1 text-caption text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                     active && 'font-medium text-foreground',
@@ -318,7 +324,10 @@ export function AppTabBar() {
                     <item.icon className='size-5' aria-hidden strokeWidth={active ? 2.25 : 1.75} />
                     {badge && <Badge badge={badge} className='absolute -top-1.5 left-1/2 ml-0.5' />}
                   </span>
-                  <span className='max-w-full truncate'>{item.label}</span>
+                  <span className='max-w-full truncate' aria-hidden={badge ? true : undefined}>
+                    {item.label}
+                  </span>
+                  {badge && <BadgeLabel label={item.label} badge={badge} />}
                 </Link>
               </li>
             );

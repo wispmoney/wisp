@@ -4,6 +4,7 @@ import type {BankConnection, BankTransactionReviewCounts} from '@wisp/contracts'
 import {createAccount} from '../../data/account.data';
 import {HOME_CONNECTION, mockSyntheticHome, monthTransactions} from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
+import {expectAccessible} from '../../utils/accessibility';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {sentForm} from '../../utils/file-import';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
@@ -142,11 +143,18 @@ test.describe('First run', () => {
       page.getByRole('region', {name: 'Getting started'}).getByRole('listitem'),
     ).toHaveText(['Import a statement', 'Check your categories', 'Set an import reminder']);
     await expect(page.getByRole('button', {name: 'Customize'})).toHaveCount(0);
+    await expectAccessible(page);
 
     await homePage.chooseBankButton.click();
     const sheet = page.getByTestId('add-data-sheet');
+    await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
+    await expectAccessible(page);
     await pickAbnAmro(sheet);
+    await expect(sheet.getByTestId('first-import-ai-notice')).toContainText(
+      'What Wisp sends to the AI',
+    );
     await animationsSettled(sheet);
+    await expectAccessible(page);
     const box = await boxOf(sheet);
     expect(box.x).toBeGreaterThan(400);
     expect(1440 - box.x - box.width).toBeGreaterThan(400);
@@ -154,6 +162,8 @@ test.describe('First run', () => {
 
     try {
       await dropOn(page, sheet.getByTestId('bank-import-drop-area'));
+      await expect(sheet.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
+      await expectAccessible(page);
       await checkAndImport(sheet);
       await expect(sheet.getByRole('heading', {name: 'Building your Home'})).toBeVisible();
     } finally {
@@ -162,6 +172,7 @@ test.describe('First run', () => {
 
     await expect(sheet).toBeHidden();
     await expectFilledHome(page);
+    await expectAccessible(page);
     expect(imports).toHaveLength(1);
     expect(sentForm(imports[0])).toEqual({files: [FILE.name], fields: {bankId: 'abn-amro'}});
 
