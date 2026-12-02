@@ -50,6 +50,8 @@ export const configSchema = z
 		AI_CATEGORIZATION_EFFORT: z.enum(categorizationContract.efforts).default('xhigh'),
 		AI_CATEGORIZATION_WEB_SEARCH_ENABLED: strictBooleanEnvSchema.default(false),
 		ANTHROPIC_API_KEY: z.string().min(1).optional(),
+		/** The model-call credit, in USD, the stats page measures a month's AI spend against. */
+		AI_CREDIT_USD: z.coerce.number().positive().default(100),
 		BRAVE_SEARCH_API_KEY: z.string().min(1).optional(),
 
 		MERCHANT_LOGOS_ENABLED: strictBooleanEnvSchema.default(false),

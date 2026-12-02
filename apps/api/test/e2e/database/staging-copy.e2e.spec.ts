@@ -252,6 +252,10 @@ async function seedAccount(dataSource: DataSource, label: string): Promise<strin
 		VALUES ($1, 'CATEGORIZE', 'claude-haiku-5-5', 1000, 0, 0, 100, 0, 0.00015)`,
 		[accountId],
 	);
+	await dataSource.query(
+		`INSERT INTO "operator_changes" ("operatorId", "control", "value") VALUES ($1, 'support_banner', 'Example notice')`,
+		[accountId],
+	);
 	const tagId = await one(`INSERT INTO "tags" ("accountId", "name") VALUES ($1, 'Example trip') RETURNING "id"`, [
 		accountId,
 	]);

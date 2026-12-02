@@ -175,6 +175,20 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	// Operator pages refuse every other account
 	{route: 'get /operator/stats', request: () => ({path: '/operator/stats'}), status: 403},
 	{route: 'get /operator/web-vitals', request: () => ({path: '/operator/web-vitals'}), status: 403},
+	{route: 'get /operator/ai-spend', request: () => ({path: '/operator/ai-spend'}), status: 403},
+	{route: 'get /operator/banks', request: () => ({path: '/operator/banks'}), status: 403},
+	{route: 'get /operator/settings', request: () => ({path: '/operator/settings'}), status: 403},
+	{
+		route: 'patch /operator/settings',
+		request: () => ({path: '/operator/settings', body: {supportBanner: 'Example takeover', signUpDailyLimit: 0}}),
+		status: 403,
+	},
+	{
+		route: 'put /operator/not-counted',
+		request: (a) => ({path: '/operator/not-counted', body: {email: a.email, notCounted: true}}),
+		status: 403,
+	},
+	{route: 'get /operator/changes', request: () => ({path: '/operator/changes'}), status: 403},
 
 	// Speed samples belong to no account
 	{

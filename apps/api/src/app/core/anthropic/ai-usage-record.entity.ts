@@ -1,18 +1,7 @@
+import type {AiCallKind} from '@wisp/contracts';
 import {Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
-
-/**
- * What a model call was for: categorizing rows, categorizing them again with a merchant lookup's results, naming the
- * business behind merchants, or working out an unknown file's columns.
- */
-export const AI_CALL_KINDS = [
-	'CATEGORIZE',
-	'CATEGORIZE_AFTER_LOOKUP',
-	'MERCHANT_IDENTIFICATION',
-	'COLUMN_MAPPER',
-] as const;
-export type AiCallKind = (typeof AI_CALL_KINDS)[number];
 
 /**
  * One model call the API was billed for: its kind, account, model, token counts, searches and cost. It holds counts

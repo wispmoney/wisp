@@ -1,9 +1,10 @@
 import type {Message} from '@anthropic-ai/sdk/resources/messages';
 import {Injectable, Logger} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
+import type {AiCallKind} from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
-import {AiCallKind, AiUsageRecord} from './ai-usage-record.entity';
+import {AiUsageRecord} from './ai-usage-record.entity';
 import {claudeCallCost} from './claude-prices';
 
 /** Who a model call was for and why; `searches` counts the merchant lookups whose results the request carried. */

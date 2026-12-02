@@ -41,6 +41,8 @@ BEGIN
         ('data_exports', 'owned', 't."accountId" = $1'),
         -- Usage a deleted account left has no account, so the copy keeps none of it.
         ('ai_usage_records', 'owned', 't."accountId" = $1'),
+        -- The owner's own control changes; a not-counted change for another account keeps no link to it.
+        ('operator_changes', 'owned', 't."operatorId" = $1 AND (t."accountId" IS NULL OR t."accountId" = $1)'),
         ('merchants', 'owned', 't."accountId" = $1'),
         ('bank_connections', 'owned', 't."accountId" = $1'),
         ('bank_sync_runs', 'owned',

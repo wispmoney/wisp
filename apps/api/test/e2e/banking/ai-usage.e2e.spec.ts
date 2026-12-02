@@ -1,10 +1,11 @@
 import type {Message, MessageCreateParamsNonStreaming} from '@anthropic-ai/sdk/resources/messages';
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
+import type {AiCallKind} from '@wisp/contracts';
 import {Server} from 'node:net';
 import {Repository} from 'typeorm';
 
-import {AiCallKind, AiUsageRecord} from '@core/anthropic/ai-usage-record.entity';
+import {AiUsageRecord} from '@core/anthropic/ai-usage-record.entity';
 import {Account} from '@modules/account/account.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BankTransactionCategorizationUnavailableError} from '@modules/banking/categorization/bank-transaction-categorization.provider';

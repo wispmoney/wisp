@@ -76,13 +76,15 @@ const OWNED_ROWS: Record<string, string> = {
 	data_exports: 't."accountId" = $1',
 };
 /**
- * Tables no account owns: exchange rates, logos (shared by every merchant with that domain), the operator's settings,
- * the daily sign-up counts, the anonymous tally of deleted accounts, real-user speed samples and TypeORM's own.
+ * Tables no account owns: exchange rates, logos (shared by every merchant with that domain), the operator's settings
+ * and log of control changes (read only by operator routes), the daily sign-up counts, the anonymous tally of deleted
+ * accounts, real-user speed samples and TypeORM's own.
  */
 const SHARED_TABLES = [
 	'account_tallies',
 	'bank_transaction_fx_rates',
 	'merchant_logos',
+	'operator_changes',
 	'operator_settings',
 	'sign_up_days',
 	'typeorm_metadata',

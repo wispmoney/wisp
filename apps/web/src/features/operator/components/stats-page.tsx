@@ -20,6 +20,8 @@ import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {useLogOut} from '@/hooks/use-logout';
 
 import {operatorRefusal, useOperatorStats} from '../api/use-operator-stats';
+import {OperatorControls} from './operator-controls';
+import {AiSpendPanel, BanksPanel, SpeedPanel} from './operator-panels';
 
 const ALL_SOURCES = 'All sources';
 const SOURCE_LABEL_LENGTH = 18;
@@ -84,6 +86,10 @@ function Stats({stats}: {stats: OperatorStats}) {
         minimum={stats.bars.returning * 1.5}
       />
       <CountsTable rows={rows} />
+      <AiSpendPanel />
+      <BanksPanel />
+      <SpeedPanel />
+      <OperatorControls />
     </div>
   );
 }
@@ -335,7 +341,10 @@ function CountsTable({rows}: {rows: Row[]}) {
         </CardDescription>
       </CardHeader>
       <CardContent className='overflow-x-auto'>
-        <table className='w-full min-w-120 text-right text-body [&_td]:px-2 [&_td]:py-1.5 [&_td+td]:numeric [&_th]:px-2 [&_th]:py-2 [&_th]:font-medium [&_th]:whitespace-nowrap'>
+        <table
+          aria-label='Counts by source'
+          className='w-full min-w-120 text-right text-body [&_td]:px-2 [&_td]:py-1.5 [&_td+td]:numeric [&_th]:px-2 [&_th]:py-2 [&_th]:font-medium [&_th]:whitespace-nowrap'
+        >
           <thead className='text-body-small text-muted-foreground'>
             <tr>
               <th className='text-left'>Source</th>

@@ -1,7 +1,8 @@
 import {Link} from '@tanstack/react-router';
-import {BadgeCheck, ChevronRight, LifeBuoy, LogOut} from 'lucide-react';
+import {BadgeCheck, ChartColumn, ChevronRight, LifeBuoy, LogOut} from 'lucide-react';
 
 import {SupportBanner} from '@/features/support/components/support-banner';
+import {useIsOperator} from '@/hooks/use-current-account';
 import {useLogOut} from '@/hooks/use-logout';
 import {cn} from '@/utils/cn';
 
@@ -12,6 +13,12 @@ const SUPPORT_LINKS = [
   {to: '/help', label: 'Help and support', icon: LifeBuoy},
   {to: '/official', label: 'Official addresses', icon: BadgeCheck},
 ] as const;
+const STATS_LINK = {to: '/stats', label: 'Stats', icon: ChartColumn} as const;
+
+/** The support links, with the stats page first for the operator. */
+function useSupportLinks() {
+  return useIsOperator() ? [STATS_LINK, ...SUPPORT_LINKS] : SUPPORT_LINKS;
+}
 
 const COMING_SOON = <span className='ml-auto text-label text-muted-foreground'>Coming soon</span>;
 /** A group's label, shown above it; the list it labels carries the same name for assistive technology. */
@@ -19,6 +26,7 @@ const GROUP_LABEL = 'text-body-small font-medium text-muted-foreground';
 
 /** Every row keeps a transparent hairline so all icons share one column. */
 export function SettingsSectionNav({current}: {current: SettingsSection | undefined}) {
+  const supportLinks = useSupportLinks();
   return (
     <div className='sticky top-8'>
       <nav aria-label='Settings sections' className='flex flex-col gap-4'>
@@ -63,7 +71,7 @@ export function SettingsSectionNav({current}: {current: SettingsSection | undefi
           </div>
         ))}
         <ul className='flex flex-col gap-0.5' aria-label='Support'>
-          {SUPPORT_LINKS.map((link) => (
+          {supportLinks.map((link) => (
             <li key={link.to}>
               <Link
                 to={link.to}
@@ -86,6 +94,7 @@ const ROW = 'flex min-h-13 items-center gap-3 px-4 py-2';
 const ICON = 'size-5 shrink-0 text-muted-foreground';
 
 export function SettingsSectionList() {
+  const supportLinks = useSupportLinks();
   return (
     <nav aria-label='Settings sections' className='space-y-6'>
       <SupportBanner />
@@ -127,7 +136,7 @@ export function SettingsSectionList() {
         </div>
       ))}
       <ul className='divide-y overflow-hidden rounded-lg border bg-card' aria-label='Support'>
-        {SUPPORT_LINKS.map((link) => (
+        {supportLinks.map((link) => (
           <li key={link.to}>
             <Link
               to={link.to}

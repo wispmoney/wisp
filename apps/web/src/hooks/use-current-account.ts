@@ -44,6 +44,10 @@ export const useBankSync = () =>
 export const useTwoStepEnabled = () =>
   useCurrentAccount({skipFetch: true}).currentAccount?.twoStepEnabled === true;
 
+/** Whether this account may open the stats page. */
+export const useIsOperator = () =>
+  useCurrentAccount({skipFetch: true}).currentAccount?.isOperator === true;
+
 export const useCurrentAccount = ({skipFetch = false} = {}) => {
   // Read only fields that change with the result: a re-render when a refetch merely starts would
   // push this stale account into the router context while a caller is about to navigate.
