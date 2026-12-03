@@ -5,7 +5,7 @@ import {parseEnv} from 'node:util';
 // The E2E stack's addresses come from the ports Compose reads (the shell, then .env.development.local), never
 // from a development env file's VITE_* values, which may name a development API or inbox the specs would write
 // to. process.env outranks env files, so the preview build and the specs' own loadEnv calls read these.
-const stackFile = '.env.development.local';
+const stackFile = `${import.meta.dirname}/.env.development.local`;
 const env = {
   ...(existsSync(stackFile) ? parseEnv(readFileSync(stackFile, 'utf8')) : {}),
   ...process.env,

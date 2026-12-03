@@ -16,19 +16,19 @@ check() {
 	local app=$1 lint=$2 format=$3 file
 	local -a lint_files=() format_files=()
 	git -C "$root" diff --quiet "$base" HEAD -- "apps/$app" packages/contracts && return 0
-	# Untracked files count too: a stray config file changes what Prettier and ESLint load.
-	if [[ -n $(git -C "$root" status --porcelain --untracked-files=all -- "apps/$app" packages/contracts) ]]; then
-		echo "check-changed: commit or set aside the uncommitted changes in apps/$app or packages/contracts first:" >&2
-		git -C "$root" status --short --untracked-files=all -- "apps/$app" packages/contracts >&2
+	# Untracked files count too: a stray config file changes what Prettier and ESLint load. The web lint
+	# rules import .github/scripts/copy-lint.mjs.
+	if [[ -n $(git -C "$root" status --porcelain --untracked-files=all -- "apps/$app" packages/contracts .github/scripts) ]]; then
+		echo "check-changed: commit or set aside these uncommitted changes first:" >&2
+		git -C "$root" status --short --untracked-files=all -- "apps/$app" packages/contracts .github/scripts >&2
 		status=1
 		return
 	fi
-	# Paths relative to the app, as its lint:check and format:check globs see them.
-	while IFS= read -r file; do
+	while IFS= read -r -d '' file; do
 		file=$(sed -E "s#^apps/$app/##; s#^packages/#../../packages/#" <<<"$file")
 		! grep -qE "$lint" <<<"$file" || lint_files+=("$file")
 		! grep -qE "$format" <<<"$file" || format_files+=("$file")
-	done < <(git -C "$root" -c core.quotePath=false diff --name-only --diff-filter=d "$base" HEAD -- "apps/$app" packages/contracts)
+	done < <(git -C "$root" diff -z --name-only --diff-filter=d "$base" HEAD -- "apps/$app" packages/contracts)
 	((${#lint_files[@]} + ${#format_files[@]})) || return 0
 	if [[ ! -d $root/apps/$app/node_modules ]]; then
 		echo "check-changed: apps/$app has no node_modules; run npm ci there" >&2
