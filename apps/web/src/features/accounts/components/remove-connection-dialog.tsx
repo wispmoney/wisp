@@ -163,8 +163,8 @@ function RemoveStep({
                     <label
                       key={choice.title}
                       className={cn(
-                        'grid min-h-15 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-3 px-3 py-3 hover:bg-accent/60 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring',
-                        checked && 'bg-accent/60',
+                        'grid min-h-15 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-3 px-3 py-3 hover:wash-hover has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring',
+                        checked && 'selected-edge wash-selection hover:wash-selection-hover',
                       )}
                     >
                       <input

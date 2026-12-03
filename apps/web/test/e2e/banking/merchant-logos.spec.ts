@@ -33,12 +33,12 @@ const PNG = Buffer.from(
 
 const PALETTES = {
   light: {
-    field: [238, 240, 245],
-    ink: [93, 98, 117],
-    edge: [226, 229, 238],
+    field: [239, 239, 241],
+    ink: [82, 82, 91],
+    edge: [224, 224, 228],
     category: [1, 120, 74],
   },
-  dark: {field: [22, 24, 38], ink: [163, 168, 186], edge: [42, 46, 64], category: [101, 198, 146]},
+  dark: {field: [21, 21, 23], ink: [169, 169, 177], edge: [46, 46, 51], category: [101, 198, 146]},
 };
 type Theme = keyof typeof PALETTES;
 

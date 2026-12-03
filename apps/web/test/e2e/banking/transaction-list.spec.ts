@@ -1678,12 +1678,14 @@ test.describe('on a touch tablet with a keyboard', () => {
     await expect(search).not.toBeFocused();
     const marked = page.locator('[cmdk-item][data-selected=true]');
     const background = () =>
-      marked.evaluate((element) => getComputedStyle(element).backgroundColor);
+      marked.evaluate((element) => getComputedStyle(element).backgroundImage);
     // Under a finger alone nothing is marked, so a scroll leaves no stray highlight.
-    await expect.poll(background).toBe('rgba(0, 0, 0, 0)');
+    await expect.poll(background).toBe('none');
     await search.focus();
+    await expect(marked).toHaveCSS('outline-style', 'none');
     await page.keyboard.press('ArrowDown');
-    await expect.poll(background).not.toBe('rgba(0, 0, 0, 0)');
+    await expect.poll(background).not.toBe('none');
+    await expect(marked).toHaveCSS('outline-style', 'solid');
   });
   test('beside the rail on To check, with 99+ to check, the toolbar keeps one row and the search keeps 128px', async ({
     page,

@@ -35,6 +35,7 @@ export function BankTransactionCategorySourceFilter({
               key={source}
               value={getSourceLabel(source)}
               onSelect={() => handleSelect(source)}
+              checked={isSelected}
             >
               <FilterCheckIndicator isSelected={isSelected} />
               <span className='truncate'>{getSourceLabel(source)}</span>

@@ -43,6 +43,7 @@ export function BankTransactionCategoryCommand({
                   key={category}
                   value={BANK_TRANSACTION_CATEGORY_META[category].label}
                   onSelect={() => onPick(category)}
+                  picked={category === selected}
                 >
                   <BankTransactionCategoryOption category={category} />
                   {selected !== undefined && (
@@ -61,10 +62,16 @@ export function BankTransactionCategoryCommand({
   );
 }
 
-export function BankTransactionCategoryOption({category}: {category: BankTransactionCategory}) {
+export function BankTransactionCategoryOption({
+  category,
+  tileClassName,
+}: {
+  category: BankTransactionCategory;
+  tileClassName?: string;
+}) {
   return (
     <span className='inline-flex min-w-0 items-center gap-2'>
-      <BankTransactionCategoryIcon category={category} />
+      <BankTransactionCategoryIcon category={category} className={tileClassName} />
       <span className='truncate'>{BANK_TRANSACTION_CATEGORY_META[category].label}</span>
     </span>
   );

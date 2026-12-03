@@ -242,7 +242,7 @@ export function McpConnectionSettings({
       className='group overflow-hidden rounded-lg border bg-card'
       data-testid='mcp-connection'
     >
-      <summary className='flex min-h-16 cursor-pointer touch-manipulation list-none items-center gap-3 px-4 py-3 text-body font-medium transition-colors hover:bg-sunk focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden'>
+      <summary className='flex min-h-16 cursor-pointer touch-manipulation list-none items-center gap-3 px-4 py-3 text-body font-medium transition-colors hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden'>
         <ChevronRight
           aria-hidden='true'
           className='size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90'
@@ -264,7 +264,7 @@ export function McpConnectionSettings({
             <ToggleGroupItem
               key={item.value}
               value={item.value}
-              className='h-auto min-h-18 touch-manipulation flex-col gap-1.5 border bg-background px-1.5 py-3 text-center text-body-small leading-tight hover:bg-accent hover:text-foreground active:bg-accent data-[state=on]:border-primary data-[state=on]:bg-selection data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-primary data-[state=on]:ring-inset data-[state=on]:hover:bg-selection-hover [&_svg]:size-6'
+              className='h-auto min-h-18 touch-manipulation flex-col gap-1.5 border bg-background px-1.5 py-3 text-center text-body-small leading-tight hover:bg-accent hover:text-foreground active:bg-accent data-[state=on]:border-primary data-[state=on]:wash-selection data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-primary data-[state=on]:ring-inset data-[state=on]:hover:wash-selection-hover [&_svg]:size-6'
             >
               <item.icon aria-hidden='true' />
               {item.label}

@@ -26,6 +26,7 @@ export function BankTransactionCategoryFilter({filters}: {filters: BankTransacti
         <CommandItem
           value={BANK_TRANSACTION_UNCATEGORIZED_LABEL}
           onSelect={() => handleSelect(BANK_TRANSACTION_UNCATEGORIZED)}
+          checked={selectedValues.includes(BANK_TRANSACTION_UNCATEGORIZED)}
         >
           <FilterCheckIndicator
             isSelected={selectedValues.includes(BANK_TRANSACTION_UNCATEGORIZED)}
@@ -42,6 +43,7 @@ export function BankTransactionCategoryFilter({filters}: {filters: BankTransacti
               key={category}
               value={BANK_TRANSACTION_CATEGORY_LABELS[category]}
               onSelect={() => handleSelect(category)}
+              checked={selectedValues.includes(category)}
             >
               <FilterCheckIndicator
                 isSelected={selectedValues.includes(category)}

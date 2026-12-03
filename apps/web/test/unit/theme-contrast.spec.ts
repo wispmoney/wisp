@@ -20,7 +20,7 @@ const over = (top: string, alpha: number, below: string) =>
     .map((c) => c.toString(16).padStart(2, '0'))
     .join('')}`;
 
-type Ground = string | {color: string; alpha: number; over: string};
+type Ground = string | {color: string; alpha: number; over: Ground};
 type Pair = {fg: string; on: Ground[]; min: 4.5 | 3; job: string};
 
 const TEXT = 4.5;
@@ -29,20 +29,34 @@ const PAGES = ['background', 'card', 'popover'];
 const STATUSES = ['destructive', 'success', 'warning', 'info'];
 /** Category tiles are their colour at 10% (`bg-category-x/10`) on a card or the page. */
 const CATEGORY_TILE_ALPHA = 0.1;
+/** Row states (`wash-hover`, `wash-selection`, `wash-selection-hover`) wash the text colour over any surface. */
+const ROW_STATES = [
+  ...css.matchAll(
+    /@utility wash-(?:hover|selection|selection-hover) \{\s*--wash: color-mix\(in srgb, var\(--color-foreground\) (\d+)%/g,
+  ),
+].flatMap((match) =>
+  PAGES.map((page) => ({color: 'foreground', alpha: Number(match[1]) / 100, over: page})),
+);
 /** Heat-table cells tint up to 45% of `chart-heat` behind their amount. */
 const HEAT_MAX_ALPHA = 0.45;
 const CATEGORIES = [...css.matchAll(/^\s*--color-category-([\w-]+):/gm)].map((match) => match[1]);
 
+test('row states are washes of the text colour', () => {
+  expect(ROW_STATES.map(({alpha}) => alpha)).toEqual(
+    [0.04, 0.07, 0.1].flatMap((alpha) => PAGES.map(() => alpha)),
+  );
+});
+
 const PAIRS: Pair[] = [
   {
     fg: 'foreground',
-    on: [...PAGES, 'muted', 'sunk', 'accent', 'secondary'],
+    on: [...PAGES, 'muted', 'sunk', 'accent', 'secondary', ...ROW_STATES],
     min: TEXT,
     job: 'body text',
   },
   {
     fg: 'muted-foreground',
-    on: [...PAGES, 'muted', 'sunk', 'accent'],
+    on: [...PAGES, 'muted', 'sunk', 'accent', ...ROW_STATES],
     min: TEXT,
     job: 'secondary text',
   },
@@ -75,11 +89,17 @@ const PAIRS: Pair[] = [
   },
   {
     fg: 'input',
-    on: [...PAGES, 'sunk', 'accent'],
+    on: [...PAGES, 'sunk', 'accent', ...ROW_STATES],
     min: GRAPHIC,
     job: 'control borders, the open row included',
   },
-  {fg: 'ring', on: [...PAGES, 'sunk'], min: GRAPHIC, job: 'focus rings'},
+  {
+    fg: 'ring',
+    on: [...PAGES, 'sunk', 'accent', ...ROW_STATES],
+    min: GRAPHIC,
+    job: 'focus rings, inside a highlighted item too',
+  },
+  {fg: 'primary', on: ROW_STATES, min: GRAPHIC, job: 'the open row edge'},
   {fg: 'chart-primary', on: ['card', 'background'], min: GRAPHIC, job: 'main chart series'},
   {
     fg: 'chart-secondary-edge',
@@ -102,22 +122,24 @@ const PAIRS: Pair[] = [
   },
   ...CATEGORIES.map((category): Pair => ({
     fg: `category-${category}`,
-    on: ['card', 'background'].map((page) => ({
+    on: ['card', 'background', ...ROW_STATES].map((below) => ({
       color: `category-${category}`,
       alpha: CATEGORY_TILE_ALPHA,
-      over: page,
+      over: below,
     })),
     min: GRAPHIC,
-    job: 'category icon on its tile',
+    job: 'category icon on its tile, a picked row included',
   })),
 ];
 
-const groundColour = (ground: Ground, theme: Theme) =>
+const groundColour = (ground: Ground, theme: Theme): string =>
   typeof ground === 'string'
     ? utility(ground, theme)
-    : over(utility(ground.color, theme), ground.alpha, utility(ground.over, theme));
-const groundName = (ground: Ground) =>
-  typeof ground === 'string' ? ground : `${ground.color}/${ground.alpha * 100} on ${ground.over}`;
+    : over(utility(ground.color, theme), ground.alpha, groundColour(ground.over, theme));
+const groundName = (ground: Ground): string =>
+  typeof ground === 'string'
+    ? ground
+    : `${ground.color}/${ground.alpha * 100} on ${groundName(ground.over)}`;
 
 for (const theme of ['light', 'dark'] as const) {
   test(`every declared colour pair is readable in the ${theme} theme`, () => {
@@ -138,24 +160,24 @@ test('the agreed Wisp values sit at their roles in both themes', () => {
     light: {
       primary: '#232B66',
       'primary-foreground': '#FFFFFF',
-      background: '#F5F6FA',
+      background: '#F5F5F6',
       card: '#FFFFFF',
-      sunk: '#EEF0F5',
-      border: '#E2E5EE',
-      foreground: '#1D2140',
-      'muted-foreground': '#5D6275',
-      faint: '#8A8FA0',
+      sunk: '#EFEFF1',
+      border: '#E0E0E4',
+      foreground: '#18181B',
+      'muted-foreground': '#52525B',
+      faint: '#8B8B94',
     },
     dark: {
       primary: '#AEB6F2',
       'primary-foreground': '#14161A',
-      background: '#121420',
-      card: '#1A1D2B',
-      sunk: '#161826',
-      border: '#2A2E40',
-      foreground: '#EEF0F7',
-      'muted-foreground': '#A3A8BA',
-      faint: '#767C90',
+      background: '#111113',
+      card: '#1A1A1D',
+      sunk: '#151517',
+      border: '#2E2E33',
+      foreground: '#EDEDEF',
+      'muted-foreground': '#A9A9B1',
+      faint: '#77777F',
     },
   };
   for (const theme of ['light', 'dark'] as const) {

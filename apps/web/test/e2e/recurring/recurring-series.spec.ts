@@ -272,7 +272,7 @@ async function expectToastStyle(page: Page, action: string, width: number) {
   expect(style).toEqual({
     font: 'Inter Variable',
     size: '14px',
-    radius: '8px',
+    radius: '6px',
     buttonSize: '13px',
     buttonHeight: width < 640 ? 44 : 32,
   });
