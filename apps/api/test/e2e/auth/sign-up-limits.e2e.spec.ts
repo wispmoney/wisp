@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {Server} from 'node:net';
 import request from 'supertest';
 import {DataSource} from 'typeorm';
@@ -79,6 +80,13 @@ describe('Sign-up limits', () => {
 
 	it('refuses a sixth sign-up from one address within an hour and a twenty-first within a day', async () => {
 		await signUpTimes(5);
+		// The counter's key can't be traced back to the address without the server's secret.
+		const keys = await getApp().get(REDIS).keys(`${SIGN_UP_IP_KEY_PREFIX}*`);
+		expect(keys.length).toBeGreaterThan(0);
+		const plainHashes = ['127.0.0.1', '::ffff:127.0.0.1', '::1'].map(
+			(ip) => `${SIGN_UP_IP_KEY_PREFIX}${createHash('sha256').update(ip).digest('hex')}`,
+		);
+		for (const key of keys) expect(plainHashes).not.toContain(key);
 
 		const credentials = createAccountCredentials();
 		const hourly = await signUp(credentials).expect(429);

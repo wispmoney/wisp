@@ -50,10 +50,11 @@ export class SignUpLimitsService {
 
 	/** Counts a sign-up attempt from this client address, or refuses it with a 429 once the hour or day is full. */
 	async countAttempt(ip: string | undefined): Promise<void> {
-		// `request.ip` is the visitor's address only behind exactly one proxy (`trust proxy` in main.ts). Redis keeps a hash.
+		// `request.ip` is the visitor's address only behind exactly one proxy (`trust proxy` in main.ts). Redis keeps a keyed
+		// hash: a plain hash of an IPv4 address is reversed by trying all 2^32 of them.
 		const ipHash = crypto
-			.createHash('sha256')
-			.update(ip ?? 'unknown')
+			.createHmac('sha256', this.configurationService.get('SESSION_SECRET'))
+			.update(`sign-up-ip:${ip ?? 'unknown'}`)
 			.digest('hex');
 		await this.limiter.take(`${SIGN_UP_IP_KEY_PREFIX}${ipHash}`, [
 			{limit: this.configurationService.get('SIGN_UP_LIMIT_PER_IP_HOUR'), windowMs: HOUR_MS},
