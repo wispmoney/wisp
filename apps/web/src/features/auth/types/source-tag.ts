@@ -8,7 +8,7 @@ export const sourceTagSearch = {
   ref: z.union([z.string(), z.number(), z.boolean()]).optional().catch(undefined),
 };
 
-export type SourceTagSearch = {ref?: string | number | boolean};
+type SourceTagSearch = {ref?: string | number | boolean};
 
 /** The source tag of a search, to carry to the next auth page. */
 export const sourceTagOf = (search: unknown): SourceTagSearch => {

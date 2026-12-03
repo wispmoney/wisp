@@ -1,6 +1,6 @@
 import {Check, Column, Entity, PrimaryColumn, UpdateDateColumn} from 'typeorm';
 
-/** Settings the operator changes while the app runs: one row, id 1, created with the column defaults when first read. */
+/** Settings the operator changes while the app runs: one row, id 1, which the sign-up limits migration inserts. */
 @Entity('operator_settings')
 @Check('chk_operator_settings_single_row', '"id" = 1')
 export class OperatorSettings {

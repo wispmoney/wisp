@@ -10,7 +10,6 @@ import {AuthenticatorCodeInput} from '@/components/shared/two-factor-code-field'
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
-import {PasswordInputField} from '@/components/ui/password-input-field';
 import {
   ResponsiveDialog,
   ResponsiveDialogBody,
@@ -21,13 +20,15 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
-import {passwordSchema} from '@/types/validation';
-import {HttpError, wasToasted} from '@/utils/api';
-import {TWO_FACTOR_INVALID_MESSAGE, reauthFailure} from '@/utils/reauth';
+import {TWO_FACTOR_ERROR_CODES, errorCode, wasToasted} from '@/utils/api';
+import {TWO_FACTOR_INVALID_MESSAGE} from '@/utils/reauth';
+import {saveFile} from '@/utils/save-file';
 
 import {useEnableTwoFactor, useStartTwoFactorSetup} from '../../api/use-two-factor';
 import {CopyField} from '../access-tokens/copy-field';
 import {useCopy} from '../access-tokens/use-copy';
+import {PasswordReauthForm} from '../password-reauth/password-reauth-form';
+import {usePasswordReauthForm} from '../password-reauth/use-password-reauth-form';
 
 const enableSchema = z.object({
   code: z
@@ -36,9 +37,6 @@ const enableSchema = z.object({
     .regex(/^\d{6}$/, 'Enter the 6-digit code from your authenticator app.'),
 });
 type EnableDto = z.infer<typeof enableSchema>;
-
-const passwordStepSchema = z.object({password: passwordSchema()});
-type PasswordStepDto = z.infer<typeof passwordStepSchema>;
 
 type TwoFactorSetupDialogProps = {
   open: boolean;
@@ -54,26 +52,11 @@ export function TwoFactorSetupDialog({open, onOpenChange}: TwoFactorSetupDialogP
   const enable = useEnableTwoFactor();
   const [backupCodes, setBackupCodes] = useState<string[]>();
   const form = useForm<EnableDto>({resolver: zodResolver(enableSchema), defaultValues: {code: ''}});
-  const passwordForm = useForm<PasswordStepDto>({
-    resolver: zodResolver(passwordStepSchema),
-    defaultValues: {password: ''},
-  });
+  const passwordForm = usePasswordReauthForm();
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (enable.isPending || setup.isPending) return;
     onOpenChange(nextOpen);
-  };
-
-  const confirmPassword = async ({password}: PasswordStepDto) => {
-    try {
-      await setup.mutateAsync({password});
-      // The password is not needed again; drop it from the form.
-      passwordForm.reset();
-    } catch (error) {
-      const failure = error instanceof HttpError ? reauthFailure(error) : null;
-      if (failure)
-        passwordForm.setError('password', {message: failure.message}, {shouldFocus: true});
-    }
   };
 
   const submit = async ({code}: EnableDto) => {
@@ -100,57 +83,22 @@ export function TwoFactorSetupDialog({open, onOpenChange}: TwoFactorSetupDialogP
                 Enter your password to set up two-factor authentication.
               </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
-            <Form {...passwordForm}>
-              <form
-                onSubmit={passwordForm.handleSubmit(confirmPassword)}
-                className='grid gap-4'
-                noValidate
-              >
-                <ResponsiveDialogBody className='space-y-5'>
-                  <FormField
-                    control={passwordForm.control}
-                    name='password'
-                    render={({field, fieldState}) => (
-                      <PasswordInputField<PasswordStepDto, 'password'>
-                        field={field}
-                        fieldState={fieldState}
-                        label='Your password'
-                        id='two-factor-setup-password'
-                        autoComplete='current-password'
-                        disabled={setup.isPending}
-                      />
-                    )}
-                  />
-                  {setup.isError && !reauthFailure(setup.error) && !wasToasted(setup.error) && (
-                    <Alert role='alert' variant='destructive'>
-                      <CircleAlert aria-hidden='true' />
-                      <AlertDescription className='text-foreground'>
-                        Couldn&apos;t start setting up two-factor authentication. Try again.
-                      </AlertDescription>
-                    </Alert>
-                  )}
-                </ResponsiveDialogBody>
-                <ResponsiveDialogFooter className='gap-2'>
-                  <Button
-                    type='submit'
-                    disabled={setup.isPending}
-                    className='max-sm:h-11 md:order-2'
-                  >
-                    {setup.isPending ? <PendingLabel>Checking…</PendingLabel> : 'Continue'}
-                  </Button>
-                  <ResponsiveDialogClose asChild>
-                    <Button
-                      type='button'
-                      variant='outline'
-                      disabled={setup.isPending}
-                      className='max-sm:h-11 md:order-1'
-                    >
-                      Cancel
-                    </Button>
-                  </ResponsiveDialogClose>
-                </ResponsiveDialogFooter>
-              </form>
-            </Form>
+            <PasswordReauthForm
+              form={passwordForm}
+              id='two-factor-setup'
+              passwordLabel='Your password'
+              submitLabel='Continue'
+              pendingLabel='Checking…'
+              isPending={setup.isPending}
+              onSubmit={async ({password}) => {
+                await setup.mutateAsync({password});
+                // The password is not needed again; drop it from the form.
+                passwordForm.reset();
+              }}
+              failure="Couldn't start setting up two-factor authentication. Try again."
+              dialogBodyClassName='space-y-5'
+              asksForCode={false}
+            />
           </>
         ) : (
           <>
@@ -238,23 +186,14 @@ export function TwoFactorSetupDialog({open, onOpenChange}: TwoFactorSetupDialogP
 }
 
 const isInvalidCode = (error: unknown) =>
-  typeof error === 'object' &&
-  error !== null &&
-  'code' in error &&
-  error.code === 'two_factor_invalid';
+  errorCode(error, TWO_FACTOR_ERROR_CODES) === 'two_factor_invalid';
 
 function BackupCodes({codes}: {codes: string[]}) {
   const text = codes.join('\n');
   const {copy, copied, failed} = useCopy(text);
 
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([`${text}\n`], {type: 'text/plain'}));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'wisp-backup-codes.txt';
-    link.click();
-    URL.revokeObjectURL(url);
-  };
+  const download = () =>
+    saveFile(new Blob([`${text}\n`], {type: 'text/plain'}), 'wisp-backup-codes.txt');
 
   return (
     <>

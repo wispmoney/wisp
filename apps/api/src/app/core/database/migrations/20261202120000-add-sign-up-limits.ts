@@ -2,7 +2,7 @@ import {MigrationInterface, QueryRunner} from 'typeorm';
 
 /**
  * The sign-up source tag on accounts, the operator settings row (the daily sign-up limit and the support banner) and
- * the per-day count.
+ * the per-day count. The settings row is inserted here because the app only reads it.
  */
 export class AddSignUpLimits20261202120000 implements MigrationInterface {
 	name = 'AddSignUpLimits20261202120000';
@@ -24,6 +24,7 @@ export class AddSignUpLimits20261202120000 implements MigrationInterface {
 				CONSTRAINT "pk_operator_settings" PRIMARY KEY ("id")
 			)`,
 		);
+		await queryRunner.query(`INSERT INTO "operator_settings" ("id") VALUES (1) ON CONFLICT DO NOTHING`);
 		await queryRunner.query(
 			`CREATE TABLE IF NOT EXISTS "sign_up_days" (
 				"day" date NOT NULL,

@@ -5,9 +5,14 @@ import {toast} from 'sonner';
 
 import {Button} from '@/components/ui/button';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
-import {HttpError, wasToasted} from '@/utils/api';
+import {wasToasted} from '@/utils/api';
 
-import {useCreateTag, useUpdateNote, useUpdateTransactionTags} from '../api/use-notes-and-tags';
+import {
+  tagSaveFailure,
+  useCreateTag,
+  useUpdateNote,
+  useUpdateTransactionTags,
+} from '../api/use-notes-and-tags';
 import {TagPicker} from './tag-picker';
 
 /** The owner's note and tags on one transaction, in its details. */
@@ -113,12 +118,8 @@ function Tags({transaction}: {transaction: BankTransaction}) {
       const tag = await createTag({name});
       await save([...ids, tag.id]);
     } catch (error) {
-      if (wasToasted(error)) return;
-      toast.error(
-        error instanceof HttpError && error.status === 409
-          ? 'You already have a tag with this name.'
-          : "Couldn't create the tag. Try again.",
-      );
+      const failure = tagSaveFailure(error, "Couldn't create the tag. Try again.");
+      if (failure) toast.error(failure);
     }
   };
 

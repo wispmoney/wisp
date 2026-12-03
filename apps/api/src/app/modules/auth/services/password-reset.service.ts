@@ -1,5 +1,5 @@
-import {BadRequestException, Inject, Injectable} from '@nestjs/common';
-import type {CodedErrorResponse, PasswordResetErrorCode} from '@wisp/contracts';
+import {Inject, Injectable} from '@nestjs/common';
+import type {PasswordResetErrorCode} from '@wisp/contracts';
 import Redis from 'ioredis';
 import ms from 'ms';
 import crypto from 'node:crypto';
@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
 import {EmailService} from '@core/email/email.service';
+import {codedException} from '@core/errors/coded-exception';
 import {REDIS} from '@core/redis/redis.constants';
 import {SessionService} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
@@ -26,13 +27,7 @@ import {
 	PASSWORD_SAME_AS_OLD,
 } from '../api/constants/api-messages.constants';
 
-const resetError = (code: PasswordResetErrorCode, message: string) =>
-	new BadRequestException({
-		statusCode: 400,
-		error: 'Bad Request',
-		message,
-		code,
-	} satisfies CodedErrorResponse<PasswordResetErrorCode>);
+const resetError = (code: PasswordResetErrorCode, message: string) => codedException(400, code, message);
 
 /**
  * An account has at most one live reset link: a new request replaces it, and a reset, password

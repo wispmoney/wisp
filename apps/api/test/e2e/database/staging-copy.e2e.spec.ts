@@ -53,7 +53,6 @@ describe('Staging copy filter', () => {
 			`INSERT INTO "bank_transaction_fx_rates" ("currency", "rateDate", "rateToEur", "provider") VALUES ('USD', '2026-01-02', 0.9, 'test')`,
 		);
 		await copy.query(`INSERT INTO "merchant_logos" ("domain") VALUES ('shared-shop.example')`);
-		await copy.query(`INSERT INTO "operator_settings" ("id") VALUES (1)`);
 		await copy.query(`INSERT INTO "sign_up_days" ("day", "count") VALUES ('2026-01-02', 3)`);
 		await copy.query(
 			`INSERT INTO "account_tallies" ("source", "signUpWeek", "activationWeek", "returning")

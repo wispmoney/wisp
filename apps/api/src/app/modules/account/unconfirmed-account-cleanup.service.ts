@@ -15,7 +15,7 @@ import {
 import {AccountDeletionService} from './account-deletion.service';
 import {Account} from './account.entity';
 
-export const UNCONFIRMED_ACCOUNT_DAYS = 7;
+const UNCONFIRMED_ACCOUNT_DAYS = 7;
 
 /** Deletes, once a day, accounts whose email is still unconfirmed seven days after sign-up. */
 @Injectable()

@@ -7,7 +7,7 @@ import {REDIS} from '@core/redis/redis.constants';
 import {TOO_MANY_REQUESTS} from './api-messages.constants';
 
 /** At most `limit` actions in any `windowMs`. */
-export type SlidingWindow = {limit: number; windowMs: number};
+type SlidingWindow = {limit: number; windowMs: number};
 
 /**
  * Prunes actions older than the longest window, then refuses when any window is full and returns the wait until it has
@@ -36,7 +36,7 @@ return 0
 `;
 
 /** Thrown when a window is full: a 429 whose body gives the wait in whole seconds, as the web app reads it. */
-export class SlidingWindowLimitException extends HttpException {
+class SlidingWindowLimitException extends HttpException {
 	constructor(retryAfterSeconds: number) {
 		super(
 			{statusCode: HttpStatus.TOO_MANY_REQUESTS, message: TOO_MANY_REQUESTS, retryAfterSeconds},

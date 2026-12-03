@@ -1,6 +1,6 @@
 import type {SignUpErrorCode} from '@wisp/contracts';
 
-import {HttpError} from '@/utils/api';
+import {HttpError, errorCode} from '@/utils/api';
 
 export const SIGN_UP_REFUSAL_MESSAGES: Record<SignUpErrorCode, string> = {
   disposable_email:
@@ -8,11 +8,7 @@ export const SIGN_UP_REFUSAL_MESSAGES: Record<SignUpErrorCode, string> = {
   sign_up_paused: 'Sign-ups are paused for today. Try again tomorrow.',
 };
 
-/** The typed reason sign-up or an address correction was refused; a 503 carries it in the body only. */
-export function signUpRefusal(error: HttpError): SignUpErrorCode | undefined {
-  const body = error.body;
-  const code =
-    error.code ??
-    (body !== null && typeof body === 'object' && 'code' in body ? body.code : undefined);
-  return code === 'disposable_email' || code === 'sign_up_paused' ? code : undefined;
-}
+const SIGN_UP_ERROR_CODES = Object.keys(SIGN_UP_REFUSAL_MESSAGES) as SignUpErrorCode[];
+
+/** The typed reason sign-up or an address correction was refused. */
+export const signUpRefusal = (error: HttpError) => errorCode(error, SIGN_UP_ERROR_CODES);

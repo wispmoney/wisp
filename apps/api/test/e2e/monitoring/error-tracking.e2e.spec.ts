@@ -2,6 +2,7 @@ import {Server} from 'node:net';
 import {hostname} from 'node:os';
 import request from 'supertest';
 
+import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
 import {WebVitalsService} from '@modules/web-vitals/web-vitals.service';
 
 import {
@@ -79,5 +80,23 @@ describe('Error tracking', () => {
 			'127.0.0.1',
 		];
 		expect(leaks.filter((value) => stored.includes(value))).toEqual([]);
+	});
+
+	it("sends an MCP request's unexpected error and answers it with the MCP error body", async () => {
+		const marker = 'Example failure while reading a token';
+		jest.spyOn(getApp().get(PersonalAccessTokenService), 'authenticate').mockRejectedValueOnce(new Error(marker));
+
+		await request(httpServer)
+			.post('/mcp')
+			.set('Authorization', `Bearer wisp_pat_${'a'.repeat(43)}`)
+			.set('Accept', 'application/json, text/event-stream')
+			.send({jsonrpc: '2.0', id: 1, method: 'ping'})
+			.expect(500, {statusCode: 500, message: 'Internal Server Error'});
+
+		const {event} = await receivedErrors().eventWith(marker);
+		expect(event).toMatchObject({
+			transaction: 'POST /mcp',
+			exception: {values: [expect.objectContaining({type: 'Error', value: marker})]},
+		});
 	});
 });

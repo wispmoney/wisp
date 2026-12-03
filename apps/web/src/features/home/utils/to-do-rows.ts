@@ -4,10 +4,10 @@ export type ToDoRow =
   | {kind: 'install'}
   | {kind: 'setup'; done: number; total: number; next: SetupStep};
 
-export type SetupStep = {label: string; done: boolean; to?: '/settings/notifications'};
+type SetupStep = {label: string; done: boolean; to?: '/settings/notifications'};
 
 export const IMPORT_STEP = 'Import a statement';
-export const REMINDER_STEP = 'Set an import reminder';
+const REMINDER_STEP = 'Set an import reminder';
 
 /**
  * The first-run steps. The reminder step is left out where nothing can be reminded, and for accounts made before it

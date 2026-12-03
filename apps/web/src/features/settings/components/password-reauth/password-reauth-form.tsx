@@ -1,15 +1,22 @@
 import type {PasswordReauthRequest} from '@wisp/contracts';
+import {CircleAlert} from 'lucide-react';
+import type {ReactNode} from 'react';
 import type {UseFormReturn} from 'react-hook-form';
 
 import {PendingLabel} from '@/components/shared/pending-label';
 import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
+import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Form, FormField} from '@/components/ui/form';
 import {PasswordInputField} from '@/components/ui/password-input-field';
-import {ResponsiveDialogClose} from '@/components/ui/responsive-dialog';
+import {
+  ResponsiveDialogBody,
+  ResponsiveDialogClose,
+  ResponsiveDialogFooter,
+} from '@/components/ui/responsive-dialog';
 import {useTwoFactorEnabled} from '@/hooks/use-current-account';
-import {HttpError, wasToasted} from '@/utils/api';
-import {reauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
+import {wasToasted} from '@/utils/api';
+import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import type {PasswordReauthDto} from '../../types/password-reauth.dto';
 
@@ -17,14 +24,22 @@ type PasswordReauthFormProps = {
   form: UseFormReturn<PasswordReauthDto>;
   /** Prefixes the fields' ids. */
   id: string;
+  passwordLabel?: string;
   submitLabel: string;
   pendingLabel: string;
   destructive?: boolean;
-  testId: string;
+  testId?: string;
   isPending: boolean;
   onSubmit: (body: PasswordReauthRequest) => Promise<unknown>;
   /** Shown under the fields for a failure that is neither a refused password or code nor already toasted. */
   failure?: string;
+  /**
+   * Fills a dialog without its own `ResponsiveDialogBody`: the fields go in a body with this class, the buttons in the
+   * dialog's footer, and a failure shows as an alert.
+   */
+  dialogBodyClassName?: string;
+  /** Asks for the two-factor code; by default while two-factor authentication is on. */
+  asksForCode?: boolean;
 };
 
 /**
@@ -34,6 +49,7 @@ type PasswordReauthFormProps = {
 export function PasswordReauthForm({
   form,
   id,
+  passwordLabel = 'Enter your password to confirm',
   submitLabel,
   pendingLabel,
   destructive = false,
@@ -41,6 +57,8 @@ export function PasswordReauthForm({
   isPending,
   onSubmit,
   failure,
+  dialogBodyClassName,
+  asksForCode,
 }: PasswordReauthFormProps) {
   const twoFactorEnabled = useTwoFactorEnabled();
 
@@ -48,58 +66,107 @@ export function PasswordReauthForm({
     try {
       await onSubmit({password, ...twoFactorCodeOrNothing(twoFactorCode)});
     } catch (error) {
-      const refused = error instanceof HttpError ? reauthFailure(error) : null;
-      if (refused) form.setError(refused.field, {message: refused.message}, {shouldFocus: true});
-      else if (failure && !wasToasted(error)) form.setError('root', {message: failure});
+      if (!showReauthFailure(form, error) && failure && !wasToasted(error))
+        form.setError('root', {message: failure});
     }
   };
 
-  return (
-    <Form {...form}>
-      <form className='grid items-start gap-4' onSubmit={form.handleSubmit(submit)} noValidate>
-        <FormField
-          control={form.control}
-          name='password'
-          render={({field, fieldState}) => (
-            <PasswordInputField<PasswordReauthDto, 'password'>
-              field={field}
-              fieldState={fieldState}
-              label='Enter your password to confirm'
-              id={`${id}-password`}
-              autoComplete='current-password'
-              disabled={isPending}
-            />
-          )}
-        />
-        {twoFactorEnabled && (
-          <TwoFactorCodeField<PasswordReauthDto>
-            control={form.control}
-            name='twoFactorCode'
-            id={`${id}-two-factor-code`}
+  const rootError = form.formState.errors.root?.message;
+  const fields = (
+    <>
+      <FormField
+        control={form.control}
+        name='password'
+        render={({field, fieldState}) => (
+          <PasswordInputField<PasswordReauthDto, 'password'>
+            field={field}
+            fieldState={fieldState}
+            label={passwordLabel}
+            id={`${id}-password`}
+            autoComplete='current-password'
             disabled={isPending}
           />
         )}
-        {form.formState.errors.root && (
+      />
+      {(asksForCode ?? twoFactorEnabled) && (
+        <TwoFactorCodeField<PasswordReauthDto>
+          control={form.control}
+          name='twoFactorCode'
+          id={`${id}-two-factor-code`}
+          disabled={isPending}
+        />
+      )}
+    </>
+  );
+  const submitButton = (className: string) => (
+    <Button
+      type='submit'
+      variant={destructive ? 'destructive' : 'default'}
+      disabled={isPending}
+      className={className}
+      data-testid={testId}
+    >
+      {isPending ? <PendingLabel>{pendingLabel}</PendingLabel> : submitLabel}
+    </Button>
+  );
+
+  let content: ReactNode;
+  if (dialogBodyClassName !== undefined) {
+    content = (
+      <>
+        <ResponsiveDialogBody className={dialogBodyClassName}>
+          {fields}
+          {rootError && (
+            <Alert role='alert' variant='destructive'>
+              <CircleAlert aria-hidden='true' />
+              <AlertDescription className='text-foreground'>{rootError}</AlertDescription>
+            </Alert>
+          )}
+        </ResponsiveDialogBody>
+        <ResponsiveDialogFooter className='gap-2'>
+          {submitButton('max-sm:h-11 md:order-2')}
+          <ResponsiveDialogClose asChild>
+            <Button
+              type='button'
+              variant='outline'
+              disabled={isPending}
+              className='max-sm:h-11 md:order-1'
+            >
+              Cancel
+            </Button>
+          </ResponsiveDialogClose>
+        </ResponsiveDialogFooter>
+      </>
+    );
+  } else {
+    content = (
+      <>
+        {fields}
+        {rootError && (
           <p role='alert' className='text-body-small text-destructive'>
-            {form.formState.errors.root.message}
+            {rootError}
           </p>
         )}
         <div className='mt-2 flex flex-col justify-end gap-4 pb-4 md:flex-row md:pb-0'>
-          <Button
-            type='submit'
-            variant={destructive ? 'destructive' : 'default'}
-            disabled={isPending}
-            className='order-1 md:order-2'
-            data-testid={testId}
-          >
-            {isPending ? <PendingLabel>{pendingLabel}</PendingLabel> : submitLabel}
-          </Button>
+          {submitButton('order-1 md:order-2')}
           <ResponsiveDialogClose asChild className='order-2 md:order-1'>
             <Button variant='outline' type='button'>
               Cancel
             </Button>
           </ResponsiveDialogClose>
         </div>
+      </>
+    );
+  }
+
+  return (
+    <Form {...form}>
+      <form
+        className={dialogBodyClassName !== undefined ? 'grid gap-4' : 'grid items-start gap-4'}
+        onSubmit={form.handleSubmit(submit)}
+        noValidate
+      >
+        {content}
       </form>
     </Form>
   );

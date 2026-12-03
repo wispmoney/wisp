@@ -10,7 +10,7 @@ import {applyBankTransactionFilters, createOwnerScopedQuery} from '../services/b
 import {WISP_EXPORT_HEADER, guardFormula} from './wisp-export-header';
 
 /** One of the owner's transactions as the export writes it. */
-export type ExportedTransaction = {
+type ExportedTransaction = {
 	id: string;
 	bankAccountId: string;
 	bookingDate: string | null;

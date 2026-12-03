@@ -3,9 +3,9 @@ import {EntityManager} from 'typeorm';
 import {APP_TIME_ZONE} from '@core/time/app-time-zone';
 
 /** How long after activation (the first-import date) a kept import or a visit must come to count as returning. */
-export const RETURNING_AFTER_DAYS = 21;
+const RETURNING_AFTER_DAYS = 21;
 /** How recent, before the day counted, a visit must be for the account to count as returning. */
-export const RETURNING_VISIT_WITHIN_DAYS = 30;
+const RETURNING_VISIT_WITHIN_DAYS = 30;
 
 /** The day (`YYYY-MM-DD`, Amsterdam time) a file import's time falls on. */
 const importDay = (alias: string) => `(${alias}."createdAt" AT TIME ZONE '${APP_TIME_ZONE}')::date`;

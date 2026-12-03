@@ -17,13 +17,7 @@ import {BankingConsentRevocationService} from '@modules/banking/services/banking
 
 import {writeAccountTally} from './account-counts';
 import {AccountService} from './account.service';
-import {
-	emailChangeKey,
-	revokePasswordResetToken,
-	signupCodeKey,
-	signupCodeSendsKey,
-	twoFactorSetupKey,
-} from './auth-secret-keys';
+import {accountCodeKeys, revokePasswordResetToken} from './auth-secret-keys';
 import {TwoFactorService} from './two-factor.service';
 
 const ACCOUNT_DELETED_EMAIL_SUBJECT = 'Your Wisp account has been deleted';
@@ -105,12 +99,7 @@ export class AccountDeletionService {
 	private async removeOutstandingTokens(accountId: Account['id']): Promise<void> {
 		const emailPrefix = this.configService.get('EMAIL_VERIFICATION_REDIS_KEY');
 		try {
-			await this.redis.del(
-				signupCodeKey(emailPrefix, accountId),
-				signupCodeSendsKey(emailPrefix, accountId),
-				emailChangeKey(emailPrefix, accountId),
-				twoFactorSetupKey(emailPrefix, accountId),
-			);
+			await this.redis.del(...accountCodeKeys(emailPrefix, accountId));
 			await revokePasswordResetToken(this.redis, this.configService.get('PASSWORD_RESET_REDIS_KEY'), accountId);
 		} catch {
 			this.logger.warn('Failed to remove outstanding codes and links during account deletion.');

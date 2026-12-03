@@ -10,13 +10,14 @@ import type {
   TagWithCount,
 } from '@wisp/contracts';
 
-import {HttpError, api} from '@/utils/api';
+import {HttpError, api, wasToasted} from '@/utils/api';
 
+import type {BankTransactionFilterParams} from '../types/bank-transaction';
 import {dashboardQueryKeys} from './aggregate-query-keys';
-import {type CachedTransactionList, mapListedPages} from './listed-transactions';
+import {replaceListedTransaction} from './listed-transactions';
 import {bankQueryKeys} from './query-keys';
 
-export const tagQueryKeys = {all: ['tags'] as const};
+const tagQueryKeys = {all: ['tags'] as const};
 
 export const useGetTags = () => {
   const query = useQuery({
@@ -27,38 +28,41 @@ export const useGetTags = () => {
   return {tags, isPending, isError, error, refetch};
 };
 
-/** Puts the saved row in every cached list and its details, then reads the lists, their totals and the tags again. */
-async function showSavedTransaction(queryClient: QueryClient, updated: BankTransaction) {
+/** Lists and their totals whose filters `filteredBy` matches. */
+function refreshFiltered(
+  queryClient: QueryClient,
+  filteredBy: (filters: BankTransactionFilterParams) => boolean,
+) {
+  const matches = ({queryKey}: {queryKey: readonly unknown[]}) => {
+    const filters = queryKey[2] as BankTransactionFilterParams | undefined;
+    return !!filters && filteredBy(filters);
+  };
+  return Promise.all([
+    queryClient.invalidateQueries({queryKey: bankQueryKeys.transactionsRoot, predicate: matches}),
+    queryClient.invalidateQueries({
+      queryKey: dashboardQueryKeys.root,
+      predicate: (query) =>
+        (query.queryKey[1] === 'list-totals' || query.queryKey[1] === 'day-totals') &&
+        matches(query),
+    }),
+  ]);
+}
+
+const searches = (filters: BankTransactionFilterParams) => !!filters.search?.trim();
+const filtersByTag = (filters: BankTransactionFilterParams) => !!filters.tagIds?.length;
+
+/** Puts the saved row in its details and every cached list that shows it. */
+function showSavedTransaction(queryClient: QueryClient, updated: BankTransaction) {
   queryClient.setQueryData(bankQueryKeys.transaction(updated.id), updated);
-  for (const [queryKey, current] of queryClient.getQueriesData<CachedTransactionList>({
-    queryKey: bankQueryKeys.transactionsRoot,
-  })) {
-    if (!current) continue;
-    queryClient.setQueryData<CachedTransactionList>(
-      queryKey,
-      mapListedPages(current, (page) => ({
-        ...page,
-        transactions: page.transactions.map((transaction) =>
-          transaction.id === updated.id ? updated : transaction,
-        ),
-      })),
-    );
-  }
-  await refreshTagged(queryClient, {exceptTransactionId: updated.id});
+  replaceListedTransaction(queryClient, updated);
 }
 
 /** A tag change moves rows in or out of lists filtered by it, and their totals. */
-function refreshTagged(
-  queryClient: QueryClient,
-  {exceptTransactionId}: {exceptTransactionId?: string} = {},
-) {
+function refreshTagged(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({queryKey: tagQueryKeys.all}),
     queryClient.invalidateQueries({queryKey: bankQueryKeys.transactionsRoot}),
-    queryClient.invalidateQueries({
-      queryKey: bankQueryKeys.transactionRoot,
-      predicate: ({queryKey}) => queryKey[1] !== exceptTransactionId,
-    }),
+    queryClient.invalidateQueries({queryKey: bankQueryKeys.transactionRoot}),
     queryClient.invalidateQueries({
       queryKey: dashboardQueryKeys.root,
       predicate: ({queryKey}) => queryKey[1] === 'list-totals' || queryKey[1] === 'day-totals',
@@ -77,7 +81,11 @@ export const useUpdateNote = () => {
       api.patch<BankTransaction>(`/bank-transactions/${id}/note`, {
         note,
       } satisfies BankTransactionNoteUpdate),
-    onSuccess: (updated) => showSavedTransaction(queryClient, updated),
+    onSuccess: async (updated) => {
+      showSavedTransaction(queryClient, updated);
+      // Search matches notes.
+      await refreshFiltered(queryClient, searches);
+    },
   });
   return {updateNote: mutateAsync, isPending};
 };
@@ -93,7 +101,14 @@ export const useUpdateTransactionTags = () => {
       api.put<BankTransaction>(`/bank-transactions/${id}/tags`, {
         tagIds,
       } satisfies BankTransactionTagsUpdate),
-    onSuccess: (updated) => showSavedTransaction(queryClient, updated),
+    onSuccess: async (updated) => {
+      showSavedTransaction(queryClient, updated);
+      // Tag counts change too.
+      await Promise.all([
+        queryClient.invalidateQueries({queryKey: tagQueryKeys.all}),
+        refreshFiltered(queryClient, filtersByTag),
+      ]);
+    },
   });
   return {updateTransactionTags: mutateAsync, isPending};
 };
@@ -111,6 +126,13 @@ export const useBulkTag = () => {
   });
   return {bulkTag: mutateAsync, isPending};
 };
+
+/** What to tell the owner when creating or renaming a tag failed, or null when the api wrapper already told them. */
+export function tagSaveFailure(error: unknown, otherFailure: string): string | null {
+  if (error instanceof HttpError && error.status === 409)
+    return 'You already have a tag with this name.';
+  return wasToasted(error) ? null : otherFailure;
+}
 
 export const useCreateTag = () => {
   const queryClient = useQueryClient();

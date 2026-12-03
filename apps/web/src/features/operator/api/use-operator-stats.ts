@@ -1,28 +1,25 @@
 import {useQuery} from '@tanstack/react-query';
-import type {OperatorErrorCode, OperatorStats} from '@wisp/contracts';
+import {OPERATOR_ERROR_CODES, type OperatorErrorCode, type OperatorStats} from '@wisp/contracts';
 
-import {HttpError, api} from '@/utils/api';
+import {HttpError, api, errorCode} from '@/utils/api';
 
-export const OPERATOR_STATS_QUERY_KEY = ['operatorStats'];
+export const operatorQueryKey = (path: string) => ['operator', path] as const;
 
-const OPERATOR_REFUSALS: readonly string[] = [
-  'not_operator',
-  'operator_two_factor_off',
-  'operator_two_factor_session',
-] satisfies OperatorErrorCode[];
+/** A read of an operator path, keyed by that path. */
+export const operatorQuery = <T>(path: string) => ({
+  queryKey: operatorQueryKey(path),
+  queryFn: () => api.get<T>(path),
+});
 
 /** Why the API refused the stats to this session, or null for any other failure. */
 export function operatorRefusal(error: unknown): OperatorErrorCode | null {
-  return error instanceof HttpError &&
-    error.status === 403 &&
-    OPERATOR_REFUSALS.includes(error.code ?? '')
-    ? (error.code as OperatorErrorCode)
+  return error instanceof HttpError && error.status === 403
+    ? (errorCode(error, OPERATOR_ERROR_CODES) ?? null)
     : null;
 }
 
 export const useOperatorStats = () =>
   useQuery<OperatorStats, HttpError>({
-    queryKey: OPERATOR_STATS_QUERY_KEY,
-    queryFn: () => api.get<OperatorStats>('/operator/stats'),
+    ...operatorQuery<OperatorStats>('/operator/stats'),
     retry: (failureCount, error) => !operatorRefusal(error) && failureCount < 2,
   });

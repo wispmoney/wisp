@@ -35,13 +35,15 @@ const NAME_CELL = 'max-w-48 text-left wrap-anywhere';
 const usd = (amount: number) => formatCurrency(amount, 'USD');
 const dayLabel = (day: string) => format(parseCalendarDate(day), 'd MMM yyyy');
 
-function PanelCard({
+export function PanelCard({
   title,
   description,
+  contentClassName = 'grid gap-5',
   children,
 }: {
   title: string;
   description: ReactNode;
+  contentClassName?: string;
   children: ReactNode;
 }) {
   return (
@@ -52,7 +54,7 @@ function PanelCard({
         </CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
-      <CardContent className='grid gap-5'>{children}</CardContent>
+      <CardContent className={contentClassName}>{children}</CardContent>
     </Card>
   );
 }
@@ -79,44 +81,53 @@ function Empty({children}: {children: ReactNode}) {
   return <p className='text-body-small text-muted-foreground'>{children}</p>;
 }
 
-function Table({
+export function Table({
   label,
   head,
   rows,
   wide = false,
+  ownScroll = true,
+  firstCellClassName = NAME_CELL,
 }: {
   label: string;
   head: string[];
-  rows: {key: string; cells: ReactNode[]}[];
+  /** `title` names the first cell in full where its class cuts it short. */
+  rows: {key: string; title?: string; cells: ReactNode[]}[];
   /** Scrolls sideways on a phone instead of squeezing its columns. */
   wide?: boolean;
+  /** False leaves the sideways scroll to the card's content box. */
+  ownScroll?: boolean;
+  firstCellClassName?: string;
 }) {
-  return (
-    <div className='overflow-x-auto'>
-      <table className={cn(TABLE, wide && 'min-w-120')} aria-label={label}>
-        <thead className='text-body-small text-muted-foreground'>
-          <tr>
-            {head.map((name, index) => (
-              <th key={name} className={index === 0 ? 'text-left' : undefined}>
-                {name}
-              </th>
+  const table = (
+    <table className={cn(TABLE, wide && 'min-w-120')} aria-label={label}>
+      <thead className='text-body-small text-muted-foreground'>
+        <tr>
+          {head.map((name, index) => (
+            <th key={name} className={index === 0 ? 'text-left' : undefined}>
+              {name}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody className='divide-y'>
+        {rows.map((row) => (
+          <tr key={row.key}>
+            {row.cells.map((cell, index) => (
+              <td
+                key={index}
+                className={index === 0 ? firstCellClassName : undefined}
+                title={index === 0 ? row.title : undefined}
+              >
+                {cell}
+              </td>
             ))}
           </tr>
-        </thead>
-        <tbody className='divide-y'>
-          {rows.map((row) => (
-            <tr key={row.key}>
-              {row.cells.map((cell, index) => (
-                <td key={index} className={index === 0 ? NAME_CELL : undefined}>
-                  {cell}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </table>
   );
+  return ownScroll ? <div className='overflow-x-auto'>{table}</div> : table;
 }
 
 export function AiSpendPanel() {

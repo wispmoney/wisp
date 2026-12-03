@@ -1,33 +1,16 @@
-import {useMutation, useQueryClient} from '@tanstack/react-query';
-import type {Account, AccountUpdateRequest} from '@wisp/contracts';
 import {useState} from 'react';
-import {toast} from 'sonner';
 
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
-import {CURRENT_ACCOUNT_KEY, useCurrentAccount} from '@/hooks/use-current-account';
-import {HttpError, api, wasToasted} from '@/utils/api';
+import {useCurrentAccount} from '@/hooks/use-current-account';
 
+import {useUpdateAiCategorization} from '../api/use-patch-account';
 import {SettingsGroup, SettingsList, SettingsSwitchRow} from './settings-group';
-
-function useSetAiCategorization() {
-  const queryClient = useQueryClient();
-  return useMutation<Account, HttpError, boolean>({
-    mutationFn: (aiCategorizationEnabled) =>
-      api.patch<Account>('/accounts/me', {
-        aiCategorizationEnabled,
-      } satisfies AccountUpdateRequest),
-    onSuccess: (account) => queryClient.setQueryData(CURRENT_ACCOUNT_KEY, account),
-    onError: (error) => {
-      if (!wasToasted(error)) toast.error("Couldn't save the setting. Try again.");
-    },
-  });
-}
 
 /** The owner's switch for AI categorization; turning it off asks first, in place. */
 export function AiCategorizationSetting() {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
-  const setAi = useSetAiCategorization();
+  const {updateAiCategorization, isPending} = useUpdateAiCategorization();
   const [confirmingOff, setConfirmingOff] = useState(false);
   const on = currentAccount?.aiCategorizationEnabled !== false;
 
@@ -46,11 +29,11 @@ export function AiCategorizationSetting() {
               : 'Off. New transactions go to To check for you to choose a category.'
           }
           checked={on && !confirmingOff}
-          disabled={setAi.isPending}
+          disabled={isPending}
           onCheckedChange={(checked) => {
             if (checked) {
               setConfirmingOff(false);
-              if (!on) setAi.mutate(true);
+              if (!on) updateAiCategorization(true);
             } else setConfirmingOff(true);
           }}
           data-testid='ai-categorization-switch'
@@ -72,15 +55,17 @@ export function AiCategorizationSetting() {
               <Button
                 type='button'
                 variant='destructive'
-                disabled={setAi.isPending}
-                onClick={() => setAi.mutate(false, {onSuccess: () => setConfirmingOff(false)})}
+                disabled={isPending}
+                onClick={() =>
+                  updateAiCategorization(false, {onSuccess: () => setConfirmingOff(false)})
+                }
               >
-                {setAi.isPending ? <PendingLabel>Turning off…</PendingLabel> : 'Turn off'}
+                {isPending ? <PendingLabel>Turning off…</PendingLabel> : 'Turn off'}
               </Button>
               <Button
                 type='button'
                 variant='outline'
-                disabled={setAi.isPending}
+                disabled={isPending}
                 onClick={() => setConfirmingOff(false)}
               >
                 Cancel

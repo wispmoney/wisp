@@ -20,12 +20,13 @@ import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
+import {TooltipProvider} from '@/components/ui/tooltip';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
 import {usePreviewBulkCategory} from '@/features/banking/api/use-bulk-category';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useUpdateBulkLeftOutOfTotals} from '@/features/banking/api/use-left-out-of-totals';
-import {useBulkTag, useCreateTag} from '@/features/banking/api/use-notes-and-tags';
+import {tagSaveFailure, useBulkTag, useCreateTag} from '@/features/banking/api/use-notes-and-tags';
 import {
   BankTransactionBulkBar,
   BulkCategoryAction,
@@ -62,7 +63,7 @@ import {useHasRail} from '@/hooks/use-has-rail';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useRowSelection} from '@/hooks/use-row-selection';
-import {HttpError, wasToasted} from '@/utils/api';
+import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {pageHead} from '@/utils/page-title';
@@ -189,12 +190,8 @@ function TransactionsPage() {
     try {
       await applyTag(await createTag({name}));
     } catch (error) {
-      if (wasToasted(error)) return;
-      toast.error(
-        error instanceof HttpError && error.status === 409
-          ? 'You already have a tag with this name.'
-          : "Couldn't create the tag. Try again.",
-      );
+      const failure = tagSaveFailure(error, "Couldn't create the tag. Try again.");
+      if (failure) toast.error(failure);
     }
   };
   // The step stands for the rows it was asked for: picking or dropping a row, or another view, ends it.
@@ -349,7 +346,7 @@ function TransactionsPage() {
   );
 
   return (
-    <>
+    <TooltipProvider delayDuration={300}>
       {/* The first load shows skeleton rows; a refetch after a filter change uses the page's bar, never one on a card. */}
       <LoadingBar isPending={pages.isPlaceholderData} />
       <div
@@ -571,7 +568,7 @@ function TransactionsPage() {
           }
         />
       )}
-    </>
+    </TooltipProvider>
   );
 }
 

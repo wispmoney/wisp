@@ -39,7 +39,8 @@ export class OperatorPanelsService {
 			`SELECT "kind", count(*)::int AS "calls", COALESCE(sum("costUsd"), 0) AS "costUsd",
 				(count(*) FILTER (WHERE "costUsd" IS NULL))::int AS "unpriced"
 			FROM ai_usage_records
-			WHERE ("createdAt" AT TIME ZONE '${APP_TIME_ZONE}')::date BETWEEN $1::date AND $2::date
+			WHERE "createdAt" >= $1::date::timestamp AT TIME ZONE '${APP_TIME_ZONE}'
+				AND "createdAt" < ($2::date + 1)::timestamp AT TIME ZONE '${APP_TIME_ZONE}'
 			GROUP BY "kind"`,
 			[periodStart, periodEnd],
 		);

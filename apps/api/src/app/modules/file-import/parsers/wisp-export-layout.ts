@@ -2,7 +2,7 @@ import {WISP_EXPORT_HEADER} from '../../banking/export/wisp-export-header';
 import type {CsvLayout} from './csv-layout';
 
 /** The bank name the rows of a Wisp export's account without an IBAN go by when imported again. */
-export const WISP_EXPORT_BANK = 'Wisp';
+const WISP_EXPORT_BANK = 'Wisp';
 
 const column = (name: (typeof WISP_EXPORT_HEADER)[number]) => WISP_EXPORT_HEADER.indexOf(name);
 

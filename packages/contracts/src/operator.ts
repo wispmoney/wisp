@@ -1,5 +1,6 @@
 /** Why `/operator/*` refused a signed-in account. */
-export type OperatorErrorCode = 'not_operator' | 'operator_two_factor_off' | 'operator_two_factor_session';
+export const OPERATOR_ERROR_CODES = ['not_operator', 'operator_two_factor_off', 'operator_two_factor_session'] as const;
+export type OperatorErrorCode = (typeof OPERATOR_ERROR_CODES)[number];
 
 /** Sign-ups and activations in one week, Monday to Sunday in Amsterdam time. */
 export type OperatorWeekCounts = {
@@ -68,8 +69,7 @@ export type NotCountedResult = {
 	matched: boolean;
 };
 
-export const OPERATOR_CONTROLS = ['support_banner', 'sign_up_daily_limit', 'not_counted'] as const;
-export type OperatorControl = (typeof OPERATOR_CONTROLS)[number];
+export type OperatorControl = 'support_banner' | 'sign_up_daily_limit' | 'not_counted';
 
 /** One change an operator made with a control. */
 export type OperatorChange = {
@@ -91,13 +91,7 @@ export type OperatorChanges = {
  * What a model call was for: categorizing rows, categorizing them again with a merchant lookup's results, naming the
  * business behind merchants, or working out an unknown file's columns.
  */
-export const AI_CALL_KINDS = [
-	'CATEGORIZE',
-	'CATEGORIZE_AFTER_LOOKUP',
-	'MERCHANT_IDENTIFICATION',
-	'COLUMN_MAPPER',
-] as const;
-export type AiCallKind = (typeof AI_CALL_KINDS)[number];
+export type AiCallKind = 'CATEGORIZE' | 'CATEGORIZE_AFTER_LOOKUP' | 'MERCHANT_IDENTIFICATION' | 'COLUMN_MAPPER';
 
 export type OperatorAiSpendByKind = {
 	kind: AiCallKind;

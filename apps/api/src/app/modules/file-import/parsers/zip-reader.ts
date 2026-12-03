@@ -2,15 +2,17 @@ import {crc32, inflateRawSync} from 'node:zlib';
 
 import {MAX_ARCHIVE_ENTRIES, MAX_ARCHIVE_UNPACKED_BYTES} from './parse-limits';
 import {ParseRefusal} from './parse-result';
+import {
+	CENTRAL_DIRECTORY_HEADER,
+	DEFLATED,
+	END_OF_CENTRAL_DIRECTORY,
+	LOCAL_FILE_HEADER,
+	STORED,
+	UTF8_NAME_FLAG,
+} from './zip-format';
 
-const LOCAL_FILE_HEADER = 0x04034b50;
-const CENTRAL_DIRECTORY_HEADER = 0x02014b50;
-const END_OF_CENTRAL_DIRECTORY = 0x06054b50;
 const END_OF_CENTRAL_DIRECTORY_SIZE = 22;
 const MAX_COMMENT_SIZE = 0xffff;
-const STORED = 0;
-const DEFLATED = 8;
-const UTF8_NAME_FLAG = 0x800;
 
 export type ZipLimits = {maxEntries: number; maxUnpackedBytes: number};
 

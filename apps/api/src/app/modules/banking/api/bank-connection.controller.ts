@@ -13,6 +13,7 @@ import {
 	Query,
 	Req,
 	Res,
+	UseGuards,
 	UseInterceptors,
 } from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
@@ -34,7 +35,6 @@ import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {Public} from '@modules/auth/decorators/public.decorator';
 import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 
-import {ensureBankSyncEnabled} from '../errors/bank-sync-not-enabled.exception';
 import {BankingSyncCooldownError} from '../errors/banking-sync-cooldown.error';
 import {AspspCatalogService} from '../services/aspsp-catalog.service';
 import {BankAccountSettingsService} from '../services/bank-account-settings.service';
@@ -45,6 +45,7 @@ import {BankTransactionService} from '../services/bank-transaction.service';
 import {BankingSyncService} from '../services/banking-sync.service';
 import {DataCoverageService} from '../services/data-coverage.service';
 import {FileAccountBalanceService} from '../services/file-account-balance.service';
+import {BankSyncGuard} from './bank-sync.guard';
 import {BANKING_ACCOUNT_NOT_FOUND} from './constants/banking-messages.constants';
 import {BROWSING_THROTTLE} from './constants/throttle.constants';
 import {BankConnectionAuthorizeDto} from './dtos/bank-connection-authorize.dto';
@@ -73,19 +74,19 @@ export class BankConnectionController {
 	) {}
 
 	@Post('authorize')
+	@UseGuards(BankSyncGuard)
 	@HttpCode(201)
 	@Throttle({default: {limit: 10, ttl: minutes(1)}})
 	async startAuthorization(
 		@Body() dto: BankConnectionAuthorizeDto,
 		@CurrentAccount() account: Account,
 	): Promise<BankConnectionAuthorizationResponse> {
-		ensureBankSyncEnabled(account);
 		return this.bankAuthorizationService.startAuthorization(account.id, dto);
 	}
 
 	@Get('aspsps')
-	async getSupportedAspsps(@CurrentAccount() account: Account): Promise<BankConnectionAspsp[]> {
-		ensureBankSyncEnabled(account);
+	@UseGuards(BankSyncGuard)
+	getSupportedAspsps(): Promise<BankConnectionAspsp[]> {
 		return this.aspspCatalogService.findSupportedAspsps();
 	}
 
@@ -103,6 +104,7 @@ export class BankConnectionController {
 	}
 
 	@Post(':connectionId/refresh')
+	@UseGuards(BankSyncGuard)
 	@HttpCode(200)
 	async refreshConnection(
 		@Param('connectionId', new ParseUUIDPipe({version: '4'})) connectionId: string,
@@ -110,7 +112,6 @@ export class BankConnectionController {
 		@Req() request: Request,
 		@Res({passthrough: true}) response: Response,
 	): Promise<BankSyncRun | null> {
-		ensureBankSyncEnabled(account);
 		const abortController = new AbortController();
 		const abort = () => abortController.abort();
 		const close = () => {

@@ -18,7 +18,7 @@ import {
 	ValidateNested,
 } from 'class-validator';
 
-export class WebVitalSampleDto {
+class WebVitalSampleDto {
 	@IsIn(WEB_VITAL_METRICS)
 	metric: WebVitalMetric;
 

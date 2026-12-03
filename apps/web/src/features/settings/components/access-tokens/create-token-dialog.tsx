@@ -35,8 +35,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {useTwoFactorEnabled} from '@/hooks/use-current-account';
-import {HttpError, wasToasted} from '@/utils/api';
-import {reauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
+import {wasToasted} from '@/utils/api';
+import {reauthFailure, showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useCreatePersonalAccessToken} from '../../api/use-personal-access-tokens';
 import {
@@ -77,8 +77,7 @@ export function CreateTokenDialog({open, onOpenChange, onClosed}: CreateTokenDia
       await create.mutateAsync({...dto, ...twoFactorCodeOrNothing(twoFactorCode)});
     } catch (error) {
       // Keep the entered name available for retry. The dialog shows the failure unless the api wrapper toasted it.
-      const failure = error instanceof HttpError ? reauthFailure(error) : null;
-      if (failure) form.setError(failure.field, {message: failure.message}, {shouldFocus: true});
+      showReauthFailure(form, error);
     }
   };
   const reauthRefused = create.error ? reauthFailure(create.error) !== null : false;

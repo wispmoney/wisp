@@ -14,15 +14,15 @@ import {
 	IMPORT_REMINDER_SCHEDULER_ID,
 	SEND_IMPORT_REMINDERS_JOB,
 } from '@core/queue/queue.constants';
-import {dateInTimeZone, hourInTimeZone} from '@core/time/app-time-zone';
+import {dateInTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
 
 export const IMPORT_REMINDER_SUBJECT = 'Time to import your bank statement';
-export const IMPORT_REMINDER_NOT_FOUND = 'This reminder no longer exists.';
+const IMPORT_REMINDER_NOT_FOUND = 'This reminder no longer exists.';
 /** The path of the web page a reminder email links to, which turns that reminder off with the code after `#`. */
-export const REMINDER_OFF_PATH = '/reminder-off';
+const REMINDER_OFF_PATH = '/reminder-off';
 /** Reminders go out from this hour on the owner's clock, so none arrives at night. */
 const SEND_FROM_HOUR = 9;
 /** A reminder day this soon after an import into the account sends nothing and counts nothing: the owner just did it. */
@@ -132,14 +132,16 @@ export class ImportReminderService implements OnModuleInit {
 			JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
 			JOIN "accounts" o ON o."id" = c."accountId"
 			WHERE c."provider" = $1 AND a."importReminderDay" IS NOT NULL AND NOT a."isHidden"
-				AND a."importRemindersUnanswered" < $2 AND o."isEmailVerified"`,
-			[BANK_CONNECTION_PROVIDERS.FILE, IMPORT_REMINDERS_UNANSWERED_LIMIT],
+				AND a."importRemindersUnanswered" < $2 AND o."isEmailVerified"
+				AND EXTRACT(DAY FROM $3::timestamptz AT TIME ZONE o."timeZone") = a."importReminderDay"
+				AND EXTRACT(HOUR FROM $3::timestamptz AT TIME ZONE o."timeZone") >= $4
+				AND (a."importReminderSentAt" IS NULL
+					OR (a."importReminderSentAt" AT TIME ZONE o."timeZone")::date <> ($3::timestamptz AT TIME ZONE o."timeZone")::date)`,
+			[BANK_CONNECTION_PROVIDERS.FILE, IMPORT_REMINDERS_UNANSWERED_LIMIT, now, SEND_FROM_HOUR],
 		);
 		let sent = 0;
 		for (const row of due) {
 			const today = dateInTimeZone(now, row.timeZone);
-			if (Number(today.slice(8)) !== row.day || hourInTimeZone(now, row.timeZone) < SEND_FROM_HOUR) continue;
-			if (row.sentAt && dateInTimeZone(row.sentAt, row.timeZone) === today) continue;
 			if (row.lastImportedAt && now.getTime() - row.lastImportedAt.getTime() < RECENT_IMPORT_DAYS * DAY_MS)
 				continue;
 			// Claimed before sending, so a run that overlaps this one sends nothing for the same reminder.

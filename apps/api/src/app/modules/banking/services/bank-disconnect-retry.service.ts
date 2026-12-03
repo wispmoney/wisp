@@ -12,7 +12,7 @@ import {BankingConsentRevocationService} from './banking-consent-revocation.serv
 export const BANK_DISCONNECT_ATTEMPTS = 12;
 export const BANK_DISCONNECT_FAILED_SUBJECT = 'A bank disconnect failed and Wisp stopped retrying';
 
-export type BankDisconnectJobData = {
+type BankDisconnectJobData = {
 	/** The provider session, encrypted as the connection stored it. */
 	providerSessionId: string;
 };

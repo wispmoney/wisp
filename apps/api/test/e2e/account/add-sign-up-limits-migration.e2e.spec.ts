@@ -48,6 +48,7 @@ describe('AddSignUpLimits migration', () => {
 
 			await migration!.up(runner);
 			expect(await schemaOf(runner)).toEqual(synchronized);
+			expect(await runner.query('SELECT "id" FROM operator_settings')).toEqual([{id: 1}]);
 			expect(await state(existing.id)).toEqual({...before, signUpRef: null, signUpReferrer: null});
 
 			await migration!.up(runner);

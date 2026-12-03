@@ -8,7 +8,7 @@ import {Form, FormField} from '@/components/ui/form';
 import {PasswordInputField} from '@/components/ui/password-input-field';
 import {ResponsiveDialogClose} from '@/components/ui/responsive-dialog';
 import {useTwoFactorEnabled} from '@/hooks/use-current-account';
-import {reauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
+import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useChangePassword} from '../../api/use-change-password';
 import {PasswordChangeDto, passwordChangeDtoSchema} from '../../types/password-change.dto';
@@ -31,16 +31,10 @@ export function PasswordChangeForm({setIsOpen}: PasswordChangeFormProps) {
       {...formData, ...twoFactorCodeOrNothing(twoFactorCode)},
       {
         onError: (error) => {
-          const failure = reauthFailure(error);
-          if (failure?.field === 'twoFactorCode') {
-            form.setError('twoFactorCode', {message: failure.message}, {shouldFocus: true});
-          } else if (failure) {
-            form.setError(
-              'currentPassword',
-              {message: 'Invalid current password.'},
-              {shouldFocus: true},
-            );
-          }
+          showReauthFailure(form, error, {
+            passwordField: 'currentPassword',
+            passwordMessage: 'Invalid current password.',
+          });
         },
         onSuccess: () => {
           setIsOpen(false);

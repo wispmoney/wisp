@@ -28,29 +28,29 @@ export class OperatorStatsService {
 
 	async stats(): Promise<OperatorStats> {
 		const asOf = dateInAppTimeZone(this.clock.now());
-		const [sourceRows, weekRows] = await Promise.all([
-			this.dataSource.query<SourceRow[]>(
-				`SELECT "source",
-					count(*)::int AS "signUps",
-					count("activationWeek")::int AS "activated",
-					(count(*) FILTER (WHERE "returning"))::int AS "returning"
-				FROM (${COUNTED_SQL}) counted
-				GROUP BY "source"
-				ORDER BY "signUps" DESC, "source"`,
-				[asOf],
-			),
-			this.dataSource.query<WeekRow[]>(
-				`SELECT "source", to_char("week", 'YYYY-MM-DD') AS "week",
-					sum("signUp")::int AS "signUps", sum("activation")::int AS "activated"
-				FROM (
-					SELECT "source", "signUpWeek" AS "week", 1 AS "signUp", 0 AS "activation" FROM (${COUNTED_SQL}) c
-					UNION ALL
-					SELECT "source", "activationWeek", 0, 1 FROM (${COUNTED_SQL}) c WHERE "activationWeek" IS NOT NULL
-				) weekly
-				GROUP BY "source", "week"`,
-				[asOf],
-			),
-		]);
+		const [{sourceRows, weekRows}] = await this.dataSource.query<{sourceRows: SourceRow[]; weekRows: WeekRow[]}[]>(
+			`WITH counted AS MATERIALIZED (${COUNTED_SQL})
+			SELECT
+				(SELECT COALESCE(json_agg(s ORDER BY s."signUps" DESC, s."source"), '[]'::json) FROM (
+					SELECT "source",
+						count(*)::int AS "signUps",
+						count("activationWeek")::int AS "activated",
+						(count(*) FILTER (WHERE "returning"))::int AS "returning"
+					FROM counted
+					GROUP BY "source"
+				) s) AS "sourceRows",
+				(SELECT COALESCE(json_agg(w), '[]'::json) FROM (
+					SELECT "source", to_char("week", 'YYYY-MM-DD') AS "week",
+						sum("signUp")::int AS "signUps", sum("activation")::int AS "activated"
+					FROM (
+						SELECT "source", "signUpWeek" AS "week", 1 AS "signUp", 0 AS "activation" FROM counted
+						UNION ALL
+						SELECT "source", "activationWeek", 0, 1 FROM counted WHERE "activationWeek" IS NOT NULL
+					) weekly
+					GROUP BY "source", "week"
+				) w) AS "weekRows"`,
+			[asOf],
+		);
 
 		const thisWeek = mondayOf(asOf);
 		const sources = sourceRows.map((row) => ({

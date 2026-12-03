@@ -13,15 +13,7 @@ import type {
 import {SUPPORT_BANNER_QUERY_KEY} from '@/features/support/api/use-support-banner';
 import {HttpError, api} from '@/utils/api';
 
-import {OPERATOR_STATS_QUERY_KEY} from './use-operator-stats';
-
-const SETTINGS_KEY = ['operatorSettings'];
-const CHANGES_KEY = ['operatorChanges'];
-
-const operatorQuery = <T>(path: string) => ({
-  queryKey: ['operator', path],
-  queryFn: () => api.get<T>(path),
-});
+import {operatorQuery, operatorQueryKey} from './use-operator-stats';
 
 export const useOperatorAiSpend = () =>
   useQuery<OperatorAiSpend, HttpError>(operatorQuery('/operator/ai-spend'));
@@ -33,16 +25,10 @@ export const useOperatorWebVitals = () =>
   useQuery<OperatorWebVitals, HttpError>(operatorQuery('/operator/web-vitals'));
 
 export const useOperatorSettings = () =>
-  useQuery<OperatorControlSettings, HttpError>({
-    queryKey: SETTINGS_KEY,
-    queryFn: () => api.get<OperatorControlSettings>('/operator/settings'),
-  });
+  useQuery<OperatorControlSettings, HttpError>(operatorQuery('/operator/settings'));
 
 export const useOperatorChanges = () =>
-  useQuery<OperatorChanges, HttpError>({
-    queryKey: CHANGES_KEY,
-    queryFn: () => api.get<OperatorChanges>('/operator/changes'),
-  });
+  useQuery<OperatorChanges, HttpError>(operatorQuery('/operator/changes'));
 
 /** Saves one or both settings; the banner query refetches so Help and Settings show the new text. */
 export function useUpdateOperatorSettings() {
@@ -51,8 +37,8 @@ export function useUpdateOperatorSettings() {
     mutationFn: (update: OperatorControlSettingsUpdate) =>
       api.patch<OperatorControlSettings>('/operator/settings', update),
     onSuccess: (settings) => {
-      queryClient.setQueryData(SETTINGS_KEY, settings);
-      void queryClient.invalidateQueries({queryKey: CHANGES_KEY});
+      queryClient.setQueryData(operatorQueryKey('/operator/settings'), settings);
+      void queryClient.invalidateQueries({queryKey: operatorQueryKey('/operator/changes')});
       void queryClient.invalidateQueries({queryKey: SUPPORT_BANNER_QUERY_KEY});
     },
   });
@@ -66,9 +52,9 @@ export function useSetNotCounted() {
       api.put<NotCountedResult>('/operator/not-counted', request),
     onSuccess: ({matched}) => {
       if (!matched) return;
-      void queryClient.invalidateQueries({queryKey: CHANGES_KEY});
-      void queryClient.invalidateQueries({queryKey: OPERATOR_STATS_QUERY_KEY});
-      void queryClient.invalidateQueries({queryKey: ['operator', '/operator/banks']});
+      for (const path of ['/operator/changes', '/operator/stats', '/operator/banks']) {
+        void queryClient.invalidateQueries({queryKey: operatorQueryKey(path)});
+      }
     },
   });
 }

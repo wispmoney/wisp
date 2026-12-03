@@ -1,10 +1,11 @@
-import {BadRequestException, Injectable, ServiceUnavailableException} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import {InjectDataSource} from '@nestjs/typeorm';
 import type {SignUpErrorCode} from '@wisp/contracts';
 import crypto from 'node:crypto';
 import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {codedException} from '@core/errors/coded-exception';
 import {OperatorAlertService} from '@core/operator-alert/operator-alert.service';
 import {OperatorSettingsService} from '@core/operator-settings/operator-settings.service';
 import {SlidingWindowLimiter} from '@core/rate-limit/sliding-window-limiter';
@@ -22,20 +23,8 @@ export const SIGN_UP_IP_KEY_PREFIX = 'sign-up:ip:';
 
 const HOUR_MS = 60 * 60 * 1000;
 
-export class DisposableEmailException extends BadRequestException {
-	constructor() {
-		const code: SignUpErrorCode = 'disposable_email';
-		super({statusCode: 400, error: 'Bad Request', message: DISPOSABLE_EMAIL_REFUSED, code});
-	}
-}
-
 /** A 503 with a typed body, which the web app tells apart from an outage. */
-export class SignUpPausedException extends ServiceUnavailableException {
-	constructor() {
-		const code: SignUpErrorCode = 'sign_up_paused';
-		super({statusCode: 503, error: 'Service Unavailable', message: SIGN_UP_PAUSED, code});
-	}
-}
+const signUpPaused = () => codedException<503, SignUpErrorCode>(503, 'sign_up_paused', SIGN_UP_PAUSED);
 
 /** What stands between a stranger and a new account: per-address limits, the disposable list and the daily pause. */
 @Injectable()
@@ -63,7 +52,8 @@ export class SignUpLimitsService {
 	}
 
 	ensureNotDisposable(email: Account['email']): void {
-		if (isDisposableEmail(email)) throw new DisposableEmailException();
+		if (isDisposableEmail(email))
+			throw codedException<400, SignUpErrorCode>(400, 'disposable_email', DISPOSABLE_EMAIL_REFUSED);
 	}
 
 	/**
@@ -72,7 +62,7 @@ export class SignUpLimitsService {
 	 */
 	async takeDailySlot(): Promise<void> {
 		const {signUpDailyLimit} = await this.operatorSettingsService.get();
-		if (signUpDailyLimit <= 0) throw new SignUpPausedException();
+		if (signUpDailyLimit <= 0) throw signUpPaused();
 
 		const now = new Date(Date.now());
 		const taken = await this.dataSource.query<{count: number}[]>(
@@ -81,7 +71,7 @@ export class SignUpLimitsService {
 			RETURNING count`,
 			[dateInAppTimeZone(now), signUpDailyLimit],
 		);
-		if (taken.length === 0) throw new SignUpPausedException();
+		if (taken.length === 0) throw signUpPaused();
 		if (taken[0].count === signUpDailyLimit) {
 			await this.operatorAlertService.send(
 				{

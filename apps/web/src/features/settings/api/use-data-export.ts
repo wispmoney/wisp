@@ -4,7 +4,7 @@ import {toast} from 'sonner';
 
 import {HttpError, INVALID_PASSWORD_MESSAGE, api, wasToasted} from '@/utils/api';
 
-export const DATA_EXPORT_QUERY_KEY = ['dataExport'] as const;
+const DATA_EXPORT_QUERY_KEY = ['dataExport'] as const;
 /** How often the page asks again while the file is being built. */
 const BUILDING_POLL_MS = 3000;
 

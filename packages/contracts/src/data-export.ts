@@ -1,7 +1,6 @@
 import type {PasswordReauthRequest} from './auth.js';
 
-export const DATA_EXPORT_STATUSES = ['building', 'ready', 'failed'] as const;
-export type DataExportStatus = (typeof DATA_EXPORT_STATUSES)[number];
+export type DataExportStatus = 'building' | 'ready' | 'failed';
 
 /** How long a finished export can be downloaded before its file is deleted. */
 export const DATA_EXPORT_VALID_HOURS = 24;

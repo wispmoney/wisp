@@ -40,3 +40,13 @@ export async function revokePasswordResetToken(redis: Redis, prefix: string, acc
 export function twoFactorSetupKey(prefix: string, accountId: Account['id']) {
 	return `${prefix}:two-factor-setup:${accountId}`;
 }
+
+/** Every per-account key under the email verification prefix; the password reset link has its own prefix. */
+export function accountCodeKeys(prefix: string, accountId: Account['id']) {
+	return [
+		signupCodeKey(prefix, accountId),
+		signupCodeSendsKey(prefix, accountId),
+		emailChangeKey(prefix, accountId),
+		twoFactorSetupKey(prefix, accountId),
+	];
+}

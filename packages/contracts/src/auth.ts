@@ -61,12 +61,12 @@ export type TwoFactorEnabled = {
 	backupCodes: string[];
 };
 
-/** `POST /auth/two-factor/disable` */
 /** The password asked again before a risky action, with the two-factor code when it is on. */
 export type PasswordReauthRequest = ReauthRequest & {
 	password: string;
 };
 
+/** `POST /auth/two-factor/disable` */
 export type TwoFactorDisableRequest = PasswordReauthRequest;
 
 /** `POST /auth/signup/verify` */

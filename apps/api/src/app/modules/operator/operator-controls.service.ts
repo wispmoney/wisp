@@ -31,7 +31,6 @@ export class OperatorControlsService {
 	}
 
 	async updateSettings(operatorId: string, update: OperatorControlSettingsUpdate): Promise<OperatorControlSettings> {
-		await this.operatorSettings.get();
 		await this.dataSource.transaction(async (manager) => {
 			if (update.supportBanner !== undefined) {
 				await manager.update(OperatorSettings, {id: 1}, {supportBanner: update.supportBanner});

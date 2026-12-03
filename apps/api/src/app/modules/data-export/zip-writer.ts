@@ -1,22 +1,27 @@
-import {crc32, deflateRawSync} from 'node:zlib';
+import {promisify} from 'node:util';
+import {crc32, deflateRaw} from 'node:zlib';
 
-const LOCAL_FILE_HEADER = 0x04034b50;
-const CENTRAL_DIRECTORY_HEADER = 0x02014b50;
-const END_OF_CENTRAL_DIRECTORY = 0x06054b50;
-const DEFLATED = 8;
-const UTF8_NAME_FLAG = 0x800;
+import {
+	CENTRAL_DIRECTORY_HEADER,
+	DEFLATED,
+	END_OF_CENTRAL_DIRECTORY,
+	LOCAL_FILE_HEADER,
+	UTF8_NAME_FLAG,
+} from '@modules/file-import/parsers/zip-format';
+
+const deflate = promisify(deflateRaw);
 const VERSION = 20;
 
 export type ZipEntry = {name: string; content: Buffer; modifiedAt: Date};
 
 /** A zip archive of the entries, each deflated. Sizes stay under 4 GB, so no Zip64 records are written. */
-export function writeZip(entries: readonly ZipEntry[]): Buffer {
+export async function writeZip(entries: readonly ZipEntry[]): Promise<Buffer> {
 	const locals: Buffer[] = [];
 	const centrals: Buffer[] = [];
 	let offset = 0;
 	for (const {name, content, modifiedAt} of entries) {
 		const nameBytes = Buffer.from(name, 'utf8');
-		const compressed = deflateRawSync(content);
+		const compressed = await deflate(content);
 		const checksum = crc32(content);
 		const [time, date] = dosDateTime(modifiedAt);
 

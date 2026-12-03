@@ -21,7 +21,7 @@ import {
   ResponsiveDialogTrigger,
 } from '@/components/ui/responsive-dialog';
 import {useTwoFactorEnabled} from '@/hooks/use-current-account';
-import {reauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
+import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useChangeEmailRequest} from '../../api/use-change-email-request';
 import {EmailChangeDto, emailChangeDtoSchema} from '../../types/email-change.dto';
@@ -67,12 +67,7 @@ export function EmailChangeDialog({currentEmail, trigger}: EmailChangeDialogProp
         onSuccess: () => setSentTo(email),
         onError: (error) => {
           if (error.status === 401) {
-            const failure = reauthFailure(error);
-            if (failure?.field === 'twoFactorCode') {
-              form.setError('twoFactorCode', {message: failure.message}, {shouldFocus: true});
-            } else if (failure) {
-              form.setError('currentPassword', {message: failure.message}, {shouldFocus: true});
-            }
+            showReauthFailure(form, error, {passwordField: 'currentPassword'});
             return;
           }
           const message =

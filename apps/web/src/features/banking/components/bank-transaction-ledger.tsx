@@ -6,13 +6,7 @@ import type {ReactNode} from 'react';
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {Button} from '@/components/ui/button';
 import {Checkbox} from '@/components/ui/checkbox';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipPortal,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+import {Tooltip, TooltipContent, TooltipPortal, TooltipTrigger} from '@/components/ui/tooltip';
 import type {RowSelection} from '@/hooks/use-row-selection';
 import {cn} from '@/utils/cn';
 
@@ -224,31 +218,29 @@ function NoteAndTagMarks({transaction}: {transaction: BankTransaction}) {
       )}
       {first && (
         // Hover only: the row is the button, and its name already lists every tag.
-        <TooltipProvider delayDuration={300}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span
-                className='flex h-4.5 max-w-28 min-w-0 items-center rounded-full bg-secondary px-1.5 text-caption text-secondary-foreground'
-                data-testid='ledger-row-tags'
-              >
-                <span className='truncate'>{first.name}</span>
-                {more.length > 0 && <span className='shrink-0 numeric'>&nbsp;+{more.length}</span>}
-              </span>
-            </TooltipTrigger>
-            <TooltipPortal>
-              <TooltipContent className='flex max-w-72 flex-wrap gap-1 p-2'>
-                {transaction.tags.map(({id, name}) => (
-                  <span
-                    key={id}
-                    className='max-w-full truncate rounded-full bg-secondary px-1.5 text-caption text-secondary-foreground'
-                  >
-                    {name}
-                  </span>
-                ))}
-              </TooltipContent>
-            </TooltipPortal>
-          </Tooltip>
-        </TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span
+              className='flex h-4.5 max-w-28 min-w-0 items-center rounded-full bg-secondary px-1.5 text-caption text-secondary-foreground'
+              data-testid='ledger-row-tags'
+            >
+              <span className='truncate'>{first.name}</span>
+              {more.length > 0 && <span className='shrink-0 numeric'>&nbsp;+{more.length}</span>}
+            </span>
+          </TooltipTrigger>
+          <TooltipPortal>
+            <TooltipContent className='flex max-w-72 flex-wrap gap-1 p-2'>
+              {transaction.tags.map(({id, name}) => (
+                <span
+                  key={id}
+                  className='max-w-full truncate rounded-full bg-secondary px-1.5 text-caption text-secondary-foreground'
+                >
+                  {name}
+                </span>
+              ))}
+            </TooltipContent>
+          </TooltipPortal>
+        </Tooltip>
       )}
     </span>
   );

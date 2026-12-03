@@ -24,7 +24,7 @@ import {DataExport} from './data-export.entity';
 import {writeZip} from './zip-writer';
 
 export const DATA_EXPORT_READY_SUBJECT = 'Your Wisp data is ready to download';
-export const DATA_EXPORT_NOT_FOUND = 'This export is not available. Export your data again.';
+const DATA_EXPORT_NOT_FOUND = 'This export is not available. Export your data again.';
 const VALID_MS = DATA_EXPORT_VALID_HOURS * 60 * 60 * 1000;
 /** An export still building after this is taken as lost, so asking again starts a new one. */
 const BUILDING_FOR_AT_MOST_MS = 60 * 60 * 1000;
@@ -112,7 +112,7 @@ export class DataExportService implements OnModuleInit {
 		const pending = await this.repository.findOneBy({id: exportId, status: 'building'});
 		if (!pending) return;
 		const now = this.clock.now();
-		const content = writeZip(await buildDataExport(this.dataSource.manager, pending.accountId, now));
+		const content = await writeZip(await buildDataExport(this.dataSource, pending.accountId, now));
 		const result = await this.repository.update(
 			{id: exportId, status: 'building'},
 			{status: 'ready', content, expiresAt: new Date(now.getTime() + VALID_MS)},

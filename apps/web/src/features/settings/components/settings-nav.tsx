@@ -9,13 +9,6 @@ import {cn} from '@/utils/cn';
 
 import {SETTINGS_GROUPS, type SettingsSection} from '../sections';
 
-const STATS_LINK = {to: '/stats', label: 'Stats', icon: ChartColumn} as const;
-
-/** The operator's stats page; no one else gets a link. */
-function useSupportLinks() {
-  return useIsOperator() ? [STATS_LINK] : [];
-}
-
 /** Pages to read, which open in a new tab as the website's pages will. */
 const DOCUMENT_LINKS = [
   {href: '/help', label: 'Help'},
@@ -60,7 +53,7 @@ const GROUP_LABEL = 'text-body-small font-medium text-muted-foreground';
 
 /** Every row keeps a transparent hairline so all icons share one column. */
 export function SettingsSectionNav({current}: {current: SettingsSection | undefined}) {
-  const supportLinks = useSupportLinks();
+  const isOperator = useIsOperator();
   return (
     <div className='sticky top-8'>
       <nav aria-label='Settings sections' className='flex flex-col gap-4'>
@@ -104,19 +97,17 @@ export function SettingsSectionNav({current}: {current: SettingsSection | undefi
             </ul>
           </div>
         ))}
-        {supportLinks.length > 0 && (
+        {isOperator && (
           <ul className='flex flex-col gap-0.5' aria-label='Operator'>
-            {supportLinks.map((link) => (
-              <li key={link.to}>
-                <Link
-                  to={link.to}
-                  className='flex h-8 items-center gap-3 rounded-md border border-transparent px-2.5 text-body text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0'
-                >
-                  <link.icon aria-hidden='true' />
-                  <span className='min-w-0 truncate'>{link.label}</span>
-                </Link>
-              </li>
-            ))}
+            <li>
+              <Link
+                to='/stats'
+                className='flex h-8 items-center gap-3 rounded-md border border-transparent px-2.5 text-body text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0'
+              >
+                <ChartColumn aria-hidden='true' />
+                <span className='min-w-0 truncate'>Stats</span>
+              </Link>
+            </li>
           </ul>
         )}
         <LogOutAction className='flex h-8 w-full items-center gap-3 rounded-md border border-transparent px-2.5 text-body hover:wash-hover pointer-coarse:min-h-11 [&>svg]:size-4' />
@@ -131,7 +122,7 @@ const ROW = 'flex min-h-13 items-center gap-3 px-4 py-2';
 const ICON = 'size-5 shrink-0 text-muted-foreground';
 
 export function SettingsSectionList() {
-  const supportLinks = useSupportLinks();
+  const isOperator = useIsOperator();
   return (
     <nav aria-label='Settings sections' className='space-y-6'>
       <SupportBanner />
@@ -172,23 +163,21 @@ export function SettingsSectionList() {
           </ul>
         </div>
       ))}
-      {supportLinks.length > 0 && (
+      {isOperator && (
         <ul className='divide-y overflow-hidden rounded-lg border bg-card' aria-label='Operator'>
-          {supportLinks.map((link) => (
-            <li key={link.to}>
-              <Link
-                to={link.to}
-                className={cn(
-                  ROW,
-                  'press-feedback hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                )}
-              >
-                <link.icon aria-hidden='true' className={ICON} />
-                <span className='min-w-0 flex-1 text-body font-medium'>{link.label}</span>
-                <ChevronRight className='size-4 shrink-0 text-faint' aria-hidden='true' />
-              </Link>
-            </li>
-          ))}
+          <li>
+            <Link
+              to='/stats'
+              className={cn(
+                ROW,
+                'press-feedback hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+              )}
+            >
+              <ChartColumn aria-hidden='true' className={ICON} />
+              <span className='min-w-0 flex-1 text-body font-medium'>Stats</span>
+              <ChevronRight className='size-4 shrink-0 text-faint' aria-hidden='true' />
+            </Link>
+          </li>
         </ul>
       )}
       <div className='overflow-hidden rounded-lg border bg-card'>

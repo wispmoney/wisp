@@ -8,19 +8,13 @@ import {type ReactNode, useState} from 'react';
 
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
-import {
-  Drawer,
-  DrawerContent,
-  DrawerCornerClose,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerTitle,
-} from '@/components/ui/drawer';
+import {Drawer} from '@/components/ui/drawer';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {cn} from '@/utils/cn';
 
 import {BankTransactionCategoryCommand} from './bank-transaction-category-command';
 import {BankTransactionCategorySheet} from './bank-transaction-category-sheet';
+import {PickerSheetContent} from './picker-sheet-content';
 import {TagPicker} from './tag-picker';
 
 export function BankTransactionBulkBar({
@@ -227,21 +221,17 @@ export function BulkTagAction({
       <>
         {trigger}
         <Drawer open={open} onOpenChange={setOpen}>
-          <DrawerContent
+          <PickerSheetContent
             data-testid='bulk-tag-sheet'
-            className='gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'
-          >
-            <DrawerHeader className='relative flex h-14 shrink-0 flex-row items-center border-b px-4 py-0 pr-14 text-left'>
-              <DrawerTitle>
+            title={
+              <>
                 Tag <span className='numeric'>{count}</span>
-              </DrawerTitle>
-              <DrawerDescription className='sr-only'>
-                Choose or create a tag for the selected transactions
-              </DrawerDescription>
-              <DrawerCornerClose />
-            </DrawerHeader>
+              </>
+            }
+            description='Choose or create a tag for the selected transactions'
+          >
             <div className='p-2'>{picker}</div>
-          </DrawerContent>
+          </PickerSheetContent>
         </Drawer>
       </>
     );

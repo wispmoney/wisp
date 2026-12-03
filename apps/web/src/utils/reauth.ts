@@ -1,6 +1,13 @@
+import type {FieldValues, Path, UseFormSetError} from 'react-hook-form';
 import {z} from 'zod';
 
-import {HttpError, isAuthError, isTwoFactorErrorCode} from './api';
+import {
+  HttpError,
+  INVALID_PASSWORD_MESSAGE,
+  TWO_FACTOR_ERROR_CODES,
+  errorCode,
+  isAuthError,
+} from './api';
 
 /** The authenticator app's six digits or a backup code, as typed; the API checks it. */
 export const twoFactorCodeSchema = z
@@ -13,8 +20,7 @@ export const twoFactorCodeSchema = z
 export const twoFactorCodeOrNothing = (code: string | undefined) =>
   code?.trim() ? {twoFactorCode: code.trim()} : {};
 
-export const TWO_FACTOR_REQUIRED_MESSAGE =
-  'Enter the code from your authenticator app or a backup code.';
+const TWO_FACTOR_REQUIRED_MESSAGE = 'Enter the code from your authenticator app or a backup code.';
 export const TWO_FACTOR_INVALID_MESSAGE = "That code didn't work. Enter a new one.";
 
 /**
@@ -25,14 +31,41 @@ export function reauthFailure(
   error: HttpError,
 ): {field: 'password' | 'twoFactorCode'; message: string} | null {
   // Read first: the auth-error check narrows `error` away, as its classes share HttpError's shape.
-  const {status, code} = error;
+  const {status} = error;
+  const code = errorCode(error, TWO_FACTOR_ERROR_CODES);
   if (status !== 401 || isAuthError(error)) return null;
-  if (isTwoFactorErrorCode(code)) {
+  if (code) {
     return {
       field: 'twoFactorCode',
       message:
         code === 'two_factor_required' ? TWO_FACTOR_REQUIRED_MESSAGE : TWO_FACTOR_INVALID_MESSAGE,
     };
   }
-  return {field: 'password', message: 'Invalid password.'};
+  return {field: 'password', message: INVALID_PASSWORD_MESSAGE};
+}
+
+/**
+ * Shows a refused re-ask on its field, focused: the two-factor code's `twoFactorCode`, else `passwordField`. False for
+ * any other failure, which the caller reports itself.
+ */
+export function showReauthFailure<T extends FieldValues>(
+  form: {setError: UseFormSetError<T>},
+  error: unknown,
+  {
+    passwordField = 'password' as Path<T>,
+    passwordMessage,
+  }: {passwordField?: Path<T>; passwordMessage?: string} = {},
+): boolean {
+  const failure = error instanceof HttpError ? reauthFailure(error) : null;
+  if (!failure) return false;
+  if (failure.field === 'twoFactorCode') {
+    form.setError('twoFactorCode' as Path<T>, {message: failure.message}, {shouldFocus: true});
+  } else {
+    form.setError(
+      passwordField,
+      {message: passwordMessage ?? failure.message},
+      {shouldFocus: true},
+    );
+  }
+  return true;
 }

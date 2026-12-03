@@ -21,7 +21,7 @@ import {useLogOut} from '@/hooks/use-logout';
 
 import {operatorRefusal, useOperatorStats} from '../api/use-operator-stats';
 import {OperatorControls} from './operator-controls';
-import {AiSpendPanel, BanksPanel, SpeedPanel} from './operator-panels';
+import {AiSpendPanel, BanksPanel, PanelCard, SpeedPanel, Table} from './operator-panels';
 
 const ALL_SOURCES = 'All sources';
 const SOURCE_LABEL_LENGTH = 18;
@@ -75,14 +75,7 @@ function Stats({stats}: {stats: OperatorStats}) {
         counted are left out. Deleted accounts still count through their anonymous tally.
       </p>
       <WeeklyCard rows={rows} />
-      <SourceBarsCard
-        title='Returning'
-        description={`Activated accounts that came back at least 21 days after their first import: they kept another import, or opened Wisp in the last 30 days.`}
-        rows={rows}
-        value={(row) => row.returning}
-        label={(row) => String(row.returning)}
-        formatAxis={String}
-      />
+      <ReturningCard rows={rows} />
       <CountsTable rows={rows} />
       <AiSpendPanel />
       <BanksPanel />
@@ -220,36 +213,29 @@ function WeeklyCard({rows}: {rows: Row[]}) {
   );
 }
 
-type SourceBarsCardProps = {
-  title: string;
-  description: string;
-  rows: Row[];
-  value: (row: Row) => number;
-  label: (row: Row) => string;
-  formatAxis: (value: number) => string;
-};
-
-function SourceBarsCard({title, description, rows, value, label, formatAxis}: SourceBarsCardProps) {
-  const data = rows.map((row) => ({source: row.source, value: value(row), label: label(row)}));
-  const ticks = axisTicks(Math.max(MINIMUM_AXIS, ...data.map((row) => row.value)));
+function ReturningCard({rows}: {rows: Row[]}) {
+  const ticks = axisTicks(Math.max(MINIMUM_AXIS, ...rows.map((row) => row.returning)));
   return (
     <Card>
       <CardHeader>
         <CardTitle>
-          <h2>{title}</h2>
+          <h2>Returning</h2>
         </CardTitle>
-        <CardDescription>{description}</CardDescription>
+        <CardDescription>
+          Activated accounts that came back at least 21 days after their first import: they kept
+          another import, or opened Wisp in the last 30 days.
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <ChartContainer
           className='aspect-auto w-full'
-          style={{height: data.length * 36 + 40}}
-          config={{value: {color: 'var(--color-chart-primary)'}}}
+          style={{height: rows.length * 36 + 40}}
+          config={{returning: {color: 'var(--color-chart-primary)'}}}
           role='img'
-          aria-label={`${title} per source. The table below lists every number.`}
-          data-testid={`${title.toLowerCase().split(' ').join('-')}-chart`}
+          aria-label='Returning per source. The table below lists every number.'
+          data-testid='returning-chart'
         >
-          <BarChart data={data} layout='vertical' margin={{left: 0, right: 96, top: 16, bottom: 0}}>
+          <BarChart data={rows} layout='vertical' margin={{left: 0, right: 96, top: 16, bottom: 0}}>
             <XAxis
               type='number'
               domain={[0, ticks[ticks.length - 1]]}
@@ -257,7 +243,6 @@ function SourceBarsCard({title, description, rows, value, label, formatAxis}: So
               interval={0}
               tickLine={false}
               axisLine={false}
-              tickFormatter={formatAxis}
               tick={{className: 'numeric'}}
             />
             <YAxis
@@ -269,13 +254,13 @@ function SourceBarsCard({title, description, rows, value, label, formatAxis}: So
               tickFormatter={sourceLabel}
             />
             <Bar
-              dataKey='value'
-              fill='var(--color-value)'
+              dataKey='returning'
+              fill='var(--color-returning)'
               maxBarSize={20}
               isAnimationActive={false}
             >
               <LabelList
-                dataKey='label'
+                dataKey='returning'
                 position='right'
                 className='fill-foreground numeric text-label'
               />
@@ -298,43 +283,28 @@ function TooltipLine({label, value}: {label: string; value: number}) {
 
 function CountsTable({rows}: {rows: Row[]}) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <h2>By source</h2>
-        </CardTitle>
-        <CardDescription>
+    <PanelCard
+      title='By source'
+      description={
+        <>
           An account&apos;s source is its sign-up link&apos;s ref, else the site that sent it, else
           direct.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className='overflow-x-auto'>
-        <table
-          aria-label='Counts by source'
-          className='w-full min-w-120 text-right text-body [&_td]:px-2 [&_td]:py-1.5 [&_td+td]:numeric [&_th]:px-2 [&_th]:py-2 [&_th]:font-medium [&_th]:whitespace-nowrap'
-        >
-          <thead className='text-body-small text-muted-foreground'>
-            <tr>
-              <th className='text-left'>Source</th>
-              <th>Sign-ups</th>
-              <th>Activated</th>
-              <th>Returning</th>
-            </tr>
-          </thead>
-          <tbody className='divide-y'>
-            {rows.map((row) => (
-              <tr key={row.source}>
-                <td className='max-w-48 truncate text-left' title={row.source}>
-                  {row.source}
-                </td>
-                <td>{row.signUps}</td>
-                <td>{row.activated}</td>
-                <td>{row.returning}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </CardContent>
-    </Card>
+        </>
+      }
+      contentClassName='overflow-x-auto'
+    >
+      <Table
+        label='Counts by source'
+        head={['Source', 'Sign-ups', 'Activated', 'Returning']}
+        wide
+        ownScroll={false}
+        firstCellClassName='max-w-48 truncate text-left'
+        rows={rows.map((row) => ({
+          key: row.source,
+          title: row.source,
+          cells: [row.source, row.signUps, row.activated, row.returning],
+        }))}
+      />
+    </PanelCard>
   );
 }

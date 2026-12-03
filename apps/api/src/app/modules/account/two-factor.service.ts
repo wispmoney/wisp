@@ -1,12 +1,14 @@
-import {BadRequestException, ConflictException, Inject, Injectable, UnauthorizedException} from '@nestjs/common';
+import {BadRequestException, ConflictException, Inject, Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
-import type {CodedErrorResponse, TwoFactorEnabled, TwoFactorErrorCode, TwoFactorSetup} from '@wisp/contracts';
+import type {TwoFactorEnabled, TwoFactorErrorCode, TwoFactorSetup} from '@wisp/contracts';
 import Redis from 'ioredis';
-import {createCipheriv, createDecipheriv, randomBytes, randomInt} from 'node:crypto';
+import {randomInt} from 'node:crypto';
 import {Secret, TOTP} from 'otpauth';
 import {IsNull, Not, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {decryptAes256Gcm, encryptAes256Gcm} from '@core/crypto/aes-256-gcm';
+import {codedException} from '@core/errors/coded-exception';
 import {REDIS} from '@core/redis/redis.constants';
 import {
 	TWO_FACTOR_ALREADY_ON,
@@ -28,15 +30,8 @@ const BACKUP_CODE_ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';
 const BACKUP_CODE_LENGTH = 10;
 const APP_CODE = /^\d{6}$/;
 
-const twoFactorError = (code: TwoFactorErrorCode, message: string, status: 400 | 401) => {
-	const body = {
-		statusCode: status,
-		error: status === 401 ? 'Unauthorized' : 'Bad Request',
-		message,
-		code,
-	} satisfies CodedErrorResponse<TwoFactorErrorCode>;
-	return status === 401 ? new UnauthorizedException(body) : new BadRequestException(body);
-};
+const twoFactorError = (code: TwoFactorErrorCode, message: string, status: 400 | 401) =>
+	codedException(status, code, message);
 
 /**
  * Authenticator-app (TOTP) two-factor authentication, its backup codes, and the re-ask before risky actions. The secret is stored
@@ -168,17 +163,11 @@ export class TwoFactorService {
 	}
 
 	private encrypt(value: string): string {
-		const iv = randomBytes(12);
-		const cipher = createCipheriv('aes-256-gcm', this.key, iv);
-		const encrypted = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
-		return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64url');
+		return encryptAes256Gcm(this.key, value);
 	}
 
 	private decrypt(value: string): string {
-		const payload = Buffer.from(value, 'base64url');
-		const decipher = createDecipheriv('aes-256-gcm', this.key, payload.subarray(0, 12));
-		decipher.setAuthTag(payload.subarray(12, 28));
-		return Buffer.concat([decipher.update(payload.subarray(28)), decipher.final()]).toString('utf8');
+		return decryptAes256Gcm(this.key, value);
 	}
 }
 

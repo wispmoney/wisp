@@ -11,8 +11,7 @@ export class OperatorSettingsService {
 		private readonly repository: Repository<OperatorSettings>,
 	) {}
 
-	async get(): Promise<OperatorSettings> {
-		await this.repository.createQueryBuilder().insert().values({id: 1}).orIgnore().execute();
+	get(): Promise<OperatorSettings> {
 		return this.repository.findOneByOrFail({id: 1});
 	}
 }

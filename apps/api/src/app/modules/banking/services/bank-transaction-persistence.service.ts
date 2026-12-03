@@ -85,7 +85,7 @@ export type OwnerEdits = {
 type AppliedOwnerEdits = Record<'category' | 'ownTransferOverride' | 'leftOutOfTotals' | 'note' | 'tags', boolean>;
 
 /** Whether a row carries any choice of its owner's that moves with it. */
-export function hasOwnerEdits(edits: OwnerEdits): boolean {
+function hasOwnerEdits(edits: OwnerEdits): boolean {
 	return Boolean(
 		edits.category || edits.ownTransferOverride || edits.leftOutOfTotals || edits.note || edits.tagIds?.length,
 	);

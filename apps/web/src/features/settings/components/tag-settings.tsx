@@ -20,8 +20,13 @@ import {
   ResponsiveDialogTrigger,
 } from '@/components/ui/responsive-dialog';
 import {Skeleton} from '@/components/ui/skeleton';
-import {useDeleteTag, useGetTags, useRenameTag} from '@/features/banking/api/use-notes-and-tags';
-import {HttpError, wasToasted} from '@/utils/api';
+import {
+  tagSaveFailure,
+  useDeleteTag,
+  useGetTags,
+  useRenameTag,
+} from '@/features/banking/api/use-notes-and-tags';
+import {wasToasted} from '@/utils/api';
 
 import {SettingsGroup, SettingsList, SettingsRowButton} from './settings-group';
 
@@ -93,9 +98,8 @@ function TagDialog({tag}: {tag: TagWithCount}) {
       await renameTag({id: tag.id, name: trimmed});
       setOpen(false);
     } catch (error) {
-      if (error instanceof HttpError && error.status === 409)
-        setProblem('You already have a tag with this name.');
-      else if (!wasToasted(error)) setProblem("Couldn't rename the tag. Try again.");
+      const failure = tagSaveFailure(error, "Couldn't rename the tag. Try again.");
+      if (failure) setProblem(failure);
     }
   };
 

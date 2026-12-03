@@ -13,7 +13,7 @@ import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 
 import {DataExportService} from '../data-export.service';
 
-export class DataExportCreateDto extends PasswordReauthDto implements DataExportCreateRequest {}
+class DataExportCreateDto extends PasswordReauthDto implements DataExportCreateRequest {}
 
 @Controller('data-exports')
 export class DataExportController {
