@@ -53,7 +53,7 @@ function useFacets(filters: BankTransactionFilterParams, today: string): Facet[]
       key: 'date',
       label: 'Date',
       summary: summary('date'),
-      pane: <BankTransactionDateFilter filters={filters} />,
+      pane: <BankTransactionDateFilter filters={filters} today={today} />,
     },
     {
       key: 'categories',

@@ -1,5 +1,5 @@
 import {useNavigate} from '@tanstack/react-router';
-import {isSameDay, startOfDay, startOfYear, subYears} from 'date-fns';
+import {isSameDay, parseISO, startOfYear, subYears} from 'date-fns';
 import {type ChangeEvent, Children, type ReactElement, isValidElement, useState} from 'react';
 import {DateRange, type DropdownProps} from 'react-day-picker';
 
@@ -52,10 +52,17 @@ function CalendarSelect({value, onChange, children, 'aria-label': label}: Dropdo
   );
 }
 
-export function BankTransactionDateFilter({filters}: {filters: BankTransactionFilterParams}) {
+export function BankTransactionDateFilter({
+  filters,
+  today: day,
+}: {
+  filters: BankTransactionFilterParams;
+  /** The page's `useLocalDate()` day. */
+  today: string;
+}) {
   const isMobile = useIsMobile();
   const navigate = useNavigate({from: '/transactions/'});
-  const today = startOfDay(new Date());
+  const today = parseISO(day);
   const [month, setMonth] = useState(() => filters.date?.from ?? today);
 
   const handleSelect = async (range: DateRange | undefined) => {

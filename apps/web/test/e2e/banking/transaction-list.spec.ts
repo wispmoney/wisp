@@ -485,14 +485,16 @@ test('the summary line follows the filters, swapping once both list and totals a
     releaseDated();
   }
   await expect.poll(() => textOf(totals)).toMatch(/^This month 6 transactions Spent /);
+  expect(last(requests.totals)?.get('filter[date][from]')).toBe('2026-11-01');
+  expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-10');
   await page.goto(`/transactions?date=${encodeURIComponent(JSON.stringify({to: '2026-11-09'}))}`);
   await expect.poll(() => textOf(totals)).toMatch(/^Until 9 Nov 2026 118 transactions Spent /);
   expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-09');
   expect(last(requests.totals)?.has('filter[date][from]')).toBe(false);
   expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-09');
   expect(last(requests.list)?.has('filter[date][from]')).toBe(false);
-  await expect(listRows(page).first()).toContainText('Example Shop 3');
-  await expect(listRows(page).nth(3)).toContainText('Example Shop 6');
+  for (const [index, n] of [3, 4, 5, 6].entries())
+    await expect(listRows(page).nth(index)).toContainText(`Example Shop ${n}`);
   let releaseEmpty!: () => void;
   const emptyHeld = new Promise<void>((resolve) => (releaseEmpty = resolve));
   await page.route('**/bank-transactions/totals?**', async (route) => {
