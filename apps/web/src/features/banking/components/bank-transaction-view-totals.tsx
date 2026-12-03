@@ -121,7 +121,7 @@ export function SummaryStrip({
           </div>
         ))}
       </dl>
-      {currency && missingLinked && shown.totals.excluded.missingBaseAmount > 0 && (
+      {currency && missingLinked && settled && shown.totals.excluded.missingBaseAmount > 0 && (
         <MissingAmountsLink
           count={shown.totals.excluded.missingBaseAmount}
           currency={currency}

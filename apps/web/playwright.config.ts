@@ -2,11 +2,14 @@ import {defineConfig, devices} from '@playwright/test';
 import {loadEnv} from 'vite';
 
 const env = loadEnv('development', process.cwd(), '');
+const appUrl = env.VITE_APP_URL ? new URL(env.VITE_APP_URL) : undefined;
+// URL drops a scheme's default port, so http://localhost:80 has an empty port.
+const previewPort = appUrl ? appUrl.port || (appUrl.protocol === 'https:' ? '443' : '80') : '5173';
 const backForwardCacheSpec = 'e2e/navigation/back-forward-cache.spec.ts';
 
 export default defineConfig({
   webServer: {
-    command: 'npm run build && npm run preview',
+    command: `npm run build && npx vite preview --port ${previewPort} --strictPort`,
     url: env.VITE_APP_URL,
     reuseExistingServer: !process.env.CI,
   },
