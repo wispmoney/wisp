@@ -21,28 +21,19 @@ export function FirstImportAiNotice() {
       <AlertDescription className='grid gap-2'>
         {categorizing ? (
           <p>
-            Wisp sends each new transaction to Anthropic, in the United States, so the AI can pick
-            its category. Transactions can reveal sensitive information, such as your health or
-            religion.
+            Wisp sends each new transaction to an AI service, which picks its category. The{' '}
+            <a href='/privacy' target='_blank' rel='noreferrer' className={TEXT_LINK}>
+              privacy notice
+            </a>{' '}
+            says which service, where it is, and what transactions can reveal about you.
           </p>
         ) : (
-          <p>
-            AI categorization is off, so your transactions aren&apos;t sent to Anthropic, in the
-            United States, to be categorized.
-          </p>
+          <p>AI categorization is off.</p>
         )}
         <p>
-          Reading a file Wisp doesn&apos;t know sends its column names and a sample of its rows,
-          with every letter and digit replaced except in currency codes and words such as Debit.
-          Finding merchant logos sends merchant names and locations.
-        </p>
-        <p>
-          You can turn AI categorization {categorizing ? 'off' : 'on'} in Settings, under
-          Categories. Read more in the{' '}
-          <a href='/privacy' target='_blank' rel='noreferrer' className={TEXT_LINK}>
-            privacy notice
-          </a>
-          .
+          When Wisp reads a file it doesn&apos;t know, it sends a masked sample of the file to the
+          AI. Finding merchant logos sends merchant names. You can turn AI categorization{' '}
+          {categorizing ? 'off' : 'on'} in Settings, under Categories.
         </p>
       </AlertDescription>
     </Alert>

@@ -70,7 +70,7 @@ Settings lists, secrets shown once and the AI tool setup: `docs/settings-screens
 ## Copy
 
 - Name a feature by its use and an item by convention (tab `Integrations`, item `Access tokens`). Explain the use once on the page; keep dialogs about the item.
-- Never name Wisp's bank-data, AI or logo providers in UI copy, except the registered provider in `src/components/shared/bank-connection-line.tsx`, the privacy notice and the first-import AI notice. Do not name Wisp itself in descriptions ("Bills and income found in your history"). The user's own banks, export formats and AI tools may be named.
+- Never name Wisp's bank-data, AI or logo providers in UI copy, except the registered provider in `src/components/shared/bank-connection-line.tsx`, and the privacy notice. Do not name Wisp itself in descriptions ("Bills and income found in your history"). The user's own banks, export formats and AI tools may be named.
 - Do not ship setup snippets that need a local checkout path; only developers could use them.
 - When something is briefly busy or failed for a moment, say what the user can do, not which internal process is busy ("Wisp is busy right now", not "Other files are being imported"). Say "Try again in a moment." for a short wait; name a duration only when the server gives a real one (`formatRetryAfter`).
 - One name per thing, in the UI, API messages, emails and AI tool text; the root `GLOSSARY.md` lists domain terms and the words they avoid. UI words: log in and log out (never sign in), Try again (never Retry), Too many requests, Choose (never Pick), Delete for what can't be undone.
