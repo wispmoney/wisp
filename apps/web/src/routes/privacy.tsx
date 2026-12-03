@@ -37,8 +37,8 @@ function Privacy() {
           </li>
           <li>
             To sort transactions into categories, Wisp sends their text to Anthropic, an AI provider
-            in the United States, with email addresses, IBANs and card numbers removed. Anthropic
-            doesn&apos;t train on it. You can turn this off.
+            that processes it partly in the United States, with email addresses, IBANs and card
+            numbers removed. Anthropic doesn&apos;t train on it. You can turn this off.
           </li>
           <li>
             Your data stays until you delete your account, or until it has gone unused for 24
@@ -135,10 +135,10 @@ function Privacy() {
 
       <PageSection title='What goes to the AI provider'>
         <p>
-          Wisp uses Anthropic, in the United States, to sort transactions into categories, to name
-          merchants and to read the columns of files it doesn&apos;t know. Anthropic processes this
-          data for Wisp under its commercial terms, which don&apos;t let it train its models on the
-          data.
+          Wisp uses Anthropic to sort transactions into categories, to name merchants and to read
+          the columns of files it doesn&apos;t know. Anthropic processes this data for Wisp, partly
+          in the United States, under its commercial terms, which don&apos;t let it train its models
+          on the data.
         </p>
         <ul>
           <li>
@@ -211,8 +211,7 @@ function Privacy() {
         <ul>
           <li>Hetzner Online, Germany: the server and the encrypted backups, in the EU.</li>
           <li>Scaleway, France: sending Wisp&apos;s emails.</li>
-          <li>Anthropic, United States: the AI tasks above.</li>
-          <li>Brave Software, United States: web searches for merchant names.</li>
+          <li>Anthropic Ireland, with processing in the United States: the AI tasks above.</li>
           <li>
             Enable Banking, Finland: bank connections, only for accounts with bank sync. Your bank
             receives your IP address and browser when you refresh by hand.
@@ -232,13 +231,19 @@ function Privacy() {
           or amount. To find a merchant&apos;s logo, Wisp asks logo services and the merchant&apos;s
           website by the website&apos;s address alone.
         </p>
+        <p>
+          Web searches for merchant names go to Brave Software in the United States, from
+          Wisp&apos;s server. A search holds the words searched for and a country, never your
+          account or your IP address. Brave keeps searches for up to 90 days.
+        </p>
       </PageSection>
 
       <PageSection title='Data outside the EU'>
         <p>
-          Anthropic and Brave Software are in the United States. Data sent to them is protected by
-          the European Commission&apos;s standard contractual clauses. Email {support} for a copy.
-          Everything else stays in the EU.
+          Anthropic moves the data it processes for Wisp to the United States under the European
+          Commission&apos;s standard contractual clauses, which are part of Anthropic&apos;s data
+          processing agreement. Email {support} for a copy. Searches sent to Brave also go to the
+          United States. Everything else stays in the EU.
         </p>
       </PageSection>
 
