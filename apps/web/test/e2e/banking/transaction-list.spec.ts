@@ -399,6 +399,9 @@ test('the summary line follows the filters, swapping once both list and totals a
   await page.goto('/transactions');
   const totals = summaryLine(page);
   await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
+  // The totals pin to the bottom of the window, under the list.
+  const footer = await boxOf(page.getByTestId('transactions-totals-footer'));
+  expect(footer.y + footer.height).toBe(900);
 
   // Record every reading the line shows from here on; it is replaced as a whole when the figures change.
   await totals.evaluate((element: HTMLElement) => {
@@ -515,7 +518,6 @@ test('the summary line follows the filters, swapping once both list and totals a
     await page.getByRole('option', {name: 'Education', exact: true}).click();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('heading', {name: 'No matching transactions'})).toBeVisible();
-    await expect(page.getByRole('checkbox', {name: 'Select all', exact: true})).toBeDisabled();
     await expect(totals).toHaveCount(0);
   } finally {
     releaseEmpty();
@@ -1036,9 +1038,7 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   await page.goto('/transactions');
   await expect(listRows(page)).toHaveCount(50);
   const strip = page.getByTestId('bank-transactions-summary-strip');
-  await expect
-    .poll(() => textOf(strip))
-    .toBe('All dates 120 transactions Spent €1,190.00 Income +€25.00');
+  await expect.poll(() => textOf(strip)).toBe('All dates 120 transactions Net -€1,165.00');
   await expect(page.getByRole('complementary')).toHaveCount(0);
 
   await page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button').click();
@@ -1699,8 +1699,12 @@ for (const theme of ['light', 'dark'] as const) {
           'Day total -€12,345,678.90 · +€98,765,432.10',
           'Day total -€13,343,210.06',
         ]);
-        const totals = summaryLine(page);
-        await expect(totals).toContainText('€25,688,888.96');
+        // Under 36rem the totals keep the count and Net.
+        await expect
+          .poll(() => textOf(summaryLine(page)))
+          .toContain(
+            width === 1440 ? 'Spent €25,688,888.96' : '4 transactions Net +€73,076,543.14',
+          );
         if (width < 1440) {
           // On a phone a row's category stays whole unless it alone is wider than the line; its account gives way, and
           // leaves the line rather than show a stub.
@@ -2088,14 +2092,20 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-test('keeps the toolbar to its rows with every filter in force, a selection and the rail at 1440, 1024, 390 and 320px', async ({
+test('keeps the toolbar to one pinned row and the totals pinned under the list, with every filter in force, a selection and the rail at 1440, 1024, 390 and 320px', async ({
   page,
 }) => {
   test.slow();
-  // Every row fits the filters the mock applies (category, date, EUR amount), so the list has rows to pick and open.
+  // Every row from October back fits the filters the mock applies (category, date, EUR amount), so the list has rows to
+  // pick and open; the November rows wait in To check.
   await mockLedger(
     page,
-    history().map((candidate) => ({...candidate, category: 'HOUSING_AND_UTILITIES' as const})),
+    history().map((candidate, index) => ({
+      ...candidate,
+      ...(index < 6
+        ? {category: null, categoryStatus: 'FAILED' as const}
+        : {category: 'HOUSING_AND_UTILITIES' as const}),
+    })),
     {accounts: 'several'},
   );
   const search = new URLSearchParams({
@@ -2111,65 +2121,151 @@ test('keeps the toolbar to its rows with every filter in force, a selection and 
     incomeSource: 'Bartholomew Fitzgerald Northwind Industries Holdings',
     search: 'Aleksandra Wiśniewska-Kowalczyk Interior Design',
   });
+  // To check with every filter the mock leaves alone: One by one and Clear join the toolbar.
+  const toCheckSearch = new URLSearchParams(search);
+  for (const key of ['date', 'categories', 'baseAmount']) toCheckSearch.delete(key);
+  toCheckSearch.set('needsAttention', 'true');
   const chipList = page.getByRole('list', {name: 'Filters in force'});
   const chips = chipList.getByRole('button', {name: /^Remove filter/});
-  for (const [width, open] of [
-    [1440, false],
-    [1440, true],
-    [1024, true],
-    [390, false],
-    [320, false],
-  ] as const) {
+  const toolbar = page.getByTestId('transactions-toolbar');
+  const footer = page.getByTestId('transactions-totals-footer');
+  const october = page
+    .getByRole('region', {name: 'Thursday 1 October', exact: true})
+    .getByTestId('ledger-day-label');
+  const rail = page.getByRole('complementary', {name: 'Transaction details'});
+  // How many rows the toolbar's controls take, whether they fit it, its place and height, and where the list starts under
+  // the chips, which rewrap as the list narrows.
+  const toolbarLayout = async () => {
+    const [bar, chipsBox, first, middles, fits] = await Promise.all([
+      boxOf(toolbar),
+      boxOf(chipList),
+      boxOf(listRows(page).first()),
+      toolbar.evaluate((element) =>
+        [...element.children].map((child) => {
+          const box = child.getBoundingClientRect();
+          return Math.round(box.top + box.height / 2);
+        }),
+      ),
+      // Inside its padding, which overflow adds no scroll width for, and each label inside its button.
+      toolbar.evaluate(
+        (element) =>
+          element.lastElementChild!.getBoundingClientRect().right <=
+            element.getBoundingClientRect().right -
+              parseFloat(getComputedStyle(element).paddingRight) +
+              0.5 &&
+          [...element.querySelectorAll('button')].every(
+            (button) => button.scrollWidth <= button.clientWidth,
+          ),
+      ),
+    ]);
+    return {
+      top: bar.y,
+      height: bar.height,
+      rows: new Set(middles).size,
+      fits,
+      underChips: Math.round(first.y - chipsBox.y - chipsBox.height),
+    };
+  };
+  const openRail = async () => {
+    await listRows(page).first().getByRole('button').first().click();
+    // Once the rail has slid in, the list beside it has narrowed.
+    await expect
+      .poll(async () => {
+        const [list, railBox] = await Promise.all([boxOf(ledger(page)), boxOf(rail)]);
+        return railBox.x >= list.x + list.width;
+      })
+      .toBe(true);
+  };
+  // Scrolled into the October rows, the desktop toolbar pins at the top, the day label under what is pinned above it, and
+  // the totals under the list; scrolled to the end, the totals sit after the last row and Load more.
+  const expectPinned = async (above: number, below: number) => {
+    await page.mouse.wheel(0, 1500);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
+    await expect.poll(async () => Math.round((await boxOf(october)).y)).toBe(Math.round(above));
+    if (await toolbar.isVisible()) {
+      expect((await boxOf(toolbar)).y).toBe(0);
+      await expect(toolbar).toHaveAttribute('data-stuck', 'true');
+    }
+    expect(Math.round((await boxOf(footer)).y + (await boxOf(footer)).height)).toBe(
+      Math.round(below),
+    );
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const footerTop = (await boxOf(footer)).y;
+    for (const end of [listRows(page).last(), page.getByRole('button', {name: 'Load more'})]) {
+      const box = await boxOf(end);
+      expect(box.y + box.height, 'the totals clear the end of the list').toBeLessThanOrEqual(
+        footerTop,
+      );
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
+  };
+  for (const width of [1440, 1024, 390, 320]) {
     await page.setViewportSize({width, height: 900});
+    if (width >= 1024) {
+      // On To check, a list the rail narrows keeps the toolbar to one row in its place, and the rows under it.
+      await page.goto(`/transactions?${toCheckSearch}`);
+      await expect(listRows(page)).toHaveCount(6);
+      await expect(page.getByRole('button', {name: 'One by one'})).toBeVisible();
+      await expect(footer).toHaveCount(0);
+      const toCheckLayout = await toolbarLayout();
+      expect(toCheckLayout, `${width}px To check toolbar`).toMatchObject({
+        height: 48,
+        rows: 1,
+        fits: true,
+      });
+      await openRail();
+      expect(await toolbarLayout(), `${width}px To check toolbar beside the rail`).toEqual(
+        toCheckLayout,
+      );
+    }
     await page.goto(`/transactions?${search}`);
     await expect(chips).toHaveCount(10);
-    if (open) {
-      await listRows(page).first().getByRole('button').first().click();
-      const rail = page.getByRole('complementary', {name: 'Transaction details'});
-      // Once the rail has slid in, the list beside it has narrowed.
-      await expect
-        .poll(async () => {
-          const [list, railBox] = await Promise.all([boxOf(ledger(page)), boxOf(rail)]);
-          return railBox.x >= list.x + list.width;
-        })
-        .toBe(true);
-    }
+    await expect.poll(() => textOf(summaryLine(page))).toMatch(/ 114 transactions /);
     if (width >= 1024) {
       await page.mouse.move(0, 0);
       await expect(listRows(page).nth(1).getByRole('checkbox')).toHaveCSS('opacity', '1');
+      const allLayout = await toolbarLayout();
+      expect(allLayout, `${width}px toolbar`).toMatchObject({height: 48, rows: 1, fits: true});
+      await expect(toolbar).not.toHaveAttribute('data-stuck');
+      await expectPinned(48, 900);
+      if (width === 1440) {
+        const tops = await chips.evaluateAll((buttons) =>
+          buttons.map((button) => Math.round(button.getBoundingClientRect().top)),
+        );
+        // A list 28rem wide or more wraps its chips under the toolbar.
+        expect(new Set(tops).size, `${width}px chip rows`).toBeLessThanOrEqual(3);
+      }
+      await openRail();
+      expect(await toolbarLayout(), `${width}px toolbar beside the rail`).toEqual(allLayout);
       await page.getByRole('checkbox', {name: 'Select 50 shown'}).click();
       await expect(page.getByRole('button', {name: 'Select all 114 matching'})).toBeVisible();
+      // Select all leads the list; picked rows put the bulk bar in place of the totals.
+      expect((await boxOf(page.getByTestId('ledger-selection-count'))).y).toBeGreaterThan(
+        (await boxOf(chipList)).y,
+      );
+      await expect(page.getByRole('toolbar', {name: 'Selected transactions'})).toBeVisible();
+      await expect(footer).toHaveCount(0);
+      expect((await boxOf(toolbar)).y + 48, `${width}px toolbar above the chips`).toBeLessThan(
+        (await boxOf(chipList)).y,
+      );
+    } else {
+      const [header, tabBar] = await Promise.all([
+        boxOf(page.getByTestId('app-phone-header')),
+        boxOf(page.getByTestId('app-tab-bar')),
+      ]);
+      // The day label pins under the phone header, the totals over the tab bar.
+      await expectPinned(header.y + header.height, tabBar.y);
     }
     const tops = await chips.evaluateAll((buttons) =>
       buttons.map((button) => Math.round(button.getBoundingClientRect().top)),
     );
     const scrolls = await chipList.evaluate((list) => list.scrollWidth > list.clientWidth);
     if (width === 1440) {
-      // A list 28rem wide or more wraps its chips under the toolbar.
-      expect(new Set(tops).size, `${width}px chip rows`).toBeLessThanOrEqual(open ? 4 : 3);
+      expect(new Set(tops).size, `${width}px chip rows beside the rail`).toBeLessThanOrEqual(4);
       expect(scrolls).toBe(false);
     } else {
       expect(new Set(tops).size, `${width}px chip rows`).toBe(1);
       expect(scrolls, `${width}px chips scroll`).toBe(true);
-    }
-    if (width >= 1024) {
-      const [selectAll, addFilter, totals] = await Promise.all([
-        boxOf(page.getByTestId('ledger-selection-count')),
-        boxOf(page.getByRole('button', {name: 'Add filter'})),
-        boxOf(summaryLine(page)),
-      ]);
-      // At 1440px they share a row; a list the rail narrows to 1024px may wrap them, never under the chips.
-      if (width === 1440)
-        expect(
-          Math.abs(addFilter.y - selectAll.y),
-          `${width}px Add filter beside Select all`,
-        ).toBeLessThan(12);
-      const chipsTop = (await boxOf(chipList)).y;
-      expect(Math.max(selectAll.y, addFilter.y), `${width}px toolbar above the chips`).toBeLessThan(
-        chipsTop,
-      );
-      if (!open)
-        expect(totals.y, `${width}px totals on the toolbar row`).toBeLessThan(addFilter.y + 8);
     }
     expect((await boxOf(listRows(page).first())).y, `${width}px first row`).toBeLessThan(
       width >= 1024 ? 420 : 520,
