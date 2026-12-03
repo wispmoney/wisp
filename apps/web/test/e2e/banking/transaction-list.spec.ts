@@ -504,12 +504,14 @@ test.describe('west of UTC', () => {
       {from: '2026-11-09', to: '2026-11-09'},
       {from: '2026-11-09T05:00:00.000Z', to: '2026-11-09T05:00:00.000Z'},
     ]) {
+      requests.list.length = 0;
+      requests.totals.length = 0;
       await page.goto(`/transactions?date=${encodeURIComponent(JSON.stringify(date))}`);
       await expect.poll(() => textOf(totals)).toMatch(/^9 Nov 2026 2 transactions Spent /);
       await expect(page.getByRole('button', {name: 'Remove filter: 9 Nov 2026'})).toBeVisible();
+      await expect.poll(() => last(requests.totals)?.get('filter[date][from]')).toBe('2026-11-09');
       expect(last(requests.list)?.get('filter[date][from]')).toBe('2026-11-09');
       expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-09');
-      expect(last(requests.totals)?.get('filter[date][from]')).toBe('2026-11-09');
       expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-09');
       await expect(listRows(page)).toHaveCount(2);
       await expect(listRows(page)).toContainText(['Example Shop 3', 'Example Shop 4']);
