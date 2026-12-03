@@ -549,7 +549,7 @@ test('names the rows a total leaves out without an amount in the reporting curre
   page,
 }) => {
   const rows = history().map((candidate, index) =>
-    index === 9 || index === 12
+    index === 0 || index === 9 || index === 12
       ? {...candidate, currency: 'CHF', amount: '-30.00', amountInBaseCurrency: null}
       : candidate,
   );
@@ -557,23 +557,62 @@ test('names the rows a total leaves out without an amount in the reporting curre
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto(`/transactions?categories=${encodeURIComponent('["SHOPPING"]')}`);
   const totals = summaryLine(page);
+  const allDates = 'All dates 40 transactions Spent €370.00 Income €0.00 Net -€370.00';
+  await expect
+    .poll(() => textOf(totals))
+    .toBe(`${allDates} 3 transactions aren't included in EUR totals`);
+  await expect(
+    page.getByRole('link', {name: "3 transactions aren't included in EUR totals"}),
+  ).toBeVisible();
+
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/bank-transactions/totals?**', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  try {
+    const datePanel = await openTransactionFilter(page, 'Date');
+    await datePanel.getByRole('radio', {name: 'This month', exact: true}).click();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => last(requests.list)?.get('filter[date][from]')).toBe('2026-11-01');
+    expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-10');
+    expect(last(requests.list)?.getAll('filter[categories][]')).toEqual(['SHOPPING']);
+    await expect(listRows(page)).toHaveCount(2);
+    await expect(listRows(page)).toContainText(['Example Shop 1', 'Example Shop 4']);
+    await expect.poll(() => textOf(totals)).toBe(allDates);
+    await expect(page.getByTestId('missing-base-amounts-link')).toHaveCount(0);
+  } finally {
+    release();
+  }
   await expect
     .poll(() => textOf(totals))
     .toBe(
-      "All dates 40 transactions Spent €380.00 Income €0.00 Net -€380.00 2 transactions aren't included in EUR totals",
+      "This month 2 transactions Spent €10.00 Income €0.00 Net -€10.00 1 transaction isn't included in EUR totals",
     );
-  const missing = page.getByRole('link', {name: "2 transactions aren't included in EUR totals"});
+  expect(last(requests.totals)?.get('filter[date][from]')).toBe('2026-11-01');
+  expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-10');
+  expect(last(requests.totals)?.getAll('filter[categories][]')).toEqual(['SHOPPING']);
+  const missing = page.getByRole('link', {name: "1 transaction isn't included in EUR totals"});
 
   await missing.click();
 
   await expect(page).toHaveURL(/baseAmount=MISSING/);
-  expect(last(requests.list)?.get('filter[categories][]')).toBe('SHOPPING');
-  await expect(listRows(page)).toHaveCount(2);
-  await expect(totals.getByRole('definition').first()).toHaveText('2 transactions');
-  await expect(missing).toHaveCount(0);
+  expect(last(requests.list)?.getAll('filter[categories][]')).toEqual(['SHOPPING']);
+  expect(last(requests.list)?.get('filter[baseAmount]')).toBe('MISSING');
+  expect(last(requests.list)?.get('filter[date][from]')).toBe('2026-11-01');
+  expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-10');
+  await expect(listRows(page)).toHaveCount(1);
+  await expect(listRows(page)).toContainText('Example Shop 1');
+  await expect(totals.getByRole('definition').first()).toHaveText('1 transaction');
+  expect(last(requests.totals)?.get('filter[baseAmount]')).toBe('MISSING');
+  expect(last(requests.totals)?.get('filter[date][from]')).toBe('2026-11-01');
+  expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-10');
+  expect(last(requests.totals)?.getAll('filter[categories][]')).toEqual(['SHOPPING']);
+  await expect(page.getByTestId('missing-base-amounts-link')).toHaveCount(0);
   await page.getByRole('button', {name: 'Remove filter: Missing EUR amount'}).click();
   await expect(page).not.toHaveURL(/baseAmount/);
-  await expect(totals.getByRole('definition').first()).toHaveText('40 transactions');
+  await expect(totals.getByRole('definition').first()).toHaveText('2 transactions');
 });
 
 test('opens a row in the rail beside the list, checks To check rows by picking a category, and keeps chips in the address', async ({
