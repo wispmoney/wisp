@@ -130,10 +130,10 @@ test.describe('accounts', () => {
       await expect(bankLogo.locator('img')).toHaveAttribute('src', PROVIDER_LOGO_URL);
       await expect(bankLogo).toHaveCSS(
         'background-color',
-        theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(238, 240, 245)',
+        theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(239, 239, 241)',
       );
       await expect(bankLogo).toHaveCSS('border-top-width', '1px');
-      await expect(bankLogo).toHaveCSS('border-top-color', 'rgb(214, 217, 228)');
+      await expect(bankLogo).toHaveCSS('border-top-color', 'rgb(212, 212, 217)');
     }
 
     const connection = await openAccount(page, accountId);
@@ -1141,10 +1141,10 @@ test.describe('mocked Enable Banking bank connection', () => {
       const bankPlate = row.getByTestId('account-bank-logo');
       await expect(bankPlate).toHaveCSS(
         'background-color',
-        theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(238, 240, 245)',
+        theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(239, 239, 241)',
       );
       await expect(bankPlate).toHaveCSS('border-top-width', '1px');
-      await expect(bankPlate).toHaveCSS('border-top-color', 'rgb(214, 217, 228)');
+      await expect(bankPlate).toHaveCSS('border-top-color', 'rgb(212, 212, 217)');
       const themedImage = bankPlate.locator('img:visible');
       await expect(themedImage).toHaveAttribute('src', /example-neutral\.svg$/);
       await expect(themedImage).toHaveJSProperty('naturalWidth', 160);
