@@ -58,7 +58,7 @@ for (const width of [1280, 390]) {
         await expect(page).toHaveTitle('Privacy notice · Wisp');
         await expect(page.getByRole('heading', {level: 1})).toHaveText('Privacy notice');
         await expect(page.getByRole('main')).toContainText(
-          'Wisp is a trade name registered with the Dutch Chamber of Commerce (KvK) under number 42233518.',
+          'Wisp is a trade name registered with the Dutch Chamber of Commerce (KvK) under number 42233518, VAT number NL005604665B28.',
         );
         await expect(
           page
@@ -80,7 +80,9 @@ for (const width of [1280, 390]) {
         await page.goto('/terms');
         await expect(page).toHaveTitle('Terms · Wisp');
         await expect(page.getByRole('heading', {level: 1})).toHaveText('Terms');
-        await expect(page.getByRole('main')).toContainText('under number 42233518.');
+        await expect(page.getByRole('main')).toContainText(
+          'under number 42233518, VAT number NL005604665B28.',
+        );
         await expect(page.getByRole('main')).toContainText('You must be 18 or older');
         await expectNoHorizontalOverflow(page);
       });

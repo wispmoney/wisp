@@ -2,7 +2,12 @@ import {Link, createFileRoute} from '@tanstack/react-router';
 
 import {DocumentLayout} from '@/features/support/components/document-layout';
 import {PageSection} from '@/features/support/components/page-section';
-import {CONTROLLER_KVK_NUMBER, SUPPORT_EMAIL, TEXT_LINK} from '@/features/support/constants';
+import {
+  CONTROLLER_KVK_NUMBER,
+  CONTROLLER_VAT_NUMBER,
+  SUPPORT_EMAIL,
+  TEXT_LINK,
+} from '@/features/support/constants';
 import {pageHead} from '@/utils/page-title';
 
 /** The privacy notice, open logged in or out. */
@@ -55,8 +60,9 @@ function Privacy() {
       <PageSection title='Who is responsible'>
         <p>
           Wisp is a trade name registered with the Dutch Chamber of Commerce (KvK) under number{' '}
-          {CONTROLLER_KVK_NUMBER}. Wisp decides what happens to your data and is responsible for it
-          under the GDPR. Email {support} with any question about your data.
+          {CONTROLLER_KVK_NUMBER}, VAT number {CONTROLLER_VAT_NUMBER}. Wisp decides what happens to
+          your data and is responsible for it under the GDPR. Email {support} with any question
+          about your data.
         </p>
       </PageSection>
 

@@ -2,7 +2,12 @@ import {Link, createFileRoute} from '@tanstack/react-router';
 
 import {DocumentLayout} from '@/features/support/components/document-layout';
 import {PageSection} from '@/features/support/components/page-section';
-import {CONTROLLER_KVK_NUMBER, SUPPORT_EMAIL, TEXT_LINK} from '@/features/support/constants';
+import {
+  CONTROLLER_KVK_NUMBER,
+  CONTROLLER_VAT_NUMBER,
+  SUPPORT_EMAIL,
+  TEXT_LINK,
+} from '@/features/support/constants';
 import {pageHead} from '@/utils/page-title';
 
 /** The terms of use, open logged in or out. */
@@ -26,7 +31,8 @@ function Terms() {
         <p>
           These terms are the agreement between you and Wisp when you create an account. Wisp is a
           trade name registered with the Dutch Chamber of Commerce (KvK) under number{' '}
-          {CONTROLLER_KVK_NUMBER}. You can reach Wisp at {support}.
+          {CONTROLLER_KVK_NUMBER}, VAT number {CONTROLLER_VAT_NUMBER}. You can reach Wisp at{' '}
+          {support}.
         </p>
       }
     >
