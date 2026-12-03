@@ -1,4 +1,6 @@
-name: wisp-web
+name: ${WISP_E2E_PROJECT:-wisp-web}
+# Read by scripts/e2e-compose.sh, which refuses a project that differs from it.
+x-project: ${WISP_E2E_PROJECT:-wisp-web}
 
 services:
   mailpit:

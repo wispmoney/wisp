@@ -1,21 +1,27 @@
 import {defineConfig, devices} from '@playwright/test';
-import {existsSync, readFileSync} from 'node:fs';
-import {parseEnv} from 'node:util';
+import {execFileSync} from 'node:child_process';
 
-// The E2E stack's addresses come from the ports Compose reads (the shell, then .env.development.local), never
-// from a development env file's VITE_* values, which may name a development API or inbox the specs would write
-// to. process.env outranks env files, so the preview build and the specs' own loadEnv calls read these.
-const stackFile = `${import.meta.dirname}/.env.development.local`;
-const env = {
-  ...(existsSync(stackFile) ? parseEnv(readFileSync(stackFile, 'utf8')) : {}),
-  ...process.env,
-};
-for (const [key, port, fallback] of [
-  ['VITE_API_URL', 'WISP_E2E_API_PORT', '3000'],
-  ['VITE_APP_URL', 'WISP_E2E_WEB_PORT', '5173'],
-  ['VITE_EMAIL_UI_URL', 'WISP_E2E_MAIL_PORT', '8025'],
-]) {
-  process.env[key] ||= `http://localhost:${env[port] || fallback}`;
+const URL_KEYS = ['VITE_API_URL', 'VITE_APP_URL', 'VITE_EMAIL_UI_URL'] as const;
+// The E2E stack's addresses come from the stack as Compose resolves it (scripts/e2e-compose.sh, which reads the
+// shell and .env.development.local), never from a development env file's VITE_* values, which may name a
+// development API or inbox the specs would write to. process.env outranks env files, so the preview build and the
+// specs' own loadEnv calls read these. A run that sets all three (CI) needs no Docker here.
+if (URL_KEYS.some((key) => !process.env[key])) {
+  const stack = JSON.parse(
+    execFileSync(`${import.meta.dirname}/scripts/e2e-compose.sh`, ['config', '--format', 'json'], {
+      encoding: 'utf8',
+    }),
+  ) as {
+    services: Record<string, {ports: {published: string}[]; environment: Record<string, string>}>;
+  };
+  const published = (service: string) =>
+    `http://localhost:${stack.services[service].ports[0].published}`;
+  const resolved = {
+    VITE_API_URL: published('api'),
+    VITE_APP_URL: stack.services.api.environment.WEB_BASE_URL,
+    VITE_EMAIL_UI_URL: published('mailpit'),
+  };
+  for (const key of URL_KEYS) process.env[key] ||= resolved[key];
 }
 const appUrl = new URL(process.env.VITE_APP_URL!);
 // URL drops a scheme's default port, so http://localhost:80 has an empty port.

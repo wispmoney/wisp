@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
-# Compose would otherwise also read a project name from COMPOSE_PROJECT_NAME (shell or env file) and settings
-# from an implicit .env, either of which can aim `down -v` at another checkout's stack. The project and ports
-# come only from the shell or .env.development.local, as playwright.config.ts reads them (docs/env-boundaries.md).
+# docker compose for this checkout's web E2E stack. Compose is the only reader of .env.development.local, so
+# this script and playwright.config.ts see the project and ports exactly as Compose resolves them. Compose also
+# takes a project name from COMPOSE_PROJECT_NAME (shell or env file) and settings from an implicit .env; either
+# could aim `down -v` at another checkout's stack, so the shell variable is dropped, an implicit .env is never
+# read, and a project other than the file's WISP_E2E_PROJECT is refused.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 file=.env.development.local
 [[ -f $file ]] || file=/dev/null
-project=${WISP_E2E_PROJECT:-$(sed -n 's/^WISP_E2E_PROJECT=//p' "$file" | tail -n 1)}
-exec env -u COMPOSE_PROJECT_NAME docker compose --env-file "$file" -p "${project:-wisp-web}" -f docker-compose.e2e.yml "$@"
+compose=(env -u COMPOSE_PROJECT_NAME docker compose --env-file "$file" -f docker-compose.e2e.yml)
+read -r project expected < <("${compose[@]}" config --format json |
+	node -e 'const c = JSON.parse(require("fs").readFileSync(0, "utf8")); console.log(c.name, c["x-project"])')
+if [[ $project != "$expected" ]]; then
+	echo "e2e-compose: Compose resolves the project as $project, but WISP_E2E_PROJECT is $expected; remove COMPOSE_PROJECT_NAME from $file" >&2
+	exit 1
+fi
+exec "${compose[@]}" "$@"
