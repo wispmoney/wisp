@@ -121,8 +121,7 @@ function Privacy() {
           </li>
           <li>
             Counts that show whether Wisp works: the date you last opened Wisp, the date of your
-            first import, and whether your account is left out of the counts. Accounts left out are
-            those of the person who runs Wisp, and test accounts.
+            first import, and whether your account is left out of the counts.
           </li>
         </ul>
         <p>
@@ -206,8 +205,7 @@ function Privacy() {
           <li>
             To know whether Wisp works and which banks to add: the counts above, the sign-up tag and
             which banks&apos; files Wisp couldn&apos;t read. This is Wisp&apos;s legitimate interest
-            in improving the service. The person who runs Wisp sees totals only, and can read the
-            column headers of layouts you confirm, never their rows.
+            in improving the service.
           </li>
         </ul>
       </PageSection>
