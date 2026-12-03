@@ -438,6 +438,14 @@ for (const viewport of [
       expect(await move.evaluate(isCut)).toBe(false);
       expect(await step.getByText('Sep 28, 2025', {exact: true}).evaluate(isCut)).toBe(false);
       await page.addStyleTag({content: 'html { font-size: 150%; }'});
+      // At 320px large text wraps the primary label; the other actions grow with it.
+      const actionHeights = () =>
+        Promise.all(
+          [move, step.getByRole('button', {name: 'Just this one', exact: true})].map(
+            async (button) => (await button.boundingBox())!.height,
+          ),
+        );
+      await expect.poll(actionHeights).toEqual(phone ? [72, 72] : [48, 48]);
       await step
         .getByRole('checkbox', {
           name: 'Example Regional Department Store Terminal 202, Sep 9, 2026, -€12.00',

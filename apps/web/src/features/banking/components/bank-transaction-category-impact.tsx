@@ -32,11 +32,11 @@ type BankTransactionCategoryImpactStepProps = {
   onDone: () => void;
 };
 
-// Each row's checkbox and disclosure draw their own focus outline, so the row only takes the hover wash.
+// A row's checkbox draws its own focus outline, so the row only takes the hover wash.
 const ROW_INTERACTION = 'hover:bg-accent/60';
 
-// A long target ("Move newest 100 to Taxes and government") wraps, so the three actions grow together from one height.
-const FOOTER_BUTTON = 'h-auto min-h-8 py-1 text-center whitespace-normal';
+// A long target ("Move newest 100 to Taxes and government") wraps; the footer's equal rows keep the three actions one height.
+const FOOTER_BUTTON = 'h-full min-h-8 py-1 text-center whitespace-normal';
 
 const rowDate = (row: ImpactRow) =>
   formatBankTransactionDate(row.transactionDate ?? row.bookingDate);
@@ -168,7 +168,10 @@ function SwapGroup({
         aria-controls={listId}
         aria-label={`${rows.length} ${fromLabel} ${noun(rows.length)}`}
         onClick={() => setOpen((value) => !value)}
-        className='flex min-h-11 w-full items-center gap-3 border-t px-3 text-left text-body-small text-muted-foreground hover:bg-accent/60 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50'
+        className={cn(
+          'flex min-h-11 w-full items-center gap-3 border-t px-3 text-left text-body-small text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50',
+          ROW_INTERACTION,
+        )}
       >
         <ChevronRight
           aria-hidden='true'
@@ -301,9 +304,8 @@ export function BankTransactionCategoryImpactStep({
       className='flex min-h-0 flex-1 flex-col'
     >
       {/*
-        Only the list scrolls, so the question and the actions stay in view; it grows until the actions reach the
-        bottom. It keeps about two rows (one closed group fits), and where even that doesn't fit, as on a short window
-        or with large text, the whole step scrolls instead.
+        The list keeps about two rows (one closed group), so a short window or large text never squeezes it to
+        nothing: past that the whole step scrolls.
       */}
       <div className='flex min-h-0 flex-col overflow-y-auto overscroll-contain'>
         <header className='grid shrink-0 gap-2 border-b p-5'>
@@ -330,7 +332,7 @@ export function BankTransactionCategoryImpactStep({
         <ScrollArea
           type='auto'
           data-testid='category-impact-body'
-          className='grid min-h-28 grid-rows-[minmax(0,1fr)] [&_[data-radix-scroll-area-viewport]>div]:block! [&>[data-radix-scroll-area-viewport]]:overscroll-contain'
+          className='grid min-h-28 grid-rows-[minmax(0,1fr)] [&_[data-radix-scroll-area-viewport]>div]:block!'
         >
           <div className='@container px-5 pb-5'>
             <fieldset disabled={isPending} className='min-w-0'>
@@ -359,7 +361,7 @@ export function BankTransactionCategoryImpactStep({
         </ScrollArea>
       </div>
       {/* Stacked: the rail and the sheet are narrow, so the primary action comes first and takes the width. */}
-      <footer className='grid shrink-0 gap-2 border-t p-5'>
+      <footer className='grid shrink-0 auto-rows-[1fr] gap-2 border-t p-5'>
         <Button
           disabled={isPending || count === 0}
           className={FOOTER_BUTTON}
