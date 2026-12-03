@@ -17,6 +17,18 @@
   }
 }
 
+/* Row states are washes of the text colour, so they read the same on a card, the page or a dialog,
+   which share no surface colour. test/unit/theme-contrast.spec.ts mirrors these strengths. */
+@utility bg-hover {
+  background-color: color-mix(in srgb, var(--color-foreground) 4%, transparent);
+}
+@utility bg-selection {
+  background-color: color-mix(in srgb, var(--color-foreground) 7%, transparent);
+}
+@utility bg-selection-hover {
+  background-color: color-mix(in srgb, var(--color-foreground) 10%, transparent);
+}
+
 /* A shadow, so the edge takes no room and the row's content doesn't move. */
 @utility selected-edge {
   box-shadow: inset 2px 0 0 var(--color-primary);
@@ -72,9 +84,6 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --color-hover: var(--hover);
-  --color-selection: var(--selection);
-  --color-selection-hover: var(--selection-hover);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive-muted: var(--destructive-muted);
@@ -221,7 +230,6 @@
     --grey-dark-1: #111113;
     --grey-dark-2: #151517;
     --grey-dark-3: #1a1a1d;
-    --grey-dark-3a: #212124; /* a half step between 3 and 4, as 0 sits below 1 */
     --grey-dark-4: #28282c;
     --grey-dark-5: #2e2e33;
     --grey-dark-6: #3a3a40;
@@ -428,9 +436,6 @@
     --bgColor-surface: var(--grey-1);
     --bgColor-sunk: var(--grey-3);
     --bgColor-neutral-muted: var(--grey-4);
-    --bgColor-neutral-hover: var(--grey-2);
-    --bgColor-neutral-selected: var(--grey-3);
-    --bgColor-neutral-selected-hover: var(--grey-4);
     --bgColor-accent-emphasis: var(--midnight-9);
     /* Radix's step 9 is too light for white text at body size, so light emphasis fills use step 11. */
     --bgColor-success-muted: var(--green-3);
@@ -499,9 +504,6 @@
     --bgColor-surface: var(--grey-dark-3);
     --bgColor-sunk: var(--grey-dark-2);
     --bgColor-neutral-muted: var(--grey-dark-4);
-    --bgColor-neutral-hover: var(--grey-dark-3a);
-    --bgColor-neutral-selected: var(--grey-dark-4);
-    --bgColor-neutral-selected-hover: var(--grey-dark-5);
     --bgColor-accent-emphasis: var(--midnight-dark-9);
     --bgColor-success-muted: var(--green-dark-3);
     --bgColor-success-emphasis: var(--green-dark-11);
@@ -568,9 +570,6 @@
     --muted-foreground: var(--fgColor-muted);
     --accent: var(--bgColor-neutral-muted);
     --accent-foreground: var(--fgColor-default);
-    --hover: var(--bgColor-neutral-hover);
-    --selection: var(--bgColor-neutral-selected);
-    --selection-hover: var(--bgColor-neutral-selected-hover);
     --destructive: var(--bgColor-danger-emphasis);
     --destructive-foreground: var(--fgColor-onEmphasis);
     --destructive-muted: var(--bgColor-danger-muted);

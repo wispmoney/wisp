@@ -42,7 +42,7 @@ export function SettingsSectionNav({current}: {current: SettingsSection | undefi
                       to={section.to}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
-                        'flex h-8 items-center gap-3 rounded-md border border-transparent px-2.5 text-body text-muted-foreground transition-colors hover:bg-sunk hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0',
+                        'flex h-8 items-center gap-3 rounded-md border border-transparent px-2.5 text-body text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0',
                         active && 'border-border bg-card font-medium text-foreground',
                       )}
                     >
@@ -55,7 +55,7 @@ export function SettingsSectionNav({current}: {current: SettingsSection | undefi
             </ul>
           </div>
         ))}
-        <LogOutAction className='flex h-8 w-full items-center gap-3 rounded-md border border-transparent px-2.5 text-body hover:bg-sunk pointer-coarse:min-h-11 [&>svg]:size-4' />
+        <LogOutAction className='flex h-8 w-full items-center gap-3 rounded-md border border-transparent px-2.5 text-body hover:bg-hover pointer-coarse:min-h-11 [&>svg]:size-4' />
       </nav>
     </div>
   );

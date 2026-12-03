@@ -29,20 +29,34 @@ const PAGES = ['background', 'card', 'popover'];
 const STATUSES = ['destructive', 'success', 'warning', 'info'];
 /** Category tiles are their colour at 10% (`bg-category-x/10`) on a card or the page. */
 const CATEGORY_TILE_ALPHA = 0.1;
+/** Row states (`bg-hover`, `bg-selection`, `bg-selection-hover`) wash the text colour over any surface. */
+const ROW_STATES = [
+  ...css.matchAll(
+    /@utility bg-(?:hover|selection|selection-hover) \{\s*background-color: color-mix\(in srgb, var\(--color-foreground\) (\d+)%/g,
+  ),
+].flatMap((match) =>
+  PAGES.map((page) => ({color: 'foreground', alpha: Number(match[1]) / 100, over: page})),
+);
 /** Heat-table cells tint up to 45% of `chart-heat` behind their amount. */
 const HEAT_MAX_ALPHA = 0.45;
 const CATEGORIES = [...css.matchAll(/^\s*--color-category-([\w-]+):/gm)].map((match) => match[1]);
 
+test('row states are washes of the text colour', () => {
+  expect(ROW_STATES.map(({alpha}) => alpha)).toEqual(
+    [0.04, 0.07, 0.1].flatMap((alpha) => PAGES.map(() => alpha)),
+  );
+});
+
 const PAIRS: Pair[] = [
   {
     fg: 'foreground',
-    on: [...PAGES, 'muted', 'sunk', 'accent', 'secondary', 'hover', 'selection', 'selection-hover'],
+    on: [...PAGES, 'muted', 'sunk', 'accent', 'secondary', ...ROW_STATES],
     min: TEXT,
     job: 'body text',
   },
   {
     fg: 'muted-foreground',
-    on: [...PAGES, 'muted', 'sunk', 'accent', 'hover', 'selection', 'selection-hover'],
+    on: [...PAGES, 'muted', 'sunk', 'accent', ...ROW_STATES],
     min: TEXT,
     job: 'secondary text',
   },
@@ -75,12 +89,12 @@ const PAIRS: Pair[] = [
   },
   {
     fg: 'input',
-    on: [...PAGES, 'sunk', 'accent', 'selection'],
+    on: [...PAGES, 'sunk', 'accent', ...ROW_STATES],
     min: GRAPHIC,
     job: 'control borders, the open row included',
   },
   {fg: 'ring', on: [...PAGES, 'sunk'], min: GRAPHIC, job: 'focus rings'},
-  {fg: 'primary', on: ['selection'], min: GRAPHIC, job: 'the open row edge'},
+  {fg: 'primary', on: ROW_STATES, min: GRAPHIC, job: 'the open row edge'},
   {fg: 'chart-primary', on: ['card', 'background'], min: GRAPHIC, job: 'main chart series'},
   {
     fg: 'chart-secondary-edge',

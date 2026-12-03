@@ -131,7 +131,7 @@ export function RecurringCalendar({
               className={cn(
                 'flex min-h-20 min-w-0 flex-col gap-1 rounded-md bg-sunk p-1 max-md:min-h-14 max-md:p-0',
                 date === asOf && 'outline-2 -outline-offset-2 outline-primary',
-                date === openDay && 'bg-selection',
+                date === openDay && 'bg-selection selected-edge',
               )}
             >
               {phone && onDay.length > 0 ? (
