@@ -11,6 +11,7 @@ import {toast} from 'sonner';
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
+import {hasLeftPage} from '@/utils/api';
 
 const CACHE_KEY = 'wisp-offline-cache';
 export const OFFLINE_MAX_AGE = 24 * 60 * 60 * 1000;
@@ -54,6 +55,7 @@ export const isAccountQuery = ({queryKey}: {queryKey: QueryKey}) =>
   queryKey[0] === CURRENT_ACCOUNT_KEY[0];
 
 function clearOfflineCache() {
+  if (hasLeftPage()) return;
   if (saveFailed) toast.dismiss(SAVE_FAILED_TOAST);
   saveFailed = false;
   try {
@@ -184,7 +186,7 @@ export function createOfflinePersistence(
         // A throttled save from the previous login must not resurrect private data after logout.
         // Skip it without removing storage: another tab may still be signed in and own that data.
         const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
-        if (!account || account.id !== serializedAccountId) return;
+        if (hasLeftPage() || !account || account.id !== serializedAccountId) return;
         localStorage.setItem(key, value);
         if (saveFailed) toast.dismiss(SAVE_FAILED_TOAST);
         saveFailed = false;
