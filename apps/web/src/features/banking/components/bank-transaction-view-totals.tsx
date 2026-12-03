@@ -45,8 +45,11 @@ export function SummaryStrip({
   totals,
   settled,
   missingLinked,
+  scope,
   align = 'start',
 }: ViewTotalsProps & {
+  /** The dates the totals cover, such as "All dates" or "This month". */
+  scope: string;
   align?: 'start' | 'end';
 }) {
   const shown = useSettledTotals(totals, settled);
@@ -59,6 +62,8 @@ export function SummaryStrip({
     );
   }
   const count = shown.totals.count;
+  // Nothing matches: the list says so, and four zeros add nothing.
+  if (count === 0) return null;
   const money = currency
     ? [
         {label: 'Spent', figure: formatMoney(shown.totals.spending, currency)},
@@ -84,11 +89,17 @@ export function SummaryStrip({
       {/* Each figure under its label, whole; figures too wide for one row move to the next. A narrow list drops Net. */}
       <dl
         className={cn(
-          'flex w-full flex-wrap gap-x-6 gap-y-2 justify-self-stretch @md:gap-x-8',
+          'flex w-full flex-wrap gap-x-6 gap-y-2 justify-self-stretch',
           align === 'end' && 'justify-end',
         )}
       >
-        {[{label: 'Transactions', figure: count.toLocaleString()}, ...money].map((part) => (
+        {[
+          {
+            label: scope,
+            figure: `${count.toLocaleString()} ${count === 1 ? 'transaction' : 'transactions'}`,
+          },
+          ...money,
+        ].map((part) => (
           <div
             key={part.label}
             className={cn('grid gap-0.5', 'net' in part && part.net && '@max-md:hidden')}

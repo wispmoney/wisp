@@ -53,6 +53,7 @@ import {
   bankTransactionSearchParamsSchema,
 } from '@/features/banking/types/bank-transaction';
 import {Bone, LoadingLabel, TileRowsSkeleton} from '@/features/dashboard/components/loading';
+import {dateLabel} from '@/hooks/use-bank-transaction-filter-labels';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useHasRail} from '@/hooks/use-has-rail';
@@ -213,7 +214,10 @@ function TransactionsPage() {
     totals,
     settled: !pages.isPlaceholderData && !totalsPlaceholder,
     missingLinked: filters.baseAmount !== 'MISSING',
+    scope: filters.date?.from ? dateLabel(filters.date) : 'All dates',
   };
+  // To check is a queue to work through, not a view to total.
+  const showTotals = tab !== 'check';
   // Only the tab narrows the list: nothing left to check is done, not a filter that matches nothing.
   const onlyTab = tab === 'check' && countOtherFilters(filters) === 0;
 
@@ -367,9 +371,11 @@ function TransactionsPage() {
                         onClear={clearChips}
                         compact='narrow'
                       />
-                      <div className='ml-auto min-w-0 basis-md'>
-                        <SummaryStrip {...totalsProps} align='end' />
-                      </div>
+                      {showTotals && (
+                        <div className='ml-auto min-w-0 basis-md'>
+                          <SummaryStrip {...totalsProps} align='end' />
+                        </div>
+                      )}
                     </div>
                     <BankTransactionFilterChips filters={filters} />
                   </div>
@@ -423,7 +429,7 @@ function TransactionsPage() {
                       />
                     </div>
                     <BankTransactionFilterChips filters={filters} />
-                    <SummaryStrip {...totalsProps} />
+                    {showTotals && <SummaryStrip {...totalsProps} />}
                   </div>
                 )}
                 <TabsContent value={tab} className='mt-6 max-lg:mt-5' tabIndex={-1}>

@@ -119,10 +119,10 @@ test.describe('leave out every matching row', () => {
     await page.goto('/transactions?search=Example%20Bookshop');
     const count = page.getByTestId('ledger-selection-count');
     const markers = page.getByTestId('ledger-row-left-out').filter({visible: true});
-    await expect(count).toHaveText('Select all 50');
+    await expect(count).toHaveText('Select 50 shown');
     await expect(markers).toHaveCount(0);
 
-    await page.getByRole('checkbox', {name: 'Select all 50'}).click();
+    await page.getByRole('checkbox', {name: 'Select 50 shown'}).click();
     await page.getByRole('button', {name: `Select all ${BOOKSHOP_COUNT} matching`}).click();
     const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
     await expect(bar).toContainText(`${BOOKSHOP_COUNT} selected`);
@@ -131,7 +131,7 @@ test.describe('leave out every matching row', () => {
     await expect(bar).toBeHidden();
     await expect(markers).toHaveCount(50);
 
-    await page.getByRole('checkbox', {name: 'Select all 50'}).click();
+    await page.getByRole('checkbox', {name: 'Select 50 shown'}).click();
     await page.getByRole('button', {name: `Select all ${BOOKSHOP_COUNT} matching`}).click();
     await bar.getByRole('button', {name: 'Count in totals'}).click();
     await expect(page.getByText(`${BOOKSHOP_COUNT} counted in totals again`)).toBeVisible();

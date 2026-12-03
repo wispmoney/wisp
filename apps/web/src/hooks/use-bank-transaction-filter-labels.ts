@@ -20,7 +20,7 @@ export type FilterLabel = {key: BankTransactionFilterKey; label: string};
 const list = (labels: string[], noun: string) =>
   labels.length <= 2 ? labels.join(', ') : `${labels.length} ${noun}`;
 
-function dateLabel(range: NonNullable<BankTransactionFilterParams['date']>) {
+export function dateLabel(range: NonNullable<BankTransactionFilterParams['date']>) {
   const today = startOfDay(new Date());
   const preset = DATE_FILTER_PRESETS.find(({getRange}) => {
     const r = getRange(today);
