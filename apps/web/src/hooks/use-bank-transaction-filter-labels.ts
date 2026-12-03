@@ -1,5 +1,5 @@
 import {BANK_TRANSACTION_UNCATEGORIZED} from '@wisp/contracts';
-import {format, isSameDay, startOfDay} from 'date-fns';
+import {format, isSameDay, parseISO, startOfDay} from 'date-fns';
 
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {
@@ -37,13 +37,17 @@ export function dateLabel(
     : `${day(range.from)} – ${day(range.to)}`;
 }
 
-export function useBankTransactionFilterLabels(filters: BankTransactionFilterParams) {
+/** `today` is the page's `useLocalDate()` day, so preset names follow it past midnight. */
+export function useBankTransactionFilterLabels(
+  filters: BankTransactionFilterParams,
+  today: string,
+) {
   const {accounts, needsAccountName} = useActiveBankAccounts();
   const currency = useReportingCurrency().data?.currency ?? 'main currency';
   const chips: FilterLabel[] = [];
   if (filters.needsAttention) chips.push({key: 'needsAttention', label: 'To check'});
   if (filters.date?.from || filters.date?.to)
-    chips.push({key: 'date', label: dateLabel(filters.date)});
+    chips.push({key: 'date', label: dateLabel(filters.date, parseISO(today))});
   if (filters.categories?.length)
     chips.push({
       key: 'categories',

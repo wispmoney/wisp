@@ -11,8 +11,10 @@ import type {BankTransactionFilterParams} from '../types/bank-transaction';
 import {BankTransactionAddFilter} from './bank-transaction-add-filter';
 
 /** The filters in force as chips: To check is a tab and the search has its own box, so neither is one. */
-function useChips(filters: BankTransactionFilterParams) {
-  return useBankTransactionFilterLabels(filters).filter((chip) => chip.key !== 'needsAttention');
+function useChips(filters: BankTransactionFilterParams, today: string) {
+  return useBankTransactionFilterLabels(filters, today).filter(
+    (chip) => chip.key !== 'needsAttention',
+  );
 }
 
 /**
@@ -21,17 +23,20 @@ function useChips(filters: BankTransactionFilterParams) {
  */
 export function BankTransactionFilterActions({
   filters,
+  today,
   onClear,
   compact = false,
 }: {
   filters: BankTransactionFilterParams;
+  /** The page's `useLocalDate()` day. */
+  today: string;
   onClear: () => void;
   compact?: boolean | 'narrow';
 }) {
-  const hasChips = useChips(filters).length > 0;
+  const hasChips = useChips(filters, today).length > 0;
   return (
     <div className='flex shrink-0 items-center gap-2'>
-      <BankTransactionAddFilter filters={filters} compact={compact} />
+      <BankTransactionAddFilter filters={filters} today={today} compact={compact} />
       {hasChips && (
         <Button
           variant='ghost'
@@ -51,9 +56,15 @@ export function BankTransactionFilterActions({
  * 28rem wide or more the chips wrap; narrower, as on a phone, they stay on one line that scrolls sideways, so ten
  * filters never push the rows off the screen. A chip cut short shows its whole label on hover.
  */
-export function BankTransactionFilterChips({filters}: {filters: BankTransactionFilterParams}) {
+export function BankTransactionFilterChips({
+  filters,
+  today,
+}: {
+  filters: BankTransactionFilterParams;
+  today: string;
+}) {
   const navigate = useNavigate({from: '/transactions/'});
-  const chips = useChips(filters);
+  const chips = useChips(filters, today);
   if (chips.length === 0) return null;
 
   const remove = (key: BankTransactionFilterKey) =>

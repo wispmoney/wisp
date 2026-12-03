@@ -44,8 +44,8 @@ const hasValue = (value: unknown) =>
       ? Object.values(value).some(Boolean)
       : Boolean(value);
 
-function useFacets(filters: BankTransactionFilterParams): Facet[] {
-  const labels = useBankTransactionFilterLabels(filters);
+function useFacets(filters: BankTransactionFilterParams, today: string): Facet[] {
+  const labels = useBankTransactionFilterLabels(filters, today);
   const summary = (key: FacetKey) => labels.find((label) => label.key === key)?.label;
   const {showsAccountFilter} = useActiveBankAccounts();
   const facets: (Omit<Facet, 'isSet'> | false)[] = [
@@ -87,9 +87,12 @@ function useFacets(filters: BankTransactionFilterParams): Facet[] {
 
 export function BankTransactionAddFilter({
   filters,
+  today,
   compact = false,
 }: {
   filters: BankTransactionFilterParams;
+  /** The page's `useLocalDate()` day. */
+  today: string;
   /**
    * Only the + shows, with "Add filter" as its name, where a row has no room for the label: always, or `narrow` while the
    * nearest container is under 28rem.
@@ -98,7 +101,7 @@ export function BankTransactionAddFilter({
 }) {
   const isMobile = useIsMobile();
   const [open, setOpen] = React.useState(false);
-  const facets = useFacets(filters);
+  const facets = useFacets(filters, today);
   const [active, setActive] = React.useState<FacetKey | null>(null);
   const shown = facets.find((facet) => facet.key === active);
   const handleOpenChange = (next: boolean) => {

@@ -472,12 +472,13 @@ test('the summary line follows the filters, swapping once both list and totals a
     await datedHeld;
     await route.fallback();
   });
-  const datePanel = await openTransactionFilter(page, 'Date');
-  await datePanel.getByRole('radio', {name: 'This month', exact: true}).click();
-  await page.keyboard.press('Escape');
   try {
+    const datePanel = await openTransactionFilter(page, 'Date');
+    await datePanel.getByRole('radio', {name: 'This month', exact: true}).click();
+    await page.keyboard.press('Escape');
     await expect.poll(() => last(requests.list)?.get('filter[date][from]')).toBe('2026-11-01');
     expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-10');
+    await expect(listRows(page)).toHaveCount(6);
     await expect(listRows(page)).toContainText([1, 2, 3, 4, 5, 6].map((n) => `Example Shop ${n}`));
     expect(await textOf(totals)).toBe(ALL_TOTALS);
   } finally {
@@ -490,16 +491,18 @@ test('the summary line follows the filters, swapping once both list and totals a
   expect(last(requests.totals)?.has('filter[date][from]')).toBe(false);
   expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-09');
   expect(last(requests.list)?.has('filter[date][from]')).toBe(false);
+  await expect(listRows(page).first()).toContainText('Example Shop 3');
+  await expect(listRows(page).nth(3)).toContainText('Example Shop 6');
   let releaseEmpty!: () => void;
   const emptyHeld = new Promise<void>((resolve) => (releaseEmpty = resolve));
   await page.route('**/bank-transactions/totals?**', async (route) => {
     await emptyHeld;
     await route.fallback();
   });
-  await openTransactionFilter(page, 'Categories');
-  await page.getByRole('option', {name: 'Education', exact: true}).click();
-  await page.keyboard.press('Escape');
   try {
+    await openTransactionFilter(page, 'Categories');
+    await page.getByRole('option', {name: 'Education', exact: true}).click();
+    await page.keyboard.press('Escape');
     await expect(page.getByRole('heading', {name: 'No matching transactions'})).toBeVisible();
     await expect(totals).toHaveCount(0);
   } finally {
@@ -1701,11 +1704,11 @@ for (const theme of ['light', 'dark'] as const) {
                 const categoryBox = category.getBoundingClientRect();
                 const fillsLine = Math.abs(categoryBox.right - lineBox.right) < 1;
                 // The line clips what passes its edges, so text taller than the line loses its descenders.
-                const tallerThanLine =
+                const overflowsLine =
                   categoryBox.top < lineBox.top - 0.5 || categoryBox.bottom > lineBox.bottom + 0.5;
                 return {
                   categoryCut:
-                    (category.scrollWidth > category.clientWidth && !fillsLine) || tallerThanLine,
+                    (category.scrollWidth > category.clientWidth && !fillsLine) || overflowsLine,
                   account: !accountBox
                     ? 'none'
                     : accountBox.top >= lineBox.bottom - 1

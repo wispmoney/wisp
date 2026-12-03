@@ -374,6 +374,7 @@ function TransactionsPage() {
                       />
                       <BankTransactionFilterActions
                         filters={filters}
+                        today={today}
                         onClear={clearChips}
                         compact='narrow'
                       />
@@ -383,7 +384,7 @@ function TransactionsPage() {
                         </div>
                       )}
                     </div>
-                    <BankTransactionFilterChips filters={filters} />
+                    <BankTransactionFilterChips filters={filters} today={today} />
                   </div>
                 ) : (
                   <div className='grid gap-4'>
@@ -430,11 +431,12 @@ function TransactionsPage() {
                       {/* Beside One by one, the filter button keeps to its + so the row holds on one line. */}
                       <BankTransactionFilterActions
                         filters={filters}
+                        today={today}
                         onClear={clearChips}
                         compact={Boolean(oneByOne)}
                       />
                     </div>
-                    <BankTransactionFilterChips filters={filters} />
+                    <BankTransactionFilterChips filters={filters} today={today} />
                     {showTotals && <SummaryStrip {...totalsProps} />}
                   </div>
                 )}
