@@ -377,7 +377,6 @@ function TransactionsPage() {
                       <BankTransactionFilterChips
                         filters={filters}
                         today={today}
-                        oneLine
                         onClear={clearChips}
                       />
                     </div>
@@ -447,11 +446,12 @@ function TransactionsPage() {
                     {list}
                   </div>
                 </TabsContent>
-                {/* In the flow after the rows, so scrolled to the end the last one sits above it. */}
+                {/* In the flow after the rows, so scrolled to the end the last one sits above it; the negative margin
+                    reaches over AppBodyLayout's bottom margin, so it stays on the window's edge there too. */}
                 {showTotals && picked === 0 && (
                   <div
                     ref={footerClearance}
-                    className='@container sticky bottom-0 z-20 -mx-4 mt-4 flex min-h-11 items-center border-t bg-background px-4 py-2.5 max-md:bottom-[calc(--spacing(14)+1px+env(safe-area-inset-bottom))]'
+                    className='@container sticky bottom-0 z-20 -mx-4 mt-4 -mb-8 flex min-h-11 items-center border-t bg-background px-4 py-2.5 max-md:bottom-[calc(--spacing(14)+1px+env(safe-area-inset-bottom))] max-md:-mb-6'
                     data-testid='transactions-totals-footer'
                   >
                     <SummaryStrip {...totalsProps} />
@@ -555,20 +555,19 @@ function DetailsRail({transactionId, onClose}: {transactionId: string; onClose: 
   );
 }
 
-/**
- * Keyboard focus scrolls clear of a footer pinned to the bottom of the window, however many lines it wraps to and
- * whatever sits under it.
- */
 function useFooterClearance() {
   return useCallback((footer: HTMLElement | null) => {
     if (!footer) return;
     const root = document.documentElement;
-    const observer = new ResizeObserver(() => {
+    const update = () => {
       root.style.scrollPaddingBottom = `${footer.offsetHeight + parseFloat(getComputedStyle(footer).bottom)}px`;
-    });
+    };
+    const observer = new ResizeObserver(update);
     observer.observe(footer);
+    window.addEventListener('resize', update);
     return () => {
       observer.disconnect();
+      window.removeEventListener('resize', update);
       root.style.scrollPaddingBottom = '';
     };
   }, []);

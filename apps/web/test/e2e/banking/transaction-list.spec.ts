@@ -2173,6 +2173,10 @@ test('keeps the toolbar to one pinned row and the totals pinned under the list, 
       .toBe(true);
     await animationsSettled(rail);
     await animationsSettled(ledger(page));
+    // Beside the rail the buttons drop their labels first, so a typed search keeps room to read.
+    expect(
+      (await boxOf(page.getByRole('searchbox', {name: 'Search transactions'}))).width,
+    ).toBeGreaterThanOrEqual(128);
   };
   const expectPinned = async (above: number, below: number) => {
     await page.mouse.wheel(0, 1500);
@@ -2186,7 +2190,11 @@ test('keeps the toolbar to one pinned row and the totals pinned under the list, 
       Math.round(below),
     );
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const footerTop = (await boxOf(footer)).y;
+    const atEnd = await boxOf(footer);
+    expect(Math.round(atEnd.y + atEnd.height), 'the totals stay pinned at the end').toBe(
+      Math.round(below),
+    );
+    const footerTop = atEnd.y;
     for (const end of [listRows(page).last(), page.getByRole('button', {name: 'Load more'})]) {
       const box = await boxOf(end);
       expect(box.y + box.height, 'the totals clear the end of the list').toBeLessThanOrEqual(
