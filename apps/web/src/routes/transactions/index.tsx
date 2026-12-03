@@ -364,12 +364,11 @@ function TransactionsPage() {
                   <>
                     <h1 className='mb-2 text-page-title'>Transactions</h1>
                     <div ref={toolbarMarker} aria-hidden='true' />
-                    {/* 48px tall whatever it holds, since the day labels pin that far down. The rail's query is in px, the
-                        phone header's in rem, so with a large default font both show and only the header pins. */}
+                    {/* 48px tall whatever it holds, since the day labels pin that far down. */}
                     <div
                       data-stuck={toolbarStuck || undefined}
                       data-testid='transactions-toolbar'
-                      className='@container sticky top-0 z-20 -mx-4 flex h-12 items-center gap-2 border-b border-transparent bg-background px-4 transition-colors duration-200 data-stuck:border-border motion-reduce:transition-none max-md:static [@media(max-height:30rem)]:static'
+                      className='@container sticky top-0 z-20 -mx-4 flex h-12 items-center gap-2 border-b border-transparent bg-background px-4 transition-colors duration-200 data-stuck:border-border motion-reduce:transition-none [@media(max-height:30rem)]:static'
                     >
                       {tabs}
                       {oneByOne}

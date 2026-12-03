@@ -2222,12 +2222,13 @@ test('a window too short to spare the room pins no toolbar, day label or totals'
   expect((await boxOf(footer)).y).toBeGreaterThan(440);
 });
 
-test('with a larger default font, the phone header stays in reach over the scrolled list', async ({
+test('with a larger default font, the phone header and the toolbar stay in reach with the list scrolled or a row open', async ({
   page,
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'The default font size is set through Chromium CDP.');
-  const {search, chips, october} = await everyFilterInForce(page);
+  test.slow();
+  const {search, toCheckSearch, chips, october} = await everyFilterInForce(page);
   // Media queries in rem follow the browser's default font size, which only the browser settings change.
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Page.setFontSizes', {fontSizes: {standard: 24}});
@@ -2241,6 +2242,20 @@ test('with a larger default font, the phone header stays in reach over the scrol
   const settings = await boxOf(header.getByRole('link', {name: 'Settings'}));
   await page.mouse.click(settings.x + settings.width / 2, settings.y + settings.height / 2);
   await expect(page).toHaveURL(/\/settings/);
+
+  await page.setViewportSize({width: 1200, height: 1000});
+  await page.goto(`/transactions?${toCheckSearch}`);
+  await expect(listRows(page)).toHaveCount(6);
+  await listRows(page)
+    .first()
+    .getByRole('button', {name: /^View /})
+    .click();
+  await expect(page).toHaveURL(/transactionId=/);
+  const rail = page.getByRole('complementary', {name: 'Transaction details'});
+  const orderBox = await boxOf(page.getByRole('button', {name: /^Order:/, includeHidden: true}));
+  expect(orderBox.x + orderBox.width, 'Order clear of the open transaction').toBeLessThanOrEqual(
+    (await rail.count()) > 0 ? (await boxOf(rail)).x : 1200,
+  );
 });
 
 test('on To check the toolbar keeps One by one on its one row beside the rail at 1440 and 1024px', async ({
