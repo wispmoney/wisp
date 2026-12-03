@@ -41,28 +41,28 @@ function Privacy() {
             money. It uses them for nothing else.
           </li>
           <li>
-            To sort transactions into categories, Wisp sends their text to Anthropic, an AI provider
-            that processes it partly in the United States, with email addresses, IBANs and card
-            numbers removed. Anthropic doesn&apos;t train on it. You can turn this off.
+            To sort transactions into categories, Wisp sends their text to Anthropic, an AI
+            provider. Wisp removes email addresses, IBANs and card numbers first. Anthropic
+            processes the text partly in the United States and doesn&apos;t train its models on it.
+            You can turn this off.
           </li>
           <li>
-            Your data stays until you delete your account, or until it has gone unused for 24
-            months.
+            Your data stays until you delete your account, or until your account has gone unused for
+            24 months.
           </li>
           <li>
             You can export or delete your data yourself in Settings, and email {support} for
             anything else.
           </li>
         </ul>
-        <p>The sections below give the details.</p>
       </PageSection>
 
       <PageSection title='Who is responsible'>
         <p>
           Wisp is a trade name registered with the Dutch Chamber of Commerce (KvK) under number{' '}
-          {CONTROLLER_KVK_NUMBER}, VAT number {CONTROLLER_VAT_NUMBER}. Wisp decides what happens to
-          your data and is responsible for it under the GDPR. Email {support} with any question
-          about your data.
+          {CONTROLLER_KVK_NUMBER}. Its VAT number is {CONTROLLER_VAT_NUMBER}. Wisp decides what
+          happens to your data and is responsible for it under the GDPR. Email {support} with any
+          question about your data.
         </p>
       </PageSection>
 
@@ -70,7 +70,7 @@ function Privacy() {
         <p>
           You give Wisp most of this yourself: your account details and the statement files you
           import. For accounts with bank sync, your bank sends the transactions through Enable
-          Banking. The rest Wisp records while you use it.
+          Banking. Wisp records the rest while you use it.
         </p>
         <ul>
           <li>
@@ -81,14 +81,14 @@ function Privacy() {
           </li>
           <li>
             Your money: the transactions, accounts and balances you import or sync, with their
-            descriptions, counterparty names and IBANs and payment references. Also the categories,
+            descriptions, payment references, and counterparty names and IBANs. Also the categories,
             notes and tags you add, the recurring payments and merchants Wisp finds, and the bank
             names you type.
           </li>
           <li>
             Your imports: the rows read from each file, a fingerprint of the file, its dates and
-            totals, and the column layouts you confirm for files Wisp didn&apos;t know. The files
-            themselves are never kept.
+            totals, and the column layouts you confirm for files Wisp didn&apos;t know. Wisp
+            doesn&apos;t keep the files themselves.
           </li>
           <li>
             Your bank connections, for accounts with bank sync: the bank&apos;s name and country, an
@@ -113,9 +113,9 @@ function Privacy() {
             site that sent you, saved once at sign-up.
           </li>
           <li>
-            Counts of whether Wisp works: the date you last opened Wisp, the date of your first
-            import, and whether your account is left out of the counts. Accounts left out are the
-            owner&apos;s own and test accounts.
+            Counts that show whether Wisp works: the date you last opened Wisp, the date of your
+            first import, and whether your account is left out of the counts. Accounts left out are
+            those of the person who runs Wisp, and test accounts.
           </li>
           <li>
             What each AI call cost: its kind, the model, its size in tokens and its price. These
@@ -160,12 +160,12 @@ function Privacy() {
             name, it searches the web for the name through Brave Search.
           </li>
           <li>
-            Reading the columns of a file Wisp doesn&apos;t know sends its column headers, how many
-            rows and columns it has, and with every letter and digit replaced: its first, middle and
-            last rows, the lines just above and below the table, and a few values from each column.
-            Currency codes and words such as Debit, Credit or Pending are sent as written. Headers
-            with a number in them, or that don&apos;t look like a bank&apos;s, are replaced like the
-            rows.
+            Reading the columns of a file Wisp doesn&apos;t know sends its column headers and how
+            many rows and columns it has. It also sends some of the file with every letter and digit
+            replaced: the first, middle and last rows, the lines just above and below the table, and
+            a few values from each column. Currency codes and words such as Debit, Credit or Pending
+            are sent as written. Headers with a number in them, or that don&apos;t look like a
+            bank&apos;s, are replaced like the rows.
           </li>
         </ul>
         <p>
@@ -228,14 +228,14 @@ function Privacy() {
           </li>
           <li>mailbox.org, Germany: the support mailbox, for emails you send to support.</li>
           <li>
-            Plausible, EU: visit counts on the website wispmoney.com while Wisp tries it, with no
-            cookies. The app itself has no analytics.
+            Plausible, EU: visit counts on the website wispmoney.com, without cookies. The app
+            itself has no analytics.
           </li>
         </ul>
         <p>
           Alerts go through your browser&apos;s push service as encrypted messages that name no bank
-          or amount. To find a merchant&apos;s logo, Wisp asks logo services and the merchant&apos;s
-          website by the website&apos;s address alone.
+          or amount. To find a merchant&apos;s logo, Wisp sends only the merchant&apos;s web address
+          to logo services and to the merchant&apos;s own website.
         </p>
         <p>
           Web searches for merchant names go to Brave Software in the United States, from
@@ -308,7 +308,7 @@ function Privacy() {
             two-factor secrets are stored encrypted, and so are the backups.
           </li>
           <li>
-            Every account sees only its own data, and automated tests check this on every change.
+            Each account can reach only its own data. Automated tests check this on every change.
           </li>
           <li>Only the person who runs Wisp can reach the server, and only to keep it running.</li>
         </ul>

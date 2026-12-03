@@ -17,7 +17,7 @@ export function BankConnectionLine({className}: {className?: string}) {
         Enable Banking Oy
       </a>
       , an account information service provider registered with the Finnish Financial Supervisory
-      Authority. Wisp can only read your accounts; it can&apos;t move money.
+      Authority. Wisp can only read your accounts. It can&apos;t move money.
     </p>
   );
 }

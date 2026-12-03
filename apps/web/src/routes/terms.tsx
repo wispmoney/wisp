@@ -31,7 +31,7 @@ function Terms() {
         <p>
           These terms are the agreement between you and Wisp when you create an account. Wisp is a
           trade name registered with the Dutch Chamber of Commerce (KvK) under number{' '}
-          {CONTROLLER_KVK_NUMBER}, VAT number {CONTROLLER_VAT_NUMBER}. You can reach Wisp at{' '}
+          {CONTROLLER_KVK_NUMBER}. Its VAT number is {CONTROLLER_VAT_NUMBER}. You can reach Wisp at{' '}
           {support}.
         </p>
       }
@@ -47,16 +47,17 @@ function Terms() {
       <PageSection title='What Wisp does'>
         <p>
           Wisp shows your spending and income from the statement files you import and the banks you
-          connect. Bank connections run through Enable Banking, a licensed provider, and your bank
-          asks for your consent itself. Wisp sorts transactions into categories with AI, which can
-          get a category wrong. You can change any category.
+          connect. Bank connections run through Enable Banking, a provider registered with the
+          Finnish Financial Supervisory Authority. Your bank asks for your consent itself. Wisp
+          sorts transactions into categories with AI, which can get a category wrong. You can change
+          any category.
         </p>
         <p>
           Wisp only reads your data. It can&apos;t move money, and nothing in it is financial, tax
           or legal advice. Check important numbers against your bank.
         </p>
         <p>
-          Wisp aims to be available at all times but can&apos;t promise it. It works on the current
+          Wisp aims to be available at all times but can&apos;t promise it. It works on the last two
           versions of Chrome, Edge, Firefox and Safari.
         </p>
       </PageSection>
@@ -70,8 +71,8 @@ function Terms() {
 
       <PageSection title='Your data'>
         <p>
-          Your data stays yours. You allow Wisp to store and process it only to run the service for
-          you, as the{' '}
+          You keep the rights to your data. You allow Wisp to store and process it only to run the
+          service for you, as the{' '}
           <Link to='/privacy' className={TEXT_LINK}>
             Privacy notice
           </Link>{' '}
@@ -83,7 +84,7 @@ function Terms() {
         </p>
         <p>
           Wisp&apos;s name, logo and software belong to Wisp. Its source code is public to read,
-          under the licence published with it.
+          under the license published with it.
         </p>
       </PageSection>
 
@@ -105,9 +106,9 @@ function Terms() {
 
       <PageSection title='Changes to Wisp'>
         <p>
-          Wisp keeps changing: features are added, improved and sometimes removed. Before a change
-          that makes Wisp clearly worse for you, such as removing a feature you use, Wisp emails you
-          at least 30 days ahead. You can then export your data and end the agreement.
+          Wisp adds, improves and sometimes removes features. Before a change that makes Wisp
+          clearly worse for you, such as removing a feature you use, Wisp emails you at least 30
+          days ahead. You can then export your data and end the agreement.
         </p>
         <p>
           If Wisp stops, it emails you at least 60 days ahead, and you can export your data until
@@ -134,8 +135,8 @@ function Terms() {
         <p>
           Wisp is liable for damage it causes on purpose or by gross negligence. Beyond that, and as
           far as the law allows, Wisp is not liable for losses from using it, such as decisions made
-          on a wrong number. Your rights as a consumer under Dutch and EU law stay, including your
-          rights when the service doesn&apos;t work as described.
+          on a wrong number. Your rights as a consumer under Dutch and EU law still apply, including
+          your rights when the service doesn&apos;t work as described.
         </p>
       </PageSection>
 
@@ -148,8 +149,8 @@ function Terms() {
 
       <PageSection title='Complaints and disputes'>
         <p>
-          Email {support} with any complaint. Wisp answers within 14 days, and you can always take
-          the matter further.
+          Email {support} with any complaint. Wisp answers within 14 days. If that doesn&apos;t
+          settle it, you can go to court as described below.
         </p>
         <p>
           Dutch law applies to these terms. If you live elsewhere in the EU, you keep the protection

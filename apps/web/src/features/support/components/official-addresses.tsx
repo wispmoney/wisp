@@ -21,7 +21,7 @@ export function OfficialAddresses() {
   return (
     <>
       <p>
-        Wisp only uses these addresses. Wisp never asks for your bank password; you log in to your
+        Wisp uses only these addresses. Wisp never asks for your bank password. You log in to your
         bank only on your bank&apos;s own site.
       </p>
       <dl className='divide-y rounded-md border'>

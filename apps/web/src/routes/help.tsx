@@ -23,13 +23,13 @@ const ANSWERS: Answer[] = [
   {
     question: "Wisp couldn't read my file",
     answer:
-      "Banking apps usually can't export a statement, so download the file from your bank's website. If Wisp still can't read it, choose Tell us your bank in the import. The file itself is never sent with your request.",
+      "Most banking apps can't export a statement, so download the file from your bank's website. If Wisp still can't read it, choose Tell us your bank in the import. Your request doesn't include the file itself.",
     link: {label: 'Open Accounts', to: '/accounts'},
   },
   {
     question: 'A transaction has the wrong category',
     answer:
-      'Open the transaction and choose the right category. Your choice is used for later payments to the same merchant.',
+      'Open the transaction and choose the right category. Wisp uses your choice for later payments to the same merchant.',
     link: {label: 'Open Transactions', to: '/transactions'},
   },
   {
@@ -57,7 +57,7 @@ const ANSWERS: Answer[] = [
   {
     question: 'How do I change my email address?',
     answer:
-      'Change it in Profile. The change takes effect once you open the link sent to the new address.',
+      'Change it in Profile. Wisp sends a link to the new address, and the change takes effect when you open it.',
     link: {label: 'Open Profile', to: '/settings/profile'},
   },
   {
@@ -75,7 +75,7 @@ const ANSWERS: Answer[] = [
   {
     question: 'How do I delete my account?',
     answer:
-      'Delete it in Your data. This ends your bank connections and deletes your data. Backups that still hold it are deleted within 30 days.',
+      'Delete it in Your data. This ends your bank connections and deletes your data. Wisp deletes the backups that still hold it within 30 days.',
     link: {label: 'Open Your data', to: '/settings/data'},
   },
 ];
@@ -91,7 +91,7 @@ function Help() {
     <DocumentLayout
       current='/help'
       title='Help'
-      intro={<p>Short answers, each with a link to where you do it in Wisp.</p>}
+      intro={<p>Each answer links to the screen in Wisp where you do it.</p>}
     >
       <SupportBanner />
       {ANSWERS.map(({question, answer, link: {label, ...to}}) => (
@@ -110,9 +110,9 @@ function Help() {
           <a href={`mailto:${SUPPORT_EMAIL}`} className={TEXT_LINK}>
             {SUPPORT_EMAIL}
           </a>
-          . We reply within 3 working days.
+          . Wisp replies within 3 working days.
         </p>
-        <p>Wisp supports the last two versions of Chrome, Safari, Firefox and Edge.</p>
+        <p>Wisp supports the last two versions of Chrome, Edge, Firefox and Safari.</p>
       </PageSection>
       <PageSection id={OFFICIAL_ADDRESSES_ID} title='Is this email or link really from Wisp?'>
         <OfficialAddresses />

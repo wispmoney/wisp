@@ -11,7 +11,7 @@ import {
 } from './api-mocks';
 
 export const BANK_CONNECTION_LINE =
-  "Bank connection by Enable Banking Oy, an account information service provider registered with the Finnish Financial Supervisory Authority. Wisp can only read your accounts; it can't move money.";
+  "Bank connection by Enable Banking Oy, an account information service provider registered with the Finnish Financial Supervisory Authority. Wisp can only read your accounts. It can't move money.";
 
 export async function expectBankConnectionLine(scope: Locator) {
   await expect(scope).toContainText(BANK_CONNECTION_LINE);
