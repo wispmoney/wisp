@@ -33,7 +33,7 @@ type BankTransactionCategoryImpactStepProps = {
 };
 
 // A row's checkbox draws its own focus outline, so the row only takes the hover wash.
-const ROW_INTERACTION = 'hover:bg-hover';
+const ROW_INTERACTION = 'hover:wash-hover';
 
 // A long target ("Move newest 100 to Taxes and government") wraps; the footer's equal rows keep the three actions one height.
 const FOOTER_BUTTON = 'h-full min-h-8 py-1 text-center whitespace-normal';

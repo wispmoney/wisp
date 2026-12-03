@@ -291,8 +291,8 @@ function YearLine({
     <tr
       onClick={onToggle}
       className={cn(
-        'cursor-pointer border-b align-middle hover:bg-hover has-[button:focus-visible]:outline-2 has-[button:focus-visible]:-outline-offset-2 has-[button:focus-visible]:outline-ring',
-        open && 'bg-selection hover:bg-selection-hover',
+        'cursor-pointer border-b align-middle hover:wash-hover has-[button:focus-visible]:outline-2 has-[button:focus-visible]:-outline-offset-2 has-[button:focus-visible]:outline-ring',
+        open && 'wash-selection hover:wash-selection-hover',
       )}
     >
       <td className={cn('py-2 pr-1 pl-1 sm:pr-3 sm:pl-2', open && 'selected-edge')}>
@@ -375,7 +375,7 @@ function MonthLine({
         if ((event.target as Element).closest('a')) return;
         void navigate({to: '/insights/months/$month', params: {month: point.month}, search});
       }}
-      className='cursor-pointer border-b border-border/60 bg-muted/20 hover:bg-hover has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-ring'
+      className='cursor-pointer border-b border-border/60 bg-muted/20 hover:wash-hover has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-ring'
     >
       <td className='py-0.5 pr-1 pl-7 sm:pr-3 sm:pl-12'>
         <Link

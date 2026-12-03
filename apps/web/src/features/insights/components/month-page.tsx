@@ -526,7 +526,7 @@ function WhereItWent({
               <Link
                 to='/transactions'
                 search={categoryDrill(part.key, from, to, missingBaseAmounts)}
-                className='grid min-h-11 grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] items-center gap-3 px-2 text-body hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-sm:grid-cols-[minmax(0,1fr)_auto]'
+                className='grid min-h-11 grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] items-center gap-3 px-2 text-body hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-sm:grid-cols-[minmax(0,1fr)_auto]'
               >
                 <CategoryName category={part.key} />
                 <span aria-hidden='true' className='relative block h-3 bg-muted max-sm:hidden'>
@@ -649,7 +649,7 @@ function WhereItCameFrom({
             <Link
               to='/transactions'
               search={sourceDrill(part.key, from, to, missingBaseAmounts)}
-              className='grid min-h-11 grid-cols-[minmax(0,1fr)_6rem] items-center gap-x-3 px-2 text-body hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+              className='grid min-h-11 grid-cols-[minmax(0,1fr)_6rem] items-center gap-x-3 px-2 text-body hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
             >
               <span className='grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2'>
                 <SourceTile source={part} />

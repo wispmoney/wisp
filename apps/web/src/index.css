@@ -17,16 +17,20 @@
   }
 }
 
-/* Row states are washes of the text colour, so they read the same on a card, the page or a dialog,
-   which share no surface colour. test/unit/theme-contrast.spec.ts mirrors these strengths. */
-@utility bg-hover {
-  background-color: color-mix(in srgb, var(--color-foreground) 4%, transparent);
+/* Row states are washes of the text colour drawn over the element's own fill, so one strength reads
+   on a card, the page, a dialog or a filled control. An image layer, because it sits on top of
+   background-color instead of replacing it. test/unit/theme-contrast.spec.ts reads these strengths. */
+@utility wash-hover {
+  --wash: color-mix(in srgb, var(--color-foreground) 4%, transparent);
+  background-image: linear-gradient(var(--wash), var(--wash));
 }
-@utility bg-selection {
-  background-color: color-mix(in srgb, var(--color-foreground) 7%, transparent);
+@utility wash-selection {
+  --wash: color-mix(in srgb, var(--color-foreground) 7%, transparent);
+  background-image: linear-gradient(var(--wash), var(--wash));
 }
-@utility bg-selection-hover {
-  background-color: color-mix(in srgb, var(--color-foreground) 10%, transparent);
+@utility wash-selection-hover {
+  --wash: color-mix(in srgb, var(--color-foreground) 10%, transparent);
+  background-image: linear-gradient(var(--wash), var(--wash));
 }
 
 /* A shadow, so the edge takes no room and the row's content doesn't move. */

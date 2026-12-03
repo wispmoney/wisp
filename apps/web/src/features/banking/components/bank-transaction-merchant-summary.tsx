@@ -36,7 +36,7 @@ export function BankTransactionMerchantSummary({
       <button
         type='button'
         onClick={(event) => onOpenHistory(merchantGroupId, event.currentTarget)}
-        className='flex min-h-12 w-full items-center justify-between gap-3 px-4 text-left text-body text-primary hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+        className='flex min-h-12 w-full items-center justify-between gap-3 px-4 text-left text-body text-primary hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
       >
         Payment history
         <ChevronRight aria-hidden='true' className='size-4 shrink-0' />

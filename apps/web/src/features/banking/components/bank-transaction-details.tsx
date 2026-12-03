@@ -204,7 +204,7 @@ function DisclosureButton({
       aria-expanded={expanded}
       aria-controls={controls}
       onClick={onClick}
-      className='flex min-h-12 w-full items-center gap-2 px-4 text-left text-body text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+      className='flex min-h-12 w-full items-center gap-2 px-4 text-left text-body text-muted-foreground hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
     >
       <ChevronRight
         className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
@@ -300,7 +300,7 @@ function Movement({
       state={(prev) => ({transactionOpenedAt: prev.transactionOpenedAt})}
       data-testid='movement-counterpart'
       aria-label={`Open the other side: ${counterpartLabel(counterpart)}`}
-      className='block hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+      className='block hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
     >
       <MovementAccount
         label={incoming ? 'From' : 'To'}
@@ -515,7 +515,7 @@ function Recurring({transaction}: {transaction: BankTransaction}) {
                       search={(prev) => ({...prev, transactionId: payment.id})}
                       state={(prev) => ({transactionOpenedAt: prev.transactionOpenedAt})}
                       data-testid='recurring-payment'
-                      className={`${rowClassName} -mx-4 px-4 hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring`}
+                      className={`${rowClassName} -mx-4 px-4 hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring`}
                     >
                       {content}
                     </Link>

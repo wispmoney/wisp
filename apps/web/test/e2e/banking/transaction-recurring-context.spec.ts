@@ -159,19 +159,19 @@ for (const width of [320, 390, 1440]) {
         expect({x: box.x, width: box.width}).toEqual({x: first.x, width: first.width});
         expect(chevron.x).toBeCloseTo(field.x, 0);
       }
-      const hoverColor = await page.evaluate(() => {
+      const hoverWash = await page.evaluate(() => {
         const probe = document.createElement('span');
-        probe.className = 'bg-hover';
+        probe.className = 'wash-hover';
         document.body.append(probe);
-        const color = getComputedStyle(probe).backgroundColor;
+        const wash = getComputedStyle(probe).backgroundImage;
         probe.remove();
-        return color;
+        return wash;
       });
       if (width >= 768) {
         await bank.hover();
-        await expect(bank).toHaveCSS('background-color', hoverColor);
+        await expect(bank).toHaveCSS('background-image', hoverWash);
         await settings.hover();
-        await expect(settings).toHaveCSS('background-color', hoverColor);
+        await expect(settings).toHaveCSS('background-image', hoverWash);
       }
       await inspector.getByRole('button', {name: 'Recurring payment', exact: true}).click();
       await expect(inspector.getByText('This payment', {exact: true})).toBeVisible();

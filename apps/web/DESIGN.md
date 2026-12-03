@@ -60,13 +60,13 @@ on the Wisp look as installed. Inline styles and SVG attributes read
 `var(--color-…)`; a job with no utility gets a role and a utility first. `primary` (Midnight) is
 for actions, links and selected values only.
 
-**Row states.** Rows and list items take `bg-hover` under the pointer. The open row, ticked rows
-and a picked item sit on `bg-selection`, a shade deeper, and `bg-selection-hover` under the pointer;
-the open row and a picked item also carry a Midnight edge (`selected-edge`), so they stay findable
-when the greys are close, and ticked rows show their checked box instead. These three are washes of
-the text colour rather than roles, so one strength reads on a card, the page and a dialog alike.
-Buttons, toggles and keyboard highlight in menus and selects keep `accent`; for the highlight it is
-the only cue.
+**Row states.** Rows and list items take `wash-hover` under the pointer. The open row, ticked rows
+and a picked item sit on `wash-selection`, a shade deeper, and `wash-selection-hover` under the
+pointer; the open row and a picked item also carry a Midnight edge (`selected-edge`), so they stay
+findable when the greys are close, and ticked rows show their checked box instead. These three are
+washes of the text colour laid over whatever is below, so one strength reads on a card, the page, a
+dialog or a filled control. Buttons, toggles and keyboard highlight in menus and selects keep
+`accent`; for the highlight it is the only cue.
 
 **Contrast.** Every pair the app renders clears WCAG AA in both themes; a new pair goes in
 `test/unit/theme-contrast.spec.ts`. Hairlines (`border`) are decorative separation and are not held to 3:1;

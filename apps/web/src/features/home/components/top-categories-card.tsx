@@ -83,7 +83,7 @@ export function TopCategoriesCard({
             to='/insights/categories/$category'
             params={{category: part.key}}
             search={THIS_MONTH}
-            className='grid grid-cols-1 gap-1.5 rounded-sm px-2 py-2 hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+            className='grid grid-cols-1 gap-1.5 rounded-sm px-2 py-2 hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
           >
             <span className='flex items-center justify-between gap-3 text-body'>
               <CategoryName category={part.key} />

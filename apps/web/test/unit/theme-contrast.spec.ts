@@ -29,10 +29,10 @@ const PAGES = ['background', 'card', 'popover'];
 const STATUSES = ['destructive', 'success', 'warning', 'info'];
 /** Category tiles are their colour at 10% (`bg-category-x/10`) on a card or the page. */
 const CATEGORY_TILE_ALPHA = 0.1;
-/** Row states (`bg-hover`, `bg-selection`, `bg-selection-hover`) wash the text colour over any surface. */
+/** Row states (`wash-hover`, `wash-selection`, `wash-selection-hover`) wash the text colour over any surface. */
 const ROW_STATES = [
   ...css.matchAll(
-    /@utility bg-(?:hover|selection|selection-hover) \{\s*background-color: color-mix\(in srgb, var\(--color-foreground\) (\d+)%/g,
+    /@utility wash-(?:hover|selection|selection-hover) \{\s*--wash: color-mix\(in srgb, var\(--color-foreground\) (\d+)%/g,
   ),
 ].flatMap((match) =>
   PAGES.map((page) => ({color: 'foreground', alpha: Number(match[1]) / 100, over: page})),
