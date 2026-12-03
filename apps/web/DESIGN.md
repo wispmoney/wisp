@@ -42,13 +42,13 @@ narrow widths, before it is finished.
 
 ### Colour
 
-Midnight is for actions only, on cool neutrals; data is drawn in ink. Colour is built in three
-layers in `src/index.css`.
+Midnight is for actions only, on plain neutral greys; data is drawn in graphite. Colour is built in
+three layers in `src/index.css`.
 
-**1. Scales.** Raw 12-step colours that components never use. Grey (cool neutrals) and Midnight
+**1. Scales.** Raw 12-step colours that components never use. Grey (untinted neutrals) and Midnight
 follow Radix's custom-palette method with the Wisp anchors at their nearest steps; green, amber, red
 and blue are Radix's published scales, with light step 11 of green, amber and blue darkened slightly
-so status text clears 4.5:1 on the cool page. Status emphasis fills use step 11 in light, because
+so status text clears 4.5:1 on the page. Status emphasis fills use step 11 in light, because
 Radix's step 9 is too light for white text at body size, so a status colour is one strong value for
 text, marks and fills.
 
@@ -70,8 +70,8 @@ text, an icon or another cue.
 
 ### Charts and categories
 
-Data series are ink and a quiet grey whose bars carry an edge at 3:1; In bars are `success`.
-Heat-table cells tint behind their amount, dimmer on dark so light text stays readable. Midnight
+Data series are graphite, softer than text so charts don't outweigh the figures, and a quiet grey
+whose bars carry an edge at 3:1; In bars are `success`. Heat-table cells tint behind their amount, dimmer on dark so light text stays readable. Midnight
 marks only a selected period or an action, never a data series.
 
 Each category keeps one colour and icon everywhere, from

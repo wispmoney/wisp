@@ -135,7 +135,7 @@
 
   --radius-lg: var(--radius);
   --radius-md: max(0px, calc(var(--radius) - 2px));
-  --radius-sm: max(0px, calc(var(--radius) - 4px));
+  --radius-sm: max(0px, calc(var(--radius) - 3px));
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -193,37 +193,41 @@
 */
 @layer base {
   /* Scale step jobs follow Radix: 1–2 backgrounds, 3–5 component fills (rest, hover, pressed),
-     6–8 borders and focus, 9–10 solid fills, 11–12 text. Grey and Midnight come from Radix's custom-scale
-     method anchored on the agreed Wisp values; green, amber, red and blue are Radix's published scales,
-     with light step 11 of green, amber and blue darkened slightly so status text clears 4.5:1 on the
-     cool page. */
+     6–8 borders and focus, 9–10 solid fills, 11–12 text. Grey is an untinted neutral; it and Midnight
+     come from Radix's custom-scale method anchored on the agreed Wisp values; green, amber, red and blue
+     are Radix's published scales, with light step 11 of green, amber and blue darkened slightly so
+     status text clears 4.5:1 on the page. */
   :root {
     --grey-1: #ffffff;
-    --grey-2: #f5f6fa;
-    --grey-3: #eef0f5;
-    --grey-4: #e6e8ef;
-    --grey-5: #e2e5ee;
-    --grey-6: #d6d9e4;
-    --grey-7: #cacedb;
-    --grey-8: #b6bbcd;
-    --grey-9: #8a8fa0;
-    --grey-10: #7e8393;
-    --grey-11: #5d6275;
-    --grey-12: #1d2140;
+    --grey-2: #f5f5f6;
+    --grey-3: #efeff1;
+    --grey-4: #e9e9ec;
+    --grey-5: #e0e0e4;
+    --grey-6: #d4d4d9;
+    --grey-7: #cacacf;
+    --grey-8: #b4b4bb;
+    --grey-9: #8b8b94;
+    --grey-10: #7c7c85;
+    --grey-11: #52525b;
+    --grey-12: #18181b;
 
-    --grey-dark-0: #07080f; /* one step below 1: the dark theme's modal backdrop */
-    --grey-dark-1: #121420;
-    --grey-dark-2: #161826;
-    --grey-dark-3: #1a1d2b;
-    --grey-dark-4: #222536;
-    --grey-dark-5: #2a2e40;
-    --grey-dark-6: #373a45;
-    --grey-dark-7: #434755;
-    --grey-dark-8: #5b6072;
-    --grey-dark-9: #686e82;
-    --grey-dark-10: #767c90;
-    --grey-dark-11: #a3a8ba;
-    --grey-dark-12: #eef0f7;
+    --grey-dark-0: #08080a; /* one step below 1: the dark theme's modal backdrop */
+    --grey-dark-1: #111113;
+    --grey-dark-2: #151517;
+    --grey-dark-3: #1a1a1d;
+    --grey-dark-4: #28282c;
+    --grey-dark-5: #2e2e33;
+    --grey-dark-6: #3a3a40;
+    --grey-dark-7: #46464d;
+    --grey-dark-8: #5e5e66;
+    --grey-dark-9: #6c6c74;
+    --grey-dark-10: #7c7c85;
+    --grey-dark-11: #a9a9b1;
+    --grey-dark-12: #ededef;
+
+    /* Graphite: the ink of data series, softer than text so charts don't outweigh the figures. */
+    --graphite: #4a4f60;
+    --graphite-dark: #c3c7d3;
 
     --midnight-1: #fdfdff;
     --midnight-2: #f7f9ff;
@@ -443,9 +447,9 @@
     --borderColor-accent: var(--midnight-9);
     --focus-outlineColor: var(--midnight-9);
 
-    --data-series-primary: var(--grey-12);
+    --data-series-primary: var(--graphite);
     --data-series-secondary: var(--grey-7);
-    --data-heat: var(--grey-12);
+    --data-heat: var(--graphite);
 
     --categoryColor-housing: var(--hue-housing);
     --categoryColor-home-improvement: var(--hue-home-improvement);
@@ -512,7 +516,7 @@
     --borderColor-accent: var(--midnight-dark-9);
     --focus-outlineColor: var(--midnight-dark-9);
 
-    --data-series-primary: var(--grey-dark-12);
+    --data-series-primary: var(--graphite-dark);
     --data-series-secondary: var(--grey-dark-6);
     /* Dimmer than ink, so light text stays readable on the strongest heat cell. */
     --data-heat: var(--grey-dark-8);
@@ -624,7 +628,7 @@
     --category-transfer-in: var(--categoryColor-transfer-in);
     --category-transfer-out: var(--categoryColor-transfer-out);
 
-    --radius: 0.5rem;
+    --radius: 0.375rem;
   }
 
   /* The theme picker's previews: each theme's own roles, whichever theme shows the picker. */
