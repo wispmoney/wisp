@@ -79,12 +79,8 @@ const PAIRS: Pair[] = [
     min: GRAPHIC,
     job: 'control borders, the open row included',
   },
-  {
-    fg: 'ring',
-    on: [...PAGES, 'sunk', 'selection'],
-    min: GRAPHIC,
-    job: 'focus rings and the open row edge',
-  },
+  {fg: 'ring', on: [...PAGES, 'sunk'], min: GRAPHIC, job: 'focus rings'},
+  {fg: 'primary', on: ['selection'], min: GRAPHIC, job: 'the open row edge'},
   {fg: 'chart-primary', on: ['card', 'background'], min: GRAPHIC, job: 'main chart series'},
   {
     fg: 'chart-secondary-edge',

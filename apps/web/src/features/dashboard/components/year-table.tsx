@@ -295,7 +295,7 @@ function YearLine({
         open && 'bg-selection hover:bg-selection-hover',
       )}
     >
-      <td className='py-2 pr-1 pl-1 sm:pr-3 sm:pl-2'>
+      <td className={cn('py-2 pr-1 pl-1 sm:pr-3 sm:pl-2', open && 'selected-edge')}>
         <span className={YEAR_CELL}>
           <button
             type='button'
@@ -376,7 +376,7 @@ function MonthLine({
         void navigate({to: '/insights/months/$month', params: {month: point.month}, search});
       }}
       // Month rows already sit on a tint, so their hover is the full accent to show against it.
-      className='cursor-pointer border-b border-border/60 bg-muted/20 hover:bg-hover has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-ring'
+      className='cursor-pointer border-b border-border/60 bg-muted/20 hover:bg-accent has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-ring'
     >
       <td className='py-0.5 pr-1 pl-7 sm:pr-3 sm:pl-12'>
         <Link

@@ -17,8 +17,7 @@
   }
 }
 
-/* The open row's mark: a Midnight edge on its leading side, beside the selection fill. A shadow, so the row's
-   content doesn't move. */
+/* A shadow, so the edge takes no room and the row's content doesn't move. */
 @utility selected-edge {
   box-shadow: inset 2px 0 0 var(--color-primary);
 }
@@ -222,7 +221,7 @@
     --grey-dark-1: #111113;
     --grey-dark-2: #151517;
     --grey-dark-3: #1a1a1d;
-    --grey-dark-hover: #212124; /* between the card (3) and fills (4): a row under the pointer */
+    --grey-dark-3a: #212124; /* a half step between 3 and 4, as 0 sits below 1 */
     --grey-dark-4: #28282c;
     --grey-dark-5: #2e2e33;
     --grey-dark-6: #3a3a40;
@@ -429,7 +428,6 @@
     --bgColor-surface: var(--grey-1);
     --bgColor-sunk: var(--grey-3);
     --bgColor-neutral-muted: var(--grey-4);
-    /* Rows and list items: under the pointer, then chosen (open, ticked or picked), a shade deeper under the pointer. */
     --bgColor-neutral-hover: var(--grey-2);
     --bgColor-neutral-selected: var(--grey-3);
     --bgColor-neutral-selected-hover: var(--grey-4);
@@ -501,7 +499,7 @@
     --bgColor-surface: var(--grey-dark-3);
     --bgColor-sunk: var(--grey-dark-2);
     --bgColor-neutral-muted: var(--grey-dark-4);
-    --bgColor-neutral-hover: var(--grey-dark-hover);
+    --bgColor-neutral-hover: var(--grey-dark-3a);
     --bgColor-neutral-selected: var(--grey-dark-4);
     --bgColor-neutral-selected-hover: var(--grey-dark-5);
     --bgColor-accent-emphasis: var(--midnight-dark-9);

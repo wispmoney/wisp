@@ -63,8 +63,9 @@ for actions, links and selected values only.
 **Row states.** Rows and list items on a surface take one soft `hover`. The open row, ticked rows
 and a picked item sit on `selection`, a shade deeper, and `selection-hover` under the pointer; the
 open row also carries a Midnight edge (`selected-edge`), so it stays findable when the greys are
-close. Navigation on the page itself (sidebar, Settings menu) hovers with `sunk`, because `hover`
-is the page's own colour. Keyboard highlight in menus and selects stays `accent`, its only cue.
+close. Navigation on the page itself (sidebar, Settings menu) and controls filled with the page
+colour hover with `sunk`, because `hover` is the page's own colour. Buttons, toggles and keyboard
+highlight in menus and selects keep `accent`; for the highlight it is the only cue.
 
 **Contrast.** Every pair the app renders clears WCAG AA in both themes; a new pair goes in
 `test/unit/theme-contrast.spec.ts`. Hairlines (`border`) are decorative separation and are not held to 3:1;

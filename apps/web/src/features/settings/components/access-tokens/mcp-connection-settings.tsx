@@ -264,7 +264,7 @@ export function McpConnectionSettings({
             <ToggleGroupItem
               key={item.value}
               value={item.value}
-              className='h-auto min-h-18 touch-manipulation flex-col gap-1.5 border bg-background px-1.5 py-3 text-center text-body-small leading-tight hover:bg-hover hover:text-foreground active:bg-accent data-[state=on]:border-primary data-[state=on]:bg-selection data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-primary data-[state=on]:ring-inset data-[state=on]:hover:bg-selection-hover [&_svg]:size-6'
+              className='h-auto min-h-18 touch-manipulation flex-col gap-1.5 border bg-background px-1.5 py-3 text-center text-body-small leading-tight hover:bg-accent hover:text-foreground active:bg-accent data-[state=on]:border-primary data-[state=on]:bg-selection data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-primary data-[state=on]:ring-inset data-[state=on]:hover:bg-selection-hover [&_svg]:size-6'
             >
               <item.icon aria-hidden='true' />
               {item.label}
