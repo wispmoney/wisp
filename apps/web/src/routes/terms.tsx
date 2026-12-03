@@ -11,6 +11,12 @@ export const Route = createFileRoute('/terms')({
   head: pageHead('Terms'),
 });
 
+const support = (
+  <a href={`mailto:${SUPPORT_EMAIL}`} className={TEXT_LINK}>
+    {SUPPORT_EMAIL}
+  </a>
+);
+
 function Terms() {
   return (
     <DocumentLayout
@@ -20,7 +26,7 @@ function Terms() {
         <p>
           These terms are the agreement between you and Wisp when you create an account. Wisp is a
           trade name registered with the Dutch Chamber of Commerce (KvK) under number{' '}
-          {CONTROLLER_KVK_NUMBER}.
+          {CONTROLLER_KVK_NUMBER}. You can reach Wisp at {support}.
         </p>
       }
     >
@@ -35,19 +41,31 @@ function Terms() {
       <PageSection title='What Wisp does'>
         <p>
           Wisp shows your spending and income from the statement files you import and the banks you
-          connect. It sorts transactions into categories with AI, which can get a category wrong.
-          You can change any category.
+          connect. Bank connections run through Enable Banking, a licensed provider, and your bank
+          asks for your consent itself. Wisp sorts transactions into categories with AI, which can
+          get a category wrong. You can change any category.
         </p>
         <p>
           Wisp only reads your data. It can&apos;t move money, and nothing in it is financial, tax
           or legal advice. Check important numbers against your bank.
         </p>
-        <p>Wisp is free. Anything that costs money is offered separately, and you choose it.</p>
+        <p>
+          Wisp aims to be available at all times but can&apos;t promise it. It works on the current
+          versions of Chrome, Edge, Firefox and Safari.
+        </p>
+      </PageSection>
+
+      <PageSection title='Price'>
+        <p>
+          Wisp is free. If Wisp offers paid features, they come with their own price and terms,
+          shown before you choose them. Nothing is charged unless you agree to it.
+        </p>
       </PageSection>
 
       <PageSection title='Your data'>
         <p>
-          Your data stays yours. Wisp uses it only to run the service, as the{' '}
+          Your data stays yours. You allow Wisp to store and process it only to run the service for
+          you, as the{' '}
           <Link to='/privacy' className={TEXT_LINK}>
             Privacy notice
           </Link>{' '}
@@ -56,6 +74,10 @@ function Terms() {
             Your data
           </Link>
           .
+        </p>
+        <p>
+          Wisp&apos;s name, logo and software belong to Wisp. Its source code is public to read,
+          under the licence published with it.
         </p>
       </PageSection>
 
@@ -73,55 +95,67 @@ function Terms() {
           </a>
           .
         </p>
+      </PageSection>
+
+      <PageSection title='Changes to Wisp'>
         <p>
-          Wisp may close an account that breaks these terms. It tells you why by email first, unless
-          the account is a danger to others.
+          Wisp keeps changing: features are added, improved and sometimes removed. Before a change
+          that makes Wisp clearly worse for you, such as removing a feature you use, Wisp emails you
+          at least 30 days ahead. You can then export your data and end the agreement.
+        </p>
+        <p>
+          If Wisp stops, it emails you at least 60 days ahead, and you can export your data until
+          the service ends.
         </p>
       </PageSection>
 
-      <PageSection title='Availability and changes'>
+      <PageSection title='Closing accounts'>
         <p>
-          Wisp aims to be available at all times but can&apos;t promise it. It may change features
-          or limits.
+          You can end the agreement at any time by deleting your account. It ends when your account
+          is deleted.
         </p>
         <p>
           An account with no visit and no import for 24 months is deleted, after two warning emails.
         </p>
         <p>
-          If Wisp stops, it emails you first, and you can export your data until the service ends.
+          Wisp can close an account that breaks these terms. It emails you the reason first and
+          gives you a chance to reply, unless the account is a danger to other users or to the
+          service.
         </p>
       </PageSection>
 
       <PageSection title='Liability'>
         <p>
           Wisp is liable for damage it causes on purpose or by gross negligence. Beyond that, and as
-          far as Dutch law allows, Wisp is not liable for losses from using it, such as decisions
-          made on a wrong number. Your rights as a consumer under Dutch and EU law stay.
-        </p>
-      </PageSection>
-
-      <PageSection title='Ending the agreement'>
-        <p>
-          You can end it at any time by deleting your account. These terms end when your account is
-          deleted.
+          far as the law allows, Wisp is not liable for losses from using it, such as decisions made
+          on a wrong number. Your rights as a consumer under Dutch and EU law stay, including your
+          rights when the service doesn&apos;t work as described.
         </p>
       </PageSection>
 
       <PageSection title='Changes to these terms'>
         <p>
-          Wisp emails you at least 30 days before a change that affects you. If you don&apos;t
-          agree, you can delete your account before it applies.
+          Wisp emails you at least 30 days before a change to these terms that affects you. If you
+          don&apos;t agree, you can delete your account before it applies.
         </p>
       </PageSection>
 
-      <PageSection title='Law and disputes'>
+      <PageSection title='Complaints and disputes'>
         <p>
-          Dutch law applies. Email{' '}
-          <a href={`mailto:${SUPPORT_EMAIL}`} className={TEXT_LINK}>
-            {SUPPORT_EMAIL}
-          </a>{' '}
-          first with any complaint. A dispute goes to the competent Dutch court, unless the law
-          where you live gives you the right to go to a court there.
+          Email {support} with any complaint. Wisp answers within 14 days, and you can always take
+          the matter further.
+        </p>
+        <p>
+          Dutch law applies to these terms. If you live elsewhere in the EU, you keep the protection
+          the law of your own country gives consumers. You can take a dispute to a court in the
+          Netherlands or where you live. Wisp can only take you to court where you live.
+        </p>
+      </PageSection>
+
+      <PageSection title='About these terms'>
+        <p>
+          If part of these terms turns out not to be valid, the rest still applies. These terms are
+          in English.
         </p>
       </PageSection>
     </DocumentLayout>

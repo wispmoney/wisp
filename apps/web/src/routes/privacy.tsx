@@ -24,11 +24,34 @@ function Privacy() {
       title='Privacy notice'
       intro={
         <p>
-          This notice says what Wisp stores about you, where it goes, how long it stays and what you
-          can ask for. Wisp has no advertising and sells no data.
+          This notice says what Wisp stores about you, why, who else receives it, how long it stays
+          and what you can ask for. Wisp has no advertising and sells no data.
         </p>
       }
     >
+      <PageSection title='In short'>
+        <ul>
+          <li>
+            Wisp stores your account and the transactions you import or sync, to show you your own
+            money. It uses them for nothing else.
+          </li>
+          <li>
+            To sort transactions into categories, Wisp sends their text to Anthropic, an AI provider
+            in the United States, with email addresses, IBANs and card numbers removed. Anthropic
+            doesn&apos;t train on it. You can turn this off.
+          </li>
+          <li>
+            Your data stays until you delete your account, or until it has gone unused for 24
+            months.
+          </li>
+          <li>
+            You can export or delete your data yourself in Settings, and email {support} for
+            anything else.
+          </li>
+        </ul>
+        <p>The sections below give the details.</p>
+      </PageSection>
+
       <PageSection title='Who is responsible'>
         <p>
           Wisp is a trade name registered with the Dutch Chamber of Commerce (KvK) under number{' '}
@@ -38,6 +61,11 @@ function Privacy() {
       </PageSection>
 
       <PageSection title='What Wisp stores'>
+        <p>
+          You give Wisp most of this yourself: your account details and the statement files you
+          import. For accounts with bank sync, your bank sends the transactions through Enable
+          Banking. The rest Wisp records while you use it.
+        </p>
         <ul>
           <li>
             Your account: your email address, your name if you add one, your password as a one-way
@@ -88,6 +116,21 @@ function Privacy() {
             records hold none of your transactions.
           </li>
         </ul>
+        <p>
+          You need an email address and a password to have an account. Everything else is up to you,
+          but Wisp can only show the money you import or sync.
+        </p>
+      </PageSection>
+
+      <PageSection title='People in your transactions'>
+        <p>
+          Your transactions name the people and companies you pay and who pay you, often with their
+          IBAN. Wisp stores these details only as part of your transactions, so you can see where
+          your money goes. This is your legitimate interest, and Wisp&apos;s, in showing you your
+          own finances. Wisp doesn&apos;t contact these people, look them up or use their details
+          for anything else. Anyone named in a Wisp user&apos;s transactions can use the rights
+          below by emailing {support}.
+        </p>
       </PageSection>
 
       <PageSection title='What goes to the AI provider'>
@@ -107,8 +150,8 @@ function Privacy() {
           </li>
           <li>
             Finding merchants and their logos sends the merchant names and locations from your
-            payment texts, with no amounts or dates. To check a name, Wisp may also search the web
-            for it through Brave Search.
+            payment texts, with no amounts or dates. When the AI can&apos;t tell a merchant from its
+            name, it searches the web for the name through Brave Search.
           </li>
           <li>
             Reading the columns of a file Wisp doesn&apos;t know sends its column headers, how many
@@ -126,7 +169,8 @@ function Privacy() {
           money.
         </p>
         <p>
-          You can turn AI categorization off in{' '}
+          The AI only labels your transactions. Wisp makes no decision about you with it, and you
+          can change any category. You can turn AI categorization off in{' '}
           <Link to='/settings/categories' className={TEXT_LINK}>
             Categories
           </Link>
@@ -153,7 +197,7 @@ function Privacy() {
           <li>
             To know whether Wisp works and which banks to add: the counts above, the sign-up tag and
             which banks&apos; files Wisp couldn&apos;t read. This is Wisp&apos;s legitimate interest
-            in improving the service. The person who runs Wisp sees totals only, and may read the
+            in improving the service. The person who runs Wisp sees totals only, and can read the
             column headers of layouts you confirm, never their rows.
           </li>
         </ul>
@@ -188,9 +232,13 @@ function Privacy() {
           or amount. To find a merchant&apos;s logo, Wisp asks logo services and the merchant&apos;s
           website by the website&apos;s address alone.
         </p>
+      </PageSection>
+
+      <PageSection title='Data outside the EU'>
         <p>
-          Data that goes to the United States is protected by the European Commission&apos;s
-          standard contractual clauses.
+          Anthropic and Brave Software are in the United States. Data sent to them is protected by
+          the European Commission&apos;s standard contractual clauses. Email {support} for a copy.
+          Everything else stays in the EU.
         </p>
       </PageSection>
 
@@ -241,6 +289,20 @@ function Privacy() {
         </p>
       </PageSection>
 
+      <PageSection title='How Wisp protects your data'>
+        <ul>
+          <li>Every connection to Wisp is encrypted.</li>
+          <li>
+            Passwords, access tokens and backup codes are stored as one-way hashes. Bank access and
+            two-factor secrets are stored encrypted, and so are the backups.
+          </li>
+          <li>
+            Every account sees only its own data, and automated tests check this on every change.
+          </li>
+          <li>Only the person who runs Wisp can reach the server, and only to keep it running.</li>
+        </ul>
+      </PageSection>
+
       <PageSection title='Your rights'>
         <p>
           You can ask to see your data, correct it, delete it, take a copy, restrict its use or
@@ -249,7 +311,8 @@ function Privacy() {
           <Link to='/settings/data' className={TEXT_LINK}>
             Your data
           </Link>
-          . For anything else, email {support} and Wisp answers within one month.
+          . For anything else, email {support} and Wisp answers within one month. Using these rights
+          costs nothing.
         </p>
         <p>
           You can also complain to the Dutch data protection authority, the{' '}
@@ -266,7 +329,10 @@ function Privacy() {
       </PageSection>
 
       <PageSection title='Changes to this notice'>
-        <p>Wisp emails you before a change that affects how your data is used.</p>
+        <p>
+          Wisp emails you before a change that affects how your data is used. Smaller changes, such
+          as clearer wording, appear on this page.
+        </p>
       </PageSection>
     </DocumentLayout>
   );
