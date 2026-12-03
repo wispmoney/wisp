@@ -6,6 +6,7 @@ import {
   type BankTransactionFilterKey,
   useBankTransactionFilterLabels,
 } from '@/hooks/use-bank-transaction-filter-labels';
+import {cn} from '@/utils/cn';
 
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
 import {BankTransactionAddFilter} from './bank-transaction-add-filter';
@@ -30,24 +31,29 @@ export function BankTransactionFilterActions({
   filters: BankTransactionFilterParams;
   /** The page's `useLocalDate()` day. */
   today: string;
-  onClear: () => void;
+  /** Where Clear sits here rather than after the chips. */
+  onClear?: () => void;
   compact?: boolean | 'narrow';
 }) {
   const hasChips = useChips(filters, today).length > 0;
   return (
     <div className='flex shrink-0 items-center gap-2'>
       <BankTransactionAddFilter filters={filters} today={today} compact={compact} />
-      {hasChips && (
-        <Button
-          variant='ghost'
-          size='sm'
-          className='h-10 font-normal text-muted-foreground sm:h-8'
-          onClick={onClear}
-        >
-          Clear
-        </Button>
-      )}
+      {hasChips && onClear && <ClearFilters onClear={onClear} />}
     </div>
+  );
+}
+
+function ClearFilters({onClear}: {onClear: () => void}) {
+  return (
+    <Button
+      variant='ghost'
+      size='sm'
+      className='h-10 shrink-0 font-normal text-muted-foreground sm:h-8'
+      onClick={onClear}
+    >
+      Clear
+    </Button>
   );
 }
 
@@ -59,9 +65,15 @@ export function BankTransactionFilterActions({
 export function BankTransactionFilterChips({
   filters,
   today,
+  oneLine = false,
+  onClear,
 }: {
   filters: BankTransactionFilterParams;
   today: string;
+  /** One line at any width, so a list that narrows never rewraps them and moves the rows under them. */
+  oneLine?: boolean;
+  /** Clear at the end of the line, when the toolbar has no room for it. */
+  onClear?: () => void;
 }) {
   const navigate = useNavigate({from: '/transactions/'});
   const chips = useChips(filters, today);
@@ -71,14 +83,19 @@ export function BankTransactionFilterChips({
     void navigate({search: (prev) => ({...prev, [key]: undefined})});
 
   return (
-    <div className='@container min-w-0'>
+    <div className='@container flex min-w-0 items-center gap-2'>
       <ul
         aria-label='Filters in force'
-        className='flex flex-wrap items-center gap-2 @max-md:flex-nowrap @max-md:overflow-x-auto @max-md:overscroll-x-contain @max-md:mask-r-from-[calc(100%-2rem)] @max-md:pr-8'
+        className={cn(
+          'flex min-w-0 flex-1 items-center gap-2',
+          oneLine
+            ? 'flex-nowrap overflow-x-auto overscroll-x-contain mask-r-from-[calc(100%-2rem)] pr-8'
+            : 'flex-wrap @max-md:flex-nowrap @max-md:overflow-x-auto @max-md:overscroll-x-contain @max-md:mask-r-from-[calc(100%-2rem)] @max-md:pr-8',
+        )}
         data-testid='bank-transaction-filter-chips'
       >
         {chips.map(({key, label}) => (
-          <li key={key} className='min-w-0 @max-md:shrink-0'>
+          <li key={key} className={cn('min-w-0', oneLine ? 'shrink-0' : '@max-md:shrink-0')}>
             <Button
               variant='secondary'
               size='sm'
@@ -93,6 +110,7 @@ export function BankTransactionFilterChips({
           </li>
         ))}
       </ul>
+      {onClear && <ClearFilters onClear={onClear} />}
     </div>
   );
 }

@@ -399,7 +399,6 @@ test('the summary line follows the filters, swapping once both list and totals a
   await page.goto('/transactions');
   const totals = summaryLine(page);
   await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
-  // The totals pin to the bottom of the window, under the list.
   const footer = await boxOf(page.getByTestId('transactions-totals-footer'));
   expect(footer.y + footer.height).toBe(900);
 
@@ -2121,7 +2120,7 @@ test('keeps the toolbar to one pinned row and the totals pinned under the list, 
     incomeSource: 'Bartholomew Fitzgerald Northwind Industries Holdings',
     search: 'Aleksandra Wiśniewska-Kowalczyk Interior Design',
   });
-  // To check with every filter the mock leaves alone: One by one and Clear join the toolbar.
+  // The mock's date, category and amount filters leave To check empty.
   const toCheckSearch = new URLSearchParams(search);
   for (const key of ['date', 'categories', 'baseAmount']) toCheckSearch.delete(key);
   toCheckSearch.set('needsAttention', 'true');
@@ -2133,8 +2132,6 @@ test('keeps the toolbar to one pinned row and the totals pinned under the list, 
     .getByRole('region', {name: 'Thursday 1 October', exact: true})
     .getByTestId('ledger-day-label');
   const rail = page.getByRole('complementary', {name: 'Transaction details'});
-  // How many rows the toolbar's controls take, whether they fit it, its place and height, and where the list starts under
-  // the chips, which rewrap as the list narrows.
   const toolbarLayout = async () => {
     const [bar, chipsBox, first, middles, fits] = await Promise.all([
       boxOf(toolbar),
@@ -2163,21 +2160,21 @@ test('keeps the toolbar to one pinned row and the totals pinned under the list, 
       height: bar.height,
       rows: new Set(middles).size,
       fits,
+      firstRow: Math.round(first.y),
       underChips: Math.round(first.y - chipsBox.y - chipsBox.height),
     };
   };
   const openRail = async () => {
     await listRows(page).first().getByRole('button').first().click();
-    // Once the rail has slid in, the list beside it has narrowed.
     await expect
       .poll(async () => {
         const [list, railBox] = await Promise.all([boxOf(ledger(page)), boxOf(rail)]);
         return railBox.x >= list.x + list.width;
       })
       .toBe(true);
+    await animationsSettled(rail);
+    await animationsSettled(ledger(page));
   };
-  // Scrolled into the October rows, the desktop toolbar pins at the top, the day label under what is pinned above it, and
-  // the totals under the list; scrolled to the end, the totals sit after the last row and Load more.
   const expectPinned = async (above: number, below: number) => {
     await page.mouse.wheel(0, 1500);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
@@ -2202,7 +2199,6 @@ test('keeps the toolbar to one pinned row and the totals pinned under the list, 
   for (const width of [1440, 1024, 390, 320]) {
     await page.setViewportSize({width, height: 900});
     if (width >= 1024) {
-      // On To check, a list the rail narrows keeps the toolbar to one row in its place, and the rows under it.
       await page.goto(`/transactions?${toCheckSearch}`);
       await expect(listRows(page)).toHaveCount(6);
       await expect(page.getByRole('button', {name: 'One by one'})).toBeVisible();
@@ -2228,18 +2224,34 @@ test('keeps the toolbar to one pinned row and the totals pinned under the list, 
       expect(allLayout, `${width}px toolbar`).toMatchObject({height: 48, rows: 1, fits: true});
       await expect(toolbar).not.toHaveAttribute('data-stuck');
       await expectPinned(48, 900);
-      if (width === 1440) {
-        const tops = await chips.evaluateAll((buttons) =>
-          buttons.map((button) => Math.round(button.getBoundingClientRect().top)),
+      const clear = page.getByRole('button', {name: 'Clear', exact: true});
+      expect(Math.round((await boxOf(clear)).y), `${width}px Clear beside the chips`).toBe(
+        Math.round((await boxOf(chipList)).y),
+      );
+      // Tabbing onto a row under the totals scrolls it clear of them.
+      const covered = listRows(page).nth(12);
+      await covered
+        .getByRole('checkbox')
+        .evaluate((box) =>
+          window.scrollBy(0, box.getBoundingClientRect().bottom - innerHeight + 8),
         );
-        // A list 28rem wide or more wraps its chips under the toolbar.
-        expect(new Set(tops).size, `${width}px chip rows`).toBeLessThanOrEqual(3);
-      }
+      await listRows(page)
+        .nth(11)
+        .getByRole('button')
+        .last()
+        .evaluate((button) => button.focus({preventScroll: true}));
+      await page.keyboard.press('Tab');
+      await expect(covered.getByRole('checkbox')).toBeFocused();
+      const focused = await boxOf(covered.getByRole('checkbox'));
+      expect(
+        focused.y + focused.height,
+        `${width}px focused row clear of the totals`,
+      ).toBeLessThanOrEqual((await boxOf(footer)).y);
+      await page.evaluate(() => window.scrollTo(0, 0));
       await openRail();
       expect(await toolbarLayout(), `${width}px toolbar beside the rail`).toEqual(allLayout);
       await page.getByRole('checkbox', {name: 'Select 50 shown'}).click();
       await expect(page.getByRole('button', {name: 'Select all 114 matching'})).toBeVisible();
-      // Select all leads the list; picked rows put the bulk bar in place of the totals.
       expect((await boxOf(page.getByTestId('ledger-selection-count'))).y).toBeGreaterThan(
         (await boxOf(chipList)).y,
       );
@@ -2253,20 +2265,14 @@ test('keeps the toolbar to one pinned row and the totals pinned under the list, 
         boxOf(page.getByTestId('app-phone-header')),
         boxOf(page.getByTestId('app-tab-bar')),
       ]);
-      // The day label pins under the phone header, the totals over the tab bar.
       await expectPinned(header.y + header.height, tabBar.y);
     }
     const tops = await chips.evaluateAll((buttons) =>
       buttons.map((button) => Math.round(button.getBoundingClientRect().top)),
     );
     const scrolls = await chipList.evaluate((list) => list.scrollWidth > list.clientWidth);
-    if (width === 1440) {
-      expect(new Set(tops).size, `${width}px chip rows beside the rail`).toBeLessThanOrEqual(4);
-      expect(scrolls).toBe(false);
-    } else {
-      expect(new Set(tops).size, `${width}px chip rows`).toBe(1);
-      expect(scrolls, `${width}px chips scroll`).toBe(true);
-    }
+    expect(new Set(tops).size, `${width}px chip rows`).toBe(1);
+    expect(scrolls, `${width}px chips scroll`).toBe(true);
     expect((await boxOf(listRows(page).first())).y, `${width}px first row`).toBeLessThan(
       width >= 1024 ? 420 : 520,
     );

@@ -726,6 +726,14 @@
       margin-right: 0 !important;
     }
   }
+  /* Keyboard focus scrolls clear of what a page pins over its list: a toolbar or header with a day label above, and
+     totals below, over the phone tab bar. */
+  html:has([data-pinned-list]) {
+    scroll-padding-block: 5rem 3rem;
+    @media (width < --theme(--breakpoint-md)) {
+      scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+    }
+  }
   body {
     @apply bg-background font-sans text-body text-foreground;
   }

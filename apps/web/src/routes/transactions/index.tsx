@@ -296,7 +296,6 @@ function TransactionsPage() {
   const [toolbarMarker, toolbarStuck] = useScrolledAbove();
   const oneByOne = tab === 'check' && toCheck > 0 && (
     <Button
-      size='sm'
       className={cn(hasRail && 'shrink-0 @max-3xl:w-8 @max-3xl:px-0')}
       onClick={() =>
         void navigate({
@@ -349,7 +348,7 @@ function TransactionsPage() {
                 <NoTransactionsYet />
               </>
             ) : (
-              <Tabs value={tab} onValueChange={showTab}>
+              <Tabs value={tab} onValueChange={showTab} data-pinned-list>
                 {hasRail ? (
                   <>
                     <h1 className='mb-2 text-page-title'>Transactions</h1>
@@ -370,13 +369,17 @@ function TransactionsPage() {
                       <BankTransactionFilterActions
                         filters={filters}
                         today={today}
-                        onClear={clearChips}
                         compact='narrow'
                       />
                       <BankTransactionSortMenu sort={sort} compact='narrow' />
                     </div>
                     <div className='mt-2 empty:hidden'>
-                      <BankTransactionFilterChips filters={filters} today={today} />
+                      <BankTransactionFilterChips
+                        filters={filters}
+                        today={today}
+                        oneLine
+                        onClear={clearChips}
+                      />
                     </div>
                   </>
                 ) : (
@@ -551,7 +554,6 @@ function DetailsRail({transactionId, onClose}: {transactionId: string; onClose: 
   );
 }
 
-/** A marker's callback ref, and whether the marker has scrolled above the window: the sticky block after it is pinned. */
 function useScrolledAbove() {
   const [above, setAbove] = useState(false);
   const ref = useCallback((marker: HTMLElement | null) => {
