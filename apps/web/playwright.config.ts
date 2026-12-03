@@ -2,7 +2,6 @@ import {defineConfig, devices} from '@playwright/test';
 import {loadEnv} from 'vite';
 
 const env = loadEnv('development', process.cwd(), '');
-// The preview listens where the tests look, so a worktree can run beside another one's preview on 5173.
 const previewPort = env.VITE_APP_URL ? new URL(env.VITE_APP_URL).port : '5173';
 const backForwardCacheSpec = 'e2e/navigation/back-forward-cache.spec.ts';
 
