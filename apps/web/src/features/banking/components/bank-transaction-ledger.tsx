@@ -164,18 +164,21 @@ export function SelectAllRow({
   filtered: boolean;
 }) {
   const picked = selection.selectedIds.length;
+  const pickLabel =
+    count === 0 ? 'Select all' : matching > count ? `Select ${count} shown` : `Select all ${count}`;
   const label = selection.allMatching
     ? `All ${matching} selected`
     : picked > 0
       ? `${picked} of ${count} selected`
-      : `Select all ${count}`;
+      : pickLabel;
   return (
     <div className='flex flex-wrap items-center gap-x-4 px-3 text-body-small text-muted-foreground max-sm:px-0'>
-      <label className='flex min-h-8 cursor-pointer items-center gap-3 max-sm:min-h-11'>
+      <label className='flex min-h-8 cursor-pointer items-center gap-3 has-disabled:cursor-default max-sm:min-h-11'>
         <Checkbox
           checked={selection.allSelected ? true : picked > 0 ? 'indeterminate' : false}
           onCheckedChange={() => selection.toggleAll()}
-          aria-label={selection.allSelected ? 'Clear the selection' : `Select all ${count}`}
+          disabled={count === 0}
+          aria-label={selection.allSelected ? 'Clear the selection' : pickLabel}
           className='border-input'
         />
         <span className='numeric' data-testid='ledger-selection-count'>
@@ -327,7 +330,7 @@ function LedgerRow({
         </p>
         <p
           // One line: anything that wraps past it is clipped, which is how an account with no room leaves the line.
-          className='flex h-4 min-w-0 flex-wrap items-center gap-x-1 overflow-hidden text-body-small text-muted-foreground @3xl:hidden'
+          className='flex h-5 min-w-0 flex-wrap items-center gap-x-1 overflow-hidden text-body-small text-muted-foreground @3xl:hidden'
           data-testid='ledger-row-meta'
         >
           {/* The date, status and category never wrap: together they stay on the line, and the category is cut short
@@ -420,10 +423,7 @@ function LedgerRow({
             event.preventDefault();
             selection.rows.toggle(transaction.id, {range: event.shiftKey});
           }}
-          className={cn(
-            'relative border-input opacity-40 group-hover/row:opacity-100 after:absolute after:-inset-3.5 focus-visible:opacity-100 data-[state=checked]:opacity-100',
-            selection.picking && 'opacity-100',
-          )}
+          className='relative border-input after:absolute after:-inset-3.5'
         />
       </span>
       {row}

@@ -49,13 +49,13 @@ test.describe('bulk category', () => {
     await page.goto('/transactions');
     const toCheckTab = page.getByRole('tab', {name: /To check/});
     await expect(toCheckTab).toHaveText('To check4');
-    await expect(page.getByTestId('ledger-selection-count')).toHaveText('Select all 50');
-    await page.getByRole('checkbox', {name: 'Select all 50'}).click();
+    await expect(page.getByTestId('ledger-selection-count')).toHaveText('Select 50 shown');
+    await page.getByRole('checkbox', {name: 'Select 50 shown'}).click();
     await expect(
       page.getByRole('button', {name: /^Select all [\d,]+ transactions$/}),
     ).toBeVisible();
     await page.getByRole('checkbox', {name: 'Clear the selection'}).click();
-    await expect(page.getByTestId('ledger-selection-count')).toHaveText('Select all 50');
+    await expect(page.getByTestId('ledger-selection-count')).toHaveText('Select 50 shown');
     await expect(
       row(page, CAFE_TO_CHECK[0]).getByRole('button', {
         name: /^Example Cafe /,
@@ -103,7 +103,7 @@ test.describe('bulk category', () => {
     for (const id of CAFE_SHOPPING) {
       await expect(row(page, id).getByTestId('ledger-row-category')).toHaveText('Shopping');
     }
-    await expect(page.getByTestId('ledger-selection-count')).toHaveText('Select all 50');
+    await expect(page.getByTestId('ledger-selection-count')).toHaveText('Select 50 shown');
   });
 
   test('selects every row the filters match, past the loaded ones, and changes them in one write', async ({
@@ -112,10 +112,10 @@ test.describe('bulk category', () => {
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions?search=Example%20Bookshop');
     const count = page.getByTestId('ledger-selection-count');
-    await expect(count).toHaveText('Select all 50');
+    await expect(count).toHaveText('Select 50 shown');
     await expect(page.getByRole('button', {name: /matching/})).toHaveCount(0);
 
-    await page.getByRole('checkbox', {name: 'Select all 50'}).click();
+    await page.getByRole('checkbox', {name: 'Select 50 shown'}).click();
     await expect(count).toHaveText('50 of 50 selected');
     await page.getByRole('button', {name: `Select all ${BOOKSHOP_COUNT} matching`}).click();
     await expect(count).toHaveText(`All ${BOOKSHOP_COUNT} selected`);

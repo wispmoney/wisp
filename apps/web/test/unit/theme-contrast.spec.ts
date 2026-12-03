@@ -73,7 +73,12 @@ const PAIRS: Pair[] = [
     min: TEXT,
     job: 'bank initials on the plate',
   },
-  {fg: 'input', on: [...PAGES, 'sunk'], min: GRAPHIC, job: 'control borders'},
+  {
+    fg: 'input',
+    on: [...PAGES, 'sunk', 'accent'],
+    min: GRAPHIC,
+    job: 'control borders, the open row included',
+  },
   {fg: 'ring', on: [...PAGES, 'sunk'], min: GRAPHIC, job: 'focus rings'},
   {fg: 'chart-primary', on: ['card', 'background'], min: GRAPHIC, job: 'main chart series'},
   {
