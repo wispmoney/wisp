@@ -1,4 +1,5 @@
 import {zodResolver} from '@hookform/resolvers/zod';
+import {TWO_FACTOR_ERROR_CODES} from '@wisp/contracts';
 import {Check, CircleAlert, Copy, Download} from 'lucide-react';
 import {QRCodeSVG} from 'qrcode.react';
 import {useState} from 'react';
@@ -20,7 +21,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
-import {TWO_FACTOR_ERROR_CODES, errorCode, wasToasted} from '@/utils/api';
+import {errorCode, wasToasted} from '@/utils/api';
 import {TWO_FACTOR_INVALID_MESSAGE} from '@/utils/reauth';
 import {saveFile} from '@/utils/save-file';
 
@@ -96,7 +97,8 @@ export function TwoFactorSetupDialog({open, onOpenChange}: TwoFactorSetupDialogP
                 passwordForm.reset();
               }}
               failure="Couldn't start setting up two-factor authentication. Try again."
-              dialogBodyClassName='space-y-5'
+              layout='dialog'
+              bodyClassName='space-y-5'
               asksForCode={false}
             />
           </>

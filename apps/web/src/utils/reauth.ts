@@ -1,13 +1,8 @@
+import {TWO_FACTOR_ERROR_CODES} from '@wisp/contracts';
 import type {FieldValues, Path, UseFormSetError} from 'react-hook-form';
 import {z} from 'zod';
 
-import {
-  HttpError,
-  INVALID_PASSWORD_MESSAGE,
-  TWO_FACTOR_ERROR_CODES,
-  errorCode,
-  isAuthError,
-} from './api';
+import {HttpError, INVALID_PASSWORD_MESSAGE, errorCode, isAuthError} from './api';
 
 /** The authenticator app's six digits or a backup code, as typed; the API checks it. */
 export const twoFactorCodeSchema = z

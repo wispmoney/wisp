@@ -1,5 +1,5 @@
 import {onlineManager} from '@tanstack/react-query';
-import type {TwoFactorErrorCode} from '@wisp/contracts';
+import {TWO_FACTOR_ERROR_CODES} from '@wisp/contracts';
 import {toast} from 'sonner';
 
 import {formatRetryAfter, parseRetryAfter} from './retry-after';
@@ -66,11 +66,6 @@ const EMAIL_NOT_VERIFIED_MESSAGE = 'Email not verified.';
 
 /** Message the API sends with a 401 when a signed-in account's password confirmation is wrong. */
 export const INVALID_PASSWORD_MESSAGE = 'Invalid password.';
-
-export const TWO_FACTOR_ERROR_CODES: readonly TwoFactorErrorCode[] = [
-  'two_factor_required',
-  'two_factor_invalid',
-];
 
 const isTwoFactorErrorCode = (code: string | undefined) =>
   TWO_FACTOR_ERROR_CODES.some((twoFactorCode) => twoFactorCode === code);

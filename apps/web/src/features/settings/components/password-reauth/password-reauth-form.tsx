@@ -34,10 +34,11 @@ type PasswordReauthFormProps = {
   /** Shown under the fields for a failure that is neither a refused password or code nor already toasted. */
   failure?: string;
   /**
-   * Fills a dialog without its own `ResponsiveDialogBody`: the fields go in a body with this class, the buttons in the
-   * dialog's footer, and a failure shows as an alert.
+   * `dialog` fills a dialog without its own `ResponsiveDialogBody`: the fields go in a body with `bodyClassName`, the
+   * buttons in the dialog's footer, and a failure shows as an alert.
    */
-  dialogBodyClassName?: string;
+  layout?: 'inline' | 'dialog';
+  bodyClassName?: string;
   /** Asks for the two-factor code; by default while two-factor authentication is on. */
   asksForCode?: boolean;
 };
@@ -57,7 +58,8 @@ export function PasswordReauthForm({
   isPending,
   onSubmit,
   failure,
-  dialogBodyClassName,
+  layout = 'inline',
+  bodyClassName,
   asksForCode,
 }: PasswordReauthFormProps) {
   const twoFactorEnabled = useTwoFactorEnabled();
@@ -111,10 +113,10 @@ export function PasswordReauthForm({
   );
 
   let content: ReactNode;
-  if (dialogBodyClassName !== undefined) {
+  if (layout === 'dialog') {
     content = (
       <>
-        <ResponsiveDialogBody className={dialogBodyClassName}>
+        <ResponsiveDialogBody className={bodyClassName}>
           {fields}
           {rootError && (
             <Alert role='alert' variant='destructive'>
@@ -162,7 +164,7 @@ export function PasswordReauthForm({
   return (
     <Form {...form}>
       <form
-        className={dialogBodyClassName !== undefined ? 'grid gap-4' : 'grid items-start gap-4'}
+        className={layout === 'dialog' ? 'grid gap-4' : 'grid items-start gap-4'}
         onSubmit={form.handleSubmit(submit)}
         noValidate
       >

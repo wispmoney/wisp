@@ -46,7 +46,8 @@ export function TwoFactorDisableDialog({open, onOpenChange}: TwoFactorDisableDia
             await disable.mutateAsync(body);
             onOpenChange(false);
           }}
-          dialogBodyClassName='grid gap-4'
+          layout='dialog'
+          bodyClassName='grid gap-4'
           // Turning it off clears the account's flag before the dialog has closed.
           asksForCode
         />

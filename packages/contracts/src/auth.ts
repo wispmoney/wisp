@@ -28,7 +28,8 @@ export type LogInRequest = {
  * Why a login or a risky action answered 401 about the second step: the account has two-factor authentication and the request
  * carried no code, or a wrong or already used one.
  */
-export type TwoFactorErrorCode = 'two_factor_required' | 'two_factor_invalid';
+export const TWO_FACTOR_ERROR_CODES = ['two_factor_required', 'two_factor_invalid'] as const;
+export type TwoFactorErrorCode = (typeof TWO_FACTOR_ERROR_CODES)[number];
 
 /** Sent with the password before a risky action. */
 export type ReauthRequest = {
