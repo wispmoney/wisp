@@ -24,9 +24,14 @@ export function AuthenticatorCodeInput({value, ...props}: AuthenticatorCodeInput
       autoComplete='one-time-code'
       containerClassName='w-full'
     >
-      <InputOTPGroup className='grid w-full max-w-xs grid-cols-6 gap-1'>
+      {/* Touch-sized on phones and touch screens; with a mouse, 32px squares as tall as the other fields. */}
+      <InputOTPGroup className='grid w-full max-w-xs grid-cols-6 gap-1 sm:pointer-fine:max-w-53'>
         {[0, 1, 2, 3, 4, 5].map((index) => (
-          <InputOTPSlot key={index} index={index} className='h-11 w-full rounded-md border' />
+          <InputOTPSlot
+            key={index}
+            index={index}
+            className='h-11 w-full rounded-md border sm:pointer-fine:h-8'
+          />
         ))}
       </InputOTPGroup>
     </InputOTP>
@@ -80,7 +85,7 @@ export function TwoStepCodeField<T extends FieldValues>({
                   autoFocus={autoFocus || switched}
                   disabled={disabled}
                   data-testid='two-step-code-input'
-                  className='h-11 max-w-xs'
+                  className='max-w-xs sm:pointer-fine:max-w-53'
                 />
               ) : (
                 <AuthenticatorCodeInput
