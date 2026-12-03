@@ -59,7 +59,9 @@ function Calendar({
           'p-0 font-normal aria-selected:opacity-100 max-sm:min-w-0 pointer-coarse:min-w-0',
           fill ? 'h-11 md:h-9 w-full focus-visible:-outline-offset-2' : 'h-9 w-9',
         ),
-        day_range_end: 'day-range-end',
+        // An inset outline would vanish on the Midnight fill of a range's ends.
+        day_range_start: 'focus-visible:outline-offset-2!',
+        day_range_end: 'day-range-end focus-visible:outline-offset-2!',
         day_selected:
           'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground',
         day_today: 'bg-accent text-accent-foreground',

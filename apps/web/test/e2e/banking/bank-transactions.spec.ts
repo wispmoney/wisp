@@ -621,6 +621,10 @@ test.describe('bank transactions', () => {
 
     const targetYear = lastYear - 2;
     await year.click();
+    const pickedYear = page.getByRole('option', {name: String(lastYear), exact: true});
+    await expect(pickedYear).toHaveAttribute('data-state', 'checked');
+    await expect(pickedYear).not.toHaveCSS('background-image', 'none');
+    await expect(pickedYear).toHaveCSS('box-shadow', /inset/);
     await page.getByRole('option', {name: String(targetYear), exact: true}).click();
     await page.getByRole('combobox', {name: 'Month', exact: true}).click();
     await page.getByRole('option', {name: 'March', exact: true}).click();
@@ -1001,6 +1005,10 @@ test.describe('bank transactions', () => {
       };
       const responsePromise = page.waitForResponse((response) => matches(response.url()));
       await order(current).click();
+      const picked = page.getByRole('menuitemradio', {name: current});
+      await expect(picked).toHaveAttribute('aria-checked', 'true');
+      await expect(picked).not.toHaveCSS('background-image', 'none');
+      await expect(picked).toHaveCSS('box-shadow', /inset/);
       await page.getByRole('menuitemradio', {name: next}).click();
       const response = await responsePromise;
       expect(response.ok()).toBe(true);
