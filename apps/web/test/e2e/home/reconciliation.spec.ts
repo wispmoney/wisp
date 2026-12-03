@@ -62,7 +62,9 @@ test('a real category total in a month reconciles with its transaction drill', a
   ).toBe(spendingCents);
   await expect(
     page.getByTestId('bank-transactions-summary-strip').getByRole('definition').first(),
-  ).toHaveText(list.total.toLocaleString('en'));
+  ).toHaveText(
+    `${list.total.toLocaleString('en')} ${list.total === 1 ? 'transaction' : 'transactions'}`,
+  );
 });
 
 test('a real income source reconciles with its drill, from its month and from its year', async ({
@@ -111,7 +113,9 @@ test('a real income source reconciles with its drill, from its month and from it
     ).toBe(Math.round(Number(part.amount) * 100));
     await expect(
       page.getByTestId('bank-transactions-summary-strip').getByRole('definition').first(),
-    ).toHaveText(list.total.toLocaleString('en'));
+    ).toHaveText(
+      `${list.total.toLocaleString('en')} ${list.total === 1 ? 'transaction' : 'transactions'}`,
+    );
   };
 
   const august = await sourceOf('month', '2026-08-01', '2026-08-31');

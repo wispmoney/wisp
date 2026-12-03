@@ -288,8 +288,8 @@ const last = <T>(items: T[]) => items[items.length - 1];
 const textOf = (locator: Locator) =>
   locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
 
-const ALL_TOTALS = 'Transactions 120 Spent €1,190.00 Income +€25.00 Net -€1,165.00';
-const SHOPPING_TOTALS = 'Transactions 40 Spent €400.00 Income €0.00 Net -€400.00';
+const ALL_TOTALS = 'All dates 120 transactions Spent €1,190.00 Income +€25.00 Net -€1,165.00';
+const SHOPPING_TOTALS = 'All dates 40 transactions Spent €400.00 Income €0.00 Net -€400.00';
 
 test('groups rows by day under each day’s total and loads fifty more at a time', async ({page}) => {
   // Rows sit under the day they were made: a row not yet booked under today, and a card payment made on Sunday
@@ -466,6 +466,62 @@ test('the summary line follows the filters, swapping once both list and totals a
   ).toHaveText('Day total -€10.00');
   await page.getByRole('button', {name: 'Remove filter: Shopping, Groceries'}).click();
   await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
+  let releaseDated!: () => void;
+  const datedHeld = new Promise<void>((resolve) => (releaseDated = resolve));
+  await page.route('**/bank-transactions/totals?**', async (route) => {
+    await datedHeld;
+    await route.fallback();
+  });
+  try {
+    const datePanel = await openTransactionFilter(page, 'Date');
+    await datePanel.getByRole('radio', {name: 'This month', exact: true}).click();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => last(requests.list)?.get('filter[date][from]')).toBe('2026-11-01');
+    expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-10');
+    await expect(listRows(page)).toHaveCount(6);
+    await expect(listRows(page)).toContainText([1, 2, 3, 4, 5, 6].map((n) => `Example Shop ${n}`));
+    expect(await textOf(totals)).toBe(ALL_TOTALS);
+  } finally {
+    releaseDated();
+  }
+  await expect.poll(() => textOf(totals)).toMatch(/^This month 6 transactions Spent /);
+  expect(last(requests.totals)?.get('filter[date][from]')).toBe('2026-11-01');
+  expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-10');
+  await page.goto(`/transactions?date=${encodeURIComponent(JSON.stringify({to: '2026-11-09'}))}`);
+  await expect.poll(() => textOf(totals)).toMatch(/^Until 9 Nov 2026 118 transactions Spent /);
+  expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-09');
+  expect(last(requests.totals)?.has('filter[date][from]')).toBe(false);
+  expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-09');
+  expect(last(requests.list)?.has('filter[date][from]')).toBe(false);
+  for (const [index, n] of [3, 4, 5, 6].entries())
+    await expect(listRows(page).nth(index)).toContainText(`Example Shop ${n}`);
+  await page.goto(`/transactions?date=${encodeURIComponent(JSON.stringify({to: '2026-11-10'}))}`);
+  await expect
+    .poll(() => textOf(totals))
+    .toBe(ALL_TOTALS.replace('All dates', 'Until 10 Nov 2026'));
+  // The same figures under other dates change only the label, in place, without the line fading in again.
+  const sameFigures = await totals.elementHandle();
+  await page.getByRole('button', {name: 'Remove filter: Until 10 Nov 2026'}).click();
+  await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
+  expect(await sameFigures.evaluate((line) => line.isConnected)).toBe(true);
+  let releaseEmpty!: () => void;
+  const emptyHeld = new Promise<void>((resolve) => (releaseEmpty = resolve));
+  await page.route('**/bank-transactions/totals?**', async (route) => {
+    await emptyHeld;
+    await route.fallback();
+  });
+  try {
+    await openTransactionFilter(page, 'Categories');
+    await page.getByRole('option', {name: 'Education', exact: true}).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('heading', {name: 'No matching transactions'})).toBeVisible();
+    await expect(page.getByRole('checkbox', {name: 'Select all', exact: true})).toBeDisabled();
+    await expect(totals).toHaveCount(0);
+  } finally {
+    releaseEmpty();
+  }
+  await expect.poll(() => last(requests.totals)?.get('filter[categories][]')).toBe('EDUCATION');
+  await expect(totals).toHaveCount(0);
 });
 
 test('names the rows a total leaves out without an amount in the reporting currency, and lists them', async ({
@@ -483,7 +539,7 @@ test('names the rows a total leaves out without an amount in the reporting curre
   await expect
     .poll(() => textOf(totals))
     .toBe(
-      "Transactions 40 Spent €380.00 Income €0.00 Net -€380.00 2 transactions aren't included in EUR totals",
+      "All dates 40 transactions Spent €380.00 Income €0.00 Net -€380.00 2 transactions aren't included in EUR totals",
     );
   const missing = page.getByRole('link', {name: "2 transactions aren't included in EUR totals"});
 
@@ -492,11 +548,11 @@ test('names the rows a total leaves out without an amount in the reporting curre
   await expect(page).toHaveURL(/baseAmount=MISSING/);
   expect(last(requests.list)?.get('filter[categories][]')).toBe('SHOPPING');
   await expect(listRows(page)).toHaveCount(2);
-  await expect(totals.getByRole('definition').first()).toHaveText('2');
+  await expect(totals.getByRole('definition').first()).toHaveText('2 transactions');
   await expect(missing).toHaveCount(0);
   await page.getByRole('button', {name: 'Remove filter: Missing EUR amount'}).click();
   await expect(page).not.toHaveURL(/baseAmount/);
-  await expect(totals.getByRole('definition').first()).toHaveText('40');
+  await expect(totals.getByRole('definition').first()).toHaveText('40 transactions');
 });
 
 test('opens a row in the rail beside the list, checks To check rows by picking a category, and keeps chips in the address', async ({
@@ -551,7 +607,7 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
   await expect(tab).toHaveAttribute('aria-selected', 'true');
   await expect(listRows(page)).toHaveCount(3);
   expect(last(requests.list)?.get('filter[needsAttention]')).toBe('true');
-  await expect.poll(() => textOf(summaryLine(page))).toMatch(/^Transactions 3 /);
+  await expect(summaryLine(page)).toHaveCount(0);
   for (const index of [1, 4, 5])
     await expect(
       page.getByTestId(`bank-transaction-row-${rows[index].id}`).getByTestId('ledger-row-category'),
@@ -761,7 +817,7 @@ test('one Close leaves the rail and keeps a list changed beside it, after a link
   await close.click();
   await expect(page).not.toHaveURL(/transactionId/);
   await expect(page).toHaveURL(/needsAttention=true/);
-  await expect.poll(() => textOf(summaryLine(page))).toMatch(/^Transactions 3 /);
+  await expect(summaryLine(page)).toHaveCount(0);
 
   await page.getByRole('tab', {name: 'All'}).click();
   await page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button').click();
@@ -980,7 +1036,9 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   await page.goto('/transactions');
   await expect(listRows(page)).toHaveCount(50);
   const strip = page.getByTestId('bank-transactions-summary-strip');
-  await expect.poll(() => textOf(strip)).toBe('Transactions 120 Spent €1,190.00 Income +€25.00');
+  await expect
+    .poll(() => textOf(strip))
+    .toBe('All dates 120 transactions Spent €1,190.00 Income +€25.00');
   await expect(page.getByRole('complementary')).toHaveCount(0);
 
   await page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button').click();
@@ -995,7 +1053,7 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   const tab = page.getByRole('tab', {name: /^To check/});
   await tab.click();
   await expect(listRows(page)).toHaveCount(3);
-  await expect.poll(() => textOf(strip)).toBe('Transactions 3 Spent €20.00 Income +€25.00');
+  await expect(strip).toHaveCount(0);
 
   await page.getByRole('button', {name: 'One by one'}).click();
   const walk = page.getByTestId('to-check-one-by-one');
@@ -1655,10 +1713,14 @@ for (const theme of ['light', 'dark'] as const) {
                 const lineBox = line.getBoundingClientRect();
                 const accountBox = account?.getBoundingClientRect();
                 // A category alone wider than the line fills it and is cut short; any other cut is a fault.
-                const fillsLine =
-                  Math.abs(category.getBoundingClientRect().right - lineBox.right) < 1;
+                const categoryBox = category.getBoundingClientRect();
+                const fillsLine = Math.abs(categoryBox.right - lineBox.right) < 1;
+                // The line clips what passes its edges, so text taller than the line loses its descenders.
+                const overflowsLine =
+                  categoryBox.top < lineBox.top - 0.5 || categoryBox.bottom > lineBox.bottom + 0.5;
                 return {
-                  categoryCut: category.scrollWidth > category.clientWidth && !fillsLine,
+                  categoryCut:
+                    (category.scrollWidth > category.clientWidth && !fillsLine) || overflowsLine,
                   account: !accountBox
                     ? 'none'
                     : accountBox.top >= lineBox.bottom - 1
@@ -2073,7 +2135,9 @@ test('keeps the toolbar to its rows with every filter in force, a selection and 
         .toBe(true);
     }
     if (width >= 1024) {
-      await page.getByRole('checkbox', {name: 'Select all 50'}).click();
+      await page.mouse.move(0, 0);
+      await expect(listRows(page).nth(1).getByRole('checkbox')).toHaveCSS('opacity', '1');
+      await page.getByRole('checkbox', {name: 'Select 50 shown'}).click();
       await expect(page.getByRole('button', {name: 'Select all 114 matching'})).toBeVisible();
     }
     const tops = await chips.evaluateAll((buttons) =>
