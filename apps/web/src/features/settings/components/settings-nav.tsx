@@ -32,8 +32,8 @@ function DocumentLinks({className, tall = false}: {className?: string; tall?: bo
             target='_blank'
             rel='noreferrer'
             className={cn(
-              'inline-flex min-h-8 items-center text-body-small text-muted-foreground underline decoration-muted underline-offset-4 hover:text-foreground hover:decoration-foreground pointer-coarse:min-h-11',
-              tall && 'min-h-11',
+              'inline-flex min-h-8 items-center text-body-small text-muted-foreground underline decoration-muted underline-offset-4 hover:text-foreground hover:decoration-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center',
+              tall && 'min-h-11 min-w-11 justify-center',
             )}
           >
             {label}
