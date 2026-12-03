@@ -360,6 +360,13 @@ test.describe('Notification settings', () => {
 
     await page.goto('/settings/notifications');
     await expect.poll(async () => (await pushState(page)).subscribeCalls).toBe(1);
+    // Playwright still answers mocked routes while the context is offline, so a reply already on its way would tell
+    // Wisp it is reachable again. A real lost connection fails every request.
+    await page.route(`${API_URL}/**`, (route) =>
+      route.request().url().endsWith('/notifications/subscriptions')
+        ? route.fallback()
+        : route.abort('internetdisconnected'),
+    );
     await context.setOffline(true);
     await expect(page.getByRole('status').filter({hasText: /^Offline/})).toBeVisible();
     await page.evaluate(() => (window as unknown as {__release: () => void}).__release());
