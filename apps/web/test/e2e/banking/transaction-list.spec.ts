@@ -2088,7 +2088,6 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-/** Transactions with every filter in force, and the layout probes the pinned-toolbar tests share. */
 async function everyFilterInForce(page: Page) {
   await mockLedger(
     page,
@@ -2225,7 +2224,9 @@ test('a window too short to spare the room pins no toolbar, day label or totals'
 
 test('with a larger default font, the phone header stays in reach over the scrolled list', async ({
   page,
+  browserName,
 }) => {
+  test.skip(browserName !== 'chromium', 'The default font size is set through Chromium CDP.');
   const {search, chips, october} = await everyFilterInForce(page);
   // Media queries in rem follow the browser's default font size, which only the browser settings change.
   const cdp = await page.context().newCDPSession(page);
@@ -2236,15 +2237,10 @@ test('with a larger default font, the phone header stays in reach over the scrol
   const header = page.getByTestId('app-phone-header');
   await expect(header).toBeVisible();
   await october.evaluate((label) => window.scrollBy(0, label.getBoundingClientRect().top + 200));
-  const settings = header.getByRole('link', {name: 'Settings'});
-  const box = await boxOf(settings);
-  expect(
-    await page.evaluate(
-      ({x, y}) => document.elementFromPoint(x, y)?.closest('a')?.getAttribute('href'),
-      {x: box.x + box.width / 2, y: box.y + box.height / 2},
-    ),
-  ).toBe('/settings');
   expect(Math.round((await boxOf(october)).y)).toBe(Math.round((await boxOf(header)).height));
+  const settings = await boxOf(header.getByRole('link', {name: 'Settings'}));
+  await page.mouse.click(settings.x + settings.width / 2, settings.y + settings.height / 2);
+  await expect(page).toHaveURL(/\/settings/);
 });
 
 test('on To check the toolbar keeps One by one on its one row beside the rail at 1440 and 1024px', async ({
@@ -2364,7 +2360,17 @@ test('keeps the toolbar to one pinned row and the totals pinned under the list, 
     );
     expect(await brokenAmounts(page.locator('main'))).toEqual([]);
     await expectNoHorizontalOverflow(page);
+  }
+});
 
+test('with every filter in force, + Add filter fits each filter on its row at 1440, 1024, 390 and 320px', async ({
+  page,
+}) => {
+  const {search, chips} = await everyFilterInForce(page);
+  for (const width of [1440, 1024, 390, 320]) {
+    await page.setViewportSize({width, height: 900});
+    await page.goto(`/transactions?${search}`);
+    await expect(chips).toHaveCount(10);
     await page.getByTestId('bank-transaction-filters-trigger').click();
     const panel = page.getByTestId('bank-transaction-filters');
     await animationsSettled(panel);

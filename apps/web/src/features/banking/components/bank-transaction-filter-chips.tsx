@@ -114,8 +114,7 @@ export function BankTransactionFilterChips({
       {wrap ? (
         <div className='min-w-0 flex-1'>{list}</div>
       ) : (
-        // The padding keeps focus outlines whole and the overlay scrollbar off the chips; the fade marks the cut and
-        // lifts while a chip has focus.
+        // The padding keeps focus outlines whole and the overlay scrollbar off the chips.
         <ScrollArea className='-mx-1 -mt-1 -mb-3 min-w-0 flex-1 mask-r-from-[calc(100%-2rem)] has-focus-visible:mask-none [&>[data-radix-scroll-area-viewport]]:overscroll-x-contain'>
           {list}
           <ScrollBar orientation='horizontal' />
