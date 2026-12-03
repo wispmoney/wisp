@@ -20,10 +20,16 @@ const files: BankConnection = {
   bankAccounts: [{...savings, id: '00000000-0000-4000-8000-0000000000f2', cashAccountType: null}],
 };
 
+const NOW = Date.now();
+
 const ids = (accounts: {account: BankAccount}[]) => accounts.map(({account}) => account.id);
 
 test('accounts group by type, cash before credit, with each group and all of them totalled', () => {
-  const result = groupAccounts([{...MOCK_CONNECTION, bankAccounts: [card, current]}, files]);
+  const result = groupAccounts(
+    [{...MOCK_CONNECTION, bankAccounts: [card, current]}, files],
+    NOW,
+    true,
+  );
   // An account of no known type counts as cash.
   expect(result.groups.map(({type, label}) => [type, label])).toEqual([
     ['cash', 'Cash'],
@@ -39,7 +45,7 @@ test('accounts group by type, cash before credit, with each group and all of the
   expect(result.unlinked).toEqual([]);
 });
 
-test('accounts of a connection in trouble come first in their group', () => {
+test('accounts of a connection in trouble come first in their group; without bank sync none is in trouble', () => {
   const healthy = {...MOCK_CONNECTION, id: 'healthy', bankAccounts: [current]};
   const expired = {
     ...MOCK_CONNECTION,
@@ -47,25 +53,33 @@ test('accounts of a connection in trouble come first in their group', () => {
     status: 'EXPIRED' as const,
     bankAccounts: [savings],
   };
-  expect(ids(groupAccounts([healthy, expired]).groups[0].accounts)).toEqual([
+  expect(ids(groupAccounts([healthy, expired], NOW, true).groups[0].accounts)).toEqual([
     savings.id,
     current.id,
+  ]);
+  expect(ids(groupAccounts([healthy, expired], NOW, false).groups[0].accounts)).toEqual([
+    current.id,
+    savings.id,
   ]);
 });
 
 test('balances in one currency add up in it; mixed currencies only in the reporting currency', () => {
   const inCurrencies = (base: string | null, accounts: Partial<BankAccount>[]) =>
-    groupAccounts([
-      {
-        ...MOCK_CONNECTION,
-        baseCurrency: base,
-        bankAccounts: accounts.map((overrides, index) => ({
-          ...current,
-          id: String(index),
-          ...overrides,
-        })),
-      },
-    ]).total;
+    groupAccounts(
+      [
+        {
+          ...MOCK_CONNECTION,
+          baseCurrency: base,
+          bankAccounts: accounts.map((overrides, index) => ({
+            ...current,
+            id: String(index),
+            ...overrides,
+          })),
+        },
+      ],
+      NOW,
+      true,
+    ).total;
 
   expect(inCurrencies(null, [{currency: 'USD'}, {currency: 'USD'}])).toEqual({
     amount: 2469.12,
@@ -103,7 +117,7 @@ test('balances in one currency add up in it; mixed currencies only in the report
 
 test('a bank connection without accounts is listed apart; an empty imported-files one is not', () => {
   const empty: BankConnection = {...MOCK_CONNECTION, id: 'empty', bankAccounts: []};
-  const result = groupAccounts([empty, {...files, bankAccounts: []}]);
+  const result = groupAccounts([empty, {...files, bankAccounts: []}], NOW, true);
   expect(result.groups).toEqual([]);
   expect(result.unlinked.map(({id}) => id)).toEqual(['empty']);
   expect(result.total).toBeNull();

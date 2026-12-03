@@ -15,6 +15,7 @@ Paths are relative to `apps/api` unless they start at the repository root.
 - E2E setup, test helpers, seeds, Compose stacks, `NODE_ENV`, image consumers: `docs/e2e-and-seeding.md`.
 - `Dockerfile`, migrations: `docs/migrations-and-image.md`. Deploy scripts, host units and staging: root `ops/README.md`.
 - `src/app/modules/banking/mcp/` and the hosted MCP endpoint: `docs/mcp.md`.
+- `src/app/modules/operator/` and the account counts (`src/app/modules/account/account-counts.ts`): `docs/operator-and-account-counts.md`.
 
 ## Commands and traps
 
@@ -28,6 +29,7 @@ Paths are relative to `apps/api` unless they start at the repository root.
 
 - E2E first: prove ownership, cascades, locking, delivery and queue behavior against real PostgreSQL, Redis and Mailpit. Unit tests are for ordering invariants before side effects, fault injection and pure functions over provider payloads; drop mocked wiring tests once E2E covers the property.
 - Route authentication (401, 403 `EMAIL_NOT_VERIFIED`, token-readable routes) is covered once in `test/e2e/auth/auth-guard.e2e.spec.ts`, which fails for a protected route missing from its tables.
+- Every route also needs an entry in `test/e2e/security/cross-account-routes.ts`; the cross-account suite fails for a route missing from it.
 - Unit tests of services with many dependencies use named-dependency builders (lint refuses positional `{} as never`). Use `it.each` tables for validation cases.
 - A TypeORM `select: false` column is `undefined` on every plain find, so asserting it is `undefined` proves nothing; assert a selected companion column or `addSelect` it.
 - Compare database read-backs, not the object `save` returned: `numeric` columns change string scale on the first read.

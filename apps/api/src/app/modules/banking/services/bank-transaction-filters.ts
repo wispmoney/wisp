@@ -181,6 +181,13 @@ export function applyBankTransactionFilters(
 	if (filter?.needsAttention) {
 		query.andWhere(SQL_NEEDS_ATTENTION);
 	}
+	if (filter?.tagIds && filter.tagIds.length > 0) {
+		query.andWhere(
+			`EXISTS (SELECT 1 FROM "bank_transaction_tags" tagged
+				WHERE tagged."transactionId" = "transaction"."id" AND tagged."tagId" IN (:...tagIds))`,
+			{tagIds: filter.tagIds},
+		);
+	}
 
 	const search = filter?.search?.trim();
 	if (search) {
@@ -191,7 +198,8 @@ export function applyBankTransactionFilters(
 				searchQuery
 					.where(`transaction.description ILIKE :search ESCAPE '\\'`, {search: pattern})
 					.orWhere(`transaction.counterpartyName ILIKE :search ESCAPE '\\'`, {search: pattern})
-					.orWhere(`transaction.remittanceInformation ILIKE :search ESCAPE '\\'`, {search: pattern});
+					.orWhere(`transaction.remittanceInformation ILIKE :search ESCAPE '\\'`, {search: pattern})
+					.orWhere(`transaction.note ILIKE :search ESCAPE '\\'`, {search: pattern});
 			}),
 		);
 	}

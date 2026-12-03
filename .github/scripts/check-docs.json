@@ -87,7 +87,7 @@
     },
     {
       "pattern": "ops/README.md",
-      "words": 2110
+      "words": 2130
     },
     {
       "pattern": "apps/api/README.md",
@@ -95,7 +95,7 @@
     },
     {
       "pattern": "apps/api/docs/auth-and-sessions.md",
-      "words": 450
+      "words": 600
     },
     {
       "pattern": "apps/api/docs/bank-logos.md",

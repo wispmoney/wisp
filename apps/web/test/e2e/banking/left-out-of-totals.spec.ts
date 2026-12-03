@@ -46,7 +46,7 @@ test.describe('leave out of totals', () => {
     await expect(page.getByTestId('ledger-row-left-out')).toHaveCount(0);
 
     await row(page, CAFE)
-      .getByRole('button', {name: 'View Example Cafe transaction details'})
+      .getByRole('button', {name: /^Example Cafe /})
       .click();
     const details = page.getByTestId('bank-transaction-inspector');
     const leaveOut = details.getByRole('switch', {name: 'Leave out of totals'});

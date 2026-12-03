@@ -912,6 +912,29 @@ test('To check says all checked and shows no count while nothing waits', async (
   await expect(listRows(page)).toHaveCount(0);
 });
 
+test('a row that keeps its category says when its re-check failed, and shows the source when it was skipped with AI categorization off', async ({
+  page,
+}) => {
+  const rows = history();
+  const kept = {category: 'GROCERIES', categoryStatus: 'FAILED', categorySource: 'AI'} as const;
+  rows[2] = {...rows[2], ...kept};
+  rows[3] = {...rows[3], ...kept, categorySkipped: true};
+  await mockLedger(page, rows);
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  const rail = page.getByRole('complementary', {name: 'Transaction details'});
+  const status = rail.getByTestId('bank-transaction-category-status');
+
+  await page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button').click();
+  await expect(rail.getByRole('combobox', {name: 'Transaction category'})).toHaveText('Groceries');
+  await expect(status).toHaveText('Categorization failed. Choose a category.');
+
+  await page.getByTestId(`bank-transaction-row-${rows[3].id}`).getByRole('button').click();
+  await expect(rail.getByRole('heading', {name: 'Example Shop 4'})).toBeVisible();
+  await expect(rail.getByRole('combobox', {name: 'Transaction category'})).toHaveText('Groceries');
+  await expect(status).toHaveText('Suggested by AI');
+});
+
 test('+ Add filter lists the filters, then one filter’s options under a fixed search, as tall as they need up to its cap', async ({
   page,
 }) => {
@@ -936,6 +959,7 @@ test('+ Add filter lists the filters, then one filter’s options under a fixed 
   await expect(filters).toHaveText([
     /^Date\s*Any/,
     /^Categories\s*Any/,
+    /^Tags\s*Any/,
     /^Cash flow\s*Any/,
     /^Bank accounts\s*Any/,
     /^Category source\s*Any/,
@@ -1742,25 +1766,29 @@ test('keeps rows, tiles and the Category column in place beside the rail with wo
 });
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`fits the worst-case list, day totals, summary line and details at 1440, 390 and 320px in ${theme}`, async ({
-    page,
-  }) => {
-    test.slow();
-    await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
-    await mockLedger(page, worstCase(), {accounts: 'several', bulkOthers: worstCaseOthers()});
-    // The months wait until the first details have shown their room kept for them.
-    let releaseMonths!: () => void;
-    const monthsHeld = new Promise<void>((resolve) => (releaseMonths = resolve));
-    await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, async (route) => {
-      await monthsHeld;
-      await fulfillJson(route, worstMerchantMonths());
-    });
-    await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
-      fulfillJson(route, worstMerchant(new URL(route.request().url()).pathname.split('/').pop()!)),
-    );
-    // A held request is let go even when an assertion fails first.
-    try {
-      for (const width of [1440, 390, 320]) {
+  for (const width of [1440, 390, 320]) {
+    test(`fits the worst-case list, day totals, summary line and details at ${width}px in ${theme}`, async ({
+      page,
+    }) => {
+      test.slow();
+      await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+      await mockLedger(page, worstCase(), {accounts: 'several', bulkOthers: worstCaseOthers()});
+      // At 1440px the months wait until the first details have shown their room kept for them.
+      let releaseMonths!: () => void;
+      const monthsHeld = new Promise<void>((resolve) => (releaseMonths = resolve));
+      if (width !== 1440) releaseMonths();
+      await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, async (route) => {
+        await monthsHeld;
+        await fulfillJson(route, worstMerchantMonths());
+      });
+      await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
+        fulfillJson(
+          route,
+          worstMerchant(new URL(route.request().url()).pathname.split('/').pop()!),
+        ),
+      );
+      // A held request is let go even when an assertion fails first.
+      try {
         const leftOutHeights: number[] = [];
         let outflowBar = '';
         await page.setViewportSize({width, height: 900});
@@ -2156,11 +2184,11 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(step).toBeHidden();
         await bar.getByRole('button', {name: 'Clear the selection'}).click();
         await expect(bar).toBeHidden();
+      } finally {
+        releaseMonths();
       }
-    } finally {
-      releaseMonths();
-    }
-  });
+    });
+  }
 }
 
 async function everyFilterInForce(page: Page) {
@@ -2204,23 +2232,28 @@ async function everyFilterInForce(page: Page) {
       boxOf(toolbar),
       boxOf(chipList),
       boxOf(listRows(page).first()),
+      // Only shown children: a control hidden at this width takes no row.
       toolbar.evaluate((element) =>
-        [...element.children].map((child) => {
-          const box = child.getBoundingClientRect();
-          return Math.round(box.top + box.height / 2);
-        }),
+        [...element.children]
+          .filter((child) => child.getClientRects().length > 0)
+          .map((child) => {
+            const box = child.getBoundingClientRect();
+            return Math.round(box.top + box.height / 2);
+          }),
       ),
       // Inside its padding, which overflow adds no scroll width for, and each label inside its button.
-      toolbar.evaluate(
-        (element) =>
-          element.lastElementChild!.getBoundingClientRect().right <=
+      toolbar.evaluate((element) => {
+        const shown = [...element.children].filter((child) => child.getClientRects().length > 0);
+        return (
+          shown[shown.length - 1].getBoundingClientRect().right <=
             element.getBoundingClientRect().right -
               parseFloat(getComputedStyle(element).paddingRight) +
               0.5 &&
           [...element.querySelectorAll('button')].every(
             (button) => button.scrollWidth <= button.clientWidth,
-          ),
-      ),
+          )
+        );
+      }),
     ]);
     return {
       top: bar.y,
@@ -2347,10 +2380,7 @@ test('with a larger default font, an open transaction leaves the toolbar in reac
   await page.setViewportSize({width: 1200, height: 1000});
   await page.goto(`/transactions?${toCheckSearch}`);
   await expect(listRows(page)).toHaveCount(6);
-  await listRows(page)
-    .first()
-    .getByRole('button', {name: /^View /})
-    .click();
+  await listRows(page).first().getByRole('button').first().click();
   const details = page.getByTestId('bank-transaction-inspector');
   await expect(details).toBeVisible();
   await animationsSettled(details);

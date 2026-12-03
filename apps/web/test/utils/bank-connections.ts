@@ -11,7 +11,7 @@ import {
 } from './api-mocks';
 
 export const BANK_CONNECTION_LINE =
-  "Bank connection by Enable Banking Oy, an account information service provider registered with the Finnish Financial Supervisory Authority. Wisp can only read your accounts; it can't move money.";
+  "Bank connection by Enable Banking Oy, an account information service provider registered with the Finnish Financial Supervisory Authority. Wisp can only read your accounts. It can't move money.";
 
 export async function expectBankConnectionLine(scope: Locator) {
   await expect(scope).toContainText(BANK_CONNECTION_LINE);
@@ -75,6 +75,15 @@ export async function routeMockedBankApp(page: Page, baseURL: string | undefined
         publicKey: null,
         preferences: {bankConnections: true},
       });
+    // Settings and Help show the operator's support banner; none is set.
+    if (url.origin === API_URL && url.pathname === '/support-banner')
+      return fulfillJson(route, {text: null});
+    // Every page load asks whether errors are reported; none are.
+    if (url.origin === API_URL && url.pathname === '/error-tracking')
+      return fulfillJson(route, {dsn: null});
+    // A signed-in page sends its speed samples as it is hidden, as on a reload.
+    if (url.origin === API_URL && url.pathname === '/web-vitals')
+      return route.fulfill({status: 204});
     // Log out sits in Settings › Security, beside the session list.
     if (url.origin === API_URL && url.pathname === '/auth/sessions') return fulfillJson(route, []);
     await route.abort('blockedbyclient');

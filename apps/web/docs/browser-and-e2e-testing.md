@@ -88,9 +88,13 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 
 Run `test/e2e/banking/merchant-logos.spec.ts` locally with localhost for both the web and API URLs, or its image server's cookie and same-site origin do not match. It mocks the API, so verify logo authorization against the API itself.
 
+## Main flows: axe and Firefox
+
+`mainFlowSpecs` (`playwright.config.ts`) run in `firefox` and under axe (`test/utils/accessibility.ts`). axe fails an `aria-label` lacking its visible text, even aria-hidden (`src/components/shared/layout/app-nav.tsx`).
+
 ## Back-forward cache
 
-`test/e2e/navigation/back-forward-cache.spec.ts` has its own `chrome` and `firefox` projects in `playwright.config.ts`; run it with `--project=chrome --project=firefox --project=webkit` instead of `--project=chromium`.
+Run `test/e2e/navigation/back-forward-cache.spec.ts` with `--project=chrome --project=firefox --project=webkit`.
 
 - Playwright launches Chromium with the back-forward cache turned off, and the headless shell never restores a page. The `chrome` project runs full Chromium without Playwright's `--disable-back-forward-cache` flag.
 - Playwright's Firefox build turns the cache off and can't turn it back on; stock Firefox driven over WebDriver BiDi (`channel: 'moz-firefox'`) loses track of the page after Back. The `firefox` project checks the outcome only.

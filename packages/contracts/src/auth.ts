@@ -1,22 +1,84 @@
 /** `POST /auth/signup` */
 export type SignUpRequest = {
-	name: string;
 	email: string;
 	password: string;
 	/** The browser's IANA time zone; a missing or unsupported one stores the default (`Europe/Amsterdam`). */
 	timeZone?: string;
+	/** The `?ref=` the visitor arrived with (letters, digits, `.`, `_`, `-`, up to 64); any other value is dropped. */
+	ref?: string;
+	/** The host of the site that linked to Wisp; a full address is cut to its host, and a value that is neither is dropped. */
+	referrer?: string;
 };
+
+/**
+ * Why sign-up was refused: `disposable_email` (400) for an address on the disposable-domain list, `sign_up_paused`
+ * (503) once the day's sign-ups reach the operator's limit, or always while that limit is 0.
+ */
+export type SignUpErrorCode = 'disposable_email' | 'sign_up_paused';
 
 /** `POST /auth/login` */
 export type LogInRequest = {
 	email: string;
 	password: string;
+	/** Required when the account has two-factor authentication: the authenticator app's six digits or an unused backup code. */
+	twoFactorCode?: string;
 };
+
+/**
+ * Why a login or a risky action answered 401 about the second step: the account has two-factor authentication and the request
+ * carried no code, or a wrong or already used one.
+ */
+export const TWO_FACTOR_ERROR_CODES = ['two_factor_required', 'two_factor_invalid'] as const;
+export type TwoFactorErrorCode = (typeof TWO_FACTOR_ERROR_CODES)[number];
+
+/** Sent with the password before a risky action. */
+export type ReauthRequest = {
+	/** Required when the account has two-factor authentication: the authenticator app's six digits or an unused backup code. */
+	twoFactorCode?: string;
+};
+
+/** `POST /auth/two-factor/setup` */
+export type TwoFactorSetupRequest = {
+	/** The account's password, asked again before two-factor authentication can be turned on. */
+	password: string;
+};
+
+/** `POST /auth/two-factor/setup`: a new secret for an authenticator app. Two-factor authentication turns on only after `enable`. */
+export type TwoFactorSetup = {
+	/** Base32, for typing into the app by hand. */
+	secret: string;
+	/** The `otpauth://` URI the QR code holds. */
+	otpauthUrl: string;
+};
+
+/** `POST /auth/two-factor/enable` */
+export type TwoFactorEnableRequest = {
+	/** Six digits from the app, proving it holds the secret from `setup`. */
+	code: string;
+};
+
+/** `POST /auth/two-factor/enable`: the backup codes, shown once. Each one works once in place of the app's code. */
+export type TwoFactorEnabled = {
+	backupCodes: string[];
+};
+
+/** The password asked again before a risky action, with the two-factor code when it is on. */
+export type PasswordReauthRequest = ReauthRequest & {
+	password: string;
+};
+
+/** `POST /auth/two-factor/disable` */
+export type TwoFactorDisableRequest = PasswordReauthRequest;
 
 /** `POST /auth/signup/verify` */
 export type EmailVerifyRequest = {
 	/** Six digits. */
 	code: string;
+	email: string;
+};
+
+/** `POST /auth/signup/change-email`: corrects the address of an account not yet confirmed and sends it a new code. */
+export type SignUpEmailChangeRequest = {
 	email: string;
 };
 
@@ -26,7 +88,7 @@ export type EmailCheckQuery = {
 };
 
 /** `POST /auth/change-email/request` */
-export type EmailChangeRequest = {
+export type EmailChangeRequest = ReauthRequest & {
 	newEmail: string;
 	/** Confirms the change, so a session alone cannot move the account to another inbox. */
 	currentPassword: string;
@@ -39,7 +101,7 @@ export type EmailChangeVerifyRequest = {
 };
 
 /** `POST /auth/change-password` */
-export type PasswordChangeRequest = {
+export type PasswordChangeRequest = ReauthRequest & {
 	currentPassword: string;
 	newPassword: string;
 };

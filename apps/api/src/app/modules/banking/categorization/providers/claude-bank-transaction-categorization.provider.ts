@@ -9,6 +9,7 @@ import {Injectable, Logger, Optional} from '@nestjs/common';
 import {BANK_TRANSACTION_CATEGORIES, type BankTransactionCategoryDefinition} from '@wisp/contracts';
 import {z} from 'zod';
 
+import {AiUsageCall, AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.service';
 import {formatClaudeUsage} from '@core/anthropic/claude-usage';
 import {ConfigurationService} from '@core/config/config.service';
 import {BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE} from '@core/queue/queue.constants';
@@ -90,7 +91,7 @@ const CLAUDE_API = 'claude-api';
 type SearchTrace = Omit<BankTransactionCategorizationSearchTrace, 'evidenceType'>;
 
 type ClaudeClient = Pick<Anthropic, 'messages'>;
-type ApiCall = {kind: 'categorize' | 'merchant identification'; items: number};
+type ApiCall = {kind: 'categorize' | 'merchant identification'; items: number; usage: AiUsageCall};
 type RequestInput = {correlationId: string};
 type ClaudeEffort = NonNullable<NonNullable<MessageCreateParamsNonStreaming['output_config']>['effort']>;
 const API_TIMEOUT_MS = 90_000;
@@ -124,6 +125,7 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 	constructor(
 		configurationService: ConfigurationService,
 		private readonly webSearch: BraveWebSearchClient,
+		private readonly usage: AiUsageRecorder,
 		@Optional() client?: ClaudeClient,
 	) {
 		this.model = configurationService.get('AI_CATEGORIZATION_MODEL');
@@ -144,7 +146,7 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 	async categorize(
 		transactions: readonly BankTransactionCategorizationInput[],
 		categories: readonly BankTransactionCategoryDefinition[],
-		{searchQuery}: {searchQuery?: string} = {},
+		{accountId, searchQuery}: {accountId: string; searchQuery?: string},
 	): Promise<readonly BankTransactionCategorizationResult[]> {
 		this.assertUniqueCorrelationIds(transactions);
 		if (!transactions.length) return [];
@@ -153,7 +155,7 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 			correlationId: String(index),
 		}));
 		try {
-			const first = await this.callCategorize(categories, requestTransactions, transactions);
+			const first = await this.callCategorize(accountId, categories, requestTransactions, transactions);
 			// An outgoing card payment left in review is one a search may settle, whether or not the model asked: a card
 			// pays a merchant account.
 			const cardPaymentInReview =
@@ -169,7 +171,13 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 				? await this.searchMerchant(searchQuery, this.sharedOwnerCountry(transactions))
 				: undefined;
 			if (!merchantSearch) return first.results;
-			const second = await this.callCategorize(categories, requestTransactions, transactions, merchantSearch);
+			const second = await this.callCategorize(
+				accountId,
+				categories,
+				requestTransactions,
+				transactions,
+				merchantSearch,
+			);
 			return second.results;
 		} catch (error) {
 			// A billing/quota/transport failure must never turn into a category.
@@ -178,13 +186,20 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 	}
 
 	private async callCategorize(
+		accountId: string,
 		categories: readonly BankTransactionCategoryDefinition[],
 		requestTransactions: readonly BankTransactionCategorizationInput[],
 		transactions: readonly RequestInput[],
 		merchantSearch?: MerchantSearch,
 	): Promise<{lookUpMerchant: boolean; results: BankTransactionCategorizationResult[]}> {
 		const answer = await this.callStructuredOutput(
-			{kind: 'categorize', items: transactions.length},
+			{
+				kind: 'categorize',
+				items: transactions.length,
+				usage: merchantSearch
+					? {accountId, kind: 'CATEGORIZE_AFTER_LOOKUP', searches: 1}
+					: {accountId, kind: 'CATEGORIZE'},
+			},
 			this.createStructuredOutputRequest(
 				this.createCategorizationSystem(categories),
 				{transactions: requestTransactions, ...(merchantSearch && {merchantSearch})},
@@ -223,6 +238,7 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 	 */
 	async identifyMerchants(
 		merchants: readonly MerchantIdentificationInput[],
+		accountId: string,
 	): Promise<readonly MerchantIdentification[]> {
 		if (merchants.length > merchantContract.maxMerchants) throw this.invalidResponseError();
 		this.assertUniqueCorrelationIds(merchants);
@@ -239,7 +255,11 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		};
 		try {
 			const text = await this.callApi(
-				{kind: 'merchant identification', items: merchants.length},
+				{
+					kind: 'merchant identification',
+					items: merchants.length,
+					usage: {accountId, kind: 'MERCHANT_IDENTIFICATION'},
+				},
 				this.createRequest(merchantContract.instructions, input, merchantContract.schema, 16384, {
 					model: this.merchantModel,
 					effort: this.merchantEffort,
@@ -337,7 +357,10 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		return !!this.apiKey || !!this.client;
 	}
 
-	/** Logs every reply the API billed, cut-off ones included, with counts only: never request or reply content. */
+	/**
+	 * Logs and records every reply the API billed, cut-off ones included, with counts only: never request or reply
+	 * content.
+	 */
 	private async createMessage(
 		call: ApiCall,
 		request: MessageCreateParamsNonStreaming,
@@ -355,6 +378,7 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		const startedAt = Date.now();
 		const response = await client.messages.create(request);
 		this.logger.log(formatClaudeUsage(call, request, response, Date.now() - startedAt));
+		await this.usage.record(call.usage, request.model, response.usage);
 		if (response.stop_reason !== stopReason) throw this.invalidResponseError();
 		return response;
 	}

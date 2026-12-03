@@ -4,6 +4,7 @@ import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {PhoneSubPageBar} from '@/components/shared/layout/phone-sub-page-bar';
 import {SettingsSectionNav} from '@/features/settings/components/settings-nav';
 import {settingsSectionAt} from '@/features/settings/sections';
+import {SupportBanner} from '@/features/support/components/support-banner';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {pageHead} from '@/utils/page-title';
@@ -11,8 +12,8 @@ import {pageHead} from '@/utils/page-title';
 export const Route = createFileRoute('/settings')({
   head: pageHead('Settings'),
   component: SettingsLayout,
-  beforeLoad: ({context}) => {
-    handleAuthenticatedRedirect(context);
+  beforeLoad: ({context, location}) => {
+    handleAuthenticatedRedirect(context, location);
   },
 });
 
@@ -38,6 +39,7 @@ function SettingsLayout() {
   return (
     <AppBodyLayout>
       <h1 className='text-page-title'>Settings</h1>
+      <SupportBanner className='mt-6 max-w-220' />
       <div className='mt-6 grid grid-cols-[--spacing(52)_minmax(0,--spacing(160))] items-start gap-8 max-lg:grid-cols-[--spacing(44)_minmax(0,1fr)] max-lg:gap-6'>
         <SettingsSectionNav current={section} />
         <div>

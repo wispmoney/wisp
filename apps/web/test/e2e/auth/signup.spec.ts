@@ -1,10 +1,13 @@
 import {faker} from '@faker-js/faker';
+import type {CodedErrorResponse, SignUpErrorCode} from '@wisp/contracts';
 
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {VERIFIED_ACCOUNT_EMAIL} from '../../constants/seed.constants';
 import {expect, test} from '../../fixtures';
 import {HomePage} from '../../pages/home.page';
 import {LoginPage} from '../../pages/login.page';
+import {expectAccessible} from '../../utils/accessibility';
+import {fulfillJson} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
 
 test.describe('Signup', () => {
@@ -14,19 +17,49 @@ test.describe('Signup', () => {
   });
 
   test.describe('Successful signup flow', () => {
-    test('should create account, verify email via CODE, and land on home page', async ({
+    test('signs up with an email and password alone from a link with a source tag, corrects the address and confirms it with the code', async ({
+      page,
       signupPage,
       verifyEmailPage,
       homePage,
+      loginPage,
     }) => {
-      const email = await signupPage.fillAndSubmitForm();
+      await page.goto('/accounts?ref=example-newsletter');
+      await expect(page).toHaveURL(/\/login\?ref=example-newsletter$/);
+      await loginPage.signupLink.click();
+      await expect(page).toHaveURL(/\/signup\?ref=example-newsletter$/);
+      await expect(signupPage.loginLink).toHaveAttribute('href', '/login?ref=example-newsletter');
+      const kept = JSON.stringify([
+        await page.context().cookies(),
+        await page.evaluate(() => [{...localStorage}, {...sessionStorage}]),
+      ]);
+      expect(kept).not.toContain('example-newsletter');
+      await expect(signupPage.termsLink).toHaveAttribute('href', '/terms');
+      await expect(signupPage.privacyLink).toHaveAttribute('href', '/privacy');
+      await expectAccessible(page);
+
+      const signUpRequest = page.waitForRequest(
+        (request) => request.url().endsWith('/auth/signup') && request.method() === 'POST',
+      );
+      const mistyped = await signupPage.fillAndSubmitForm();
+      expect((await signUpRequest).postDataJSON()).toMatchObject({
+        email: mistyped,
+        ref: 'example-newsletter',
+      });
 
       await verifyEmailPage.expectToBeOnPage();
-      await verifyEmailPage.inputCodeAndSubmit(await EmailUtils.getVerificationCode(email));
+      await expect(verifyEmailPage.sentToEmail).toHaveText(mistyped.toLowerCase());
+      await expectAccessible(page);
+      const corrected = faker.internet.email().toLowerCase();
+      await verifyEmailPage.changeAddress(corrected);
+      await expect(verifyEmailPage.sentToEmail).toHaveText(corrected);
+
+      await verifyEmailPage.inputCodeAndSubmit(await EmailUtils.getVerificationCode(corrected));
 
       await homePage.expectToBeOnPage();
       await homePage.expectWelcomeMessage();
       await homePage.expectUserLoggedIn();
+      await expectAccessible(page);
     });
 
     test('should create account, verify email via LINK, and land on home page', async ({
@@ -105,6 +138,29 @@ test.describe('Signup', () => {
     });
   });
 
+  test('says sign-ups are paused for today and keeps the form', async ({page, signupPage}) => {
+    await page.route('**/auth/signup', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      await fulfillJson(
+        route,
+        {
+          statusCode: 503,
+          error: 'Service Unavailable',
+          message: 'Sign-ups are paused for today. Try again tomorrow.',
+          code: 'sign_up_paused',
+        } satisfies CodedErrorResponse<SignUpErrorCode>,
+        503,
+      );
+    });
+
+    const email = await signupPage.fillAndSubmitForm();
+
+    await expect(signupPage.pausedMessage).toBeVisible();
+    await expectAccessible(page);
+    await expect(signupPage.emailInput).toHaveValue(email);
+    await expect(page).toHaveURL(/\/signup/);
+  });
+
   test.describe('Signup (Authenticated)', () => {
     test.use({storageState: VERIFIED_USER_AUTH_FILE});
 
@@ -124,16 +180,22 @@ test.describe('Signup', () => {
   test.describe('Validation errors', () => {
     test('should show error for email already in use', async ({signupPage}) => {
       await signupPage.emailInput.fill(VERIFIED_ACCOUNT_EMAIL);
-      await signupPage.nameInput.fill(faker.person.fullName());
       await signupPage.passwordInput.fill(faker.internet.password());
       await signupPage.submitButton.click();
 
       await expect(signupPage.emailAlreadyInUseError).toBeVisible();
     });
 
+    test('refuses a disposable address at the email field', async ({page, signupPage}) => {
+      await signupPage.fillAndSubmitForm(undefined, 'someone@yopmail.com');
+
+      await expect(signupPage.disposableEmailError).toBeVisible();
+      await expect(page).toHaveURL(/\/signup/);
+    });
+
     test('should show a required error for each empty field', async ({signupPage}) => {
       await signupPage.submitButton.click();
-      await expect(signupPage.requiredError).toHaveCount(3);
+      await expect(signupPage.requiredError).toHaveCount(2);
     });
 
     for (const {name, field, value, error} of [
@@ -154,12 +216,6 @@ test.describe('Signup', () => {
         field: 'emailInput',
         value: 'invalid-email',
         error: 'emailInvalidError',
-      },
-      {
-        name: 'name too long',
-        field: 'nameInput',
-        value: faker.string.alphanumeric(256),
-        error: 'nameTooLongError',
       },
     ] as const) {
       test(`should show error for ${name}`, async ({signupPage}) => {

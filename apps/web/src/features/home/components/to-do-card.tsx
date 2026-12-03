@@ -1,9 +1,18 @@
 import {Link} from '@tanstack/react-router';
-import {CircleCheck, CircleDashed, ListChecks, type LucideIcon, Smartphone, X} from 'lucide-react';
+import {
+  CircleCheck,
+  CircleDashed,
+  FileUp,
+  ListChecks,
+  type LucideIcon,
+  Smartphone,
+  X,
+} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
+import {useAddData} from '@/features/add-data/use-add-data';
 import {LoadingLabel, TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {InstallButton} from '@/features/install/components/install-button';
 import {useInstallCardDismissed, useInstallWay} from '@/features/install/use-install';
@@ -26,6 +35,12 @@ const VIEWS: {[K in ToDoRow['kind']]: (row: Extract<ToDoRow, {kind: K}>) => RowV
       </Button>
     ),
   }),
+  import: ({name, days}) => ({
+    icon: FileUp,
+    title: `Import your ${name} statement`,
+    detail: `Last imported ${days.toLocaleString()} days ago`,
+    action: <ImportAction />,
+  }),
   install: () => ({
     icon: Smartphone,
     title: 'Add Wisp to your Home Screen',
@@ -35,7 +50,12 @@ const VIEWS: {[K in ToDoRow['kind']]: (row: Extract<ToDoRow, {kind: K}>) => RowV
   setup: ({done, total, next}) => ({
     icon: CircleDashed,
     title: 'Finish setting up',
-    detail: `${done} of ${total} done · next: ${next}`,
+    detail: `${done} of ${total} done · next: ${next.label.toLowerCase()}`,
+    action: next.to && (
+      <Button asChild size='sm' variant='outline'>
+        <Link to={next.to}>Set</Link>
+      </Button>
+    ),
   }),
 };
 
@@ -75,11 +95,23 @@ export function ToDoCard({
       ) : (
         <ul className='-mx-3 grid'>
           {rows.map((row) => (
-            <ToDoItem key={row.kind} view={(VIEWS[row.kind] as (row: ToDoRow) => RowView)(row)} />
+            <ToDoItem
+              key={row.kind === 'import' ? `import-${row.bankAccountId}` : row.kind}
+              view={(VIEWS[row.kind] as (row: ToDoRow) => RowView)(row)}
+            />
           ))}
         </ul>
       )}
     </HomeCard>
+  );
+}
+
+function ImportAction() {
+  const {openImport} = useAddData();
+  return (
+    <Button size='sm' onClick={(event) => openImport(event)}>
+      Import
+    </Button>
   );
 }
 

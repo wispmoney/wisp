@@ -20,7 +20,12 @@ test.beforeEach(async ({page}) => {
   );
   await page.route('**/auth/sessions', (route) => route.fulfill({json: []}));
   await page.route('**/personal-access-tokens', (route) => route.fulfill({json: []}));
+  await page.route('**/data-exports/latest', (route) => route.fulfill({json: {export: null}}));
 });
+
+const DOCUMENT_LINKS = ['Help', 'Privacy notice', 'Terms'].map(
+  (label) => `${label} (opens in a new tab)`,
+);
 
 const SECTIONS = [
   {path: 'profile', label: 'Profile', shows: (page: Page) => page.getByTestId('edit-name-button')},
@@ -50,6 +55,11 @@ const SECTIONS = [
     shows: (page: Page) => page.getByRole('region', {name: 'All categories'}),
   },
   {
+    path: 'tags',
+    label: 'Tags',
+    shows: (page: Page) => page.getByRole('region', {name: 'Your tags'}),
+  },
+  {
     path: 'integrations',
     label: 'Integrations',
     shows: (page: Page) => page.getByRole('heading', {name: 'Access tokens', exact: true}),
@@ -72,7 +82,7 @@ function currentLabels(nav: Locator) {
 async function expectGroups(nav: Locator) {
   expect(
     await nav.getByRole('list').evaluateAll((lists) => lists.map((list) => list.ariaLabel)),
-  ).toEqual(['Account', 'App']);
+  ).toEqual(['Account', 'App', 'About Wisp']);
   for (const label of ['Account', 'App'])
     await expect(nav.getByText(label, {exact: true})).toBeVisible();
   await expect(nav.getByRole('list', {name: 'Account'}).getByRole('listitem')).toHaveText([
@@ -81,12 +91,22 @@ async function expectGroups(nav: Locator) {
     /^Your data/,
     /^Billing\s*Coming soon$/,
   ]);
+  const documents = nav.getByRole('list', {name: 'About Wisp'}).getByRole('link');
+  await expect(documents).toHaveText(DOCUMENT_LINKS);
+  expect(
+    await documents.evaluateAll((links) =>
+      links.map((link) => [link.getAttribute('href'), link.getAttribute('target')]),
+    ),
+  ).toEqual([
+    ['/help', '_blank'],
+    ['/privacy', '_blank'],
+    ['/terms', '_blank'],
+  ]);
   await expect(nav.getByRole('button').last()).toHaveText('Log out');
   await expect(nav.getByRole('link', {name: /Billing/})).toHaveCount(0);
   await expect(nav.getByText('Coming soon', {exact: true})).toHaveCount(1);
   expect(await effectiveOpacity(nav.getByText('Coming soon', {exact: true}))).toBe(1);
   expect(await effectiveOpacity(nav.getByText('Billing', {exact: true}))).toBeLessThan(1);
-  await expect(nav.getByText('Tags')).toHaveCount(0);
 }
 
 test.describe('Settings navigation', () => {
@@ -99,7 +119,10 @@ test.describe('Settings navigation', () => {
     await expect(page.getByRole('heading', {level: 1})).toHaveText('Settings');
 
     const nav = page.getByRole('navigation', {name: 'Settings sections'});
-    await expect(nav.getByRole('link')).toHaveText(SECTIONS.map((section) => section.label));
+    await expect(nav.getByRole('link')).toHaveText([
+      ...SECTIONS.map((section) => section.label),
+      ...DOCUMENT_LINKS,
+    ]);
     await expectGroups(nav);
 
     for (const section of SECTIONS) {
@@ -133,10 +156,26 @@ test.describe('Settings navigation', () => {
     await expectSubPageHeader(page, 'Settings');
     const backToList = header.getByRole('link', {name: 'Back to Settings'});
     const list = page.getByRole('navigation', {name: 'Settings sections'});
-    await expect(list.getByRole('link')).toHaveText(SECTIONS.map((section) => section.label));
+    await expect(list.getByRole('link')).toHaveText([
+      ...SECTIONS.map((section) => section.label),
+      ...DOCUMENT_LINKS,
+    ]);
     await expectGroups(list);
     for (const link of await list.getByRole('link').all())
       expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // The document links are one row of buttons across the list's whole width.
+    const sectionsBox = (await list.getByRole('list', {name: 'Account'}).boundingBox())!;
+    const documentBoxes = await Promise.all(
+      (await list.getByRole('list', {name: 'About Wisp'}).getByRole('link').all()).map(
+        async (link) => (await link.boundingBox())!,
+      ),
+    );
+    expect(new Set(documentBoxes.map((box) => Math.round(box.y))).size).toBe(1);
+    expect(documentBoxes[0].x).toBeCloseTo(sectionsBox.x, 0);
+    expect(documentBoxes[2].x + documentBoxes[2].width).toBeCloseTo(
+      sectionsBox.x + sectionsBox.width,
+      0,
+    );
 
     for (const section of SECTIONS) {
       await list.getByRole('link', {name: new RegExp(`^${section.label}`)}).click();

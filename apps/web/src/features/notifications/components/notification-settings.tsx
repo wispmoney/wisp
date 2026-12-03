@@ -11,6 +11,7 @@ import {
   SettingsRowButton,
   SettingsSwitchRow,
 } from '@/features/settings/components/settings-group';
+import {useBankSync} from '@/hooks/use-current-account';
 
 import {
   useAllowNotifications,
@@ -20,6 +21,7 @@ import {
   useUpdateNotificationPreferences,
 } from '../api/use-notifications';
 import {NotificationPermissionError, type PushSupport, getPushSupport} from '../utils/push-device';
+import {EmailSettings} from './email-settings';
 
 const UNSUPPORTED: Record<Exclude<PushSupport, 'supported'>, string> = {
   'ios-add-to-home-screen':
@@ -113,6 +115,7 @@ export function NotificationSettings() {
   const {data: settings, isPending, isError, error, refetch} = useNotificationSettings();
   const update = useUpdateNotificationPreferences();
   const installWay = useInstallWay();
+  const bankSync = useBankSync();
 
   const install = (
     <InstallButton
@@ -141,6 +144,7 @@ export function NotificationSettings() {
             <SettingsList>{install}</SettingsList>
           </SettingsGroup>
         )}
+        <EmailSettings />
       </div>
     );
   }
@@ -158,7 +162,8 @@ export function NotificationSettings() {
       </SettingsGroup>
       {/* The choice is the account's, so it shows even while this device is off; it means nothing on a server that
           sends no push. */}
-      {publicKey && (
+      {/* Bank connections is the only topic, and an account without bank sync has no bank to be told about. */}
+      {publicKey && bankSync && (
         <SettingsGroup
           id='notification-topics-heading'
           title='Notify me about'
@@ -179,6 +184,7 @@ export function NotificationSettings() {
           </SettingsList>
         </SettingsGroup>
       )}
+      <EmailSettings />
     </div>
   );
 }

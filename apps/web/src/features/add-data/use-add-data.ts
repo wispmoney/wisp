@@ -26,6 +26,8 @@ export type AddData = {
   showImport: (step: ImportStep, opener?: Opener) => void;
   connectReturned: (result: ConnectResult) => void;
   importOn: boolean;
+  /** Whether the account may connect banks; without it, every way in leads to the import. */
+  bankSync: boolean;
   isStarting: boolean;
   dropEnabled: boolean;
   importDropped: (files: File[]) => void;

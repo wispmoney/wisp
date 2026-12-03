@@ -7,6 +7,7 @@ import {
   Shapes,
   ShieldCheck,
   SunMoon,
+  Tag,
   UserRound,
 } from 'lucide-react';
 
@@ -16,6 +17,7 @@ export type SettingsSection = {
     | '/settings/security'
     | '/settings/notifications'
     | '/settings/categories'
+    | '/settings/tags'
     | '/settings/data'
     | '/settings/appearance'
     | '/settings/integrations';
@@ -36,6 +38,7 @@ const notifications: SettingsSection = {
   icon: Bell,
 };
 const categories: SettingsSection = {to: '/settings/categories', label: 'Categories', icon: Shapes};
+const tags: SettingsSection = {to: '/settings/tags', label: 'Tags', icon: Tag};
 const integrations: SettingsSection = {
   to: '/settings/integrations',
   label: 'Integrations',
@@ -56,7 +59,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
     label: 'Account',
     sections: [profile, security, data, {label: 'Billing', icon: CreditCard, upcoming: true}],
   },
-  {label: 'App', sections: [appearance, notifications, categories, integrations]},
+  {label: 'App', sections: [appearance, notifications, categories, tags, integrations]},
 ];
 
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = SETTINGS_GROUPS.flatMap((group) =>

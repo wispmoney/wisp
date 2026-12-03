@@ -50,6 +50,8 @@ export const configSchema = z
 		AI_CATEGORIZATION_EFFORT: z.enum(categorizationContract.efforts).default('xhigh'),
 		AI_CATEGORIZATION_WEB_SEARCH_ENABLED: strictBooleanEnvSchema.default(false),
 		ANTHROPIC_API_KEY: z.string().min(1).optional(),
+		/** The model-call credit, in USD, the stats page measures a month's AI spend against. */
+		AI_CREDIT_USD: z.coerce.number().positive().default(100),
 		BRAVE_SEARCH_API_KEY: z.string().min(1).optional(),
 
 		MERCHANT_LOGOS_ENABLED: strictBooleanEnvSchema.default(false),
@@ -60,19 +62,27 @@ export const configSchema = z
 		/** logo.dev's secret key; without it logos come from the merchants' own sites only. */
 		LOGO_DEV_SECRET_KEY: z.string().min(1).optional(),
 
+		/** Whether this server talks to Enable Banking at all; each account also needs its own bank-sync capability. */
 		BANKING_INTEGRATION_ENABLED: strictBooleanEnvSchema.default(true),
+		/** The bank-sync capability a new account gets; without it the account imports files only. */
+		BANK_SYNC_DEFAULT: strictBooleanEnvSchema.default(false),
 		// Statement file upload (`/bank-imports`); every import route answers 404 while it is off.
 		FILE_IMPORT_ENABLED: strictBooleanEnvSchema.default(false),
 		// Working out an unknown table's columns with one Anthropic API call per file; needs ANTHROPIC_API_KEY.
 		FILE_IMPORT_MAPPER_ENABLED: strictBooleanEnvSchema.default(false),
 		FILE_IMPORT_MAPPER_MODEL: z.string().min(1).max(128).default('claude-sonnet-5-5'),
-		ENABLE_BANKING_API_URL: z.string().url(),
-		ENABLE_BANKING_APPLICATION_ID: z.string().min(1),
+		// Enable Banking credentials: all required while BANKING_INTEGRATION_ENABLED, none needed without it.
+		ENABLE_BANKING_API_URL: z.string().url().optional(),
+		ENABLE_BANKING_APPLICATION_ID: z.string().min(1).optional(),
 		ENABLE_BANKING_PRIVATE_KEY_B64: z.string().min(1).optional(),
 		ENABLE_BANKING_PRIVATE_KEY_PATH: z.string().min(1).optional(),
-		ENABLE_BANKING_REDIRECT_URL: z.string().url(),
+		ENABLE_BANKING_REDIRECT_URL: z.string().url().optional(),
 		/** AES-256-GCM key for stored provider sessions: base64 of exactly 32 bytes. */
 		BANKING_SESSION_ENCRYPTION_KEY_B64: z
+			.string()
+			.refine((value) => Buffer.from(value, 'base64').length === 32, 'Must be base64 of exactly 32 bytes.'),
+		/** AES-256-GCM key for stored two-factor authentication secrets: base64 of exactly 32 bytes. */
+		TWO_FACTOR_ENCRYPTION_KEY_B64: z
 			.string()
 			.refine((value) => Buffer.from(value, 'base64').length === 32, 'Must be base64 of exactly 32 bytes.'),
 
@@ -105,14 +115,28 @@ export const configSchema = z
 		EMAIL_REPLY_TO: emptyAsUnset(z.string().trim().email().optional()),
 		/** Where operator alerts go, such as a scheduled bank sync run that fails as a whole; unset or empty sends none. */
 		OPERATOR_ALERT_EMAIL: emptyAsUnset(z.string().trim().email().optional()),
+		/** The wait before a deleted account's failed bank disconnect is tried again, doubled after each try. */
+		BANK_DISCONNECT_RETRY_DELAY_MS: z.coerce.number().int().positive().default(60_000),
 		EMAIL_VERIFICATION_EXPIRATION: durationSchema,
 		EMAIL_VERIFICATION_REDIS_KEY: z.string().min(1),
 
 		PASSWORD_RESET_EXPIRATION: durationSchema,
 		PASSWORD_RESET_REDIS_KEY: z.string().min(1),
 
+		/**
+		 * Where the API sends its unexpected errors (a Sentry-protocol DSN, Bugsink in production) and the address it
+		 * hands the web app for the same. Unset or empty sends nothing.
+		 */
+		BUGSINK_DSN: emptyAsUnset(z.string().url().optional()),
+		BUGSINK_WEB_DSN: emptyAsUnset(z.string().url().optional()),
+		/** The commit the running image was built from; error events carry it as their release. */
+		IMAGE_REVISION: emptyAsUnset(z.string().trim().min(1).max(64).optional()),
+
 		THROTTLE_TTL: durationSchema,
 		THROTTLE_LIMIT: z.coerce.number().int().positive(),
+		/** Sign-ups one client address may make in an hour and in a day; test stacks raise them, as every request comes from one address. */
+		SIGN_UP_LIMIT_PER_IP_HOUR: z.coerce.number().int().positive().default(5),
+		SIGN_UP_LIMIT_PER_IP_DAY: z.coerce.number().int().positive().default(20),
 	})
 	.superRefine((config, context) => {
 		// Production schema changes go through migrations only.
@@ -183,6 +207,38 @@ export const configSchema = z
 				code: 'custom',
 				path: ['ENABLE_BANKING_PRIVATE_KEY_B64'],
 				message: 'Configure exactly one of ENABLE_BANKING_PRIVATE_KEY_B64 or ENABLE_BANKING_PRIVATE_KEY_PATH.',
+			});
+		}
+
+		if (config.BANKING_INTEGRATION_ENABLED) {
+			for (const key of [
+				'ENABLE_BANKING_API_URL',
+				'ENABLE_BANKING_APPLICATION_ID',
+				'ENABLE_BANKING_REDIRECT_URL',
+			] as const) {
+				if (config[key] === undefined) {
+					context.addIssue({
+						code: 'custom',
+						path: [key],
+						message: `Configure ${key} when banking integration is enabled.`,
+					});
+				}
+			}
+		}
+
+		if (config.BANK_SYNC_DEFAULT && !config.BANKING_INTEGRATION_ENABLED) {
+			context.addIssue({
+				code: 'custom',
+				path: ['BANK_SYNC_DEFAULT'],
+				message: 'BANK_SYNC_DEFAULT needs banking integration and its Enable Banking credentials.',
+			});
+		}
+
+		if (!config.BANK_SYNC_DEFAULT && !config.FILE_IMPORT_ENABLED) {
+			context.addIssue({
+				code: 'custom',
+				path: ['FILE_IMPORT_ENABLED'],
+				message: 'Turn on FILE_IMPORT_ENABLED or BANK_SYNC_DEFAULT, or new accounts can add no data.',
 			});
 		}
 

@@ -12,6 +12,7 @@ import {type BankLogos, bankLogoKey, useBankLogos} from '@/features/banking/api/
 import {accountName} from '@/features/banking/utils/bank-account-name';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {Bone, TextBone, TileRowsSkeleton} from '@/features/dashboard/components/loading';
+import {useBankSync} from '@/hooks/use-current-account';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
@@ -57,6 +58,7 @@ export function AccountsOverview({
 }) {
   const bankLogos = useBankLogos(!isPending && !isError);
   const {reconnect, isStarting} = useConnectBank();
+  const bankSync = useBankSync();
 
   if (isPending)
     return (
@@ -80,16 +82,18 @@ export function AccountsOverview({
   if (isError)
     return <LoadErrorState title="Couldn't load accounts" error={error} onRetry={onRetry} />;
 
-  const {groups, total, unlinked, hidden} = groupAccounts(connections, now);
+  const {groups, total, unlinked, hidden} = groupAccounts(connections, now, bankSync);
   if (groups.length === 0 && unlinked.length === 0 && hidden.length === 0)
     return (
       <StateMessage
         icon={Landmark}
         title='No accounts yet'
         description={
-          onImport
-            ? 'Connect a bank to keep its accounts up to date, or import statement files.'
-            : 'Connect a bank to bring its accounts in.'
+          !bankSync
+            ? 'Import a statement file from your bank to see its accounts here.'
+            : onImport
+              ? 'Connect a bank to keep its accounts up to date, or import statement files.'
+              : 'Connect a bank to bring its accounts in.'
         }
       >
         {emptyActions}
@@ -171,6 +175,7 @@ export function AccountsOverview({
 
 function HiddenAccounts({entries, bankLogos}: {entries: AccountEntry[]; bankLogos: BankLogos}) {
   const {updateBankAccount, isPending, variables} = useUpdateBankAccount();
+  const bankSync = useBankSync();
   const show = async ({account, connection}: AccountEntry) => {
     try {
       await updateBankAccount({
@@ -225,7 +230,7 @@ function HiddenAccounts({entries, bankLogos}: {entries: AccountEntry[]; bankLogo
                   {name}
                 </Link>
                 <span className='block truncate text-body-small text-muted-foreground'>
-                  {accountSource(account, connection)}
+                  {accountSource(account, connection, bankSync)}
                 </span>
               </span>
               <span className='flex flex-wrap items-center justify-end gap-x-3 gap-y-1 max-sm:col-start-2 max-sm:justify-between'>
@@ -287,7 +292,8 @@ function AccountRow({
     account.currentBalanceInBaseCurrency
       ? formatCurrency(Number(account.currentBalanceInBaseCurrency), connection.baseCurrency)
       : null;
-  const freshness = accountFreshness({connection, accountId: account.id, imports, now});
+  const bankSync = useBankSync();
+  const freshness = accountFreshness({connection, accountId: account.id, imports, now, bankSync});
 
   return (
     // A button cannot sit inside the link, so the link stretches over the row and the actions sit above it. The
@@ -308,7 +314,7 @@ function AccountRow({
           {name}
         </Link>
         <span className='block truncate text-body-small text-muted-foreground'>
-          {accountSource(account, connection)}
+          {accountSource(account, connection, bankSync)}
         </span>
       </span>
       <span className='flex flex-col items-end text-right sm:row-span-2'>
@@ -351,6 +357,7 @@ function UnlinkedConnections({
   const [removing, setRemoving] = useState<{connection: BankConnection; open: boolean} | null>(
     null,
   );
+  const bankSync = useBankSync();
   return (
     <Card
       role='region'
@@ -363,7 +370,7 @@ function UnlinkedConnections({
       </h2>
       <ul className='-mx-3 mt-2 grid grid-cols-1 divide-y divide-border/60'>
         {connections.map((connection) => {
-          const problem = connectionProblem(connection, now);
+          const problem = connectionProblem(connection, now, bankSync);
           return (
             <li
               key={connection.id}

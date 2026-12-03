@@ -6,6 +6,7 @@ import type {ConnectingBank} from '@/features/banking/components/connect-bank-st
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {PageFileDrop} from '@/features/file-import/components/page-file-drop';
 import type {ImportStep} from '@/features/file-import/components/use-file-import';
+import {useBankSync} from '@/hooks/use-current-account';
 
 import {
   type AddData,
@@ -26,6 +27,7 @@ const AddDataSheet = lazy(() =>
 export function AddDataProvider({children}: {children: ReactNode}) {
   const imports = useBankImports();
   const importOn = imports.state === 'on';
+  const bankSync = useBankSync();
   const {connect, isStarting} = useConnectBank();
   // Mounted from the first ask on, then kept, so the sheet can animate closed and an import keeps its state.
   const [wanted, setWanted] = useState(false);
@@ -84,9 +86,10 @@ export function AddDataProvider({children}: {children: ReactNode}) {
       // One import at a time: a drop waits until the running one has answered.
       dropEnabled: !sheet.open && !sheet.busy,
       importOn,
+      bankSync,
       isStarting,
     }),
-    [actions, importOn, isStarting, sheet],
+    [actions, bankSync, importOn, isStarting, sheet],
   );
 
   return (
@@ -99,6 +102,7 @@ export function AddDataProvider({children}: {children: ReactNode}) {
             openerRef={openerRef}
             firstRunRef={firstRunRef}
             importOn={importOn}
+            bankSync={bankSync}
             onConnect={connect}
             isStarting={isStarting}
             onState={setSheet}

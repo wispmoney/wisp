@@ -1,5 +1,10 @@
 import type {Locator, Page} from '@playwright/test';
-import {type BankConnection, BankTransaction} from '@wisp/contracts';
+import {
+  type BankConnection,
+  BankTransaction,
+  type ErrorTrackingConfig,
+  type TagWithCount,
+} from '@wisp/contracts';
 import {type Server, createServer} from 'node:http';
 import type {AddressInfo} from 'node:net';
 
@@ -192,6 +197,10 @@ async function mockMerchantLogos(page: Page) {
     }),
   );
   await mockJson(page, '**/health', {});
+  await mockJson(page, '**/error-tracking', {dsn: null} satisfies ErrorTrackingConfig);
+  // A signed-in page sends its speed samples as it is hidden.
+  await page.route('**/web-vitals', (route) => route.fulfill({status: 204}));
+  await mockJson(page, '**/tags', [] satisfies TagWithCount[]);
   await mockFileImportOff(page, API_URL);
   await mockBankConnections(page, [connection]);
   await mockBankRefresh(page);
@@ -425,7 +434,7 @@ for (const width of [1440, 390]) {
         });
 
         const transactionTrigger = tableRow(withLogo).getByRole('button', {
-          name: 'View Example Market transaction details',
+          name: /^Example Market /,
         });
         await transactionTrigger.click();
         const inspector = page.getByTestId('bank-transaction-inspector');
@@ -481,7 +490,7 @@ for (const width of [1440, 390]) {
         await expect(page).toHaveURL(listUrl);
 
         const transferTrigger = tableRow(ownTransfer).getByRole('button', {
-          name: 'View Example Savings transaction details',
+          name: /^Example Savings /,
         });
         await transferTrigger.click();
         await inspector.getByTestId('movement-counterpart').click();

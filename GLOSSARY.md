@@ -8,9 +8,29 @@ Wisp shows people their spending and income across the bank accounts they connec
 The one way a write to an owner's transaction history (a sync, an import, a doubtful or never-sent row, an undo) starts: it takes the write's locks in one fixed order before any row is touched. Inside it, recording a bank fetch for an account, or adding file rows to an account, runs that account's steps in one fixed order too.
 _Avoid_: import transaction, sync transaction, lock helper
 
+**Activated account**:
+An account that has completed a file import. Its activation day is the day of that first import, stored on the account and kept when the import is undone or its account removed. The account counts measure returning from it.
+_Avoid_: active user, onboarded
+
+**AI categorization**:
+The owner's switch in Settings › Categories, on by default. Off, new transactions are never sent to the AI to be categorized and land in To check; the own-transfer and exchange rules still run, and categories already given stay. Reading a new file's columns and finding merchant logos still use the AI.
+_Avoid_: AI switch, smart categories
+
+**AI usage record**:
+What one billed model call cost: its account, its kind (categorizing, categorizing again after a merchant lookup, identifying merchants, mapping a file's columns), the model, its token counts, the searches it read and its cost at list price. It holds no transaction, merchant or file content. A deleted account's records stay without the account, because the money was spent.
+_Avoid_: AI log, call log, spend row
+
+**Anonymous tally**:
+The row a deleted account leaves for the account counts: its source tag, sign-up week, activation week, and whether it was returning. It holds nothing that leads back to the account.
+_Avoid_: deleted-account log, archive
+
 **Bank identity**:
 The bank an account is held at, as Wisp records it: the institution name of its connection, of the bank a statement format belongs to or of the bank an owner named for a layout, or a BIC a statement states. A name never equals a BIC. A currency exchange happens inside one bank, so exchanges among imported files pair only within one bank identity. It never names an account: a statement giving an id that is no IBAN another bank than its account records is refused. An account made from files takes its bank from the first drop giving one (the strongest evidence of that drop) and keeps it while it has rows; it goes only with the account.
 _Avoid_: institution key, bank code
+
+**Bank sync**:
+An account's permission to connect banks and have them synced. Accounts made before file-first sign-up keep it; new accounts get the server's default (off) and import statement files. Taking it away ends every bank access the account gave and keeps all its data.
+_Avoid_: live sync tier, banking enabled, integration
 
 **Data coverage**:
 The days an owner's data has come in for, per shown account (a hidden one covers nothing): from its first transaction (or the earlier day its sync recorded covering) through its own last covered day, the newest day its sync fetched transactions for or its newest imported statement runs to. Only gaps something recorded are left out: missing entries between two imported statements (until the bank's sync covers those days), and the days before a reconnect's sync took over. A gap nothing records counts as covered. The newest covered day across accounts is the **last covered day**; a day after it is not in yet, which is not the same as a day with no spending.
@@ -20,6 +40,10 @@ _Avoid_: freshness, sync range, data gap
 Bringing the values Wisp computes from an owner's transaction history (reporting currency, currency exchanges, own transfers, categories, merchant logos) up to date after a write to that history.
 _Avoid_: post-sync hook, follow-up steps, after-write steps
 
+**Export all data**:
+A zip the owner asks for in Settings › Your data, with the password asked again: the transactions as Wisp's own CSV, which imports again, and a JSON of everything the account holds. It is built in the background, emailed about, and downloadable by the owner for 24 hours, then deleted. **Export this view** is the Transactions list's filter as the same CSV, downloaded at once.
+_Avoid_: backup, takeout
+
 **Hidden account**:
 An account the owner hid: it leaves the account lists and the balance total, its transactions count in no total (as if each were left out of totals), and it shows under Hidden on Accounts, where it can be shown again. Its transactions stay in the list, marked, and its balance stays on the account. Removing an account deletes it instead, and only an imported-files account can be removed on its own.
 _Avoid_: archived, closed, inactive
@@ -27,6 +51,14 @@ _Avoid_: archived, closed, inactive
 **Imported files**:
 The connection that holds an owner's accounts made from bank files they import, beside their live bank connections. Its accounts change only when the owner imports or removes files.
 _Avoid_: statement files, file connection
+
+**Import reminder**:
+An owner's monthly email for one of their imported-files accounts, off until they turn it on in Settings › Notifications, on a day of the month they choose from 1 to 28. A reminder day within 14 days after an import into that account sends nothing and counts for nothing. It stops after two in a row with no import into that account, and that account's next import starts it again; the link in each email turns it off without logging in. Only accounts made after import reminders existed get the Getting started step that sets one. Separately, Home lists an imported-files account whose newest import is more than 35 days old as a statement to import.
+_Avoid_: statement reminder, nudge, digest
+
+**Inactive account**:
+An account with no visit and no import, kept or undone, for 24 months. Wisp emails its owner at 23 months and again 15 days before the deletion day, then deletes it the normal way, leaving its anonymous tally. The deletion day is always at least a month after the first email and 14 days after the second, and a visit or an import voids both emails. The operator and not-counted accounts are never deleted this way. Accounts made before the rule count their unused time from the day it began, since no visit was stored before.
+_Avoid_: dormant, abandoned, expired
 
 **Internal movement**:
 An own transfer or a currency exchange: money that moves between an owner's own accounts or currencies, which counts in no spending or income total.
@@ -40,6 +72,18 @@ _Avoid_: exclude, hide, ignore
 The one currency an owner's totals are shown in; amounts in other currencies are converted into it.
 _Avoid_: reporting currency (in the UI), base currency, currency for totals
 
+**Not counted**:
+An account the account counts leave out, such as the owner's own and test accounts. Deleting it leaves no anonymous tally.
+_Avoid_: excluded, internal account
+
+**Note**:
+An owner's own free text on one of their transactions. It goes with the transaction and changes nothing Wisp computes.
+_Avoid_: comment, memo, description
+
+**Operator**:
+The account that runs Wisp, set by ops and never through the app. It opens the stats page only from a session that passed two-factor authentication.
+_Avoid_: admin, superuser
+
 **Own transfer**:
 A transaction that moves money between two of an owner's own accounts. Wisp recognizes it or the owner marks it, and it counts in no spending or income total.
 _Avoid_: money movement, transfer between accounts
@@ -48,13 +92,37 @@ _Avoid_: money movement, transfer between accounts
 Giving Wisp a bank's access again after it ends or before it runs out, so that the bank connection can sync again.
 _Avoid_: re-authorize, renew consent
 
+**Returning account**:
+An activated account that, at least 21 days after its activation day, added rows with an import it kept, or opened the app within the last 30 days.
+_Avoid_: retained, active user
+
+**Sign-up pause**:
+Sign-up refusing new accounts for the rest of the day (Amsterdam time) once the day's sign-ups reach the operator's daily limit; the operator is emailed when it starts. A limit of 0 closes sign-up until it is raised.
+_Avoid_: sign-up cap, freeze, closed beta
+
+**Source tag**:
+Where an account's owner came from, saved at sign-up: the `ref` the visitor's link carried and the host of the site that sent them. An account with neither is "direct".
+_Avoid_: campaign, UTM, attribution
+
+**Support banner**:
+One line of text the operator sets for every owner and visitor when something is broken or the operator is away. It shows on Help and at the top of Settings; empty means none. Owners whose data is affected are also emailed.
+_Avoid_: announcement, status message, incident notice
+
 **Sync**:
 Wisp fetching a live bank connection's new transactions and balances from the bank.
 _Avoid_: synchronization, refresh, update
 
+**Tag**:
+A label an owner makes and puts on any of their transactions, across categories, to group them (a trip, a renovation). A transaction can carry several; filtering by a tag lists its transactions with their total. Deleting a tag takes it off every transaction and leaves the transactions. Not the same as a source tag.
+_Avoid_: label, group, project
+
 **To check**:
-An owner's transactions that wait for them to pick a category: those the AI could not place (Needs review) and those whose categorization failed. A transaction leaves To check when the owner picks its category; Wisp keeps no guess for it, so there is nothing to confirm.
+An owner's transactions that wait for them to pick a category: those the AI could not place (Needs review), those whose categorization failed, and those imported while the owner had AI categorization off. A transaction leaves To check when the owner picks its category; Wisp keeps no guess for it, so there is nothing to confirm.
 _Avoid_: to review, needs attention, uncategorized
+
+**Two-factor authentication**:
+An owner's choice that login asks, after the password, for a code from an authenticator app or one of 10 backup codes, each code working once. The same code is asked again with the password before a risky action (the re-ask).
+_Avoid_: two-step login, MFA, and 2FA outside its one mention in Help
 
 **Usual pace**:
 How much an owner usually has spent by each day of a month: the average, day by day, of their newest six complete months before this one, shown once two complete months exist. A month is complete when their data covers every day of it, from the 1st to the last. This month's spending is compared with it up to the last covered day.

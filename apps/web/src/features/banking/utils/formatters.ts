@@ -160,7 +160,10 @@ export function formatBankTransactionCategory(value: string | null | undefined) 
     : BANK_TRANSACTION_UNCATEGORIZED_LABEL;
 }
 
-/** To check: rows the AI could not place (Needs review) and rows whose categorization failed, as the tab counts them. */
+/**
+ * To check: rows the AI could not place (Needs review), rows whose categorization failed and rows skipped with AI
+ * categorization off, as the tab counts them.
+ */
 export function isToCheck(transaction: Pick<BankTransaction, 'category' | 'categoryStatus'>) {
   return (
     transaction.category === 'NEEDS_REVIEW' ||
@@ -218,6 +221,6 @@ export function formatBankTransactionCategorySubtitle(transaction: BankTransacti
 
   // AI is the default, so only other sources get a subtitle.
   if (transaction.categorySource && transaction.categorySource !== 'AI') return source;
-  if (transaction.categoryStatus === 'COMPLETED') return null;
+  if (transaction.categoryStatus === 'COMPLETED' || transaction.categorySkipped) return null;
   return formatBankTransactionCategoryStatus(transaction.categoryStatus);
 }

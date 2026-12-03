@@ -58,7 +58,7 @@ test.describe('bulk category', () => {
     await expect(page.getByTestId('ledger-selection-count')).toHaveText('Select 50 shown');
     await expect(
       row(page, CAFE_TO_CHECK[0]).getByRole('button', {
-        name: 'View Example Cafe transaction details',
+        name: /^Example Cafe /,
       }),
     ).toBeVisible();
 
@@ -155,7 +155,9 @@ test.describe('bulk category', () => {
 
     await page.getByRole('button', {name: 'Select'}).click();
     for (const id of CAFE_TO_CHECK) {
-      await row(page, id).getByRole('button', {name: 'Select Example Cafe'}).click();
+      await row(page, id)
+        .getByRole('button', {name: /^Example Cafe /})
+        .click();
     }
     await expect(page.getByTestId('ledger-selection-count')).toHaveText('3 of 50 selected');
     const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
@@ -199,7 +201,9 @@ test.describe('bulk category', () => {
     await page.setViewportSize({width: 390, height: 844});
     await page.goto('/transactions');
     await page.getByRole('button', {name: 'Select'}).click();
-    await row(page, CAFE_TO_CHECK[0]).getByRole('button', {name: 'Select Example Cafe'}).click();
+    await row(page, CAFE_TO_CHECK[0])
+      .getByRole('button', {name: /^Example Cafe /})
+      .click();
     const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
     await bar.getByRole('button', {name: 'Category'}).click();
     const sheet = page.getByTestId('bulk-category-sheet');

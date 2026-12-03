@@ -50,9 +50,84 @@ export class Account {
 	@Column({type: 'varchar', length: 64, default: APP_TIME_ZONE})
 	timeZone: string;
 
+	/**
+	 * Whether the account may connect banks and sync them. Without it the account imports files only; new accounts
+	 * take `BANK_SYNC_DEFAULT` (`AccountService.save`), and `BankSyncCapabilityService` switches it.
+	 */
+	@Column({type: 'boolean', default: false})
+	bankSyncEnabled: boolean;
+
+	/**
+	 * Whether new transactions go to the AI provider to be categorized (`CategorizationScheduler`). Off, they land in
+	 * To check; categories already given stay. The column mapper and merchant logos do not read it.
+	 */
+	@Column({type: 'boolean', default: true})
+	aiCategorizationEnabled: boolean;
+
+	/** Getting started offers setting an import reminder; the migration that added it turned it off for older accounts. */
+	@Column({type: 'boolean', default: true})
+	importReminderStep: boolean;
+
+	/** The `?ref=` the account signed up with: where its owner heard of Wisp. Null when untagged. */
+	@Column({type: 'varchar', length: 64, nullable: true})
+	signUpRef: string | null;
+
+	/** The host of the site that sent the owner to sign-up, never the page; null when none was known. */
+	@Column({type: 'varchar', length: 255, nullable: true})
+	signUpReferrer: string | null;
+
 	@Column({type: 'varchar', length: 255})
 	@Exclude()
 	password: string;
+
+	/** The authenticator app's TOTP secret, encrypted (`TwoFactorService`); null while two-factor authentication is off. */
+	@Column({type: 'varchar', length: 255, nullable: true})
+	@Exclude()
+	twoFactorSecret: string | null;
+
+	/** SHA-256 hashes of the unused backup codes; a used code leaves the list. */
+	@Column({type: 'text', array: true, default: () => "'{}'"})
+	@Exclude()
+	twoFactorBackupCodeHashes: string[];
+
+	/** The TOTP time step of the last accepted code, so a code works once. */
+	@Column({type: 'bigint', nullable: true})
+	@Exclude()
+	twoFactorLastStep: string | null;
+
+	/** May open the operator stats page, with two-factor authentication. Set only by ops, never through the API. */
+	@Column({type: 'boolean', default: false})
+	isOperator: boolean;
+
+	/** Left out of every account count, and of the anonymous tally when deleted: the owner's and test accounts. */
+	@Column({type: 'boolean', default: false})
+	notCounted: boolean;
+
+	/** The last day (Amsterdam time) a signed-in session used the app (`AccountVisitService`). */
+	@Column({type: 'date', nullable: true})
+	lastVisitOn: string | null;
+
+	/**
+	 * The day (Amsterdam time) of the account's first completed file import: its activation. Set once and never
+	 * cleared, so undoing that import or removing its account keeps it.
+	 */
+	@Column({type: 'date', nullable: true})
+	firstImportOn: string | null;
+
+	/**
+	 * The day an account's unused time can start from, at the earliest: its sign-up day, or for accounts older than
+	 * the inactive-account rule, the day the rule began, since no visit was stored before (`InactiveAccountService`).
+	 */
+	@Column({type: 'date', default: () => 'CURRENT_DATE'})
+	inactivityCountsFrom: string;
+
+	/** The day the first warning before an inactive-account deletion went out; a later visit or import voids it. */
+	@Column({type: 'date', nullable: true})
+	inactivityFirstWarningOn: string | null;
+
+	/** The day the second and last warning went out, for the first warning it follows. */
+	@Column({type: 'date', nullable: true})
+	inactivitySecondWarningOn: string | null;
 
 	@CreateDateColumn({type: 'timestamp'})
 	@Expose()

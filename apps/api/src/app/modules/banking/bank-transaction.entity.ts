@@ -163,6 +163,10 @@ export class BankTransaction {
 	@Column({type: 'boolean', default: false})
 	leftOutOfTotals: boolean;
 
+	/** The owner's own note, written only by the owner. */
+	@Column({type: 'text', nullable: true})
+	note: string | null;
+
 	@Column({type: 'jsonb', nullable: true})
 	merchantLocation: BankTransactionLocation | null;
 

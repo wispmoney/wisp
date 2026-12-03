@@ -1,3 +1,4 @@
+import {unguardFormula} from '../../banking/export/wisp-export-header';
 import {normalizeIban} from '../../banking/own-transfer/iban';
 import {readCsv} from './csv';
 import {
@@ -13,7 +14,7 @@ import {
 import {CSV_LAYOUTS} from './csv-layouts';
 import {isCalendarDate, serialDate} from './dates';
 import {Decimal, amountScale, formatUnits, parseDecimal} from './decimal';
-import {NormalizedRow, NormalizedStatement, ParseRefusal} from './parse-result';
+import {MAX_ACCOUNT_OTHER_ID_LENGTH, NormalizedRow, NormalizedStatement, ParseRefusal} from './parse-result';
 import {rowsOfTable, withoutEmptyLines} from './table-sample';
 import {isXlsx, readFirstSheet} from './xlsx';
 import {isZip} from './zip-reader';
@@ -97,7 +98,7 @@ class RowProblem extends Error {}
 
 class SeveralAccounts extends Error {}
 
-type ReadRow = NormalizedRow & {iban: string | null; units: bigint; balance: Decimal | null};
+type ReadRow = NormalizedRow & {iban: string | null; otherId: string | null; units: bigint; balance: Decimal | null};
 type Attempt = {read: CsvLayoutRead} | {nearMiss: string} | {skipsRows: true} | {severalAccounts: true} | null;
 
 export function readCsvLayout(
@@ -341,7 +342,7 @@ function readRows(
 	}
 	const groups = new Map<string, ReadRow[]>();
 	for (const row of rows) {
-		const key = JSON.stringify([row.iban, row.currency]);
+		const key = JSON.stringify([row.iban, row.otherId, row.currency]);
 		const group = groups.get(key);
 		if (group) group.push(row);
 		else groups.set(key, [row]);
@@ -352,9 +353,9 @@ function readRows(
 		format: 'csv',
 		layout: layout.id,
 		accountIban: group[0].iban,
-		accountOtherId: null,
+		accountOtherId: group[0].otherId,
 		// A file that names no account is told apart by its bank, as the owner named it.
-		bank: group[0].iban ? null : layout.bank,
+		bank: group[0].iban || group[0].otherId ? null : layout.bank,
 		servicerBic: null,
 		accountCurrency: group[0].currency,
 		sequenceNumber: null,
@@ -363,7 +364,7 @@ function readRows(
 		closingBalance: null,
 		// In booking order: a file listing the newest first is turned around.
 		rows: (order === 'reversed' ? [...group].reverse() : group).map(
-			({iban: _iban, units: _units, balance: _balance, ...row}) => row,
+			({iban: _iban, otherId: _otherId, units: _units, balance: _balance, ...row}) => row,
 		),
 	}));
 }
@@ -443,14 +444,21 @@ function readRow(
 	if (!fitsRow(row, layout, width)) throw new RowProblem();
 	const cells = workbook ? Array.from({length: columns}, (_, index) => row[index] ?? {text: '', number: false}) : row;
 	const cell = (column: number) => cells[column].text.trim();
+	const textCell = (column: number) => (layout.formulaGuard ? unguardFormula(cell(column)).trim() : cell(column));
 	const optional = (column: number | undefined) => (column === undefined ? null : cell(column) || null);
+	const optionalText = (column: number | undefined) => (column === undefined ? null : textCell(column) || null);
 	const date = (column: number | undefined) => (column === undefined ? null : readDate(cells[column], layout));
 	// A value or transaction date may be left empty on some rows (card payments); the booking date may not.
 	const optionalDate = (column: number | undefined) =>
 		column === undefined || cell(column) === '' ? null : date(column);
 
 	let iban: string | null = lineIban;
-	if (layout.accountIban !== undefined) {
+	let otherId: string | null = null;
+	if (layout.accountIban !== undefined && layout.accountIbanMayBeBlank && cell(layout.accountIban) === '') {
+		if (layout.accountNameColumn !== undefined) {
+			otherId = textCell(layout.accountNameColumn).slice(0, MAX_ACCOUNT_OTHER_ID_LENGTH).trim() || null;
+		}
+	} else if (layout.accountIban !== undefined) {
 		iban = normalizeIban(cell(layout.accountIban));
 		if (!iban) throw new RowProblem();
 		if (
@@ -471,10 +479,11 @@ function readRow(
 		stated && layout.balance?.when === 'before'
 			? {units: stated.units + amount.units, scale: stated.scale}
 			: stated;
-	const description = layout.description.map(cell).filter(Boolean).join(' ');
+	const description = layout.description.map(textCell).filter(Boolean).join(' ');
 
 	return {
 		iban,
+		otherId,
 		units: amount.units,
 		balance,
 		bookingDate: date(layout.bookingDate),
@@ -485,7 +494,7 @@ function readRow(
 		currency,
 		balanceAfter: balance && formatUnits(balance.units, amountScale(balance, amount)),
 		bankReference: null,
-		counterpartyName: optional(sideOf(layout.counterpartyName, amount.units)),
+		counterpartyName: optionalText(sideOf(layout.counterpartyName, amount.units)),
 		counterpartyIban: counterpartyIban(optional(sideOf(layout.counterpartyIban, amount.units))),
 		remittanceInformation: null,
 		description: description || null,

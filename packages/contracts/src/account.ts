@@ -1,3 +1,5 @@
+import type {PasswordReauthRequest} from './auth.js';
+
 /** `GET /accounts/me`, also returned by signup, login and `PATCH /accounts/me`. */
 export type Account = {
 	id: string;
@@ -8,6 +10,22 @@ export type Account = {
 	baseCurrency: string | null;
 	/** IANA name of the owner's time zone (`Europe/Lisbon`); alert quiet hours and the MCP default date follow it. */
 	timeZone: string;
+	/** Whether the account may connect and sync banks; without it, it imports statement files only. */
+	bankSyncEnabled: boolean;
+	/** Whether login asks for an authenticator app's code after the password. */
+	twoFactorEnabled: boolean;
+	/** Whether the account may open the operator stats page, once its session passed two-factor authentication. */
+	isOperator: boolean;
+	/**
+	 * Whether new transactions go to the AI provider to be categorized. Off, they get only the own-transfer and
+	 * exchange rules and the owner's own picks, and land in To check.
+	 */
+	aiCategorizationEnabled: boolean;
+	/**
+	 * Whether Getting started has the step to set an import reminder. Accounts made before the step existed finished
+	 * setup without it and never get it.
+	 */
+	importReminderStep: boolean;
 	createdAt: string;
 	updatedAt: string;
 };
@@ -17,12 +35,11 @@ export type AccountUpdateRequest = {
 	name?: string;
 	/** An IANA name the API supports, or `UTC`; anything else is a 400. */
 	timeZone?: string;
+	aiCategorizationEnabled?: boolean;
 };
 
 /** `DELETE /accounts/me` */
-export type AccountDeleteRequest = {
-	password: string;
-};
+export type AccountDeleteRequest = PasswordReauthRequest;
 
 /** The confirmation most account, auth and session actions return. */
 export type MessageResponse = {

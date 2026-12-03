@@ -34,8 +34,8 @@ export const Route = createFileRoute('/accounts/')({
   head: pageHead('Accounts'),
   component: AccountsIndex,
   validateSearch: zodValidator(searchSchema),
-  beforeLoad: ({context}) => {
-    handleAuthenticatedRedirect(context);
+  beforeLoad: ({context, location}) => {
+    handleAuthenticatedRedirect(context, location);
   },
 });
 
@@ -49,19 +49,20 @@ function AccountsIndex() {
   const importOn = imports.state === 'on';
   const addData = useAddData();
   const now = useNow();
-  const {connectReturned} = addData;
+  const {connectReturned, bankSync} = addData;
 
   // The bank sends the owner back here: the result shows once, and the address loses it.
   useEffect(() => {
     if (!result) return;
 
-    connectReturned(result);
+    // Only a connection started before bank sync was taken away comes back without it, and has nothing to show.
+    if (bankSync) connectReturned(result);
     void navigate({
       to: '/accounts',
       search: (prev) => ({...prev, result: undefined}),
       replace: true,
     });
-  }, [connectReturned, navigate, result]);
+  }, [bankSync, connectReturned, navigate, result]);
 
   const overview = (
     <AccountsOverview
@@ -82,14 +83,21 @@ function AccountsIndex() {
       }
       // With import off, the header's Connect a bank is the page's only way in.
       emptyActions={
-        importOn && (
-          <>
-            <ConnectBankButton onClick={addData.openConnect} isStarting={addData.isStarting} />
-            <Button variant='outline' onClick={addData.openImport}>
-              <FileUp />
-              Import a file
-            </Button>
-          </>
+        !bankSync ? (
+          <Button onClick={addData.openImport}>
+            <FileUp />
+            Import a file
+          </Button>
+        ) : (
+          importOn && (
+            <>
+              <ConnectBankButton onClick={addData.openConnect} isStarting={addData.isStarting} />
+              <Button variant='outline' onClick={addData.openImport}>
+                <FileUp />
+                Import a file
+              </Button>
+            </>
+          )
         )
       }
       now={now}
@@ -110,13 +118,22 @@ function AccountsIndex() {
                 and the content start where other pages' do. On phones the two share the row, equal width. */}
             <div
               className={
-                importOn
+                importOn && bankSync
                   ? '-my-2.25 flex gap-2 max-md:grid max-md:w-full max-md:grid-cols-2 md:-my-1 md:pointer-coarse:-my-2.25'
                   : '-my-2.25 md:-my-1 md:pointer-coarse:-my-2.25'
               }
             >
-              {importOn && <ImportFileButton onClick={addData.openImport} />}
-              <ConnectBankButton onClick={addData.openConnect} isStarting={addData.isStarting} />
+              {bankSync ? (
+                <>
+                  {importOn && <ImportFileButton onClick={addData.openImport} />}
+                  <ConnectBankButton
+                    onClick={addData.openConnect}
+                    isStarting={addData.isStarting}
+                  />
+                </>
+              ) : (
+                <ImportFileButton primary onClick={addData.openImport} />
+              )}
             </div>
           </header>
           <ReportingCurrencySetup />

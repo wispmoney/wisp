@@ -116,8 +116,7 @@ const REFUSAL_COPY: Record<
   },
 };
 
-const MAPPER_SENDS =
-  'It sends the column headings and the shape of a few rows, with letters and digits masked, to its AI service.';
+const MAPPER_SENDS = 'It sends the column names and a masked sample of rows to the AI.';
 
 /**
  * A file laid out like a bank's CSV export whose rows do not read as that export's. Without the offer to work out

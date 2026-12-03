@@ -28,7 +28,7 @@ sudo ops/install.sh production
 
 To see whether the server runs what a checkout holds, run `sudo ops/install.sh production --check` (`ops/install.sh staging --check` for staging). It writes nothing, prints a diff for each installed file that differs, and exits 1 if any does. The installed version it prints is informational: `main` moves on without ops changes.
 
-Production secrets live in `/etc/wisp/production.env` (mode 600), outside the repository. Its Redis key prefixes (`SESSION_REDIS_KEY`, `EMAIL_VERIFICATION_REDIS_KEY`, `PASSWORD_RESET_REDIS_KEY`) take `wisp-` values. Email goes through Scaleway Transactional Email, authenticated, with STARTTLS required.
+Production secrets live in `/etc/wisp/production.env` (mode 600), outside the repository. The API refuses to start without `TWO_FACTOR_ENCRYPTION_KEY_B64` (base64 of 32 random bytes, `openssl rand -base64 32`), which the owner sets there; changing it ends every account's two-factor authentication. Its Redis key prefixes (`SESSION_REDIS_KEY`, `EMAIL_VERIFICATION_REDIS_KEY`, `PASSWORD_RESET_REDIS_KEY`) take `wisp-` values. Email goes through Scaleway Transactional Email, authenticated, with STARTTLS required.
 
 ### Claude categorization
 
@@ -37,6 +37,10 @@ The API calls the Anthropic API with `ANTHROPIC_API_KEY` from the production env
 ### Merchant logos
 
 `MERCHANT_LOGOS_ENABLED=true` in `/etc/wisp/production.env` turns merchant logos on. The first start identifies every existing merchant and fetches each confirmed site's icon, so expect a few minutes of model calls and outbound HTTPS requests to merchant sites, DuckDuckGo's icon service and, with `LOGO_DEV_SECRET_KEY` set, logo.dev. logo.dev's free plan has a monthly credit allowance; when it runs out, logos come from the merchants' sites and logo.dev is asked again the next day.
+
+### Bank sync
+
+`BANKING_INTEGRATION_ENABLED` (on unless set to `false`) lets the API talk to Enable Banking and needs `ENABLE_BANKING_API_URL`, `ENABLE_BANKING_APPLICATION_ID`, `ENABLE_BANKING_REDIRECT_URL` and the key; with it off none of them is needed. Each account also needs its own bank sync: accounts made before it existed have it, and new accounts get `BANK_SYNC_DEFAULT` (off unless `true`). The API refuses to start with `BANK_SYNC_DEFAULT=true` and the integration off, or with `BANK_SYNC_DEFAULT` and `FILE_IMPORT_ENABLED` both off, so production's env file needs `FILE_IMPORT_ENABLED=true`.
 
 ### Statement file import
 
@@ -49,6 +53,10 @@ The API calls the Anthropic API with `ANTHROPIC_API_KEY` from the production env
 ### Operator alerts
 
 `OPERATOR_ALERT_EMAIL` in `/etc/wisp/production.env` is where the API emails failures no user sees through the app's SMTP settings: a scheduled bank sync run that fails as a whole or can't start, at most once a day per kind of failure. Unset, nothing is sent.
+
+### Error tracking
+
+`BUGSINK_DSN` and `BUGSINK_WEB_DSN` (the `api` and `web` projects' DSNs) in `/etc/wisp/production.env` send unexpected errors from the API and the web app to Bugsink, without request or account data; unset, nothing is sent. CI's `Web image` job uploads the web app's source maps with the repository secret `BUGSINK_AUTH_TOKEN`, a Bugsink token limited to creating releases and uploading files.
 
 ### Backups
 
@@ -87,6 +95,10 @@ The `proxy` network has a fixed subnet so Caddy gets a static address outside th
 ### Container privileges
 
 Every production container runs with `no-new-privileges` and drops all Linux capabilities. The API runs as uid and gid 10001, set by number in the host-owned Compose file so an image cannot switch itself to root. Production uses the root Docker daemon without user namespaces, so a container uid is the same host uid: 10001 belongs to no host account, while the image's own `node` user (1000) would be the production server's admin user, who can use sudo. The API reads the banking key as that uid, so the key file at `ENABLE_BANKING_PRIVATE_KEY_HOST_PATH` belongs to that admin user and group 10001, mode 0440, which also keeps it readable for uid 1000 during a switch or rollback. A uid change goes into the Compose file and the key's group together. The official PostgreSQL, Redis and Nginx images start as root to fix ownership and switch to their service user, and Caddy binds ports 80 and 443, so each keeps only the capabilities that needs (`cap_add`). Like network changes, these reach running containers only when recreated: after `sudo ops/install.sh production`, recreate PostgreSQL, Redis, API and web, then Caddy. Set the key's group before the API moves to a new uid; it also works for the old one, so a rollback only reinstalls the previous Compose file.
+
+### Logs
+
+Containers log to the host journal (`production.compose.yml`). Web's access log holds client IP addresses, so `sudo ops/install.sh production` installs `ops/journald/wisp.conf` (30 days, host-wide) and restarts journald when it changed; recreate services to switch their driver.
 
 ### Read-only database access
 

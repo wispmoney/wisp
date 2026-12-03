@@ -20,6 +20,7 @@ import {BalanceChart, BalanceChartSkeleton} from '@/features/dashboard/component
 import {TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {periodDrill} from '@/features/dashboard/utils/drill-links';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useBankSync} from '@/hooks/use-current-account';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
@@ -60,7 +61,8 @@ export function AccountPage({
   const bankLogos = useBankLogos(true);
   const files = isFileConnection(connection);
   const name = accountName(account);
-  const freshness = accountFreshness({connection, accountId: account.id, imports, now});
+  const bankSync = useBankSync();
+  const freshness = accountFreshness({connection, accountId: account.id, imports, now, bankSync});
   const [removing, setRemoving] = useState(false);
   const transactions = useAccountTransactions(account.id);
   const transactionCount = transactions.data?.pages[0]?.total;
@@ -89,7 +91,7 @@ export function AccountPage({
         <div className='min-w-0'>
           <h1 className='text-page-title wrap-break-word'>{name}</h1>
           <p className='mt-0.5 text-body-small wrap-break-word text-muted-foreground'>
-            {accountSource(account, connection)}
+            {accountSource(account, connection, bankSync)}
           </p>
           <FreshnessLine
             freshness={freshness}
@@ -118,11 +120,13 @@ export function AccountPage({
           <AboutCard
             account={account}
             connection={connection}
+            bankSync={bankSync}
             onImport={files ? onImport : undefined}
           />
           {!files && (
             <ConnectionCard
               connection={connection}
+              bankSync={bankSync}
               canReconnect={freshness.action === 'reconnect'}
               isStarting={isStarting}
               onReconnect={() => void reconnect(connection)}
@@ -311,10 +315,12 @@ function RecentTransactions({
 function AboutCard({
   account,
   connection,
+  bankSync,
   onImport,
 }: {
   account: BankAccount;
   connection: BankConnection;
+  bankSync: boolean;
   onImport?: (event: MouseEvent<HTMLElement>) => void;
 }) {
   const files = isFileConnection(connection);
@@ -324,7 +330,7 @@ function AboutCard({
     !files && {label: 'Bank', value: connection.aspspName},
     account.maskedIdentifier && {label: 'Number', value: account.maskedIdentifier},
     {label: 'Currency', value: account.currency},
-    {label: 'Data from', value: files ? 'Imported files' : 'Live sync'},
+    (files || bankSync) && {label: 'Data from', value: files ? 'Imported files' : 'Bank sync'},
     {label: 'Covers', value: covered ?? '—'},
   ].filter((fact) => !!fact);
 
@@ -332,7 +338,7 @@ function AboutCard({
     <Card className='grid grid-cols-1 gap-4 p-4' data-testid='account-about'>
       <h2 className='text-card-title'>About this account</h2>
       <Facts facts={facts} />
-      {!files && <BankConnectionLine />}
+      {!files && bankSync && <BankConnectionLine />}
       {onImport && (
         <Button variant='outline' onClick={onImport}>
           <FileUp aria-hidden='true' />
@@ -345,12 +351,14 @@ function AboutCard({
 
 function ConnectionCard({
   connection,
+  bankSync,
   canReconnect,
   isStarting,
   onReconnect,
   onRemove,
 }: {
   connection: BankConnection;
+  bankSync: boolean;
   canReconnect: boolean;
   isStarting: boolean;
   onReconnect: () => void;
@@ -360,17 +368,21 @@ function ConnectionCard({
   const facts = [
     {label: 'Country', value: formatCountry(connection.aspspCountry)},
     {label: 'Accounts', value: String(connection.bankAccounts.length)},
-    {
-      label: 'Access until',
-      value: consent ? format(new Date(consent), 'd MMM yyyy') : '—',
-      warn: canReconnect,
-    },
-    {
-      label: 'Updated',
-      value: connection.lastSyncedAt
-        ? format(new Date(connection.lastSyncedAt), 'd MMM, HH:mm')
-        : 'Never',
-    },
+    ...(bankSync
+      ? [
+          {
+            label: 'Access until',
+            value: consent ? format(new Date(consent), 'd MMM yyyy') : '—',
+            warn: canReconnect,
+          },
+          {
+            label: 'Updated',
+            value: connection.lastSyncedAt
+              ? format(new Date(connection.lastSyncedAt), 'd MMM, HH:mm')
+              : 'Never',
+          },
+        ]
+      : []),
   ];
 
   return (

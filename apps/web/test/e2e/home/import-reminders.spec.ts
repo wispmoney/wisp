@@ -1,0 +1,199 @@
+import type {Page} from '@playwright/test';
+import type {
+  BankConnection,
+  ImportReminder,
+  ImportReminderList,
+  ImportReminderUnsubscribe,
+  ImportReminderUpdate,
+} from '@wisp/contracts';
+
+import {createAccount} from '../../data/account.data';
+import {HOME_CONNECTION, HOME_NOW, mockSyntheticHome} from '../../data/home-history.data';
+import {API_URL, expect, test} from '../../fixtures';
+import {expectAccessible} from '../../utils/accessibility';
+import {
+  EMPTY_REVIEW_COUNTS,
+  fulfillJson,
+  mockBankConnections,
+  mockJson,
+} from '../../utils/api-mocks';
+import {IMPORTED_FILES, mockFileImport} from '../../utils/file-import';
+import {expectNoHorizontalOverflow} from '../../utils/layout';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const ids = ['411', '412', '413'].map((end) => `00000000-0000-4000-8000-000000000${end}`);
+const NAMES = ['Example Card', 'Example Savings', 'Example Joint Account'];
+
+/** Three imported accounts: the first two last imported 40 and 36 days before Home's day, the third 3 days before. */
+const FILES: BankConnection = {
+  ...IMPORTED_FILES,
+  bankAccounts: ids.map((id, index) => ({
+    ...IMPORTED_FILES.bankAccounts[0],
+    id,
+    name: NAMES[index],
+  })),
+};
+const AGES = [40, 36, 3];
+
+function reminders(): ImportReminder[] {
+  return ids.map((bankAccountId, index) => ({
+    bankAccountId,
+    lastImportedAt: new Date(HOME_NOW.getTime() - AGES[index] * DAY_MS).toISOString(),
+    outOfDate: AGES[index] > 35,
+    day: null,
+    paused: false,
+  }));
+}
+
+/** Answers the reminders from a list each save changes, and records the saves. */
+async function mockReminders(page: Page) {
+  const state = {reminders: reminders(), saves: [] as (ImportReminderUpdate & {id: string})[]};
+  await page.route(`${API_URL}/import-reminders`, (route) =>
+    fulfillJson(route, {reminders: state.reminders} satisfies ImportReminderList),
+  );
+  await page.route(`${API_URL}/import-reminders/*`, async (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').pop()!;
+    const {day} = route.request().postDataJSON() as ImportReminderUpdate;
+    state.saves.push({id, day});
+    state.reminders = state.reminders.map((reminder) =>
+      reminder.bankAccountId === id ? {...reminder, day} : reminder,
+    );
+    await fulfillJson(
+      route,
+      state.reminders.find(({bankAccountId}) => bankAccountId === id),
+    );
+  });
+  return state;
+}
+
+const toDo = (page: Page) =>
+  page.getByRole('main').getByRole('region', {name: 'To do', exact: true}).getByRole('listitem');
+
+test.describe('Import reminders', () => {
+  test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
+
+  for (const viewport of [
+    {name: 'phone', width: 393, height: 852},
+    {name: 'desktop', width: 1440, height: 900},
+  ]) {
+    test(`on a ${viewport.name}, Home lists each out-of-date account to import, and a reminder turned on with its day completes setup`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await mockSyntheticHome(page, {
+        connections: [HOME_CONNECTION, FILES],
+        reviewCounts: EMPTY_REVIEW_COUNTS,
+      });
+      await mockFileImport(page);
+      // The import sheet's bank list also lists banks to connect.
+      await mockJson(page, `${API_URL}/bank-connections/aspsps`, []);
+      const api = await mockReminders(page);
+      await page.goto('/');
+
+      await expect(toDo(page)).toHaveText([
+        /^Import your Example Card statementLast imported 40 days agoImport$/,
+        /^Import your Example Savings statementLast imported 36 days agoImport$/,
+        /^Finish setting up2 of 3 done · next: set an import reminderSet$/,
+      ]);
+      await expectNoHorizontalOverflow(page);
+      await expectAccessible(page);
+
+      await toDo(page).first().getByRole('button', {name: 'Import'}).click();
+      const sheet = page.getByTestId('add-data-sheet');
+      await expect(
+        sheet.getByRole('heading', {name: 'Which bank is the file from?'}),
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+
+      await toDo(page).last().getByRole('link', {name: 'Set'}).click();
+      await expect(page).toHaveURL(/\/settings\/notifications$/);
+      const rows = page.getByTestId('import-reminder-row');
+      await expect(rows).toHaveCount(3);
+      await expect(rows.nth(1)).toContainText('Example SavingsReminder off');
+
+      await rows.nth(1).getByTestId('import-reminder-switch').click();
+      await expect(rows.nth(1)).toContainText('Reminder on day 1 of each month');
+      await rows.nth(1).getByRole('combobox', {name: 'Day of the month'}).click();
+      await page.getByRole('option', {name: '12', exact: true}).click();
+      await expect(rows.nth(1)).toContainText('Reminder on day 12 of each month');
+      expect(api.saves).toEqual([
+        {id: ids[1], day: 1},
+        {id: ids[1], day: 12},
+      ]);
+      await expectNoHorizontalOverflow(page);
+      await expectAccessible(page);
+
+      await page.reload();
+      await expect(rows.nth(1)).toContainText('Reminder on day 12 of each month');
+      await page.goto('/');
+      await expect(toDo(page)).toHaveText([
+        /^Import your Example Card/,
+        /^Import your Example Savings/,
+      ]);
+    });
+  }
+
+  test('an account made before the reminder step lists out-of-date accounts but has no setup left', async ({
+    page,
+  }) => {
+    await mockSyntheticHome(page, {
+      connections: [HOME_CONNECTION, FILES],
+      reviewCounts: EMPTY_REVIEW_COUNTS,
+    });
+    await mockJson(
+      page,
+      `${API_URL}/accounts/me`,
+      createAccount({email: 'owner@example.com', importReminderStep: false}),
+    );
+    await mockFileImport(page);
+    await mockReminders(page);
+    await page.goto('/');
+
+    await expect(toDo(page)).toHaveText([
+      /^Import your Example Card statement/,
+      /^Import your Example Savings statement/,
+    ]);
+    await expect(page.getByText('Finish setting up')).toHaveCount(0);
+
+    // Without data yet, its Getting started has the first two steps only.
+    await mockBankConnections(page, []);
+    await page.goto('/');
+    await expect(
+      page.getByRole('region', {name: 'Getting started'}).getByRole('listitem'),
+    ).toHaveText(['Import a statement', 'Check your categories']);
+  });
+
+  test('the link in a reminder email turns it off without logging in, and says so when the link no longer works', async ({
+    page,
+  }) => {
+    await page.route(`${API_URL}/accounts/me`, (route) =>
+      fulfillJson(route, {message: 'Unauthorized'}, 401),
+    );
+    const sent: string[] = [];
+    await page.route(`${API_URL}/import-reminders/unsubscribe`, async (route) => {
+      const {token} = route.request().postDataJSON() as ImportReminderUnsubscribe;
+      sent.push(token);
+      if (token === 'example-code') await route.fulfill({status: 204});
+      else
+        await fulfillJson(
+          route,
+          {statusCode: 404, message: 'This reminder no longer exists.'},
+          404,
+        );
+    });
+
+    await page.goto('/reminder-off#example-code');
+    await expect(page.getByRole('status')).toHaveText(
+      "The reminder is off, so it won't email you again. You can turn it back on in Notifications.",
+    );
+    expect(sent).toEqual(['example-code']);
+    expect(page.url()).not.toContain('?');
+
+    await page.goto('about:blank');
+    await page.goto('/reminder-off#other-code');
+    await expect(page.getByRole('status')).toHaveText(
+      "This link doesn't work. Log in and turn the reminder off in Notifications.",
+    );
+  });
+});

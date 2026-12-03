@@ -3683,8 +3683,16 @@ describe('Bank imports', () => {
 					categoryStatus: 'COMPLETED',
 					ownTransferOverride: 'UNMARKED',
 					leftOutOfTotals: true,
+					note: 'Example note',
 				},
 			);
+			const trip = (await agent.post('/tags').set('Origin', ORIGIN).send({name: 'Example trip'}).expect(201))
+				.body as {id: string};
+			await agent
+				.put(`/bank-transactions/${lookAlikes[0].id}/tags`)
+				.set('Origin', ORIGIN)
+				.send({tagIds: [trip.id]})
+				.expect(200);
 			await transactions.update(
 				{id: pharmacy.id},
 				{
@@ -3732,7 +3740,11 @@ describe('Bank imports', () => {
 				categorySource: 'MANUAL',
 				ownTransferOverride: 'UNMARKED',
 				leftOutOfTotals: true,
+				note: 'Example note',
 			});
+			expect((await agent.get(`/bank-transactions/${lookAlikeSynced.id}`).expect(200)).body.tags).toEqual([
+				{id: trip.id, name: 'Example trip'},
+			]);
 			const different = await resolve(lookAlikes[1].id, {decision: 'new'}).expect(200);
 			expect(different.body).toMatchObject({
 				rowsAdded: before.rowsAdded - 1,
@@ -3858,8 +3870,20 @@ describe('Bank imports', () => {
 			{id: kiosk2.id},
 			{category: 'HEALTH', categorySource: 'MANUAL', categoryStatus: 'COMPLETED'},
 		);
-		// Left out of totals and nothing else: that alone is an edit the row keeps.
-		await transactions.update({id: pocket.id}, {leftOutOfTotals: true});
+		// Left out of totals, a note and a tag: edits the row keeps.
+		await transactions.update({id: pocket.id}, {leftOutOfTotals: true, note: 'Example note'});
+		const pocketTag = (await agent.post('/tags').set('Origin', ORIGIN).send({name: 'Example pocket'}).expect(201))
+			.body as {id: string};
+		await agent
+			.put(`/bank-transactions/${pocket.id}/tags`)
+			.set('Origin', ORIGIN)
+			.send({tagIds: [pocketTag.id]})
+			.expect(200);
+		await agent
+			.put(`/bank-transactions/${pharmacy.id}/tags`)
+			.set('Origin', ORIGIN)
+			.send({tagIds: [pocketTag.id]})
+			.expect(200);
 		await transactions.update(
 			{id: pharmacy.id},
 			{
@@ -4009,6 +4033,9 @@ describe('Bank imports', () => {
 				ownTransferOverride: 'MARKED',
 				leftOutOfTotals: true,
 			});
+			expect((await agent.get(`/bank-transactions/${storedPharmacy.id}`).expect(200)).body.tags).toEqual([
+				{id: pocketTag.id, name: 'Example pocket'},
+			]);
 			// A hidden series follows each removed payment to its look-alike, edits or not, and drops one without.
 			expect((await hides.findOneByOrFail({id: hide.id})).transactionIds).toEqual([
 				kioskSynced.id,
@@ -4074,7 +4101,10 @@ describe('Bank imports', () => {
 				leftOutOfTotals: true,
 			});
 			const pocketBack = await transactions.findOneByOrFail({importId, amount: '-0.40000000'});
-			expect(pocketBack).toMatchObject({leftOutOfTotals: true});
+			expect(pocketBack).toMatchObject({leftOutOfTotals: true, note: 'Example note'});
+			expect((await agent.get(`/bank-transactions/${pocketBack.id}`).expect(200)).body.tags).toEqual([
+				{id: pocketTag.id, name: 'Example pocket'},
+			]);
 			expect((await listed()).map(({row}) => row.bankReference)).toEqual(['FILE-SWEEP-4', 'FILE-SWEEP-6']);
 
 			// A later file's row the bank never sent, added by the owner.

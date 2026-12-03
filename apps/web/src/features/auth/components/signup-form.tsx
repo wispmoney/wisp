@@ -1,7 +1,9 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import {Loader} from 'lucide-react';
+import {useState} from 'react';
 import {useForm} from 'react-hook-form';
 
+import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
 import {Input} from '@/components/ui/input';
@@ -9,6 +11,7 @@ import {PasswordInputField} from '@/components/ui/password-input-field';
 
 import {useSignUp} from '../api/use-signup';
 import {SignUpDto, signUpDtoSchema} from '../types/signup.dto';
+import {SIGN_UP_REFUSAL_MESSAGES, signUpRefusal} from '../utils/sign-up-refusal';
 
 export function SignUpForm() {
   const {signUp, isPending} = useSignUp();
@@ -18,11 +21,23 @@ export function SignUpForm() {
     mode: 'onSubmit',
   });
 
+  const [paused, setPaused] = useState(false);
+
   async function onSubmit(formData: SignUpDto) {
+    setPaused(false);
     await signUp(formData, {
       onError: (error) => {
+        const refusal = signUpRefusal(error);
         if (error.status === 409) {
           form.setError('email', {message: 'This email is already in use.'}, {shouldFocus: true});
+        } else if (refusal === 'disposable_email') {
+          form.setError(
+            'email',
+            {message: SIGN_UP_REFUSAL_MESSAGES.disposable_email},
+            {shouldFocus: true},
+          );
+        } else if (refusal === 'sign_up_paused') {
+          setPaused(true);
         }
       },
     });
@@ -58,29 +73,6 @@ export function SignUpForm() {
           />
           <FormField
             control={form.control}
-            name='name'
-            render={({field}) => (
-              <FormItem>
-                <FormLabel htmlFor='name'>Name</FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    value={field.value ?? ''}
-                    id='name'
-                    data-testid='signup-name-input'
-                    type='text'
-                    autoCapitalize='none'
-                    autoComplete='name'
-                    autoCorrect='off'
-                    disabled={isPending}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
             name='password'
             render={({field, fieldState}) => (
               <PasswordInputField<SignUpDto, 'password'>
@@ -103,6 +95,13 @@ export function SignUpForm() {
               <span>Create account</span>
             )}
           </Button>
+          {paused && (
+            <Alert role='alert' variant='warning'>
+              <AlertDescription className='text-foreground'>
+                {SIGN_UP_REFUSAL_MESSAGES.sign_up_paused}
+              </AlertDescription>
+            </Alert>
+          )}
         </div>
       </form>
     </Form>

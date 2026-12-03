@@ -3,6 +3,7 @@ import {getRepositoryToken} from '@nestjs/typeorm';
 import argon2 from 'argon2';
 import {Repository} from 'typeorm';
 
+import {ConfigurationService} from '@core/config/config.service';
 import {Account} from '@modules/account/account.entity';
 
 import {
@@ -45,6 +46,7 @@ type AccountSeedData = Pick<Account, 'name' | 'email' | 'password' | 'isEmailVer
 
 export async function seedAccounts(app: INestApplicationContext) {
 	const accountRepository = app.get<Repository<Account>>(getRepositoryToken(Account));
+	const bankSyncEnabled = app.get(ConfigurationService).get('BANK_SYNC_DEFAULT');
 
 	const accountsToSeed: AccountSeedData[] = [
 		{
@@ -123,6 +125,7 @@ export async function seedAccounts(app: INestApplicationContext) {
 				email: account.email,
 				password: hashedPassword,
 				isEmailVerified: account.isEmailVerified,
+				bankSyncEnabled,
 			});
 		}),
 	);

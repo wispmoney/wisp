@@ -47,10 +47,11 @@ three layers in `src/index.css`.
 
 **1. Scales.** Raw 12-step colours that components never use. Grey (untinted neutrals) and Midnight
 follow Radix's custom-palette method with the Wisp anchors at their nearest steps; green, amber, red
-and blue are Radix's published scales, with light step 11 of green, amber and blue darkened slightly
-so status text clears 4.5:1 on the page. Graphite, the data ink, is one value per theme beside the
-scales. Status emphasis fills use step 11 in light, because Radix's step 9 is too light for white
-text at body size, so a status colour is one strong value for text, marks and fills.
+and blue are Radix's published scales, with light step 11 of all four darkened
+slightly so status text clears 4.5:1 on the page and on a hovered or open row. Graphite, the data
+ink, is one value per theme beside the scales. Status emphasis fills use step 11 in light, because
+Radix's step 9 is too light for white text at body size, so a status colour is one strong value for
+text, marks and fills.
 
 **2. Roles**, named by job in Primer's style; only this layer reads the scales.
 
@@ -162,7 +163,8 @@ Outlines, not box-shadow rings, because they survive forced-colours mode.
 ### Buttons
 
 `Button` labels are specific ("Connect a bank", "Reconnect"). `default` is the view's one primary
-action, in Midnight; `outline` serves secondary, row and empty-state actions; `secondary` is a quiet
+action, in Midnight (on Accounts, Import a file without bank sync); `outline` serves secondary,
+row and empty-state actions; `secondary` is a quiet
 filled action beside a primary one; `ghost` serves toolbar and dismiss actions; `link` is an inline
 action inside text; `destructive` confirms a destructive action. An `icon` button always has an
 `aria-label`.
@@ -269,6 +271,9 @@ Navigation is a quiet index without breadcrumbs; the title and active item say w
   as its one `primary` action and unshipped pages dimmed and marked "Coming soon".
 - **Phones:** a sticky header and a bottom tab bar, padded for the safe area, with toasts above it.
   Sub-pages show back and a centred title; Settings' back returns where it was opened.
+- **Pages to read:** Help, the privacy notice and Terms use
+  `src/features/support/components/document-layout.tsx`, not the app shell; links from the app
+  open them in a new tab.
 - **Badges:** the count to check on Transactions, a `warning` dot on Accounts for a bank that needs
   attention; the link's name says what each means.
 

@@ -27,12 +27,13 @@ export class AccountController {
 
 	@Patch('me')
 	async update(
-		@Body() {name, timeZone}: AccountUpdateDto,
+		@Body() {name, timeZone, aiCategorizationEnabled}: AccountUpdateDto,
 		@CurrentAccount() account: Account,
 	): Promise<AccountResponse> {
 		const updates = {
 			...(name !== undefined && {name}),
 			...(timeZone !== undefined && {timeZone}),
+			...(aiCategorizationEnabled !== undefined && {aiCategorizationEnabled}),
 		};
 		if (Object.keys(updates).length === 0) return toAccountResponse(account);
 		return toAccountResponse(await this.accountService.update(account.id, updates));
@@ -42,6 +43,6 @@ export class AccountController {
 	@HttpCode(200)
 	@Throttle({default: {limit: 3, ttl: minutes(1)}})
 	deleteMe(@Body() dto: AccountDeleteDto, @CurrentAccount() account: Account): Promise<MessageResponse> {
-		return this.accountDeletionService.deleteAccount(account.id, dto.password);
+		return this.accountDeletionService.deleteAccount(account.id, dto.password, dto.twoFactorCode);
 	}
 }

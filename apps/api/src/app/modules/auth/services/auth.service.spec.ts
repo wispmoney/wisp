@@ -2,8 +2,11 @@ import {Request} from 'express';
 
 import {SessionService} from '@core/session/session.service';
 import {AccountService} from '@modules/account/account.service';
+import {SecurityEmailService} from '@modules/account/security-email.service';
+import {TwoFactorService} from '@modules/account/two-factor.service';
 import {PushNotificationService} from '@modules/notifications/push-notification.service';
 
+import {SignUpLimitsService} from '../sign-up/sign-up-limits.service';
 import {AuthService} from './auth.service';
 import {EmailVerifierService} from './email-verifier.service';
 import {PasswordResetService} from './password-reset.service';
@@ -14,6 +17,9 @@ type AuthServiceDependencies = {
 	sessionService: SessionService;
 	pushNotificationService: PushNotificationService;
 	passwordResetService: PasswordResetService;
+	twoFactorService: TwoFactorService;
+	securityEmailService: SecurityEmailService;
+	signUpLimitsService: SignUpLimitsService;
 };
 
 function buildAuthService(overrides: Partial<AuthServiceDependencies>) {
@@ -23,6 +29,9 @@ function buildAuthService(overrides: Partial<AuthServiceDependencies>) {
 		sessionService: {} as SessionService,
 		pushNotificationService: {} as PushNotificationService,
 		passwordResetService: {} as PasswordResetService,
+		twoFactorService: {} as TwoFactorService,
+		securityEmailService: {} as SecurityEmailService,
+		signUpLimitsService: {} as SignUpLimitsService,
 		...overrides,
 	};
 	return new AuthService(
@@ -31,6 +40,9 @@ function buildAuthService(overrides: Partial<AuthServiceDependencies>) {
 		dependencies.sessionService,
 		dependencies.pushNotificationService,
 		dependencies.passwordResetService,
+		dependencies.twoFactorService,
+		dependencies.securityEmailService,
+		dependencies.signUpLimitsService,
 	);
 }
 

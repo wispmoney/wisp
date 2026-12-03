@@ -13,6 +13,7 @@ import {
 	Query,
 	Req,
 	Res,
+	UseGuards,
 	UseInterceptors,
 } from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
@@ -44,6 +45,7 @@ import {BankTransactionService} from '../services/bank-transaction.service';
 import {BankingSyncService} from '../services/banking-sync.service';
 import {DataCoverageService} from '../services/data-coverage.service';
 import {FileAccountBalanceService} from '../services/file-account-balance.service';
+import {BankSyncGuard} from './bank-sync.guard';
 import {BANKING_ACCOUNT_NOT_FOUND} from './constants/banking-messages.constants';
 import {BROWSING_THROTTLE} from './constants/throttle.constants';
 import {BankConnectionAuthorizeDto} from './dtos/bank-connection-authorize.dto';
@@ -72,6 +74,7 @@ export class BankConnectionController {
 	) {}
 
 	@Post('authorize')
+	@UseGuards(BankSyncGuard)
 	@HttpCode(201)
 	@Throttle({default: {limit: 10, ttl: minutes(1)}})
 	async startAuthorization(
@@ -82,7 +85,8 @@ export class BankConnectionController {
 	}
 
 	@Get('aspsps')
-	async getSupportedAspsps(): Promise<BankConnectionAspsp[]> {
+	@UseGuards(BankSyncGuard)
+	getSupportedAspsps(): Promise<BankConnectionAspsp[]> {
 		return this.aspspCatalogService.findSupportedAspsps();
 	}
 
@@ -100,6 +104,7 @@ export class BankConnectionController {
 	}
 
 	@Post(':connectionId/refresh')
+	@UseGuards(BankSyncGuard)
 	@HttpCode(200)
 	async refreshConnection(
 		@Param('connectionId', new ParseUUIDPipe({version: '4'})) connectionId: string,

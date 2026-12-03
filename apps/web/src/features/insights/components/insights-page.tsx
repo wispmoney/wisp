@@ -1,5 +1,5 @@
 import {Link, useNavigate, useRouter} from '@tanstack/react-router';
-import {History, Landmark} from 'lucide-react';
+import {FileUp, History, Landmark} from 'lucide-react';
 import {type ReactNode, useState, useSyncExternalStore} from 'react';
 
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
@@ -10,6 +10,7 @@ import {Drawer, DrawerContent, DrawerTitle} from '@/components/ui/drawer';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {Sheet, SheetContent, SheetTitle} from '@/components/ui/sheet';
 import {TooltipProvider} from '@/components/ui/tooltip';
+import {useAddData} from '@/features/add-data/use-add-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {HeatTable, HeatTableSkeleton} from '@/features/dashboard/components/heat-table';
@@ -91,6 +92,7 @@ export function InsightsPage({
 export function InsightsGate({title, children}: {title: ReactNode; children: ReactNode}) {
   const reporting = useReportingCurrency();
   const {bankConnections, isError, error, refetch} = useGetAllBankConnections();
+  const {bankSync, importOn, openImport} = useAddData();
   if (!reportingCurrencyKnown(reporting)) return title;
   if (isError)
     return (
@@ -104,15 +106,30 @@ export function InsightsGate({title, children}: {title: ReactNode; children: Rea
     return (
       <>
         {title}
-        <StateMessage
-          icon={Landmark}
-          title='Connect a bank to see your cash flow'
-          description='What came in, what went out and where it went, once one account has synced.'
-        >
-          <Button asChild>
-            <Link to='/accounts'>Connect a bank</Link>
-          </Button>
-        </StateMessage>
+        {bankSync ? (
+          <StateMessage
+            icon={Landmark}
+            title='Connect a bank to see your cash flow'
+            description='See what came in, what went out and where it went once one account has synced.'
+          >
+            <Button asChild>
+              <Link to='/accounts'>Connect a bank</Link>
+            </Button>
+          </StateMessage>
+        ) : (
+          <StateMessage
+            icon={FileUp}
+            title='Import a statement file to see your cash flow'
+            description='See what came in, what went out and where it went once you import a file.'
+          >
+            {importOn && (
+              <Button onClick={openImport}>
+                <FileUp />
+                Import a file
+              </Button>
+            )}
+          </StateMessage>
+        )}
       </>
     );
   if (reporting.data?.setupRequired && reporting.data.currency === null)

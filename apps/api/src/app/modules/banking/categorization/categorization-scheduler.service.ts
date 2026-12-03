@@ -20,7 +20,13 @@ import {BankTransaction} from '../bank-transaction.entity';
 import {chunkArray, safeErrorName} from '../banking.utils';
 import {BankTransactionCategorizationUnavailableError} from './bank-transaction-categorization.provider';
 import {CLAIMABLE_CATEGORIZATION_STATUSES} from './bank-transaction-categorization.types';
-import {claimableCondition, isModelCategorizable, modelCategorizableSql} from './category-fields';
+import {
+	AI_CATEGORIZATION_OFF_ERROR,
+	claimableCondition,
+	isModelCategorizable,
+	modelCategorizableSql,
+	modelFailureValues,
+} from './category-fields';
 
 export type BankTransactionCategorizationJobData = {
 	transactionIds: string[];
@@ -99,9 +105,11 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 			},
 			where: {id: In(uniqueIds)},
 		});
-		const excludedIds = new Set(
-			transactions.filter((transaction) => !isModelCategorizable(transaction)).map(({id}) => id),
-		);
+		const leftForOwner = await this.leaveForOwner(uniqueIds);
+		const excludedIds = new Set([
+			...leftForOwner,
+			...transactions.filter((transaction) => !isModelCategorizable(transaction)).map(({id}) => id),
+		]);
 		const categorizationIds = uniqueIds.filter((id) => !excludedIds.has(id));
 		if (categorizationIds.length === 0) return;
 		const inputHashes = new Map(transactions.map(({id, categoryInputHash}) => [id, categoryInputHash]));
@@ -113,6 +121,30 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 				opts: {jobId: createJobId(batch, inputHashes), ...CATEGORIZE_JOB_OPTIONS},
 			})),
 		);
+	}
+
+	/**
+	 * Rows of an owner who turned AI categorization off are never sent: those still waiting are marked failed with no
+	 * new category, so they land in To check for the owner to pick one. Resolves the rows it marked.
+	 */
+	private async leaveForOwner(transactionIds: readonly string[]): Promise<string[]> {
+		const claimable = claimableCondition();
+		const result = await this.repository
+			.createQueryBuilder()
+			.update(BankTransaction)
+			.set(modelFailureValues('FAILED', AI_CATEGORIZATION_OFF_ERROR))
+			.where('"id" IN (:...transactionIds)', {transactionIds})
+			.andWhere(modelCategorizableSql())
+			.andWhere(claimable.sql, claimable.parameters)
+			.andWhere(
+				`"bankAccountId" IN (SELECT a."id" FROM "bank_accounts" a
+					JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
+					JOIN "accounts" o ON o."id" = c."accountId"
+					WHERE o."aiCategorizationEnabled" = false)`,
+			)
+			.returning(['id'])
+			.execute();
+		return ((result.raw ?? []) as {id: string}[]).map(({id}) => id);
 	}
 
 	/**

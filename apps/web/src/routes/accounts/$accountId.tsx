@@ -20,8 +20,8 @@ import {savedDataStatus} from '@/utils/query-status';
 export const Route = createFileRoute('/accounts/$accountId')({
   head: pageHead('Accounts'),
   component: AccountRoute,
-  beforeLoad: ({context}) => {
-    handleAuthenticatedRedirect(context);
+  beforeLoad: ({context, location}) => {
+    handleAuthenticatedRedirect(context, location);
   },
 });
 

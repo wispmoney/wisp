@@ -4,6 +4,7 @@
 
 - `NODE_ENV` picks the env files (`src/app/core/config/config.module.ts`): `.env.<env>.local` first, then `.env.<env>`. Variables already in the process environment win over both, so an inherited `NODE_ENV=production` or exported `DB_*`/`ENABLE_BANKING_*` values silently retarget jest, `db:seed` or `build`. Prefix test commands with `NODE_ENV=test` when the shell may carry other values, and never `export` a one-off env file into a long-lived shell.
 - `test/setup/e2e.setup.ts` sets `NODE_ENV=test` and the AI flags before importing `AppModule`.
+- Test stacks (`.env.test`, `apps/web/docker-compose.e2e.yml`) give new accounts bank sync (`BANK_SYNC_DEFAULT=true`), and seeded accounts take the same default. A spec about file-first accounts calls `startNewAccountsFileFirstE2e()`, which turns the default off and file import on, as in production. Accounts a spec saves through the repository get the column default, no bank sync.
 
 ## Schema behavior per environment
 
@@ -12,7 +13,7 @@
 - A `NODE_ENV=test` API drops the schema on boot, so anything seeded before it finishes booting is wiped. Seed a long-lived test API after it reports healthy. The symptom is every seeded login failing with 401 while the seed itself logged success.
 - For a long-lived API used by browser tests against a disposable database, seed first and then run the API in development mode with `DB_SYNCHRONIZE=true`; never point that at real data.
 - `npm run db:seed` truncates and recreates `public` before seeding; `db:schema` creates tables from entities without data. Production has no baseline migration, so a fresh production database needs `node dist/scripts/schema.js` first.
-- Synchronize creates tables and indexes, not triggers or SQL functions. A migration that installs anything beyond entities must be safe to rerun, return early while its tables do not exist (a fresh production database runs migrations before `dist/scripts/schema.js` synchronizes), and be listed in `SCHEMA_EXTRA_MIGRATIONS` (`src/app/core/database/synchronized-schema-extras.ts`, whose spec fails on a migration missing from it), which runs after every synchronize. Otherwise tests pass on a schema production does not have.
+- Synchronize creates tables and indexes, not triggers, SQL functions or seeded rows. A migration installing anything else must be safe to rerun, return early while its tables do not exist (a fresh production database runs migrations before `dist/scripts/schema.js` synchronizes), and be listed in `SCHEMA_EXTRA_MIGRATIONS` (`src/app/core/database/synchronized-schema-extras.ts`, whose spec fails on a migration missing from it), which runs after every synchronize. Otherwise tests pass on a schema production does not have.
 
 ## Disposable stacks
 
@@ -49,6 +50,10 @@ Web E2E (`apps/web`) runs an API image and seeds it inside the container. In CI 
 
 - If only the changed feature fails in web E2E while auth and unrelated pages pass, check the image first: inspect `dist` in the pulled image for the route, field or seed marker. A missing route is version skew; never weaken web assertions to match an older API.
 - The runtime image ships no env files (`scripts/runtime-image-smoke.js`). Consumers that run it with `NODE_ENV=test` pass their own synthetic config; before dropping a file or default from the image, grep `apps/web/docker-compose.e2e.yml` and `.github/workflows/ci.yml` for what they rely on.
+
+## Cross-account suite
+
+`test/e2e/security/cross-account.e2e.spec.ts` seeds two owners with rows in every owned table and calls every route as one with the other's ids: exact status, none of the other's values in the reply, the other's rows unchanged. A route missing from `test/e2e/security/cross-account-routes.ts`, or a table from `OWNED_ROWS` or `SHARED_TABLES`, fails it. An id route expects its ownership refusal (usually 404), not a validation error.
 
 ## Timeouts
 

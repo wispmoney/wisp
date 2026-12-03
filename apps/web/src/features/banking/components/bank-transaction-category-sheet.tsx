@@ -3,15 +3,7 @@ import {Check} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
-import {
-  Drawer,
-  DrawerContent,
-  DrawerCornerClose,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerTrigger,
-} from '@/components/ui/drawer';
+import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {cn} from '@/utils/cn';
 
@@ -22,6 +14,7 @@ import {
 } from '../utils/bank-transaction-category-meta';
 import {formatBankTransactionCategory} from '../utils/formatters';
 import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
+import {PickerSheetContent} from './picker-sheet-content';
 
 /** The category list as a sheet from the bottom, for screens where the transaction details are a sheet too. */
 export function BankTransactionCategorySheet({
@@ -48,7 +41,7 @@ export function BankTransactionCategorySheet({
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-      <DrawerContent
+      <PickerSheetContent
         ref={escapeRef}
         onEscapeKeyDown={escapeToTopmost}
         // The drawer focuses nothing by itself; a keyboard starts on the saved category, or the first.
@@ -61,13 +54,9 @@ export function BankTransactionCategorySheet({
           choice?.focus({preventScroll: false});
         }}
         data-testid={testId}
-        className='gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'
+        title={title}
+        description={description}
       >
-        <DrawerHeader className='relative flex h-14 shrink-0 flex-row items-center border-b px-4 py-0 pr-14 text-left'>
-          <DrawerTitle>{title}</DrawerTitle>
-          <DrawerDescription className='sr-only'>{description}</DrawerDescription>
-          <DrawerCornerClose />
-        </DrawerHeader>
         {/* A plain scroller: the drawer tells a scroll from a drag down by it. */}
         <div className='min-h-0 overflow-y-auto overscroll-contain'>
           <div className='grid gap-2 p-2'>
@@ -106,7 +95,7 @@ export function BankTransactionCategorySheet({
             ))}
           </div>
         </div>
-      </DrawerContent>
+      </PickerSheetContent>
     </Drawer>
   );
 }

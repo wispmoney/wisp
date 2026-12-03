@@ -9,13 +9,13 @@ export const BANK_TRANSACTION_CATEGORIZATION_PROVIDER = Symbol('BANK_TRANSACTION
 
 export interface BankTransactionCategorizationProvider {
 	/**
-	 * Categorizes one row group. With `searchQuery`, the call may first be informed by one web search for that
-	 * merchant query; results informed by a search that ran carry a search trace.
+	 * Categorizes one row group, all of `accountId`'s rows. With `searchQuery`, the call may first be informed by one
+	 * web search for that merchant query; results informed by a search that ran carry a search trace.
 	 */
 	categorize(
 		transactions: readonly BankTransactionCategorizationInput[],
 		categories: readonly BankTransactionCategoryDefinition[],
-		options?: {searchQuery?: string},
+		options: {accountId: string; searchQuery?: string},
 	): Promise<readonly BankTransactionCategorizationResult[]>;
 }
 

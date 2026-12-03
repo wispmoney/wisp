@@ -5,8 +5,16 @@ import type {Plugin, Rolldown} from 'vite';
 
 import {PAGE_ICONS, PWA_ICONS} from './app-icons';
 
-/** Files in `public/` that only email clients and link previews fetch, so the offline shell leaves them out. */
-const NOT_OFFLINE = ['bimi-logo.svg', 'email-header.png', 'social-preview.png'];
+/**
+ * Files in `public/` that only email clients, link previews and security researchers fetch, so the offline shell leaves
+ * them out.
+ */
+const NOT_OFFLINE = [
+  '.well-known/security.txt',
+  'bimi-logo.svg',
+  'email-header.png',
+  'social-preview.png',
+];
 
 export function unlistedPublicFiles(publicDir: string, cached: readonly string[]) {
   return readdirSync(publicDir, {recursive: true, withFileTypes: true})

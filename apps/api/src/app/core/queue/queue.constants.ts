@@ -37,3 +37,25 @@ export const BANK_COVERAGE_DIGEST_SCHEDULER_ID = 'bank-coverage-digest-scheduler
 
 export const PUSH_NOTIFICATION_QUEUE = 'push-notifications';
 export const DELIVER_PUSH_ALERT_JOB = 'deliver-push-alert';
+
+export const ACCOUNT_CLEANUP_QUEUE = 'account-cleanup';
+export const DELETE_UNCONFIRMED_ACCOUNTS_JOB = 'delete-unconfirmed-accounts';
+export const UNCONFIRMED_ACCOUNT_CLEANUP_SCHEDULER_ID = 'unconfirmed-account-cleanup-scheduler';
+export const CLEAN_UP_INACTIVE_ACCOUNTS_JOB = 'clean-up-inactive-accounts';
+export const INACTIVE_ACCOUNT_CLEANUP_SCHEDULER_ID = 'inactive-account-cleanup-scheduler';
+
+export const WEB_VITALS_QUEUE = 'web-vitals';
+export const DELETE_OLD_WEB_VITALS_JOB = 'delete-old-web-vitals';
+export const WEB_VITALS_CLEANUP_SCHEDULER_ID = 'web-vitals-cleanup-scheduler';
+
+export const BANK_DISCONNECT_QUEUE = 'bank-disconnect';
+export const RETRY_BANK_DISCONNECT_JOB = 'retry-bank-disconnect';
+
+export const DATA_EXPORT_QUEUE = 'data-exports';
+export const BUILD_DATA_EXPORT_JOB = 'build-data-export';
+export const REMOVE_EXPIRED_DATA_EXPORTS_JOB = 'remove-expired-data-exports';
+export const DATA_EXPORT_CLEANUP_SCHEDULER_ID = 'data-export-cleanup-scheduler';
+
+export const IMPORT_REMINDER_QUEUE = 'import-reminders';
+export const SEND_IMPORT_REMINDERS_JOB = 'send-import-reminders';
+export const IMPORT_REMINDER_SCHEDULER_ID = 'import-reminder-scheduler';

@@ -4,7 +4,10 @@ export class VerifyEmailPage {
   readonly page: Page;
   readonly inputOtp: Locator;
   readonly verifyCodeButton: Locator;
-  readonly enterCodeManuallyButton: Locator;
+  readonly wrongAddressButton: Locator;
+  readonly newEmailInput: Locator;
+  readonly sendToNewAddressButton: Locator;
+  readonly sentToEmail: Locator;
   readonly pageTitle: Locator;
   readonly logOutButton: Locator;
   readonly invalidOrExpiredCodeError: Locator;
@@ -19,7 +22,10 @@ export class VerifyEmailPage {
     this.page = page;
     this.inputOtp = page.getByTestId('input-otp');
     this.verifyCodeButton = page.getByTestId('verify-button');
-    this.enterCodeManuallyButton = page.getByTestId('enter-code-manually-button');
+    this.wrongAddressButton = page.getByRole('button', {name: 'Wrong address?'});
+    this.newEmailInput = page.getByLabel('Email address');
+    this.sendToNewAddressButton = page.getByRole('button', {name: 'Send code'});
+    this.sentToEmail = page.getByTestId('verify-email-address');
     this.pageTitle = page.getByText('Check your email');
     this.logOutButton = page.getByRole('button', {name: 'Log out'});
     this.invalidOrExpiredCodeError = page.getByText('This code is invalid or has expired.');
@@ -43,8 +49,13 @@ export class VerifyEmailPage {
   }
 
   async inputCodeAndSubmit(code: string) {
-    await this.enterCodeManuallyButton.click();
     await this.inputOtp.fill(code);
     await this.verifyCodeButton.click();
+  }
+
+  async changeAddress(email: string) {
+    await this.wrongAddressButton.click();
+    await this.newEmailInput.fill(email);
+    await this.sendToNewAddressButton.click();
   }
 }

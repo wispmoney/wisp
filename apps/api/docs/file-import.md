@@ -15,7 +15,7 @@ How `src/app/modules/file-import/` brings a bank's export files into the same ta
 
 ## Which account
 
-A statement goes, in this order, to the account the user chose, else the synced account with the file's IBAN and currency (or the one whose IBAN holds the statement's bank code and account number), else an "Imported files" account of that bank and currency, created when needed. A file that names no account goes by bank (any spelling) and currency, to an active account when one fits.
+A statement goes, in this order, to the account the user chose, else the synced account with the file's IBAN and currency (or the one whose IBAN holds the statement's bank code and account number), else an "Imported files" account of that bank and currency, created when needed. A file that names no account goes by bank (any spelling) and currency, to an active account when one fits. Wisp's own export names an account without an IBAN in its Account column, so each such account imports as its own; its formula-guard apostrophes are taken off as it is read.
 
 Such a guessed account (found by bank and currency, by bank code and account number, or by an IBAN a model-proposed saved layout read) must look like the statement before anything is written (`isTargetConfirmed`): once enough rows of one format (the one with the most) fall within the days the account stores, the plain ladder must match at least half of them, else the drop is refused with `target_account_unconfirmed`. Two fitting synced accounts refuse it with `ambiguous_target_account`. A built-in reader's or layout's IBAN is trusted unchecked, and a statement the user placed is not checked again. Choosing a new account picks the imported-files account of that bank and currency, so later drops of that bank's files find it again.
 
@@ -55,7 +55,7 @@ An imported-files account's balance is an anchor plus the rows booked after the 
 
 ## The column mapper
 
-For a table no reader claims, one Anthropic API call with no tools and a fixed answer schema proposes a layout (`src/app/modules/file-import/mapper/layout-mapper.ts`). A proposal that does not validate or read the whole file is never offered.
+For a table no reader claims, one Anthropic API call with no tools and a fixed answer schema proposes a layout (`src/app/modules/file-import/mapper/layout-mapper.ts`). A proposal that does not validate or read the whole file is never offered. Every billed reply writes a usage record under the uploader's account, as categorization's calls do (`docs/categorization.md` § Calls and failure handling).
 
 Before any call, a table with lines above or below it that look like rows (cells like values, or a last row cut short) is refused with `layout_not_mappable`: a layout skipping those lines would silently drop them from every later file. For the same reason a saved layout that would skip such lines is passed over. Oversized headers and model inputs are refused too (`src/app/modules/file-import/mapper/layout-mapper.contract.ts`).
 

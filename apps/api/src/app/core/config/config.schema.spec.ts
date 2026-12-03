@@ -15,11 +15,13 @@ const baseConfig = {
 	SESSION_EXPIRATION: '30d',
 	SESSION_REDIS_KEY: 'sess',
 	REDIS_URL: 'redis://redis:6379',
+	FILE_IMPORT_ENABLED: 'true',
 	ENABLE_BANKING_API_URL: 'https://api.enablebanking.com',
 	ENABLE_BANKING_APPLICATION_ID: 'test-application',
 	ENABLE_BANKING_PRIVATE_KEY_B64: 'test-private-key',
 	ENABLE_BANKING_REDIRECT_URL: 'https://example.test/callback',
 	BANKING_SESSION_ENCRYPTION_KEY_B64: Buffer.alloc(32, 7).toString('base64'),
+	TWO_FACTOR_ENCRYPTION_KEY_B64: Buffer.alloc(32, 9).toString('base64'),
 	EMAIL_HOST: 'mailpit',
 	EMAIL_PORT: '1025',
 	EMAIL_VERIFICATION_EXPIRATION: '1d',
@@ -31,10 +33,11 @@ const baseConfig = {
 };
 
 describe('secrets and schema configuration', () => {
-	it('accepts a 32-character session secret and a 32-byte banking key', () => {
+	it('accepts a 32-character session secret and 32-byte banking and two-factor keys', () => {
 		expect(configSchema.parse(baseConfig)).toMatchObject({
 			SESSION_SECRET: baseConfig.SESSION_SECRET,
 			BANKING_SESSION_ENCRYPTION_KEY_B64: baseConfig.BANKING_SESSION_ENCRYPTION_KEY_B64,
+			TWO_FACTOR_ENCRYPTION_KEY_B64: baseConfig.TWO_FACTOR_ENCRYPTION_KEY_B64,
 		});
 	});
 
@@ -54,6 +57,12 @@ describe('secrets and schema configuration', () => {
 			'a banking key that is not base64 of a key',
 			{BANKING_SESSION_ENCRYPTION_KEY_B64: 'synthetic-key'},
 			'BANKING_SESSION_ENCRYPTION_KEY_B64',
+		],
+		['a missing two-factor key', {TWO_FACTOR_ENCRYPTION_KEY_B64: undefined}, 'TWO_FACTOR_ENCRYPTION_KEY_B64'],
+		[
+			'a two-factor key of 31 bytes',
+			{TWO_FACTOR_ENCRYPTION_KEY_B64: Buffer.alloc(31, 9).toString('base64')},
+			'TWO_FACTOR_ENCRYPTION_KEY_B64',
 		],
 		['schema sync in production', {NODE_ENV: 'production', DB_SYNCHRONIZE: 'true'}, 'DB_SYNCHRONIZE'],
 	])('rejects %s', (_description, override, path) => {
@@ -344,6 +353,56 @@ describe('banking integration configuration', () => {
 
 	it('rejects a private provider key when banking is disabled', () => {
 		expect(() => configSchema.parse({...baseConfig, BANKING_INTEGRATION_ENABLED: 'false'})).toThrow();
+	});
+
+	it('allows disabled banking without any Enable Banking setting', () => {
+		const {
+			ENABLE_BANKING_API_URL: _apiUrl,
+			ENABLE_BANKING_APPLICATION_ID: _applicationId,
+			ENABLE_BANKING_PRIVATE_KEY_B64: _privateKey,
+			ENABLE_BANKING_REDIRECT_URL: _redirectUrl,
+			...withoutEnableBanking
+		} = baseConfig;
+
+		expect(configSchema.safeParse({...withoutEnableBanking, BANKING_INTEGRATION_ENABLED: 'false'}).success).toBe(
+			true,
+		);
+	});
+
+	it.each(['ENABLE_BANKING_API_URL', 'ENABLE_BANKING_APPLICATION_ID', 'ENABLE_BANKING_REDIRECT_URL'])(
+		'requires %s when banking integration is enabled',
+		(missing) => {
+			const result = configSchema.safeParse({...baseConfig, [missing]: undefined});
+
+			expect(result.success).toBe(false);
+			expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual([missing]);
+		},
+	);
+
+	it('defaults new accounts to file import only', () => {
+		expect(configSchema.parse(baseConfig).BANK_SYNC_DEFAULT).toBe(false);
+	});
+
+	it('accepts bank sync by default for new accounts when banking integration is enabled', () => {
+		expect(configSchema.parse({...baseConfig, BANK_SYNC_DEFAULT: 'true'}).BANK_SYNC_DEFAULT).toBe(true);
+	});
+
+	it.each([
+		[
+			'bank sync by default without banking integration',
+			{
+				BANK_SYNC_DEFAULT: 'true',
+				BANKING_INTEGRATION_ENABLED: 'false',
+				ENABLE_BANKING_PRIVATE_KEY_B64: undefined,
+			},
+			'BANK_SYNC_DEFAULT',
+		],
+		['new accounts with neither bank sync nor file import', {FILE_IMPORT_ENABLED: 'false'}, 'FILE_IMPORT_ENABLED'],
+	])('rejects %s', (_description, override, path) => {
+		const result = configSchema.safeParse({...baseConfig, ...override});
+
+		expect(result.success).toBe(false);
+		expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual([path]);
 	});
 
 	it('requires a provider private key when banking integration is enabled', () => {

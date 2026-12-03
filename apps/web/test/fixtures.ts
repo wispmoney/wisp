@@ -1,6 +1,13 @@
 import {faker} from '@faker-js/faker';
 import {APIRequestContext, type Page, test as base, expect} from '@playwright/test';
-import type {NotificationSettings} from '@wisp/contracts';
+import type {
+  ImportReminderList,
+  LatestDataExportResponse,
+  NotificationSettings,
+  SignUpRequest,
+  SupportBanner,
+  TagWithCount,
+} from '@wisp/contracts';
 import {loadEnv} from 'vite';
 
 import {AccountSettingsPage} from './pages/account-settings.page';
@@ -29,12 +36,12 @@ export type TestAccount = {name: string; email: string; password: string};
  */
 export async function createVerifiedAccount(request: APIRequestContext): Promise<TestAccount> {
   const account = {
-    name: faker.person.fullName(),
+    name: '',
     email: faker.internet.email().toLowerCase(),
     password: faker.internet.password({length: 12}),
   };
   const signup = await request.post(`${API_URL}/auth/signup`, {
-    data: account,
+    data: {email: account.email, password: account.password} satisfies SignUpRequest,
     headers: APP_ORIGIN_HEADERS,
   });
   expect(signup.status()).toBe(201);
@@ -79,9 +86,29 @@ export async function mockDefaultApi(page: Page) {
     publicKey: null,
     preferences: {bankConnections: true},
   } satisfies NotificationSettings);
+  // Transactions name the owner's tags in the Tags filter.
+  await mockJson(page, `${API_URL}/tags`, [] satisfies TagWithCount[]);
+  // Home and Notifications read the import reminders once a spec turns file import on; there are none.
+  await mockJson(page, `${API_URL}/import-reminders`, {reminders: []} satisfies ImportReminderList);
+  // Help and Settings show the operator's support banner; none is set.
+  await mockJson(page, `${API_URL}/support-banner`, {text: null} satisfies SupportBanner);
+  // Settings › Data shows the latest export; there is none.
+  await mockJson(page, `${API_URL}/data-exports/latest`, {
+    export: null,
+  } satisfies LatestDataExportResponse);
 }
 
 export const test = base.extend<Fixtures>({
+  context: async ({context, browserName}, provide) => {
+    // Playwright's Firefox 159 (build 1572) crashes the page once both the page and Playwright's own script read an
+    // element's `ariaLabelledByElements`, as axe and named locators do on any aria-labelledby. The page falls back to
+    // the attribute instead (https://github.com/microsoft/playwright/issues/43967, fixed from Firefox build 1575).
+    if (browserName === 'firefox')
+      await context.addInitScript(() => {
+        delete (Element.prototype as {ariaLabelledByElements?: unknown}).ariaLabelledByElements;
+      });
+    await provide(context);
+  },
   page: async ({page}, provide) => {
     await provide(page);
     // A route handler still awaiting `route.fetch()` would otherwise fail the test as it closes.
@@ -112,7 +139,14 @@ export const test = base.extend<Fixtures>({
       headers: APP_ORIGIN_HEADERS,
     });
     expect(login.status()).toBe(200);
-    await provide(account);
+    // Sign-up asks for no name; tests that show the account name read this one.
+    const name = faker.person.fullName();
+    const named = await page.request.patch(`${API_URL}/accounts/me`, {
+      data: {name},
+      headers: APP_ORIGIN_HEADERS,
+    });
+    expect(named.status()).toBe(200);
+    await provide({...account, name});
   },
 });
 

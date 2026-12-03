@@ -12,8 +12,8 @@ export const Route = createFileRoute('/insights/')({
   head: pageHead('Insights'),
   component: Insights,
   validateSearch: zodValidator(insightsSearchSchema),
-  beforeLoad: ({context}) => {
-    handleAuthenticatedRedirect(context);
+  beforeLoad: ({context, location}) => {
+    handleAuthenticatedRedirect(context, location);
   },
 });
 

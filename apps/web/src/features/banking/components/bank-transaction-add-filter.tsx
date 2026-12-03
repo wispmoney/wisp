@@ -25,8 +25,10 @@ import {BankTransactionCashFlowFilter} from './bank-transaction-cash-flow-filter
 import {BankTransactionCategoryFilter} from './bank-transaction-category-filter';
 import {BankTransactionCategorySourceFilter} from './bank-transaction-category-source-filter';
 import {BankTransactionDateFilter} from './bank-transaction-date-filter';
+import {BankTransactionTagFilter} from './bank-transaction-tag-filter';
 
-type FacetKey = 'date' | 'categories' | 'cashFlows' | 'bankAccountIds' | 'categorySources';
+type FacetKey =
+  'date' | 'categories' | 'cashFlows' | 'bankAccountIds' | 'categorySources' | 'tagIds';
 
 type Facet = {
   key: FacetKey;
@@ -60,6 +62,12 @@ function useFacets(filters: BankTransactionFilterParams, today: string): Facet[]
       label: 'Categories',
       summary: summary('categories'),
       pane: <BankTransactionCategoryFilter filters={filters} />,
+    },
+    {
+      key: 'tagIds',
+      label: 'Tags',
+      summary: summary('tagIds'),
+      pane: <BankTransactionTagFilter filters={filters} />,
     },
     {
       key: 'cashFlows',

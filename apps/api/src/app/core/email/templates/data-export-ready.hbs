@@ -1,0 +1,15 @@
+{{#> layout
+    subject="Your Wisp data is ready to download"
+    preheader="Download it from Settings within 24 hours."
+}}
+  <h1>Your Wisp data is ready</h1>
+  <p>The file holds your transactions as a CSV you can import again, and everything else in your account as JSON.</p>
+  {{> button
+      url=downloadUrl
+      text="Open Your data"
+      bgColor="#8F4032"
+      textColor="#F6F1E8"
+  }}
+  <p>Download it while logged in, within 24 hours. After that, Wisp deletes the file.</p>
+  <p>If you didn't ask for this, reset your password and email support@wispmoney.com right away.</p>
+{{/layout}}

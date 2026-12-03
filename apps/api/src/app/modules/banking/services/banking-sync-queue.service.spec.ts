@@ -73,6 +73,7 @@ describe('BankingSyncQueueService', () => {
 			nextSyncAt: new Date(Date.now() - 1),
 		} as BankConnection;
 		const queryBuilder = {
+			innerJoin: jest.fn().mockReturnThis(),
 			where: jest.fn().mockReturnThis(),
 			andWhere: jest.fn().mockReturnThis(),
 			orderBy: jest.fn().mockReturnThis(),
@@ -120,6 +121,7 @@ describe('BankingSyncQueueService', () => {
 			syncStartedAt: new Date(Date.now() - 31 * 60_000),
 		} as BankConnection;
 		const queryBuilder = {
+			innerJoin: jest.fn().mockReturnThis(),
 			where: jest.fn().mockReturnThis(),
 			andWhere: jest.fn().mockReturnThis(),
 			orderBy: jest.fn().mockReturnThis(),

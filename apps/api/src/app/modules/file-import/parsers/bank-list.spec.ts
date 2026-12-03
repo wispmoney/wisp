@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 
 import {CSV_LAYOUTS} from './csv-layouts';
+import {WISP_EXPORT_LAYOUT} from './wisp-export-layout';
 
 const FIXTURES = join(__dirname, '../../../../../test/fixtures/file-import');
 
@@ -27,9 +28,9 @@ describe('the bank list and the built-in readers', () => {
 		expect(problems).toEqual([]);
 	});
 
-	it('lists every built-in layout under a verified bank', () => {
+	it("lists every built-in layout under a verified bank, except the layout of Wisp's own export", () => {
 		const listed = new Set(verified.flatMap(({layouts}) => layouts));
-		expect(layoutIds.filter((id) => !listed.has(id))).toEqual([]);
+		expect(layoutIds.filter((id) => !listed.has(id))).toEqual([WISP_EXPORT_LAYOUT.id]);
 	});
 
 	it('gives every built-in layout a CSV fixture in expected.json, and every CSV fixture a row in SOURCES.md', () => {

@@ -52,6 +52,8 @@ test.beforeEach(async ({page}) => {
             categorySource: 'MANUAL',
             financialEventType: null,
             cashFlowTreatment: 'EXPENSE',
+            note: null,
+            tags: [],
           },
         ],
         total: 1,
@@ -204,7 +206,6 @@ test('touch verification-code entry uses readable digits across the phone field'
     }),
   );
   await page.goto('/verify-email');
-  await page.getByTestId('enter-code-manually-button').tap();
   const input = page.getByTestId('input-otp');
   await expect(input).toBeVisible();
   await input.tap();
@@ -360,6 +361,7 @@ test('pending touch token creation keeps its expiration locked and quiet', async
   await page.getByRole('button', {name: 'Create token', exact: true}).tap();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', {name: 'Name', exact: true}).fill('Example client');
+  await dialog.getByLabel('Your password', {exact: true}).fill('example-password');
   const expiration = dialog.getByRole('combobox', {name: 'Expiration'});
   const selectedExpiration = await expiration.innerText();
   await dialog.getByRole('button', {name: 'Create token', exact: true}).tap();

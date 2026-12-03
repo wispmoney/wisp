@@ -4,6 +4,7 @@ import {ReactElement, useState} from 'react';
 import {useForm} from 'react-hook-form';
 
 import {PendingLabel} from '@/components/shared/pending-label';
+import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
 import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
 import {Input} from '@/components/ui/input';
@@ -19,7 +20,8 @@ import {
   ResponsiveDialogTitle,
   ResponsiveDialogTrigger,
 } from '@/components/ui/responsive-dialog';
-import {isAuthError} from '@/utils/api';
+import {useTwoFactorEnabled} from '@/hooks/use-current-account';
+import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useChangeEmailRequest} from '../../api/use-change-email-request';
 import {EmailChangeDto, emailChangeDtoSchema} from '../../types/email-change.dto';
@@ -35,6 +37,7 @@ export function EmailChangeDialog({currentEmail, trigger}: EmailChangeDialogProp
   const [isOpen, setIsOpen] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const {changeEmailRequest, isPending} = useChangeEmailRequest();
+  const twoFactorEnabled = useTwoFactorEnabled();
 
   const form = useForm<EmailChangeDto>({
     resolver: zodResolver(emailChangeDtoSchema),
@@ -51,7 +54,7 @@ export function EmailChangeDialog({currentEmail, trigger}: EmailChangeDialogProp
     }
   };
 
-  const onSubmit = ({newEmail, currentPassword}: EmailChangeDto) => {
+  const onSubmit = ({newEmail, currentPassword, twoFactorCode}: EmailChangeDto) => {
     const email = normalizeEmail(newEmail);
     if (email === normalizeEmail(currentEmail)) {
       form.setError('newEmail', {message: 'This is already your email.'}, {shouldFocus: true});
@@ -59,14 +62,12 @@ export function EmailChangeDialog({currentEmail, trigger}: EmailChangeDialogProp
     }
 
     changeEmailRequest(
-      {newEmail: email, currentPassword},
+      {newEmail: email, currentPassword, ...twoFactorCodeOrNothing(twoFactorCode)},
       {
         onSuccess: () => setSentTo(email),
         onError: (error) => {
           if (error.status === 401) {
-            if (!isAuthError(error)) {
-              form.setError('currentPassword', {message: 'Invalid password.'}, {shouldFocus: true});
-            }
+            showReauthFailure(form, error, {passwordField: 'currentPassword'});
             return;
           }
           const message =
@@ -172,6 +173,14 @@ export function EmailChangeDialog({currentEmail, trigger}: EmailChangeDialogProp
                       />
                     )}
                   />
+                  {twoFactorEnabled && (
+                    <TwoFactorCodeField<EmailChangeDto>
+                      control={form.control}
+                      name='twoFactorCode'
+                      id='email-change-two-factor-code'
+                      disabled={isPending}
+                    />
+                  )}
                 </ResponsiveDialogBody>
                 <ResponsiveDialogFooter className='gap-2'>
                   <Button

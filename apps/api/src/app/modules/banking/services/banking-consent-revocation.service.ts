@@ -21,24 +21,34 @@ export class BankingConsentRevocationService {
 	/**
 	 * Deletes each connection's provider session, which closes the bank consent, in parallel and within
 	 * CONSENT_REVOCATION_TIMEOUT_MS. Best-effort: a session the provider no longer has counts as revoked, and any
-	 * other failure is logged by code only and never thrown, so the caller's local deletion goes ahead.
+	 * other failure is logged by code only and never thrown, so the caller's local deletion goes ahead. Resolves the
+	 * encrypted session ids the provider did not confirm, for a caller that tries them again.
 	 */
-	async revokeSessions(connections: readonly Pick<BankConnection, 'providerSessionId'>[]): Promise<void> {
+	async revokeSessions(connections: readonly Pick<BankConnection, 'providerSessionId'>[]): Promise<string[]> {
 		const encryptedSessionIds = connections.flatMap(({providerSessionId}) =>
 			providerSessionId ? [providerSessionId] : [],
 		);
-		if (!encryptedSessionIds.length) return;
+		if (!encryptedSessionIds.length) return [];
 
 		const signal = AbortSignal.timeout(CONSENT_REVOCATION_TIMEOUT_MS);
-		await Promise.all(encryptedSessionIds.map((encrypted) => this.revokeSession(encrypted, signal)));
+		const failures = await Promise.all(
+			encryptedSessionIds.map(async (encrypted) => {
+				const failure = await this.revokeSession(encrypted, signal);
+				if (failure) this.logger.warn(`Bank consent revocation failed: ${failure}`);
+				return failure ? [encrypted] : [];
+			}),
+		);
+		return failures.flat();
 	}
 
-	private async revokeSession(encryptedSessionId: string, signal: AbortSignal): Promise<void> {
+	/** Deletes one provider session; resolves null once it is gone, else the failure by code only. */
+	async revokeSession(encryptedSessionId: string, signal?: AbortSignal): Promise<string | null> {
 		try {
 			await this.enableBankingClient.deleteSession(this.encryptionService.decrypt(encryptedSessionId), signal);
+			return null;
 		} catch (error) {
-			if (this.isSessionGone(error)) return;
-			this.logger.warn(`Bank consent revocation failed: ${this.describe(error)}`);
+			if (this.isSessionGone(error)) return null;
+			return this.describe(error);
 		}
 	}
 

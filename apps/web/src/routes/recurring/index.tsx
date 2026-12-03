@@ -21,8 +21,8 @@ export const Route = createFileRoute('/recurring/')({
   head: pageHead('Recurring'),
   component: Recurring,
   validateSearch: zodValidator(recurringSearchSchema),
-  beforeLoad: ({context}) => {
-    handleAuthenticatedRedirect(context);
+  beforeLoad: ({context, location}) => {
+    handleAuthenticatedRedirect(context, location);
   },
 });
 

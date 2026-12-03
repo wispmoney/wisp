@@ -1,21 +1,20 @@
-import {ArgumentsHost, Catch, ExceptionFilter, HttpException} from '@nestjs/common';
-import {BaseExceptionFilter, HttpAdapterHost} from '@nestjs/core';
+import {ArgumentsHost, Catch, HttpException} from '@nestjs/common';
 import {Request, Response} from 'express';
 import {STATUS_CODES} from 'node:http';
 
+import {ErrorReportingFilter} from '@core/error-tracking/error-reporting.filter';
 import {isMcpRequest} from '@core/personal-access-token/mcp-request';
 import {EMAIL_NOT_VERIFIED} from '@modules/auth/api/constants/api-messages.constants';
 
 /** Parser failures happen before a controller filter can run and may carry the raw request body. */
 @Catch()
-export class McpExceptionFilter implements ExceptionFilter {
-	constructor(private readonly adapterHost: HttpAdapterHost) {}
-
-	catch(exception: unknown, host: ArgumentsHost) {
-		const adapter = this.adapterHost.httpAdapter;
+export class McpExceptionFilter extends ErrorReportingFilter {
+	override catch(exception: unknown, host: ArgumentsHost) {
 		if (!isMcpRequest(host.switchToHttp().getRequest<Request>())) {
-			return new BaseExceptionFilter(adapter).catch(exception, host);
+			return super.catch(exception, host);
 		}
+		this.report(exception, host);
+		const adapter = this.adapterHost.httpAdapter;
 		let status = 500;
 		if (exception instanceof HttpException) status = exception.getStatus();
 		else if (

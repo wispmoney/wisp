@@ -31,6 +31,7 @@ export function CopyField({id, label, value, copyLabel, errorMessage}: CopyField
           className='min-w-0 flex-1 bg-transparent px-3 font-mono text-body text-ellipsis text-foreground outline-none selection:bg-primary selection:text-primary-foreground'
         />
         <Button
+          type='button'
           variant='ghost'
           onClick={() => void copy()}
           className='h-full shrink-0 rounded-l-none border-l px-3'

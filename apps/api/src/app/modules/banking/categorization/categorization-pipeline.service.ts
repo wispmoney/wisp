@@ -17,7 +17,7 @@ import {CategorizationContextLoader} from './categorization-context-loader.servi
 import {CategorizationRowStore, ClaimedTransaction} from './categorization-row-store.service';
 import {CategorizationScheduler} from './categorization-scheduler.service';
 
-type RowGroup = {searchQuery?: string; rows: ClaimedTransaction[]};
+type RowGroup = {accountId: string; searchQuery?: string; rows: ClaimedTransaction[]};
 
 /**
  * Categorizes the rows of one job: claim, the owner's history as hints, then one model call per row group with the
@@ -80,25 +80,27 @@ export class CategorizationPipeline {
 		const pending: ClaimedTransaction[] = [];
 		let unavailable: BankTransactionCategorizationUnavailableError | undefined;
 		let retryable: BankTransactionCategorizationProviderError | undefined;
-		for (const [index, {searchQuery, rows}] of groups.entries()) {
+		for (const [index, {accountId, searchQuery, rows}] of groups.entries()) {
 			if (unavailable) {
 				pending.push(...rows);
 				continue;
 			}
 			// Each call can take minutes, and the batch stays claimed until the last one ends. A row the batch no
-			// longer holds is not sent.
+			// longer holds is not sent, nor is one whose owner has turned AI categorization off since it was queued.
 			let held = rows;
 			if (index > 0) {
 				const heldIds = await this.rowStore.renewClaims(groups.slice(index).flatMap((group) => group.rows));
 				held = rows.filter(({transaction}) => heldIds.has(transaction.id));
-				if (held.length === 0) continue;
 			}
+			const leftIds = await this.rowStore.leaveForOwner(held, accountId);
+			held = held.filter(({transaction}) => !leftIds.has(transaction.id));
+			if (held.length === 0) continue;
 			let results: readonly BankTransactionCategorizationResult[];
 			try {
 				results = await this.provider.categorize(
 					held.map(({input}) => input),
 					BANK_TRANSACTION_CATEGORY_DEFINITIONS,
-					searchQuery ? {searchQuery} : {},
+					searchQuery ? {accountId, searchQuery} : {accountId},
 				);
 			} catch (error) {
 				// Rows that could run on neither route wait for the job retry, and so do the groups after them.
@@ -135,18 +137,21 @@ export class CategorizationPipeline {
 	}
 
 	/**
-	 * With web search on, rows that allow the same search query (the same sanitized merchant) form one group, so one
-	 * call sees them together and can search once for all of them; rows without merchant text to search share one
-	 * group without search. With web search off, the batch is one group.
+	 * Every call carries one account's rows, so its usage record belongs to that account; a sweep's batch can hold
+	 * several. With web search on, an account's rows that allow the same search query (the same sanitized merchant)
+	 * form one group, so one call sees them together and can search once for all of them; rows without merchant text
+	 * to search share one group without search. With web search off, each account's rows are one group.
 	 */
 	private groupRows(batch: readonly ClaimedTransaction[]): RowGroup[] {
-		if (!this.configurationService.get('AI_CATEGORIZATION_WEB_SEARCH_ENABLED')) return [{rows: [...batch]}];
-		const groups = new Map<string | undefined, RowGroup>();
+		const search = this.configurationService.get('AI_CATEGORIZATION_WEB_SEARCH_ENABLED');
+		const groups = new Map<string, RowGroup>();
 		for (const claimed of batch) {
-			const searchQuery = toCategorizationSearch(claimed.input)?.searchQuery;
-			const group = groups.get(searchQuery) ?? {searchQuery, rows: []};
+			const {accountId} = claimed.transaction.bankAccount.bankConnection;
+			const searchQuery = search ? toCategorizationSearch(claimed.input)?.searchQuery : undefined;
+			const key = JSON.stringify([accountId, searchQuery ?? null]);
+			const group = groups.get(key) ?? {accountId, searchQuery, rows: []};
 			group.rows.push(claimed);
-			groups.set(searchQuery, group);
+			groups.set(key, group);
 		}
 		return [...groups.values()];
 	}

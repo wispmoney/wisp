@@ -15,7 +15,7 @@ import {EmailService} from './email.service';
 const DEFAULT_EMAIL_FROM = '"Wisp" <no-reply@localhost>';
 /** The header lockup in the web app's static files (`apps/web/public`). */
 const EMAIL_HEADER_IMAGE_PATH = '/email-header.png';
-const OFFICIAL_ADDRESSES_PATH = '/official';
+const OFFICIAL_ADDRESSES_PATH = '/help#official-addresses';
 
 const PLAIN_TEXT_OPTIONS: HtmlToTextOptions = {
 	wordwrap: false,

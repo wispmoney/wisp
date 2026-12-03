@@ -1,11 +1,12 @@
 import type {BankTransaction, BankTransactionDayTotal} from '@wisp/contracts';
 import {format, isThisYear, isToday, isYesterday, parseISO} from 'date-fns';
-import {CircleSlash2, EyeOff} from 'lucide-react';
+import {CircleSlash2, EyeOff, StickyNote} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {Button} from '@/components/ui/button';
 import {Checkbox} from '@/components/ui/checkbox';
+import {Tooltip, TooltipContent, TooltipPortal, TooltipTrigger} from '@/components/ui/tooltip';
 import type {RowSelection} from '@/hooks/use-row-selection';
 import {cn} from '@/utils/cn';
 
@@ -202,6 +203,49 @@ function SelectAllRow({
   );
 }
 
+/** A note icon and the row's first tag, with how many more it has; both give way to the title. */
+function NoteAndTagMarks({transaction}: {transaction: BankTransaction}) {
+  const [first, ...more] = transaction.tags;
+  if (!transaction.note && !first) return null;
+  return (
+    <span className='flex min-w-0 shrink items-center gap-1' data-testid='ledger-row-marks'>
+      {transaction.note && (
+        <StickyNote
+          aria-hidden='true'
+          className='size-3.5 shrink-0 text-muted-foreground'
+          data-testid='ledger-row-note'
+        />
+      )}
+      {first && (
+        // Hover only: the row is the button, and its name already lists every tag.
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span
+              className='flex h-4.5 max-w-28 min-w-0 items-center rounded-full bg-secondary px-1.5 text-caption text-secondary-foreground'
+              data-testid='ledger-row-tags'
+            >
+              <span className='truncate'>{first.name}</span>
+              {more.length > 0 && <span className='shrink-0 numeric'>&nbsp;+{more.length}</span>}
+            </span>
+          </TooltipTrigger>
+          <TooltipPortal>
+            <TooltipContent className='flex max-w-72 flex-wrap gap-1 p-2'>
+              {transaction.tags.map(({id, name}) => (
+                <span
+                  key={id}
+                  className='max-w-full truncate rounded-full bg-secondary px-1.5 text-caption text-secondary-foreground'
+                >
+                  {name}
+                </span>
+              ))}
+            </TooltipContent>
+          </TooltipPortal>
+        </Tooltip>
+      )}
+    </span>
+  );
+}
+
 function LeftOutTag({hiddenAccount}: {hiddenAccount: boolean}) {
   const Icon = hiddenAccount ? EyeOff : CircleSlash2;
   return (
@@ -273,13 +317,10 @@ function LedgerRow({
 
   const picked = selection?.rows.isSelected(transaction.id) ?? false;
   const row = (
+    // The row's visible text is its name, so speech input can say what it shows (WCAG 2.5.3); what the marks stand for
+    // is added after it.
     <button
       type='button'
-      aria-label={
-        selection?.picking
-          ? `${picked ? 'Unselect' : 'Select'} ${title}`
-          : `View ${title} transaction details${hiddenAccount ? ', on a hidden account' : leftOut ? ', left out of totals' : ''}`
-      }
       aria-current={selected || undefined}
       aria-pressed={selection?.picking ? picked : undefined}
       onClick={(event) => {
@@ -298,7 +339,15 @@ function LedgerRow({
     >
       <MerchantLogoTile transaction={transaction} />
       <div className='min-w-0'>
-        <p className={cn('truncate text-body', leftOut && 'text-muted-foreground')}>{title}</p>
+        <p
+          className={cn(
+            'flex min-w-0 items-center gap-1.5 text-body',
+            leftOut && 'text-muted-foreground',
+          )}
+        >
+          <span className='truncate'>{title}</span>
+          <NoteAndTagMarks transaction={transaction} />
+        </p>
         <p
           // One line: anything that wraps past it is clipped, which is how an account with no room leaves the line.
           className='flex h-5 min-w-0 flex-wrap items-center gap-x-1 overflow-hidden text-body-small text-muted-foreground @3xl:hidden'
@@ -366,6 +415,14 @@ function LedgerRow({
         </span>
         {leftOut && <LeftOutTag hiddenAccount={hiddenAccount} />}
       </span>
+      {(transaction.note || transaction.tags.length > 0) && (
+        <span className='sr-only'>
+          {transaction.note ? ', with a note' : ''}
+          {transaction.tags.length > 0
+            ? `, tagged ${transaction.tags.map(({name}) => name).join(', ')}`
+            : ''}
+        </span>
+      )}
     </button>
   );
   if (!selection) return row;

@@ -650,10 +650,7 @@ for (const scenario of [
     await page.setViewportSize({width: scenario.width, height: 844});
     const sort = encodeURIComponent('{"by":"amount","order":"DESC"}');
     await page.goto(`/transactions?search=Burger&sort=${sort}`);
-    await page
-      .getByTestId(`bank-transaction-row-${transaction.id}`)
-      .getByRole('button', {name: /transaction details/})
-      .click();
+    await page.getByTestId(`bank-transaction-row-${transaction.id}`).getByRole('button').click();
     const inspector = page.getByTestId('bank-transaction-inspector');
     const history = inspector.getByRole('button', {name: 'Payment history'});
     await expect(history).toBeVisible();

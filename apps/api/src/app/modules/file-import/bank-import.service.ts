@@ -16,6 +16,9 @@ import {bankNameKey} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import {Between, DataSource, EntityManager, FindOperator, In, IsNull, Not} from 'typeorm';
 
+import {dateInAppTimeZone} from '@core/time/app-time-zone';
+import {Clock} from '@core/time/clock';
+import {recordFirstImport} from '@modules/account/account-counts';
 import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
@@ -48,12 +51,14 @@ import {
 import {
 	BankTransactionInput,
 	BankTransactionPersistenceService,
+	findTagIds,
 } from '@modules/banking/services/bank-transaction-persistence.service';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
 import {DerivedDataRefreshService} from '@modules/banking/services/derived-data-refresh.service';
 import {FileAccountBalanceService} from '@modules/banking/services/file-account-balance.service';
 import {fileAccountProviderId} from '@modules/banking/services/file-connection';
 import type {FinalSyncDays} from '@modules/banking/sync-coverage';
+import {answerImportReminders} from '@modules/import-reminders/import-reminder.service';
 
 import {BANK_IMPORT_NEVER_SENT_ROW_KINDS, BankImportDoubtfulRow} from './bank-import-doubtful-row.entity';
 import {BankImportLayoutService, previewOfRows, previewRow} from './bank-import-layout.service';
@@ -181,6 +186,7 @@ export class BankImportService {
 		private readonly fileAccountBalanceService: FileAccountBalanceService,
 		private readonly layoutService: BankImportLayoutService,
 		private readonly derivedDataRefresh: DerivedDataRefreshService,
+		private readonly clock: Clock,
 	) {}
 
 	async importFiles(
@@ -265,7 +271,12 @@ export class BankImportService {
 					}),
 				);
 
+				await recordFirstImport(manager, ownerId, dateInAppTimeZone(this.clock.now()));
 				await recordBankIdentities(manager, ownerId, accountStatements);
+				await answerImportReminders(
+					manager,
+					accounts.map(({account}) => account.id),
+				);
 				// Recorded with the import, so a drop refused here and sent again counts once.
 				await recordLayoutMisses(manager, ownerId, bankId, readerMisses(bankId, kinds.values(), learnedBanks));
 
@@ -1316,6 +1327,8 @@ export class BankImportService {
 					category: isManualCategorySource(imported.categorySource) ? imported.category : null,
 					ownTransferOverride: imported.ownTransferOverride,
 					leftOutOfTotals: imported.leftOutOfTotals,
+					note: imported.note,
+					tagIds: (await findTagIds(manager, [imported.id])).get(imported.id) ?? [],
 				},
 				candidate.bankAccount?.bankConnection?.aspspName,
 			);

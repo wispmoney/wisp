@@ -2,6 +2,7 @@ import {BullModule} from '@nestjs/bullmq';
 import {Module} from '@nestjs/common';
 import {TypeOrmModule} from '@nestjs/typeorm';
 
+import {AiUsageModule} from '@core/anthropic/ai-usage.module';
 import {OperatorAlertModule} from '@core/operator-alert/operator-alert.module';
 import {BANK_COVERAGE_DIGEST_QUEUE} from '@core/queue/queue.constants';
 import {RedisModule} from '@core/redis/redis.module';
@@ -34,6 +35,7 @@ import {ParseRunnerService} from './runner/parse-runner.service';
 			BankImportLayoutProposal,
 			BankRequest,
 		]),
+		AiUsageModule,
 		BullModule.registerQueue({name: BANK_COVERAGE_DIGEST_QUEUE}),
 		BankingModule,
 		OperatorAlertModule,

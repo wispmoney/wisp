@@ -11,8 +11,18 @@ const COPY_DATABASE = 'wisp_staging_copy';
 // The filter the production server's staging-copy job runs on a restored backup.
 const FILTER_SQL = readFileSync(join(__dirname, '../../../wisp-staging-copy.sql'), 'utf8');
 // Reference data no account owns; the copy keeps it whole.
-const GLOBAL_TABLES = ['bank_transaction_fx_rates', 'migrations', 'typeorm_metadata'];
+const GLOBAL_TABLES = [
+	'bank_transaction_fx_rates',
+	'migrations',
+	'operator_settings',
+	'sign_up_days',
+	'typeorm_metadata',
+];
 const LOGOS = 'merchant_logos';
+// Deleted accounts' anonymous counts, which no account owns; the copy keeps none.
+const TALLIES = 'account_tallies';
+// Real-user speed samples, which link to no account; the copy keeps none.
+const WEB_VITALS = 'web_vital_samples';
 
 type Snapshot = Map<string, string[]>;
 
@@ -43,6 +53,14 @@ describe('Staging copy filter', () => {
 			`INSERT INTO "bank_transaction_fx_rates" ("currency", "rateDate", "rateToEur", "provider") VALUES ('USD', '2026-01-02', 0.9, 'test')`,
 		);
 		await copy.query(`INSERT INTO "merchant_logos" ("domain") VALUES ('shared-shop.example')`);
+		await copy.query(`INSERT INTO "sign_up_days" ("day", "count") VALUES ('2026-01-02', 3)`);
+		await copy.query(
+			`INSERT INTO "account_tallies" ("source", "signUpWeek", "activationWeek", "returning")
+			VALUES ('direct', '2025-12-29', '2025-12-29', false)`,
+		);
+		await copy.query(
+			`INSERT INTO "web_vital_samples" ("route", "metric", "value", "day") VALUES ('/transactions', 'LCP', 1200, '2026-01-02')`,
+		);
 		ownerId = await seedAccount(copy, 'owner');
 		ownerRows = await snapshot(copy);
 		otherId = await seedAccount(copy, 'other');
@@ -56,7 +74,9 @@ describe('Staging copy filter', () => {
 	});
 
 	it('keeps exactly the configured account, its rows, the logos its merchants use and all reference data', async () => {
-		const accountTables = [...allRows.keys()].filter((table) => !GLOBAL_TABLES.includes(table) && table !== LOGOS);
+		const accountTables = [...allRows.keys()].filter(
+			(table) => !GLOBAL_TABLES.includes(table) && ![LOGOS, TALLIES, WEB_VITALS].includes(table),
+		);
 		for (const table of accountTables) {
 			expect({table, ownerRows: ownerRows.get(table)!.length > 0}).toEqual({table, ownerRows: true});
 			expect({table, otherRows: allRows.get(table)!.length > ownerRows.get(table)!.length}).toEqual({
@@ -65,11 +85,15 @@ describe('Staging copy filter', () => {
 			});
 		}
 		expect(allRows.get('bank_transaction_fx_rates')).toHaveLength(1);
+		expect(allRows.get(TALLIES)).toHaveLength(1);
+		expect(allRows.get(WEB_VITALS)).toHaveLength(1);
 
 		await runFilter(copy, ownerId);
 
 		const kept = await snapshot(copy);
 		expect(await copy.query(`SELECT "id" FROM "accounts"`)).toEqual([{id: ownerId}]);
+		expect(kept.get(TALLIES)).toEqual([]);
+		expect(kept.get(WEB_VITALS)).toEqual([]);
 		for (const table of accountTables)
 			expect({table, rows: kept.get(table)}).toEqual({table, rows: ownerRows.get(table)});
 		for (const table of GLOBAL_TABLES.filter((name) => allRows.has(name))) {
@@ -220,6 +244,26 @@ async function seedAccount(dataSource: DataSource, label: string): Promise<strin
 	);
 	await dataSource.query(
 		`INSERT INTO "recurring_snapshots" ("accountId", "inputVersion", "rulesVersion", "payload") VALUES ($1, 'v1', 'v1', '{}')`,
+		[accountId],
+	);
+	await dataSource.query(
+		`INSERT INTO "ai_usage_records" ("accountId", "kind", "model", "inputTokens", "cacheReadTokens", "cacheWriteTokens", "outputTokens", "searches", "costUsd")
+		VALUES ($1, 'CATEGORIZE', 'claude-haiku-5-5', 1000, 0, 0, 100, 0, 0.00015)`,
+		[accountId],
+	);
+	await dataSource.query(
+		`INSERT INTO "operator_changes" ("operatorId", "control", "value") VALUES ($1, 'support_banner', 'Example notice')`,
+		[accountId],
+	);
+	const tagId = await one(`INSERT INTO "tags" ("accountId", "name") VALUES ($1, 'Example trip') RETURNING "id"`, [
+		accountId,
+	]);
+	await dataSource.query(`INSERT INTO "bank_transaction_tags" ("transactionId", "tagId") VALUES ($1, $2)`, [
+		transactionId,
+		tagId,
+	]);
+	await dataSource.query(
+		`INSERT INTO "data_exports" ("accountId", "status", "content", "expiresAt") VALUES ($1, 'ready', '\\x00', now())`,
 		[accountId],
 	);
 	await dataSource.query(`INSERT INTO "push_preferences" ("accountId") VALUES ($1)`, [accountId]);

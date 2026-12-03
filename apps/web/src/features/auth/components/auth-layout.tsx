@@ -2,6 +2,7 @@ import {Link} from '@tanstack/react-router';
 import {motion} from 'framer-motion';
 
 import {LogoLink} from '@/components/shared/layout/logo-link';
+import {OFFICIAL_ADDRESSES_ID} from '@/features/support/constants';
 
 import {cardVariants} from '../constants/animations';
 
@@ -56,7 +57,8 @@ export function AuthLayout({
         {officialLink && (
           <footer className='mt-4 text-center text-body-small'>
             <Link
-              to='/official'
+              to='/help'
+              hash={OFFICIAL_ADDRESSES_ID}
               className='inline-flex min-h-11 items-center px-2 text-muted-foreground underline decoration-muted underline-offset-4 hover:text-foreground hover:decoration-foreground'
             >
               Official addresses

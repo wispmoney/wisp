@@ -5,11 +5,19 @@ x-no-new-privileges: &no-new-privileges
   security_opt:
     - no-new-privileges:true
 
+# Every service logs to the host journal, which keeps 30 days (journald/wisp.conf); web's access log holds client IP
+# addresses. `docker logs` still reads it. See "Logs" in ops/README.md.
+x-journald: &journald
+  logging:
+    driver: journald
+    options:
+      tag: '{{.Name}}'
+
 services:
   postgres:
     image: postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f
     restart: unless-stopped
-    <<: *no-new-privileges
+    <<: [*no-new-privileges, *journald]
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     environment:
@@ -27,7 +35,7 @@ services:
   redis:
     image: redis:7.4.12@sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90
     restart: unless-stopped
-    <<: *no-new-privileges
+    <<: [*no-new-privileges, *journald]
     cap_drop: [ALL]
     cap_add: [CHOWN, SETGID, SETUID]
     # wisp_readonly reads banking:* keys and lists or counts key names; it cannot write, run scripts
@@ -60,7 +68,7 @@ services:
     # A uid of its own, set here by number so an image cannot choose root or the host user's uid (1000).
     # The banking key grants it access; see "Container privileges" in ops/README.md.
     user: '10001:10001'
-    <<: *no-new-privileges
+    <<: [*no-new-privileges, *journald]
     cap_drop: [ALL]
     env_file:
       - ${WISP_PRODUCTION_ENV_FILE:-/etc/wisp/production.env}
@@ -100,7 +108,7 @@ services:
   web:
     image: ${WISP_WEB_IMAGE:?WISP_WEB_IMAGE must be set}
     restart: unless-stopped
-    <<: *no-new-privileges
+    <<: [*no-new-privileges, *journald]
     cap_drop: [ALL]
     # The Nginx master starts as root and switches its workers to the nginx user.
     cap_add: [CHOWN, SETGID, SETUID]
@@ -124,7 +132,7 @@ services:
   caddy:
     image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
     restart: unless-stopped
-    <<: *no-new-privileges
+    <<: [*no-new-privileges, *journald]
     cap_drop: [ALL]
     # The caddy binary carries the capability to bind ports 80 and 443 and cannot start without it.
     cap_add: [NET_BIND_SERVICE]

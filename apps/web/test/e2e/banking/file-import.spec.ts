@@ -233,6 +233,19 @@ test.describe('statement file import on Accounts', () => {
     await expect(
       dialog.getByText('Statement files from your bank, several at once or in a zip.'),
     ).toBeVisible();
+    // Before the first import, the dialog says what goes to the AI and where to turn it off.
+    const aiNotice = dialog.getByTestId('first-import-ai-notice');
+    await expect(aiNotice).toContainText('What Wisp sends to the AI');
+    await expect(aiNotice).toContainText(
+      'Wisp sends each new transaction to an AI service, which picks its category. The privacy notice says which service, where it is, and what transactions can reveal about you.',
+    );
+    await expect(aiNotice).toContainText(
+      "When Wisp reads a file it doesn't know, it sends a masked sample of the file to the AI. Finding merchant logos sends merchant names. You can turn AI categorization off in Settings, under Categories.",
+    );
+    await expect(aiNotice.getByRole('link', {name: 'privacy notice'})).toHaveAttribute(
+      'href',
+      '/privacy',
+    );
     await dialog
       .getByTestId('bank-import-file-input')
       .setInputFiles([
@@ -305,6 +318,10 @@ test.describe('statement file import on Accounts', () => {
     const row = page.getByTestId('bank-import-row').first();
     await expect(row).toContainText('3 files · 212 new');
     await expect(row).toContainText('Today · Example everyday account · 3 need a look');
+
+    const next = await openImport(page);
+    await expect(next.getByText('Drop statement files here')).toBeVisible();
+    await expect(next.getByTestId('first-import-ai-notice')).toHaveCount(0);
   });
 
   test('says when everything in the files was already there', async ({page}) => {
@@ -955,7 +972,7 @@ test.describe('statement file import on Accounts', () => {
     const alert = dialog.getByRole('alert');
     await expect(alert.getByText("Wisp doesn't know this file's layout yet")).toBeVisible();
     await expect(alert).toContainText(
-      'export-example.csv: Wisp can work out which column is which. It sends the column headings and the shape of a few rows, with letters and digits masked, to its AI service. Nothing was imported.',
+      'export-example.csv: Wisp can work out which column is which. It sends the column names and a masked sample of rows to the AI. Nothing was imported.',
     );
     await expect(
       dialog.getByRole('list', {name: 'Chosen files'}).getByRole('listitem'),

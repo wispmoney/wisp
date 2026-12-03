@@ -107,6 +107,22 @@ export class BankAccount {
 	@Column({type: 'date', nullable: true})
 	syncCoveredThrough: string | null;
 
+	/** The day of the month an imported-files account's reminder email goes out; null while the reminder is off. */
+	@Column({type: 'smallint', nullable: true})
+	importReminderDay: number | null;
+
+	/** Reminder emails sent since the account's last import; they stop at `IMPORT_REMINDERS_UNANSWERED_LIMIT`. */
+	@Column({type: 'smallint', default: 0})
+	importRemindersUnanswered: number;
+
+	@Column({type: 'timestamptz', nullable: true})
+	importReminderSentAt: Date | null;
+
+	/** The code in the reminder email's link that turns the reminder off without logging in; set on first turning on. */
+	@Index('idx_bank_accounts_import_reminder_token', {unique: true, where: '"importReminderToken" IS NOT NULL'})
+	@Column({type: 'varchar', length: 64, nullable: true, select: false})
+	importReminderToken: string | null;
+
 	@CreateDateColumn({type: 'timestamptz'})
 	createdAt: Date;
 

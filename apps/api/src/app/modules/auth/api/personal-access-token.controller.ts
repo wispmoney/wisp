@@ -1,15 +1,20 @@
 import {Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post} from '@nestjs/common';
+import {Throttle, minutes} from '@nestjs/throttler';
 import type {CreatedPersonalAccessToken, PersonalAccessToken} from '@wisp/contracts';
 
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
 import {Account} from '@modules/account/account.entity';
+import {TwoFactorService} from '@modules/account/two-factor.service';
 
 import {CurrentAccount} from '../decorators/current-user.decorator';
 import {PersonalAccessTokenCreateDto} from './dtos/personal-access-token-create.dto';
 
 @Controller('personal-access-tokens')
 export class PersonalAccessTokenController {
-	constructor(private readonly tokens: PersonalAccessTokenService) {}
+	constructor(
+		private readonly tokens: PersonalAccessTokenService,
+		private readonly twoFactorService: TwoFactorService,
+	) {}
 
 	@Get()
 	list(@CurrentAccount() account: Account): Promise<PersonalAccessToken[]> {
@@ -17,10 +22,12 @@ export class PersonalAccessTokenController {
 	}
 
 	@Post()
-	create(
+	@Throttle({default: {limit: 6, ttl: minutes(1)}})
+	async create(
 		@CurrentAccount() account: Account,
 		@Body() dto: PersonalAccessTokenCreateDto,
 	): Promise<CreatedPersonalAccessToken> {
+		await this.twoFactorService.confirmIdentity(account, dto.password, dto.twoFactorCode);
 		return this.tokens.create(account.id, dto.name, dto.expiresInDays);
 	}
 

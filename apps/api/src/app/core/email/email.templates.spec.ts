@@ -6,8 +6,7 @@ const WEB_BASE_URL = 'https://app.example.test';
 const mailerOptions = createMailerOptions({
 	get: (key: string) => (key === 'WEB_BASE_URL' ? WEB_BASE_URL : undefined),
 } as unknown as ConfigurationService);
-const FOOTER =
-	'Sent by Wisp because of activity on your account. Questions? Reply to this email or write to support@wispmoney.com.';
+const FOOTER = 'Wisp sent this email about your account. Questions? Email support@wispmoney.com.';
 const resetPasswordContext = {
 	name: 'Example User',
 	resetUrl:
@@ -49,8 +48,26 @@ const emailTemplates: Array<{name: string; context: Record<string, string>}> = [
 		context: {name: 'Example User', oldEmail: 'old@example.test', newEmail: 'new@example.test'},
 	},
 	{
+		name: 'inactive-account-warning',
+		context: {
+			subject: 'Your Wisp account will be deleted on 1 January 2030',
+			email: 'user@example.test',
+			deleteOn: '1 January 2030',
+			loginUrl: 'https://wisp.example.test/login',
+			last: 'yes',
+		},
+	},
+	{
+		name: 'password-changed',
+		context: {email: 'user@example.test'},
+	},
+	{
 		name: 'reset-password',
 		context: resetPasswordContext,
+	},
+	{
+		name: 'two-factor-turned-off',
+		context: {email: 'user@example.test'},
 	},
 	{
 		name: 'verify-new-email',
@@ -115,7 +132,7 @@ describe('Email templates', () => {
 				'This link expires in 1 hour.',
 				"If you didn't ask for this, you can ignore this email. Your password stays the same.",
 				FOOTER,
-				`Wisp's official addresses ( ${WEB_BASE_URL}/official )`,
+				`Wisp's official addresses ( ${WEB_BASE_URL}/help#official-addresses )`,
 			].join('\n\n'),
 		);
 	});

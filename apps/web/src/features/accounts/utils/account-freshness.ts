@@ -35,14 +35,25 @@ export function accountFreshness({
   accountId,
   imports,
   now,
+  bankSync,
 }: {
   connection: BankConnection;
   accountId: string;
   imports?: BankImportSummary[];
   now: number;
+  /** Without bank sync, a bank account keeps only how far its data runs. */
+  bankSync: boolean;
 }): AccountFreshness {
   if (isFileConnection(connection)) return fileFreshness(accountId, imports, now);
-  const problem = connectionProblem(connection, now);
+  if (!bankSync) {
+    const synced = connection.lastSuccessfulSyncAt;
+    return {
+      tone: 'quiet',
+      label: synced ? `Up to ${shortDate(synced, now)}` : 'No transactions yet',
+      action: null,
+    };
+  }
+  const problem = connectionProblem(connection, now, bankSync);
   if (problem) return problem;
   const synced = connection.lastSuccessfulSyncAt;
   if (!synced)
@@ -58,8 +69,9 @@ export function accountFreshness({
 export function connectionProblem(
   connection: BankConnection,
   now: number,
+  bankSync: boolean,
 ): AccountFreshness | null {
-  if (isFileConnection(connection)) return null;
+  if (isFileConnection(connection) || !bankSync) return null;
   if (!isConnectedBank(connection))
     return {
       tone: 'warning',

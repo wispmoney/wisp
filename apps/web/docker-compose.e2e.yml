@@ -57,11 +57,14 @@ services:
       SESSION_REDIS_KEY: sess
       REDIS_URL: redis://redis:6379
       BANKING_INTEGRATION_ENABLED: 'true'
+      # New accounts get bank sync, so the banking specs can connect banks.
+      BANK_SYNC_DEFAULT: 'true'
       ENABLE_BANKING_API_URL: https://api.example.invalid
       ENABLE_BANKING_APPLICATION_ID: wisp-web-e2e-application
       ENABLE_BANKING_PRIVATE_KEY_B64: dGVzdA==
       ENABLE_BANKING_REDIRECT_URL: http://localhost:${WISP_E2E_WEB_PORT:-5173}/banking/callback
       BANKING_SESSION_ENCRYPTION_KEY_B64: dGVtcG8td2ViLWUyZS1zeW50aGV0aWMta2V5LTAwMzI=
+      TWO_FACTOR_ENCRYPTION_KEY_B64: c3ludGhldGljLXdlYi1lMmUtdHdvLXN0ZXAtMDAwMzI=
       EMAIL_HOST: mailpit
       EMAIL_PORT: 1025
       EMAIL_VERIFICATION_EXPIRATION: 15m
@@ -70,6 +73,9 @@ services:
       PASSWORD_RESET_REDIS_KEY: pwd_reset
       THROTTLE_TTL: 1m
       THROTTLE_LIMIT: 400
+      # Every browser test signs up from one address.
+      SIGN_UP_LIMIT_PER_IP_HOUR: 100000
+      SIGN_UP_LIMIT_PER_IP_DAY: 100000
       AI_CATEGORIZATION_ENABLED: 'false'
       # Statement file import is on, as on staging; a file in no known layout is refused rather than sent to a model.
       FILE_IMPORT_ENABLED: 'true'

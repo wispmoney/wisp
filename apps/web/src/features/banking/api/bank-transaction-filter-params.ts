@@ -22,6 +22,7 @@ export function toBankTransactionFilter(
     ...(filters.recurringSeriesKey && {recurringSeriesKey: filters.recurringSeriesKey}),
     ...(filters.merchantGroup && {merchantGroup: filters.merchantGroup}),
     ...(filters.incomeSource && {incomeSource: filters.incomeSource}),
+    ...(filters.tagIds?.length && {tagIds: filters.tagIds}),
     // The rows the nav badge counts.
     ...(filters.needsAttention && {needsAttention: true}),
     ...(search && {search}),

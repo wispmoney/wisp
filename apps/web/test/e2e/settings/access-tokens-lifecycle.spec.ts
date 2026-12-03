@@ -20,6 +20,7 @@ test('a signed-in account creates a one-time token and revokes its read-only acc
   await page.getByRole('button', {name: 'Create token', exact: true}).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Name', {exact: true}).fill('Example API integration');
+  await dialog.getByLabel('Your password', {exact: true}).fill(freshAccount.password);
   const createdResponse = page.waitForResponse(
     (response) =>
       response.url() === `${API_URL}/personal-access-tokens` &&

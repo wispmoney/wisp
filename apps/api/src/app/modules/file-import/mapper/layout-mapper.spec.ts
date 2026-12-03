@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {join} from 'node:path';
 
+import type {AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.service';
 import {ConfigurationService} from '@core/config/config.service';
 
 import {sampleTable} from '../parsers/table-sample';
@@ -70,10 +71,12 @@ function mapperConfig(apiKey: string | null = 'synthetic-api-key') {
 
 function setup(apiKey?: string | null) {
 	const create = jest.fn();
-	return {mapper: new LayoutMapper(mapperConfig(apiKey), {messages: {create}} as never), create};
+	return {mapper: new LayoutMapper(mapperConfig(apiKey), usage(), {messages: {create}} as never), create};
 }
 
 const input = () => toMapperInput(sampleTable(FIXTURE)!);
+const ACCOUNT_ID = '00000000-0000-4000-8000-0000000000a1';
+const usage = () => ({record: jest.fn()}) as unknown as AiUsageRecorder;
 
 describe('LayoutMapper', () => {
 	it('asks once, without tools and within 30 seconds, sending the header and nothing else of the file as written', async () => {
@@ -83,7 +86,7 @@ describe('LayoutMapper', () => {
 			reply(JSON.stringify(ANSWER), {usage: {input_tokens: 1200, output_tokens: 90, cache_read_input_tokens: 0}}),
 		);
 
-		await expect(mapper.mapLayout(input())).resolves.toEqual(ANSWER);
+		await expect(mapper.mapLayout(input(), ACCOUNT_ID)).resolves.toEqual(ANSWER);
 		// One usage line with counts only.
 		const lines = log.mock.calls.map(([message]) => String(message));
 		log.mockRestore();
@@ -138,7 +141,7 @@ describe('LayoutMapper', () => {
 		const {mapper, create} = setup();
 		create.mockResolvedValue(response);
 
-		await expect(mapper.mapLayout(input())).rejects.toEqual(new LayoutMapperError('invalid'));
+		await expect(mapper.mapLayout(input(), ACCOUNT_ID)).rejects.toEqual(new LayoutMapperError('invalid'));
 		expect(create).toHaveBeenCalledTimes(1);
 	});
 
@@ -150,14 +153,14 @@ describe('LayoutMapper', () => {
 		const {mapper, create} = setup();
 		create.mockRejectedValue(error);
 
-		await expect(mapper.mapLayout(input())).rejects.toEqual(new LayoutMapperError('unavailable'));
+		await expect(mapper.mapLayout(input(), ACCOUNT_ID)).rejects.toEqual(new LayoutMapperError('unavailable'));
 		expect(create).toHaveBeenCalledTimes(1);
 	});
 
 	it('is unavailable without an API key, and asks nothing', async () => {
 		const {mapper, create} = setup(null);
 
-		await expect(mapper.mapLayout(input())).rejects.toEqual(new LayoutMapperError('unavailable'));
+		await expect(mapper.mapLayout(input(), ACCOUNT_ID)).rejects.toEqual(new LayoutMapperError('unavailable'));
 		expect(create).not.toHaveBeenCalled();
 	});
 
@@ -175,7 +178,7 @@ describe('LayoutMapper', () => {
 			jest.spyOn(console, method).mockImplementation(() => undefined),
 		);
 		try {
-			await expect(new LayoutMapper(mapperConfig()).mapLayout(input())).rejects.toEqual(
+			await expect(new LayoutMapper(mapperConfig(), usage()).mapLayout(input(), ACCOUNT_ID)).rejects.toEqual(
 				new LayoutMapperError('unavailable'),
 			);
 			const logged = JSON.stringify(spies.flatMap((spy) => spy.mock.calls));

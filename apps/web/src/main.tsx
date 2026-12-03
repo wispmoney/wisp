@@ -60,7 +60,12 @@ drawUnderAndroidGestureBar();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('No root element found');
-const root = ReactDOM.createRoot(rootElement);
+const root = ReactDOM.createRoot(rootElement, {
+  onCaughtError: (error, errorInfo) => {
+    void import('./utils/monitoring').then(({reportCaughtError}) => reportCaughtError(error));
+    console.error(error, errorInfo.componentStack);
+  },
+});
 
 // Logout is coordinated across tabs with Web Locks, which browsers expose only on HTTPS and
 // localhost. Without them a signed-out session could be trusted again, so the app does not start.
@@ -74,6 +79,7 @@ if (!('locks' in navigator)) {
   const persistOptions = createOfflinePersistence(queryClient, signOut);
   registerOfflineShell();
   keepInstallPrompt();
+  void import('./utils/monitoring').then(({startMonitoring}) => startMonitoring());
 
   const appRoot = (
     <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>

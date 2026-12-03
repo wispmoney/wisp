@@ -2,11 +2,13 @@ import {zodResolver} from '@hookform/resolvers/zod';
 import {useForm} from 'react-hook-form';
 
 import {PendingLabel} from '@/components/shared/pending-label';
+import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
 import {Button} from '@/components/ui/button';
 import {Form, FormField} from '@/components/ui/form';
 import {PasswordInputField} from '@/components/ui/password-input-field';
 import {ResponsiveDialogClose} from '@/components/ui/responsive-dialog';
-import {isAuthError} from '@/utils/api';
+import {useTwoFactorEnabled} from '@/hooks/use-current-account';
+import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useChangePassword} from '../../api/use-change-password';
 import {PasswordChangeDto, passwordChangeDtoSchema} from '../../types/password-change.dto';
@@ -22,22 +24,23 @@ export function PasswordChangeForm({setIsOpen}: PasswordChangeFormProps) {
   });
 
   const {changePassword, isPending} = useChangePassword();
+  const twoFactorEnabled = useTwoFactorEnabled();
 
-  async function onSubmit(formData: PasswordChangeDto) {
-    await changePassword(formData, {
-      onError: (error) => {
-        if (error.status === 401 && !isAuthError(error)) {
-          form.setError(
-            'currentPassword',
-            {message: 'Invalid current password.'},
-            {shouldFocus: true},
-          );
-        }
+  async function onSubmit({twoFactorCode, ...formData}: PasswordChangeDto) {
+    await changePassword(
+      {...formData, ...twoFactorCodeOrNothing(twoFactorCode)},
+      {
+        onError: (error) => {
+          showReauthFailure(form, error, {
+            passwordField: 'currentPassword',
+            passwordMessage: 'Invalid current password.',
+          });
+        },
+        onSuccess: () => {
+          setIsOpen(false);
+        },
       },
-      onSuccess: () => {
-        setIsOpen(false);
-      },
-    });
+    );
   }
 
   return (
@@ -72,6 +75,14 @@ export function PasswordChangeForm({setIsOpen}: PasswordChangeFormProps) {
             />
           )}
         />
+        {twoFactorEnabled && (
+          <TwoFactorCodeField<PasswordChangeDto>
+            control={form.control}
+            name='twoFactorCode'
+            id='password-change-two-factor-code'
+            disabled={isPending}
+          />
+        )}
         <div className='mt-4 mb-4 flex flex-col justify-end gap-4 md:mb-0 md:flex-row'>
           <Button
             type='submit'

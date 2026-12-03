@@ -1,6 +1,3 @@
-import {INestApplicationContext, RequestMethod} from '@nestjs/common';
-import {METHOD_METADATA, PATH_METADATA} from '@nestjs/common/constants';
-import {DiscoveryService, MetadataScanner, ModulesContainer, Reflector} from '@nestjs/core';
 import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
 import request from 'supertest';
@@ -10,7 +7,6 @@ import {DataSource} from 'typeorm';
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
 import {Account} from '@modules/account/account.entity';
 import {EMAIL_NOT_VERIFIED} from '@modules/auth/api/constants/api-messages.constants';
-import {IS_PUBLIC_KEY} from '@modules/auth/decorators/public.decorator';
 
 import {
 	UNVERIFIED_ACCOUNT_EMAIL,
@@ -21,6 +17,7 @@ import {
 import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {registeredRoutes, routeFor} from '../../utils/registered-routes';
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete' | 'head';
 type GuardedRoute = [method: Method, path: string];
@@ -40,6 +37,7 @@ const MCP_TOKEN_ROUTES: GuardedRoute[] = [
 const SESSION_ROUTES: GuardedRoute[] = [
 	['post', '/auth/logout'],
 	['post', '/auth/signup/resend'],
+	['post', '/auth/signup/change-email'],
 	['get', '/accounts/me'],
 ];
 
@@ -60,6 +58,7 @@ const TOKEN_READABLE_PATHS = [
 	'/recurring-series/summary?asOf=2026-10-18',
 	'/merchants',
 	'/merchants/ranking?interval=month&period=2026-10-01&asOf=2026-10-18',
+	'/tags',
 	`/bank-transactions/${RESOURCE_ID}`,
 	`/bank-transactions/${RESOURCE_ID}/recurring?asOf=2026-10-18`,
 	`/bank-transactions/${RESOURCE_ID}/own-transfer`,
@@ -75,11 +74,27 @@ const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
 	['post', '/auth/change-email/request'],
 	['post', '/auth/change-email/verify'],
 	['post', '/auth/change-password'],
+	['post', '/auth/two-factor/setup'],
+	['post', '/auth/two-factor/enable'],
+	['post', '/auth/two-factor/disable'],
 	['get', '/auth/sessions'],
 	['delete', '/auth/sessions'],
 	['delete', `/auth/sessions/${SESSION_ID}`],
 	['patch', '/accounts/me'],
 	['delete', '/accounts/me'],
+	['post', '/data-exports'],
+	['get', '/data-exports/latest'],
+	['get', `/data-exports/${RESOURCE_ID}/file`],
+	['get', '/bank-transactions/export'],
+	['get', '/operator/stats'],
+	['get', '/operator/web-vitals'],
+	['get', '/operator/ai-spend'],
+	['get', '/operator/banks'],
+	['get', '/operator/settings'],
+	['patch', '/operator/settings'],
+	['put', '/operator/not-counted'],
+	['get', '/operator/changes'],
+	['post', '/web-vitals'],
 	['get', '/personal-access-tokens'],
 	['post', '/personal-access-tokens'],
 	['delete', `/personal-access-tokens/${RESOURCE_ID}`],
@@ -87,6 +102,12 @@ const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
 	['patch', '/bank-transactions/bulk-category'],
 	['patch', '/bank-transactions/bulk-left-out-of-totals'],
 	['patch', `/bank-transactions/${RESOURCE_ID}/left-out-of-totals`],
+	['patch', '/bank-transactions/bulk-tag'],
+	['patch', `/bank-transactions/${RESOURCE_ID}/note`],
+	['put', `/bank-transactions/${RESOURCE_ID}/tags`],
+	['post', '/tags'],
+	['patch', `/tags/${RESOURCE_ID}`],
+	['delete', `/tags/${RESOURCE_ID}`],
 	['get', `/bank-transactions/${RESOURCE_ID}/category-impact?category=TRAVEL`],
 	['patch', `/bank-transactions/${RESOURCE_ID}/category`],
 	['patch', `/bank-transactions/${RESOURCE_ID}/own-transfer`],
@@ -125,6 +146,8 @@ const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
 	['patch', '/notifications/preferences'],
 	['put', '/notifications/subscriptions'],
 	['delete', '/notifications/subscriptions'],
+	['get', '/import-reminders'],
+	['put', `/import-reminders/${RESOURCE_ID}`],
 ];
 
 const VERIFIED_ROUTES: GuardedRoute[] = [
@@ -136,6 +159,9 @@ const TOKEN_DENIED_ROUTES: GuardedRoute[] = [
 	...VERIFIED_SESSION_ONLY_ROUTES,
 	['get', '/bank-connections/callback'],
 	['get', '/health'],
+	['get', '/support-banner'],
+	['post', '/import-reminders/unsubscribe'],
+	['get', '/error-tracking'],
 	['head', '/bank-transactions'],
 	['post', '/auth/login'],
 	['post', '/auth/signup'],
@@ -157,63 +183,12 @@ const PUBLIC_CHANGE_ROUTES: [path: string, body: object, status: number][] = [
 	['/auth/signup/verify', {}, 400],
 	['/auth/reset-password/request', {}, 400],
 	['/auth/reset-password/verify', {}, 400],
+	['/import-reminders/unsubscribe', {}, 400],
 ];
 
 // HEAD requests cannot carry a body, and their responses omit it.
 function send(test: request.Test, method: Method) {
 	return method === 'head' ? test : test.send({});
-}
-
-type RegisteredRoute = {method: string; path: string};
-
-function protectedRoutes(app: INestApplicationContext): RegisteredRoute[] {
-	const reflector = app.get(Reflector);
-	const scanner = new MetadataScanner();
-	return new DiscoveryService(app.get(ModulesContainer)).getControllers().flatMap(({metatype, instance}) => {
-		if (!metatype || !instance) return [];
-		const prefixes = [Reflect.getMetadata(PATH_METADATA, metatype) as string | string[]].flat();
-		const prototype = Object.getPrototypeOf(instance) as Record<string, () => unknown>;
-		return scanner.getAllMethodNames(prototype).flatMap((name) => {
-			const handler = prototype[name];
-			const method = Reflect.getMetadata(METHOD_METADATA, handler) as RequestMethod | undefined;
-			if (method === undefined) return [];
-			if (reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [handler, metatype])) return [];
-			const paths = [Reflect.getMetadata(PATH_METADATA, handler) as string | string[]].flat();
-			return prefixes.flatMap((prefix) =>
-				paths.map((path) => ({
-					method: RequestMethod[method].toLowerCase(),
-					path: `/${[prefix, path]
-						.flatMap((part) => part.split('/'))
-						.filter(Boolean)
-						.join('/')}`,
-				})),
-			);
-		});
-	});
-}
-
-function routeFor(routes: readonly RegisteredRoute[], method: string, url: string): RegisteredRoute | undefined {
-	const path = url.split('?')[0];
-	// Express answers HEAD with the GET route when no HEAD route is registered.
-	const methods = method === 'head' ? ['head', 'get'] : [method];
-	for (const candidate of methods) {
-		const matches = routes
-			.filter((route) => route.method === candidate && pattern(route.path).test(path))
-			.sort((a, b) => countPathParameters(a.path) - countPathParameters(b.path));
-		if (matches.length > 0) return matches[0];
-	}
-	return undefined;
-}
-
-function pattern(path: string): RegExp {
-	const escaped = path
-		.split('/')
-		.map((part) => (part.startsWith(':') ? '[^/]+' : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-	return new RegExp(`^${escaped.join('/')}$`);
-}
-
-function countPathParameters(path: string): number {
-	return path.split('/').filter((part) => part.startsWith(':')).length;
 }
 
 describe('AuthGuard - protected routes', () => {
@@ -232,7 +207,7 @@ describe('AuthGuard - protected routes', () => {
 			await agent
 				.post('/personal-access-tokens')
 				.set('Origin', 'http://localhost:5173')
-				.send({name: 'Example route guard client'})
+				.send({name: 'Example route guard client', password: VERIFIED_ACCOUNT_PASSWORD})
 				.expect(201)
 		).body.token;
 		const unverified = await getApp()
@@ -245,7 +220,7 @@ describe('AuthGuard - protected routes', () => {
 	});
 
 	it('lists every protected route the app registers in the tables above', () => {
-		const routes = protectedRoutes(getApp());
+		const routes = registeredRoutes(getApp()).filter(({isPublic}) => !isPublic);
 		const listed = new Set(
 			[...SESSION_ROUTES, ...VERIFIED_ROUTES, ...MCP_TOKEN_ROUTES].map(([method, path]) => {
 				const route = routeFor(routes, method, path);

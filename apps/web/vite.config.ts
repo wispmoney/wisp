@@ -4,6 +4,7 @@ import path from 'path';
 import {type Plugin, defineConfig, loadEnv} from 'vite';
 
 import {PWA_ICONS} from './config/app-icons';
+import {browserTargets} from './config/browser-targets';
 import {offlineShellPlugin} from './config/offline-shell';
 
 function pwaManifestPlugin(basePath: string): Plugin {
@@ -15,7 +16,8 @@ function pwaManifestPlugin(basePath: string): Plugin {
         name: 'Wisp',
         short_name: 'Wisp',
         id: basePath,
-        description: 'A read-only view of your bank accounts: balances, transactions and where your money goes.',
+        description:
+          'A read-only view of your bank accounts: balances, transactions and where your money goes.',
         start_url: basePath,
         scope: basePath,
         display: 'standalone',
@@ -52,6 +54,8 @@ export default defineConfig(({mode}) => {
       pwaManifestPlugin(basePath),
       offlineShellPlugin(basePath),
     ],
+    // Hidden: the production image uploads the maps to the error tracker and serves none of them.
+    build: {target: browserTargets(), sourcemap: 'hidden'},
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, './src'),

@@ -23,8 +23,8 @@ const isEmpty = (counts: Record<string, number>) => Object.values(counts).every(
 
 /** The plain-text footer every email ends with, as Mailpit derives it from the HTML. */
 export const emailFooterText = (webUrl: string) =>
-	`Sent by Wisp because of activity on your account. Questions? Reply to this email or write to support@wispmoney.com.
-Wisp's official addresses ( ${webUrl}/official )`;
+	`Wisp sent this email about your account. Questions? Email support@wispmoney.com.
+Wisp's official addresses ( ${webUrl}/help#official-addresses )`;
 
 export class EmailUtils {
 	static async clearEmails(apiUrl: string) {
@@ -43,6 +43,16 @@ export class EmailUtils {
 
 		const fullEmail = await fetch(`${apiUrl}/api/v1/message/${email.ID}`);
 		return (await fullEmail.json()) as MailpitMessageSummaryResponse;
+	}
+
+	/** Every email to the address, oldest first, once the queue has sent what was asked for. */
+	static async findEmailsByRecipient(recipientEmail: string, apiUrl: string) {
+		await this.waitForEmailQueue();
+		const res = await fetch(`${apiUrl}/api/v1/messages`);
+		const data = (await res.json()) as MailpitResponse;
+		return data.messages
+			.filter((msg) => msg.To.some((r) => r.Address.toLowerCase() === recipientEmail.toLowerCase()))
+			.reverse();
 	}
 
 	/**
@@ -134,7 +144,7 @@ export class EmailUtils {
 	) {
 		const ex = ms(ms(expiration as ms.StringValue), {long: true});
 
-		return `Welcome to Wisp, ${name}
+		return `Welcome to Wisp${name ? `, ${name}` : ''}
 Confirm your email address to finish signing up.
 Confirm email ( ${webUrl}/verify-email?email=${encodeURIComponent(email)}&code=${code} )
 The link and code expire in ${ex}. You can also enter the code below.
@@ -165,6 +175,20 @@ If you didn't ask for this, you can ignore this email.
 ${emailFooterText(webUrl)}`;
 	}
 
+	static getPasswordChangedBody(email: Account['email'], webUrl: string) {
+		return `Your Wisp password was changed
+The password for ${email} was changed, and Wisp logged out your other devices.
+If you didn't make this change, reset your password and email support@wispmoney.com right away.
+${emailFooterText(webUrl)}`;
+	}
+
+	static getTwoFactorTurnedOffBody(email: Account['email'], webUrl: string) {
+		return `Two-factor authentication was turned off
+Logging in to ${email} now asks only for the password.
+If you didn't make this change, reset your password and email support@wispmoney.com right away.
+${emailFooterText(webUrl)}`;
+	}
+
 	static getEmailChangedBody(
 		name: Account['name'],
 		oldEmail: Account['email'],
@@ -173,7 +197,7 @@ ${emailFooterText(webUrl)}`;
 	) {
 		return `Your Wisp email was changed, ${name}
 You now log in with ${newEmail} instead of ${oldEmail}.
-If you didn't make this change, reset your password and reply to this email right away.
+If you didn't make this change, reset your password and email support@wispmoney.com right away.
 ${emailFooterText(webUrl)}`;
 	}
 }

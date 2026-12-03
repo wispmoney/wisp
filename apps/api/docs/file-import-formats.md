@@ -14,6 +14,8 @@ What the standard readers take from the text, by general rule and never per bank
 
 The built-in bank CSV layouts, each with its shape and quirks, are in `src/app/modules/file-import/parsers/csv-layouts.ts`; where each shape comes from is in `test/fixtures/file-import/SOURCES.md`. Layouts are data, and every row must validate.
 
+Wisp's own transactions CSV, from "Export all data" and "Export this view", is a built-in layout too (`src/app/modules/file-import/parsers/wisp-export-layout.ts`), so an export imports into any account. It is listed under no bank. Its account IBAN may be blank, for an account without one; those rows go by the bank name `Wisp` and currency. Text cells a spreadsheet would run as a formula start with an apostrophe, which an import keeps.
+
 Rules any layout follows (`src/app/modules/file-import/parsers/csv-layout.ts`):
 
 - A counterparty cell holding a BIC, a space and an IBAN (as Triodos writes it) is read as that IBAN. On a card export the settlement date is the booking date and the purchase date the transaction date.

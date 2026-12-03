@@ -34,3 +34,6 @@ routeTree.gen.ts
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+
+# Lighthouse CI results
+lighthouse/.lighthouseci

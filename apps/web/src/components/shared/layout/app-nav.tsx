@@ -29,7 +29,7 @@ import {
   getAutomaticSyncProblemForConnection,
   isConsentEndingSoon,
 } from '@/features/banking/utils/bank-sync-status';
-import {useCurrentAccount} from '@/hooks/use-current-account';
+import {useBankSync, useCurrentAccount} from '@/hooks/use-current-account';
 import {cn} from '@/utils/cn';
 
 import {usePhoneSubPageSlotRef} from './phone-sub-page-slot';
@@ -63,7 +63,8 @@ function useNavBadges() {
   const {bankConnections} = useGetAllBankConnections();
   // One row can be in several review groups, so the badge counts what needs the owner once per row.
   const review = reviewCounts?.needsAttention ?? 0;
-  const connections = bankConnections ?? [];
+  // Without bank sync, a bank left from before has no access to end or sync to fail.
+  const connections = useBankSync() ? (bankConnections ?? []) : [];
   const problems = connections.filter(getAutomaticSyncProblemForConnection).length;
   const endingSoon = connections.filter(isConsentEndingSoon).length;
   const banksLabel = [
@@ -102,6 +103,14 @@ function Badge({badge, className}: {badge: NavBadge; className?: string}) {
       {badge.count > 99 ? '99+' : badge.count}
     </span>
   );
+}
+
+/**
+ * The item's name with its badge in words, in one text so the comma follows the name directly. Its visible name and
+ * badge are hidden from assistive technology instead.
+ */
+function BadgeLabel({label, badge}: {label: string; badge: NavBadge}) {
+  return <span className='sr-only'>{`${label}, ${badge.label}`}</span>;
 }
 
 function useIsActive() {
@@ -164,11 +173,7 @@ export function AppSidebar() {
               return (
                 <SidebarMenuItem key={item.to}>
                   <SidebarMenuButton asChild isActive={active} tooltip={item.label}>
-                    <Link
-                      to={item.to}
-                      aria-current={active ? 'page' : undefined}
-                      aria-label={badge ? `${item.label}, ${badge.label}` : undefined}
-                    >
+                    <Link to={item.to} aria-current={active ? 'page' : undefined}>
                       <span className='relative grid shrink-0 place-items-center'>
                         <item.icon className='size-4' aria-hidden='true' />
                         {badge && (
@@ -181,7 +186,10 @@ export function AppSidebar() {
                           />
                         )}
                       </span>
-                      <span className={LABEL}>{item.label}</span>
+                      <span className={LABEL} aria-hidden={badge ? true : undefined}>
+                        {item.label}
+                      </span>
+                      {badge && <BadgeLabel label={item.label} badge={badge} />}
                       {badge && (
                         <Badge
                           badge={badge}
@@ -213,13 +221,15 @@ export function AppSidebar() {
         <div className='flex items-center gap-2 group-data-[collapsible=icon]:justify-center'>
           {currentAccount && (
             <div className='grid min-w-0 flex-1 pl-0.5 group-data-[collapsible=icon]:hidden'>
-              <span
-                className='truncate text-body-small font-medium'
-                data-testid='current-account-name'
-                title={currentAccount.name}
-              >
-                {currentAccount.name}
-              </span>
+              {currentAccount.name && (
+                <span
+                  className='truncate text-body-small font-medium'
+                  data-testid='current-account-name'
+                  title={currentAccount.name}
+                >
+                  {currentAccount.name}
+                </span>
+              )}
               <span
                 className='truncate text-body-small text-muted-foreground'
                 data-testid='current-account-email'
@@ -300,7 +310,6 @@ export function AppTabBar() {
                 <Link
                   to={item.to}
                   aria-current={active ? 'page' : undefined}
-                  aria-label={badge ? `${item.label}, ${badge.label}` : undefined}
                   className={cn(
                     'press-feedback flex h-14 flex-col items-center justify-center gap-0.5 px-1 text-caption text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                     active && 'font-medium text-foreground',
@@ -315,7 +324,10 @@ export function AppTabBar() {
                     <item.icon className='size-5' aria-hidden strokeWidth={active ? 2.25 : 1.75} />
                     {badge && <Badge badge={badge} className='absolute -top-1.5 left-1/2 ml-0.5' />}
                   </span>
-                  <span className='max-w-full truncate'>{item.label}</span>
+                  <span className='max-w-full truncate' aria-hidden={badge ? true : undefined}>
+                    {item.label}
+                  </span>
+                  {badge && <BadgeLabel label={item.label} badge={badge} />}
                 </Link>
               </li>
             );

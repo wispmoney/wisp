@@ -1,6 +1,6 @@
 import {Injectable, Logger} from '@nestjs/common';
 import type {BankTransactionCategory} from '@wisp/contracts';
-import {FindOptionsSelect, In, IsNull, Not, QueryRunner, Raw, Repository} from 'typeorm';
+import {EntityManager, FindOptionsSelect, In, IsNull, Not, QueryRunner, Raw, Repository} from 'typeorm';
 
 import type {Account} from '@modules/account/account.entity';
 
@@ -71,14 +71,41 @@ export type ImportedTransactionsTarget = {
 };
 
 /**
- * An owner's choices on a row that move with it: a manual category, an own-transfer choice, and leaving it out of totals
- * (absent on choices recorded before it existed).
+ * An owner's choices on a row that move with it: a manual category, an own-transfer choice, leaving it out of totals, a
+ * note and tags (the last three absent on choices recorded before they existed).
  */
 export type OwnerEdits = {
 	category: string | null;
 	ownTransferOverride: OwnTransferOverride | null;
 	leftOutOfTotals?: boolean;
+	note?: string | null;
+	tagIds?: string[];
 };
+
+type AppliedOwnerEdits = Record<'category' | 'ownTransferOverride' | 'leftOutOfTotals' | 'note' | 'tags', boolean>;
+
+/** Whether a row carries any choice of its owner's that moves with it. */
+function hasOwnerEdits(edits: OwnerEdits): boolean {
+	return Boolean(
+		edits.category || edits.ownTransferOverride || edits.leftOutOfTotals || edits.note || edits.tagIds?.length,
+	);
+}
+
+/** The owner's tags on each of these rows. */
+export async function findTagIds(
+	manager: EntityManager,
+	transactionIds: readonly string[],
+): Promise<Map<string, string[]>> {
+	const tagIds = new Map<string, string[]>();
+	if (transactionIds.length === 0) return tagIds;
+	const rows: Array<{transactionId: string; tagId: string}> = await manager.query(
+		`SELECT "transactionId", "tagId" FROM "bank_transaction_tags" WHERE "transactionId" = ANY($1::uuid[])
+		ORDER BY "tagId"`,
+		[transactionIds],
+	);
+	for (const {transactionId, tagId} of rows) tagIds.set(transactionId, [...(tagIds.get(transactionId) ?? []), tagId]);
+	return tagIds;
+}
 
 export type SweepImportedRowsResult = {
 	removedCount: number;
@@ -714,11 +741,16 @@ export class BankTransactionPersistenceService {
 			valueDate: row.valueDate,
 			text: toMatchRow(row).text ?? null,
 		});
+		const tagIds = await findTagIds(repository.manager, ids);
 		const editsOf = (row: BankTransaction): OwnerEdits | null => {
-			const category = isManualCategorySource(row.categorySource) ? row.category : null;
-			return category || row.ownTransferOverride || row.leftOutOfTotals
-				? {category, ownTransferOverride: row.ownTransferOverride, leftOutOfTotals: row.leftOutOfTotals}
-				: null;
+			const edits: OwnerEdits = {
+				category: isManualCategorySource(row.categorySource) ? row.category : null,
+				ownTransferOverride: row.ownTransferOverride,
+				leftOutOfTotals: row.leftOutOfTotals,
+				note: row.note,
+				tagIds: tagIds.get(row.id) ?? [],
+			};
+			return hasOwnerEdits(edits) ? edits : null;
 		};
 		// Rows with edits choose first, so a row without any never takes the look-alike one with edits needs. The
 		// others still get one of the rest, which their recurring hides follow.
@@ -736,7 +768,7 @@ export class BankTransactionPersistenceService {
 			const target = targets.get(row.id);
 			if (!target) continue;
 			const applied = await this.applyOwnerEdits(repository, ownerId, target, editsOf(row)!, aspspName);
-			if (applied.category || applied.ownTransferOverride || applied.leftOutOfTotals) moved += 1;
+			if (Object.values(applied).some(Boolean)) moved += 1;
 			if (applied.ownTransferOverride) recomputeIds.push(target);
 		}
 
@@ -779,8 +811,8 @@ export class BankTransactionPersistenceService {
 		transactionId: string,
 		edits: OwnerEdits,
 		aspspName: string | undefined,
-	): Promise<{category: boolean; ownTransferOverride: boolean; leftOutOfTotals: boolean}> {
-		const applied = {category: false, ownTransferOverride: false, leftOutOfTotals: false};
+	): Promise<AppliedOwnerEdits> {
+		const applied = {category: false, ownTransferOverride: false, leftOutOfTotals: false, note: false, tags: false};
 		if (edits.category) {
 			const target = await repository.findOneBy({
 				id: transactionId,
@@ -822,6 +854,33 @@ export class BankTransactionPersistenceService {
 				.andWhere(`NOT "leftOutOfTotals"`)
 				.execute();
 			applied.leftOutOfTotals = (result.affected ?? 0) > 0;
+		}
+		if (edits.note) {
+			const result = await repository
+				.createQueryBuilder()
+				.update()
+				.set({note: edits.note})
+				.where('id = :id', {id: transactionId})
+				.andWhere(OWNED_BANK_ACCOUNT_SQL, {ownerId})
+				.andWhere(`"note" IS NULL`)
+				.execute();
+			applied.note = (result.affected ?? 0) > 0;
+		}
+		if (edits.tagIds?.length) {
+			// Only tags the owner still has: one deleted since the choice was recorded is gone.
+			const added = await repository.manager.query<unknown[]>(
+				`INSERT INTO "bank_transaction_tags" ("transactionId", "tagId")
+				SELECT transaction."id", tag."id"
+				FROM "bank_transactions" transaction
+				JOIN "bank_accounts" account ON account."id" = transaction."bankAccountId"
+				JOIN "bank_connections" connection ON connection."id" = account."bankConnectionId"
+				JOIN "tags" tag ON tag."accountId" = connection."accountId"
+				WHERE transaction."id" = $1 AND connection."accountId" = $2 AND tag."id" = ANY($3::uuid[])
+				ON CONFLICT DO NOTHING
+				RETURNING "tagId"`,
+				[transactionId, ownerId, edits.tagIds],
+			);
+			applied.tags = added.length > 0;
 		}
 		return applied;
 	}

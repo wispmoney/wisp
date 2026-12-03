@@ -18,6 +18,11 @@ export function signupCodeKey(prefix: string, accountId: Account['id']) {
 	return `${prefix}:signup:${accountId}`;
 }
 
+/** Redis sorted set of when the account was last sent a new signup code, for the resend limits. */
+export function signupCodeSendsKey(prefix: string, accountId: Account['id']) {
+	return `${prefix}:signup-sends:${accountId}`;
+}
+
 export function passwordResetAccountKey(prefix: string, accountId: Account['id']) {
 	return `${prefix}:account:${accountId}`;
 }
@@ -29,4 +34,19 @@ export function passwordResetTokenKey(prefix: string, tokenHash: string) {
 export async function revokePasswordResetToken(redis: Redis, prefix: string, accountId: Account['id']) {
 	const tokenHash = await redis.getdel(passwordResetAccountKey(prefix, accountId));
 	if (tokenHash) await redis.del(passwordResetTokenKey(prefix, tokenHash));
+}
+
+/** Redis key of an account's unfinished two-factor setup: the new secret, encrypted, until the app's first code. */
+export function twoFactorSetupKey(prefix: string, accountId: Account['id']) {
+	return `${prefix}:two-factor-setup:${accountId}`;
+}
+
+/** Every per-account key under the email verification prefix; the password reset link has its own prefix. */
+export function accountCodeKeys(prefix: string, accountId: Account['id']) {
+	return [
+		signupCodeKey(prefix, accountId),
+		signupCodeSendsKey(prefix, accountId),
+		emailChangeKey(prefix, accountId),
+		twoFactorSetupKey(prefix, accountId),
+	];
 }

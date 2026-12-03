@@ -1,11 +1,12 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {Account, AccountUpdateRequest} from '@wisp/contracts';
+import {toast} from 'sonner';
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
-import {HttpError, api} from '@/utils/api';
+import {HttpError, api, wasToasted} from '@/utils/api';
 import {toastRequest} from '@/utils/toast-request';
 
-const useAccountMutation = () => {
+const useAccountMutation = ({onError}: {onError?: (error: HttpError) => void} = {}) => {
   const queryClient = useQueryClient();
 
   return useMutation<Account, HttpError, AccountUpdateRequest>({
@@ -15,6 +16,7 @@ const useAccountMutation = () => {
     onSuccess: (updatedAccount) => {
       queryClient.setQueryData(CURRENT_ACCOUNT_KEY, updatedAccount);
     },
+    onError,
   });
 };
 
@@ -39,4 +41,20 @@ export const useUpdateTimeZone = () => {
   const updateTimeZone = (timeZone: string) => mutateAsync({timeZone});
 
   return {updateTimeZone, isPending};
+};
+
+/** The switch shows the result; a failure toasts, since the switch has no line of its own. */
+export const useUpdateAiCategorization = () => {
+  const {mutate, isPending} = useAccountMutation({
+    onError: (error) => {
+      if (!wasToasted(error)) toast.error("Couldn't save the setting. Try again.");
+    },
+  });
+
+  const updateAiCategorization = (
+    aiCategorizationEnabled: boolean,
+    options?: {onSuccess?: () => void},
+  ) => mutate({aiCategorizationEnabled}, options);
+
+  return {updateAiCategorization, isPending};
 };

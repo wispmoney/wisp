@@ -1,7 +1,7 @@
 import {getQueueToken} from '@nestjs/bullmq';
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import {BANK_TRANSACTION_CATEGORY_DEFINITIONS} from '@wisp/contracts';
+import {BANK_TRANSACTION_CATEGORY_DEFINITIONS, type BankTransaction as BankTransactionResponse} from '@wisp/contracts';
 import {JobType, Queue} from 'bullmq';
 import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
@@ -29,6 +29,7 @@ import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/cate
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
+import {camt053} from '../../fixtures/statement-file.fixture';
 import {
 	CATEGORIZATION_E2E_AI_TRANSACTION_ID,
 	CATEGORIZATION_E2E_COUNTERPARTY_TRANSACTION_ID,
@@ -46,12 +47,21 @@ import {
 	CATEGORIZATION_E2E_WEB_TRANSACTION_ID,
 	seedBankTransactionCategorizationData,
 } from '../../setup/e2e-categorization-data';
-import {enableAiCategorizationE2e, enableAiCategorizationWebSearchE2e, getApp, loginAgent} from '../../setup/e2e.setup';
+import {
+	enableAiCategorizationE2e,
+	enableAiCategorizationWebSearchE2e,
+	enableFileImportE2e,
+	getApp,
+	loginAgent,
+} from '../../setup/e2e.setup';
+import {createVerifiedAccount} from '../../utils/auth-utils';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {MAILPIT_API_URL} from '../../utils/email-utils';
 import {waitFor} from '../../utils/wait-utils';
 
 enableAiCategorizationE2e();
 enableAiCategorizationWebSearchE2e();
+enableFileImportE2e();
 
 const AI_CATEGORY = 'EATING_OUT' as const;
 const AI_CONFIDENCE = 0.875;
@@ -64,6 +74,7 @@ const WEB_SEARCH_TRACE = {
 };
 let shouldFail = false;
 let searchUnavailable = false;
+let unavailable = false;
 /** Sends calls through the real provider, whose transport each test stubs with {@link useClaudeTransport}. */
 let realProvider = false;
 
@@ -82,6 +93,7 @@ const categorizeSpy = jest
 		options,
 	): Promise<readonly BankTransactionCategorizationResult[]> {
 		if (realProvider) return realCategorize.call(this, transactions, categories, options);
+		if (unavailable) throw new BankTransactionCategorizationUnavailableError();
 		if (shouldFail) {
 			throw new BankTransactionCategorizationProviderError('synthetic provider failure', false);
 		}
@@ -155,6 +167,7 @@ describe('Bank transaction categorization integration', () => {
 	beforeEach(() => {
 		shouldFail = false;
 		searchUnavailable = false;
+		unavailable = false;
 		realProvider = false;
 		categorizeSpy.mockClear();
 	});
@@ -234,7 +247,7 @@ describe('Bank transaction categorization integration', () => {
 			]),
 		);
 		// The call may search for the merchant; this model skipped it, so the row stores no search trace.
-		expect(categorizeSpy.mock.calls[0][2]).toEqual({searchQuery: 'Lantern Books'});
+		expect(categorizeSpy.mock.calls[0][2]).toEqual({accountId: expect.any(String), searchQuery: 'Lantern Books'});
 
 		const persisted = await bankTransactionRepository.findOneByOrFail({id: CATEGORIZATION_E2E_AI_TRANSACTION_ID});
 		expect(persisted).toMatchObject({
@@ -247,6 +260,67 @@ describe('Bank transaction categorization integration', () => {
 			categoryPromptVersion: BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION,
 			categorySearchTrace: null,
 		});
+	});
+
+	it('with AI categorization off, sends no waiting row and imports rows into To check without any model call', async () => {
+		const {agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const account = await agent.get('/accounts/me').expect(200);
+		expect(account.body.aiCategorizationEnabled).toBe(true);
+		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
+		const importFile = (entries: Parameters<typeof camt053>[0][number]['entries']) =>
+			agent
+				.post('/bank-imports')
+				.set('Origin', 'http://localhost:5173')
+				.attach('files', Buffer.from(camt053([{iban: 'NL91ABNA0417164300', entries}])), 'upload-0.bin')
+				.expect(201);
+		const rowsToCheck = async () =>
+			(await agent.get('/bank-transactions?filter[needsAttention]=true').expect(200)).body
+				.transactions as BankTransactionResponse[];
+
+		// Imported with AI on while the model is unavailable: the job waits a minute to retry.
+		unavailable = true;
+		await importFile([
+			{amount: '12.40', indicator: 'DBIT', bookingDate: '2026-10-05', info: 'Example Bakery'},
+			{amount: '30.00', indicator: 'DBIT', bookingDate: '2026-10-06', info: 'Example Garage'},
+		]);
+		const imported = (await agent.get('/bank-transactions').expect(200)).body
+			.transactions as BankTransactionResponse[];
+		const [retry] = await waitFor(
+			async () =>
+				(await queue.getJobs(['delayed'])).filter(
+					({name, data}) =>
+						name === CATEGORIZE_BANK_TRANSACTIONS_JOB &&
+						(data as {transactionIds: string[]}).transactionIds.includes(imported[0].id),
+				),
+			(jobs) => jobs.length === 1,
+		);
+		expect(categorizeSpy).toHaveBeenCalledTimes(1);
+
+		const switched = await agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200);
+		expect(switched.body.aiCategorizationEnabled).toBe(false);
+		unavailable = false;
+		categorizeSpy.mockClear();
+		// Stands in for the minute passing: the retry finds the switch off and sends nothing.
+		await retry.promote();
+		await waitFor(
+			() => agent.get('/bank-transactions/review-counts'),
+			(response) => response.status === 200 && response.body.needsAttention === 2,
+		);
+
+		await importFile([{amount: '8.10', indicator: 'DBIT', bookingDate: '2026-10-07', info: 'Example Kiosk'}]);
+		const counts = await waitFor(
+			() => agent.get('/bank-transactions/review-counts'),
+			(response) => response.status === 200 && response.body.needsAttention === 3,
+		);
+		expect(counts.body).toMatchObject({categorizing: 0, needsAttention: 3});
+		expect(
+			(await rowsToCheck()).map(({category, categoryStatus, categorySkipped}) => ({
+				category,
+				categoryStatus,
+				categorySkipped,
+			})),
+		).toEqual(Array(3).fill({category: null, categoryStatus: 'FAILED', categorySkipped: true}));
+		expect(categorizeSpy).not.toHaveBeenCalled();
 	});
 
 	it("never applies the owner's manual category to another row; it is only a hint for the model", async () => {
@@ -594,7 +668,10 @@ describe('Bank transaction categorization integration', () => {
 				counterpartyName: 'Synthetic ambiguous merchant',
 			}),
 		]);
-		expect(categorizeSpy.mock.calls[0][2]).toEqual({searchQuery: 'Synthetic ambiguous merchant'});
+		expect(categorizeSpy.mock.calls[0][2]).toEqual({
+			accountId: expect.any(String),
+			searchQuery: 'Synthetic ambiguous merchant',
+		});
 
 		const persisted = await bankTransactionRepository.findOneByOrFail({id: CATEGORIZATION_E2E_WEB_TRANSACTION_ID});
 		expect(persisted).toMatchObject({
@@ -639,7 +716,7 @@ describe('Bank transaction categorization integration', () => {
 				() => bankTransactionRepository.findOneByOrFail({id: CATEGORIZATION_E2E_WEB_TRANSACTION_ID}),
 				(row) => row.categoryStatus === 'COMPLETED',
 			);
-			expect(categorizeSpy.mock.calls[0][2]).toEqual({searchQuery: query});
+			expect(categorizeSpy.mock.calls[0][2]).toEqual({accountId: expect.any(String), searchQuery: query});
 			expect(search.mock.calls).toEqual([[query, 'NL']]);
 			expect(create).toHaveBeenCalledTimes(2);
 			const [[first], [second]] = create.mock.calls;

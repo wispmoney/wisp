@@ -38,6 +38,11 @@ BEGIN
         ('bank_import_layout_proposals', 'owned', 't."accountId" = $1'),
         ('bank_import_layout_misses', 'owned', 't."accountId" = $1'),
         ('bank_requests', 'owned', 't."accountId" = $1'),
+        ('data_exports', 'owned', 't."accountId" = $1'),
+        -- Usage a deleted account left has no account, so the copy keeps none of it.
+        ('ai_usage_records', 'owned', 't."accountId" = $1'),
+        -- The owner's own control changes; a not-counted change for another account keeps no link to it.
+        ('operator_changes', 'owned', 't."operatorId" = $1 AND (t."accountId" IS NULL OR t."accountId" = $1)'),
         ('merchants', 'owned', 't."accountId" = $1'),
         ('bank_connections', 'owned', 't."accountId" = $1'),
         ('bank_sync_runs', 'owned',
@@ -56,10 +61,22 @@ BEGIN
             'EXISTS (SELECT 1 FROM bank_imports i WHERE i."id" = t."importId" AND i."accountId" = $1)
                 AND EXISTS (SELECT 1 FROM bank_accounts a JOIN bank_connections c ON c."id" = a."bankConnectionId"
                     WHERE a."id" = t."bankAccountId" AND c."accountId" = $1)'),
+        ('tags', 'owned', 't."accountId" = $1'),
+        ('bank_transaction_tags', 'owned',
+            'EXISTS (SELECT 1 FROM tags g WHERE g."id" = t."tagId" AND g."accountId" = $1)
+                AND EXISTS (SELECT 1 FROM bank_transactions x JOIN bank_accounts a ON a."id" = x."bankAccountId"
+                    JOIN bank_connections c ON c."id" = a."bankConnectionId"
+                    WHERE x."id" = t."transactionId" AND c."accountId" = $1)'),
         -- Written by triggers on bank_transactions, so it is cut after them.
         ('bank_history_changes', 'owned', 't."accountId" = $1'),
         ('merchant_logos', 'shared', 'EXISTS (SELECT 1 FROM merchants m WHERE m."logoId" = t."id")'),
+        -- Deleted accounts' anonymous counts: none belong to the owner, so none are kept.
+        ('account_tallies', 'shared', 'false'),
+        -- Real-user speed samples link to no account, so none can be told to be the owner's; none are kept.
+        ('web_vital_samples', 'shared', 'false'),
         ('bank_transaction_fx_rates', 'global', NULL),
+        ('operator_settings', 'global', NULL),
+        ('sign_up_days', 'global', NULL),
         ('migrations', 'global', NULL),
         ('typeorm_metadata', 'global', NULL);
 

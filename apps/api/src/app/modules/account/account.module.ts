@@ -1,29 +1,49 @@
+import {BullModule} from '@nestjs/bullmq';
 import {Module} from '@nestjs/common';
+import {APP_INTERCEPTOR} from '@nestjs/core';
 import {TypeOrmModule} from '@nestjs/typeorm';
 
 import {EmailModule} from '@core/email/email.module';
+import {ACCOUNT_CLEANUP_QUEUE} from '@core/queue/queue.constants';
 import {RedisModule} from '@core/redis/redis.module';
 import {SessionModule} from '@core/session/session.module';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankingAuthorizationStateModule} from '@modules/banking/services/banking-authorization-state.module';
 import {BankingConsentRevocationModule} from '@modules/banking/services/banking-consent-revocation.module';
 
+import {AccountCleanupProcessor} from './account-cleanup.processor';
 import {AccountDeletionService} from './account-deletion.service';
+import {AccountTally} from './account-tally.entity';
+import {AccountVisitInterceptor} from './account-visit.interceptor';
 import {Account} from './account.entity';
 import {AccountService} from './account.service';
 import {AccountController} from './api/account.controller';
+import {InactiveAccountService} from './inactive-account.service';
+import {SecurityEmailService} from './security-email.service';
+import {TwoFactorService} from './two-factor.service';
+import {UnconfirmedAccountCleanupService} from './unconfirmed-account-cleanup.service';
 
 @Module({
 	imports: [
-		TypeOrmModule.forFeature([Account, BankConnection]),
+		TypeOrmModule.forFeature([Account, AccountTally, BankConnection]),
+		BullModule.registerQueue({name: ACCOUNT_CLEANUP_QUEUE}),
 		EmailModule,
 		RedisModule,
 		SessionModule,
 		BankingAuthorizationStateModule,
 		BankingConsentRevocationModule,
 	],
-	providers: [AccountService, AccountDeletionService],
+	providers: [
+		AccountService,
+		AccountDeletionService,
+		SecurityEmailService,
+		TwoFactorService,
+		UnconfirmedAccountCleanupService,
+		InactiveAccountService,
+		AccountCleanupProcessor,
+		{provide: APP_INTERCEPTOR, useClass: AccountVisitInterceptor},
+	],
 	controllers: [AccountController],
-	exports: [AccountService],
+	exports: [AccountService, SecurityEmailService, TwoFactorService],
 })
 export class AccountModule {}

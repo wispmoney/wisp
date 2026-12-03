@@ -3,6 +3,7 @@ import type {BankConnection, UpdateBankAccountRequest} from '@wisp/contracts';
 
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {SEEDED_TRANSACTION_YEAR_NOW} from '../../constants/seed.constants';
+import {createAccount} from '../../data/account.data';
 import {MOCK_CONNECTION, REFRESH_RESULT, TARGET_ASPSP} from '../../data/bank-connection.data';
 import {bankImport, importedFiles} from '../../data/bank-import.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
@@ -149,7 +150,7 @@ test.describe('accounts', () => {
       );
     }
     await expect(connection.getByRole('button', {name: 'Remove connection'})).toBeVisible();
-    await expect(page.getByTestId('account-about')).toContainText('Live sync');
+    await expect(page.getByTestId('account-about')).toContainText('Bank sync');
     const transactions = page.getByRole('region', {name: 'Transactions'});
     await expect(transactions.getByRole('listitem').first()).toBeVisible();
 
@@ -1310,6 +1311,125 @@ test.describe('accounts without any', () => {
     await expect(page.getByRole('button', {name: 'Connect a bank'}).first()).toBeVisible();
   });
 });
+
+test.describe('an account without bank sync', () => {
+  test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
+
+  test.beforeEach(async ({page, baseURL}) => {
+    await routeMockedBankApp(page, baseURL);
+    await mockJson(
+      page,
+      `${API_URL}/accounts/me`,
+      createAccount({name: 'Example User', bankSyncEnabled: false}),
+    );
+  });
+
+  test('offers only file import on Accounts and in Add data at 320px, and asks nothing of banks', async ({
+    page,
+  }) => {
+    const bankRequests = trackBankRequests(page);
+    await page.setViewportSize({width: 320, height: 700});
+    await mockAccountsApi(page, () => ({connections: [], imports: []}));
+    // The import list is held, so Add data opens before the app knows file import is on.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(`${API_URL}/bank-imports`, async (route) => {
+      await held;
+      await route.fallback();
+    });
+
+    try {
+      await page.goto('/accounts');
+      await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
+      await expect(
+        page.getByText('Import a statement file from your bank to see its accounts here.'),
+      ).toBeVisible();
+      await expect(page.getByRole('button', {name: 'Import a file'})).toHaveCount(2);
+      await expect(page.getByRole('button', {name: /Connect/})).toHaveCount(0);
+      await expectNoHorizontalOverflow(page);
+
+      // Add data goes straight to the import, with no way to a bank.
+      await page.getByRole('button', {name: 'Add data'}).first().click();
+      await expect(
+        page
+          .getByTestId('add-data-sheet')
+          .getByRole('heading', {name: 'Which bank is the file from?'}),
+      ).toBeVisible();
+    } finally {
+      release();
+    }
+    const sheet = page.getByTestId('add-data-sheet');
+    await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
+    await expect(sheet.getByText(/Connect/)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+
+    // The bank's answer to a connection started before bank sync was taken away opens nothing.
+    await page.goto('/accounts?result=error');
+    await expect(page).toHaveURL(/\/accounts$/);
+    await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
+    await expect(sheet).toBeHidden();
+    expect(bankRequests).toEqual([]);
+  });
+
+  test('shows a bank left from before as plain accounts, with no access, sync or reconnect state, at 320px', async ({
+    page,
+  }) => {
+    const bankRequests = trackBankRequests(page);
+    await page.setViewportSize({width: 320, height: 700});
+    // Taking bank sync away ends the bank's access, which the API stores as expired.
+    const leftover: BankConnection = {
+      ...MOCK_CONNECTION,
+      status: 'EXPIRED',
+      syncStatus: 'EXPIRED',
+      lastSyncedAt: '2025-05-01T10:00:00.000Z',
+      lastSuccessfulSyncAt: '2025-05-01T10:00:00.000Z',
+      bankAccounts: [CHECKING],
+    };
+    const unlinked: BankConnection = {
+      ...leftover,
+      id: '00000000-0000-4000-8000-000000000095',
+      aspspName: 'Example Bank',
+      bankAccounts: [],
+    };
+    await mockAccountsApi(page, () => ({connections: [leftover, unlinked], imports: []}));
+
+    await page.goto('/accounts');
+    const row = accountRow(page, CHECKING.id);
+    await expect(row).toContainText('Mock ASPSP · Current account · ••1234€1,234.56');
+    await expect(row.getByTestId('account-freshness')).toHaveText('Up to 1 May 2025');
+    await expect(row.getByTestId('account-freshness')).toHaveAttribute('data-tone', 'quiet');
+    await expect(page.getByTestId(`unlinked-connection-${unlinked.id}`)).toContainText(
+      'No accounts shared',
+    );
+    await expect(page.getByRole('button', {name: /Reconnect/})).toHaveCount(0);
+    await expect(page.getByText(/sync|Access/i)).toHaveCount(0);
+    await expect(page.getByRole('link', {name: /attention|reconnecting/})).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+
+    const connection = await openAccount(page, CHECKING.id);
+    await expect(page.getByTestId('account-about')).not.toContainText(/sync|Enable Banking/i);
+    await expect(connection).toContainText('Country');
+    await expect(connection).not.toContainText(/Access|Updated/);
+    await expect(connection.getByRole('button', {name: 'Remove connection'})).toBeVisible();
+    await expect(page.getByRole('button', {name: /Reconnect/})).toHaveCount(0);
+    await expect(page.getByText(/sync/i)).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    expect(bankRequests).toEqual([]);
+  });
+});
+
+/** Requests only an account with bank sync makes: the bank list, connecting and refreshing. */
+function trackBankRequests(page: Page) {
+  const paths: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.origin !== API_URL) return;
+    if (/^\/bank-connections\/(aspsps|authorize|[^/]+\/refresh)$/.test(url.pathname))
+      paths.push(url.pathname);
+  });
+  return paths;
+}
 
 async function mockAccountSettings(page: Page, initial: BankConnection[]) {
   let state = initial;

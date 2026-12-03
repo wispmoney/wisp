@@ -16,6 +16,10 @@ import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BankingSyncOwnershipLostError} from '@modules/banking/errors/banking-sync-ownership-lost.error';
 import {AccountHistoryWriterService} from '@modules/banking/services/account-history-writer.service';
+import {
+	BANK_DISCONNECT_ATTEMPTS,
+	BANK_DISCONNECT_FAILED_SUBJECT,
+} from '@modules/banking/services/bank-disconnect-retry.service';
 import {BankingAuthorizationStateService} from '@modules/banking/services/banking-authorization-state.service';
 import {BankingEncryptionService} from '@modules/banking/services/banking-encryption.service';
 import {BankingSyncService} from '@modules/banking/services/banking-sync.service';
@@ -25,11 +29,13 @@ import {EnableBankingClient, EnableBankingClientError} from '@modules/banking/se
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {seedBankingData} from '../../../scripts/seed-data/seed-banking-data';
 import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
-import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
+import {OPERATOR_ALERT_E2E_EMAIL, enableOperatorAlertsE2e, getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {fetchedTransactions} from '../../utils/banking-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
+
+enableOperatorAlertsE2e();
 
 describe('AccountController - DELETE /accounts/me', () => {
 	let app: INestApplication;
@@ -86,7 +92,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 		const {body: pat} = await agent
 			.post('/personal-access-tokens')
 			.set('Origin', 'http://localhost:5173')
-			.send({name: 'Example deletion client'})
+			.send({name: 'Example deletion client', password})
 			.expect(201);
 		await seedBankingData(app, {accountEmail: email});
 		await connectionRepository.update(
@@ -112,11 +118,15 @@ describe('AccountController - DELETE /accounts/me', () => {
 			[accountId],
 		);
 		const connectionsAtRevocation: number[] = [];
+		let sessionTwoFailures = 0;
 		deleteSession.mockImplementation(async (sessionId) => {
+			if (sessionId === 'account-delete-session-two' && sessionTwoFailures > 0) return;
 			connectionsAtRevocation.push(await countOwnedAccounts(connectionRepository, accountId));
-			// One failing provider call must not stop the account's deletion.
-			if (sessionId === 'account-delete-session-two')
+			// One failing provider call must not stop the account's deletion; the disconnect is tried again later.
+			if (sessionId === 'account-delete-session-two') {
+				sessionTwoFailures++;
 				throw new EnableBankingClientError('provider_request_failed', 500);
+			}
 		});
 
 		// A second session of the same account must die with the account too.
@@ -166,12 +176,18 @@ describe('AccountController - DELETE /accounts/me', () => {
 
 		const deleteResponse = await agent.delete('/accounts/me').send({password}).expect(200);
 		expect(deleteResponse.body.message).toEqual(ACCOUNT_DELETED_MESSAGE);
-		// Every connection with a provider session was revoked once, while its row still existed.
+		// Every connection with a provider session was revoked while its row still existed, and the failed disconnect
+		// is tried again after the account is gone, until the provider confirms it.
+		expect(connectionsAtRevocation).toEqual([3, 3]);
+		await waitFor(
+			async () => deleteSession.mock.calls.map(([sessionId]) => sessionId).sort(),
+			(calls) => calls.length >= 3,
+		);
 		expect(deleteSession.mock.calls.map(([sessionId]) => sessionId).sort()).toEqual([
 			'account-delete-session-one',
 			'account-delete-session-two',
+			'account-delete-session-two',
 		]);
-		expect(connectionsAtRevocation).toEqual([3, 3]);
 		expect(
 			await dataSource.query('SELECT id FROM personal_access_tokens WHERE "accountId" = $1', [accountId]),
 		).toEqual([]);
@@ -214,6 +230,36 @@ describe('AccountController - DELETE /accounts/me', () => {
 			ACCOUNT_DELETED_EMAIL_SUBJECT,
 		);
 		expect(farewellEmail?.Subject).toEqual(ACCOUNT_DELETED_EMAIL_SUBJECT);
+		expect(await EmailUtils.findEmailsByRecipient(OPERATOR_ALERT_E2E_EMAIL, mailpitApiUrl)).toEqual([]);
+	}, 30_000);
+
+	it('keeps retrying a bank disconnect the provider refuses, then tells the operator it failed for good', async () => {
+		const {
+			id: accountId,
+			credentials: {password},
+			agent,
+		} = await createVerifiedAccount(httpServer, mailpitApiUrl);
+		await fixtures.createConnection(
+			{id: accountId},
+			{providerSessionId: encryption.encrypt('account-delete-lasting-failure')},
+		);
+		deleteSession.mockRejectedValue(new EnableBankingClientError('ASPSP_ERROR', 503));
+
+		await agent.delete('/accounts/me').send({password}).expect(200);
+
+		const alert = await waitFor(
+			() =>
+				EmailUtils.findEmailByRecipient(
+					OPERATOR_ALERT_E2E_EMAIL,
+					mailpitApiUrl,
+					BANK_DISCONNECT_FAILED_SUBJECT,
+				),
+			(email) => email !== undefined && email !== null,
+			20_000,
+		);
+		expect(alert?.Text).not.toContain('account-delete-lasting-failure');
+		// The try during the deletion, then each retry.
+		expect(deleteSession.mock.calls.length).toBe(1 + BANK_DISCONNECT_ATTEMPTS);
 	}, 30_000);
 
 	it('deletes the account while a bank sync is running, and the sync writes nothing back', async () => {

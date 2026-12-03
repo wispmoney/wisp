@@ -162,7 +162,7 @@ describe('AuthController - Sessions', () => {
 			const {body: pat} = await verifiedAgent1
 				.post('/personal-access-tokens')
 				.set('Origin', 'http://localhost:5173')
-				.send({name: 'Example client'})
+				.send({name: 'Example client', password: VERIFIED_ACCOUNT_PASSWORD})
 				.expect(201);
 			await request(httpServer).get('/bank-transactions').auth(pat.token, {type: 'bearer'}).expect(200);
 			const initialResponse = await verifiedAgent1.get('/auth/sessions').expect(200);
@@ -236,7 +236,7 @@ describe('AuthController - Sessions', () => {
 			const {body: pat} = await verifiedAgent1
 				.post('/personal-access-tokens')
 				.set('Origin', 'http://localhost:5173')
-				.send({name: 'Example single-session client'})
+				.send({name: 'Example single-session client', password: VERIFIED_ACCOUNT_PASSWORD})
 				.expect(201);
 
 			await verifiedAgent1

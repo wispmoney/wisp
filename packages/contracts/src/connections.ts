@@ -44,7 +44,8 @@ export type BankSyncStatus = (typeof BANK_SYNC_STATUSES)[number];
  * (`file_connection_not_syncable`), and only an imported-files account takes a balance from its owner
  * (`balance_from_bank`).
  */
-export type BankConnectionErrorCode = 'file_connection_not_syncable' | 'balance_from_bank';
+/** `bank_sync_not_enabled`: the account has no bank-sync capability (`Account.bankSyncEnabled`), so it imports files only. */
+export type BankConnectionErrorCode = 'file_connection_not_syncable' | 'balance_from_bank' | 'bank_sync_not_enabled';
 
 /** Lazy metadata keeps catalogue reads independent of downloading every bank's artwork. */
 export type BankLogoReference = {metadataUrl: string};

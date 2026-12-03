@@ -1,7 +1,9 @@
 import {onlineManager} from '@tanstack/react-query';
+import {TWO_FACTOR_ERROR_CODES} from '@wisp/contracts';
 import {toast} from 'sonner';
 
 import {formatRetryAfter, parseRetryAfter} from './retry-after';
+import {saveFile} from './save-file';
 
 export class HttpError extends Error {
   constructor(
@@ -37,6 +39,11 @@ export class EmailNotVerifiedError extends HttpError {}
 export const isAuthError = (error: unknown) =>
   error instanceof SessionExpiredError || error instanceof EmailNotVerifiedError;
 
+/** The typed reason the API gave for refusing, when it is one of `codes`. */
+export function errorCode<C extends string>(error: unknown, codes: readonly C[]): C | undefined {
+  return error instanceof HttpError ? codes.find((code) => code === error.code) : undefined;
+}
+
 /** Whether the api wrapper already toasted this failure, so the call site must not add its own. */
 export const wasToasted = (error: unknown) => error instanceof HttpError && error.toasted;
 
@@ -59,6 +66,9 @@ const EMAIL_NOT_VERIFIED_MESSAGE = 'Email not verified.';
 
 /** Message the API sends with a 401 when a signed-in account's password confirmation is wrong. */
 export const INVALID_PASSWORD_MESSAGE = 'Invalid password.';
+
+const isTwoFactorErrorCode = (code: string | undefined) =>
+  TWO_FACTOR_ERROR_CODES.some((twoFactorCode) => twoFactorCode === code);
 
 const API_BASE_URL = import.meta.env.VITE_API_URL;
 
@@ -241,19 +251,22 @@ async function request<T = unknown>(
   assertSameSession(epoch);
 
   if (!response.ok) {
+    // A proxy in front of the API can answer with a page rather than JSON (an upload over its size limit).
+    const body: unknown = await response.json().catch(() => null);
+    assertSameSession(epoch);
+    init?.signal?.throwIfAborted();
+    const reply = body !== null && typeof body === 'object' ? body : undefined;
+    const code =
+      reply && 'code' in reply && typeof reply.code === 'string' ? reply.code : undefined;
+
     if (response.status === 401 && init?.expectUnauthorized !== true) {
       const expectedMessage = init?.expectUnauthorized;
-      if (expectedMessage) {
-        const body: unknown = await response.json().catch(() => null);
-        assertSameSession(epoch);
-        init?.signal?.throwIfAborted();
-        if (
-          body !== null &&
-          typeof body === 'object' &&
-          'message' in body &&
-          body.message === expectedMessage
-        )
-          throw new HttpError(response.status, expectedMessage);
+      if (expectedMessage && reply && 'message' in reply) {
+        if (reply.message === expectedMessage)
+          throw new HttpError(response.status, expectedMessage, undefined, code);
+        // A route that asks for the password again also asks for the two-factor code when it's on.
+        if (typeof reply.message === 'string' && isTwoFactorErrorCode(code))
+          throw new HttpError(response.status, reply.message, undefined, code);
       }
       // Views still on screen while a signed-out tab leaves for /login are refused too; that is no news.
       if (init?.quiet || signedOut)
@@ -266,56 +279,45 @@ async function request<T = unknown>(
     }
     if (response.status === 429) {
       let retryAfterSeconds = parseRetryAfter(response);
-      if (retryAfterSeconds === undefined) {
-        const body: unknown = await response.json().catch(() => null);
-        assertSameSession(epoch);
-        init?.signal?.throwIfAborted();
-        if (body !== null && typeof body === 'object' && 'retryAfterSeconds' in body) {
-          const seconds = body.retryAfterSeconds;
-          if (
-            typeof seconds === 'number' &&
-            Number.isFinite(seconds) &&
-            seconds >= 0 &&
-            seconds <= Number.MAX_SAFE_INTEGER
-          ) {
-            retryAfterSeconds = seconds;
-          }
+      if (retryAfterSeconds === undefined && reply && 'retryAfterSeconds' in reply) {
+        const seconds = reply.retryAfterSeconds;
+        if (
+          typeof seconds === 'number' &&
+          Number.isFinite(seconds) &&
+          seconds >= 0 &&
+          seconds <= Number.MAX_SAFE_INTEGER
+        ) {
+          retryAfterSeconds = seconds;
         }
       }
-      if (!isWrite || init?.quiet)
-        throw new HttpError(response.status, response.statusText, retryAfterSeconds);
-      throw reportRateLimit(new HttpError(response.status, response.statusText, retryAfterSeconds));
+      const limited = new HttpError(response.status, response.statusText, retryAfterSeconds, code);
+      if (!isWrite || init?.quiet) throw limited;
+      throw reportRateLimit(limited);
     }
     if (response.status >= 500) {
       const unavailable = new HttpError(
         response.status,
         'Wisp is temporarily unavailable. Try again.',
+        undefined,
+        code,
       );
       // A busy refusal is a 503 with a typed body the caller can tell apart from an outage.
-      unavailable.body = await response.json().catch(() => undefined);
+      unavailable.body = body ?? undefined;
       throw unavailable;
     }
 
     if (init?.parseJson === false) {
-      throw new HttpError(response.status, response.statusText);
+      throw new HttpError(response.status, response.statusText, undefined, code);
     }
-    // A proxy in front of the API can answer with a page rather than JSON (an upload over its size limit).
-    const error = ((await response.json().catch(() => null)) ?? {
-      message: response.statusText,
-    }) as {message: string; code?: unknown};
+    const error = (body ?? {message: response.statusText}) as {message: string};
     if (response.status === 403 && error.message === EMAIL_NOT_VERIFIED_MESSAGE) {
       toast.error('Email not verified', {
         description: 'Verify your email to keep using Wisp.',
         id: 'email-not-verified',
       });
-      throw toasted(new EmailNotVerifiedError(response.status, error.message));
+      throw toasted(new EmailNotVerifiedError(response.status, error.message, undefined, code));
     }
-    const httpError = new HttpError(
-      response.status,
-      error.message,
-      undefined,
-      typeof error.code === 'string' ? error.code : undefined,
-    );
+    const httpError = new HttpError(response.status, error.message, undefined, code);
     httpError.body = error;
     throw httpError;
   }
@@ -361,4 +363,20 @@ function _delete<T = unknown>(resource: string, body?: unknown, init?: WriteOpti
   return request<T>(resource, {...init, method: 'DELETE', body: json(body)});
 }
 
-export const api = {head, get, post, put, patch, delete: _delete};
+/**
+ * Downloads a file the API sends, saved under the name its reply gives (else `fallbackName`). Waits up to a minute,
+ * since a file is built for the request.
+ */
+async function download(resource: string, fallbackName: string): Promise<void> {
+  const response = await request(resource, {
+    method: 'GET',
+    parseJson: false,
+    signal: AbortSignal.timeout(60_000),
+  });
+  const name =
+    /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ??
+    fallbackName;
+  saveFile(await response.blob(), name);
+}
+
+export const api = {head, get, post, put, patch, delete: _delete, download};

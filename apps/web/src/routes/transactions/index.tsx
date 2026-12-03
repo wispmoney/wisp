@@ -5,6 +5,7 @@ import {
   BANK_TRANSACTION_SEARCH_MAX_LENGTH,
   type BankTransactionBulkSelection,
   BankTransactionCategory,
+  type Tag,
 } from '@wisp/contracts';
 import {parseISO} from 'date-fns';
 import {Check, CircleCheck, Layers, ListChecks} from 'lucide-react';
@@ -19,15 +20,18 @@ import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
+import {TooltipProvider} from '@/components/ui/tooltip';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
 import {usePreviewBulkCategory} from '@/features/banking/api/use-bulk-category';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useUpdateBulkLeftOutOfTotals} from '@/features/banking/api/use-left-out-of-totals';
+import {tagSaveFailure, useBulkTag, useCreateTag} from '@/features/banking/api/use-notes-and-tags';
 import {
   BankTransactionBulkBar,
   BulkCategoryAction,
   BulkLeftOutAction,
+  BulkTagAction,
 } from '@/features/banking/components/bank-transaction-bulk-bar';
 import {
   type BulkCategoryDraft,
@@ -45,6 +49,7 @@ import {
 import {BankTransactionLedger} from '@/features/banking/components/bank-transaction-ledger';
 import {BankTransactionSortMenu} from '@/features/banking/components/bank-transaction-sort-menu';
 import {SummaryStrip} from '@/features/banking/components/bank-transaction-view-totals';
+import {ExportViewButton} from '@/features/banking/components/export-view-button';
 import {ToCheckOneByOne} from '@/features/banking/components/to-check-one-by-one';
 import {
   BANK_TRANSACTION_FILTER_KEYS,
@@ -79,8 +84,8 @@ export const Route = createFileRoute('/transactions/')({
   search: {
     middlewares: [stripSearchParams(['pageIndex', 'pageSize'] as never)],
   },
-  beforeLoad: ({context}) => {
-    handleAuthenticatedRedirect(context);
+  beforeLoad: ({context, location}) => {
+    handleAuthenticatedRedirect(context, location);
   },
 });
 
@@ -168,6 +173,25 @@ function TransactionsPage() {
       endSelection();
     } catch (error) {
       if (!wasToasted(error)) toast.error("Couldn't change what counts in totals. Try again.");
+    }
+  };
+  const {bulkTag, isPending: isTagging} = useBulkTag();
+  const {createTag, isPending: isCreatingTag} = useCreateTag();
+  const applyTag = async (tag: Tag) => {
+    try {
+      await bulkTag({...bulkSelection(), tagId: tag.id});
+      toast.success(`Tagged ${picked} with ${tag.name}`);
+      endSelection();
+    } catch (error) {
+      if (!wasToasted(error)) toast.error("Couldn't add the tag. Try again.");
+    }
+  };
+  const createAndApplyTag = async (name: string) => {
+    try {
+      await applyTag(await createTag({name}));
+    } catch (error) {
+      const failure = tagSaveFailure(error, "Couldn't create the tag. Try again.");
+      if (failure) toast.error(failure);
     }
   };
   // The step stands for the rows it was asked for: picking or dropping a row, or another view, ends it.
@@ -278,6 +302,14 @@ function TransactionsPage() {
             isSaving={isSavingLeftOut}
             onApply={(leftOutOfTotals) => void applyLeftOut(leftOutOfTotals)}
           />
+          <BulkTagAction
+            count={picked}
+            tooMany={tooMany}
+            sheet={!hasRail}
+            isSaving={isTagging || isCreatingTag}
+            onPick={(tag) => void applyTag(tag)}
+            onCreate={(name) => void createAndApplyTag(name)}
+          />
         </BankTransactionBulkBar>
       )}
     </>
@@ -314,7 +346,7 @@ function TransactionsPage() {
   );
 
   return (
-    <>
+    <TooltipProvider delayDuration={300}>
       {/* The first load shows skeleton rows; a refetch after a filter change uses the page's bar, never one on a card. */}
       <LoadingBar isPending={pages.isPlaceholderData} />
       <div
@@ -385,6 +417,8 @@ function TransactionsPage() {
                         compact='narrow'
                       />
                       <BankTransactionSortMenu sort={sort} compact='narrow' />
+                      {/* Under 28rem the search would drop below 128px; closing the open transaction brings Export back. */}
+                      <ExportViewButton filters={filters} className='@max-md:hidden' />
                     </div>
                     <div className='mt-2 empty:hidden'>
                       <BankTransactionFilterChips
@@ -432,6 +466,7 @@ function TransactionsPage() {
                     <div className='flex min-w-0 items-center gap-2'>
                       <LedgerSearch search={filters.search} />
                       <BankTransactionSortMenu sort={sort} />
+                      <ExportViewButton filters={filters} />
                     </div>
                     <div className='flex flex-wrap items-center gap-2'>
                       {tabs}
@@ -533,7 +568,7 @@ function TransactionsPage() {
           }
         />
       )}
-    </>
+    </TooltipProvider>
   );
 }
 

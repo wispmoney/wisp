@@ -199,6 +199,9 @@ export function modelCompletionValues(
 	};
 }
 
+/** The `categoryLastError` of a row not sent because its owner turned AI categorization off. */
+export const AI_CATEGORIZATION_OFF_ERROR = 'ai_categorization_off';
+
 /** A failed model call: the row keeps its category and records a safe message. */
 export function modelFailureValues(
 	categoryStatus: Extract<BankTransactionCategorizationStatus, 'PENDING' | 'FAILED'>,

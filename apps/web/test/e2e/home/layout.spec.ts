@@ -1,4 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
+import type {ImportReminderList} from '@wisp/contracts';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 
@@ -14,7 +15,7 @@ import {
   mockSyntheticHome,
   monthTransactions,
 } from '../../data/home-history.data';
-import {expect, test} from '../../fixtures';
+import {API_URL, expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {boxOf, brokenAmounts, expectLoaded, expectNoHorizontalOverflow} from '../../utils/layout';
 
@@ -103,6 +104,17 @@ async function mockWorstHomeCards(page: Page) {
     }),
   );
   const accounts = worstConnections()[0].bankAccounts;
+  // Two accounts with long names wait for a statement imported 4,000 days ago.
+  await mockJson(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
+  await mockJson(page, `${API_URL}/import-reminders`, {
+    reminders: accounts.map(({id}, index) => ({
+      bankAccountId: id,
+      lastImportedAt: index < 2 ? '2015-11-23T10:00:00.000Z' : '2026-11-01T10:00:00.000Z',
+      outOfDate: index < 2,
+      day: null,
+      paused: false,
+    })),
+  } satisfies ImportReminderList);
   await page.route('**/bank-connections/coverage?**', (route) =>
     fulfillJson(route, {
       from: '2026-10-07',
@@ -272,6 +284,9 @@ for (const [name, history, connections] of [
       expect.soft(line.y + line.height).toBeLessThanOrEqual(chart.y + chart.height);
       if (name === 'worst-case') {
         await expect(homePage.card('To do')).toContainText('Check 1,284 transactions');
+        await expect(homePage.card('To do')).toContainText(
+          'Import your Example Joint Household Account With A Very Long Name Number 2 statementLast imported 4,000 days ago',
+        );
         await expect(homePage.paceCard.getByTestId('pace-not-covered')).toHaveCount(2);
       }
       if (width < 640) expect.soft(await smallTargets(page, 'main')).toEqual([]);

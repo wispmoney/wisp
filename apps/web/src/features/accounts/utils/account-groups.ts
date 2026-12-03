@@ -25,13 +25,15 @@ const GROUPS = [
  * are in no group or total; they are `hidden`, in the API's order. A bank connection that holds no account is
  * `unlinked`, so it can still be reconnected or removed.
  */
-export function groupAccounts(connections: BankConnection[], now = Date.now()) {
+export function groupAccounts(connections: BankConnection[], now: number, bankSync: boolean) {
   const all = connections.flatMap((connection) =>
     connection.bankAccounts.map((account) => ({account, connection})),
   );
   const entries = all.filter(({account}) => !account.isHidden);
   const troubled = new Set(
-    connections.filter((connection) => connectionProblem(connection, now)).map(({id}) => id),
+    connections
+      .filter((connection) => connectionProblem(connection, now, bankSync))
+      .map(({id}) => id),
   );
   const groups: AccountGroup[] = GROUPS.flatMap(({type, label}) => {
     const accounts = entries

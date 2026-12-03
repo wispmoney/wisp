@@ -416,7 +416,14 @@ describe('Bank connection email alerts', () => {
 		timeZone?: string,
 	) {
 		return accounts.save(
-			accounts.create({name, email, isEmailVerified, password: await argon2.hash(password), timeZone}),
+			accounts.create({
+				name,
+				email,
+				isEmailVerified,
+				password: await argon2.hash(password),
+				timeZone,
+				bankSyncEnabled: true,
+			}),
 		);
 	}
 

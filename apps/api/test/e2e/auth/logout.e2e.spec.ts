@@ -20,7 +20,7 @@ describe('AuthController - Logout', () => {
 			const {body: pat} = await agent
 				.post('/personal-access-tokens')
 				.set('Origin', 'http://localhost:5173')
-				.send({name: 'Example logout client'})
+				.send({name: 'Example logout client', password: VERIFIED_ACCOUNT_PASSWORD})
 				.expect(201);
 
 			const response = await agent.post('/auth/logout').send().expect(200);

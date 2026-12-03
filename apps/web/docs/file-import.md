@@ -5,7 +5,9 @@ The statement file import's screens, in the Add data sheet. The design rules the
 Statement file import runs in the Add data sheet, on any signed-in page, and only while the
 deployment has it on: the import list answering is the switch, and until it does the app shows
 nothing of it (Add data then opens Connect a bank alone). Add data opens the sheet on its ways in,
-**Import a statement file** and **Connect a bank**; the first step of each goes back to them.
+**Import a statement file** and **Connect a bank**; the first step of each goes back to them. An
+account without bank sync has the import alone, so Add data opens it directly, and a bank's answer
+to a connection started before bank sync was taken away opens nothing.
 Accounts' **Import a file**, its empty page and an account page's **Import a newer file** open the
 sheet at the import's first step. No copy calls import a fallback or assumes a bank is connected.
 

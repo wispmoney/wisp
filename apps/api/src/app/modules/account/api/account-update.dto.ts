@@ -1,5 +1,5 @@
 import type {AccountUpdateRequest} from '@wisp/contracts';
-import {IsString, Length, ValidateIf} from 'class-validator';
+import {IsBoolean, IsString, Length, ValidateIf} from 'class-validator';
 
 import {Account} from '../account.entity';
 import {IsSupportedTimeZone} from './time-zone.validation';
@@ -14,4 +14,8 @@ export class AccountUpdateDto implements AccountUpdateRequest {
 	@ValidateIf((_dto, value) => value !== undefined)
 	@IsSupportedTimeZone()
 	timeZone?: Account['timeZone'];
+
+	@ValidateIf((_dto, value) => value !== undefined)
+	@IsBoolean()
+	aiCategorizationEnabled?: Account['aiCategorizationEnabled'];
 }

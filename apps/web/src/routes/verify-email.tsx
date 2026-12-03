@@ -15,6 +15,7 @@ import {
 import {AuthLayout} from '@/features/auth/components/auth-layout';
 import {FadeSwitch} from '@/features/auth/components/fade-switch';
 import {ResendCodeButton} from '@/features/auth/components/resend-code-button';
+import {ChangeAddressForm} from '@/features/auth/components/verify-email/change-address-form';
 import {VerifyEmailForm} from '@/features/auth/components/verify-email/verify-email-form';
 import {searchParamsSchema} from '@/features/auth/types/email-verify.dto';
 import {currentAccountQuery, useCurrentAccount} from '@/hooks/use-current-account';
@@ -81,7 +82,7 @@ function VerifyEmailIndex() {
 
   const {logOut, isPending: isLoggingOut} = useLogOut();
   const {currentAccount, isAuthenticated} = useCurrentAccount({skipFetch: true});
-  const [showForm, setShowForm] = useState(false);
+  const [isChangingAddress, setIsChangingAddress] = useState(false);
   const {verifyEmail, isPending, isSuccess, error, reset} = useVerifyEmail();
 
   const hasValidParams = !!(code && email);
@@ -239,39 +240,44 @@ function VerifyEmailIndex() {
   }
 
   return (
-    <AuthLayout title={showForm ? 'Enter your verification code' : 'Check your email'}>
+    <AuthLayout title='Check your email'>
       <FadeSwitch
         viewKey='verify-content'
         layout
         className='flex w-full flex-col items-center gap-4'
       >
         <div className='w-full text-center text-body-small text-muted-foreground'>
-          <p>We sent a verification email to</p>
-          <p className='mt-1 font-medium wrap-break-word text-foreground'>
+          <p>We sent a 6-digit code to</p>
+          <p
+            className='mt-1 font-medium wrap-break-word text-foreground'
+            data-testid='verify-email-address'
+          >
             {currentAccount?.email ?? 'your email address'}
           </p>
           <p className='mt-3 text-body-small leading-5'>
-            Click the link in the email, or enter the 6-digit code manually.
+            You can also open the link in the email, in any browser.
           </p>
         </div>
         <FadeSwitch
-          viewKey='verify-button'
+          viewKey={isChangingAddress ? 'change-address' : 'enter-code'}
           wrapperClassName='w-full'
           className='flex w-full flex-col gap-2'
         >
-          {showForm ? (
-            <VerifyEmailForm />
+          {isChangingAddress ? (
+            <ChangeAddressForm onDone={() => setIsChangingAddress(false)} />
           ) : (
-            <Button
-              data-testid='enter-code-manually-button'
-              variant='secondary'
-              className='w-full'
-              onClick={() => setShowForm(true)}
-            >
-              Enter code manually
-            </Button>
+            <>
+              <VerifyEmailForm key={currentAccount?.email} />
+              <ResendCodeButton variant='outline' />
+              <Button
+                variant='link'
+                className='h-auto p-0 text-body-small text-foreground underline-offset-4 hover:underline'
+                onClick={() => setIsChangingAddress(true)}
+              >
+                Wrong address?
+              </Button>
+            </>
           )}
-          <ResendCodeButton variant='outline' />
         </FadeSwitch>
         <p className='pt-0 text-center text-body-small text-muted-foreground'>
           Need to start over?{' '}

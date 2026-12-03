@@ -29,10 +29,10 @@ The counterparty name comes only from the party the direction names, never from 
 
 Read `CategorizationPipeline` before explaining a result.
 
-Own transfers and currency exchanges never reach the model, and `MANUAL` rows are never claimed or overwritten. Every other row goes to the model with its full sanitized input and the user's history; there are no fixed rules for the model's choice and no second pass.
+Own transfers and currency exchanges never reach the model, and `MANUAL` rows are never claimed or overwritten. Every other row goes to the model with its full sanitized input and the user's history; there are no fixed rules for the model's choice and no second pass. An owner who turned AI categorization off (`accounts.aiCategorizationEnabled`) has no row sent: `CategorizationScheduler` marks such rows still waiting `FAILED` with `ai_categorization_off`, so they land in To check (the API reports them as `categorySkipped`), and the start sweep marks them again without a call. A job already queued or retrying checks the switch again before each call. The column mapper and merchant logos do not read the switch; the privacy notice says so.
 
 1. **Hints.** Every row carries `ownerBank`: its bank connection's name and country, never the holder's name. The user's `MANUAL` picks for the same `merchantKey` go to the model as `previousManualCategories`, one-off picks included, for the model to weigh; AI rows are never examples there. Outgoing payments also get `sameAmountPayments` (below). `counterpartyHistory` lists the owner's recent earlier `COMPLETED` payments with the same counterparty; an IBAN the owner's rows show under several merchant names is a processor's and does not match. A failed lookup drops only its own hints.
-2. **One call per row group** (`CategorizationPipeline.groupRows`).
+2. **One call per row group** (`CategorizationPipeline.groupRows`). A group never mixes accounts, even in a sweep's batch, so every call's usage record has one account.
 3. **Merchant lookup.** For a business the model cannot identify with certainty, code may send the group's search query to the Brave Search API and give a second call the top results (gate and fallbacks in `src/app/modules/banking/categorization/providers/claude-bank-transaction-categorization.provider.ts`). A person's name never goes to the search API, so a group with a `TRANSFER_IN` or `TRANSFER_OUT` row is never searched.
 
     `categorySearchTrace` records the query and result hostnames when results reached the second call. Snippets are never stored and nothing is cached across batches: Brave's Search plan grants no storage rights. A result that names only a payment processor, terminal provider or acquirer is not evidence of what was bought.
@@ -50,7 +50,7 @@ Money received from a government (an income tax refund, an allowance, a benefit)
 - Once a call is unavailable, the batch's remaining groups are not sent: their rows stay `PENDING` and the job throws the unavailable error after completing the groups that answered, so the retry picks up just the pending ones. Categorize jobs retry an unavailable API for about 38 minutes (`UNAVAILABLE_RETRY_DELAYS_MS`); after that the hourly sweep takes over.
 - Adaptive thinking shares the output-token budget with the reply, and a reply cut off at the limit fails the group.
 - The categorizing call caches its prompt start (tools and system prompt). The prefix must stay byte-identical, so the user message carries only per-request data.
-- Each API reply logs its token counts, never content.
+- Each API reply logs its token counts, never content, and writes one usage record (`ai_usage_records`, `src/app/core/anthropic/ai-usage-recorder.service.ts`): the account, the kind (the first call, or the second after a merchant lookup with the search it read), the model, the token counts and the cost at list price (`src/app/core/anthropic/claude-prices.ts`). A reply that fails validation is recorded too, because it was billed; a call the API refused or that never answered writes none. A model missing from the price table is recorded without cost, with a warning in the log: add its list price when changing a model setting.
 
 ## The contract
 

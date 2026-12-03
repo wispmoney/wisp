@@ -86,6 +86,8 @@ export class BankConnectionAlertService implements OnModuleInit {
 			// Imported files never sync, so they can neither expire nor stop syncing.
 			.andWhere('connection.provider = :provider', {provider: BANK_CONNECTION_PROVIDERS.ENABLE_BANKING})
 			.andWhere('account.isEmailVerified = true')
+			// An account without bank sync hears nothing about the bank access it no longer uses.
+			.andWhere('account.bankSyncEnabled = true')
 			.orderBy('connection.id', 'ASC')
 			.getRawMany<{id: string}>();
 
@@ -120,7 +122,7 @@ export class BankConnectionAlertService implements OnModuleInit {
 			if (!getDueBankConnectionAlerts(connection, now).includes(alert)) return false;
 
 			const account = await manager.getRepository(Account).findOneBy({id: connection.accountId});
-			if (!account?.isEmailVerified) return false;
+			if (!account?.isEmailVerified || !account.bankSyncEnabled) return false;
 
 			const isSyncAlert = alert === BANK_CONNECTION_ALERTS.SYNC_BROKEN;
 			const episode = alertEpisode(connection, alert);
@@ -145,7 +147,7 @@ export class BankConnectionAlertService implements OnModuleInit {
 		});
 	}
 
-	/** A reauthorization or successful sync since the alert was raised ends it. */
+	/** A reauthorization or successful sync since the alert was raised ends it, and so does losing bank sync. */
 	async isStillDue(
 		accountId: Account['id'],
 		connectionId: BankConnection['id'],
@@ -153,6 +155,8 @@ export class BankConnectionAlertService implements OnModuleInit {
 		episode: Date,
 		now = new Date(),
 	): Promise<boolean> {
+		const account = await this.dataSource.getRepository(Account).findOneBy({id: accountId});
+		if (!account?.bankSyncEnabled) return false;
 		const connection = await this.readAlertState(this.dataSource.manager, {id: connectionId, accountId}, false);
 		if (!connection || alertEpisode(connection, alert).getTime() !== episode.getTime()) return false;
 		const unsent = {...connection, consentExpiringAlertFor: null, consentFinalAlertFor: null, syncAlertFor: null};

@@ -231,7 +231,7 @@ export class BankImportLayoutService {
 
 		let answer: LayoutAnswer;
 		try {
-			answer = await this.mapper.mapLayout(input);
+			answer = await this.mapper.mapLayout(input, ownerId);
 		} catch (error) {
 			const code =
 				error instanceof LayoutMapperError && error.reason === 'invalid'

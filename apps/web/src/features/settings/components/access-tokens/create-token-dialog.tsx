@@ -3,6 +3,7 @@ import {CircleAlert, Loader} from 'lucide-react';
 import {useState} from 'react';
 import {useForm} from 'react-hook-form';
 
+import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {
@@ -15,6 +16,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import {Input} from '@/components/ui/input';
+import {PasswordInputField} from '@/components/ui/password-input-field';
 import {
   ResponsiveDialog,
   ResponsiveDialogBody,
@@ -32,7 +34,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {useTwoFactorEnabled} from '@/hooks/use-current-account';
 import {wasToasted} from '@/utils/api';
+import {reauthFailure, showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useCreatePersonalAccessToken} from '../../api/use-personal-access-tokens';
 import {
@@ -58,8 +62,9 @@ export function CreateTokenDialog({open, onOpenChange, onClosed}: CreateTokenDia
   const create = useCreatePersonalAccessToken(setSecret);
   const form = useForm<CreatePersonalAccessTokenDto>({
     resolver: zodResolver(createPersonalAccessTokenDtoSchema),
-    defaultValues: {name: '', expiresInDays: 90},
+    defaultValues: {name: '', expiresInDays: 90, password: ''},
   });
+  const twoFactorEnabled = useTwoFactorEnabled();
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (create.isPending) return;
@@ -67,13 +72,15 @@ export function CreateTokenDialog({open, onOpenChange, onClosed}: CreateTokenDia
     if (!nextOpen) setTimeout(() => onClosed?.(), 250);
   };
 
-  const submit = async (dto: CreatePersonalAccessTokenDto) => {
+  const submit = async ({twoFactorCode, ...dto}: CreatePersonalAccessTokenDto) => {
     try {
-      await create.mutateAsync(dto);
-    } catch {
+      await create.mutateAsync({...dto, ...twoFactorCodeOrNothing(twoFactorCode)});
+    } catch (error) {
       // Keep the entered name available for retry. The dialog shows the failure unless the api wrapper toasted it.
+      showReauthFailure(form, error);
     }
   };
+  const reauthRefused = create.error ? reauthFailure(create.error) !== null : false;
 
   return (
     <ResponsiveDialog open={open} onOpenChange={handleOpenChange}>
@@ -158,12 +165,34 @@ export function CreateTokenDialog({open, onOpenChange, onClosed}: CreateTokenDia
                     </FormItem>
                   )}
                 />
+                <FormField
+                  control={form.control}
+                  name='password'
+                  render={({field, fieldState}) => (
+                    <PasswordInputField<CreatePersonalAccessTokenDto, 'password'>
+                      field={field}
+                      fieldState={fieldState}
+                      label='Your password'
+                      id='create-token-password'
+                      autoComplete='current-password'
+                      disabled={create.isPending}
+                    />
+                  )}
+                />
+                {twoFactorEnabled && (
+                  <TwoFactorCodeField<CreatePersonalAccessTokenDto>
+                    control={form.control}
+                    name='twoFactorCode'
+                    id='create-token-two-factor-code'
+                    disabled={create.isPending}
+                  />
+                )}
                 {create.isPending && (
                   <p role='status' className='text-body-small text-muted-foreground'>
                     Keep this dialog open while your token is being created.
                   </p>
                 )}
-                {create.isError && !wasToasted(create.error) && (
+                {create.isError && !wasToasted(create.error) && !reauthRefused && (
                   <Alert role='alert' variant='destructive'>
                     <CircleAlert aria-hidden='true' />
                     <AlertDescription className='text-foreground'>

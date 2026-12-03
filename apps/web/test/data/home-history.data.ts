@@ -637,6 +637,8 @@ export function monthTransactions(
       ownTransfer: null,
       ownTransferOverride: null,
       currencyExchangeCounterpart: null,
+      note: null,
+      tags: [],
       categoryConfidence: null,
       providerTransactionDescription: null,
       merchantCategoryCode: null,

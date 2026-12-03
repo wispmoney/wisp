@@ -6,6 +6,7 @@ import {ISO_CURRENCY_CODES} from '../parsers/currency-codes';
 import {MAX_ARCHIVE_ENTRIES, MAX_ROWS_PER_DROP} from '../parsers/parse-limits';
 import {
 	INSTITUTION_BIC,
+	MAX_ACCOUNT_OTHER_ID_LENGTH,
 	NormalizedRow,
 	NormalizedStatement,
 	PARSE_REFUSAL_CODES,
@@ -34,8 +35,6 @@ const TEXT_LIMITS = {
 	bankTransactionSubCode: 64,
 	referenceNumber: 255,
 } as const;
-/** CAMT's other id has at most 34 characters; OFX's bank, branch and account ids together at most 55. */
-const MAX_ACCOUNT_ID_LENGTH = 55;
 const MAX_SEQUENCE_NUMBER_LENGTH = 32;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]+/g;
 const MASKED = /^[^\p{L}\p{N}]*(?:[aA9][^\p{L}\p{N}]*)*$/u;
@@ -108,7 +107,7 @@ function validateStatement(value: unknown, owned: readonly CsvLayout[]): Normali
 	const statement = asRecord(value);
 	const accountIban = statement.accountIban === null ? null : normalizeIban(asString(statement.accountIban));
 	if (statement.accountIban !== null && !accountIban) throw new ParseRefusal('parse_failed');
-	const accountOtherId = accountIban ? null : cleanText(statement.accountOtherId, MAX_ACCOUNT_ID_LENGTH, true);
+	const accountOtherId = accountIban ? null : cleanText(statement.accountOtherId, MAX_ACCOUNT_OTHER_ID_LENGTH, true);
 	const bank = statement.bank;
 	const format = validFormat(statement.format);
 	const layout = statement.layout;

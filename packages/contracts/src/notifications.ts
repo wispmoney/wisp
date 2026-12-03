@@ -24,3 +24,35 @@ export type PushSubscriptionRegistration = {
 export type PushSubscriptionRemoval = {
 	endpoint: string;
 };
+
+/** An imported-files account is out of date once its newest import is more than this many days old. */
+export const STATEMENT_OUT_OF_DATE_DAYS = 35;
+
+/** The days of the month an import reminder can go out on: every month has them. */
+export const IMPORT_REMINDER_FIRST_DAY = 1;
+export const IMPORT_REMINDER_LAST_DAY = 28;
+
+/** Reminders in a row with no import, after which they stop until the account's next import. */
+export const IMPORT_REMINDERS_UNANSWERED_LIMIT = 2;
+
+/** One imported-files account the owner can be reminded to import a statement for. */
+export type ImportReminder = {
+	bankAccountId: string;
+	/** When its newest import that is not undone ran; null when none is left. */
+	lastImportedAt: string | null;
+	/** Its newest import is more than `STATEMENT_OUT_OF_DATE_DAYS` days old. */
+	outOfDate: boolean;
+	/** The day of the month its reminder email goes out; null when the reminder is off. */
+	day: number | null;
+	/** The reminder is on, but stopped after `IMPORT_REMINDERS_UNANSWERED_LIMIT` emails with no import in between. */
+	paused: boolean;
+};
+
+/** `GET /import-reminders`: the owner's shown imported-files accounts, oldest first. */
+export type ImportReminderList = {reminders: ImportReminder[]};
+
+/** `PUT /import-reminders/:bankAccountId` body, answered with the account's {@link ImportReminder}. */
+export type ImportReminderUpdate = {day: number | null};
+
+/** `POST /import-reminders/unsubscribe` body: the code in a reminder email's link. Answered 204, or 404 for no match. */
+export type ImportReminderUnsubscribe = {token: string};

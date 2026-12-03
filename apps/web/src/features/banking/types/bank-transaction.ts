@@ -122,6 +122,7 @@ export const bankTransactionSearchParamsSchema = z.object({
   incomeSource: z.string().max(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
   /** Only the rows the nav badge counts: to review or failed to categorize. */
   needsAttention: z.literal(true).optional(),
+  tagIds: z.array(z.string().uuid()).optional(),
   transactionId: z.string().optional(),
   oneByOne: z.literal(true).optional(),
   /** The orders the page offers; an older link's category or source order falls back to newest first. */
@@ -147,6 +148,7 @@ export const BANK_TRANSACTION_FILTER_KEYS = [
   'recurringSeriesKey',
   'merchantGroup',
   'incomeSource',
+  'tagIds',
   'needsAttention',
   'search',
 ] as const satisfies readonly (keyof BankTransactionSearchParams)[];

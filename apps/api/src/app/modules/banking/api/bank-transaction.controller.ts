@@ -7,11 +7,12 @@ import {
 	ParseUUIDPipe,
 	Patch,
 	Post,
+	Put,
 	Query,
 	Res,
 	UseInterceptors,
 } from '@nestjs/common';
-import {Throttle} from '@nestjs/throttler';
+import {Throttle, minutes} from '@nestjs/throttler';
 import type {
 	BankBalanceTrend,
 	BankTransaction,
@@ -19,6 +20,7 @@ import type {
 	BankTransactionBulkCategoryPreview,
 	BankTransactionBulkCategoryResult,
 	BankTransactionBulkLeftOutOfTotalsResult,
+	BankTransactionBulkTagResult,
 	BankTransactionCashFlow,
 	BankTransactionCategoryImpact,
 	BankTransactionDayTotals,
@@ -58,6 +60,11 @@ import {BankTransactionOwnTransferUpdateDto} from './dtos/bank-transaction-own-t
 import {BankTransactionQueryDto, BankTransactionTotalsQueryDto} from './dtos/bank-transaction-query.dto';
 import {BankTransactionSummaryQueryDto} from './dtos/bank-transaction-summary-query.dto';
 import {HomeReadQueryDto} from './dtos/home-read-query.dto';
+import {
+	BankTransactionBulkTagUpdateDto,
+	BankTransactionNoteUpdateDto,
+	BankTransactionTagsUpdateDto,
+} from './dtos/notes-and-tags.dto';
 import {RecurringSeriesQueryDto} from './dtos/recurring-series.dto';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
 
@@ -90,6 +97,22 @@ export class BankTransactionController {
 		@Query() query: BankTransactionTotalsQueryDto,
 	): Promise<BankTransactionTotals> {
 		return this.bankTransactionSummaryService.getTotals(account, query);
+	}
+
+	/** The Transactions list's filter as Wisp's own CSV, downloaded as a file. */
+	@Get('export')
+	@Throttle({default: {limit: 10, ttl: minutes(1)}})
+	async exportCsv(
+		@CurrentAccount() account: Account,
+		@Query() query: BankTransactionTotalsQueryDto,
+		@Res() response: Response,
+	): Promise<void> {
+		const csv = await this.bankTransactionService.exportCsv(account.id, query.filter);
+		response
+			.status(200)
+			.type('text/csv; charset=utf-8')
+			.attachment(`wisp-transactions-${new Date().toISOString().slice(0, 10)}.csv`)
+			.send(csv);
 	}
 
 	@Get('day-totals')
@@ -206,6 +229,32 @@ export class BankTransactionController {
 			toBulkSelection(dto),
 			dto.leftOutOfTotals,
 		);
+	}
+
+	@Patch('bulk-tag')
+	tagBulk(
+		@CurrentAccount() account: Account,
+		@Body() dto: BankTransactionBulkTagUpdateDto,
+	): Promise<BankTransactionBulkTagResult> {
+		return this.bankTransactionService.tagBulk(account.id, toBulkSelection(dto), dto.tagId);
+	}
+
+	@Patch(':id/note')
+	updateNote(
+		@CurrentAccount() account: Account,
+		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
+		@Body() dto: BankTransactionNoteUpdateDto,
+	): Promise<BankTransaction> {
+		return this.bankTransactionService.updateNote(account.id, id, dto.note);
+	}
+
+	@Put(':id/tags')
+	updateTags(
+		@CurrentAccount() account: Account,
+		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
+		@Body() dto: BankTransactionTagsUpdateDto,
+	): Promise<BankTransaction> {
+		return this.bankTransactionService.updateTags(account.id, id, dto.tagIds);
 	}
 
 	@Get(':id/category-impact')

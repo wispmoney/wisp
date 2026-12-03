@@ -1791,7 +1791,7 @@ describe('BankConnectionController', () => {
 				() => lockWaits(dataSource),
 				(waiting) => waiting === 1,
 			);
-			deletion = app.get(AccountDeletionService).deleteAccount(owner.id, owner.credentials.password);
+			deletion = app.get(AccountDeletionService).deleteAccount(owner.id, owner.credentials.password, undefined);
 			await waitFor(
 				() => lockWaits(dataSource),
 				(waiting) => waiting === 2,

@@ -109,6 +109,9 @@ case ${1:-} in
         copy 644 "$REPO/ops/production.compose.yml" /etc/wisp/compose/production.compose.yml
         copy 644 "$REPO/ops/Caddyfile" /etc/wisp/compose/caddy/Caddyfile
         copy 755 "$REPO/ops/wisp-api-egress.sh" /usr/local/sbin/wisp-api-egress
+        journald_changed=false
+        cmp -s "$REPO/ops/journald/wisp.conf" /etc/systemd/journald.conf.d/wisp.conf || journald_changed=true
+        copy 644 "$REPO/ops/journald/wisp.conf" /etc/systemd/journald.conf.d/wisp.conf
         for unit in wisp-deploy-production.service wisp-deploy-production.timer wisp-sync-pins.service \
             wisp-backup.service wisp-backup.timer wisp-restore-drill.service wisp-restore-drill.timer \
             wisp-staging-copy.service wisp-staging-copy.timer wisp-release-trigger.service wisp-release-trigger.timer \
@@ -117,6 +120,7 @@ case ${1:-} in
         done
         if ! $CHECK; then
             systemctl daemon-reload
+            if $journald_changed; then systemctl restart systemd-journald; fi
             echo 'if the egress script or unit changed: sudo systemctl reload wisp-api-egress'
         fi
         # Nothing else starts the nightly release, so a host without this timer stops releasing.

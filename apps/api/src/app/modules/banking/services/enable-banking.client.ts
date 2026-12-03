@@ -58,8 +58,9 @@ export class EnableBankingClient {
 			return;
 		}
 
-		this.apiUrl = config.get('ENABLE_BANKING_API_URL').replace(/\/$/, '');
-		this.applicationId = config.get('ENABLE_BANKING_APPLICATION_ID');
+		// The config schema requires the Enable Banking settings while the integration is enabled.
+		this.apiUrl = (config.get('ENABLE_BANKING_API_URL') as string).replace(/\/$/, '');
+		this.applicationId = config.get('ENABLE_BANKING_APPLICATION_ID') as string;
 		const privateKeyPath = config.get('ENABLE_BANKING_PRIVATE_KEY_PATH');
 		const privateKeyB64 = config.get('ENABLE_BANKING_PRIVATE_KEY_B64');
 		this.privateKey = privateKeyPath

@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import type {MessageCreateParamsNonStreaming} from '@anthropic-ai/sdk/resources/messages';
 import {Injectable, Logger, Optional} from '@nestjs/common';
 
+import {AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.service';
 import {formatClaudeUsage} from '@core/anthropic/claude-usage';
 import {ConfigurationService} from '@core/config/config.service';
 
@@ -33,13 +34,18 @@ export class LayoutMapper {
 	private readonly apiKey?: string;
 	private readonly model: string;
 
-	constructor(configurationService: ConfigurationService, @Optional() client?: ClaudeClient) {
+	constructor(
+		configurationService: ConfigurationService,
+		private readonly usage: AiUsageRecorder,
+		@Optional() client?: ClaudeClient,
+	) {
 		this.apiKey = configurationService.get('ANTHROPIC_API_KEY');
 		this.model = configurationService.get('FILE_IMPORT_MAPPER_MODEL');
 		this.client = client;
 	}
 
-	async mapLayout(input: LayoutMapperInput): Promise<LayoutAnswer> {
+	/** One call for `accountId`'s file; a billed reply is recorded under that account, even one that fails here. */
+	async mapLayout(input: LayoutMapperInput, accountId: string): Promise<LayoutAnswer> {
 		if (!this.apiKey) throw new LayoutMapperError('unavailable');
 		const client =
 			this.client ??
@@ -76,6 +82,7 @@ export class LayoutMapper {
 				Date.now() - startedAt,
 			),
 		);
+		await this.usage.record({accountId, kind: 'COLUMN_MAPPER'}, request.model, message.usage);
 		if (
 			message.stop_reason !== 'end_turn' ||
 			message.content.some((block) => !['text', 'thinking', 'redacted_thinking'].includes(block.type))

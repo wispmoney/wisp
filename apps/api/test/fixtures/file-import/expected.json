@@ -8204,5 +8204,86 @@
 				]
 			}
 		]
+	},
+	"wisp-export-synthetic.csv": {
+		"format": "csv",
+		"statements": [
+			{
+				"accountOtherId": null,
+				"accountCurrency": "EUR",
+				"sequenceNumber": null,
+				"openingBalance": null,
+				"closingBalance": null,
+				"layout": "wisp-export",
+				"accountIban": "NL91ABNA0417164300",
+				"entriesSkipped": 1,
+				"rows": [
+					{
+						"bookingDate": "2026-03-02",
+						"valueDate": "2026-03-02",
+						"transactionDate": null,
+						"amount": "2500.00",
+						"creditDebitIndicator": "CRDT",
+						"currency": "EUR",
+						"balanceAfter": null,
+						"bankReference": null,
+						"counterpartyName": "Example Employer BV",
+						"counterpartyIban": "NL20INGB0001234567",
+						"remittanceInformation": null,
+						"description": "Salary March",
+						"bankTransactionCode": null,
+						"bankTransactionSubCode": null,
+						"referenceNumber": null
+					},
+					{
+						"bookingDate": "2026-03-03",
+						"valueDate": "2026-03-03",
+						"transactionDate": "2026-03-01",
+						"amount": "-24.95",
+						"creditDebitIndicator": "DBIT",
+						"currency": "EUR",
+						"balanceAfter": null,
+						"bankReference": null,
+						"counterpartyName": "Example Shop",
+						"counterpartyIban": null,
+						"remittanceInformation": null,
+						"description": "Example Shop, Main Street",
+						"bankTransactionCode": null,
+						"bankTransactionSubCode": null,
+						"referenceNumber": null
+					}
+				]
+			},
+			{
+				"accountOtherId": "Example card",
+				"accountCurrency": "EUR",
+				"sequenceNumber": null,
+				"openingBalance": null,
+				"closingBalance": null,
+				"layout": "wisp-export",
+				"accountIban": null,
+				"bank": null,
+				"entriesSkipped": 0,
+				"rows": [
+					{
+						"bookingDate": "2026-03-04",
+						"valueDate": null,
+						"transactionDate": null,
+						"amount": "-12.40",
+						"creditDebitIndicator": "DBIT",
+						"currency": "EUR",
+						"balanceAfter": null,
+						"bankReference": null,
+						"counterpartyName": null,
+						"counterpartyIban": null,
+						"remittanceInformation": null,
+						"description": "=Example Bakery",
+						"bankTransactionCode": null,
+						"bankTransactionSubCode": null,
+						"referenceNumber": null
+					}
+				]
+			}
+		]
 	}
 }
