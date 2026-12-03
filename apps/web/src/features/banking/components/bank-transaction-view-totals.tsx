@@ -49,23 +49,25 @@ function useSettledTotals(totals: Totals | undefined, settled: boolean, scope: s
 const signed = (value: string, currency: string) =>
   `${toCents(value) > 0 ? '+' : ''}${formatMoney(value, currency)}`;
 
+/**
+ * The totals on one line, each label before its figure, for the footer pinned under the list. Below 36rem only the count
+ * and Net stay; figures too wide for the line move to the next one whole.
+ */
 export function SummaryStrip({
   totals,
   settled,
   missingLinked,
   scope,
-  align = 'start',
 }: ViewTotalsProps & {
   /** The dates the totals cover, such as "All dates" or "This month". */
   scope: string;
-  align?: 'start' | 'end';
 }) {
   const shown = useSettledTotals(totals, settled, scope);
   const currency = shown?.totals.baseCurrency ?? null;
   if (!shown) {
     return (
-      <p className='text-body' aria-hidden='true'>
-        <TextBone className='w-[10em]' />
+      <p className='text-body-small' aria-hidden='true'>
+        <TextBone className='w-[16em]' />
       </p>
     );
   }
@@ -73,12 +75,13 @@ export function SummaryStrip({
   if (count === 0) return null;
   const money = currency
     ? [
-        {label: 'Spent', figure: formatMoney(shown.totals.spending, currency)},
+        {label: 'Spent', figure: formatMoney(shown.totals.spending, currency), wide: true},
         // Green only for money that came in; nothing in reads as a plain €0.00.
         {
           label: 'Income',
           figure: signed(shown.totals.income, currency),
           income: toCents(shown.totals.income) > 0,
+          wide: true,
         },
         {label: 'Net', figure: signed(shown.totals.net, currency), net: true},
       ]
@@ -86,20 +89,11 @@ export function SummaryStrip({
   return (
     <div
       key={shown.key}
-      className={cn(
-        '@container grid animate-in gap-0.5 duration-200 fade-in motion-reduce:animate-none',
-        align === 'end' ? 'justify-items-end' : 'justify-items-start',
-      )}
+      className='flex min-w-0 flex-1 animate-in flex-wrap items-baseline gap-x-6 gap-y-1 duration-200 fade-in motion-reduce:animate-none'
       data-testid='bank-transactions-summary-strip'
       aria-live='polite'
     >
-      {/* Each figure under its label, whole; figures too wide for one row move to the next. A narrow list drops Net. */}
-      <dl
-        className={cn(
-          'flex w-full flex-wrap gap-x-6 gap-y-2 justify-self-stretch',
-          align === 'end' && 'justify-end',
-        )}
-      >
+      <dl className='flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 text-body-small'>
         {[
           {
             label: shown.scope,
@@ -109,12 +103,15 @@ export function SummaryStrip({
         ].map((part) => (
           <div
             key={part.label}
-            className={cn('grid gap-0.5', 'net' in part && part.net && '@max-md:hidden')}
+            className={cn(
+              'flex min-w-0 items-baseline gap-1.5',
+              'wide' in part && part.wide && '@max-xl:hidden',
+            )}
           >
-            <dt className='text-label text-muted-foreground'>{part.label}</dt>
+            <dt className='text-muted-foreground'>{part.label}</dt>
             <dd
               className={cn(
-                'numeric text-body whitespace-nowrap text-foreground',
+                'numeric whitespace-nowrap text-foreground',
                 'net' in part && part.net ? 'font-semibold' : 'font-medium',
                 'income' in part && part.income && 'text-success',
               )}
@@ -125,7 +122,11 @@ export function SummaryStrip({
         ))}
       </dl>
       {currency && missingLinked && shown.totals.excluded.missingBaseAmount > 0 && (
-        <MissingAmountsLink count={shown.totals.excluded.missingBaseAmount} currency={currency} />
+        <MissingAmountsLink
+          count={shown.totals.excluded.missingBaseAmount}
+          currency={currency}
+          className='ml-auto'
+        />
       )}
     </div>
   );
@@ -145,7 +146,7 @@ function MissingAmountsLink({
       to='/transactions'
       search={(prev) => ({...prev, baseAmount: 'MISSING' as const})}
       className={cn(
-        'inline-flex items-center gap-1.5 text-body-small text-warning underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'inline-flex items-center gap-1.5 text-body-small text-warning underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-11 pointer-coarse:min-h-11',
         className,
       )}
       data-testid='missing-base-amounts-link'

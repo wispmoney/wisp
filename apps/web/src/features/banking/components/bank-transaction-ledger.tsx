@@ -38,7 +38,6 @@ type LedgerSelection = {
   picking: boolean;
   matching: number;
   filtered: boolean;
-  selectAllElsewhere?: boolean;
 };
 
 /**
@@ -105,7 +104,7 @@ export function BankTransactionLedger({
       />
     </li>
   );
-  const header = selection && !selection.selectAllElsewhere && (
+  const header = selection && (
     <SelectAllRow
       selection={selection.rows}
       count={transactions.length}
@@ -140,7 +139,11 @@ export function BankTransactionLedger({
         const totals = dayTotals?.get(day);
         return (
           <section key={day} aria-label={label} className='grid gap-1.5'>
-            <div className='flex items-baseline justify-between gap-3 px-1 text-body-small text-muted-foreground max-sm:px-0'>
+            {/* Its margins cancel the padding that covers the rows scrolling under it. */}
+            <div
+              className='sticky top-(--pinned-top) z-5 -mx-1 -my-1.5 flex items-baseline justify-between gap-3 bg-background px-2 py-1.5 text-body-small text-muted-foreground max-sm:-mx-4 max-sm:px-4 [@media(max-height:30rem)]:static'
+              data-testid='ledger-day-label'
+            >
               <h2 className='min-w-0 truncate font-medium'>{label}</h2>
               {totals && <DayTotal day={totals} />}
             </div>
@@ -152,7 +155,7 @@ export function BankTransactionLedger({
   );
 }
 
-export function SelectAllRow({
+function SelectAllRow({
   selection,
   count,
   matching,
@@ -164,8 +167,7 @@ export function SelectAllRow({
   filtered: boolean;
 }) {
   const picked = selection.selectedIds.length;
-  const pickLabel =
-    count === 0 ? 'Select all' : matching > count ? `Select ${count} shown` : `Select all ${count}`;
+  const pickLabel = matching > count ? `Select ${count} shown` : `Select all ${count}`;
   const label = selection.allMatching
     ? `All ${matching} selected`
     : picked > 0
@@ -173,11 +175,10 @@ export function SelectAllRow({
       : pickLabel;
   return (
     <div className='flex flex-wrap items-center gap-x-4 px-3 text-body-small text-muted-foreground max-sm:px-0'>
-      <label className='flex min-h-8 cursor-pointer items-center gap-3 has-disabled:cursor-default max-sm:min-h-11'>
+      <label className='flex min-h-8 cursor-pointer items-center gap-3 max-sm:min-h-11 pointer-coarse:min-h-11'>
         <Checkbox
           checked={selection.allSelected ? true : picked > 0 ? 'indeterminate' : false}
           onCheckedChange={() => selection.toggleAll()}
-          disabled={count === 0}
           aria-label={selection.allSelected ? 'Clear the selection' : pickLabel}
           className='border-input'
         />

@@ -726,6 +726,10 @@
       margin-right: 0 !important;
     }
   }
+  /* 5rem: the 3rem toolbar or phone header plus the 2rem day label pinned under it. */
+  html:has([data-pinned-list]) {
+    scroll-padding-top: 5rem;
+  }
   body {
     @apply bg-background font-sans text-body text-foreground;
   }

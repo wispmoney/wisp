@@ -8,7 +8,7 @@ import {
 } from '@wisp/contracts';
 import {parseISO} from 'date-fns';
 import {Check, CircleCheck, Layers, ListChecks} from 'lucide-react';
-import {useEffect, useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
 import {toast} from 'sonner';
 
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
@@ -42,10 +42,7 @@ import {
   BankTransactionFilterActions,
   BankTransactionFilterChips,
 } from '@/features/banking/components/bank-transaction-filter-chips';
-import {
-  BankTransactionLedger,
-  SelectAllRow,
-} from '@/features/banking/components/bank-transaction-ledger';
+import {BankTransactionLedger} from '@/features/banking/components/bank-transaction-ledger';
 import {BankTransactionSortMenu} from '@/features/banking/components/bank-transaction-sort-menu';
 import {SummaryStrip} from '@/features/banking/components/bank-transaction-view-totals';
 import {ToCheckOneByOne} from '@/features/banking/components/to-check-one-by-one';
@@ -58,6 +55,7 @@ import {dateLabel} from '@/hooks/use-bank-transaction-filter-labels';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useHasRail} from '@/hooks/use-has-rail';
+import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useRowSelection} from '@/hooks/use-row-selection';
 import {wasToasted} from '@/utils/api';
@@ -95,6 +93,7 @@ function TransactionsPage() {
   const navigate = useNavigate({from: '/transactions/'});
   const router = useRouter();
   const hasRail = useHasRail();
+  const isMobile = useIsMobile();
   const today = useLocalDate();
   const transactionId = searchParams.transactionId;
   const {openTransaction, closeTransaction} = useBankTransactionInspector();
@@ -107,6 +106,7 @@ function TransactionsPage() {
     total,
     totals,
     totalsPlaceholder,
+    totalsFailed,
     dayTotals,
     isFiltered,
     filters,
@@ -223,7 +223,7 @@ function TransactionsPage() {
         : 'All dates',
   };
   const listSettledEmpty = !isPending && !pages.isPlaceholderData && transactions.length === 0;
-  const showTotals = tab !== 'check' && !listSettledEmpty;
+  const showTotals = tab !== 'check' && !listSettledEmpty && !totalsFailed;
   // Only the tab narrows the list: nothing left to check is done, not a filter that matches nothing.
   const onlyTab = tab === 'check' && countOtherFilters(filters) === 0;
 
@@ -243,8 +243,6 @@ function TransactionsPage() {
                 picking: selectMode || picked > 0,
                 matching: total,
                 filtered: isFiltered,
-                // The desktop toolbar holds Select all.
-                selectAllElsewhere: hasRail,
               }
             : undefined
         }
@@ -298,9 +296,11 @@ function TransactionsPage() {
       </TabsTrigger>
     </TabsList>
   );
+  const [toolbarMarker, toolbarStuck] = useScrolledAbove();
+  const footerClearance = useFooterClearance();
   const oneByOne = tab === 'check' && toCheck > 0 && (
     <Button
-      size='sm'
+      className={cn(hasRail && 'shrink-0 @max-3xl:w-8 @max-3xl:px-0')}
       onClick={() =>
         void navigate({
           search: (prev) => ({...prev, oneByOne: true}),
@@ -309,7 +309,7 @@ function TransactionsPage() {
       }
     >
       <Layers aria-hidden='true' />
-      One by one
+      <span className={cn(hasRail && '@max-3xl:sr-only')}>One by one</span>
     </Button>
   );
 
@@ -352,40 +352,48 @@ function TransactionsPage() {
                 <NoTransactionsYet />
               </>
             ) : (
-              <Tabs value={tab} onValueChange={showTab}>
+              <Tabs
+                value={tab}
+                onValueChange={showTab}
+                data-pinned-list
+                // How far down the day labels pin: under the phone header or the pinned toolbar, both 3rem tall.
+                className={
+                  hasRail ? '[--pinned-top:3rem]' : '[--pinned-top:3rem] md:[--pinned-top:0px]'
+                }
+              >
                 {hasRail ? (
-                  <div className='grid gap-4'>
-                    <div className='flex flex-wrap items-center gap-x-4 gap-y-3'>
-                      <h1 className='text-page-title'>Transactions</h1>
+                  <>
+                    <h1 className='mb-2 text-page-title'>Transactions</h1>
+                    <div ref={toolbarMarker} aria-hidden='true' />
+                    {/* 48px tall whatever it holds, since the day labels pin that far down. Under 28rem, beside the rail with touch-sized
+                        buttons, tighter tabs and gaps leave the search 128px; they're set on the children, since a
+                        container query styles only what is inside the container. */}
+                    <div
+                      data-stuck={toolbarStuck || undefined}
+                      data-testid='transactions-toolbar'
+                      className='@container sticky top-0 z-20 -mx-4 flex h-12 items-center gap-2 border-b border-transparent bg-background px-4 transition-colors duration-200 data-stuck:border-border motion-reduce:transition-none @max-md:[&_[role=tab]]:px-2 @max-md:[&>*+*]:-ml-1 [@media(max-height:30rem)]:static'
+                    >
                       {tabs}
                       {oneByOne}
-                      <div className='ml-auto flex min-w-0 items-center gap-2'>
-                        <LedgerSearch search={filters.search} />
-                        <BankTransactionSortMenu sort={sort} />
-                      </div>
-                    </div>
-                    {/* A container, so a list narrowed by the rail keeps + Add filter to its +. */}
-                    <div className='@container flex flex-wrap items-center gap-x-4 gap-y-2'>
-                      <SelectAllRow
-                        selection={selection}
-                        count={transactions.length}
-                        matching={total}
-                        filtered={isFiltered}
+                      <LedgerSearch
+                        search={filters.search}
+                        wrapperClassName='ml-auto max-w-80 min-w-16 flex-1'
                       />
                       <BankTransactionFilterActions
                         filters={filters}
                         today={today}
-                        onClear={clearChips}
                         compact='narrow'
                       />
-                      {showTotals && (
-                        <div className='ml-auto min-w-0 basis-md'>
-                          <SummaryStrip {...totalsProps} align='end' />
-                        </div>
-                      )}
+                      <BankTransactionSortMenu sort={sort} compact='narrow' />
                     </div>
-                    <BankTransactionFilterChips filters={filters} today={today} />
-                  </div>
+                    <div className='mt-2 empty:hidden'>
+                      <BankTransactionFilterChips
+                        filters={filters}
+                        today={today}
+                        onClear={clearChips}
+                      />
+                    </div>
+                  </>
                 ) : (
                   <div className='grid gap-4'>
                     {/* Select overhangs the title's 26px row (44px tall on phones and touch screens, 32px otherwise), so the
@@ -436,8 +444,7 @@ function TransactionsPage() {
                         compact={Boolean(oneByOne)}
                       />
                     </div>
-                    <BankTransactionFilterChips filters={filters} today={today} />
-                    {showTotals && <SummaryStrip {...totalsProps} />}
+                    <BankTransactionFilterChips filters={filters} today={today} wrap={!isMobile} />
                   </div>
                 )}
                 <TabsContent value={tab} className='mt-6 max-lg:mt-5' tabIndex={-1}>
@@ -452,6 +459,17 @@ function TransactionsPage() {
                     {list}
                   </div>
                 </TabsContent>
+                {/* In the flow after the rows, so scrolled to the end the last one sits above it; the negative margin
+                    reaches over AppBodyLayout's bottom margin, so it stays on the window's edge there too. */}
+                {showTotals && picked === 0 && (
+                  <div
+                    ref={footerClearance}
+                    className='@container sticky bottom-0 z-20 -mx-4 mt-4 -mb-8 flex min-h-11 items-center border-t bg-background px-4 py-2.5 max-md:bottom-[calc(--spacing(14)+1px+env(safe-area-inset-bottom))] max-md:-mb-6 [@media(max-height:30rem)]:static'
+                    data-testid='transactions-totals-footer'
+                  >
+                    <SummaryStrip {...totalsProps} />
+                  </div>
+                )}
               </Tabs>
             )}
           </div>
@@ -550,8 +568,45 @@ function DetailsRail({transactionId, onClose}: {transactionId: string; onClose: 
   );
 }
 
+function useFooterClearance() {
+  return useCallback((footer: HTMLElement | null) => {
+    if (!footer) return;
+    const root = document.documentElement;
+    const update = () => {
+      root.style.scrollPaddingBottom = `${footer.offsetHeight + (parseFloat(getComputedStyle(footer).bottom) || 0)}px`;
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(footer);
+    window.addEventListener('resize', update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', update);
+      root.style.scrollPaddingBottom = '';
+    };
+  }, []);
+}
+
+function useScrolledAbove() {
+  const [above, setAbove] = useState(false);
+  const ref = useCallback((marker: HTMLElement | null) => {
+    if (!marker) return;
+    const observer = new IntersectionObserver(([entry]) =>
+      setAbove(entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0)),
+    );
+    observer.observe(marker);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, above] as const;
+}
+
 /** The search box. It holds what is typed, so a keystroke re-renders only the box, and applies it after a pause. */
-function LedgerSearch({search}: {search: string | undefined}) {
+function LedgerSearch({
+  search,
+  wrapperClassName = 'flex-1 md:w-64',
+}: {
+  search: string | undefined;
+  wrapperClassName?: string;
+}) {
   const navigate = useNavigate({from: '/transactions/'});
   const [input, setInput] = useState(search || '');
   // A search changed elsewhere (applied, cleared, back navigation) replaces what is typed.
@@ -579,7 +634,7 @@ function LedgerSearch({search}: {search: string | undefined}) {
       maxLength={BANK_TRANSACTION_SEARCH_MAX_LENGTH}
       placeholder='Search…'
       aria-label='Search transactions'
-      wrapperClassName='flex-1 md:w-64'
+      wrapperClassName={wrapperClassName}
       className='h-12 sm:h-8'
       data-testid='bank-transactions-search'
     />
