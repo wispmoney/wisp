@@ -103,7 +103,7 @@ export function BankTransactionAddFilter({
   today: string;
   /**
    * Only the + shows, with "Add filter" as its name, where a row has no room for the label: always, or `narrow` while the
-   * nearest container is under 28rem.
+   * nearest container is under 48rem.
    */
   compact?: boolean | 'narrow';
 }) {
@@ -137,13 +137,13 @@ export function BankTransactionAddFilter({
       className={cn(
         'h-10 shrink-0 border-dashed font-normal sm:h-8',
         compact === true && 'w-10 px-0',
-        compact === 'narrow' && '@max-md:w-8 @max-md:px-0',
+        compact === 'narrow' && '@max-3xl:w-8 @max-3xl:px-0',
       )}
       data-testid='bank-transaction-filters-trigger'
     >
       <Plus aria-hidden='true' />
       <span
-        className={cn(compact === true && 'sr-only', compact === 'narrow' && '@max-md:sr-only')}
+        className={cn(compact === true && 'sr-only', compact === 'narrow' && '@max-3xl:sr-only')}
       >
         Add filter
       </span>
