@@ -3,12 +3,10 @@ import {isSameDay, parseISO, startOfYear, subYears} from 'date-fns';
 import {type ChangeEvent, Children, type ReactElement, isValidElement, useState} from 'react';
 import {DateRange, type DropdownProps} from 'react-day-picker';
 
-import {buttonVariants} from '@/components/ui/button';
 import {Calendar} from '@/components/ui/calendar';
 import {Select, SelectContent, SelectItem, SelectTrigger} from '@/components/ui/select';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {useIsMobile} from '@/hooks/use-is-mobile';
-import {cn} from '@/utils/cn';
 
 import {BankTransactionFilterParams} from '../types/bank-transaction';
 import {
@@ -118,17 +116,7 @@ export function BankTransactionDateFilter({
         </ToggleGroup>
         <Calendar
           className='w-full'
-          classNames={{
-            month: 'w-full space-y-4',
-            head_row: 'flex w-full',
-            head_cell: 'text-muted-foreground rounded-md flex-1 font-normal text-body-small',
-            row: 'flex w-full mt-2',
-            cell: 'h-11 md:h-9 min-w-0 flex-1',
-            day: cn(
-              buttonVariants({variant: 'ghost'}),
-              'h-11 md:h-9 w-full max-sm:min-w-0 pointer-coarse:min-w-0 p-0 font-normal aria-selected:opacity-100',
-            ),
-          }}
+          fill
           mode='range'
           captionLayout='dropdown-buttons'
           fromDate={startOfYear(subYears(today, DATE_FILTER_HISTORY_YEARS))}

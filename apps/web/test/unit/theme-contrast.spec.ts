@@ -20,7 +20,7 @@ const over = (top: string, alpha: number, below: string) =>
     .map((c) => c.toString(16).padStart(2, '0'))
     .join('')}`;
 
-type Ground = string | {color: string; alpha: number; over: string};
+type Ground = string | {color: string; alpha: number; over: Ground};
 type Pair = {fg: string; on: Ground[]; min: 4.5 | 3; job: string};
 
 const TEXT = 4.5;
@@ -122,22 +122,24 @@ const PAIRS: Pair[] = [
   },
   ...CATEGORIES.map((category): Pair => ({
     fg: `category-${category}`,
-    on: ['card', 'background'].map((page) => ({
+    on: ['card', 'background', ...ROW_STATES].map((below) => ({
       color: `category-${category}`,
       alpha: CATEGORY_TILE_ALPHA,
-      over: page,
+      over: below,
     })),
     min: GRAPHIC,
-    job: 'category icon on its tile',
+    job: 'category icon on its tile, a picked row included',
   })),
 ];
 
-const groundColour = (ground: Ground, theme: Theme) =>
+const groundColour = (ground: Ground, theme: Theme): string =>
   typeof ground === 'string'
     ? utility(ground, theme)
-    : over(utility(ground.color, theme), ground.alpha, utility(ground.over, theme));
-const groundName = (ground: Ground) =>
-  typeof ground === 'string' ? ground : `${ground.color}/${ground.alpha * 100} on ${ground.over}`;
+    : over(utility(ground.color, theme), ground.alpha, groundColour(ground.over, theme));
+const groundName = (ground: Ground): string =>
+  typeof ground === 'string'
+    ? ground
+    : `${ground.color}/${ground.alpha * 100} on ${groundName(ground.over)}`;
 
 for (const theme of ['light', 'dark'] as const) {
   test(`every declared colour pair is readable in the ${theme} theme`, () => {
