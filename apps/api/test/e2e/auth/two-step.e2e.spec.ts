@@ -10,7 +10,7 @@ import {createVerifiedAccount, uniqueEmail, uniquePassword} from '../../utils/au
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {authenticatorCode, enableTwoStep} from '../../utils/two-step-utils';
 
-describe('Two-step login', () => {
+describe('Two-factor authentication', () => {
 	let httpServer: Server;
 
 	beforeAll(() => {

@@ -83,7 +83,7 @@ export const configSchema = z
 		BANKING_SESSION_ENCRYPTION_KEY_B64: z
 			.string()
 			.refine((value) => Buffer.from(value, 'base64').length === 32, 'Must be base64 of exactly 32 bytes.'),
-		/** AES-256-GCM key for stored two-step login secrets: base64 of exactly 32 bytes. */
+		/** AES-256-GCM key for stored two-factor authentication secrets: base64 of exactly 32 bytes. */
 		TWO_STEP_ENCRYPTION_KEY_B64: z
 			.string()
 			.refine((value) => Buffer.from(value, 'base64').length === 32, 'Must be base64 of exactly 32 bytes.'),

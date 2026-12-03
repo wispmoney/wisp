@@ -14,7 +14,7 @@ export type Account = {
 	bankSyncEnabled: boolean;
 	/** Whether login asks for an authenticator app's code after the password. */
 	twoStepEnabled: boolean;
-	/** Whether the account may open the operator stats page, once its session passed two-step login. */
+	/** Whether the account may open the operator stats page, once its session passed two-factor authentication. */
 	isOperator: boolean;
 	/**
 	 * Whether new transactions go to the AI provider to be categorized. Off, they get only the own-transfer and

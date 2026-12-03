@@ -113,7 +113,7 @@ describe('Operator stats', () => {
 		return (body as OperatorStats).sources.find(({source}) => source === ref);
 	}
 
-	it('gives the stats only to an operator whose session passed two-step login', async () => {
+	it('gives the stats only to an operator whose session passed two-factor authentication', async () => {
 		const {id, credentials, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 		const notOperator = await agent.get('/operator/stats').expect(403);
 		expect(notOperator.body.code).toBe('not_operator');

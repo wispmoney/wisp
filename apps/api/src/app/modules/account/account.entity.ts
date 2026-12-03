@@ -80,7 +80,7 @@ export class Account {
 	@Exclude()
 	password: string;
 
-	/** The authenticator app's TOTP secret, encrypted (`TwoStepService`); null while two-step login is off. */
+	/** The authenticator app's TOTP secret, encrypted (`TwoStepService`); null while two-factor authentication is off. */
 	@Column({type: 'varchar', length: 255, nullable: true})
 	@Exclude()
 	twoStepSecret: string | null;
@@ -95,7 +95,7 @@ export class Account {
 	@Exclude()
 	twoStepLastStep: string | null;
 
-	/** May open the operator stats page, with two-step login. Set only by ops, never through the API. */
+	/** May open the operator stats page, with two-factor authentication. Set only by ops, never through the API. */
 	@Column({type: 'boolean', default: false})
 	isOperator: boolean;
 

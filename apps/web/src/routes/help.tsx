@@ -45,12 +45,12 @@ const ANSWERS: Answer[] = [
   {
     question: 'Someone else may have logged in',
     answer:
-      'Change your password in Security. That logs out every other session and ends your access tokens. Then turn on two-step login.',
+      'Change your password in Security. That logs out every other session and ends your access tokens. Then turn on two-factor authentication (2FA).',
     link: {label: 'Open Security', to: '/settings/security'},
   },
   {
     question: 'I lost the phone with my authenticator app',
-    answer: `Log in with one of the backup codes you saved when you turned on two-step login. Each code works once. Then turn two-step login off and on again in Security to move it to your new phone. Without a backup code, email ${SUPPORT_EMAIL} from your account's address.`,
+    answer: `Log in with one of the backup codes you saved when you turned on two-factor authentication. Each code works once. Then turn two-factor authentication off and on again in Security to move it to your new phone. Without a backup code, email ${SUPPORT_EMAIL} from your account's address.`,
     link: {label: 'Open Security', to: '/settings/security'},
   },
   {

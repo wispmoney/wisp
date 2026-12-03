@@ -155,7 +155,7 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 400,
 	},
 
-	// Two-step login, on the caller's own account.
+	// Two-factor authentication, on the caller's own account.
 	{
 		route: 'post /auth/two-step/setup',
 		request: (_a, b) => ({path: '/auth/two-step/setup', body: {password: b.password}}),

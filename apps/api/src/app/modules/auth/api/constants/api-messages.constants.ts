@@ -27,6 +27,6 @@ export const INVALID_PASSWORD = 'Invalid password.';
 export const TWO_STEP_REQUIRED = 'Enter the code from your authenticator app or a backup code.';
 export const TWO_STEP_INVALID =
 	"That code didn't work. Enter a new code from your authenticator app or an unused backup code.";
-export const TWO_STEP_ALREADY_ON = 'Two-step login is already on.';
+export const TWO_STEP_ALREADY_ON = 'Two-factor authentication is already on.';
 export const TWO_STEP_SETUP_EXPIRED = 'This setup expired. Start again to get a new QR code.';
-export const TWO_STEP_DISABLED = 'Two-step login is off.';
+export const TWO_STEP_DISABLED = 'Two-factor authentication is off.';

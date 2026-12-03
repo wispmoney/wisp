@@ -2,7 +2,7 @@ import {z} from 'zod';
 
 import {twoStepCodeSchema} from '@/utils/reauth';
 
-/** The password asked again before a risky action, with the two-step code when two-step login is on. */
+/** The password asked again before a risky action, with the two-step code when two-factor authentication is on. */
 export const passwordReauthDtoSchema = z.object({
   password: z
     .string()

@@ -9,7 +9,7 @@ import {TwoStepSetupDialog} from './two-step/two-step-setup-dialog';
 
 export function SignInSettings() {
   const twoStepEnabled = useTwoStepEnabled();
-  // Which dialog opened is fixed at opening: turning two-step login on flips the row while its backup codes still show.
+  // Which dialog opened is fixed at opening: turning two-factor authentication on flips the row while its backup codes still show.
   const [dialog, setDialog] = useState<'setup' | 'disable'>('setup');
   const [open, setOpen] = useState(false);
   const [opening, setOpening] = useState(0);
@@ -28,7 +28,7 @@ export function SignInSettings() {
         />
         <SettingsRowButton
           ref={row}
-          label='Two-step login'
+          label='Two-factor authentication'
           value={twoStepEnabled ? 'On' : 'Off'}
           data-testid='two-step-button'
           onClick={() => {

@@ -20,29 +20,29 @@ export type SignUpErrorCode = 'disposable_email' | 'sign_up_paused';
 export type LogInRequest = {
 	email: string;
 	password: string;
-	/** Required when the account has two-step login: the authenticator app's six digits or an unused backup code. */
+	/** Required when the account has two-factor authentication: the authenticator app's six digits or an unused backup code. */
 	twoStepCode?: string;
 };
 
 /**
- * Why a login or a risky action answered 401 about the second step: the account has two-step login and the request
+ * Why a login or a risky action answered 401 about the second step: the account has two-factor authentication and the request
  * carried no code, or a wrong or already used one.
  */
 export type TwoStepErrorCode = 'two_step_required' | 'two_step_invalid';
 
 /** Sent with the password before a risky action. */
 export type ReauthRequest = {
-	/** Required when the account has two-step login: the authenticator app's six digits or an unused backup code. */
+	/** Required when the account has two-factor authentication: the authenticator app's six digits or an unused backup code. */
 	twoStepCode?: string;
 };
 
 /** `POST /auth/two-step/setup` */
 export type TwoStepSetupRequest = {
-	/** The account's password, asked again before two-step login can be turned on. */
+	/** The account's password, asked again before two-factor authentication can be turned on. */
 	password: string;
 };
 
-/** `POST /auth/two-step/setup`: a new secret for an authenticator app. Two-step login turns on only after `enable`. */
+/** `POST /auth/two-step/setup`: a new secret for an authenticator app. Two-factor authentication turns on only after `enable`. */
 export type TwoStepSetup = {
 	/** Base32, for typing into the app by hand. */
 	secret: string;

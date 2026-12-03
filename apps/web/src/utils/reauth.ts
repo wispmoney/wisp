@@ -9,7 +9,7 @@ export const twoStepCodeSchema = z
   .max(32, 'Use 32 characters or fewer.')
   .optional();
 
-/** The request body's code: left out when the field is empty, so an account without two-step login sends none. */
+/** The request body's code: left out when the field is empty, so an account without two-factor authentication sends none. */
 export const twoStepCodeOrNothing = (code: string | undefined) =>
   code?.trim() ? {twoStepCode: code.trim()} : {};
 
