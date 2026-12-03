@@ -21,7 +21,7 @@ export class LocalLogInGuard extends AuthGuard('local') implements CanActivate {
 		const request = context.switchToHttp().getRequest<Request>();
 
 		await super.logIn(request);
-		// The strategy refuses a login without a valid code when two-step login is on, so reaching here proves one.
+		// The strategy refuses a login without a valid code when two-factor authentication is on, so reaching here proves one.
 		if (this.twoStepService.isEnabled(request.user as Account)) {
 			(request.session as AuthenticatedSession).twoStepPassed = true;
 		}

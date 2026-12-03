@@ -58,7 +58,7 @@ describe('Operator controls', () => {
 		return (body as OperatorChanges).changes.slice(0, count);
 	}
 
-	it('refuses every control to an account that is not the operator, and to an operator without two-step login', async () => {
+	it('refuses every control to an account that is not the operator, and to an operator without two-factor authentication', async () => {
 		const {id, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 		const calls = [
 			() => agent.get('/operator/settings'),

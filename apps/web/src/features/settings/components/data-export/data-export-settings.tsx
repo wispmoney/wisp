@@ -24,7 +24,7 @@ function LatestExport({latest}: {latest: DataExport}) {
   if (latest.status === 'building')
     return (
       <div role='status' className='min-h-16 px-4 py-3'>
-        <p className='text-body font-medium'>
+        <p className='flex items-center text-body font-medium'>
           <PendingLabel>Preparing your file…</PendingLabel>
         </p>
         <p className='mt-0.5 text-body-small text-muted-foreground'>
@@ -49,7 +49,6 @@ function LatestExport({latest}: {latest: DataExport}) {
       </div>
       <Button
         type='button'
-        variant='outline'
         disabled={download.isPending}
         onClick={() => download.mutate(latest)}
         data-testid='data-export-download'

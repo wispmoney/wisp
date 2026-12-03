@@ -183,7 +183,7 @@ ${emailFooterText(webUrl)}`;
 	}
 
 	static getTwoStepTurnedOffBody(email: Account['email'], webUrl: string) {
-		return `Two-step login was turned off
+		return `Two-factor authentication was turned off
 Logging in to ${email} now asks only for the password.
 If you didn't make this change, reset your password and reply to this email right away.
 ${emailFooterText(webUrl)}`;

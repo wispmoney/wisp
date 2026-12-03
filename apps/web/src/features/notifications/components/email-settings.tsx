@@ -73,7 +73,7 @@ export function EmailSettings() {
           )}
           <SettingsRow
             label='Security emails'
-            value='Always sent when your password or email address changes, or two-step login is turned off.'
+            value='Always sent when your password or email address changes, or two-factor authentication is turned off.'
           />
         </SettingsList>
       )}

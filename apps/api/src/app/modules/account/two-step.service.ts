@@ -39,7 +39,7 @@ const twoStepError = (code: TwoStepErrorCode, message: string, status: 400 | 401
 };
 
 /**
- * Authenticator-app (TOTP) two-step login, its backup codes, and the re-ask before risky actions. The secret is stored
+ * Authenticator-app (TOTP) two-factor authentication, its backup codes, and the re-ask before risky actions. The secret is stored
  * encrypted with `TWO_STEP_ENCRYPTION_KEY_B64`, so a database copy alone can't make codes.
  */
 @Injectable()
@@ -117,7 +117,7 @@ export class TwoStepService {
 		await this.checkCode(account, code);
 	}
 
-	/** Passes when two-step login is off, or `code` is an unused app code or backup code, which it uses up. */
+	/** Passes when two-factor authentication is off, or `code` is an unused app code or backup code, which it uses up. */
 	async checkCode(account: Account, code: string | undefined): Promise<void> {
 		if (!this.isEnabled(account)) return;
 		const submitted = code?.trim() ?? '';

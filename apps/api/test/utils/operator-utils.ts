@@ -9,8 +9,8 @@ import {MAILPIT_API_URL} from './email-utils';
 import {enableTwoStep} from './two-step-utils';
 
 /**
- * A new operator account, not counted, signed in with a session that turned two-step login on, which the operator
- * routes accept as a passed two-step login.
+ * A new operator account, not counted, signed in with a session that turned two-factor authentication on, which the operator
+ * routes accept as a passed two-factor authentication.
  */
 export async function signedInOperator(
 	app: INestApplication,

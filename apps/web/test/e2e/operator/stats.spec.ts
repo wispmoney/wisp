@@ -114,7 +114,7 @@ for (const width of [1280, 390]) {
   }
 }
 
-test('tells an operator without two-step login to turn it on', async ({page}) => {
+test('tells an operator without two-factor authentication to turn it on', async ({page}) => {
   await signInAsOperator(page);
   await mockApi(
     page,
@@ -122,14 +122,14 @@ test('tells an operator without two-step login to turn it on', async ({page}) =>
     {
       statusCode: 403,
       error: 'Forbidden',
-      message: 'Turn on two-step login in Settings › Security to open the stats page.',
+      message: 'Turn on two-factor authentication in Settings › Security to open the stats page.',
       code: 'operator_two_step_off',
     },
     403,
   );
   await page.goto('/stats');
 
-  await expect(page.getByRole('heading', {name: 'Turn on two-step login'})).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'Turn on two-factor authentication'})).toBeVisible();
   await expect(page.getByRole('link', {name: 'Open Security'})).toHaveAttribute(
     'href',
     '/settings/security',

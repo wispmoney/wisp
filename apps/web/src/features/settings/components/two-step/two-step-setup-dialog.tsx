@@ -6,10 +6,10 @@ import {useForm} from 'react-hook-form';
 import {z} from 'zod';
 
 import {PendingLabel} from '@/components/shared/pending-label';
+import {AuthenticatorCodeInput} from '@/components/shared/two-step-code-field';
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
-import {Input} from '@/components/ui/input';
 import {PasswordInputField} from '@/components/ui/password-input-field';
 import {
   ResponsiveDialog,
@@ -95,9 +95,9 @@ export function TwoStepSetupDialog({open, onOpenChange}: TwoStepSetupDialogProps
         ) : !setup.data ? (
           <>
             <ResponsiveDialogHeader className='text-start'>
-              <ResponsiveDialogTitle>Turn on two-step login</ResponsiveDialogTitle>
+              <ResponsiveDialogTitle>Turn on two-factor authentication</ResponsiveDialogTitle>
               <ResponsiveDialogDescription>
-                Enter your password to set up two-step login.
+                Enter your password to set up two-factor authentication.
               </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
             <Form {...passwordForm}>
@@ -125,7 +125,7 @@ export function TwoStepSetupDialog({open, onOpenChange}: TwoStepSetupDialogProps
                     <Alert role='alert' variant='destructive'>
                       <CircleAlert aria-hidden='true' />
                       <AlertDescription className='text-foreground'>
-                        Couldn&apos;t start two-step login. Try again.
+                        Couldn&apos;t start setting up two-factor authentication. Try again.
                       </AlertDescription>
                     </Alert>
                   )}
@@ -155,23 +155,23 @@ export function TwoStepSetupDialog({open, onOpenChange}: TwoStepSetupDialogProps
         ) : (
           <>
             <ResponsiveDialogHeader className='text-start'>
-              <ResponsiveDialogTitle>Turn on two-step login</ResponsiveDialogTitle>
+              <ResponsiveDialogTitle>Turn on two-factor authentication</ResponsiveDialogTitle>
               <ResponsiveDialogDescription>
                 Scan the QR code with an authenticator app, then enter the 6-digit code it shows.
               </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(submit)} className='grid gap-4' noValidate>
-                <ResponsiveDialogBody className='space-y-5'>
-                  {/* Authenticator apps read dark modules on a light field, so the code keeps white in dark mode. */}
-                  <div className='bg-white mx-auto w-fit rounded-md border p-3'>
-                    <QRCodeSVG
-                      value={setup.data.otpauthUrl}
-                      size={176}
-                      title='QR code for your authenticator app'
-                      data-testid='two-step-qr-code'
-                    />
-                  </div>
+                <ResponsiveDialogBody className='min-w-0 space-y-5'>
+                  {/* Authenticator apps need a white quiet zone of 4 modules, in either theme. */}
+                  <QRCodeSVG
+                    value={setup.data.otpauthUrl}
+                    size={200}
+                    marginSize={4}
+                    title='QR code for your authenticator app'
+                    className='mx-auto block rounded-md'
+                    data-testid='two-step-qr-code'
+                  />
                   <CopyField
                     id='two-step-secret'
                     label="Can't scan it? Enter this key in the app"
@@ -186,11 +186,9 @@ export function TwoStepSetupDialog({open, onOpenChange}: TwoStepSetupDialogProps
                       <FormItem>
                         <FormLabel htmlFor='two-step-enable-code'>6-digit code</FormLabel>
                         <FormControl>
-                          <Input
+                          <AuthenticatorCodeInput
                             {...field}
                             id='two-step-enable-code'
-                            inputMode='numeric'
-                            autoComplete='one-time-code'
                             disabled={enable.isPending}
                             data-testid='two-step-enable-code'
                           />
@@ -205,7 +203,7 @@ export function TwoStepSetupDialog({open, onOpenChange}: TwoStepSetupDialogProps
                       <AlertDescription className='text-foreground'>
                         {enable.error.status === 400
                           ? enable.error.message
-                          : "Couldn't turn on two-step login. Try again."}
+                          : "Couldn't turn on two-factor authentication. Try again."}
                       </AlertDescription>
                     </Alert>
                   )}
@@ -263,8 +261,8 @@ function BackupCodes({codes}: {codes: string[]}) {
       <ResponsiveDialogHeader className='text-start'>
         <ResponsiveDialogTitle>Save your backup codes</ResponsiveDialogTitle>
         <ResponsiveDialogDescription>
-          Two-step login is on. If you lose your phone, each code logs you in once. You won&apos;t
-          see them again.
+          Two-factor authentication is on. If you lose your phone, each code logs you in once. You
+          won&apos;t see them again.
         </ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
       <ResponsiveDialogBody className='space-y-4'>

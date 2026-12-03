@@ -42,8 +42,8 @@ function Privacy() {
           <li>
             Your account: your email address, your name if you add one, your password as a one-way
             hash, your time zone and main currency, and whether your account has bank sync. With
-            two-step login on, its secret is stored encrypted and its backup codes as one-way
-            hashes.
+            two-factor authentication on, its secret is stored encrypted and its backup codes as
+            one-way hashes.
           </li>
           <li>
             Your money: the transactions, accounts and balances you import or sync, with their

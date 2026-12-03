@@ -8,7 +8,7 @@ const MIGRATION_NAME = 'AddAccountTwoStep20261202160000';
 const COLUMNS = ['twoStepSecret', 'twoStepBackupCodeHashes', 'twoStepLastStep'];
 
 describe('AddAccountTwoStep migration', () => {
-	it('starts every existing account with two-step login off and keeps its other fields', async () => {
+	it('starts every existing account with two-factor authentication off and keeps its other fields', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
 		const existing = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);

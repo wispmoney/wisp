@@ -23,6 +23,7 @@ const TERMS = [
   {avoid: /\brate limit exceeded\b/i, use: 'Too many requests'},
   {avoid: /\bmoney movements?\b/i, use: 'internal movement'},
   {avoid: /\bcurrency for totals\b/i, use: 'main currency'},
+  {avoid: /\btwo-step login\b/i, use: 'two-factor authentication'},
 ];
 
 // JSX attributes whose value is an id, a key or a class, never text a person reads.

@@ -7,7 +7,7 @@ export function authenticatorCode(secret: string, stepsAhead = 0): string {
 }
 
 /**
- * Turns two-step login on for the agent's account. The enabling code uses the current step, so the next code an
+ * Turns two-factor authentication on for the agent's account. The enabling code uses the current step, so the next code an
  * authenticator gives is `authenticatorCode(secret, 1)`.
  */
 export async function enableTwoStep(

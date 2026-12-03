@@ -47,7 +47,7 @@ function Refusal({code, message}: {code: OperatorErrorCode; message: string}) {
   const {logOut, isPending} = useLogOut();
   const titles: Record<OperatorErrorCode, string> = {
     not_operator: 'This page is for the operator',
-    operator_two_step_off: 'Turn on two-step login',
+    operator_two_step_off: 'Turn on two-factor authentication',
     operator_two_step_session: 'Log in again with your code',
   };
   return (

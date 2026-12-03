@@ -83,7 +83,7 @@ export function LogInForm({redirectTo, defaultEmail}: LogInFormProps) {
           {asksForCode ? (
             <>
               <p className='text-body-small text-muted-foreground'>
-                Two-step login is on for this account.
+                Two-factor authentication is on for this account.
               </p>
               <TwoStepCodeField<LogInDto>
                 control={form.control}

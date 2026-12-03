@@ -19,7 +19,7 @@ const useSetTwoStepEnabled = () => {
     );
 };
 
-/** A new secret for the authenticator app, after the password; two-step login stays off until `useEnableTwoStep`. */
+/** A new secret for the authenticator app, after the password; two-factor authentication stays off until `useEnableTwoStep`. */
 export const useStartTwoStepSetup = () =>
   useMutation<TwoStepSetup, HttpError, TwoStepSetupRequest>({
     mutationFn: (dto) =>

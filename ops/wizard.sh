@@ -589,7 +589,7 @@ while :; do
 done
 write_env BANKING_SESSION_ENCRYPTION_KEY_B64 "$BANKING_SESSION_ENCRYPTION_KEY_B64"
 unset BANKING_SESSION_ENCRYPTION_KEY_B64
-say "Two-step login secrets are encrypted with production's two-step key: the server needs exactly that key."
+say "Two-factor authentication secrets are encrypted with production's two-step key: the server needs exactly that key."
 while :; do
   ask_secret TWO_STEP_ENCRYPTION_KEY_B64 "TWO_STEP_ENCRYPTION_KEY_B64 (production's):"
   (($(base64 -d <<<"$TWO_STEP_ENCRYPTION_KEY_B64" 2>/dev/null | wc -c) == 32)) && break

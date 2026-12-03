@@ -1,10 +1,42 @@
+import type {Locator} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 
 import {expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
+import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {authenticatorCode} from '../../utils/two-step';
 
-test.describe('Settings: two-step login', () => {
+/** Whether anything in the dialog sticks out past its sides, which the page's own width check misses. */
+const scrollsSideways = (dialog: Locator) =>
+  dialog.evaluate((element) => element.scrollWidth > element.clientWidth);
+
+/** The rendered colours 8 px inside the middle of each edge: inside a 4-module quiet zone at this size. */
+async function edgeColours(qrCode: Locator) {
+  const png = (await qrCode.screenshot()).toString('base64');
+  return qrCode.page().evaluate(async (base64) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${base64}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const {width, height} = image;
+    const points = [
+      [width / 2, 8],
+      [width / 2, height - 9],
+      [8, height / 2],
+      [width - 9, height / 2],
+    ];
+    return points.map(([x, y]) => {
+      const [r, g, b] = context.getImageData(Math.round(x), Math.round(y), 1, 1).data;
+      return `rgb(${r}, ${g}, ${b})`;
+    });
+  }, png);
+}
+
+test.describe('Settings: two-factor authentication', () => {
   test('turns on with the password and a code from the app, saves the backup codes, then login asks for a code', async ({
     page,
     freshAccount,
@@ -12,33 +44,43 @@ test.describe('Settings: two-step login', () => {
     homePage,
     loginPage,
   }) => {
-    // The whole journey: password, setup, backup codes, log out, log in with a code, turn off.
-    test.setTimeout(20_000);
+    // The whole journey: password, setup, backup codes, log out, log in with a code, turn off with a backup code.
+    test.setTimeout(30_000);
+    await page.setViewportSize({width: 320, height: 800});
+    await page.emulateMedia({colorScheme: 'dark'});
     await securitySettingsPage.navigate();
+    await expect(page.locator('html')).toContainClass('dark');
     await expect(homePage.accountEmail).toHaveText(freshAccount.email);
     const row = page.getByTestId('two-step-button');
+    await expect(row).toContainText('Two-factor authentication');
     await expect(row).toContainText('Off');
     await expectAccessible(page);
 
     await row.click();
-    const setup = page.getByRole('dialog', {name: 'Turn on two-step login'});
+    const setup = page.getByRole('dialog', {name: 'Turn on two-factor authentication'});
     const password = setup.getByLabel('Your password', {exact: true});
     await password.fill('example-wrong-password');
     await setup.getByRole('button', {name: 'Continue', exact: true}).click();
     await expect(setup.getByText('Invalid password.', {exact: true})).toBeVisible();
     await password.fill(freshAccount.password);
     await setup.getByRole('button', {name: 'Continue', exact: true}).click();
-    await expect(
-      setup.getByRole('img', {name: 'QR code for your authenticator app'}),
-    ).toBeVisible();
+    const qrCode = setup.getByRole('img', {name: 'QR code for your authenticator app'});
+    await expect(qrCode).toBeVisible();
+    // Authenticator apps find the code by its white quiet zone, which must hold in dark mode too.
+    expect(await edgeColours(qrCode)).toEqual(Array(4).fill('rgb(255, 255, 255)'));
     const key = setup.getByLabel("Can't scan it? Enter this key in the app", {exact: true});
     await expect(key).toHaveValue(/^[A-Z2-7]{32}$/);
     await expectAccessible(page);
+    await expectNoHorizontalOverflow(page);
+    expect(await scrollsSideways(setup)).toBe(false);
     const secret = await key.inputValue();
     const code = setup.getByLabel('6-digit code', {exact: true});
+    await expect(code).toHaveAttribute('inputmode', 'numeric');
+    await expect(code).toHaveAttribute('autocomplete', 'one-time-code');
     await code.fill('000000');
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
     await expect(setup.getByText("That code didn't work. Enter a new one.")).toBeVisible();
+    await code.clear();
     await code.fill(authenticatorCode(secret));
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
 
@@ -56,26 +98,35 @@ test.describe('Settings: two-step login', () => {
     await expect(saved).toBeHidden();
     await expect(row).toContainText('On');
 
+    await page.setViewportSize({width: 1280, height: 800});
     await homePage.logOut();
     await loginPage.expectToBeOnPage();
+    await page.setViewportSize({width: 390, height: 800});
     await loginPage.login(freshAccount.email, freshAccount.password);
     const twoStepCode = page.getByLabel('Code from your authenticator app', {exact: true});
     await expect(twoStepCode).toBeFocused();
+    await expect(twoStepCode).toHaveAttribute('inputmode', 'numeric');
+    await expect(twoStepCode).toHaveAttribute('autocomplete', 'one-time-code');
     await expectAccessible(page);
+    await expectNoHorizontalOverflow(page);
     await twoStepCode.fill('000000');
     await loginPage.submitButton.click();
     await expect(page.getByText("That code didn't work. Enter a new one.")).toBeVisible();
+    await twoStepCode.clear();
     await twoStepCode.fill(authenticatorCode(secret, 1));
     await loginPage.submitButton.click();
     await homePage.expectToBeOnPage();
 
     await securitySettingsPage.navigate();
     await row.click();
-    const turnOff = page.getByRole('dialog', {name: 'Turn off two-step login'});
+    const turnOff = page.getByRole('dialog', {name: 'Turn off two-factor authentication'});
     await turnOff.getByLabel('Your password', {exact: true}).fill(freshAccount.password);
-    await turnOff
-      .getByLabel('Code from your authenticator app', {exact: true})
-      .fill(backupCodes[0]);
+    await turnOff.getByRole('button', {name: 'Use a backup code', exact: true}).click();
+    const backupCode = turnOff.getByLabel('Backup code', {exact: true});
+    await expect(backupCode).toBeFocused();
+    await expectNoHorizontalOverflow(page);
+    expect(await scrollsSideways(turnOff)).toBe(false);
+    await backupCode.fill(backupCodes[0]);
     await turnOff.getByRole('button', {name: 'Turn off', exact: true}).click();
     await expect(turnOff).toBeHidden();
     await expect(row).toContainText('Off');

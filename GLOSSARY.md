@@ -81,7 +81,7 @@ An owner's own free text on one of their transactions. It goes with the transact
 _Avoid_: comment, memo, description
 
 **Operator**:
-The account that runs Wisp, set by ops and never through the app. It opens the stats page only from a session that passed two-step login.
+The account that runs Wisp, set by ops and never through the app. It opens the stats page only from a session that passed two-factor authentication.
 _Avoid_: admin, superuser
 
 **Own transfer**:
@@ -120,9 +120,9 @@ _Avoid_: label, group, project
 An owner's transactions that wait for them to pick a category: those the AI could not place (Needs review), those whose categorization failed, and those imported while the owner had AI categorization off. A transaction leaves To check when the owner picks its category; Wisp keeps no guess for it, so there is nothing to confirm.
 _Avoid_: to review, needs attention, uncategorized
 
-**Two-step login**:
+**Two-factor authentication**:
 An owner's choice that login asks, after the password, for a code from an authenticator app or one of 10 backup codes, each code working once. The same code is asked again with the password before a risky action (the re-ask).
-_Avoid_: two-factor, 2FA, MFA
+_Avoid_: two-step login, MFA, and 2FA outside its one mention in Help
 
 **Usual pace**:
 How much an owner usually has spent by each day of a month: the average, day by day, of their newest six complete months before this one, shown once two complete months exist. A month is complete when their data covers every day of it, from the 1st to the last. This month's spending is compared with it up to the last covered day.

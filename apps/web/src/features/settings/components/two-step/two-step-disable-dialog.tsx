@@ -61,7 +61,7 @@ export function TwoStepDisableDialog({open, onOpenChange}: TwoStepDisableDialogP
     <ResponsiveDialog open={open} onOpenChange={handleOpenChange}>
       <ResponsiveDialogContent dismiss='cancel' className='md:w-104'>
         <ResponsiveDialogHeader className='text-start'>
-          <ResponsiveDialogTitle>Turn off two-step login</ResponsiveDialogTitle>
+          <ResponsiveDialogTitle>Turn off two-factor authentication</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>
             Logging in will ask only for your password. Your backup codes stop working.
           </ResponsiveDialogDescription>
