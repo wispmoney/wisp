@@ -57,8 +57,9 @@ function Terms() {
           or legal advice. Check important numbers against your bank.
         </p>
         <p>
-          Wisp aims to be available at all times but can&apos;t promise it. It works on the last two
-          versions of Chrome, Edge, Firefox and Safari.
+          Wisp aims to be available at all times but can&apos;t promise it. It works in Chrome and
+          Edge 116 or later, Firefox 128 or later, Safari 17.4 or later, and Samsung Internet 24 or
+          later.
         </p>
       </PageSection>
 

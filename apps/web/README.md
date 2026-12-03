@@ -31,7 +31,7 @@ Generates the TanStack route tree and starts Vite with hot reload.
 $ npm run build
 ```
 
-Generates routes, type-checks with `tsc -b`, and produces the production bundle for the supported browsers, the `browserslist` list in `package.json` (the last two versions of Chrome, Edge, Firefox and Safari): `config/browser-targets.ts` turns it into Vite's build target. Lint and format checks mirror CI:
+Generates routes, type-checks with `tsc -b`, and produces the production bundle for the supported browsers, the `browserslist` list in `package.json` (a fixed minimum version per browser): `config/browser-targets.ts` turns it into Vite's build target. Lint and format checks mirror CI:
 
 ```bash
 $ npm run lint:check

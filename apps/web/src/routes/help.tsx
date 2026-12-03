@@ -162,7 +162,10 @@ function Help() {
           </a>
           . Wisp replies within 3 working days.
         </p>
-        <p>Wisp supports the last two versions of Chrome, Edge, Firefox and Safari.</p>
+        <p>
+          Wisp works in Chrome and Edge 116 or later, Firefox 128 or later, Safari 17.4 or later,
+          and Samsung Internet 24 or later.
+        </p>
       </PageSection>
       <PageSection id={OFFICIAL_ADDRESSES_ID} title='Is this email or link really from Wisp?'>
         <OfficialAddresses />
