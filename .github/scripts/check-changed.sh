@@ -1,25 +1,33 @@
 #!/usr/bin/env bash
-# CI's lint and format checks, limited to the files this branch changed, for a pre-push hook
-# (docs/ci-and-images.md). Prettier and ESLint read files from disk, so the files must match HEAD.
+# CI's lint and format checks, limited to the files a branch changed, for a pre-push hook
+# (docs/ci-and-images.md). Usage: check-changed.sh [commit], default HEAD. Prettier and ESLint read
+# files and their own config from disk, so the commit must be checked out with no uncommitted
+# changes in the apps it touches. Written for Bash 3.2, the version macOS ships.
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
+commit=$(git -C "$root" rev-parse --verify "${1:-HEAD}^{commit}")
+if [[ $commit != "$(git -C "$root" rev-parse HEAD)" ]]; then
+	echo "check-changed: ${1:-HEAD} is not checked out; check it out to check it" >&2
+	exit 1
+fi
 base=$(git -C "$root" merge-base HEAD origin/main)
 status=0
 check() {
-	local app=$1 lint=$2 format=$3 files lint_files format_files dirty
-	mapfile -t files < <(git -C "$root" diff --name-only --diff-filter=d "$base" HEAD -- "apps/$app" packages/contracts)
-	((${#files[@]})) || return 0
-	mapfile -t dirty < <(git -C "$root" status --porcelain -- "${files[@]}" | cut -c4-)
-	if ((${#dirty[@]})); then
-		echo "check-changed: commit or set aside these changes first, so the check sees what is pushed:" >&2
-		printf '  %s\n' "${dirty[@]}" >&2
+	local app=$1 lint=$2 format=$3 file
+	local -a lint_files=() format_files=()
+	git -C "$root" diff --quiet "$base" HEAD -- "apps/$app" packages/contracts && return 0
+	if [[ -n $(git -C "$root" status --porcelain --untracked-files=no -- "apps/$app" packages/contracts) ]]; then
+		echo "check-changed: commit or set aside the uncommitted changes in apps/$app or packages/contracts first:" >&2
+		git -C "$root" status --short --untracked-files=no -- "apps/$app" packages/contracts >&2
 		status=1
 		return
 	fi
 	# Paths relative to the app, as its lint:check and format:check globs see them.
-	mapfile -t files < <(printf '%s\n' "${files[@]}" | sed -E "s#^apps/$app/##; s#^packages/#../../packages/#")
-	mapfile -t lint_files < <(printf '%s\n' "${files[@]}" | grep -E "$lint" || true)
-	mapfile -t format_files < <(printf '%s\n' "${files[@]}" | grep -E "$format" || true)
+	while IFS= read -r file; do
+		file=$(sed -E "s#^apps/$app/##; s#^packages/#../../packages/#" <<<"$file")
+		! grep -qE "$lint" <<<"$file" || lint_files+=("$file")
+		! grep -qE "$format" <<<"$file" || format_files+=("$file")
+	done < <(git -C "$root" diff --name-only --diff-filter=d "$base" HEAD -- "apps/$app" packages/contracts)
 	((${#lint_files[@]} + ${#format_files[@]})) || return 0
 	if [[ ! -d $root/apps/$app/node_modules ]]; then
 		echo "check-changed: apps/$app has no node_modules; run npm ci there" >&2

@@ -624,7 +624,6 @@ test.describe('bank transactions', () => {
     await year.click();
     const pickedYear = page.getByRole('option', {name: String(lastYear), exact: true});
     await expect(pickedYear).toHaveAttribute('data-state', 'checked');
-    // The list opens with the highlight on the picked year.
     expect(await rowState(pickedYear)).toEqual({tint: 'selection-hover', edge: true});
     await page.getByRole('option', {name: String(targetYear), exact: true}).click();
     await page.getByRole('combobox', {name: 'Month', exact: true}).click();

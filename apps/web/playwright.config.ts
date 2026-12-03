@@ -1,17 +1,18 @@
 import {defineConfig, devices} from '@playwright/test';
 import {loadEnv} from 'vite';
 
-const env = loadEnv('development', process.cwd(), '');
-// The local E2E stack's addresses, unless the environment or `.env.local` names another stack's. Set on
-// process.env, so the preview build and the specs' own loadEnv calls read the same values.
-for (const [key, value] of Object.entries({
-  VITE_API_URL: 'http://localhost:3000',
-  VITE_APP_URL: 'http://localhost:5173',
-  VITE_EMAIL_UI_URL: 'http://localhost:8025',
-})) {
-  process.env[key] = env[key] ??= value;
+// The E2E stack's addresses come from its ports, never from a development env file's VITE_* values, which may
+// name a development API or inbox the specs would write to. Set on process.env, which outranks env files, so the
+// preview build and the specs' own loadEnv calls read the same values; a value already set there is kept.
+const env = loadEnv('development', process.cwd(), 'WISP_E2E_');
+for (const [key, port, fallback] of [
+  ['VITE_API_URL', 'WISP_E2E_API_PORT', '3000'],
+  ['VITE_APP_URL', 'WISP_E2E_WEB_PORT', '5173'],
+  ['VITE_EMAIL_UI_URL', 'WISP_E2E_MAIL_PORT', '8025'],
+]) {
+  process.env[key] ||= `http://localhost:${env[port] || fallback}`;
 }
-const appUrl = new URL(env.VITE_APP_URL);
+const appUrl = new URL(process.env.VITE_APP_URL!);
 // URL drops a scheme's default port, so http://localhost:80 has an empty port.
 const previewPort = appUrl.port || (appUrl.protocol === 'https:' ? '443' : '80');
 const backForwardCacheSpec = 'e2e/navigation/back-forward-cache.spec.ts';
@@ -19,7 +20,7 @@ const backForwardCacheSpec = 'e2e/navigation/back-forward-cache.spec.ts';
 export default defineConfig({
   webServer: {
     command: `npm run build && npx vite preview --port ${previewPort} --strictPort`,
-    url: env.VITE_APP_URL,
+    url: appUrl.href,
     reuseExistingServer: !process.env.CI,
   },
   testDir: './test',
@@ -30,7 +31,7 @@ export default defineConfig({
   workers: 1,
   reporter: [['list'], ['html', {open: 'never'}]],
   use: {
-    baseURL: env.VITE_APP_URL,
+    baseURL: appUrl.href,
     trace: 'on-first-retry',
   },
   projects: [
