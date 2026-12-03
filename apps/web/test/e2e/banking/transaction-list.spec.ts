@@ -1623,6 +1623,7 @@ test.describe('on a touch tablet with a keyboard', () => {
     await search.focus();
     await page.keyboard.press('ArrowDown');
     await expect.poll(background).not.toBe('none');
+    await expect(marked).toHaveCSS('outline-style', 'solid');
   });
   test('beside the rail on To check, with 99+ to check, the toolbar keeps one row and the search keeps 128px', async ({
     page,

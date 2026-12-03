@@ -293,7 +293,7 @@ function LedgerRow({
         // The box sits in its own cell before the row, and the row with the box takes the hover and open washes.
         selection
           ? 'pl-0 max-sm:pl-0'
-          : 'hover:wash-hover aria-current:wash-selection aria-current:selected-edge aria-current:hover:wash-selection-hover',
+          : 'hover:wash-hover aria-current:selected-edge aria-current:wash-selection aria-current:hover:wash-selection-hover',
       )}
     >
       <MerchantLogoTile transaction={transaction} />

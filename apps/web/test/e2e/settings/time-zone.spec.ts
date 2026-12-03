@@ -13,6 +13,7 @@ const readRows = (current: Locator) =>
       height: box.height,
       gap: next.getBoundingClientRect().top - box.bottom,
       current: getComputedStyle(row).backgroundImage,
+      corner: getComputedStyle(row).borderTopLeftRadius,
       next: getComputedStyle(next).backgroundImage,
     };
   });
@@ -61,7 +62,7 @@ test.describe('Account Settings: Time zone', () => {
       await expect(current).toBeInViewport();
       await animationsSettled(dialog);
       const idle = await readRows(current);
-      expect(idle).toMatchObject({height: 36, gap: 2, next: 'none'});
+      expect(idle).toMatchObject({height: 36, gap: 2, next: 'none', corner: '0px'});
       expect(idle.current).not.toBe('none');
       await current.hover();
       const onCurrent = await readRows(current);

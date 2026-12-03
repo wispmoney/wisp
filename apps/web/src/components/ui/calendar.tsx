@@ -10,6 +10,9 @@ export type CalendarProps = React.ComponentProps<typeof DayPicker>;
 const dropdownClassName =
   'relative inline-flex h-7 max-sm:h-12 pointer-coarse:h-12 items-center rounded-md border border-input bg-background px-2 hover:bg-accent has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-offset-2 has-[select:focus-visible]:outline-ring';
 
+const CELL =
+  'text-center text-body p-0 relative [&:has([aria-selected].day-range-end)]:rounded-r-md has-aria-[selected]:wash-selection has-aria-[selected]:hover:wash-selection-hover first:has-aria-[selected]:rounded-l-md last:has-aria-[selected]:rounded-r-md focus-within:relative focus-within:z-20';
+
 function Calendar({className, classNames, showOutsideDays = true, ...props}: CalendarProps) {
   return (
     <DayPicker
@@ -39,7 +42,6 @@ function Calendar({className, classNames, showOutsideDays = true, ...props}: Cal
         head_row: 'flex',
         head_cell: 'text-muted-foreground rounded-md w-9 font-normal text-body-small',
         row: 'flex w-full mt-2',
-        cell: 'h-9 w-9 text-center text-body p-0 relative [&:has([aria-selected].day-range-end)]:rounded-r-md has-aria-[selected]:wash-selection has-aria-[selected]:hover:wash-selection-hover first:has-aria-[selected]:rounded-l-md last:has-aria-[selected]:rounded-r-md focus-within:relative focus-within:z-20',
         day: cn(
           buttonVariants({variant: 'ghost'}),
           'h-9 w-9 p-0 font-normal aria-selected:opacity-100 max-sm:min-w-0 pointer-coarse:min-w-0',
@@ -54,6 +56,7 @@ function Calendar({className, classNames, showOutsideDays = true, ...props}: Cal
         day_range_middle: 'aria-selected:bg-transparent aria-selected:text-foreground',
         day_hidden: 'invisible',
         ...classNames,
+        cell: cn(CELL, classNames?.cell ?? 'h-9 w-9'),
       }}
       components={{
         IconLeft: ({className, ...props}) => (

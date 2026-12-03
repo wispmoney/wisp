@@ -373,7 +373,7 @@ function Choice({
         ROW,
         // Relative: the hidden radio sits inside its row, so focusing it scrolls to the row.
         'relative min-h-14 cursor-pointer py-2 hover:wash-hover has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring has-disabled:cursor-default',
-        checked && 'wash-selection selected-edge hover:wash-selection-hover',
+        checked && 'selected-edge wash-selection hover:wash-selection-hover',
         divided && 'border-t border-dashed',
       )}
     >

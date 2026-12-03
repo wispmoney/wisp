@@ -62,7 +62,7 @@ for actions, links and selected values only.
 
 **Row states.** Rows, list items and the items of menus, selects and searchable lists take
 `wash-hover` under the pointer or keyboard highlight. The open row, ticked rows, a picked item and
-the days of a chosen date range sit on `wash-selection`, a shade deeper, and `wash-selection-hover`
+the days between a chosen date range's Midnight ends sit on `wash-selection`, a shade deeper, and `wash-selection-hover`
 under the pointer; the open row and a picked item also carry a Midnight edge (`selected-edge`), so
 they stay findable when the greys are close, and ticked rows show their checked box instead. The
 edge squares the row's left corners, since an inset shadow follows the curve. These three are
