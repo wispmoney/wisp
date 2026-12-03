@@ -133,6 +133,7 @@ export function BankTransactionDateFilter({
           captionLayout='dropdown-buttons'
           fromDate={startOfYear(subYears(today, DATE_FILTER_HISTORY_YEARS))}
           toDate={today}
+          today={today}
           month={month}
           onMonthChange={setMonth}
           selected={filters.date as DateRange | undefined}

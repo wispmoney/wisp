@@ -1,5 +1,5 @@
 import {BANK_TRANSACTION_UNCATEGORIZED} from '@wisp/contracts';
-import {format, isSameDay, parseISO, startOfDay} from 'date-fns';
+import {format, isSameDay, parseISO} from 'date-fns';
 
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {
@@ -20,10 +20,7 @@ export type FilterLabel = {key: BankTransactionFilterKey; label: string};
 const list = (labels: string[], noun: string) =>
   labels.length <= 2 ? labels.join(', ') : `${labels.length} ${noun}`;
 
-export function dateLabel(
-  range: NonNullable<BankTransactionFilterParams['date']>,
-  today = startOfDay(new Date()),
-) {
+export function dateLabel(range: NonNullable<BankTransactionFilterParams['date']>, today: Date) {
   const preset = DATE_FILTER_PRESETS.find(({getRange}) => {
     const r = getRange(today);
     return range.from && isSameDay(r.from, range.from) && range.to && isSameDay(r.to, range.to);

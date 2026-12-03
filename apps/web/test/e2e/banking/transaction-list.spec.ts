@@ -506,6 +506,7 @@ test('the summary line follows the filters, swapping once both list and totals a
     await page.getByRole('option', {name: 'Education', exact: true}).click();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('heading', {name: 'No matching transactions'})).toBeVisible();
+    await expect(page.getByRole('checkbox', {name: 'Select all', exact: true})).toBeDisabled();
     await expect(totals).toHaveCount(0);
   } finally {
     releaseEmpty();
@@ -2125,6 +2126,8 @@ test('keeps the toolbar to its rows with every filter in force, a selection and 
         .toBe(true);
     }
     if (width >= 1024) {
+      await page.mouse.move(0, 0);
+      await expect(listRows(page).nth(1).getByRole('checkbox')).toHaveCSS('opacity', '1');
       await page.getByRole('checkbox', {name: 'Select 50 shown'}).click();
       await expect(page.getByRole('button', {name: 'Select all 114 matching'})).toBeVisible();
     }
