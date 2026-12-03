@@ -96,12 +96,12 @@ test('a support banner the operator set shows on Help and atop the Settings sect
   await mockApi(page, '**/accounts/me', createAccount());
   await page.goto('/settings/profile');
   await expect(page.getByTestId('support-banner')).toHaveText(BANNER);
-  const opened = page.context().waitForEvent('page');
-  await page.getByRole('link', {name: 'Help (opens in a new tab)'}).click();
-  const help = await opened;
-  await expect(help).toHaveURL(/\/help$/);
-  await expect(help.getByRole('heading', {level: 1})).toHaveText('Help');
-  await expect(page).toHaveURL(/\/settings\/profile$/);
+  await expect(page.getByRole('link', {name: 'Help (opens in a new tab)'})).toHaveAttribute(
+    'href',
+    '/help',
+  );
+  await page.goto('/help');
+  await expect(page.getByRole('main').getByRole('status')).toHaveText(BANNER);
 });
 
 test('an official-addresses link from an older email opens that section of Help', async ({

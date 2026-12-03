@@ -129,7 +129,9 @@ test('tells an operator without two-factor authentication to turn it on', async 
   );
   await page.goto('/stats');
 
-  await expect(page.getByRole('heading', {name: 'Turn on two-factor authentication'})).toBeVisible();
+  await expect(
+    page.getByRole('heading', {name: 'Turn on two-factor authentication'}),
+  ).toBeVisible();
   await expect(page.getByRole('link', {name: 'Open Security'})).toHaveAttribute(
     'href',
     '/settings/security',
