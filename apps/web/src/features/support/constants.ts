@@ -5,3 +5,6 @@ export const TEXT_LINK =
 
 /** The controller's entry in the Dutch business register (KvK), named in the privacy notice and Terms. */
 export const CONTROLLER_KVK_NUMBER = '[KvK number, owner to add]';
+
+/** Help's section listing Wisp's own addresses; /official and emails link to it. */
+export const OFFICIAL_ADDRESSES_ID = 'official-addresses';

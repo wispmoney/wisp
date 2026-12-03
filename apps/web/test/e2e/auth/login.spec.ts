@@ -23,10 +23,11 @@ test.describe('Login', () => {
       await expect(page.getByRole('heading', {level: 1})).toHaveText('Log in to Wisp');
 
       await page.getByRole('link', {name: 'Official addresses'}).click();
-      await expect(page).toHaveURL(/\/official$/);
-      await expect(page).toHaveTitle('Official addresses · Wisp');
-      const official = page.getByTestId('auth-page');
-      await expect(official.getByRole('heading', {level: 1})).toHaveText('Official addresses');
+      await expect(page).toHaveURL(/\/help#official-addresses$/);
+      await expect(page).toHaveTitle('Help · Wisp');
+      const heading = page.getByRole('heading', {name: 'Is this email or link really from Wisp?'});
+      await expect(heading).toBeInViewport();
+      const official = page.locator('section', {has: heading});
       for (const [name, href] of [
         ['wispmoney.com', 'https://wispmoney.com'],
         ['app.wispmoney.com', 'https://app.wispmoney.com'],
@@ -36,7 +37,7 @@ test.describe('Login', () => {
       ])
         await expect(official.getByRole('link', {name, exact: true})).toHaveAttribute('href', href);
       await expect(official).toContainText(
-        "We never ask for your bank password; you log in to your bank only on your bank's own site.",
+        "Wisp never asks for your bank password; you log in to your bank only on your bank's own site.",
       );
       await expectBankConnectionLine(official);
     });

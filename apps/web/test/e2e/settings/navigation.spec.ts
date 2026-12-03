@@ -23,7 +23,9 @@ test.beforeEach(async ({page}) => {
   await page.route('**/data-exports/latest', (route) => route.fulfill({json: {export: null}}));
 });
 
-const SUPPORT_LINKS = ['Help and support', 'Official addresses'];
+const DOCUMENT_LINKS = ['Help', 'Privacy notice', 'Terms'].map(
+  (label) => `${label} (opens in a new tab)`,
+);
 
 const SECTIONS = [
   {path: 'profile', label: 'Profile', shows: (page: Page) => page.getByTestId('edit-name-button')},
@@ -80,7 +82,7 @@ function currentLabels(nav: Locator) {
 async function expectGroups(nav: Locator) {
   expect(
     await nav.getByRole('list').evaluateAll((lists) => lists.map((list) => list.ariaLabel)),
-  ).toEqual(['Account', 'App', 'Support']);
+  ).toEqual(['Account', 'App', 'About Wisp']);
   for (const label of ['Account', 'App'])
     await expect(nav.getByText(label, {exact: true})).toBeVisible();
   await expect(nav.getByRole('list', {name: 'Account'}).getByRole('listitem')).toHaveText([
@@ -89,11 +91,17 @@ async function expectGroups(nav: Locator) {
     /^Your data/,
     /^Billing\s*Coming soon$/,
   ]);
-  const support = nav.getByRole('list', {name: 'Support'}).getByRole('link');
-  await expect(support).toHaveText(['Help and support', 'Official addresses']);
+  const documents = nav.getByRole('list', {name: 'About Wisp'}).getByRole('link');
+  await expect(documents).toHaveText(DOCUMENT_LINKS);
   expect(
-    await support.evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
-  ).toEqual(['/help', '/official']);
+    await documents.evaluateAll((links) =>
+      links.map((link) => [link.getAttribute('href'), link.getAttribute('target')]),
+    ),
+  ).toEqual([
+    ['/help', '_blank'],
+    ['/privacy', '_blank'],
+    ['/terms', '_blank'],
+  ]);
   await expect(nav.getByRole('button').last()).toHaveText('Log out');
   await expect(nav.getByRole('link', {name: /Billing/})).toHaveCount(0);
   await expect(nav.getByText('Coming soon', {exact: true})).toHaveCount(1);
@@ -113,7 +121,7 @@ test.describe('Settings navigation', () => {
     const nav = page.getByRole('navigation', {name: 'Settings sections'});
     await expect(nav.getByRole('link')).toHaveText([
       ...SECTIONS.map((section) => section.label),
-      ...SUPPORT_LINKS,
+      ...DOCUMENT_LINKS,
     ]);
     await expectGroups(nav);
 
@@ -150,7 +158,7 @@ test.describe('Settings navigation', () => {
     const list = page.getByRole('navigation', {name: 'Settings sections'});
     await expect(list.getByRole('link')).toHaveText([
       ...SECTIONS.map((section) => section.label),
-      ...SUPPORT_LINKS,
+      ...DOCUMENT_LINKS,
     ]);
     await expectGroups(list);
     for (const link of await list.getByRole('link').all())

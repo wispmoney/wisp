@@ -257,6 +257,10 @@ Navigation is a quiet index without breadcrumbs; the title and active item say w
   as its one `primary` action and unshipped pages dimmed and marked "Coming soon".
 - **Phones:** a sticky header and a bottom tab bar, padded for the safe area, with toasts above it.
   Sub-pages show back and a centred title; Settings' back returns where it was opened.
+- **Pages to read:** Help, the privacy notice and Terms use
+  `src/features/support/components/document-layout.tsx` instead of the app shell: one column of
+  about 680px with an "On this page" list, open logged in or out. Links to them from inside the
+  app open a new tab, as the website's pages will once it exists.
 - **Badges:** the count to check on Transactions, a `warning` dot on Accounts for a bank that needs
   attention; the link's name says what each means.
 

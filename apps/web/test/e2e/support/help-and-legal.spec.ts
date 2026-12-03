@@ -31,39 +31,53 @@ for (const width of [1280, 390]) {
     test.describe(`at ${width}px in ${colorScheme}`, () => {
       test.use({viewport: {width, height: 900}, colorScheme});
 
-      test('Help, the privacy notice and Terms open logged out, linked to each other', async ({
+      test('Help, the privacy notice and Terms open logged out, linked to each other, each with its contents', async ({
         page,
       }) => {
         await mockLoggedOut(page);
         await page.goto('/help');
         await expect(page.locator('html')).toContainClass(colorScheme);
         await expect(page).toHaveTitle('Help · Wisp');
-        const help = page.getByTestId('auth-page');
-        await expect(help.getByRole('heading', {level: 1})).toHaveText('Help');
-        await expect(help).toContainText('We reply within 3 working days.');
-        await expect(help.getByRole('link', {name: 'support@wispmoney.com'})).toHaveAttribute(
-          'href',
-          'mailto:support@wispmoney.com',
-        );
-        await expect(help).toContainText(
+        const main = page.getByRole('main');
+        await expect(main.getByRole('heading', {level: 1})).toHaveText('Help');
+        await expect(main).toContainText('We reply within 3 working days.');
+        await expect(
+          main.getByRole('link', {name: 'support@wispmoney.com'}).first(),
+        ).toHaveAttribute('href', 'mailto:support@wispmoney.com');
+        await expect(main).toContainText(
           'Wisp supports the last two versions of Chrome, Safari, Firefox and Edge.',
         );
-        await expect(help.getByRole('status')).toHaveCount(0);
+        await expect(main.getByRole('status')).toHaveCount(0);
         await expectNoHorizontalOverflow(page);
 
-        await help.getByRole('link', {name: 'Privacy notice'}).click();
+        await page
+          .getByRole('navigation', {name: 'Wisp pages'})
+          .getByRole('link', {name: 'Privacy notice'})
+          .click();
         await expect(page).toHaveURL(/\/privacy$/);
         await expect(page).toHaveTitle('Privacy notice · Wisp');
         await expect(page.getByRole('heading', {level: 1})).toHaveText('Privacy notice');
         await expect(
-          page.getByRole('heading', {name: 'What goes to the AI provider'}),
-        ).toBeVisible();
+          page
+            .getByRole('navigation', {name: 'Wisp pages'})
+            .getByRole('link', {name: 'Privacy notice'}),
+        ).toHaveAttribute('aria-current', 'page');
+        // The contents list sits beside the text on a wide screen and folds open on a phone.
+        if (width < 1024) await page.locator('summary', {hasText: 'On this page'}).click();
+        await page
+          .getByRole('link', {name: 'How long data stays', exact: true})
+          .filter({visible: true})
+          .click();
+        await expect(page).toHaveURL(/\/privacy#how-long-data-stays$/);
+        await expect(
+          page.getByRole('heading', {level: 2, name: 'How long data stays'}),
+        ).toBeInViewport();
         await expectNoHorizontalOverflow(page);
 
         await page.goto('/terms');
         await expect(page).toHaveTitle('Terms · Wisp');
         await expect(page.getByRole('heading', {level: 1})).toHaveText('Terms');
-        await expect(page.getByTestId('auth-page')).toContainText('You must be 18 or older');
+        await expect(page.getByRole('main')).toContainText('You must be 18 or older');
         await expectNoHorizontalOverflow(page);
       });
     });
@@ -76,15 +90,29 @@ test('a support banner the operator set shows on Help and atop the Settings sect
   await mockLoggedOut(page);
   await mockBanner(page, BANNER);
   await page.goto('/help');
-  await expect(page.getByTestId('auth-page').getByRole('status')).toHaveText(BANNER);
+  await expect(page.getByRole('main').getByRole('status')).toHaveText(BANNER);
 
   await page.unroute('**/accounts/me');
   await mockApi(page, '**/accounts/me', createAccount());
   await page.goto('/settings/profile');
   await expect(page.getByTestId('support-banner')).toHaveText(BANNER);
-  await page.getByRole('link', {name: 'Help and support'}).click();
-  await expect(page).toHaveURL(/\/help$/);
-  await expect(page.getByRole('status')).toHaveText(BANNER);
+  const opened = page.context().waitForEvent('page');
+  await page.getByRole('link', {name: 'Help (opens in a new tab)'}).click();
+  const help = await opened;
+  await expect(help).toHaveURL(/\/help$/);
+  await expect(help.getByRole('heading', {level: 1})).toHaveText('Help');
+  await expect(page).toHaveURL(/\/settings\/profile$/);
+});
+
+test('an official-addresses link from an older email opens that section of Help', async ({
+  page,
+}) => {
+  await mockLoggedOut(page);
+  await page.goto('/official');
+  await expect(page).toHaveURL(/\/help#official-addresses$/);
+  await expect(
+    page.getByRole('heading', {name: 'Is this email or link really from Wisp?'}),
+  ).toBeInViewport();
 });
 
 test.describe('on a phone', () => {
