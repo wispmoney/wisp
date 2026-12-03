@@ -495,6 +495,15 @@ test('the summary line follows the filters, swapping once both list and totals a
   expect(last(requests.list)?.has('filter[date][from]')).toBe(false);
   for (const [index, n] of [3, 4, 5, 6].entries())
     await expect(listRows(page).nth(index)).toContainText(`Example Shop ${n}`);
+  await page.goto(`/transactions?date=${encodeURIComponent(JSON.stringify({to: '2026-11-10'}))}`);
+  await expect
+    .poll(() => textOf(totals))
+    .toBe(ALL_TOTALS.replace('All dates', 'Until 10 Nov 2026'));
+  // The same figures under other dates change only the label, in place, without the line fading in again.
+  const sameFigures = await totals.elementHandle();
+  await page.getByRole('button', {name: 'Remove filter: Until 10 Nov 2026'}).click();
+  await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
+  expect(await sameFigures!.evaluate((line) => line.isConnected)).toBe(true);
   let releaseEmpty!: () => void;
   const emptyHeld = new Promise<void>((resolve) => (releaseEmpty = resolve));
   await page.route('**/bank-transactions/totals?**', async (route) => {

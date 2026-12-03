@@ -23,24 +23,27 @@ type ViewTotalsProps = {
 /**
  * The last totals that matched the list on screen, with the dates they cover. While the list and its totals refetch
  * they stay, then swap once both have arrived, so the figures and their dates change once, in place, instead of jumping
- * as each lands.
+ * as each lands. The key changes, and the line fades in again, only with the figures.
  */
 function useSettledTotals(totals: Totals | undefined, settled: boolean, scope: string) {
   const [shown, setShown] = useState<{totals: Totals; scope: string} | null>(
     settled && totals ? {totals, scope} : null,
   );
-  const keyOf = (value: Totals, valueScope: string) =>
+  const keyOf = (value: Totals) =>
     [
-      valueScope,
       value.count,
       value.spending,
       value.income,
       value.baseCurrency,
       value.excluded.missingBaseAmount,
     ].join(' ');
-  if (settled && totals && (!shown || keyOf(totals, scope) !== keyOf(shown.totals, shown.scope)))
+  if (
+    settled &&
+    totals &&
+    (!shown || keyOf(totals) !== keyOf(shown.totals) || scope !== shown.scope)
+  )
     setShown({totals, scope});
-  return shown && {...shown, key: keyOf(shown.totals, shown.scope)};
+  return shown && {...shown, key: keyOf(shown.totals)};
 }
 
 const signed = (value: string, currency: string) =>
