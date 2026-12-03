@@ -115,10 +115,7 @@ export type OperatorAiSpendByKind = {
 
 /** `GET /operator/ai-spend`: this month's model calls, every account included, against the AI credit. */
 export type OperatorAiSpend = {
-	/**
-	 * The credit's current period, from its renewal day through the day before the next one (`YYYY-MM-DD`, Amsterdam
-	 * time).
-	 */
+	/** The first and last day of this month (`YYYY-MM-DD`, Amsterdam time); the credit renews on the 1st. */
 	periodStart: string;
 	periodEnd: string;
 	creditUsd: number;

@@ -32,10 +32,7 @@ export class OperatorPanelsService {
 	) {}
 
 	async aiSpend(): Promise<OperatorAiSpend> {
-		const {periodStart, periodEnd} = creditPeriod(
-			dateInAppTimeZone(this.clock.now()),
-			this.configurationService.get('AI_CREDIT_RENEWAL_DAY'),
-		);
+		const {periodStart, periodEnd} = calendarMonth(dateInAppTimeZone(this.clock.now()));
 		const rows = await this.dataSource.query<
 			{kind: AiCallKind; calls: number; costUsd: string; unpriced: number}[]
 		>(
@@ -127,11 +124,11 @@ export class OperatorPanelsService {
 	}
 }
 
-/** The credit period `today` falls in: from the last renewal day on or before it through the day before the next. */
-function creditPeriod(today: string, renewalDay: number): {periodStart: string; periodEnd: string} {
-	const [year, month, day] = today.split('-').map(Number);
-	const start = new Date(Date.UTC(year, month - 1 - (day < renewalDay ? 1 : 0), renewalDay));
-	const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, renewalDay - 1));
+/** The AI credit renews on the 1st, so its period is the calendar month `today` falls in. */
+function calendarMonth(today: string): {periodStart: string; periodEnd: string} {
+	const [year, month] = today.split('-').map(Number);
+	const start = new Date(Date.UTC(year, month - 1, 1));
+	const end = new Date(Date.UTC(year, month, 0));
 	const iso = (date: Date) => date.toISOString().slice(0, 10);
 	return {periodStart: iso(start), periodEnd: iso(end)};
 }

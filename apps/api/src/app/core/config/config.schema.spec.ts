@@ -218,18 +218,6 @@ describe('AI categorization configuration', () => {
 		expect(parsed.MERCHANT_IDENTIFICATION_EFFORT).toBe('high');
 	});
 
-	it.each([
-		[undefined, 1],
-		['28', 28],
-		['0', null],
-		['29', null],
-		['1.5', null],
-	])('reads an AI credit renewal day of %s as %s', (AI_CREDIT_RENEWAL_DAY, day) => {
-		const result = configSchema.safeParse({...baseConfig, AI_CREDIT_RENEWAL_DAY});
-
-		expect(result.success ? result.data.AI_CREDIT_RENEWAL_DAY : null).toBe(day);
-	});
-
 	it('accepts only the effort levels Claude supports', () => {
 		expect(configSchema.parse({...baseConfig, AI_CATEGORIZATION_EFFORT: 'xhigh'}).AI_CATEGORIZATION_EFFORT).toBe(
 			'xhigh',

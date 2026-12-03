@@ -5,7 +5,6 @@ import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource, Repository} from 'typeorm';
 
-import {ConfigurationService} from '@core/config/config.service';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 
@@ -44,7 +43,7 @@ describe('Operator panels', () => {
 		return id;
 	}
 
-	it("gives the credit period's AI spend at list price against the credit, every account included", async () => {
+	it("gives the month's AI spend at list price against the credit, every account included", async () => {
 		const counted = await account();
 		const notCounted = await account(true);
 		const usage = async (accountId: string | null, kind: string, costUsd: string | null, createdAt: string) =>
@@ -75,44 +74,6 @@ describe('Operator panels', () => {
 				{kind: 'MERCHANT_IDENTIFICATION', calls: 1, costUsd: 0},
 			],
 		});
-
-		// A credit renewing on the 10th: its period runs from 10 March, Amsterdam time, to 9 April.
-		const configuration = app.get(ConfigurationService);
-		const get = configuration.get.bind(configuration);
-		let renewalDay = 10;
-		const renewal = jest
-			.spyOn(configuration, 'get')
-			.mockImplementation(((key: string) =>
-				key === 'AI_CREDIT_RENEWAL_DAY' ? renewalDay : get(key as never)) as never);
-		try {
-			// 23:30 on 9 March in UTC is 10 March in Amsterdam; 22:30 is still 9 March.
-			await usage(counted, 'CATEGORIZE', '0.062500000', '2026-03-09T23:30:00Z');
-			await usage(counted, 'CATEGORIZE', '3.000000000', '2026-03-09T22:30:00Z');
-			const renewed = await operator.get('/operator/ai-spend').expect(200);
-			expect(renewed.body as OperatorAiSpend).toEqual({
-				periodStart: '2026-03-10',
-				periodEnd: '2026-04-09',
-				creditUsd: 100,
-				spentUsd: 1.3125,
-				unpricedCalls: 1,
-				kinds: [
-					{kind: 'COLUMN_MAPPER', calls: 1, costUsd: 1},
-					{kind: 'CATEGORIZE', calls: 2, costUsd: 0.3125},
-					{kind: 'MERCHANT_IDENTIFICATION', calls: 1, costUsd: 0},
-				],
-			});
-
-			// Renewing on the 16th, the 15th is still in the period that began in February.
-			renewalDay = 16;
-			const before = await operator.get('/operator/ai-spend').expect(200);
-			expect(before.body as OperatorAiSpend).toMatchObject({
-				periodStart: '2026-02-16',
-				periodEnd: '2026-03-15',
-				spentUsd: 9.9375,
-			});
-		} finally {
-			renewal.mockRestore();
-		}
 	});
 
 	it('gives bank requests, confirmed layouts per picked bank and missed layouts per verified bank, from counted accounts', async () => {
