@@ -395,7 +395,7 @@ test('groups rows by day under each day’s total and loads fifty more at a time
 test.describe('west of UTC', () => {
   test.use({timezoneId: 'America/New_York'});
 
-  test('the summary line follows the filters and date links, swapping once both list and totals arrive', async ({
+  test('the summary line keeps its figures until both the filtered list and its totals arrive', async ({
     page,
   }) => {
     const requests = await mockLedger(page, history());
@@ -445,7 +445,13 @@ test.describe('west of UTC', () => {
       SHOPPING_TOTALS,
     ]);
     expect(last(requests.totals)?.get('filter[categories][]')).toBe('SHOPPING');
-    // A day header shows only its own filter's total: none while it loads, never the previous filter's.
+  });
+
+  test("a day header shows only its own filter's total, none while it loads", async ({page}) => {
+    const requests = await mockLedger(page, history());
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.goto(`/transactions?categories=${encodeURIComponent('["SHOPPING"]')}`);
+    await expect.poll(() => textOf(summaryLine(page))).toBe(SHOPPING_TOTALS);
     let releaseDays!: () => void;
     const daysHeld = new Promise<void>((resolve) => (releaseDays = resolve));
     await page.route('**/bank-transactions/day-totals?**', async (route) => {
@@ -469,6 +475,14 @@ test.describe('west of UTC', () => {
       page.getByRole('region', {name: 'Today', exact: true}).getByTestId('ledger-day-total'),
     ).toHaveText('Day total -€10.00');
     await page.getByRole('button', {name: 'Remove filter: Shopping, Groceries'}).click();
+    await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
+  });
+
+  test('the summary line follows the date filter and date links', async ({page}) => {
+    const requests = await mockLedger(page, history());
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.goto('/transactions');
+    const totals = summaryLine(page);
     await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
     let releaseDated!: () => void;
     const datedHeld = new Promise<void>((resolve) => (releaseDated = resolve));
@@ -526,6 +540,14 @@ test.describe('west of UTC', () => {
     await page.getByRole('button', {name: 'Remove filter: Until 10 Nov 2026'}).click();
     await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
     expect(await sameFigures.evaluate((line) => line.isConnected)).toBe(true);
+  });
+
+  test('a filter that matches nothing shows no summary line', async ({page}) => {
+    const requests = await mockLedger(page, history());
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.goto('/transactions');
+    const totals = summaryLine(page);
+    await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
     let releaseEmpty!: () => void;
     const emptyHeld = new Promise<void>((resolve) => (releaseEmpty = resolve));
     await page.route('**/bank-transactions/totals?**', async (route) => {
@@ -1580,6 +1602,8 @@ const brokenAmounts = (scope: Locator) =>
 test('a payee’s history that fails to load says so once in History and loads on Try again', async ({
   page,
 }) => {
+  // Waits out the queries' real retry delays before the failure shows.
+  test.slow();
   await mockLedger(page, worstCase(), {accounts: 'several'});
   let failing = true;
   await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>

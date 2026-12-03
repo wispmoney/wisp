@@ -52,6 +52,8 @@ test.describe('notes and tags', () => {
     page,
     freshAccount: _account,
   }) => {
+    // One journey against the real API: several saves, a reload and Settings.
+    test.slow();
     await importPayments(page);
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions');
