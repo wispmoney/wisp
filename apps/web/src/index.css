@@ -726,7 +726,7 @@
       margin-right: 0 !important;
     }
   }
-  /* Keyboard focus scrolls clear of the toolbar or phone header and the day label a page pins over its list. */
+  /* 5rem: the 3rem toolbar or phone header plus the 2rem day label pinned under it. */
   html:has([data-pinned-list]) {
     scroll-padding-top: 5rem;
   }

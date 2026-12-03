@@ -139,10 +139,10 @@ export function BankTransactionLedger({
         const totals = dayTotals?.get(day);
         return (
           <section key={day} aria-label={label} className='grid gap-1.5'>
-            {/* The phone header and the desktop's pinned toolbar are both 48px tall. Its margins cancel the padding that
-                covers the rows scrolling under it. */}
+            {/* Under whatever the page pins above the list (`--pinned-top`); in a window too short to spare the room
+                nothing pins. Its margins cancel the padding that covers the rows scrolling under it. */}
             <div
-              className='sticky top-12 z-5 -mx-1 -my-1.5 flex items-baseline justify-between gap-3 bg-background px-2 py-1.5 text-body-small text-muted-foreground max-sm:-mx-4 max-sm:px-4 md:max-lg:top-0'
+              className='sticky top-(--pinned-top) z-5 -mx-1 -my-1.5 flex items-baseline justify-between gap-3 bg-background px-2 py-1.5 text-body-small text-muted-foreground max-sm:-mx-4 max-sm:px-4 [@media(max-height:30rem)]:static'
               data-testid='ledger-day-label'
             >
               <h2 className='min-w-0 truncate font-medium'>{label}</h2>

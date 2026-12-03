@@ -399,8 +399,6 @@ test('the summary line follows the filters, swapping once both list and totals a
   await page.goto('/transactions');
   const totals = summaryLine(page);
   await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
-  const footer = await boxOf(page.getByTestId('transactions-totals-footer'));
-  expect(footer.y + footer.height).toBe(900);
 
   // Record every reading the line shows from here on; it is replaced as a whole when the figures change.
   await totals.evaluate((element: HTMLElement) => {
@@ -2173,7 +2171,6 @@ test('keeps the toolbar to one pinned row and the totals pinned under the list, 
       .toBe(true);
     await animationsSettled(rail);
     await animationsSettled(ledger(page));
-    // Beside the rail the buttons drop their labels first, so a typed search keeps room to read.
     expect(
       (await boxOf(page.getByRole('searchbox', {name: 'Search transactions'}))).width,
     ).toBeGreaterThanOrEqual(128);
@@ -2203,6 +2200,14 @@ test('keeps the toolbar to one pinned row and the totals pinned under the list, 
     }
     await page.evaluate(() => window.scrollTo(0, 0));
   };
+  // A window too short to spare the room pins nothing, so the rows stay in reach.
+  await page.setViewportSize({width: 1440, height: 440});
+  await page.goto(`/transactions?${search}`);
+  await expect(chips).toHaveCount(10);
+  await october.evaluate((label) => window.scrollBy(0, label.getBoundingClientRect().top + 200));
+  expect((await boxOf(toolbar)).y).toBeLessThan(0);
+  expect((await boxOf(october)).y).not.toBe(48);
+  expect((await boxOf(footer)).y).toBeGreaterThan(440);
   for (const width of [1440, 1024, 390, 320]) {
     await page.setViewportSize({width, height: 900});
     if (width >= 1024) {

@@ -55,6 +55,7 @@ import {dateLabel} from '@/hooks/use-bank-transaction-filter-labels';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useHasRail} from '@/hooks/use-has-rail';
+import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useRowSelection} from '@/hooks/use-row-selection';
 import {wasToasted} from '@/utils/api';
@@ -92,6 +93,7 @@ function TransactionsPage() {
   const navigate = useNavigate({from: '/transactions/'});
   const router = useRouter();
   const hasRail = useHasRail();
+  const isMobile = useIsMobile();
   const today = useLocalDate();
   const transactionId = searchParams.transactionId;
   const {openTransaction, closeTransaction} = useBankTransactionInspector();
@@ -349,7 +351,15 @@ function TransactionsPage() {
                 <NoTransactionsYet />
               </>
             ) : (
-              <Tabs value={tab} onValueChange={showTab} data-pinned-list>
+              <Tabs
+                value={tab}
+                onValueChange={showTab}
+                data-pinned-list
+                // How far down the day labels pin: under the phone header or the pinned toolbar, both 3rem tall.
+                className={
+                  hasRail ? '[--pinned-top:3rem]' : '[--pinned-top:3rem] md:[--pinned-top:0px]'
+                }
+              >
                 {hasRail ? (
                   <>
                     <h1 className='mb-2 text-page-title'>Transactions</h1>
@@ -358,7 +368,7 @@ function TransactionsPage() {
                     <div
                       data-stuck={toolbarStuck || undefined}
                       data-testid='transactions-toolbar'
-                      className='@container sticky top-0 z-20 -mx-4 flex h-12 items-center gap-2 border-b border-transparent bg-background px-4 transition-colors duration-200 data-stuck:border-border motion-reduce:transition-none'
+                      className='@container sticky top-0 z-20 -mx-4 flex h-12 items-center gap-2 border-b border-transparent bg-background px-4 transition-colors duration-200 data-stuck:border-border motion-reduce:transition-none [@media(max-height:30rem)]:static'
                     >
                       {tabs}
                       {oneByOne}
@@ -431,7 +441,7 @@ function TransactionsPage() {
                         compact={Boolean(oneByOne)}
                       />
                     </div>
-                    <BankTransactionFilterChips filters={filters} today={today} />
+                    <BankTransactionFilterChips filters={filters} today={today} wrap={!isMobile} />
                   </div>
                 )}
                 <TabsContent value={tab} className='mt-6 max-lg:mt-5' tabIndex={-1}>
@@ -451,7 +461,7 @@ function TransactionsPage() {
                 {showTotals && picked === 0 && (
                   <div
                     ref={footerClearance}
-                    className='@container sticky bottom-0 z-20 -mx-4 mt-4 -mb-8 flex min-h-11 items-center border-t bg-background px-4 py-2.5 max-md:bottom-[calc(--spacing(14)+1px+env(safe-area-inset-bottom))] max-md:-mb-6'
+                    className='@container sticky bottom-0 z-20 -mx-4 mt-4 -mb-8 flex min-h-11 items-center border-t bg-background px-4 py-2.5 max-md:bottom-[calc(--spacing(14)+1px+env(safe-area-inset-bottom))] max-md:-mb-6 [@media(max-height:30rem)]:static'
                     data-testid='transactions-totals-footer'
                   >
                     <SummaryStrip {...totalsProps} />
@@ -560,7 +570,7 @@ function useFooterClearance() {
     if (!footer) return;
     const root = document.documentElement;
     const update = () => {
-      root.style.scrollPaddingBottom = `${footer.offsetHeight + parseFloat(getComputedStyle(footer).bottom)}px`;
+      root.style.scrollPaddingBottom = `${footer.offsetHeight + (parseFloat(getComputedStyle(footer).bottom) || 0)}px`;
     };
     const observer = new ResizeObserver(update);
     observer.observe(footer);
