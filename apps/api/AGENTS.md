@@ -15,7 +15,7 @@ Paths are relative to `apps/api` unless they start at the repository root.
 - E2E setup, test helpers, seeds, Compose stacks, `NODE_ENV`, image consumers: `docs/e2e-and-seeding.md`.
 - `Dockerfile`, migrations: `docs/migrations-and-image.md`. Deploy scripts, host units and staging: root `ops/README.md`.
 - `src/app/modules/banking/mcp/` and the hosted MCP endpoint: `docs/mcp.md`.
-- `src/app/modules/operator/` and the launch counts (`src/app/modules/account/launch-counts.ts`): `docs/operator-and-launch-counts.md`.
+- `src/app/modules/operator/` and the account counts (`src/app/modules/account/account-counts.ts`): `docs/operator-and-account-counts.md`.
 
 ## Commands and traps
 

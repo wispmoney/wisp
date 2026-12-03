@@ -47,7 +47,6 @@ export function createOperatorStats(): OperatorStats {
   ];
   return {
     asOf: '2026-10-15',
-    bars: {activated: 50, returning: 10},
     total: counts([18, 11, 6, 7, 7, 5], [9, 6, 3, 5, 4, 1], {
       returning: 5,
     }),
@@ -58,8 +57,8 @@ export function createOperatorStats(): OperatorStats {
 /** A credit period part-spent, with one call no list price covers. */
 export function createOperatorAiSpend(): OperatorAiSpend {
   return {
-    periodStart: '2026-10-15',
-    periodEnd: '2026-11-14',
+    periodStart: '2026-11-01',
+    periodEnd: '2026-11-30',
     creditUsd: 100,
     spentUsd: 23.4,
     unpricedCalls: 1,

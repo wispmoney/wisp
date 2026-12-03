@@ -1,6 +1,6 @@
-# Operator and launch counts
+# Operator and account counts
 
-The operator stats page and the counts behind it. The terms (operator, not counted, activated, returning, anonymous tally) are defined in the root `GLOSSARY.md`; the rules that compute them are in `src/app/modules/account/launch-counts.ts`.
+The operator stats page and the counts behind it. The terms (operator, not counted, activated, returning, anonymous tally) are defined in the root `GLOSSARY.md`; the rules that compute them are in `src/app/modules/account/account-counts.ts`.
 
 ## Operator routes
 

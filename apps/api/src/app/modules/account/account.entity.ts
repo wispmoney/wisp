@@ -99,7 +99,7 @@ export class Account {
 	@Column({type: 'boolean', default: false})
 	isOperator: boolean;
 
-	/** Left out of every launch count, and of the anonymous tally when deleted: the owner's and test accounts. */
+	/** Left out of every account count, and of the anonymous tally when deleted: the owner's and test accounts. */
 	@Column({type: 'boolean', default: false})
 	notCounted: boolean;
 

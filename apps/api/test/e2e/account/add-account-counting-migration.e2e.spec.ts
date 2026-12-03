@@ -8,7 +8,7 @@ import {getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 
-const MIGRATION_NAME = 'AddLaunchCounting20261202200000';
+const MIGRATION_NAME = 'AddAccountCounting20261202200000';
 const TABLES = ['accounts', 'account_tallies'];
 
 /** Columns with their types, defaults and nullability, and the constraints, as the database describes them. */
@@ -29,7 +29,7 @@ async function schemaOf(runner: QueryRunner) {
 	return {columns, constraints};
 }
 
-describe('AddLaunchCounting migration', () => {
+describe('AddAccountCounting migration', () => {
 	it('builds the schema the entities describe, starts existing accounts counted, dates their first import, and runs again without change', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);

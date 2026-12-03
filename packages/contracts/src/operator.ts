@@ -11,7 +11,7 @@ export type OperatorWeekCounts = {
 };
 
 /**
- * The launch counts over confirmed accounts, leaving out not-counted ones and including the anonymous rows deleted
+ * The account counts over confirmed accounts, leaving out not-counted ones and including the anonymous rows deleted
  * accounts leave behind.
  */
 export type OperatorCounts = {
@@ -32,17 +32,10 @@ export type OperatorSourceCounts = OperatorCounts & {
 	source: string;
 };
 
-/** The kill-criteria bars the counts are judged against at the month-3 checkpoint. */
-export type OperatorBars = {
-	activated: number;
-	returning: number;
-};
-
 /** `GET /operator/stats` */
 export type OperatorStats = {
 	/** The day the counts are for, `YYYY-MM-DD` in Amsterdam time. */
 	asOf: string;
-	bars: OperatorBars;
 	total: OperatorCounts;
 	/** Most sign-ups first. */
 	sources: OperatorSourceCounts[];

@@ -1,7 +1,7 @@
 import {Column, Entity, PrimaryGeneratedColumn} from 'typeorm';
 
 /**
- * What a deleted account leaves for the launch counts, written in the deletion's transaction. It has no account id,
+ * What a deleted account leaves for the account counts, written in the deletion's transaction. It has no account id,
  * email, bank data or time of deletion, so it can't be linked back to anyone.
  */
 @Entity('account_tallies')

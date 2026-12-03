@@ -9,7 +9,7 @@ The one way a write to an owner's transaction history (a sync, an import, a doub
 _Avoid_: import transaction, sync transaction, lock helper
 
 **Activated account**:
-An account that has completed a file import. Its activation day is the day of that first import, stored on the account and kept when the import is undone or its account removed. The launch counts measure returning from it.
+An account that has completed a file import. Its activation day is the day of that first import, stored on the account and kept when the import is undone or its account removed. The account counts measure returning from it.
 _Avoid_: active user, onboarded
 
 **AI categorization**:
@@ -21,7 +21,7 @@ What one billed model call cost: its account, its kind (categorizing, categorizi
 _Avoid_: AI log, call log, spend row
 
 **Anonymous tally**:
-The row a deleted account leaves for the launch counts: its source tag, sign-up week, activation week, and whether it was returning. It holds nothing that leads back to the account.
+The row a deleted account leaves for the account counts: its source tag, sign-up week, activation week, and whether it was returning. It holds nothing that leads back to the account.
 _Avoid_: deleted-account log, archive
 
 **Bank identity**:
@@ -73,7 +73,7 @@ The one currency an owner's totals are shown in; amounts in other currencies are
 _Avoid_: reporting currency (in the UI), base currency, currency for totals
 
 **Not counted**:
-An account the launch counts leave out, such as the owner's own and test accounts. Deleting it leaves no anonymous tally.
+An account the account counts leave out, such as the owner's own and test accounts. Deleting it leaves no anonymous tally.
 _Avoid_: excluded, internal account
 
 **Note**:

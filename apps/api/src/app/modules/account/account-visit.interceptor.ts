@@ -8,10 +8,10 @@ import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 
 import {Account} from './account.entity';
-import {recordVisit} from './launch-counts';
+import {recordVisit} from './account-counts';
 
 /**
- * Stores the day a signed-in session used the app, for the launch counts. Personal access tokens (MCP, scripts) are
+ * Stores the day a signed-in session used the app, for the account counts. Personal access tokens (MCP, scripts) are
  * not visits. The account is read fresh for every request, so a day already stored costs nothing more.
  */
 @Injectable()
@@ -39,7 +39,7 @@ export class AccountVisitInterceptor implements NestInterceptor {
 		try {
 			await recordVisit(this.dataSource.manager, accountId, today);
 		} catch {
-			this.logger.warn('Failed to record a visit for the launch counts.');
+			this.logger.warn('Failed to record a visit for the account counts.');
 		}
 	}
 }

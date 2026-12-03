@@ -1,19 +1,10 @@
 import {Injectable} from '@nestjs/common';
-import type {
-	OperatorBars,
-	OperatorCounts,
-	OperatorSourceCounts,
-	OperatorStats,
-	OperatorWeekCounts,
-} from '@wisp/contracts';
+import type {OperatorCounts, OperatorSourceCounts, OperatorStats, OperatorWeekCounts} from '@wisp/contracts';
 import {DataSource} from 'typeorm';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
-import {COUNTED_ACCOUNTS_SQL} from '@modules/account/launch-counts';
-
-/** The month-3 kill criteria: 50 activated accounts and 10 returning accounts. */
-export const KILL_CRITERIA_BARS: OperatorBars = {activated: 50, returning: 10};
+import {COUNTED_ACCOUNTS_SQL} from '@modules/account/account-counts';
 
 /** Live counted accounts and the tally deleted ones left, in one shape. */
 const COUNTED_SQL = `
@@ -75,7 +66,7 @@ export class OperatorStatsService {
 			returning: sum(sourceRows, 'returning'),
 			weeks: weekSeries(weekRows, thisWeek),
 		};
-		return {asOf, bars: KILL_CRITERIA_BARS, total, sources};
+		return {asOf, total, sources};
 	}
 }
 

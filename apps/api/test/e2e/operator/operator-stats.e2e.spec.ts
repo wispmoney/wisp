@@ -126,8 +126,7 @@ describe('Operator stats', () => {
 
 		const earlierSession = await loginAgent(httpServer, credentials.email, credentials.password);
 		const {secret} = await enableTwoStep(agent, credentials.password);
-		const {body: stats} = await agent.get('/operator/stats').expect(200);
-		expect(stats.bars).toEqual({activated: 50, returning: 10});
+		await agent.get('/operator/stats').expect(200);
 
 		const notPassed = await earlierSession.get('/operator/stats').expect(403);
 		expect(notPassed.body.code).toBe('operator_two_step_session');

@@ -5,6 +5,7 @@ import type {
   OperatorChanges,
   OperatorControlSettings,
   OperatorControlSettingsUpdate,
+  OperatorStats,
   SupportBanner,
 } from '@wisp/contracts';
 
@@ -45,27 +46,18 @@ for (const width of [1280, 390]) {
     test.describe(`at ${width}px in ${colorScheme}`, () => {
       test.use({viewport: {width, height: 900}, colorScheme});
 
-      test('shows the operator both charts, each with its kill-criteria line, and the counts by source', async ({
-        page,
-      }) => {
+      test('shows the operator both charts and the counts by source', async ({page}) => {
         await signInAsOperator(page);
         await mockApi(page, '**/operator/stats', createOperatorStats());
         await page.goto('/stats');
         await expect(page.locator('html')).toContainClass(colorScheme);
         await expect(page.getByRole('heading', {name: 'Stats', level: 1})).toBeVisible();
 
-        const charts = [
-          {
+        await expect(
+          page.getByRole('img', {
             name: /^Sign-ups per week and accounts activated so far for All sources/,
-            line: 'Bar: 50',
-          },
-          {name: /^Returning per source/, line: 'Bar: 10'},
-        ];
-        for (const {name, line} of charts) {
-          const chart = page.getByRole('img', {name});
-          await expect(chart.locator('.kill-line')).toHaveCount(1);
-          await expect(chart).toContainText(line);
-        }
+          }),
+        ).toBeVisible();
         const returning = page.getByRole('img', {name: /^Returning per source/});
         await expect(returning).toContainText('a-very-long-refer…');
 
@@ -83,7 +75,7 @@ for (const width of [1280, 390]) {
           }),
         ).toBeVisible();
 
-        await expect(page.getByText('of the $100.00 credit from 15 Oct to 14 Nov')).toBeVisible();
+        await expect(page.getByText('of the $100.00 credit from 1 Nov to 30 Nov')).toBeVisible();
         await expect(
           page.getByRole('meter', {name: 'AI spend against the credit'}),
         ).toHaveAttribute('aria-valuetext', '$23.40 of $100.00');
@@ -113,6 +105,21 @@ for (const width of [1280, 390]) {
     });
   }
 }
+
+test('shows the Returning chart with a scale before any account has returned', async ({page}) => {
+  await signInAsOperator(page);
+  const stats = createOperatorStats();
+  await mockApi(page, '**/operator/stats', {
+    ...stats,
+    total: {...stats.total, returning: 0},
+    sources: stats.sources.map((source) => ({...source, returning: 0})),
+  } satisfies OperatorStats);
+  await page.goto('/stats');
+
+  const returning = page.getByRole('img', {name: /^Returning per source/});
+  await expect(returning).toBeVisible();
+  await expect(returning).toContainText('4');
+});
 
 test('tells an operator without two-factor authentication to turn it on', async ({page}) => {
   await signInAsOperator(page);

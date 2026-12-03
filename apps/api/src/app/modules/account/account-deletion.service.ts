@@ -23,7 +23,7 @@ import {
 	signupCodeSendsKey,
 	twoStepSetupKey,
 } from './auth-secret-keys';
-import {writeAccountTally} from './launch-counts';
+import {writeAccountTally} from './account-counts';
 import {TwoStepService} from './two-step.service';
 
 const ACCOUNT_DELETED_EMAIL_SUBJECT = 'Your Wisp account has been deleted';

@@ -3,7 +3,7 @@ import type {OperatorCounts, OperatorErrorCode, OperatorStats} from '@wisp/contr
 import {format} from 'date-fns';
 import {LockKeyhole} from 'lucide-react';
 import {useId, useState} from 'react';
-import {Bar, BarChart, ComposedChart, LabelList, Line, ReferenceLine, XAxis, YAxis} from 'recharts';
+import {Bar, BarChart, ComposedChart, LabelList, Line, XAxis, YAxis} from 'recharts';
 
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
@@ -74,16 +74,14 @@ function Stats({stats}: {stats: OperatorStats}) {
         Counts on {format(parseCalendarDate(stats.asOf), 'd MMMM yyyy')}. Accounts marked not
         counted are left out. Deleted accounts still count through their anonymous tally.
       </p>
-      <WeeklyCard rows={rows} bar={stats.bars.activated} />
+      <WeeklyCard rows={rows} />
       <SourceBarsCard
         title='Returning'
-        description={`Activated accounts that came back at least 21 days after their first import: they kept another import, or opened Wisp in the last 30 days. The bar is ${stats.bars.returning}.`}
+        description={`Activated accounts that came back at least 21 days after their first import: they kept another import, or opened Wisp in the last 30 days.`}
         rows={rows}
-        bar={stats.bars.returning}
         value={(row) => row.returning}
         label={(row) => String(row.returning)}
         formatAxis={String}
-        minimum={stats.bars.returning * 1.5}
       />
       <CountsTable rows={rows} />
       <AiSpendPanel />
@@ -93,6 +91,9 @@ function Stats({stats}: {stats: OperatorStats}) {
     </div>
   );
 }
+
+/** The smallest axis top, so a chart of zeros still has a scale. */
+const MINIMUM_AXIS = 4;
 
 /** Axis ticks from 0 past `top` in steps of 1, 2 or 5 times a power of ten, about four of them. */
 function axisTicks(top: number): number[] {
@@ -110,13 +111,14 @@ function withActivatedToDate(weeks: OperatorCounts['weeks']) {
   });
 }
 
-function WeeklyCard({rows, bar}: {rows: Row[]; bar: number}) {
+function WeeklyCard({rows}: {rows: Row[]}) {
   const selectId = useId();
   const [source, setSource] = useState(ALL_SOURCES);
   const row = rows.find((candidate) => candidate.source === source) ?? rows[0];
   const data = withActivatedToDate(row.weeks);
   const ticks = axisTicks(
-    Math.max(bar, ...data.map((week) => Math.max(week.signUps, week.activatedToDate))) * 1.1,
+    Math.max(MINIMUM_AXIS, ...data.map((week) => Math.max(week.signUps, week.activatedToDate))) *
+      1.1,
   );
 
   return (
@@ -127,8 +129,7 @@ function WeeklyCard({rows, bar}: {rows: Row[]; bar: number}) {
             <h2>Sign-ups and activated accounts</h2>
           </CardTitle>
           <CardDescription>
-            Bars are sign-ups per week. The line is accounts activated so far, against the bar of{' '}
-            {bar}.
+            Bars are sign-ups per week. The line is accounts activated so far.
           </CardDescription>
         </div>
         <div className='grid gap-1.5 sm:w-56'>
@@ -160,7 +161,7 @@ function WeeklyCard({rows, bar}: {rows: Row[]; bar: number}) {
               activatedToDate: {color: 'var(--color-chart-primary)'},
             }}
             role='img'
-            aria-label={`Sign-ups per week and accounts activated so far for ${row.source}, against the bar of ${bar}. The table below lists the totals.`}
+            aria-label={`Sign-ups per week and accounts activated so far for ${row.source}. The table below lists the totals.`}
             data-testid='weekly-chart'
           >
             <ComposedChart data={data} margin={{left: 0, right: 12, top: 16, bottom: 0}}>
@@ -211,7 +212,6 @@ function WeeklyCard({rows, bar}: {rows: Row[]; bar: number}) {
                 type='stepAfter'
                 isAnimationActive={false}
               />
-              <KillLine y={bar} label={`Bar: ${bar}`} />
             </ComposedChart>
           </ChartContainer>
         )}
@@ -224,26 +224,14 @@ type SourceBarsCardProps = {
   title: string;
   description: string;
   rows: Row[];
-  bar: number;
   value: (row: Row) => number;
   label: (row: Row) => string;
   formatAxis: (value: number) => string;
-  /** The axis reaches at least this far, so the bar line never sits on the edge. */
-  minimum: number;
 };
 
-function SourceBarsCard({
-  title,
-  description,
-  rows,
-  bar,
-  value,
-  label,
-  formatAxis,
-  minimum,
-}: SourceBarsCardProps) {
+function SourceBarsCard({title, description, rows, value, label, formatAxis}: SourceBarsCardProps) {
   const data = rows.map((row) => ({source: row.source, value: value(row), label: label(row)}));
-  const ticks = axisTicks(Math.max(minimum, ...data.map((row) => row.value)));
+  const ticks = axisTicks(Math.max(MINIMUM_AXIS, ...data.map((row) => row.value)));
   return (
     <Card>
       <CardHeader>
@@ -258,7 +246,7 @@ function SourceBarsCard({
           style={{height: data.length * 36 + 40}}
           config={{value: {color: 'var(--color-chart-primary)'}}}
           role='img'
-          aria-label={`${title} per source, against the bar of ${formatAxis(bar)}. The table below lists every number.`}
+          aria-label={`${title} per source. The table below lists every number.`}
           data-testid={`${title.toLowerCase().split(' ').join('-')}-chart`}
         >
           <BarChart data={data} layout='vertical' margin={{left: 0, right: 96, top: 16, bottom: 0}}>
@@ -292,30 +280,10 @@ function SourceBarsCard({
                 className='fill-foreground numeric text-label'
               />
             </Bar>
-            <KillLine x={bar} label={`Bar: ${formatAxis(bar)}`} />
           </BarChart>
         </ChartContainer>
       </CardContent>
     </Card>
-  );
-}
-
-/** The kill-criteria bar: a dashed line in ink, labelled, since it carries the judgement and must not read as data. */
-function KillLine({x, y, label}: {x?: number; y?: number; label: string}) {
-  return (
-    <ReferenceLine
-      x={x}
-      y={y}
-      stroke='var(--color-foreground)'
-      strokeDasharray='4 4'
-      ifOverflow='extendDomain'
-      label={{
-        value: label,
-        position: x === undefined ? 'insideTopLeft' : 'top',
-        className: 'fill-foreground text-label',
-      }}
-      className='kill-line'
-    />
   );
 }
 
