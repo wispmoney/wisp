@@ -220,12 +220,11 @@
     --grey-dark-6: #3a3a40;
     --grey-dark-7: #46464d;
     --grey-dark-8: #5e5e66;
-    --grey-dark-9: #6c6c74;
+    --grey-dark-9: #77777f;
     --grey-dark-10: #7c7c85;
     --grey-dark-11: #a9a9b1;
     --grey-dark-12: #ededef;
 
-    /* Graphite: the ink of data series, softer than text so charts don't outweigh the figures. */
     --graphite: #4a4f60;
     --graphite-dark: #c3c7d3;
 
@@ -480,7 +479,7 @@
 
     --fgColor-default: var(--grey-dark-12);
     --fgColor-muted: var(--grey-dark-11);
-    --fgColor-faint: var(--grey-dark-10);
+    --fgColor-faint: var(--grey-dark-9);
     --fgColor-onEmphasis: var(--midnight-dark-contrast);
     --fgColor-accent: var(--midnight-dark-11);
     --fgColor-success: var(--green-dark-11);
@@ -518,7 +517,7 @@
 
     --data-series-primary: var(--graphite-dark);
     --data-series-secondary: var(--grey-dark-6);
-    /* Dimmer than ink, so light text stays readable on the strongest heat cell. */
+    /* Dimmer than graphite, so light text stays readable on the strongest heat cell. */
     --data-heat: var(--grey-dark-8);
 
     --categoryColor-housing: var(--hue-dark-housing);
@@ -591,7 +590,7 @@
     --sidebar-border: var(--borderColor-default);
     --sidebar-ring: var(--focus-outlineColor);
 
-    /* Data is drawn in ink, with a quiet second series outlined at 3:1. */
+    /* Data is drawn in graphite, with a quiet second series outlined at 3:1. */
     --chart-primary: var(--data-series-primary);
     --chart-secondary: var(--data-series-secondary);
     --chart-secondary-edge: var(--borderColor-emphasis);

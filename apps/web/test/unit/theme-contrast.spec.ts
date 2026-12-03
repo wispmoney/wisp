@@ -155,7 +155,7 @@ test('the agreed Wisp values sit at their roles in both themes', () => {
       border: '#2E2E33',
       foreground: '#EDEDEF',
       'muted-foreground': '#A9A9B1',
-      faint: '#7C7C85',
+      faint: '#77777F',
     },
   };
   for (const theme of ['light', 'dark'] as const) {
