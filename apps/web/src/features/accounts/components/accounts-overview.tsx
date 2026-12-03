@@ -30,7 +30,7 @@ import {AccountTile, FreshnessLine} from './account-parts';
 import {RemoveConnectionDialog} from './remove-connection-dialog';
 
 const ROW =
-  'relative grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto_auto] max-sm:grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-left hover:wash-hover has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-ring';
+  'relative grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto_auto] max-sm:grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-left has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-ring';
 
 export function AccountsOverview({
   connections,
@@ -208,7 +208,7 @@ function HiddenAccounts({entries, bankLogos}: {entries: AccountEntry[]; bankLogo
               data-testid={`account-row-${account.id}`}
               className={cn(
                 ROW,
-                'grid-cols-[auto_minmax(0,1fr)_auto] max-sm:grid-cols-[auto_minmax(0,1fr)]',
+                'grid-cols-[auto_minmax(0,1fr)_auto] hover:wash-hover max-sm:grid-cols-[auto_minmax(0,1fr)]',
               )}
             >
               <AccountTile
@@ -293,7 +293,7 @@ function AccountRow({
     // A button cannot sit inside the link, so the link stretches over the row and the actions sit above it. The
     // freshness line takes the second row: under the name on wider screens, and under the name and amount on phones,
     // so a long amount never squeezes it.
-    <div className={cn(ROW, 'gap-y-0')} data-testid={`account-row-${account.id}`}>
+    <div className={cn(ROW, 'gap-y-0 hover:wash-hover')} data-testid={`account-row-${account.id}`}>
       <AccountTile
         connection={connection}
         artwork={bankLogos[bankLogoKey(connection.aspspName, connection.aspspCountry)]}
@@ -368,7 +368,7 @@ function UnlinkedConnections({
             <li
               key={connection.id}
               data-testid={`unlinked-connection-${connection.id}`}
-              className={cn(ROW, 'grid-cols-[auto_minmax(0,1fr)_auto] hover:bg-transparent')}
+              className={cn(ROW, 'grid-cols-[auto_minmax(0,1fr)_auto]')}
             >
               <AccountTile
                 connection={connection}
