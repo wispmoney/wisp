@@ -175,7 +175,7 @@ test('the operator sets the support banner and sees it on Help, with the change 
   await expect(log).toContainText('15 Oct 2026, 11:30 by user@example.com');
 
   await page.goto('/help');
-  await expect(page.getByTestId('auth-page').getByRole('status')).toHaveText(banner);
+  await expect(page.getByRole('main').getByRole('status')).toHaveText(banner);
 });
 
 test('the not-counted control says only whether the email matched an account', async ({page}) => {
@@ -209,13 +209,13 @@ test('the not-counted control says only whether the email matched an account', a
 test('Settings links the stats page for the operator only', async ({page}) => {
   await signInAsOperator(page);
   await page.goto('/settings');
-  const support = page
-    .getByRole('navigation', {name: 'Settings sections'})
-    .getByRole('list', {name: 'Support'});
-  await expect(support.getByRole('link', {name: 'Stats'})).toHaveAttribute('href', '/stats');
+  const nav = page.getByRole('navigation', {name: 'Settings sections'});
+  await expect(
+    nav.getByRole('list', {name: 'Operator'}).getByRole('link', {name: 'Stats'}),
+  ).toHaveAttribute('href', '/stats');
 
   await mockApi(page, '**/accounts/me', createAccount());
   await page.reload();
-  await expect(support.getByRole('link', {name: 'Help and support'})).toBeVisible();
-  await expect(support.getByRole('link', {name: 'Stats'})).toHaveCount(0);
+  await expect(nav.getByRole('link', {name: /^Help/})).toBeVisible();
+  await expect(nav.getByRole('link', {name: 'Stats'})).toHaveCount(0);
 });

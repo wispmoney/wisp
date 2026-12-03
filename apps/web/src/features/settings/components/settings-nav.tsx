@@ -1,5 +1,5 @@
 import {Link} from '@tanstack/react-router';
-import {BadgeCheck, ChartColumn, ChevronRight, LifeBuoy, LogOut} from 'lucide-react';
+import {ChartColumn, ChevronRight, LogOut} from 'lucide-react';
 
 import {SupportBanner} from '@/features/support/components/support-banner';
 import {useIsOperator} from '@/hooks/use-current-account';
@@ -8,16 +8,41 @@ import {cn} from '@/utils/cn';
 
 import {SETTINGS_GROUPS, type SettingsSection} from '../sections';
 
-/** Links at the foot of the section list, to pages outside Settings. */
-const SUPPORT_LINKS = [
-  {to: '/help', label: 'Help and support', icon: LifeBuoy},
-  {to: '/official', label: 'Official addresses', icon: BadgeCheck},
-] as const;
 const STATS_LINK = {to: '/stats', label: 'Stats', icon: ChartColumn} as const;
 
-/** The support links, with the stats page first for the operator. */
+/** The operator's stats page; no one else gets a link. */
 function useSupportLinks() {
-  return useIsOperator() ? [STATS_LINK, ...SUPPORT_LINKS] : SUPPORT_LINKS;
+  return useIsOperator() ? [STATS_LINK] : [];
+}
+
+/** Pages to read, which open in a new tab as the website's pages will. */
+const DOCUMENT_LINKS = [
+  {href: '/help', label: 'Help'},
+  {href: '/privacy', label: 'Privacy notice'},
+  {href: '/terms', label: 'Terms'},
+] as const;
+
+function DocumentLinks({className, tall = false}: {className?: string; tall?: boolean}) {
+  return (
+    <ul aria-label='About Wisp' className={cn('flex flex-wrap gap-x-4', className)}>
+      {DOCUMENT_LINKS.map(({href, label}) => (
+        <li key={href}>
+          <a
+            href={href}
+            target='_blank'
+            rel='noreferrer'
+            className={cn(
+              'inline-flex min-h-8 items-center text-body-small text-muted-foreground underline decoration-muted underline-offset-4 hover:text-foreground hover:decoration-foreground pointer-coarse:min-h-11',
+              tall && 'min-h-11',
+            )}
+          >
+            {label}
+            <span className='sr-only'> (opens in a new tab)</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 const COMING_SOON = <span className='ml-auto text-label text-muted-foreground'>Coming soon</span>;
@@ -70,20 +95,23 @@ export function SettingsSectionNav({current}: {current: SettingsSection | undefi
             </ul>
           </div>
         ))}
-        <ul className='flex flex-col gap-0.5' aria-label='Support'>
-          {supportLinks.map((link) => (
-            <li key={link.to}>
-              <Link
-                to={link.to}
-                className='flex h-8 items-center gap-3 rounded-md border border-transparent px-2.5 text-body text-muted-foreground transition-colors hover:bg-sunk hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0'
-              >
-                <link.icon aria-hidden='true' />
-                <span className='min-w-0 truncate'>{link.label}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {supportLinks.length > 0 && (
+          <ul className='flex flex-col gap-0.5' aria-label='Operator'>
+            {supportLinks.map((link) => (
+              <li key={link.to}>
+                <Link
+                  to={link.to}
+                  className='flex h-8 items-center gap-3 rounded-md border border-transparent px-2.5 text-body text-muted-foreground transition-colors hover:bg-sunk hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0'
+                >
+                  <link.icon aria-hidden='true' />
+                  <span className='min-w-0 truncate'>{link.label}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
         <LogOutAction className='flex h-8 w-full items-center gap-3 rounded-md border border-transparent px-2.5 text-body hover:bg-sunk pointer-coarse:min-h-11 [&>svg]:size-4' />
+        <DocumentLinks className='px-2.5' />
       </nav>
     </div>
   );
@@ -135,28 +163,31 @@ export function SettingsSectionList() {
           </ul>
         </div>
       ))}
-      <ul className='divide-y overflow-hidden rounded-lg border bg-card' aria-label='Support'>
-        {supportLinks.map((link) => (
-          <li key={link.to}>
-            <Link
-              to={link.to}
-              className={cn(
-                ROW,
-                'press-feedback hover:bg-sunk focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-              )}
-            >
-              <link.icon aria-hidden='true' className={ICON} />
-              <span className='min-w-0 flex-1 text-body font-medium'>{link.label}</span>
-              <ChevronRight className='size-4 shrink-0 text-faint' aria-hidden='true' />
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {supportLinks.length > 0 && (
+        <ul className='divide-y overflow-hidden rounded-lg border bg-card' aria-label='Operator'>
+          {supportLinks.map((link) => (
+            <li key={link.to}>
+              <Link
+                to={link.to}
+                className={cn(
+                  ROW,
+                  'press-feedback hover:bg-sunk focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                )}
+              >
+                <link.icon aria-hidden='true' className={ICON} />
+                <span className='min-w-0 flex-1 text-body font-medium'>{link.label}</span>
+                <ChevronRight className='size-4 shrink-0 text-faint' aria-hidden='true' />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className='overflow-hidden rounded-lg border bg-card'>
         <LogOutAction
           className={cn(ROW, 'press-feedback w-full font-medium hover:bg-sunk [&>svg]:size-5')}
         />
       </div>
+      <DocumentLinks className='justify-center' tall />
     </nav>
   );
 }

@@ -1,9 +1,10 @@
 import {Link, type LinkProps, createFileRoute} from '@tanstack/react-router';
 
-import {AuthLayout} from '@/features/auth/components/auth-layout';
-import {PageSection, SupportPageLinks} from '@/features/support/components/page-section';
+import {DocumentLayout} from '@/features/support/components/document-layout';
+import {OfficialAddresses} from '@/features/support/components/official-addresses';
+import {PageSection} from '@/features/support/components/page-section';
 import {SupportBanner} from '@/features/support/components/support-banner';
-import {SUPPORT_EMAIL, TEXT_LINK} from '@/features/support/constants';
+import {OFFICIAL_ADDRESSES_ID, SUPPORT_EMAIL, TEXT_LINK} from '@/features/support/constants';
 import {pageHead} from '@/utils/page-title';
 
 type Answer = {
@@ -77,12 +78,6 @@ const ANSWERS: Answer[] = [
       'Delete it in Your data. This ends your bank connections and deletes your data. Backups that still hold it are deleted within 30 days.',
     link: {label: 'Open Your data', to: '/settings/data'},
   },
-  {
-    question: 'Is this email or link really from Wisp?',
-    answer:
-      'Official addresses lists every address Wisp uses. Wisp never asks for your bank password.',
-    link: {label: 'Open Official addresses', to: '/official'},
-  },
 ];
 
 /** Short answers that each link to the screen where the owner does it, open logged in or out. */
@@ -93,31 +88,35 @@ export const Route = createFileRoute('/help')({
 
 function Help() {
   return (
-    <AuthLayout title='Help'>
-      <div className='space-y-6'>
-        <SupportBanner />
-        {ANSWERS.map(({question, answer, link: {label, ...to}}) => (
-          <PageSection key={question} title={question}>
-            <p>{answer}</p>
-            <p>
-              <Link {...to} className={TEXT_LINK}>
-                {label}
-              </Link>
-            </p>
-          </PageSection>
-        ))}
-        <PageSection title='Contact support'>
+    <DocumentLayout
+      current='/help'
+      title='Help'
+      intro={<p>Short answers, each with a link to where you do it in Wisp.</p>}
+    >
+      <SupportBanner />
+      {ANSWERS.map(({question, answer, link: {label, ...to}}) => (
+        <PageSection key={question} title={question}>
+          <p>{answer}</p>
           <p>
-            Email{' '}
-            <a href={`mailto:${SUPPORT_EMAIL}`} className={TEXT_LINK}>
-              {SUPPORT_EMAIL}
-            </a>
-            . We reply within 3 working days.
+            <Link {...to} className={TEXT_LINK}>
+              {label}
+            </Link>
           </p>
-          <p>Wisp supports the last two versions of Chrome, Safari, Firefox and Edge.</p>
         </PageSection>
-        <SupportPageLinks current='/help' />
-      </div>
-    </AuthLayout>
+      ))}
+      <PageSection title='Contact support'>
+        <p>
+          Email{' '}
+          <a href={`mailto:${SUPPORT_EMAIL}`} className={TEXT_LINK}>
+            {SUPPORT_EMAIL}
+          </a>
+          . We reply within 3 working days.
+        </p>
+        <p>Wisp supports the last two versions of Chrome, Safari, Firefox and Edge.</p>
+      </PageSection>
+      <PageSection id={OFFICIAL_ADDRESSES_ID} title='Is this email or link really from Wisp?'>
+        <OfficialAddresses />
+      </PageSection>
+    </DocumentLayout>
   );
 }
