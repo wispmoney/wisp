@@ -34,6 +34,7 @@ type BankTransactionCategoryImpactStepProps = {
 
 // A row's checkbox draws its own focus outline, so the row only takes the hover wash.
 const ROW_INTERACTION = 'hover:wash-hover';
+const TICKED_ROW = 'wash-selection hover:wash-selection-hover';
 
 // A long target ("Move newest 100 to Taxes and government") wraps; the footer's equal rows keep the three actions one height.
 const FOOTER_BUTTON = 'h-full min-h-8 py-1 text-center whitespace-normal';
@@ -153,6 +154,7 @@ function SwapGroup({
         className={cn(
           'grid min-h-15 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 px-3 py-2',
           ROW_INTERACTION,
+          state === true && TICKED_ROW,
         )}
       >
         <Checkbox
@@ -195,6 +197,7 @@ function SwapGroup({
                 className={cn(
                   'grid min-h-15 cursor-pointer grid-cols-[auto_2.25rem_minmax(0,1fr)] items-center gap-3 px-3 py-2',
                   ROW_INTERACTION,
+                  selected.has(row.id) && TICKED_ROW,
                 )}
               >
                 <Checkbox
