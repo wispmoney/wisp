@@ -509,6 +509,8 @@ test.describe('west of UTC', () => {
       await expect(page.getByRole('button', {name: 'Remove filter: 9 Nov 2026'})).toBeVisible();
       expect(last(requests.list)?.get('filter[date][from]')).toBe('2026-11-09');
       expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-09');
+      expect(last(requests.totals)?.get('filter[date][from]')).toBe('2026-11-09');
+      expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-09');
       await expect(listRows(page)).toHaveCount(2);
       await expect(listRows(page)).toContainText(['Example Shop 3', 'Example Shop 4']);
     }
