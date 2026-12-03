@@ -146,7 +146,7 @@ function MissingAmountsLink({
       to='/transactions'
       search={(prev) => ({...prev, baseAmount: 'MISSING' as const})}
       className={cn(
-        'inline-flex items-center gap-1.5 text-body-small text-warning underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'inline-flex items-center gap-1.5 text-body-small text-warning underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-11 pointer-coarse:min-h-11',
         className,
       )}
       data-testid='missing-base-amounts-link'

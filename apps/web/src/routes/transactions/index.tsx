@@ -294,6 +294,7 @@ function TransactionsPage() {
     </TabsList>
   );
   const [toolbarMarker, toolbarStuck] = useScrolledAbove();
+  const footerClearance = useFooterClearance();
   const oneByOne = tab === 'check' && toCheck > 0 && (
     <Button
       className={cn(hasRail && 'shrink-0 @max-3xl:w-8 @max-3xl:px-0')}
@@ -449,6 +450,7 @@ function TransactionsPage() {
                 {/* In the flow after the rows, so scrolled to the end the last one sits above it. */}
                 {showTotals && picked === 0 && (
                   <div
+                    ref={footerClearance}
                     className='@container sticky bottom-0 z-20 -mx-4 mt-4 flex min-h-11 items-center border-t bg-background px-4 py-2.5 max-md:bottom-[calc(--spacing(14)+1px+env(safe-area-inset-bottom))]'
                     data-testid='transactions-totals-footer'
                   >
@@ -551,6 +553,25 @@ function DetailsRail({transactionId, onClose}: {transactionId: string; onClose: 
       <BankTransactionDetailsPanel transactionId={transactionId} onClose={onClose} focusOnOpen />
     </div>
   );
+}
+
+/**
+ * Keyboard focus scrolls clear of a footer pinned to the bottom of the window, however many lines it wraps to and
+ * whatever sits under it.
+ */
+function useFooterClearance() {
+  return useCallback((footer: HTMLElement | null) => {
+    if (!footer) return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => {
+      root.style.scrollPaddingBottom = `${footer.offsetHeight + parseFloat(getComputedStyle(footer).bottom)}px`;
+    });
+    observer.observe(footer);
+    return () => {
+      observer.disconnect();
+      root.style.scrollPaddingBottom = '';
+    };
+  }, []);
 }
 
 function useScrolledAbove() {

@@ -2268,7 +2268,10 @@ test('keeps the toolbar to one pinned row and the totals pinned under the list, 
     const tops = await chips.evaluateAll((buttons) =>
       buttons.map((button) => Math.round(button.getBoundingClientRect().top)),
     );
-    const scrolls = await chipList.evaluate((list) => list.scrollWidth > list.clientWidth);
+    const scrolls = await chipList.evaluate((list) => {
+      const scroller = list.closest<HTMLElement>('[data-radix-scroll-area-viewport]') ?? list;
+      return scroller.scrollWidth > scroller.clientWidth;
+    });
     expect(new Set(tops).size, `${width}px chip rows`).toBe(1);
     expect(scrolls, `${width}px chips scroll`).toBe(true);
     expect((await boxOf(listRows(page).first())).y, `${width}px first row`).toBeLessThan(
