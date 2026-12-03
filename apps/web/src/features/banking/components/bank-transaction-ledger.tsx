@@ -164,7 +164,6 @@ export function SelectAllRow({
   filtered: boolean;
 }) {
   const picked = selection.selectedIds.length;
-  // The box picks the loaded rows; when more match, the link after it picks them all.
   const pickLabel =
     count === 0 ? 'Select all' : matching > count ? `Select ${count} shown` : `Select all ${count}`;
   const label = selection.allMatching

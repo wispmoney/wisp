@@ -466,16 +466,44 @@ test('the summary line follows the filters, swapping once both list and totals a
   ).toHaveText('Day total -€10.00');
   await page.getByRole('button', {name: 'Remove filter: Shopping, Groceries'}).click();
   await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
-  // A date filter names the dates the figures cover.
-  await page.goto(
-    `/transactions?date=${encodeURIComponent(JSON.stringify({from: '2026-11-08', to: '2026-11-09'}))}`,
-  );
-  await expect.poll(() => textOf(totals)).toMatch(/^8 Nov 2026 – 9 Nov 2026 4 transactions Spent /);
-  // Dates with nothing in them leave the list to say so, with no figures.
-  await page.goto(
-    `/transactions?date=${encodeURIComponent(JSON.stringify({from: '2020-01-01', to: '2020-01-02'}))}`,
-  );
-  await expect(page.getByRole('heading', {name: 'No matching transactions'})).toBeVisible();
+  let releaseDated!: () => void;
+  const datedHeld = new Promise<void>((resolve) => (releaseDated = resolve));
+  await page.route('**/bank-transactions/totals?**', async (route) => {
+    await datedHeld;
+    await route.fallback();
+  });
+  const datePanel = await openTransactionFilter(page, 'Date');
+  await datePanel.getByRole('radio', {name: 'This month', exact: true}).click();
+  await page.keyboard.press('Escape');
+  try {
+    await expect.poll(() => last(requests.list)?.get('filter[date][from]')).toBe('2026-11-01');
+    expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-10');
+    await expect(listRows(page)).toHaveCount(6);
+    expect(await textOf(totals)).toBe(ALL_TOTALS);
+  } finally {
+    releaseDated();
+  }
+  await expect.poll(() => textOf(totals)).toMatch(/^This month 6 transactions Spent /);
+  await page.goto(`/transactions?date=${encodeURIComponent(JSON.stringify({to: '2026-11-09'}))}`);
+  await expect.poll(() => textOf(totals)).toMatch(/^Until 9 Nov 2026 118 transactions Spent /);
+  expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-09');
+  expect(last(requests.totals)?.has('filter[date][from]')).toBe(false);
+  let releaseEmpty!: () => void;
+  const emptyHeld = new Promise<void>((resolve) => (releaseEmpty = resolve));
+  await page.route('**/bank-transactions/totals?**', async (route) => {
+    await emptyHeld;
+    await route.fallback();
+  });
+  await openTransactionFilter(page, 'Categories');
+  await page.getByRole('option', {name: 'Education', exact: true}).click();
+  await page.keyboard.press('Escape');
+  try {
+    await expect(page.getByRole('heading', {name: 'No matching transactions'})).toBeVisible();
+    await expect(totals).toHaveCount(0);
+  } finally {
+    releaseEmpty();
+  }
+  await expect.poll(() => last(requests.totals)?.get('filter[categories][]')).toBe('EDUCATION');
   await expect(totals).toHaveCount(0);
 });
 
@@ -562,7 +590,6 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
   await expect(tab).toHaveAttribute('aria-selected', 'true');
   await expect(listRows(page)).toHaveCount(3);
   expect(last(requests.list)?.get('filter[needsAttention]')).toBe('true');
-  // To check is worked through, not totalled.
   await expect(summaryLine(page)).toHaveCount(0);
   for (const index of [1, 4, 5])
     await expect(
@@ -773,7 +800,6 @@ test('one Close leaves the rail and keeps a list changed beside it, after a link
   await close.click();
   await expect(page).not.toHaveURL(/transactionId/);
   await expect(page).toHaveURL(/needsAttention=true/);
-  // To check is worked through, not totalled.
   await expect(summaryLine(page)).toHaveCount(0);
 
   await page.getByRole('tab', {name: 'All'}).click();

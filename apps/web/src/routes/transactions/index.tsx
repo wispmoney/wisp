@@ -6,6 +6,7 @@ import {
   type BankTransactionBulkSelection,
   BankTransactionCategory,
 } from '@wisp/contracts';
+import {parseISO} from 'date-fns';
 import {Check, CircleCheck, Layers, ListChecks} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {toast} from 'sonner';
@@ -57,6 +58,7 @@ import {dateLabel} from '@/hooks/use-bank-transaction-filter-labels';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useHasRail} from '@/hooks/use-has-rail';
+import {useLocalDate} from '@/hooks/use-local-date';
 import {useRowSelection} from '@/hooks/use-row-selection';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
@@ -93,6 +95,7 @@ function TransactionsPage() {
   const navigate = useNavigate({from: '/transactions/'});
   const router = useRouter();
   const hasRail = useHasRail();
+  const today = useLocalDate();
   const transactionId = searchParams.transactionId;
   const {openTransaction, closeTransaction} = useBankTransactionInspector();
   const [detailsEscapeRef, detailsEscapeToTopmost] = useEscapeToTopmost(() =>
@@ -214,10 +217,13 @@ function TransactionsPage() {
     totals,
     settled: !pages.isPlaceholderData && !totalsPlaceholder,
     missingLinked: filters.baseAmount !== 'MISSING',
-    scope: filters.date?.from ? dateLabel(filters.date) : 'All dates',
+    scope:
+      filters.date?.from || filters.date?.to
+        ? dateLabel(filters.date, parseISO(today))
+        : 'All dates',
   };
-  // To check is a queue to work through, not a view to total.
-  const showTotals = tab !== 'check';
+  const listSettledEmpty = !isPending && !pages.isPlaceholderData && transactions.length === 0;
+  const showTotals = tab !== 'check' && !listSettledEmpty;
   // Only the tab narrows the list: nothing left to check is done, not a filter that matches nothing.
   const onlyTab = tab === 'check' && countOtherFilters(filters) === 0;
 

@@ -21,21 +21,26 @@ type ViewTotalsProps = {
 };
 
 /**
- * The last totals that matched the list on screen. While the list and its totals refetch they stay, then swap once
- * both have arrived, so the figures change once, in place, instead of jumping as each lands.
+ * The last totals that matched the list on screen, with the dates they cover. While the list and its totals refetch
+ * they stay, then swap once both have arrived, so the figures and their dates change once, in place, instead of jumping
+ * as each lands.
  */
-function useSettledTotals(totals: Totals | undefined, settled: boolean) {
-  const [shown, setShown] = useState<Totals | null>(settled && totals ? totals : null);
-  const keyOf = (value: Totals) =>
+function useSettledTotals(totals: Totals | undefined, settled: boolean, scope: string) {
+  const [shown, setShown] = useState<{totals: Totals; scope: string} | null>(
+    settled && totals ? {totals, scope} : null,
+  );
+  const keyOf = (value: Totals, valueScope: string) =>
     [
+      valueScope,
       value.count,
       value.spending,
       value.income,
       value.baseCurrency,
       value.excluded.missingBaseAmount,
     ].join(' ');
-  if (settled && totals && (!shown || keyOf(totals) !== keyOf(shown))) setShown(totals);
-  return shown && {totals: shown, key: keyOf(shown)};
+  if (settled && totals && (!shown || keyOf(totals, scope) !== keyOf(shown.totals, shown.scope)))
+    setShown({totals, scope});
+  return shown && {...shown, key: keyOf(shown.totals, shown.scope)};
 }
 
 const signed = (value: string, currency: string) =>
@@ -52,7 +57,7 @@ export function SummaryStrip({
   scope: string;
   align?: 'start' | 'end';
 }) {
-  const shown = useSettledTotals(totals, settled);
+  const shown = useSettledTotals(totals, settled, scope);
   const currency = shown?.totals.baseCurrency ?? null;
   if (!shown) {
     return (
@@ -62,7 +67,6 @@ export function SummaryStrip({
     );
   }
   const count = shown.totals.count;
-  // Nothing matches: the list says so, and four zeros add nothing.
   if (count === 0) return null;
   const money = currency
     ? [
@@ -95,7 +99,7 @@ export function SummaryStrip({
       >
         {[
           {
-            label: scope,
+            label: shown.scope,
             figure: `${count.toLocaleString()} ${count === 1 ? 'transaction' : 'transactions'}`,
           },
           ...money,

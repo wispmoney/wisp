@@ -1,5 +1,5 @@
 import {BANK_TRANSACTION_UNCATEGORIZED} from '@wisp/contracts';
-import {format, isSameDay, startOfDay} from 'date-fns';
+import {format, isSameDay, parseISO} from 'date-fns';
 
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {
@@ -12,6 +12,7 @@ import {DATE_FILTER_PRESETS} from '@/features/banking/utils/date-filter-presets'
 import {CASH_FLOW_LABELS, CATEGORY_STATUS_LABELS} from '@/features/banking/utils/drill-filters';
 import {formatBankTransactionCategorySource} from '@/features/banking/utils/formatters';
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useLocalDate} from '@/hooks/use-local-date';
 
 export type BankTransactionFilterKey = (typeof BANK_TRANSACTION_FILTER_KEYS)[number];
 
@@ -20,26 +21,28 @@ export type FilterLabel = {key: BankTransactionFilterKey; label: string};
 const list = (labels: string[], noun: string) =>
   labels.length <= 2 ? labels.join(', ') : `${labels.length} ${noun}`;
 
-export function dateLabel(range: NonNullable<BankTransactionFilterParams['date']>) {
-  const today = startOfDay(new Date());
+export function dateLabel(range: NonNullable<BankTransactionFilterParams['date']>, today: Date) {
   const preset = DATE_FILTER_PRESETS.find(({getRange}) => {
     const r = getRange(today);
     return range.from && isSameDay(r.from, range.from) && range.to && isSameDay(r.to, range.to);
   });
   if (preset) return preset.label;
-  if (!range.from) return 'Any date';
-  const from = format(range.from, 'd MMM yyyy');
-  return range.to && !isSameDay(range.from, range.to)
-    ? `${from} – ${format(range.to, 'd MMM yyyy')}`
-    : from;
+  const day = (date: Date) => format(date, 'd MMM yyyy');
+  if (!range.from) return range.to ? `Until ${day(range.to)}` : 'Any date';
+  if (!range.to) return `From ${day(range.from)}`;
+  return isSameDay(range.from, range.to)
+    ? day(range.from)
+    : `${day(range.from)} – ${day(range.to)}`;
 }
 
 export function useBankTransactionFilterLabels(filters: BankTransactionFilterParams) {
   const {accounts, needsAccountName} = useActiveBankAccounts();
   const currency = useReportingCurrency().data?.currency ?? 'main currency';
+  const today = useLocalDate();
   const chips: FilterLabel[] = [];
   if (filters.needsAttention) chips.push({key: 'needsAttention', label: 'To check'});
-  if (filters.date?.from) chips.push({key: 'date', label: dateLabel(filters.date)});
+  if (filters.date?.from || filters.date?.to)
+    chips.push({key: 'date', label: dateLabel(filters.date, parseISO(today))});
   if (filters.categories?.length)
     chips.push({
       key: 'categories',
