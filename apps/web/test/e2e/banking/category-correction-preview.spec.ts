@@ -250,13 +250,23 @@ for (const viewport of [
         const box = await icon.boundingBox();
         expect([box!.width, box!.height]).toEqual([20, 20]);
       }
-      if (page.viewportSize()!.width < 768) {
-        const primary = await moveAll.boundingBox();
-        const secondary = await step
-          .getByRole('button', {name: 'Just this one', exact: true})
-          .boundingBox();
-        expect(primary!.y).toBeLessThan(secondary!.y);
-      }
+      const actions = await Promise.all(
+        ['Move all 3 to Travel', 'Just this one', 'Cancel'].map((name) =>
+          step.getByRole('button', {name, exact: true}).boundingBox(),
+        ),
+      );
+      expect(actions.map((box) => box!.height)).toEqual(
+        Array(3).fill(page.viewportSize()!.width < 768 ? 44 : 32),
+      );
+      expect(actions[0]!.y).toBeLessThan(actions[1]!.y);
+      const opener = await shoppingRows.boundingBox();
+      expect(opener!.height).toBeGreaterThanOrEqual(44);
+      // The group's whole first row ticks it: a press on the category names, away from the box.
+      await step.getByText('Shopping', {exact: true}).click();
+      await expect(shopping).not.toBeChecked();
+      await expect(shoppingRows).toHaveText('0 of 2 payments');
+      await step.getByText('Shopping', {exact: true}).click();
+      await expect(shopping).toBeChecked();
       const firstRow = await first.locator('xpath=ancestor::label[1]').boundingBox();
       expect(firstRow!.height).toBe(60);
       const tile = await step.getByTestId('merchant-logo-tile').first().boundingBox();
@@ -460,6 +470,7 @@ for (const viewport of [
       expect(await longName.evaluate(isCut)).toBe(false);
       await expectNoHorizontalOverflow(page);
 
+      const headingTop = (await step.getByRole('heading').boundingBox())!.y;
       const viewport = step.locator('[data-radix-scroll-area-viewport]');
       const body = await viewport.boundingBox();
       const x = body!.x + body!.width / 2;
@@ -488,6 +499,8 @@ for (const viewport of [
       await expect
         .poll(() => viewport.evaluate((element) => element.scrollTop))
         .toBeGreaterThan(100);
+      // Only the list scrolls: the question stays put above it.
+      expect((await step.getByRole('heading').boundingBox())!.y).toBe(headingTop);
 
       if (phone) await page.setViewportSize({width: 667, height: 300});
       for (const name of ['Cancel', 'Just this one']) {
