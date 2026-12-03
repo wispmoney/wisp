@@ -103,12 +103,12 @@ function Terms() {
 
       <PageSection title='Changes to Wisp'>
         <p>
-          Wisp adds, improves and sometimes removes features. Before a change that makes Wisp
-          clearly worse for you, such as removing a feature you use, Wisp emails you at least 30
-          days ahead. You can then export your data and end the agreement.
+          Wisp adds, improves and sometimes removes features. Before it removes a feature you use,
+          or moves it to a paid plan, Wisp emails you first. You can then export your data and end
+          the agreement.
         </p>
         <p>
-          If Wisp stops, it emails you at least 60 days ahead, and you can export your data until
+          If Wisp stops, it emails you at least 30 days ahead, and you can export your data until
           the service ends.
         </p>
       </PageSection>
