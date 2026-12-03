@@ -627,6 +627,10 @@ test.describe('bank transactions', () => {
     await expect(page.getByText(`March ${targetYear}`, {exact: true})).toBeAttached();
     await page.getByRole('gridcell', {name: '10', exact: true}).click();
     await page.getByRole('gridcell', {name: '20', exact: true}).click();
+    const dayCell = (day: string) =>
+      page.getByRole('gridcell', {name: day, exact: true}).locator('..');
+    await expect(dayCell('15')).not.toHaveCSS('background-image', 'none');
+    await expect(dayCell('25')).toHaveCSS('background-image', 'none');
 
     await expect(
       page.getByRole('button', {
@@ -712,6 +716,14 @@ test.describe('bank transactions', () => {
     const multipleCategoryParam = new URL(page.url()).searchParams.get('categories');
     expect(multipleCategoryParam).not.toBeNull();
     expect(JSON.parse(multipleCategoryParam!)).toEqual(['EATING_OUT', 'SHOPPING']);
+    await expect(page.getByRole('option', {name: 'Eating out', exact: true})).not.toHaveCSS(
+      'background-image',
+      'none',
+    );
+    await expect(page.getByRole('option', {name: 'Groceries', exact: true})).toHaveCSS(
+      'background-image',
+      'none',
+    );
     await expect(page.getByText('Coffee shop', {exact: true})).toBeVisible();
     await expect(
       page.getByTestId(/^bank-transaction-row-/).filter({hasText: 'Salary'}),

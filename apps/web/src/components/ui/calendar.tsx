@@ -57,7 +57,7 @@ function Calendar({
         day: cn(
           buttonVariants({variant: 'ghost'}),
           'p-0 font-normal aria-selected:opacity-100 max-sm:min-w-0 pointer-coarse:min-w-0',
-          fill ? 'h-11 md:h-9 w-full' : 'h-9 w-9',
+          fill ? 'h-11 md:h-9 w-full focus-visible:-outline-offset-2' : 'h-9 w-9',
         ),
         day_range_end: 'day-range-end',
         day_selected:
