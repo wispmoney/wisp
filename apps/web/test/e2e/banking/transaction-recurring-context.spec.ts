@@ -243,10 +243,10 @@ for (const width of [320, 390, 1440]) {
       await expectNoHorizontalOverflow(page);
       const older = fold.getByRole('link', {name: /Sep 29, 2026/});
       if (width >= 768) {
-        const rest = await older.evaluate((el) => getComputedStyle(el).backgroundColor);
+        const rest = await older.evaluate((el) => getComputedStyle(el).backgroundImage);
         await older.hover();
         await expect
-          .poll(() => older.evaluate((el) => getComputedStyle(el).backgroundColor))
+          .poll(() => older.evaluate((el) => getComputedStyle(el).backgroundImage))
           .not.toBe(rest);
       }
       await older.click();

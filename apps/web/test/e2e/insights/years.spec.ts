@@ -117,9 +117,9 @@ test('year by year shows each year, newest first and open; a click anywhere on a
 
   const current = table.getByRole('row').nth(1);
   const balance = current.getByRole('cell').last();
-  const idle = await current.evaluate((row) => getComputedStyle(row).backgroundColor);
+  const idle = await current.evaluate((row) => getComputedStyle(row).backgroundImage);
   await balance.hover();
-  await expect(current).not.toHaveCSS('background-color', idle);
+  await expect(current).not.toHaveCSS('background-image', idle);
   await balance.click();
   await expect(years.nth(0)).toHaveAttribute('aria-expanded', 'false');
   await expect(months).toHaveCount(0);
@@ -163,9 +163,9 @@ test('a month’s whole row in year by year opens it, and its link opens it from
   await expect(year).toHaveAttribute('aria-expanded', 'true');
   const june = table.getByRole('row').filter({has: page.getByRole('link', {name: 'June'})});
   const kept = june.getByRole('cell').nth(3);
-  const plain = await june.evaluate((row) => getComputedStyle(row).backgroundColor);
+  const plain = await june.evaluate((row) => getComputedStyle(row).backgroundImage);
   await kept.hover();
-  await expect(june).not.toHaveCSS('background-color', plain);
+  await expect(june).not.toHaveCSS('background-image', plain);
   await kept.click();
   await expect(page).toHaveURL(/\/insights\/months\/2025-06\?period=all$/);
   await expect(homePage.monthPage('June 2025')).toBeVisible();

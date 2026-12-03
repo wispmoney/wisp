@@ -12,8 +12,8 @@ const readRows = (current: Locator) =>
     return {
       height: box.height,
       gap: next.getBoundingClientRect().top - box.bottom,
-      current: getComputedStyle(row).backgroundColor,
-      next: getComputedStyle(next).backgroundColor,
+      current: getComputedStyle(row).backgroundImage,
+      next: getComputedStyle(next).backgroundImage,
     };
   });
 
@@ -61,15 +61,15 @@ test.describe('Account Settings: Time zone', () => {
       await expect(current).toBeInViewport();
       await animationsSettled(dialog);
       const idle = await readRows(current);
-      expect(idle).toMatchObject({height: 36, gap: 2, next: 'rgba(0, 0, 0, 0)'});
-      expect(idle.current).not.toBe('rgba(0, 0, 0, 0)');
+      expect(idle).toMatchObject({height: 36, gap: 2, next: 'none'});
+      expect(idle.current).not.toBe('none');
       await current.hover();
       const onCurrent = await readRows(current);
       expect(onCurrent.current).not.toBe(idle.current);
       await current.locator('xpath=ancestor::li/following-sibling::li[1]/button').hover();
       const onNext = await readRows(current);
       expect(onNext.current).toBe(idle.current);
-      expect(onNext.next).not.toBe('rgba(0, 0, 0, 0)');
+      expect(onNext.next).not.toBe('none');
       expect(onNext.next).not.toBe(idle.current);
       await accountSettingsPage.timeZoneSearch.fill('no such place');
       await expect(dialog.getByText('No time zone called "no such place"')).toBeVisible();
