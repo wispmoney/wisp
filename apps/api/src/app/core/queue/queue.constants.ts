@@ -44,6 +44,10 @@ export const UNCONFIRMED_ACCOUNT_CLEANUP_SCHEDULER_ID = 'unconfirmed-account-cle
 export const CLEAN_UP_INACTIVE_ACCOUNTS_JOB = 'clean-up-inactive-accounts';
 export const INACTIVE_ACCOUNT_CLEANUP_SCHEDULER_ID = 'inactive-account-cleanup-scheduler';
 
+export const WEB_VITALS_QUEUE = 'web-vitals';
+export const DELETE_OLD_WEB_VITALS_JOB = 'delete-old-web-vitals';
+export const WEB_VITALS_CLEANUP_SCHEDULER_ID = 'web-vitals-cleanup-scheduler';
+
 export const BANK_DISCONNECT_QUEUE = 'bank-disconnect';
 export const RETRY_BANK_DISCONNECT_JOB = 'retry-bank-disconnect';
 

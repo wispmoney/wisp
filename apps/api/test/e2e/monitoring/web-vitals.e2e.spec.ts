@@ -6,6 +6,7 @@ import {DataSource} from 'typeorm';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
+import {WebVitalsService} from '@modules/web-vitals/web-vitals.service';
 
 import {getApp, webOrigin} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
@@ -82,7 +83,7 @@ describe('Web vitals', () => {
 		expect(await storedSamples()).toEqual([{row: expect.objectContaining({route: template})}]);
 	});
 
-	it('gives the operator each route and metric at the 75th percentile over the last 28 days', async () => {
+	it('gives the operator each route and metric at the 75th percentile over the last 28 days, and deletes older samples', async () => {
 		const operator = await signedInOperator();
 		const now = jest.spyOn(getApp().get(Clock), 'now');
 		// Midday in Amsterdam, so whole days back stay on their calendar day across a clock change.
@@ -116,6 +117,11 @@ describe('Web vitals', () => {
 					{route: '/transactions', metric: 'CLS', p75: 0.1, samples: 1},
 				],
 			});
+
+			await getApp().get(WebVitalsService).deleteOld();
+			const days = await dataSource.query<{day: string}[]>(`SELECT "day"::text FROM "web_vital_samples"`);
+			expect(days.map(({day}) => day).sort()[0]).toBe(dateInAppTimeZone(daysAgo(27)));
+			expect(days).toHaveLength(6);
 		} finally {
 			now.mockRestore();
 		}
