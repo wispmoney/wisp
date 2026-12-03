@@ -148,7 +148,7 @@ for element in root.iter():
 print('wisp BIMI logo: PASS')
 PY
 # RFC 9116: security.txt is plain text naming a contact and a future expiry. GitHub private vulnerability reporting
-# is the only channel, as in SECURITY.md. An expired file fails here: renew Expires, at most a year ahead.
+# is the only channel, as in SECURITY.md. The check fails 30 days before Expires: renew it, at most a year ahead.
 curl -fsS --max-time 5 -D "$tmp_dir/security-txt.headers" -o "$tmp_dir/security.txt" "http://127.0.0.1:$port/.well-known/security.txt"
 grep -qiE '^content-type: text/plain' "$tmp_dir/security-txt.headers" || { echo 'security.txt not served as text/plain' >&2; exit 1; }
 python3 - "$tmp_dir/security.txt" <<'PY'
@@ -163,7 +163,11 @@ assert fields.get('Contact') == ['https://github.com/wispmoney/wisp/security/adv
 assert len(fields.get('Expires', [])) == 1, 'security.txt needs exactly one Expires'
 expires = datetime.fromisoformat(fields['Expires'][0].replace('Z', '+00:00'))
 now = datetime.now(timezone.utc)
-assert now < expires <= now + timedelta(days=366), f'security.txt Expires {expires} is not within the next year'
+assert expires <= now + timedelta(days=366), f'security.txt Expires {expires} is more than a year ahead'
+assert expires - now >= timedelta(days=30), (
+    f'security.txt Expires {expires} is less than 30 days away: set apps/web/public/.well-known/security.txt '
+    'Expires to a date up to a year ahead'
+)
 print('wisp security.txt: PASS')
 PY
 check deep-link /bank-transactions spa
