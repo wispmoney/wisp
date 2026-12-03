@@ -162,7 +162,7 @@ export function TwoStepSetupDialog({open, onOpenChange}: TwoStepSetupDialogProps
             </ResponsiveDialogHeader>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(submit)} className='grid gap-4' noValidate>
-                <ResponsiveDialogBody className='space-y-5'>
+                <ResponsiveDialogBody className='min-w-0 space-y-5'>
                   {/* Authenticator apps need a white quiet zone of 4 modules, in either theme. */}
                   <QRCodeSVG
                     value={setup.data.otpauthUrl}

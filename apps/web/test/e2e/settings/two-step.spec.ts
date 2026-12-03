@@ -6,6 +6,10 @@ import {expectAccessible} from '../../utils/accessibility';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {authenticatorCode} from '../../utils/two-step';
 
+/** Whether anything in the dialog sticks out past its sides, which the page's own width check misses. */
+const scrollsSideways = (dialog: Locator) =>
+  dialog.evaluate((element) => element.scrollWidth > element.clientWidth);
+
 /** The rendered colours 8 px inside the middle of each edge: inside a 4-module quiet zone at this size. */
 async function edgeColours(qrCode: Locator) {
   const png = (await qrCode.screenshot()).toString('base64');
@@ -68,6 +72,7 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(key).toHaveValue(/^[A-Z2-7]{32}$/);
     await expectAccessible(page);
     await expectNoHorizontalOverflow(page);
+    expect(await scrollsSideways(setup)).toBe(false);
     const secret = await key.inputValue();
     const code = setup.getByLabel('6-digit code', {exact: true});
     await expect(code).toHaveAttribute('inputmode', 'numeric');
@@ -75,6 +80,7 @@ test.describe('Settings: two-factor authentication', () => {
     await code.fill('000000');
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
     await expect(setup.getByText("That code didn't work. Enter a new one.")).toBeVisible();
+    await code.clear();
     await code.fill(authenticatorCode(secret));
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
 
@@ -92,9 +98,10 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(saved).toBeHidden();
     await expect(row).toContainText('On');
 
-    await page.setViewportSize({width: 390, height: 800});
+    await page.setViewportSize({width: 1280, height: 800});
     await homePage.logOut();
     await loginPage.expectToBeOnPage();
+    await page.setViewportSize({width: 390, height: 800});
     await loginPage.login(freshAccount.email, freshAccount.password);
     const twoStepCode = page.getByLabel('Code from your authenticator app', {exact: true});
     await expect(twoStepCode).toBeFocused();
@@ -105,6 +112,7 @@ test.describe('Settings: two-factor authentication', () => {
     await twoStepCode.fill('000000');
     await loginPage.submitButton.click();
     await expect(page.getByText("That code didn't work. Enter a new one.")).toBeVisible();
+    await twoStepCode.clear();
     await twoStepCode.fill(authenticatorCode(secret, 1));
     await loginPage.submitButton.click();
     await homePage.expectToBeOnPage();
@@ -117,6 +125,7 @@ test.describe('Settings: two-factor authentication', () => {
     const backupCode = turnOff.getByLabel('Backup code', {exact: true});
     await expect(backupCode).toBeFocused();
     await expectNoHorizontalOverflow(page);
+    expect(await scrollsSideways(turnOff)).toBe(false);
     await backupCode.fill(backupCodes[0]);
     await turnOff.getByRole('button', {name: 'Turn off', exact: true}).click();
     await expect(turnOff).toBeHidden();
