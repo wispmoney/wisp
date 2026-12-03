@@ -3,6 +3,7 @@ import type {Locator} from '@playwright/test';
 import {expect, test} from '../../fixtures';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled} from '../../utils/layout';
+import {rowState, rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
 
 const readRows = (current: Locator) =>
@@ -12,9 +13,7 @@ const readRows = (current: Locator) =>
     return {
       height: box.height,
       gap: next.getBoundingClientRect().top - box.bottom,
-      current: getComputedStyle(row).backgroundImage,
       corners: `${getComputedStyle(row).borderTopLeftRadius} ${getComputedStyle(row).borderBottomLeftRadius}`,
-      next: getComputedStyle(next).backgroundImage,
     };
   });
 
@@ -61,17 +60,15 @@ test.describe('Account Settings: Time zone', () => {
       await expect(current).toBeFocused();
       await expect(current).toBeInViewport();
       await animationsSettled(dialog);
-      const idle = await readRows(current);
-      expect(idle).toMatchObject({height: 36, gap: 2, next: 'none', corners: '0px 0px'});
-      expect(idle.current).not.toBe('none');
+      expect(await readRows(current)).toEqual({height: 36, gap: 2, corners: '0px 0px'});
+      const next = current.locator('xpath=ancestor::li/following-sibling::li[1]/button');
+      expect(await rowState(current)).toEqual({tint: 'selection', edge: true});
+      expect(await rowTint(next)).toBe('none');
       await current.hover();
-      const onCurrent = await readRows(current);
-      expect(onCurrent.current).not.toBe(idle.current);
-      await current.locator('xpath=ancestor::li/following-sibling::li[1]/button').hover();
-      const onNext = await readRows(current);
-      expect(onNext.current).toBe(idle.current);
-      expect(onNext.next).not.toBe('none');
-      expect(onNext.next).not.toBe(idle.current);
+      await expect.poll(() => rowTint(current)).toBe('selection-hover');
+      await next.hover();
+      await expect.poll(() => rowTint(next)).toBe('hover');
+      expect(await rowTint(current)).toBe('selection');
       await accountSettingsPage.timeZoneSearch.fill('no such place');
       await expect(dialog.getByText('No time zone called "no such place"')).toBeVisible();
 

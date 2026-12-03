@@ -13,9 +13,9 @@ How the build, the E2E stack and the API image fit together, and the traps at ea
 | `VITE_EMAIL_UI_URL` | `test/utils/email-utils.ts` | Mailpit UI. |
 | `VITE_BASE_PATH` | `vite.config.ts` | Optional, default `/`. Sets Vite `base`, the generated manifest and the offline shell. See `docs/pwa.md`. |
 
-`playwright.config.ts` and `test/fixtures.ts` read these with `loadEnv('development', ...)`, so they come from `.env.development`/`.env.development.local` or the process environment. `.env.*` is ignored by Git, so a fresh clone or worktree has none. `npm run test:e2e:specs -- <spec>` passes the CI values for that process, keeping any already set, instead of env files.
+`npm run dev` and `npm run build` read these from `.env.*` files or the process environment; `.env.*` is ignored by Git, so a fresh clone or worktree has none. For Playwright runs, `playwright.config.ts` sets the three URLs on the process from the E2E stack's configuration as Compose resolves it ("E2E stack" below), unless the process already has a value, so the specs never see a development env file's `VITE_*` values. A checkout without its own stack file or `WISP_E2E_*` settings gets the default stack's addresses without Docker.
 
-Without them, the `webServer` build (`npm run build`, then a preview on `VITE_APP_URL`'s port) exits before any test runs and Playwright reports only "Process from config.webServer was not able to start". Run `npm run build` directly with the same environment to see the real error.
+When the `webServer` build (`npm run build`, then a preview on `VITE_APP_URL`'s port) fails, Playwright reports only "Process from config.webServer was not able to start". Run `npm run build` directly with the same environment to see the real error.
 
 ## `NODE_ENV` changes the build
 
@@ -33,10 +33,19 @@ Rules:
 
 ## E2E stack
 
-`docker-compose.e2e.yml` (project `wisp-web` in the npm scripts) runs Mailpit (1025/8025), Redis, Postgres and the API (3000) with synthetic configuration. Redis and Postgres are reached only inside the stack, so they take no host port. The published host ports and the `api` container name are fixed, so one web E2E stack runs per host and it collides with anything else on those ports. The API E2E stack takes Docker-assigned ports and runs alongside it. Check `docker compose ls --all` and `docker ps` before `docker:test:up`/`down`; `docker:test:down` runs `down -v --remove-orphans` and deletes the database volume.
+`docker-compose.e2e.yml` runs the stack with synthetic configuration. The API E2E stack takes Docker-assigned ports and runs alongside it. Check `docker compose ls --all` and `docker ps` before `docker:test:up`/`down`; `docker:test:down` runs `down -v --remove-orphans` and deletes the database volume.
+
+A second checkout runs its own stack beside the first by naming another project and free ports in its `.env.development.local`; check them first (`ss -ltn`, or `lsof -iTCP -sTCP:LISTEN` on macOS), since Playwright reuses any server already on the web port. `scripts/e2e-compose.sh`, which the npm scripts and `playwright.config.ts` run, passes that file to Compose, the only reader of it, and refuses a project that differs from the file's `WISP_E2E_PROJECT`:
+
+```sh
+WISP_E2E_PROJECT=wisp-web-2
+WISP_E2E_WEB_PORT=5174
+WISP_E2E_API_PORT=3001
+WISP_E2E_MAIL_PORT=8026
+```
 
 - The API runs with `NODE_ENV=test`, which drops and recreates the schema on boot. Seed only after the API is healthy: `docker:test:up` waits (`--wait`), then `db:seed:e2e` runs the seed inside the `api` container. A seed run before the API started is wiped, and logins then fail with "Invalid email or password".
-- The API's only CORS origin is `WEB_BASE_URL=http://localhost:5173`, and the bank callback redirect is fixed to the same origin. Serving the app on another port or as `127.0.0.1` needs those changed too, so keep the preview on `localhost:5173` for specs that reach the API. Specs that mock every API call can run on another port with `--no-deps`, which skips the `setup` project's real logins.
+- The API accepts only the origin `WEB_BASE_URL` names in `docker-compose.e2e.yml`. Serve the app on exactly that origin for specs that reach the API: `127.0.0.1` or another port fails the `setup` project's logins.
 - Banking provider calls point at `https://api.example.invalid` and AI categorization is off. Specs that need provider responses mock them with `page.route`.
 - The seed and read-only specs share accounts. `test/auth.setup.ts` logs seeded users in and writes `playwright/.auth/*.json`; it does not seed. Tests that change passwords or revoke sessions use fresh accounts instead of those saved identities. Reseed before repeating a full run, since other seeded lifecycle flows can change account state, and keep the `setup` project so storage states are refreshed after a reseed. Stale storage states show up as 401s.
 - Repeated setup runs consume the API's login throttle and leave sessions in Redis. Recreate the stack (`npm run test:e2e:local`) instead of reusing empty or stale storage-state files.
