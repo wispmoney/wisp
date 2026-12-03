@@ -79,6 +79,9 @@ test.describe('notes and tags', () => {
     await expect(rowButton(page, 'Example Hotel')).toHaveAccessibleName(/tagged Rome trip/);
     await expect(rowButton(page, 'Example Railways')).toHaveAccessibleName(/tagged Rome trip/);
     await expect(rowButton(page, 'Example Museum')).not.toHaveAccessibleName(/tagged/);
+    await rowButton(page, 'Example Hotel').getByTestId('ledger-row-tags').hover();
+    await expect(page.getByRole('tooltip')).toHaveText('Rome trip');
+    await page.mouse.move(0, 0);
 
     const panel = await openTransactionFilter(page, 'Tags');
     await panel.getByRole('option', {name: /Rome trip/}).click();
