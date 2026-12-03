@@ -106,6 +106,7 @@ function TransactionsPage() {
     total,
     totals,
     totalsPlaceholder,
+    totalsFailed,
     dayTotals,
     isFiltered,
     filters,
@@ -222,7 +223,7 @@ function TransactionsPage() {
         : 'All dates',
   };
   const listSettledEmpty = !isPending && !pages.isPlaceholderData && transactions.length === 0;
-  const showTotals = tab !== 'check' && !listSettledEmpty;
+  const showTotals = tab !== 'check' && !listSettledEmpty && !totalsFailed;
   // Only the tab narrows the list: nothing left to check is done, not a filter that matches nothing.
   const onlyTab = tab === 'check' && countOtherFilters(filters) === 0;
 
@@ -364,11 +365,13 @@ function TransactionsPage() {
                   <>
                     <h1 className='mb-2 text-page-title'>Transactions</h1>
                     <div ref={toolbarMarker} aria-hidden='true' />
-                    {/* 48px tall whatever it holds, since the day labels pin that far down. */}
+                    {/* 48px tall whatever it holds, since the day labels pin that far down. Under 28rem, beside the rail with touch-sized
+                        buttons, tighter tabs and gaps leave the search 128px; they're set on the children, since a
+                        container query styles only what is inside the container. */}
                     <div
                       data-stuck={toolbarStuck || undefined}
                       data-testid='transactions-toolbar'
-                      className='@container sticky top-0 z-20 -mx-4 flex h-12 items-center gap-2 border-b border-transparent bg-background px-4 transition-colors duration-200 data-stuck:border-border motion-reduce:transition-none [@media(max-height:30rem)]:static'
+                      className='@container sticky top-0 z-20 -mx-4 flex h-12 items-center gap-2 border-b border-transparent bg-background px-4 transition-colors duration-200 data-stuck:border-border motion-reduce:transition-none @max-md:[&_[role=tab]]:px-2 @max-md:[&>*+*]:-ml-1 [@media(max-height:30rem)]:static'
                     >
                       {tabs}
                       {oneByOne}

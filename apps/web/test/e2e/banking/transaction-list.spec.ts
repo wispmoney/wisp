@@ -1624,6 +1624,19 @@ test.describe('on a touch tablet with a keyboard', () => {
     await page.keyboard.press('ArrowDown');
     await expect.poll(background).not.toBe('rgba(0, 0, 0, 0)');
   });
+  test('beside the rail on To check, with 99+ to check, the toolbar keeps one row and the search keeps 128px', async ({
+    page,
+  }) => {
+    const {toCheckSearch, toolbarLayout, openRail} = await everyFilterInForce(page);
+    await page.route('**/bank-transactions/review-counts', (route) =>
+      fulfillJson(route, {...EMPTY_REVIEW_COUNTS, needsReview: 120, needsAttention: 120}),
+    );
+    await page.goto(`/transactions?${toCheckSearch}`);
+    await expect(page.getByRole('tab', {name: /To check/})).toContainText('99+');
+    await expect(page.getByRole('button', {name: 'One by one'})).toBeVisible();
+    await openRail();
+    expect(await toolbarLayout()).toMatchObject({height: 48, rows: 1, fits: true});
+  });
 });
 
 test('keeps rows, tiles and the Category column in place beside the rail with worst-case values', async ({
@@ -2220,6 +2233,21 @@ test('a window too short to spare the room pins no toolbar, day label or totals'
   expect((await boxOf(toolbar)).y).toBeLessThan(0);
   expect((await boxOf(october)).y).not.toBe(48);
   expect((await boxOf(footer)).y).toBeGreaterThan(440);
+});
+
+test('when the totals fail to load, the list shows without its totals footer', async ({page}) => {
+  const {search, footer} = await everyFilterInForce(page);
+  let failed = 0;
+  await page.route('**/bank-transactions/totals?**', (route) => {
+    failed += 1;
+    return route.fulfill({status: 500});
+  });
+  await page.goto(`/transactions?${search}`);
+  await expect(listRows(page).first()).toBeVisible();
+  await expect(footer).toBeVisible();
+  await expect(footer).toHaveCount(0, {timeout: 15_000});
+  expect(failed).toBeGreaterThan(1);
+  await expect(listRows(page).first()).toBeVisible();
 });
 
 /** Media queries in rem follow the browser's default font size, which only the browser settings change. */
