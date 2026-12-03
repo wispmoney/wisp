@@ -57,7 +57,7 @@ export function SessionCard({session}: {session: Session}) {
       <ResponsiveDialogTrigger asChild>
         <button
           type='button'
-          className='flex min-h-16 w-full touch-manipulation items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-sunk focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+          className='flex min-h-16 w-full touch-manipulation items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
           data-testid='session-card'
           data-current-session={session.isCurrent}
         >

@@ -68,7 +68,7 @@ export function AccountsCard({
               <Link
                 to='/accounts/$accountId'
                 params={{accountId: account.id}}
-                className='grid min-h-15 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+                className='grid min-h-15 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
               >
                 <span className='min-w-0'>
                   <span className='block truncate text-body'>{accountName(account)}</span>

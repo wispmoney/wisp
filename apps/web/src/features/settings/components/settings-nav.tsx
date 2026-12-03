@@ -92,7 +92,7 @@ export function SettingsSectionList() {
                     to={section.to}
                     className={cn(
                       ROW,
-                      'press-feedback hover:bg-sunk focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                      'press-feedback hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                     )}
                   >
                     <section.icon aria-hidden='true' className={ICON} />
@@ -107,7 +107,7 @@ export function SettingsSectionList() {
       ))}
       <div className='overflow-hidden rounded-lg border bg-card'>
         <LogOutAction
-          className={cn(ROW, 'press-feedback w-full font-medium hover:bg-sunk [&>svg]:size-5')}
+          className={cn(ROW, 'press-feedback w-full font-medium hover:bg-hover [&>svg]:size-5')}
         />
       </div>
     </nav>

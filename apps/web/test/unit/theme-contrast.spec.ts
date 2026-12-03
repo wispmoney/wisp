@@ -36,13 +36,13 @@ const CATEGORIES = [...css.matchAll(/^\s*--color-category-([\w-]+):/gm)].map((ma
 const PAIRS: Pair[] = [
   {
     fg: 'foreground',
-    on: [...PAGES, 'muted', 'sunk', 'accent', 'secondary'],
+    on: [...PAGES, 'muted', 'sunk', 'accent', 'secondary', 'hover', 'selection', 'selection-hover'],
     min: TEXT,
     job: 'body text',
   },
   {
     fg: 'muted-foreground',
-    on: [...PAGES, 'muted', 'sunk', 'accent'],
+    on: [...PAGES, 'muted', 'sunk', 'accent', 'hover', 'selection', 'selection-hover'],
     min: TEXT,
     job: 'secondary text',
   },
@@ -75,11 +75,16 @@ const PAIRS: Pair[] = [
   },
   {
     fg: 'input',
-    on: [...PAGES, 'sunk', 'accent'],
+    on: [...PAGES, 'sunk', 'accent', 'selection'],
     min: GRAPHIC,
     job: 'control borders, the open row included',
   },
-  {fg: 'ring', on: [...PAGES, 'sunk'], min: GRAPHIC, job: 'focus rings'},
+  {
+    fg: 'ring',
+    on: [...PAGES, 'sunk', 'selection'],
+    min: GRAPHIC,
+    job: 'focus rings and the open row edge',
+  },
   {fg: 'chart-primary', on: ['card', 'background'], min: GRAPHIC, job: 'main chart series'},
   {
     fg: 'chart-secondary-edge',

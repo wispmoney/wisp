@@ -161,7 +161,7 @@ for (const width of [320, 390, 1440]) {
       }
       const hoverColor = await page.evaluate(() => {
         const probe = document.createElement('span');
-        probe.className = 'bg-accent';
+        probe.className = 'bg-hover';
         document.body.append(probe);
         const color = getComputedStyle(probe).backgroundColor;
         probe.remove();

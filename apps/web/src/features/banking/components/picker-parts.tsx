@@ -14,7 +14,7 @@ export const ROW_SHAPE =
   'grid min-h-14 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-md px-2 py-2 text-left';
 export const ROW = cn(
   ROW_SHAPE,
-  'hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=true]:bg-selection aria-[current=true]:hover:bg-selection-hover',
+  'hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=true]:bg-selection aria-[current=true]:hover:bg-selection-hover',
 );
 export const COUNTRY_SHAPE =
   'mb-3 flex min-h-11 w-full items-center gap-3 rounded-md border px-3 text-left text-body';
@@ -170,7 +170,7 @@ export function CountryButton({
       data-testid={testId}
       className={cn(
         COUNTRY_SHAPE,
-        'hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
       )}
     >
       <CountryTile code={code} />

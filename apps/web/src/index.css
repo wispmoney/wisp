@@ -17,6 +17,12 @@
   }
 }
 
+/* The open row's mark: a Midnight edge on its leading side, beside the selection fill. A shadow, so the row's
+   content doesn't move. */
+@utility selected-edge {
+  box-shadow: inset 2px 0 0 var(--color-primary);
+}
+
 /* Money and other figures: the product face with tabular (fixed-width) digits, so amounts line up
    in columns and look the same on every device. Identifiers (IP addresses, codes) stay font-mono. */
 @utility numeric {
@@ -67,6 +73,7 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-hover: var(--hover);
   --color-selection: var(--selection);
   --color-selection-hover: var(--selection-hover);
   --color-destructive: var(--destructive);
@@ -215,6 +222,7 @@
     --grey-dark-1: #111113;
     --grey-dark-2: #151517;
     --grey-dark-3: #1a1a1d;
+    --grey-dark-hover: #212124; /* between the card (3) and fills (4): a row under the pointer */
     --grey-dark-4: #28282c;
     --grey-dark-5: #2e2e33;
     --grey-dark-6: #3a3a40;
@@ -421,8 +429,10 @@
     --bgColor-surface: var(--grey-1);
     --bgColor-sunk: var(--grey-3);
     --bgColor-neutral-muted: var(--grey-4);
-    --bgColor-accent-muted: var(--midnight-4);
-    --bgColor-accent-muted-hover: var(--midnight-5);
+    /* Rows and list items: under the pointer, then chosen (open, ticked or picked), a shade deeper under the pointer. */
+    --bgColor-neutral-hover: var(--grey-2);
+    --bgColor-neutral-selected: var(--grey-3);
+    --bgColor-neutral-selected-hover: var(--grey-4);
     --bgColor-accent-emphasis: var(--midnight-9);
     /* Radix's step 9 is too light for white text at body size, so light emphasis fills use step 11. */
     --bgColor-success-muted: var(--green-3);
@@ -491,8 +501,9 @@
     --bgColor-surface: var(--grey-dark-3);
     --bgColor-sunk: var(--grey-dark-2);
     --bgColor-neutral-muted: var(--grey-dark-4);
-    --bgColor-accent-muted: var(--midnight-dark-4);
-    --bgColor-accent-muted-hover: var(--midnight-dark-5);
+    --bgColor-neutral-hover: var(--grey-dark-hover);
+    --bgColor-neutral-selected: var(--grey-dark-4);
+    --bgColor-neutral-selected-hover: var(--grey-dark-5);
     --bgColor-accent-emphasis: var(--midnight-dark-9);
     --bgColor-success-muted: var(--green-dark-3);
     --bgColor-success-emphasis: var(--green-dark-11);
@@ -559,8 +570,9 @@
     --muted-foreground: var(--fgColor-muted);
     --accent: var(--bgColor-neutral-muted);
     --accent-foreground: var(--fgColor-default);
-    --selection: var(--bgColor-accent-muted);
-    --selection-hover: var(--bgColor-accent-muted-hover);
+    --hover: var(--bgColor-neutral-hover);
+    --selection: var(--bgColor-neutral-selected);
+    --selection-hover: var(--bgColor-neutral-selected-hover);
     --destructive: var(--bgColor-danger-emphasis);
     --destructive-foreground: var(--fgColor-onEmphasis);
     --destructive-muted: var(--bgColor-danger-muted);
@@ -638,7 +650,7 @@
     --preview-text: var(--grey-12);
     --preview-muted: var(--grey-6);
     --preview-accent: var(--midnight-9);
-    --preview-selection: var(--midnight-4);
+    --preview-selection: var(--grey-3);
   }
 
   .theme-preview-dark {
@@ -648,7 +660,7 @@
     --preview-text: var(--grey-dark-12);
     --preview-muted: var(--grey-dark-6);
     --preview-accent: var(--midnight-dark-9);
-    --preview-selection: var(--midnight-dark-4);
+    --preview-selection: var(--grey-dark-4);
   }
 
   /* The merchant-logo picker's brand preview: the colours of three merchants most users pay, a

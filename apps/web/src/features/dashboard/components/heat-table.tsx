@@ -130,7 +130,7 @@ export function HeatTable({
                       to='/insights/categories/$category'
                       params={{category: row.category}}
                       search={categorySearch}
-                      className='-ml-2 flex rounded-sm pl-2 hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+                      className='-ml-2 flex rounded-sm pl-2 hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
                     >
                       <CategoryName category={row.category} className='min-h-10 pr-2' />
                     </Link>

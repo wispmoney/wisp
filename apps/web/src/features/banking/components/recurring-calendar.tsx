@@ -131,7 +131,7 @@ export function RecurringCalendar({
               className={cn(
                 'flex min-h-20 min-w-0 flex-col gap-1 rounded-md bg-sunk p-1 max-md:min-h-14 max-md:p-0',
                 date === asOf && 'outline-2 -outline-offset-2 outline-primary',
-                date === openDay && 'bg-accent',
+                date === openDay && 'bg-selection',
               )}
             >
               {phone && onDay.length > 0 ? (
@@ -241,7 +241,7 @@ function CalendarChip({
       aria-current={selected || undefined}
       aria-label={`${series.name}, ${isIncome ? '+' : ''}${amount}, ${MONTH_KIND_LABELS[kind]}`}
       className={cn(
-        'grid w-full min-w-0 rounded-sm bg-card px-1 py-0.5 text-left text-caption leading-tight hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=true]:outline-2 aria-[current=true]:-outline-offset-2 aria-[current=true]:outline-primary pointer-coarse:min-h-11',
+        'grid w-full min-w-0 rounded-sm bg-card px-1 py-0.5 text-left text-caption leading-tight hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=true]:outline-2 aria-[current=true]:-outline-offset-2 aria-[current=true]:outline-primary pointer-coarse:min-h-11',
         kind === 'paid' && 'text-muted-foreground',
         kind === 'late' && 'bg-warning-muted text-warning',
       )}

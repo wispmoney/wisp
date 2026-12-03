@@ -133,7 +133,7 @@ function ImportRow({
 
   return (
     <li
-      className={cn('relative hover:bg-accent/50', undone && 'text-muted-foreground')}
+      className={cn('relative hover:bg-hover', undone && 'text-muted-foreground')}
       data-testid='bank-import-row'
     >
       <div className={ROW}>

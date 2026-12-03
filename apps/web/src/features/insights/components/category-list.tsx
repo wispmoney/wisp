@@ -69,7 +69,7 @@ export function CategoryList({
                   search={search}
                   className={cn(
                     ROW,
-                    'text-body hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                    'text-body hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                   )}
                 >
                   <CategoryName category={row.category} />

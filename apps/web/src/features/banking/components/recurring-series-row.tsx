@@ -38,7 +38,7 @@ export function RecurringSeriesRow({
         .filter(Boolean)
         .join(', ')}
       className={cn(
-        'flex min-h-15 w-full items-center gap-3 px-3 py-2 text-left hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=true]:bg-accent',
+        'flex min-h-15 w-full items-center gap-3 px-3 py-2 text-left hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=true]:bg-selection aria-[current=true]:selected-edge aria-[current=true]:hover:bg-selection-hover',
       )}
     >
       <SeriesTile series={series} className={cn(muted && 'opacity-70')} />

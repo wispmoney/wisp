@@ -67,7 +67,7 @@ export const SettingsRowButton = forwardRef<HTMLButtonElement, SettingsRowButton
       ref={ref}
       type='button'
       className={cn(
-        'flex min-h-16 w-full touch-manipulation items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:bg-sunk focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50',
+        'flex min-h-16 w-full touch-manipulation items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50',
         className,
       )}
       {...props}
@@ -117,7 +117,7 @@ export function SettingsSwitchRow({
     <label
       className={cn(
         'flex min-h-16 touch-manipulation items-center justify-between gap-4 px-4 py-3 transition-colors',
-        disabled ? 'cursor-default' : 'cursor-pointer hover:bg-sunk',
+        disabled ? 'cursor-default' : 'cursor-pointer hover:bg-hover',
       )}
     >
       <span className='min-w-0'>
