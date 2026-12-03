@@ -503,7 +503,7 @@ test('the summary line follows the filters, swapping once both list and totals a
   const sameFigures = await totals.elementHandle();
   await page.getByRole('button', {name: 'Remove filter: Until 10 Nov 2026'}).click();
   await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
-  expect(await sameFigures!.evaluate((line) => line.isConnected)).toBe(true);
+  expect(await sameFigures.evaluate((line) => line.isConnected)).toBe(true);
   let releaseEmpty!: () => void;
   const emptyHeld = new Promise<void>((resolve) => (releaseEmpty = resolve));
   await page.route('**/bank-transactions/totals?**', async (route) => {
