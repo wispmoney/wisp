@@ -95,7 +95,7 @@ const PAIRS: Pair[] = [
   },
   {
     fg: 'ring',
-    on: [...PAGES, 'sunk', ...ROW_STATES],
+    on: [...PAGES, 'sunk', 'accent', ...ROW_STATES],
     min: GRAPHIC,
     job: 'focus rings, inside a highlighted item too',
   },
