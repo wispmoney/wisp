@@ -1,4 +1,4 @@
-name: wisp-web
+name: ${WISP_E2E_PROJECT:-wisp-web}
 
 services:
   mailpit:

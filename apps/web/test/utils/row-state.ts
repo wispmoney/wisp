@@ -4,10 +4,6 @@ export type RowTint = 'none' | 'hover' | 'selection' | 'selection-hover' | 'othe
 
 const WASHES = ['hover', 'selection', 'selection-hover'] as const;
 
-/**
- * The row state an element shows: which wash it sits on, and whether it carries the Midnight edge
- * of a picked item. Specs assert row states through this, not through how the washes are painted.
- */
 export function rowState(element: Locator): Promise<{tint: RowTint; edge: boolean}> {
   return element.evaluate((node, washes) => {
     const style = getComputedStyle(node);

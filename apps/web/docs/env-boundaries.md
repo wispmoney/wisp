@@ -13,7 +13,7 @@ How the build, the E2E stack and the API image fit together, and the traps at ea
 | `VITE_EMAIL_UI_URL` | `test/utils/email-utils.ts` | Mailpit UI. |
 | `VITE_BASE_PATH` | `vite.config.ts` | Optional, default `/`. Sets Vite `base`, the generated manifest and the offline shell. See `docs/pwa.md`. |
 
-`playwright.config.ts` and `test/fixtures.ts` read these with `loadEnv('development', ...)`, so they come from `.env.development`/`.env.development.local` or the process environment. `.env.*` is ignored by Git, so a fresh clone or worktree has none. For Playwright runs, `playwright.config.ts` sets these three on the process from the E2E stack's ports ("E2E stack" below), keeping any value the process already has, so a development env file's `VITE_*` values never reach the specs.
+`npm run dev` and `npm run build` read these from `.env.*` files or the process environment; `.env.*` is ignored by Git, so a fresh clone or worktree has none. For Playwright runs, `playwright.config.ts` sets the three URLs on the process from the E2E stack's ports ("E2E stack" below), unless the process already has a value, so the specs never see a development env file's `VITE_*` values.
 
 When the `webServer` build (`npm run build`, then a preview on `VITE_APP_URL`'s port) fails, Playwright reports only "Process from config.webServer was not able to start". Run `npm run build` directly with the same environment to see the real error.
 
@@ -35,10 +35,10 @@ Rules:
 
 `docker-compose.e2e.yml` runs the stack with synthetic configuration. The API E2E stack takes Docker-assigned ports and runs alongside it. Check `docker compose ls --all` and `docker ps` before `docker:test:up`/`down`; `docker:test:down` runs `down -v --remove-orphans` and deletes the database volume.
 
-A second checkout runs its own stack beside the first by naming another project and free ports in its `.env.development.local`; check them with `ss -ltn` first, since Playwright reuses any server already on the web port. The npm scripts pass that file to Compose, and `playwright.config.ts` builds the `VITE_*` addresses from those ports:
+A second checkout runs its own stack beside the first by naming another project and free ports in its `.env.development.local`; check them first (`ss -ltn`, or `lsof -iTCP -sTCP:LISTEN` on macOS), since Playwright reuses any server already on the web port. `scripts/e2e-compose.sh`, which the npm scripts run, passes that file to Compose, and `playwright.config.ts` builds the `VITE_*` addresses from the same ports:
 
 ```sh
-COMPOSE_PROJECT_NAME=wisp-web-2
+WISP_E2E_PROJECT=wisp-web-2
 WISP_E2E_WEB_PORT=5174
 WISP_E2E_API_PORT=3001
 WISP_E2E_MAIL_PORT=8026

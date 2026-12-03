@@ -1,10 +1,15 @@
 import {defineConfig, devices} from '@playwright/test';
-import {loadEnv} from 'vite';
+import {existsSync, readFileSync} from 'node:fs';
+import {parseEnv} from 'node:util';
 
-// The E2E stack's addresses come from its ports, never from a development env file's VITE_* values, which may
-// name a development API or inbox the specs would write to. Set on process.env, which outranks env files, so the
-// preview build and the specs' own loadEnv calls read the same values; a value already set there is kept.
-const env = loadEnv('development', process.cwd(), 'WISP_E2E_');
+// The E2E stack's addresses come from the ports Compose reads (the shell, then .env.development.local), never
+// from a development env file's VITE_* values, which may name a development API or inbox the specs would write
+// to. process.env outranks env files, so the preview build and the specs' own loadEnv calls read these.
+const stackFile = '.env.development.local';
+const env = {
+  ...(existsSync(stackFile) ? parseEnv(readFileSync(stackFile, 'utf8')) : {}),
+  ...process.env,
+};
 for (const [key, port, fallback] of [
   ['VITE_API_URL', 'WISP_E2E_API_PORT', '3000'],
   ['VITE_APP_URL', 'WISP_E2E_WEB_PORT', '5173'],

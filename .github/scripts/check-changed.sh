@@ -16,9 +16,10 @@ check() {
 	local app=$1 lint=$2 format=$3 file
 	local -a lint_files=() format_files=()
 	git -C "$root" diff --quiet "$base" HEAD -- "apps/$app" packages/contracts && return 0
-	if [[ -n $(git -C "$root" status --porcelain --untracked-files=no -- "apps/$app" packages/contracts) ]]; then
+	# Untracked files count too: a stray config file changes what Prettier and ESLint load.
+	if [[ -n $(git -C "$root" status --porcelain --untracked-files=all -- "apps/$app" packages/contracts) ]]; then
 		echo "check-changed: commit or set aside the uncommitted changes in apps/$app or packages/contracts first:" >&2
-		git -C "$root" status --short --untracked-files=no -- "apps/$app" packages/contracts >&2
+		git -C "$root" status --short --untracked-files=all -- "apps/$app" packages/contracts >&2
 		status=1
 		return
 	fi
@@ -27,7 +28,7 @@ check() {
 		file=$(sed -E "s#^apps/$app/##; s#^packages/#../../packages/#" <<<"$file")
 		! grep -qE "$lint" <<<"$file" || lint_files+=("$file")
 		! grep -qE "$format" <<<"$file" || format_files+=("$file")
-	done < <(git -C "$root" diff --name-only --diff-filter=d "$base" HEAD -- "apps/$app" packages/contracts)
+	done < <(git -C "$root" -c core.quotePath=false diff --name-only --diff-filter=d "$base" HEAD -- "apps/$app" packages/contracts)
 	((${#lint_files[@]} + ${#format_files[@]})) || return 0
 	if [[ ! -d $root/apps/$app/node_modules ]]; then
 		echo "check-changed: apps/$app has no node_modules; run npm ci there" >&2
@@ -39,8 +40,8 @@ check() {
 		rc=0
 		((${#format_files[@]} == 0)) || npx --no-install prettier --check "${format_files[@]}" || rc=1
 		if ((${#lint_files[@]})); then
-			# The API's type-aware lint resolves @wisp/contracts through its built declarations.
-			[[ $app != api ]] || npm run --silent contracts:build || rc=1
+			# Type-aware lint resolves generated code: the API's @wisp/contracts declarations, the web route tree.
+			if [[ $app == api ]]; then npm run --silent contracts:build || rc=1; else npm run --silent generate-routes || rc=1; fi
 			npx --no-install eslint --max-warnings 0 "${lint_files[@]}" || rc=1
 		fi
 		exit $rc
