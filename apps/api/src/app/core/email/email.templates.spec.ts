@@ -7,7 +7,7 @@ const mailerOptions = createMailerOptions({
 	get: (key: string) => (key === 'WEB_BASE_URL' ? WEB_BASE_URL : undefined),
 } as unknown as ConfigurationService);
 const FOOTER =
-	'Sent by Wisp because of activity on your account. Questions? Reply to this email or write to support@wispmoney.com.';
+	'Sent by Wisp because of activity on your account. Questions? Write to support@wispmoney.com.';
 const resetPasswordContext = {
 	name: 'Example User',
 	resetUrl:

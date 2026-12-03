@@ -23,7 +23,7 @@ const isEmpty = (counts: Record<string, number>) => Object.values(counts).every(
 
 /** The plain-text footer every email ends with, as Mailpit derives it from the HTML. */
 export const emailFooterText = (webUrl: string) =>
-	`Sent by Wisp because of activity on your account. Questions? Reply to this email or write to support@wispmoney.com.
+	`Sent by Wisp because of activity on your account. Questions? Write to support@wispmoney.com.
 Wisp's official addresses ( ${webUrl}/help#official-addresses )`;
 
 export class EmailUtils {
@@ -178,14 +178,14 @@ ${emailFooterText(webUrl)}`;
 	static getPasswordChangedBody(email: Account['email'], webUrl: string) {
 		return `Your Wisp password was changed
 The password for ${email} was changed, and your other devices were logged out.
-If you didn't make this change, reset your password and reply to this email right away.
+If you didn't make this change, reset your password and email support@wispmoney.com right away.
 ${emailFooterText(webUrl)}`;
 	}
 
 	static getTwoStepTurnedOffBody(email: Account['email'], webUrl: string) {
 		return `Two-factor authentication was turned off
 Logging in to ${email} now asks only for the password.
-If you didn't make this change, reset your password and reply to this email right away.
+If you didn't make this change, reset your password and email support@wispmoney.com right away.
 ${emailFooterText(webUrl)}`;
 	}
 
@@ -197,7 +197,7 @@ ${emailFooterText(webUrl)}`;
 	) {
 		return `Your Wisp email was changed, ${name}
 You now log in with ${newEmail} instead of ${oldEmail}.
-If you didn't make this change, reset your password and reply to this email right away.
+If you didn't make this change, reset your password and email support@wispmoney.com right away.
 ${emailFooterText(webUrl)}`;
 	}
 }
