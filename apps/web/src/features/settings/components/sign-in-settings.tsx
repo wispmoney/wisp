@@ -29,7 +29,7 @@ export function SignInSettings() {
         <SettingsRowButton
           ref={row}
           label='Two-factor authentication'
-          value={twoStepEnabled ? 'On' : 'Off'}
+          value={twoStepEnabled ? <span className='text-success'>On</span> : 'Off'}
           data-testid='two-step-button'
           onClick={() => {
             setOpening((count) => count + 1);

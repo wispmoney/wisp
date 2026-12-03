@@ -261,8 +261,8 @@ function BackupCodes({codes}: {codes: string[]}) {
       <ResponsiveDialogHeader className='text-start'>
         <ResponsiveDialogTitle>Save your backup codes</ResponsiveDialogTitle>
         <ResponsiveDialogDescription>
-          Two-factor authentication is on. If you lose your phone, each code logs you in once. You
-          won&apos;t see them again.
+          Two-factor authentication is on. If you can&apos;t get to your authenticator app, each
+          code logs you in once. You won&apos;t see them again.
         </ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
       <ResponsiveDialogBody className='space-y-4'>

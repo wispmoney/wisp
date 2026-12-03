@@ -74,6 +74,12 @@ test.describe('Settings: two-factor authentication', () => {
     await expectNoHorizontalOverflow(page);
     expect(await scrollsSideways(setup)).toBe(false);
     const secret = await key.inputValue();
+    await setup.getByRole('button', {name: 'Copy key', exact: true}).click();
+    await expect(setup.getByRole('button', {name: 'Copied', exact: true})).toBeVisible();
+    // Copying the key leaves the code untouched: no check runs until Turn on.
+    await expect(
+      setup.getByText('Enter the 6-digit code from your authenticator app.'),
+    ).toHaveCount(0);
     const code = setup.getByLabel('6-digit code', {exact: true});
     await expect(code).toHaveAttribute('inputmode', 'numeric');
     await expect(code).toHaveAttribute('autocomplete', 'one-time-code');
@@ -97,6 +103,16 @@ test.describe('Settings: two-factor authentication', () => {
     await saved.getByRole('button', {name: 'Done', exact: true}).click();
     await expect(saved).toBeHidden();
     await expect(row).toContainText('On');
+    await expect(row.getByText('On', {exact: true})).toHaveCSS(
+      'color',
+      await page.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement('span'));
+        probe.className = 'text-success';
+        const colour = getComputedStyle(probe).color;
+        probe.remove();
+        return colour;
+      }),
+    );
 
     await page.setViewportSize({width: 1280, height: 800});
     await homePage.logOut();
@@ -121,9 +137,16 @@ test.describe('Settings: two-factor authentication', () => {
     await row.click();
     const turnOff = page.getByRole('dialog', {name: 'Turn off two-factor authentication'});
     await turnOff.getByLabel('Your password', {exact: true}).fill(freshAccount.password);
-    await turnOff.getByRole('button', {name: 'Use a backup code', exact: true}).click();
+    const switchKind = turnOff.getByRole('button', {name: 'Use a backup code', exact: true});
+    const switchBefore = (await switchKind.boundingBox())!;
+    await switchKind.click();
     const backupCode = turnOff.getByLabel('Backup code', {exact: true});
     await expect(backupCode).toBeFocused();
+    // The field keeps its height, so the switch stays under the finger.
+    const switchAfter = (await turnOff
+      .getByRole('button', {name: 'Use your authenticator app', exact: true})
+      .boundingBox())!;
+    expect(switchAfter.y).toBeCloseTo(switchBefore.y, 0);
     await expectNoHorizontalOverflow(page);
     expect(await scrollsSideways(turnOff)).toBe(false);
     await backupCode.fill(backupCodes[0]);

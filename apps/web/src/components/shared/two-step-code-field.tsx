@@ -80,6 +80,7 @@ export function TwoStepCodeField<T extends FieldValues>({
                   autoFocus={autoFocus || switched}
                   disabled={disabled}
                   data-testid='two-step-code-input'
+                  className='h-11 max-w-xs'
                 />
               ) : (
                 <AuthenticatorCodeInput
