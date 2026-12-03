@@ -391,136 +391,158 @@ test('groups rows by day under each day’s total and loads fifty more at a time
   await expect(listRows(page)).toHaveCount(50);
 });
 
-test('the summary line follows the filters, swapping once both list and totals arrive', async ({
-  page,
-}) => {
-  const requests = await mockLedger(page, history());
-  await page.setViewportSize({width: 1440, height: 900});
-  await page.goto('/transactions');
-  const totals = summaryLine(page);
-  await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
+test.describe('west of UTC', () => {
+  test.use({timezoneId: 'America/New_York'});
 
-  // Record every reading the line shows from here on; it is replaced as a whole when the figures change.
-  await totals.evaluate((element: HTMLElement) => {
-    const parent = element.parentElement!;
-    const read = () =>
-      (
-        parent.querySelector<HTMLElement>('[data-testid="bank-transactions-summary-strip"]')
-          ?.innerText ?? ''
-      )
-        .replace(/\s+/g, ' ')
-        .trim();
-    const lines: string[] = [read()];
-    Object.assign(window, {totalsLines: lines});
-    new MutationObserver(() => {
-      const line = read();
-      if (line !== lines[lines.length - 1]) lines.push(line);
-    }).observe(parent, {subtree: true, childList: true, characterData: true});
-  });
-  // The totals arrive after the list; until both are in, the previous figures stay.
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route('**/bank-transactions/totals?**', async (route) => {
-    await held;
-    await route.fallback();
-  });
-  await openTransactionFilter(page, 'Categories');
-  await page.getByRole('option', {name: 'Shopping', exact: true}).click();
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('bank-transaction-filters')).toBeHidden();
-  try {
-    await expect.poll(() => last(requests.list)?.get('filter[categories][]')).toBe('SHOPPING');
-    await expect(listRows(page).nth(1)).toContainText('Example Shop 4');
-    expect(await textOf(totals)).toBe(ALL_TOTALS);
-  } finally {
-    release();
-  }
-  await expect.poll(() => textOf(totals)).toBe(SHOPPING_TOTALS);
-  expect(await page.evaluate(() => Reflect.get(window, 'totalsLines') as string[])).toEqual([
-    ALL_TOTALS,
-    SHOPPING_TOTALS,
-  ]);
-  expect(last(requests.totals)?.get('filter[categories][]')).toBe('SHOPPING');
-  // A day header shows only its own filter's total: none while it loads, never the previous filter's.
-  let releaseDays!: () => void;
-  const daysHeld = new Promise<void>((resolve) => (releaseDays = resolve));
-  await page.route('**/bank-transactions/day-totals?**', async (route) => {
-    await daysHeld;
-    await route.fallback();
-  });
-  await openTransactionFilter(page, 'Categories');
-  await page.getByRole('option', {name: 'Groceries', exact: true}).click();
-  await page.keyboard.press('Escape');
-  try {
-    await expect
-      .poll(() => last(requests.list)?.getAll('filter[categories][]'))
-      .toEqual(['SHOPPING', 'GROCERIES']);
-    await expect(listRows(page)).toHaveCount(50);
-    await expect(page.getByRole('region', {name: 'Today', exact: true})).toBeVisible();
-    await expect(ledger(page).getByTestId('ledger-day-total')).toHaveCount(0);
-  } finally {
-    releaseDays();
-  }
-  await expect(
-    page.getByRole('region', {name: 'Today', exact: true}).getByTestId('ledger-day-total'),
-  ).toHaveText('Day total -€10.00');
-  await page.getByRole('button', {name: 'Remove filter: Shopping, Groceries'}).click();
-  await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
-  let releaseDated!: () => void;
-  const datedHeld = new Promise<void>((resolve) => (releaseDated = resolve));
-  await page.route('**/bank-transactions/totals?**', async (route) => {
-    await datedHeld;
-    await route.fallback();
-  });
-  try {
-    const datePanel = await openTransactionFilter(page, 'Date');
-    await datePanel.getByRole('radio', {name: 'This month', exact: true}).click();
-    await page.keyboard.press('Escape');
-    await expect.poll(() => last(requests.list)?.get('filter[date][from]')).toBe('2026-11-01');
-    expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-10');
-    await expect(listRows(page)).toHaveCount(6);
-    await expect(listRows(page)).toContainText([1, 2, 3, 4, 5, 6].map((n) => `Example Shop ${n}`));
-    expect(await textOf(totals)).toBe(ALL_TOTALS);
-  } finally {
-    releaseDated();
-  }
-  await expect.poll(() => textOf(totals)).toMatch(/^This month 6 transactions Spent /);
-  expect(last(requests.totals)?.get('filter[date][from]')).toBe('2026-11-01');
-  expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-10');
-  await page.goto(`/transactions?date=${encodeURIComponent(JSON.stringify({to: '2026-11-09'}))}`);
-  await expect.poll(() => textOf(totals)).toMatch(/^Until 9 Nov 2026 118 transactions Spent /);
-  expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-09');
-  expect(last(requests.totals)?.has('filter[date][from]')).toBe(false);
-  expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-09');
-  expect(last(requests.list)?.has('filter[date][from]')).toBe(false);
-  for (const [index, n] of [3, 4, 5, 6].entries())
-    await expect(listRows(page).nth(index)).toContainText(`Example Shop ${n}`);
-  await page.goto(`/transactions?date=${encodeURIComponent(JSON.stringify({to: '2026-11-10'}))}`);
-  await expect
-    .poll(() => textOf(totals))
-    .toBe(ALL_TOTALS.replace('All dates', 'Until 10 Nov 2026'));
-  // The same figures under other dates change only the label, in place, without the line fading in again.
-  const sameFigures = await totals.elementHandle();
-  await page.getByRole('button', {name: 'Remove filter: Until 10 Nov 2026'}).click();
-  await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
-  expect(await sameFigures.evaluate((line) => line.isConnected)).toBe(true);
-  let releaseEmpty!: () => void;
-  const emptyHeld = new Promise<void>((resolve) => (releaseEmpty = resolve));
-  await page.route('**/bank-transactions/totals?**', async (route) => {
-    await emptyHeld;
-    await route.fallback();
-  });
-  try {
+  test('the summary line follows the filters and date links, swapping once both list and totals arrive', async ({
+    page,
+  }) => {
+    const requests = await mockLedger(page, history());
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.goto('/transactions');
+    const totals = summaryLine(page);
+    await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
+
+    // Record every reading the line shows from here on; it is replaced as a whole when the figures change.
+    await totals.evaluate((element: HTMLElement) => {
+      const parent = element.parentElement!;
+      const read = () =>
+        (
+          parent.querySelector<HTMLElement>('[data-testid="bank-transactions-summary-strip"]')
+            ?.innerText ?? ''
+        )
+          .replace(/\s+/g, ' ')
+          .trim();
+      const lines: string[] = [read()];
+      Object.assign(window, {totalsLines: lines});
+      new MutationObserver(() => {
+        const line = read();
+        if (line !== lines[lines.length - 1]) lines.push(line);
+      }).observe(parent, {subtree: true, childList: true, characterData: true});
+    });
+    // The totals arrive after the list; until both are in, the previous figures stay.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/bank-transactions/totals?**', async (route) => {
+      await held;
+      await route.fallback();
+    });
     await openTransactionFilter(page, 'Categories');
-    await page.getByRole('option', {name: 'Education', exact: true}).click();
+    await page.getByRole('option', {name: 'Shopping', exact: true}).click();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('heading', {name: 'No matching transactions'})).toBeVisible();
+    await expect(page.getByTestId('bank-transaction-filters')).toBeHidden();
+    try {
+      await expect.poll(() => last(requests.list)?.get('filter[categories][]')).toBe('SHOPPING');
+      await expect(listRows(page).nth(1)).toContainText('Example Shop 4');
+      expect(await textOf(totals)).toBe(ALL_TOTALS);
+    } finally {
+      release();
+    }
+    await expect.poll(() => textOf(totals)).toBe(SHOPPING_TOTALS);
+    expect(await page.evaluate(() => Reflect.get(window, 'totalsLines') as string[])).toEqual([
+      ALL_TOTALS,
+      SHOPPING_TOTALS,
+    ]);
+    expect(last(requests.totals)?.get('filter[categories][]')).toBe('SHOPPING');
+    // A day header shows only its own filter's total: none while it loads, never the previous filter's.
+    let releaseDays!: () => void;
+    const daysHeld = new Promise<void>((resolve) => (releaseDays = resolve));
+    await page.route('**/bank-transactions/day-totals?**', async (route) => {
+      await daysHeld;
+      await route.fallback();
+    });
+    await openTransactionFilter(page, 'Categories');
+    await page.getByRole('option', {name: 'Groceries', exact: true}).click();
+    await page.keyboard.press('Escape');
+    try {
+      await expect
+        .poll(() => last(requests.list)?.getAll('filter[categories][]'))
+        .toEqual(['SHOPPING', 'GROCERIES']);
+      await expect(listRows(page)).toHaveCount(50);
+      await expect(page.getByRole('region', {name: 'Today', exact: true})).toBeVisible();
+      await expect(ledger(page).getByTestId('ledger-day-total')).toHaveCount(0);
+    } finally {
+      releaseDays();
+    }
+    await expect(
+      page.getByRole('region', {name: 'Today', exact: true}).getByTestId('ledger-day-total'),
+    ).toHaveText('Day total -€10.00');
+    await page.getByRole('button', {name: 'Remove filter: Shopping, Groceries'}).click();
+    await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
+    let releaseDated!: () => void;
+    const datedHeld = new Promise<void>((resolve) => (releaseDated = resolve));
+    await page.route('**/bank-transactions/totals?**', async (route) => {
+      await datedHeld;
+      await route.fallback();
+    });
+    try {
+      const datePanel = await openTransactionFilter(page, 'Date');
+      await datePanel.getByRole('radio', {name: 'This month', exact: true}).click();
+      await page.keyboard.press('Escape');
+      await expect.poll(() => last(requests.list)?.get('filter[date][from]')).toBe('2026-11-01');
+      expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-10');
+      await expect(listRows(page)).toHaveCount(6);
+      await expect(listRows(page)).toContainText(
+        [1, 2, 3, 4, 5, 6].map((n) => `Example Shop ${n}`),
+      );
+      expect(await textOf(totals)).toBe(ALL_TOTALS);
+    } finally {
+      releaseDated();
+    }
+    await expect.poll(() => textOf(totals)).toMatch(/^This month 6 transactions Spent /);
+    expect(last(requests.totals)?.get('filter[date][from]')).toBe('2026-11-01');
+    expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-10');
+    await page.goto(`/transactions?date=${encodeURIComponent(JSON.stringify({to: '2026-11-09'}))}`);
+    await expect.poll(() => textOf(totals)).toMatch(/^Until 9 Nov 2026 118 transactions Spent /);
+    expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-09');
+    expect(last(requests.totals)?.has('filter[date][from]')).toBe(false);
+    expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-09');
+    expect(last(requests.list)?.has('filter[date][from]')).toBe(false);
+    for (const [index, n] of [3, 4, 5, 6].entries())
+      await expect(listRows(page).nth(index)).toContainText(`Example Shop ${n}`);
+    for (const date of [
+      {from: '2026-11-09', to: '2026-11-09'},
+      {from: '2026-11-09T05:00:00.000Z', to: '2026-11-09T05:00:00.000Z'},
+    ]) {
+      requests.list.length = 0;
+      requests.totals.length = 0;
+      await page.goto(`/transactions?date=${encodeURIComponent(JSON.stringify(date))}`);
+      await expect.poll(() => textOf(totals)).toMatch(/^9 Nov 2026 2 transactions Spent /);
+      await expect(page.getByRole('button', {name: 'Remove filter: 9 Nov 2026'})).toBeVisible();
+      await expect.poll(() => last(requests.totals)?.get('filter[date][from]')).toBe('2026-11-09');
+      expect(last(requests.list)?.get('filter[date][from]')).toBe('2026-11-09');
+      expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-09');
+      expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-09');
+      await expect(listRows(page)).toHaveCount(2);
+      await expect(listRows(page)).toContainText(['Example Shop 3', 'Example Shop 4']);
+    }
+    await page.goto(`/transactions?date=${encodeURIComponent(JSON.stringify({to: '2026-11-10'}))}`);
+    await expect
+      .poll(() => textOf(totals))
+      .toBe(ALL_TOTALS.replace('All dates', 'Until 10 Nov 2026'));
+    // The same figures under other dates change only the label, in place, without the line fading in again.
+    const sameFigures = await totals.elementHandle();
+    await page.getByRole('button', {name: 'Remove filter: Until 10 Nov 2026'}).click();
+    await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
+    expect(await sameFigures.evaluate((line) => line.isConnected)).toBe(true);
+    let releaseEmpty!: () => void;
+    const emptyHeld = new Promise<void>((resolve) => (releaseEmpty = resolve));
+    await page.route('**/bank-transactions/totals?**', async (route) => {
+      await emptyHeld;
+      await route.fallback();
+    });
+    try {
+      await openTransactionFilter(page, 'Categories');
+      await page.getByRole('option', {name: 'Education', exact: true}).click();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('heading', {name: 'No matching transactions'})).toBeVisible();
+      await expect(totals).toHaveCount(0);
+    } finally {
+      releaseEmpty();
+    }
+    await expect.poll(() => last(requests.totals)?.get('filter[categories][]')).toBe('EDUCATION');
     await expect(totals).toHaveCount(0);
-  } finally {
-    releaseEmpty();
-  }
-  await expect.poll(() => last(requests.totals)?.get('filter[categories][]')).toBe('EDUCATION');
-  await expect(totals).toHaveCount(0);
+  });
 });
 
 test('names the rows a total leaves out without an amount in the reporting currency, and lists them', async ({
