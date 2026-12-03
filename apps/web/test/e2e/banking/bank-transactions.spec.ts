@@ -624,7 +624,7 @@ test.describe('bank transactions', () => {
     await year.click();
     const pickedYear = page.getByRole('option', {name: String(lastYear), exact: true});
     await expect(pickedYear).toHaveAttribute('data-state', 'checked');
-    expect(await rowState(pickedYear)).toEqual({tint: 'selection-hover', edge: true});
+    await expect.poll(() => rowState(pickedYear)).toEqual({tint: 'selection-hover', edge: true});
     await page.getByRole('option', {name: String(targetYear), exact: true}).click();
     await page.getByRole('combobox', {name: 'Month', exact: true}).click();
     await page.getByRole('option', {name: 'March', exact: true}).click();
@@ -1003,7 +1003,7 @@ test.describe('bank transactions', () => {
       await order(current).click();
       const picked = page.getByRole('menuitemradio', {name: current});
       await expect(picked).toHaveAttribute('aria-checked', 'true');
-      expect(await rowState(picked)).toEqual({tint: 'selection', edge: true});
+      await expect.poll(() => rowState(picked)).toEqual({tint: 'selection', edge: true});
       await page.getByRole('menuitemradio', {name: next}).click();
       const response = await responsePromise;
       expect(response.ok()).toBe(true);
