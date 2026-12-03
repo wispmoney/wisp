@@ -11,14 +11,14 @@ const ESBUILD_NAMES: Record<string, string> = {
 };
 
 /**
- * Supported browsers without a build target of their own. Samsung Internet 24 runs Chromium 117, above the Chrome
- * minimum, so the Chrome target covers it.
+ * Supported browsers without a build target of their own. Samsung Internet 22 runs Chromium 111, the Chrome minimum,
+ * so the Chrome target covers it.
  */
 const COVERED_BY_CHROME = new Set(['samsung']);
 
 /**
  * The build targets for the supported browsers, the `browserslist` list in package.json, as the oldest version of each
- * in the form Vite's `build.target` takes (`safari17.4`).
+ * in the form Vite's `build.target` takes (`safari16.4`).
  */
 export function browserTargets(): string[] {
   const oldest = new Map<string, number>();

@@ -3,6 +3,7 @@ import type {Account} from '@wisp/contracts';
 import {useEffect} from 'react';
 
 import {CURRENT_ACCOUNT_KEY, PAGE_LOADED_AT} from '@/hooks/use-current-account';
+import {anySignal} from '@/utils/any-signal';
 import {getSessionSignal} from '@/utils/api';
 import {isAccountQuery} from '@/utils/offline-storage';
 
@@ -62,7 +63,7 @@ export function useAppOpenBankRefresh() {
       inFlight = true;
       activeAccountId = account.id;
       const run = new AbortController();
-      const signal = AbortSignal.any([run.signal, getSessionSignal()]);
+      const signal = anySignal([run.signal, getSessionSignal()]);
       controller = run;
       let settled = false;
       let synced = false;

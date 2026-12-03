@@ -1,6 +1,7 @@
 import {onlineManager} from '@tanstack/react-query';
 import {useEffect, useSyncExternalStore} from 'react';
 
+import {anySignal} from '@/utils/any-signal';
 import {completePendingLogout} from '@/utils/api';
 
 onlineManager.setOnline(navigator.onLine);
@@ -29,7 +30,7 @@ export function useConnection() {
       try {
         const response = await fetch(`${import.meta.env.VITE_API_URL}/health`, {
           cache: 'no-store',
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
+          signal: anySignal([controller.signal, AbortSignal.timeout(5000)]),
         });
         if (response.ok && !controller.signal.aborted) onlineManager.setOnline(true);
       } catch {

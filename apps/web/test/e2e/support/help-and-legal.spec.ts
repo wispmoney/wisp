@@ -46,7 +46,7 @@ for (const width of [1280, 390]) {
           main.getByRole('link', {name: 'support@wispmoney.com'}).first(),
         ).toHaveAttribute('href', 'mailto:support@wispmoney.com');
         await expect(main).toContainText(
-          'Wisp works in Chrome and Edge 116 or later, Firefox 128 or later, Safari 17.4 or later, and Samsung Internet 24 or later.',
+          'Wisp works in Chrome and Edge 111 or later, Firefox 128 or later, Safari 16.4 or later, and Samsung Internet 22 or later.',
         );
         await expect(main.getByRole('status')).toHaveCount(0);
         await expectNoHorizontalOverflow(page);
