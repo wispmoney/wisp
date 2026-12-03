@@ -420,7 +420,8 @@ function TransactionsPage() {
                         compact='narrow'
                       />
                       <BankTransactionSortMenu sort={sort} compact='narrow' />
-                      <ExportViewButton filters={filters} />
+                      {/* Under 28rem the search would drop below 128px; closing the open transaction brings Export back. */}
+                      <ExportViewButton filters={filters} className='@max-md:hidden' />
                     </div>
                     <div className='mt-2 empty:hidden'>
                       <BankTransactionFilterChips

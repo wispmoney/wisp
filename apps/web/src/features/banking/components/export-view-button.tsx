@@ -5,12 +5,19 @@ import {toast} from 'sonner';
 
 import {Button} from '@/components/ui/button';
 import {HttpError, api, wasToasted} from '@/utils/api';
+import {cn} from '@/utils/cn';
 
 import {appendBankTransactionFilterParams} from '../api/bank-transaction-filter-params';
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
 
 /** Downloads the rows the list's filters match as Wisp's own CSV, which imports again. */
-export function ExportViewButton({filters}: {filters: BankTransactionFilterParams}) {
+export function ExportViewButton({
+  filters,
+  className,
+}: {
+  filters: BankTransactionFilterParams;
+  className?: string;
+}) {
   const exportView = useMutation<void, HttpError, BankTransactionFilterParams>({
     mutationFn: (current) =>
       api.download(
@@ -26,7 +33,7 @@ export function ExportViewButton({filters}: {filters: BankTransactionFilterParam
     <Button
       variant='outline'
       size='sm'
-      className='size-12 shrink-0 sm:size-8'
+      className={cn('size-12 shrink-0 sm:size-8', className)}
       disabled={exportView.isPending}
       onClick={() => exportView.mutate(filters)}
       aria-label='Export this view'

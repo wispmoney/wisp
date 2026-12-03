@@ -2170,23 +2170,28 @@ async function everyFilterInForce(page: Page) {
       boxOf(toolbar),
       boxOf(chipList),
       boxOf(listRows(page).first()),
+      // Only shown children: a control hidden at this width takes no row.
       toolbar.evaluate((element) =>
-        [...element.children].map((child) => {
-          const box = child.getBoundingClientRect();
-          return Math.round(box.top + box.height / 2);
-        }),
+        [...element.children]
+          .filter((child) => child.getClientRects().length > 0)
+          .map((child) => {
+            const box = child.getBoundingClientRect();
+            return Math.round(box.top + box.height / 2);
+          }),
       ),
       // Inside its padding, which overflow adds no scroll width for, and each label inside its button.
-      toolbar.evaluate(
-        (element) =>
-          element.lastElementChild!.getBoundingClientRect().right <=
+      toolbar.evaluate((element) => {
+        const shown = [...element.children].filter((child) => child.getClientRects().length > 0);
+        return (
+          shown[shown.length - 1].getBoundingClientRect().right <=
             element.getBoundingClientRect().right -
               parseFloat(getComputedStyle(element).paddingRight) +
               0.5 &&
           [...element.querySelectorAll('button')].every(
             (button) => button.scrollWidth <= button.clientWidth,
-          ),
-      ),
+          )
+        );
+      }),
     ]);
     return {
       top: bar.y,
@@ -2313,10 +2318,7 @@ test('with a larger default font, an open transaction leaves the toolbar in reac
   await page.setViewportSize({width: 1200, height: 1000});
   await page.goto(`/transactions?${toCheckSearch}`);
   await expect(listRows(page)).toHaveCount(6);
-  await listRows(page)
-    .first()
-    .getByRole('button', {name: /^View /})
-    .click();
+  await listRows(page).first().getByRole('button').first().click();
   const details = page.getByTestId('bank-transaction-inspector');
   await expect(details).toBeVisible();
   await animationsSettled(details);

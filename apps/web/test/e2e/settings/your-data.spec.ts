@@ -54,7 +54,7 @@ test.describe('Your data', () => {
       await page.goto('/transactions?search=Bakery');
       const rows = page.getByRole('button', {name: /^Example Bakery /});
       await expect(rows).toHaveCount(2);
-      await expect(page.getByRole('button', {name: /^View Example Garage/})).toHaveCount(0);
+      await expect(page.getByRole('button', {name: /^Example Garage /})).toHaveCount(0);
       expect(await pageScrollsSideways(page)).toBe(false);
 
       const download = page.waitForEvent('download');

@@ -43,9 +43,12 @@ test.describe('Settings: two-factor authentication', () => {
     securitySettingsPage,
     homePage,
     loginPage,
+    browserName,
   }) => {
     // The whole journey: password, setup, backup codes, log out, log in with a code, turn off with a backup code.
     test.setTimeout(30_000);
+    // Headless Chromium refuses clipboard writes without the permission; WebKit and Firefox allow them.
+    if (browserName === 'chromium') await page.context().grantPermissions(['clipboard-write']);
     await page.setViewportSize({width: 320, height: 800});
     await page.emulateMedia({colorScheme: 'dark'});
     await securitySettingsPage.navigate();
@@ -138,6 +141,8 @@ test.describe('Settings: two-factor authentication', () => {
     const turnOff = page.getByRole('dialog', {name: 'Turn off two-factor authentication'});
     await turnOff.getByLabel('Your password', {exact: true}).fill(freshAccount.password);
     const switchKind = turnOff.getByRole('button', {name: 'Use a backup code', exact: true});
+    // Wait for the sheet to finish opening before measuring.
+    await switchKind.click({trial: true});
     const switchBefore = (await switchKind.boundingBox())!;
     await switchKind.click();
     const backupCode = turnOff.getByLabel('Backup code', {exact: true});
