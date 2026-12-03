@@ -13,9 +13,9 @@ How the build, the E2E stack and the API image fit together, and the traps at ea
 | `VITE_EMAIL_UI_URL` | `test/utils/email-utils.ts` | Mailpit UI. |
 | `VITE_BASE_PATH` | `vite.config.ts` | Optional, default `/`. Sets Vite `base`, the generated manifest and the offline shell. See `docs/pwa.md`. |
 
-`playwright.config.ts` and `test/fixtures.ts` read these with `loadEnv('development', ...)`, so they come from `.env.development`/`.env.development.local` or the process environment. `.env.*` is ignored by Git, so a fresh clone or worktree has none. `npm run test:e2e:specs -- <spec>` passes the CI values for that process, keeping any already set, instead of env files.
+`playwright.config.ts` and `test/fixtures.ts` read these with `loadEnv('development', ...)`, so they come from `.env.development`/`.env.development.local` or the process environment. `.env.*` is ignored by Git, so a fresh clone or worktree has none, and `playwright.config.ts` then sets the local E2E stack's addresses on the process, where the `webServer` build and the specs read them.
 
-Without them, the `webServer` build (`npm run build`, then a preview on `VITE_APP_URL`'s port) exits before any test runs and Playwright reports only "Process from config.webServer was not able to start". Run `npm run build` directly with the same environment to see the real error.
+When the `webServer` build (`npm run build`, then a preview on `VITE_APP_URL`'s port) fails, Playwright reports only "Process from config.webServer was not able to start". Run `npm run build` directly with the same environment to see the real error.
 
 ## `NODE_ENV` changes the build
 
@@ -33,9 +33,9 @@ Rules:
 
 ## E2E stack
 
-`docker-compose.e2e.yml` (project `wisp-web`) runs Mailpit (8025), Redis, Postgres and the API (3000) with synthetic configuration. Redis, Postgres and Mailpit's SMTP port are reached only inside the stack, so they take no host port. The API E2E stack takes Docker-assigned ports and runs alongside it. Check `docker compose ls --all` and `docker ps` before `docker:test:up`/`down`; `docker:test:down` runs `down -v --remove-orphans` and deletes the database volume.
+`docker-compose.e2e.yml` runs Mailpit, Redis, Postgres and the API with synthetic configuration; only Mailpit's UI and the API take host ports. The API E2E stack takes Docker-assigned ports and runs alongside it. Check `docker compose ls --all` and `docker ps` before `docker:test:up`/`down`; `docker:test:down` runs `down -v --remove-orphans` and deletes the database volume.
 
-A second checkout runs its own stack beside the first by naming other ports in its `.env.local`. The npm scripts pass that file to Compose, and Playwright and the specs read it through Vite:
+A second checkout runs its own stack beside the first by naming another project and other ports in its `.env.development.local`, the env file Vite reads first. The npm scripts pass that file to Compose, and Playwright, the specs and `npm run dev` read it through Vite:
 
 ```sh
 COMPOSE_PROJECT_NAME=wisp-web-2
