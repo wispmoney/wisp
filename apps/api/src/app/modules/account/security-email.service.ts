@@ -5,7 +5,7 @@ import {EmailService} from '@core/email/email.service';
 import {Account} from './account.entity';
 
 export const PASSWORD_CHANGED_SUBJECT = 'Your Wisp password was changed';
-export const TWO_STEP_TURNED_OFF_SUBJECT = 'Two-factor authentication was turned off for your Wisp account';
+export const TWO_FACTOR_TURNED_OFF_SUBJECT = 'Two-factor authentication was turned off for your Wisp account';
 
 /**
  * Notices to the account's address after a security change, always sent. Each is queued after the change is
@@ -21,8 +21,8 @@ export class SecurityEmailService {
 		return this.send(account, PASSWORD_CHANGED_SUBJECT, 'password-changed');
 	}
 
-	twoStepTurnedOff(account: Pick<Account, 'id' | 'email'>): Promise<void> {
-		return this.send(account, TWO_STEP_TURNED_OFF_SUBJECT, 'two-step-turned-off');
+	twoFactorTurnedOff(account: Pick<Account, 'id' | 'email'>): Promise<void> {
+		return this.send(account, TWO_FACTOR_TURNED_OFF_SUBJECT, 'two-factor-turned-off');
 	}
 
 	private async send(account: Pick<Account, 'id' | 'email'>, subject: string, template: string): Promise<void> {

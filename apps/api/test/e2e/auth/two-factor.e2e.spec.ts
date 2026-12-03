@@ -2,13 +2,13 @@ import {Server} from 'node:net';
 import request from 'supertest';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {TWO_STEP_TURNED_OFF_SUBJECT} from '@modules/account/security-email.service';
+import {TWO_FACTOR_TURNED_OFF_SUBJECT} from '@modules/account/security-email.service';
 import {INVALID_PASSWORD} from '@modules/auth/api/constants/api-messages.constants';
 
 import {getApp, getSessionCookie, loginAgent, webOrigin} from '../../setup/e2e.setup';
 import {createVerifiedAccount, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
-import {authenticatorCode, enableTwoStep} from '../../utils/two-step-utils';
+import {authenticatorCode, enableTwoFactor} from '../../utils/two-factor-utils';
 
 describe('Two-factor authentication', () => {
 	let httpServer: Server;
@@ -19,25 +19,25 @@ describe('Two-factor authentication', () => {
 
 	const webUrl = () => getApp().get(ConfigurationService).get('WEB_BASE_URL');
 
-	function logIn(email: string, password: string, twoStepCode?: string) {
+	function logIn(email: string, password: string, twoFactorCode?: string) {
 		return request(httpServer)
 			.post('/auth/login')
 			.set('Origin', webOrigin())
-			.send({email, password, ...(twoStepCode !== undefined && {twoStepCode})});
+			.send({email, password, ...(twoFactorCode !== undefined && {twoFactorCode})});
 	}
 
 	it('turns on with the password and a code from the app, then login takes an app code or each backup code once', async () => {
 		const {credentials, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
-		expect((await agent.get('/accounts/me').expect(200)).body.twoStepEnabled).toBe(false);
+		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(false);
 
-		await agent.post('/auth/two-step/setup').send({}).expect(400);
+		await agent.post('/auth/two-factor/setup').send({}).expect(400);
 		const wrongSetupPassword = await agent
-			.post('/auth/two-step/setup')
+			.post('/auth/two-factor/setup')
 			.send({password: 'example-wrong-password'})
 			.expect(401);
 		expect(wrongSetupPassword.body.message).toBe(INVALID_PASSWORD);
 		const {body: setup} = await agent
-			.post('/auth/two-step/setup')
+			.post('/auth/two-factor/setup')
 			.send({password: credentials.password})
 			.expect(201);
 		expect(setup.secret).toMatch(/^[A-Z2-7]{32}$/);
@@ -47,26 +47,26 @@ describe('Two-factor authentication', () => {
 		expect(params.get('secret')).toBe(setup.secret);
 		expect(params.get('issuer')).toBe('Wisp');
 
-		const wrong = await agent.post('/auth/two-step/enable').send({code: '000000'}).expect(400);
-		expect(wrong.body.code).toBe('two_step_invalid');
-		expect((await agent.get('/accounts/me').expect(200)).body.twoStepEnabled).toBe(false);
+		const wrong = await agent.post('/auth/two-factor/enable').send({code: '000000'}).expect(400);
+		expect(wrong.body.code).toBe('two_factor_invalid');
+		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(false);
 
 		const enableCode = authenticatorCode(setup.secret);
-		const {body: enabled} = await agent.post('/auth/two-step/enable').send({code: enableCode}).expect(200);
+		const {body: enabled} = await agent.post('/auth/two-factor/enable').send({code: enableCode}).expect(200);
 		expect(enabled.backupCodes).toHaveLength(10);
 		expect(new Set(enabled.backupCodes).size).toBe(10);
 		enabled.backupCodes.forEach((code: string) => expect(code).toMatch(/^[a-z2-9]{5}-[a-z2-9]{5}$/));
-		expect((await agent.get('/accounts/me').expect(200)).body.twoStepEnabled).toBe(true);
-		await agent.post('/auth/two-step/setup').send({password: credentials.password}).expect(409);
+		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(true);
+		await agent.post('/auth/two-factor/setup').send({password: credentials.password}).expect(409);
 
 		const missing = await logIn(credentials.email, credentials.password).expect(401);
-		expect(missing.body.code).toBe('two_step_required');
+		expect(missing.body.code).toBe('two_factor_required');
 		expect(getSessionCookie(missing)).toBeUndefined();
 		const wrongCode = await logIn(credentials.email, credentials.password, '000000').expect(401);
-		expect(wrongCode.body.code).toBe('two_step_invalid');
+		expect(wrongCode.body.code).toBe('two_factor_invalid');
 		expect(getSessionCookie(wrongCode)).toBeUndefined();
 		const replayed = await logIn(credentials.email, credentials.password, enableCode).expect(401);
-		expect(replayed.body.code).toBe('two_step_invalid');
+		expect(replayed.body.code).toBe('two_factor_invalid');
 		const wrongPassword = await logIn(
 			credentials.email,
 			'example-wrong-password',
@@ -81,7 +81,7 @@ describe('Two-factor authentication', () => {
 			.send({
 				email: credentials.email,
 				password: credentials.password,
-				twoStepCode: authenticatorCode(setup.secret, 1),
+				twoFactorCode: authenticatorCode(setup.secret, 1),
 			})
 			.expect(200);
 		await withApp.get('/accounts/me').expect(200);
@@ -91,42 +91,42 @@ describe('Two-factor authentication', () => {
 			200,
 		);
 		const usedBackup = await logIn(credentials.email, credentials.password, backupCode).expect(401);
-		expect(usedBackup.body.code).toBe('two_step_invalid');
+		expect(usedBackup.body.code).toBe('two_factor_invalid');
 		await logIn(credentials.email, credentials.password, enabled.backupCodes[1]).expect(200);
 	});
 
 	it('turns off only with the password and a code, then login takes the password alone and the account is emailed', async () => {
 		const {credentials, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
-		const {secret, backupCodes} = await enableTwoStep(agent, credentials.password);
+		const {secret, backupCodes} = await enableTwoFactor(agent, credentials.password);
 
 		const wrongPassword = await agent
-			.post('/auth/two-step/disable')
-			.send({password: 'example-wrong-password', twoStepCode: backupCodes[0]})
+			.post('/auth/two-factor/disable')
+			.send({password: 'example-wrong-password', twoFactorCode: backupCodes[0]})
 			.expect(401);
 		expect(wrongPassword.body.message).toBe(INVALID_PASSWORD);
-		const noCode = await agent.post('/auth/two-step/disable').send({password: credentials.password}).expect(401);
-		expect(noCode.body.code).toBe('two_step_required');
+		const noCode = await agent.post('/auth/two-factor/disable').send({password: credentials.password}).expect(401);
+		expect(noCode.body.code).toBe('two_factor_required');
 		const wrongCode = await agent
-			.post('/auth/two-step/disable')
-			.send({password: credentials.password, twoStepCode: '000000'})
+			.post('/auth/two-factor/disable')
+			.send({password: credentials.password, twoFactorCode: '000000'})
 			.expect(401);
-		expect(wrongCode.body.code).toBe('two_step_invalid');
-		expect((await agent.get('/accounts/me').expect(200)).body.twoStepEnabled).toBe(true);
+		expect(wrongCode.body.code).toBe('two_factor_invalid');
+		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(true);
 
 		await agent
-			.post('/auth/two-step/disable')
-			.send({password: credentials.password, twoStepCode: authenticatorCode(secret, 1)})
+			.post('/auth/two-factor/disable')
+			.send({password: credentials.password, twoFactorCode: authenticatorCode(secret, 1)})
 			.expect(200);
-		expect((await agent.get('/accounts/me').expect(200)).body.twoStepEnabled).toBe(false);
+		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(false);
 		await loginAgent(httpServer, credentials.email, credentials.password);
 
 		const notice = await EmailUtils.findEmailByRecipient(
 			credentials.email,
 			MAILPIT_API_URL,
-			TWO_STEP_TURNED_OFF_SUBJECT,
+			TWO_FACTOR_TURNED_OFF_SUBJECT,
 		);
 		expect(EmailUtils.normalizeEmailText(notice?.Text)).toBe(
-			EmailUtils.getTwoStepTurnedOffBody(credentials.email, webUrl()),
+			EmailUtils.getTwoFactorTurnedOffBody(credentials.email, webUrl()),
 		);
 	});
 
@@ -134,9 +134,9 @@ describe('Two-factor authentication', () => {
 		method: 'post' | 'delete';
 		path: string;
 		status: number;
-		body: (password: string, twoStepCode?: string) => object;
+		body: (password: string, twoFactorCode?: string) => object;
 	};
-	const withCode = (twoStepCode?: string) => (twoStepCode === undefined ? {} : {twoStepCode});
+	const withCode = (twoFactorCode?: string) => (twoFactorCode === undefined ? {} : {twoFactorCode});
 
 	it.each<[string, GuardedAction]>([
 		[
@@ -163,7 +163,7 @@ describe('Two-factor authentication', () => {
 				method: 'post',
 				path: '/personal-access-tokens',
 				status: 201,
-				body: (password, code) => ({name: 'Example two-step client', password, ...withCode(code)}),
+				body: (password, code) => ({name: 'Example two-factor client', password, ...withCode(code)}),
 			},
 		],
 		[
@@ -186,15 +186,15 @@ describe('Two-factor authentication', () => {
 		],
 	])('asks for the password and a code again before %s', async (_action, {method, path, status, body}) => {
 		const {credentials, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
-		const {secret} = await enableTwoStep(agent, credentials.password);
+		const {secret} = await enableTwoFactor(agent, credentials.password);
 		const code = authenticatorCode(secret, 1);
 
 		const wrongPassword = await agent[method](path).send(body('example-wrong-password', code)).expect(401);
 		expect(wrongPassword.body.message).toBe(INVALID_PASSWORD);
 		const noCode = await agent[method](path).send(body(credentials.password)).expect(401);
-		expect(noCode.body.code).toBe('two_step_required');
+		expect(noCode.body.code).toBe('two_factor_required');
 		const wrongCode = await agent[method](path).send(body(credentials.password, '000000')).expect(401);
-		expect(wrongCode.body.code).toBe('two_step_invalid');
+		expect(wrongCode.body.code).toBe('two_factor_invalid');
 		await agent.get('/accounts/me').expect(200);
 
 		await agent[method](path).send(body(credentials.password, code)).expect(status);

@@ -4,10 +4,10 @@ import {getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 
-const MIGRATION_NAME = 'AddAccountTwoStep20261202160000';
-const COLUMNS = ['twoStepSecret', 'twoStepBackupCodeHashes', 'twoStepLastStep'];
+const MIGRATION_NAME = 'AddAccountTwoFactor20261202160000';
+const COLUMNS = ['twoFactorSecret', 'twoFactorBackupCodeHashes', 'twoFactorLastStep'];
 
-describe('AddAccountTwoStep migration', () => {
+describe('AddAccountTwoFactor migration', () => {
 	it('starts every existing account with two-factor authentication off and keeps its other fields', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
@@ -27,11 +27,11 @@ describe('AddAccountTwoStep migration', () => {
 			await migration!.up(runner);
 			await migration!.up(runner);
 
-			const {twoStepSecret, twoStepBackupCodeHashes, twoStepLastStep, ...rest} = await state(existing.id);
-			expect({twoStepSecret, twoStepBackupCodeHashes, twoStepLastStep}).toEqual({
-				twoStepSecret: null,
-				twoStepBackupCodeHashes: [],
-				twoStepLastStep: null,
+			const {twoFactorSecret, twoFactorBackupCodeHashes, twoFactorLastStep, ...rest} = await state(existing.id);
+			expect({twoFactorSecret, twoFactorBackupCodeHashes, twoFactorLastStep}).toEqual({
+				twoFactorSecret: null,
+				twoFactorBackupCodeHashes: [],
+				twoFactorLastStep: null,
 			});
 			expect(rest).toEqual(before);
 		} finally {

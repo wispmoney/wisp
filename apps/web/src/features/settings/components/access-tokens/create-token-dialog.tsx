@@ -3,7 +3,7 @@ import {CircleAlert, Loader} from 'lucide-react';
 import {useState} from 'react';
 import {useForm} from 'react-hook-form';
 
-import {TwoStepCodeField} from '@/components/shared/two-step-code-field';
+import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {
@@ -34,9 +34,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {useTwoStepEnabled} from '@/hooks/use-current-account';
+import {useTwoFactorEnabled} from '@/hooks/use-current-account';
 import {HttpError, wasToasted} from '@/utils/api';
-import {reauthFailure, twoStepCodeOrNothing} from '@/utils/reauth';
+import {reauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useCreatePersonalAccessToken} from '../../api/use-personal-access-tokens';
 import {
@@ -64,7 +64,7 @@ export function CreateTokenDialog({open, onOpenChange, onClosed}: CreateTokenDia
     resolver: zodResolver(createPersonalAccessTokenDtoSchema),
     defaultValues: {name: '', expiresInDays: 90, password: ''},
   });
-  const twoStepEnabled = useTwoStepEnabled();
+  const twoFactorEnabled = useTwoFactorEnabled();
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (create.isPending) return;
@@ -72,9 +72,9 @@ export function CreateTokenDialog({open, onOpenChange, onClosed}: CreateTokenDia
     if (!nextOpen) setTimeout(() => onClosed?.(), 250);
   };
 
-  const submit = async ({twoStepCode, ...dto}: CreatePersonalAccessTokenDto) => {
+  const submit = async ({twoFactorCode, ...dto}: CreatePersonalAccessTokenDto) => {
     try {
-      await create.mutateAsync({...dto, ...twoStepCodeOrNothing(twoStepCode)});
+      await create.mutateAsync({...dto, ...twoFactorCodeOrNothing(twoFactorCode)});
     } catch (error) {
       // Keep the entered name available for retry. The dialog shows the failure unless the api wrapper toasted it.
       const failure = error instanceof HttpError ? reauthFailure(error) : null;
@@ -180,11 +180,11 @@ export function CreateTokenDialog({open, onOpenChange, onClosed}: CreateTokenDia
                     />
                   )}
                 />
-                {twoStepEnabled && (
-                  <TwoStepCodeField<CreatePersonalAccessTokenDto>
+                {twoFactorEnabled && (
+                  <TwoFactorCodeField<CreatePersonalAccessTokenDto>
                     control={form.control}
-                    name='twoStepCode'
-                    id='create-token-two-step-code'
+                    name='twoFactorCode'
+                    id='create-token-two-factor-code'
                     disabled={create.isPending}
                   />
                 )}

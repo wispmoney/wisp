@@ -4,7 +4,7 @@ import {IsEmail, IsNotEmpty, IsString, Length} from 'class-validator';
 import {Account} from '@modules/account/account.entity';
 
 import {NormalizeEmail} from './normalize-email';
-import {ReauthDto} from './two-step.dto';
+import {ReauthDto} from './two-factor.dto';
 
 export class EmailChangeRequestDto extends ReauthDto implements EmailChangeRequest {
 	@NormalizeEmail()

@@ -14,9 +14,9 @@ Rules for `src/app/modules/auth/`, `src/app/core/session/` and `src/app/core/per
 
 ## Two-factor authentication and the re-ask
 
-- Two-factor authentication (`src/app/modules/account/two-step.service.ts`) is off until the owner turns it on, which asks for the password first. Its secret is encrypted with `TWO_STEP_ENCRYPTION_KEY_B64`: changing that key ends every account's two-factor authentication.
-- A code works once: an app code moves `twoStepLastStep` forward in one conditional `UPDATE`, a backup code leaves its list in one `array_remove`, so racing requests can't both pass. A test needing a second app code takes the next step (`test/utils/two-step-utils.ts`), then backup codes.
-- `confirmIdentity` is the re-ask: the password, plus the code when two-factor authentication is on, in the same request. Every risky action calls it before its first write and gets a row in the re-ask table of `test/e2e/auth/two-step.e2e.spec.ts`.
+- Two-factor authentication (`src/app/modules/account/two-factor.service.ts`) is off until the owner turns it on, which asks for the password first. Its secret is encrypted with `TWO_FACTOR_ENCRYPTION_KEY_B64`: changing that key ends every account's two-factor authentication.
+- A code works once: an app code moves `twoFactorLastStep` forward in one conditional `UPDATE`, a backup code leaves its list in one `array_remove`, so racing requests can't both pass. A test needing a second app code takes the next step (`test/utils/two-factor-utils.ts`), then backup codes.
+- `confirmIdentity` is the re-ask: the password, plus the code when two-factor authentication is on, in the same request. Every risky action calls it before its first write and gets a row in the re-ask table of `test/e2e/auth/two-factor.e2e.spec.ts`.
 - Security notices (`SecurityEmailService`) are always sent. Like the "email was changed" notice, each is queued after its change is committed, and a queue failure is logged without failing the change.
 
 ## Origin checks

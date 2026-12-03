@@ -13,7 +13,7 @@ export function toAccountResponse(account: Account): AccountResponse {
 		baseCurrency: account.baseCurrency ?? null,
 		timeZone: account.timeZone,
 		bankSyncEnabled: account.bankSyncEnabled,
-		twoStepEnabled: Boolean(account.twoStepSecret),
+		twoFactorEnabled: Boolean(account.twoFactorSecret),
 		isOperator: account.isOperator ?? false,
 		aiCategorizationEnabled: account.aiCategorizationEnabled ?? true,
 		importReminderStep: account.importReminderStep ?? true,

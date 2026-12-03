@@ -8,7 +8,7 @@ import type {
 import {Response} from 'express';
 
 import {Account} from '@modules/account/account.entity';
-import {PasswordReauthDto} from '@modules/auth/api/dtos/two-step.dto';
+import {PasswordReauthDto} from '@modules/auth/api/dtos/two-factor.dto';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 
 import {DataExportService} from '../data-export.service';
@@ -23,7 +23,7 @@ export class DataExportController {
 	@HttpCode(202)
 	@Throttle({default: {limit: 3, ttl: minutes(1)}})
 	create(@Body() dto: DataExportCreateDto, @CurrentAccount() account: Account): Promise<DataExportResponse> {
-		return this.dataExportService.request(account.id, dto.password, dto.twoStepCode);
+		return this.dataExportService.request(account.id, dto.password, dto.twoFactorCode);
 	}
 
 	@Get('latest')

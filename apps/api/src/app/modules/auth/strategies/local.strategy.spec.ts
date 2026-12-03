@@ -4,7 +4,7 @@ import {Request} from 'express';
 
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
-import {TwoStepService} from '@modules/account/two-step.service';
+import {TwoFactorService} from '@modules/account/two-factor.service';
 
 import {INVALID_CREDENTIALS} from '../api/constants/api-messages.constants';
 import {LocalStrategy} from './local.strategy';
@@ -19,11 +19,11 @@ describe('LocalStrategy', () => {
 			hashPassword: (value: string) => argon2.hash(value),
 			isPasswordValid: jest.fn((hash: string, value: string) => argon2.verify(hash, value)),
 		};
-		const twoStepService = {checkCode: jest.fn().mockResolvedValue(undefined)};
+		const twoFactorService = {checkCode: jest.fn().mockResolvedValue(undefined)};
 		return {
 			strategy: new LocalStrategy(
 				accountService as unknown as AccountService,
-				twoStepService as unknown as TwoStepService,
+				twoFactorService as unknown as TwoFactorService,
 			),
 			accountService,
 		};

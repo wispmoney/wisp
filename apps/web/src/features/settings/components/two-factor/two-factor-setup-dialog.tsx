@@ -6,7 +6,7 @@ import {useForm} from 'react-hook-form';
 import {z} from 'zod';
 
 import {PendingLabel} from '@/components/shared/pending-label';
-import {AuthenticatorCodeInput} from '@/components/shared/two-step-code-field';
+import {AuthenticatorCodeInput} from '@/components/shared/two-factor-code-field';
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
@@ -23,9 +23,9 @@ import {
 } from '@/components/ui/responsive-dialog';
 import {passwordSchema} from '@/types/validation';
 import {HttpError, wasToasted} from '@/utils/api';
-import {TWO_STEP_INVALID_MESSAGE, reauthFailure} from '@/utils/reauth';
+import {TWO_FACTOR_INVALID_MESSAGE, reauthFailure} from '@/utils/reauth';
 
-import {useEnableTwoStep, useStartTwoStepSetup} from '../../api/use-two-step';
+import {useEnableTwoFactor, useStartTwoFactorSetup} from '../../api/use-two-factor';
 import {CopyField} from '../access-tokens/copy-field';
 import {useCopy} from '../access-tokens/use-copy';
 
@@ -40,7 +40,7 @@ type EnableDto = z.infer<typeof enableSchema>;
 const passwordStepSchema = z.object({password: passwordSchema()});
 type PasswordStepDto = z.infer<typeof passwordStepSchema>;
 
-type TwoStepSetupDialogProps = {
+type TwoFactorSetupDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
@@ -49,9 +49,9 @@ type TwoStepSetupDialogProps = {
  * Give it a new `key` for each opening: each one asks for a new secret, and the backup codes leave memory on the next
  * open or unmount.
  */
-export function TwoStepSetupDialog({open, onOpenChange}: TwoStepSetupDialogProps) {
-  const setup = useStartTwoStepSetup();
-  const enable = useEnableTwoStep();
+export function TwoFactorSetupDialog({open, onOpenChange}: TwoFactorSetupDialogProps) {
+  const setup = useStartTwoFactorSetup();
+  const enable = useEnableTwoFactor();
   const [backupCodes, setBackupCodes] = useState<string[]>();
   const form = useForm<EnableDto>({resolver: zodResolver(enableSchema), defaultValues: {code: ''}});
   const passwordForm = useForm<PasswordStepDto>({
@@ -82,7 +82,7 @@ export function TwoStepSetupDialog({open, onOpenChange}: TwoStepSetupDialogProps
       setBackupCodes(codes);
     } catch (error) {
       if (isInvalidCode(error)) {
-        form.setError('code', {message: TWO_STEP_INVALID_MESSAGE}, {shouldFocus: true});
+        form.setError('code', {message: TWO_FACTOR_INVALID_MESSAGE}, {shouldFocus: true});
       }
     }
   };
@@ -115,7 +115,7 @@ export function TwoStepSetupDialog({open, onOpenChange}: TwoStepSetupDialogProps
                         field={field}
                         fieldState={fieldState}
                         label='Your password'
-                        id='two-step-setup-password'
+                        id='two-factor-setup-password'
                         autoComplete='current-password'
                         disabled={setup.isPending}
                       />
@@ -170,10 +170,10 @@ export function TwoStepSetupDialog({open, onOpenChange}: TwoStepSetupDialogProps
                     marginSize={4}
                     title='QR code for your authenticator app'
                     className='mx-auto block rounded-md'
-                    data-testid='two-step-qr-code'
+                    data-testid='two-factor-qr-code'
                   />
                   <CopyField
-                    id='two-step-secret'
+                    id='two-factor-secret'
                     label="Can't scan it? Enter this key in the app"
                     value={setup.data.secret}
                     copyLabel='Copy key'
@@ -184,13 +184,13 @@ export function TwoStepSetupDialog({open, onOpenChange}: TwoStepSetupDialogProps
                     name='code'
                     render={({field}) => (
                       <FormItem>
-                        <FormLabel htmlFor='two-step-enable-code'>6-digit code</FormLabel>
+                        <FormLabel htmlFor='two-factor-enable-code'>6-digit code</FormLabel>
                         <FormControl>
                           <AuthenticatorCodeInput
                             {...field}
-                            id='two-step-enable-code'
+                            id='two-factor-enable-code'
                             disabled={enable.isPending}
-                            data-testid='two-step-enable-code'
+                            data-testid='two-factor-enable-code'
                           />
                         </FormControl>
                         <FormMessage />
@@ -213,7 +213,7 @@ export function TwoStepSetupDialog({open, onOpenChange}: TwoStepSetupDialogProps
                     type='submit'
                     disabled={enable.isPending}
                     className='max-sm:h-11 md:order-2'
-                    data-testid='two-step-enable-submit'
+                    data-testid='two-factor-enable-submit'
                   >
                     {enable.isPending ? <PendingLabel>Turning on…</PendingLabel> : 'Turn on'}
                   </Button>
@@ -241,7 +241,7 @@ const isInvalidCode = (error: unknown) =>
   typeof error === 'object' &&
   error !== null &&
   'code' in error &&
-  error.code === 'two_step_invalid';
+  error.code === 'two_factor_invalid';
 
 function BackupCodes({codes}: {codes: string[]}) {
   const text = codes.join('\n');
@@ -269,7 +269,7 @@ function BackupCodes({codes}: {codes: string[]}) {
         <ul
           className='grid grid-cols-2 gap-x-6 gap-y-1 rounded-md border bg-background px-4 py-3 font-mono text-body'
           aria-label='Backup codes'
-          data-testid='two-step-backup-codes'
+          data-testid='two-factor-backup-codes'
         >
           {codes.map((code) => (
             <li key={code}>{code}</li>
@@ -298,7 +298,7 @@ function BackupCodes({codes}: {codes: string[]}) {
       </ResponsiveDialogBody>
       <ResponsiveDialogFooter>
         <ResponsiveDialogClose asChild>
-          <Button className='max-sm:h-11' data-testid='two-step-backup-codes-done'>
+          <Button className='max-sm:h-11' data-testid='two-factor-backup-codes-done'>
             Done
           </Button>
         </ResponsiveDialogClose>

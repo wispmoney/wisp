@@ -1,9 +1,9 @@
 import type {
 	PasswordReauthRequest,
 	ReauthRequest,
-	TwoStepDisableRequest,
-	TwoStepEnableRequest,
-	TwoStepSetupRequest,
+	TwoFactorDisableRequest,
+	TwoFactorEnableRequest,
+	TwoFactorSetupRequest,
 } from '@wisp/contracts';
 import {IsNotEmpty, IsOptional, IsString, Length, Matches} from 'class-validator';
 
@@ -14,16 +14,16 @@ export class ReauthDto implements ReauthRequest {
 	@IsOptional()
 	@IsString()
 	@Length(1, 32)
-	twoStepCode?: string;
+	twoFactorCode?: string;
 }
 
-export class TwoStepEnableDto implements TwoStepEnableRequest {
+export class TwoFactorEnableDto implements TwoFactorEnableRequest {
 	@IsString()
 	@Matches(/^\s*\d{6}\s*$/, {message: 'code must be six digits'})
 	code: string;
 }
 
-/** The password asked again before a risky action, with the two-step code when it is on. */
+/** The password asked again before a risky action, with the two-factor code when it is on. */
 export class PasswordReauthDto extends ReauthDto implements PasswordReauthRequest {
 	@IsNotEmpty()
 	@IsString()
@@ -31,9 +31,9 @@ export class PasswordReauthDto extends ReauthDto implements PasswordReauthReques
 	password: Account['password'];
 }
 
-export class TwoStepDisableDto extends PasswordReauthDto implements TwoStepDisableRequest {}
+export class TwoFactorDisableDto extends PasswordReauthDto implements TwoFactorDisableRequest {}
 
-export class TwoStepSetupDto implements TwoStepSetupRequest {
+export class TwoFactorSetupDto implements TwoFactorSetupRequest {
 	@IsNotEmpty()
 	@IsString()
 	@Length(8, 255)

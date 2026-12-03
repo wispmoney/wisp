@@ -13,7 +13,7 @@ const mainFlowSpecs = [
   'e2e/home/home.spec.ts',
   'e2e/home/import-reminders.spec.ts',
   'e2e/banking/notes-and-tags.spec.ts',
-  'e2e/settings/two-step.spec.ts',
+  'e2e/settings/two-factor.spec.ts',
 ];
 
 export default defineConfig({

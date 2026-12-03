@@ -66,7 +66,7 @@ const emailTemplates: Array<{name: string; context: Record<string, string>}> = [
 		context: resetPasswordContext,
 	},
 	{
-		name: 'two-step-turned-off',
+		name: 'two-factor-turned-off',
 		context: {email: 'user@example.test'},
 	},
 	{

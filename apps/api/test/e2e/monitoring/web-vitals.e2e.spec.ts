@@ -11,7 +11,7 @@ import {WebVitalsService} from '@modules/web-vitals/web-vitals.service';
 import {getApp, webOrigin} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
-import {authenticatorCode, enableTwoStep} from '../../utils/two-step-utils';
+import {authenticatorCode, enableTwoFactor} from '../../utils/two-factor-utils';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -33,11 +33,11 @@ describe('Web vitals', () => {
 	async function signedInOperator(): Promise<TestAgent> {
 		const {id, credentials, agent: own} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 		await dataSource.getRepository(Account).update({id}, {isOperator: true, notCounted: true});
-		const {secret} = await enableTwoStep(own, credentials.password);
+		const {secret} = await enableTwoFactor(own, credentials.password);
 		const signedIn = request.agent(httpServer).set('Origin', webOrigin());
 		await signedIn
 			.post('/auth/login')
-			.send({...credentials, twoStepCode: authenticatorCode(secret, 1)})
+			.send({...credentials, twoFactorCode: authenticatorCode(secret, 1)})
 			.expect(200);
 		return signedIn;
 	}

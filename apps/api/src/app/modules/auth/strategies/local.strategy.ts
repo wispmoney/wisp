@@ -8,7 +8,7 @@ import {Strategy} from 'passport-local';
 
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
-import {TwoStepService} from '@modules/account/two-step.service';
+import {TwoFactorService} from '@modules/account/two-factor.service';
 
 import {INVALID_CREDENTIALS} from '../api/constants/api-messages.constants';
 import {LogInDto} from '../api/dtos/login.dto';
@@ -20,15 +20,15 @@ export class LocalStrategy extends PassportStrategy(Strategy) {
 
 	constructor(
 		private readonly accountService: AccountService,
-		private readonly twoStepService: TwoStepService,
+		private readonly twoFactorService: TwoFactorService,
 	) {
 		super({usernameField: 'email', passReqToCallback: true});
 		this.dummyPasswordHash = accountService.hashPassword(randomBytes(32).toString('base64url'));
 	}
 
 	async validate(request: Request, email: Account['email'], password: Account['password']) {
-		const {twoStepCode} = request.body as Partial<LogInDto>;
-		const credentials = plainToClass(LogInDto, {email, password, twoStepCode});
+		const {twoFactorCode} = request.body as Partial<LogInDto>;
+		const credentials = plainToClass(LogInDto, {email, password, twoFactorCode});
 		const errors = await validate(credentials);
 
 		if (errors.length > 0) {
@@ -44,7 +44,7 @@ export class LocalStrategy extends PassportStrategy(Strategy) {
 		if (!account || !isPasswordValid) {
 			throw new UnauthorizedException(INVALID_CREDENTIALS);
 		}
-		await this.twoStepService.checkCode(account, credentials.twoStepCode);
+		await this.twoFactorService.checkCode(account, credentials.twoFactorCode);
 		return account;
 	}
 }

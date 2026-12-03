@@ -17,7 +17,7 @@ import {
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
-import {TwoStepService} from '@modules/account/two-step.service';
+import {TwoFactorService} from '@modules/account/two-factor.service';
 
 import {buildDataExport} from './data-export-contents';
 import {DataExport} from './data-export.entity';
@@ -44,7 +44,7 @@ export class DataExportService implements OnModuleInit {
 		@InjectQueue(DATA_EXPORT_QUEUE) private readonly queue: Queue<DataExportJobData | Record<string, never>>,
 		private readonly dataSource: DataSource,
 		private readonly accountService: AccountService,
-		private readonly twoStepService: TwoStepService,
+		private readonly twoFactorService: TwoFactorService,
 		private readonly emailService: EmailService,
 		private readonly configurationService: ConfigurationService,
 		private readonly clock: Clock,
@@ -62,14 +62,14 @@ export class DataExportService implements OnModuleInit {
 		);
 	}
 
-	/** Starts an export after the password (and two-step code) check; one still building is returned instead. */
+	/** Starts an export after the password (and two-factor code) check; one still building is returned instead. */
 	async request(
 		accountId: Account['id'],
 		password: string,
-		twoStepCode: string | undefined,
+		twoFactorCode: string | undefined,
 	): Promise<DataExportResponse> {
 		const account = await this.accountService.findById(accountId);
-		await this.twoStepService.confirmIdentity(account, password, twoStepCode);
+		await this.twoFactorService.confirmIdentity(account, password, twoFactorCode);
 		const now = this.clock.now();
 		const building = await this.repository.findOne({
 			where: {accountId, status: 'building'},

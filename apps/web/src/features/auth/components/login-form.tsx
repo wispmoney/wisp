@@ -4,12 +4,12 @@ import {Loader} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {useForm} from 'react-hook-form';
 
-import {TwoStepCodeField} from '@/components/shared/two-step-code-field';
+import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
 import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
 import {Input} from '@/components/ui/input';
 import {PasswordInputField} from '@/components/ui/password-input-field';
-import {reauthFailure, twoStepCodeOrNothing} from '@/utils/reauth';
+import {reauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useLogIn} from '../api/use-login';
 import {LogInDto, logInDtoSchema} from '../types/login.dto';
@@ -47,16 +47,20 @@ export function LogInForm({redirectTo, defaultEmail}: LogInFormProps) {
       setHasUnauthorizedError(false);
     }
 
-    const {twoStepCode, ...credentials} = formData;
+    const {twoFactorCode, ...credentials} = formData;
     logIn(
-      {...credentials, ...(asksForCode && twoStepCodeOrNothing(twoStepCode))},
+      {...credentials, ...(asksForCode && twoFactorCodeOrNothing(twoFactorCode))},
       {
         onError: (error) => {
-          const twoStepFailure = reauthFailure(error);
-          if (twoStepFailure?.field === 'twoStepCode') {
+          const twoFactorFailure = reauthFailure(error);
+          if (twoFactorFailure?.field === 'twoFactorCode') {
             // The password was right: keep it and ask for the second step.
             if (asksForCode) {
-              form.setError('twoStepCode', {message: twoStepFailure.message}, {shouldFocus: true});
+              form.setError(
+                'twoFactorCode',
+                {message: twoFactorFailure.message},
+                {shouldFocus: true},
+              );
             }
             setAsksForCode(true);
             return;
@@ -73,7 +77,7 @@ export function LogInForm({redirectTo, defaultEmail}: LogInFormProps) {
 
   const backToPassword = () => {
     setAsksForCode(false);
-    form.resetField('twoStepCode');
+    form.resetField('twoFactorCode');
   };
 
   return (
@@ -85,10 +89,10 @@ export function LogInForm({redirectTo, defaultEmail}: LogInFormProps) {
               <p className='text-body-small text-muted-foreground'>
                 Two-factor authentication is on for this account.
               </p>
-              <TwoStepCodeField<LogInDto>
+              <TwoFactorCodeField<LogInDto>
                 control={form.control}
-                name='twoStepCode'
-                id='two-step-code'
+                name='twoFactorCode'
+                id='two-factor-code'
                 disabled={isPending}
                 autoFocus
               />

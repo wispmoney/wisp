@@ -1,5 +1,5 @@
 /** Why `/operator/*` refused a signed-in account. */
-export type OperatorErrorCode = 'not_operator' | 'operator_two_step_off' | 'operator_two_step_session';
+export type OperatorErrorCode = 'not_operator' | 'operator_two_factor_off' | 'operator_two_factor_session';
 
 /** Sign-ups and activations in one week, Monday to Sunday in Amsterdam time. */
 export type OperatorWeekCounts = {

@@ -1,14 +1,14 @@
 import {useRef, useState} from 'react';
 
-import {useTwoStepEnabled} from '@/hooks/use-current-account';
+import {useTwoFactorEnabled} from '@/hooks/use-current-account';
 
 import {PasswordChangeDialog} from './password-change/password-change-dialog';
 import {SettingsGroup, SettingsList, SettingsRowButton} from './settings-group';
-import {TwoStepDisableDialog} from './two-step/two-step-disable-dialog';
-import {TwoStepSetupDialog} from './two-step/two-step-setup-dialog';
+import {TwoFactorDisableDialog} from './two-factor/two-factor-disable-dialog';
+import {TwoFactorSetupDialog} from './two-factor/two-factor-setup-dialog';
 
 export function SignInSettings() {
-  const twoStepEnabled = useTwoStepEnabled();
+  const twoFactorEnabled = useTwoFactorEnabled();
   // Which dialog opened is fixed at opening: turning two-factor authentication on flips the row while its backup codes still show.
   const [dialog, setDialog] = useState<'setup' | 'disable'>('setup');
   const [open, setOpen] = useState(false);
@@ -29,19 +29,19 @@ export function SignInSettings() {
         <SettingsRowButton
           ref={row}
           label='Two-factor authentication'
-          value={twoStepEnabled ? <span className='text-success'>On</span> : 'Off'}
-          data-testid='two-step-button'
+          value={twoFactorEnabled ? <span className='text-success'>On</span> : 'Off'}
+          data-testid='two-factor-button'
           onClick={() => {
             setOpening((count) => count + 1);
-            setDialog(twoStepEnabled ? 'disable' : 'setup');
+            setDialog(twoFactorEnabled ? 'disable' : 'setup');
             setOpen(true);
           }}
         />
       </SettingsList>
       {dialog === 'setup' ? (
-        <TwoStepSetupDialog key={opening} open={open} onOpenChange={changeOpen} />
+        <TwoFactorSetupDialog key={opening} open={open} onOpenChange={changeOpen} />
       ) : (
-        <TwoStepDisableDialog key={opening} open={open} onOpenChange={changeOpen} />
+        <TwoFactorDisableDialog key={opening} open={open} onOpenChange={changeOpen} />
       )}
     </SettingsGroup>
   );

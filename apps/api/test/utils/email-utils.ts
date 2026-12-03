@@ -182,7 +182,7 @@ If you didn't make this change, reset your password and email support@wispmoney.
 ${emailFooterText(webUrl)}`;
 	}
 
-	static getTwoStepTurnedOffBody(email: Account['email'], webUrl: string) {
+	static getTwoFactorTurnedOffBody(email: Account['email'], webUrl: string) {
 		return `Two-factor authentication was turned off
 Logging in to ${email} now asks only for the password.
 If you didn't make this change, reset your password and email support@wispmoney.com right away.

@@ -3,7 +3,7 @@ import {useForm} from 'react-hook-form';
 import {z} from 'zod';
 
 import {PendingLabel} from '@/components/shared/pending-label';
-import {TwoStepCodeField} from '@/components/shared/two-step-code-field';
+import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
 import {Button} from '@/components/ui/button';
 import {Form, FormField} from '@/components/ui/form';
 import {PasswordInputField} from '@/components/ui/password-input-field';
@@ -18,24 +18,24 @@ import {
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
 import {passwordSchema} from '@/types/validation';
-import {reauthFailure, twoStepCodeOrNothing, twoStepCodeSchema} from '@/utils/reauth';
+import {reauthFailure, twoFactorCodeOrNothing, twoFactorCodeSchema} from '@/utils/reauth';
 
-import {useDisableTwoStep} from '../../api/use-two-step';
+import {useDisableTwoFactor} from '../../api/use-two-factor';
 
-const disableSchema = z.object({password: passwordSchema(), twoStepCode: twoStepCodeSchema});
+const disableSchema = z.object({password: passwordSchema(), twoFactorCode: twoFactorCodeSchema});
 type DisableDto = z.infer<typeof disableSchema>;
 
-type TwoStepDisableDialogProps = {
+type TwoFactorDisableDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
 
 /** Give it a new `key` for each opening, so a typed password never outlives the dialog. */
-export function TwoStepDisableDialog({open, onOpenChange}: TwoStepDisableDialogProps) {
-  const disable = useDisableTwoStep();
+export function TwoFactorDisableDialog({open, onOpenChange}: TwoFactorDisableDialogProps) {
+  const disable = useDisableTwoFactor();
   const form = useForm<DisableDto>({
     resolver: zodResolver(disableSchema),
-    defaultValues: {password: '', twoStepCode: ''},
+    defaultValues: {password: '', twoFactorCode: ''},
   });
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -43,9 +43,9 @@ export function TwoStepDisableDialog({open, onOpenChange}: TwoStepDisableDialogP
     onOpenChange(nextOpen);
   };
 
-  const submit = async ({password, twoStepCode}: DisableDto) => {
+  const submit = async ({password, twoFactorCode}: DisableDto) => {
     await disable.mutateAsync(
-      {password, ...twoStepCodeOrNothing(twoStepCode)},
+      {password, ...twoFactorCodeOrNothing(twoFactorCode)},
       {
         onError: (error) => {
           const failure = reauthFailure(error);
@@ -85,16 +85,16 @@ export function TwoStepDisableDialog({open, onOpenChange}: TwoStepDisableDialogP
                     field={field}
                     fieldState={fieldState}
                     label='Your password'
-                    id='two-step-disable-password'
+                    id='two-factor-disable-password'
                     autoComplete='current-password'
                     disabled={disable.isPending}
                   />
                 )}
               />
-              <TwoStepCodeField<DisableDto>
+              <TwoFactorCodeField<DisableDto>
                 control={form.control}
-                name='twoStepCode'
-                id='two-step-disable-code'
+                name='twoFactorCode'
+                id='two-factor-disable-code'
                 disabled={disable.isPending}
               />
             </ResponsiveDialogBody>
@@ -103,7 +103,7 @@ export function TwoStepDisableDialog({open, onOpenChange}: TwoStepDisableDialogP
                 type='submit'
                 disabled={disable.isPending}
                 className='max-sm:h-11 md:order-2'
-                data-testid='two-step-disable-submit'
+                data-testid='two-factor-disable-submit'
               >
                 {disable.isPending ? <PendingLabel>Turning off…</PendingLabel> : 'Turn off'}
               </Button>

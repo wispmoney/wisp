@@ -15,16 +15,16 @@ import {BankDisconnectRetryService} from '@modules/banking/services/bank-disconn
 import {BankingAuthorizationStateService} from '@modules/banking/services/banking-authorization-state.service';
 import {BankingConsentRevocationService} from '@modules/banking/services/banking-consent-revocation.service';
 
+import {writeAccountTally} from './account-counts';
 import {AccountService} from './account.service';
 import {
 	emailChangeKey,
 	revokePasswordResetToken,
 	signupCodeKey,
 	signupCodeSendsKey,
-	twoStepSetupKey,
+	twoFactorSetupKey,
 } from './auth-secret-keys';
-import {writeAccountTally} from './account-counts';
-import {TwoStepService} from './two-step.service';
+import {TwoFactorService} from './two-factor.service';
 
 const ACCOUNT_DELETED_EMAIL_SUBJECT = 'Your Wisp account has been deleted';
 export {ACCOUNT_DELETED_EMAIL_SUBJECT};
@@ -45,14 +45,14 @@ export class AccountDeletionService {
 		private readonly consentRevocationService: BankingConsentRevocationService,
 		@InjectRepository(BankConnection)
 		private readonly bankConnectionRepository: Repository<BankConnection>,
-		private readonly twoStepService: TwoStepService,
+		private readonly twoFactorService: TwoFactorService,
 		private readonly clock: Clock,
 		private readonly bankDisconnectRetryService: BankDisconnectRetryService,
 	) {}
 
-	async deleteAccount(accountId: Account['id'], password: Account['password'], twoStepCode: string | undefined) {
+	async deleteAccount(accountId: Account['id'], password: Account['password'], twoFactorCode: string | undefined) {
 		const account = await this.accountService.findById(accountId);
-		await this.twoStepService.confirmIdentity(account, password, twoStepCode);
+		await this.twoFactorService.confirmIdentity(account, password, twoFactorCode);
 		await this.remove(account, {farewell: true});
 		return {message: ACCOUNT_DELETED_MESSAGE};
 	}
@@ -109,7 +109,7 @@ export class AccountDeletionService {
 				signupCodeKey(emailPrefix, accountId),
 				signupCodeSendsKey(emailPrefix, accountId),
 				emailChangeKey(emailPrefix, accountId),
-				twoStepSetupKey(emailPrefix, accountId),
+				twoFactorSetupKey(emailPrefix, accountId),
 			);
 			await revokePasswordResetToken(this.redis, this.configService.get('PASSWORD_RESET_REDIS_KEY'), accountId);
 		} catch {

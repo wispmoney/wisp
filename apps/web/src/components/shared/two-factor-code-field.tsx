@@ -38,7 +38,7 @@ export function AuthenticatorCodeInput({value, ...props}: AuthenticatorCodeInput
   );
 }
 
-type TwoStepCodeFieldProps<T extends FieldValues> = {
+type TwoFactorCodeFieldProps<T extends FieldValues> = {
   control: Control<T>;
   name: FieldPath<T>;
   id: string;
@@ -47,13 +47,13 @@ type TwoStepCodeFieldProps<T extends FieldValues> = {
 };
 
 /** The second step of two-factor authentication: a code from the authenticator app, or a backup code. */
-export function TwoStepCodeField<T extends FieldValues>({
+export function TwoFactorCodeField<T extends FieldValues>({
   control,
   name,
   id,
   disabled = false,
   autoFocus = false,
-}: TwoStepCodeFieldProps<T>) {
+}: TwoFactorCodeFieldProps<T>) {
   const [usesBackupCode, setUsesBackupCode] = useState(false);
   const [switched, setSwitched] = useState(false);
 
@@ -84,7 +84,7 @@ export function TwoStepCodeField<T extends FieldValues>({
                   spellCheck={false}
                   autoFocus={autoFocus || switched}
                   disabled={disabled}
-                  data-testid='two-step-code-input'
+                  data-testid='two-factor-code-input'
                 />
               ) : (
                 <AuthenticatorCodeInput
@@ -92,7 +92,7 @@ export function TwoStepCodeField<T extends FieldValues>({
                   id={id}
                   autoFocus={autoFocus || switched}
                   disabled={disabled}
-                  data-testid='two-step-code-input'
+                  data-testid='two-factor-code-input'
                 />
               )}
             </FormControl>

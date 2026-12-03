@@ -113,7 +113,7 @@ export class AuthController {
 			account,
 			dto.newEmail,
 			dto.currentPassword,
-			dto.twoStepCode,
+			dto.twoFactorCode,
 		);
 	}
 

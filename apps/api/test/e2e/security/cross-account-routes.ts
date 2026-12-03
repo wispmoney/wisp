@@ -157,18 +157,18 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 
 	// Two-factor authentication, on the caller's own account.
 	{
-		route: 'post /auth/two-step/setup',
-		request: (_a, b) => ({path: '/auth/two-step/setup', body: {password: b.password}}),
+		route: 'post /auth/two-factor/setup',
+		request: (_a, b) => ({path: '/auth/two-factor/setup', body: {password: b.password}}),
 		status: 201,
 	},
 	{
-		route: 'post /auth/two-step/enable',
-		request: () => ({path: '/auth/two-step/enable', body: {code: '000000'}}),
+		route: 'post /auth/two-factor/enable',
+		request: () => ({path: '/auth/two-factor/enable', body: {code: '000000'}}),
 		status: 400,
 	},
 	{
-		route: 'post /auth/two-step/disable',
-		request: (_a, b) => ({path: '/auth/two-step/disable', body: {password: b.password}}),
+		route: 'post /auth/two-factor/disable',
+		request: (_a, b) => ({path: '/auth/two-factor/disable', body: {password: b.password}}),
 		status: 200,
 	},
 

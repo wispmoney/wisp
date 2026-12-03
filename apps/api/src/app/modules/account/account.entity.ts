@@ -80,20 +80,20 @@ export class Account {
 	@Exclude()
 	password: string;
 
-	/** The authenticator app's TOTP secret, encrypted (`TwoStepService`); null while two-factor authentication is off. */
+	/** The authenticator app's TOTP secret, encrypted (`TwoFactorService`); null while two-factor authentication is off. */
 	@Column({type: 'varchar', length: 255, nullable: true})
 	@Exclude()
-	twoStepSecret: string | null;
+	twoFactorSecret: string | null;
 
 	/** SHA-256 hashes of the unused backup codes; a used code leaves the list. */
 	@Column({type: 'text', array: true, default: () => "'{}'"})
 	@Exclude()
-	twoStepBackupCodeHashes: string[];
+	twoFactorBackupCodeHashes: string[];
 
 	/** The TOTP time step of the last accepted code, so a code works once. */
 	@Column({type: 'bigint', nullable: true})
 	@Exclude()
-	twoStepLastStep: string | null;
+	twoFactorLastStep: string | null;
 
 	/** May open the operator stats page, with two-factor authentication. Set only by ops, never through the API. */
 	@Column({type: 'boolean', default: false})

@@ -12,7 +12,7 @@ export const DATA_EXPORT_JSON_NAME = 'wisp-data.json';
 /**
  * Everything the account holds that its owner gave or Wisp keeps for them, as files: the transactions CSV that imports
  * again, and a JSON of the account, its bank accounts, transactions with their categories, notes and tags, tags,
- * recurring payment choices, saved file layouts, imports, import reminder days and notification settings. Secrets (password, two-step,
+ * recurring payment choices, saved file layouts, imports, import reminder days and notification settings. Secrets (password, two-factor,
  * tokens, bank sessions) and Wisp's own bookkeeping are left out.
  */
 export async function buildDataExport(

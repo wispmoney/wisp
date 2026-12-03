@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
-import {authenticatorCode} from '../../utils/two-step';
+import {authenticatorCode} from '../../utils/two-factor';
 
 /** Whether anything in the dialog sticks out past its sides, which the page's own width check misses. */
 const scrollsSideways = (dialog: Locator) =>
@@ -54,7 +54,7 @@ test.describe('Settings: two-factor authentication', () => {
     await securitySettingsPage.navigate();
     await expect(page.locator('html')).toContainClass('dark');
     await expect(homePage.accountEmail).toHaveText(freshAccount.email);
-    const row = page.getByTestId('two-step-button');
+    const row = page.getByTestId('two-factor-button');
     await expect(row).toContainText('Two-factor authentication');
     await expect(row).toContainText('Off');
     await expectAccessible(page);
@@ -122,17 +122,17 @@ test.describe('Settings: two-factor authentication', () => {
     await loginPage.expectToBeOnPage();
     await page.setViewportSize({width: 390, height: 800});
     await loginPage.login(freshAccount.email, freshAccount.password);
-    const twoStepCode = page.getByLabel('Code from your authenticator app', {exact: true});
-    await expect(twoStepCode).toBeFocused();
-    await expect(twoStepCode).toHaveAttribute('inputmode', 'numeric');
-    await expect(twoStepCode).toHaveAttribute('autocomplete', 'one-time-code');
+    const twoFactorCode = page.getByLabel('Code from your authenticator app', {exact: true});
+    await expect(twoFactorCode).toBeFocused();
+    await expect(twoFactorCode).toHaveAttribute('inputmode', 'numeric');
+    await expect(twoFactorCode).toHaveAttribute('autocomplete', 'one-time-code');
     await expectAccessible(page);
     await expectNoHorizontalOverflow(page);
-    await twoStepCode.fill('000000');
+    await twoFactorCode.fill('000000');
     await loginPage.submitButton.click();
     await expect(page.getByText("That code didn't work. Enter a new one.")).toBeVisible();
-    await twoStepCode.clear();
-    await twoStepCode.fill(authenticatorCode(secret, 1));
+    await twoFactorCode.clear();
+    await twoFactorCode.fill(authenticatorCode(secret, 1));
     await loginPage.submitButton.click();
     await homePage.expectToBeOnPage();
 

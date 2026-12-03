@@ -6,7 +6,7 @@ import {
 import {Transform} from 'class-transformer';
 import {IsIn, IsNotEmpty, IsString, Length, ValidateIf} from 'class-validator';
 
-import {ReauthDto} from './two-step.dto';
+import {ReauthDto} from './two-factor.dto';
 
 export class PersonalAccessTokenCreateDto extends ReauthDto implements PersonalAccessTokenCreateRequest {
 	@IsNotEmpty()

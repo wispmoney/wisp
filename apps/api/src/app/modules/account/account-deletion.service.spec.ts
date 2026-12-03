@@ -14,7 +14,7 @@ import {BankingConsentRevocationService} from '@modules/banking/services/banking
 
 import {AccountDeletionService} from './account-deletion.service';
 import {AccountService} from './account.service';
-import {TwoStepService} from './two-step.service';
+import {TwoFactorService} from './two-factor.service';
 
 function buildService() {
 	const account = {
@@ -30,7 +30,7 @@ function buildService() {
 	const accountService = {
 		findById: jest.fn().mockResolvedValue(account),
 	};
-	const twoStepService = {
+	const twoFactorService = {
 		confirmIdentity: jest.fn().mockResolvedValue(undefined),
 	};
 	const sessionService = {
@@ -72,7 +72,7 @@ function buildService() {
 		configService as unknown as ConfigurationService,
 		consentRevocationService as unknown as BankingConsentRevocationService,
 		bankConnectionRepository as unknown as Repository<BankConnection>,
-		twoStepService as unknown as TwoStepService,
+		twoFactorService as unknown as TwoFactorService,
 		new Clock(),
 		{retryLater: jest.fn().mockResolvedValue(undefined)} as unknown as BankDisconnectRetryService,
 	);
@@ -87,14 +87,14 @@ function buildService() {
 		emailService,
 		redis,
 		consentRevocationService,
-		twoStepService,
+		twoFactorService,
 	};
 }
 
 describe('AccountDeletionService', () => {
 	it('rejects with UnauthorizedException when the password confirmation fails and performs no destructive step', async () => {
-		const {service, twoStepService, sessionService, dataSource, consentRevocationService} = buildService();
-		twoStepService.confirmIdentity.mockRejectedValue(new UnauthorizedException());
+		const {service, twoFactorService, sessionService, dataSource, consentRevocationService} = buildService();
+		twoFactorService.confirmIdentity.mockRejectedValue(new UnauthorizedException());
 
 		await expect(service.deleteAccount('account-id', 'wrong-password', undefined)).rejects.toThrow(
 			UnauthorizedException,

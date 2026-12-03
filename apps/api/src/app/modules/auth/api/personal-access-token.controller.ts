@@ -4,7 +4,7 @@ import type {CreatedPersonalAccessToken, PersonalAccessToken} from '@wisp/contra
 
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
 import {Account} from '@modules/account/account.entity';
-import {TwoStepService} from '@modules/account/two-step.service';
+import {TwoFactorService} from '@modules/account/two-factor.service';
 
 import {CurrentAccount} from '../decorators/current-user.decorator';
 import {PersonalAccessTokenCreateDto} from './dtos/personal-access-token-create.dto';
@@ -13,7 +13,7 @@ import {PersonalAccessTokenCreateDto} from './dtos/personal-access-token-create.
 export class PersonalAccessTokenController {
 	constructor(
 		private readonly tokens: PersonalAccessTokenService,
-		private readonly twoStepService: TwoStepService,
+		private readonly twoFactorService: TwoFactorService,
 	) {}
 
 	@Get()
@@ -27,7 +27,7 @@ export class PersonalAccessTokenController {
 		@CurrentAccount() account: Account,
 		@Body() dto: PersonalAccessTokenCreateDto,
 	): Promise<CreatedPersonalAccessToken> {
-		await this.twoStepService.confirmIdentity(account, dto.password, dto.twoStepCode);
+		await this.twoFactorService.confirmIdentity(account, dto.password, dto.twoFactorCode);
 		return this.tokens.create(account.id, dto.name, dto.expiresInDays);
 	}
 

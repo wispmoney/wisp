@@ -15,7 +15,7 @@ export type DataExport = {
 	expiresAt: string | null;
 };
 
-/** `POST /data-exports`: the password, and the two-step code when it is on. */
+/** `POST /data-exports`: the password, and the two-factor code when it is on. */
 export type DataExportCreateRequest = PasswordReauthRequest;
 
 /** `GET /data-exports/latest`: the newest export still kept, or null. */

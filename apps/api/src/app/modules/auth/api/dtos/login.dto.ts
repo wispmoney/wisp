@@ -21,5 +21,5 @@ export class LogInDto implements LogInRequest {
 	@IsOptional()
 	@IsString()
 	@Length(1, 32)
-	twoStepCode?: string;
+	twoFactorCode?: string;
 }

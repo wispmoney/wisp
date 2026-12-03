@@ -44,9 +44,9 @@ export const useBankSync = () =>
 export const useImportReminderStep = () =>
   useCurrentAccount({skipFetch: true}).currentAccount?.importReminderStep === true;
 
-/** Whether login, and the re-ask before risky actions, take a two-step code after the password. */
-export const useTwoStepEnabled = () =>
-  useCurrentAccount({skipFetch: true}).currentAccount?.twoStepEnabled === true;
+/** Whether login, and the re-ask before risky actions, take a two-factor code after the password. */
+export const useTwoFactorEnabled = () =>
+  useCurrentAccount({skipFetch: true}).currentAccount?.twoFactorEnabled === true;
 
 /** Whether this account may open the stats page. */
 export const useIsOperator = () =>

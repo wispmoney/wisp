@@ -7,7 +7,7 @@ export interface AuthenticatedSession extends SessionData {
 		user?: Account['id'];
 	};
 	/** Set when this session signed in, or turned two-factor authentication on, with an authenticator code. */
-	twoStepPassed?: boolean;
+	twoFactorPassed?: boolean;
 	metadata?: {
 		ip: string;
 		deviceType: string;

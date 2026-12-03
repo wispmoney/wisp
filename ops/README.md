@@ -28,7 +28,7 @@ sudo ops/install.sh production
 
 To see whether the server runs what a checkout holds, run `sudo ops/install.sh production --check` (`ops/install.sh staging --check` for staging). It writes nothing, prints a diff for each installed file that differs, and exits 1 if any does. The installed version it prints is informational: `main` moves on without ops changes.
 
-Production secrets live in `/etc/wisp/production.env` (mode 600), outside the repository. The API refuses to start without `TWO_STEP_ENCRYPTION_KEY_B64` (base64 of 32 random bytes, `openssl rand -base64 32`), which the owner sets there; changing it ends every account's two-factor authentication. Its Redis key prefixes (`SESSION_REDIS_KEY`, `EMAIL_VERIFICATION_REDIS_KEY`, `PASSWORD_RESET_REDIS_KEY`) take `wisp-` values. Email goes through Scaleway Transactional Email, authenticated, with STARTTLS required.
+Production secrets live in `/etc/wisp/production.env` (mode 600), outside the repository. The API refuses to start without `TWO_FACTOR_ENCRYPTION_KEY_B64` (base64 of 32 random bytes, `openssl rand -base64 32`), which the owner sets there; changing it ends every account's two-factor authentication. Its Redis key prefixes (`SESSION_REDIS_KEY`, `EMAIL_VERIFICATION_REDIS_KEY`, `PASSWORD_RESET_REDIS_KEY`) take `wisp-` values. Email goes through Scaleway Transactional Email, authenticated, with STARTTLS required.
 
 ### Claude categorization
 

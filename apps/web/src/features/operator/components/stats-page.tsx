@@ -47,17 +47,17 @@ function Refusal({code, message}: {code: OperatorErrorCode; message: string}) {
   const {logOut, isPending} = useLogOut();
   const titles: Record<OperatorErrorCode, string> = {
     not_operator: 'This page is for the operator',
-    operator_two_step_off: 'Turn on two-factor authentication',
-    operator_two_step_session: 'Log in again with your code',
+    operator_two_factor_off: 'Turn on two-factor authentication',
+    operator_two_factor_session: 'Log in again with your code',
   };
   return (
     <StateMessage icon={LockKeyhole} title={titles[code]} description={message} titleAs='h2'>
-      {code === 'operator_two_step_off' && (
+      {code === 'operator_two_factor_off' && (
         <Button asChild>
           <Link to='/settings/security'>Open Security</Link>
         </Button>
       )}
-      {code === 'operator_two_step_session' && (
+      {code === 'operator_two_factor_session' && (
         <Button onClick={() => void logOut()} disabled={isPending}>
           Log out
         </Button>

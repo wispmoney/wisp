@@ -13,7 +13,7 @@ export type Account = {
 	/** Whether the account may connect and sync banks; without it, it imports statement files only. */
 	bankSyncEnabled: boolean;
 	/** Whether login asks for an authenticator app's code after the password. */
-	twoStepEnabled: boolean;
+	twoFactorEnabled: boolean;
 	/** Whether the account may open the operator stats page, once its session passed two-factor authentication. */
 	isOperator: boolean;
 	/**

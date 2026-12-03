@@ -3,7 +3,7 @@ import {IsNotEmpty, IsString, Length} from 'class-validator';
 
 import {Account} from '@modules/account/account.entity';
 
-import {ReauthDto} from './two-step.dto';
+import {ReauthDto} from './two-factor.dto';
 
 export class PasswordChangeDto extends ReauthDto implements PasswordChangeRequest {
 	@IsNotEmpty()

@@ -2,13 +2,13 @@ import {zodResolver} from '@hookform/resolvers/zod';
 import {useForm} from 'react-hook-form';
 
 import {PendingLabel} from '@/components/shared/pending-label';
-import {TwoStepCodeField} from '@/components/shared/two-step-code-field';
+import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
 import {Button} from '@/components/ui/button';
 import {Form, FormField} from '@/components/ui/form';
 import {PasswordInputField} from '@/components/ui/password-input-field';
 import {ResponsiveDialogClose} from '@/components/ui/responsive-dialog';
-import {useTwoStepEnabled} from '@/hooks/use-current-account';
-import {reauthFailure, twoStepCodeOrNothing} from '@/utils/reauth';
+import {useTwoFactorEnabled} from '@/hooks/use-current-account';
+import {reauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useChangePassword} from '../../api/use-change-password';
 import {PasswordChangeDto, passwordChangeDtoSchema} from '../../types/password-change.dto';
@@ -24,16 +24,16 @@ export function PasswordChangeForm({setIsOpen}: PasswordChangeFormProps) {
   });
 
   const {changePassword, isPending} = useChangePassword();
-  const twoStepEnabled = useTwoStepEnabled();
+  const twoFactorEnabled = useTwoFactorEnabled();
 
-  async function onSubmit({twoStepCode, ...formData}: PasswordChangeDto) {
+  async function onSubmit({twoFactorCode, ...formData}: PasswordChangeDto) {
     await changePassword(
-      {...formData, ...twoStepCodeOrNothing(twoStepCode)},
+      {...formData, ...twoFactorCodeOrNothing(twoFactorCode)},
       {
         onError: (error) => {
           const failure = reauthFailure(error);
-          if (failure?.field === 'twoStepCode') {
-            form.setError('twoStepCode', {message: failure.message}, {shouldFocus: true});
+          if (failure?.field === 'twoFactorCode') {
+            form.setError('twoFactorCode', {message: failure.message}, {shouldFocus: true});
           } else if (failure) {
             form.setError(
               'currentPassword',
@@ -81,11 +81,11 @@ export function PasswordChangeForm({setIsOpen}: PasswordChangeFormProps) {
             />
           )}
         />
-        {twoStepEnabled && (
-          <TwoStepCodeField<PasswordChangeDto>
+        {twoFactorEnabled && (
+          <TwoFactorCodeField<PasswordChangeDto>
             control={form.control}
-            name='twoStepCode'
-            id='password-change-two-step-code'
+            name='twoFactorCode'
+            id='password-change-two-factor-code'
             disabled={isPending}
           />
         )}

@@ -173,7 +173,7 @@ describe('Export all data', () => {
 			tags: ['Example car'],
 			status: 'booked',
 		});
-		expect(JSON.stringify(data)).not.toMatch(/password|twoStep|providerSessionId|importReminderToken/i);
+		expect(JSON.stringify(data)).not.toMatch(/password|twoFactor|providerSessionId|importReminderToken/i);
 
 		// Another account can neither see nor download it.
 		expect((await other.agent.get('/data-exports/latest').expect(200)).body).toEqual({export: null});

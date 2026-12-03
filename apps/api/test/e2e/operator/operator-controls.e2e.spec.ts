@@ -69,7 +69,7 @@ describe('Operator controls', () => {
 		for (const call of calls) expect((await call().expect(403)).body.code).toBe('not_operator');
 
 		await accounts.update({id}, {isOperator: true});
-		for (const call of calls) expect((await call().expect(403)).body.code).toBe('operator_two_step_off');
+		for (const call of calls) expect((await call().expect(403)).body.code).toBe('operator_two_factor_off');
 
 		await request(httpServer).get('/support-banner').expect(200, {text: null});
 		expect(await accounts.findOneByOrFail({email: operatorEmail})).toMatchObject({notCounted: true});

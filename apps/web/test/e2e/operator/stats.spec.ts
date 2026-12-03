@@ -33,7 +33,7 @@ function mockApi(page: Page, url: string, body: unknown, status = 200) {
 
 async function signInAsOperator(page: Page) {
   await mockApi(page, '**/health', {status: 'ok'});
-  await mockApi(page, '**/accounts/me', createAccount({isOperator: true, twoStepEnabled: true}));
+  await mockApi(page, '**/accounts/me', createAccount({isOperator: true, twoFactorEnabled: true}));
   await mockApi(page, '**/operator/ai-spend', createOperatorAiSpend());
   await mockApi(page, '**/operator/banks', createOperatorBanks());
   await mockApi(page, '**/operator/web-vitals', createOperatorWebVitals());
@@ -130,7 +130,7 @@ test('tells an operator without two-factor authentication to turn it on', async 
       statusCode: 403,
       error: 'Forbidden',
       message: 'Turn on two-factor authentication in Settings › Security to open the stats page.',
-      code: 'operator_two_step_off',
+      code: 'operator_two_factor_off',
     },
     403,
   );

@@ -1,12 +1,12 @@
 import {z} from 'zod';
 
 import {emailSchema, passwordSchema} from '@/types/validation';
-import {twoStepCodeSchema} from '@/utils/reauth';
+import {twoFactorCodeSchema} from '@/utils/reauth';
 
 export const logInDtoSchema = z.object({
   email: emailSchema(),
   password: passwordSchema(),
-  twoStepCode: twoStepCodeSchema,
+  twoFactorCode: twoFactorCodeSchema,
 });
 
 export type LogInDto = z.infer<typeof logInDtoSchema>;

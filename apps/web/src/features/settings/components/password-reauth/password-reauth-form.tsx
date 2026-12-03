@@ -2,14 +2,14 @@ import type {PasswordReauthRequest} from '@wisp/contracts';
 import type {UseFormReturn} from 'react-hook-form';
 
 import {PendingLabel} from '@/components/shared/pending-label';
-import {TwoStepCodeField} from '@/components/shared/two-step-code-field';
+import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
 import {Button} from '@/components/ui/button';
 import {Form, FormField} from '@/components/ui/form';
 import {PasswordInputField} from '@/components/ui/password-input-field';
 import {ResponsiveDialogClose} from '@/components/ui/responsive-dialog';
-import {useTwoStepEnabled} from '@/hooks/use-current-account';
+import {useTwoFactorEnabled} from '@/hooks/use-current-account';
 import {HttpError, wasToasted} from '@/utils/api';
-import {reauthFailure, twoStepCodeOrNothing} from '@/utils/reauth';
+import {reauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import type {PasswordReauthDto} from '../../types/password-reauth.dto';
 
@@ -28,7 +28,7 @@ type PasswordReauthFormProps = {
 };
 
 /**
- * A dialog's password re-ask (and two-step code when it is on) with its Cancel and confirm buttons. A refused password
+ * A dialog's password re-ask (and two-factor code when it is on) with its Cancel and confirm buttons. A refused password
  * or code shows on its field.
  */
 export function PasswordReauthForm({
@@ -42,11 +42,11 @@ export function PasswordReauthForm({
   onSubmit,
   failure,
 }: PasswordReauthFormProps) {
-  const twoStepEnabled = useTwoStepEnabled();
+  const twoFactorEnabled = useTwoFactorEnabled();
 
-  const submit = async ({password, twoStepCode}: PasswordReauthDto) => {
+  const submit = async ({password, twoFactorCode}: PasswordReauthDto) => {
     try {
-      await onSubmit({password, ...twoStepCodeOrNothing(twoStepCode)});
+      await onSubmit({password, ...twoFactorCodeOrNothing(twoFactorCode)});
     } catch (error) {
       const refused = error instanceof HttpError ? reauthFailure(error) : null;
       if (refused) form.setError(refused.field, {message: refused.message}, {shouldFocus: true});
@@ -71,11 +71,11 @@ export function PasswordReauthForm({
             />
           )}
         />
-        {twoStepEnabled && (
-          <TwoStepCodeField<PasswordReauthDto>
+        {twoFactorEnabled && (
+          <TwoFactorCodeField<PasswordReauthDto>
             control={form.control}
-            name='twoStepCode'
-            id={`${id}-two-step-code`}
+            name='twoFactorCode'
+            id={`${id}-two-factor-code`}
             disabled={isPending}
           />
         )}

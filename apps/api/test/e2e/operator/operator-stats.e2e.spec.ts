@@ -17,7 +17,7 @@ import {camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
-import {authenticatorCode, enableTwoStep} from '../../utils/two-step-utils';
+import {authenticatorCode, enableTwoFactor} from '../../utils/two-factor-utils';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A Monday, 11:00 in Amsterdam: every activation in this spec happens at this instant. */
@@ -60,11 +60,11 @@ describe('Operator stats', () => {
 	async function signedInOperator(): Promise<TestAgent> {
 		const {id, credentials, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 		await accounts.update({id}, {isOperator: true, notCounted: true});
-		const {secret} = await enableTwoStep(agent, credentials.password);
+		const {secret} = await enableTwoFactor(agent, credentials.password);
 		const signedIn = request.agent(httpServer).set('Origin', webOrigin());
 		await signedIn
 			.post('/auth/login')
-			.send({...credentials, twoStepCode: authenticatorCode(secret, 1)})
+			.send({...credentials, twoFactorCode: authenticatorCode(secret, 1)})
 			.expect(200);
 		return signedIn;
 	}
@@ -121,20 +121,20 @@ describe('Operator stats', () => {
 
 		await accounts.update({id}, {isOperator: true});
 		expect((await agent.get('/accounts/me').expect(200)).body.isOperator).toBe(true);
-		const twoStepOff = await agent.get('/operator/stats').expect(403);
-		expect(twoStepOff.body.code).toBe('operator_two_step_off');
+		const twoFactorOff = await agent.get('/operator/stats').expect(403);
+		expect(twoFactorOff.body.code).toBe('operator_two_factor_off');
 
 		const earlierSession = await loginAgent(httpServer, credentials.email, credentials.password);
-		const {secret} = await enableTwoStep(agent, credentials.password);
+		const {secret} = await enableTwoFactor(agent, credentials.password);
 		await agent.get('/operator/stats').expect(200);
 
 		const notPassed = await earlierSession.get('/operator/stats').expect(403);
-		expect(notPassed.body.code).toBe('operator_two_step_session');
+		expect(notPassed.body.code).toBe('operator_two_factor_session');
 
 		const withCode = request.agent(httpServer).set('Origin', webOrigin());
 		await withCode
 			.post('/auth/login')
-			.send({...credentials, twoStepCode: authenticatorCode(secret, 1)})
+			.send({...credentials, twoFactorCode: authenticatorCode(secret, 1)})
 			.expect(200);
 		await withCode.get('/operator/stats').expect(200);
 	});

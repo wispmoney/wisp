@@ -21,53 +21,53 @@ export type LogInRequest = {
 	email: string;
 	password: string;
 	/** Required when the account has two-factor authentication: the authenticator app's six digits or an unused backup code. */
-	twoStepCode?: string;
+	twoFactorCode?: string;
 };
 
 /**
  * Why a login or a risky action answered 401 about the second step: the account has two-factor authentication and the request
  * carried no code, or a wrong or already used one.
  */
-export type TwoStepErrorCode = 'two_step_required' | 'two_step_invalid';
+export type TwoFactorErrorCode = 'two_factor_required' | 'two_factor_invalid';
 
 /** Sent with the password before a risky action. */
 export type ReauthRequest = {
 	/** Required when the account has two-factor authentication: the authenticator app's six digits or an unused backup code. */
-	twoStepCode?: string;
+	twoFactorCode?: string;
 };
 
-/** `POST /auth/two-step/setup` */
-export type TwoStepSetupRequest = {
+/** `POST /auth/two-factor/setup` */
+export type TwoFactorSetupRequest = {
 	/** The account's password, asked again before two-factor authentication can be turned on. */
 	password: string;
 };
 
-/** `POST /auth/two-step/setup`: a new secret for an authenticator app. Two-factor authentication turns on only after `enable`. */
-export type TwoStepSetup = {
+/** `POST /auth/two-factor/setup`: a new secret for an authenticator app. Two-factor authentication turns on only after `enable`. */
+export type TwoFactorSetup = {
 	/** Base32, for typing into the app by hand. */
 	secret: string;
 	/** The `otpauth://` URI the QR code holds. */
 	otpauthUrl: string;
 };
 
-/** `POST /auth/two-step/enable` */
-export type TwoStepEnableRequest = {
+/** `POST /auth/two-factor/enable` */
+export type TwoFactorEnableRequest = {
 	/** Six digits from the app, proving it holds the secret from `setup`. */
 	code: string;
 };
 
-/** `POST /auth/two-step/enable`: the backup codes, shown once. Each one works once in place of the app's code. */
-export type TwoStepEnabled = {
+/** `POST /auth/two-factor/enable`: the backup codes, shown once. Each one works once in place of the app's code. */
+export type TwoFactorEnabled = {
 	backupCodes: string[];
 };
 
-/** `POST /auth/two-step/disable` */
-/** The password asked again before a risky action, with the two-step code when it is on. */
+/** `POST /auth/two-factor/disable` */
+/** The password asked again before a risky action, with the two-factor code when it is on. */
 export type PasswordReauthRequest = ReauthRequest & {
 	password: string;
 };
 
-export type TwoStepDisableRequest = PasswordReauthRequest;
+export type TwoFactorDisableRequest = PasswordReauthRequest;
 
 /** `POST /auth/signup/verify` */
 export type EmailVerifyRequest = {

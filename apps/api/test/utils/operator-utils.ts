@@ -6,7 +6,7 @@ import {Account} from '@modules/account/account.entity';
 
 import {createVerifiedAccount} from './auth-utils';
 import {MAILPIT_API_URL} from './email-utils';
-import {enableTwoStep} from './two-step-utils';
+import {enableTwoFactor} from './two-factor-utils';
 
 /**
  * A new operator account, not counted, signed in with a session that turned two-factor authentication on, which the operator
@@ -19,6 +19,6 @@ export async function signedInOperator(
 	await app
 		.get<Repository<Account>>(getRepositoryToken(Account))
 		.update({id: operator.id}, {isOperator: true, notCounted: true});
-	await enableTwoStep(operator.agent, operator.credentials.password);
+	await enableTwoFactor(operator.agent, operator.credentials.password);
 	return operator;
 }
