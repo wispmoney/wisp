@@ -4,6 +4,7 @@ import type {SupportBanner} from '@wisp/contracts';
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson} from '../../utils/api-mocks';
+import {expectBankConnectionLine} from '../../utils/bank-connections';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}});
@@ -113,9 +114,20 @@ test('a support banner the operator set shows on Help and atop the Settings sect
 test('the official-addresses link in every email opens that section of Help', async ({page}) => {
   await mockLoggedOut(page);
   await page.goto('/help#official-addresses');
-  await expect(
-    page.getByRole('heading', {name: 'Is this email or link really from Wisp?'}),
-  ).toBeInViewport();
+  const heading = page.getByRole('heading', {name: 'Is this email or link really from Wisp?'});
+  await expect(heading).toBeInViewport();
+  const official = page.locator('section', {has: heading});
+  for (const [name, href] of [
+    ['wispmoney.com', 'https://wispmoney.com'],
+    ['app.wispmoney.com', 'https://app.wispmoney.com'],
+    ['no-reply@wispmoney.com', 'mailto:no-reply@wispmoney.com'],
+    ['support@wispmoney.com', 'mailto:support@wispmoney.com'],
+  ])
+    await expect(official.getByRole('link', {name, exact: true})).toHaveAttribute('href', href);
+  await expect(official).toContainText(
+    "Wisp never asks for your bank password. You log in to your bank only on your bank's own site.",
+  );
+  await expectBankConnectionLine(official);
 });
 
 test.describe('on a phone', () => {

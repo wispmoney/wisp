@@ -1,6 +1,7 @@
 import {Link} from '@tanstack/react-router';
 import {ChartColumn, ChevronRight, LogOut} from 'lucide-react';
 
+import {buttonVariants} from '@/components/ui/button';
 import {SupportBanner} from '@/features/support/components/support-banner';
 import {useIsOperator} from '@/hooks/use-current-account';
 import {useLogOut} from '@/hooks/use-logout';
@@ -22,19 +23,27 @@ const DOCUMENT_LINKS = [
   {href: '/terms', label: 'Terms'},
 ] as const;
 
-function DocumentLinks({className, tall = false}: {className?: string; tall?: boolean}) {
+/** Help, the privacy notice and Terms, in a new tab: small links on desktop, one row of full-width buttons on phones. */
+function DocumentLinks({className, buttons = false}: {className?: string; buttons?: boolean}) {
   return (
-    <ul aria-label='About Wisp' className={cn('flex flex-wrap gap-x-4', className)}>
+    <ul
+      aria-label='About Wisp'
+      className={cn(buttons ? 'grid grid-cols-3 gap-2' : 'flex flex-wrap gap-x-4', className)}
+    >
       {DOCUMENT_LINKS.map(({href, label}) => (
         <li key={href}>
           <a
             href={href}
             target='_blank'
             rel='noreferrer'
-            className={cn(
-              'inline-flex min-h-8 items-center text-body-small text-muted-foreground underline decoration-muted underline-offset-4 hover:text-foreground hover:decoration-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center',
-              tall && 'min-h-11 min-w-11 justify-center',
-            )}
+            className={
+              buttons
+                ? cn(
+                    buttonVariants({variant: 'ghost'}),
+                    'h-11 w-full px-1 text-body-small text-muted-foreground',
+                  )
+                : 'inline-flex min-h-8 items-center text-body-small text-muted-foreground underline decoration-muted underline-offset-4 hover:text-foreground hover:decoration-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center'
+            }
           >
             {label}
             <span className='sr-only'> (opens in a new tab)</span>
@@ -187,7 +196,7 @@ export function SettingsSectionList() {
           className={cn(ROW, 'press-feedback w-full font-medium hover:bg-sunk [&>svg]:size-5')}
         />
       </div>
-      <DocumentLinks className='justify-center' tall />
+      <DocumentLinks buttons />
     </nav>
   );
 }

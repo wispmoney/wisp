@@ -163,6 +163,19 @@ test.describe('Settings navigation', () => {
     await expectGroups(list);
     for (const link of await list.getByRole('link').all())
       expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // The document links are one row of buttons across the list's whole width.
+    const sectionsBox = (await list.getByRole('list', {name: 'Account'}).boundingBox())!;
+    const documentBoxes = await Promise.all(
+      (await list.getByRole('list', {name: 'About Wisp'}).getByRole('link').all()).map(
+        async (link) => (await link.boundingBox())!,
+      ),
+    );
+    expect(new Set(documentBoxes.map((box) => Math.round(box.y))).size).toBe(1);
+    expect(documentBoxes[0].x).toBeCloseTo(sectionsBox.x, 0);
+    expect(documentBoxes[2].x + documentBoxes[2].width).toBeCloseTo(
+      sectionsBox.x + sectionsBox.width,
+      0,
+    );
 
     for (const section of SECTIONS) {
       await list.getByRole('link', {name: new RegExp(`^${section.label}`)}).click();

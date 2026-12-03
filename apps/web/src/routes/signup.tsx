@@ -20,7 +20,7 @@ export const Route = createFileRoute('/signup')({
 function SignUp() {
   const {ref} = Route.useSearch();
   return (
-    <AuthLayout title='Create your Wisp account' officialLink>
+    <AuthLayout title='Create your Wisp account'>
       <FadeSwitch
         viewKey='initial-signup-options'
         wrapperClassName='relative flex flex-col space-y-3'

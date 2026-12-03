@@ -33,7 +33,7 @@ function LogIn() {
   const {redirect, email, ref} = Route.useSearch();
 
   return (
-    <AuthLayout title='Log in to Wisp' officialLink>
+    <AuthLayout title='Log in to Wisp'>
       <FadeSwitch
         viewKey='initial-options'
         wrapperClassName='relative flex flex-col space-y-3'
