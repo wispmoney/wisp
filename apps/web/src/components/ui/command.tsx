@@ -107,15 +107,19 @@ CommandSeparator.displayName = CommandPrimitive.Separator.displayName;
 
 const CommandItem = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.Item>,
-  React.ComponentPropsWithoutRef<typeof CommandPrimitive.Item>
->(({className, onClickCapture, onSelect, ...props}, ref) => {
+  React.ComponentPropsWithoutRef<typeof CommandPrimitive.Item> & {
+    /** A chosen item sits on the selection wash, darker under the highlight. */
+    checked?: boolean;
+  }
+>(({className, checked, onClickCapture, onSelect, ...props}, ref) => {
   const sourceRef = React.useRef('');
   return (
     <CommandPrimitive.Item
       ref={ref}
+      data-checked={checked || undefined}
       // A mouse moves the highlight. On touch it shows only while the search has focus, where arrow keys move it.
       className={cn(
-        "relative flex cursor-pointer touch-manipulation items-center gap-2 rounded-sm px-2 py-1.5 text-body outline-hidden select-none active:bg-accent data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 group-has-[[cmdk-input]:focus]/command:data-[selected=true]:bg-accent group-has-[[cmdk-input]:focus]/command:data-[selected=true]:text-accent-foreground max-sm:min-h-11 pointer-coarse:min-h-11 pointer-fine:data-[selected='true']:bg-accent pointer-fine:data-[selected=true]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+        'relative flex cursor-pointer touch-manipulation items-center gap-2 rounded-sm px-2 py-1.5 text-body outline-hidden select-none active:wash-selection data-checked:wash-selection data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 group-has-[[cmdk-input]:focus]/command:data-[selected=true]:wash-hover group-has-[[cmdk-input]:focus]/command:data-[selected=true]:text-accent-foreground data-checked:group-has-[[cmdk-input]:focus]/command:data-[selected=true]:wash-selection-hover max-sm:min-h-11 pointer-coarse:min-h-11 pointer-fine:data-[selected=true]:wash-hover pointer-fine:data-[selected=true]:text-accent-foreground data-checked:pointer-fine:data-[selected=true]:wash-selection-hover [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
         className,
       )}
       {...props}

@@ -1,7 +1,7 @@
 /*
  * A single-choice list (time zone, reporting currency, transaction order, a category for several rows): rows 2px
  * apart, 36px with a mouse and 44px on phones and coarse pointers. The saved choice, marked `aria-current="true"`
- * or `aria-checked="true"`, sits on `selection` with the Midnight edge beside its check.
+ * or `aria-checked="true"`, sits on `wash-selection` with the Midnight edge beside its check.
  */
 export const CHOICE_LIST = 'grid gap-0.5';
 

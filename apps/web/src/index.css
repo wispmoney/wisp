@@ -33,9 +33,12 @@
   background-image: linear-gradient(var(--wash), var(--wash));
 }
 
-/* A shadow, so the edge takes no room and the row's content doesn't move. */
+/* A shadow, so the edge takes no room and the row's content doesn't move. A shadow follows the corner's curve, so
+   the left corners go square and the edge stays straight. */
 @utility selected-edge {
   box-shadow: inset 2px 0 0 var(--color-primary);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
 }
 
 /* Money and other figures: the product face with tabular (fixed-width) digits, so amounts line up
