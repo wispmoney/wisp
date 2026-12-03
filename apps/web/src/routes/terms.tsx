@@ -132,8 +132,8 @@ function Terms() {
         <p>
           Wisp is liable for damage it causes on purpose or by gross negligence. Beyond that, and as
           far as the law allows, Wisp is not liable for losses from using it, such as decisions made
-          on a wrong number. Your rights as a consumer under Dutch and EU law still apply, including
-          your rights when the service doesn&apos;t work as described.
+          on a wrong number. Your rights as a consumer still apply, including your rights when the
+          service doesn&apos;t work as described.
         </p>
       </PageSection>
 

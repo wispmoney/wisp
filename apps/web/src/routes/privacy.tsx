@@ -51,8 +51,11 @@ function Privacy() {
             24 months.
           </li>
           <li>
-            You can export or delete your data yourself in Settings, and email {support} for
-            anything else.
+            You can export or delete your data yourself in{' '}
+            <Link to='/settings/data' className={TEXT_LINK}>
+              Your data
+            </Link>
+            , and email {support} for anything else.
           </li>
         </ul>
       </PageSection>
@@ -97,7 +100,11 @@ function Privacy() {
           <li>
             Your sessions: for each device you log in on, its IP address, browser and device, an
             approximate location worked out on Wisp&apos;s own server, and when it was last used.
-            You see them in Security.
+            You see them in{' '}
+            <Link to='/settings/security' className={TEXT_LINK}>
+              Security
+            </Link>
+            .
           </li>
           <li>
             Your access tokens and alerts: each token&apos;s name, dates and first characters, with
@@ -116,10 +123,6 @@ function Privacy() {
             Counts that show whether Wisp works: the date you last opened Wisp, the date of your
             first import, and whether your account is left out of the counts. Accounts left out are
             those of the person who runs Wisp, and test accounts.
-          </li>
-          <li>
-            What each AI call cost: its kind, the model, its size in tokens and its price. These
-            records hold none of your transactions.
           </li>
         </ul>
         <p>
@@ -295,8 +298,7 @@ function Privacy() {
         <p>
           Deleting your account deletes your data, ends your bank connections and logs out every
           session. One row without your id, email or bank data stays for the counts: where you came
-          from, the weeks you signed up and first imported, and whether you came back. The records
-          of what AI calls cost stay without the link to your account.
+          from, the weeks you signed up and first imported, and whether you came back.
         </p>
       </PageSection>
 
@@ -310,7 +312,6 @@ function Privacy() {
           <li>
             Each account can reach only its own data. Automated tests check this on every change.
           </li>
-          <li>Only the person who runs Wisp can reach the server, and only to keep it running.</li>
         </ul>
       </PageSection>
 
