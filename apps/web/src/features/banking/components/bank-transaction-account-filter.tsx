@@ -53,6 +53,7 @@ export function BankTransactionAccountFilter({filters}: {filters: BankTransactio
             value={account.id}
             keywords={[account.name, account.bankName, account.currency]}
             onSelect={() => handleSelect(account.id)}
+            checked={selectedValues.includes(account.id)}
           >
             <FilterCheckIndicator isSelected={selectedValues.includes(account.id)} />
             <BankAccountLabel

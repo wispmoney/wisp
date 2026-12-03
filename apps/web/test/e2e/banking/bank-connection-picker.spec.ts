@@ -260,10 +260,10 @@ test.describe('Connect a bank', () => {
         for (const slot of await picker.getByTestId('bank-wordmark').all()) {
           await expect(slot).toHaveCSS(
             'background-color',
-            theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(238, 240, 245)',
+            theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(239, 239, 241)',
           );
           await expect(slot).toHaveCSS('border-top-width', '1px');
-          await expect(slot).toHaveCSS('border-top-color', 'rgb(214, 217, 228)');
+          await expect(slot).toHaveCSS('border-top-color', 'rgb(212, 212, 217)');
         }
         await expectCenteredLogo(exampleLogo);
       }
@@ -327,10 +327,10 @@ test.describe('Connect a bank', () => {
         const slot = picker.getByTestId('bank-wordmark');
         await expect(slot).toHaveCSS(
           'background-color',
-          theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(238, 240, 245)',
+          theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(239, 239, 241)',
         );
         await expect(slot).toHaveCSS('border-top-width', '1px');
-        await expect(slot).toHaveCSS('border-top-color', 'rgb(214, 217, 228)');
+        await expect(slot).toHaveCSS('border-top-color', 'rgb(212, 212, 217)');
         await expectCenteredLogo(slot);
       }
       await page.evaluate(() => document.documentElement.classList.remove('dark'));

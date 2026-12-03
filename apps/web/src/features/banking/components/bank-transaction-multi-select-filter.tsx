@@ -23,7 +23,7 @@ export function FilterCheckIndicator({
           : 'opacity-50 [&_svg]:invisible',
       )}
     >
-      {isMixed ? <Minus /> : <Check />}
+      {isMixed ? <Minus className='size-4' /> : <Check className='size-4' />}
     </div>
   );
 }

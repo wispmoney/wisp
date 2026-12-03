@@ -207,7 +207,7 @@ const homeCards = (page: Page) =>
 const card = (name: string) => ({
   card: name,
   border: '1px',
-  radius: '8px',
+  radius: '6px',
   shadow: 'none',
   inset: 16,
   heading: '13px 600',

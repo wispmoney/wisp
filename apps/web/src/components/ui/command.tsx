@@ -8,19 +8,33 @@ import {selectionHaptic} from '@/utils/haptics';
 
 import {Dialog, DialogContent} from './dialog';
 
+const NAVIGATION_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End', 'PageDown', 'PageUp']);
+
 const Command = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive>
->(({className, ...props}, ref) => (
-  <CommandPrimitive
-    ref={ref}
-    className={cn(
-      'group/command flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground',
-      className,
-    )}
-    {...props}
-  />
-));
+>(({className, onKeyDown, onPointerMove, ...props}, ref) => {
+  const [arrowed, setArrowed] = React.useState(false);
+  return (
+    <CommandPrimitive
+      ref={ref}
+      data-arrowed={arrowed || undefined}
+      className={cn(
+        'group/command flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground',
+        className,
+      )}
+      onKeyDown={(event) => {
+        onKeyDown?.(event);
+        setArrowed(NAVIGATION_KEYS.has(event.key));
+      }}
+      onPointerMove={(event) => {
+        onPointerMove?.(event);
+        setArrowed(false);
+      }}
+      {...props}
+    />
+  );
+});
 Command.displayName = CommandPrimitive.displayName;
 
 const CommandDialog = ({children, ...props}: DialogProps) => {
@@ -107,15 +121,22 @@ CommandSeparator.displayName = CommandPrimitive.Separator.displayName;
 
 const CommandItem = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.Item>,
-  React.ComponentPropsWithoutRef<typeof CommandPrimitive.Item>
->(({className, onClickCapture, onSelect, ...props}, ref) => {
+  React.ComponentPropsWithoutRef<typeof CommandPrimitive.Item> & {
+    /** A ticked item of a several-choice list sits on the selection wash, darker under the highlight. */
+    checked?: boolean;
+    /** The chosen item of a single-choice list also carries the Midnight edge. */
+    picked?: boolean;
+  }
+>(({className, checked, picked, onClickCapture, onSelect, ...props}, ref) => {
   const sourceRef = React.useRef('');
   return (
     <CommandPrimitive.Item
       ref={ref}
+      data-checked={checked || picked || undefined}
+      data-picked={picked || undefined}
       // A mouse moves the highlight. On touch it shows only while the search has focus, where arrow keys move it.
       className={cn(
-        "relative flex cursor-pointer touch-manipulation items-center gap-2 rounded-sm px-2 py-1.5 text-body outline-hidden select-none active:bg-accent data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 group-has-[[cmdk-input]:focus]/command:data-[selected=true]:bg-accent group-has-[[cmdk-input]:focus]/command:data-[selected=true]:text-accent-foreground max-sm:min-h-11 pointer-coarse:min-h-11 pointer-fine:data-[selected='true']:bg-accent pointer-fine:data-[selected=true]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+        'relative flex cursor-pointer touch-manipulation items-center gap-2 rounded-sm px-2 py-1.5 text-body select-none active:wash-selection data-checked:wash-selection data-picked:selected-edge data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 group-has-[[cmdk-input]:focus]/command:data-[selected=true]:wash-hover group-has-[[cmdk-input]:focus]/command:data-[selected=true]:text-accent-foreground group-data-arrowed/command:data-[selected=true]:outline-2 group-data-arrowed/command:data-[selected=true]:-outline-offset-2 group-data-arrowed/command:data-[selected=true]:outline-ring data-checked:group-has-[[cmdk-input]:focus]/command:data-[selected=true]:wash-selection-hover max-sm:min-h-11 pointer-coarse:min-h-11 pointer-fine:data-[selected=true]:wash-hover pointer-fine:data-[selected=true]:text-accent-foreground data-checked:pointer-fine:data-[selected=true]:wash-selection-hover [&_svg]:pointer-events-none [&_svg]:shrink-0 [&>svg]:size-4',
         className,
       )}
       {...props}

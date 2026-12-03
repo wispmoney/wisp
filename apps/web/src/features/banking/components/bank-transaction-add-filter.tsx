@@ -187,7 +187,7 @@ export function BankTransactionAddFilter({
             <button
               type='button'
               onClick={() => setActive(facet.key)}
-              className='flex min-h-14 w-full items-center gap-3 rounded-sm px-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:min-h-11 md:hover:bg-accent/60'
+              className='flex min-h-14 w-full items-center gap-3 rounded-sm px-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:min-h-11 md:hover:wash-hover'
             >
               <span className='shrink-0 text-body'>{facet.label}</span>
               <span className='min-w-0 flex-1 truncate text-right text-body text-primary'>

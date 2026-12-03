@@ -75,6 +75,7 @@ export function BankTransactionCashFlowFilter({filters}: {filters: BankTransacti
               aria-describedby={`${selectionDescriptionId}-${eventType}`}
               data-filter-selected={selection}
               onSelect={() => void handleSelect(eventType)}
+              checked={isSelected}
               // Currency exchanges and own transfers narrow Internal movements, so they sit under it.
               className={cn(isInternalKind(eventType) && 'pl-8')}
             >

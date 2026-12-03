@@ -398,7 +398,7 @@ function CheckCard({
         disabled={busy}
         aria-pressed={pressed}
         onClick={() => pick(category)}
-        className='grid min-h-12 min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-md border bg-background px-3 py-1.5 text-left text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:hover:bg-accent/50 disabled:opacity-60 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:opacity-100 max-[360px]:grid-cols-1 max-[360px]:content-start max-[360px]:gap-1 max-[360px]:py-2'
+        className='grid min-h-12 min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-md border bg-background px-3 py-1.5 text-left text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:hover:wash-hover disabled:opacity-60 aria-pressed:border-primary aria-pressed:wash-selection aria-pressed:opacity-100 aria-pressed:hover:wash-selection-hover max-[360px]:grid-cols-1 max-[360px]:content-start max-[360px]:gap-1 max-[360px]:py-2'
       >
         {/* The tile shows the wait in its icon's place, so nothing else on the screen moves. Below 360px the icon sits
             over the label, so a long name keeps its whole words. */}

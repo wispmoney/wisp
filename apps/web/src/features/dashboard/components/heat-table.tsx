@@ -130,7 +130,7 @@ export function HeatTable({
                       to='/insights/categories/$category'
                       params={{category: row.category}}
                       search={categorySearch}
-                      className='-ml-2 flex rounded-sm pl-2 hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+                      className='-ml-2 flex rounded-sm pl-2 hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
                     >
                       <CategoryName category={row.category} className='min-h-10 pr-2' />
                     </Link>
@@ -394,8 +394,8 @@ function PhoneRows({
                 style={columns}
                 className={cn(
                   line,
-                  'relative min-h-11 w-full py-1.5 pr-4 pl-8 text-left text-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                  expanded && 'bg-accent/40',
+                  'relative min-h-11 w-full py-1.5 pr-4 pl-8 text-left text-body hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                  expanded && 'selected-edge wash-selection hover:wash-selection-hover',
                 )}
               >
                 <ChevronRight

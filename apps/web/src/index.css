@@ -17,6 +17,30 @@
   }
 }
 
+/* Row states are washes of the text colour drawn over the element's own fill, so one strength reads
+   on a card, the page, a dialog or a filled control. An image layer, because it sits on top of
+   background-color instead of replacing it. test/unit/theme-contrast.spec.ts reads these strengths. */
+@utility wash-hover {
+  --wash: color-mix(in srgb, var(--color-foreground) 4%, transparent);
+  background-image: linear-gradient(var(--wash), var(--wash));
+}
+@utility wash-selection {
+  --wash: color-mix(in srgb, var(--color-foreground) 7%, transparent);
+  background-image: linear-gradient(var(--wash), var(--wash));
+}
+@utility wash-selection-hover {
+  --wash: color-mix(in srgb, var(--color-foreground) 10%, transparent);
+  background-image: linear-gradient(var(--wash), var(--wash));
+}
+
+/* A shadow, so the edge takes no room and the row's content doesn't move. A shadow follows the corner's curve, so
+   the left corners go square and the edge stays straight. */
+@utility selected-edge {
+  box-shadow: inset 2px 0 0 var(--color-primary);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
 /* Money and other figures: the product face with tabular (fixed-width) digits, so amounts line up
    in columns and look the same on every device. Identifiers (IP addresses, codes) stay font-mono. */
 @utility numeric {
@@ -67,8 +91,6 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --color-selection: var(--selection);
-  --color-selection-hover: var(--selection-hover);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive-muted: var(--destructive-muted);
@@ -135,7 +157,7 @@
 
   --radius-lg: var(--radius);
   --radius-md: max(0px, calc(var(--radius) - 2px));
-  --radius-sm: max(0px, calc(var(--radius) - 4px));
+  --radius-sm: max(0px, calc(var(--radius) - 3px));
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -193,37 +215,40 @@
 */
 @layer base {
   /* Scale step jobs follow Radix: 1–2 backgrounds, 3–5 component fills (rest, hover, pressed),
-     6–8 borders and focus, 9–10 solid fills, 11–12 text. Grey and Midnight come from Radix's custom-scale
-     method anchored on the agreed Wisp values; green, amber, red and blue are Radix's published scales,
-     with light step 11 of green, amber and blue darkened slightly so status text clears 4.5:1 on the
-     cool page. */
+     6–8 borders and focus, 9–10 solid fills, 11–12 text. Grey is an untinted neutral; it and Midnight
+     come from Radix's custom-scale method anchored on the agreed Wisp values; green, amber, red and blue
+     are Radix's published scales, with light step 11 of green, amber and blue darkened slightly so
+     status text clears 4.5:1 on the page. */
   :root {
     --grey-1: #ffffff;
-    --grey-2: #f5f6fa;
-    --grey-3: #eef0f5;
-    --grey-4: #e6e8ef;
-    --grey-5: #e2e5ee;
-    --grey-6: #d6d9e4;
-    --grey-7: #cacedb;
-    --grey-8: #b6bbcd;
-    --grey-9: #8a8fa0;
-    --grey-10: #7e8393;
-    --grey-11: #5d6275;
-    --grey-12: #1d2140;
+    --grey-2: #f5f5f6;
+    --grey-3: #efeff1;
+    --grey-4: #e9e9ec;
+    --grey-5: #e0e0e4;
+    --grey-6: #d4d4d9;
+    --grey-7: #cacacf;
+    --grey-8: #b4b4bb;
+    --grey-9: #8b8b94;
+    --grey-10: #7c7c85;
+    --grey-11: #52525b;
+    --grey-12: #18181b;
 
-    --grey-dark-0: #07080f; /* one step below 1: the dark theme's modal backdrop */
-    --grey-dark-1: #121420;
-    --grey-dark-2: #161826;
-    --grey-dark-3: #1a1d2b;
-    --grey-dark-4: #222536;
-    --grey-dark-5: #2a2e40;
-    --grey-dark-6: #373a45;
-    --grey-dark-7: #434755;
-    --grey-dark-8: #5b6072;
-    --grey-dark-9: #686e82;
-    --grey-dark-10: #767c90;
-    --grey-dark-11: #a3a8ba;
-    --grey-dark-12: #eef0f7;
+    --grey-dark-0: #08080a; /* one step below 1: the dark theme's modal backdrop */
+    --grey-dark-1: #111113;
+    --grey-dark-2: #151517;
+    --grey-dark-3: #1a1a1d;
+    --grey-dark-4: #28282c;
+    --grey-dark-5: #2e2e33;
+    --grey-dark-6: #3a3a40;
+    --grey-dark-7: #46464d;
+    --grey-dark-8: #5e5e66;
+    --grey-dark-9: #77777f;
+    --grey-dark-10: #7c7c85;
+    --grey-dark-11: #a9a9b1;
+    --grey-dark-12: #ededef;
+
+    --graphite: #4a4f60;
+    --graphite-dark: #c3c7d3;
 
     --midnight-1: #fdfdff;
     --midnight-2: #f7f9ff;
@@ -418,8 +443,6 @@
     --bgColor-surface: var(--grey-1);
     --bgColor-sunk: var(--grey-3);
     --bgColor-neutral-muted: var(--grey-4);
-    --bgColor-accent-muted: var(--midnight-4);
-    --bgColor-accent-muted-hover: var(--midnight-5);
     --bgColor-accent-emphasis: var(--midnight-9);
     /* Radix's step 9 is too light for white text at body size, so light emphasis fills use step 11. */
     --bgColor-success-muted: var(--green-3);
@@ -443,9 +466,9 @@
     --borderColor-accent: var(--midnight-9);
     --focus-outlineColor: var(--midnight-9);
 
-    --data-series-primary: var(--grey-12);
+    --data-series-primary: var(--graphite);
     --data-series-secondary: var(--grey-7);
-    --data-heat: var(--grey-12);
+    --data-heat: var(--graphite);
 
     --categoryColor-housing: var(--hue-housing);
     --categoryColor-home-improvement: var(--hue-home-improvement);
@@ -476,7 +499,7 @@
 
     --fgColor-default: var(--grey-dark-12);
     --fgColor-muted: var(--grey-dark-11);
-    --fgColor-faint: var(--grey-dark-10);
+    --fgColor-faint: var(--grey-dark-9);
     --fgColor-onEmphasis: var(--midnight-dark-contrast);
     --fgColor-accent: var(--midnight-dark-11);
     --fgColor-success: var(--green-dark-11);
@@ -488,8 +511,6 @@
     --bgColor-surface: var(--grey-dark-3);
     --bgColor-sunk: var(--grey-dark-2);
     --bgColor-neutral-muted: var(--grey-dark-4);
-    --bgColor-accent-muted: var(--midnight-dark-4);
-    --bgColor-accent-muted-hover: var(--midnight-dark-5);
     --bgColor-accent-emphasis: var(--midnight-dark-9);
     --bgColor-success-muted: var(--green-dark-3);
     --bgColor-success-emphasis: var(--green-dark-11);
@@ -512,9 +533,9 @@
     --borderColor-accent: var(--midnight-dark-9);
     --focus-outlineColor: var(--midnight-dark-9);
 
-    --data-series-primary: var(--grey-dark-12);
+    --data-series-primary: var(--graphite-dark);
     --data-series-secondary: var(--grey-dark-6);
-    /* Dimmer than ink, so light text stays readable on the strongest heat cell. */
+    /* Dimmer than graphite, so light text stays readable on the strongest heat cell. */
     --data-heat: var(--grey-dark-8);
 
     --categoryColor-housing: var(--hue-dark-housing);
@@ -556,8 +577,6 @@
     --muted-foreground: var(--fgColor-muted);
     --accent: var(--bgColor-neutral-muted);
     --accent-foreground: var(--fgColor-default);
-    --selection: var(--bgColor-accent-muted);
-    --selection-hover: var(--bgColor-accent-muted-hover);
     --destructive: var(--bgColor-danger-emphasis);
     --destructive-foreground: var(--fgColor-onEmphasis);
     --destructive-muted: var(--bgColor-danger-muted);
@@ -587,7 +606,7 @@
     --sidebar-border: var(--borderColor-default);
     --sidebar-ring: var(--focus-outlineColor);
 
-    /* Data is drawn in ink, with a quiet second series outlined at 3:1. */
+    /* Data is drawn in graphite, with a quiet second series outlined at 3:1. */
     --chart-primary: var(--data-series-primary);
     --chart-secondary: var(--data-series-secondary);
     --chart-secondary-edge: var(--borderColor-emphasis);
@@ -624,7 +643,7 @@
     --category-transfer-in: var(--categoryColor-transfer-in);
     --category-transfer-out: var(--categoryColor-transfer-out);
 
-    --radius: 0.5rem;
+    --radius: 0.375rem;
   }
 
   /* The theme picker's previews: each theme's own roles, whichever theme shows the picker. */
@@ -635,7 +654,7 @@
     --preview-text: var(--grey-12);
     --preview-muted: var(--grey-6);
     --preview-accent: var(--midnight-9);
-    --preview-selection: var(--midnight-4);
+    --preview-selection: var(--grey-3);
   }
 
   .theme-preview-dark {
@@ -645,7 +664,7 @@
     --preview-text: var(--grey-dark-12);
     --preview-muted: var(--grey-dark-6);
     --preview-accent: var(--midnight-dark-9);
-    --preview-selection: var(--midnight-dark-4);
+    --preview-selection: var(--grey-dark-4);
   }
 
   /* The merchant-logo picker's brand preview: the colours of three merchants most users pay, a

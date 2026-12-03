@@ -21,7 +21,7 @@ function pwaManifestPlugin(basePath: string): Plugin {
         start_url: basePath,
         scope: basePath,
         display: 'standalone',
-        background_color: '#F5F6FA',
+        background_color: '#F5F5F6',
         // No theme_color: Android colours an installed app's navigation bar with it, and it has no dark variant, so
         // without it the bar follows the phone's light or dark setting. The page's theme-color tags set the status bar.
         icons: PWA_ICONS.map(({file, sizes, purpose}) => ({
