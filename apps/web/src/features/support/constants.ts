@@ -7,5 +7,5 @@ export const TEXT_LINK =
 export const CONTROLLER_KVK_NUMBER = '42233518';
 export const CONTROLLER_VAT_NUMBER = 'NL005604665B28';
 
-/** Help's section listing Wisp's own addresses; /official and emails link to it. */
+/** Help's section listing Wisp's own addresses; emails and the login page link to it. */
 export const OFFICIAL_ADDRESSES_ID = 'official-addresses';

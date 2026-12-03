@@ -110,12 +110,9 @@ test('a support banner the operator set shows on Help and atop the Settings sect
   await expect(page.getByRole('main').getByRole('status')).toHaveText(BANNER);
 });
 
-test('an official-addresses link from an older email opens that section of Help', async ({
-  page,
-}) => {
+test('the official-addresses link in every email opens that section of Help', async ({page}) => {
   await mockLoggedOut(page);
-  await page.goto('/official');
-  await expect(page).toHaveURL(/\/help#official-addresses$/);
+  await page.goto('/help#official-addresses');
   await expect(
     page.getByRole('heading', {name: 'Is this email or link really from Wisp?'}),
   ).toBeInViewport();

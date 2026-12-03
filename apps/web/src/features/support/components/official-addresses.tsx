@@ -9,11 +9,6 @@ const ADDRESSES = [
     href: 'mailto:no-reply@wispmoney.com',
   },
   {label: 'Support', name: 'support@wispmoney.com', href: 'mailto:support@wispmoney.com'},
-  {
-    label: 'Source code',
-    name: 'github.com/wispmoney/wisp',
-    href: 'https://github.com/wispmoney/wisp',
-  },
 ];
 
 /** Wisp's own addresses, so a link or an email can be checked before logging in. */

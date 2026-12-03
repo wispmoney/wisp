@@ -33,11 +33,10 @@ test.describe('Login', () => {
         ['app.wispmoney.com', 'https://app.wispmoney.com'],
         ['no-reply@wispmoney.com', 'mailto:no-reply@wispmoney.com'],
         ['support@wispmoney.com', 'mailto:support@wispmoney.com'],
-        ['github.com/wispmoney/wisp', 'https://github.com/wispmoney/wisp'],
       ])
         await expect(official.getByRole('link', {name, exact: true})).toHaveAttribute('href', href);
       await expect(official).toContainText(
-        "Wisp never asks for your bank password; you log in to your bank only on your bank's own site.",
+        "Wisp never asks for your bank password. You log in to your bank only on your bank's own site.",
       );
       await expectBankConnectionLine(official);
     });

@@ -89,7 +89,7 @@ describe('AuthController - Signup', () => {
 		expect(images[0]).toContain(`src="${webUrl}/email-header.png"`);
 		expect(images[0]).toContain('alt="Wisp"');
 		expect(images[0]).toMatch(/width="\d+"[^>]*height="\d+"|height="\d+"[^>]*width="\d+"/);
-		expect(welcomeEmail?.HTML).toContain(`href="${webUrl}/official"`);
+		expect(welcomeEmail?.HTML).toContain(`href="${webUrl}/help#official-addresses"`);
 		expect(body).toEqual(EmailUtils.getWelcomeEmailBody(email, name, webUrl, code, emailVerificationExpiration));
 	}
 

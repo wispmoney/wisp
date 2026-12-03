@@ -9,21 +9,38 @@ import {pageHead} from '@/utils/page-title';
 
 type Answer = {
   question: string;
-  answer: string;
+  answer: React.ReactNode;
   link: {label: string} & Pick<LinkProps, 'to' | 'search'>;
 };
+
+/** The name of a button, tab or screen, in bold so an instruction reads clearly around it. */
+function Name({children}: {children: string}) {
+  return <strong className='font-medium text-foreground'>{children}</strong>;
+}
 
 const ANSWERS: Answer[] = [
   {
     question: 'How do I get my transactions in?',
-    answer:
-      "Download a statement file from your bank's website, then choose Import a file on Accounts. Choose your bank first to see where its website keeps the export.",
+    answer: (
+      <>
+        Download a statement file from your bank&apos;s website, then choose{' '}
+        <Name>Import a file</Name> on <Name>Accounts</Name>. Choose your bank first to see where its
+        website keeps the export.
+      </>
+    ),
     link: {label: 'Open Accounts', to: '/accounts'},
   },
   {
     question: "Wisp couldn't read my file",
-    answer:
-      "Most banking apps can't export a statement, so download the file from your bank's website. If Wisp still can't read it, choose Tell us your bank in the import. Your request doesn't include the file itself.",
+    answer: (
+      <>
+        Most banking apps can&apos;t export a statement, so download the file from your bank&apos;s
+        website. If Wisp still can&apos;t read it, choose <Name>Tell us your bank</Name> in the
+        import and give your bank&apos;s name, its country and the files it lets you download. Wisp
+        reads every request to decide which banks to add next, but doesn&apos;t reply. Your request
+        doesn&apos;t include your file.
+      </>
+    ),
     link: {label: 'Open Accounts', to: '/accounts'},
   },
   {
@@ -34,8 +51,12 @@ const ANSWERS: Answer[] = [
   },
   {
     question: 'What is To check?',
-    answer:
-      "To check lists the transactions the AI couldn't place in a category. Each one leaves the list when you choose its category.",
+    answer: (
+      <>
+        <Name>To check</Name> lists the transactions the AI couldn&apos;t place in a category. Each
+        one leaves the list when you choose its category.
+      </>
+    ),
     link: {label: 'Open To check', to: '/transactions', search: {needsAttention: true}},
   },
   {
@@ -45,37 +66,66 @@ const ANSWERS: Answer[] = [
   },
   {
     question: 'Someone else may have logged in',
-    answer:
-      'Change your password in Security. That logs out every other session and ends your access tokens. Then turn on two-factor authentication (2FA).',
+    answer: (
+      <>
+        Change your password in <Name>Security</Name>. That logs out every other session and ends
+        your access tokens. Then turn on two-factor authentication (2FA).
+      </>
+    ),
     link: {label: 'Open Security', to: '/settings/security'},
   },
   {
-    question: 'I lost the phone with my authenticator app',
-    answer: `Log in with one of the backup codes you saved when you turned on two-factor authentication. Each code works once. Then turn two-factor authentication off and on again in Security to move it to your new phone. Without a backup code, email ${SUPPORT_EMAIL} from your account's address.`,
+    question: "I can't get to my authenticator app",
+    answer: (
+      <>
+        Log in with one of the backup codes you saved when you turned on two-factor authentication.
+        Each code works once. Then, in <Name>Security</Name>, turn two-factor authentication off and
+        on again to set it up in an app you can use. Without a backup code, email {SUPPORT_EMAIL}{' '}
+        from your account&apos;s address.
+      </>
+    ),
     link: {label: 'Open Security', to: '/settings/security'},
   },
   {
     question: 'How do I change my email address?',
-    answer:
-      'Change it in Profile. Wisp sends a link to the new address, and the change takes effect when you open it.',
+    answer: (
+      <>
+        Change it in <Name>Profile</Name>. Wisp sends a link to the new address, and the change
+        takes effect when you open it.
+      </>
+    ),
     link: {label: 'Open Profile', to: '/settings/profile'},
   },
   {
     question: 'How do I stop the AI from categorizing my transactions?',
-    answer:
-      'Turn AI categorization off in Categories. Transactions you import afterwards go to To check instead, and the categories you already have stay.',
+    answer: (
+      <>
+        In <Name>Categories</Name>, turn off <Name>Categorize with AI</Name>. Transactions you
+        import afterwards go to <Name>To check</Name> instead, and the categories you already have
+        stay.
+      </>
+    ),
     link: {label: 'Open Categories', to: '/settings/categories'},
   },
   {
     question: 'How do I get a copy of my data?',
-    answer:
-      'Choose Export all data in Your data. You get your transactions as a file you can import again, and everything else your account holds.',
+    answer: (
+      <>
+        Choose <Name>Export all data</Name> in <Name>Your data</Name>. You get your transactions as
+        a file you can import again, and everything else your account holds.
+      </>
+    ),
     link: {label: 'Open Your data', to: '/settings/data'},
   },
   {
     question: 'How do I delete my account?',
-    answer:
-      'Delete it in Your data. This ends your bank connections and deletes your data. Wisp deletes the backups that still hold it within 30 days.',
+    answer: (
+      <>
+        Choose <Name>Delete account</Name> in <Name>Your data</Name>. This ends your bank
+        connections and deletes your data. Wisp deletes the backups that still hold it within 30
+        days.
+      </>
+    ),
     link: {label: 'Open Your data', to: '/settings/data'},
   },
 ];

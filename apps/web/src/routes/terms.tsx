@@ -82,10 +82,7 @@ function Terms() {
           </Link>
           .
         </p>
-        <p>
-          Wisp&apos;s name, logo and software belong to Wisp. Its source code is public to read,
-          under the license published with it.
-        </p>
+        <p>Wisp&apos;s name, logo and software belong to Wisp.</p>
       </PageSection>
 
       <PageSection title='Fair use'>

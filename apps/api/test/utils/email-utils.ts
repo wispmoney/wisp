@@ -24,7 +24,7 @@ const isEmpty = (counts: Record<string, number>) => Object.values(counts).every(
 /** The plain-text footer every email ends with, as Mailpit derives it from the HTML. */
 export const emailFooterText = (webUrl: string) =>
 	`Sent by Wisp because of activity on your account. Questions? Reply to this email or write to support@wispmoney.com.
-Wisp's official addresses ( ${webUrl}/official )`;
+Wisp's official addresses ( ${webUrl}/help#official-addresses )`;
 
 export class EmailUtils {
 	static async clearEmails(apiUrl: string) {

@@ -133,7 +133,7 @@ describe('Email templates', () => {
 				'This link expires in 1 hour.',
 				"If you didn't ask for this, you can ignore this email. Your password stays the same.",
 				FOOTER,
-				`Wisp's official addresses ( ${WEB_BASE_URL}/official )`,
+				`Wisp's official addresses ( ${WEB_BASE_URL}/help#official-addresses )`,
 			].join('\n\n'),
 		);
 	});
