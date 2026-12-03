@@ -92,11 +92,11 @@ export function BankTransactionFilterChips({
       data-testid='bank-transaction-filter-chips'
     >
       {chips.map(({key, label}) => (
-        <li key={key} className='min-w-0 shrink-0'>
+        <li key={key} className='flex max-w-full min-w-0 shrink-0'>
           <Button
             variant='secondary'
             size='sm'
-            className='h-10 max-w-72 gap-1.5 font-normal sm:h-8'
+            className='h-10 max-w-72 min-w-0 gap-1.5 font-normal sm:h-8'
             aria-label={`Remove filter: ${label}`}
             title={label}
             onClick={() => remove(key)}

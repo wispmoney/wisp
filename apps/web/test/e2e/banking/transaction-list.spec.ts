@@ -2222,16 +2222,19 @@ test('a window too short to spare the room pins no toolbar, day label or totals'
   expect((await boxOf(footer)).y).toBeGreaterThan(440);
 });
 
-test('with a larger default font, the phone header and the toolbar stay in reach with the list scrolled or a row open', async ({
+/** Media queries in rem follow the browser's default font size, which only the browser settings change. */
+async function useDefaultFontSize(page: Page, px: number) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.setFontSizes', {fontSizes: {standard: px}});
+}
+
+test('with a larger default font, the phone header stays in reach over the scrolled list', async ({
   page,
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'The default font size is set through Chromium CDP.');
-  test.slow();
-  const {search, toCheckSearch, chips, october} = await everyFilterInForce(page);
-  // Media queries in rem follow the browser's default font size, which only the browser settings change.
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Page.setFontSizes', {fontSizes: {standard: 24}});
+  const {search, chips, october} = await everyFilterInForce(page);
+  await useDefaultFontSize(page, 24);
   await page.setViewportSize({width: 1100, height: 900});
   await page.goto(`/transactions?${search}`);
   await expect(chips).toHaveCount(10);
@@ -2242,7 +2245,15 @@ test('with a larger default font, the phone header and the toolbar stay in reach
   const settings = await boxOf(header.getByRole('link', {name: 'Settings'}));
   await page.mouse.click(settings.x + settings.width / 2, settings.y + settings.height / 2);
   await expect(page).toHaveURL(/\/settings/);
+});
 
+test('with a larger default font, an open transaction leaves the toolbar in reach', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'The default font size is set through Chromium CDP.');
+  const {toCheckSearch} = await everyFilterInForce(page);
+  await useDefaultFontSize(page, 24);
   await page.setViewportSize({width: 1200, height: 1000});
   await page.goto(`/transactions?${toCheckSearch}`);
   await expect(listRows(page)).toHaveCount(6);
@@ -2250,7 +2261,9 @@ test('with a larger default font, the phone header and the toolbar stay in reach
     .first()
     .getByRole('button', {name: /^View /})
     .click();
-  await expect(page).toHaveURL(/transactionId=/);
+  const details = page.getByTestId('bank-transaction-inspector');
+  await expect(details).toBeVisible();
+  await animationsSettled(details);
   const rail = page.getByRole('complementary', {name: 'Transaction details'});
   const orderBox = await boxOf(page.getByRole('button', {name: /^Order:/, includeHidden: true}));
   expect(orderBox.x + orderBox.width, 'Order clear of the open transaction').toBeLessThanOrEqual(
