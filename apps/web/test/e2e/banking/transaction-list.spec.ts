@@ -1621,6 +1621,7 @@ test.describe('on a touch tablet with a keyboard', () => {
     // Under a finger alone nothing is marked, so a scroll leaves no stray highlight.
     await expect.poll(background).toBe('none');
     await search.focus();
+    await expect(marked).toHaveCSS('outline-style', 'none');
     await page.keyboard.press('ArrowDown');
     await expect.poll(background).not.toBe('none');
     await expect(marked).toHaveCSS('outline-style', 'solid');

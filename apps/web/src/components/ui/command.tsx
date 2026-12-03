@@ -8,13 +8,12 @@ import {selectionHaptic} from '@/utils/haptics';
 
 import {Dialog, DialogContent} from './dialog';
 
-const ARROW_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End', 'PageDown', 'PageUp']);
+const NAVIGATION_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End', 'PageDown', 'PageUp']);
 
 const Command = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive>
 >(({className, onKeyDown, onPointerMove, ...props}, ref) => {
-  // An outline on the first match at every open reads as a stray focus ring, so it waits for the arrow keys.
   const [arrowed, setArrowed] = React.useState(false);
   return (
     <CommandPrimitive
@@ -26,7 +25,7 @@ const Command = React.forwardRef<
       )}
       onKeyDown={(event) => {
         onKeyDown?.(event);
-        setArrowed(ARROW_KEYS.has(event.key));
+        setArrowed(NAVIGATION_KEYS.has(event.key));
       }}
       onPointerMove={(event) => {
         onPointerMove?.(event);
