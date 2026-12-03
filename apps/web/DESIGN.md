@@ -47,7 +47,7 @@ three layers in `src/index.css`.
 
 **1. Scales.** Raw 12-step colours that components never use. Grey (untinted neutrals) and Midnight
 follow Radix's custom-palette method with the Wisp anchors at their nearest steps; green, amber, red
-and blue are Radix's published scales, with light step 11 of green, amber, red and blue darkened
+and blue are Radix's published scales, with light step 11 of all four darkened
 slightly so status text clears 4.5:1 on the page and on a hovered or open row. Graphite, the data
 ink, is one value per theme beside the scales. Status emphasis fills use step 11 in light, because
 Radix's step 9 is too light for white text at body size, so a status colour is one strong value for
@@ -156,7 +156,9 @@ above; own components exist only for domain parts. A part's variants and sizes l
 one there with its use, never as a per-call override.
 
 **Focus.** Every interactive control shows the same `:focus-visible` outline in `ring`; where the
-control fills its container (nav tabs, rows, joined segments), it sits inside instead. Outlines, not box-shadow rings, because they survive forced-colours mode.
+control fills its container (nav tabs, rows, joined segments), it sits inside instead, except on a
+Midnight fill (a date range's ends), where an inner `ring` outline can't be seen, so it sits outside.
+Outlines, not box-shadow rings, because they survive forced-colours mode.
 
 ### Buttons
 

@@ -31,6 +31,7 @@ import {
   expectNoHorizontalOverflow,
   swipeDrawerDown,
 } from '../../utils/layout';
+import {rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
@@ -1701,14 +1702,12 @@ test.describe('on a touch tablet with a keyboard', () => {
     const search = page.getByPlaceholder('Search categories…');
     await expect(search).not.toBeFocused();
     const marked = page.locator('[cmdk-item][data-selected=true]');
-    const background = () =>
-      marked.evaluate((element) => getComputedStyle(element).backgroundImage);
     // Under a finger alone nothing is marked, so a scroll leaves no stray highlight.
-    await expect.poll(background).toBe('none');
+    await expect.poll(() => rowTint(marked)).toBe('none');
     await search.focus();
     await expect(marked).toHaveCSS('outline-style', 'none');
     await page.keyboard.press('ArrowDown');
-    await expect.poll(background).not.toBe('none');
+    await expect.poll(() => rowTint(marked)).toBe('hover');
     await expect(marked).toHaveCSS('outline-style', 'solid');
   });
   test('beside the rail on To check, with 99+ to check, the toolbar keeps one row and the search keeps 128px', async ({

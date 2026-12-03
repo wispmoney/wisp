@@ -1,11 +1,12 @@
-name: wisp-web
+name: ${WISP_E2E_PROJECT:-wisp-web}
+# Read by scripts/e2e-compose.sh, which refuses a project that differs from it.
+x-project: ${WISP_E2E_PROJECT:-wisp-web}
 
 services:
   mailpit:
     image: axllent/mailpit
     ports:
-      - '1025:1025'
-      - '8025:8025'
+      - '${WISP_E2E_MAIL_PORT:-8025}:8025'
     healthcheck:
       test: ['CMD', '/mailpit', 'readyz']
       interval: 5s
@@ -37,15 +38,14 @@ services:
 
   api:
     image: ${WISP_API_E2E_IMAGE:-ghcr.io/wispmoney/api:main}
-    container_name: api
     ports:
-      - '3000:3000'
+      - '${WISP_E2E_API_PORT:-3000}:3000'
     # Synthetic test configuration; the API image ships no env file.
     environment:
       NODE_ENV: test
       PORT: 3000
-      API_URL: http://localhost:3000
-      WEB_BASE_URL: http://localhost:5173
+      API_URL: http://localhost:${WISP_E2E_API_PORT:-3000}
+      WEB_BASE_URL: http://localhost:${WISP_E2E_WEB_PORT:-5173}
       DB_HOST: postgres
       DB_PORT: 5432
       DB_USERNAME: postgres
@@ -62,7 +62,7 @@ services:
       ENABLE_BANKING_API_URL: https://api.example.invalid
       ENABLE_BANKING_APPLICATION_ID: wisp-web-e2e-application
       ENABLE_BANKING_PRIVATE_KEY_B64: dGVzdA==
-      ENABLE_BANKING_REDIRECT_URL: http://localhost:5173/banking/callback
+      ENABLE_BANKING_REDIRECT_URL: http://localhost:${WISP_E2E_WEB_PORT:-5173}/banking/callback
       BANKING_SESSION_ENCRYPTION_KEY_B64: dGVtcG8td2ViLWUyZS1zeW50aGV0aWMta2V5LTAwMzI=
       TWO_FACTOR_ENCRYPTION_KEY_B64: c3ludGhldGljLXdlYi1lMmUtdHdvLXN0ZXAtMDAwMzI=
       EMAIL_HOST: mailpit
