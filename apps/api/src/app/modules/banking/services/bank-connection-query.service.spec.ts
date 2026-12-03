@@ -1,3 +1,5 @@
+import {DataSource} from 'typeorm';
+
 import {BankConnectionQueryService} from './bank-connection-query.service';
 import {FileAccountBalanceService} from './file-account-balance.service';
 import {ImportedRowRecordsRegistry} from './imported-row-records';
@@ -13,12 +15,13 @@ const BANK_CONNECTION_QUERY_SERVICE_DEPENDENCIES = [
 /** An owner whose base currency is not chosen yet, so balances are not converted. */
 const OWNER = {id: 'owner-account-id', baseCurrency: null, baseCurrencyRevision: 0, baseAmountsRevision: 0};
 
+// Read only for an imported-files account with both a file and an entered balance, which no test here has.
+const unusedDataSource = {} as DataSource;
+
 const DEFAULT_DEPENDENCIES: Partial<Record<string, unknown>> = {
-	// Reads rows only for an imported-files account with both a file and an entered balance, which no test here has.
-	fileAccountBalanceService: new FileAccountBalanceService({} as never, new ImportedRowRecordsRegistry()),
+	fileAccountBalanceService: new FileAccountBalanceService(unusedDataSource, new ImportedRowRecordsRegistry()),
 };
 
-/** Builds the service with named test doubles; unspecified dependencies are empty objects. */
 function createBankConnectionQueryService(
 	dependencies: Partial<Record<(typeof BANK_CONNECTION_QUERY_SERVICE_DEPENDENCIES)[number], unknown>> = {},
 ): BankConnectionQueryService {
@@ -30,7 +33,6 @@ function createBankConnectionQueryService(
 }
 
 describe('BankConnectionQueryService findAll', () => {
-	/** Chainable query builder double that records calls and resolves `getMany` with the given rows. */
 	function createQueryBuilderMock(rows: unknown[]) {
 		const queryBuilder = {
 			innerJoin: jest.fn().mockReturnThis(),
@@ -45,7 +47,6 @@ describe('BankConnectionQueryService findAll', () => {
 		return queryBuilder;
 	}
 
-	/** Data source double whose sync-run query builder resolves `getRawMany` with the given rows. */
 	function createRunHistoryMock(rows: unknown[]) {
 		const queryBuilder = {
 			innerJoin: jest.fn().mockReturnThis(),

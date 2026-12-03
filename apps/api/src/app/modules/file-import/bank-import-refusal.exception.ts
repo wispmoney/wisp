@@ -9,7 +9,7 @@ const REFUSALS: Record<BankImportErrorCode, {status: HttpStatus; message: string
 	},
 	layout_not_recognized: {
 		status: HttpStatus.UNPROCESSABLE_ENTITY,
-		message: "This file looks like a bank's CSV export, but its rows do not read the way that export's do.",
+		message: "This file looks like a bank's CSV export, but its rows don't match that export's layout.",
 	},
 	layout_unknown: {
 		status: HttpStatus.UNPROCESSABLE_ENTITY,
@@ -57,7 +57,7 @@ const REFUSALS: Record<BankImportErrorCode, {status: HttpStatus; message: string
 		message: 'Drop at most 20 files at once, with at most 500 statements in an archive.',
 	},
 	too_many_rows: {status: HttpStatus.UNPROCESSABLE_ENTITY, message: 'One drop can hold at most 20,000 transactions.'},
-	parse_failed: {status: HttpStatus.UNPROCESSABLE_ENTITY, message: 'This file could not be read.'},
+	parse_failed: {status: HttpStatus.UNPROCESSABLE_ENTITY, message: "Wisp couldn't read this file."},
 	parse_timeout: {status: HttpStatus.UNPROCESSABLE_ENTITY, message: 'Reading this file took too long.'},
 	ambiguous_target_account: {
 		status: HttpStatus.CONFLICT,
@@ -66,7 +66,7 @@ const REFUSALS: Record<BankImportErrorCode, {status: HttpStatus; message: string
 	target_account_unconfirmed: {
 		status: HttpStatus.CONFLICT,
 		message:
-			'Few of these transactions were found in the account this statement would go to. Choose the account to import into.',
+			'Wisp found few of these transactions in the account this statement would go to. Choose the account to import into.',
 	},
 	target_account_mismatch: {
 		status: HttpStatus.UNPROCESSABLE_ENTITY,
@@ -91,12 +91,7 @@ const REFUSALS: Record<BankImportErrorCode, {status: HttpStatus; message: string
 	},
 };
 
-/**
- * A refused drop. Nothing was written; `file` names the refused file by its 1-based position, not its name.
- * `accountQuestions` lists the statements the owner must choose an account for; `layout` names the CSV layout a
- * file refused with `layout_not_recognized` looked like; `retryAt` says when an owner at the column mapper's daily
- * limit may ask again.
- */
+/** Nothing was written. `file` names the refused file by its 1-based position, not its name. */
 export class BankImportRefusalException extends HttpException {
 	constructor(
 		readonly code: BankImportErrorCode,

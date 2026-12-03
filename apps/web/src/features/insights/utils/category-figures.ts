@@ -6,13 +6,11 @@ import {formatMonth} from '@/features/dashboard/utils/month';
 /** Monthly bars up to this many months; a longer period is drawn by year, as on Insights. */
 const MONTH_BARS = 24;
 
-/** One bar of a category's spending: a month, or a year over a long period. */
 export type CategoryBar = {
   unit: 'month' | 'year';
   /** `YYYY-MM`, or `YYYY`. */
   key: string;
   tick: string;
-  /** What the bar is, in words: "October 2026". */
   name: string;
   cents: number;
   complete: boolean;

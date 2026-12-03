@@ -13,7 +13,6 @@ declare module '@tanstack/react-router' {
   }
 }
 
-/** Where the open details first showed in this visit: that history entry and the list's address there. */
 type Shown = {index: number; view: string};
 
 const viewOf = (search: Record<string, unknown>) =>
@@ -68,7 +67,6 @@ export function useBankTransactionInspector() {
     const trigger = transactionTriggerRef.current;
     transactionTriggerRef.current = null;
     const {state} = router.history.location;
-    // An entry marked 0 is the list changed beside the details, which Close keeps instead of stepping back.
     const openedAt = state.transactionOpenedAt ?? 0;
     if (openedAt > 0) {
       // Return to the entry before the details first showed, then restore focus once its trap is gone.

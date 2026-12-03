@@ -76,7 +76,6 @@ export class BankImportController {
 		return this.bankImportService.importFiles(account.id, drop.files, drop.request);
 	}
 
-	/** The same drop and fields as an upload, read and routed without writing anything, for the owner to check. */
 	@Post('preview')
 	@HttpCode(200)
 	@Throttle({default: {limit: 10, ttl: minutes(1)}})
@@ -97,7 +96,6 @@ export class BankImportController {
 		return {imports: await this.bankImportService.findAll(account.id), mapper: this.layoutService.mapperEnabled()};
 	}
 
-	/** One file whose columns no reader knows: one model call, under the upload's limits and slots. */
 	@Post('layout-proposals')
 	@HttpCode(201)
 	@Throttle({default: {limit: 10, ttl: minutes(1)}})
@@ -114,7 +112,6 @@ export class BankImportController {
 		return this.layoutService.propose(account.id, files[0].buffer, parseBankId(bankField));
 	}
 
-	/** "Tell us your bank": kept for the owner to count; nothing is sent back. */
 	@Post('bank-requests')
 	@HttpCode(204)
 	@Throttle({default: {limit: 10, ttl: minutes(1)}})
@@ -207,7 +204,6 @@ export class BankImportController {
 	}
 }
 
-/** An upload's files and text fields as sent, checked: the files, and where the drop goes. */
 function parseDrop(
 	files: {buffer: Buffer}[] | undefined,
 	bankAccountId: unknown,
@@ -230,7 +226,6 @@ function parseDrop(
 	return {files: buffers, request: {bankAccountId: bankAccountId ?? null, bankId}};
 }
 
-/** `bankId` as sent: a bank of the list or `other`, else refused; null when the owner picked none. */
 function parseBankId(value: unknown): string | null {
 	if (value === undefined) return null;
 	if (typeof value !== 'string' || !isPickableBankId(value)) throw new BadRequestException(INVALID_BANK_ID);
@@ -238,8 +233,8 @@ function parseBankId(value: unknown): string | null {
 }
 
 /**
- * `accountChoices` as sent: a JSON object from `<bank>:<currency>` to a bank account id or `new`. Anything else
- * answers no question the drop can ask, so it is refused like a choice that does not fit.
+ * Anything but a JSON object from `<bank>:<currency>` to a bank account id or `new` answers no question the drop can
+ * ask, so it is refused like a choice that does not fit.
  */
 function parseAccountChoices(value: unknown): AccountChoices {
 	let parsed: unknown;

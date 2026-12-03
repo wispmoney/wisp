@@ -4,7 +4,9 @@ import {ChevronRight, CircleAlert, CircleX, Loader, Plus, Search} from 'lucide-r
 import {type MouseEvent, useMemo, useState} from 'react';
 
 import {BankConnectionLine} from '@/components/shared/bank-connection-line';
+import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
+import {LoadErrorState} from '@/components/shared/state-message';
 import {StepFrame} from '@/components/shared/step-frame';
 import {Alert, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
@@ -30,22 +32,16 @@ import {
   countOf,
 } from './picker-parts';
 
-/** A bank as the hand-off to it remembers it, enough to try it again. */
+const prefetchedBanks = {...supportedBanksQueryOptions, meta: {background: true}};
+
 export type ConnectingBank = Pick<BankConnectionAspsp, 'name' | 'country'>;
 
-/** Where connecting a bank is: the bank list (in the likely country), another country, the hand-off, or the return. */
 export type ConnectStep =
   | {kind: 'bank'}
   | {kind: 'country'}
   | {kind: 'confirm'; bank: BankConnectionAspsp}
-  /** Back from the bank without a connection; `bank` is the one left for, when this tab remembers it. */
   | {kind: 'returned'; result: 'cancelled' | 'error'; bank: ConnectingBank | null};
 
-/**
- * Connecting a bank, one step at a time in the Add data sheet: pick a bank in the likely country (changing it is a
- * step of its own), confirm, then leave for the bank; it sends the owner back with the result. On phones the steps
- * keep one height, so nothing jumps under a thumb.
- */
 export function ConnectBankSteps({
   step,
   onStep,
@@ -54,21 +50,21 @@ export function ConnectBankSteps({
   onBack,
   onConnect,
   isStarting,
+  startFailure,
   onImportInstead,
 }: {
   step: ConnectStep;
   onStep: (step: ConnectStep) => void;
-  /** The country the owner chose; it stays while the sheet closes and opens again. */
   countryCode: string | undefined;
   onCountryCode: (code: string) => void;
-  /** From the bank list back to what the sheet offered first. */
   onBack?: () => void;
   onConnect: (bank: ConnectingBank) => void | Promise<void>;
   isStarting: boolean;
-  /** Offered when the bank failed to connect, while file import is on. */
+  /** Why the last hand-off to the bank failed to start, shown on the step that tries again. */
+  startFailure: string | null;
   onImportInstead?: () => void;
 }) {
-  const {supportedBanks, isPending, isError, refetch} = useGetSupportedBanks(true);
+  const {supportedBanks, isPending, isError, error, refetch} = useGetSupportedBanks(true);
   // The pages already load the connections; read them without fetching again.
   const {data: bankConnections} = useQuery({...bankConnectionsQueryOptions, enabled: false});
 
@@ -91,6 +87,7 @@ export function ConnectBankSteps({
         onPickBank={() => onStep({kind: 'bank'})}
         onConnect={onConnect}
         isStarting={isStarting}
+        startFailure={startFailure}
         onImportInstead={onImportInstead}
       />
     );
@@ -108,23 +105,28 @@ export function ConnectBankSteps({
     <StepFrame
       title={title}
       truncateTitle
-      srDescription='Pick your bank, then approve access at the bank.'
+      srDescription='Choose your bank, then approve access at the bank.'
       onBack={back}
       backLabel={step.kind === 'bank' ? 'Back to Add data' : 'Back'}
       scroll={false}
       body={
         // On phones one height for every step and for loading; on desktop the sheet's own height.
         <div className='flex min-h-0 flex-col max-md:h-[min(68dvh,--spacing(128))] md:flex-1'>
-          {isError ? (
-            <div
-              role='alert'
-              className='m-auto grid justify-items-center gap-3 text-center text-body-small text-muted-foreground'
-            >
-              <p>Supported banks are unavailable.</p>
-              <Button variant='outline' onClick={() => void refetch()}>
-                Try again
-              </Button>
-            </div>
+          {/* The chosen bank needs nothing from the list, so a later refresh of it never replaces Continue. */}
+          {step.kind === 'confirm' ? (
+            <ConfirmStep
+              bank={step.bank}
+              isStarting={isStarting}
+              startFailure={startFailure}
+              onContinue={() => void onConnect(step.bank)}
+            />
+          ) : isError ? (
+            <LoadErrorState
+              size='section'
+              title="Couldn't load banks"
+              error={error}
+              onRetry={refetch}
+            />
           ) : isPending ? (
             <BankStepSkeleton />
           ) : !country ? (
@@ -139,13 +141,6 @@ export function ConnectBankSteps({
                 onCountryCode(code);
                 onStep({kind: 'bank'});
               }}
-            />
-          ) : step.kind === 'confirm' ? (
-            <ConfirmStep
-              bank={step.bank}
-              country={country}
-              isStarting={isStarting}
-              onContinue={() => void onConnect(step.bank)}
             />
           ) : (
             <BankStep
@@ -167,7 +162,6 @@ export function ConnectBankSteps({
   );
 }
 
-/** Connect a bank on a page: it opens the steps in the Add data sheet, loading the banks once pointed at. */
 export function ConnectBankButton({
   onClick,
   isStarting,
@@ -187,8 +181,8 @@ export function ConnectBankButton({
       disabled={isStarting}
       onClick={onClick}
       // Start loading the banks when the pointer or focus reaches the button, so they are often ready by the click.
-      onPointerEnter={() => void queryClient.prefetchQuery(supportedBanksQueryOptions)}
-      onFocus={() => void queryClient.prefetchQuery(supportedBanksQueryOptions)}
+      onPointerEnter={() => void queryClient.prefetchQuery(prefetchedBanks)}
+      onFocus={() => void queryClient.prefetchQuery(prefetchedBanks)}
       data-testid='connect-bank-button'
     >
       {isStarting ? <Loader className='animate-slow-spin' /> : <Plus />}
@@ -197,18 +191,19 @@ export function ConnectBankButton({
   );
 }
 
-/** Back from the bank's site without a connection: what happened, and the ways on from there. */
 function ReturnedStep({
   step,
   onPickBank,
   onConnect,
   isStarting,
+  startFailure,
   onImportInstead,
 }: {
   step: Extract<ConnectStep, {kind: 'returned'}>;
   onPickBank: () => void;
   onConnect: (bank: ConnectingBank) => void | Promise<void>;
   isStarting: boolean;
+  startFailure: string | null;
   onImportInstead?: () => void;
 }) {
   const {result, bank} = step;
@@ -222,17 +217,20 @@ function ReturnedStep({
       }
       srDescription='Nothing was connected.'
       body={
-        <Alert role='alert' variant={cancelled ? 'warning' : 'destructive'}>
-          <Icon aria-hidden='true' />
-          <AlertTitle>
-            {cancelled ? 'Nothing was connected' : "Couldn't finish the connection"}
-          </AlertTitle>
-          <AlertDescription className='wrap-anywhere'>
-            {cancelled
-              ? `You left ${bank ? `${bank.name}'s` : "your bank's"} site before approving access.`
-              : 'Nothing was connected. Try again in a few minutes.'}
-          </AlertDescription>
-        </Alert>
+        <div className='grid gap-3'>
+          {startFailure && <FailureAlert>{startFailure}</FailureAlert>}
+          <Alert role='alert' variant={cancelled ? 'warning' : 'destructive'}>
+            <Icon aria-hidden='true' />
+            <AlertTitle>
+              {cancelled ? 'Nothing was connected' : "Couldn't finish the connection"}
+            </AlertTitle>
+            <AlertDescription className='wrap-anywhere'>
+              {cancelled
+                ? `You left ${bank ? `${bank.name}'s` : "your bank's"} site before approving access.`
+                : 'Nothing was connected. Try again in a few minutes.'}
+            </AlertDescription>
+          </Alert>
+        </div>
       }
       footer={
         <>
@@ -252,7 +250,7 @@ function ReturnedStep({
             onClick={onPickBank}
             className='order-2'
           >
-            {bank ? 'Pick another bank' : 'Pick a bank'}
+            {bank ? 'Choose another bank' : 'Choose a bank'}
           </Button>
           {bank && (
             <Button
@@ -301,7 +299,7 @@ function BankStep({
         label={`Search banks in ${country.label}`}
         placeholder={`Search ${countOf(banks.length, 'bank', 'banks')}`}
       />
-      <List empty={shown.length === 0 ? `No bank called “${query}” in ${country.label}` : null}>
+      <List empty={shown.length === 0 ? `No bank called "${query}" in ${country.label}` : null}>
         {shown.map((bank) => (
           <li key={`${bank.country}:${bank.name}`}>
             <button type='button' className={ROW} onClick={() => onSelect(bank)}>
@@ -318,7 +316,6 @@ function BankStep({
 
 const SKELETON_NAME_WIDTHS = ['w-32', 'w-40', 'w-24', 'w-36', 'w-28', 'w-44', 'w-32', 'w-24'];
 
-/** The bank step's shape while the banks load: its static labels, with placeholders where the data goes. */
 function BankStepSkeleton() {
   return (
     <div role='status' className='flex min-h-0 flex-1 flex-col'>
@@ -355,22 +352,24 @@ function BankStepSkeleton() {
 
 function ConfirmStep({
   bank,
-  country,
   isStarting,
+  startFailure,
   onContinue,
 }: {
   bank: BankConnectionAspsp;
-  country: CountryOption;
   isStarting: boolean;
+  startFailure: string | null;
   onContinue: () => void;
 }) {
   return (
-    <div className='flex flex-1 flex-col'>
+    // Scrolls on a short screen, so a failure above Continue never pushes it out of reach.
+    <div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
       <div className='grid flex-1 content-center justify-items-center gap-3 text-center'>
         <BankWordmark bank={bank} size='lg' />
-        <p className='text-body-small text-muted-foreground'>{country.label}</p>
+        <p className='text-body-small text-muted-foreground'>{countryName(bank.country)}</p>
       </div>
       <div className='grid gap-2'>
+        {startFailure && <FailureAlert>{startFailure}</FailureAlert>}
         <Button
           onClick={onContinue}
           disabled={isStarting}
@@ -392,7 +391,6 @@ function ConfirmStep({
   );
 }
 
-/** Where the owner most likely banks: the country of most existing connections, else the browser's region. */
 function likelyCountry(countries: CountryOption[], connected: string[]) {
   const counts = new Map<string, number>();
   for (const code of connected) counts.set(code, (counts.get(code) ?? 0) + 1);

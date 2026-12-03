@@ -37,7 +37,6 @@ function SessionStatus({session}: {session: Session}) {
   );
 }
 
-/** One row of the sessions list: it opens the session's details, where it can be logged out. */
 export function SessionCard({session}: {session: Session}) {
   const icon = () =>
     createElement(getSessionIcon(session), {className: 'size-5 shrink-0', 'aria-hidden': true});
@@ -92,7 +91,7 @@ export function SessionCard({session}: {session: Session}) {
             <DetailRow label='IP address'>
               <span className='font-mono'>{session.ip}</span>
             </DetailRow>
-            <DetailRow label='Signed in'>{formatMoment(session.createdAt)}</DetailRow>
+            <DetailRow label='Logged in'>{formatMoment(session.createdAt)}</DetailRow>
             {!session.isCurrent && (
               <DetailRow label='Last active'>{formatMoment(session.lastSeenAt)}</DetailRow>
             )}
@@ -119,7 +118,6 @@ function LogOutThisDevice() {
   );
 }
 
-/** Logs another session out: a failure shows in its details while they are open, or as a toast once they close. */
 function useLogOutSession(session: Session, openRef: RefObject<boolean>) {
   const {revokeSession, isPending} = useRevokeSession();
   const [failed, setFailed] = useState(false);
@@ -130,7 +128,7 @@ function useLogOutSession(session: Session, openRef: RefObject<boolean>) {
     } catch (error) {
       if (wasToasted(error)) return;
       if (openRef.current) setFailed(true);
-      else toast.error('The session could not be logged out. Try again.');
+      else toast.error("Couldn't log out the session. Try again.");
     }
   };
   return {logOut, isPending, failed};
@@ -154,7 +152,7 @@ function LogOutSession({
       {failed && (
         <Alert variant='destructive' role='alert'>
           <CircleAlert aria-hidden='true' />
-          <AlertDescription>The session could not be logged out. Try again.</AlertDescription>
+          <AlertDescription>Couldn&apos;t log out the session. Try again.</AlertDescription>
         </Alert>
       )}
       <DetailAction

@@ -39,10 +39,6 @@ export class DataCoverageService {
 		return {from, to: asOf, lastCoveredDay: newest(accounts.map((account) => account.coveredThrough)), accounts};
 	}
 
-	/**
-	 * The days some account's data covers, not after `asOf`, merged across accounts and oldest first; the last one ends
-	 * on the last covered day.
-	 */
 	async findCoveredDays(owner: CoverageOwner, asOf: string): Promise<DateRange[]> {
 		return mergeRanges(
 			(await this.findAccountCoverage(owner, asOf)).flatMap(({ranges}) => ranges),
@@ -50,7 +46,6 @@ export class DataCoverageService {
 		);
 	}
 
-	/** Each shown account the connection list holds, in its order, with its covered days cut at `asOf`. */
 	private async findAccountCoverage(owner: CoverageOwner, asOf: string): Promise<AccountCoverage[]> {
 		const manager = this.dataSource.manager;
 		const [accounts, imports] = await Promise.all([
@@ -115,7 +110,6 @@ export class DataCoverageService {
 	}
 }
 
-/** `span` cut at `asOf`, without the days of `gaps`, oldest first. */
 function withoutGaps(span: DateRange, gaps: readonly DateRange[], asOf: string): DateRange[] {
 	let ranges = mergeRanges([span], asOf);
 	for (const gap of gaps) {
@@ -131,7 +125,6 @@ function withoutGaps(span: DateRange, gaps: readonly DateRange[], asOf: string):
 	return ranges;
 }
 
-/** The ranges cut at `asOf`, oldest first, with overlapping or touching ones joined. */
 function mergeRanges(ranges: readonly DateRange[], asOf: string): DateRange[] {
 	const merged: DateRange[] = [];
 	for (const range of [...ranges].sort((a, b) => a.from.localeCompare(b.from))) {

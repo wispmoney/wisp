@@ -317,6 +317,14 @@ export type BankTransactionBulkCategoryResult = {updated: number};
 /** `PATCH /bank-transactions/:id/own-transfer` body; `null` clears the owner's override. */
 export type BankTransactionOwnTransferUpdate = {override: OwnTransferOverride | null};
 
+/** `GET /bank-transactions/:id/own-transfer`: what automatic recognition decides, whatever the owner chose. */
+export type BankTransactionOwnTransferRecognition = {
+	/** Whether recognition alone, without the owner's decision on this row, counts it as an own transfer. */
+	automatic: boolean;
+	/** The other leg recognition alone pairs it with; null when it pairs with none. */
+	counterpartId: string | null;
+};
+
 /** `PATCH /bank-transactions/:id/left-out-of-totals` body; the response is the updated {@link BankTransaction}. */
 export type BankTransactionLeftOutOfTotalsUpdate = {leftOutOfTotals: boolean};
 

@@ -31,7 +31,6 @@ import {
 import {SeriesTile} from './recurring-series-tile';
 import {TransactionListRow} from './transaction-list-row';
 
-/** One series: its payment history, what to expect next, and every correction in one place. */
 export function RecurringSeriesDetail({
   series,
   baseCurrency,
@@ -136,9 +135,10 @@ export function RecurringSeriesDetail({
           )}
           <span>
             {continuation.linked ? 'Includes earlier payments to ' : 'Kept apart from '}
-            <span className='font-medium text-foreground'>{continuation.previousName}</span> (
-            {format(parseCalendarDate(continuation.previousFirstDate), 'MMM yyyy')} –{' '}
-            {format(parseCalendarDate(continuation.previousLastDate), 'MMM yyyy')}).
+            <span className='font-medium text-foreground'>{continuation.previousName}</span>
+            {continuation.linked ? ' from ' : ', which ran from '}
+            {format(parseCalendarDate(continuation.previousFirstDate), 'MMM yyyy')} to{' '}
+            {format(parseCalendarDate(continuation.previousLastDate), 'MMM yyyy')}.
           </span>
         </p>
       )}
@@ -189,7 +189,7 @@ function Badges({series}: {series: RecurringSeries}) {
   if (series.flags.includes('HIGHER_THAN_USUAL'))
     items.push(
       <Badge key='high' variant='outline' className='border-warning/60 text-warning'>
-        Last payment {formatMoney(series.latestAmount, series.currency)}, higher than usual
+        Last payment {formatMoney(series.latestAmount, series.currency)}, pricier than usual
       </Badge>,
     );
   if (series.amountRange)
@@ -209,7 +209,6 @@ function Badges({series}: {series: RecurringSeries}) {
   return <div className='-mt-2 flex flex-wrap gap-2'>{items}</div>;
 }
 
-/** A label over one value; both stay on one line each, however narrow the cell. */
 function Fact({label, value, numeric = false}: {label: string; value: string; numeric?: boolean}) {
   return (
     <div data-testid='recurring-fact' className='min-w-0 bg-card px-3 py-2.5 max-[22rem]:px-2'>
@@ -222,10 +221,6 @@ function Fact({label, value, numeric = false}: {label: string; value: string; nu
 /** Payments shown in the chart: the latest twelve, enough to see a price rise or a spike. */
 const CHART_SIZE = 12;
 
-/**
- * The series' payments: the latest twelve as bars on one scale, then every payment, newest first,
- * a page at a time.
- */
 function PaymentHistory({series}: {series: RecurringSeries}) {
   const query = useGetRecurringPayments(series.key);
   const {data, isPending, error, refetch} = query;
@@ -236,7 +231,6 @@ function PaymentHistory({series}: {series: RecurringSeries}) {
     <>
       {data && <PaymentChart series={series} transactions={transactions.slice(0, CHART_SIZE)} />}
       <section aria-label='Payments' className='grid grid-cols-1 gap-3'>
-        {/* Placed and styled as a merchant's and a month's transactions. */}
         <header className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
           <h4 className='text-card-title'>{total === 1 ? '1 payment' : `All ${total} payments`}</h4>
           <TextAction asChild className='-mr-2'>

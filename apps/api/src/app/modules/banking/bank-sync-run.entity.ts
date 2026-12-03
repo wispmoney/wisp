@@ -40,7 +40,6 @@ export class BankSyncRun {
 	@Column({type: 'text', nullable: true})
 	errorMessage: string | null;
 
-	/** Why the run failed or was partial; null when nothing failed. */
 	@Column({type: 'jsonb', nullable: true})
 	failures: BankSyncFailure[] | null;
 }

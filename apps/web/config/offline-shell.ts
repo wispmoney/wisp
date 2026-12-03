@@ -1,9 +1,32 @@
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {readFileSync, readdirSync} from 'node:fs';
 import path from 'node:path';
 import type {Plugin, Rolldown} from 'vite';
 
 import {PAGE_ICONS, PWA_ICONS} from './app-icons';
+
+/** Files in `public/` that only email clients and link previews fetch, so the offline shell leaves them out. */
+const NOT_OFFLINE = ['bimi-logo.svg', 'email-header.png', 'social-preview.png'];
+
+export function unlistedPublicFiles(publicDir: string, cached: readonly string[]) {
+  return readdirSync(publicDir, {recursive: true, withFileTypes: true})
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      path.relative(publicDir, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'),
+    )
+    .filter((name) => !cached.includes(name) && !NOT_OFFLINE.includes(name))
+    .sort();
+}
+
+/**
+ * The service worker matches a request by its URL path, which the browser percent-encodes; the server decodes a `%`
+ * escape, so a name holding one is served as another file.
+ */
+export function namesNeedingEncoding(names: readonly string[]) {
+  return names.filter(
+    (name) => name.includes('%') || new URL(name, 'https://example.com/').pathname !== `/${name}`,
+  );
+}
 
 /**
  * The bank picker's country flags (flag-icons) stay out of the cache: the browser downloads only the ones the picker
@@ -43,6 +66,18 @@ export function offlineShellPlugin(base: string): Plugin {
       for (const name of [...PAGE_ICONS, ...PWA_ICONS.map((icon) => icon.file)]) {
         hash.update(name).update(readFileSync(path.resolve('public', name)));
         files.push(name);
+      }
+      const unlisted = unlistedPublicFiles(path.resolve('public'), files);
+      if (unlisted.length > 0) {
+        this.error(
+          `public/ ${unlisted.join(', ')}: add each to config/app-icons.ts to cache it offline, or to NOT_OFFLINE in config/offline-shell.ts`,
+        );
+      }
+      const encoded = namesNeedingEncoding(files);
+      if (encoded.length > 0) {
+        this.error(
+          `${encoded.join(', ')}: rename each so its URL needs no encoding, or the offline shell cannot serve it`,
+        );
       }
       const prefix = `wisp-shell-${base}-`;
       const cacheName = prefix + hash.update(base).digest('hex').slice(0, 16);

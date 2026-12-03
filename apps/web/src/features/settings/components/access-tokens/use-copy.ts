@@ -1,6 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
 
-/** Copies a value: `copied` for two seconds after it lands, `failed` when the clipboard refuses. */
 export function useCopy(value: string) {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);

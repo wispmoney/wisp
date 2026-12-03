@@ -102,14 +102,14 @@ export class EmailUtils {
 
 	static extractCode(body?: string) {
 		if (!body) return '';
-		const pattern = new RegExp(`You can also manually enter the code below.?\\s*(${SIX_DIGIT_REGEX.source})`, 'i');
+		const pattern = new RegExp(`You can also enter the code below.?\\s*(${SIX_DIGIT_REGEX.source})`, 'i');
 		const match = body.match(pattern);
 		return match ? match[1] : '';
 	}
 
 	static extractToken(body?: string): string {
 		if (!body) return '';
-		// decode the quoted-printable encoding and handle soft line breaks
+		// Quoted-printable: `=3D` is `=`, and `=` at a line end is a soft line break.
 		const decodedBody = body.replace(/=3D/g, '=').replace(/=\r?\n/g, '');
 
 		const pattern = new RegExp(`[?&]token=(${UUID_REGEX.source})`, 'i');
@@ -119,11 +119,8 @@ export class EmailUtils {
 
 	static normalizeEmailText(text?: string) {
 		if (!text) return '';
-		// remove all asterisk characters
 		let cleaned = text.replace(/\*/g, '');
-		// normalize all newline types
 		cleaned = cleaned.replace(/\r\n/g, '\n');
-		// remove all blank lines
 		cleaned = cleaned.replace(/\n+/g, '\n');
 		return cleaned.trim();
 	}
@@ -140,7 +137,7 @@ export class EmailUtils {
 		return `Welcome to Wisp, ${name}
 Confirm your email address to finish signing up.
 Confirm email ( ${webUrl}/verify-email?email=${encodeURIComponent(email)}&code=${code} )
-The link and code expire in ${ex}. You can also manually enter the code below.
+The link and code expire in ${ex}. You can also enter the code below.
 ${code}
 If you didn't sign up for Wisp, you can ignore this email.
 ${emailFooterText(webUrl)}`;
@@ -175,7 +172,7 @@ ${emailFooterText(webUrl)}`;
 		webUrl: string,
 	) {
 		return `Your Wisp email was changed, ${name}
-You now sign in with ${newEmail} instead of ${oldEmail}.
+You now log in with ${newEmail} instead of ${oldEmail}.
 If you didn't make this change, reset your password and reply to this email right away.
 ${emailFooterText(webUrl)}`;
 	}

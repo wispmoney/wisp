@@ -159,9 +159,8 @@ export class MerchantSpendingService {
 	}
 
 	/**
-	 * Groups with net spending in the period containing `period`, most spent first, each against its average over the
-	 * earlier periods. While the period runs, the earlier ones count through the same day of their period, like the
-	 * summary's category baselines.
+	 * While the period runs, the earlier ones count through the same day of their period, like the summary's category
+	 * baselines.
 	 */
 	async getRanking(
 		owner: ReportingOwner,
@@ -267,10 +266,8 @@ export class MerchantSpendingService {
 	}
 
 	/**
-	 * Totals per group over the rows in `range` (all time without it) and of `category` (every category without it),
-	 * optionally only the given groups; groups without rows are absent. Rows are totalled per
-	 * merchant key first and the few keys are then mapped to their groups, so the brand lookup runs once per key rather
-	 * than once per row. Logos are left out: `withLogos` adds them for the groups a response shows.
+	 * Rows are totalled per merchant key first and the few keys are then mapped to their groups, so the brand lookup
+	 * runs once per key rather than once per row.
 	 */
 	private async findGroups(
 		accountId: string,
@@ -322,7 +319,6 @@ export class MerchantSpendingService {
 		return [...variantsByGroup.entries()].map(([id, rows]) => toGroup(id, rows, brandNames.get(id)));
 	}
 
-	/** The groups with each one's logo; only the groups a response shows are looked up. */
 	private async withLogos(accountId: string, groups: Group[]): Promise<Group[]> {
 		if (groups.length === 0) return groups;
 		const logos = await this.merchantLogoService.getLogoUrls(
@@ -339,7 +335,6 @@ export class MerchantSpendingService {
 		return groups;
 	}
 
-	/** Each group's most common spelling of its company or brand among the owner's identified merchants, by group id. */
 	private async findBrandNames(accountId: string): Promise<Map<string, string>> {
 		const rows: Array<{id: string; name: string}> = await this.bankTransactionRepository.manager.query(
 			`SELECT 'b_' || md5(lower(${sqlMerchantGroupName('merchant')})) AS "id", mode() WITHIN GROUP (ORDER BY ${sqlMerchantGroupName('merchant')}) AS "name"
@@ -433,7 +428,6 @@ function toListItem(group: Group): MerchantGroupListItem {
 	return {id, name, kind, logoUrl, spent, received, count, lastDate};
 }
 
-/** Most spent first, then by name. */
 function compareSpent(left: Group, right: Group): number {
 	if (left.spentCents !== right.spentCents) return left.spentCents > right.spentCents ? -1 : 1;
 	return left.name.localeCompare(right.name);

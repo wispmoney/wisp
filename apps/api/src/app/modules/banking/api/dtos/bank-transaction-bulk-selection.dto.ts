@@ -5,7 +5,6 @@ import {ArrayMaxSize, ArrayMinSize, IsArray, IsObject, IsOptional, IsUUID, Valid
 
 import {BankTransactionFilterQueryDto} from './bank-transaction-query.dto';
 
-/** The rows a bulk action is for: the picked ids, or every row the Transactions list's filters match. */
 export type BulkSelection = {transactionIds: readonly string[]} | {filter: BankTransactionFilterQueryDto};
 
 /** The selection is `transactionIds` or `filter`, never both: `toBulkSelection` refuses anything else. */

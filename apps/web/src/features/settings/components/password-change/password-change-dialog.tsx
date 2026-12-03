@@ -11,7 +11,6 @@ import {
 
 import {PasswordChangeForm} from './password-change-form';
 
-/** `trigger` opens the dialog: the Settings row. */
 export function PasswordChangeDialog({trigger}: {trigger: ReactElement}) {
   const [isOpen, setIsOpen] = useState(false);
 

@@ -62,7 +62,6 @@ export function abnAmroDescriptionFields(text: string): DescriptionFields {
 	return NO_FIELDS;
 }
 
-/** Each key's first value (keys upper case): the text from after the key up to the next key or the end. */
 export function splitOnKeys(text: string, keys: RegExp, clean: (value: string) => string): Map<string, string> {
 	const matches = [...text.matchAll(keys)];
 	const values = new Map<string, string>();

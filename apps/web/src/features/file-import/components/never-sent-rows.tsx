@@ -30,7 +30,6 @@ import {
   neverSentRowTitle,
 } from '../utils/never-sent-rows';
 
-/** How many groups show at first, and how many more each Show more adds; and the rows a group shows before Show all. */
 const GROUPS_PAGE = 50;
 const GROUP_ROWS = 5;
 
@@ -48,7 +47,6 @@ export function NeverSentRows({
 }: {
   summary: BankImportSummary;
   kind: BankImportNeverSentKind;
-  /** The rows added, in either kind's list. */
   added: ReadonlySet<string>;
   onAdded: (ids: readonly string[]) => void;
 }) {

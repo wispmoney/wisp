@@ -1,7 +1,6 @@
 import {SettingsList, SettingsRowButton} from '../settings-group';
 import {AccountDeleteDialog} from './account-delete-dialog';
 
-/** A separate one-row group; the confirmation dialog carries the full consequences. */
 export function AccountDelete() {
   return (
     <section aria-label='Delete account'>
@@ -9,7 +8,7 @@ export function AccountDelete() {
         <AccountDeleteDialog>
           <SettingsRowButton
             label='Delete account'
-            value='Permanently removes all your bank data.'
+            value='Permanently deletes all your bank data.'
             tone='destructive'
             data-testid='delete-account-button'
           />

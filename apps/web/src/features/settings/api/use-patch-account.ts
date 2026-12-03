@@ -1,9 +1,8 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {Account, AccountUpdateRequest} from '@wisp/contracts';
-import {toast} from 'sonner';
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
-import {HttpError, api, wasToasted} from '@/utils/api';
+import {HttpError, api} from '@/utils/api';
 import {toastRequest} from '@/utils/toast-request';
 
 const useAccountMutation = () => {
@@ -19,32 +18,25 @@ const useAccountMutation = () => {
   });
 };
 
+export const NAME_SAVE_FAILED = "Couldn't save your name. Try again.";
+export const TIME_ZONE_SAVE_FAILED = "Couldn't save your time zone. Try again.";
+
+/** The save can finish after its dialog closes, so progress and success toast; the caller reports a failure. */
 export const usePatchAccount = () => {
   const {mutateAsync, isPending} = useAccountMutation();
 
   const patchAccount = (dto: AccountUpdateRequest) => {
-    return toastRequest(mutateAsync(dto), {
-      loading: 'Saving name...',
-      success: 'Name saved.',
-      error: 'Your name could not be saved. Try again',
-    });
+    return toastRequest(mutateAsync(dto), {loading: 'Saving name…', success: 'Name saved.'});
   };
 
   return {patchAccount, isPending};
 };
 
-/** Saves the account's time zone. The row shows the result, so only a failure toasts. */
+/** The row shows the result; the caller reports a failure. */
 export const useUpdateTimeZone = () => {
   const {mutateAsync, isPending} = useAccountMutation();
 
-  const updateTimeZone = async (timeZone: string) => {
-    try {
-      return await mutateAsync({timeZone});
-    } catch (error) {
-      if (!wasToasted(error)) toast.error('Your time zone could not be saved. Try again.');
-      throw error;
-    }
-  };
+  const updateTimeZone = (timeZone: string) => mutateAsync({timeZone});
 
   return {updateTimeZone, isPending};
 };

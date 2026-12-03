@@ -97,7 +97,6 @@ type AccountFetchResult = {
 	transactionsSucceeded: boolean;
 	/** Every page was fetched and every row read, so pending rows the fetch did not return are gone. */
 	transactionsComplete: boolean;
-	/** What the transactions call asked for. */
 	transactionsFetchOptions: EnableBankingTransactionFetchOptions;
 };
 
@@ -127,7 +126,6 @@ type SyncRateLimit = {
 
 type PersistSyncResult = {
 	transactionsAdded: number;
-	/** The rows the run wrote, and the rows whose own-transfer state its removals leave to decide again. */
 	change: RecordedBankFetch['change'];
 };
 
@@ -479,7 +477,6 @@ export class BankingSyncService {
 		return {strategy: 'default', dateFrom};
 	}
 
-	/** The run's earliest requested date, or null when an account asks for its whole history. */
 	private getRequestedFrom(
 		bankAccounts: BankAccount[],
 		retryCalls: BankSyncRetryCall[] | null,

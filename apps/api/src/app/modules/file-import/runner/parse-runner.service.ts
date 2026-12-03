@@ -13,24 +13,20 @@ import {
 
 const MAX_CONCURRENT_PARSES = 2;
 
-/** Runs parse children, at most two at a time per API process; further parses wait for a free slot. */
 @Injectable()
 export class ParseRunnerService {
 	private readonly args = parseChildArgs();
 	private active = 0;
 	private readonly waiting: (() => void)[] = [];
 
-	/** The file's statements; `owned` are the owner's saved layouts, newest first, tried after the built-in ones. */
 	parse(bytes: Buffer, owned: readonly CsvLayout[] = []): Promise<ParseOutcome> {
 		return this.inSlot(() => runParseChild(bytes, {args: this.args}, owned));
 	}
 
-	/** The file's table and its masked sample for the column mapper. */
 	sample(bytes: Buffer): Promise<SampleOutcome> {
 		return this.inSlot(() => sampleInChild(bytes, {args: this.args}));
 	}
 
-	/** The file read with one proposed layout alone. */
 	preview(bytes: Buffer, layout: CsvLayout): Promise<PreviewOutcome> {
 		return this.inSlot(() => previewInChild(bytes, layout, {args: this.args}));
 	}

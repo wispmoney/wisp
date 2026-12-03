@@ -36,10 +36,6 @@ import {
 
 export const TELL_US_TITLE = 'Tell us your bank';
 
-/**
- * The form's first values: the picked bank's name and country when the owner picked a listed bank, else no name and
- * the browser's region when the form lists it.
- */
 function firstDraft(bankId: PickedBankId) {
   const bank = pickedBank(bankId);
   const country =
@@ -51,17 +47,12 @@ function firstDraft(bankId: PickedBankId) {
   };
 }
 
-/**
- * "Tell us your bank", after a file Wisp cannot read: the bank's name, its country and the files it lets the owner
- * download. Nothing of the file goes with it, and the copy says no reply follows.
- */
 export function TellUsYourBankStep({
   bankId,
   onBack,
   onSent,
 }: {
   bankId: PickedBankId;
-  /** Back to the refusal it came from. */
   onBack: () => void;
   onSent: () => void;
 }) {
@@ -88,7 +79,7 @@ export function TellUsYourBankStep({
     <StepFrame
       testId='bank-import-dialog-body'
       title={TELL_US_TITLE}
-      description="This bank's files can't be read yet. Tell us which bank it is: we use this to decide which banks to add next."
+      description="Wisp can't read this bank's files yet. Tell us which bank it is. We use this to decide which banks to add next."
       onBack={isPending ? undefined : onBack}
       backLabel='Back to the file'
       body={
@@ -143,7 +134,6 @@ export function TellUsYourBankStep({
               aria-labelledby={ids.files}
               disabled={isPending}
               value={draft.fileTypes}
-              // Kept in the list's own order, whatever order they were pressed in.
               onValueChange={(values) =>
                 setDraft({
                   ...draft,
@@ -199,7 +189,6 @@ export function TellUsYourBankStep({
   );
 }
 
-/** The sent state: thanks, and plainly no reply. */
 export function BankRequestSentStep({onDone}: {onDone: () => void}) {
   return (
     <StepFrame

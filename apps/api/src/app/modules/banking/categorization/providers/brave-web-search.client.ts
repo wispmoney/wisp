@@ -20,7 +20,6 @@ const BRAVE_COUNTRIES = new Set(
 	),
 );
 
-/** A search Brave refused or never answered with results: no key, or an HTTP status other than 200. */
 export class BraveWebSearchError extends Error {
 	constructor(readonly status: number | 'not_configured') {
 		super(`Brave web search failed: ${status === 'not_configured' ? 'no key configured' : `HTTP ${status}`}`);
@@ -74,7 +73,6 @@ export function toBraveCountry(country: string | undefined): string {
 	return code && BRAVE_COUNTRIES.has(code) ? code : 'ALL';
 }
 
-/** The top web results as the model may see them: a title, the site's hostname and a bounded plain-text snippet. */
 export function toMerchantSearchResults(body: unknown): MerchantSearchResult[] {
 	const results = (body as BraveResponse | null)?.web?.results;
 	if (!Array.isArray(results)) return [];

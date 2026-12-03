@@ -41,7 +41,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     {
       name: 'a concurrent synchronization',
       status: 409,
-      message: 'A bank synchronization is already in progress.',
+      message: 'A bank sync is already running.',
     },
     {
       name: 'an unauthorized bank connection',
@@ -95,7 +95,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     await page.goto('/accounts');
     await expect.poll(() => requests).toBe(1);
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
-    await expect(page.locator('[data-sonner-toast]')).toContainText('Cannot reach Wisp.');
+    await expect(page.locator('[data-sonner-toast]')).toContainText("Can't reach Wisp");
     await expect(page.getByRole('status').filter({hasText: /^Offline/})).toBeVisible();
     unreachable = false;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -157,13 +157,13 @@ test.describe('mocked Enable Banking bank connection', () => {
     await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id]);
     let dialog = await openRemoval(page, CHECKING.id);
     await chooseDeleteEverything(dialog);
-    await dialog.getByRole('button', {name: 'Remove permanently', exact: true}).click();
+    await dialog.getByRole('button', {name: 'Delete permanently', exact: true}).click();
     const reopenRemoval = async () => {
       await page.getByRole('button', {name: 'Remove connection'}).click();
       return page.getByRole('dialog');
     };
     try {
-      await expect(dialog.getByRole('button', {name: 'Removing...'})).toBeDisabled();
+      await expect(dialog.getByRole('button', {name: 'Removing…'})).toBeDisabled();
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
       const before = reads;
@@ -174,9 +174,8 @@ test.describe('mocked Enable Banking bank connection', () => {
         }
       });
       await expect.poll(() => reads).toBeGreaterThan(before);
-      // Reopened while the removal is still running, the dialog shows it rather than a second one.
       dialog = await reopenRemoval();
-      await expect(dialog.getByRole('button', {name: 'Removing...'})).toBeDisabled();
+      await expect(dialog.getByRole('button', {name: 'Removing…'})).toBeDisabled();
       expect(requests).toEqual([MOCK_CONNECTION.id]);
       await page.keyboard.press('Escape');
     } finally {
@@ -196,9 +195,8 @@ test.describe('mocked Enable Banking bank connection', () => {
       await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id, first.id]);
       dialog = await reopenRemoval();
       await chooseDeleteEverything(dialog);
-      await dialog.getByRole('button', {name: 'Remove permanently', exact: true}).click();
-      await expect(dialog.getByRole('button', {name: 'Removing...'})).toBeDisabled();
-      // Another bank's account opened meanwhile stays open when this removal completes.
+      await dialog.getByRole('button', {name: 'Delete permanently', exact: true}).click();
+      await expect(dialog.getByRole('button', {name: 'Removing…'})).toBeDisabled();
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
       await page
@@ -245,7 +243,7 @@ test.describe('mocked Enable Banking bank connection', () => {
         body: JSON.stringify({
           statusCode: 429,
           message:
-            'Bank access is temporarily rate-limited. The next automatic attempt will wait for the provider cooldown.',
+            'Wisp is asking this bank for data too often right now. The next automatic sync waits until the limit has passed.',
           error: 'Too Many Requests',
           rateLimitSource: 'enable-banking',
           retryAfterSeconds: 90,
@@ -253,7 +251,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       }),
     );
     await page.goto('/accounts');
-    await expect(page.getByText('Rate limit exceeded', {exact: true})).toBeVisible();
+    await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
     await expect(page.locator('[data-sonner-toast]')).toContainText(
       'Try again in about 2 minutes.',
@@ -297,7 +295,7 @@ test.describe('mocked Enable Banking bank connection', () => {
         route.fulfill({status: 429, headers, contentType: 'application/json', body}),
       );
       await page.goto('/accounts');
-      await expect(page.getByText('Rate limit exceeded', {exact: true})).toBeVisible();
+      await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
       await expect(page.locator('[data-sonner-toast]')).toContainText(guidance);
     });
@@ -370,7 +368,7 @@ test.describe('mocked Enable Banking bank connection', () => {
           requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
         ),
     );
-    expect(await page.getByText('Rate limit exceeded', {exact: true}).count()).toBe(0);
+    expect(await page.getByText('Too many requests', {exact: true}).count()).toBe(0);
   });
 
   test('opens saved bank data offline without replaying refresh work on reconnect', async ({
@@ -431,7 +429,7 @@ test.describe('mocked Enable Banking bank connection', () => {
   });
 
   for (const outcome of ['conflict', 'FAILED', 'PARTIAL'] as const) {
-    test(`shows expired consent discovered by a ${outcome} refresh and offers re-authorization`, async ({
+    test(`shows expired consent discovered by a ${outcome} refresh and offers reconnecting`, async ({
       page,
     }) => {
       let expired = false;
@@ -444,7 +442,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       ]);
       await page.route(`**/bank-connections/${MOCK_CONNECTION.id}/refresh`, (route) => {
         expired = true;
-        const errorMessage = 'Bank consent has expired. Please reconnect.';
+        const errorMessage = "The bank's access has ended. Reconnect the bank.";
         return outcome === 'conflict'
           ? fulfillJson(route, {message: errorMessage}, 409)
           : fulfillJson(route, {
@@ -631,7 +629,6 @@ test.describe('mocked Enable Banking bank connection', () => {
         await expect(page.getByRole('region', {name: 'Spending pace'})).toBeVisible();
         readsBeforeRun = listReads;
         releases.get(MOCK_CONNECTION.id)!();
-        // The next bank starts only after the previous refresh has settled.
         await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id, second.id]);
         expect(reviewCountReads).toBe(1);
         expect(listReads).toBe(readsBeforeRun);

@@ -11,20 +11,17 @@ import {toCents} from '@/features/dashboard/utils/money';
 
 import {type CardEditing, HomeCard} from './home-card';
 
-/** Categories listed. */
 const TOP = 5;
 
 /** Insights over this month: the period every link from Home's month figures keeps. */
 const THIS_MONTH = {period: 'month'} as const;
 
-/** This month's biggest spending categories so far, each with a bar on the largest's scale, opening its page. */
 export function TopCategoriesCard({
   period,
   currency,
   failure,
   editing,
 }: {
-  /** This month's spending by category; undefined while it loads. */
   period: BankTransactionBreakdownPeriod | null | undefined;
   currency: string | null;
   failure?: {error: unknown; retry: () => unknown};
@@ -63,7 +60,7 @@ export function TopCategoriesCard({
             <Bone className='h-1.5' />
           </div>
         ))}
-        <LoadingLabel>Loading this month’s categories</LoadingLabel>
+        <LoadingLabel>Loading this month&apos;s categories</LoadingLabel>
       </div>,
     );
 

@@ -1,4 +1,4 @@
-import {createFileRoute, stripSearchParams, useNavigate} from '@tanstack/react-router';
+import {createFileRoute, stripSearchParams, useNavigate, useRouter} from '@tanstack/react-router';
 import {zodValidator} from '@tanstack/zod-adapter';
 import {
   BANK_TRANSACTION_BULK_MAX_IDS,
@@ -6,7 +6,7 @@ import {
   type BankTransactionBulkSelection,
   BankTransactionCategory,
 } from '@wisp/contracts';
-import {CircleCheck, Layers, ListChecks} from 'lucide-react';
+import {Check, CircleCheck, Layers, ListChecks} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {toast} from 'sonner';
 
@@ -37,14 +37,16 @@ import {
   NoMatchingTransactions,
   NoTransactionsYet,
 } from '@/features/banking/components/bank-transaction-empty-states';
-import {BankTransactionFilterChips} from '@/features/banking/components/bank-transaction-filter-chips';
-import {BankTransactionLedger} from '@/features/banking/components/bank-transaction-ledger';
-import {BankTransactionSortMenu} from '@/features/banking/components/bank-transaction-sort-menu';
 import {
-  SummaryStrip,
-  ToCheckCard,
-  ViewTotalsCard,
-} from '@/features/banking/components/bank-transaction-view-totals';
+  BankTransactionFilterActions,
+  BankTransactionFilterChips,
+} from '@/features/banking/components/bank-transaction-filter-chips';
+import {
+  BankTransactionLedger,
+  SelectAllRow,
+} from '@/features/banking/components/bank-transaction-ledger';
+import {BankTransactionSortMenu} from '@/features/banking/components/bank-transaction-sort-menu';
+import {SummaryStrip} from '@/features/banking/components/bank-transaction-view-totals';
 import {ToCheckOneByOne} from '@/features/banking/components/to-check-one-by-one';
 import {
   BANK_TRANSACTION_FILTER_KEYS,
@@ -52,6 +54,7 @@ import {
 } from '@/features/banking/types/bank-transaction';
 import {Bone, LoadingLabel, TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
+import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {useRowSelection} from '@/hooks/use-row-selection';
 import {wasToasted} from '@/utils/api';
@@ -59,6 +62,13 @@ import {cn} from '@/utils/cn';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {pageHead} from '@/utils/page-title';
 import {savedDataStatus} from '@/utils/query-status';
+
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    /** The entry One by one opened in from the list, which its Close steps back past. */
+    oneByOneOpened?: boolean;
+  }
+}
 
 export const Route = createFileRoute('/transactions/')({
   head: pageHead('Transactions'),
@@ -73,7 +83,6 @@ export const Route = createFileRoute('/transactions/')({
   },
 });
 
-/** What the chips' Clear removes: every filter except the tab and the search, which have their own controls. */
 const CHIP_FILTER_KEYS = BANK_TRANSACTION_FILTER_KEYS.filter(
   (key) => key !== 'needsAttention' && key !== 'search',
 );
@@ -81,9 +90,13 @@ const CHIP_FILTER_KEYS = BANK_TRANSACTION_FILTER_KEYS.filter(
 function TransactionsPage() {
   const searchParams = Route.useSearch();
   const navigate = useNavigate({from: '/transactions/'});
+  const router = useRouter();
   const hasRail = useHasRail();
   const transactionId = searchParams.transactionId;
   const {openTransaction, closeTransaction} = useBankTransactionInspector();
+  const [detailsEscapeRef, detailsEscapeToTopmost] = useEscapeToTopmost(() =>
+    closeTransaction(false),
+  );
   const {
     pages,
     transactions,
@@ -105,7 +118,6 @@ function TransactionsPage() {
   );
   const picked = selection.allMatching ? total : selection.selectedIds.length;
   const tooMany = !selection.allMatching && picked > BANK_TRANSACTION_BULK_MAX_IDS;
-  // Phones show checkboxes only in Select mode; desktop always does.
   const [selectMode, setSelectMode] = useState(false);
   const showCheckboxes = hasRail || selectMode;
   const [bulkDraft, setBulkDraft] = useState<BulkCategoryDraft | null>(null);
@@ -128,7 +140,7 @@ function TransactionsPage() {
         onSuccess: (preview) => setBulkDraft({selection: picks, category, preview}),
         onError: (error) => {
           if (!wasToasted(error)) {
-            toast.error('Other transactions could not be checked. Nothing was saved. Try again.');
+            toast.error("Couldn't check the other transactions. Nothing was saved. Try again.");
           }
         },
       },
@@ -170,6 +182,7 @@ function TransactionsPage() {
       onCancel={() => setBulkDraft(null)}
     />
   );
+  const panelOpen = hasRail && Boolean(bulkStep || transactionId);
 
   const clearAll = () =>
     void navigate({
@@ -215,7 +228,14 @@ function TransactionsPage() {
         dayTotals={dayTotals}
         selection={
           showCheckboxes
-            ? {rows: selection, picking: selectMode || picked > 0, matching: total}
+            ? {
+                rows: selection,
+                picking: selectMode || picked > 0,
+                matching: total,
+                filtered: isFiltered,
+                // The desktop toolbar holds Select all.
+                selectAllElsewhere: hasRail,
+              }
             : undefined
         }
         empty={
@@ -255,77 +275,158 @@ function TransactionsPage() {
     </>
   );
 
+  const tabs = (
+    <TabsList aria-label='Transactions to show'>
+      <TabsTrigger value='all'>All</TabsTrigger>
+      <TabsTrigger value='check'>
+        To check
+        {toCheck > 0 && (
+          <span className='grid h-4.5 min-w-4.5 place-items-center rounded-full bg-primary px-1 numeric text-caption font-semibold text-primary-foreground'>
+            {toCheck > 99 ? '99+' : toCheck}
+          </span>
+        )}
+      </TabsTrigger>
+    </TabsList>
+  );
+  const oneByOne = tab === 'check' && toCheck > 0 && (
+    <Button
+      size='sm'
+      onClick={() =>
+        void navigate({
+          search: (prev) => ({...prev, oneByOne: true}),
+          state: {oneByOneOpened: true},
+        })
+      }
+    >
+      <Layers aria-hidden='true' />
+      One by one
+    </Button>
+  );
+
   return (
     <>
       {/* The first load shows skeleton rows; a refetch after a filter change uses the page's bar, never one on a card. */}
       <LoadingBar isPending={pages.isPlaceholderData} />
-      <AppBodyLayout>
-        <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start'>
-          <div className='min-w-0 space-y-5 max-md:space-y-4'>
-            <div className='flex flex-wrap items-center justify-between gap-x-6 gap-y-3'>
-              <h1 className='text-page-title'>Transactions</h1>
-              {!isError && !isEmpty && (
-                <div className='flex min-w-0 items-center gap-2 max-md:w-full'>
-                  <LedgerSearch search={filters.search} />
-                  <BankTransactionSortMenu sort={sort} />
-                  {!hasRail && (
-                    <Button
-                      variant='outline'
-                      aria-pressed={selectMode}
-                      onClick={() => (selectMode ? endSelection() : setSelectMode(true))}
-                      className='shrink-0 max-sm:h-12'
-                    >
-                      <ListChecks aria-hidden='true' />
-                      {selectMode ? 'Done' : 'Select'}
+      <div
+        className={cn(
+          'transition-[padding] duration-200 motion-reduce:transition-none',
+          panelOpen && 'pr-80 xl:pr-104',
+        )}
+      >
+        <AppBodyLayout>
+          <div className='min-w-0'>
+            {isError ? (
+              <>
+                {/* The title on a row of its own, so what follows starts where other pages' content does. */}
+                <div className='mb-5'>
+                  <h1 className='text-page-title'>Transactions</h1>
+                </div>
+                <LoadErrorState
+                  title="Couldn't load transactions"
+                  error={pages.error}
+                  onRetry={() => pages.refetch()}
+                >
+                  {isFiltered && (
+                    <Button variant='ghost' onClick={clearAll}>
+                      Clear filters
                     </Button>
                   )}
-                </div>
-              )}
-            </div>
-
-            {isError ? (
-              <LoadErrorState
-                title="Couldn't load transactions"
-                error={pages.error}
-                onRetry={() => pages.refetch()}
-              >
-                {isFiltered && (
-                  <Button variant='ghost' onClick={clearAll}>
-                    Clear filters
-                  </Button>
-                )}
-              </LoadErrorState>
+                </LoadErrorState>
+              </>
             ) : isEmpty ? (
-              <NoTransactionsYet />
+              <>
+                {/* The title on a row of its own, so what follows starts where other pages' content does. */}
+                <div className='mb-5'>
+                  <h1 className='text-page-title'>Transactions</h1>
+                </div>
+                <NoTransactionsYet />
+              </>
             ) : (
               <Tabs value={tab} onValueChange={showTab}>
-                <div className='flex flex-wrap items-center justify-between gap-2'>
-                  <TabsList aria-label='Transactions to show'>
-                    <TabsTrigger value='all'>All</TabsTrigger>
-                    <TabsTrigger value='check'>
-                      To check
-                      {toCheck > 0 && (
-                        <span className='grid h-4.5 min-w-4.5 place-items-center rounded-full bg-primary px-1 numeric text-caption font-semibold text-primary-foreground'>
-                          {toCheck > 99 ? '99+' : toCheck}
+                {hasRail ? (
+                  <div className='grid gap-4'>
+                    <div className='flex flex-wrap items-center gap-x-4 gap-y-3'>
+                      <h1 className='text-page-title'>Transactions</h1>
+                      {tabs}
+                      {oneByOne}
+                      <div className='ml-auto flex min-w-0 items-center gap-2'>
+                        <LedgerSearch search={filters.search} />
+                        <BankTransactionSortMenu sort={sort} />
+                      </div>
+                    </div>
+                    {/* A container, so a list narrowed by the rail keeps + Add filter to its +. */}
+                    <div className='@container flex flex-wrap items-center gap-x-4 gap-y-2'>
+                      <SelectAllRow
+                        selection={selection}
+                        count={transactions.length}
+                        matching={total}
+                        filtered={isFiltered}
+                      />
+                      <BankTransactionFilterActions
+                        filters={filters}
+                        onClear={clearChips}
+                        compact='narrow'
+                      />
+                      <div className='ml-auto min-w-0 basis-md'>
+                        <SummaryStrip {...totalsProps} align='end' />
+                      </div>
+                    </div>
+                    <BankTransactionFilterChips filters={filters} />
+                  </div>
+                ) : (
+                  <div className='grid gap-4'>
+                    {/* Select overhangs the title's 26px row (44px tall on phones and touch screens, 32px otherwise), so the
+                        title starts where other pages' do; the padding keeps the next row clear of it. */}
+                    <div className='flex items-center justify-between gap-3 max-md:pb-2.25 md:pb-0.75 md:pointer-coarse:pb-2.25'>
+                      <h1 className='text-page-title'>Transactions</h1>
+                      <Button
+                        variant={selectMode ? 'default' : 'outline'}
+                        aria-pressed={selectMode}
+                        onClick={() => (selectMode ? endSelection() : setSelectMode(true))}
+                        className={cn(
+                          '-my-2.25 shrink-0 max-sm:h-11 md:-my-1 md:pointer-coarse:-my-2.25',
+                          selectMode && 'border border-transparent',
+                        )}
+                      >
+                        {selectMode ? (
+                          <Check aria-hidden='true' />
+                        ) : (
+                          <ListChecks aria-hidden='true' />
+                        )}
+                        {/* Both labels share one cell, so the button keeps the wider one's width in either state. */}
+                        <span className='grid'>
+                          <span
+                            className={cn('col-start-1 row-start-1', selectMode && 'invisible')}
+                          >
+                            Select
+                          </span>
+                          <span
+                            className={cn('col-start-1 row-start-1', !selectMode && 'invisible')}
+                          >
+                            Done
+                          </span>
                         </span>
-                      )}
-                    </TabsTrigger>
-                  </TabsList>
-                  {tab === 'check' && !hasRail && toCheck > 0 && (
-                    <Button
-                      size='sm'
-                      onClick={() => void navigate({search: (prev) => ({...prev, oneByOne: true})})}
-                    >
-                      <Layers aria-hidden='true' />
-                      One by one
-                    </Button>
-                  )}
-                </div>
-                <div className='mt-3 grid gap-3'>
-                  <BankTransactionFilterChips filters={filters} onClear={clearChips} />
-                  {!hasRail && <SummaryStrip {...totalsProps} />}
-                </div>
-                <TabsContent value={tab} className='mt-4' tabIndex={-1}>
+                      </Button>
+                    </div>
+                    <div className='flex min-w-0 items-center gap-2'>
+                      <LedgerSearch search={filters.search} />
+                      <BankTransactionSortMenu sort={sort} />
+                    </div>
+                    <div className='flex flex-wrap items-center gap-2'>
+                      {tabs}
+                      {oneByOne}
+                      {/* Beside One by one, the filter button keeps to its + so the row holds on one line. */}
+                      <BankTransactionFilterActions
+                        filters={filters}
+                        onClear={clearChips}
+                        compact={Boolean(oneByOne)}
+                      />
+                    </div>
+                    <BankTransactionFilterChips filters={filters} />
+                    <SummaryStrip {...totalsProps} />
+                  </div>
+                )}
+                <TabsContent value={tab} className='mt-6 max-lg:mt-5' tabIndex={-1}>
                   <div
                     className={cn(
                       'grid gap-2 transition-opacity duration-200',
@@ -340,41 +441,28 @@ function TransactionsPage() {
               </Tabs>
             )}
           </div>
-
-          {/* A link to one row opens it whatever the list holds; an empty list has no totals to show. */}
-          {hasRail && (transactionId || !isEmpty) && (
-            <aside
-              aria-label={
-                bulkStep ? 'Change category' : transactionId ? 'Transaction details' : 'Totals'
-              }
-              className='sticky top-8 flex max-h-[calc(100dvh-(--spacing(16)))] min-h-0 flex-col gap-3'
-            >
-              {bulkStep ? (
-                <div className='flex min-h-0 flex-col overflow-hidden rounded-lg border bg-card'>
-                  {bulkStep}
-                </div>
-              ) : transactionId ? (
-                <DetailsRail
-                  transactionId={transactionId}
-                  onClose={() => closeTransaction(false)}
-                />
-              ) : (
-                !isError && (
-                  <>
-                    <ViewTotalsCard {...totalsProps} />
-                    {tab === 'all' && toCheck > 0 && (
-                      <ToCheckCard count={toCheck} onCheck={() => showTab('check')} />
-                    )}
-                  </>
-                )
-              )}
-            </aside>
+        </AppBodyLayout>
+      </div>
+      {/* Beside the list, which narrows for it, from the top of the window to the bottom; a link to one row opens it whatever the list holds. */}
+      {panelOpen && (
+        <aside
+          aria-label={bulkStep ? 'Change category' : 'Transaction details'}
+          className='fixed inset-y-0 right-0 z-40 flex w-80 animate-in flex-col border-l bg-card duration-200 slide-in-from-right motion-reduce:animate-none xl:w-104'
+        >
+          {bulkStep ? (
+            <div className='flex min-h-0 flex-1 flex-col overflow-hidden'>{bulkStep}</div>
+          ) : (
+            transactionId && (
+              <DetailsRail transactionId={transactionId} onClose={() => closeTransaction(false)} />
+            )
           )}
-        </div>
-      </AppBodyLayout>
+        </aside>
+      )}
       {!hasRail && (
         <Drawer open={Boolean(transactionId)} onOpenChange={closeTransaction}>
           <DrawerContent
+            ref={detailsEscapeRef}
+            onEscapeKeyDown={detailsEscapeToTopmost}
             data-testid='bank-transaction-inspector'
             className='max-h-[90dvh] gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'
           >
@@ -386,6 +474,7 @@ function TransactionsPage() {
                 transactionId={transactionId}
                 onClose={() => closeTransaction(false)}
                 renderTitle={(title) => <DrawerTitle asChild>{title}</DrawerTitle>}
+                pinClose={false}
               />
             )}
           </DrawerContent>
@@ -396,22 +485,26 @@ function TransactionsPage() {
           <DrawerContent className='max-h-[90dvh] gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'>
             <DrawerTitle className='sr-only'>Change category</DrawerTitle>
             <DrawerDescription className='sr-only'>
-              Change only the selected transactions or all from their payees
+              Change only the selected transactions, or every transaction from their payees
             </DrawerDescription>
             {bulkStep}
           </DrawerContent>
         </Drawer>
       )}
-      {searchParams.oneByOne && !hasRail && (
+      {searchParams.oneByOne && (
         <ToCheckOneByOne
-          onClose={() => void navigate({search: (prev) => ({...prev, oneByOne: undefined})})}
+          // Close steps back to the list it opened from; opened from a link, it replaces its own entry.
+          onClose={() =>
+            router.history.location.state.oneByOneOpened
+              ? router.history.back()
+              : void navigate({search: (prev) => ({...prev, oneByOne: undefined}), replace: true})
+          }
         />
       )}
     </>
   );
 }
 
-/** Filters in force besides the tab and the search. */
 function countOtherFilters(filters: ReturnType<typeof useBankTransactionLedger>['filters']) {
   return (
     CHIP_FILTER_KEYS.filter((key) => {
@@ -436,7 +529,7 @@ function DetailsRail({transactionId, onClose}: {transactionId: string; onClose: 
   return (
     <div
       data-testid='bank-transaction-inspector'
-      className='flex min-h-0 flex-col overflow-hidden rounded-lg border bg-card'
+      className='flex min-h-0 flex-1 flex-col overflow-hidden'
     >
       <BankTransactionDetailsPanel transactionId={transactionId} onClose={onClose} focusOnOpen />
     </div>
@@ -470,7 +563,7 @@ function LedgerSearch({search}: {search: string | undefined}) {
       // Clearing applies at once instead of after the typing pause.
       onClear={() => void navigate({search: (prev) => ({...prev, search: undefined})})}
       maxLength={BANK_TRANSACTION_SEARCH_MAX_LENGTH}
-      placeholder='Search...'
+      placeholder='Search…'
       aria-label='Search transactions'
       wrapperClassName='flex-1 md:w-64'
       className='h-12 sm:h-8'
@@ -479,7 +572,6 @@ function LedgerSearch({search}: {search: string | undefined}) {
   );
 }
 
-/** Placeholder days shaped like the list: a day label over a card of rows. */
 function LedgerSkeleton() {
   return (
     <div className='grid gap-5' aria-busy='true'>

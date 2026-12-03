@@ -1,9 +1,5 @@
 import {type Page, expect} from '@playwright/test';
 
-/**
- * Opens Connect a bank, chooses `bank.countryLabel` and `bank.name`, then presses Continue, which starts the
- * authorization request.
- */
 export async function connectThroughPicker(page: Page, bank: {name: string; countryLabel: string}) {
   await page.getByRole('button', {name: 'Connect a bank'}).click();
   const picker = page.getByTestId('add-data-sheet');

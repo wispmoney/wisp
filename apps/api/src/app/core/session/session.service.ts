@@ -43,12 +43,7 @@ export class SessionService {
 		this.lastSeenUpdateIntervalMs = Math.min(LAST_SEEN_UPDATE_INTERVAL_MS, sessionLifetimeMs / 2);
 	}
 
-	/**
-	 * Gets metadata of all active sessions for an account.
-	 * Uses the Redis SCAN command to iterate through session keys in batches.
-	 *
-	 * NOTE: This implementation does not scale well.
-	 */
+	/** Scans every session key in Redis, which does not scale well. */
 	async getSessions(accountId: Account['id'], currentSessionId: string | null) {
 		const sessions: SessionResponseDto[] = [];
 
@@ -91,7 +86,6 @@ export class SessionService {
 		return sessions;
 	}
 
-	/** Which of these sessions are still signed in as the account; logged out, revoked and expired ones are not. */
 	async findActiveSessionIds(accountId: Account['id'], sessionIds: readonly string[]): Promise<Set<string>> {
 		if (sessionIds.length === 0) return new Set();
 		const values = await this.redisClient.mget(sessionIds.map((sessionId) => `${this.REDIS_KEY}:${sessionId}`));
@@ -103,7 +97,6 @@ export class SessionService {
 		);
 	}
 
-	/** Revokes an account's active session. */
 	async revokeSession(accountId: Account['id'], currentSessionId: string, sessionIdToRevoke: string) {
 		if (sessionIdToRevoke === currentSessionId) {
 			throw new ConflictException(CANNOT_REVOKE_CURRENT_SESSION);
@@ -124,16 +117,12 @@ export class SessionService {
 		return {message: SESSION_REVOKE_SUCCESS};
 	}
 
-	/**
-	 * Revokes all personal access tokens and all sessions of an account except the current session.
-	 * Password changes, password resets and account deletion use this; pass `null` to revoke every session.
-	 */
 	async revokeAllCredentials(accountId: Account['id'], currentSessionId: string | null) {
 		await this.tokens.revokeAll(accountId);
 		return await this.revokeAllOtherSessions(accountId, currentSessionId);
 	}
 
-	/** Revokes all sessions of an account except the current session. Personal access tokens keep working. */
+	/** Personal access tokens keep working. */
 	async revokeAllOtherSessions(accountId: Account['id'], currentSessionId: string | null) {
 		const allSessions = await this.getSessions(accountId, currentSessionId);
 
@@ -152,7 +141,6 @@ export class SessionService {
 		return {message: ALL_OTHER_SESSIONS_REVOKED};
 	}
 
-	/** Initializes the metadata (ip, user agent, timestamps) on a session. */
 	async initializeSessionMetadata(request: Request) {
 		if (!request.session) return;
 
@@ -176,7 +164,6 @@ export class SessionService {
 		};
 	}
 
-	/** Updates the `lastSeenAt` timestamp in the session metadata once it is older than the update interval. */
 	updateLastSeen(session: AuthenticatedSession) {
 		if (!session.passport?.user || !session.metadata) return;
 
@@ -185,7 +172,6 @@ export class SessionService {
 		session.metadata.lastSeenAt = new Date(now).toISOString();
 	}
 
-	/** Parses a user agent to summarize the client environment (OS, browser, device type). */
 	private _parseUserAgent(userAgent?: string) {
 		if (!userAgent) {
 			return {
@@ -225,9 +211,8 @@ export class SessionService {
 		return {name, deviceType, browserType};
 	}
 
-	/** Attempts to look up the geolocation for a given IP address. */
 	private async _getLocationByIp(ip?: string) {
-		if (!ip) return UNKNOWN;
+		if (!ip) return '';
 		if (this._isLocalhostIp(ip)) return 'Localhost';
 		if (isNonPublicIp(ip)) return PRIVATE_NETWORK;
 
@@ -235,13 +220,12 @@ export class SessionService {
 			const geoData = await geoip.lookup(ip);
 			return this._formatGeoData(geoData);
 		} catch {
-			return UNKNOWN;
+			return '';
 		}
 	}
 
-	/** Formats geolocation data into a readable string. */
 	private _formatGeoData(geoData: Awaited<ReturnType<typeof geoip.lookup>>) {
-		if (!geoData) return UNKNOWN;
+		if (!geoData) return '';
 
 		const {city, region, country} = geoData;
 
@@ -249,10 +233,9 @@ export class SessionService {
 		if (region && country) return `${region}, ${country}`;
 
 		const parts = [city, region, country].filter(Boolean);
-		return parts.length > 0 ? parts.join(', ') : UNKNOWN;
+		return parts.join(', ');
 	}
 
-	/** Checks if an IP is a localhost address. */
 	private _isLocalhostIp(ip: string) {
 		const LOCALHOST_REGEX = /^(?:127(?:\.\d{1,3}){3}|::1|0:0:0:0:0:0:0:1|::ffff:127(?:\.\d{1,3}){3})$/;
 		return LOCALHOST_REGEX.test(ip);

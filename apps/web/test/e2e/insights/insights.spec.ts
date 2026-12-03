@@ -18,7 +18,6 @@ const figures = (page: Page) =>
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** In, Out and Kept as the page writes them in the browser's en-US locale, from the API's monthly cash flow over `from` through `to` (`YYYY-MM`). */
 function expectedFigures(flow: BankTransactionCashFlow, from: string, to: string) {
   const cents = (amount: string) => Math.round(Number(amount) * 100);
   const months = flow.periods.filter(
@@ -49,7 +48,6 @@ const intervalResponse = (page: Page, path: string, interval = 'month') =>
 const balanceLine = (page: Page) =>
   page.getByRole('region', {name: 'Balance over time'}).getByRole('img');
 
-/** The balance line's name, from the API's totals at each period end of `trend` in `from` through `to` (`YYYY-MM`). */
 function expectedBalanceLine(trend: BankBalanceTrend, from: string, to: string) {
   const totals = trend.periods
     .filter((period) => period.end.slice(0, 7) >= from && period.end.slice(0, 7) <= to)
@@ -63,7 +61,6 @@ function expectedBalanceLine(trend: BankBalanceTrend, from: string, to: string) 
   return `Total balance at each ${trend.interval} end, from ${whole(totals[0])} to ${whole(totals[totals.length - 1])}.`;
 }
 
-/** Every top-merchants list the page reads, by its `from..to` range. */
 function recordMerchantLists(page: Page) {
   const lists = new Map<string, MerchantGroupsResponse>();
   page.on('response', async (response) => {
@@ -72,18 +69,12 @@ function recordMerchantLists(page: Page) {
     const range = `${url.searchParams.get('from')}..${url.searchParams.get('to')}`;
     lists.set(range, (await response.json()) as MerchantGroupsResponse);
   });
-  // The rail lists the merchants that took money in the period, most first.
   return async (range: string) => {
     await expect.poll(() => lists.has(range)).toBe(true);
     return lists.get(range)!.merchants.filter((merchant) => Number(merchant.spent) > 0);
   };
 }
 
-/**
- * Opens Insights on the seeded history. Returns the API's monthly cash flow and balance trend, `range(from)`: the top-merchants range of a
- * period starting in the month `from` (cut to the history's first month, through the running 1 October), and
- * `merchantList(range)`: the merchants the rail lists for it.
- */
 async function openInsights(page: Page) {
   const merchantList = recordMerchantLists(page);
   const cashFlow = intervalResponse(page, '/bank-transactions/cash-flow');
@@ -111,7 +102,6 @@ test.describe('Insights over the seeded history', () => {
     const {flow, trend, range, merchantList} = await openInsights(page);
 
     const picker = page.getByRole('radiogroup', {name: 'Period'});
-    // The page heading's rhythm: the period 2px under the title, the picker 12px below.
     const title = await boxOf(page.getByRole('heading', {level: 1, name: 'Insights'}));
     const span = await boxOf(
       page
@@ -121,10 +111,8 @@ test.describe('Insights over the seeded history', () => {
     );
     expect(Math.round(span.y - (title.y + title.height))).toBe(2);
     expect(Math.round((await boxOf(picker)).y - (span.y + span.height))).toBe(12);
-    // The last 12 months by default, through the running October.
     await expect(picker.getByRole('radio', {name: '12 months'})).toBeChecked();
     await expect(figures(page)).toHaveText(expectedFigures(flow, '2025-11', '2026-10'));
-    // The total balance at each month end of the period.
     await expect(balanceLine(page)).toHaveAccessibleName(
       expectedBalanceLine(trend, '2025-11', '2026-10'),
     );
@@ -145,12 +133,9 @@ test.describe('Insights over the seeded history', () => {
     await expect(page).toHaveURL(/\/insights\?period=month$/);
     await expect(figures(page)).toHaveText(expectedFigures(flow, '2026-10', '2026-10'));
     await merchantList(range('2026-10'));
-    // The address keeps the period through a reload.
     await page.reload();
     await expect(picker.getByRole('radio', {name: 'This month'})).toBeChecked();
     await expect(figures(page)).toHaveText(expectedFigures(flow, '2026-10', '2026-10'));
-    // This month's balance line is drawn by day: on the 1st, one day end, shown as a dot. A point opens its month's
-    // page with the period kept.
     const days = await dayEnds;
     expect(days.periods.map((period) => period.end)).toEqual(['2026-10-01']);
     await expect(balanceLine(page)).toHaveAccessibleName(
@@ -172,7 +157,6 @@ test.describe('Insights over the seeded history', () => {
     await expect(page).toHaveURL(/\/insights\?period=2026$/);
     await expect(page.getByRole('list', {name: /^In and out per month/})).toBeVisible();
 
-    // The period's biggest merchant opens beside Insights at its own address, and closing it shows the rail again.
     await top.getByRole('listitem').first().getByRole('button').click();
     await expect(page).toHaveURL(new RegExp(`/insights\\?period=2026&merchant=${merchant.id}$`));
     const details = page.getByRole('complementary', {name: 'Merchant'});
@@ -212,7 +196,6 @@ test.describe('Insights over the seeded history', () => {
     await page.getByRole('radiogroup', {name: 'Period'}).getByRole('radio', {name: '2026'}).click();
     await expect(page).toHaveURL(/\/insights\?period=2026$/);
 
-    // The period's biggest category opens its page, keeping the period.
     const first = page.getByRole('region', {name: 'Categories'}).getByRole('link').first();
     const href = (await first.getAttribute('href'))!;
     const key = decodeURIComponent(href.match(/\/insights\/categories\/([^?]+)/)![1]);
@@ -233,11 +216,9 @@ test.describe('Insights over the seeded history', () => {
         0,
       );
     await expect(page.getByTestId('category-figure').first()).toHaveText(`Spent${whole(spent)}`);
-    // One bar a month of 2026 that has history, through the running October.
     await expect(
       page.getByRole('list', {name: /^Spent per month, .+ 2026 to October 2026$/}),
     ).toBeVisible();
-    // Its top merchants are the API's ranking of that category's rows over the period.
     const listed = `${key} ${range('2026-01')}`;
     await expect.poll(() => categoryLists.has(listed)).toBe(true);
     const merchants = categoryLists
@@ -257,8 +238,6 @@ test.describe('Insights over the seeded history', () => {
     await page.getByRole('main').getByRole('link', {name: 'Insights', exact: true}).click();
     await expect(page).toHaveURL(/\/insights\?period=2026$/);
 
-    // A month's bar opens its page; the arrows step through the seeded history, August to the running October, in
-    // place, and Back returns to Insights.
     await page.getByRole('link', {name: /^September 2026:/}).click();
     await expect(page).toHaveURL('/insights/months/2026-09?period=2026');
     await expect(page.getByRole('article', {name: 'September 2026'})).toBeVisible();
@@ -315,7 +294,6 @@ test.describe('Insights over a synthetic multi-year history', () => {
   const LANDLORD_ID = `k_${'e5'.repeat(16)}`;
   const HIDDEN_ACCOUNT_ID = '00000000-0000-4000-8000-0000000000a2';
 
-  /** Top merchants over any range: the landlord, then the market; records each request's range. */
   async function mockInsightsMerchants(page: Page) {
     const ranges: string[] = [];
     await page.route('**/merchants?**', (route) => {
@@ -369,7 +347,6 @@ test.describe('Insights over a synthetic multi-year history', () => {
     await page.goto('/insights');
 
     const picker = page.getByRole('radiogroup', {name: 'Period'});
-    // The last 12 months by default: December 2025 to the running November, which has only the rent so far.
     await expect(picker.getByRole('radio', {name: '12 months'})).toBeChecked();
     await expect(page.getByText('December 2025 – November 2026', {exact: true})).toBeVisible();
     await expect(figures(page)).toHaveText([
@@ -390,7 +367,6 @@ test.describe('Insights over a synthetic multi-year history', () => {
       'Out€24,000',
       'Kept+€16,00040% of income',
     ]);
-    // The balance at the period's end, and the top merchants of the same span.
     await expect(page.getByRole('region', {name: 'Balance', exact: true})).toContainText('€17,000');
     await expect(balanceLine(page)).toHaveAccessibleName(
       'Total balance at each month end, from €2,000 to €17,000.',
@@ -415,7 +391,6 @@ test.describe('Insights over a synthetic multi-year history', () => {
     await expect(balanceLine(page)).toHaveAccessibleName(
       'Total balance at each day end, from €24,300 to €24,300.',
     );
-    // A screen reader gets each day's exact balance and its change since the day before.
     const days = page.getByRole('region', {name: 'Balance over time'}).getByRole('row');
     await expect(days).toHaveText([
       'DayBalanceChange',
@@ -427,7 +402,6 @@ test.describe('Insights over a synthetic multi-year history', () => {
     ]);
     await expect.poll(() => ranges).toContain('2026-11-01..2026-11-05');
 
-    // Before 2025 only the hidden account has a balance: the line says there is none rather than drawing zero.
     await picker.getByRole('radio', {name: '2024'}).click();
     await expect(page).toHaveURL(/\/insights\?period=2024$/);
     const balance = page.getByRole('region', {name: 'Balance over time'});
@@ -442,7 +416,6 @@ test.describe('Insights over a synthetic multi-year history', () => {
     await view.getByRole('tab', {name: 'Table'}).click();
     await expect(page).toHaveURL(/\/insights\?view=table$/);
     await expect(page.getByRole('region', {name: 'Year by year'})).toBeVisible();
-    // The tables cover the period too: 2025 only from December, 2026 so far.
     const spending = page.getByRole('region', {name: 'Spending by category'});
     await expect(spending.getByRole('columnheader', {name: /^2025/})).toHaveText(/from Dec/);
     await expect(spending.getByRole('columnheader', {name: /^2026/})).toHaveText(/so far/);
@@ -491,7 +464,6 @@ test.describe('Insights over a synthetic multi-year history', () => {
         await page.clock.fastForward(60_000);
         await expect(page.getByText(/December 2026$/)).toBeVisible();
         await expect.poll(() => held.length).toBe(1);
-        // November's balances never stand under the new period.
         await expect(balance).toHaveAttribute('aria-busy', 'true');
         await expect(balanceLine(page)).toHaveCount(0);
       } finally {

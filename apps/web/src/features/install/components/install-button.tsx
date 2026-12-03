@@ -22,11 +22,6 @@ import {iosVersion, promptInstall} from '@/utils/installed-app';
 
 import type {InstallWay} from '../use-install';
 
-/**
- * Installs Wisp the way this device allows: Chrome's own install dialog, or on iPhone and iPad the Share › Add to
- * Home Screen steps. Renders nothing where neither applies. `trigger` replaces the button with the caller's own
- * control, such as a Settings row.
- */
 export function InstallButton({
   way,
   children,
@@ -77,7 +72,7 @@ function HomeScreenSteps({
         <Share aria-hidden='true' />
         Share
       </span>{' '}
-      in the browser’s toolbar
+      in the browser&apos;s toolbar
     </>,
     <>
       Scroll and tap{' '}
@@ -103,7 +98,7 @@ function HomeScreenSteps({
         <ResponsiveDialogHeader className='text-start'>
           <ResponsiveDialogTitle>Add Wisp to your Home Screen</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>
-            It opens from its own icon, without the browser’s address bar.
+            It opens from its own icon, without the browser&apos;s address bar.
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         <ResponsiveDialogBody className='grid gap-3 pb-4 md:pb-0'>

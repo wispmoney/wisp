@@ -22,10 +22,6 @@ import {STANDARD_FORMATS} from '../utils/supported-files';
 
 export const SUPPORTED_FILES = 'Supported files';
 
-/**
- * A Supported files text action, and the dialog it opens listing the standard formats the import reads and the owner's
- * own layouts; each bank's own export is in the bank picker.
- */
 export function SupportedFiles() {
   const [open, setOpen] = useState(false);
   return (
@@ -81,7 +77,6 @@ function YourLayouts({enabled}: {enabled: boolean}) {
   );
 }
 
-/** `today`, `yesterday` or a date, as a row's second line reads. */
 function addedDay(createdAt: string) {
   const day = formatImportedDay(createdAt);
   return day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : day;

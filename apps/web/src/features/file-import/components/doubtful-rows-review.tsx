@@ -31,7 +31,6 @@ import {useKnownAccounts} from './use-known-accounts';
  */
 const ROW = 'grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 px-3';
 
-/** How many rows show at first, and how many more each Show more adds. */
 const PAGE = 50;
 
 type Pick = ResolveBankImportDoubtfulRowRequest;
@@ -45,7 +44,6 @@ const candidateTitle = (candidate: BankImportDoubtfulCandidate) =>
 const candidateDate = (candidate: BankImportDoubtfulCandidate) =>
   candidate.transactionDate ?? candidate.bookingDate ?? candidate.valueDate;
 
-/** How a stored row's day sits against the file row's: `same day`, `2 days earlier`. */
 function dayGap(date: string | null, fileDate: string | null) {
   if (!date || !fileDate) return null;
   const days = differenceInCalendarDays(parseISO(date), parseISO(fileDate));
@@ -211,7 +209,6 @@ export function DoubtfulRowsReview({
           Show {formatCount(more)} more
         </Button>
       )}
-      {/* Stays in reach at the bottom of the scrolling body, like the dialog's footer. */}
       <div className='sticky bottom-0 -mx-4 -mb-[calc(--spacing(4)+env(safe-area-inset-bottom))] flex flex-col gap-2 border-t bg-background px-4 pt-4 pb-[calc(--spacing(4)+env(safe-area-inset-bottom))] md:-mx-6 md:-mb-6 md:flex-row md:items-center md:justify-end md:px-6 md:pb-4'>
         {unsaved.length > 0 && unanswered > 0 && (
           <p className='text-body-small text-muted-foreground md:mr-auto'>

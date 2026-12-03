@@ -25,7 +25,6 @@ export class BankImportLayout {
 	@Column({type: 'varchar', length: 60})
 	bankName: string;
 
-	/** The bank the owner picked when asking for the layout (`BANK_LIST` id or `OTHER_BANK_ID`); null when none. */
 	@Column({type: 'varchar', length: 64, nullable: true})
 	bankId: string | null;
 
@@ -33,7 +32,6 @@ export class BankImportLayout {
 	createdAt: Date;
 }
 
-/** The id a saved layout's rows are recorded under (`BankImportSummary.layout`). */
 export function savedLayoutId(rowId: string): string {
 	return `learned-${rowId}`;
 }

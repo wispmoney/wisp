@@ -43,14 +43,11 @@ export type AccountHistoryWrite = {
 	fileConnection: BankConnection | null;
 };
 
-/** One account's transactions fetch in a sync run, as the run recorded it. */
 export type BankFetch = {
-	/** The account as the run found it, with its stored coverage. */
 	bankAccount: BankAccount;
 	connection: Pick<BankConnection, 'provider' | 'aspspName'>;
 	/** Every fetched row; after a failed later page, the rows of the pages before it. */
 	transactions: readonly EnableBankingTransaction[];
-	/** What the transactions call asked for. */
 	fetchOptions: EnableBankingTransactionFetchOptions;
 	/** Every transaction page was fetched, so the account's watermark may advance. */
 	succeeded: boolean;
@@ -61,12 +58,10 @@ export type BankFetch = {
 };
 
 export type RecordedBankFetch = {
-	/** Rows the fetch inserted; the others already existed and were updated. */
 	transactionsAdded: number;
 	change: Extract<DerivedDataChange, {kind: 'sync-write'}>;
 };
 
-/** The account a file write adds rows to, and the import they become rows of. */
 export type FileRowsTarget = {
 	/** The account as read inside the write. */
 	account: BankAccount;
@@ -80,17 +75,13 @@ export type FileRowsTarget = {
  */
 export type OnFinalSyncDays = 'drop' | 'add';
 
-/** What adding file rows offers the caller's work on the account. */
 export type FileRowsWrite = {
 	/**
 	 * The days bank sync is final for on the account, as the write's locks hold them (`findFinalSyncDays`), so the
 	 * work can record the rows it leaves out there.
 	 */
 	finalDays: FinalSyncDays | null;
-	/**
-	 * Inserts the rows as new rows of the import, listed in the given order, and returns their ids in that order. A row
-	 * on a final day (`fileRowDay`) is left out unless the write adds them (`OnFinalSyncDays`).
-	 */
+	/** A row on a final day (`fileRowDay`) is left out unless the write adds them (`OnFinalSyncDays`). */
 	insert: (
 		transactions: readonly BankTransactionInput[],
 		numbering: Pick<ImportedTransactionsTarget, 'statementNumbering'>,
@@ -99,7 +90,6 @@ export type FileRowsWrite = {
 
 export type AddedFileRows<T> = {
 	result: T;
-	/** An imported-files account's balance after the rows; null for an account of a synced connection. */
 	balance: FileAccountBalance | null;
 	change: Extract<DerivedDataChange, {kind: 'file-write'}>;
 };
@@ -123,7 +113,6 @@ export class AccountHistoryWriterService {
 		private readonly importedRowRecords: ImportedRowRecordsRegistry,
 	) {}
 
-	/** Runs the work in one transaction under the write's locks; a lease not had in time refuses it as busy. */
 	async write<T>(
 		ownerId: Account['id'],
 		{syncedConnectionIds = [], heldLeases = [], fileConnection}: AccountHistoryWriteLocks,
@@ -148,14 +137,6 @@ export class AccountHistoryWriterService {
 		}
 	}
 
-	/**
-	 * Records one account's bank fetch inside the write, in order: stores the rows by identity (taking over the
-	 * imported rows they land on), clearing converted amounts whose inputs changed and giving rows in the reporting
-	 * currency their own amount; after a complete fetch, removes the pending rows of its window it did not return;
-	 * extends the account's coverage when the provider records any; removes the imported rows the bank never sent from
-	 * the days sync is now final for; and moves the watermark when every page came. Refuses an account that is not the
-	 * owner's (404) before anything is written.
-	 */
 	async recordBankFetch({ownerId, manager}: AccountHistoryWrite, fetch: BankFetch): Promise<RecordedBankFetch> {
 		const {bankAccount, connection} = fetch;
 		await lockOwnedAccount(manager, ownerId, bankAccount.id);
@@ -164,7 +145,6 @@ export class AccountHistoryWriterService {
 		const storedCoverage =
 			syncCoveredFrom && syncCoveredThrough ? {from: syncCoveredFrom, through: syncCoveredThrough} : null;
 		const recordsCoverage = recordsSyncCoverage(connection.provider);
-		// Only a complete fetch extends the coverage.
 		const coverage =
 			fetch.complete && recordsCoverage
 				? extendSyncCoverage(storedCoverage, {
@@ -243,12 +223,8 @@ export class AccountHistoryWriterService {
 	}
 
 	/**
-	 * Adds file rows to one of the owner's accounts inside the write, in one call per account and write, refusing an
-	 * account or an import that is not the owner's (404) before anything is written: the work gets the account's
-	 * final sync days, to decide which rows are new, and inserts them as rows of the import, a row in the reporting
-	 * currency with its own amount, and none on a final day unless `onFinalDays` adds them. Then an account on the
-	 * imported-files connection (one kept when its bank was removed too) has its balance recomputed from its rows; a
-	 * synced account keeps the one sync reports.
+	 * Refuses an account or an import that is not the owner's (404) before anything is written. An imported-files
+	 * account has its balance recomputed from its rows; a synced account keeps the one sync reports.
 	 */
 	async addFileRows<T>(
 		{ownerId, manager}: AccountHistoryWrite,
@@ -285,11 +261,7 @@ export class AccountHistoryWriterService {
 		return {result, balance, change: {kind: 'file-write', writtenIds}};
 	}
 
-	/**
-	 * The days bank sync is final for on the account (`finalSyncDays`), from its coverage and the pending rows stored
-	 * now: sync reads again from the oldest one, so the days from it on are not final. Null for an account without
-	 * coverage or on a provider that records none.
-	 */
+	/** Sync reads again from the oldest stored pending row, so the days from it on are not final. */
 	private async findFinalSyncDays(
 		manager: EntityManager,
 		ownerId: Account['id'],
@@ -345,10 +317,7 @@ function fileRowDay(row: BankTransactionInput): string | null {
 	return (row.bookingDateFilled ? null : row.bookingDate) ?? row.valueDate ?? null;
 }
 
-/**
- * Holds one of the owner's accounts for the write, as its rows' foreign key does, so it stays until commit; refuses an
- * account that is not the owner's.
- */
+/** Locks the account as its rows' foreign key does, so it stays until commit. */
 async function lockOwnedAccount(
 	manager: EntityManager,
 	ownerId: Account['id'],

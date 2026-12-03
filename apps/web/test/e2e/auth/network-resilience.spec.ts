@@ -13,9 +13,9 @@ import {
   transformBankConnections,
 } from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
-/** Ends the page's session on the server, as another tab of the app would. */
 function logOutOnServer(page: Page) {
   return page.request.post(`${API_URL}/auth/logout`, {
     headers: {Origin: new URL(page.url()).origin},
@@ -51,7 +51,7 @@ const logoutLocks = (page: Page) =>
     return {held: count(held), pending: count(pending)};
   });
 const nameSaveOutcome = (page: Page) =>
-  page.getByText(/^(Name saved\.|Your name could not be saved\. Try again)$/);
+  page.getByText(/^(Name saved\.|Couldn't save your name\. Try again\.)$/);
 
 /** Brings the tab back into view, which refetches the page's data as switching apps does. */
 const refocus = (page: Page) =>
@@ -273,7 +273,9 @@ test.describe('saved app', () => {
       await expect(filters.getByRole('option', {name: /Secondary spending/})).toBeVisible();
     });
 
-    test('shows no bank account options when accounts never loaded', async ({page}) => {
+    test('says the bank accounts could not load, with no options, when they never loaded', async ({
+      page,
+    }) => {
       await routeBankConnectionsApi(page, (route) => route.abort('failed'));
       // Keep the reconnect probe failing too, so the app does not come back online mid-test.
       await page.route('**/health', (route) => route.abort('failed'));
@@ -282,13 +284,14 @@ test.describe('saved app', () => {
       await expect(savedStatus(page)).toBeVisible();
       const filters = await openTransactionFilter(page, 'Bank accounts');
       const pane = filters.getByTestId('bank-transaction-filters-scroll-area');
-      await expect(pane).toHaveText(
-        /^(Loading bank accounts\.\.\.|Bank accounts are unavailable\.)$/,
+      await expect(pane.getByRole('alert').getByRole('heading')).toHaveText(
+        "Couldn't load bank accounts",
       );
       await expect(pane.getByRole('option')).toHaveCount(0);
+      expect(await countAfterToasts(page, page.getByText("Couldn't load bank accounts"))).toBe(1);
     });
 
-    test('says the loaded bank accounts are unavailable when Wisp answers with an error', async ({
+    test('says the bank accounts could not load when Wisp answers with an error', async ({
       page,
     }) => {
       let failing = false;
@@ -307,8 +310,12 @@ test.describe('saved app', () => {
 
       failing = true;
       await refocus(page);
-      await expect(pane).toHaveText('Bank accounts are unavailable.');
+      await expect(pane.getByRole('alert').getByRole('heading')).toHaveText(
+        "Couldn't load bank accounts",
+      );
+      await expect(pane.getByRole('alert')).toContainText(/503 · \d{2}:\d{2}/);
       await expect(savedStatus(page)).not.toBeVisible();
+      expect(await countAfterToasts(page, page.getByText('The server had an error.'))).toBe(1);
     });
   });
 
@@ -414,7 +421,7 @@ test('logging out while Wisp is unreachable clears saved data', async ({
   await homePage.logOut();
   await expect.poll(() => readCache(page)).toBe(null);
   await expect(homePage.accountName).not.toBeVisible();
-  await expect(page.getByText('Saved data was removed from this device')).toBeVisible();
+  await expect(page.getByText("Couldn't confirm the logout")).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
   expect(errors).toEqual([]);
   await page.reload();
@@ -490,7 +497,6 @@ test('a logout that could not reach Wisp is completed once it is reachable again
   await expect.poll(() => readCache(page)).toBe(null);
 
   await context.setOffline(false);
-  // The server session ends, so neither this tab nor a reload signs the user back in.
   await expect
     .poll(() => serverSessionStatus(page), {
       timeout: 20_000,
@@ -566,7 +572,6 @@ test('two reconnecting tabs finish a pending logout only once', async ({
     await route.fulfill({response});
   });
   await context.setOffline(false);
-  // One tab's logout is in flight while the other waits for it.
   await expect.poll(() => logoutLocks(page)).toEqual({held: 1, pending: 1});
   await expect.poll(() => requests).toBe(1);
   release();
@@ -657,7 +662,7 @@ test('a save finishing after logout and a new login does not sign out the new ac
 
   releaseSave();
   // A 401 that signs out is handled, and the saved data removed, before the save reports failure.
-  await expect(nameSaveOutcome(page)).toHaveText(/could not be saved/);
+  await expect(nameSaveOutcome(page)).toHaveText(/Couldn't save your name/);
   expect(await readCache(page)).not.toBe(null);
   await expect(page).not.toHaveURL(/\/login$/);
   await expect(homePage.accountName).toHaveText(next.name);
@@ -696,7 +701,6 @@ test('a signed-out tab that finds a new session signs out again when that sessio
   await homePage.logOut();
   await expect(page).toHaveURL(/\/login$/);
 
-  // Another tab signs in again, and this one finds that session when its connection comes back.
   const other = await context.newPage();
   await new LoginPage(other).login(freshAccount.email, freshAccount.password);
   await expect(new HomePage(other).accountName).toHaveText(freshAccount.name);
@@ -709,7 +713,6 @@ test('a signed-out tab that finds a new session signs out again when that sessio
   await page.getByRole('link', {name: 'Wisp home'}).click();
   await expect(homePage.accountName).toHaveText(freshAccount.name);
 
-  // Once that session ends too, this tab's next request finds it gone and returns to the login page.
   await logOutOnServer(page);
   await refocus(page);
   await expect(page).toHaveURL(/\/login$/);
@@ -804,7 +807,7 @@ test('does not queue an offline account change for replay after reconnect', asyn
   await name.fill('Offline example');
   await page.getByTestId('save-name-button').click();
   await expect(
-    page.getByText('Changes cannot be saved while Wisp is unreachable.', {exact: true}),
+    page.getByText("Wisp can't save changes while it's unreachable.", {exact: true}),
   ).toBeVisible();
   expect(writes).toBe(0);
   await page.keyboard.press('Escape');

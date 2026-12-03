@@ -102,15 +102,25 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
               with:
                   node-version: 26.x
 
-            - name: Test the docs check
-              run: node --test .github/scripts/check-docs.test.mjs
+            - name: Test the docs and repository checks
+              run: node --test .github/scripts/check-docs.test.mjs .github/scripts/check-repo.test.mjs
 
             - name: Check living docs
               run: node .github/scripts/check-docs.mjs
+
+            - name: Test the copy check
+              run: node --test .github/scripts/copy-lint.test.mjs
+
+            # Lint reads the apps' TypeScript; the email templates get the same copy checks here.
+            - name: Check email copy
+              run: node .github/scripts/copy-lint.mjs apps/api/src/app/core/email/templates/*.hbs apps/api/src/app/core/email/templates/partials/*.hbs
+
+            - name: Check repository rules
+              run: node .github/scripts/check-repo.mjs
 
             # actionlint checks every workflow's expressions, job outputs, action inputs and, with
             # the runner's shellcheck, its `run:` scripts. Pinned by version and checksum.
@@ -139,12 +149,13 @@ jobs:
 
             - name: Check deploy scripts and Compose files
               run: |
-                  shellcheck -x ops/deploy.sh ops/install.sh ops/backup.sh ops/targets/*.env ops/staging/wisp-staging-refresh.sh ops/ghcr-retention.sh ops/sync-pins.sh ops/wisp-api-egress.sh ops/restore-drill.sh ops/failure-email.sh ops/wisp-staging-copy.sh ops/wisp-staging-copy-serve.sh ops/wizard.sh ops/release-trigger.sh ops/test-deploy.sh ops/test-sync-pins.sh ops/test-backup.sh ops/test-release-trigger.sh .github/scripts/move-tag.sh .github/scripts/move-tag.test.sh .github/scripts/released-revision.sh .github/scripts/released-digest.sh .github/scripts/released-is-current.sh .github/scripts/released-is-current.test.sh
+                  shellcheck -x ops/deploy.sh ops/install.sh ops/backup.sh ops/targets/*.env ops/staging/wisp-staging-refresh.sh ops/ghcr-retention.sh ops/sync-pins.sh ops/wisp-api-egress.sh ops/restore-drill.sh ops/failure-email.sh ops/wisp-staging-copy.sh ops/wisp-staging-copy-serve.sh ops/wizard.sh ops/release-trigger.sh ops/test-deploy.sh ops/test-sync-pins.sh ops/test-backup.sh ops/test-release-trigger.sh ops/test-staging-compose.sh .github/scripts/move-tag.sh .github/scripts/move-tag.test.sh .github/scripts/released-revision.sh .github/scripts/released-digest.sh .github/scripts/released-is-current.sh .github/scripts/released-is-current.test.sh
                   export WISP_API_IMAGE=api WISP_WEB_IMAGE=web DB_USERNAME=u DB_PASSWORD=p DB_NAME=d WISP_PRODUCTION_ENV_FILE=/dev/null ENABLE_BANKING_PRIVATE_KEY_HOST_PATH=/dev/null
                   docker compose -f ops/production.compose.yml config -q
                   docker run --rm -v "$PWD/ops/Caddyfile:/etc/caddy/Caddyfile:ro" "$(docker compose -f ops/production.compose.yml config --images caddy)" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
                   docker compose -f ops/staging/docker-compose.yml --env-file ops/staging/staging.env.example config -q
                   docker compose -f ops/staging/tailscale.compose.yml config -q
+                  ops/test-staging-compose.sh
 
             # Offline: stub docker, curl, restic and mail (or the registry) in a temporary sandbox; no daemon,
             # registry, repository or mail provider is used.
@@ -172,7 +183,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -202,7 +213,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -229,7 +240,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -286,7 +297,7 @@ jobs:
 
             - name: Setup Node.js 26.x
               if: env.HAS_KEY == 'true'
-              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -317,7 +328,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -356,7 +367,7 @@ jobs:
 
             - name: Log in to GitHub Container registry
               if: env.PUSH == 'true'
-              uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
+              uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
               with:
                   registry: ghcr.io
                   username: ${{ github.actor }}
@@ -378,7 +389,7 @@ jobs:
             # An image that is not published is saved for this run's web E2E instead.
             - name: Build, smoke-test and publish image
               id: build
-              uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7
+              uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
               with:
                   context: .
                   file: apps/api/Dockerfile
@@ -404,7 +415,7 @@ jobs:
 
             - name: Save unpublished image for web E2E
               if: env.PUSH != 'true'
-              uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
               with:
                   name: api-image
                   path: ${{ runner.temp }}/api-image.tar
@@ -427,7 +438,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -460,7 +471,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -547,7 +558,7 @@ jobs:
               run: docker compose -f docker-compose.e2e.yml up -d
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -597,7 +608,7 @@ jobs:
                       "$PLAYWRIGHT_IMAGE" \
                       npx playwright test --shard="$SHARD" --reporter=list,blob "$@"
 
-            - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
               if: ${{ !cancelled() }}
               with:
                   name: playwright-blob-${{ matrix.shard }}
@@ -622,7 +633,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -648,7 +659,7 @@ jobs:
               continue-on-error: true
               run: node scripts/list-flaky-tests.mjs merged-report.json >> "$GITHUB_STEP_SUMMARY"
 
-            - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
               with:
                   name: playwright-report
                   path: apps/web/playwright-report/
@@ -686,7 +697,7 @@ jobs:
 
             - name: Log in to GitHub Container registry
               if: env.PUSH == 'true'
-              uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
+              uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
               with:
                   registry: ghcr.io
                   username: ${{ github.actor }}
@@ -705,7 +716,7 @@ jobs:
                   } >> "$GITHUB_OUTPUT"
 
             - name: Build and publish image
-              uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7
+              uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
               with:
                   context: .
                   file: apps/web/Dockerfile.production
@@ -760,7 +771,7 @@ jobs:
               uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
             - name: Log in to GitHub Container registry
-              uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
+              uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
               with:
                   registry: ghcr.io
                   username: ${{ github.actor }}

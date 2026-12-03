@@ -85,7 +85,7 @@ export function ImportSummaryBody({summary}: {summary: BankImportSummary}) {
             {label: 'New transactions', value: summary.rowsAdded},
             {label: 'Already in Wisp', value: summary.rowsAlreadyPresent},
             ...(summary.rowsDoubtful > 0
-              ? [{label: 'Need a look', value: summary.rowsDoubtful, attention: true}]
+              ? [{label: 'To check', value: summary.rowsDoubtful, attention: true}]
               : []),
           ]}
         />
@@ -181,7 +181,6 @@ function StatementGaps({
   );
 }
 
-/** A labelled detail of the import: a small glyph and label over its value. */
 function DetailRow({
   icon: Icon,
   label,
@@ -202,7 +201,6 @@ function DetailRow({
   );
 }
 
-/** Each account the import went to, as its Accounts row shows it: bank logo, name and what tells it apart. */
 function ImportAccounts({
   summary,
   known,
@@ -241,10 +239,6 @@ function ImportAccounts({
   );
 }
 
-/**
- * The account's bank logo (imported files: the files tile) as on its Accounts row, with its type in a small
- * tile on the corner. An account the loaded list lacks gets the plain account tile.
- */
 function AccountTile({match, logos}: {match?: KnownAccount; logos: BankLogos}) {
   if (!match)
     return (

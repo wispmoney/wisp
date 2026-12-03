@@ -1,9 +1,10 @@
-/* eslint-disable react-refresh/only-export-components */
+/* eslint-disable react-refresh/only-export-components -- shadcn/ui exports the sidebar hook next to its components */
 import {Slot} from '@radix-ui/react-slot';
 import {PanelLeft} from 'lucide-react';
 import * as React from 'react';
 
 import {Button} from '@/components/ui/button';
+import {ScrollArea} from '@/components/ui/scroll-area';
 import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from '@/components/ui/tooltip';
 import {cn} from '@/utils/cn';
 
@@ -15,7 +16,6 @@ const SIDEBAR_KEYBOARD_SHORTCUT = 'b';
 type SidebarContextProps = {
   state: 'expanded' | 'collapsed';
   open: boolean;
-  /** Whether there is room to expand it; narrower windows keep it collapsed. */
   wide: boolean;
   setOpen: (open: boolean) => void;
   toggleSidebar: () => void;
@@ -60,7 +60,6 @@ function saveOpen(open: boolean) {
   }
 }
 
-/** The desktop sidebar's state. Collapsed or expanded is remembered per device. */
 const SidebarProvider = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'>>(
   ({className, style, children, ...props}, ref) => {
     const [chosen, setOpenState] = React.useState(readOpen);
@@ -116,7 +115,6 @@ const SidebarProvider = React.forwardRef<HTMLDivElement, React.ComponentProps<'d
 );
 SidebarProvider.displayName = 'SidebarProvider';
 
-/** A left sidebar from `md` up that collapses to its icons. Below `md` it is not shown. */
 const Sidebar = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'>>(
   ({className, children, ...props}, ref) => {
     const {state} = useSidebar();
@@ -219,15 +217,17 @@ SidebarFooter.displayName = 'SidebarFooter';
 const SidebarContent = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'>>(
   ({className, ...props}, ref) => {
     return (
-      <div
-        ref={ref}
-        data-sidebar='content'
-        className={cn(
-          'flex min-h-0 flex-1 flex-col gap-2 overflow-auto px-2 group-data-[collapsible=icon]:overflow-hidden',
-          className,
-        )}
-        {...props}
-      />
+      <ScrollArea
+        type='auto'
+        className='min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:block!'
+      >
+        <div
+          ref={ref}
+          data-sidebar='content'
+          className={cn('flex flex-col gap-2 px-2', className)}
+          {...props}
+        />
+      </ScrollArea>
     );
   },
 );
@@ -265,7 +265,6 @@ const SidebarMenuButton = React.forwardRef<
   React.ComponentProps<'button'> & {
     asChild?: boolean;
     isActive?: boolean;
-    /** Shown beside the icon while the sidebar is collapsed to its icons. */
     tooltip?: string;
   }
 >(({asChild = false, isActive = false, tooltip, className, ...props}, ref) => {

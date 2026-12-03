@@ -25,7 +25,6 @@ export type OwnTransferAccount = {
 	id: string;
 	currency: string;
 	iban: string | null;
-	/** Account holder name as reported by the bank. */
 	holderName: string | null;
 	/** The accounts one bank reports together (`bankGroupOf`); null when the account records no bank. */
 	bankGroup: BankGroup;
@@ -83,7 +82,6 @@ const SALUTATIONS = new Set([
 	'MME',
 	'MLLE',
 ]);
-/** Transfer wording that names the other party: "To <name>", "Payment from <name>". */
 const TRANSFER_DESCRIPTION_NAME = /^(?:To|Payment from)\s+(.+)$/i;
 const DAY_MS = 86_400_000;
 
@@ -242,7 +240,6 @@ function getEvidence(
 	return transaction.override === OWN_TRANSFER_OVERRIDES.MARKED ? OWN_TRANSFER_EVIDENCE.MANUAL : null;
 }
 
-/** Whether two opposite legs make a transfer: both carry evidence, an IBAN names the other, or the description does. */
 function provesPair(first: Leg, second: Leg, gap: number): boolean {
 	return (
 		(first.evidence !== null && second.evidence !== null) ||
@@ -273,7 +270,6 @@ function descriptionPairKey(
 	return description ? JSON.stringify([account.bankGroup, description]) : null;
 }
 
-/** A counterparty IBAN that is none of the owner's accounts, or a provider counterparty name that is not the holder's. */
 function namesAnotherParty(
 	transaction: OwnTransferTransaction,
 	ibanTargets: Set<string>,
@@ -299,7 +295,6 @@ function getPairEvidence(first: Leg, second: Leg): OwnTransferEvidence {
 		: OWN_TRANSFER_EVIDENCE.DESCRIPTION;
 }
 
-/** Whether a name is one of the account holder names, compared the way name evidence compares them. */
 export function isAccountHolderName(name: string | null, holderNames: (string | null)[]): boolean {
 	return name !== null && matchesHolder(name, createHolderKeys(holderNames));
 }

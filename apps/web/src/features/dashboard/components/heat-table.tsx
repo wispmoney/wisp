@@ -5,6 +5,7 @@ import {type ReactNode, useMemo, useState} from 'react';
 
 import {TextAction} from '@/components/shared/text-action';
 import {Card} from '@/components/ui/card';
+import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
 import {useHasMissingBaseAmounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import type {InsightsPeriodSearch} from '@/features/insights/types/insights-search';
 import {cn} from '@/utils/cn';
@@ -35,11 +36,8 @@ import {
 import {Bone, LoadingLabel, TextBone} from './loading';
 
 /**
- * Rows are categories (or sources), columns years, newest first. A cell is a month on average in that year, so a
- * part year compares fairly with a whole one. Each row is shaded against its own highest year; the first numeric
- * column is the change on the year before. Small rows fold into one "more" row that opens them. Every cell opens
- * its transactions; with `categorySearch` a category's name opens its page over that period. On a phone each row
- * shows the latest year and its change, and opens into the other years and the category's page.
+ * A cell is a month on average in that year, so a part year compares fairly with a whole one. Each row is shaded
+ * against its own highest year.
  */
 export function HeatTable({
   title,
@@ -55,9 +53,7 @@ export function HeatTable({
   months: MonthPoint[];
   currency: string | null;
   kind: 'category' | 'source';
-  /** A CSS width shared by both tables' year columns, from {@link yearColumnWidth}. */
   columnWidth: string;
-  /** Where a category's page opens: Insights' period. Without it, names are not links. */
   categorySearch?: InsightsPeriodSearch;
 }) {
   const [all, setAll] = useState(false);
@@ -78,7 +74,7 @@ export function HeatTable({
   return (
     <Card role='region' aria-label={title} className='min-w-0 overflow-hidden'>
       <HeatTableHeader title={title} />
-      <div className='overflow-x-auto pb-2 max-sm:hidden'>
+      <ScrollArea type='auto' className='pb-2 max-sm:hidden'>
         {/* Fixed columns, so the two tables' years line up one above the other. */}
         <table
           className='w-full table-fixed text-body'
@@ -165,7 +161,8 @@ export function HeatTable({
             )}
           </tbody>
         </table>
-      </div>
+        <ScrollBar orientation='horizontal' />
+      </ScrollArea>
       <PhoneRows
         model={model}
         rows={rows}
@@ -178,10 +175,8 @@ export function HeatTable({
   );
 }
 
-/** The heading over the row names. */
 const nameHeading = (kind: 'category' | 'source') => (kind === 'category' ? 'Category' : 'Source');
 
-/** A table's title and what its figures are, loaded or loading. */
 function HeatTableHeader({title}: {title: string}) {
   return (
     <header className='px-4 pt-4 pb-3'>
@@ -193,10 +188,8 @@ function HeatTableHeader({title}: {title: string}) {
   );
 }
 
-/** Rows a loading table holds: about the usual top rows, the "more" row and the total. */
 const SKELETON_ROWS = 8;
 
-/** A table while its data loads: its title, header and rows at their loaded height. */
 export function HeatTableSkeleton({title, kind}: {title: string; kind: 'category' | 'source'}) {
   return (
     <Card role='region' aria-label={title} aria-busy='true' className='min-w-0 overflow-hidden'>
@@ -221,7 +214,6 @@ export function HeatTableSkeleton({title, kind}: {title: string; kind: 'category
   );
 }
 
-/** A year, with what a part year says under it. */
 function YearLabel({column}: {column: HeatYear}) {
   return (
     <span className='numeric'>
@@ -235,7 +227,6 @@ function YearLabel({column}: {column: HeatYear}) {
   );
 }
 
-/** A cell's readout: the row and year, a month on average, the year's total, and the change on the year before. */
 function readoutTip(row: HeatRow, {tip}: HeatCell): ReadoutTip {
   return {
     label: tip.label,
@@ -268,7 +259,6 @@ function readoutTip(row: HeatRow, {tip}: HeatCell): ReadoutTip {
   };
 }
 
-/** A year's monthly average, shaded against the row's other years, opening its transactions; its tip names both. */
 function YearValue({
   row,
   item,
@@ -320,10 +310,6 @@ function YearValue({
   );
 }
 
-/**
- * The phone layout: each row shows the latest year's monthly average and its change on the year before, and opens
- * in place into every year, newest first. The fold row opens the folded rows, as in the table.
- */
 function PhoneRows({
   model,
   rows,
@@ -333,7 +319,6 @@ function PhoneRows({
   categorySearch,
 }: {
   model: HeatTableModel;
-  /** The rows the table shows, folded or not. */
   rows: HeatRow[];
   onMore: () => void;
   fewer: ReactNode;

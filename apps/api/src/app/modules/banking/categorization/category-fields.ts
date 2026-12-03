@@ -56,7 +56,6 @@ export function isModelCategorizable(row: CategoryEligibilityRow): boolean {
 	return !isManualCategorySource(row.categorySource) && isCounterpartyPayment(row);
 }
 
-/** SQL for {@link isModelCategorizable}. */
 export function modelCategorizableSql(alias?: string): string {
 	return `(${column(alias, 'categorySource')} IS DISTINCT FROM 'MANUAL' AND ${counterpartyPaymentSql(alias)})`;
 }
@@ -68,10 +67,7 @@ export function modelCategorizableSql(alias?: string): string {
  */
 const STALE_PROCESSING_AFTER_MS = 15 * 60 * 1000;
 
-/**
- * The condition for rows a worker may claim: claimable statuses, or a PROCESSING claim older than the stale window.
- * `alias` qualifies the columns in a select; updates use bare column names.
- */
+/** `alias` qualifies the columns in a select; updates use bare column names. */
 export function claimableCondition(
 	alias?: string,
 	statuses: readonly string[] = CLAIMABLE_CATEGORIZATION_STATUSES,
@@ -112,7 +108,6 @@ export function categoryResetSql(categoryStatus: ResetStatus): string {
 	return [...cleared, `"categoryStatus" = '${categoryStatus}'`, `"categoryUpdatedAt" = now()`].join(', ');
 }
 
-/** The owner's own category for a row, applied for its current input. */
 export function manualCategoryValues(
 	category: BankTransactionCategory,
 	inputHash: string,
@@ -128,10 +123,7 @@ export function manualCategoryValues(
 	};
 }
 
-/**
- * A category taken from the owner's agreeing manual choices for the merchant, applied to each row's stored input. The
- * `categoryAppliedInputHash` value is a TypeORM raw-SQL setter.
- */
+/** The `categoryAppliedInputHash` value is a TypeORM raw-SQL setter. */
 export function historyCategoryValues(
 	category: BankTransactionCategory,
 	provider: string,
@@ -150,10 +142,7 @@ export function historyCategoryValues(
 	};
 }
 
-/**
- * The SET list of a rule that categorizes rows without a model call, applied to each row's stored input. The
- * arguments are SQL expressions: the category and the rule's provider and version parameters.
- */
+/** The arguments are SQL expressions: the category and the rule's provider and version parameters. */
 export function ruleCategorySql({
 	category,
 	provider,
@@ -179,17 +168,14 @@ export function historyRecheckValues(): CategoryFieldsUpdate {
 	return {categoryStatus: 'PENDING', categoryUpdatedAt: new Date()};
 }
 
-/** A worker's claim on a row. */
 export function modelClaimValues(claimedAt: Date): CategoryFieldsUpdate {
 	return {categoryStatus: 'PROCESSING', categoryUpdatedAt: claimedAt};
 }
 
-/** The renewal of a worker's claim, so no other worker takes the row as stale. */
 export function modelClaimRenewalValues(): CategoryFieldsUpdate {
 	return {categoryUpdatedAt: new Date()};
 }
 
-/** The model's category for the input the row was claimed with. */
 export function modelCompletionValues(
 	values: Pick<
 		CategoryFieldsUpdate,

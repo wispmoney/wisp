@@ -16,7 +16,6 @@ import {
   BANK_TRANSACTION_FINANCIAL_EVENT_LABELS,
   BANK_TRANSACTION_UNCATEGORIZED_LABEL,
 } from '../types/bank-transaction';
-import {formatBankAccountLabel} from './bank-account-label';
 
 export function formatBankTransactionDate(value: string | null) {
   return formatBankTransactionDateValue(value, 'MMM d, yyyy');
@@ -52,7 +51,6 @@ export function isPendingBankTransaction(transaction: Pick<BankTransaction, 'tra
   return transaction.transactionStatus?.trim().toUpperCase() === 'PDNG';
 }
 
-/** Day and month, with the year only when it is not the current one. */
 export function formatBankTransactionCompactDate(value: string | null) {
   return formatBankTransactionDateValue(value, (date) =>
     isThisYear(date) ? 'd MMM' : 'd MMM yyyy',
@@ -75,7 +73,6 @@ export function formatBankTransactionFinancialEvent(
   return value ? BANK_TRANSACTION_FINANCIAL_EVENT_LABELS[value] : null;
 }
 
-/** Activity label for the table and details: a financial event, else an own transfer. */
 export function formatBankTransactionActivity(transaction: {
   financialEventType: BankTransactionFinancialEventType | null | undefined;
   ownTransfer?: {evidence: OwnTransferEvidence} | null;
@@ -139,18 +136,6 @@ export function resolveBankTransactionAccountLabel(transaction: {
   });
 }
 
-/**
- * Names the other leg's account of an own transfer or currency exchange. Provider account names are often the holder's name and repeat across
- * a bank's currency accounts, so the bank and currency identify it unless the owner set an alias.
- */
-export function formatCounterpartAccount(counterpart: {
-  bankName: string;
-  bankAccountAlias: string | null;
-  currency: string;
-}) {
-  return counterpart.bankAccountAlias || formatBankAccountLabel(counterpart);
-}
-
 export function formatBankingWords(value: string) {
   return value
     .toLowerCase()
@@ -164,7 +149,6 @@ export function isBankTransactionCategory(value: string): value is BankTransacti
   return (BANK_TRANSACTION_CATEGORIES as readonly string[]).includes(value);
 }
 
-/** The category when it is one the app knows, otherwise null. */
 export function toBankTransactionCategory(value: string | null | undefined) {
   return value && isBankTransactionCategory(value) ? value : null;
 }
@@ -189,7 +173,7 @@ export function formatBankTransactionCategoryStatus(
 ) {
   const normalized = value?.toUpperCase();
   if (normalized === 'PENDING' || normalized === 'PROCESSING') return 'Categorizing…';
-  if (normalized === 'FAILED') return 'Categorization failed. Choose a category manually.';
+  if (normalized === 'FAILED') return 'Categorization failed. Choose a category.';
   if (normalized === 'COMPLETED') return 'Categorized';
   if (normalized === 'NOT_APPLICABLE') return 'Category not applicable';
   return BANK_TRANSACTION_UNCATEGORIZED_LABEL;

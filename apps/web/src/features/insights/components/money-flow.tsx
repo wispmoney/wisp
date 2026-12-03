@@ -11,12 +11,9 @@ import type {MoneyFlow, MoneyFlowNode} from '../utils/money-flow';
 /** Room per node, so its two-line label fits; the diagram is never shorter than {@link MIN_HEIGHT}. */
 const NODE_ROOM = 44;
 const MIN_HEIGHT = 240;
-/** Between nodes on one side. */
 const GAP = 8;
-/** A label's height: a name over its amount. */
 const LABEL = 36;
 
-/** A node's colour: its category's, green for income and what was kept, a quiet grey for Other and savings. */
 function nodeColor(node: MoneyFlowNode) {
   if (node.kind === 'source' || node.kind === 'other-income' || node.kind === 'kept')
     return 'var(--color-success)';
@@ -25,7 +22,6 @@ function nodeColor(node: MoneyFlowNode) {
   return 'var(--color-chart-secondary)';
 }
 
-/** On a phone, a stacked bar with its legend; wider, the diagram. */
 export function MoneyFlowView({flow, currency}: {flow: MoneyFlow; currency: string | null}) {
   return useIsMobile() ? (
     <MoneyFlowBar flow={flow} currency={currency} />
@@ -35,16 +31,12 @@ export function MoneyFlowView({flow, currency}: {flow: MoneyFlow; currency: stri
 }
 
 type Placed = MoneyFlowNode & {
-  /** The node's bar, in px from the top. */
   y: number;
   h: number;
-  /** Where its band meets the middle bar. */
   join: number;
-  /** Its label's top, moved down or up so labels never overlap. */
   labelY: number;
 };
 
-/** Each node stacked with a gap, its band joining the middle bar without one, and labels kept apart. */
 function place(nodes: MoneyFlowNode[], scale: number, height: number): Placed[] {
   let y = 0;
   let join = 0;
@@ -74,10 +66,7 @@ function band(fromTop: number, fromBottom: number, toTop: number, toBottom: numb
   return `M0,${fromTop} C50,${fromTop} 50,${toTop} 100,${toTop} L100,${toBottom} C50,${toBottom} 50,${fromBottom} 0,${fromBottom} Z`;
 }
 
-/**
- * Income by source on the left runs through the middle bar into spending by category and what was kept on the right,
- * every node as tall as its money. Labels are text beside each side, so long names truncate instead of shrinking.
- */
+/** Labels are text beside each side, so long names truncate instead of shrinking. */
 function MoneyFlowDiagram({flow, currency}: {flow: MoneyFlow; currency: string | null}) {
   const count = Math.max(flow.sources.length, flow.targets.length);
   const height = Math.max(MIN_HEIGHT, count * NODE_ROOM);
@@ -176,7 +165,6 @@ function NodeColumn({
   );
 }
 
-/** The phone's form: one bar split by where income went, then each part's name, amount and share. */
 function MoneyFlowBar({flow, currency}: {flow: MoneyFlow; currency: string | null}) {
   return (
     <div className='grid gap-3'>

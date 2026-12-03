@@ -1,4 +1,5 @@
 import {Injectable, Logger} from '@nestjs/common';
+import type {BankTransactionOwnTransferRecognition} from '@wisp/contracts';
 import {DataSource} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
@@ -7,9 +8,8 @@ import {safeErrorName} from '../banking.utils';
 import {CategorizationScheduler} from '../categorization/categorization-scheduler.service';
 import {recomputeOwnTransfersAndCategories} from '../own-transfer/own-transfer-category';
 import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
-import {lockOwnTransfers} from '../own-transfer/own-transfer-recompute';
+import {lockOwnTransfers, recognizesOwnTransfer} from '../own-transfer/own-transfer-recompute';
 
-/** The owner's own-transfer decisions; recomputes after history writes run in the derived-data refresh. */
 @Injectable()
 export class OwnTransferService {
 	private readonly logger = new Logger(OwnTransferService.name);
@@ -19,10 +19,7 @@ export class OwnTransferService {
 		private readonly categorizationService: CategorizationScheduler,
 	) {}
 
-	/**
-	 * Stores the owner's decision for one transaction and recomputes the whole history in the same transaction, so
-	 * both legs of a pair change together. Returns false when the transaction is not the owner's.
-	 */
+	/** Recomputes the whole history in the same transaction, so both legs of a pair change together. */
 	async updateOverride(
 		ownerId: Account['id'],
 		transactionId: string,
@@ -51,5 +48,9 @@ export class OwnTransferService {
 			this.logger.warn(`Former own-transfer categorization enqueue failed: ${safeErrorName(error)}`);
 		}
 		return true;
+	}
+
+	recognizes(ownerId: Account['id'], transactionId: string): Promise<BankTransactionOwnTransferRecognition | null> {
+		return recognizesOwnTransfer(this.dataSource.manager, ownerId, transactionId);
 	}
 }

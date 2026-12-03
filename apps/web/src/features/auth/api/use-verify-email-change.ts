@@ -28,7 +28,7 @@ export const useVerifyEmailChange = () => {
       await queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
       toast.success('Email changed', {
         id: TOAST_ID,
-        description: `You'll now sign in with ${email}.`,
+        description: `You'll now log in with ${email}.`,
       });
     },
     onError: (error) => {

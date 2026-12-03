@@ -4,6 +4,7 @@ import {FileQuestion} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
+import {shownFailure} from '@/components/shared/load-failure';
 import {LoadMore} from '@/components/shared/load-more';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
@@ -35,14 +36,8 @@ import {InsightsBackLink} from './insights-back-link';
 import {InsightsGate} from './insights-page';
 import {PeriodPicker} from './period-picker';
 
-/** Merchants the page lists. */
 const TOP = 6;
 
-/**
- * One category at `/insights/categories/<category>` over Insights' period, kept in the address: what was spent each
- * month against a usual month, its biggest merchants and its transactions, with the way to Transactions filtered to
- * it.
- */
 export function CategoryPage({category, search}: {category: string; search: InsightsPeriodSearch}) {
   const title = <CategoryTitle category={category} search={search} />;
   return (
@@ -82,7 +77,6 @@ function CategoryTitle({
 }: {
   category: string;
   search: InsightsPeriodSearch;
-  /** The period's months in words, once the history has set them. */
   span?: string;
 }) {
   return (
@@ -154,7 +148,10 @@ function CategoryReport({
         <CategoryTitle category={category} search={search} span={span} />
         <LoadErrorState
           title={`Couldn't load ${categoryLabel(category).toLowerCase()}`}
-          error={history.isError ? history.error : history.breakdownsError}
+          error={shownFailure([
+            ...(history.isError ? [history.error] : []),
+            ...(breakdowns ? [] : [history.breakdownsError]),
+          ])}
           onRetry={() => Promise.all([history.refetch(), history.refetchBreakdowns()])}
         />
       </>
@@ -178,7 +175,7 @@ function CategoryReport({
             <dl className='grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-4 gap-y-3'>
               <Figure label='Spent'>{figures && wholeCents(figures.total, currency)}</Figure>
               {(!figures || figures.usual !== null) && (
-                <Figure label='A usual month'>
+                <Figure label='Usual month'>
                   {figures?.usual != null && wholeCents(figures.usual, currency)}
                 </Figure>
               )}
@@ -221,7 +218,6 @@ function Figure({label, children}: {label: string; children: ReactNode}) {
   );
 }
 
-/** The period's merchants by what was spent with them in this category; each opens its details in Insights. */
 function CategoryMerchants({
   category,
   range,
@@ -282,7 +278,6 @@ function CategoryMerchants({
   );
 }
 
-/** The category's spending rows of the period, a page at a time, with the way to Transactions filtered to them. */
 function CategoryTransactions({
   category,
   range,

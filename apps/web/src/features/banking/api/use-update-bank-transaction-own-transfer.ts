@@ -44,7 +44,7 @@ export const useUpdateBankTransactionOwnTransfer = () => {
         staleTime: 0,
       });
       return counterpart.ownTransfer
-        ? 'Unmarked. The other side is still an own transfer; unmark it too if neither is.'
+        ? 'Unmarked. The other side is still an own transfer. Unmark it too if neither is.'
         : 'Unmarked. Both sides count toward income or spending again.';
     } catch {
       return UNMARKED_ONE_SIDE;
@@ -53,15 +53,15 @@ export const useUpdateBankTransactionOwnTransfer = () => {
 
   const updateBankTransactionOwnTransfer = (input: UpdateBankTransactionOwnTransferInput) =>
     toastRequest(mutateAsync(input), {
-      loading: 'Saving...',
+      loading: 'Saving…',
       success: () => {
         if (input.override === 'MARKED') {
           return 'Marked as own transfer. It no longer counts toward income or spending.';
         }
         if (input.override === 'UNMARKED') return describeUnmarked(input.counterpartId);
-        return 'Back to automatic recognition.';
+        return 'Wisp decides this one again.';
       },
-      error: 'Own-transfer setting could not be saved. Try again.',
+      error: "Couldn't save the own-transfer setting. Try again.",
     });
 
   return {updateBankTransactionOwnTransfer, isPending};

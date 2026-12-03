@@ -1,7 +1,8 @@
 import type {ReportingCurrency} from '@wisp/contracts';
 import {ChevronDown, RefreshCw} from 'lucide-react';
-import {useId, useState} from 'react';
+import {useEffect, useId, useState} from 'react';
 
+import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
@@ -13,14 +14,17 @@ import {
   ResponsiveDialogTitle,
   ResponsiveDialogTrigger,
 } from '@/components/ui/responsive-dialog';
+import {useFailureReport} from '@/hooks/use-failure-report';
 import {cn} from '@/utils/cn';
 
-import {useChooseReportingCurrency} from '../api/use-choose-reporting-currency';
+import {
+  CURRENCY_SAVE_FAILED,
+  useChooseReportingCurrency,
+} from '../api/use-choose-reporting-currency';
 import {useReportingCurrency} from '../api/use-reporting-currency';
 import {currencyLabel} from '../utils/currency-names';
 import {CurrencyList} from './currency-list';
 
-/** `EUR`, `EUR and GBP`, `CHF, EUR and GBP`. */
 const codeList = (codes: string[]) =>
   codes.length < 2
     ? codes.join('')
@@ -43,6 +47,9 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
   const [picked, setPicked] = useState<{value: string | null} | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const {choose, isPending} = useChooseReportingCurrency();
+  const failure = useFailureReport(CURRENCY_SAVE_FAILED);
+  const {trackOpen} = failure;
+  useEffect(() => trackOpen(true), [trackOpen]);
   // A currency Wisp can't convert into any more is never offered, so it isn't preselected either.
   const current = settings.currencyUnavailable ? null : settings.currency;
   const selected = picked ? picked.value : (current ?? settings.suggestion);
@@ -58,10 +65,11 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
       openPicker();
       return;
     }
+    const reportFailure = failure.attempt();
     try {
       await choose(selected);
-    } catch {
-      // The toast reports the failure; the choice stays so the owner can try again.
+    } catch (error) {
+      reportFailure(error);
     }
   };
 
@@ -84,7 +92,7 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
         </h2>
         <p className='text-body-small text-muted-foreground'>
           {settings.currencyUnavailable && settings.currency
-            ? `Wisp can't convert amounts into ${settings.currency}, because the European Central Bank doesn't publish its exchange rates. Choose another currency for totals; each account and transaction keeps its own.`
+            ? `Wisp can't convert amounts into ${settings.currency}, because the European Central Bank doesn't publish its exchange rates. Choose another main currency; each account and transaction keeps its own.`
             : `Your accounts are in ${codeList(settings.connectedCurrencies)}. Totals and charts add them up in one currency; each account and transaction keeps its own.`}
         </p>
       </div>
@@ -108,9 +116,9 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
                 <ChevronDown aria-hidden='true' className='text-muted-foreground' />
               </Button>
             </ResponsiveDialogTrigger>
-            <ResponsiveDialogContent dismiss='close' className='grid-cols-1 sm:max-w-lg'>
+            <ResponsiveDialogContent dismiss='close' className='sm:max-w-lg'>
               <ResponsiveDialogHeader className='px-4 text-start md:px-0'>
-                <ResponsiveDialogTitle>Currency for totals</ResponsiveDialogTitle>
+                <ResponsiveDialogTitle>Main currency</ResponsiveDialogTitle>
                 <ResponsiveDialogDescription>
                   Your accounts&apos; currencies come first.
                 </ResponsiveDialogDescription>
@@ -141,6 +149,7 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
             )}
           </Button>
         </div>
+        {failure.failed && <FailureAlert>{CURRENCY_SAVE_FAILED}</FailureAlert>}
         {hint && (
           <p id={hintId} className='text-body-small text-muted-foreground'>
             {hint}
@@ -151,13 +160,12 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
   );
 }
 
-/** Stands in for combined figures while their amounts are converted into a newly chosen currency. */
 export function RecalculatingTotals({currency}: {currency: string | null}) {
   return (
     <StateMessage
       icon={RefreshCw}
       title={currency ? `Recalculating totals in ${currency}` : 'Recalculating totals'}
-      description='Amounts are being converted, which can take a minute. Your accounts and transactions stay as they are.'
+      description='Converting amounts, which can take a minute. Your accounts and transactions stay as they are.'
     />
   );
 }

@@ -28,7 +28,6 @@ import {FileAccountBalanceService} from './file-account-balance.service';
 
 type ConvertedBalance = {amount: string; rateDate: string | null};
 
-/** Reads an owner's bank connections with their accounts, latest balances and sync history for the API. */
 @Injectable()
 export class BankConnectionQueryService {
 	constructor(
@@ -121,7 +120,6 @@ export class BankConnectionQueryService {
 		}));
 	}
 
-	/** One account of the owner's connection as `findAll` describes it; null when it is not theirs. */
 	async findAccount(
 		owner: ReportingOwner,
 		connectionId: BankConnection['id'],

@@ -1,10 +1,6 @@
 /**
  * Runs in a short-lived child process: reads one request line and one file from stdin and writes its answer as JSON
  * to stdout. It imports only the parsers and Node built-ins, so it holds no database, Redis or network handle.
- *
- * - `parse`: the file's statements, read with every built-in reader and then the owner's saved layouts.
- * - `sample`: where the file's table is and its masked sample for the column mapper.
- * - `preview`: the file's statements read with one proposed layout alone, and whether its dates need a check.
  */
 import {CsvLayout, validateCsvLayout} from '../parsers/csv-layout';
 import {readCsvLayout} from '../parsers/csv-layout-reader';

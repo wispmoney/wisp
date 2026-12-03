@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components */
+/* eslint-disable react-refresh/only-export-components -- the pickers share these row classes and helpers with the parts */
 import {Search} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
@@ -8,18 +8,10 @@ import {ScrollArea} from '@/components/ui/scroll-area';
 import {cn} from '@/utils/cn';
 import {matchesSearch} from '@/utils/text-search';
 
-/*
- * The parts the Add data sheet's pickers share (connecting a bank, and the bank a statement file is from): 56px rows
- * for logos and flags, 2px apart in the pick-list colours (`choice-list.ts`), a search field that is never focused
- * for the owner, a scrolling list, and the country row, list and flag.
- */
-
 export type CountryOption = {code: string; label: string; bankCount: number};
 
-/** Shared row shape: 56px, full width. */
 export const ROW_SHAPE =
   'grid min-h-14 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-md px-2 py-2 text-left';
-/** A list row whose whole width is the target. */
 export const ROW = cn(
   ROW_SHAPE,
   'hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=true]:bg-selection aria-[current=true]:hover:bg-selection-hover',
@@ -48,7 +40,7 @@ export function CountryStep({
         label='Search countries'
         placeholder={`Search ${countOf(countries.length, 'country', 'countries')}`}
       />
-      <List empty={shown.length === 0 ? `No country called “${query}”` : null}>
+      <List empty={shown.length === 0 ? `No country called "${query}"` : null}>
         {shown.map((country) => (
           <li key={country.code}>
             <button
@@ -131,10 +123,7 @@ const FLAGS = import.meta.glob<string>('./*.svg', {
 
 export const COUNTRY_TILE = 'inline-flex aspect-4/3 w-7 shrink-0 rounded-sm';
 
-/**
- * A country's flag: flat, 28×21, the small corner radius, and a hairline edge so white and pale flags keep their
- * outline on either theme. A code without a flag, or a flag that fails to load, shows the code in the same box.
- */
+/** A hairline edge keeps white and pale flags outlined on either theme. */
 export function CountryTile({code}: {code: string}) {
   const src = FLAGS[`./${code.toLowerCase()}.svg`];
   const [failedSrc, setFailedSrc] = useState<string>();
@@ -163,7 +152,6 @@ export function CountryTile({code}: {code: string}) {
   );
 }
 
-/** The chosen country as a row above a list, with Change to choose another. */
 export function CountryButton({
   code,
   label,

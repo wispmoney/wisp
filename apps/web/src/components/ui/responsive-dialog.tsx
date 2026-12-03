@@ -22,6 +22,7 @@ import {
   DrawerTrigger,
 } from '@/components/ui/drawer';
 import {SheetContent} from '@/components/ui/sheet';
+import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {cn} from '@/utils/cn';
 
@@ -32,7 +33,6 @@ interface BaseProps {
 interface RootResponsiveDialogProps extends BaseProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** On desktop, a sheet along the window's right edge instead of a centred dialog; phones keep the bottom sheet. */
   side?: boolean;
 }
 
@@ -52,9 +52,6 @@ const ResponsiveDialogContext = React.createContext<{
   side: false,
   close: () => {},
 });
-
-/** How each open dialog closes, by its content element, so Escape can reach the dialog on top. */
-const closeByContent = new WeakMap<Element, () => void>();
 
 const useResponsiveDialogContext = () => {
   const context = React.useContext(ResponsiveDialogContext);
@@ -115,7 +112,6 @@ const ResponsiveDialogClose = ({className, children, ...props}: ResponsiveDialog
   );
 };
 
-/** A 44px close button in the top corner of a full-height sheet whose own close button is hidden. */
 const ResponsiveDialogCornerClose = ({label, className}: {label: string; className?: string}) => (
   <ResponsiveDialogClose
     aria-label={label}
@@ -142,54 +138,36 @@ const keepOpenForToasts = (event: {target: EventTarget | null; preventDefault: (
  */
 type Dismiss = 'cancel' | 'close' | 'own';
 
-/** Whether the open dialog has a corner × its header must stay clear of. */
 const CornerCloseContext = React.createContext(false);
 
 const ResponsiveDialogContent = ({
   className,
   children,
   dismiss,
+  ownScroll,
   ...props
 }: ResponsiveDialogProps & {
   dismiss: Dismiss;
+  ownScroll?: boolean;
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
-  /** Where focus goes once it closes, for a dialog opened from more than one place. */
   onCloseAutoFocus?: (event: Event) => void;
   /** Replaces focusing the first control on open; call `preventDefault` and focus something else. */
   onOpenAutoFocus?: (event: Event) => void;
 }) => {
   const {isDesktop, side, close} = useResponsiveDialogContext();
   const ResponsiveDialogContent = !isDesktop ? DrawerContent : side ? SheetContent : DialogContent;
-  const contentRef = React.useRef<HTMLDivElement | null>(null);
-  const closeRef = React.useRef(close);
-  React.useEffect(() => {
-    closeRef.current = close;
-  });
-  const registerContent = React.useCallback((node: HTMLDivElement | null) => {
-    contentRef.current = node;
-    if (node) closeByContent.set(node, () => closeRef.current());
-  }, []);
-  /**
-   * Escape closes the dialog on top. Radix hands its Escape listener to a dialog opened over another one a render
-   * later, so until then the dialog beneath gets the key; it closes the top one instead of itself and everything on it.
-   */
-  const escapeToTopmost = (event: KeyboardEvent) => {
-    const open = document.querySelectorAll('[role="dialog"][data-state="open"]');
-    const topmost = open[open.length - 1];
-    if (!topmost || topmost === contentRef.current) return;
-    event.preventDefault();
-    closeByContent.get(topmost)?.();
-  };
+  const [escapeRef, escapeToTopmost] = useEscapeToTopmost(close);
 
   return (
     <ResponsiveDialogContent
-      ref={registerContent}
+      ref={escapeRef}
       className={className}
       onInteractOutside={keepOpenForToasts}
       onEscapeKeyDown={escapeToTopmost}
       // Toasts move clear of a side sheet (index.css).
       data-side-sheet={isDesktop && side ? '' : undefined}
       {...(isDesktop && {closeButton: dismiss === 'close'})}
+      {...(isDesktop && !side && {ownScroll})}
       {...props}
     >
       {/*

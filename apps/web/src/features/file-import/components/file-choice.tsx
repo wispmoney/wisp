@@ -12,11 +12,7 @@ import {IMPORT_TILE} from '../utils/import-tile';
 import {dragHasFiles, useCanDropFiles} from './drop-files';
 import {SupportedFiles} from './supported-files';
 
-/**
- * Choosing statement files: a drop area with a Choose files button on desktop; on touch screens and narrow windows
- * Choose the file alone, under a note that the bank's website exports what its app cannot. Any file can be chosen,
- * since banks name their exports with odd extensions.
- */
+/** Any file can be chosen, since banks name their exports with odd extensions. */
 export function FileChoice({
   onFiles,
   disabled,
@@ -124,8 +120,8 @@ export function FileChoice({
           <Alert>
             <Info aria-hidden='true' />
             <AlertDescription>
-              Banking apps usually can’t export a statement, but your bank’s website can. Open it in
-              your browser, download the file, then choose it here.
+              Banking apps usually can&apos;t export a statement, but your bank&apos;s website can.
+              Open it in your browser, download the file, then choose it here.
             </AlertDescription>
           </Alert>
           {chooseButton}

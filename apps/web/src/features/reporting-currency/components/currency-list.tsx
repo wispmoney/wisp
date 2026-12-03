@@ -16,11 +16,9 @@ type CurrencyListProps = {
   value: string | null;
   onSelect: (currency: string) => void;
   disabled?: boolean;
-  /** The currency being saved, which shows Saving… in place of its name. */
   saving?: string | null;
 };
 
-/** Every currency the owner can choose, their accounts' first, searchable by code and name. */
 export function CurrencyList({settings, value, onSelect, disabled, saving}: CurrencyListProps) {
   const [query, setQuery] = useState('');
   const own = settings.options.filter((code) => settings.connectedCurrencies.includes(code));
@@ -52,7 +50,7 @@ export function CurrencyList({settings, value, onSelect, disabled, saving}: Curr
       <ScrollArea type='auto' className='-mx-2 min-h-0 flex-1'>
         {groups.length === 0 ? (
           <p className='px-4 py-8 text-center text-body-small text-muted-foreground'>
-            No currency called “{query}”
+            No currency called &quot;{query}&quot;
           </p>
         ) : (
           // Clear of the scrollbar on the right, so it never touches a row.

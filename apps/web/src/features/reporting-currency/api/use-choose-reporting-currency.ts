@@ -1,9 +1,8 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {ReportingCurrency, ReportingCurrencyUpdateRequest} from '@wisp/contracts';
-import {toast} from 'sonner';
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
-import {HttpError, api, wasToasted} from '@/utils/api';
+import {HttpError, api} from '@/utils/api';
 
 import {
   noteReportingCurrency,
@@ -11,7 +10,9 @@ import {
   resetMoneyFigures,
 } from './use-reporting-currency';
 
-/** Saves the reporting currency. Where it was chosen shows the result, so only a failure toasts. */
+export const CURRENCY_SAVE_FAILED = "Couldn't save the currency. Try again.";
+
+/** Where it was chosen shows the result and reports a failure. */
 export function useChooseReportingCurrency() {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation<ReportingCurrency, HttpError, string>({
@@ -35,14 +36,5 @@ export function useChooseReportingCurrency() {
     },
   });
 
-  const choose = async (currency: string) => {
-    try {
-      return await mutateAsync(currency);
-    } catch (error) {
-      if (!wasToasted(error)) toast.error('The currency could not be saved. Try again.');
-      throw error;
-    }
-  };
-
-  return {choose, isPending};
+  return {choose: mutateAsync, isPending};
 }

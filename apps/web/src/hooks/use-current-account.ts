@@ -1,4 +1,4 @@
-import {useQuery} from '@tanstack/react-query';
+import {type QueryClient, useQuery} from '@tanstack/react-query';
 import type {Account} from '@wisp/contracts';
 
 import {HttpError, api} from '@/utils/api';
@@ -9,17 +9,26 @@ export const CURRENT_ACCOUNT_KEY = ['currentAccount'];
 export const PAGE_LOADED_AT = Date.now();
 
 let savedSessionShown = false;
-/** Records that the saved account is on screen because Wisp was unreachable when the page loaded. */
 export const markSavedSessionShown = () => {
   savedSessionShown = true;
 };
 /** Once shown, the saved account stays on screen while Wisp confirms it after reconnecting. */
 export const wasSavedSessionShown = () => savedSessionShown;
 
-/** The signed-in check: the account, or a 401 when this browser has no session. */
 export const currentAccountQuery = {
   queryKey: CURRENT_ACCOUNT_KEY,
-  queryFn: async () => await api.get<Account>('/accounts/me', {expectUnauthorized: true}),
+  queryFn: async ({client, signal}: {client: QueryClient; signal: AbortSignal}) => {
+    const account = await api.get<Account>('/accounts/me', {expectUnauthorized: true});
+    // Saved data is keyed without the account, so data saved for another account must go before
+    // this one is shown. The saved copy in storage is left to be overwritten: another tab may be
+    // showing the right account, and clearing storage signs such tabs out.
+    const previous = client.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
+    // A cancelled check's account is discarded, so it must not clear the data of the check that replaced it.
+    signal.throwIfAborted();
+    if (previous && previous.id !== account.id)
+      client.removeQueries({predicate: ({queryKey}) => queryKey[0] !== CURRENT_ACCOUNT_KEY[0]});
+    return account;
+  },
   retry: false,
 };
 
@@ -36,7 +45,6 @@ export const useCurrentAccount = ({skipFetch = false} = {}) => {
   const isUnavailable = !data && !!error && error.status !== 401;
   const isEmailVerified = isAuthenticated && data?.isEmailVerified;
   const isSavedSessionUnconfirmed = !!data && dataUpdatedAt < PAGE_LOADED_AT && !error;
-  /** Wisp answered for this account since the page loaded, so it is reachable and the session live. */
   const isConfirmed = !!data && dataUpdatedAt >= PAGE_LOADED_AT && !error;
 
   return {
@@ -45,6 +53,7 @@ export const useCurrentAccount = ({skipFetch = false} = {}) => {
     isAuthenticated,
     isEmailVerified,
     isUnavailable,
+    error,
     isSavedSessionUnconfirmed,
     isConfirmed,
     refetch,

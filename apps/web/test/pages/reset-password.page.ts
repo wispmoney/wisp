@@ -21,20 +21,18 @@ export class ResetPasswordPage {
   constructor(page: Page) {
     this.page = page;
 
-    // request phase
     this.emailInput = page.getByTestId('email-input');
     this.continueButton = page.getByTestId('continue-button');
     this.returnToLoginLink = page.getByTestId('return-to-login-link');
     this.resendButton = page.getByTestId('resend-button');
     this.useDifferentEmailButton = page.getByTestId('use-different-email-button');
 
-    // verify phase
     this.newPasswordInput = page.getByTestId('password-input');
     this.resetPasswordButton = page.getByTestId('reset-button');
     this.verifySuccessMessage = page.getByText('Password reset successful');
     this.passwordTooShortError = page.getByText('Too short. Must be at least 8 characters.');
     this.requiredError = page.getByText('Required');
-    this.invalidTokenError = page.getByText('Invalid or expired token');
+    this.invalidTokenError = page.getByText('Invalid or expired link');
     this.samePasswordError = page.getByText('Choose a different password from your current one.');
     this.requestNewLink = page.getByTestId('request-new-link');
   }
@@ -70,7 +68,6 @@ export class ResetPasswordPage {
     await expect(this.returnToLoginLink).toBeVisible();
   }
 
-  /** Requests a reset for `email` and opens the link from the email it receives. */
   async openResetLink(email: string) {
     await EmailUtils.clearEmails();
     await this.requestPasswordReset(email);

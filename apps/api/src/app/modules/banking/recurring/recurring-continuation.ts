@@ -18,7 +18,6 @@ import {isOrdinaryRetailExpense} from './recurring-series-eligibility';
 export type ContinuationPair = {
 	older: UndatedRecurringSeries;
 	newer: UndatedRecurringSeries;
-	/** The detector's history for both together, as it would read once linked. */
 	joined: UndatedRecurringSeries;
 };
 
@@ -38,10 +37,9 @@ export function joinContinuation(
 }
 
 /**
- * Finds uniquely compatible renamed streams, replaying every proposed union through the detector. Company histories
- * keep their existing name-prefix/price rules. An established fixed monthly bill may continue from an underqualified newer
- * part with omitted whole name components, exact price, known purpose, same account and compatible billing slots.
- * The returned newer part is continuation-backed, not a newly qualified series; callers retain it for Unlink/relink.
+ * An established fixed monthly bill may continue from an underqualified newer part with omitted whole name components,
+ * exact price, known purpose, same account and compatible billing slots. The returned newer part is
+ * continuation-backed, not a newly qualified series; callers retain it for Unlink/relink.
  */
 export function findContinuationPairs(
 	series: readonly UndatedRecurringSeries[],

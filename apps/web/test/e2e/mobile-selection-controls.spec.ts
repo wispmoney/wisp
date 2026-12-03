@@ -3,7 +3,7 @@ import type {Page} from '@playwright/test';
 import {createAccount} from '../data/account.data';
 import {mockSyntheticHome} from '../data/home-history.data';
 import {expect, test} from '../fixtures';
-import {boxOf, expectNoHorizontalOverflow} from '../utils/layout';
+import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../utils/layout';
 import {openTransactionFilter} from '../utils/transaction-filters';
 
 test.use({
@@ -60,7 +60,6 @@ test.beforeEach(async ({page}) => {
   );
 });
 
-/** The token dialog's Expiration select, a Select every pointer type reaches; it starts on 90 days. */
 async function openExpirationSelect(page: Page) {
   await page.route('**/personal-access-tokens', (route) => route.fulfill({json: []}));
   await page.goto('/settings/integrations');
@@ -77,9 +76,8 @@ test('touch date selection fills the available seven-column calendar on a narrow
   const drawer = await openTransactionFilter(page, 'Date');
   const calendar = drawer.getByTestId('bank-transaction-mobile-calendar');
   await expect(calendar).toBeVisible();
-  // Only the filter's options scroll; the sheet keeps its title and actions in place.
   await expect(drawer).toHaveCSS('overflow-y', 'hidden');
-  await drawer.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  await animationsSettled(drawer);
   const sheet = await boxOf(drawer);
   expect(sheet.y).toBeGreaterThanOrEqual(0);
   expect(sheet.y + sheet.height).toBeLessThanOrEqual(page.viewportSize()!.height);
@@ -120,10 +118,7 @@ for (const width of [320, 820]) {
     await page.setViewportSize({width, height: 850});
     const trigger = await openExpirationSelect(page);
     // Measure once the dialog has opened: mid-animation, its boxes carry rounding from the moving transform.
-    await page
-      .getByRole('dialog')
-      .evaluate((element) => Promise.all(element.getAnimations().map((a) => a.finished)));
-    // The token dialog sizes its trigger for phones; the options are finger-sized everywhere.
+    await animationsSettled(page.getByRole('dialog'));
     if (width < 640) expect((await boxOf(trigger)).height).toBeGreaterThanOrEqual(44);
     await trigger.tap();
     const option = page.getByRole('option', {name: '1 year', exact: true});
@@ -177,7 +172,7 @@ test('touch category filtering uses readable search text and finger-sized choice
 }) => {
   await page.goto('/transactions');
   const drawer = await openTransactionFilter(page, 'Categories');
-  const search = drawer.getByPlaceholder('Search categories...');
+  const search = drawer.getByPlaceholder('Search categories…');
   await swipeFilterUp(page);
   expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
     [],
@@ -252,7 +247,7 @@ test('reduced-motion touch selections commit quietly', async ({page}) => {
   await page.goto('/transactions');
   const drawer = await openTransactionFilter(page, 'Categories');
   await swipeFilterUp(page);
-  await drawer.getByPlaceholder('Search categories...').fill('Groc');
+  await drawer.getByPlaceholder('Search categories…').fill('Groc');
   await drawer.getByRole('option', {name: 'Groceries', exact: true}).tap();
   await expect(page).toHaveURL(/GROCERIES/);
   expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
@@ -281,7 +276,7 @@ for (const support of ['unavailable', 'restricted']) {
     await page.getByRole('link', {name: 'Transactions'}).tap();
     const drawer = await openTransactionFilter(page, 'Categories');
     await swipeFilterUp(page);
-    await drawer.getByPlaceholder('Search categories...').fill('Groc');
+    await drawer.getByPlaceholder('Search categories…').fill('Groc');
     await drawer.getByRole('option', {name: 'Groceries', exact: true}).tap();
     await expect(page).toHaveURL(/GROCERIES/);
   });
@@ -334,7 +329,7 @@ test.describe('precise-pointer controls', () => {
     await expect(size).toHaveText('1 year');
     await page.goto('/transactions');
     await openTransactionFilter(page, 'Categories');
-    const search = page.getByPlaceholder('Search categories...');
+    const search = page.getByPlaceholder('Search categories…');
     await expect(search).toHaveCSS('font-size', '14px');
     await search.fill('Groc');
     await page.getByRole('option', {name: 'Groceries', exact: true}).click();
@@ -380,6 +375,6 @@ test('pending touch token creation keeps its expiration locked and quiet', async
   } finally {
     release();
   }
-  await expect(dialog.getByRole('alert')).toContainText('Your token could not be created');
+  await expect(dialog.getByRole('alert')).toContainText("Couldn't create your token");
   await expect(expiration).toBeEnabled();
 });

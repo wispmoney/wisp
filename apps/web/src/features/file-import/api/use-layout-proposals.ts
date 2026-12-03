@@ -22,7 +22,6 @@ export function useProposeLayout() {
       signal,
     }: {
       file: File;
-      /** The bank the owner picked for the drop (`BankImportPickedBank`), when they picked one. */
       bankId: PickedBankId;
       signal: AbortSignal;
     }) => {
@@ -35,7 +34,6 @@ export function useProposeLayout() {
   return {proposeLayout: mutateAsync};
 }
 
-/** Saves a proposal as the owner's layout; their next drop of the file reads with it. */
 export function useConfirmLayout() {
   const queryClient = useQueryClient();
   const {mutateAsync} = useMutation({
@@ -54,7 +52,6 @@ export function useConfirmLayout() {
   return {confirmLayout: mutateAsync};
 }
 
-/** Discards a proposal the owner said is not right. */
 export function useRejectLayout() {
   const {mutateAsync} = useMutation({
     mutationFn: (proposalId: string) =>
@@ -68,12 +65,11 @@ export const bankImportLayoutsQueryOptions = queryOptions({
   queryFn: () => api.get<BankImportLayout[]>('/bank-imports/layouts'),
 });
 
-/** The layouts the owner confirmed, newest first. */
 export function useBankImportLayouts(enabled: boolean) {
   return useQuery({...bankImportLayoutsQueryOptions, enabled});
 }
 
-/** Removes a saved layout; what it imported stays. */
+/** What a removed layout imported stays. */
 export function useRemoveLayout() {
   const queryClient = useQueryClient();
   const {mutateAsync} = useMutation({

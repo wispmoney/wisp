@@ -15,9 +15,7 @@ export const PARSE_MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 type ChildFailure = {ok: false; code: 'parse_failed' | 'parse_timeout'};
 
 export type ParseOutcome =
-	| {ok: true; result: ParseResult}
-	/** `layout`: on `layout_not_recognized` only, the id of the CSV layout the file looked like. */
-	| {ok: false; code: ParseRefusalCode | 'parse_timeout'; layout?: string};
+	{ok: true; result: ParseResult} | {ok: false; code: ParseRefusalCode | 'parse_timeout'; layout?: string};
 
 export type SampleOutcome = {ok: true; sample: TableSample} | {ok: false; code: ParseRefusalCode | 'parse_timeout'};
 
@@ -26,7 +24,6 @@ export type PreviewOutcome =
 	| {ok: false; code: ParseRefusalCode | 'parse_timeout' | 'layout_not_mappable'};
 
 export type ParseChildOptions = {
-	/** Arguments for `process.execPath`; the default runs the parse child with the memory cap. */
 	args?: readonly string[];
 	timeoutMs?: number;
 	maxOutputBytes?: number;
@@ -63,14 +60,12 @@ export async function runParseChild(
 	return checked(() => validateParseOutput(output.value, owned));
 }
 
-/** Finds and masks the file's table in a child process, as `runParseChild` runs it. */
 export async function sampleInChild(bytes: Buffer, options: ParseChildOptions = {}): Promise<SampleOutcome> {
 	const output = await runChild({mode: 'sample'}, bytes, options);
 	if (!output.ok) return output;
 	return checked(() => validateSampleOutput(output.value));
 }
 
-/** Reads the whole file with one proposed layout in a child process, as `runParseChild` runs it. */
 export async function previewInChild(
 	bytes: Buffer,
 	layout: CsvLayout,
@@ -81,7 +76,6 @@ export async function previewInChild(
 	return checked(() => validatePreviewOutput(output.value, layout));
 }
 
-/** A validator's answer; a validator that refuses the output makes it the refusal it names. */
 function checked<T>(validate: () => T): T | {ok: false; code: ParseRefusalCode} {
 	try {
 		return validate();

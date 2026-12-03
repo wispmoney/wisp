@@ -8,6 +8,7 @@ import {
 } from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson} from '../../utils/api-mocks';
+import {countAfterToasts} from '../../utils/toasts';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
@@ -79,7 +80,6 @@ test('Home refreshes its figures and the review badge every 30 seconds while vis
   await expect(homePage.paceFigure).toHaveText('€1,600');
   await expect(page.getByRole('link', {name: 'Transactions', exact: true}).first()).toBeVisible();
   await expect.poll(() => state.reads).toEqual({pace: 2, categories: 2, review: 2});
-  // A background refresh keeps the rendered cards instead of flashing skeletons.
   await expect(homePage.accountsTotal).toHaveText('€24,300.00');
 });
 
@@ -106,20 +106,21 @@ test('a month viewed in the last 30 seconds opens again from cache', async ({pag
   expect(reads.length).toBe(4);
 });
 
-test('Home does not retry a rate-limited request before the next refresh', async ({page}) => {
+test('a rate-limited read is reported once, on its card, with the wait, and not retried before the next refresh', async ({
+  page,
+  homePage,
+}) => {
   await mockSyntheticHome(page, {clock: 'installed'});
   let reads = 0;
   await page.route('**/bank-transactions/spending-pace?**', (route) => {
     reads++;
-    return route.fulfill({
-      status: 429,
-      headers: {'Retry-After': '60'},
-      contentType: 'application/json',
-      body: JSON.stringify({statusCode: 429, message: 'ThrottlerException: Too Many Requests'}),
-    });
+    return route.fulfill({status: 429, json: {retryAfterSeconds: 60}});
   });
   await page.goto('/');
-  await expect(page.getByText("Couldn't load this month's spending")).toBeVisible();
+  await expect(homePage.paceCard.getByRole('alert')).toContainText(
+    "Couldn't load this month's spendingToo many requests for now. Try again in about 1 minute.",
+  );
+  expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
 
   // Past every retry delay (1, 2 and 4 seconds) but well before the next 30-second refresh.
   await page.clock.runFor(10_000);

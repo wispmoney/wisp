@@ -66,9 +66,7 @@ const BANK_TRANSACTION_IDENTITY_SELECT = {
 } satisfies FindOptionsSelect<BankTransaction>;
 
 export type ImportedTransactionsTarget = {
-	/** The file import the rows are new rows of. */
 	importId: string;
-	/** The scheme the statement numbered the rows in (`BankTransaction.statementNumbering`). */
 	statementNumbering: string | null;
 };
 
@@ -84,7 +82,6 @@ export type OwnerEdits = {
 
 export type SweepImportedRowsResult = {
 	removedCount: number;
-	/** Rows whose own-transfer state the recompute after the sync must decide again. */
 	recomputeIds: string[];
 };
 
@@ -92,7 +89,6 @@ const PENDING_ROW_SQL = `UPPER(BTRIM("transactionStatus")) = 'PDNG'`;
 /** A pending row's earliest date: a fetch window starting on or before it covers the row whichever date the bank filters on. */
 const PENDING_ROW_START_SQL = 'LEAST("transactionDate", "bookingDate", "valueDate")';
 
-/** Limits a `bank_transactions` statement to rows of the owner's bank accounts (parameter `ownerId`). */
 const OWNED_BANK_ACCOUNT_SQL = `"bankAccountId" IN (
 	SELECT bank_account."id" FROM "bank_accounts" bank_account
 	INNER JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
@@ -101,7 +97,6 @@ const OWNED_BANK_ACCOUNT_SQL = `"bankAccountId" IN (
 
 export type PersistTransactionsResult = {
 	transactionsAdded: number;
-	/** The rows this call inserted; the others already existed and were updated. */
 	insertedTransactionIds: string[];
 	persistedTransactionIds: string[];
 	/** Imported rows this write took over, including any the upsert skipped. */
@@ -110,7 +105,6 @@ export type PersistTransactionsResult = {
 	previousRows: readonly ConversionInputs[];
 };
 
-/** One transaction to write, from bank sync or a parsed statement file; `EnableBankingTransaction` satisfies it. */
 export type BankTransactionInput = {
 	providerTransactionId?: string;
 	entryReference?: string;
@@ -219,10 +213,8 @@ export class BankTransactionPersistenceService {
 	}
 
 	/**
-	 * Writes a bank fetch's rows to the account by identity: a row matching a stored one updates it, and imported rows
-	 * it lands on are taken over. `syncCoverage` is the account's coverage once this fetch is recorded: sync never
-	 * asks about an imported row on a day inside it, since the day becomes final and the row is then taken over or
-	 * removed.
+	 * `syncCoverage` is the account's coverage once this fetch is recorded: sync never asks about an imported row on a
+	 * day inside it, since the day becomes final and the row is then taken over or removed.
 	 */
 	async persistTransactions(
 		repository: Repository<BankTransaction>,
@@ -431,9 +423,8 @@ export class BankTransactionPersistenceService {
 	}
 
 	/**
-	 * Inserts a file import's new rows, each at the next free occurrence of its identity group, tagged with the
-	 * import, never matched to or updating a stored row: the caller has already left out the duplicates. Plain
-	 * inserts: a key collision fails the import instead of overwriting a stored row.
+	 * Plain inserts, never matched to a stored row: the caller has already left out the duplicates, so a key collision
+	 * fails the import instead of overwriting a stored row.
 	 */
 	async insertImportedTransactions(
 		repository: Repository<BankTransaction>,
@@ -482,13 +473,9 @@ export class BankTransactionPersistenceService {
 	}
 
 	/**
-	 * Finds the imported rows this write takes over, and the ones to ask the owner about. An incoming row that lands
-	 * on an imported row by identity updates it. A booked incoming row that would be inserted adopts the imported twin
-	 * the duplicate ladder finds (`matchWithReferenceFallback`: the imports' references are set aside when the bank's
-	 * never equal them, and same-day look-alike groups as large on both sides pair off), by moving that row to the
-	 * incoming identity before the upsert. The adopted row joins `existingTransactions`, so the usual
-	 * re-categorization and base-amount rules see it. Pending rows adopt nothing. An imported row a doubtful incoming
-	 * row may be, or one that looks like a booked row continuing a stored pending row, gets a question instead.
+	 * The adopted row joins `existingTransactions`, so the usual re-categorization and base-amount rules see it. Pending
+	 * rows adopt nothing. An imported row a doubtful incoming row may be, or one that looks like a booked row continuing a
+	 * stored pending row, gets a question instead.
 	 */
 	private async adoptImportedTwins(
 		repository: Repository<BankTransaction>,
@@ -615,12 +602,6 @@ export class BankTransactionPersistenceService {
 		return {takenOverIds: [...takenOverIds], questions};
 	}
 
-	/**
-	 * After the upsert: removes the open questions about imported rows this write took over, and asks about the
-	 * imported rows `adoptImportedTwins` could not settle. Each question sits on the imported row's own import, names
-	 * that row (`importedTransactionId`) and offers the synced look-alikes as candidates; a row already asked about
-	 * gains the new candidates. The import's doubtful count follows.
-	 */
 	private async recordImportQuestions(
 		repository: Repository<BankTransaction>,
 		ownerId: Account['id'],
@@ -791,10 +772,7 @@ export class BankTransactionPersistenceService {
 		return {removedCount: removed.length, recomputeIds: [...new Set([...formerCounterpartIds, ...recomputeIds])]};
 	}
 
-	/**
-	 * Gives a row an owner's manual category, own-transfer choice and leaving it out of totals, each only where the row
-	 * has none of its own at the moment of the write, so a choice saved on it meanwhile is kept. Says which landed.
-	 */
+	/** Each edit lands only where the row has none of its own at the moment of the write, so a choice saved meanwhile is kept. */
 	async applyOwnerEdits(
 		repository: Repository<BankTransaction>,
 		ownerId: Account['id'],

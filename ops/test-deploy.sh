@@ -19,7 +19,6 @@ web_ref() { echo "ghcr.io/wispmoney/web@$(digest "web-$1")"; }
 postgres_pin() { echo "postgres:17.11@$(digest "postgres-$1")"; }
 redis_pin() { echo "redis:7.4.12@$(digest "redis-$1")"; }
 
-# The tag the real production target deploys by default.
 RELEASE_TAG=$(sed -n 's/^DEFAULT_TAG=//p' "$OPS_DIR/targets/production.env")
 
 # Usage: publish <api|web> <build> [tag]: points the component's tag (default: the production tag) at that build.
@@ -357,7 +356,6 @@ test_changed_pin_recreates_its_service() {
     expect_equal "$(container redis)" "$(redis_pin 2)" 'running redis image'
 }
 
-# A new host: no deployed images yet and no containers.
 new_host() {
     rm -f -- "$SB/state/deployed.env" "$SB/fake/containers/"*
 }

@@ -1,8 +1,10 @@
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useTheme} from '@/hooks/use-theme';
-import {Theme} from '@/providers/theme.provider';
+import {Theme} from '@/providers/theme-context';
 import {cn} from '@/utils/cn';
+
+import {PREVIEW_OPTION_CLASS} from '../utils/preview-option';
 
 const OPTIONS: {value: Theme; label: string}[] = [
   {value: 'light', label: 'Light'},
@@ -10,7 +12,6 @@ const OPTIONS: {value: Theme; label: string}[] = [
   {value: 'system', label: 'System'},
 ];
 
-/** Wisp on a computer, in miniature: the sidebar with its chosen page beside two summary cards and a list. */
 function DesktopMiniature() {
   return (
     <span className='flex size-full gap-1.5 p-1.5'>
@@ -45,7 +46,6 @@ function MiniCard() {
   );
 }
 
-/** Wisp on a phone, in miniature: a card with an action, another card, and the tab bar. */
 function PhoneMiniature() {
   return (
     <span className='flex size-full flex-col'>
@@ -88,7 +88,6 @@ function Miniature({
   );
 }
 
-/** The theme in miniature, shaped like the screen it is chosen on: a page on a computer, a phone on a phone. */
 function Preview({theme, phone}: {theme: Theme; phone: boolean}) {
   return (
     <span
@@ -117,7 +116,6 @@ function Preview({theme, phone}: {theme: Theme; phone: boolean}) {
   );
 }
 
-/** The theme as preview tiles, the chosen one in the pick lists' selection tint. */
 export function ThemeSwitcher() {
   const {theme, setTheme} = useTheme();
   const phone = useIsMobile();
@@ -132,11 +130,7 @@ export function ThemeSwitcher() {
       className='grid grid-cols-3 items-stretch gap-2'
     >
       {OPTIONS.map(({value, label}) => (
-        <ToggleGroupItem
-          key={value}
-          value={value}
-          className='h-auto touch-manipulation flex-col gap-2 border bg-card p-1.5 pb-2 text-body-small font-medium hover:bg-accent hover:text-foreground active:bg-accent data-[state=on]:border-selection-hover data-[state=on]:bg-selection data-[state=on]:text-foreground data-[state=on]:hover:bg-selection-hover'
-        >
+        <ToggleGroupItem key={value} value={value} className={PREVIEW_OPTION_CLASS}>
           <Preview theme={value} phone={phone} />
           {label}
         </ToggleGroupItem>

@@ -821,10 +821,8 @@ describe('BankTransactionController', () => {
 			});
 			// No longer an own transfer: the transfer category is dropped so the row is categorized normally again.
 			expect(unmarked.body).toMatchObject({category: null, categoryStatus: 'PENDING', categorySource: null});
-			// The other leg keeps its own name evidence, now without a counterpart.
 			const freed = await verifiedAgent.get(`/bank-transactions/${incoming.id}`).expect(200);
 			expect(freed.body.ownTransfer).toEqual({evidence: 'NAME', counterpart: null});
-
 			const automatic = await verifiedAgent.patch(overridePath).send({override: null}).expect(200);
 			expect(automatic.body).toEqual(pairOf(outgoing.id, incoming.id));
 
@@ -838,6 +836,74 @@ describe('BankTransactionController', () => {
 				cashFlowTreatment: 'INTERNAL',
 				category: 'TRANSFER_IN',
 			});
+		} finally {
+			await bankConnectionRepository.delete(revolutConnection.id);
+			await bankTransactionRepository.delete(outgoing.id);
+		}
+	});
+
+	it("refuses to tell what Wisp would make of another owner's payment or a malformed id", async () => {
+		const payment = await fixtures.createTransaction(fixtureBankAccount, {
+			bookingDate: '2026-08-12',
+			valueDate: '2026-08-12',
+			amount: '-75.00',
+			amountInBaseCurrency: '-75.00',
+			description: 'Example Shop',
+		});
+		try {
+			await otherVerifiedAgent.get(`/bank-transactions/${payment.id}/own-transfer`).expect(404);
+			await verifiedAgent.get('/bank-transactions/not-a-uuid/own-transfer').expect(400);
+		} finally {
+			await bankTransactionRepository.delete(payment.id);
+		}
+	});
+
+	it('tells whether Wisp alone would count a payment as an own transfer, and with which payment', async () => {
+		const revolutConnection = await fixtures.createConnection(account, {aspspName: 'Revolut', aspspCountry: 'LT'});
+		const revolutAccount = await fixtures.createBankAccount(revolutConnection, {name: 'Jane Example'});
+		const outgoing = await fixtures.createTransaction(fixtureBankAccount, {
+			bookingDate: '2026-08-12',
+			valueDate: '2026-08-12',
+			amount: '-75.00',
+			amountInBaseCurrency: '-75.00',
+			description: 'SEPA Overboeking Naam: Jane Example Omschrijving: Travel',
+			counterpartyName: 'Jane Example',
+		});
+		const [incoming, gift] = await fixtures.createTransactions(revolutAccount, [
+			{
+				bookingDate: '2026-08-13',
+				valueDate: '2026-08-13',
+				amount: '75.00',
+				amountInBaseCurrency: '75.00',
+				creditDebitIndicator: 'CRDT',
+				description: 'Payment from Jane Example',
+			},
+			{
+				bookingDate: '2026-08-11',
+				valueDate: '2026-08-11',
+				amount: '33.33',
+				amountInBaseCurrency: '33.33',
+				creditDebitIndicator: 'CRDT',
+				description: 'Payment from A Friend',
+			},
+		]);
+		await app.get(DataSource).transaction((manager) => recomputeOwnTransfersAndCategories(manager, account.id));
+		const recognitionOf = (id: string) => `/bank-transactions/${id}/own-transfer`;
+
+		try {
+			const recognized = await verifiedAgent.get(recognitionOf(outgoing.id)).expect(200);
+			expect(recognized.body).toEqual({automatic: true, counterpartId: incoming.id});
+			// An id in capitals names the same payment.
+			const shouted = await verifiedAgent.get(recognitionOf(outgoing.id.toUpperCase())).expect(200);
+			expect(shouted.body).toEqual(recognized.body);
+
+			// The owner's choice changes the payment, not what Wisp alone would decide.
+			await verifiedAgent.patch(recognitionOf(outgoing.id)).send({override: 'UNMARKED'}).expect(200);
+			const overridden = await verifiedAgent.get(recognitionOf(outgoing.id)).expect(200);
+			expect(overridden.body).toEqual({automatic: true, counterpartId: incoming.id});
+			await verifiedAgent.patch(recognitionOf(gift.id)).send({override: 'MARKED'}).expect(200);
+			const unrecognized = await verifiedAgent.get(recognitionOf(gift.id)).expect(200);
+			expect(unrecognized.body).toEqual({automatic: false, counterpartId: null});
 		} finally {
 			await bankConnectionRepository.delete(revolutConnection.id);
 			await bankTransactionRepository.delete(outgoing.id);

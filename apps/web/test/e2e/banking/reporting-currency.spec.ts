@@ -14,7 +14,7 @@ import {API_URL, expect, test} from '../../fixtures';
 import {HomePage} from '../../pages/home.page';
 import {LoginPage} from '../../pages/login.page';
 import {mockAccountsApi} from '../../utils/accounts';
-import {fulfillJson, mockBankConnections} from '../../utils/api-mocks';
+import {fulfillJson, mockBankConnections, mockJson} from '../../utils/api-mocks';
 import {
   accountRow,
   chooseDeleteEverything,
@@ -22,10 +22,10 @@ import {
   routeMockedBankApp,
 } from '../../utils/bank-connections';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 
 const QUESTION = 'Which currency should Wisp use for totals?';
 
-/** Accounts in EUR and GBP, no currency chosen yet, and recent transactions mostly in GBP. */
 const ASKING: ReportingCurrency = {
   currency: null,
   confirmed: false,
@@ -37,14 +37,17 @@ const ASKING: ReportingCurrency = {
   recalculating: false,
 };
 
-/** Answers the reporting currency from `state`, which a save changes as the API would. */
 async function mockReportingCurrency(
   page: Page,
   initial: ReportingCurrency,
   {recalculates = true}: {recalculates?: boolean} = {},
 ) {
-  const api = {state: initial, saved: [] as string[], reads: 0};
+  const api = {state: initial, saved: [] as string[], reads: 0, failSaves: 0};
   await page.route('**/reporting-currency', async (route) => {
+    if (route.request().method() === 'PUT' && api.failSaves > 0) {
+      api.failSaves -= 1;
+      return fulfillJson(route, {message: 'Internal server error'}, 500);
+    }
     if (route.request().method() === 'PUT') {
       const {currency} = route.request().postDataJSON() as {currency: string};
       api.saved.push(currency);
@@ -68,7 +71,22 @@ async function mockReportingCurrency(
 test.describe('fully mocked', () => {
   test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
-  test('asks on Connections which currency totals use, keeps the pick through a refetch and saves it', async ({
+  test('the Main currency row says how long to wait when its read is rate-limited', async ({
+    page,
+    baseURL,
+  }) => {
+    await routeMockedBankApp(page, baseURL);
+    await mockBankConnections(page, () => [HOME_CONNECTION]);
+    await mockJson(page, '**/reporting-currency', {retryAfterSeconds: 30}, 429);
+    await page.goto('/settings/profile');
+
+    await expect(page.getByRole('main')).toContainText(
+      "Main currencyCouldn't load. Too many requests for now. Try again in about 30 seconds.",
+    );
+    expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
+  });
+
+  test('asks on Connections which currency totals use, keeps the pick through a refetch and a failed save, and saves it', async ({
     page,
     baseURL,
   }) => {
@@ -87,7 +105,6 @@ test.describe('fully mocked', () => {
 
     const setup = page.getByRole('region', {name: QUESTION});
     await expect(setup).toContainText('Your accounts are in EUR and GBP.');
-    // Under the title, above the banks.
     const title = await boxOf(page.getByRole('heading', {name: 'Accounts', level: 1}));
     const bank = await boxOf(page.getByTestId('accounts-overview'));
     const box = await boxOf(setup);
@@ -95,13 +112,13 @@ test.describe('fully mocked', () => {
     expect(box.y + box.height).toBeLessThan(bank.y);
 
     const picker = setup.getByTestId('reporting-currency-picker');
-    await expect(picker).toHaveText('GBP — British Pound');
+    await expect(picker).toHaveText('GBP · British Pound');
     await expect(setup.getByText('Suggested from your recent transactions.')).toBeVisible();
     const save = setup.getByTestId('reporting-currency-save');
     await expect(save).toHaveText('Use GBP');
 
     await picker.click();
-    const dialog = page.getByRole('dialog', {name: 'Currency for totals'});
+    const dialog = page.getByRole('dialog', {name: 'Main currency'});
     await expect(
       dialog.getByRole('region', {name: 'Your accounts'}).getByRole('button'),
     ).toHaveText([/^EUR\s*Euro$/, /^GBP\s*British Pound$/]);
@@ -110,7 +127,7 @@ test.describe('fully mocked', () => {
     await dialog.getByTestId('currency-search').fill('');
     await dialog.getByRole('button', {name: 'EUR Euro'}).click();
     await expect(dialog).toBeHidden();
-    await expect(picker).toHaveText('EUR — Euro');
+    await expect(picker).toHaveText('EUR · Euro');
     await expect(save).toHaveText('Use EUR');
     await expect(setup.getByText('Suggested from your recent transactions.')).toBeHidden();
 
@@ -119,7 +136,16 @@ test.describe('fully mocked', () => {
     const reads = api.reads;
     syncing = false;
     await expect.poll(() => api.reads, {timeout: 10_000}).toBeGreaterThan(reads);
-    await expect(picker).toHaveText('EUR — Euro');
+    await expect(picker).toHaveText('EUR · Euro');
+
+    api.failSaves = 1;
+    await save.click();
+    await expect(setup.getByRole('alert')).toHaveText("Couldn't save the currency. Try again.");
+    expect(
+      await countAfterToasts(page, page.getByText("Couldn't save the currency. Try again.")),
+    ).toBe(1);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
+    await expect(picker).toHaveText('EUR · Euro');
 
     await save.click();
     await expect(setup).toBeHidden();
@@ -147,10 +173,9 @@ test.describe('fully mocked', () => {
     await expect(setup).toContainText(
       "Wisp can't convert amounts into RUB, because the European Central Bank doesn't publish its exchange rates.",
     );
-    await expect(setup.getByTestId('reporting-currency-picker')).toHaveText('EUR — Euro');
+    await expect(setup.getByTestId('reporting-currency-picker')).toHaveText('EUR · Euro');
     await expect(setup.getByText('Suggested from your recent transactions.')).toBeVisible();
 
-    // Settings shows the currency in use, but its list marks none as the current choice.
     await page.goto('/settings/profile');
     await expect(page.getByTestId('account-reporting-currency')).toHaveText('RUB');
     await page.getByTestId('edit-reporting-currency-button').click();
@@ -205,7 +230,6 @@ test.describe('fully mocked', () => {
     await expect(homePage.paceCard).toBeHidden();
     await expect(month).toBeHidden();
 
-    // Once the amounts are converted, the figures and the month come back in GBP without a reload.
     currency = 'GBP';
     api.state = {...api.state, recalculating: false};
     await expect(month).toBeVisible({timeout: 10_000});
@@ -362,7 +386,6 @@ test.describe('fully mocked', () => {
     await setup.getByRole('button', {name: 'Use GBP'}).click();
     await expect.poll(() => api.saved).toEqual(['GBP']);
 
-    // The EUR figures are dropped and the GBP ones load now, not at Home's next refresh.
     await expect(homePage.paceFigure).toContainText('£', {timeout: 5_000});
   });
 
@@ -403,11 +426,10 @@ test.describe('fully mocked', () => {
     await expect(setup).toBeVisible();
 
     await chooseDeleteEverything(await openRemoval(page, gbpBank.bankAccounts[0].id));
-    await page.getByRole('button', {name: 'Remove permanently', exact: true}).click();
+    await page.getByRole('button', {name: 'Delete permanently', exact: true}).click();
 
     await expect(page).toHaveURL(/\/accounts$/);
     await expect(accountRow(page, gbpBank.bankAccounts[0].id)).toHaveCount(0);
-    // Once the removal dialog has closed, the page is readable again and asks nothing.
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText(QUESTION)).toHaveCount(0);
   });
@@ -429,7 +451,6 @@ test.describe('fully mocked', () => {
       suggestion: null,
       connectedCurrencies: ['EUR'],
     });
-    // Home's history answers in whichever currency the totals are in now.
     const history = homeHistory();
     let currency = 'EUR';
     let held: Promise<void> = Promise.resolve();
@@ -473,7 +494,6 @@ test.describe('fully mocked', () => {
     release();
     await expect(homePage.paceFigure).toContainText('$');
 
-    // Breakdowns still answering in EUR are not shown under the pace's USD, on Home or in a month.
     const categories = homePage.card('Top categories this month');
     await expect(categories.locator('[aria-busy="true"]')).toBeVisible();
     expect(await categories.innerText()).not.toContain('$');
@@ -525,7 +545,6 @@ test.describe('fully mocked', () => {
     currency = null;
     await page.clock.runFor(5 * 60_000 + 1_000);
 
-    // Home reads the settings again instead of showing the partial figures as plain numbers.
     await expect(page.getByRole('heading', {name: 'Recalculating totals in USD'})).toBeVisible();
     await expect(homePage.paceCard).toBeHidden();
   });
@@ -629,7 +648,7 @@ test.describe('fully mocked', () => {
       await page.goto('/accounts');
 
       const setup = page.getByRole('region', {name: QUESTION});
-      await expect(setup.getByTestId('reporting-currency-picker')).toHaveText('CZK — Czech Koruna');
+      await expect(setup.getByTestId('reporting-currency-picker')).toHaveText('CZK · Czech Koruna');
       await expectNoHorizontalOverflow(page);
       for (const button of await setup.getByRole('button').all()) {
         expect((await boxOf(button)).height).toBeGreaterThanOrEqual(44);
@@ -655,13 +674,11 @@ test.describe('against the API', () => {
     await expect(dialog).toContainText('A change recalculates totals, which can take a minute.');
     await expect(dialog.locator('[aria-current="true"]')).toHaveCount(0);
     await expect(dialog.getByTestId('currency-search')).not.toBeFocused();
-    // Closing without choosing saves nothing.
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await page.reload();
     await expect(value).toHaveText('Not chosen yet');
 
-    // Choosing a currency saves it at once: Saving… on its row, which keeps its size, then the sheet closes.
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route(`${API_URL}/reporting-currency`, async (route) => {
@@ -688,7 +705,6 @@ test.describe('against the API', () => {
 
     await page.reload();
     await expect(value).toHaveText('GBP');
-    // Reopening lands on the saved currency, not the search; choosing it again just closes.
     await edit.click();
     await expect(dialog.getByRole('button', {name: 'GBP British Pound'})).toBeFocused();
     await expect(dialog.getByRole('button', {name: 'GBP British Pound'})).toHaveAttribute(
@@ -709,5 +725,43 @@ test.describe('against the API', () => {
     } finally {
       await other.close();
     }
+  });
+
+  test('reports a failed save from Settings once: inside the open list, or as a toast once it has closed', async ({
+    page,
+    freshAccount: _account,
+    accountSettingsPage,
+  }) => {
+    await accountSettingsPage.navigate();
+    await expect(page.getByTestId('account-reporting-currency')).toHaveText('Not chosen yet');
+    const failure = "Couldn't save the currency. Try again.";
+    let release!: () => void;
+    let hold: Promise<void> | null = null;
+    await page.route(`${API_URL}/reporting-currency`, async (route) => {
+      if (route.request().method() !== 'PUT') return route.fallback();
+      await hold;
+      return fulfillJson(route, {message: 'Internal server error'}, 500);
+    });
+
+    await page.getByTestId('edit-reporting-currency-button').click();
+    const dialog = page.getByRole('dialog', {name: 'Main currency'});
+    await dialog.getByTestId('currency-search').fill('pound');
+    await dialog.getByRole('button', {name: 'GBP British Pound'}).click();
+    await expect(dialog.getByRole('alert')).toHaveText(failure);
+    expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
+
+    hold = new Promise<void>((resolve) => (release = resolve));
+    try {
+      await dialog.getByRole('button', {name: 'GBP British Pound'}).click();
+      await expect(dialog.getByRole('alert')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+    } finally {
+      release();
+    }
+    await expect(page.locator('[data-sonner-toast]')).toHaveText(failure);
+    expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
+    await expect(page.getByTestId('account-reporting-currency')).toHaveText('Not chosen yet');
   });
 });

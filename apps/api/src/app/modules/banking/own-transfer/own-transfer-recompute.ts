@@ -1,9 +1,10 @@
+import type {BankTransactionOwnTransferRecognition} from '@wisp/contracts';
+
 import {bankGroupOf} from '../bank-group';
 import {BATCH_WRITE_CHUNK_SIZE, buildPostgresValuesList, chunkArray} from '../banking.utils';
 import {verifyIbanAgainstIdentificationHash} from './iban';
 import {OwnTransferAccount, OwnTransferTransaction, compareIds, detectOwnTransfers} from './own-transfer-detection';
 
-/** Anything that can run parameterized SQL inside the caller's transaction (EntityManager or QueryRunner). */
 export type OwnTransferSqlExecutor = {
 	query(sql: string, parameters?: unknown[]): Promise<unknown>;
 };
@@ -11,7 +12,6 @@ export type OwnTransferSqlExecutor = {
 export type OwnTransferRecomputeResult = {
 	accountIbansAdded: number;
 	transactionsChanged: number;
-	/** The rows whose evidence or counterpart changed. */
 	changedIds: string[];
 };
 
@@ -92,15 +92,7 @@ export async function recomputeOwnTransfers(
 	if (scope?.transactionIds.length === 0) return {accountIbansAdded: 0, transactionsChanged: 0, changedIds: []};
 	await lockOwnTransfers(executor, ownerId);
 
-	const accounts = (await executor.query(
-		`SELECT account."id", account."currency", account."iban", account."name" AS "holderName",
-			account."identificationHash", account."bankConnectionId" AS "connectionId", connection."provider",
-			${bankIdentityColumn ? 'account."bankIdentity"' : 'NULL::varchar AS "bankIdentity"'}
-		FROM "bank_accounts" account
-		JOIN "bank_connections" connection ON connection."id" = account."bankConnectionId"
-		WHERE connection."accountId" = $1`,
-		[ownerId],
-	)) as AccountRow[];
+	const accounts = await loadAccounts(executor, ownerId, bankIdentityColumn);
 	if (accounts.length === 0) return {accountIbansAdded: 0, transactionsChanged: 0, changedIds: []};
 
 	const accountIds = accounts.map(({id}) => id);
@@ -148,6 +140,50 @@ export async function recomputeOwnTransfers(
 	}
 
 	return {accountIbansAdded, transactionsChanged: changes.length, changedIds: changes.map(({id}) => id)};
+}
+
+/**
+ * What automatic recognition alone makes of one of the owner's rows: the recompute's detection over the rows that can
+ * pair with it, with the owner's decision on this row set aside. Null when the row is not the owner's.
+ */
+export async function recognizesOwnTransfer(
+	executor: OwnTransferSqlExecutor,
+	ownerId: string,
+	transactionId: string,
+): Promise<BankTransactionOwnTransferRecognition | null> {
+	const accounts = await loadAccounts(executor, ownerId, true);
+	if (accounts.length === 0) return null;
+	const transactions = (await executor.query(SCOPED_TRANSACTIONS_SQL, [
+		accounts.map(({id}) => id),
+		[transactionId],
+	])) as TransactionRow[];
+	// The database answers with the id's canonical lowercase spelling, whatever case it was asked in.
+	const id = transactionId.toLowerCase();
+	if (!transactions.some((transaction) => transaction.id === id)) return null;
+	const results = detectOwnTransfers({
+		accounts: accounts.map((account) => ({...account, bankGroup: bankGroupOf(account)})),
+		transactions: transactions.map((transaction) =>
+			transaction.id === id ? {...transaction, override: null} : transaction,
+		),
+	});
+	const result = results.get(id);
+	return {automatic: result !== undefined, counterpartId: result?.counterpartId ?? null};
+}
+
+async function loadAccounts(
+	executor: OwnTransferSqlExecutor,
+	ownerId: string,
+	bankIdentityColumn: boolean,
+): Promise<AccountRow[]> {
+	return (await executor.query(
+		`SELECT account."id", account."currency", account."iban", account."name" AS "holderName",
+			account."identificationHash", account."bankConnectionId" AS "connectionId", connection."provider",
+			${bankIdentityColumn ? 'account."bankIdentity"' : 'NULL::varchar AS "bankIdentity"'}
+		FROM "bank_accounts" account
+		JOIN "bank_connections" connection ON connection."id" = account."bankConnectionId"
+		WHERE connection."accountId" = $1`,
+		[ownerId],
+	)) as AccountRow[];
 }
 
 /**

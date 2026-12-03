@@ -1,4 +1,3 @@
-/** Whether Wisp runs as an installed app (from the Home Screen or the app list) rather than in a browser tab. */
 export function isStandalone() {
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
@@ -6,13 +5,12 @@ export function isStandalone() {
   );
 }
 
-/** An iPhone or iPad; iPadOS reports a Mac user agent, which a touch screen tells apart. */
+/** iPadOS reports a Mac user agent, which a touch screen tells apart. */
 export function isAppleMobile() {
   const ua = navigator.userAgent;
   return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 }
 
-/** The iOS version an iPhone or iPad reports as major * 100 + minor (16.4 is 1604), or null for other devices. */
 export function iosVersion(): number | null {
   const ua = navigator.userAgent;
   if (!isAppleMobile()) return null;
@@ -53,9 +51,7 @@ export function subscribeInstallPrompt(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-/** The kept install event, null once used or before the browser offers one. */
 export const getInstallPrompt = () => installPrompt;
-/** Whether Wisp was installed from this page. */
 export const getInstalledHere = () => installedHere;
 
 /** Opens the browser's own install dialog; the event is spent either way. */

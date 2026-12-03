@@ -9,7 +9,6 @@ import {BONUS_SOURCE, EMPLOYER, HOME_TODAY, homeHistory} from '../data/home-hist
 
 const eur = (euros: number) => formatWholeMoney(euros, 'EUR');
 
-/** The model for the synthetic history: December 2024 through 5 November 2026. */
 function model(
   history = homeHistory(),
   kind: 'category' | 'source' = 'category',
@@ -26,7 +25,6 @@ function model(
 
 test('the heat table model has each row by year, a month on average, with small rows folded', () => {
   const table = model()!;
-  // Newest first; a part year says so.
   expect(table.years.map((year) => [year.year, year.note])).toEqual([
     ['2026', 'so far'],
     ['2025', ''],
@@ -71,16 +69,13 @@ test('the heat table model has each row by year, a month on average, with small 
     versus: {label: 'vs 2025', value: '+8%'},
     folded: [],
   });
-  // The first year has none before it.
   expect(housing.cells[2].tip.versus).toBeUndefined();
-  // Each cell opens its year's rows of the category, from the first month of history in the first year.
   const drill = housing.cells[2].search!;
   expect(drill.categories).toEqual(['HOUSING_AND_UTILITIES']);
   expect(drill.cashFlows).toEqual(['SPENDING']);
   expect(format(drill.date!.from!, 'yyyy-MM-dd')).toBe('2024-12-01');
   expect(format(drill.date!.to!, 'yyyy-MM-dd')).toBe('2024-12-31');
 
-  // A year without the category shows a dash and opens nothing.
   const travel = table.top[3];
   expect(travel.change).toBe('new');
   expect(travel.cells.map((cell) => [cell.body, cell.search === undefined])).toEqual([
@@ -89,7 +84,6 @@ test('the heat table model has each row by year, a month on average, with small 
     ['–', true],
   ]);
 
-  // The folded row sums its rows, opens none and is not shaded; its tip names the largest that year.
   const more = table.more!;
   expect(more.change).toBe('−2%');
   expect(more.cells.map((cell) => cell.body)).toEqual([eur(98), eur(100), eur(100)]);

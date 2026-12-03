@@ -1,16 +1,11 @@
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command';
+import {LoadErrorState} from '@/components/shared/state-message';
+import {CommandEmpty, CommandGroup, CommandItem} from '@/components/ui/command';
 import {useBankTransactionArrayFilter} from '@/hooks/use-bank-transaction-array-filter';
 
 import {useActiveBankAccounts} from '../api/use-active-bank-accounts';
 import {BankTransactionFilterParams} from '../types/bank-transaction';
 import {BankAccountLabel} from './bank-account-label';
+import {FilterCommand, FilterPaneScroll} from './bank-transaction-filter-pane';
 import {FilterCheckIndicator} from './bank-transaction-multi-select-filter';
 
 /**
@@ -18,42 +13,56 @@ import {FilterCheckIndicator} from './bank-transaction-multi-select-filter';
  * the filter out (`showsAccountFilter`); while accounts load or fail, it says so instead.
  */
 export function BankTransactionAccountFilter({filters}: {filters: BankTransactionFilterParams}) {
-  const {accounts, needsAccountName, isPending, isError} = useActiveBankAccounts();
+  const {accounts, isPending, isError, error, refetch} = useActiveBankAccounts();
   const {selectedValues, toggle: handleSelect} = useBankTransactionArrayFilter(
     filters,
     'bankAccountIds',
   );
 
-  if (isPending || isError || accounts.length === 0) {
+  if (isError) {
     return (
-      <p className='text-body-small text-muted-foreground'>
-        {isPending ? 'Loading bank accounts...' : 'Bank accounts are unavailable.'}
-      </p>
+      <FilterPaneScroll>
+        <LoadErrorState
+          size='section'
+          className='px-2'
+          title="Couldn't load bank accounts"
+          error={error}
+          onRetry={refetch}
+        />
+      </FilterPaneScroll>
+    );
+  }
+  if (isPending || accounts.length === 0) {
+    return (
+      <FilterPaneScroll>
+        <p className='text-body-small text-muted-foreground'>
+          {isPending ? 'Loading bank accounts…' : 'Bank accounts are unavailable.'}
+        </p>
+      </FilterPaneScroll>
     );
   }
 
   return (
-    <Command>
-      <CommandInput placeholder='Search bank accounts...' />
-      <CommandList className='max-h-none overflow-visible'>
-        <CommandEmpty>No bank accounts found.</CommandEmpty>
-        <CommandGroup>
-          {accounts.map((account) => (
-            <CommandItem
-              key={account.id}
-              value={`${account.label} ${account.bankName} ${account.currency}`}
-              onSelect={() => handleSelect(account.id)}
-            >
-              <FilterCheckIndicator isSelected={selectedValues.includes(account.id)} />
-              <BankAccountLabel
-                bankName={account.bankName}
-                currency={account.currency}
-                accountName={needsAccountName(account.id) ? account.label : undefined}
-              />
-            </CommandItem>
-          ))}
-        </CommandGroup>
-      </CommandList>
-    </Command>
+    <FilterCommand search='Search bank accounts…'>
+      <CommandEmpty>No bank accounts found.</CommandEmpty>
+      <CommandGroup>
+        {accounts.map((account) => (
+          <CommandItem
+            key={account.id}
+            // Two accounts can share their name, bank and currency: the id keeps each its own row.
+            value={account.id}
+            keywords={[account.name, account.bankName, account.currency]}
+            onSelect={() => handleSelect(account.id)}
+          >
+            <FilterCheckIndicator isSelected={selectedValues.includes(account.id)} />
+            <BankAccountLabel
+              accountName={account.name}
+              bankName={account.bankName}
+              currency={account.currency}
+            />
+          </CommandItem>
+        ))}
+      </CommandGroup>
+    </FilterCommand>
   );
 }

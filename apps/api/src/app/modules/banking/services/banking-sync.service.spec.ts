@@ -49,10 +49,6 @@ const DEFAULT_DEPENDENCIES: Partial<Record<string, unknown>> = {
 	derivedDataRefresh: {refresh: jest.fn().mockResolvedValue(undefined)},
 };
 
-/**
- * Builds the service with named test doubles; unspecified dependencies are empty objects, except the history writer,
- * which opens its writes on the given data source.
- */
 function createBankingSyncService(
 	dependencies: Partial<Record<(typeof BANKING_SYNC_SERVICE_DEPENDENCIES)[number], unknown>> = {},
 ): BankingSyncService {
@@ -138,7 +134,7 @@ describe('BankingSyncService manual refresh context', () => {
 				),
 			).rejects.toMatchObject({
 				status: 400,
-				message: 'Browser context required by this bank is unavailable. Please try again from your browser.',
+				message: 'This bank needs details from your browser to sync. Start the sync from Wisp in your browser.',
 			});
 			expect(bankConnectionRepository.update).not.toHaveBeenCalled();
 		},
@@ -399,7 +395,7 @@ describe('BankingSyncService synchronization lock', () => {
 
 		await expect(service.synchronizeAutomatically('connection-id')).rejects.toMatchObject({
 			status: 409,
-			message: 'The bank connection changed during synchronization. Please try again.',
+			message: 'The bank connection changed during the sync. Try again.',
 		});
 		expect(bankSyncRunRepository.save).not.toHaveBeenCalled();
 		expect(enableBankingClient.getSessionAccounts).not.toHaveBeenCalled();
@@ -409,7 +405,7 @@ describe('BankingSyncService synchronization lock', () => {
 		bankAccountRepository.find.mockRejectedValueOnce(new Error('database read failed'));
 
 		await expect(service.synchronizeAutomatically('connection-id')).rejects.toThrow(
-			'Bank synchronization could not be saved.',
+			"Wisp couldn't save this sync.",
 		);
 
 		expect(bankConnectionRepository.update).toHaveBeenCalledWith(
@@ -419,7 +415,7 @@ describe('BankingSyncService synchronization lock', () => {
 				syncStartedAt: expect.any(Date),
 			}),
 			expect.objectContaining({
-				lastSyncError: 'Bank synchronization could not be saved.',
+				lastSyncError: "Wisp couldn't save this sync.",
 				syncStatus: 'FAILED',
 				nextSyncAt: expect.any(Date),
 			}),
@@ -437,7 +433,7 @@ describe('BankingSyncService synchronization lock', () => {
 
 		await jest.advanceTimersByTimeAsync(15 * 60 * 1000 + 1);
 		const secondSync = service.synchronizeAutomatically('connection-id');
-		const secondSyncResult = expect(secondSync).rejects.toThrow('A bank synchronization is already in progress.');
+		const secondSyncResult = expect(secondSync).rejects.toThrow('A bank sync is already running.');
 		await jest.advanceTimersByTimeAsync(0);
 
 		transactionGate.resolve(NO_TRANSACTIONS);

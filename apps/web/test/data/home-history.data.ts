@@ -60,10 +60,6 @@ export const HOME_CONNECTION: BankConnection = {
   ],
 };
 
-/**
- * A signed-in owner at {@link HOME_NOW} with one connected bank and {@link homeHistory}; fully mocked, so it
- * never reaches a shared API. Specs register narrower routes afterwards to change one answer.
- */
 export async function mockSyntheticHome(
   page: Page,
   {
@@ -101,7 +97,6 @@ export const HOME_NOW = new Date('2026-11-05T12:00:00.000Z');
 export const HOME_TODAY = '2026-11-05';
 export const HOME_FIRST_MONTH = '2024-12';
 
-/** A usual month's spending by category. */
 export const USUAL_SPENDING = {
   HOUSING_AND_UTILITIES: 1200,
   GROCERIES: 500,
@@ -115,14 +110,10 @@ export const BONUS = {month: '2025-06', date: '2025-06-20', amount: 4000};
 export const FLIGHT = {month: '2026-03', date: '2026-03-12', amount: 1500};
 
 export type HomeHistoryOptions = {
-  /** Category spending per month; defaults to {@link USUAL_SPENDING} (the running month has only rent). */
   spending?: (month: string) => Record<string, number>;
-  /** Income per source and month; defaults to the employer's €3,000 plus the bonus. */
   income?: (month: string) => Record<string, number>;
   sourceLabels?: Record<string, string>;
-  /** Gives the employer the logo {@link EMPLOYER_LOGO}; specs that turn it on answer its image too. */
   sourceLogos?: boolean;
-  /** `YYYY-MM` the history starts in; defaults to {@link HOME_FIRST_MONTH}. */
   firstMonth?: string;
 };
 
@@ -150,7 +141,6 @@ export const EMPLOYER = 'INCOME:example employer';
 export const BONUS_SOURCE = 'INCOME:example bonus';
 /** The employer's logo with `sourceLogos`; the bonus never has one, so it shows its category's icon. */
 export const EMPLOYER_LOGO = `/merchant-logos/00000000-0000-4000-8000-0000000000e1/${'e'.repeat(64)}`;
-/** A 1×1 opaque PNG, synthetic, for {@link mockSourceLogo}. */
 const LOGO_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
@@ -169,7 +159,6 @@ const defaultIncome = (month: string): Record<string, number> => {
 
 const sum = (values: Record<string, number>) => Object.values(values).reduce((a, b) => a + b, 0);
 
-/** Every response Home and the month page read, consistent with each other. */
 export function homeHistory(options: HomeHistoryOptions = {}) {
   const spendingOf = options.spending ?? defaultSpending;
   const incomeOf = options.income ?? defaultIncome;
@@ -296,7 +285,6 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     }
     return all.filter((day) => day >= `${firstMonth}-01`);
   };
-  /** The balance trend's `day` answer between two days. */
   const dayEnds = (from: string, to: string, asOf: string): BankBalanceTrend => ({
     baseCurrency: 'EUR',
     interval: 'day',
@@ -313,7 +301,6 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
       };
     }),
   });
-  /** The totals of everything booked between two days. */
   const totalsBetween = (from: string, to: string): BankTransactionTotals => {
     const inRange = bookings.filter(
       (booking) => booking.date >= from && booking.date <= to && booking.amount !== 0,
@@ -330,10 +317,6 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     };
   };
 
-  /**
-   * The month summary at `asOf`: each category's spending and its usual over the 3 months before, by this day of
-   * the month while it runs. Rent lands on the 1st and the rest of a month's spending on the 15th, as above.
-   */
   const summaryOf = (month: string, asOf: string): BankTransactionSummary => {
     const through = month === asOf.slice(0, 7) ? asOf : `${month}-${pad(daysIn(month))}`;
     const throughDay = Number(through.slice(8));
@@ -380,7 +363,6 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     };
   };
 
-  /** A month's spending added up day by day through `throughDay`: rent on the 1st, the rest on the 15th. */
   const cumulativeOf = (month: string, throughDay: number) => {
     const spending = spendingOf(month);
     const rent = spending.HOUSING_AND_UTILITIES ?? 0;
@@ -388,7 +370,6 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     return Array.from({length: throughDay}, (_, index) => rent + (index + 1 >= 15 ? rest : 0));
   };
 
-  /** Home's spending pace at `asOf`, with the data covering every day through it and the usual of up to 6 months. */
   const paceOf = (asOf: string): SpendingPace => {
     const month = asOf.slice(0, 7);
     const throughDay = Number(asOf.slice(8));
@@ -430,7 +411,6 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     };
   };
 
-  /** One synced account whose data covers the 30 days ending on `asOf`. */
   const coverageOf = (asOf: string): DataCoverage => {
     const from = new Date(`${asOf}T00:00:00Z`);
     from.setUTCDate(from.getUTCDate() - 29);
@@ -623,7 +603,6 @@ export function homeRanking(period: string): MerchantRanking {
   };
 }
 
-/** `count` synthetic payments booked in `month`, newest first; `page` answers one page of them. */
 export function monthTransactions(
   month: string,
   count: number,
@@ -691,7 +670,6 @@ export function monthTransactions(
 
 const params = (route: Route) => new URL(route.request().url()).searchParams;
 
-/** Answers Home's history requests (balances, flows and breakdowns) from {@link homeHistory}. */
 export async function mockHistoryEndpoints(page: Page, history: HomeHistory = homeHistory()) {
   await page.route('**/bank-transactions/balance-trend?**', (route) => {
     const query = params(route);
@@ -733,7 +711,6 @@ export async function mockHistoryEndpoints(page: Page, history: HomeHistory = ho
   });
 }
 
-/** Answers every request Home, Insights and the month page make from {@link homeHistory}. */
 export async function mockHomeHistory(
   page: Page,
   history: HomeHistory = homeHistory(),
@@ -775,7 +752,6 @@ export async function mockHomeHistory(
   });
 }
 
-/** Answers {@link EMPLOYER_LOGO}'s image, for histories built with `sourceLogos`. */
 export async function mockSourceLogo(page: Page) {
   await page.route(`**${EMPLOYER_LOGO}/mask-v3`, (route) =>
     route.fulfill({status: 200, contentType: 'image/png', body: LOGO_PNG}),

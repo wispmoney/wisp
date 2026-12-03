@@ -1,13 +1,8 @@
-/**
- * One thing that needs the owner. Each kind has its own view in the To do card; a new kind (an import reminder, an AI
- * question) adds a member here and a view there.
- */
 export type ToDoRow =
   | {kind: 'check'; count: number}
   | {kind: 'install'}
   | {kind: 'setup'; done: number; total: number; next: string};
 
-/** The steps of setting up whose features exist, in order. */
 export const IMPORT_STEP = 'Import a statement';
 
 export function setupSteps({hasData, toCheck}: {hasData: boolean; toCheck: number}) {
@@ -17,10 +12,6 @@ export function setupSteps({hasData, toCheck}: {hasData: boolean; toCheck: numbe
   ];
 }
 
-/**
- * What needs the owner, most pressing first: transactions to check, then installing the app (`install`: a phone that
- * can install it, where the owner has not closed the card), once there is data, then the setup steps still open.
- */
 export function toDoRows({
   hasData,
   toCheck,

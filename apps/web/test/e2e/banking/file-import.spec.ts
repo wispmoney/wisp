@@ -40,7 +40,6 @@ import {countAfterToasts} from '../../utils/toasts';
 const SYNCED_LINE =
   'These are almost always in Wisp already from your bank, so leaving them without an answer loses nothing.';
 
-/** A proposal for a synthetic German-style export: debit and credit columns, the account on a line above. */
 function layoutProposal(fields: Partial<BankImportLayoutProposal> = {}): BankImportLayoutProposal {
   const row = (date: string, amount: string, counterparty: string, description: string) => ({
     date,
@@ -94,9 +93,6 @@ function layoutProposal(fields: Partial<BankImportLayoutProposal> = {}): BankImp
   };
 }
 
-/** Synthetic statement files: their content never reaches a parser in these specs. */
-
-/** A proposal the API answered with, after `hold` when given. */
 const proposed =
   (proposal: BankImportLayoutProposal, hold?: Promise<void>) => async (route: Route) => {
     await hold;
@@ -145,10 +141,6 @@ test.describe('statement file import on Accounts', () => {
     expect(probes).toBe(1);
   });
 
-  /**
-   * Answers the import list with `answer` every time, and returns a wait for its three retries, each after a longer
-   * wait on the page's installed clock, to be answered.
-   */
   async function answerImportsWith(page: Page, answer: (route: Route) => Promise<void>) {
     let answered = 0;
     await page.route(`${API_URL}/bank-imports`, async (route) => {
@@ -229,7 +221,6 @@ test.describe('statement file import on Accounts', () => {
     });
 
     await page.goto('/accounts');
-    // Sync stays the page's main path; import sits beside it.
     const connect = page.getByRole('button', {name: 'Connect a bank'});
     const importButton = page.getByRole('button', {name: 'Import a file'});
     await expect(importButton).toBeVisible();
@@ -250,8 +241,7 @@ test.describe('statement file import on Accounts', () => {
         statement('statement-july.xml'),
       ]);
 
-    // Read first: the account the files go to, already in Wisp, with their rows and days, and nothing imported.
-    await expect(dialog.getByRole('heading', {name: 'Check what we found'})).toBeVisible();
+    await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
     await expect(dialog).toContainText(
       '313 transactions from 1 May – 30 Oct 2026. Rename an account if you like.',
     );
@@ -280,7 +270,7 @@ test.describe('statement file import on Accounts', () => {
     for (const [label, value] of [
       ['New transactions', '212'],
       ['Already in Wisp', '98'],
-      ['Need a look', '3'],
+      ['To check', '3'],
     ]) {
       await expect(summaryBody.getByText(label, {exact: true}).locator('..')).toContainText(value);
     }
@@ -288,22 +278,19 @@ test.describe('statement file import on Accounts', () => {
     await expect(
       summaryBody.getByRole('definition').filter({hasText: '1 May – 30 Oct 2026'}),
     ).toBeVisible();
-    // The account goes by the name and details Accounts gives it, under its bank's logo, not the provider's
-    // holder name.
     const wentTo = summaryBody.getByTestId('bank-import-accounts').getByRole('listitem');
     await expect(wentTo).toHaveCount(1);
     await expect(wentTo).toContainText('Example everyday account');
     await expect(wentTo).toContainText('Current account · ••1234 · EUR · Mock ASPSP');
     await expect(wentTo.getByTestId('bank-logo')).toBeVisible();
     await expect(dialog.getByTestId('bank-import-undone')).toHaveCount(0);
-    await expect(dialog.getByRole('button', {name: 'Review 3 rows'})).toBeVisible();
+    await expect(dialog.getByRole('button', {name: 'Check 3 transactions'})).toBeVisible();
     await expect(dialog.getByRole('button', {name: 'Undo import'})).toBeVisible();
     // A synced account keeps the balance its bank reports: nothing to ask.
     await expect(dialog.getByTestId('bank-import-balances')).toHaveCount(0);
     await expect(dialog.getByText(/^Balance of/)).toHaveCount(0);
 
     expect(api.uploads).toHaveLength(1);
-    // The import sends the drop as it was read, with the bank picked for it; the name typed is saved on the account.
     for (const request of [api.previews[0], api.uploads[0]]) {
       const form = sentForm(request);
       expect(form.files).toEqual(['statement-may.xml', 'statement-june.xml', 'statement-july.xml']);
@@ -311,11 +298,9 @@ test.describe('statement file import on Accounts', () => {
     }
     expect(renames).toEqual([{alias: 'Example everyday account'}]);
 
-    // Done closes it, and focus returns to the button that opened it.
     await dialog.getByRole('button', {name: 'Done'}).click();
     await expect(dialog).toBeHidden();
     await expect(importButton).toBeFocused();
-    // The new import heads the Imports tab's list.
     await page.getByRole('tab', {name: 'Imports'}).click();
     const row = page.getByTestId('bank-import-row').first();
     await expect(row).toContainText('3 files · 212 new');
@@ -341,7 +326,7 @@ test.describe('statement file import on Accounts', () => {
     await expect(dialog.getByText('Nothing new in these files')).toBeVisible();
     await expect(dialog.getByText('All 313 transactions are already in Wisp.')).toBeVisible();
     await expect(dialog.getByText('New transactions')).toHaveCount(0);
-    await expect(dialog.getByRole('button', {name: /^Review/})).toHaveCount(0);
+    await expect(dialog.getByRole('button', {name: /^Check \d/})).toHaveCount(0);
     await expect(dialog.getByRole('button', {name: 'Done'})).toHaveCSS(
       'background-color',
       await bgOf(page, 'bg-primary'),
@@ -379,13 +364,12 @@ test.describe('statement file import on Accounts', () => {
     const gaps = dialog.getByTestId('bank-import-statement-gaps');
     await expect(gaps.getByText('Some days are missing')).toBeVisible();
     await expect(gaps).toContainText(
-      "These statements skip some days, so their transactions aren't in Wisp. Everything else was imported. Import the statements for these days to add them.",
+      "These statements skip some days, so the transactions from those days aren't in Wisp. Everything else was imported. Import the statements for these days to add them.",
     );
     await expect(gaps.getByRole('listitem')).toHaveText([
       /^7 Oct – 9 Oct 2026\s*Mock ASPSP checking account\s*-€1,200\.00 missing$/,
       /^30 Sept? – 9 Oct 2026\s*Example Card · EUR\s*€5\.00 missing$/,
     ]);
-    // The counts still say what was imported.
     await expect(dialog.getByText('New transactions')).toBeVisible();
   });
 
@@ -441,13 +425,12 @@ test.describe('statement file import on Accounts', () => {
     await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('june.xml')]);
     await importFound(dialog);
 
-    // Nothing waits for the owner: one folded line, not a row to check.
     const summaryBody = dialog.getByTestId('bank-import-summary');
     await expect(
       summaryBody.getByText('New transactions', {exact: true}).locator('..'),
     ).toContainText('0');
-    await expect(summaryBody.getByText('Need a look')).toHaveCount(0);
-    await expect(dialog.getByRole('button', {name: /^Review/})).toHaveCount(0);
+    await expect(summaryBody.getByText('To check')).toHaveCount(0);
+    await expect(dialog.getByRole('button', {name: /^Check \d/})).toHaveCount(0);
     const line = summaryBody.getByRole('button', {
       name: 'Not added: 4 rows your bank never sent',
     });
@@ -461,7 +444,6 @@ test.describe('statement file import on Accounts', () => {
         "Your bank sent every transaction for these days, and these weren't among them. Add any you know are real.",
       ),
     ).toBeVisible();
-    // One group per counterparty, else description, largest first; there is no way to add every row at once.
     const groups = summaryBody.getByTestId('bank-import-never-sent-group');
     await expect(groups).toHaveCount(2);
     await expect(groups.nth(0)).toContainText('Example Pocket');
@@ -473,7 +455,6 @@ test.describe('statement file import on Accounts', () => {
     await expect(pocketRows.nth(0)).toContainText('Round-up');
     await expect(pocketRows.nth(2)).toContainText('Top-up');
 
-    // One row: pending, then added, and the line counts what is left.
     const addFee = groups.nth(1).getByRole('button', {name: 'Add Example Fee on 3 Jun'});
     await addFee.click();
     await expect(groups.nth(1).getByRole('button', {name: 'Adding…'})).toBeDisabled();
@@ -489,7 +470,6 @@ test.describe('statement file import on Accounts', () => {
       summaryBody.getByText('New transactions', {exact: true}).locator('..'),
     ).toContainText('1');
 
-    // A whole group in one go.
     held = Promise.resolve();
     await groups.nth(0).getByRole('button', {name: 'Add 3 from Example Pocket'}).click();
     await expect(pocketRows.getByRole('status')).toHaveText(['Added', 'Added', 'Added']);
@@ -584,7 +564,9 @@ test.describe('statement file import on Accounts', () => {
     try {
       await expect(group.getByRole('listitem').first().getByRole('status')).toHaveText('Added');
       await expect(group.getByRole('button', {name: 'Adding…'})).toBeDisabled();
-      await removedList.getByRole('button', {name: 'Removed: 1 row your bank never sent'}).click();
+      await removedList
+        .getByRole('button', {name: 'Removed: 1 transaction your bank never sent'})
+        .click();
       await removedList.getByRole('button', {name: /^Add back .* on 2 Jun$/}).click();
       await expect(removedList.getByRole('status')).toHaveText('Added back');
     } finally {
@@ -613,10 +595,6 @@ test.describe('statement file import on Accounts', () => {
     ]);
   });
 
-  /**
-   * An import whose two never-sent rows are listed, where adding the first is refused with `refusal` and reading the
-   * list again answers `reread`. Answers with the list and the number of reads.
-   */
   async function refuseAddThenReread(
     page: Page,
     reread: (route: Route) => Promise<void>,
@@ -667,7 +645,7 @@ test.describe('statement file import on Accounts', () => {
 
     const toasts = page.locator('[data-sonner-toast]');
     await expect(toasts.filter({hasText: "Couldn't add the transaction"})).toHaveCount(1);
-    await expect(toasts.filter({hasText: 'Rate limit exceeded'})).toHaveCount(1);
+    await expect(toasts.filter({hasText: 'Too many requests'})).toHaveCount(1);
     await expect.poll(reads).toBe(2);
     expect(await countAfterToasts(page, toasts)).toBe(2);
     await expect(list.getByRole('alert')).toHaveCount(0);
@@ -731,16 +709,17 @@ test.describe('statement file import on Accounts', () => {
     const api = await mockFileImport(page, {imports: [summary], neverSentRows: rows});
     await page.goto('/accounts?tab=imports');
 
-    // The list of imports says nothing about them.
     const listRow = page.getByTestId('bank-import-row');
     await expect(listRow).toContainText('3 files · 209 new');
     await expect(listRow).not.toContainText(/removed|never sent/i);
     await listRow.getByRole('button', {name: '3 files · 209 new'}).click();
     const dialog = page.getByRole('dialog');
     const summaryBody = dialog.getByTestId('bank-import-summary');
-    await expect(summaryBody.getByText('Need a look')).toHaveCount(0);
+    await expect(summaryBody.getByText('To check')).toHaveCount(0);
     await expect(summaryBody.getByRole('button', {name: /^Not added/})).toHaveCount(0);
-    const line = summaryBody.getByRole('button', {name: 'Removed: 3 rows your bank never sent'});
+    const line = summaryBody.getByRole('button', {
+      name: 'Removed: 3 transactions your bank never sent',
+    });
     await expect(line).toHaveAttribute('aria-expanded', 'false');
     expect(api.neverSentReads).toBe(0);
 
@@ -758,7 +737,7 @@ test.describe('statement file import on Accounts', () => {
     await groups.nth(1).getByRole('button', {name: 'Add back Example Fee on 3 Jun'}).click();
     await expect(groups.nth(1).getByRole('status')).toHaveText('Added back');
     await expect(
-      summaryBody.getByRole('button', {name: 'Removed: 2 rows your bank never sent'}),
+      summaryBody.getByRole('button', {name: 'Removed: 2 transactions your bank never sent'}),
     ).toBeVisible();
     await expect(
       summaryBody.getByText('New transactions', {exact: true}).locator('..'),
@@ -770,7 +749,7 @@ test.describe('statement file import on Accounts', () => {
       'Added back',
     ]);
     await expect(
-      summaryBody.getByRole('button', {name: 'Added back every row your bank never sent'}),
+      summaryBody.getByRole('button', {name: 'Added back every transaction your bank never sent'}),
     ).toBeVisible();
     expect(api.adds).toEqual([{rowIds: [rows[1].id]}, {rowIds: [rows[0].id, rows[2].id]}]);
     expect(api.neverSentReads).toBe(1);
@@ -814,14 +793,16 @@ test.describe('statement file import on Accounts', () => {
     const summaryBody = page.getByRole('dialog').getByTestId('bank-import-summary');
     await summaryBody.getByRole('button', {name: 'Not added: 1 row your bank never sent'}).click();
     const removedLine = summaryBody.getByRole('button', {
-      name: 'Removed: 2 rows your bank never sent',
+      name: 'Removed: 2 transactions your bank never sent',
     });
     await removedLine.click();
     const removedList = summaryBody.getByTestId('bank-import-removed-by-sync');
     await removedList.getByRole('button', {name: 'Add back Example Fee on 2 Jun'}).click();
     await expect(removedList.getByRole('status')).toHaveText('Added back');
 
-    const line = summaryBody.getByRole('button', {name: 'Removed: 1 row your bank never sent'});
+    const line = summaryBody.getByRole('button', {
+      name: 'Removed: 1 transaction your bank never sent',
+    });
     await line.click();
     await expect(line).toHaveAttribute('aria-expanded', 'false');
     await line.click();
@@ -852,19 +833,16 @@ test.describe('statement file import on Accounts', () => {
     await expect(alert).toContainText(
       "statement-march.xml: Something in it doesn't add up. Download it again from your bank and retry. Nothing was imported.",
     );
-    // The refusal ends the dialog, under Supported files.
     const supportedFiles = dialog.getByRole('button', {name: 'Supported files'});
     expect((await boxOf(alert)).y).toBeGreaterThanOrEqual(
       (await boxOf(supportedFiles)).y + (await boxOf(supportedFiles)).height,
     );
-    // The refused files are not kept; the owner chooses again without reopening.
     await expect(dialog.getByRole('list', {name: 'Chosen files'})).toHaveCount(0);
     await dialog
       .getByTestId('bank-import-file-input')
       .setInputFiles([statement('statement-april.xml')]);
     await importFound(dialog);
     await expect(dialog.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
-    // The refused drop was only read; the one chosen after it was read, then imported.
     expect(api.previews).toHaveLength(2);
     expect(api.uploads).toHaveLength(1);
   });
@@ -915,7 +893,6 @@ test.describe('statement file import on Accounts', () => {
 
     await supportedFiles.click();
     await expect(supported.getByText('CAMT.053, MT940, OFX and QFX')).toBeVisible();
-    // Closing the list goes back to choosing files, where it was opened.
     await page.keyboard.press('Escape');
     await expect(supported).toBeHidden();
     await expect(dialog.getByRole('heading', {name: 'Import a file'})).toBeVisible();
@@ -948,7 +925,9 @@ test.describe('statement file import on Accounts', () => {
 
     const alert = dialog.getByRole('alert');
     await expect(alert.getByText("Wisp doesn't know this file's layout yet")).toBeVisible();
-    await expect(alert).toContainText("It isn't a layout Wisp knows yet. Nothing was imported.");
+    await expect(alert).toContainText(
+      'Try another export format from your bank, such as CAMT.053 or MT940. Nothing was imported.',
+    );
     await expect(dialog.getByRole('button', {name: 'Work out the columns'})).toHaveCount(0);
     await expect(dialog.getByRole('button', {name: 'Supported files'})).toBeVisible();
     await expect(dialog.getByRole('list', {name: 'Chosen files'})).toHaveCount(0);
@@ -967,7 +946,6 @@ test.describe('statement file import on Accounts', () => {
       ],
       proposals: [proposed(layoutProposal(), held)],
     });
-    // Add data offers the import on any page.
     await page.goto('/settings/profile');
     const dialog = await openImportFromAddData(page);
     await dialog
@@ -979,7 +957,6 @@ test.describe('statement file import on Accounts', () => {
     await expect(alert).toContainText(
       'export-example.csv: Wisp can work out which column is which. It sends the column headings and the shape of a few rows, with letters and digits masked, to its AI service. Nothing was imported.',
     );
-    // The drop stays chosen, so it can go again once the columns are known.
     await expect(
       dialog.getByRole('list', {name: 'Chosen files'}).getByRole('listitem'),
     ).toHaveCount(2);
@@ -997,7 +974,6 @@ test.describe('statement file import on Accounts', () => {
     answer();
 
     await expect(dialog.getByRole('heading', {name: 'Check the columns'})).toBeVisible();
-    // Only the refused file went to be worked out.
     expect(sentForm(api.proposals[0]).files).toEqual(['export-example.csv']);
     const preview = dialog.getByTestId('bank-import-layout-preview');
     await expect(preview).toContainText(
@@ -1017,7 +993,6 @@ test.describe('statement file import on Accounts', () => {
     );
     await expect(preview.getByText('Account DE89370400440532013000')).toBeVisible();
     await expect(preview.getByTestId('bank-import-date-check')).toHaveCount(0);
-    // The bank Wisp guessed is picked among the owner's banks; any other can be picked instead.
     const bank = preview.getByLabel('Bank', {exact: true});
     await expect(bank).toHaveText('Example Bank');
     await expect(preview.getByLabel('Bank name')).toHaveCount(0);
@@ -1032,9 +1007,7 @@ test.describe('statement file import on Accounts', () => {
 
     await expect(dialog.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
     expect(api.confirms).toEqual([{bankName: 'ING'}]);
-    // The saved proposal's banks are not read again.
     expect(api.banksReads).toBe(1);
-    // The same drop was read again, unchanged, then imported.
     expect([...api.previews, ...api.uploads].map((request) => sentForm(request).files)).toEqual([
       ['statement-april.xml', 'export-example.csv'],
       ['statement-april.xml', 'export-example.csv'],
@@ -1109,7 +1082,6 @@ test.describe('statement file import on Accounts', () => {
     await dialog
       .getByTestId('bank-import-file-input')
       .setInputFiles([statement('transactions.csv')]);
-    // A file that only looks like a known export keeps that bank's advice beside the offer.
     const alert = dialog.getByRole('alert');
     await expect(
       alert.getByText("This file doesn't look the way Rabobank's exports usually do"),
@@ -1127,7 +1099,6 @@ test.describe('statement file import on Accounts', () => {
     const bank = preview.getByLabel('Bank', {exact: true});
     await expect(bank).toHaveText('Choose a bank');
     await expect(confirm).toBeDisabled();
-    // A bank the owner does not have yet is typed after Other.
     await bank.click();
     await page.getByRole('option', {name: 'Other'}).click();
     const bankName = preview.getByLabel('Bank name');
@@ -1148,7 +1119,6 @@ test.describe('statement file import on Accounts', () => {
     await expect(page.getByRole('option', {name: 'HRK'})).toBeVisible();
     await page.getByRole('option', {name: 'GBP'}).click();
     await expect(preview.getByTestId('bank-import-layout-totals')).toContainText('£2,545.00');
-    // A balance column shows on each row, in the chosen currency.
     await expect(preview.getByTestId('bank-import-layout-row').first()).toContainText(
       'Balance £995.50',
     );
@@ -1181,12 +1151,10 @@ test.describe('statement file import on Accounts', () => {
     const failed = preview.getByRole('alert').filter({hasText: "Couldn't load your banks"});
     await expect(failed).toHaveCount(1);
     await expect(failed).toContainText('429');
-    // The failure is said once: in the picker's place, with no toast besides.
     expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
     await expect(preview.getByLabel('Bank', {exact: true})).toHaveCount(0);
     await expect(dialog.getByRole('button', {name: 'Looks right'})).toBeDisabled();
 
-    // The list loading again shows as such until it arrives.
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route(`${API_URL}/bank-imports/layout-proposals/*/banks`, async (route) => {
@@ -1263,7 +1231,6 @@ test.describe('statement file import on Accounts', () => {
     await expect(dialog.getByRole('list', {name: 'Chosen files'})).toContainText(
       'transactions.csv',
     );
-    // Closing the dialog while working stops too; Import a file opens it where it was.
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
     await expect(dialog.getByRole('status').getByText('Working out the columns…')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -1338,7 +1305,6 @@ test.describe('statement file import on Accounts', () => {
     await input.setInputFiles([statement('transactions.csv')]);
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
-    // A failed try says so and keeps the file to try again.
     const alert = dialog.getByRole('alert');
     await expect(alert.getByText("Working out the columns didn't work this time")).toBeVisible();
     await expect(alert).toContainText(
@@ -1430,7 +1396,6 @@ test.describe('statement file import on Accounts', () => {
     page,
   }) => {
     const savings = MOCK_CONNECTION.bankAccounts[1];
-    // Two accounts at one bank under the holder's name, told apart as Accounts tells them apart.
     const atExampleBank = {
       name: 'Example Holder',
       details: null,
@@ -1512,7 +1477,6 @@ test.describe('statement file import on Accounts', () => {
       /^Rainy day\s*Savings · ••1234 · Example Bank$/,
     );
     await expect(radios.nth(2)).toHaveAccessibleName(/^Example Bank EUR\s*Imported files$/);
-    // Each starts with its bank's logo as on its Accounts row (imported files: the files tile), then its type.
     const tiles = question.getByTestId('bank-import-account-tile');
     await expect(tiles).toHaveCount(3);
     for (const index of [0, 1])
@@ -1527,7 +1491,6 @@ test.describe('statement file import on Accounts', () => {
     const continueButton = dialog.getByRole('button', {name: 'Continue'});
     await expect(continueButton).toBeDisabled();
 
-    // Arrow keys move between the choices.
     await radios.first().focus();
     await page.keyboard.press('Space');
     await page.keyboard.press('ArrowDown');
@@ -1540,7 +1503,6 @@ test.describe('statement file import on Accounts', () => {
     await expect(dialog.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
     expect(api.previews).toHaveLength(2);
     expect(api.uploads).toHaveLength(1);
-    // The same file is read again with the answer, then imported with it.
     for (const request of [api.previews[1], api.uploads[0]]) {
       const retry = sentForm(request);
       expect(retry.files).toEqual(['statement.csv']);
@@ -1603,11 +1565,9 @@ test.describe('statement file import on Accounts', () => {
     await expect(rows.first()).toContainText('Example Shop');
     await expect(rows.nth(1)).toContainText('Example Employer');
     await expect(question.getByTestId('bank-import-layout-totals')).toContainText('2,500.00');
-    // A preview row is shaped like a transaction row on every surface.
     for (const width of [1440, 390]) {
       await page.setViewportSize({width, height: 844});
       await animationsSettled(dialog);
-      // The last row, which no divider adds to.
       // Resizing across the phone width remounts the dialog as a drawer, which then animates in.
       await expect
         .poll(async () => {
@@ -1677,7 +1637,6 @@ test.describe('statement file import on Accounts', () => {
     await expect(dialog.getByRole('heading', {name: 'Import a file'})).toBeVisible();
 
     await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('statement.csv')]);
-    // A new account starts with its own tile, in line with the accounts above it.
     const eur = dialog.getByRole('group', {name: 'Example Bank · EUR'});
     const tiles = eur.getByTestId('bank-import-account-tile');
     await expect(tiles).toHaveCount(2);
@@ -1699,7 +1658,6 @@ test.describe('statement file import on Accounts', () => {
       'Example Bank:USD': 'new',
     });
 
-    // A statement that names its own account has nothing to ask: a plain refusal.
     await page.unroute(`${API_URL}/bank-imports`);
     await mockFileImport(page, {
       uploads: [refused({statusCode: 409, code: 'ambiguous_target_account', accountQuestions: []})],
@@ -1746,7 +1704,7 @@ test.describe('statement file import on Accounts', () => {
       .getByRole('button', {name: '3 files · 212 new'})
       .click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', {name: 'Review 3 rows'}).click();
+    await dialog.getByRole('button', {name: 'Check 3 transactions'}).click();
 
     await expect(dialog.getByRole('heading', {name: 'Check 3 transactions'})).toBeVisible();
     const blocks = dialog.getByTestId('bank-import-doubtful-row');
@@ -1767,10 +1725,8 @@ test.describe('statement file import on Accounts', () => {
     await expect(first).toContainText('Example Grocer');
     await expect(first).toContainText('1 Oct · from the file');
     await expect(first).toContainText('Could be the same as');
-    // Each stored row says how its day sits against the file row's.
     await expect(first.getByText('1 Oct · same day')).toBeVisible();
     await expect(first.getByText('3 Oct · 2 days later')).toBeVisible();
-    // One choice per row, nothing chosen yet, and nothing to save.
     const firstChoices = first.getByRole('radio');
     await expect(firstChoices).toHaveCount(3);
     for (const choice of await firstChoices.all()) await expect(choice).not.toBeChecked();
@@ -1778,7 +1734,6 @@ test.describe('statement file import on Accounts', () => {
     const save = dialog.getByRole('button', {name: /^Save/});
     await expect(save).toBeDisabled();
 
-    // Choices change freely before they are saved: arrow keys move between them, a click picks another.
     const outlet = first.getByRole('radio', {name: 'Same as Example Grocer Outlet on 3 Oct'});
     await first.getByText("It's a new transaction").click();
     await expect(firstChoices.nth(2)).toBeChecked();
@@ -1794,7 +1749,6 @@ test.describe('statement file import on Accounts', () => {
     await expect(save).toHaveText('Save 3 answers');
     expect(api.resolves).toEqual([]);
 
-    // The file row's amount and every choice's amount share one right edge.
     const amounts = first.locator('.numeric');
     await expect(amounts).toHaveCount(3);
     const rights = await Promise.all(
@@ -1805,10 +1759,9 @@ test.describe('statement file import on Accounts', () => {
     );
     expect(new Set(rights).size).toBe(1);
 
-    // Saving every answer returns to the summary, with its counts.
     await save.click();
     await expect(dialog.getByRole('heading', {name: 'Imported 3 files'})).toBeVisible();
-    await expect(dialog.getByText('Need a look')).toHaveCount(0);
+    await expect(dialog.getByText('To check')).toHaveCount(0);
     await expect(dialog.getByText('New transactions', {exact: true}).locator('..')).toContainText(
       '213',
     );
@@ -1855,13 +1808,12 @@ test.describe('statement file import on Accounts', () => {
       .getByRole('button', {name: '3 files · 212 new'})
       .click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', {name: 'Review 4 rows'}).click();
+    await dialog.getByRole('button', {name: 'Check 4 transactions'}).click();
     const blocks = dialog.getByTestId('bank-import-doubtful-row');
     const [grocer, refund, bakery, florist] = [0, 1, 2, 3].map((index) => blocks.nth(index));
     await expect(blocks).toHaveCount(4);
     // Rows held on an imported-files account have no bank sync that could have stored them already.
     await expect(dialog.getByText(SYNCED_LINE)).toHaveCount(0);
-    // A row with nothing to compare offers the new transaction alone.
     await expect(refund).toContainText('Nothing already in Wisp matches it now');
     await expect(refund.getByRole('radio')).toHaveCount(1);
 
@@ -1875,14 +1827,12 @@ test.describe('statement file import on Accounts', () => {
       'Marked as the same as Example Grocer on 1 Oct',
     );
     await expect(grocer.getByRole('radio')).toHaveCount(0);
-    // A failure the shared rate-limit toast reports holds the rest with their choices, and no row repeats it.
-    await expect(page.locator('[data-sonner-toast]')).toHaveText(/^Rate limit exceeded/);
+    await expect(page.locator('[data-sonner-toast]')).toHaveText(/^Too many requests/);
     await expect(dialog.getByRole('button', {name: 'Save 2 answers'})).toBeEnabled();
     await expect(refund.getByRole('alert')).toHaveCount(0);
     await expect(bakery.getByRole('radio', {name: "It's a new transaction"})).toBeChecked();
 
     await dialog.getByRole('button', {name: 'Save 2 answers'}).click();
-    // A failure does not stop the rows after it.
     await expect(bakery.getByRole('status')).toHaveText('Kept as new');
     await expect(refund.getByRole('alert')).toHaveText(
       "Couldn't save this answer. Save to try again.",
@@ -1893,7 +1843,6 @@ test.describe('statement file import on Accounts', () => {
       await expect(choice).not.toBeChecked();
     await expect(dialog.getByRole('heading', {name: 'Check 4 transactions'})).toBeVisible();
 
-    // Trying again sends the failed answer alone; the row without a choice stays open.
     await dialog.getByRole('button', {name: 'Save answer'}).click();
     await expect(refund.getByRole('status')).toHaveText('Kept as new');
     await expect(florist.getByRole('radio')).toHaveCount(2);
@@ -1932,7 +1881,7 @@ test.describe('statement file import on Accounts', () => {
       .getByRole('button', {name: '3 files · 212 new'})
       .click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', {name: 'Review 120 rows'}).click();
+    await dialog.getByRole('button', {name: 'Check 120 transactions'}).click();
 
     await expect(dialog.getByRole('heading', {name: 'Check 120 transactions'})).toBeVisible();
     // Held rows on a synced account are almost always stored by sync already.
@@ -1945,11 +1894,9 @@ test.describe('statement file import on Accounts', () => {
     const save = dialog.getByRole('button', {name: /^Save/});
     await expect(save).toHaveText('Save 2 answers');
 
-    // Show more adds the next rows and focuses the first of them; choices made above stay.
     await dialog.getByRole('button', {name: 'Show 50 more'}).click();
     await expect(blocks).toHaveCount(100);
     await expect(blocks.nth(50).getByRole('radio').first()).toBeFocused();
-    // The row it focused is in view, its choices clear of the Save bar.
     await expect
       .poll(async () => {
         const [row, choice, bar] = await Promise.all([
@@ -1964,7 +1911,6 @@ test.describe('statement file import on Accounts', () => {
     await blocks.nth(50).getByText("It's a new transaction").click();
     await expect(save).toHaveText('Save 3 answers');
 
-    // The last page holds the rest; with every row shown, Show more goes.
     await dialog.getByRole('button', {name: 'Show 20 more'}).focus();
     await page.keyboard.press('Enter');
     await expect(blocks).toHaveCount(120);
@@ -1974,7 +1920,6 @@ test.describe('statement file import on Accounts', () => {
     await expect(save).toHaveText('Save 4 answers');
     await expect(dialog.getByText('116 without an answer stay open')).toBeVisible();
 
-    // Saving sends every chosen row, collapses them in place and leaves the rest open, all still shown.
     await save.click();
     await expect(blocks.nth(119).getByRole('status')).toHaveText('Kept as new');
     await expect(blocks.nth(49).getByRole('status')).toHaveText(
@@ -2043,13 +1988,11 @@ test.describe('statement file import on Accounts', () => {
       prompt.getByText('Wisp works out earlier balances from your transactions.'),
     ).toBeVisible();
     await expectCurrencyInside(field, 'EUR');
-    // Save under the field, as in the Add balance dialog.
     const [fieldBox, saveBox] = await Promise.all([
       boxOf(field),
       boxOf(prompt.getByRole('button', {name: 'Save'})),
     ]);
     expect(saveBox.y).toBeGreaterThanOrEqual(fieldBox.y + fieldBox.height);
-    // Inline in the summary, not a dialog on top of it.
     await expect(page.getByRole('dialog')).toHaveCount(1);
 
     await field.fill('1250.405');
@@ -2251,7 +2194,6 @@ test.describe('statement file import on Accounts', () => {
     expect(api.previews).toHaveLength(1);
     expect(api.uploads).toHaveLength(1);
 
-    // The running import still owns the dialog, and its result arrives as before.
     await page.getByRole('button', {name: 'Import a file'}).click();
     await expect(dialog.getByRole('button', {name: 'Importing…'})).toBeVisible();
     await expect(
@@ -2297,7 +2239,7 @@ test.describe('statement file import on Accounts', () => {
     expect(api.uploads).toHaveLength(0);
   });
 
-  test('a server failure after the sheet closed is told in a toast, Import a file reopens Check what we found with the name typed, and Try again imports the same files and settles the toast', async ({
+  test('a server failure after the sheet closed is told in a toast, Import a file reopens Check before you import with the name typed, and Try again imports the same files and settles the toast', async ({
     page,
   }) => {
     const summary = importSummary({filesCount: 2});
@@ -2347,13 +2289,12 @@ test.describe('statement file import on Accounts', () => {
     const failed = page.getByText("Couldn't import these files");
     await expect(failed).toBeVisible();
     expect(await countAfterToasts(page, failed)).toBe(1);
-    // Import a file comes back to Check what we found as it was left, with why it failed.
     await page.getByRole('button', {name: 'Import a file'}).first().click();
     const alert = dialog.getByRole('alert');
     await expect(alert.getByText("Couldn't import these files")).toBeVisible();
-    await expect(alert).toContainText('The server ran into a problem.');
+    await expect(alert).toContainText('The server had an error.');
     await expect(alert).toContainText(/500 · \d{2}:\d{2}/);
-    await expect(dialog.getByRole('heading', {name: 'Check what we found'})).toBeVisible();
+    await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
     await expect(name).toHaveValue('Example everyday account');
     const found = dialog.getByTestId('bank-import-found-account');
     expect((await boxOf(alert)).y).toBeGreaterThanOrEqual(
@@ -2406,7 +2347,7 @@ test.describe('statement file import on Accounts', () => {
     ).toBeVisible();
   });
 
-  test('a lost connection keeps Check what we found for another try', async ({page}) => {
+  test('a lost connection keeps Check before you import for another try', async ({page}) => {
     await mockFileImport(page, {uploads: [(route) => route.abort('failed')]});
     await page.goto('/accounts');
     const dialog = await openImport(page);
@@ -2416,9 +2357,9 @@ test.describe('statement file import on Accounts', () => {
     await importFound(dialog);
 
     // The api wrapper says the change was not confirmed; the dialog adds no second message.
-    await expect(page.getByText(/Your change was not confirmed/)).toBeVisible();
-    expect(await countAfterToasts(page, page.getByText(/Your change was not confirmed/))).toBe(1);
-    await expect(dialog.getByRole('heading', {name: 'Check what we found'})).toBeVisible();
+    await expect(page.getByText(/your change wasn't confirmed/)).toBeVisible();
+    expect(await countAfterToasts(page, page.getByText(/your change wasn't confirmed/))).toBe(1);
+    await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
     await expect(dialog.getByRole('alert')).toHaveCount(0);
     await expect(dialog.getByRole('button', {name: /^Import [\d,]+ transactions?$/})).toBeEnabled();
   });
@@ -2465,8 +2406,6 @@ test.describe('statement file import on Accounts', () => {
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
     await expect(dialog.getByTestId('bank-import-date-check')).toBeVisible();
 
-    // A preview row is shaped like a transaction row on every surface.
-    // The last row, which no divider adds to.
     const previewRow = dialog.getByTestId('bank-import-layout-row').last();
     for (const width of [1440, 390]) {
       await page.setViewportSize({width, height: 844});
@@ -2568,7 +2507,6 @@ test.describe('statement file import on Accounts', () => {
       ]);
       let release!: () => void;
       const held = new Promise<void>((resolve) => (release = resolve));
-      // One long group of a counterparty and 55 groups of one row, each with a long name and amount.
       const neverSent = Array.from({length: 60}, (_, index): BankImportNeverSentRow => ({
         id: `00000000-0000-4000-8000-0000000007${String(index).padStart(2, '0')}`,
         kind: 'not_in_bank',
@@ -2612,7 +2550,6 @@ test.describe('statement file import on Accounts', () => {
         await expectNoHorizontalOverflow(page);
       }
 
-      // Phones choose files with the picker alone, then see every name in the drop and keep the footer in reach.
       const dialog = await openImport(page);
       await expect(dialog.getByTestId('bank-import-drop-area')).toHaveCount(0);
       const choose = dialog.getByRole('button', {name: 'Choose the file'});
@@ -2622,7 +2559,7 @@ test.describe('statement file import on Accounts', () => {
         .setInputFiles(
           Array.from({length: 12}, (_, index) => statement(`${index}${LONG_NAME.slice(1)}`)),
         );
-      await expect(dialog.getByRole('heading', {name: 'Check what we found'})).toBeVisible();
+      await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
       await expectInsideViewport(
         page,
         dialog.getByRole('button', {name: /^Import [\d,]+ transactions$/}),
@@ -2641,7 +2578,6 @@ test.describe('statement file import on Accounts', () => {
       await expect(dialog.getByText('1,234,567', {exact: true})).toBeVisible();
       const balance = dialog.getByLabel(`Balance of ${LONG_ACCOUNT} today`);
       await expect(balance).toBeVisible();
-      // A long amount scrolls inside the field and leaves its currency in view.
       await balance.fill('-123456789012345678901234567890.55');
       await expectCurrencyInside(balance, 'EUR');
       expect(await balance.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
@@ -2659,7 +2595,6 @@ test.describe('statement file import on Accounts', () => {
       const addOnlyRow = groups.nth(1).getByRole('button', {name: /^Add /});
       for (const button of [addGroup, addRow, addOnlyRow])
         expect((await boxOf(button)).height).toBeGreaterThanOrEqual(44);
-      // A group's Add and its rows' Add are one button style, and their right edges line up.
       const look = (button: Locator) =>
         button.evaluate((element) => {
           const style = getComputedStyle(element);
@@ -2677,12 +2612,11 @@ test.describe('statement file import on Accounts', () => {
       await dialog.getByRole('button', {name: 'Show 6 more'}).click();
       await expect(groups).toHaveCount(56);
       await expectNothingWiderThan(dialog);
-      const review = dialog.getByRole('button', {name: 'Review 40 rows'});
+      const review = dialog.getByRole('button', {name: 'Check 40 transactions'});
       await expectInsideViewport(page, review);
       await review.click();
       await expect(dialog.getByRole('heading', {name: 'Check 40 transactions'})).toBeVisible();
       await expect(dialog.getByTestId('bank-import-doubtful-row')).toHaveCount(40);
-      // On phones the file row's amount and its choice's amount still share one right edge.
       const block = dialog.getByTestId('bank-import-doubtful-row').first();
       await expectWrappedInFull(block.getByText(`${LONG_ACCOUNT} payment 0`, {exact: true}));
       await expectWrappedInFull(block.getByText(LONG_ACCOUNT, {exact: true}));
@@ -2694,7 +2628,6 @@ test.describe('statement file import on Accounts', () => {
         Math.abs(fileAmount.x + fileAmount.width - candidateAmount.x - candidateAmount.width),
       ).toBeLessThan(1);
       await expectNothingWiderThan(dialog);
-      // Save stays in reach while the body scrolls inside the sheet to the last row.
       const save = dialog.getByRole('button', {name: /^Save/});
       await expectInsideViewport(page, save);
       const last = dialog.getByText("It's a new transaction").last();
@@ -2759,7 +2692,6 @@ async function bgOf(page: Page, className: string) {
   }, className);
 }
 
-/** `locator` wraps past two lines and shows all of its text, with no line cut off. */
 async function expectWrappedInFull(locator: Locator) {
   const {lines, cut} = await locator.evaluate((element) => {
     const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
@@ -2772,7 +2704,6 @@ async function expectWrappedInFull(locator: Locator) {
   expect(cut).toBe(false);
 }
 
-/** No element in `scope` reaches past the viewport's right edge. */
 async function expectNothingWiderThan(scope: ReturnType<Page['locator']>) {
   await expect
     .poll(() =>

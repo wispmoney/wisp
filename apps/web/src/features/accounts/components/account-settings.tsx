@@ -43,10 +43,6 @@ export type RemovalCounts = {transactions: number; imports: number | null} | nul
 const plural = (count: number, one: string, many: string) =>
   `${count.toLocaleString()} ${count === 1 ? one : many}`;
 
-/**
- * The account's own settings: Rename, Hide (Show once hidden) and, for an imported-files account, Remove after a
- * confirmation that lists what goes. A synced account is removed with its connection, on the connection card.
- */
 export function AccountSettingsCard({
   account,
   connection,
@@ -62,7 +58,6 @@ export function AccountSettingsCard({
   const name = accountName(account);
   const hiding = isPending && variables?.isHidden !== undefined;
 
-  /** Hides or shows the account; answers whether it saved, and whether a failure still needs saying. */
   const setHidden = async (isHidden: boolean) => {
     try {
       await updateBankAccount({connectionId: connection.id, accountId: account.id, isHidden});
@@ -255,7 +250,7 @@ function RenameForm({
           className='max-sm:h-12'
         />
         <p id={`${id}-help`} className='text-body-small wrap-anywhere text-muted-foreground'>
-          Leave it empty to use the bank’s name, {bankName}.
+          Leave it empty to use the bank&apos;s name, {bankName}.
         </p>
         {failed && <FailedAlert title="Couldn't rename the account" className='mt-2' />}
       </ResponsiveDialogBody>
@@ -271,7 +266,6 @@ function RenameForm({
   );
 }
 
-/** A write that failed in the dialog the owner can retry it from. */
 function FailedAlert({title, className}: {title: string; className?: string}) {
   return (
     <Alert role='alert' variant='destructive' className={className}>
@@ -282,10 +276,6 @@ function FailedAlert({title, className}: {title: string; className?: string}) {
   );
 }
 
-/**
- * The plain confirmation for removing an imported-files account: what goes (the account, its transactions, the imports
- * only it holds), that it can't be undone, and Hide it instead.
- */
 function RemoveAccountDialog({
   open,
   onOpenChange,
@@ -305,7 +295,6 @@ type RemoveStepProps = {
   account: BankAccount;
   connection: BankConnection;
   counts: RemovalCounts;
-  /** Hides the account instead; answers whether a failure still needs saying. */
   onHideInstead: () => Promise<boolean>;
   isHiding: boolean;
 };
@@ -390,7 +379,7 @@ function RemoveStep({
           ))}
         </dl>
         <p className='text-body-small text-muted-foreground'>
-          Imports shared with another account stay for that account. This cannot be undone.
+          Imports shared with another account stay for that account. This can&apos;t be undone.
         </p>
         {failure && (
           <FailedAlert

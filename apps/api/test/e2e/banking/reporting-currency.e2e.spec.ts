@@ -37,7 +37,6 @@ describe('Reporting currency', () => {
 		today = dateInAppTimeZone(new Date());
 	});
 
-	/** A verified owner without a reporting currency, with one connection holding accounts in these currencies. */
 	async function ownerWithAccounts(...currencies: string[]) {
 		const {owner, agent, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: null});
 		await fixtures.bankAccounts.delete({id: bankAccount.id});
@@ -52,7 +51,6 @@ describe('Reporting currency', () => {
 		return (await agent.get(ROUTE).expect(200)).body as ReportingCurrency;
 	}
 
-	/** Booked, ordinary rows `daysAgo` days before today. */
 	function booked(daysAgo: number, count: number, overrides: Record<string, unknown> = {}) {
 		return Array.from({length: count}, () => ({bookingDate: addDays(today, -daysAgo), ...overrides}));
 	}

@@ -1,6 +1,5 @@
 import {CsvLayout} from './csv-layout';
 
-/** Whether a layout's files name no account, so its statements go by its bank and currency. */
 export const namesNoAccount = (layout: Pick<CsvLayout, 'accountIban' | 'accountIbanLine'>): boolean =>
 	layout.accountIban === undefined && layout.accountIbanLine === undefined;
 
@@ -1145,7 +1144,6 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		counterpartyIban: {moneyIn: 5, moneyOut: 8},
 		description: [10, 11],
 	},
-	// Italy
 	{
 		id: 'intesa-sanpaolo-it',
 		bank: 'Intesa Sanpaolo',

@@ -285,7 +285,6 @@ describe('sampleTable', () => {
 	it("masks a filled line of the holder's details taken for the header, as no cell over a date column names a date", () => {
 		const rows = ['05.10.2026;-12,50;EUR;Shop;Card payment;Ref', '06.10.2026;-4,20;EUR;Cafe;Coffee;Ref'];
 		const holder = 'Name;Jane Roe;Street;Elm Street;City;Springfield';
-		// At the file's start, and below a title of another width.
 		for (const text of [
 			[holder, ...rows],
 			['Statement', holder, ...rows],
@@ -359,7 +358,6 @@ describe('sampleTable', () => {
 			'',
 		].join('\n');
 		expect(sampleTable(Buffer.from(wider))).toMatchObject({skipBefore: 3, header: null, rowCount: 3, rowsAbove: 2});
-		// A footer of another width below the table is skipped as usual.
 		expect(
 			sampleTable(
 				Buffer.from(text.replace(';extra', '').replace('2026-03-06;-3.00;EUR;Example', 'Total;-22.70')),

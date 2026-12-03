@@ -18,6 +18,7 @@ import {
 } from '@wisp/contracts';
 
 import {successfulBankRefresh} from '../data/bank-sync-run.data';
+import {countAfterToasts} from './toasts';
 
 export function fulfillJson(route: Route, body: unknown, status = 200) {
   return route.fulfill({status, contentType: 'application/json', body: JSON.stringify(body)});
@@ -31,11 +32,6 @@ export function fulfillRedirect(route: Route, location: string) {
   });
 }
 
-/**
- * Fails the API reads of `url` that `isLater` picks (a paged list's later pages) with a server error, which the
- * api wrapper leaves to the caller to report, until `failing` is turned off; every other read goes on to the mocks
- * behind. `pages` records each later page asked for, failed or not, by what `isLater` returns for it.
- */
 export async function failLaterPages(
   page: Page,
   url: string,
@@ -49,16 +45,12 @@ export async function failLaterPages(
       : null;
     if (later === null) return route.fallback();
     state.pages.push(later);
-    if (state.failing) return fulfillJson(route, {message: 'Synthetic server error'}, 500);
+    if (state.failing) return fulfillJson(route, {retryAfterSeconds: 30}, 429);
     return route.fallback();
   });
   return state;
 }
 
-/**
- * Presses `scope`'s Load more while {@link failLaterPages} fails the next page: the `loaded` rows and the button
- * stay, a toast says so, and its Retry asks for the same page again and adds its rows, `after` in all.
- */
 export async function expectFailedPageRetried(
   scope: Locator,
   rows: Locator,
@@ -71,20 +63,19 @@ export async function expectFailedPageRetried(
     .page()
     .locator('[data-sonner-toast]')
     .filter({hasText: "Couldn't load more."});
-  // The query client retries a server error three times (about seven seconds) before giving up.
-  await expect(toast).toBeVisible({timeout: 15_000});
+  await expect(toast).toContainText('Too many requests for now. Try again in about 30 seconds.');
+  expect(await countAfterToasts(scope.page(), scope.page().getByText(/Too many requests/))).toBe(1);
   await expect(rows).toHaveCount(loaded);
   await expect(scope.getByRole('button', {name: 'Load more'})).toBeVisible();
   expect(new Set(later.pages).size).toBe(1);
 
   later.failing = false;
-  await toast.getByRole('button', {name: 'Retry'}).click();
+  await toast.getByRole('button', {name: 'Try again'}).click();
   await expect(rows).toHaveCount(after);
   await expect(toast).toHaveCount(0);
   expect(new Set(later.pages).size).toBe(1);
 }
 
-/** Answers every request to `url` with the same JSON response. */
 export function mockJson(page: Page, url: string, body: unknown, status = 200) {
   return page.route(url, (route) => fulfillJson(route, body, status));
 }
@@ -97,7 +88,6 @@ export function mockFileImportOff(page: Page, apiUrl: string) {
   return mockJson(page, `${apiUrl}/bank-imports`, FILE_IMPORT_OFF, 404);
 }
 
-/** Completes a foreground refresh without changing the synthetic saved data. */
 export function mockBankRefresh(page: Page) {
   return mockJson(page, '**/bank-connections/*/refresh', successfulBankRefresh);
 }
@@ -116,7 +106,6 @@ export function routeBankConnectionsApi(page: Page, handler: (route: Route) => P
   });
 }
 
-/** Serves fixed connections, or connections computed per request (for example to count polls). */
 export function mockBankConnections(
   page: Page,
   connections: BankConnection[] | (() => BankConnection[]),
@@ -126,7 +115,6 @@ export function mockBankConnections(
   );
 }
 
-/** Serves the seeded connections after `transform` changes them. */
 export function transformBankConnections(
   page: Page,
   transform: (connections: BankConnection[]) => unknown,
@@ -138,7 +126,6 @@ export function transformBankConnections(
   });
 }
 
-/** Review counts with nothing waiting for the owner, so the navigation carries no badge. */
 export const EMPTY_REVIEW_COUNTS: BankTransactionReviewCounts = {
   needsReview: 0,
   categorizationFailed: 0,
@@ -147,7 +134,6 @@ export const EMPTY_REVIEW_COUNTS: BankTransactionReviewCounts = {
   needsAttention: 0,
 };
 
-/** A reporting currency the owner chose long ago and whose totals are ready: nothing asks or waits. */
 export const SETTLED_REPORTING_CURRENCY: ReportingCurrency = {
   currency: 'EUR',
   confirmed: true,
@@ -272,7 +258,6 @@ export async function mockEmptyHome(page: Page) {
   await mockMerchantRanking(page);
 }
 
-/** Answers the recurring lists (the Recurring page) with none. */
 export function mockEmptyRecurringLists(page: Page) {
   const empty = {
     series: [],
@@ -287,7 +272,6 @@ export function mockEmptyRecurringLists(page: Page) {
   } satisfies RecurringSeriesLists);
 }
 
-/** Answers the merchant ranking (the month's biggest merchants) with an empty ranking. */
 export function mockMerchantRanking(page: Page) {
   return page.route('**/merchants/ranking?**', (route) => {
     const params = new URL(route.request().url()).searchParams;

@@ -10,10 +10,7 @@ const COMING_SOON = <span className='ml-auto text-label text-muted-foreground'>C
 /** A group's label, shown above it; the list it labels carries the same name for assistive technology. */
 const GROUP_LABEL = 'text-body-small font-medium text-muted-foreground';
 
-/**
- * Desktop: the grouped sections down the left of the content, the open one on a card with a hairline, then Log out.
- * Every row keeps a transparent hairline so all icons share one column.
- */
+/** Every row keeps a transparent hairline so all icons share one column. */
 export function SettingsSectionNav({current}: {current: SettingsSection | undefined}) {
   return (
     <div className='sticky top-8'>
@@ -30,10 +27,10 @@ export function SettingsSectionNav({current}: {current: SettingsSection | undefi
                     <li
                       key={section.label}
                       aria-disabled='true'
-                      className='flex h-8 items-center gap-3 border border-transparent px-2.5 text-body text-muted-foreground opacity-60 [&>svg]:size-4 [&>svg]:shrink-0'
+                      className='flex h-8 items-center gap-3 border border-transparent px-2.5 text-body text-muted-foreground [&>svg]:size-4 [&>svg]:shrink-0'
                     >
-                      <section.icon aria-hidden='true' />
-                      <span className='min-w-0 truncate'>{section.label}</span>
+                      <section.icon aria-hidden='true' className='opacity-60' />
+                      <span className='min-w-0 truncate opacity-60'>{section.label}</span>
                       {COMING_SOON}
                     </li>
                   );
@@ -68,7 +65,6 @@ const ROW = 'flex min-h-13 items-center gap-3 px-4 py-2';
 /** The section's icon, bare in a 20px column so the labels line up. */
 const ICON = 'size-5 shrink-0 text-muted-foreground';
 
-/** Phones: each group as one card of rows to tap into, under its label, then Log out. */
 export function SettingsSectionList() {
   return (
     <nav aria-label='Settings sections' className='space-y-6'>
@@ -83,9 +79,11 @@ export function SettingsSectionList() {
           >
             {group.sections.map((section) =>
               'upcoming' in section ? (
-                <li key={section.label} aria-disabled='true' className={cn(ROW, 'opacity-60')}>
-                  <section.icon aria-hidden='true' className={ICON} />
-                  <span className='min-w-0 flex-1 text-body font-medium'>{section.label}</span>
+                <li key={section.label} aria-disabled='true' className={ROW}>
+                  <section.icon aria-hidden='true' className={cn(ICON, 'opacity-60')} />
+                  <span className='min-w-0 flex-1 text-body font-medium opacity-60'>
+                    {section.label}
+                  </span>
                   {COMING_SOON}
                 </li>
               ) : (
@@ -116,7 +114,6 @@ export function SettingsSectionList() {
   );
 }
 
-/** Logging out of this device, at the foot of the Settings list: red, apart from the sections. */
 function LogOutAction({className}: {className: string}) {
   const {logOut, isPending} = useLogOut();
   return (

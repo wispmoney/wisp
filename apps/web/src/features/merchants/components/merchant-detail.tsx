@@ -10,10 +10,12 @@ import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
 import {ChartContainer, ChartTooltip} from '@/components/ui/chart';
+import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
 import {Skeleton} from '@/components/ui/skeleton';
 import {TransactionListRow} from '@/features/banking/components/transaction-list-row';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {ChartCardHeader} from '@/features/dashboard/components/chart-card';
+import {TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {axisFormatter, axisTicks} from '@/features/dashboard/utils/chart-axis';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
@@ -28,18 +30,18 @@ import {useGetMerchantTransactions} from '../api/use-get-merchant-transactions';
 import {countLabel, formatFrequency} from '../utils/merchant-format';
 import {MerchantTile} from './merchant-tile';
 
-/**
- * One merchant or person: what was paid all time, per period, under which names, and every transaction. Laid out
- * for the width it gets, from the Insights rail to a phone's sheet.
- */
 export function MerchantDetail({
   merchant,
   onBack,
+  backLabel,
+  keepListView = false,
   onClose,
 }: {
   merchant: MerchantGroup;
-  /** Back to the list it was opened from, when there is one. */
   onBack?: () => void;
+  backLabel: string;
+  /** Opens a payment in the Transactions list as it is now, instead of filtering it to this merchant. */
+  keepListView?: boolean;
   onClose: () => void;
 }) {
   const currency = merchant.baseCurrency;
@@ -60,7 +62,7 @@ export function MerchantDetail({
               className='-ml-2.5 text-muted-foreground max-sm:h-11'
             >
               <ArrowLeft aria-hidden />
-              All merchants
+              {backLabel}
             </Button>
           )}
           <h2 className='text-section-title wrap-anywhere'>{merchant.name}</h2>
@@ -168,12 +170,11 @@ export function MerchantDetail({
         </section>
       )}
 
-      <Transactions merchant={merchant} />
+      <Transactions merchant={merchant} keepListView={keepListView} />
     </div>
   );
 }
 
-/** A label over one value; both stay on one line each, however narrow the cell. */
 function Fact({label, value, numeric = false}: {label: string; value: string; numeric?: boolean}) {
   return (
     <div data-testid='merchant-fact' className='min-w-0 bg-card px-3 py-2.5'>
@@ -186,10 +187,7 @@ function Fact({label, value, numeric = false}: {label: string; value: string; nu
 function PeriodsCard({merchant, hasIncome}: {merchant: MerchantGroup; hasIncome: boolean}) {
   const [interval, setInterval] = useState<CashFlowInterval>('month');
   const asOf = useLocalDate();
-  const range = latestWindow(interval);
-  const {from} = range;
-  // `useLocalDate` can lag the clock by a moment after midnight; the API refuses a range ending after `asOf`.
-  const to = range.to > asOf ? asOf : range.to;
+  const {from, to} = latestWindow(interval, asOf);
   const {periods, isPending, isError, error, refetch} = useGetMerchantPeriods(
     merchant.id,
     interval,
@@ -357,7 +355,10 @@ function PeriodsChart({
           </Bar>
         </BarChart>
       </ChartContainer>
-      <div className='sr-only focus-within:not-sr-only focus-within:mt-4 focus-within:max-w-full focus-within:overflow-x-auto'>
+      <ScrollArea
+        type='auto'
+        className='sr-only focus-within:not-sr-only focus-within:mt-4 focus-within:max-w-full focus-within:pb-2'
+      >
         <table
           aria-label={`Spending per ${interval}`}
           className='w-full text-right text-body [&_td]:px-2 [&_td]:py-1 [&_td]:numeric [&_th]:px-2 [&_th]:py-2'
@@ -381,12 +382,13 @@ function PeriodsChart({
             ))}
           </tbody>
         </table>
-      </div>
+        <ScrollBar orientation='horizontal' />
+      </ScrollArea>
     </div>
   );
 }
 
-function Transactions({merchant}: {merchant: MerchantGroup}) {
+function Transactions({merchant, keepListView}: {merchant: MerchantGroup; keepListView: boolean}) {
   const query = useGetMerchantTransactions(merchant.id);
   const {data, isPending, error, refetch} = query;
   const transactions = data?.pages.flatMap((page) => page.transactions) ?? [];
@@ -403,7 +405,9 @@ function Transactions({merchant}: {merchant: MerchantGroup}) {
         </TextAction>
       </header>
       {isPending ? (
-        <Skeleton className='h-40' aria-label='Loading transactions' />
+        <ul role='status' aria-label='Loading transactions' className='-mx-3'>
+          <TileRowsSkeleton count={3} />
+        </ul>
       ) : !data ? (
         <LoadErrorState
           size='section'
@@ -421,10 +425,18 @@ function Transactions({merchant}: {merchant: MerchantGroup}) {
               <li key={transaction.id}>
                 <TransactionListRow
                   transaction={transaction}
-                  link={{
-                    to: '/transactions',
-                    search: {merchantGroup: merchant.id, transactionId: transaction.id},
-                  }}
+                  link={
+                    keepListView
+                      ? {
+                          to: '/transactions',
+                          search: (prev) => ({...prev, transactionId: transaction.id}),
+                          state: (prev) => ({transactionOpenedAt: prev.transactionOpenedAt}),
+                        }
+                      : {
+                          to: '/transactions',
+                          search: {merchantGroup: merchant.id, transactionId: transaction.id},
+                        }
+                  }
                 />
               </li>
             ))}

@@ -12,14 +12,12 @@ import {api} from '@/utils/api';
  */
 const AWAY_REFRESH_INTERVAL_MS = 5 * 60_000;
 
-/** Home, Insights (which shows Home's reports) and Transactions, where the counts sit next to what they count. */
 const isReviewPage = (pathname: string) =>
   pathname === '/' ||
   ['/insights', '/transactions'].some(
     (page) => pathname === page || pathname.startsWith(`${page}/`),
   );
 
-/** Transactions across all months that still need the owner's attention. */
 export const useGetBankTransactionReviewCounts = () => {
   const onReviewPage = useLocation({select: (location) => isReviewPage(location.pathname)});
   const {data, isPending, isError, error, refetch} = useQuery<BankTransactionReviewCounts>({

@@ -9,10 +9,8 @@ import type {BankTransactionFilterParams} from '../types/bank-transaction';
 import {isConnectedBank} from '../utils/bank-sync-status';
 import {countActiveFilters} from '../utils/drill-filters';
 
-/** The characters of a search the description repeats. */
 const SEARCH_SHOWN = 40;
 
-/** The account has no transactions: say where they come from, and offer a bank when none is connected. */
 export function NoTransactionsYet() {
   const {bankConnections} = useGetAllBankConnections();
   const needsBank = bankConnections?.filter(isConnectedBank).length === 0;
@@ -36,7 +34,6 @@ export function NoTransactionsYet() {
   );
 }
 
-/** The search and filters in force match nothing: name them, and offer the ways back out. */
 export function NoMatchingTransactions({
   filters,
   onClearFilters,
@@ -49,7 +46,7 @@ export function NoMatchingTransactions({
   const search = filters.search?.trim();
   // A long search is cut short; the search box above still holds all of it.
   const quoted = search
-    ? `“${search.length > SEARCH_SHOWN ? `${search.slice(0, SEARCH_SHOWN)}…` : search}”`
+    ? `"${search.length > SEARCH_SHOWN ? `${search.slice(0, SEARCH_SHOWN)}…` : search}"`
     : null;
   // The chips above name the filters, so the description points at them rather than listing them.
   const description = !quoted

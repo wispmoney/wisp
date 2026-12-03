@@ -3,20 +3,18 @@ import {useMemo} from 'react';
 import {savedDataStatus} from '@/utils/query-status';
 
 import {bankAccountLabelKey, findAmbiguousBankAccountKeys} from '../utils/bank-account-label';
+import {accountName} from '../utils/bank-account-name';
 import {resolveBankAccountLabel} from '../utils/formatters';
 import {useGetAllBankConnections} from './use-get-all-bank-connections';
 
 export type ActiveBankAccount = {
   id: string;
   label: string;
+  name: string;
   bankName: string;
   currency: string;
 };
 
-/**
- * Active accounts across all bank connections, plus whether an account shares its bank and currency with
- * another active account and therefore needs its own name to be told apart.
- */
 export const useActiveBankAccounts = () => {
   const {bankConnections, ...query} = useGetAllBankConnections();
   const {isPending, isError} = savedDataStatus({...query, data: bankConnections});
@@ -31,6 +29,7 @@ export const useActiveBankAccounts = () => {
             {
               id: account.id,
               label: resolveBankAccountLabel(account),
+              name: accountName(account),
               bankName: connection.aspspName,
               currency: account.currency,
               isActive: account.isActive,
@@ -44,7 +43,7 @@ export const useActiveBankAccounts = () => {
     () =>
       [...accountsById.values()]
         .filter((account) => account.isActive)
-        .map(({id, label, bankName, currency}) => ({id, label, bankName, currency})),
+        .map(({id, label, name, bankName, currency}) => ({id, label, name, bankName, currency})),
     [accountsById],
   );
   const ambiguousKeys = useMemo(() => findAmbiguousBankAccountKeys(accounts), [accounts]);
@@ -61,5 +60,13 @@ export const useActiveBankAccounts = () => {
   // "+ Add filter" offers accounts unless the owner is known to have a single one.
   const showsAccountFilter = isPending || isError || accounts.length > 1;
 
-  return {accounts, needsAccountName, showsAccountFilter, isPending, isError};
+  return {
+    accounts,
+    needsAccountName,
+    showsAccountFilter,
+    isPending,
+    isError,
+    error: query.error,
+    refetch: query.refetch,
+  };
 };

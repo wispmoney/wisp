@@ -16,17 +16,10 @@ const DAY = 24 * HOUR;
 /** A statement file whose last day is further back than this is due for a newer one. */
 export const STALE_FILE_DAYS = 35;
 
-/**
- * How current an account's numbers are, as its row and page say it: "File up to 20 Nov · imported today",
- * "Synced 2 h ago", or what is wrong and the one action that fixes it.
- */
 export type AccountFreshness = {
-  /** `warning` is amber: a stale file, a long quiet sync or a connection in trouble. */
   tone: 'ok' | 'warning' | 'quiet';
   label: string;
-  /** Shown after the label, muted. */
   detail?: string;
-  /** `import`: Import newer; `reconnect`: Reconnect the bank. */
   action: 'import' | 'reconnect' | null;
   /** Still working, with time to act, as opposed to already stopped. */
   soon?: true;
@@ -62,7 +55,6 @@ export function accountFreshness({
   return {tone: ago > DAY ? 'warning' : 'ok', label: `Synced ${timeAgo(ago)}`, action: null};
 }
 
-/** What is wrong with a bank connection, if anything, worded for an account row; null for imported files. */
 export function connectionProblem(
   connection: BankConnection,
   now: number,
@@ -114,7 +106,7 @@ function fileFreshness(
   imports: BankImportSummary[] | undefined,
   now: number,
 ): AccountFreshness {
-  if (!imports) return {tone: 'quiet', label: 'From statement files', action: null};
+  if (!imports) return {tone: 'quiet', label: 'From imported files', action: null};
   let newest: BankImportSummary | null = null;
   for (const summary of imports) {
     if (summary.undoneAt || !summary.dateTo) continue;
@@ -134,7 +126,6 @@ function fileFreshness(
   };
 }
 
-/** `just now`, `5 min ago`, `2 h ago`, `3 days ago`. */
 function timeAgo(ms: number) {
   const minutes = Math.max(0, Math.floor(ms / MINUTE));
   if (minutes < 1) return 'just now';
@@ -159,7 +150,7 @@ function daysUntil(value: string, now: number) {
   return `in ${days} days`;
 }
 
-/** `20 Nov`, with the year when it is not this one. A plain date reads as that local day. */
+/** A plain date reads as that local day. */
 function shortDate(value: string, now: number) {
   const date = value.length === 10 ? parseISO(value) : new Date(value);
   return format(date, isSameYear(date, now) ? 'd MMM' : 'd MMM yyyy');

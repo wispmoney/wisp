@@ -24,8 +24,9 @@ async function openDisclosure(page: Page, name: 'Bank details' | 'Transfer setti
 async function restoreAutomaticRecognition(page: Page, transactionId: string) {
   await page.goto(`/transactions?transactionId=${transactionId}`);
   const settings = await openDisclosure(page, 'Transfer settings');
-  await expect(settings.getByRole('button').first()).toBeVisible();
-  const restore = settings.getByRole('button', {name: 'Use automatic recognition'});
+  // Every settled decision names Wisp's view; until then, Let Wisp decide may still be on its way.
+  await expect(settings.getByTestId('transfer-decision')).toContainText('Wisp');
+  const restore = settings.getByRole('button', {name: 'Let Wisp decide'});
   if (await restore.isVisible()) {
     await restore.click();
     await expect(restore).toBeHidden();
@@ -49,7 +50,6 @@ test.describe('own transfers', () => {
     const ibanRow = page.getByTestId(`bank-transaction-row-${IBAN_PAIR_OUTGOING_ID}`);
     const ibanCategory = ibanRow.getByTestId('ledger-row-category');
     await expect(ibanCategory).toHaveText('Own transfer');
-    // The activity icon uses the same boxed tile as category icons, so labels line up.
     const activityTile = ibanCategory.locator('svg.lucide-refresh-cw').locator('..');
     expect(await boxOf(activityTile)).toMatchObject({width: 20, height: 20});
     const coincidenceRow = page.getByTestId(`bank-transaction-row-${COINCIDENCE_OUTGOING_ID}`);
@@ -59,16 +59,14 @@ test.describe('own transfers', () => {
 
     await page.goto(`/transactions?transactionId=${IBAN_PAIR_OUTGOING_ID}`);
     const inspector = page.getByTestId('bank-transaction-inspector');
-    const movement = inspector.getByRole('region', {name: 'Money movement'});
-    await expect(movement.getByRole('heading', {name: 'Between your accounts'})).toBeVisible();
+    const movement = inspector.getByRole('region', {name: 'Internal movement'});
+    await expect(movement.getByRole('heading', {name: 'Own transfer'})).toBeVisible();
     await expect(movement).toContainText('Excluded from income and spending');
     await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toHaveCount(0);
     await expect(await openDisclosure(page, 'Bank details')).toContainText('Matched by IBAN');
 
-    // The visible account and original amount name the link to the other side.
     const counterpartCard = movement.getByTestId('movement-counterpart');
     await expect(counterpartCard).toHaveAccessibleName(/€200\.00/);
-    await expect(counterpartCard).toContainText('200');
     await expect
       .poll(() => counterpartCard.evaluate((element) => element.scrollWidth <= element.clientWidth))
       .toBe(true);
@@ -78,7 +76,7 @@ test.describe('own transfers', () => {
     await expect(await openDisclosure(page, 'Bank details')).toContainText('Matched by IBAN');
 
     await page.goto(`/transactions?transactionId=${ONE_SIDED_ID}`);
-    await expect(movement).toContainText('Other side not in your connected accounts');
+    await expect(movement).toContainText('Account not connected');
     await inspector.getByRole('button', {name: 'Close transaction details'}).click();
 
     await openTransactionFilter(page, 'Cash flow');
@@ -87,7 +85,7 @@ test.describe('own transfers', () => {
     await expect(page).toHaveURL(/OWN_TRANSFER/);
   });
 
-  test('marks, unmarks and restores automatic recognition', async ({page}) => {
+  test('marks, unmarks and hands own transfers back to Wisp', async ({page}) => {
     // Several saves, each refetching the affected transactions.
     test.slow();
     // Every step ends on automatic recognition, so the test is retry-safe and leaves the seed as-is.
@@ -97,11 +95,14 @@ test.describe('own transfers', () => {
 
     await settings.getByRole('button', {name: 'Mark as own transfer'}).click();
     await expect(await openDisclosure(page, 'Bank details')).toContainText('Marked by you');
-    await expect(inspector.getByRole('region', {name: 'Money movement'})).toContainText(
+    await expect(settings.getByTestId('transfer-decision')).toHaveText(
+      "You marked this as an own transfer. Wisp wouldn't recognize it on its own.",
+    );
+    await expect(inspector.getByRole('region', {name: 'Internal movement'})).toContainText(
       'Excluded from income and spending',
     );
 
-    await settings.getByRole('button', {name: 'Use automatic recognition'}).click();
+    await settings.getByRole('button', {name: 'Let Wisp decide'}).click();
     await expect(settings.getByRole('button', {name: 'Mark as own transfer'})).toBeVisible();
     await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toBeVisible();
 
@@ -109,25 +110,29 @@ test.describe('own transfers', () => {
     settings = await openDisclosure(page, 'Transfer settings');
     await settings.getByRole('button', {name: 'Not my own transfer'}).click();
     await expect(settings.getByRole('button', {name: 'Mark as own transfer'})).toBeVisible();
-    // The other leg keeps its own name evidence, and the toast says so.
+    await expect(settings.getByTestId('transfer-decision')).toHaveText(
+      'You marked this as not an own transfer. Wisp would count it as one.',
+    );
     await expect(
       page.getByText(
-        'Unmarked. The other side is still an own transfer; unmark it too if neither is.',
+        'Unmarked. The other side is still an own transfer. Unmark it too if neither is.',
       ),
     ).toBeVisible();
 
-    // Unmarking one leg unpairs the other; it keeps its own evidence and stays undoable on its own.
     await page.goto(`/transactions?transactionId=${IBAN_PAIR_INCOMING_ID}`);
     await expect(await openDisclosure(page, 'Bank details')).toContainText(
       'Matched by account holder name',
     );
-    await expect(inspector.getByRole('region', {name: 'Money movement'})).toContainText(
-      'Other side not in your connected accounts',
+    await expect(inspector.getByRole('region', {name: 'Internal movement'})).toContainText(
+      'Account not connected',
     );
 
     await page.goto(`/transactions?transactionId=${IBAN_PAIR_OUTGOING_ID}`);
     settings = await openDisclosure(page, 'Transfer settings');
-    await settings.getByRole('button', {name: 'Use automatic recognition'}).click();
+    await settings.getByRole('button', {name: 'Let Wisp decide'}).click();
+    await expect(settings.getByTestId('transfer-decision')).toHaveText(
+      'Wisp recognized this as an own transfer.',
+    );
     await expect(await openDisclosure(page, 'Bank details')).toContainText('Matched by IBAN');
   });
 
@@ -136,8 +141,8 @@ test.describe('own transfers', () => {
     await page.goto(`/transactions?transactionId=${IBAN_PAIR_OUTGOING_ID}`);
     await expect(await openDisclosure(page, 'Bank details')).toContainText('Matched by IBAN');
     await page.goto(`/transactions?transactionId=${ONE_SIDED_ID}`);
-    const movement = page.getByRole('region', {name: 'Money movement'});
-    const oneSided = movement.getByText('Other side not in your connected accounts');
+    const movement = page.getByRole('region', {name: 'Internal movement'});
+    const oneSided = movement.getByText('Account not connected');
     await expect(oneSided).toBeVisible();
     await expect
       .poll(() => oneSided.evaluate((element) => element.scrollWidth <= element.clientWidth))

@@ -16,6 +16,7 @@ import {HeatTable, HeatTableSkeleton} from '@/features/dashboard/components/heat
 import {YearTable, YearTableSkeleton} from '@/features/dashboard/components/year-table';
 import {formatMonth, monthDates} from '@/features/dashboard/utils/month';
 import {yearColumnWidth} from '@/features/dashboard/utils/overview';
+import {MerchantPanel} from '@/features/merchants/components/merchant-panel';
 import {
   reportingCurrencyKnown,
   useReportingCurrency,
@@ -43,13 +44,7 @@ import {
 import {BalanceHistoryCard} from './balance-history-card';
 import {CashFlowCard, type FlowBar} from './cash-flow-card';
 import {CategoryList} from './category-list';
-import {
-  AllMerchantsPanel,
-  BalanceCard,
-  BillsCard,
-  MerchantPanel,
-  TopMerchants,
-} from './insights-rail';
+import {AllMerchantsPanel, BalanceCard, BillsCard, TopMerchants} from './insights-rail';
 import {MoneyFlowView} from './money-flow';
 import {PeriodPicker} from './period-picker';
 
@@ -74,11 +69,6 @@ export type InsightsNavigation = {
   setSearch: (search: Partial<InsightsSearch>) => void;
 };
 
-/**
- * Cash flow over one period kept in the address: In, Out and Kept with monthly bars or the year and heat tables,
- * the total balance over the period, where the money went, and the categories. The rail holds top merchants, bills
- * and the balance, and opens a merchant's details in place (in a sheet below the rail's width).
- */
 export function InsightsPage({
   search,
   navigation,
@@ -98,10 +88,6 @@ export function InsightsPage({
   );
 }
 
-/**
- * What stands in for a page of Insights until its figures can be shown: a failed bank read, no bank yet, a reporting
- * currency to pick, or totals being recalculated, each under the page's `title`.
- */
 export function InsightsGate({title, children}: {title: ReactNode; children: ReactNode}) {
   const reporting = useReportingCurrency();
   const {bankConnections, isError, error, refetch} = useGetAllBankConnections();
@@ -381,14 +367,14 @@ function InsightsReport({
               if (!open) closeRail();
             }}
           >
-            <DrawerContent
-              aria-describedby={undefined}
-              className='max-h-[90dvh] px-6 pt-4 pb-[calc(--spacing(6)+env(safe-area-inset-bottom))]'
-            >
+            <DrawerContent aria-describedby={undefined} className='max-h-[90dvh] overflow-hidden'>
               <DrawerTitle className='sr-only'>
                 {search.merchant ? 'Merchant' : 'Merchants'}
               </DrawerTitle>
-              {detail}
+              {/* The drawer itself takes no touch scrolling, so its content scrolls in here. */}
+              <div className='min-h-0 overflow-y-auto overscroll-contain px-6 pt-4 pb-[calc(--spacing(6)+env(safe-area-inset-bottom))]'>
+                {detail}
+              </div>
             </DrawerContent>
           </Drawer>
         ) : (
@@ -416,7 +402,6 @@ function InsightsReport({
   );
 }
 
-/** The title over a state that stands in for the report. */
 function PageTitle() {
   return <h1 className='mb-5 text-page-title max-md:mb-4'>Insights</h1>;
 }
@@ -435,7 +420,6 @@ function Section({title, loaded, children}: {title: string; loaded: boolean; chi
   );
 }
 
-/** Behind Table: the period's years and months, and its spending and income by year. */
 function PeriodTables({
   search,
   sliced,

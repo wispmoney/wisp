@@ -1,6 +1,7 @@
 import '@fontsource-variable/inter';
 import {onlineManager} from '@tanstack/react-query';
 import {PersistQueryClientProvider} from '@tanstack/react-query-persist-client';
+import {isModuleNotFoundError} from '@tanstack/router-core';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 
@@ -12,10 +13,50 @@ import {App} from './app';
 import './index.css';
 import {queryClient, signOut} from './query-client';
 import {router} from './router';
-import {HttpError} from './utils/api';
+import {HttpError, completePendingLogout, keepRestoredPageForLogout, leavePage} from './utils/api';
+import {drawUnderAndroidGestureBar} from './utils/edge-to-edge';
 import {keepInstallPrompt} from './utils/installed-app';
 import {createOfflinePersistence, hasSavedAccount} from './utils/offline-storage';
 import {registerOfflineShell} from './utils/register-offline-shell';
+
+let leaveAttempt: BeforeUnloadEvent | undefined;
+
+window.addEventListener('beforeunload', (event) => {
+  leaveAttempt = event;
+});
+const clearLeaveAttempt = () => {
+  leaveAttempt = undefined;
+};
+window.addEventListener('pointerdown', clearLeaveAttempt, {capture: true, passive: true});
+window.addEventListener('keydown', clearLeaveAttempt, {capture: true, passive: true});
+window.addEventListener('vite:preloadError', ({payload}) => {
+  if (leaveAttempt?.defaultPrevented === false && isModuleNotFoundError(payload)) {
+    // Browsers can reject the import after beforeunload. TanStack Router recognizes missing chunks
+    // by their error message prefix and would reload the departing document.
+    payload.message = `Document navigation interrupted the import: ${payload.message}`;
+  }
+});
+
+// Back can restore this page from the browser's back-forward cache with the account and data it
+// had when it was left, which need not match this browser's session any more
+// (docs/adr/0004-back-reloads-restored-pages.md). Browsers report a restored page visible before
+// its pageshow, so the page stops acting as soon as it is frozen.
+window.addEventListener('pagehide', (event) => {
+  if (event.persisted) leavePage();
+});
+window.addEventListener('pageshow', (event) => {
+  if (!event.persisted) return;
+  if (keepRestoredPageForLogout()) {
+    void completePendingLogout().catch(() => {
+      /* Retried on reconnect or the next request, as after any unconfirmed logout. */
+    });
+    return;
+  }
+  document.documentElement.style.visibility = 'hidden';
+  location.reload();
+});
+
+drawUnderAndroidGestureBar();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('No root element found');
@@ -60,7 +101,7 @@ if (!('locks' in navigator)) {
     hasSavedAccount() || !onlineManager.isOnline()
       ? loadInitialPage()
       : queryClient
-          .fetchQuery(currentAccountQuery)
+          .fetchQuery({...currentAccountQuery, meta: {background: true}})
           .then(loadInitialPageForSession, (error: unknown) =>
             error instanceof HttpError && error.status === 401
               ? undefined

@@ -158,8 +158,7 @@ for (const [name, before, after] of [
     const unrelated = ['example-unrelated'];
     client.setQueryData(unrelated, {revision: 0});
     let reads = 0;
-    // Reads counts HTTP-boundary calls, not a query parameter.
-    // eslint-disable-next-line @tanstack/query/exhaustive-deps
+    // eslint-disable-next-line @tanstack/query/exhaustive-deps -- reads counts HTTP-boundary calls, not a query parameter
     const observer = new QueryObserver(client, {
       queryKey: dashboardQueryKeys.reviewCounts,
       queryFn: () => Promise.resolve({revision: ++reads}),

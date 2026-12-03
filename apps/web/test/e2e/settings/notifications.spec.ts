@@ -24,7 +24,6 @@ const settings = (overrides: Partial<NotificationSettings> = {}): NotificationSe
 
 type PushStub = {
   permission: NotificationPermission;
-  /** What the next permission prompt answers. */
   answer: NotificationPermission;
   permissionRequests: number;
   subscribed: boolean;
@@ -34,7 +33,6 @@ type PushStub = {
   holdSubscribe: boolean;
   /** Waiting for `navigator.serviceWorker.ready` waits the same way. */
   holdReady: boolean;
-  /** Calls waiting for a release. */
   held: number;
   subscribeCalls: number;
   subscribeKeyLength: number | null;
@@ -43,8 +41,7 @@ type PushStub = {
 
 /**
  * Replaces the browser's notification permission, push manager and app badge, so the flow runs the same in every
- * browser without a push service. The state lives on `window.__push`; `setPushOnLoad` changes how later page loads
- * start.
+ * browser without a push service.
  */
 async function stubPush(page: Page, initial: Partial<PushStub> = {}) {
   await page.addInitScript(
@@ -139,7 +136,6 @@ const setPushOnLoad = (page: Page, values: Partial<PushStub>) =>
 const pushState = (page: Page) =>
   page.evaluate(() => (window as unknown as {__push: PushStub}).__push);
 
-/** Records requests to the subscription route and answers them. */
 async function recordSubscriptionRequests(page: Page) {
   const requests: {method: string; body: unknown}[] = [];
   await page.route(`${API_URL}/notifications/subscriptions`, (route) => {
@@ -166,7 +162,6 @@ async function recordToasts(page: Page) {
 
 const deviceRow = (page: Page) =>
   page.getByRole('region', {name: 'This device', exact: true}).getByRole('status');
-/** The switch that turns notifications on and off on this device. */
 const deviceSwitch = (page: Page) =>
   page
     .getByRole('region', {name: 'This device', exact: true})
@@ -490,7 +485,7 @@ test.describe('Notification settings', () => {
     await expect(deviceSwitch(page)).toBeVisible();
     const install = device.getByRole('button', {name: /^Install Wisp/});
     await expect(install).toHaveText(
-      /^Install WispOpens from its own icon, without the browser’s address bar\.$/,
+      /^Install WispOpens from its own icon, without the browser's address bar\.$/,
     );
     await install.click();
     await expect
@@ -508,7 +503,7 @@ test.describe('Notification settings', () => {
 
     await page.goto('/settings/notifications');
 
-    await expect(deviceRow(page)).toHaveText('This server isn’t set up to send notifications.');
+    await expect(deviceRow(page)).toHaveText("This server isn't set up to send notifications.");
     await expect(deviceSwitch(page)).toHaveCount(0);
     await expect(page.getByRole('switch', {name: /^Bank connections/})).toHaveCount(0);
   });
@@ -602,12 +597,9 @@ test.describe('Notification settings', () => {
     await page.goto('/settings/notifications');
     const topics = page.getByRole('region', {name: 'Notify me about', exact: true});
     const banks = topics.getByRole('switch', {name: /^Bank connections/});
-    const line = topics.getByText(
-      /^(Saving…|When a bank needs you to sign in again or stops syncing)$/,
-    );
+    const line = topics.getByText(/^(Saving…|When a bank needs reconnecting or stops syncing)$/);
     await expect(banks).toBeChecked();
 
-    // The switch moves at once and waits, saying so, until the choice is saved.
     await banks.click();
     try {
       await expect(banks).not.toBeChecked();
@@ -616,13 +608,13 @@ test.describe('Notification settings', () => {
     } finally {
       release();
     }
-    await expect(line).toHaveText('When a bank needs you to sign in again or stops syncing');
+    await expect(line).toHaveText('When a bank needs reconnecting or stops syncing');
     await expect(banks).not.toBeChecked();
     expect(saves).toEqual([{bankConnections: false}]);
 
     fail = true;
     await banks.click();
-    const failure = page.getByText('The alert setting could not be saved. Try again.');
+    const failure = page.getByText("Couldn't save the notification setting. Try again.");
     await expect(failure).toBeVisible();
     expect(await countAfterToasts(page, failure)).toBe(1);
     await expect(banks).not.toBeChecked();
@@ -656,7 +648,6 @@ test.describe('Notification settings', () => {
     await expect(deviceRow(page)).toHaveText('On for this device');
     // One row can need attention for several reasons; the icon counts it once, like the tab.
     await expect.poll(async () => (await pushState(page)).badges).toEqual([2]);
-    // An already subscribed browser is registered with this session.
     expect(requests).toEqual([{method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}}]);
 
     await page.getByRole('link', {name: 'Settings', exact: true}).click();
@@ -669,7 +660,6 @@ test.describe('Notification settings', () => {
     expect((await pushState(page)).subscribed).toBe(false);
     expect(requests).toHaveLength(1);
 
-    // Signing in again resumes this device's alerts without asking.
     await setPushOnLoad(page, {subscribed: false});
     loggedOut = false;
     await page.goto('/settings/notifications');
@@ -711,7 +701,6 @@ test.describe('Notification settings', () => {
   });
 
   test.describe('on a screen without the notification settings', () => {
-    /** Answers the alert settings read with `answer` and counts the reads. */
     async function countSettingsReads(page: Page, answer: (route: Route) => Promise<void>) {
       const reads = {count: 0};
       await page.route(`${API_URL}/notifications`, (route) => {

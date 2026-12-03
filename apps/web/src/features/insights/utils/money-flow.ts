@@ -13,7 +13,6 @@ export type MoneyFlowNode = {
   /** Of income, or of spending when nothing came in. */
   share: number;
   kind: 'source' | 'other-income' | 'savings' | 'category' | 'other' | 'kept';
-  /** A category node's category; a source node's part, for its tile. */
   category?: string;
   source?: BankTransactionBreakdownPart;
 };
@@ -21,7 +20,6 @@ export type MoneyFlowNode = {
 export type MoneyFlow = {
   /** Income by source, then what came from savings when more went out than came in. */
   sources: MoneyFlowNode[];
-  /** Spending by category, largest first, then Other, then what was kept. */
   targets: MoneyFlowNode[];
   /** Cents on the larger side, which the diagram's height stands for. */
   total: number;
@@ -38,7 +36,6 @@ export function buildMoneyFlow({
   sources,
   categories,
 }: {
-  /** The period's cash flow, in cents. */
   income: number;
   spending: number;
   sources: BankTransactionBreakdownPart[];
@@ -107,7 +104,6 @@ export function buildMoneyFlow({
   };
 }
 
-/** Largest first, with the nodes under the small share folded into one, unless only one is. */
 function merge(
   nodes: MoneyFlowNode[],
   other: (count: number, cents: number) => MoneyFlowNode,

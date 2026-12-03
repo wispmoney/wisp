@@ -9,7 +9,6 @@ type SearchInputProps = Omit<ComponentProps<'input'>, 'ref' | 'type' | 'value' |
   onValueChange: (value: string) => void;
   /** Runs after the clear button or Escape empties the field, so a caller can drop its debounce. */
   onClear?: () => void;
-  /** Classes for the wrapper, which sizes the field. */
   wrapperClassName?: string;
 };
 

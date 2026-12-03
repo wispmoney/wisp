@@ -13,10 +13,6 @@ import {HttpError, api} from '@/utils/api';
 
 type AccountRef = {connectionId: BankConnection['id']; accountId: BankAccount['id']};
 
-/**
- * Renames an account or hides it (or shows it again). The account shows the saved values at once; every list and
- * total is read again, since rows carry the account's name and no total counts a hidden account's rows.
- */
 export function useUpdateBankAccount() {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending, variables} = useMutation<
@@ -50,7 +46,6 @@ export function useUpdateBankAccount() {
 
 export const REMOVE_BANK_ACCOUNT_KEY = ['remove-bank-account'];
 
-/** Deletes an imported-files account with its transactions and the imports only it holds. */
 export function useRemoveBankAccount() {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation<void, HttpError, AccountRef>({

@@ -10,7 +10,6 @@ import {handleUnauthenticatedRedirect} from '@/utils/handle-redirect';
 
 const searchParamsSchema = z.object({
   showVerifyMessage: z.boolean().optional(),
-  // Prefills the email field, e.g. after confirming an email in a browser without a session.
   email: z.string().email().optional().catch(undefined),
   // Same-origin path to resume after login; protocol-relative and backslash tricks are dropped.
   redirect: z

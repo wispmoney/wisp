@@ -5,7 +5,6 @@ import {api} from '@/utils/api';
 
 import {merchantQueryKeys} from './merchant-query-keys';
 
-/** One merchant group's all-time totals and variants. */
 export const useGetMerchant = (id: string) => {
   const {data, isPending, isError, error, refetch} = useQuery<MerchantGroup>({
     queryKey: merchantQueryKeys.detail(id),

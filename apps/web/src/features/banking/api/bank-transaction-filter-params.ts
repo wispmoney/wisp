@@ -5,7 +5,6 @@ import type {BankTransactionFilterParams} from '../types/bank-transaction';
 
 const formatDay = (date: Date | undefined) => date && format(date, 'yyyy-MM-dd');
 
-/** The API's filter for `filters`, as a request body carries it; filters not in force are left out. */
 export function toBankTransactionFilter(
   filters: BankTransactionFilterParams,
 ): BankTransactionFilter {

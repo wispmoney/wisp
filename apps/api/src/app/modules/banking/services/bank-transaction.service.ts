@@ -10,6 +10,7 @@ import type {
 	BankTransactionCategoryImpactTransaction,
 	BankTransactionCounterpart,
 	BankTransactionOwnTransfer,
+	BankTransactionOwnTransferRecognition,
 	BankTransactionRecurring,
 	BankTransaction as BankTransactionResponse,
 	BankTransactionsResponse,
@@ -183,8 +184,16 @@ export class BankTransactionService {
 		return this.findById(accountId, id);
 	}
 
+	async getOwnTransferRecognition(
+		accountId: Account['id'],
+		id: BankTransaction['id'],
+	): Promise<BankTransactionOwnTransferRecognition> {
+		const recognition = await this.ownTransferService.recognizes(accountId, id);
+		if (recognition === null) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
+		return recognition;
+	}
+
 	/**
-	 * Leaves one of the owner's rows out of every total, or counts it again; refuses (404) a row that is not theirs.
 	 * Recurring detection, the one stored value that reads the flag, detects again on its next read: the flag is part of
 	 * the owner's history version.
 	 */
@@ -199,9 +208,8 @@ export class BankTransactionService {
 	}
 
 	/**
-	 * Leaves the selected rows out of every total, or counts them again, in one write; a selection holding a row that is
-	 * not the owner's, or a filter matching none, is refused (404) and nothing is written. A filter is matched again
-	 * inside the write.
+	 * A selection holding a row that is not the owner's, or a filter matching none, is refused (404) and nothing is
+	 * written. A filter is matched again inside the write.
 	 */
 	async updateBulkLeftOutOfTotals(
 		accountId: Account['id'],
@@ -383,7 +391,6 @@ async function writeLeftOutOfTotals(
 	return rows.length;
 }
 
-/** A row a category change would also change, as the correction previews list it. */
 export function toCategoryImpactTransaction(row: BankTransaction): BankTransactionCategoryImpactTransaction {
 	return {
 		id: row.id,

@@ -11,6 +11,7 @@ import {toast} from 'sonner';
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
+import {hasLeftPage} from '@/utils/api';
 
 const CACHE_KEY = 'wisp-offline-cache';
 export const OFFLINE_MAX_AGE = 24 * 60 * 60 * 1000;
@@ -36,10 +37,8 @@ let saveFailed = false;
 
 type SavedQuery = PersistedClient['clientState']['queries'][number];
 
-/** JSON length of each saved data object: data unchanged since the last save is not measured again. */
 const dataSizes = new WeakMap<object, number>();
 
-/** The JSON length of a saved query. */
 function savedSize(query: SavedQuery) {
   const {data} = query.state;
   if (typeof data !== 'object' || data === null) return JSON.stringify(query).length;
@@ -56,6 +55,7 @@ export const isAccountQuery = ({queryKey}: {queryKey: QueryKey}) =>
   queryKey[0] === CURRENT_ACCOUNT_KEY[0];
 
 function clearOfflineCache() {
+  if (hasLeftPage()) return;
   if (saveFailed) toast.dismiss(SAVE_FAILED_TOAST);
   saveFailed = false;
   try {
@@ -65,7 +65,6 @@ function clearOfflineCache() {
   }
 }
 
-/** Whether this browser kept a signed-in account's data from an earlier visit. */
 export function hasSavedAccount() {
   try {
     return localStorage.getItem(CACHE_KEY) !== null;
@@ -74,7 +73,6 @@ export function hasSavedAccount() {
   }
 }
 
-/** Removes the account and all loaded data from this tab and from storage. */
 export function dropSavedData(queryClient: QueryClient) {
   queryClient.removeQueries({predicate: (query) => !isAccountQuery(query)});
   queryClient.setQueryData(CURRENT_ACCOUNT_KEY, null);
@@ -91,7 +89,6 @@ export function createOfflinePersistence(
     savedQueryRoots.get(query.queryKey[0]) === 'kept' || isShown(query);
 
   let hasShownRecent = false;
-  /** Saves kept data and the newest other data that fits the budget. */
   const withinBudget = (queries: SavedQuery[]) => {
     // While the app starts, the view shown before a reload is not on screen yet, so the saved data
     // is kept as it was until a view is.
@@ -121,7 +118,7 @@ export function createOfflinePersistence(
       .sort((a, b) => a.state.dataUpdatedAt - b.state.dataUpdatedAt)[0];
     if (!oldest) {
       if (!saveFailed)
-        toast.warning('Wisp cannot save data for offline use', {
+        toast.warning("Wisp can't save data for offline use", {
           id: SAVE_FAILED_TOAST,
           description: 'The browser refused to store it. What you open now may not work offline.',
           duration: Infinity,
@@ -189,7 +186,7 @@ export function createOfflinePersistence(
         // A throttled save from the previous login must not resurrect private data after logout.
         // Skip it without removing storage: another tab may still be signed in and own that data.
         const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
-        if (!account || account.id !== serializedAccountId) return;
+        if (hasLeftPage() || !account || account.id !== serializedAccountId) return;
         localStorage.setItem(key, value);
         if (saveFailed) toast.dismiss(SAVE_FAILED_TOAST);
         saveFailed = false;

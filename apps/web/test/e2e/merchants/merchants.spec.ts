@@ -20,8 +20,19 @@ import {
   mockBankRefresh,
   mockJson,
 } from '../../utils/api-mocks';
-import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  isInScroller,
+} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
+
+const isInView = (element: Element) => {
+  const box = element.getBoundingClientRect();
+  const area = element.closest('[data-radix-scroll-area-viewport]')!.getBoundingClientRect();
+  return box.top >= area.top - 1 && box.bottom <= area.bottom + 1;
+};
 
 // Every response is synthetic: these checks never read or mutate a shared API stack.
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -34,7 +45,6 @@ const EMPLOYER = `k_${'5'.repeat(32)}`;
 const LONG_NAME = 'Example Długoszewska-Przykładowa Catering & Events International Holdings';
 const UNBROKEN_NAME = 'ExampleSuperLongMerchantNameWithoutAnySpacesAtAllBV';
 
-/** Worst-case rows first: long and unbreakable names, a large amount, a count of one and none. */
 const ranking: MerchantRanking = {
   baseCurrency: 'EUR',
   interval: 'month',
@@ -280,7 +290,6 @@ async function mockSignedIn(page: Page) {
   ]);
 }
 
-/** Answers the merchant endpoints and records each request's query. */
 async function mockMerchants(page: Page) {
   const requests: URLSearchParams[] = [];
   await page.route(`${API_URL}/merchants/ranking?**`, (route) => {
@@ -338,7 +347,6 @@ async function mockMerchants(page: Page) {
   return requests;
 }
 
-/** A merchant or the merchant list: in the Insights rail from 1280px, in a sheet narrower. */
 const panel = (page: Page) =>
   page
     .getByRole('complementary', {name: /^Merchants?$/})
@@ -377,7 +385,6 @@ for (const viewport of [
     await expect(rows.nth(2)).toContainText('1,284 transactions · about usual');
     await expect(rows.nth(3)).toContainText('usually €12.00');
     await expect(rows.nth(4)).toHaveText(/^Jo1 transaction€0\.01$/);
-    // Amounts are never truncated, however long the name.
     for (const amount of await card.locator('.numeric').all()) {
       expect(await amount.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
         true,
@@ -385,7 +392,6 @@ for (const viewport of [
     }
     await expectNoHorizontalOverflow(page);
 
-    // A merchant opens in Insights, and Back returns to the month.
     await rows.nth(1).getByRole('button').click();
     await expect(page).toHaveURL(`/insights?merchant=${BRAND}`);
     await expect(panel(page).getByRole('heading', {name: 'Example Burger'})).toBeVisible();
@@ -407,6 +413,12 @@ test('a page of merchants in a currency changed elsewhere reloads the list inste
     const params = new URL(route.request().url()).searchParams;
     requests.push(params);
     const offset = Number(params.get('offset'));
+    // Another device switched to USD just before the next page was asked for. Opening
+    // the list can read the first page twice, so an earlier switch could restart the list before Load more.
+    if (offset > 0) {
+      settings = {...settings, currency: 'USD'};
+      currency = 'USD';
+    }
     return fulfillJson(route, {
       baseCurrency: currency,
       merchants: allMerchants.slice(offset, offset + 2),
@@ -418,9 +430,6 @@ test('a page of merchants in a currency changed elsewhere reloads the list inste
   await expect(all.getByRole('listitem')).toHaveCount(2);
   await expect(all.getByRole('listitem').first()).toContainText('€');
 
-  // Another device switched to USD and its amounts are converted; the next page answers in USD.
-  settings = {...settings, currency: 'USD'};
-  currency = 'USD';
   const before = requests.length;
   await all.getByRole('button', {name: 'Load more'}).click();
 
@@ -442,7 +451,6 @@ test('every merchant of the period is listed, searchable, and opens in the rail'
   const requests = await mockMerchants(page);
   await page.goto('/insights?period=2025&merchants=all');
 
-  // The list covers the period the page shows.
   await expect
     .poll(() =>
       requests.some(
@@ -460,7 +468,6 @@ test('every merchant of the period is listed, searchable, and opens in the rail'
   await expect(all.getByRole('listitem')).toHaveCount(4);
   await all.getByRole('button', {name: 'Load more'}).click();
   await expect(all.getByRole('listitem')).toHaveCount(5);
-  // A group that only paid the owner shows what came in.
   await expect(all.getByRole('listitem').nth(4)).toContainText(
     'Example Employer3 transactions+€98,765.43',
   );
@@ -471,7 +478,6 @@ test('every merchant of the period is listed, searchable, and opens in the rail'
   const results = panel(page).getByRole('region', {name: 'Search results'});
   await expect(results).toContainText('1 match');
   await expect(results.getByRole('listitem')).toHaveCount(1);
-  // Opening a result and coming back keeps the search.
   await results.getByRole('button').click();
   await expect(panel(page).getByRole('heading', {name: 'Example Burger'})).toBeVisible();
   await panel(page).getByRole('button', {name: 'All merchants'}).click();
@@ -482,7 +488,6 @@ test('every merchant of the period is listed, searchable, and opens in the rail'
   await panel(page).getByRole('searchbox', {name: 'Search merchants and people'}).fill('nobody');
   await expect(results).toContainText('No merchant or person matches that name.');
 
-  // The clear button is a full touch target and brings the whole list back.
   const search = panel(page).getByRole('searchbox', {name: 'Search merchants and people'});
   const clear = panel(page).getByRole('button', {name: 'Clear search'});
   const clearBox = await boxOf(clear);
@@ -493,7 +498,6 @@ test('every merchant of the period is listed, searchable, and opens in the rail'
   await expect(search).toBeFocused();
   await expect(clear).toBeHidden();
   await expect(panel(page).getByRole('region', {name: 'All merchants'})).toBeVisible();
-  // Escape clears a filled search without closing the sheet; on an empty one it closes the sheet.
   await search.fill('burger');
   await expect(results).toContainText('1 match');
   await search.press('Escape');
@@ -507,8 +511,6 @@ test('every merchant of the period is listed, searchable, and opens in the rail'
 test('a later page of merchants or of a merchant’s transactions that fails keeps the loaded ones and tries that page again', async ({
   page,
 }) => {
-  // The failed page is retried by the query client before Load more reports it.
-  test.slow();
   await mockSignedIn(page);
   await mockMerchants(page);
   const merchantsLater = await failLaterPages(page, `${API_URL}/merchants?**`, (params) => {
@@ -601,6 +603,26 @@ test('merchant details show all-time totals, periods, grouped names and transact
   await expect(rows.nth(1)).not.toContainText('Pending');
   expect(requests.some((params) => params.get('filter[merchantGroup]') === BRAND)).toBe(true);
   await expectNoHorizontalOverflow(page);
+  await animationsSettled(details);
+  const rowAndTile = async () => {
+    const [row, tile] = await Promise.all([
+      boxOf(rows.first()),
+      boxOf(rows.first().getByTestId('merchant-logo-tile')),
+    ]);
+    return {row: row.height, tile: [tile.width, tile.height]};
+  };
+  expect(await rowAndTile()).toEqual({row: 60, tile: [36, 36]});
+  const lastRow = rows.last();
+  const lastInDrawer = () => lastRow.evaluate(isInScroller);
+  expect(await lastInDrawer()).toBe(false);
+  await details.getByRole('heading', {name: 'Example Burger'}).hover();
+  await expect(async () => {
+    if (!(await lastInDrawer())) await page.mouse.wheel(0, 120);
+    expect(await lastInDrawer()).toBe(true);
+  }).toPass();
+  await page.setViewportSize({width: 1440, height: 900});
+  await expect(page.getByRole('complementary', {name: 'Merchant'})).toBeVisible();
+  expect(await rowAndTile()).toEqual({row: 60, tile: [36, 36]});
 
   await transactions.getByRole('link', {name: 'Open in Transactions'}).click();
   await expect(page).toHaveURL(new RegExp(`/transactions\\?merchantGroup=${BRAND}`));
@@ -615,7 +637,7 @@ for (const scenario of [
   {name: 'large amounts', width: 320, scale: 1, amount: '-12345678.90', currency: 'CHF'},
   {name: 'large text', width: 320, scale: 2},
 ]) {
-  test(`transaction details open the payment history of their merchant on ${scenario.name}`, async ({
+  test(`transaction details open the payment history of their merchant in place on ${scenario.name}`, async ({
     page,
   }) => {
     await mockSignedIn(page);
@@ -626,11 +648,18 @@ for (const scenario of [
     });
     await mockJson(page, `${API_URL}/bank-transactions/${transaction.id}`, transaction);
     await page.setViewportSize({width: scenario.width, height: 844});
-    await page.goto(`/transactions?transactionId=${transaction.id}`);
-
+    const sort = encodeURIComponent('{"by":"amount","order":"DESC"}');
+    await page.goto(`/transactions?search=Burger&sort=${sort}`);
+    await page
+      .getByTestId(`bank-transaction-row-${transaction.id}`)
+      .getByRole('button', {name: /transaction details/})
+      .click();
     const inspector = page.getByTestId('bank-transaction-inspector');
-    const history = inspector.getByRole('link', {name: 'Payment history'});
+    const history = inspector.getByRole('button', {name: 'Payment history'});
     await expect(history).toBeVisible();
+    const listView = new URL(page.url()).search;
+    expect(listView).toContain('search=Burger');
+    expect(listView).toContain('amount');
     if (scenario.scale > 1) {
       // Enlarge text without also doubling rem-based padding and icon dimensions.
       await inspector.evaluate((root, scale) => {
@@ -645,32 +674,29 @@ for (const scenario of [
         }
       }, scenario.scale);
     }
-    await inspector.evaluate(async (element) => {
-      await Promise.all(
-        element
-          .getAnimations({subtree: true})
-          .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
-          .map((animation) => animation.finished),
-      );
-    });
+    await animationsSettled(inspector);
     const amount = inspector.getByTestId('bank-transaction-detail-amount');
-    const currency = amount.locator('..').getByText(transaction.currency, {exact: true});
     const date = inspector.getByText('Oct 14, 2026', {exact: true});
     const type = inspector.getByText('Card Payment', {exact: true});
-    const [amountBox, currencyBox, dateBox, typeBox, historyBox, inspectorBox] = await Promise.all(
-      [amount, currency, date, type, history, inspector].map(boxOf),
+    const [amountBox, dateBox, typeBox, historyBox, inspectorBox] = await Promise.all(
+      [amount, date, type, history, inspector].map(boxOf),
     );
-    expect(currencyBox.x).toBeGreaterThanOrEqual(amountBox.x + amountBox.width);
-    expect(currencyBox.y).toBeLessThan(amountBox.y + amountBox.height);
     expect(dateBox.y).toBeGreaterThanOrEqual(amountBox.y + amountBox.height);
     if (scenario.scale === 1) expect(Math.abs(dateBox.y - typeBox.y)).toBeLessThan(1);
-    // In the rail and the sheet alike, the link sits under the date and type, a full-height target on phones.
     expect(historyBox.y).toBeGreaterThanOrEqual(
       Math.max(dateBox.y + dateBox.height, typeBox.y + typeBox.height),
     );
     if (scenario.width < 768) expect(historyBox.height).toBeGreaterThanOrEqual(44);
-    for (const locator of [amount, currency, date, type, history]) {
-      await expect(locator).toBeInViewport();
+    // Reached the way a person does: the wheel over the details, a notch at a time.
+    const body = inspector
+      .getByTestId('bank-transaction-inspector-body')
+      .locator('[data-radix-scroll-area-viewport]');
+    for (const locator of [amount, date, type, history]) {
+      await body.hover();
+      await expect(async () => {
+        if (!(await locator.evaluate(isInView))) await page.mouse.wheel(0, 120);
+        expect(await locator.evaluate(isInView)).toBe(true);
+      }).toPass();
       const box = await boxOf(locator);
       expect(box.x).toBeGreaterThanOrEqual(inspectorBox.x);
       expect(box.x + box.width).toBeLessThanOrEqual(inspectorBox.x + inspectorBox.width);
@@ -681,7 +707,6 @@ for (const scenario of [
       line: parseFloat(getComputedStyle(el).lineHeight),
       root: parseFloat(getComputedStyle(document.documentElement).fontSize),
     }));
-    // The headline amount keeps its display size; an eight-figure one steps down to stay on one line.
     if (scenario.amount) {
       await expect(amount).toContainText('12,345,678.90');
       expect(amountBox.height).toBeLessThan(font.line * 1.5);
@@ -693,13 +718,142 @@ for (const scenario of [
     } else {
       await history.click();
     }
-    // The merchant opens in Insights, and Back returns to the transaction it was opened from.
-    await expect(page).toHaveURL(`/insights?merchant=${BRAND}`);
-    await expect(panel(page).getByRole('heading', {name: 'Example Burger'})).toBeVisible();
+    const merchant = inspector.getByRole('region', {name: 'Payment history'});
+    await expect(merchant.getByRole('heading', {name: 'Example Burger'})).toBeVisible();
+    await expect(merchant).toBeFocused();
+    expect(new URL(page.url()).search).toBe(listView);
+    await expect(amount).toBeHidden();
+    await expectNoHorizontalOverflow(page);
+    const rows = merchant
+      .getByRole('region', {name: 'Transactions'})
+      .getByRole('link', {name: /Example Burger NL/});
+    if (scenario.scale === 1) {
+      const [rowBox, tileBox] = await Promise.all([
+        boxOf(rows.first()),
+        boxOf(rows.first().getByTestId('merchant-logo-tile')),
+      ]);
+      expect({row: rowBox.height, tile: [tileBox.width, tileBox.height]}).toEqual({
+        row: 60,
+        tile: [36, 36],
+      });
+    }
+    const last = rows.last();
+    await merchant.hover();
+    expect(await last.evaluate(isInView)).toBe(false);
+    await expect(async () => {
+      if (!(await last.evaluate(isInView))) await page.mouse.wheel(0, 120);
+      expect(await last.evaluate(isInView)).toBe(true);
+    }).toPass();
+    await merchant.getByRole('button', {name: 'Transaction'}).click();
+    await expect(merchant).toHaveCount(0);
+    await expect(history).toBeFocused();
+    await expect(history).toBeInViewport();
+
+    await history.click();
+    await page.evaluate(() => ((window as {samePage?: boolean}).samePage = true));
+    await rows.first().click();
+    await expect(merchant).toHaveCount(0);
+    await expect(amount).toBeVisible();
+    await expect(history).toBeFocused();
+    expect(new URL(page.url()).search).toBe(listView);
+    expect(await page.evaluate(() => (window as {samePage?: boolean}).samePage)).toBe(true);
+
+    const refund = burgerTransaction(2, {amount: '10.00', category: 'REFUND'});
+    await mockJson(page, `${API_URL}/bank-transactions/${refund.id}`, refund);
+    await history.click();
+    await rows.nth(1).click();
+    await expect(merchant).toHaveCount(0);
+    await expect(amount).toContainText('10.00');
+    await expect(
+      inspector.getByTestId('bank-transaction-inspector-body').getByRole('heading', {level: 2}),
+    ).toBeFocused();
+    expect(new URL(page.url()).search).toBe(listView.replace(transaction.id, refund.id));
+    await page.keyboard.press('Escape');
+    await expect(inspector).toHaveCount(0);
+    expect(new URL(page.url()).search).toBe(
+      listView.replace(`&transactionId=${transaction.id}`, ''),
+    );
     await page.goBack();
-    await expect(page).toHaveURL(new RegExp(`transactionId=${transaction.id}`));
+    expect(page.url()).not.toContain('/transactions');
   });
 }
+
+test('payment history that fails to load says so once and goes back to the transaction', async ({
+  page,
+}) => {
+  await mockSignedIn(page);
+  await mockMerchants(page);
+  await page.route(`${API_URL}/merchants/${BRAND}`, (route) =>
+    fulfillJson(route, {message: 'Internal server error'}, 500),
+  );
+  const transaction = burgerTransaction(4);
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto(`/transactions?transactionId=${transaction.id}`);
+  const inspector = page.getByTestId('bank-transaction-inspector');
+  await inspector.getByRole('button', {name: 'Payment history'}).click();
+  const merchant = inspector.getByRole('region', {name: 'Payment history'});
+  await expect(merchant.getByText("Couldn't load this merchant")).toHaveCount(1);
+  await expect(page.getByText("Couldn't load this merchant")).toHaveCount(1);
+  await merchant.getByRole('button', {name: 'Transaction'}).click();
+  await expect(merchant).toHaveCount(0);
+  await expect(inspector.getByTestId('bank-transaction-detail-amount')).toBeVisible();
+});
+
+test.describe('on a touch phone', () => {
+  test.use({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
+
+  for (const entry of ['Insights', 'transaction details'] as const) {
+    test(`a finger scrolls a merchant's payment history opened from ${entry}`, async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
+      await mockSignedIn(page);
+      await mockMerchants(page);
+      const sheet =
+        entry === 'Insights' ? panel(page) : page.getByTestId('bank-transaction-inspector');
+      if (entry === 'Insights') {
+        await page.goto(`/insights?merchant=${BRAND}`);
+      } else {
+        const transaction = burgerTransaction(4);
+        await mockJson(page, `${API_URL}/bank-transactions/${transaction.id}`, transaction);
+        await page.goto(`/transactions?transactionId=${transaction.id}`);
+        await sheet.getByRole('button', {name: 'Payment history'}).click();
+      }
+      const transactions = sheet.getByRole('region', {name: 'Transactions'});
+      await expect(transactions.getByRole('heading', {name: '2 transactions'})).toBeAttached();
+      await animationsSettled(sheet);
+      const box = await boxOf(sheet);
+      const last = transactions.getByRole('link', {name: /Example Burger NL/}).last();
+      const lastInSheet = () => last.evaluate(isInScroller);
+
+      const cdp = await page.context().newCDPSession(page);
+      const x = box.x + box.width / 2;
+      const [from, to] = [box.y + box.height - 40, box.y + 120];
+      const swipeUp = async () => {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [{x, y: from}],
+        });
+        for (let step = 1; step <= 10; step++) {
+          await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [{x, y: from + ((to - from) * step) / 10}],
+          });
+          await page.evaluate(() => new Promise(requestAnimationFrame));
+        }
+        await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+      };
+
+      expect(await lastInSheet()).toBe(false);
+      await expect(async () => {
+        if (!(await lastInSheet())) await swipeUp();
+        expect(await lastInSheet()).toBe(true);
+      }).toPass();
+      expect((await boxOf(sheet)).y).toBe(box.y);
+    });
+  }
+});
 
 test('a merchant without transactions shows not found', async ({page}) => {
   await mockSignedIn(page);
@@ -725,7 +879,6 @@ test('a merchant can be closed while it loads, and one that fails offers to try 
   });
   await page.goto(`/insights?merchant=${BRAND}`);
   try {
-    // While it loads, the panel can already be closed.
     await expect(panel(page).getByRole('img', {name: 'Loading merchant'})).toBeVisible();
     await expect(panel(page).getByRole('button', {name: 'Close merchant'})).toBeVisible();
   } finally {
@@ -769,7 +922,6 @@ async function mockHeldSettings(page: Page) {
   return {api, began, release: () => releaseRead()};
 }
 
-/** Answers the merchants list in `state.currency`, each answer waiting for `state.answer`. */
 async function mockMerchantsIn(page: Page, requests: URLSearchParams[]) {
   const state = {currency: 'EUR', answer: Promise.resolve()};
   await page.route(`${API_URL}/merchants?**`, async (route) => {
@@ -812,7 +964,6 @@ test('a list answering in a currency changed elsewhere while the settings are be
   await expect(all.getByRole('img', {name: 'Loading merchants'})).toBeVisible();
   settings.release();
 
-  // The settings are read once more at once, and the list shows in USD well before its next refresh.
   await expect(all.getByRole('listitem').first()).toContainText('$', {timeout: 5_000});
   for (const item of await all.getByRole('listitem').all())
     await expect(item).not.toContainText('€');

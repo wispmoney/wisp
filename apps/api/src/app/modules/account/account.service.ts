@@ -77,7 +77,6 @@ export class AccountService {
 		return this.findById(id);
 	}
 
-	/** Like `update`, for callers that don't need the updated account back. */
 	async updateFields(id: Account['id'], updates: Partial<Account>): Promise<void> {
 		await this.accountRepository.update({id}, updates);
 	}

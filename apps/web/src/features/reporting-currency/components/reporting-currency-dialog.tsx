@@ -1,6 +1,7 @@
 import type {ReportingCurrency} from '@wisp/contracts';
 import {ReactElement, useState} from 'react';
 
+import {FailureAlert} from '@/components/shared/failure-alert';
 import {
   ResponsiveDialog,
   ResponsiveDialogContent,
@@ -9,17 +10,19 @@ import {
   ResponsiveDialogTitle,
   ResponsiveDialogTrigger,
 } from '@/components/ui/responsive-dialog';
+import {useFailureReport} from '@/hooks/use-failure-report';
 
-import {useChooseReportingCurrency} from '../api/use-choose-reporting-currency';
+import {
+  CURRENCY_SAVE_FAILED,
+  useChooseReportingCurrency,
+} from '../api/use-choose-reporting-currency';
 import {CurrencyList} from './currency-list';
 
-/** Changes the reporting currency from a searchable list; choosing one saves it and closes the sheet. */
 export function ReportingCurrencyDialog({
   settings,
   trigger,
 }: {
   settings: ReportingCurrency;
-  /** What opens the dialog: the Settings row. */
   trigger: ReactElement;
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -27,6 +30,12 @@ export function ReportingCurrencyDialog({
   // A currency Wisp can't convert into any more is no choice, so nothing is marked current then.
   const current = settings.currencyUnavailable ? null : settings.currency;
   const {choose, isPending} = useChooseReportingCurrency();
+  const failure = useFailureReport(CURRENCY_SAVE_FAILED);
+
+  const changeOpen = (open: boolean) => {
+    failure.trackOpen(open);
+    setIsOpen(open);
+  };
 
   // Land on the current currency, not the search box, so opening shows no ring and no phone keyboard.
   const focusCurrent = (event: Event) => {
@@ -40,26 +49,27 @@ export function ReportingCurrencyDialog({
   const pick = async (currency: string) => {
     // Choosing the current currency again only confirms one Wisp suggested.
     if (currency === current && settings.confirmed) {
-      setIsOpen(false);
+      changeOpen(false);
       return;
     }
     setSaving(currency);
+    const reportFailure = failure.attempt();
     try {
       await choose(currency);
-      setIsOpen(false);
-    } catch {
-      // The toast reports the failure; keep the list open so the owner can try again.
+      changeOpen(false);
+    } catch (error) {
+      reportFailure(error);
     } finally {
       setSaving(null);
     }
   };
 
   return (
-    <ResponsiveDialog open={isOpen} onOpenChange={setIsOpen}>
+    <ResponsiveDialog open={isOpen} onOpenChange={changeOpen}>
       <ResponsiveDialogTrigger asChild>{trigger}</ResponsiveDialogTrigger>
       <ResponsiveDialogContent
         dismiss='close'
-        className='grid-cols-1 sm:max-w-lg'
+        className='sm:max-w-lg'
         onOpenAutoFocus={focusCurrent}
       >
         <ResponsiveDialogHeader className='px-4 text-start md:px-0'>
@@ -70,6 +80,7 @@ export function ReportingCurrencyDialog({
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         <div className='flex h-[min(60dvh,--spacing(112))] min-h-0 flex-col px-4 pb-4 md:px-0 md:pb-0'>
+          {failure.failed && <FailureAlert className='mb-2'>{CURRENCY_SAVE_FAILED}</FailureAlert>}
           <CurrencyList
             settings={settings}
             value={current}

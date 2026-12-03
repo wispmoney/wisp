@@ -54,10 +54,8 @@ test('a failed session logout is reported in its details, which stay open to try
   } finally {
     release();
   }
-  await expect(sheet.getByRole('alert')).toHaveText(
-    'The session could not be logged out. Try again.',
-  );
-  expect(await countAfterToasts(page, page.getByText(/could not be logged out/))).toBe(1);
+  await expect(sheet.getByRole('alert')).toHaveText("Couldn't log out the session. Try again.");
+  expect(await countAfterToasts(page, page.getByText(/Couldn't log out the session/))).toBe(1);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
   await expect(sheet).toBeVisible();
   await expect(logOut).toHaveText('Log out');
@@ -85,7 +83,7 @@ test('a session logout that fails after its details closed toasts once', async (
     release();
   }
   await expect(sheet).toBeHidden();
-  const failure = page.getByText('The session could not be logged out. Try again.');
+  const failure = page.getByText("Couldn't log out the session. Try again.");
   await expect(failure).toBeVisible();
   expect(await countAfterToasts(page, failure)).toBe(1);
 });
@@ -106,13 +104,12 @@ test('a session logout that fails after leaving Security toasts once', async ({p
     .click();
   await page.getByRole('dialog').getByTestId('revoke-session-button').click();
   try {
-    // Back leaves Security in the app, taking the open details with it.
     await page.goBack();
     await expect(page).toHaveURL(/\/settings\/appearance$/);
   } finally {
     release();
   }
-  const failure = page.getByText('The session could not be logged out. Try again.');
+  const failure = page.getByText("Couldn't log out the session. Try again.");
   await expect(failure).toBeVisible();
   expect(await countAfterToasts(page, failure)).toBe(1);
 });
@@ -143,10 +140,8 @@ test('details reopened while a session logs out show it running, then its failur
   } finally {
     release();
   }
-  const failure = page.getByText('The session could not be logged out. Try again.');
-  await expect(sheet.getByRole('alert')).toHaveText(
-    'The session could not be logged out. Try again.',
-  );
+  const failure = page.getByText("Couldn't log out the session. Try again.");
+  await expect(sheet.getByRole('alert')).toHaveText("Couldn't log out the session. Try again.");
   expect(await countAfterToasts(page, failure)).toBe(1);
   await expect(logOut).toBeEnabled();
 });
@@ -172,7 +167,40 @@ test('a revocation of all other sessions that fails after its confirmation close
     release();
   }
   await expect(page.locator('[data-sonner-toast]')).toHaveText(
-    'Other sessions could not be revoked. Try again.',
+    "Couldn't log out the other sessions. Try again.",
   );
-  expect(await countAfterToasts(page, page.getByText(/could not be revoked/))).toBe(1);
+  expect(await countAfterToasts(page, page.getByText(/Couldn't log out the other sessions/))).toBe(
+    1,
+  );
+});
+
+test('a rate-limited session list says how long to wait, loads on Try again, and keeps the list when a refresh is limited', async ({
+  page,
+}) => {
+  let limited = true;
+  await page.route('**/auth/sessions', (route) =>
+    limited && route.request().method() === 'GET'
+      ? route.fulfill({status: 429, json: {retryAfterSeconds: 30}})
+      : route.fallback(),
+  );
+  await page.goto('/settings/security');
+
+  const sessions = page.getByRole('region', {name: 'Active sessions'});
+  const failure = sessions.getByRole('alert');
+  await expect(failure.getByRole('heading')).toHaveText("Couldn't load sessions");
+  await expect(failure).toContainText('Too many requests for now. Try again in about 30 seconds.');
+  await expect(failure).toContainText(/429 · \d{2}:\d{2}/);
+  expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
+
+  limited = false;
+  await failure.getByRole('button', {name: 'Try again'}).click();
+  await expect(page.getByTestId('session-card')).toHaveCount(2);
+
+  limited = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await expect(sessions.getByRole('status')).toContainText(
+    "Couldn't refresh sessionsShowing the last loaded list. Too many requests for now. Try again in about 30 seconds.",
+  );
+  expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
+  await expect(page.getByTestId('session-card')).toHaveCount(2);
 });

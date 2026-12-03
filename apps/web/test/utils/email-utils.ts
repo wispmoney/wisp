@@ -55,7 +55,6 @@ export class EmailUtils {
     return lastKnownCount;
   }
 
-  /** Reads the six-digit code from the latest verification email sent to `recipientEmail`. */
   static async getVerificationCode(recipientEmail: string) {
     const message = await this.findEmailByRecipient(recipientEmail);
     return this.extractCode(message?.Text);
@@ -91,7 +90,7 @@ export class EmailUtils {
     if (!body) return '';
     const SIX_DIGIT_REGEX = /(\d{6})/i;
     const pattern = new RegExp(
-      `You can also manually enter the code below.?\\s*(${SIX_DIGIT_REGEX.source})`,
+      `You can also enter the code below.?\\s*(${SIX_DIGIT_REGEX.source})`,
       'i',
     );
     const match = body.match(pattern);

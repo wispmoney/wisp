@@ -4,8 +4,8 @@ Enable Banking, Claude and the browsers' push services are paid, credentialed or
 
 ## Rules
 
-- **Off by default.** AI categorization and web search are off in `.env.development`, `.env.test` and the shared E2E setup. A spec that needs them opts in through `test/setup/e2e.setup.ts` (`enableAiCategorizationE2e()` at module scope, before the app boots), not through a second env file, Jest config, npm script or CI job.
-- **Synthetic credentials only.** The opt-in sets `ANTHROPIC_API_KEY=test-only-placeholder`, and the web search opt-in `BRAVE_SEARCH_API_KEY=test-only-placeholder`. Never read, forward or require a real key in development or tests.
+- **Off by default** (`src/app/core/config/env-files.spec.ts` pins the env files). A spec that needs them opts in through `test/setup/e2e.setup.ts` (`enableAiCategorizationE2e()` at module scope, before the app boots), not through a second env file, Jest config, npm script or CI job.
+- **Synthetic credentials only.** Never read, forward or require a real key in development or tests.
 - **Mock only the provider boundary.** Keep schema, persistence, queue, worker, retries, routes, auth, DTOs and ownership real. Spy on every provider method the path uses (`categorize`, `identifyMerchants`, and `BraveWebSearchClient.search` for search) before bootstrap, so startup reconciliation cannot reach the network.
 - **Deterministic doubles.** Return schema-valid results keyed by the input correlation ids, with categories from the real catalog and bounded confidence.
 - **Both suites.** The default suite proves the feature is off and the provider is never called; the opted-in suite proves orchestration and persistence end to end.

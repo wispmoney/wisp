@@ -191,7 +191,6 @@ describe('Bank import column mapper', () => {
 		return upload.attach('files', file, 'upload-0.bin');
 	}
 
-	/** The owner's layout misses, oldest first, as stored. */
 	async function missesOf(owner: Account) {
 		const rows = await misses.find({where: {accountId: owner.id}, order: {createdAt: 'ASC', id: 'ASC'}});
 		return rows.map(({bankId, outcome, refusalCode}) => ({bankId, outcome, refusalCode}));
@@ -201,7 +200,6 @@ describe('Bank import column mapper', () => {
 		return agent.post(`/bank-imports/layout-proposals/${proposalId}/confirm`).set('Origin', ORIGIN).send(body);
 	}
 
-	/** Proposes and confirms a layout for the file, the model answering `answer`. */
 	function banksFor(agent: TestAgent, proposalId: string) {
 		return agent.get(`/bank-imports/layout-proposals/${proposalId}/banks`);
 	}
@@ -311,7 +309,6 @@ describe('Bank import column mapper', () => {
 			accounts: [{name: 'DE89 3704 0044 0532 0130 00', currency: 'EUR', created: true}],
 		});
 		expect((await agent.get('/bank-imports/layouts').expect(200)).body).toEqual([saved.body]);
-		// The account the layout created records the bank the owner named.
 		expect(await bankAccounts.findOneByOrFail({id: imported.body.accounts[0].id})).toMatchObject({
 			bankIdentity: 'name:example bank',
 		});

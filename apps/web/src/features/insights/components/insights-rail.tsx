@@ -1,27 +1,22 @@
 import {Link} from '@tanstack/react-router';
-import {ChevronRight, FileQuestion, X} from 'lucide-react';
+import {ChevronRight, X} from 'lucide-react';
 import type {ReactNode} from 'react';
 
-import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
+import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
 import {Card} from '@/components/ui/card';
-import {Skeleton} from '@/components/ui/skeleton';
 import {useGetRecurringSummary} from '@/features/banking/api/use-get-recurring-summary';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {LoadingLabel, TextBone, TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {wholeCents} from '@/features/dashboard/utils/format';
 import {formatMoney, toCents} from '@/features/dashboard/utils/money';
-import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useGetMerchants} from '@/features/merchants/api/use-get-merchants';
-import {MerchantDetail} from '@/features/merchants/components/merchant-detail';
 import {MerchantRow} from '@/features/merchants/components/merchant-row';
 import {MerchantsOverview} from '@/features/merchants/components/merchants-overview';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
-import {HttpError} from '@/utils/api';
 
-/** Merchants the rail lists before "All". */
 const TOP = 5;
 
 const CARD = 'grid min-w-0 content-start gap-3 p-4';
@@ -35,10 +30,6 @@ function RailHeader({title, action}: {title: string; action?: ReactNode}) {
   );
 }
 
-/**
- * The period's biggest merchants by what was spent with them; each opens its details. Without a `range` yet (the
- * history that sets the period is still loading) it holds its place.
- */
 export function TopMerchants({
   range,
   onSelect,
@@ -56,7 +47,6 @@ export function TopMerchants({
     !range ||
     isPlaceholderData ||
     (!!page && page.merchants.length > 0 && !accepted(page.baseCurrency));
-  // Most spent first; a group that only paid the owner, such as an employer, spent nothing.
   const merchants = page?.merchants.filter((merchant) => toCents(merchant.spent) > 0) ?? [];
   return (
     <Card role='region' aria-label='Top merchants' className={CARD}>
@@ -102,7 +92,6 @@ export function TopMerchants({
   );
 }
 
-/** What recurring bills come to a month, with the way to Recurring. */
 export function BillsCard({today}: {today: string}) {
   const {summary: loaded, error, refetch} = useGetRecurringSummary(today);
   const accepted = useFiguresCurrencyAccepted();
@@ -144,7 +133,6 @@ export function BillsCard({today}: {today: string}) {
   );
 }
 
-/** The balance across accounts where the period ends, with the way to Accounts. */
 export function BalanceCard({
   balance,
   end,
@@ -152,7 +140,6 @@ export function BalanceCard({
   currency,
 }: {
   balance: number | null | undefined;
-  /** The day the balance is for. */
   end: string | undefined;
   running: boolean;
   currency: string | null;
@@ -188,66 +175,6 @@ export function BalanceCard({
   );
 }
 
-/** One merchant's details, loading, missing or failed, in the rail or its sheet. */
-export function MerchantPanel({
-  id,
-  onBack,
-  onClose,
-}: {
-  id: string;
-  onBack?: () => void;
-  onClose: () => void;
-}) {
-  const {merchant, isPending, isError, error, refetch} = useGetMerchant(id);
-  const accepted = useFiguresCurrencyAccepted();
-  if (isPending || (merchant && !accepted(merchant.baseCurrency)))
-    return (
-      // Close stays where the loaded merchant puts it, so the panel can be left before it loads.
-      <div className='grid gap-3'>
-        <div className='flex justify-end'>
-          <Button
-            variant='ghost'
-            size='icon'
-            onClick={onClose}
-            aria-label='Close merchant'
-            className='-mt-1 -mr-2 max-sm:size-11'
-          >
-            <X aria-hidden />
-          </Button>
-        </div>
-        <Skeleton className='h-96' role='img' aria-label='Loading merchant' />
-      </div>
-    );
-  if (error instanceof HttpError && error.status === 404)
-    return (
-      <StateMessage
-        size='section'
-        icon={FileQuestion}
-        title='Merchant not found'
-        description='There are no transactions with this merchant, or its name changed.'
-      >
-        <Button variant='outline' size='sm' onClick={onClose}>
-          Close
-        </Button>
-      </StateMessage>
-    );
-  if (isError || !merchant)
-    return (
-      <LoadErrorState
-        size='section'
-        title="Couldn't load this merchant"
-        error={error}
-        onRetry={refetch}
-      >
-        <Button variant='ghost' size='sm' onClick={onClose}>
-          Close
-        </Button>
-      </LoadErrorState>
-    );
-  return <MerchantDetail key={merchant.id} merchant={merchant} onBack={onBack} onClose={onClose} />;
-}
-
-/** Every merchant of the period, searchable, in the rail or its sheet. */
 export function AllMerchantsPanel({
   range,
   periodLabel,

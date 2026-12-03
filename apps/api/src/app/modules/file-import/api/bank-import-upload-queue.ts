@@ -2,16 +2,18 @@ import {Injectable} from '@nestjs/common';
 
 /** How many uploads the API holds in memory at once, across all owners. */
 export const MAX_CONCURRENT_UPLOADS = 2;
-/** How long an upload waits for a slot before it is refused as busy. */
 export const UPLOAD_WAIT_MS = 30_000;
 
 /** Gives the slot back. Calling it again does nothing. */
 export type ReleaseUploadSlot = () => void;
 
-/** Why a wait for a slot ended without one. */
 export class UploadWaitEnded extends Error {
 	constructor(readonly reason: 'timeout' | 'aborted') {
-		super(reason === 'timeout' ? 'No upload slot came free in time.' : 'The upload was closed while it waited.');
+		super(
+			reason === 'timeout'
+				? 'Wisp is busy right now. Try again in a moment.'
+				: 'The upload was closed while it waited.',
+		);
 	}
 }
 

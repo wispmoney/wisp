@@ -50,7 +50,7 @@ export function PasswordChangeForm({setIsOpen}: PasswordChangeFormProps) {
             <PasswordInputField<PasswordChangeDto, 'currentPassword'>
               field={field}
               fieldState={fieldState}
-              label='Current Password'
+              label='Current password'
               id='current-password'
               autoComplete='current-password'
               disabled={isPending}
@@ -65,6 +65,7 @@ export function PasswordChangeForm({setIsOpen}: PasswordChangeFormProps) {
               field={field}
               fieldState={fieldState}
               label='New password'
+              description='Use at least 8 characters.'
               id='new-password'
               autoComplete='new-password'
               disabled={isPending}
@@ -78,7 +79,7 @@ export function PasswordChangeForm({setIsOpen}: PasswordChangeFormProps) {
             className='order-1 md:order-2'
             data-testid='change-password-confirm'
           >
-            {isPending ? <PendingLabel>Changing password...</PendingLabel> : 'Change password'}
+            {isPending ? <PendingLabel>Changing password…</PendingLabel> : 'Change password'}
           </Button>
           <ResponsiveDialogClose asChild className='order-2 md:order-1'>
             <Button variant='outline' type='button'>

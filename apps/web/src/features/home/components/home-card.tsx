@@ -13,10 +13,6 @@ export type CardEditing = {
   onHide: () => void;
 };
 
-/**
- * One of Home's cards: a region named `name`, with its heading (`title` when it reads better than the name, such as
- * the month) and a link to the page it summarizes. While customizing, the link gives way to move and hide buttons.
- */
 export function HomeCard({
   name,
   title = name,
@@ -27,7 +23,6 @@ export function HomeCard({
 }: {
   name: string;
   title?: ReactNode;
-  /** A router link whose text names the page; a chevron follows it. */
   link?: ReactElement<{children?: ReactNode}>;
   editing?: CardEditing;
   className?: string;

@@ -15,7 +15,6 @@ export class RecurringSnapshot {
 	@JoinColumn({name: 'accountId'})
 	account: Account;
 
-	/** Hash of every payment field detection reads. */
 	@Column({type: 'varchar', length: 32})
 	inputVersion: string;
 

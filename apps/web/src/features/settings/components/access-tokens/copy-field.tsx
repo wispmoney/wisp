@@ -11,11 +11,9 @@ type CopyFieldProps = {
   label: string;
   value: string;
   copyLabel: string;
-  /** Shown when the clipboard refuses the write. */
   errorMessage: string;
 };
 
-/** A read-only value with a Copy button inside the field's border; focusing the field selects it. */
 export function CopyField({id, label, value, copyLabel, errorMessage}: CopyFieldProps) {
   const {copy, copied, failed: copyError} = useCopy(value);
 

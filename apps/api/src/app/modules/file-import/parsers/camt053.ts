@@ -11,7 +11,6 @@ const CAMT_NAMESPACE_PREFIXES = [
 	'urn:iso:std:iso:20022:tech:xsd:camt.053.001.',
 	'urn:iso:std:iso:20022:tech:xsd:camt.052.001.',
 ];
-/** Each kind's message element and the element of one statement or report in it. */
 const CAMT_MESSAGES = {
 	'3': {message: 'BkToCstmrStmt', statement: 'Stmt'},
 	'2': {message: 'BkToCstmrAcctRpt', statement: 'Rpt'},
@@ -19,7 +18,6 @@ const CAMT_MESSAGES = {
 const SNIFF_BYTES = 4096;
 /** An `xs:decimal` amount, which may leave out the zero before the point (`.21`). */
 const DECIMAL = /^(?:\d{1,15}(?:\.\d{1,8})?|\.\d{1,8})$/;
-/** The time zone an `xs:date` may end with. */
 const DATE_ZONE = /(?:Z|[+-]\d{2}:\d{2})$/;
 const CURRENCY = /^[A-Z]{3}$/;
 const ENCODING_DECLARATION = /^\s*<\?xml[^>]*\bencoding\s*=\s*["']([A-Za-z0-9._-]+)["']/;
@@ -162,7 +160,6 @@ function parseEntry(entry: Element): NormalizedRow & {units: bigint; scale: numb
 	};
 }
 
-/** The other side of the payment: the creditor on a debit, the debtor on a credit. */
 function counterpartyOf(detail: Element, indicator: 'CRDT' | 'DBIT'): [string | null, string | null] {
 	const parties = child(detail, 'RltdPties');
 	const [partyName, accountName] = indicator === 'DBIT' ? ['Cdtr', 'CdtrAcct'] : ['Dbtr', 'DbtrAcct'];
@@ -195,7 +192,6 @@ function ultimatePartyOf(detail: Element, indicator: 'CRDT' | 'DBIT'): string | 
 	return text(child(party, 'Nm')) ?? text(child(child(party, 'Pty'), 'Nm'));
 }
 
-/** The value every detail agrees on; null when there are no details or they differ. */
 function agreed<T>(values: T[]): T | null {
 	if (values.length === 0) return null;
 	const [first] = values;
@@ -275,14 +271,12 @@ function balanceAmount(balance: Element): {units: bigint; scale: number} | null 
 	return {units: toUnits(amount, indicator), scale: fractionDigits(amount)};
 }
 
-/** A `DECIMAL` amount as written, with the zero before the point; null for any other text. */
 function decimal(element: Element | null): string | null {
 	const value = text(element);
 	if (!value || !DECIMAL.test(value)) return null;
 	return value.startsWith('.') ? `0${value}` : value;
 }
 
-/** An unsigned `decimal` amount, signed by its credit/debit indicator. */
 function toUnits(amount: string, indicator: 'CRDT' | 'DBIT'): bigint {
 	const {units} = parseDecimal(amount, '.')!;
 	return indicator === 'DBIT' ? -units : units;

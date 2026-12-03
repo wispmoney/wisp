@@ -15,7 +15,6 @@ export type NeverSentGroup = {key: string; label: string; rows: BankImportNeverS
 export const NEVER_SENT_COPY: Record<
   BankImportNeverSentKind,
   {
-    /** The summary's line: `Not added: 4 rows your bank never sent`, or that every one was added. */
     line: (count: number) => string;
     intro: string;
     loading: string;
@@ -42,11 +41,11 @@ export const NEVER_SENT_COPY: Record<
   removed_by_sync: {
     line: (count) =>
       count === 0
-        ? 'Added back every row your bank never sent'
-        : `Removed: ${plural(count, 'row')} your bank never sent`,
+        ? 'Added back every transaction your bank never sent'
+        : `Removed: ${plural(count, 'transaction')} your bank never sent`,
     intro:
       "Your bank sent every transaction for these days, and these weren't among them, so Wisp removed the file's copies. Add back any you know are real.",
-    loading: 'Loading the removed rows your bank never sent',
+    loading: 'Loading the removed transactions your bank never sent',
     add: 'Add back',
     adding: 'Adding back…',
     added: 'Added back',
@@ -57,7 +56,6 @@ export const NEVER_SENT_COPY: Record<
   },
 };
 
-/** How many of the import's rows of this kind are still listed. */
 export function neverSentCount(summary: BankImportSummary, kind: BankImportNeverSentKind) {
   return kind === 'not_in_bank' ? summary.rowsNotInBank : summary.rowsRemovedBySync;
 }
@@ -68,7 +66,6 @@ const groupLabel = ({row}: BankImportNeverSentRow) =>
   row.remittanceInformation?.trim() ||
   'No description';
 
-/** What a row of a group says beside the group's name: its description when the group goes by counterparty. */
 export function neverSentRowTitle(row: BankImportNeverSentRow) {
   return (
     row.row.description?.trim() ||

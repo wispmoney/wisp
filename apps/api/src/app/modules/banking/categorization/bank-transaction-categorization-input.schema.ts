@@ -14,19 +14,13 @@ import {BANK_TRANSACTION_CATEGORIZATION_MAX_WEB_SEARCH_QUERY_LENGTH} from './ban
 
 /** Longest text of one field. Lengths count UTF-16 code units, as zod and JavaScript do. */
 const MAX_FIELD_LENGTH = 8192;
-/** Most recent manual choices per category the model sees as examples. */
 export const MAX_MANUAL_CATEGORY_EXAMPLES = 5;
-/** Longest note of an earlier payment the model sees next to it. */
 export const MAX_HISTORY_NOTE_LENGTH = 200;
-/** Earlier same-amount payments to one payee are a hint only from this many on. */
 export const MIN_SAME_AMOUNT_PAYMENTS = 2;
-/** Same-amount payments to one payee the model sees, per source. */
 export const MAX_SAME_AMOUNT_MANUAL_PAYMENTS = 5;
 export const MAX_SAME_AMOUNT_AI_PAYMENTS = 10;
-/** Earlier payments with the same counterparty the model sees, newest first, per direction relative to the row. */
 export const MAX_COUNTERPARTY_HISTORY_SAME_DIRECTION = 6;
 export const MAX_COUNTERPARTY_HISTORY_OPPOSITE_DIRECTION = 4;
-/** How far before a row's own date its counterparty history reaches. */
 export const COUNTERPARTY_HISTORY_MONTHS = 24;
 
 const text = z.string().max(MAX_FIELD_LENGTH);
@@ -116,7 +110,6 @@ const categorizationInputSchema = z.object({correlationId: text, ...classifiedFi
 /** The one web search query a call may run: sanitized merchant text, never identifiers, amounts or dates. */
 const searchQuerySchema = nonBlankText.max(BANK_TRANSACTION_CATEGORIZATION_MAX_WEB_SEARCH_QUERY_LENGTH);
 
-/** How many web results the categorizing call sees for a merchant, and how long each one's text may be. */
 export const MAX_MERCHANT_SEARCH_RESULTS = 5;
 export const MAX_MERCHANT_SEARCH_TITLE_LENGTH = 200;
 export const MAX_MERCHANT_SEARCH_SNIPPET_LENGTH = 500;

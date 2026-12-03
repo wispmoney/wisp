@@ -34,7 +34,6 @@ const CONVERSION_INPUT_COLUMNS = [
 /** A stored row as a history write found it, before changing it. */
 export type ConversionInputs = Pick<BankTransaction, 'id' | (typeof CONVERSION_INPUT_COLUMNS)[number][0]>;
 
-/** `ROW(...)` of the conversion inputs of the given table alias, for comparing them as one value. */
 function conversionInputsSql(alias: string): string {
 	return `ROW(${CONVERSION_INPUT_COLUMNS.map(([column]) => `${alias}."${column}"`).join(', ')})`;
 }
@@ -47,16 +46,11 @@ const inReportingCurrencySql = (alias: string, reportingCurrency: string) =>
 	`${alias}."currency" = ${reportingCurrency}`;
 const sameCurrencyAmountSql = (alias: string) => `ROUND(${alias}."amount", 2)`;
 
-/**
- * Stores the amounts of the account's unconverted rows already in the owner's reporting currency right away, so they
- * never wait for the conversion job and count in totals as soon as they are written. Other currencies wait for rates,
- * and every row of an owner without a reporting currency.
- */
+/** Rows already in the reporting currency are stored at once, so they never wait for the conversion job. */
 export async function copySameCurrencyAmounts(
 	manager: EntityManager,
 	ownerId: Account['id'],
 	bankAccountId: BankAccount['id'],
-	/** Limits the update to these rows; every row of the account when omitted. */
 	transactionIds?: readonly string[],
 ): Promise<void> {
 	if (transactionIds?.length === 0) return;
@@ -75,10 +69,7 @@ export async function copySameCurrencyAmounts(
 	);
 }
 
-/**
- * Clears the converted amounts of the account's rows whose conversion inputs a write changed, so the conversion job
- * converts them again. Compares the rows as the write found them with the stored ones, so rows it left keep theirs.
- */
+/** Compares the rows as the write found them with the stored ones, so rows the write left keep their amounts. */
 export async function clearStaleConvertedAmounts(
 	manager: EntityManager,
 	ownerId: Account['id'],
@@ -105,11 +96,7 @@ export async function clearStaleConvertedAmounts(
 	}
 }
 
-/**
- * For a change of the owner's reporting currency to `currency`: clears every converted amount of the owner and copies
- * the ones already in it, so no amount is ever read as the new currency while it is in the old one. Returns whether
- * rows are left for the conversion job.
- */
+/** Clears and copies in one step, so no amount is ever read as the new currency while it is in the old one. */
 export async function convertAgainForChange(
 	manager: EntityManager,
 	ownerId: Account['id'],
@@ -139,7 +126,6 @@ export async function convertAgainForChange(
 	return toConvert;
 }
 
-/** Rate date of a transaction, as used by the conversion. */
 export const CONVERSION_RATE_DATE_SQL = `COALESCE(t."transactionDate", t."bookingDate")`;
 
 /**
@@ -181,7 +167,6 @@ const correctableSql = (base: string) => `(
 			AND newer."rateDate" <= ${CONVERSION_RATE_DATE_SQL}
 	)
 )`;
-/** Rows a pass converts: unconverted ones, and stand-in ECB amounts whose own rate is now published. */
 const TO_CONVERT_SQL = (base: string) => `(${PENDING_SQL} OR ${correctableSql(base)})`;
 /**
  * An ECB amount that may still use a stand-in: its rate is older than its day's business day, and for its currency or
@@ -200,10 +185,6 @@ const unresolvedSql = (base: string) => `(
 	)
 )`;
 
-/**
- * Rows of alias `t` a conversion pass needs rates for, given the owner's reporting currency (`base`): the ones it
- * converts, and ECB amounts that may still use a stand-in rate.
- */
 export const needsConversionRatesSql = (base: string) => `(${TO_CONVERT_SQL(base)} OR ${unresolvedSql(base)})`;
 
 /**
@@ -284,10 +265,6 @@ const CONVERT_OWNER_SQL = `
 	)
 	SELECT COUNT(*)::integer AS "count" FROM updated`;
 
-/**
- * Converts the owner's rows that need it into `reportingCurrency` with the stored rates (see `CONVERT_OWNER_SQL`) and
- * returns how many it wrote.
- */
 export async function convertOwnerAmounts(
 	manager: EntityManager,
 	ownerId: Account['id'],

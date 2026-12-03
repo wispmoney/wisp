@@ -68,14 +68,12 @@ describe('AuthController - Change password', () => {
 			await otherAgent.get('/accounts/me').expect(401);
 			await agent.post('/auth/logout').expect(200);
 
-			// Old password fails login
 			await request(httpServer)
 				.post('/auth/login')
 				.set('Origin', webOrigin())
 				.send({email: PW_CHANGE_ACCOUNT_EMAIL, password: PW_CHANGE_ACCOUNT_PASSWORD})
 				.expect(401);
 
-			// New password succeeds login
 			await request(httpServer)
 				.post('/auth/login')
 				.set('Origin', webOrigin())

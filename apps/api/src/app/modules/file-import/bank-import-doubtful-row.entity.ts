@@ -25,7 +25,6 @@ import {NormalizedRow} from './parsers/parse-result';
 export const BANK_IMPORT_ROW_KINDS = ['doubtful', 'not_in_bank', 'removed_by_sync'] as const;
 export type BankImportRowKind = (typeof BANK_IMPORT_ROW_KINDS)[number];
 
-/** The kinds the owner can add: rows the bank never sent. */
 export const BANK_IMPORT_NEVER_SENT_ROW_KINDS = [
 	'not_in_bank',
 	'removed_by_sync',
@@ -69,14 +68,12 @@ export class BankImportDoubtfulRow {
 	@Column({type: 'varchar', length: 16, default: 'doubtful'})
 	kind: BankImportRowKind;
 
-	/** The parsed row, as it would be written. */
 	@Column({type: 'jsonb'})
 	row: NormalizedRow;
 
 	@Column({type: 'uuid', array: true})
 	candidateTransactionIds: string[];
 
-	/** A `removed_by_sync` row's manual category and own-transfer choice; null when it had neither. */
 	@Column({type: 'jsonb', nullable: true})
 	ownerEdits: BankImportRowOwnerEdits | null;
 
@@ -91,7 +88,6 @@ export class BankImportDoubtfulRow {
 	})
 	importedTransaction?: BankTransaction | null;
 
-	/** Null while open. */
 	@Column({type: 'varchar', length: 16, nullable: true})
 	resolution: BankImportDoubtfulDecision | null;
 

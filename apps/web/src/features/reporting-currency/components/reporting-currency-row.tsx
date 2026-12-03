@@ -1,17 +1,23 @@
+import {rateLimitDescription} from '@/components/shared/load-failure';
 import {TextBone} from '@/features/dashboard/components/loading';
 import {SettingsRow, SettingsRowButton} from '@/features/settings/components/settings-group';
 
 import {useReportingCurrency} from '../api/use-reporting-currency';
 import {ReportingCurrencyDialog} from './reporting-currency-dialog';
 
-/** The Settings row for the currency totals use: it opens the picker once the setting has loaded. */
 export function ReportingCurrencyRow() {
-  const {data: settings, isError} = useReportingCurrency();
+  const {data: settings, isError, error} = useReportingCurrency();
   if (!settings) {
     return (
       <SettingsRow
         label='Main currency'
-        value={isError ? "Couldn't load" : <TextBone className='w-[8em]' />}
+        value={
+          isError ? (
+            ["Couldn't load", rateLimitDescription(error)].filter(Boolean).join('. ')
+          ) : (
+            <TextBone className='w-[8em]' />
+          )
+        }
       />
     );
   }

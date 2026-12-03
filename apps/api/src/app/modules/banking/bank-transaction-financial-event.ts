@@ -45,9 +45,7 @@ export type CurrencyExchangeMarker = {
 	targetCurrency: string | null;
 };
 
-/** The whole text is a short exchange phrase naming the bought currency, such as "Exchanged to EUR". */
 const EXCHANGE_TO_PHRASE = /^Exchanged? to ([A-Z]{3})$/i;
-/** The whole text, or a whole proprietary code, is the single word "exchange". */
 const EXCHANGE_WORD = /^exchange$/i;
 
 /** ISO 20022 domain and family of a foreign exchange spot: two currencies exchanged for cash delivery. */
@@ -60,11 +58,9 @@ export function parseCurrencyExchangeTarget(description: string | null | undefin
 }
 
 /**
- * Reads a leg's exchange marker. Each text (the description and the bank's code label) counts only as a whole: the
- * phrase "Exchange(d) to <currency>" or the single word "exchange". A code counts as a whole too: the proprietary
- * word "exchange", or the ISO 20022 foreign exchange spot code (Enable Banking sends the family as the code, without
- * its domain; a code that carries the domain must name FORX). The leg must move its own account's currency.
- * Conflicting evidence is no marker.
+ * Each text and code counts only as a whole. Enable Banking sends the ISO 20022 family as the code, without its domain;
+ * a code that carries the domain must name FORX. The leg must move its own account's currency, and conflicting
+ * evidence is no marker.
  */
 export function detectCurrencyExchangeMarker(input: CurrencyExchangeMarkerInput): CurrencyExchangeMarker | null {
 	const accountCurrency = normalizeCurrency(input.accountCurrency);

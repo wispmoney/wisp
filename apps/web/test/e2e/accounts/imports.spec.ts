@@ -76,7 +76,6 @@ test.describe('imports on Accounts', () => {
     });
     await page.goto('/accounts');
 
-    // The file account runs up to its newest import's last day.
     const fileFreshness = accountRow(page, FILE_ACCOUNT_ID).getByTestId('account-freshness');
     await expect(fileFreshness).toHaveText('File up to 30 Oct · imported today');
     await page.getByRole('tab', {name: 'Imports'}).click();
@@ -102,7 +101,6 @@ test.describe('imports on Accounts', () => {
         'The account it created is removed too, unless another import also added transactions to it.',
     );
     await confirm.getByRole('button', {name: 'Undo import'}).click();
-    // A failed try says so in the confirmation, which stays open for another.
     await expect(confirm.getByRole('alert')).toHaveText(
       "Couldn't undo the import. Try again in a moment.",
     );
@@ -116,7 +114,6 @@ test.describe('imports on Accounts', () => {
     await expect(rows.first()).toContainText('Undone 12 Nov');
     await expect(rows.first().getByRole('button', {name: /^Undo/})).toHaveCount(0);
 
-    // Its summary opens with what the undo did, and its counts as what the import found when it ran.
     await rows.first().getByRole('button', {name: '3 files', exact: true}).click();
     const summary = page.getByRole('dialog', {name: 'Import undone'});
     await expect(summary.getByRole('heading', {name: 'Import undone'})).toBeVisible();
@@ -136,7 +133,6 @@ test.describe('imports on Accounts', () => {
     await expect(wentTo).toHaveCount(2);
     await expect(wentTo.nth(0).getByTestId('bank-logo')).toBeVisible();
     await expect(wentTo.nth(0)).toContainText('Current account · ••1234 · EUR · Mock ASPSP');
-    // A name that already ends with its currency is not followed by it again.
     await expect(wentTo.nth(1)).toContainText('Example Card · EUR');
     await expect(wentTo.nth(1)).toContainText('New account · Imported files');
     await expect(wentTo.nth(1).getByTestId('bank-logo')).toHaveCount(0);
@@ -144,7 +140,6 @@ test.describe('imports on Accounts', () => {
     await expectNoHorizontalOverflow(page);
     await page.keyboard.press('Escape');
 
-    // With its only import undone, the file account has no file left to run up to.
     await page.getByRole('tab', {name: 'Accounts'}).click();
     await expect(page).toHaveURL(/\/accounts$/);
     await expect(fileFreshness).toContainText('No statement file yet');
@@ -185,7 +180,7 @@ test.describe('imports on Accounts', () => {
     const imports = page.getByRole('region', {name: 'Imports for this account'});
     await expect(imports.getByTestId('bank-import-row')).toHaveCount(1);
     const about = page.getByTestId('account-about');
-    await expect(about).toContainText('Statement files');
+    await expect(about).toContainText('Imported files');
     await expect(about.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
     await expect(page.getByTestId('account-connection')).toHaveCount(0);
 
@@ -241,20 +236,16 @@ test.describe('imports on Accounts', () => {
     const rowOf = (name: string) =>
       page.getByTestId(/^account-row-/).filter({has: page.getByRole('link', {name})});
 
-    // No balance: Add balance where the amount would be.
     await expect(
       rowOf('Example Wallet').getByRole('button', {name: 'Add balance of Example Wallet'}),
     ).toHaveText('Add balance');
     await expect(rowOf('Example Wallet')).not.toContainText('€');
-    // Entered by the owner: the amount and a quiet Edit.
     await expect(rowOf('Example Savings')).toContainText('-€42.10');
     await expect(
       rowOf('Example Savings').getByRole('button', {name: 'Edit balance of Example Savings'}),
     ).toHaveText('Edit');
-    // Stated by its statements: the amount and the row's Import a file only.
     await expect(rowOf('Example Statement')).toContainText('€310.00');
     await expect(rowOf('Example Statement').getByRole('button', {name: /balance/})).toHaveCount(0);
-    // The rest of a row with an action still opens the account's page.
     await expect(rowOf('Example Wallet').getByRole('link')).toHaveAttribute(
       'href',
       new RegExp(`/accounts/${FILE_ACCOUNT_ID}$`),
@@ -281,7 +272,6 @@ test.describe('imports on Accounts', () => {
     const field = dialog.getByLabel('Balance of Example Wallet today');
     await animationsSettled(dialog);
     await expectCurrencyInside(field, 'EUR');
-    // Cancel and Save under the field, Save last.
     const [fieldBox, cancelBox, saveBox] = await Promise.all([
       boxOf(field),
       boxOf(dialog.getByRole('button', {name: 'Cancel'})),
@@ -300,7 +290,6 @@ test.describe('imports on Accounts', () => {
       rowOf('Example Wallet').getByRole('button', {name: 'Edit balance of Example Wallet'}),
     ).toBeVisible();
 
-    // On a phone the dialog is a sheet: Save over Cancel, full width under the field, and Enter saves.
     await page.setViewportSize({width: 390, height: 844});
     await rowOf('Example Savings')
       .getByRole('button', {name: 'Edit balance of Example Savings'})
@@ -337,18 +326,17 @@ test.describe('imports on Accounts', () => {
 
     const row = accountRow(page, FILE_ACCOUNT_ID);
     await expect(row.getByRole('link', {name: 'Example Card · EUR'})).toBeVisible();
-    await expect(row).toContainText('statement files');
+    await expect(row).toContainText('imported files');
     await expect(row.getByTestId('account-bank-logo').locator('svg')).toBeVisible();
     await expect(row.getByTestId('account-freshness')).toHaveText(
       'No statement file yetImport a file',
     );
     await expect(row.getByRole('button', {name: 'Reconnect'})).toHaveCount(0);
-    // No bank needs attention, so the navigation carries no dot.
-    await expect(page.getByRole('link', {name: /needs attention|re-authorizing/})).toHaveCount(0);
+    await expect(page.getByRole('link', {name: /needs attention|reconnecting/})).toHaveCount(0);
 
     await openAccount(page, FILE_ACCOUNT_ID);
     const about = page.getByTestId('account-about');
-    await expect(about).toContainText('Statement files');
+    await expect(about).toContainText('Imported files');
     for (const label of ['Country', 'Access until', 'Updated'])
       await expect(page.getByText(label, {exact: true})).toHaveCount(0);
     await expect(page.getByRole('button', {name: 'Reconnect'})).toHaveCount(0);

@@ -3,7 +3,6 @@ import {AnimatePresence, motion} from 'framer-motion';
 import {switchContentVariants} from '../constants/animations';
 
 type FadeSwitchProps = {
-  /** A new key fades the old content out before the new content fades in. */
   viewKey: string;
   className?: string;
   wrapperClassName?: string;
@@ -13,7 +12,6 @@ type FadeSwitchProps = {
   children: React.ReactNode;
 };
 
-/** Cross-fades the auth screens' content when it switches to another view. */
 export function FadeSwitch({
   viewKey,
   className,

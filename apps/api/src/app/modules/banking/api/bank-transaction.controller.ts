@@ -22,6 +22,7 @@ import type {
 	BankTransactionCashFlow,
 	BankTransactionCategoryImpact,
 	BankTransactionDayTotals,
+	BankTransactionOwnTransferRecognition,
 	BankTransactionRecurring,
 	BankTransactionReviewCounts,
 	BankTransactionSummary,
@@ -178,7 +179,6 @@ export class BankTransactionController {
 		return recurring;
 	}
 
-	/** Lists the other rows from the selected rows' payees that a bulk category could change too, without saving. */
 	@Post('bulk-category/preview')
 	@HttpCode(200)
 	previewBulkCategory(
@@ -208,7 +208,6 @@ export class BankTransactionController {
 		);
 	}
 
-	/** Lists the owner's other rows a category correction would change, without saving anything. */
 	@Get(':id/category-impact')
 	getCategoryImpact(
 		@CurrentAccount() account: Account,
@@ -234,6 +233,16 @@ export class BankTransactionController {
 		@Body() dto: BankTransactionLeftOutOfTotalsUpdateDto,
 	): Promise<BankTransaction> {
 		return this.bankTransactionService.updateLeftOutOfTotals(account.id, id, dto.leftOutOfTotals);
+	}
+
+	@Get(':id/own-transfer')
+	@TokenReadable()
+	@Throttle(BROWSING_THROTTLE)
+	getOwnTransferRecognition(
+		@CurrentAccount() account: Account,
+		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
+	): Promise<BankTransactionOwnTransferRecognition> {
+		return this.bankTransactionService.getOwnTransferRecognition(account.id, id);
 	}
 
 	@Patch(':id/own-transfer')

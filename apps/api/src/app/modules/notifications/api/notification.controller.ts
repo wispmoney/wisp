@@ -12,7 +12,6 @@ import {
 	PushSubscriptionRemovalDto,
 } from './notification.dto';
 
-/** Push alerts: the owner's choices, and this browser's subscription. Signed-in sessions only. */
 @Controller('notifications')
 export class NotificationController {
 	constructor(private readonly pushNotificationService: PushNotificationService) {}

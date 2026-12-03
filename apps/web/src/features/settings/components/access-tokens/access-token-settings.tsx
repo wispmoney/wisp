@@ -29,7 +29,7 @@ export function AccessTokenSettings({
     <SettingsGroup
       id='access-tokens-heading'
       title='Access tokens'
-      description='Access tokens let AI tools, such as Claude Code, read your data.'
+      description="Access tokens let AI tools, such as Claude Code, read your accounts and transactions. They can't change anything."
       action={
         hasTokens &&
         !isMobile && (
@@ -60,7 +60,6 @@ export function AccessTokenSettings({
           {tokens?.map((token) => (
             <AccessTokenCard key={token.id} token={token} />
           ))}
-          {/* On phones the heading keeps the full width, and adding closes the list as a row of its own. */}
           {isMobile && (
             <SettingsRowButton
               ref={listedCreateRef}

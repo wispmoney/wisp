@@ -2,6 +2,7 @@ import type {Account} from '@wisp/contracts';
 import {Check, Search} from 'lucide-react';
 import {ReactElement, useMemo, useState} from 'react';
 
+import {FailureAlert} from '@/components/shared/failure-alert';
 import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
 import {Input} from '@/components/ui/input';
 import {
@@ -13,25 +14,25 @@ import {
   ResponsiveDialogTrigger,
 } from '@/components/ui/responsive-dialog';
 import {ScrollArea} from '@/components/ui/scroll-area';
+import {useFailureReport} from '@/hooks/use-failure-report';
 import {cn} from '@/utils/cn';
 
-import {useUpdateTimeZone} from '../api/use-patch-account';
+import {TIME_ZONE_SAVE_FAILED, useUpdateTimeZone} from '../api/use-patch-account';
 import {matchesTimeZone, timeZoneOptions} from '../utils/time-zones';
 
 const ROW = cn(CHOICE_ROW, 'grid grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-3');
 
 type TimeZoneDialogProps = {
-  /** What opens the dialog: the Settings row. */
   trigger: ReactElement;
   currentTimeZone: Account['timeZone'];
 };
 
-/** Picks the account's time zone from a searchable list; choosing one saves it and closes the sheet. */
 export function TimeZoneDialog({currentTimeZone, trigger}: TimeZoneDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [saving, setSaving] = useState<string | null>(null);
   const {updateTimeZone, isPending} = useUpdateTimeZone();
+  const failure = useFailureReport(TIME_ZONE_SAVE_FAILED);
   // Offsets are read when the sheet opens, so they match today's daylight saving time.
   const options = useMemo(
     () => (isOpen ? timeZoneOptions(currentTimeZone) : []),
@@ -41,6 +42,7 @@ export function TimeZoneDialog({currentTimeZone, trigger}: TimeZoneDialogProps) 
 
   const handleOpenChange = (open: boolean) => {
     if (open) setQuery('');
+    failure.trackOpen(open);
     setIsOpen(open);
   };
 
@@ -56,15 +58,16 @@ export function TimeZoneDialog({currentTimeZone, trigger}: TimeZoneDialogProps) 
 
   const choose = async (timeZone: string) => {
     if (timeZone === currentTimeZone) {
-      setIsOpen(false);
+      handleOpenChange(false);
       return;
     }
     setSaving(timeZone);
+    const reportFailure = failure.attempt();
     try {
       await updateTimeZone(timeZone);
-      setIsOpen(false);
-    } catch {
-      // The toast reports the failure; keep the list open so the owner can try again.
+      handleOpenChange(false);
+    } catch (error) {
+      reportFailure(error);
     } finally {
       setSaving(null);
     }
@@ -75,7 +78,7 @@ export function TimeZoneDialog({currentTimeZone, trigger}: TimeZoneDialogProps) 
       <ResponsiveDialogTrigger asChild>{trigger}</ResponsiveDialogTrigger>
       <ResponsiveDialogContent
         dismiss='close'
-        className='grid-cols-1 sm:max-w-lg'
+        className='sm:max-w-lg'
         onOpenAutoFocus={focusCurrent}
       >
         <ResponsiveDialogHeader className='px-4 text-start md:px-0'>
@@ -84,7 +87,8 @@ export function TimeZoneDialog({currentTimeZone, trigger}: TimeZoneDialogProps) 
             Alerts that would arrive between 21:00 and 09:00 here wait until 09:00.
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
-        <div className='flex h-[min(60dvh,--spacing(112))] min-h-0 flex-col px-4 pb-4 md:px-0 md:pb-0'>
+        <div className='flex h-[min(60dvh,--spacing(112))] min-h-0 flex-col px-4 pb-[calc(--spacing(4)+env(safe-area-inset-bottom))] md:px-0 md:pb-0'>
+          {failure.failed && <FailureAlert className='mb-2'>{TIME_ZONE_SAVE_FAILED}</FailureAlert>}
           <label className='relative mb-2 block'>
             <span className='sr-only'>Search time zones</span>
             <Search
@@ -105,7 +109,7 @@ export function TimeZoneDialog({currentTimeZone, trigger}: TimeZoneDialogProps) 
           <ScrollArea type='auto' className='-mx-2 min-h-0 flex-1'>
             {shown.length === 0 ? (
               <p className='px-4 py-8 text-center text-body-small text-muted-foreground'>
-                No time zone called “{query}”
+                No time zone called &quot;{query}&quot;
               </p>
             ) : (
               // Clear of the scrollbar on the right, so it never touches a row.

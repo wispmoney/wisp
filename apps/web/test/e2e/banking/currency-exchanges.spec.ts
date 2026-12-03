@@ -14,17 +14,17 @@ test.describe('currency exchanges', () => {
     await page.setViewportSize({width: 1280, height: 720});
     await page.goto(`/transactions?transactionId=${EXCHANGE_OUTGOING_ID}`);
     const inspector = page.getByTestId('bank-transaction-inspector');
-    const exchange = inspector.getByRole('region', {name: 'Money movement'});
+    const exchange = inspector.getByRole('region', {name: 'Internal movement'});
     await expect(inspector.getByText('Currency exchange', {exact: true})).toBeVisible();
     await expect(exchange.getByRole('heading', {name: 'One currency to another'})).toBeVisible();
     await expect(exchange).toContainText('Excluded from income and spending');
-    // Exchanges are never offered as own transfers.
     await expect(
       inspector.getByRole('button', {name: 'Transfer settings', exact: true}),
     ).toHaveCount(0);
 
     const counterpartCard = exchange.getByTestId('movement-counterpart');
-    await expect(counterpartCard).toContainText('Revolut · USD');
+    await expect(counterpartCard.getByTestId('movement-account')).toHaveText('Revolut');
+    await expect(counterpartCard.getByTestId('movement-bank')).toHaveText('To · USD');
     await expect(counterpartCard).toHaveAccessibleName(/\$92\.00/);
     await counterpartCard.click();
 
@@ -39,7 +39,7 @@ test.describe('currency exchanges', () => {
 
   test('says when the other side is not matched', async ({page}) => {
     await page.goto(`/transactions?transactionId=${UNMATCHED_EXCHANGE_ID}`);
-    const exchange = page.getByRole('region', {name: 'Money movement'});
+    const exchange = page.getByRole('region', {name: 'Internal movement'});
     await expect(exchange).toContainText('Other side not matched');
     await expect(exchange.getByRole('link')).toHaveCount(0);
   });
@@ -47,7 +47,7 @@ test.describe('currency exchanges', () => {
   test('fits the other side on mobile', async ({page}) => {
     await page.setViewportSize({width: 393, height: 852});
     await page.goto(`/transactions?transactionId=${EXCHANGE_OUTGOING_ID}`);
-    const exchange = page.getByRole('region', {name: 'Money movement'});
+    const exchange = page.getByRole('region', {name: 'Internal movement'});
     const counterpartCard = exchange.getByTestId('movement-counterpart');
     await expect(counterpartCard).toBeVisible();
     await expect

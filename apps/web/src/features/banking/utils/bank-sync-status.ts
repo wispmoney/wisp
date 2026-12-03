@@ -1,6 +1,5 @@
 import {type BankConnection, CONSENT_ENDING_SOON_MS, SYNC_BROKEN_AFTER_MS} from '@wisp/contracts';
 
-/** True when the ISO timestamp parses to a real moment that is not in the future. */
 function isPastTimestamp(value: string | null | undefined, now = Date.now()): boolean {
   if (!value) return true;
 
@@ -8,7 +7,6 @@ function isPastTimestamp(value: string | null | undefined, now = Date.now()): bo
   return !Number.isFinite(timestamp) || timestamp <= now;
 }
 
-/** The provider of the owner's imported-files connection; it holds accounts that statement files fill. */
 export const FILE_CONNECTION_PROVIDER = 'file';
 
 /** Imported files: no bank behind it, so it has no consent, sync or re-authorization. */
@@ -66,18 +64,18 @@ function getAutomaticSyncProblem(
       };
     case 'EXPIRED':
       return {
-        title: 'Re-authorization required',
-        description: 'Consent expired. Re-authorize this bank connection to resume automatic sync.',
+        title: 'Reconnection required',
+        description: 'Consent expired. Reconnect this bank to resume automatic sync.',
       };
     case 'FAILED':
       return {
         title: 'Automatic sync needs attention',
-        description: error || 'The next automatic attempt will retry in the background.',
+        description: error || 'Trying again in the background.',
       };
     case 'PARTIAL':
       return {
         title: 'Automatic sync is partial',
-        description: error || 'Some bank data could not be refreshed.',
+        description: error || "Wisp couldn't sync some of this bank's data.",
       };
     default:
       return null;

@@ -24,7 +24,6 @@ export function recordsSyncCoverage(provider: string): boolean {
  */
 export const SYNC_FINAL_MARGIN_DAYS = INCREMENTAL_OVERLAP_DAYS + 1;
 
-/** The days on which bank sync is final, both ends included. */
 export type FinalSyncDays = {from: string; through: string};
 
 /**
@@ -55,7 +54,6 @@ export function isFinalSyncDay(day: string | null, finalDays: FinalSyncDays | nu
 	return day !== null && finalDays !== null && day >= finalDays.from && day <= finalDays.through;
 }
 
-/** The contiguous days an account's complete transaction fetches covered, both ends included. */
 export type SyncCoverage = {from: string; through: string};
 
 export type CompleteTransactionFetch = {

@@ -2,7 +2,6 @@ import type {EntityManager} from 'typeorm';
 
 import type {Account} from '@modules/account/account.entity';
 
-/** What the money services need to know about an owner's reporting currency. */
 export type ReportingOwner = Pick<Account, 'id' | 'baseCurrency' | 'baseCurrencyRevision' | 'baseAmountsRevision'>;
 
 /**

@@ -13,19 +13,16 @@ export function categoryLabel(key: string) {
   );
 }
 
-/** "+€13,139" / "−€2,100" from cents. */
 export function signed(cents: number, currency: string | null) {
   const sign = cents > 0 ? '+' : cents < 0 ? '−' : '';
   return `${sign}${formatWholeMoney(Math.abs(cents) / 100, currency)}`;
 }
 
-/** "+29%" / "−4%" from a ratio. */
 export function signedPct(ratio: number) {
   const value = Math.round(ratio * 100);
   return `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value)}%`;
 }
 
-/** "26%" / "−17%" from a ratio. */
 export function pct(ratio: number) {
   const value = Math.round(ratio * 100);
   return `${value < 0 ? '−' : ''}${Math.abs(value)}%`;
@@ -38,10 +35,6 @@ export function pct(ratio: number) {
 export const FIGURE_CHAR = 0.5;
 export const BOLD_FIGURE_CHAR = 0.55;
 
-/**
- * A column width, in rem, that fits the longest of `texts` at `perChar` rem a character, plus `padding` rem, rounded up
- * to a quarter rem and at least `min` rem.
- */
 export function figureColumnWidth(
   texts: string[],
   {perChar, padding, min = 0}: {perChar: number; padding: number; min?: number},
@@ -50,7 +43,6 @@ export function figureColumnWidth(
   return `${Math.max(min, Math.ceil((longest * perChar + padding) * 4) / 4)}rem`;
 }
 
-/** Whole money from cents, or a dash when the amount is unknown. */
 export function wholeCents(cents: number | null, currency: string | null) {
   return cents === null ? '—' : formatWholeMoney(cents / 100, currency);
 }

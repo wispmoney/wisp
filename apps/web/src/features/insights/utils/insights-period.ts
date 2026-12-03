@@ -1,9 +1,7 @@
 import {formatMonth, shiftMonth} from '@/features/dashboard/utils/month';
 
-/** A period in the address: one of the spans, or a calendar year. */
 export const PERIOD_PATTERN = /^(month|6m|12m|all|(19|20)\d{2})$/;
 
-/** The period Insights opens on, left out of the address. */
 export const DEFAULT_PERIOD = '12m';
 
 const SPANS = [
@@ -14,7 +12,6 @@ const SPANS = [
 
 export type PeriodOption = {value: string; label: string};
 
-/** The picker's choices: the spans, each calendar year with history (newest first), then All. */
 export function periodOptions(firstMonth: string, thisMonth: string): PeriodOption[] {
   const years: PeriodOption[] = [];
   for (let year = Number(thisMonth.slice(0, 4)); year >= Number(firstMonth.slice(0, 4)); year--)
@@ -44,7 +41,6 @@ export function periodMonths(period: string | undefined, firstMonth: string, thi
   };
 }
 
-/** "December 2025 – November 2026", or one month's name. */
 export function formatPeriodSpan(from: string, to: string) {
   return from === to ? formatMonth(from) : `${formatMonth(from)} – ${formatMonth(to)}`;
 }

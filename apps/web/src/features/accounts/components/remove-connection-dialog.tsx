@@ -1,8 +1,9 @@
 import {useIsMutating} from '@tanstack/react-query';
 import type {BankConnection} from '@wisp/contracts';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {toast} from 'sonner';
 
+import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
 import {
@@ -19,19 +20,20 @@ import {
 } from '@/features/banking/api/use-delete-bank-connection';
 import {useBankConnectionRefreshState} from '@/features/banking/api/use-refresh-bank-connection';
 import {isFileConnection, isSyncInProgress} from '@/features/banking/utils/bank-sync-status';
-import {wasToasted} from '@/utils/api';
+import {useFailureReport} from '@/hooks/use-failure-report';
 import {cn} from '@/utils/cn';
 
 import {connectionName} from '../utils/account-labels';
 
 const DESTRUCTIVE_CONNECTION_STATUSES = ['AUTHORIZED', 'EXPIRED'] as const;
+const REMOVAL_FAILED = "Couldn't remove the bank connection. Try again in a moment.";
+const REMOVAL_FAILED_TOAST = {
+  title: "Couldn't remove the bank connection",
+  description: 'Try again in a moment.',
+};
 export const SYNC_IN_PROGRESS_REMOVAL =
   'Bank sync is in progress. Wait for it to finish before removing this connection.';
 
-/**
- * Removes a connection after asking. A bank with accounts offers to keep them and their history as imported files
- * or to delete everything; imported files and a bank holding nothing are deleted outright.
- */
 export function RemoveConnectionDialog({
   connection,
   open,
@@ -41,9 +43,15 @@ export function RemoveConnectionDialog({
   connection: BankConnection;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** `kept`: its accounts stay, now as imported files. */
   onRemoved: (removal: {kept: boolean}) => void;
 }) {
+  // Kept here, not in the step: crossing the phone breakpoint swaps the dialog for a drawer and remounts the step.
+  const failure = useFailureReport(REMOVAL_FAILED, {
+    toastId: `bank-connection-remove-failed-${connection.id}`,
+    toast: REMOVAL_FAILED_TOAST,
+  });
+  const {trackOpen} = failure;
+  useEffect(() => trackOpen(open), [open, trackOpen]);
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
       <ResponsiveDialogContent dismiss='cancel' className='md:w-120'>
@@ -52,6 +60,7 @@ export function RemoveConnectionDialog({
           <RemoveStep
             key={String(open)}
             connection={connection}
+            failure={failure}
             onCancel={() => onOpenChange(false)}
             onRemoved={onRemoved}
           />
@@ -63,10 +72,12 @@ export function RemoveConnectionDialog({
 
 function RemoveStep({
   connection,
+  failure,
   onCancel,
   onRemoved,
 }: {
   connection: BankConnection;
+  failure: ReturnType<typeof useFailureReport>;
   onCancel: () => void;
   onRemoved: (removal: {kept: boolean}) => void;
 }) {
@@ -96,6 +107,7 @@ function RemoveStep({
 
   const remove = async () => {
     if (!canConfirm) return;
+    const reportFailure = failure.attempt();
     try {
       await deleteBankConnection(
         connection.id,
@@ -104,11 +116,7 @@ function RemoveStep({
       toast.success('Bank connection removed', {id: `bank-connection-removed-${connection.id}`});
       onRemoved({kept: keeping});
     } catch (error) {
-      if (wasToasted(error)) return;
-      toast.error('Unable to remove bank connection', {
-        description: 'Try again in a moment.',
-        id: `bank-connection-remove-failed-${connection.id}`,
-      });
+      reportFailure(error);
     }
   };
 
@@ -121,7 +129,7 @@ function RemoveStep({
     {
       keep: false,
       title: 'Delete everything',
-      detail: `Permanently deletes the ${accountsPhrase} transactions. This cannot be undone.`,
+      detail: `Permanently deletes the ${accountsPhrase} transactions. This can't be undone.`,
     },
   ];
 
@@ -131,10 +139,10 @@ function RemoveStep({
         <ResponsiveDialogTitle>Remove {connectionName(connection)}?</ResponsiveDialogTitle>
         <ResponsiveDialogDescription>
           {choosing
-            ? 'The bank’s access ends. Choose what happens to its accounts.'
+            ? "The bank's access ends. Choose what happens to its accounts."
             : accountCount > 0
-              ? `This permanently deletes the connection and the ${accountsPhrase} transactions. This cannot be undone.`
-              : 'This permanently deletes the connection. This cannot be undone.'}
+              ? `This permanently deletes the connection and the ${accountsPhrase} transactions. This can't be undone.`
+              : "This permanently deletes the connection. This can't be undone."}
         </ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
       <ResponsiveDialogBody>
@@ -187,6 +195,7 @@ function RemoveStep({
               </div>
             </fieldset>
           )}
+          {failure.failed && <FailureAlert>{REMOVAL_FAILED}</FailureAlert>}
           {blocked && !isPending && (
             <p role='status' className='text-body-small text-muted-foreground'>
               {SYNC_IN_PROGRESS_REMOVAL}
@@ -201,11 +210,11 @@ function RemoveStep({
               className='order-1 md:order-2'
             >
               {isPending ? (
-                <PendingLabel>Removing...</PendingLabel>
+                <PendingLabel>Removing…</PendingLabel>
               ) : keeping ? (
                 'Remove connection'
               ) : (
-                'Remove permanently'
+                'Delete permanently'
               )}
             </Button>
             <Button

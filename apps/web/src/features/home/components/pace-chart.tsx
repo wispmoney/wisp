@@ -4,11 +4,7 @@ import {useId} from 'react';
 const WIDTH = 600;
 const HEIGHT = 160;
 
-/**
- * This month's spending added up day by day, as a line over its days so far, against the usual pace as a dashed line
- * over the whole month. The days after the last covered day, and the days before it no data covers, are hatched: no
- * data has come in for them, which is not the same as no spending.
- */
+/** Days no data covers are hatched: no data has come in for them, which is not the same as no spending. */
 export function PaceChart({
   daysInMonth,
   spent,
@@ -17,13 +13,9 @@ export function PaceChart({
   label,
 }: {
   daysInMonth: number;
-  /** Cumulative cents for each day of the month through the last covered day, from the 1st. */
   spent: number[];
-  /** Runs of those days no data covers, as days of the month. */
   uncovered: Array<{from: number; to: number}>;
-  /** Cumulative usual cents for every day of the month; null without a usual pace. */
   usual: number[] | null;
-  /** What the chart shows, for screen readers. */
   label: string;
 }) {
   const hatchId = useId();

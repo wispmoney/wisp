@@ -8,13 +8,11 @@ export class HttpError extends Error {
     public status: number,
     message: string,
     public retryAfterSeconds?: number,
-    /** The `code` an error body names its cause with, when it has one. */
     public code?: string,
   ) {
     super(message);
   }
 
-  /** The api wrapper already showed a toast for this failure. */
   toasted = false;
 
   /** The error reply's JSON body, when it had one: routes with typed refusals carry more than a message. */
@@ -23,7 +21,7 @@ export class HttpError extends Error {
 
 export class NetworkError extends HttpError {
   constructor() {
-    super(0, 'Cannot reach Wisp. Try again when the connection returns.');
+    super(0, "Can't reach Wisp. Try again when the connection returns.");
   }
 }
 
@@ -36,14 +34,21 @@ export class SessionChangedError extends Error {}
 /** The API refused the request until the email is verified; handled app-wide via /verify-email. */
 export class EmailNotVerifiedError extends HttpError {}
 
-/** Errors the query client handles app-wide with its own toast and redirect. */
 export const isAuthError = (error: unknown) =>
   error instanceof SessionExpiredError || error instanceof EmailNotVerifiedError;
 
 /** Whether the api wrapper already toasted this failure, so the call site must not add its own. */
 export const wasToasted = (error: unknown) => error instanceof HttpError && error.toasted;
 
-/** Marks an error the wrapper has just toasted. */
+/** Tells the owner about a rate limit, with the server's wait, and marks the error as told. */
+export function reportRateLimit<E extends HttpError>(error: E): E {
+  toast.error('Too many requests', {
+    description: formatRetryAfter(error.retryAfterSeconds),
+    id: 'rate-limit-exceeded',
+  });
+  return toasted(error);
+}
+
 function toasted<E extends HttpError>(error: E): E {
   error.toasted = true;
   return error;
@@ -59,7 +64,6 @@ const API_BASE_URL = import.meta.env.VITE_API_URL;
 
 let sessionEpoch = 0;
 let sessionController = new AbortController();
-/** This tab has signed out (or its session ended) and has not signed in since. */
 let signedOut = false;
 
 /** Whether this tab has signed out and not signed in since, so a 401 is expected rather than news. */
@@ -70,11 +74,35 @@ export const markSignedIn = () => {
   signedOut = false;
 };
 
-/** Cancels foreground work at logout intent and whenever this tab changes sessions. */
 export const getSessionSignal = () => sessionController.signal;
+
 const PENDING_LOGOUT_KEY = 'wisp-pending-logout';
 let logoutRequest: Promise<void> | undefined;
 let unpersistedLogout = false;
+
+let pageLeft = false;
+
+/**
+ * The browser froze this page in its back-forward cache. If it is restored, it reloads, and until then the session's
+ * cookie may belong to another account, so it sends nothing, drops replies to what it sent, and leaves the data all
+ * tabs share alone.
+ */
+export function leavePage() {
+  pageLeft = true;
+  changeSession();
+}
+
+export const hasLeftPage = () => pageLeft;
+
+/**
+ * A logout this browser refused to save lives only in this page. The page signed out when it began, so a restored
+ * page holding one is kept instead of reloaded, and finishes the logout before any other request.
+ */
+export function keepRestoredPageForLogout() {
+  if (!unpersistedLogout) return false;
+  pageLeft = false;
+  return true;
+}
 
 function hasPendingLogout() {
   try {
@@ -86,12 +114,12 @@ function hasPendingLogout() {
 
 /** Only logout is completed after reconnection. User changes are never queued or replayed. */
 export async function completePendingLogout() {
-  if (!hasPendingLogout()) return;
+  if (pageLeft || !hasPendingLogout()) return;
   if (logoutRequest) return logoutRequest;
   logoutRequest = (async () => {
     await navigator.locks.request('wisp-logout', async () => {
       // Another tab may have completed the logout while this tab waited for the lock.
-      if (!hasPendingLogout()) return;
+      if (pageLeft || !hasPendingLogout()) return;
       if (!onlineManager.isOnline()) throw new NetworkError();
       const response = await fetch(`${API_BASE_URL}/auth/logout`, {
         method: 'POST',
@@ -128,7 +156,7 @@ export function beginLogout() {
   } catch {
     unpersistedLogout = true;
     toast.warning('Keep Wisp open until logout is confirmed', {
-      description: 'This browser could not remember the unfinished logout.',
+      description: "This browser didn't let Wisp save the unfinished logout.",
     });
   }
 }
@@ -163,20 +191,18 @@ type RequestOptions = RequestInit & {
    */
   quiet?: boolean;
 };
-/** Options for post/put/patch/delete, which take the JSON body as a value and serialize it. */
 type WriteOptions = Omit<RequestOptions, 'body'>;
 
-/** API request with parseJson disabled; returns a Response. */
 function request(resource: string, init?: RequestOptions & {parseJson: false}): Promise<Response>;
-/** API request with parseJson enabled (or default); returns a parsed JSON of type T. */
 function request<T = unknown>(resource: string, init?: RequestOptions): Promise<T>;
-/** Implementation of API request */
 async function request<T = unknown>(
   resource: string,
   init?: RequestOptions,
 ): Promise<T | Response> {
+  if (pageLeft) throw new SessionChangedError('Page left');
   init?.signal?.throwIfAborted();
   await completePendingLogout();
+  if (pageLeft) throw new SessionChangedError('Page left');
   init?.signal?.throwIfAborted();
   const url = API_BASE_URL + resource;
   // A multipart body sets its own content type with the boundary.
@@ -189,7 +215,7 @@ async function request<T = unknown>(
   const isWrite = !['GET', 'HEAD'].includes(init?.method ?? 'GET');
   if (isWrite && !onlineManager.isOnline()) {
     if (init?.quiet) throw new NetworkError();
-    toast.error('Changes cannot be saved while Wisp is unreachable.');
+    toast.error("Wisp can't save changes while it's unreachable.");
     throw toasted(new NetworkError());
   }
   const response = await fetch(url, {
@@ -203,7 +229,9 @@ async function request<T = unknown>(
       throw error;
     onlineManager.setOnline(false);
     if (!isWrite || init?.quiet) throw new NetworkError();
-    toast.error('Cannot reach Wisp. Your change was not confirmed. Check before trying again.');
+    toast.error(
+      "Can't reach Wisp, so your change wasn't confirmed. Check whether it saved before you try again.",
+    );
     throw toasted(new NetworkError());
   });
   // Any reply, including an error status, proves Wisp is reachable. The API itself answers 502/503
@@ -231,7 +259,7 @@ async function request<T = unknown>(
       if (init?.quiet || signedOut)
         throw new SessionExpiredError(response.status, response.statusText);
       toast.error('Your session has expired', {
-        description: 'Please log in again to continue using the app.',
+        description: 'Log in again to keep using Wisp.',
         id: 'session-expired',
       });
       throw toasted(new SessionExpiredError(response.status, response.statusText));
@@ -254,12 +282,9 @@ async function request<T = unknown>(
           }
         }
       }
-      if (init?.quiet) throw new HttpError(response.status, response.statusText, retryAfterSeconds);
-      toast.error('Rate limit exceeded', {
-        description: formatRetryAfter(retryAfterSeconds),
-        id: 'rate-limit-exceeded',
-      });
-      throw toasted(new HttpError(response.status, response.statusText, retryAfterSeconds));
+      if (!isWrite || init?.quiet)
+        throw new HttpError(response.status, response.statusText, retryAfterSeconds);
+      throw reportRateLimit(new HttpError(response.status, response.statusText, retryAfterSeconds));
     }
     if (response.status >= 500) {
       const unavailable = new HttpError(
@@ -280,7 +305,7 @@ async function request<T = unknown>(
     }) as {message: string; code?: unknown};
     if (response.status === 403 && error.message === EMAIL_NOT_VERIFIED_MESSAGE) {
       toast.error('Email not verified', {
-        description: 'Please verify your email to continue using the app.',
+        description: 'Verify your email to keep using Wisp.',
         id: 'email-not-verified',
       });
       throw toasted(new EmailNotVerifiedError(response.status, error.message));
@@ -309,7 +334,6 @@ async function request<T = unknown>(
   return body;
 }
 
-/** HEAD request; returns the raw Response. */
 function head(resource: string, init: RequestOptions = {}): Promise<Response> {
   return request(resource, {...init, method: 'HEAD', parseJson: false});
 }
@@ -318,7 +342,6 @@ function get<T = unknown>(resource: string, init?: RequestOptions): Promise<T> {
   return request<T>(resource, {...init, method: 'GET'});
 }
 
-/** A JSON body is serialized; a multipart form is sent as it is. */
 const json = (body: unknown) =>
   body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body);
 

@@ -2,7 +2,6 @@ import {BANK_LIST} from '@wisp/contracts';
 
 import {bankShortName} from './picked-bank';
 
-/** The standard statement formats the import reads, from any bank that offers them. */
 export const STANDARD_FORMATS = ['CAMT.053', 'MT940', 'OFX and QFX'] as const;
 
 /**

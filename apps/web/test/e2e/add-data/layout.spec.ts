@@ -13,9 +13,9 @@ const LONG_BANK = {
   country: 'AT',
 };
 
-/** The bank this tab left for, as the hand-off remembers it, then the bank's return with `result`. */
 async function returnFromBank(page: Page, result: 'cancelled' | 'error') {
   await page.goto('/settings/profile');
+  await expect(page.getByTestId('edit-name-button')).toBeVisible();
   await page.evaluate(
     (bank) => sessionStorage.setItem('wisp-connecting-bank', JSON.stringify(bank)),
     LONG_BANK,
@@ -27,10 +27,6 @@ async function returnFromBank(page: Page, result: 'cancelled' | 'error') {
   return sheet;
 }
 
-/**
- * Inside the window and the sheet, nothing scrolls sideways, and every button is whole and in reach: a button in a
- * scrolling body counts once it is scrolled into its view, and the body itself ends inside the window.
- */
 async function expectInside(page: Page, sheet: Locator) {
   await expectNoHorizontalOverflow(page);
   const viewport = page.viewportSize()!;
@@ -66,7 +62,6 @@ async function expectInside(page: Page, sheet: Locator) {
     {sheetBox: box, height: viewport.height},
   );
   expect(outside).toEqual([]);
-  // A title wraps, or on the hand-off truncates with the name in full below; either way it ends inside the sheet.
   const title = await boxOf(sheet.getByRole('heading').first());
   expect(title.x + title.width).toBeLessThanOrEqual(box.x + box.width);
 }
@@ -92,14 +87,12 @@ test.describe('Add data sheet layout', () => {
         await page.setViewportSize({width, height});
         await page.emulateMedia({colorScheme: theme});
 
-        // The ways in, then the import's first step.
         await page.goto('/accounts');
         await page.getByRole('button', {name: 'Add data'}).click();
         const sheet = page.getByTestId('add-data-sheet');
         await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();
         await animationsSettled(sheet);
         await expectInside(page, sheet);
-        // On phones, one bottom sheet the window's width; on desktop, a side sheet the window's height.
         const box = await boxOf(sheet);
         if (width < 768) {
           expect(Math.round(box.width)).toBe(width);
@@ -121,7 +114,6 @@ test.describe('Add data sheet layout', () => {
           sheet.getByRole('heading', {name: 'Which bank is the file from?'}),
         ).toBeVisible();
         await expectInside(page, sheet);
-        // The bank with the longest name and the most steps, then the file choice under its steps.
         const longest = [...BANK_LIST].sort(
           (left, right) =>
             right.name.length - left.name.length ||
@@ -131,7 +123,6 @@ test.describe('Add data sheet layout', () => {
         await expect(sheet.getByRole('heading', {name: 'Choose a country'})).toBeVisible();
         await expectInside(page, sheet);
         await sheet.getByRole('button', {name: 'Back'}).click();
-        // A search finds it in any country; its row's name is the bank's name followed by its country.
         await sheet
           .getByRole('searchbox', {name: 'Search banks in every country'})
           .fill(longest.name.slice(0, 12));
@@ -139,7 +130,6 @@ test.describe('Add data sheet layout', () => {
         await expect(sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
         await expectInside(page, sheet);
 
-        // The hand-off to the long-named bank.
         await sheet.getByRole('button', {name: 'Back to the banks'}).click();
         await sheet.getByRole('button', {name: 'Back to Add data'}).click();
         await sheet.getByRole('button', {name: /^Connect a bank/}).click();
@@ -147,7 +137,6 @@ test.describe('Add data sheet layout', () => {
         await expect(sheet.getByTestId('bank-connection-confirm')).toBeVisible();
         await expectInside(page, sheet);
 
-        // Back from the bank unfinished, then failed.
         for (const result of ['cancelled', 'error'] as const) {
           const returned = await returnFromBank(page, result);
           await expect(returned.getByRole('heading').first()).toContainText(LONG_BANK.name);

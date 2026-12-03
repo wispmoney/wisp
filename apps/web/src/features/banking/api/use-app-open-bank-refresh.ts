@@ -68,7 +68,10 @@ export function useAppOpenBankRefresh() {
       let synced = false;
       try {
         // Always read the saved connection list for this opening, including current sync locks.
-        const connections = await queryClient.fetchQuery(bankConnectionsQueryOptions);
+        const connections = await queryClient.fetchQuery({
+          ...bankConnectionsQueryOptions,
+          meta: {background: true},
+        });
         for (const {id} of connections) {
           if (
             signal.aborted ||

@@ -174,7 +174,6 @@ export class EmailVerifierService {
 		return createWebUrl(path, this.WEB_BASE_URL, params);
 	}
 
-	/** Replaces the account's signup code, so an earlier one stops working, and resets its attempts. */
 	private async _createCode(accountId: Account['id']) {
 		const code = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
 		const key = signupCodeKey(this.REDIS_KEY, accountId);

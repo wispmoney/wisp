@@ -113,22 +113,37 @@ for (const width of [1440, 320]) {
     const tokensSection = page.getByRole('region', {name: 'Access tokens', exact: true});
     const connect = page.getByTestId('mcp-connection');
     const [tokensBox, connectBox] = await Promise.all([boxOf(tokensSection), boxOf(connect)]);
-    expect(tokensBox.y + tokensBox.height).toBeLessThanOrEqual(connectBox.y);
-    // The steps stay closed until asked for, then open on the most used tool.
+    expect(connectBox.y - (tokensBox.y + tokensBox.height)).toBeCloseTo(40, 0);
     const tools = connect.getByRole('radiogroup', {name: 'Your AI tool'});
     await expect(tools).toBeHidden();
     await connect.getByText('How to connect an AI tool', {exact: true}).click();
     // Each logo's hidden title is part of the text, so match on how each label ends.
     await expect(tools.getByRole('radio')).toHaveText([
       /Claude Code$/,
-      /GitHub Copilot$/,
       /Codex$/,
+      /GitHub Copilot$/,
       /Cursor$/,
       /Other tool$/,
     ]);
     await expect(tools.getByRole('radio', {name: 'Claude Code'})).toHaveAttribute(
       'aria-checked',
       'true',
+    );
+    const primaryEdge = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.className = 'border border-primary';
+      document.body.append(probe);
+      const color = getComputedStyle(probe).borderTopColor;
+      probe.remove();
+      return color;
+    });
+    await expect(tools.getByRole('radio', {name: 'Claude Code'})).toHaveCSS(
+      'border-top-color',
+      primaryEdge,
+    );
+    await expect(tools.getByRole('radio', {name: 'Codex'})).not.toHaveCSS(
+      'border-top-color',
+      primaryEdge,
     );
     const serverUrl = new URL(`${API_URL.replace(/\/+$/, '')}/mcp`, page.url()).href;
     const steps = connect.getByRole('list', {name: 'Connection steps'}).getByRole('listitem');
@@ -156,7 +171,6 @@ for (const width of [1440, 320]) {
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(claudeCommand);
     }
     await expect(copyCommand).toHaveText('Copy', {timeout: 4000});
-    // Each tool gets its own setup with the server URL filled in; none holds the token itself.
     await tools.getByRole('radio', {name: 'GitHub Copilot'}).click();
     await expect(steps).toHaveText([/Create an access token/, /Add Wisp to Copilot in VS Code/]);
     const vsCodeLink = await connect
@@ -192,7 +206,11 @@ for (const width of [1440, 320]) {
     );
     await expectNoHorizontalOverflow(page);
     await expect(page.getByRole('heading', {name: 'No access tokens yet'})).toBeVisible();
-    // Empty: the empty state owns the section's only create action.
+    await expect(tokensSection).toContainText(
+      "Access tokens let AI tools, such as Claude Code, read your accounts and transactions. They can't change anything.",
+    );
+    await expect(steps.first()).toHaveText(/Create an access token\s*Use Create token above\./);
+    await expect(connect.getByRole('button', {name: 'Create token', exact: true})).toHaveCount(0);
     const createInSection = tokensSection.getByRole('button', {name: 'Create token', exact: true});
     await expect(createInSection).toHaveCount(1);
     const primaryBackground = await page.evaluate(() => {
@@ -217,7 +235,6 @@ for (const width of [1440, 320]) {
     };
     await expectPhoneActions();
     await dialog.getByLabel('Name', {exact: true}).fill(`  ${tokenMetadata.name}  `);
-    // Tokens default to 90 days; the creator can pick another lifetime.
     const expiration = dialog.getByRole('combobox', {name: 'Expiration'});
     await expect(expiration).toHaveText('90 days');
     await expiration.click();
@@ -231,22 +248,19 @@ for (const width of [1440, 320]) {
     await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
     await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(secret);
     await expectPhoneActions();
-    await expect(dialog).toContainText("You won't be able to see it again.");
+    await expect(dialog).toContainText("You won't see it again.");
     const field = dialog.getByLabel('Access token', {exact: true});
     const copyButton = dialog.getByRole('button', {name: 'Copy token', exact: true});
-    // One line, monospace, with copy inside the field's right edge; Done is the footer's only action.
     expect(await field.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono/i);
     const [fieldBox, copyBox] = await Promise.all([field.boundingBox(), copyButton.boundingBox()]);
     expect(fieldBox!.height).toBeLessThanOrEqual(48);
     expect(copyBox!.x).toBeGreaterThan(fieldBox!.x + fieldBox!.width - 1);
     expect(copyBox!.y).toBeGreaterThanOrEqual(fieldBox!.y - 1);
     expect(copyBox!.y + copyBox!.height).toBeLessThanOrEqual(fieldBox!.y + fieldBox!.height + 1);
-    // Focusing the field selects the whole token for keyboard copy.
     await field.focus();
     expect(
       await field.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd]),
     ).toEqual([0, secret.length]);
-    // Neither selecting the token nor clicking copy draws a ring around the field.
     const fieldFrame = field.locator('xpath=..');
     const ringless = async () =>
       expect(await fieldFrame.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
@@ -281,10 +295,9 @@ for (const width of [1440, 320]) {
     const nameBox = await viewToken.getByText(tokenMetadata.name, {exact: true}).boundingBox();
     const usageBox = await row.getByTestId('access-token-usage').boundingBox();
     expect(usageBox!.y).toBeGreaterThanOrEqual(nameBox!.y + nameBox!.height);
-    // With tokens listed, creation moves beside the heading, or on phones closes the list as a row in the primary
-    // colour, leaving the heading the full width.
     const headerCreate = createInSection;
     await expect(headerCreate).toHaveCount(1);
+    await expect(connect.getByRole('button', {name: 'Create token', exact: true})).toHaveCount(1);
     const createBox = (await headerCreate.boundingBox())!;
     const rowBox = (await row.boundingBox())!;
     if (width < 768) {
@@ -294,11 +307,8 @@ for (const width of [1440, 320]) {
     } else {
       await expect(headerCreate).toHaveCSS('background-color', primaryBackground);
       expect(createBox.y).toBeLessThan(rowBox.y);
-      // The last token closes the list on the list's own border alone.
       await expect(row).toHaveCSS('border-bottom-width', '0px');
     }
-    // The heading's rhythm: its description 2px under the title and the list 12px below, a button beside them
-    // overhanging rather than stretching the heading.
     const expectHeadingRhythm = async () => {
       const heading = await tokensSection.evaluate((section) => {
         const title = section.querySelector('h2')!;
@@ -324,7 +334,6 @@ for (const width of [1440, 320]) {
     await expectHeadingRhythm();
     await expect(headerCreate).toBeFocused();
     await expect(page.locator('body')).not.toContainText(secret);
-    // Opening it again starts from an empty form, without the revealed token.
     await headerCreate.click();
     const reopened = page.getByRole('dialog', {name: 'Create access token', exact: true});
     await expect(reopened.getByLabel('Name', {exact: true})).toHaveValue('');
@@ -355,7 +364,6 @@ for (const width of [1440, 320]) {
     ]);
     await expect(details).not.toContainText(secret);
     await expectPhoneActions();
-    // Revoke is the footer's one button, below the rows: across the drawer on phones, on the right of a dialog.
     await animationsSettled(details);
     const revokeBox = (await details.getByRole('button', {name: /^Revoke /}).boundingBox())!;
     const lastRowBox = (await details.locator('dl > div').last().boundingBox())!;
@@ -498,13 +506,13 @@ test('a failed creation preserves the name for retry and clears the error when d
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
   // The shared rate-limit toast reports this failure; the dialog adds nothing.
-  await expect(page.locator('[data-sonner-toast]')).toHaveText(/^Rate limit exceeded/);
+  await expect(page.locator('[data-sonner-toast]')).toHaveText(/^Too many requests/);
   await expect(dialog.getByRole('button', {name: 'Create token', exact: true})).toBeEnabled();
-  expect(await countAfterToasts(page, page.getByText(/could not be created/))).toBe(0);
+  expect(await countAfterToasts(page, page.getByText(/Couldn't create your token/))).toBe(0);
   fail = 'refused';
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
-  await expect(dialog.getByRole('alert')).toContainText('could not be created');
-  expect(await countAfterToasts(page, page.getByText(/could not be created/))).toBe(1);
+  await expect(dialog.getByRole('alert')).toContainText("Couldn't create your token");
+  expect(await countAfterToasts(page, page.getByText(/Couldn't create your token/))).toBe(1);
   await expect(dialog.getByLabel('Name', {exact: true})).toHaveValue(tokenMetadata.name);
   await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
   await expect(dialog).toBeHidden();
@@ -600,14 +608,15 @@ test('retries a failed list load and retains a token until revocation succeeds',
   const dialog = page.getByRole('dialog', {name: 'Revoke access token'});
   await dialog.getByRole('button', {name: 'Revoke token', exact: true}).click();
   // The shared rate-limit toast reports this failure; the dialog adds nothing.
-  await expect(page.locator('[data-sonner-toast]')).toHaveText(/^Rate limit exceeded/);
-  expect(await countAfterToasts(page, page.getByText(/^Rate limit exceeded/))).toBe(1);
+  await expect(page.locator('[data-sonner-toast]')).toHaveText(/^Too many requests/);
+  expect(await countAfterToasts(page, page.getByText(/^Too many requests/))).toBe(1);
   await expect(dialog.getByRole('button', {name: 'Revoke token', exact: true})).toBeEnabled();
-  expect(await countAfterToasts(page, page.getByText(/could not be revoked/))).toBe(0);
+  expect(await countAfterToasts(page, page.getByText(/Couldn't revoke the token/))).toBe(0);
   revokeFails = 'conflict';
-  await dialog.getByRole('button', {name: 'Revoke token', exact: true}).click();
-  await expect(dialog.getByRole('alert')).toContainText('could not be revoked');
-  expect(await countAfterToasts(page, page.getByText(/could not be revoked/))).toBe(1);
+  await dialog.getByRole('button', {name: 'Revoke token', exact: true}).focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('alert')).toContainText("Couldn't revoke the token");
+  expect(await countAfterToasts(page, page.getByText(/Couldn't revoke the token/))).toBe(1);
   await expect(row).toHaveCount(1);
   revokeFails = null;
   await dialog.getByRole('button', {name: 'Revoke token', exact: true}).focus();
@@ -639,7 +648,9 @@ test('reports a revocation that fails after its confirmation was closed', async 
   } finally {
     release();
   }
-  await expect(page.locator('[data-sonner-toast]')).toHaveText('The token could not be revoked.');
-  expect(await countAfterToasts(page, page.getByText(/could not be revoked/))).toBe(1);
+  await expect(page.locator('[data-sonner-toast]')).toHaveText(
+    "Couldn't revoke the token. Try again.",
+  );
+  expect(await countAfterToasts(page, page.getByText(/Couldn't revoke the token/))).toBe(1);
   await expect(row).toContainText(tokenMetadata.name);
 });

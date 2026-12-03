@@ -35,7 +35,6 @@ export function useNotificationSettings({enabled = true, background = false} = {
   });
 }
 
-/** Saves the alert choice, showing it at once and putting it back if the save fails. */
 export function useUpdateNotificationPreferences() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -55,12 +54,11 @@ export function useUpdateNotificationPreferences() {
     onSuccess: (settings) => queryClient.setQueryData(SETTINGS_KEY, settings),
     onError: (error, _update, context) => {
       if (context?.previous) queryClient.setQueryData(SETTINGS_KEY, context.previous);
-      if (!wasToasted(error)) toast.error('The alert setting could not be saved. Try again.');
+      if (!wasToasted(error)) toast.error("Couldn't save the notification setting. Try again.");
     },
   });
 }
 
-/** Whether this browser gets alerts: the endpoint of its subscription, or null. */
 export function useDeviceSubscription() {
   return useQuery({
     queryKey: DEVICE_KEY,
@@ -71,7 +69,7 @@ export function useDeviceSubscription() {
   });
 }
 
-/** Asks for permission and subscribes this browser. Only call it from a click. */
+/** Only call it from a click. */
 export function useAllowNotifications() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -85,12 +83,11 @@ export function useAllowNotifications() {
     onError: (error) => {
       // A refused permission is shown on the settings screen itself.
       if (error instanceof NotificationPermissionError || wasToasted(error)) return;
-      toast.error('Notifications could not be turned on for this device.');
+      toast.error("Couldn't turn on notifications for this device. Try again.");
     },
   });
 }
 
-/** Unsubscribes this browser and removes it from Wisp; Wisp leaves it off until Allow is tapped again. */
 export function useTurnOffNotifications() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -103,7 +100,8 @@ export function useTurnOffNotifications() {
     },
     onSettled: () => queryClient.invalidateQueries({queryKey: DEVICE_KEY}),
     onError: (error) => {
-      if (!wasToasted(error)) toast.error('Notifications could not be turned off for this device.');
+      if (!wasToasted(error))
+        toast.error("Couldn't turn off notifications for this device. Try again.");
     },
   });
 }

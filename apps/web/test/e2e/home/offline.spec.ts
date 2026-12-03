@@ -89,7 +89,6 @@ async function mockHome(page: Page, padding = 0) {
   return state;
 }
 
-/** Opens September's transactions, then Home with its review badge, and waits for both to be saved. */
 async function openSavedHome(page: Page) {
   await page.goto('/insights/months/2026-09');
   await expect(monthRows(page, 'September 2026')).toHaveCount(3);
@@ -154,15 +153,13 @@ test.describe('saved Home', () => {
     await expect(monthRows(page, 'August 2026')).toHaveCount(0);
     await page.getByRole('button', {name: 'Next month'}).click();
     await expect(monthRows(page, 'September 2026')).toHaveCount(3);
-    // On a phone the month is a sub-page: its bar replaces the header's actions, not the offline status.
     const viewport = page.viewportSize()!;
     await page.setViewportSize({width: 390, height: 844});
     const phoneHeader = page.getByRole('banner');
     await expect(phoneHeader.getByRole('link', {name: 'Back to Insights'})).toBeVisible();
     const phoneOffline = phoneHeader.getByRole('status').filter({hasText: /^Offline/});
     await expect(phoneOffline).toBeVisible();
-    // Beside the centred title it says Offline without the time, clear of the month's arrows; narrower, the icon alone.
-    // (The icon alone is 14px wide; the word makes it wider.)
+    // The icon alone is 14px wide; the word makes it wider.
     const next = await boxOf(page.getByRole('button', {name: 'Next month'}));
     const labelled = await boxOf(phoneOffline);
     expect(labelled.width).toBeGreaterThan(40);
@@ -176,7 +173,6 @@ test.describe('saved Home', () => {
     await page.goBack();
     await expect(paceFigure(page)).toHaveText('€1,200');
 
-    // The connected bank's logo is saved, so it shows offline too.
     await page
       .getByRole('navigation', {name: 'Primary'})
       .getByRole('link', {name: 'Accounts', exact: true})
@@ -208,7 +204,6 @@ test.describe('saved Home', () => {
       await expect(monthRows(page, title)).toHaveCount(3);
       await page.clock.runFor(1100);
     }
-    // Each month's transactions are saved under its first day.
     const savedMonths = async () =>
       (await readCache(page))?.clientState.queries
         .filter((query) => query.queryKey[1] === 'month-transactions')
@@ -231,7 +226,6 @@ test.describe('saved Home', () => {
     await expect.poll(savedMonths).toEqual(['2026-09']);
     const queries = (await readCache(page))!.clientState.queries;
     expect(queries.some((query) => query.queryKey[0] === 'currentAccount')).toBe(true);
-    // Home's own figures are saved too, beside the month's transactions.
     expect(
       queries.some(
         (query) =>

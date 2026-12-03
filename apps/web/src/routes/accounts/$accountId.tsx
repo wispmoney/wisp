@@ -25,7 +25,6 @@ export const Route = createFileRoute('/accounts/$accountId')({
   },
 });
 
-/** One account's page, found among the owner's connections. */
 function AccountRoute() {
   const {accountId} = Route.useParams();
   const {bankConnections, ...query} = useGetAllBankConnections();

@@ -75,8 +75,8 @@ function useNavBadges() {
     endingSoon === 0
       ? null
       : endingSoon === 1
-        ? 'a bank needs re-authorizing soon'
-        : `${endingSoon} banks need re-authorizing soon`,
+        ? 'a bank needs reconnecting soon'
+        : `${endingSoon} banks need reconnecting soon`,
   ]
     .filter(Boolean)
     .join(' and ');
@@ -112,7 +112,6 @@ function useIsActive() {
     item.to === '/' ? pathname === '/' : pathname === item.to || pathname.startsWith(`${item.to}/`);
 }
 
-/** The logo, linking Home. */
 function HomeLink({className}: {className?: string}) {
   return (
     <Link
@@ -131,7 +130,6 @@ function HomeLink({className}: {className?: string}) {
 /** A label that names its item while the sidebar is open and stays readable to assistive technology when collapsed. */
 const LABEL = 'min-w-0 truncate group-data-[collapsible=icon]:sr-only';
 
-/** Desktop navigation, from `md` up: Add data, the pages, Plan coming soon, and who is signed in with Settings. */
 export function AppSidebar() {
   const {openMenu: addData} = useAddData();
   const isActive = useIsActive();
@@ -196,11 +194,12 @@ export function AppSidebar() {
               );
             })}
             <SidebarMenuItem>
-              {/* Plan is announced, not built: shown as coming soon and not reachable. */}
-              <SidebarMenuButton asChild aria-disabled='true' className='opacity-60'>
+              {/* Plan is announced, not built: shown as coming soon and not reachable. Only the icon and name are dimmed, so
+                  the Coming soon label stays readable. */}
+              <SidebarMenuButton asChild aria-disabled='true'>
                 <span>
-                  <Target className='size-4' aria-hidden='true' />
-                  <span className={LABEL}>Plan</span>
+                  <Target className='size-4 opacity-60' aria-hidden='true' />
+                  <span className={cn(LABEL, 'opacity-60')}>Plan</span>
                   <span className='ml-auto text-label text-muted-foreground group-data-[collapsible=icon]:hidden'>
                     Coming soon
                   </span>
@@ -253,10 +252,6 @@ export function AppSidebar() {
 const HEADER_ACTION =
   'grid size-11 place-items-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&_svg]:size-5';
 
-/**
- * The phone header: the logo, then Add data and Settings, which have no tab. A sub-page replaces all three with its way
- * back and its title.
- */
 export function AppPhoneHeader() {
   const {openMenu: addData} = useAddData();
   const slotRef = usePhoneSubPageSlotRef();
@@ -284,7 +279,6 @@ export function AppPhoneHeader() {
   );
 }
 
-/** Phone navigation: four tabs, with the current one always visible. */
 export function AppTabBar() {
   const isActive = useIsActive();
   const badgeOf = useNavBadges();
@@ -308,14 +302,18 @@ export function AppTabBar() {
                   aria-current={active ? 'page' : undefined}
                   aria-label={badge ? `${item.label}, ${badge.label}` : undefined}
                   className={cn(
-                    'relative flex h-14 flex-col items-center justify-center gap-1 px-1 text-caption text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                    active &&
-                      'font-semibold text-primary before:absolute before:inset-x-5 before:top-0 before:h-0.5 before:bg-primary',
+                    'press-feedback flex h-14 flex-col items-center justify-center gap-0.5 px-1 text-caption text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                    active && 'font-medium text-foreground',
                   )}
                 >
-                  <span className='relative'>
+                  <span
+                    className={cn(
+                      'relative grid h-7 w-12 max-w-full place-items-center rounded-md',
+                      active && 'border bg-card text-primary',
+                    )}
+                  >
                     <item.icon className='size-5' aria-hidden strokeWidth={active ? 2.25 : 1.75} />
-                    {badge && <Badge badge={badge} className='absolute -top-1.5 left-3' />}
+                    {badge && <Badge badge={badge} className='absolute -top-1.5 left-1/2 ml-0.5' />}
                   </span>
                   <span className='max-w-full truncate'>{item.label}</span>
                 </Link>

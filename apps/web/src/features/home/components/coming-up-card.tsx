@@ -15,16 +15,11 @@ import {cn} from '@/utils/cn';
 
 import {type CardEditing, HomeCard} from './home-card';
 
-/** Payments listed at most: late bills first, then the next ones due. */
 const ROWS = 4;
 
 const ROW =
   'grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-left hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
 
-/**
- * The bills that are late and the payments due next, each opening its series on Recurring, and what this month's
- * bills still need.
- */
 export function ComingUpCard({
   today,
   summary,
@@ -56,7 +51,7 @@ export function ComingUpCard({
         <ul className='-mx-3 grid'>
           <TileRowsSkeleton count={3} />
         </ul>
-        <LoadingLabel>Loading what’s coming up</LoadingLabel>
+        <LoadingLabel>Loading what&apos;s coming up</LoadingLabel>
       </div>,
     );
 
@@ -70,7 +65,7 @@ export function ComingUpCard({
   if (late.length + next.length === 0)
     return card(
       <p className='text-body-small text-muted-foreground'>
-        Nothing recurring is due. Bills show here once they’ve repeated a few times.
+        Nothing recurring is due. Payments show here once they&apos;ve repeated a few times.
       </p>,
     );
 

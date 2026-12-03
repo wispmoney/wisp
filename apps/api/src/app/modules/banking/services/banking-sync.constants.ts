@@ -40,10 +40,8 @@ export const BANK_CONNECTION_PROVIDERS = {
 	FILE: 'file',
 } as const;
 
-/** The owner's single connection for imported statement files. */
 export const FILE_CONNECTION_ASPSP = {name: 'Imported files', country: 'ZZ'} as const;
 
-/** The rate-limit cooldown when the provider sent no usable Retry-After. */
 export const BANKING_DEFAULT_RETRY_AFTER_SECONDS = 6 * 60 * 60;
 /** A rate-limit cooldown never ends sooner than this, so a zero or past Retry-After cannot cause a tight loop. */
 export const BANKING_MIN_RETRY_AFTER_SECONDS = 15 * 60;
@@ -55,7 +53,6 @@ export const BANKING_TRANSIENT_RETRY_BASE_MS = 15 * 60 * 1000;
  * first hour after authorization has passed). No bank publishes its own limit.
  */
 export const BANKING_UNATTENDED_HISTORY_DAYS = 90;
-/** A foreground refresh is skipped when the connection synchronized more recently than this. */
 export const BANKING_FOREGROUND_REFRESH_MIN_INTERVAL_MS = 5 * 60 * 1000;
 
 export function resolveDurationMs(value: string, key: string): number {
@@ -66,7 +63,6 @@ export function resolveDurationMs(value: string, key: string): number {
 	return parsed;
 }
 
-/** The cooldown to wait after a rate limit: the provider's Retry-After clamped to the allowed window. */
 export function rateLimitCooldownSeconds(retryAfterSeconds: number | null | undefined): number {
 	if (retryAfterSeconds === undefined || retryAfterSeconds === null || !Number.isFinite(retryAfterSeconds)) {
 		return BANKING_DEFAULT_RETRY_AFTER_SECONDS;

@@ -15,10 +15,6 @@ export function accountName(
   );
 }
 
-/**
- * What tells the account apart under its name: its type when the name is not already that, and the last four
- * characters of its masked identifier. Empty when neither is known.
- */
 export function accountSubline(
   account: Pick<BankAccount, 'alias' | 'details' | 'name' | 'cashAccountType' | 'maskedIdentifier'>,
 ) {

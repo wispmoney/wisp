@@ -1,7 +1,6 @@
 import {normalizeIdentityAmount} from './bank-transaction-identity';
 import {MATCH_WINDOW_DAYS, matchDay} from './bank-transaction-matcher';
 
-/** A row as the sweep compares it: a removed imported row, or a row sync stored that its edits could move to. */
 export type CarryRow = {
 	id: string;
 	amount: string;
@@ -65,7 +64,6 @@ function daysApart(left: string, right: string): number {
 	return Math.abs(Date.parse(`${left}T00:00:00Z`) - Date.parse(`${right}T00:00:00Z`)) / 86_400_000;
 }
 
-/** Shared words over all words of both texts, without case or punctuation. */
 function similarity(left: string | null, right: string | null): number {
 	const [a, b] = [words(left), words(right)];
 	const shared = [...a].filter((word) => b.has(word)).length;

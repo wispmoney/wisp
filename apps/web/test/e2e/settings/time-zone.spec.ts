@@ -3,8 +3,8 @@ import type {Locator} from '@playwright/test';
 import {expect, test} from '../../fixtures';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 
-/** The current zone and the row after it: their height, the gap between them and each one's background. */
 const readRows = (current: Locator) =>
   current.evaluate((row) => {
     const next = row.closest('li')!.nextElementSibling!.querySelector('button')!;
@@ -55,14 +55,11 @@ test.describe('Account Settings: Time zone', () => {
       await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
       await accountSettingsPage.editTimeZoneButton.click();
       const dialog = page.getByRole('dialog');
-      // The list opens on the current zone, which is marked.
       const current = dialog.getByRole('button', {name: 'Europe/Amsterdam'});
       await expect(current).toHaveAttribute('aria-current', 'true');
       await expect(current).toBeFocused();
       await expect(current).toBeInViewport();
       await animationsSettled(dialog);
-      // Rows sit 2px apart, 36px tall with a mouse. The current zone has the selection tint, a shade deeper under
-      // the pointer; the zone after it turns neutral under the pointer, never the selection's colour.
       const idle = await readRows(current);
       expect(idle).toMatchObject({height: 36, gap: 2, next: 'rgba(0, 0, 0, 0)'});
       expect(idle.current).not.toBe('rgba(0, 0, 0, 0)');
@@ -75,7 +72,7 @@ test.describe('Account Settings: Time zone', () => {
       expect(onNext.next).not.toBe('rgba(0, 0, 0, 0)');
       expect(onNext.next).not.toBe(idle.current);
       await accountSettingsPage.timeZoneSearch.fill('no such place');
-      await expect(dialog.getByText('No time zone called “no such place”')).toBeVisible();
+      await expect(dialog.getByText('No time zone called "no such place"')).toBeVisible();
 
       await accountSettingsPage.timeZoneSearch.fill('new york');
       await dialog.getByRole('button', {name: 'America/New York'}).click();
@@ -112,17 +109,46 @@ test.describe('Account Settings: Time zone', () => {
       });
     });
 
-    test('reports a failed save and keeps the list open', async ({page, accountSettingsPage}) => {
-      await page.route('**/accounts/me', (route) =>
-        route.request().method() === 'PATCH'
-          ? route.fulfill({status: 500, json: {message: 'Internal server error'}})
-          : route.fallback(),
-      );
+    test('reports a failed save once: inside the open list, or as a toast once it has closed', async ({
+      page,
+      accountSettingsPage,
+    }) => {
+      let hold: Promise<void> | null = null;
+      let release!: () => void;
+      await page.route('**/accounts/me', async (route) => {
+        if (route.request().method() !== 'PATCH') return route.fallback();
+        await hold;
+        return route.fulfill({status: 500, json: {message: 'Internal server error'}});
+      });
 
       await accountSettingsPage.chooseTimeZone('helsinki', 'Europe/Helsinki');
 
-      await expect(page.getByText('Your time zone could not be saved. Try again.')).toBeVisible();
-      await expect(page.getByRole('dialog')).toBeVisible();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByRole('alert')).toHaveText(
+        "Couldn't save your time zone. Try again.",
+      );
+      expect(
+        await countAfterToasts(page, page.getByText("Couldn't save your time zone. Try again.")),
+      ).toBe(1);
+      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
+      await expect(dialog).toBeVisible();
+      await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
+
+      hold = new Promise<void>((resolve) => (release = resolve));
+      try {
+        await dialog.getByRole('button', {name: 'Europe/Helsinki'}).click();
+        await expect(dialog.getByRole('alert')).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+      } finally {
+        release();
+      }
+      await expect(page.locator('[data-sonner-toast]')).toHaveText(
+        "Couldn't save your time zone. Try again.",
+      );
+      expect(
+        await countAfterToasts(page, page.getByText("Couldn't save your time zone. Try again.")),
+      ).toBe(1);
       await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
     });
   });

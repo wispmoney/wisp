@@ -450,7 +450,6 @@ describe('BankTransactionAmountConversionService', () => {
 			});
 		}
 
-		/** Everything stored about the rows besides their converted amounts. */
 		async function transactionsThemselves(ids: string[]) {
 			const rows = await fixtures.transactions.find({where: {id: In(ids)}, order: {id: 'ASC'}});
 			return rows.map(
@@ -521,7 +520,6 @@ describe('BankTransactionAmountConversionService', () => {
 			});
 			expect(await transactionsThemselves(ids)).toEqual(transactions);
 
-			// Choosing it again changes nothing.
 			await agent.put('/reporting-currency').send({currency: 'USD'}).expect(200);
 			expect(await readiness()).toMatchObject({currency: 'USD', recalculating: false});
 			expect((await storedAmounts(ids))[0]).toEqual(ecb('-12.50', '2026-09-04'));

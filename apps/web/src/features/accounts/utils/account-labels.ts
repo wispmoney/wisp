@@ -4,18 +4,16 @@ import {accountSubline} from '@/features/banking/utils/bank-account-name';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {cn} from '@/utils/cn';
 
-/** Imported files are named for what they are; a bank by its name. */
 export function connectionName(connection: BankConnection) {
   return isFileConnection(connection) ? 'Imported files' : connection.aspspName;
 }
 
-/** Where the account is and how its data arrives: `ABN AMRO · Current account · ••1234 · live sync`. */
 export function accountSource(account: BankAccount, connection: BankConnection) {
   const files = isFileConnection(connection);
   return [
     !files && connection.aspspName,
     accountSubline(account) || account.currency,
-    files ? 'statement files' : 'live sync',
+    files ? 'imported files' : 'live sync',
   ]
     .filter(Boolean)
     .join(' · ');

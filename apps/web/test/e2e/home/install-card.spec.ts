@@ -8,7 +8,6 @@ const IPHONE_SAFARI =
 const ANDROID_CHROME =
   'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 
-/** Home's To do card: its rows in order. */
 const toDoRows = (page: Page) =>
   page.getByRole('main').getByRole('region', {name: 'To do', exact: true}).getByRole('listitem');
 
@@ -33,7 +32,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await card.getByRole('button', {name: 'Add'}).click();
     const steps = page.getByRole('dialog', {name: 'Add Wisp to your Home Screen'});
     await expect(steps.getByRole('listitem')).toHaveText([
-      /^1Tap Share in the browser’s toolbar$/,
+      /^1Tap Share in the browser's toolbar$/,
       /^2Scroll and tap Add to Home Screen$/,
       /^3Tap Add\. It then opens from its own icon\.$/,
     ]);
@@ -42,7 +41,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(card.getByRole('button', {name: 'Add'})).toBeFocused();
     await expect(card).toContainText('Add Wisp to your Home Screen');
 
-    await card.getByRole('button', {name: 'Don’t show again'}).click();
+    await card.getByRole('button', {name: "Don't show again"}).click();
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
     await page.reload();
     await expect(rows.first()).toContainText('Check 3 transactions');
@@ -60,7 +59,6 @@ test.describe('Installing Wisp on an iPhone', () => {
     await page.goto('/');
     await expect(toDoRows(page).nth(1)).toContainText('Add Wisp to your Home Screen');
 
-    // Another tab closes it while this one is on Settings: back on Home, it stays closed.
     await page.getByTestId('app-phone-header').getByRole('link', {name: 'Settings'}).click();
     await expect(page).toHaveURL(/\/settings$/);
     await page.evaluate(() => localStorage.setItem('wisp-install-card-dismissed', '1'));

@@ -5,7 +5,14 @@ import {createAccount} from '../../data/account.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockBankConnections, mockJson} from '../../utils/api-mocks';
-import {animationsSettled, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  isInScroller,
+} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
+import {pickTransactionCategory} from '../../utils/transaction-category';
 
 const ID = '00000000-0000-4000-8000-000000000201';
 const FIRST_ID = '00000000-0000-4000-8000-000000000202';
@@ -102,17 +109,11 @@ async function mockCorrection(
   return state;
 }
 
-const PREVIEW_FAILED = 'Category changes could not be previewed. Nothing was saved. Try again.';
+const PREVIEW_FAILED = "Couldn't preview the category changes. Nothing was saved. Try again.";
 const categorySelect = (page: Page) => page.getByRole('combobox', {name: 'Transaction category'});
 const impactStep = (page: Page) =>
   page.getByRole('region', {name: 'Move other Example Shop payments to Travel too?'});
 
-async function chooseTravel(page: Page) {
-  await categorySelect(page).click();
-  await page.getByRole('option', {name: 'Travel', exact: true}).click();
-}
-
-/** Holds the preview until the returned function is called, then answers with `body`. */
 async function holdPreview(page: Page, body: unknown) {
   let release!: () => void;
   const held = new Promise<void>((resolve) => {
@@ -125,7 +126,6 @@ async function holdPreview(page: Page, body: unknown) {
   return release;
 }
 
-/** Holds the save until the returned function is called, then lets the mocked save answer. */
 async function holdSave(page: Page) {
   let release!: () => void;
   const held = new Promise<void>((resolve) => {
@@ -138,6 +138,56 @@ async function holdSave(page: Page) {
   return release;
 }
 
+test.describe('on a touch phone', () => {
+  test.use({
+    viewport: {width: 390, height: 844},
+    hasTouch: true,
+    isMobile: true,
+    storageState: {cookies: [], origins: []},
+  });
+
+  test('a finger scrolls the category drawer over the details to its last category and leaves both in place', async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
+    await mockCorrection(page);
+    const details = page.getByTestId('bank-transaction-inspector');
+    await animationsSettled(details);
+    const detailsTop = (await boxOf(details)).y;
+    await categorySelect(page).click();
+    const sheet = page.getByTestId('category-sheet');
+    await animationsSettled(sheet);
+    const frame = await boxOf(sheet);
+    const last = sheet.getByRole('listitem').last();
+    const lastInSheet = () => last.evaluate(isInScroller);
+    expect(await lastInSheet()).toBe(false);
+
+    const cdp = await page.context().newCDPSession(page);
+    const x = frame.x + frame.width / 2;
+    const [from, to] = [frame.y + frame.height - 40, frame.y + 120];
+    await expect(async () => {
+      if (!(await lastInSheet())) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [{x, y: from}],
+        });
+        for (let step = 1; step <= 10; step++) {
+          await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [{x, y: from + ((to - from) * step) / 10}],
+          });
+          await page.evaluate(() => new Promise(requestAnimationFrame));
+        }
+        await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+      }
+      expect(await lastInSheet()).toBe(true);
+    }).toPass();
+    expect((await boxOf(sheet)).y).toBe(frame.y);
+    expect((await boxOf(details)).y).toBe(detailsTop);
+  });
+});
+
 for (const viewport of [
   {width: 1440, height: 900},
   {width: 390, height: 844},
@@ -149,7 +199,24 @@ for (const viewport of [
       page,
     }, testInfo) => {
       const state = await mockCorrection(page);
-      await chooseTravel(page);
+      if (page.viewportSize()!.width < 1024) {
+        await categorySelect(page).click();
+        const sheet = page.getByTestId('category-sheet');
+        const lastChoice = sheet.getByRole('listitem').last();
+        await animationsSettled(sheet);
+        await expect(sheet.getByRole('listitem').first().getByRole('button')).toBeFocused();
+        const lastInSheet = () => lastChoice.evaluate(isInScroller);
+        expect(await lastInSheet()).toBe(false);
+        await sheet.getByRole('listitem').first().hover();
+        await expect(async () => {
+          if (!(await lastInSheet())) await page.mouse.wheel(0, 120);
+          expect(await lastInSheet()).toBe(true);
+        }).toPass();
+        await page.keyboard.press('Escape');
+        await expect(sheet).toBeHidden();
+        await expect(categorySelect(page)).toBeFocused();
+      }
+      await pickTransactionCategory(page, 'Travel');
       const step = impactStep(page);
       await expect(step).toBeVisible();
       expect(state.writes).toEqual([]);
@@ -159,9 +226,8 @@ for (const viewport of [
       const food = step.getByRole('checkbox', {name: 'Eating out to Travel', exact: true});
       await expect(shopping).toBeChecked();
       await expect(food).toBeChecked();
-      // Each group's payments stay folded until its count is opened.
       await expect(step.getByRole('checkbox')).toHaveCount(2);
-      await expect(step.getByRole('button', {name: 'Only this one', exact: true})).toBeVisible();
+      await expect(step.getByRole('button', {name: 'Just this one', exact: true})).toBeVisible();
       const moveAll = step.getByRole('button', {name: 'Move all 3 to Travel', exact: true});
       await expect(moveAll).toBeVisible();
       const shoppingRows = step.getByRole('button', {name: '2 Shopping payments', exact: true});
@@ -187,7 +253,7 @@ for (const viewport of [
       if (page.viewportSize()!.width < 768) {
         const primary = await moveAll.boundingBox();
         const secondary = await step
-          .getByRole('button', {name: 'Only this one', exact: true})
+          .getByRole('button', {name: 'Just this one', exact: true})
           .boundingBox();
         expect(primary!.y).toBeLessThan(secondary!.y);
       }
@@ -216,7 +282,6 @@ for (const viewport of [
       await step.getByRole('button', {name: 'Move 1 to Travel', exact: true}).click();
       try {
         await expect(step.getByRole('button', {name: 'Saving…'})).toBeVisible();
-        // Escape while saving keeps the step and the details open.
         await page.keyboard.press('Escape');
         await expect(step.getByRole('button', {name: 'Saving…'})).toBeVisible();
         await expect.poll(() => state.writes.length).toBe(1);
@@ -234,7 +299,7 @@ for (const viewport of [
         page,
       }) => {
         const state = await mockCorrection(page);
-        await chooseTravel(page);
+        await pickTransactionCategory(page, 'Travel');
         const step = impactStep(page);
         await expect(step).toBeVisible();
         if (dismissal === 'Cancel')
@@ -244,19 +309,18 @@ for (const viewport of [
         await expect(page.getByTestId('bank-transaction-inspector')).toBeVisible();
         await expect(categorySelect(page)).toHaveText('Not categorized');
         expect(state.writes).toEqual([]);
-        // A cancelled selection is not held locally: a fresh correction starts with all ticked again.
-        await chooseTravel(page);
+        await pickTransactionCategory(page, 'Travel');
         await expect(
           step.getByRole('checkbox', {name: 'Eating out to Travel', exact: true}),
         ).toBeChecked();
       });
     }
 
-    test('Only this one sends an empty selection', async ({page}) => {
+    test('Just this one sends an empty selection', async ({page}) => {
       const state = await mockCorrection(page);
-      await chooseTravel(page);
+      await pickTransactionCategory(page, 'Travel');
       const step = impactStep(page);
-      await step.getByRole('button', {name: 'Only this one', exact: true}).click();
+      await step.getByRole('button', {name: 'Just this one', exact: true}).click();
       await expect(step).toBeHidden();
       expect(state.writes).toEqual([{category: 'TRAVEL', applyToTransactionIds: []}]);
     });
@@ -273,14 +337,16 @@ for (const viewport of [
       const releaseSave = await holdSave(page);
       const status = page.getByTestId('bank-transaction-category-status');
       try {
-        await chooseTravel(page);
+        await pickTransactionCategory(page, 'Travel');
         await expect(status).toHaveText('Saving…');
         await expect(categorySelect(page)).toBeDisabled();
+        await expect(categorySelect(page)).toBeFocused();
         await expect(page.getByTestId('category-impact')).toHaveCount(0);
       } finally {
         releaseSave();
       }
       await expect(categorySelect(page)).toHaveText('Travel');
+      await expect(categorySelect(page)).toBeFocused();
       await expect(status).toHaveText('Manual');
       const labelBox = await page.getByText('Transaction category', {exact: true}).boundingBox();
       const statusBox = await status.boundingBox();
@@ -301,16 +367,16 @@ for (const viewport of [
         category: null,
         total: 600,
       });
-      await chooseTravel(page);
+      await pickTransactionCategory(page, 'Travel');
       const step = page.getByRole('region', {
         name: 'Let AI re-check the newest 3 of 600 other Example Shop payments?',
       });
       await expect(step).toContainText('Each can end up in a different category.');
       await expect(step).toContainText('The 597 older payments stay as they are.');
       await expect(
-        step.getByRole('checkbox', {name: 'Shopping to AI picks again', exact: true}),
+        step.getByRole('checkbox', {name: 'Shopping to AI re-checks', exact: true}),
       ).toBeChecked();
-      await expect(step.getByText('AI picks again', {exact: true})).toHaveCount(2);
+      await expect(step.getByText('AI re-checks', {exact: true})).toHaveCount(2);
       // The outcome is unknown, so only the corrected payment's own swap carries an arrow.
       await expect(step.locator('svg.lucide-arrow-right')).toHaveCount(1);
       await step.getByRole('button', {name: 'Re-check newest 3', exact: true}).click();
@@ -325,7 +391,6 @@ for (const viewport of [
       browserName,
     }) => {
       const phone = page.viewportSize()!.width < 768;
-      // The longest category name, on the narrowest phone this run covers.
       if (phone) await page.setViewportSize({width: 320, height: 640});
       const rows = Array.from({length: 100}, (_, index) => ({
         ...impact.transactions[0],
@@ -344,7 +409,7 @@ for (const viewport of [
         total: 600,
         transactions: rows,
       });
-      await chooseTravel(page);
+      await pickTransactionCategory(page, 'Travel');
       const step = page.getByRole('region', {
         name: 'Move other matching payments to Taxes and government too?',
       });
@@ -361,9 +426,7 @@ for (const viewport of [
       const isCut = (element: HTMLElement) =>
         element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight;
       expect(await move.evaluate(isCut)).toBe(false);
-      // The widest amount leaves its row's date whole.
       expect(await step.getByText('Sep 28, 2025', {exact: true}).evaluate(isCut)).toBe(false);
-      // With the browser's text at 150%, the widest amount and a long category name still show whole.
       await page.addStyleTag({content: 'html { font-size: 150%; }'});
       await step
         .getByRole('checkbox', {
@@ -426,9 +489,8 @@ for (const viewport of [
         .poll(() => viewport.evaluate((element) => element.scrollTop))
         .toBeGreaterThan(100);
 
-      // On a short landscape phone the header scrolls away with the list; every action stays on screen.
       if (phone) await page.setViewportSize({width: 667, height: 300});
-      for (const name of ['Cancel', 'Only this one']) {
+      for (const name of ['Cancel', 'Just this one']) {
         const box = await step.getByRole('button', {name, exact: true}).boundingBox();
         expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
       }
@@ -441,11 +503,17 @@ for (const viewport of [
       ]);
     });
 
-    test('does not save after a preview failure', async ({page}) => {
+    test('does not save after a preview failure, and says when it was rate-limited', async ({
+      page,
+    }) => {
       const state = await mockCorrection(page);
-      state.previewStatus = 500;
-      await chooseTravel(page);
-      await expect(page.getByText(PREVIEW_FAILED)).toBeVisible();
+      state.previewStatus = 429;
+      await pickTransactionCategory(page, 'Travel');
+      const toast = page.locator('[data-sonner-toast]');
+      await expect(toast).toContainText(
+        `${PREVIEW_FAILED}Too many requests for now. Try again in a moment.`,
+      );
+      expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
       await expect(categorySelect(page)).toHaveText('Not categorized');
       expect(state.writes).toEqual([]);
     });
@@ -453,7 +521,7 @@ for (const viewport of [
     test('an expired session during the preview signs out without saving', async ({page}) => {
       const state = await mockCorrection(page);
       state.previewStatus = 401;
-      await chooseTravel(page);
+      await pickTransactionCategory(page, 'Travel');
       await expect(page.getByText('Your session has expired')).toBeVisible();
       await expect(page).toHaveURL(/\/login/);
       await expect(page.getByText(PREVIEW_FAILED)).toHaveCount(0);
@@ -477,14 +545,16 @@ for (const viewport of [
       });
       try {
         const requested = page.waitForRequest(`**/bank-transactions/${ID}/category-impact?**`);
-        await chooseTravel(page);
+        await pickTransactionCategory(page, 'Travel');
         await requested;
         await page.getByRole('button', {name: 'Close transaction details'}).click();
         await expect(page.getByTestId('bank-transaction-inspector')).toBeHidden();
         // A false offline transition would show the banner and start a health probe after 10s.
         await page.clock.runFor(11_000);
         await expect(
-          page.getByTitle('Wisp is unreachable. Changes cannot be saved until it reconnects.'),
+          page.getByTitle(
+            "Wisp is unreachable. It can't save changes until the connection returns.",
+          ),
         ).toHaveCount(0);
         expect(healthReads).toBe(0);
         const response = page.waitForResponse(`**/bank-transactions/${ID}/category-impact?**`);
@@ -504,7 +574,7 @@ for (const viewport of [
       const state = await mockCorrection(page);
       const releasePreview = await holdPreview(page, impact);
       try {
-        await chooseTravel(page);
+        await pickTransactionCategory(page, 'Travel');
         await expect(page.getByTestId('bank-transaction-category-status')).toContainText(
           'Checking other transactions',
         );
@@ -520,16 +590,16 @@ for (const viewport of [
       {
         failure: 'failed',
         status: 500,
-        message: 'Transaction category could not be saved. Try again.',
+        message: "Couldn't save the transaction category. Try again.",
       },
-      {failure: 'rate-limited', status: 429, message: 'Rate limit exceeded'},
+      {failure: 'rate-limited', status: 429, message: 'Too many requests'},
     ]) {
       test(`reports a ${failure} save once and retains the selection so it can be retried`, async ({
         page,
       }) => {
         const state = await mockCorrection(page);
         state.saveStatus = status;
-        await chooseTravel(page);
+        await pickTransactionCategory(page, 'Travel');
         const step = impactStep(page);
         const food = step.getByRole('checkbox', {name: 'Eating out to Travel', exact: true});
         await food.uncheck();

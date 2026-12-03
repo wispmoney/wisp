@@ -86,7 +86,6 @@ describe('Push notifications', () => {
 		return agent.put('/notifications/subscriptions').set('Origin', ORIGIN).send(registration(name)).expect(204);
 	}
 
-	/** Every push the stubbed sender was asked to send: the endpoint and the decoded payload. */
 	function sentPushes() {
 		return send.mock.calls.map(([subscription, payload]) => ({
 			endpoint: subscription.endpoint,
@@ -94,7 +93,6 @@ describe('Push notifications', () => {
 		}));
 	}
 
-	/** Waits until the push worker has handled every job that is due now. */
 	async function deliverDuePushes() {
 		await waitFor(
 			() => pushQueue.getJobCounts('waiting', 'active', 'prioritized'),
@@ -105,7 +103,6 @@ describe('Push notifications', () => {
 	/** A time during the day for an owner in the default zone, at or just after now, so alerts are not held. */
 	const daytime = () => pushAlertDeliveryTime(new Date(), APP_TIME_ZONE);
 
-	/** A connection whose last successful sync was 25 hours ago, unless overridden. */
 	async function createBrokenConnection(accountId: string, overrides: DeepPartial<BankConnection> = {}) {
 		const connection = await fixtures.createConnection(
 			{id: accountId},
@@ -119,6 +116,29 @@ describe('Push notifications', () => {
 		);
 		await fixtures.createSyncRun(connection, {finishedAt: connection.lastSyncedAt!});
 		return connection;
+	}
+
+	async function addAccountWithReviewRow(connection: BankConnection) {
+		const account = {name: 'Synthetic Savings', iban: 'NL91ABNA0417164300'};
+		const row = {amount: '-987.65', counterpartyName: 'Example Shop'};
+		await fixtures.createTransaction(await fixtures.createBankAccount(connection, account), {
+			...row,
+			category: 'NEEDS_REVIEW',
+		});
+		return [
+			BANK_NAME,
+			account.name,
+			account.iban,
+			account.iban.slice(-10),
+			row.counterpartyName,
+			row.amount.replace(/^-|\.\d+$/g, ''),
+			connection.id,
+		];
+	}
+
+	function expectPushesOmit(privateValues: string[]) {
+		const serialized = JSON.stringify(sentPushes());
+		for (const privateValue of privateValues) expect(serialized).not.toContain(privateValue);
 	}
 
 	/** The next 22:00 UTC after now: 23:00 or midnight in Amsterdam, within a day, while a 25-hour-old sync is broken. */
@@ -253,12 +273,7 @@ describe('Push notifications', () => {
 		it('pushes once per episode, next to the email, with vague text and the badge count', async () => {
 			const owner = await subscribedOwner('bank-once');
 			const connection = await createBrokenConnection(owner.id);
-			const bankAccount = await fixtures.createBankAccount(connection, {name: 'Synthetic Savings'});
-			await fixtures.createTransaction(bankAccount, {
-				amount: '-987.65',
-				counterpartyName: 'Example Shop',
-				category: 'NEEDS_REVIEW',
-			});
+			const privateValues = await addAccountWithReviewRow(connection);
 
 			await bankAlerts.scan(daytime());
 			await bankAlerts.scan(daytime());
@@ -276,10 +291,7 @@ describe('Push notifications', () => {
 					},
 				},
 			]);
-			const serialized = JSON.stringify(sentPushes());
-			for (const privateValue of [BANK_NAME, 'Synthetic Savings', 'Example Shop', '987', connection.id]) {
-				expect(serialized).not.toContain(privateValue);
-			}
+			expectPushesOmit(privateValues);
 		});
 
 		it('says when consent is ending and when it is the last day', async () => {
@@ -289,6 +301,7 @@ describe('Push notifications', () => {
 				lastSyncedAt: new Date(),
 				syncStatus: 'SUCCEEDED',
 			});
+			const privateValues = await addAccountWithReviewRow(connection);
 
 			await bankAlerts.scan(daytime());
 			await deliverDuePushes();
@@ -299,9 +312,10 @@ describe('Push notifications', () => {
 			await deliverDuePushes();
 
 			expect(sentPushes().map(({payload}) => payload.body)).toEqual([
-				'A bank needs re-authorizing soon',
-				'Last day to re-authorize a bank',
+				'A bank needs reconnecting soon',
+				'Last day to reconnect a bank',
 			]);
+			expectPushesOmit(privateValues);
 		});
 
 		it('holds a night alert until 09:00 and queues it once', async () => {
@@ -403,7 +417,6 @@ describe('Push notifications', () => {
 	});
 });
 
-/** The first whole half hour after now that reads `HH:MM` (`hourMinute`) in `timeZone`. */
 function nextWallTime(timeZone: string, hourMinute: string): Date {
 	const halfHour = 30 * 60 * 1000;
 	const start = Math.ceil(Date.now() / halfHour) * halfHour;
@@ -413,7 +426,6 @@ function nextWallTime(timeZone: string, hourMinute: string): Date {
 	throw new Error(`No ${hourMinute} in ${timeZone} within two days.`);
 }
 
-/** `HH:MM` in `timeZone`. */
 function alertTime(instant: Date, timeZone: string): string {
 	return new Intl.DateTimeFormat('en-GB', {
 		timeZone,

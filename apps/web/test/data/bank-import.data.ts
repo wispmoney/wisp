@@ -4,7 +4,6 @@ import {MOCK_CONNECTION} from './bank-connection.data';
 
 let next = 0x600;
 
-/** An import of one synthetic statement file into `accountId`, nothing left to check; each call gets its own id. */
 export function bankImport(
   accountId: string,
   fields: Partial<BankImportSummary> = {},
@@ -36,7 +35,6 @@ export function bankImport(
   };
 }
 
-/** The owner's imported-files connection, holding the given accounts. */
 export function importedFiles(bankAccounts: BankConnection['bankAccounts']): BankConnection {
   return {
     ...MOCK_CONNECTION,

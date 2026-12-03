@@ -27,12 +27,7 @@ function PickerLogo({bank}: {bank: Bank | null}) {
   return <BankWordmark bank={{name: '', logo: match?.logo, logoUrl: match?.logoUrl}} />;
 }
 
-/**
- * Which bank a statement file is from, for the Add data sheet and the first run: the chosen country's banks, then the
- * banks that serve several countries from one app, then Another bank, which every search keeps. A search covers every
- * country. The list scrolls on its own, and its search is never
- * focused for the owner, so a phone keeps its keyboard closed until the field is tapped.
- */
+/** Its search is never focused for the owner, so a phone keeps its keyboard closed until the field is tapped. */
 export function BankPicker({
   country,
   onChangeCountry,
@@ -73,7 +68,7 @@ export function BankPicker({
         ))}
         {banks.length === 0 && (
           <li className='px-2 py-6 text-center text-body-small text-muted-foreground'>
-            No listed bank called “{query.trim()}”
+            No listed bank called &quot;{query.trim()}&quot;
           </li>
         )}
         <li className='mt-2 border-t pt-2'>
@@ -114,10 +109,6 @@ function BankRow({
   );
 }
 
-/**
- * How to download the picked bank's file, above the file choice: the bank, its numbered steps in its own menu labels
- * and the file to pick. A bank no file of which has been read yet says so; Another bank gets one text for any bank.
- */
 export function BankExportSteps({bankId, onChange}: {bankId: string; onChange?: () => void}) {
   const bank = pickedBank(bankId);
   return (

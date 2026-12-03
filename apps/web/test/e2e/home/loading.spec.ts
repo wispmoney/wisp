@@ -26,7 +26,6 @@ declare global {
   }
 }
 
-/** Records every layout shift not caused by input from the first paint on. */
 async function recordShifts(page: Page) {
   await page.addInitScript(() => {
     window.__shifts = [];
@@ -73,15 +72,12 @@ const STAGGER: [string, number][] = [
   ['**/bank-transactions/breakdown?**', 800],
   ['**/recurring-series/summary?**', 1100],
   ['**/bank-transactions/review-counts', 1400],
-  // A month's transactions and biggest merchants, on the month page.
   ['**/bank-transactions?**', 1200],
   ['**/merchants/ranking?**', 1300],
-  // The running month's usual by this day.
   ['**/bank-transactions/summary?**', 1350],
   [`**${EMPLOYER_LOGO}/mask-v3`, 1700],
 ];
 
-/** Holds each answer of {@link STAGGER} for its delay, then lets the synthetic mock answer it. */
 async function staggerHome(page: Page) {
   for (const [url, delay] of STAGGER)
     await page.route(url, async (route) => {
@@ -104,7 +100,6 @@ async function mockLoadingHome(page: Page) {
   );
 }
 
-/** The shifts once every answer is in and a second has passed, attached to the report. */
 async function settledShifts(page: Page) {
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(1000);
@@ -178,11 +173,10 @@ test('Home shows each card as soon as its own data arrives', async ({page, homeP
 
   try {
     await page.goto('/');
-    // The pace is in: it shows while this month's categories and what's coming up still load.
     await expect(homePage.paceFigure).toHaveText('€1,200');
     for (const [name, loading] of [
-      ['Top categories this month', 'Loading this month’s categories'],
-      ['Coming up', 'Loading what’s coming up'],
+      ['Top categories this month', "Loading this month's categories"],
+      ['Coming up', "Loading what's coming up"],
     ]) {
       const card = homePage.card(name).locator('[aria-busy="true"]');
       await expect(card).toContainText(loading);
@@ -219,7 +213,6 @@ test('the running month asks for its transactions once, up to today, while the r
     await page.goto('/insights/months/2026-11');
     const dialog = homePage.monthPage('November 2026');
     const transactions = dialog.getByRole('region', {name: 'Transactions'});
-    // The transactions are in before the month's figures.
     await expect(transactions.getByRole('listitem').first()).toBeVisible();
     await expect(dialog.getByRole('region', {name: 'The month'})).toHaveAttribute(
       'aria-busy',
@@ -239,7 +232,7 @@ test('the running month asks for its transactions once, up to today, while the r
 
 for (const {read, url, card, failed, loaded} of [
   {
-    read: 'this month’s categories',
+    read: "this month's categories",
     url: '**/bank-transactions/breakdown?**',
     card: 'Top categories this month',
     failed: "Couldn't load this month's categories",

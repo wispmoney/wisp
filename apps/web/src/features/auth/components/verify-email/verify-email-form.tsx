@@ -75,7 +75,7 @@ export function VerifyEmailForm() {
           className='mt-1 w-full'
           data-testid='verify-button'
         >
-          {isVerifying ? <PendingLabel>Verifying...</PendingLabel> : <span>Verify email</span>}
+          {isVerifying ? <PendingLabel>Verifying…</PendingLabel> : <span>Verify email</span>}
         </Button>
       </form>
     </Form>

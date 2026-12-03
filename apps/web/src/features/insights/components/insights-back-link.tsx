@@ -6,10 +6,6 @@ import {PhoneSubPageBar} from '@/components/shared/layout/phone-sub-page-bar';
 
 import type {InsightsPeriodSearch} from '../types/insights-search';
 
-/**
- * The way back from a category or a month to Insights over the same period: over the title on desktop, in the header
- * on phones, with the page's `title` (or `centre`) beside it.
- */
 export function InsightsBackLink({
   search,
   title,

@@ -111,7 +111,6 @@ describe('RestampSameDayRowsNewestFirst migration', () => {
 	});
 });
 
-/** Each account day's row ids in the transaction list's order. */
 async function listedIds(runner: QueryRunner, accountIds: string[]): Promise<Record<string, string[]>> {
 	const rows: Array<{day: string; ids: string[]}> = await runner.query(
 		`SELECT "bankAccountId" || ' ' || "bookingDate"::text AS day,
@@ -122,7 +121,6 @@ async function listedIds(runner: QueryRunner, accountIds: string[]): Promise<Rec
 	return Object.fromEntries(rows.map(({day, ids}) => [day, ids]));
 }
 
-/** Every column of the accounts' rows other than these, with their exact stamps. */
 function rowStates(runner: QueryRunner, accountIds: string[], exceptIds: string[]) {
 	return runner.query(
 		`SELECT to_jsonb(t) - 'createdAt' AS state, to_char("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') AS stamp

@@ -1,6 +1,6 @@
 import {createFileRoute, redirect} from '@tanstack/react-router';
 
-/** Account's earlier address: its rows now live in Profile, Notifications and Your data. */
+/** Old links and bookmarks still open this address. */
 export const Route = createFileRoute('/settings/account/')({
   beforeLoad: () => {
     throw redirect({to: '/settings/profile', replace: true});

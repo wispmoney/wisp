@@ -3,6 +3,7 @@ import {motion} from 'framer-motion';
 import {CloudOff, RotateCw, WifiOff} from 'lucide-react';
 import React, {useEffect} from 'react';
 
+import {rateLimitDescription} from '@/components/shared/load-failure';
 import {StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Toaster} from '@/components/ui/sonner';
@@ -30,12 +31,14 @@ export function App() {
     isPending,
     isEmailVerified,
     isUnavailable,
+    error,
     isSavedSessionUnconfirmed,
     refetch,
   } = useCurrentAccount();
   useAppOpenBankRefresh();
   useWatchTotalsCurrency();
   const isShowingSavedSession = isSavedSessionUnconfirmed && !isOnline;
+  const rateLimitMessage = navigator.onLine ? rateLimitDescription(error) : undefined;
   useEffect(() => {
     if (isShowingSavedSession) markSavedSessionShown();
   }, [isShowingSavedSession]);
@@ -56,10 +59,10 @@ export function App() {
             tone='error'
             titleAs='h1'
             icon={navigator.onLine ? CloudOff : WifiOff}
-            title="Can't reach Wisp"
+            title={rateLimitMessage ? "Couldn't open Wisp" : "Can't reach Wisp"}
             description={
               navigator.onLine
-                ? "Wisp isn't answering right now. Try again in a moment."
+                ? (rateLimitMessage ?? "Wisp isn't answering right now. Try again in a moment.")
                 : "You're offline. Connect to the internet, then try again."
             }
           >

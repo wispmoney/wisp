@@ -53,7 +53,7 @@ test.describe('Account Settings: Sessions', () => {
     page: page1,
   }) => {
     await expect(securitySettingsPage.sessionsDescription).toHaveText(
-      '2 devices signed in to your account.',
+      '2 devices logged in to your account.',
     );
     await expect(securitySettingsPage.sessionCards.first()).toHaveAttribute(
       'data-current-session',
@@ -69,7 +69,7 @@ test.describe('Account Settings: Sessions', () => {
     await expect(securitySettingsPage.currentSessionCard).toBeVisible();
     await expect(securitySettingsPage.sessionCards).toHaveCount(1);
     await expect(securitySettingsPage.sessionsDescription).toHaveText(
-      '1 device signed in to your account.',
+      '1 device logged in to your account.',
     );
     await expect(securitySettingsPage.revokeAllButton).not.toBeVisible();
   });

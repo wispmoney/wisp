@@ -10,13 +10,12 @@ import {
 } from '../utils/formatters';
 import {MerchantLogoTile} from './merchant-logo-tile';
 
-/** One transaction in a short list: tile, title over date, amount. Every such list uses this row. */
 export function TransactionListRow({
   transaction,
   link,
 }: {
   transaction: BankTransaction;
-  link: Pick<LinkProps, 'to' | 'search'>;
+  link: Pick<LinkProps, 'to' | 'search' | 'state'>;
 }) {
   return (
     <Link

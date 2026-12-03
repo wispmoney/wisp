@@ -10,13 +10,12 @@ export class HomePage {
   readonly welcomeToastDescription: Locator;
   readonly alreadyVerifiedToastTitle: Locator;
   readonly emptyStateTitle: Locator;
-  /** The empty Home's way into the first run: the bank picker. */
   readonly chooseBankButton: Locator;
   readonly paceCard: Locator;
   readonly paceFigure: Locator;
   readonly accountsTotal: Locator;
-  /** Insights' table of years, shown over a span with the Table view. */
   readonly yearTable: Locator;
+  readonly title: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -35,22 +34,29 @@ export class HomePage {
     this.paceFigure = this.paceCard.getByTestId('pace-figure');
     this.accountsTotal = this.card('Accounts').getByTestId('accounts-card-total');
     this.yearTable = page.getByRole('region', {name: 'Year by year'});
+    this.title = page
+      .getByRole('main')
+      .getByRole('heading', {level: 1, name: /^(Home|Good (morning|afternoon|evening), .+)$/});
   }
 
-  /** One of Home's cards, by its name ("Spending pace", "Your data", "To do"). */
   card(name: string) {
     return this.page.getByRole('main').getByRole('region', {name, exact: true});
   }
 
-  /** A month's page in Insights, named by its title ("March 2026"). */
   monthPage(title: string) {
     return this.page.getByRole('article', {name: title});
   }
 
+  /**
+   * Waits for Home's own title, not only its URL. The previous page stays on screen while Home's code loads, and leaving
+   * before it has loaded makes WebKit abort the import. The router then reloads Home, which cancels the next
+   * `page.goto`.
+   */
   async expectToBeOnPage() {
     const url = '/';
     await this.page.waitForURL(url);
     await expect(this.page).toHaveURL(url);
+    await expect(this.title).toBeAttached();
   }
 
   async expectWelcomeMessage() {
@@ -63,7 +69,6 @@ export class HomePage {
     await expect(this.accountEmail).toBeVisible();
   }
 
-  /** Log out sits at the foot of the Settings list, reached from the sidebar's gear or the phone header's. */
   async logOut() {
     await this.settingsLink.click();
     await this.logOutButton.click();

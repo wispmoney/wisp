@@ -1,5 +1,7 @@
 import {CloudOff} from 'lucide-react';
 
+import {rateLimitDescription} from '@/components/shared/load-failure';
+import {LoadErrorState} from '@/components/shared/state-message';
 import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
@@ -10,9 +12,9 @@ import {SessionCard} from './session-card';
 import {SessionRevokeAllDialog} from './session-revoke-all-dialog';
 
 export function SessionList() {
-  const {sessions, isError, isPending, refetch} = useGetSessions();
+  const {sessions, isError, error, isPending, refetch} = useGetSessions();
+  const rateLimit = rateLimitDescription(error);
 
-  // This device first, then the others, the most recently used first.
   const ordered = [...(sessions ?? [])].sort(
     (a, b) =>
       Number(b.isCurrent) - Number(a.isCurrent) ||
@@ -26,25 +28,32 @@ export function SessionList() {
       title='Active sessions'
       description={
         sessions === undefined
-          ? 'Devices signed in to your account.'
-          : `${sessions.length} ${sessions.length === 1 ? 'device' : 'devices'} signed in to your account.`
+          ? 'Devices logged in to your account.'
+          : `${sessions.length} ${sessions.length === 1 ? 'device' : 'devices'} logged in to your account.`
       }
     >
       {isError && sessions === undefined ? (
-        <SessionsErrorBanner
-          title='Sessions could not be loaded.'
-          description='Check your connection and try again.'
-          onRetry={() => void refetch()}
+        <LoadErrorState
+          size='section'
+          title="Couldn't load sessions"
+          error={error}
+          onRetry={refetch}
         />
       ) : (
         <div className='space-y-3'>
           {isError && sessions !== undefined && (
-            <SessionsErrorBanner
-              role='status'
-              title='Sessions could not be refreshed.'
-              description='Showing the last loaded list. Try again to refresh it.'
-              onRetry={() => void refetch()}
-            />
+            <Alert role='status' variant='destructive'>
+              <CloudOff aria-hidden='true' />
+              <AlertTitle>{"Couldn't refresh sessions"}</AlertTitle>
+              <AlertDescription>
+                Showing the last loaded list. {rateLimit ?? 'Try again to refresh it.'}
+              </AlertDescription>
+              <AlertAction>
+                <Button variant='outline' size='sm' onClick={() => void refetch()}>
+                  Try again
+                </Button>
+              </AlertAction>
+            </Alert>
           )}
           {isPending && <Skeleton className='h-16 w-full rounded-lg border bg-card' />}
           {ordered.length > 0 && (
@@ -58,27 +67,5 @@ export function SessionList() {
         </div>
       )}
     </SettingsGroup>
-  );
-}
-
-type SessionsErrorBannerProps = {
-  title: string;
-  description: string;
-  role?: 'status';
-  onRetry: () => void;
-};
-
-function SessionsErrorBanner({title, description, role, onRetry}: SessionsErrorBannerProps) {
-  return (
-    <Alert role={role} variant='destructive'>
-      <CloudOff aria-hidden='true' />
-      <AlertTitle>{title}</AlertTitle>
-      <AlertDescription>{description}</AlertDescription>
-      <AlertAction>
-        <Button variant='outline' size='sm' className='max-sm:h-11' onClick={onRetry}>
-          Try again
-        </Button>
-      </AlertAction>
-    </Alert>
   );
 }

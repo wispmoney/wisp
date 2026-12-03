@@ -139,12 +139,10 @@ export class BankingAuthorizationStateService {
 		await this.runRedisOperation(() => this.redis.del(this.getKey(state)));
 	}
 
-	/** Removes every pending authorization state owned by the given account. Returns the number of removed states. */
 	async removeForAccount(accountId: string): Promise<number> {
 		return this.removeIndexedStates([this.getAccountIndexKey(accountId)]);
 	}
 
-	/** Removes pending authorization states for the given connections. Returns the number of removed states. */
 	async removeForConnections(connectionIds: string[]): Promise<number> {
 		const indexKeys = [...new Set(connectionIds)].map((connectionId) => this.getConnectionIndexKey(connectionId));
 		if (indexKeys.length === 0) return 0;
@@ -152,7 +150,7 @@ export class BankingAuthorizationStateService {
 		return this.removeIndexedStates(indexKeys);
 	}
 
-	/** Deletes the states the index sets name and the sets themselves. Consumed markers stay. */
+	/** Consumed markers stay so a callback racing this cleanup can tell consumption from expiry. */
 	private async removeIndexedStates(indexKeys: string[]): Promise<number> {
 		const members = await this.runRedisOperation(() =>
 			Promise.all(indexKeys.map((indexKey) => this.redis.smembers(indexKey))),

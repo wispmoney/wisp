@@ -28,10 +28,8 @@ import {MerchantLogoTile} from './merchant-logo-tile';
 type ImpactRow = BankTransactionCategoryImpact['transactions'][number];
 
 type BankTransactionCategoryImpactStepProps = {
-  /** The transaction being corrected, before the correction is saved. */
   transaction: Pick<BankTransaction, 'id' | 'displayDescription' | 'category' | 'merchantLogoUrl'>;
   draft: CategoryDraft;
-  /** Called once the correction is saved, or when it is cancelled. */
   onDone: () => void;
 };
 
@@ -71,7 +69,6 @@ function Checkbox({
   );
 }
 
-/** A category's 20px icon and name, the size used beside category names across the app. */
 function CategoryChip({category}: {category: string | null}) {
   return (
     <span className='inline-flex min-w-0 items-center gap-1.5 text-body font-medium text-foreground'>
@@ -96,14 +93,14 @@ function RecheckChip() {
       >
         <Sparkles className='size-3' strokeWidth={1.8} />
       </span>
-      AI picks again
+      AI re-checks
     </span>
   );
 }
 
 /**
  * "Shopping → Travel". The arrow stays with the target, so a wrapped swap reads "Shopping" / "→ Travel".
- * An AI re-check has no known target, so it shows no arrow: "Shopping · AI picks again".
+ * An AI re-check has no known target, so it shows no arrow: "Shopping · AI re-checks".
  */
 function Swap({from, to}: {from: string | null; to: BankTransactionCategory | null}) {
   return (
@@ -136,7 +133,6 @@ function SwapGroup({
   onToggle,
 }: {
   from: string | null;
-  /** Null for an AI re-check, whose outcome is unknown. */
   to: BankTransactionCategory | null;
   rows: ImpactRow[];
   selected: Set<string>;
@@ -149,7 +145,7 @@ function SwapGroup({
   const ticked = rows.filter(({id}) => selected.has(id)).length;
   const state = ticked === rows.length ? true : ticked === 0 ? false : 'indeterminate';
   const fromLabel = formatBankTransactionCategory(from);
-  const toLabel = to ? formatBankTransactionCategory(to) : 'AI picks again';
+  const toLabel = to ? formatBankTransactionCategory(to) : 'AI re-checks';
   const ids = rows.map(({id}) => id);
 
   return (
@@ -239,11 +235,6 @@ function SwapGroup({
   );
 }
 
-/**
- * "Update other transactions": the step a category correction takes when other payments from the same payee could
- * follow it. It fills the transaction's details panel (the rail, or the phone sheet) until it is saved or cancelled;
- * Escape cancels it without closing the panel.
- */
 export function BankTransactionCategoryImpactStep({
   transaction,
   draft: {category, impact},
@@ -371,7 +362,6 @@ export function BankTransactionCategoryImpactStep({
       <footer className='grid shrink-0 gap-2 border-t p-5'>
         <Button
           disabled={isPending || count === 0}
-          // A long category name wraps on narrow phones instead of being cut off.
           className='h-auto min-h-10 py-2 text-center whitespace-normal'
           onClick={() => void onConfirm(rows.filter(({id}) => selected.has(id)).map(({id}) => id))}
         >
@@ -390,7 +380,7 @@ export function BankTransactionCategoryImpactStep({
           )}
         </Button>
         <Button variant='outline' disabled={isPending} onClick={() => void onConfirm([])}>
-          Only this one
+          Just this one
         </Button>
         <Button variant='ghost' disabled={isPending} onClick={onCancel}>
           Cancel

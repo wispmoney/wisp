@@ -1,6 +1,5 @@
 import {readFileSync} from 'node:fs';
 
-/** The shipped theme file, read so specs can resolve the colour each utility gives in light and dark. */
 export const css = readFileSync(new URL('../../src/index.css', import.meta.url), 'utf8').replace(
   /\/\*[\s\S]*?\*\//g,
   '',
@@ -8,7 +7,6 @@ export const css = readFileSync(new URL('../../src/index.css', import.meta.url),
 
 export type Theme = 'light' | 'dark';
 
-/** Custom properties declared directly in each block whose selector is `name`. */
 function declarations(name: string) {
   const found = new Map<string, string>();
   const stack: string[] = [];
@@ -45,7 +43,6 @@ export function lookup(property: string, theme: Theme) {
   );
 }
 
-/** The colour a property ends at, following `var()` through the layers. */
 export function resolve(property: string, theme: Theme, seen: string[] = []): string {
   const value = lookup(property, theme);
   if (value === undefined)
@@ -57,5 +54,4 @@ export function resolve(property: string, theme: Theme, seen: string[] = []): st
   return value.toUpperCase();
 }
 
-/** A Tailwind colour name such as `muted-foreground`, resolved for one theme. */
 export const utility = (name: string, theme: Theme) => resolve(`--color-${name}`, theme);

@@ -13,14 +13,14 @@ import type {BankConnectionAlert} from './bank-connection-alerts';
 const TITLE = 'Wisp';
 /** What each alert says. Vague on purpose: a notification can be read on a locked screen without opening Wisp. */
 const BODIES: Record<BankConnectionAlert, string> = {
-	CONSENT_EXPIRING: 'A bank needs re-authorizing soon',
-	CONSENT_FINAL: 'Last day to re-authorize a bank',
+	CONSENT_EXPIRING: 'A bank needs reconnecting soon',
+	CONSENT_FINAL: 'Last day to reconnect a bank',
 	SYNC_BROKEN: 'A bank has stopped syncing',
 };
 
 /**
- * Delivers queued push alerts. An alert waits until morning when raised at night, so it is checked again first:
- * one that no longer applies (a reauthorized or synced bank) is dropped. The app badge count travels with it.
+ * An alert waits until morning when raised at night, so it is checked again first: one that no longer applies (a
+ * reauthorized or synced bank) is dropped.
  */
 @Processor(PUSH_NOTIFICATION_QUEUE)
 export class PushAlertProcessor extends WorkerHost {
@@ -38,7 +38,6 @@ export class PushAlertProcessor extends WorkerHost {
 		await this.deliver(job.data);
 	}
 
-	/** Pushes one alert if it still applies; resolves to the number of devices it reached. */
 	async deliver({accountId, alert}: PushAlertJob, now = new Date()): Promise<number> {
 		const stillDue = await this.bankConnectionAlertService.isStillDue(
 			accountId,

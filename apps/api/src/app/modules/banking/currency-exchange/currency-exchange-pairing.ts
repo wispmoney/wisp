@@ -17,13 +17,11 @@ export type CurrencyExchangeLeg = {
 	/** Signed decimal string. */
 	amount: string;
 	currency: string;
-	/** The currency named in the exchange description. */
 	targetCurrency: string | null;
 	/** Signed amount in the owner's base currency, or null while unconverted. */
 	baseAmount: string | null;
 };
 
-/** A leg that carries an exchange marker, before it is known to be half of an exchange. */
 export type CurrencyExchangeCandidate = {
 	id: string;
 	exchangeGroup: CurrencyExchangeGroup;
@@ -118,7 +116,6 @@ export function pairCurrencyExchanges(legs: readonly CurrencyExchangeLeg[]): Map
 	return pairs;
 }
 
-/** Returns, per debit index, the matched credit index; empty when the group stays unlinked. */
 function matchGroup(debits: CurrencyExchangeLeg[], credits: CurrencyExchangeLeg[]): number[] {
 	const size = debits.length;
 	if (size === 0 || size !== credits.length) return [];
@@ -159,7 +156,6 @@ function legKey(leg: CurrencyExchangeLeg): string {
 	return `${leg.currency}:${Math.abs(Number(leg.amount))}`;
 }
 
-/** Every ordering of 0..size-1, in lexicographic order. */
 function* permutations(size: number): Generator<number[]> {
 	const visit = function* (prefix: number[], remaining: number[]): Generator<number[]> {
 		if (remaining.length === 0) {

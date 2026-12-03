@@ -1,6 +1,9 @@
 const tseslint = require('@typescript-eslint/eslint-plugin');
 const tsParser = require('@typescript-eslint/parser');
 const prettierConfig = require('eslint-config-prettier/flat');
+const copy = require('../../.github/scripts/copy-lint.mjs').default;
+
+const wisp = require('./eslint-rules/wisp');
 
 const bankingImportMessage = 'Banking never imports from file import; file import maps its rows to banking types.';
 const FILE_IMPORT_TABLES = '\\bbank_import';
@@ -19,9 +22,12 @@ module.exports = [
 	{
 		ignores: ['dist/**', 'coverage/**', 'node_modules/**'],
 	},
+	{
+		linterOptions: {reportUnusedDisableDirectives: 'error'},
+	},
 	...tseslint.configs['flat/recommended-type-checked'],
 	{
-		files: ['src/**/*.ts', 'test/**/*.ts'],
+		files: ['src/**/*.ts', 'test/**/*.ts', 'eslint-rules/**/*.ts'],
 		languageOptions: {
 			parser: tsParser,
 			parserOptions: {
@@ -41,7 +47,7 @@ module.exports = [
 	{
 		// Tests stay at the non-type-checked level: supertest bodies, jest mocks and their casts are untyped,
 		// so these rules flag almost every assertion and mock without finding real bugs.
-		files: ['test/**/*.ts', 'src/**/*.spec.ts'],
+		files: ['test/**/*.ts', 'src/**/*.spec.ts', 'eslint-rules/**/*.spec.ts'],
 		rules: {
 			'@typescript-eslint/no-unsafe-argument': 'off',
 			'@typescript-eslint/no-unsafe-assignment': 'off',
@@ -76,6 +82,70 @@ module.exports = [
 				'error',
 				...namesTables(FILE_IMPORT_TABLES, 'file import'),
 				...namesTables(RECURRING_TABLES, 'recurring'),
+			],
+		},
+	},
+	{
+		// Text people or their AI tools read follows apps/web/docs/frontend-conventions.md (Copy).
+		files: [
+			'src/app/modules/banking/api/constants/**/*.ts',
+			'src/app/modules/banking/alerts/**/*.ts',
+			'src/app/modules/banking/mcp/**/*.ts',
+			'src/app/modules/file-import/bank-import-refusal.exception.ts',
+			'src/app/modules/file-import/api/bank-import-upload-queue.ts',
+			'src/app/modules/file-import/bank-import.service.ts',
+			'src/app/core/email/**/*.ts',
+		],
+		ignores: ['**/*.spec.ts'],
+		plugins: {copy},
+		rules: {'copy/text': 'error'},
+	},
+	{
+		files: ['src/**/*.ts', 'test/**/*.ts', 'eslint-rules/**/*.ts'],
+		plugins: {wisp},
+		rules: {
+			'wisp/disable-reason': 'error',
+			'wisp/forward-ref': 'error',
+		},
+	},
+	{
+		// Migrations compile against live banking code on purpose (docs/migrations-and-image.md).
+		files: ['src/**/*.ts'],
+		ignores: ['src/app/core/database/migrations/**'],
+		rules: {'wisp/module-boundaries': 'error'},
+	},
+	{
+		// The file parsers run in the parse child, which a source checkout starts through ts-node without the path
+		// aliases.
+		files: ['src/app/modules/file-import/parsers/**/*.ts'],
+		rules: {'wisp/module-boundaries': ['error', {allow: ['src/app/modules/banking/own-transfer/iban']}]},
+	},
+	{
+		files: ['src/**/*.service.ts'],
+		rules: {'wisp/service-errors': 'error'},
+	},
+	{
+		files: ['src/**/*.spec.ts', 'test/**/*.ts', 'eslint-rules/**/*.spec.ts'],
+		rules: {
+			'wisp/positional-doubles': 'error',
+			'wisp/test-titles': 'error',
+		},
+	},
+	{
+		// Migrations compute identity keys with the frozen copy in `migration-support/`, so a later change to the live
+		// module cannot change keys a shipped migration wrote.
+		files: ['src/app/core/database/migrations/**/*.ts'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							group: ['**/bank-transaction-identity', '@modules/banking/bank-transaction-identity'],
+							message: 'Migrations use the frozen `migration-support/bank-transaction-identity-v2.ts`.',
+						},
+					],
+				},
 			],
 		},
 	},

@@ -25,17 +25,12 @@ const CURRENCY = /^[A-Z]{3}$/;
 const IMPORTED_PRODUCT = 'Current';
 const IMPORTED_STATE = 'COMPLETED';
 
-/** One row of a Revolut statement, read the way its source (CSV or workbook) stores each column. */
 type RevolutRecord = {
-	/** The cell as text; empty when the cell is. */
 	text(column: RevolutColumn): string;
-	/** The calendar date of a date-and-time cell, as written. */
 	date(column: RevolutColumn): string;
-	/** A decimal with a `.` separator; null when the cell is empty. */
 	number(column: RevolutColumn): string | null;
 };
 
-/** The first line is Revolut's header (after an optional byte order mark). */
 export function looksLikeRevolutCsv(bytes: Uint8Array): boolean {
 	const head = Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.byteLength, HEADER_LINE.length + 8))
 		.toString('utf8')
@@ -115,7 +110,6 @@ function spreadsheetNumber(written: string): string {
 	const [, sign, whole, fraction = '', exponent = '0'] =
 		/^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d{1,3}))?$/.exec(written) ?? [];
 	if (whole === undefined || whole + fraction === '') throw new ParseRefusal('parse_failed');
-	// The digits with the point moved by the exponent, as whole units and a fraction.
 	const digits = whole + fraction;
 	const point = whole.length + Number(exponent);
 	const padded = point < 0 ? '0'.repeat(-point) + digits : digits.padEnd(point, '0');
@@ -171,10 +165,6 @@ function revolutStatements(records: readonly RevolutRecord[], format: StatementF
 	return [...statements.values()].filter(({rows}) => rows.length > 0);
 }
 
-/**
- * Refuses a completed row whose balance is missing or is not the previous one of its product and currency plus its
- * movement, and a row of another state that states a balance.
- */
 function checkRunningBalance(balances: Map<string, bigint>, record: RevolutRecord, currency: string): void {
 	if (record.text('State') !== IMPORTED_STATE) {
 		// Revolut states no balance for a row that has not completed; one that does was edited.
@@ -188,7 +178,6 @@ function checkRunningBalance(balances: Map<string, bigint>, record: RevolutRecor
 	balances.set(chain, balance);
 }
 
-/** The row's amount less its fee, in units. */
 function movement(record: RevolutRecord): bigint {
 	return toDecimal(record.number('Amount')).units - toDecimal(record.number('Fee') ?? '0').units;
 }

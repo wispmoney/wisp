@@ -54,4 +54,4 @@ E2E runs the API image named in `docker-compose.e2e.yml`: `${WISP_API_E2E_IMAGE:
 
 ## Production image
 
-`Dockerfile.production` builds with `VITE_API_URL=/api` and `VITE_BASE_PATH=/`, then serves `dist` from Nginx on port 8080 with `nginx/wisp.conf`. `nginx/wisp.conf` proxies `/api/` and `/bank-connections/callback` to `api:3000` and applies `nginx/security-headers.conf` to the SPA. The exact `/api/mcp` endpoint uses HTTP/1.1, disables response buffering, has a 60-second upstream read timeout and limits request bodies to 100 KiB. Integrations derives the absolute MCP server URL from `VITE_API_URL` and the browser origin.
+`Dockerfile.production` builds with `VITE_API_URL=/api` and `VITE_BASE_PATH=/`, then serves `dist` from Nginx on port 8080 with `nginx/wisp.conf`. `nginx/wisp.conf` proxies `/api/` and `/bank-connections/callback` to `api:3000` and applies `nginx/security-headers.conf` to the SPA. Integrations derives the absolute MCP server URL from `VITE_API_URL` and the browser origin.

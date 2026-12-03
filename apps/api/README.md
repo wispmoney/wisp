@@ -37,7 +37,7 @@ How statement files become transactions, the formats read, the limits and the co
 
 ## MCP
 
-The API serves sixteen read-only banking tools over a hosted [Streamable HTTP MCP endpoint](docs/mcp.md) at `/api/mcp`. Clients authenticate with a Wisp personal access token, not a browser session.
+The API serves read-only banking tools over a hosted [Streamable HTTP MCP endpoint](docs/mcp.md) at `/api/mcp`. Clients authenticate with a Wisp personal access token, not a browser session.
 
 ## Test
 

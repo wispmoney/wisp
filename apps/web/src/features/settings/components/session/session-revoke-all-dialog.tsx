@@ -17,12 +17,12 @@ export function SessionRevokeAllDialog() {
       title='Log out other sessions'
       description='Log out every session except this one?'
       confirmLabel='Log out others'
-      pendingLabel='Logging out...'
+      pendingLabel='Logging out…'
       confirmVariant='destructive'
       confirmTestId='revoke-all-sessions-button-confirm'
       isPending={isPending}
       onConfirm={revokeAllSessions}
-      failureMessage='Other sessions could not be revoked. Try again.'
+      failureMessage="Couldn't log out the other sessions. Try again."
     />
   );
 }

@@ -1,11 +1,9 @@
-/* eslint-disable react-refresh/only-export-components */
+/* eslint-disable react-refresh/only-export-components -- shadcn/ui exports the variants next to the component */
 import {type VariantProps, cva} from 'class-variance-authority';
 import type * as React from 'react';
 
 import {cn} from '@/utils/cn';
 
-// A leading 16px icon takes the first column when there is one; an action sits under the text, and to its
-// right from `sm` up.
 const alertVariants = cva(
   'grid w-full grid-cols-[0_minmax(0,1fr)] items-start gap-y-0.5 rounded-md border px-3 py-2.5 text-body has-[>svg]:grid-cols-[1rem_minmax(0,1fr)] has-[>svg]:gap-x-3 sm:has-data-[slot=alert-action]:grid-cols-[0_minmax(0,1fr)_auto] sm:has-data-[slot=alert-action]:has-[>svg]:grid-cols-[1rem_minmax(0,1fr)_auto] [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0',
   {
@@ -54,7 +52,6 @@ function AlertDescription({className, ...props}: React.ComponentProps<'div'>) {
   );
 }
 
-/** Buttons for the alert: under its text on phones, beside it from `sm` up. */
 function AlertAction({className, ...props}: React.ComponentProps<'div'>) {
   return (
     <div

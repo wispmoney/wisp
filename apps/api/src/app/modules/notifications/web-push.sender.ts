@@ -25,7 +25,6 @@ export class WebPushSender {
 		this.vapid = publicKey && privateKey && subject ? {publicKey, privateKey, subject} : null;
 	}
 
-	/** The key browsers subscribe with; null when this server has no VAPID keys and sends no push. */
 	get publicKey(): string | null {
 		return this.vapid?.publicKey ?? null;
 	}

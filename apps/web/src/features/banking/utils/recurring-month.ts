@@ -4,21 +4,17 @@ import {toCents} from '@/features/dashboard/utils/money';
 
 export type MonthGroupId = 'late' | 'coming' | 'paid';
 
-/** A payment's state in words, as rows and calendar chips name it. */
 export const MONTH_KIND_LABELS: Record<MonthGroupId, string> = {
   paid: 'paid',
   late: 'late',
   coming: 'coming up',
 };
 
-/** One series in one of this month's groups: its payments there added up, and the date the row shows. */
 export type MonthEntry = {
   series: RecurringSeries;
   /** Paid: the latest payment. Late and coming up: the first one expected. Income: the first still due, else the latest. */
   date: string;
-  /** Where the row's date stands: paid, late or coming up. */
   kind: MonthGroupId;
-  /** Payments already in this month, out of `count`. */
   paidCount: number;
   /** Base-currency cents; null when none of the payments has a base amount yet. */
   cents: number | null;
@@ -26,7 +22,6 @@ export type MonthEntry = {
   count: number;
 };
 
-/** Bills sit in Late, Coming up and Paid; recurring income has a group of its own below them. */
 export type MonthGroup = {
   id: MonthGroupId | 'income';
   entries: MonthEntry[];
@@ -34,7 +29,6 @@ export type MonthGroup = {
   cents: number;
 };
 
-/** A payment placed on the calendar. */
 export type CalendarItem = {
   /** Unique on the calendar, even for two payments of one series on one day. */
   id: string;
@@ -67,9 +61,8 @@ const group = (id: MonthGroup['id'], entries: MonthEntry[]): MonthGroup => ({
 });
 
 /**
- * This month's Late, Coming up and Paid bills, then an Income group. A bill whose payments fall in more than one
- * group (a weekly bill paid twice with two still to come) is in each of them, so the groups add up to the month's
- * paid and still-due figures. An income series is one row with all of this month's payments.
+ * A bill whose payments fall in more than one group (a weekly bill paid twice with two still to come) is in each of
+ * them, so the groups add up to the month's paid and still-due figures.
  */
 export function monthGroups(lists: RecurringSeriesLists): MonthGroup[] {
   const bills: Record<MonthGroupId, MonthEntry[]> = {late: [], coming: [], paid: []};
@@ -115,7 +108,6 @@ export function monthGroups(lists: RecurringSeriesLists): MonthGroup[] {
   ];
 }
 
-/** Every payment paid or expected this month, on its own day; late ones from an earlier month keep their date. */
 export function calendarItems(lists: RecurringSeriesLists): CalendarItem[] {
   return counted(lists)
     .flatMap((series) => [
@@ -137,10 +129,8 @@ export function calendarItems(lists: RecurringSeriesLists): CalendarItem[] {
     .sort((a, b) => a.date.localeCompare(b.date) || a.series.name.localeCompare(b.series.name));
 }
 
-/** Rhythms that skip months, so a series can have nothing paid or expected in one. */
 const SKIPS_MONTHS: ReadonlySet<RecurringSeries['cadence']> = new Set(['QUARTERLY', 'YEARLY']);
 
-/** Counted quarterly and yearly series with nothing paid or expected this month. */
 export function notThisMonth(lists: RecurringSeriesLists): RecurringSeries[] {
   return counted(lists)
     .filter(
@@ -150,7 +140,6 @@ export function notThisMonth(lists: RecurringSeriesLists): RecurringSeries[] {
     .sort((a, b) => a.nextExpectedDate.localeCompare(b.nextExpectedDate));
 }
 
-/** The flags a row shows, in this order: Late, Pricier, Ended. */
 export type SeriesFlag = 'late' | 'pricier' | 'ended';
 
 export function seriesFlags(series: RecurringSeries): SeriesFlag[] {

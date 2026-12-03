@@ -1,6 +1,6 @@
 import {z} from 'zod';
 
-import categorizationContract from '../../modules/banking/categorization/providers/claude-categorization-contract.json';
+import categorizationContract from '@modules/banking/categorization/providers/claude-categorization-contract.json';
 
 const portSchema = z.coerce.number().int().min(0).max(65535);
 
@@ -22,13 +22,11 @@ export type NodeEnv = (typeof ENV_VALUES)[number];
 
 export const configSchema = z
 	.object({
-		// --- General ---
 		WEB_BASE_URL: z.string().url(),
 		NODE_ENV: z.enum(ENV_VALUES),
 		PORT: portSchema,
 		API_URL: z.string().min(1),
 
-		// --- Database ---
 		DB_HOST: z.string().min(1),
 		DB_PORT: portSchema,
 		DB_USERNAME: z.string().min(1),
@@ -36,7 +34,6 @@ export const configSchema = z
 		DB_NAME: z.string().min(1),
 		DB_SYNCHRONIZE: strictBooleanEnvSchema,
 
-		// --- Session ---
 		SESSION_SECRET: z.string().min(32),
 		SESSION_EXPIRATION: durationSchema,
 		SESSION_REDIS_KEY: z.string().min(1),
@@ -46,19 +43,15 @@ export const configSchema = z
 			.regex(/^\/[^\s]*$/)
 			.default('/'),
 
-		// --- Redis ---
 		REDIS_URL: z.string().url(),
 
-		// --- AI categorization ---
 		AI_CATEGORIZATION_ENABLED: strictBooleanEnvSchema.default(false),
 		AI_CATEGORIZATION_MODEL: z.string().min(1).max(128).default('claude-haiku-5-5'),
 		AI_CATEGORIZATION_EFFORT: z.enum(categorizationContract.efforts).default('xhigh'),
 		AI_CATEGORIZATION_WEB_SEARCH_ENABLED: strictBooleanEnvSchema.default(false),
 		ANTHROPIC_API_KEY: z.string().min(1).optional(),
-		// Brave Search API key for merchant lookups during categorization.
 		BRAVE_SEARCH_API_KEY: z.string().min(1).optional(),
 
-		// --- Merchant logos ---
 		MERCHANT_LOGOS_ENABLED: strictBooleanEnvSchema.default(false),
 		// The call that names the business behind a merchant; it uses ANTHROPIC_API_KEY.
 		MERCHANT_IDENTIFICATION_MODEL: z.string().min(1).max(128).default('claude-sonnet-5-5'),
@@ -67,7 +60,6 @@ export const configSchema = z
 		/** logo.dev's secret key; without it logos come from the merchants' own sites only. */
 		LOGO_DEV_SECRET_KEY: z.string().min(1).optional(),
 
-		// --- APIs ---
 		BANKING_INTEGRATION_ENABLED: strictBooleanEnvSchema.default(true),
 		// Statement file upload (`/bank-imports`); every import route answers 404 while it is off.
 		FILE_IMPORT_ENABLED: strictBooleanEnvSchema.default(false),
@@ -84,13 +76,11 @@ export const configSchema = z
 			.string()
 			.refine((value) => Buffer.from(value, 'base64').length === 32, 'Must be base64 of exactly 32 bytes.'),
 
-		// --- Banking synchronization ---
 		BANKING_SYNC_INTERVAL: durationSchema.default('6h'),
 		BANKING_SYNC_DISPATCH_INTERVAL: durationSchema.default('10m'),
 		BANKING_SYNC_RUNNING_TIMEOUT: durationSchema.default('30m'),
 		BANK_CONNECTION_ALERTS_ENABLED: strictBooleanEnvSchema.default(true),
 
-		// --- Web Push ---
 		/**
 		 * VAPID key pair (base64url) and contact (`mailto:` or `https:`); without them no push is sent. Empty counts as
 		 * unset, so a Compose file can pass them through when they are not configured.
@@ -104,7 +94,6 @@ export const configSchema = z
 				.optional(),
 		),
 
-		// --- Email ---
 		EMAIL_HOST: z.string().min(1),
 		EMAIL_PORT: portSchema,
 		EMAIL_SECURE: strictBooleanEnvSchema.default(false),
@@ -119,11 +108,9 @@ export const configSchema = z
 		EMAIL_VERIFICATION_EXPIRATION: durationSchema,
 		EMAIL_VERIFICATION_REDIS_KEY: z.string().min(1),
 
-		// --- Password reset ---
 		PASSWORD_RESET_EXPIRATION: durationSchema,
 		PASSWORD_RESET_REDIS_KEY: z.string().min(1),
 
-		// --- Rate limiting ---
 		THROTTLE_TTL: durationSchema,
 		THROTTLE_LIMIT: z.coerce.number().int().positive(),
 	})
@@ -227,7 +214,6 @@ export const configSchema = z
 			});
 		}
 
-		// The mapper calls the Anthropic API only.
 		if (config.FILE_IMPORT_MAPPER_ENABLED && !config.ANTHROPIC_API_KEY) {
 			context.addIssue({
 				code: 'custom',

@@ -13,7 +13,6 @@ import {useGetMerchants} from '../api/use-get-merchants';
 import {countLabel} from '../utils/merchant-format';
 import {MerchantRow} from './merchant-row';
 
-/** Every merchant and person with transactions between two local dates, most spent first, searchable. */
 export function MerchantsOverview({
   range,
   onSelect,

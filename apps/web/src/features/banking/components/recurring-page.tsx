@@ -68,10 +68,6 @@ const CARD = 'rounded-lg border bg-card text-card-foreground';
 
 const day = (date: string) => format(parseCalendarDate(date), 'd MMM');
 
-/**
- * This month's bills by status or on a calendar, and every series on All recurring. A series opens in the rail
- * beside them, or a sheet on narrower screens.
- */
 export function RecurringPage({
   asOf,
   search,
@@ -115,7 +111,7 @@ export function RecurringPage({
       <StateMessage
         icon={Repeat}
         title='No recurring payments found yet'
-        description='Payments to the same place on a regular rhythm show up here. A yearly payment of the same amount counts after two payments, unless both are everyday shopping, it goes to a person, or you pay that payee often in between; other patterns need at least three.'
+        description='Payments to the same place on a regular rhythm show up here. Most patterns need at least three payments. A yearly payment of the same amount counts after two, unless both are everyday shopping, it goes to a person, or you pay that payee often in between.'
       />
     );
   }
@@ -217,6 +213,7 @@ export function RecurringPage({
         >
           <ResponsiveDialogContent
             dismiss='own'
+            ownScroll
             aria-label='Recurring payment'
             className='flex h-[min(90dvh,--spacing(224))] max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-h-[90vh] sm:max-w-xl'
           >
@@ -256,7 +253,6 @@ function entryAmount(
     : formatMoney(cents / 100, baseCurrency);
 }
 
-/** Each bill group's heading and how a row in it words its date: "expected 5 Oct", or "2 late, since 2 Oct". */
 const GROUPS = {
   late: {title: 'Late', icon: Clock, single: 'expected', counted: 'late', since: 'since'},
   coming: {
@@ -328,7 +324,6 @@ function ThisMonth({
   );
 }
 
-/** The month's bills, what is paid and what is still to pay, from the list's own figures. */
 function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
   const {expenses, income} = lists;
   const currency = expenses.baseCurrency;
@@ -382,7 +377,8 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
       )}
       {expenses.unconvertedCount > 0 && (
         <p className='text-body-small text-muted-foreground'>
-          {expenses.unconvertedCount} not converted yet, left out of the figures.
+          {expenses.unconvertedCount} more {expenses.unconvertedCount === 1 ? 'is' : 'are'} left out
+          of the figures until their payments are converted.
         </p>
       )}
     </Card>
@@ -397,7 +393,6 @@ function Figure({children, className}: {children: React.ReactNode; className?: s
 function entryDetail({series, date, count, kind, paidCount}: MonthEntry, id: MonthGroup['id']) {
   const rhythm = RECURRING_CADENCE_LABELS[series.cadence];
   if (id === 'income') {
-    // "received 1 Oct", "2 received, last 15 Oct", "next 25 Oct", "1 received, late since 5 Oct".
     if (kind === 'paid')
       return `${rhythm} · ${count === 1 ? 'received' : `${count} received, last`} ${day(date)}`;
     const state = kind === 'late' ? 'late since' : 'next';
@@ -462,7 +457,6 @@ function MonthGroupCard({
   );
 }
 
-/** Every series by direction, with its flags; hidden ones wait in a fold at the end. */
 function Catalogue({
   lists,
   asOf,
@@ -547,7 +541,8 @@ function CatalogueCard({
       {rows(shown, false)}
       {list.unconvertedCount > 0 && (
         <p className='border-t px-4 py-2 text-body-small text-muted-foreground'>
-          {list.unconvertedCount} not converted yet, left out of the total.
+          {list.unconvertedCount} more {list.unconvertedCount === 1 ? 'is' : 'are'} left out of the
+          total until their payments are converted.
         </p>
       )}
       {hidden.length > 0 && (
@@ -612,10 +607,8 @@ function CatalogueRow({
   );
 }
 
-/** Rows "Not this month" shows before pointing to All recurring. */
 const LATER_ROWS = 5;
 
-/** Beside the list when no series is open (under it on narrower screens): a year of bills and what skips this month. */
 function Idle({
   lists,
   selectedKey,
