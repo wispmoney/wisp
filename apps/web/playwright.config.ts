@@ -5,7 +5,7 @@ const URL_KEYS = ['VITE_API_URL', 'VITE_APP_URL', 'VITE_EMAIL_UI_URL'] as const;
 // The E2E stack's addresses come from the stack as Compose resolves it (scripts/e2e-compose.sh, which reads the
 // shell and .env.development.local), never from a development env file's VITE_* values, which may name a
 // development API or inbox the specs would write to. process.env outranks env files, so the preview build and the
-// specs' own loadEnv calls read these. A run that sets all three (CI) needs no Docker here.
+// specs' own loadEnv calls read these.
 if (URL_KEYS.some((key) => !process.env[key])) {
   const stack = JSON.parse(
     execFileSync(`${import.meta.dirname}/scripts/e2e-compose.sh`, ['config', '--format', 'json'], {
