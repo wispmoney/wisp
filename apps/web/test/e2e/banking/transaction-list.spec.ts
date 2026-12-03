@@ -1698,7 +1698,6 @@ for (const theme of ['light', 'dark'] as const) {
           'Day total -€12,345,678.90 · +€98,765,432.10',
           'Day total -€13,343,210.06',
         ]);
-        // Under 36rem the totals keep the count and Net.
         await expect
           .poll(() => textOf(summaryLine(page)))
           .toContain(
@@ -2226,9 +2225,8 @@ test('keeps the toolbar to one pinned row and the totals pinned under the list, 
       await expectPinned(48, 900);
       const clear = page.getByRole('button', {name: 'Clear', exact: true});
       expect(Math.round((await boxOf(clear)).y), `${width}px Clear beside the chips`).toBe(
-        Math.round((await boxOf(chipList)).y),
+        Math.round((await boxOf(chips.first())).y),
       );
-      // Tabbing onto a row under the totals scrolls it clear of them.
       const covered = listRows(page).nth(12);
       await covered
         .getByRole('checkbox')

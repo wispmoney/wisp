@@ -353,8 +353,7 @@ function TransactionsPage() {
                   <>
                     <h1 className='mb-2 text-page-title'>Transactions</h1>
                     <div ref={toolbarMarker} aria-hidden='true' />
-                    {/* 48px tall whatever it holds, since the day labels pin that far down. It lays out by the list's
-                        width, which the rail narrows; only the search and the labels give way, so it never wraps. */}
+                    {/* 48px tall whatever it holds, since the day labels pin that far down. */}
                     <div
                       data-stuck={toolbarStuck || undefined}
                       data-testid='transactions-toolbar'

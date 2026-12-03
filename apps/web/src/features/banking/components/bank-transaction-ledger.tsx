@@ -177,7 +177,7 @@ function SelectAllRow({
       : pickLabel;
   return (
     <div className='flex flex-wrap items-center gap-x-4 px-3 text-body-small text-muted-foreground max-sm:px-0'>
-      <label className='flex min-h-8 cursor-pointer items-center gap-3 max-sm:min-h-11'>
+      <label className='flex min-h-8 cursor-pointer items-center gap-3 max-sm:min-h-11 pointer-coarse:min-h-11'>
         <Checkbox
           checked={selection.allSelected ? true : picked > 0 ? 'indeterminate' : false}
           onCheckedChange={() => selection.toggleAll()}

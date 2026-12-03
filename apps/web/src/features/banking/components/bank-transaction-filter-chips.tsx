@@ -70,7 +70,10 @@ export function BankTransactionFilterChips({
 }: {
   filters: BankTransactionFilterParams;
   today: string;
-  /** One line at any width, so a list that narrows never rewraps them and moves the rows under them. */
+  /**
+   * One line at any width, so a list that narrows never rewraps them and moves the rows under them. A desktop scrollbar
+   * would add its height once they overflow, so it is hidden; the fade marks the cut.
+   */
   oneLine?: boolean;
   /** Clear at the end of the line, when the toolbar has no room for it. */
   onClear?: () => void;
@@ -89,8 +92,8 @@ export function BankTransactionFilterChips({
         className={cn(
           'flex min-w-0 flex-1 items-center gap-2',
           oneLine
-            ? 'flex-nowrap overflow-x-auto overscroll-x-contain mask-r-from-[calc(100%-2rem)] pr-8'
-            : 'flex-wrap @max-md:flex-nowrap @max-md:overflow-x-auto @max-md:overscroll-x-contain @max-md:mask-r-from-[calc(100%-2rem)] @max-md:pr-8',
+            ? '-my-1 -ml-1 [scrollbar-width:none] flex-nowrap overflow-x-auto overscroll-x-contain mask-r-from-[calc(100%-2rem)] py-1 pr-8 pl-1'
+            : 'flex-wrap @max-md:-my-1 @max-md:-ml-1 @max-md:flex-nowrap @max-md:overflow-x-auto @max-md:overscroll-x-contain @max-md:mask-r-from-[calc(100%-2rem)] @max-md:py-1 @max-md:pr-8 @max-md:pl-1',
         )}
         data-testid='bank-transaction-filter-chips'
       >
