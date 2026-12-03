@@ -90,11 +90,11 @@ Run `test/e2e/banking/merchant-logos.spec.ts` locally with localhost for both th
 
 ## Main flows: axe and Firefox
 
-`mainFlowSpecs` (`playwright.config.ts`) run `expectAccessible` (`test/utils/accessibility.ts`) per screen and run in `firefox`; fix findings in the app. axe fails an `aria-label` that omits visible text in its control, aria-hidden text included: name by content (`src/components/shared/layout/app-nav.tsx`).
+`mainFlowSpecs` (`playwright.config.ts`) run in `firefox` and under axe (`test/utils/accessibility.ts`). axe fails an `aria-label` lacking its visible text, even aria-hidden (`src/components/shared/layout/app-nav.tsx`).
 
 ## Back-forward cache
 
-`test/e2e/navigation/back-forward-cache.spec.ts` runs in its own `chrome` project and in `firefox`; run it with `--project=chrome --project=firefox --project=webkit`.
+Run `test/e2e/navigation/back-forward-cache.spec.ts` with `--project=chrome --project=firefox --project=webkit`.
 
 - Playwright launches Chromium with the back-forward cache turned off, and the headless shell never restores a page. The `chrome` project runs full Chromium without Playwright's `--disable-back-forward-cache` flag.
 - Playwright's Firefox build turns the cache off and can't turn it back on; stock Firefox driven over WebDriver BiDi (`channel: 'moz-firefox'`) loses track of the page after Back. The `firefox` project checks the outcome only.
