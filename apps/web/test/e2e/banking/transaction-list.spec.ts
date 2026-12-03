@@ -1602,6 +1602,8 @@ const brokenAmounts = (scope: Locator) =>
 test('a payee’s history that fails to load says so once in History and loads on Try again', async ({
   page,
 }) => {
+  // Waits out the queries' real retry delays before the failure shows.
+  test.slow();
   await mockLedger(page, worstCase(), {accounts: 'several'});
   let failing = true;
   await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
