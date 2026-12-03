@@ -12,4 +12,4 @@ Say what is affected, how to reproduce it and what an attacker could do with it.
 
 The code in this repository and the app at https://app.wispmoney.com. Test only against an account you created yourself, and never read, change or delete another person's data. Denial-of-service tests, spam and social engineering are out of scope.
 
-The web app serves the same contact at `/.well-known/security.txt` (`apps/web/public/.well-known/security.txt`).
+The app serves the same contact at https://app.wispmoney.com/.well-known/security.txt.
