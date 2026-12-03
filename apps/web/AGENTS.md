@@ -18,7 +18,7 @@ Paths are relative to `apps/web` unless they start at the repository root.
 - `npm run test:e2e:local` resets the Docker services (`down -v`), seeds and runs the whole suite on the stack every worktree shares. Locally, run only the specs for your change, and start a run only when `pgrep -af 'playwright test'` shows no other.
 - `.env.*` is ignored, so a fresh worktree has no `VITE_*` values. Pass them inline for the process (`docs/env-boundaries.md`); do not create or edit env files for a run.
 - Leave `NODE_ENV` unset for builds and Playwright: a value other than `production` makes `import.meta.env.DEV` true in a `vite build`, turning on StrictMode and the router devtools and stopping the offline shell (`docs/env-boundaries.md`).
-- Playwright reuses any server already on `VITE_APP_URL` (`reuseExistingServer`). Another worktree's preview on port 5173 means you are testing the wrong build; check the listener first.
+- Playwright reuses any server already on `VITE_APP_URL` (`reuseExistingServer`), and otherwise starts a preview on that URL's port. Another worktree's preview on 5173 means you are testing the wrong build: check the listener, or set `VITE_APP_URL=http://localhost:<free port>`, which runs only the specs that mock the API, since its CORS origin is 5173.
 - A web change that needs an API change is tested against it only in the same PR, or locally with `WISP_API_E2E_IMAGE` pointing at an image built from `apps/api`. Never weaken assertions to match an older API.
 - `scripts/wisp-web-security-headers-test.sh` builds the production image and probes the SPA and the API proxy (needs Docker). Update it with any change to `nginx/`.
 
@@ -29,3 +29,4 @@ Paths are relative to `apps/web` unless they start at the repository root.
 - API request and response types and the fixed value lists they use come from `@wisp/contracts` (root `packages/contracts`); pass them to `api.get<T>()` and check request bodies with `satisfies`. Labels and other UI copy for those values stay in the feature's `types` or `utils`.
 - JSON API hooks use the `api` wrapper in `src/utils/api.ts` with TanStack Query; it owns the shared auth/network toasts and redirects. Mutations never retry or queue for replay (`src/query-client.ts`).
 - Prettier covers `src/**/*.{js,jsx,ts,tsx}` only; edit `src/index.css` and Markdown by hand. `npx prettier --write src` touches CSS too, so run it on changed paths and check `git status` for collateral files. `prettier-plugin-tailwindcss` stays last in `plugins`.
+- A new or changed data-driven card, row or list extends its layout spec's worst-case data (`docs/browser-and-e2e-testing.md`): long and unbreakable names, huge amounts, and labels that wrap at 150% text, at 320px and 1440px.
