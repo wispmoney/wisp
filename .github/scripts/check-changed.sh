@@ -13,7 +13,7 @@ fi
 base=$(git -C "$root" merge-base HEAD origin/main)
 status=0
 check() {
-	local app=$1 lint=$2 format=$3 file
+	local app=$1 lint=$2 format=$3 file lint_count=0 format_count=0
 	local -a lint_files=() format_files=()
 	git -C "$root" diff --quiet "$base" HEAD -- "apps/$app" packages/contracts && return 0
 	# Untracked files count too: a stray config file changes what Prettier and ESLint load. The web lint
@@ -26,10 +26,11 @@ check() {
 	fi
 	while IFS= read -r -d '' file; do
 		file=$(sed -E "s#^apps/$app/##; s#^packages/#../../packages/#" <<<"$file")
-		! grep -qE "$lint" <<<"$file" || lint_files+=("$file")
-		! grep -qE "$format" <<<"$file" || format_files+=("$file")
+		! grep -qE "$lint" <<<"$file" || lint_files[lint_count++]=$file
+		! grep -qE "$format" <<<"$file" || format_files[format_count++]=$file
 	done < <(git -C "$root" diff -z --name-only --diff-filter=d "$base" HEAD -- "apps/$app" packages/contracts)
-	((${#lint_files[@]} + ${#format_files[@]})) || return 0
+	# Bash 3.2 under set -u treats an empty array as unset, so the counts stand in for its length.
+	((lint_count + format_count)) || return 0
 	if [[ ! -d $root/apps/$app/node_modules ]]; then
 		echo "check-changed: apps/$app has no node_modules; run npm ci there" >&2
 		status=1
@@ -38,8 +39,8 @@ check() {
 	(
 		cd "$root/apps/$app"
 		rc=0
-		((${#format_files[@]} == 0)) || npx --no-install prettier --check "${format_files[@]}" || rc=1
-		if ((${#lint_files[@]})); then
+		((format_count == 0)) || npx --no-install prettier --check "${format_files[@]}" || rc=1
+		if ((lint_count)); then
 			# Type-aware lint resolves generated code: the API's @wisp/contracts declarations, the web route tree.
 			if [[ $app == api ]]; then npm run --silent contracts:build || rc=1; else npm run --silent generate-routes || rc=1; fi
 			npx --no-install eslint --max-warnings 0 "${lint_files[@]}" || rc=1

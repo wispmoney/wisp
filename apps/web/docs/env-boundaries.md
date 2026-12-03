@@ -13,7 +13,7 @@ How the build, the E2E stack and the API image fit together, and the traps at ea
 | `VITE_EMAIL_UI_URL` | `test/utils/email-utils.ts` | Mailpit UI. |
 | `VITE_BASE_PATH` | `vite.config.ts` | Optional, default `/`. Sets Vite `base`, the generated manifest and the offline shell. See `docs/pwa.md`. |
 
-`npm run dev` and `npm run build` read these from `.env.*` files or the process environment; `.env.*` is ignored by Git, so a fresh clone or worktree has none. For Playwright runs, `playwright.config.ts` sets the three URLs on the process from the E2E stack's configuration as Compose resolves it ("E2E stack" below), unless the process already has a value, so the specs never see a development env file's `VITE_*` values. That needs Docker unless all three are set, as CI sets them.
+`npm run dev` and `npm run build` read these from `.env.*` files or the process environment; `.env.*` is ignored by Git, so a fresh clone or worktree has none. For Playwright runs, `playwright.config.ts` sets the three URLs on the process from the E2E stack's configuration as Compose resolves it ("E2E stack" below), unless the process already has a value, so the specs never see a development env file's `VITE_*` values. A checkout without its own stack file or `WISP_E2E_*` settings gets the default stack's addresses without Docker.
 
 When the `webServer` build (`npm run build`, then a preview on `VITE_APP_URL`'s port) fails, Playwright reports only "Process from config.webServer was not able to start". Run `npm run build` directly with the same environment to see the real error.
 
