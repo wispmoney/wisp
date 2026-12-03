@@ -7,8 +7,8 @@ import {AuthenticatedSession} from '@core/session/authenticated-session.interfac
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 
-import {Account} from './account.entity';
 import {recordVisit} from './account-counts';
+import {Account} from './account.entity';
 
 /**
  * Stores the day a signed-in session used the app, for the account counts. Personal access tokens (MCP, scripts) are
