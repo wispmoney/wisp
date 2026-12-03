@@ -4,12 +4,11 @@ import {
   BankTransactionCategory,
   BankTransactionCategoryImpact,
 } from '@wisp/contracts';
-import {ArrowRight, Check, ChevronDown, Minus, Sparkles} from 'lucide-react';
+import {ArrowRight, Check, ChevronRight, Minus, Sparkles} from 'lucide-react';
 import {useEffect, useId, useMemo, useRef, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {PendingLabel} from '@/components/shared/pending-label';
-import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {cn} from '@/utils/cn';
@@ -33,26 +32,26 @@ type BankTransactionCategoryImpactStepProps = {
   onDone: () => void;
 };
 
-// Each row's checkbox and disclosure draw their own focus outline, so the row only takes the hover wash.
+// A row's checkbox draws its own focus outline, so the row only takes the hover wash.
 const ROW_INTERACTION = 'hover:bg-accent/60';
+
+// A long target ("Move newest 100 to Taxes and government") wraps; the footer's equal rows keep the three actions one height.
+const FOOTER_BUTTON = 'h-full min-h-8 py-1 text-center whitespace-normal';
 
 const rowDate = (row: ImpactRow) =>
   formatBankTransactionDate(row.transactionDate ?? row.bookingDate);
 
 function Checkbox({
-  id,
   checked,
   onCheckedChange,
   label,
 }: {
-  id?: string;
   checked: boolean | 'indeterminate';
   onCheckedChange: (checked: boolean) => void;
   label: string;
 }) {
   return (
     <CheckboxPrimitive.Root
-      id={id}
       checked={checked}
       onCheckedChange={(value) => onCheckedChange(value === true)}
       aria-label={label}
@@ -141,7 +140,7 @@ function SwapGroup({
   onToggle: (ids: string[], selected: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const checkboxId = useId();
+  const listId = useId();
   const ticked = rows.filter(({id}) => selected.has(id)).length;
   const state = ticked === rows.length ? true : ticked === 0 ? false : 'indeterminate';
   const fromLabel = formatBankTransactionCategory(from);
@@ -150,48 +149,46 @@ function SwapGroup({
 
   return (
     <li className='overflow-hidden rounded-md border'>
-      <div
+      <label
         className={cn(
-          // On phones the count sits under the swap, so the swap keeps the row's full width.
-          'grid min-h-15 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 px-3 py-2 @sm:grid-cols-[auto_minmax(0,1fr)_auto]',
+          'grid min-h-15 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 px-3 py-2',
           ROW_INTERACTION,
         )}
       >
         <Checkbox
-          id={checkboxId}
           checked={state}
           onCheckedChange={(on) => onToggle(ids, on)}
           label={`${fromLabel} to ${toLabel}`}
         />
-        <label
-          htmlFor={checkboxId}
-          className='flex min-w-0 cursor-pointer items-center self-stretch'
-        >
-          <Swap from={from} to={to} />
-        </label>
-        <TextAction
-          className='text-muted-foreground hover:text-foreground @max-sm:col-start-2 @max-sm:-ml-2 @sm:-mr-2'
-          aria-expanded={open}
-          aria-label={`${rows.length} ${fromLabel} ${noun(rows.length)}`}
-          onClick={() => setOpen((value) => !value)}
-        >
-          <ChevronDown
-            aria-hidden='true'
-            className={cn(
-              'size-4 transition-transform motion-reduce:transition-none',
-              open && 'rotate-180',
-            )}
-          />
-          <span>
-            <span className='numeric'>
-              {ticked === rows.length ? rows.length : `${ticked} of ${rows.length}`}
-            </span>
-            <span> {noun(rows.length)}</span>
+        <Swap from={from} to={to} />
+      </label>
+      <button
+        type='button'
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-label={`${rows.length} ${fromLabel} ${noun(rows.length)}`}
+        onClick={() => setOpen((value) => !value)}
+        className={cn(
+          'flex min-h-11 w-full items-center gap-3 border-t px-3 text-left text-body-small text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50',
+          ROW_INTERACTION,
+        )}
+      >
+        <ChevronRight
+          aria-hidden='true'
+          className={cn(
+            'size-4 shrink-0 transition-transform motion-reduce:transition-none',
+            open && 'rotate-90',
+          )}
+        />
+        <span>
+          <span className='numeric'>
+            {ticked === rows.length ? rows.length : `${ticked} of ${rows.length}`}
           </span>
-        </TextAction>
-      </div>
+          <span> {noun(rows.length)}</span>
+        </span>
+      </button>
       {open && (
-        <ul className='divide-y border-t'>
+        <ul id={listId} className='divide-y border-t'>
           {rows.map((row) => (
             <li key={row.id}>
               <label
@@ -306,13 +303,12 @@ export function BankTransactionCategoryImpactStep({
       data-testid='category-impact'
       className='flex min-h-0 flex-1 flex-col'
     >
-      {/* Header and list scroll as one, so a long name or a short screen never squeezes the list out. */}
-      <ScrollArea
-        type='auto'
-        data-testid='category-impact-body'
-        className='grid min-h-0 grid-rows-[minmax(0,1fr)] [&_[data-radix-scroll-area-viewport]>div]:block! [&>[data-radix-scroll-area-viewport]]:min-h-0 [&>[data-radix-scroll-area-viewport]]:overscroll-contain'
-      >
-        <header className='grid gap-2 border-b p-5'>
+      {/*
+        The list keeps about two rows (one closed group), so a short window or large text never squeezes it to
+        nothing: past that the whole step scrolls.
+      */}
+      <div className='flex min-h-0 flex-col overflow-y-auto overscroll-contain'>
+        <header className='grid shrink-0 gap-2 border-b p-5'>
           <h2
             id={titleId}
             ref={headingRef}
@@ -328,41 +324,47 @@ export function BankTransactionCategoryImpactStep({
             <Swap from={from} to={category} />
           </p>
         </header>
-        <div className='@container p-5'>
-          <p className='mb-3 text-body-small wrap-anywhere text-muted-foreground'>
-            {recheck
-              ? 'Each can end up in a different category.'
-              : `${others.charAt(0).toUpperCase()}${others.slice(1)} other ${sameName ? `${name} ` : ''}${noun(shown)} can follow:`}
-          </p>
-          <fieldset disabled={isPending} className='min-w-0'>
-            <legend className='sr-only'>Other {noun(2)} to change</legend>
-            <ul className='space-y-2'>
-              {groups.map(([from, groupRows]) => (
-                <SwapGroup
-                  key={from ?? 'none'}
-                  from={from}
-                  to={recheck ? null : applied}
-                  rows={groupRows}
-                  selected={selected}
-                  noun={noun}
-                  logoUrl={transaction.merchantLogoUrl}
-                  onToggle={toggle}
-                />
-              ))}
-            </ul>
-          </fieldset>
-          {capped && (
-            <p className='mt-3 text-body-small text-muted-foreground'>
-              The {impact.total - shown} older {noun(impact.total - shown)} stay as they are.
-            </p>
-          )}
-        </div>
-      </ScrollArea>
+        <p className='shrink-0 px-5 pt-5 pb-3 text-body-small wrap-anywhere text-muted-foreground'>
+          {recheck
+            ? 'Each can end up in a different category.'
+            : `${others.charAt(0).toUpperCase()}${others.slice(1)} other ${sameName ? `${name} ` : ''}${noun(shown)} can follow:`}
+        </p>
+        <ScrollArea
+          type='auto'
+          data-testid='category-impact-body'
+          className='grid min-h-28 grid-rows-[minmax(0,1fr)] [&_[data-radix-scroll-area-viewport]>div]:block!'
+        >
+          <div className='@container px-5 pb-5'>
+            <fieldset disabled={isPending} className='min-w-0'>
+              <legend className='sr-only'>Other {noun(2)} to change</legend>
+              <ul className='space-y-2'>
+                {groups.map(([from, groupRows]) => (
+                  <SwapGroup
+                    key={from ?? 'none'}
+                    from={from}
+                    to={recheck ? null : applied}
+                    rows={groupRows}
+                    selected={selected}
+                    noun={noun}
+                    logoUrl={transaction.merchantLogoUrl}
+                    onToggle={toggle}
+                  />
+                ))}
+              </ul>
+            </fieldset>
+            {capped && (
+              <p className='mt-3 text-body-small text-muted-foreground'>
+                The {impact.total - shown} older {noun(impact.total - shown)} stay as they are.
+              </p>
+            )}
+          </div>
+        </ScrollArea>
+      </div>
       {/* Stacked: the rail and the sheet are narrow, so the primary action comes first and takes the width. */}
-      <footer className='grid shrink-0 gap-2 border-t p-5'>
+      <footer className='grid shrink-0 auto-rows-[1fr] gap-2 border-t p-5'>
         <Button
           disabled={isPending || count === 0}
-          className='h-auto min-h-10 py-2 text-center whitespace-normal'
+          className={FOOTER_BUTTON}
           onClick={() => void onConfirm(rows.filter(({id}) => selected.has(id)).map(({id}) => id))}
         >
           {isPending ? (
@@ -379,10 +381,15 @@ export function BankTransactionCategoryImpactStep({
             `Move ${count} to ${target}`
           )}
         </Button>
-        <Button variant='outline' disabled={isPending} onClick={() => void onConfirm([])}>
+        <Button
+          variant='outline'
+          disabled={isPending}
+          className={FOOTER_BUTTON}
+          onClick={() => void onConfirm([])}
+        >
           Just this one
         </Button>
-        <Button variant='ghost' disabled={isPending} onClick={onCancel}>
+        <Button variant='ghost' disabled={isPending} className={FOOTER_BUTTON} onClick={onCancel}>
           Cancel
         </Button>
       </footer>

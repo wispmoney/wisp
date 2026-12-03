@@ -17,6 +17,8 @@ import {
 } from '@wisp/contracts';
 import {z} from 'zod';
 
+import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
+
 export const BANK_TRANSACTION_ACTIVITY_FILTER_VALUES =
   BANK_TRANSACTION_FINANCIAL_EVENT_FILTER_VALUES;
 export type BankTransactionActivityFilterValue = BankTransactionFinancialEventFilterValue;
@@ -66,7 +68,13 @@ export const BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS = [
   'CURRENCY_EXCHANGE',
   'OWN_TRANSFER',
 ] as const;
-const toDate = (value: unknown) => (typeof value === 'string' ? new Date(value) : value);
+// `new Date('yyyy-MM-dd')` reads a bare date as UTC midnight, the day before west of UTC.
+const toDate = (value: unknown) =>
+  typeof value !== 'string'
+    ? value
+    : /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? parseCalendarDate(value)
+      : new Date(value);
 
 /** A recurring series' key: 32 lowercase hex characters. */
 export const recurringSeriesKeySchema = z.string().regex(/^[0-9a-f]{32}$/);
