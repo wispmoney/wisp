@@ -1,5 +1,5 @@
 import {BANK_TRANSACTION_UNCATEGORIZED} from '@wisp/contracts';
-import {format, isSameDay, parseISO} from 'date-fns';
+import {format, isSameDay, startOfDay} from 'date-fns';
 
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {
@@ -12,7 +12,6 @@ import {DATE_FILTER_PRESETS} from '@/features/banking/utils/date-filter-presets'
 import {CASH_FLOW_LABELS, CATEGORY_STATUS_LABELS} from '@/features/banking/utils/drill-filters';
 import {formatBankTransactionCategorySource} from '@/features/banking/utils/formatters';
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
-import {useLocalDate} from '@/hooks/use-local-date';
 
 export type BankTransactionFilterKey = (typeof BANK_TRANSACTION_FILTER_KEYS)[number];
 
@@ -21,7 +20,10 @@ export type FilterLabel = {key: BankTransactionFilterKey; label: string};
 const list = (labels: string[], noun: string) =>
   labels.length <= 2 ? labels.join(', ') : `${labels.length} ${noun}`;
 
-export function dateLabel(range: NonNullable<BankTransactionFilterParams['date']>, today: Date) {
+export function dateLabel(
+  range: NonNullable<BankTransactionFilterParams['date']>,
+  today = startOfDay(new Date()),
+) {
   const preset = DATE_FILTER_PRESETS.find(({getRange}) => {
     const r = getRange(today);
     return range.from && isSameDay(r.from, range.from) && range.to && isSameDay(r.to, range.to);
@@ -38,11 +40,10 @@ export function dateLabel(range: NonNullable<BankTransactionFilterParams['date']
 export function useBankTransactionFilterLabels(filters: BankTransactionFilterParams) {
   const {accounts, needsAccountName} = useActiveBankAccounts();
   const currency = useReportingCurrency().data?.currency ?? 'main currency';
-  const today = useLocalDate();
   const chips: FilterLabel[] = [];
   if (filters.needsAttention) chips.push({key: 'needsAttention', label: 'To check'});
   if (filters.date?.from || filters.date?.to)
-    chips.push({key: 'date', label: dateLabel(filters.date, parseISO(today))});
+    chips.push({key: 'date', label: dateLabel(filters.date)});
   if (filters.categories?.length)
     chips.push({
       key: 'categories',

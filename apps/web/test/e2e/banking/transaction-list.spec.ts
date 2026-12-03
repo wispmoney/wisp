@@ -478,7 +478,7 @@ test('the summary line follows the filters, swapping once both list and totals a
   try {
     await expect.poll(() => last(requests.list)?.get('filter[date][from]')).toBe('2026-11-01');
     expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-10');
-    await expect(listRows(page)).toHaveCount(6);
+    await expect(listRows(page)).toContainText([1, 2, 3, 4, 5, 6].map((n) => `Example Shop ${n}`));
     expect(await textOf(totals)).toBe(ALL_TOTALS);
   } finally {
     releaseDated();
@@ -488,6 +488,8 @@ test('the summary line follows the filters, swapping once both list and totals a
   await expect.poll(() => textOf(totals)).toMatch(/^Until 9 Nov 2026 118 transactions Spent /);
   expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-09');
   expect(last(requests.totals)?.has('filter[date][from]')).toBe(false);
+  expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-09');
+  expect(last(requests.list)?.has('filter[date][from]')).toBe(false);
   let releaseEmpty!: () => void;
   const emptyHeld = new Promise<void>((resolve) => (releaseEmpty = resolve));
   await page.route('**/bank-transactions/totals?**', async (route) => {
