@@ -98,12 +98,12 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
       className='group flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left text-body hover:wash-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-50 data-[state=open]:border-ring max-sm:min-h-11 pointer-coarse:min-h-11'
     >
       {selectedCategory ? (
-        <BankTransactionCategoryOption category={selectedCategory} />
+        <BankTransactionCategoryOption category={selectedCategory} tileClassName='size-5' />
       ) : toCheck ? (
         <span className='truncate text-muted-foreground'>Choose a category</span>
       ) : (
         <span className='inline-flex min-w-0 items-center gap-2 text-muted-foreground'>
-          <BankTransactionCategoryIcon category={null} />
+          <BankTransactionCategoryIcon category={null} className='size-5' />
           <span className='truncate'>{formatBankTransactionCategory(transaction.category)}</span>
         </span>
       )}
