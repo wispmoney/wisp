@@ -20,6 +20,7 @@ import {
   expectNoHorizontalOverflow,
   swipeDrawerDown,
 } from '../../utils/layout';
+import {rowState, rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
@@ -623,8 +624,8 @@ test.describe('bank transactions', () => {
     await year.click();
     const pickedYear = page.getByRole('option', {name: String(lastYear), exact: true});
     await expect(pickedYear).toHaveAttribute('data-state', 'checked');
-    await expect(pickedYear).not.toHaveCSS('background-image', 'none');
-    await expect(pickedYear).toHaveCSS('box-shadow', /inset/);
+    // The list opens with the highlight on the picked year.
+    expect(await rowState(pickedYear)).toEqual({tint: 'selection-hover', edge: true});
     await page.getByRole('option', {name: String(targetYear), exact: true}).click();
     await page.getByRole('combobox', {name: 'Month', exact: true}).click();
     await page.getByRole('option', {name: 'March', exact: true}).click();
@@ -633,8 +634,8 @@ test.describe('bank transactions', () => {
     await page.getByRole('gridcell', {name: '20', exact: true}).click();
     const dayCell = (day: string) =>
       page.getByRole('gridcell', {name: day, exact: true}).locator('..');
-    await expect(dayCell('15')).not.toHaveCSS('background-image', 'none');
-    await expect(dayCell('25')).toHaveCSS('background-image', 'none');
+    await expect.poll(() => rowTint(dayCell('15'))).toBe('selection');
+    expect(await rowTint(dayCell('25'))).toBe('none');
 
     await expect(
       page.getByRole('button', {
@@ -720,14 +721,10 @@ test.describe('bank transactions', () => {
     const multipleCategoryParam = new URL(page.url()).searchParams.get('categories');
     expect(multipleCategoryParam).not.toBeNull();
     expect(JSON.parse(multipleCategoryParam!)).toEqual(['EATING_OUT', 'SHOPPING']);
-    await expect(page.getByRole('option', {name: 'Eating out', exact: true})).not.toHaveCSS(
-      'background-image',
-      'none',
-    );
-    await expect(page.getByRole('option', {name: 'Groceries', exact: true})).toHaveCSS(
-      'background-image',
-      'none',
-    );
+    await expect
+      .poll(() => rowTint(page.getByRole('option', {name: 'Eating out', exact: true})))
+      .toBe('selection');
+    expect(await rowTint(page.getByRole('option', {name: 'Groceries', exact: true}))).toBe('none');
     await expect(page.getByText('Coffee shop', {exact: true})).toBeVisible();
     await expect(
       page.getByTestId(/^bank-transaction-row-/).filter({hasText: 'Salary'}),
@@ -1007,8 +1004,7 @@ test.describe('bank transactions', () => {
       await order(current).click();
       const picked = page.getByRole('menuitemradio', {name: current});
       await expect(picked).toHaveAttribute('aria-checked', 'true');
-      await expect(picked).not.toHaveCSS('background-image', 'none');
-      await expect(picked).toHaveCSS('box-shadow', /inset/);
+      expect(await rowState(picked)).toEqual({tint: 'selection', edge: true});
       await page.getByRole('menuitemradio', {name: next}).click();
       const response = await responsePromise;
       expect(response.ok()).toBe(true);

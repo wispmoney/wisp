@@ -155,7 +155,9 @@ above; own components exist only for domain parts. A part's variants and sizes l
 one there with its use, never as a per-call override.
 
 **Focus.** Every interactive control shows the same `:focus-visible` outline in `ring`; where the
-control fills its container (nav tabs, rows, joined segments), it sits inside instead. Outlines, not box-shadow rings, because they survive forced-colours mode.
+control fills its container (nav tabs, rows, joined segments), it sits inside instead, except on a
+Midnight fill (a date range's ends), where an inner `ring` outline can't be seen, so it sits outside.
+Outlines, not box-shadow rings, because they survive forced-colours mode.
 
 ### Buttons
 

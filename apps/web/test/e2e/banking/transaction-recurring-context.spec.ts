@@ -6,6 +6,7 @@ import {createBankTransaction} from '../../data/bank-transaction.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
 import {pickTransactionCategory} from '../../utils/transaction-category';
 
@@ -159,19 +160,11 @@ for (const width of [320, 390, 1440]) {
         expect({x: box.x, width: box.width}).toEqual({x: first.x, width: first.width});
         expect(chevron.x).toBeCloseTo(field.x, 0);
       }
-      const hoverWash = await page.evaluate(() => {
-        const probe = document.createElement('span');
-        probe.className = 'wash-hover';
-        document.body.append(probe);
-        const wash = getComputedStyle(probe).backgroundImage;
-        probe.remove();
-        return wash;
-      });
       if (width >= 768) {
         await bank.hover();
-        await expect(bank).toHaveCSS('background-image', hoverWash);
+        await expect.poll(() => rowTint(bank)).toBe('hover');
         await settings.hover();
-        await expect(settings).toHaveCSS('background-image', hoverWash);
+        await expect.poll(() => rowTint(settings)).toBe('hover');
       }
       await inspector.getByRole('button', {name: 'Recurring payment', exact: true}).click();
       await expect(inspector.getByText('This payment', {exact: true})).toBeVisible();
@@ -243,11 +236,9 @@ for (const width of [320, 390, 1440]) {
       await expectNoHorizontalOverflow(page);
       const older = fold.getByRole('link', {name: /Sep 29, 2026/});
       if (width >= 768) {
-        const rest = await older.evaluate((el) => getComputedStyle(el).backgroundImage);
+        expect(await rowTint(older)).toBe('none');
         await older.hover();
-        await expect
-          .poll(() => older.evaluate((el) => getComputedStyle(el).backgroundImage))
-          .not.toBe(rest);
+        await expect.poll(() => rowTint(older)).toBe('hover');
       }
       await older.click();
       await expect(page).toHaveURL(new RegExp(`transactionId=${OLDER_ID}`));

@@ -2,9 +2,18 @@ import {defineConfig, devices} from '@playwright/test';
 import {loadEnv} from 'vite';
 
 const env = loadEnv('development', process.cwd(), '');
-const appUrl = env.VITE_APP_URL ? new URL(env.VITE_APP_URL) : undefined;
+// The local E2E stack's addresses, unless the environment or `.env.local` names another stack's. Set on
+// process.env, so the preview build and the specs' own loadEnv calls read the same values.
+for (const [key, value] of Object.entries({
+  VITE_API_URL: 'http://localhost:3000',
+  VITE_APP_URL: 'http://localhost:5173',
+  VITE_EMAIL_UI_URL: 'http://localhost:8025',
+})) {
+  process.env[key] = env[key] ??= value;
+}
+const appUrl = new URL(env.VITE_APP_URL);
 // URL drops a scheme's default port, so http://localhost:80 has an empty port.
-const previewPort = appUrl ? appUrl.port || (appUrl.protocol === 'https:' ? '443' : '80') : '5173';
+const previewPort = appUrl.port || (appUrl.protocol === 'https:' ? '443' : '80');
 const backForwardCacheSpec = 'e2e/navigation/back-forward-cache.spec.ts';
 
 export default defineConfig({
