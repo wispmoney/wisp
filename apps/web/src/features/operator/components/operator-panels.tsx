@@ -212,7 +212,7 @@ export function BanksPanel() {
             <section className='grid gap-2'>
               <h3 className='text-body font-medium'>Saved layouts</h3>
               <p className='text-body-small text-muted-foreground'>
-                Column layouts owners confirmed, by the bank they chose.
+                Column layouts that account owners confirmed, grouped by the bank they chose.
               </p>
               {banks.layouts.length === 0 ? (
                 <Empty>No saved layouts yet.</Empty>
@@ -230,7 +230,7 @@ export function BanksPanel() {
             <section className='grid gap-2'>
               <h3 className='text-body font-medium'>Missed built-in layouts</h3>
               <p className='text-body-small text-muted-foreground'>
-                Files of a verified bank that none of its own layouts read.
+                Files from a verified bank that none of that bank&apos;s layouts could read.
               </p>
               {banks.misses.length === 0 ? (
                 <Empty>No missed files.</Empty>

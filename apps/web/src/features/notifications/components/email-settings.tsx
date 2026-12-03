@@ -73,7 +73,7 @@ export function EmailSettings() {
           )}
           <SettingsRow
             label='Security emails'
-            value='Always sent when your password or email address changes, or two-factor authentication is turned off.'
+            value='Wisp always sends these when your password or email address changes, or when someone turns off two-factor authentication.'
           />
         </SettingsList>
       )}

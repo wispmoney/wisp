@@ -189,9 +189,8 @@ function TagDialog({tag}: {tag: TagWithCount}) {
             <ResponsiveDialogHeader className='text-start'>
               <ResponsiveDialogTitle>Delete tag</ResponsiveDialogTitle>
               <ResponsiveDialogDescription>
-                Delete <span className='wrap-anywhere text-foreground'>{tag.name}</span>? It comes
-                off {transactionCount(tag.transactionCount)}. The transactions stay. This can&apos;t
-                be undone.
+                Delete <span className='wrap-anywhere text-foreground'>{tag.name}</span>? Wisp
+                removes it from {transactionCount(tag.transactionCount)}. This can&apos;t be undone.
               </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
             {problem && (

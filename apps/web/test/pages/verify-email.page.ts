@@ -23,7 +23,7 @@ export class VerifyEmailPage {
     this.inputOtp = page.getByTestId('input-otp');
     this.verifyCodeButton = page.getByTestId('verify-button');
     this.wrongAddressButton = page.getByRole('button', {name: 'Wrong address?'});
-    this.newEmailInput = page.getByLabel('Correct email');
+    this.newEmailInput = page.getByLabel('Email address');
     this.sendToNewAddressButton = page.getByRole('button', {name: 'Send code'});
     this.sentToEmail = page.getByTestId('verify-email-address');
     this.pageTitle = page.getByText('Check your email');

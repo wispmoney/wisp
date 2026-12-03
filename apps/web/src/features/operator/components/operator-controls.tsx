@@ -41,7 +41,9 @@ export function OperatorControls() {
         <CardTitle>
           <h2>Controls</h2>
         </CardTitle>
-        <CardDescription>Changes take effect at once. Each one is logged below.</CardDescription>
+        <CardDescription>
+          Changes take effect at once. The log below lists each one.
+        </CardDescription>
       </CardHeader>
       <CardContent className='grid gap-6'>
         {settings.isPending ? null : settings.error ? (
@@ -167,7 +169,7 @@ function DailyLimitControl({saved}: {saved: OperatorControlSettings}) {
     <Control
       id={id}
       title='Daily sign-up limit'
-      description={`Once a day's sign-ups reach it, sign-up shows "${PAUSED_MESSAGE}" until midnight, Amsterdam time, and you get an email. 0 closes sign-up at once.`}
+      description={`Once a day's sign-ups reach the limit, sign-up shows "${PAUSED_MESSAGE}" until midnight, Amsterdam time, and you get an email. A limit of 0 closes sign-up at once.`}
       status={status}
     >
       <form

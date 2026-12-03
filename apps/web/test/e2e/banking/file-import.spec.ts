@@ -240,7 +240,7 @@ test.describe('statement file import on Accounts', () => {
       'Wisp sends each new transaction to Anthropic, in the United States, so the AI can pick its category. Transactions can reveal sensitive information, such as your health or religion.',
     );
     await expect(aiNotice).toContainText(
-      "Reading a file Wisp doesn't know sends its column names and a sample of its rows, with every letter and digit replaced except in currency codes and words such as Debit. Finding logos sends merchant names and locations.",
+      "Reading a file Wisp doesn't know sends its column names and a sample of its rows, with every letter and digit replaced except in currency codes and words such as Debit. Finding merchant logos sends merchant names and locations.",
     );
     await expect(aiNotice).toContainText(
       'You can turn AI categorization off in Settings, under Categories.',
@@ -975,7 +975,7 @@ test.describe('statement file import on Accounts', () => {
     const alert = dialog.getByRole('alert');
     await expect(alert.getByText("Wisp doesn't know this file's layout yet")).toBeVisible();
     await expect(alert).toContainText(
-      'export-example.csv: Wisp can work out which column is which. It sends the column headings and a sample of rows, with letters and digits masked except in currency codes and words such as Debit, to its AI service. Nothing was imported.',
+      'export-example.csv: Wisp can work out which column is which. It sends the column names and a sample of rows to the AI, with every letter and digit replaced except in currency codes and words such as Debit. Nothing was imported.',
     );
     await expect(
       dialog.getByRole('list', {name: 'Chosen files'}).getByRole('listitem'),

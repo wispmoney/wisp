@@ -10,7 +10,7 @@ import {BankingConsentRevocationService} from './banking-consent-revocation.serv
 
 /** Tries before a disconnect counts as failed for good; with the default wait the last runs about 34 hours on. */
 export const BANK_DISCONNECT_ATTEMPTS = 12;
-export const BANK_DISCONNECT_FAILED_SUBJECT = 'A bank disconnect failed for good';
+export const BANK_DISCONNECT_FAILED_SUBJECT = 'A bank disconnect failed and Wisp stopped retrying';
 
 export type BankDisconnectJobData = {
 	/** The provider session, encrypted as the connection stored it. */
@@ -85,8 +85,8 @@ export class BankDisconnectRetryProcessor extends WorkerHost {
 			subject: BANK_DISCONNECT_FAILED_SUBJECT,
 			text: [
 				'Wisp could not close the bank consent of a deleted account at Enable Banking, and has stopped trying.',
-				`Last failure: ${error.message}. The API log has a line for each disconnect that failed for good.`,
-				'The consent ends when it expires at the bank, or it can be revoked in the Enable Banking control panel.',
+				`Last failure: ${error.message}. The API log has a line for each disconnect Wisp stopped retrying.`,
+				'The consent ends when it expires at the bank, or you can revoke it in the Enable Banking control panel.',
 			].join('\n\n'),
 		});
 	}

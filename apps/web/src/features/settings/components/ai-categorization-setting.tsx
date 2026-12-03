@@ -42,7 +42,7 @@ export function AiCategorizationSetting() {
           label='Categorize with AI'
           value={
             on
-              ? 'New transactions are sent to the AI to be categorized.'
+              ? 'Wisp sends new transactions to the AI to pick their category.'
               : 'Off. New transactions go to To check for you to choose a category.'
           }
           checked={on && !confirmingOff}
@@ -64,7 +64,7 @@ export function AiCategorizationSetting() {
           >
             <p className='text-body-small text-muted-foreground'>
               Transactions you import from now on aren&apos;t sent to the AI. They go to To check,
-              and you choose each category. Own transfers and exchanges are still recognized, and
+              and you choose each category. Wisp still recognizes own transfers and exchanges, and
               categories already given stay. Reading a new file&apos;s columns and finding merchant
               logos still use the AI.
             </p>

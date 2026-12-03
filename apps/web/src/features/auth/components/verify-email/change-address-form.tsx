@@ -56,7 +56,7 @@ export function ChangeAddressForm({onDone}: ChangeAddressFormProps) {
           name='email'
           render={({field}) => (
             <FormItem>
-              <FormLabel htmlFor='corrected-email'>Correct email</FormLabel>
+              <FormLabel htmlFor='corrected-email'>Email address</FormLabel>
               <FormControl>
                 <Input
                   {...field}

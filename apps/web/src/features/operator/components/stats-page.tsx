@@ -77,7 +77,7 @@ function Stats({stats}: {stats: OperatorStats}) {
       <WeeklyCard rows={rows} bar={stats.bars.activated} />
       <SourceBarsCard
         title='Returning'
-        description={`Activated accounts with a kept import, or a visit in the last 30 days, at least 21 days after their first import. The bar is ${stats.bars.returning}.`}
+        description={`Activated accounts that came back at least 21 days after their first import: they kept another import, or opened Wisp in the last 30 days. The bar is ${stats.bars.returning}.`}
         rows={rows}
         bar={stats.bars.returning}
         value={(row) => row.returning}

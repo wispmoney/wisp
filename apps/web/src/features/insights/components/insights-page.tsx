@@ -110,7 +110,7 @@ export function InsightsGate({title, children}: {title: ReactNode; children: Rea
           <StateMessage
             icon={Landmark}
             title='Connect a bank to see your cash flow'
-            description='What came in, what went out and where it went, once one account has synced.'
+            description='See what came in, what went out and where it went once one account has synced.'
           >
             <Button asChild>
               <Link to='/accounts'>Connect a bank</Link>
@@ -120,7 +120,7 @@ export function InsightsGate({title, children}: {title: ReactNode; children: Rea
           <StateMessage
             icon={FileUp}
             title='Import a statement file to see your cash flow'
-            description='What came in, what went out and where it went, once one file is imported.'
+            description='See what came in, what went out and where it went once you import a file.'
           >
             {importOn && (
               <Button onClick={openImport}>

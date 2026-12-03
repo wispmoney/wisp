@@ -150,7 +150,7 @@ test.describe('accounts', () => {
       );
     }
     await expect(connection.getByRole('button', {name: 'Remove connection'})).toBeVisible();
-    await expect(page.getByTestId('account-about')).toContainText('Live sync');
+    await expect(page.getByTestId('account-about')).toContainText('Bank sync');
     const transactions = page.getByRole('region', {name: 'Transactions'});
     await expect(transactions.getByRole('listitem').first()).toBeVisible();
 
