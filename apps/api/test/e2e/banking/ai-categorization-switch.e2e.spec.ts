@@ -106,8 +106,6 @@ describe('AI categorization switch', () => {
 		);
 		expect(categorizeSpy).not.toHaveBeenCalled();
 
-		// This file's database holds only this owner's rows, so a start's sweep runs as it does in production: it
-		// leaves the skipped rows while the switch is off, and sends them once it is back on.
 		const scheduler = app.get(CategorizationScheduler);
 		// xmin changes on every write to a row, so an unchanged xmin proves the sweep left the rows alone.
 		const rowVersions = () =>
@@ -129,5 +127,6 @@ describe('AI categorization switch', () => {
 		expect(categorized.map(({category, categoryStatus}) => ({category, categoryStatus}))).toEqual(
 			Array(3).fill({category: AI_CATEGORY, categoryStatus: 'COMPLETED'}),
 		);
+		expect(categorizeSpy).toHaveBeenCalledTimes(1);
 	});
 });

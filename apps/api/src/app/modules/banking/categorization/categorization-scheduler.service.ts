@@ -123,11 +123,7 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		);
 	}
 
-	/**
-	 * Rows of an owner who turned AI categorization off are never sent: those still waiting are marked skipped with no
-	 * new category, so they land in To check for the owner to pick one, and rows already skipped stay as they are.
-	 * Resolves both.
-	 */
+	/** A row already skipped is not written again: a sync hands back every row it wrote, changed or not. */
 	private async leaveForOwner(transactionIds: readonly string[]): Promise<string[]> {
 		const claimable = claimableCondition();
 		const result = await this.repository
