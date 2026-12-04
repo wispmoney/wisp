@@ -113,7 +113,7 @@ export class AuthController {
 		@Body() dto: PasswordChangeDto,
 		@Req() request: Request,
 	): Promise<MessageResponse> {
-		return await this.authService.changePassword(account, dto, request.session.id);
+		return await this.authService.changePassword(account, dto, request.session);
 	}
 
 	@Public()
@@ -155,6 +155,6 @@ export class AuthController {
 		@CurrentAccount() account: Account,
 		@Req() request: Request,
 	): Promise<MessageResponse> {
-		return await this.sessionService.revokeAllOtherSessions(account.id, request.session.id);
+		return await this.sessionService.revokeAllOtherSessions(account.id, request.session);
 	}
 }

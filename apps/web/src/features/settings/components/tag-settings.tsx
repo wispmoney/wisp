@@ -189,7 +189,6 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
             </span>
           }
           value={<span className='block pl-5'>{transactionCount(tag.transactionCount)}</span>}
-          aria-label={`Edit ${tag.name}`}
         />
       </ResponsiveDialogTrigger>
       <ResponsiveDialogContent

@@ -184,6 +184,7 @@ describe('parseCamt053', () => {
 				camt053(
 					[
 						{
+							iban: 'nl91 abna 0417 1643 00',
 							sequence: '61',
 							opening: '1000.00',
 							closing: '1137.50',
@@ -456,6 +457,11 @@ describe('parseCamt053', () => {
 		{
 			name: 'a time zone that is not one',
 			xml: camt053([{entries: [{amount: '1.00', bookingDate: '2026-03-02+2'}]}]),
+			code: 'parse_failed',
+		},
+		{
+			name: 'an account IBAN that fails its check digits',
+			xml: camt053([{iban: 'NL91ABNA0417164301', entries: [{amount: '1.00'}]}]),
 			code: 'parse_failed',
 		},
 		{

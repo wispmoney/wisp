@@ -12,7 +12,7 @@ Staging is a separate copy of Wisp on its own machine, apart from the production
 
 ## Deploying
 
-- `wisp-deploy staging --api <tag> --web <tag>` exits 0 when the stack is healthy, 1 when the deploy failed, and 75 when another deploy holds the lock. A head that changed only the web app has no API image of its own, so pass `--api main` with it.
+- `wisp-deploy staging --api <tag> --web <tag>` exits 0 when the stack is healthy, 1 when the deploy failed, and 75 when another deploy holds the lock. Deploy a PR with `--api pr-<n> --web pr-<n>`: each is the PR's newest image of that app, so a web-only head keeps the PR's last API image. A `sha-` tag takes the full commit id and exists only where that app was rebuilt.
 - `wisp-deploy` and the refresh script run from the installed copy, not the checkout. `ops/install.sh staging` installs whatever the checkout's `HEAD` is (production's install refuses anything but the fetched main) and records that commit in `$HOME/.local/lib/wisp-deploy/VERSION`. Compare it with the fetched main before deploying, and reinstall from a main checkout when `ops/` has moved; an older installed copy lacks the fixes merged since.
 - The API container gets only the variables listed under its `environment:` in `ops/staging/docker-compose.yml`; there is no `env_file`. A new API setting reaches staging only through a line there.
 - What is deployed: the containers' `org.opencontainers.image.revision` labels (the deploy log prints them) and `http://127.0.0.1:8119/api/health`. The staging API is limited to one CPU.

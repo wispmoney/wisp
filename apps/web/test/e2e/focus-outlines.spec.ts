@@ -3,18 +3,10 @@ import type {Locator, Page} from '@playwright/test';
 import {createAccount} from '../data/account.data';
 import {createBankTransaction} from '../data/bank-transaction.data';
 import {expect, test} from '../fixtures';
-import {fulfillJson} from '../utils/api-mocks';
+import {mockApi} from '../utils/api-mocks';
 import {openTransactionFilter} from '../utils/transaction-filters';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
-
-function mockApi(page: Page, url: string, body: unknown) {
-  return page.route(url, (route) =>
-    ['fetch', 'xhr'].includes(route.request().resourceType())
-      ? fulfillJson(route, body)
-      : route.continue(),
-  );
-}
 
 async function signInAs(page: Page, isEmailVerified: boolean) {
   await mockApi(page, '**/health', {status: 'ok'});

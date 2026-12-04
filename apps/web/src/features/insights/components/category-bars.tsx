@@ -92,31 +92,25 @@ export function CategoryBars({
           >
             {bars.map((bar, index) => {
               const label = `${bar.name}${bar.complete ? '' : ' so far'}: ${wholeCents(bar.cents, currency)}`;
-              const body = (
-                <>
+              const plot = (
+                <span
+                  aria-hidden='true'
+                  className={cn(
+                    'flex items-end justify-center group-hover:bg-muted/60',
+                    PLOT,
+                    !bar.complete && 'opacity-50',
+                  )}
+                >
                   <span
-                    aria-hidden='true'
-                    className={cn(
-                      'flex items-end justify-center group-hover:bg-muted/60',
-                      PLOT,
-                      !bar.complete && 'opacity-50',
-                    )}
-                  >
-                    <span
-                      className='w-3/5 max-w-6 rounded-t-sm bg-chart-primary'
-                      style={{height: height(bar.cents)}}
-                    />
-                  </span>
-                  <span
-                    aria-hidden='true'
-                    className='mt-1 h-4 overflow-visible text-center text-caption whitespace-nowrap text-muted-foreground'
-                  >
-                    {index % step === (bars.length - 1) % step ? bar.tick : ''}
-                  </span>
-                </>
+                    className='w-3/5 max-w-6 rounded-t-sm bg-chart-primary'
+                    style={{height: height(bar.cents)}}
+                  />
+                </span>
               );
+              // The tick stays outside the link, as visible text inside a link must be part of its name (WCAG 2.5.3);
+              // the link's ::before still covers it, so clicking it opens the bar.
               return (
-                <li key={bar.key} className='min-w-0 flex-1'>
+                <li key={bar.key} className='relative flex min-w-0 flex-1 flex-col items-stretch'>
                   {linked ? (
                     <a
                       href={bar.href}
@@ -127,16 +121,22 @@ export function CategoryBars({
                         onOpen(bar);
                       }}
                       aria-label={label}
-                      className='group flex flex-col items-stretch rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+                      className='group flex flex-col items-stretch rounded-sm before:absolute before:inset-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
                     >
-                      {body}
+                      {plot}
                     </a>
                   ) : (
                     <div className='flex flex-col items-stretch'>
                       <span className='sr-only'>{label}</span>
-                      {body}
+                      {plot}
                     </div>
                   )}
+                  <span
+                    aria-hidden='true'
+                    className='mt-1 h-4 overflow-visible text-center text-caption whitespace-nowrap text-muted-foreground'
+                  >
+                    {index % step === (bars.length - 1) % step ? bar.tick : ''}
+                  </span>
                 </li>
               );
             })}

@@ -127,10 +127,10 @@ test.describe('notes and tags', () => {
     await page.goto('/settings/tags');
     const dialog = page.getByRole('dialog');
     const colour = (label: string) => dialog.getByRole('radio', {name: label});
-    await page.getByRole('button', {name: 'Edit Italy'}).click();
+    await page.getByRole('button', {name: /^Italy/}).click();
     await expect(colour('Orange')).toBeChecked();
     await dialog.getByRole('button', {name: 'Cancel'}).click();
-    const tag = page.getByRole('button', {name: 'Edit Rome trip'});
+    const tag = page.getByRole('button', {name: /^Rome trip/});
     await expect(tag).toContainText('2 transactions');
     await tag.click();
     await expect(colour('Blue')).toBeChecked();
@@ -140,10 +140,8 @@ test.describe('notes and tags', () => {
     await colour('Teal').click();
     await page.getByRole('button', {name: 'Save'}).click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole('button', {name: 'Edit Rome 2026'})).toContainText(
-      '2 transactions',
-    );
-    await page.getByRole('button', {name: 'Edit Rome 2026'}).click();
+    await expect(page.getByRole('button', {name: /^Rome 2026/})).toContainText('2 transactions');
+    await page.getByRole('button', {name: /^Rome 2026/}).click();
     await expect(colour('Teal')).toBeChecked();
     await dialog.getByRole('button', {name: 'Cancel'}).click();
 
@@ -152,7 +150,7 @@ test.describe('notes and tags', () => {
     await expect(rowButton(page, 'Example Hotel')).toHaveAccessibleName(/tagged Rome 2026/);
 
     await page.goto('/settings/tags');
-    await page.getByRole('button', {name: 'Edit Rome 2026'}).click();
+    await page.getByRole('button', {name: /^Rome 2026/}).click();
     await dialog.getByRole('button', {name: 'Merge into another tag'}).click();
     await expect(dialog.getByRole('heading', {name: 'Merge Rome 2026 into…'})).toBeVisible();
     await expect(dialog.getByRole('option', {name: 'Rome 2026'})).toBeHidden();
@@ -181,9 +179,9 @@ test.describe('notes and tags', () => {
     await confirm.click();
     await expect(page.getByText('Merged Rome 2026 into Italy')).toBeVisible();
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole('button', {name: 'Edit Italy'})).toContainText('4 transactions');
-    await expect(page.getByRole('button', {name: 'Edit Rome 2026'})).toBeHidden();
-    await page.getByRole('button', {name: 'Edit Italy'}).click();
+    await expect(page.getByRole('button', {name: /^Italy/})).toContainText('4 transactions');
+    await expect(page.getByRole('button', {name: /^Rome 2026/})).toBeHidden();
+    await page.getByRole('button', {name: /^Italy/}).click();
     await expect(dialog.getByRole('button', {name: 'Delete tag'})).toBeVisible();
     await expect(dialog.getByRole('button', {name: 'Merge into another tag'})).toHaveCount(0);
     await dialog.getByRole('button', {name: 'Delete tag'}).click();
