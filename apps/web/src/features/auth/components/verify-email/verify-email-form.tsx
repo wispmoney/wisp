@@ -1,35 +1,67 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import {REGEXP_ONLY_DIGITS} from 'input-otp';
+import {CircleAlert} from 'lucide-react';
+import {useEffect, useRef, useState} from 'react';
 import {useForm} from 'react-hook-form';
 
 import {PendingLabel} from '@/components/shared/pending-label';
+import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormMessage} from '@/components/ui/form';
 import {InputOTP, InputOTPGroup, InputOTPSlot} from '@/components/ui/input-otp';
-import {useCurrentAccount} from '@/hooks/use-current-account';
+import {PasswordInputField} from '@/components/ui/password-input-field';
+import {wasToasted} from '@/utils/api';
 
 import {useVerifyEmail} from '../../api/use-verify-email';
-import {EmailVerifyDto, emailVerifyDtoSchema} from '../../types/email-verify.dto';
+import {EmailVerifyForm, emailVerifyFormSchema} from '../../types/email-verify.dto';
 
-export function VerifyEmailForm() {
+type VerifyEmailFormProps = {
+  email: string;
+  /** The code from the emailed link, if the screen was opened from it. */
+  linkCode?: string;
+  /** The password this tab kept from sign-up or login; without it the form asks for it. */
+  rememberedPassword?: string;
+};
+
+export function VerifyEmailForm({email, linkCode, rememberedPassword}: VerifyEmailFormProps) {
   const {verifyEmail, isPending: isVerifying} = useVerifyEmail();
-  const {currentAccount} = useCurrentAccount({skipFetch: true});
+  const asksPassword = rememberedPassword === undefined;
+  // Kept out of the form's errors, which would disable the button until a field changes.
+  const [failure, setFailure] = useState<string | null>(null);
 
-  const form = useForm<EmailVerifyDto>({
-    resolver: zodResolver(emailVerifyDtoSchema),
+  const form = useForm<EmailVerifyForm>({
+    resolver: zodResolver(emailVerifyFormSchema),
     mode: 'onChange',
-    defaultValues: {email: currentAccount?.email},
+    defaultValues: {code: linkCode ?? '', password: rememberedPassword ?? ''},
   });
 
-  async function onSubmit(data: EmailVerifyDto) {
-    await verifyEmail(data, {
-      onError: (error) => {
-        if (error.status === 400) {
-          form.setError('code', {message: 'This code is invalid or has expired.'});
-        }
+  async function onSubmit({code, password}: EmailVerifyForm) {
+    setFailure(null);
+    await verifyEmail(
+      {email, code, password},
+      {
+        onError: (error) => {
+          if (error.status === 400) {
+            setFailure(
+              asksPassword
+                ? 'The code or password is wrong, or the code has expired.'
+                : 'This code is invalid or has expired.',
+            );
+          } else if (!wasToasted(error)) {
+            setFailure("Couldn't confirm your email. Try again.");
+          }
+        },
       },
-    });
+    ).catch(() => undefined);
   }
+
+  // A link opened in the tab that signed up confirms without another click.
+  const submittedLink = useRef(false);
+  useEffect(() => {
+    if (submittedLink.current || !linkCode || asksPassword) return;
+    submittedLink.current = true;
+    void form.handleSubmit(onSubmit)();
+  });
 
   return (
     <Form {...form}>
@@ -66,6 +98,29 @@ export function VerifyEmailForm() {
             </FormItem>
           )}
         />
+        {asksPassword && (
+          <FormField
+            control={form.control}
+            name='password'
+            render={({field, fieldState}) => (
+              <PasswordInputField<EmailVerifyForm, 'password'>
+                field={field}
+                fieldState={fieldState}
+                label='Password'
+                description='The password you chose when you signed up.'
+                id='verify-password'
+                autoComplete='current-password'
+                disabled={isVerifying}
+              />
+            )}
+          />
+        )}
+        {failure && (
+          <Alert variant='destructive' role='alert'>
+            <CircleAlert aria-hidden='true' />
+            <AlertDescription>{failure}</AlertDescription>
+          </Alert>
+        )}
         <Button
           type='submit'
           disabled={isVerifying || !form.formState.isValid}

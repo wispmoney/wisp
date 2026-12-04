@@ -7,8 +7,6 @@ export const PASSWORD_SAME_AS_OLD = 'New password cannot be the same as the curr
 export const EMAIL_INVALID_TOKEN = 'Invalid or expired email verification code.';
 export const EMAIL_ALREADY_VERIFIED = 'Email is already verified.';
 export const EMAIL_VERIFICATION_SENT = 'Verification email sent.';
-export const EMAIL_VERIFICATION_SUCCESS = 'Email has been verified.';
-export const EMAIL_ALREADY_IN_USE = 'This email is already in use.';
 export const EMAIL_CHANGE_SUCCESS = 'Email has been changed.';
 export const EMAIL_NOT_VERIFIED = 'Email not verified.';
 

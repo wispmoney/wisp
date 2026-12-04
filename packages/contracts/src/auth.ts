@@ -1,4 +1,7 @@
-/** `POST /auth/signup` */
+/**
+ * `POST /auth/signup`: answered with 202 and the same message whether the address is new, unconfirmed or already has
+ * an account, and never signs in. Confirming the emailed code signs in.
+ */
 export type SignUpRequest = {
 	email: string;
 	password: string;
@@ -70,20 +73,17 @@ export type PasswordReauthRequest = ReauthRequest & {
 /** `POST /auth/two-factor/disable` */
 export type TwoFactorDisableRequest = PasswordReauthRequest;
 
-/** `POST /auth/signup/verify` */
+/** `POST /auth/signup/verify`: confirms the address and signs in, answering with the account. */
 export type EmailVerifyRequest = {
 	/** Six digits. */
 	code: string;
 	email: string;
+	/** The password chosen at sign-up; a wrong one fails like a wrong code. */
+	password: string;
 };
 
-/** `POST /auth/signup/change-email`: corrects the address of an account not yet confirmed and sends it a new code. */
-export type SignUpEmailChangeRequest = {
-	email: string;
-};
-
-/** `HEAD /auth/change-email/check` */
-export type EmailCheckQuery = {
+/** `POST /auth/signup/resend`: answered alike for every address; only an unconfirmed one is sent a new code. */
+export type SignUpResendRequest = {
 	email: string;
 };
 

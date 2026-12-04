@@ -1,4 +1,4 @@
-import {Body, Controller, Delete, Get, Head, HttpCode, Param, Post, Query, Req, Res, UseGuards} from '@nestjs/common';
+import {Body, Controller, Delete, Get, HttpCode, Param, Post, Req, Res, UseGuards} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
 import type {Account as AccountResponse, MessageResponse, Session} from '@wisp/contracts';
 import {Request, Response} from 'express';
@@ -15,17 +15,15 @@ import {LocalLogInGuard} from '../guards/local-login.guard';
 import {AuthService} from '../services/auth.service';
 import {EmailVerifierService} from '../services/email-verifier.service';
 import {PasswordResetService} from '../services/password-reset.service';
-import {EMAIL_VERIFICATION_SUCCESS} from './constants/api-messages.constants';
 import {EmailChangeVerifyDto} from './dtos/email-change-verify.dto';
 import {EmailChangeRequestDto} from './dtos/email-change.dto';
-import {EmailCheckDto} from './dtos/email-check.dto';
 import {EmailVerifyDto} from './dtos/email-verify.dto';
 import {LogInDto} from './dtos/login.dto';
 import {PasswordChangeDto} from './dtos/password-change.dto';
 import {PasswordResetRequestDto} from './dtos/password-reset-request.dto';
 import {PasswordResetVerifyDto} from './dtos/password-reset-verify.dto';
 import {SessionRevokeDto} from './dtos/session-revoke.dto';
-import {SignUpEmailChangeDto} from './dtos/signup-email-change.dto';
+import {SignUpResendDto} from './dtos/signup-resend.dto';
 import {SignUpDto} from './dtos/signup.dto';
 
 @Controller('auth')
@@ -40,10 +38,10 @@ export class AuthController {
 
 	@Public()
 	@Post('signup')
-	@HttpCode(201)
+	@HttpCode(202)
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
-	async signUp(@Body() dto: SignUpDto, @Req() request: Request): Promise<AccountResponse> {
-		return toAccountResponse(await this.authService.signUp(dto, request));
+	async signUp(@Body() dto: SignUpDto, @Req() request: Request): Promise<MessageResponse> {
+		return await this.authService.signUp(dto, request.ip);
 	}
 
 	@Public()
@@ -66,40 +64,20 @@ export class AuthController {
 		return await this.authService.logOut(request);
 	}
 
+	@Public()
 	@Post('signup/resend')
 	@HttpCode(200)
-	@SkipEmailVerification()
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
-	async resendWelcomeEmail(@CurrentAccount() account: Account): Promise<MessageResponse> {
-		return await this.emailVerifierService.resendWelcomeEmail(account);
-	}
-
-	@Post('signup/change-email')
-	@HttpCode(200)
-	@SkipEmailVerification()
-	@Throttle({default: {limit: 6, ttl: minutes(1)}})
-	async changeSignUpEmail(
-		@CurrentAccount() account: Account,
-		@Body() dto: SignUpEmailChangeDto,
-	): Promise<AccountResponse> {
-		return toAccountResponse(await this.emailVerifierService.changeSignUpEmail(account, dto.email));
+	async resendWelcomeEmail(@Body() dto: SignUpResendDto): Promise<MessageResponse> {
+		return await this.emailVerifierService.resendWelcomeEmail(dto.email);
 	}
 
 	@Public()
 	@Post('signup/verify')
 	@HttpCode(200)
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
-	async verifyEmail(@Body() dto: EmailVerifyDto): Promise<MessageResponse> {
-		// Verifying never signs in: the browser that signed up already has a session, any other logs in.
-		await this.emailVerifierService.verifySignup(dto.code, dto.email);
-		return {message: EMAIL_VERIFICATION_SUCCESS};
-	}
-
-	@Head('change-email/check')
-	@HttpCode(204)
-	@Throttle({default: {limit: 10, ttl: minutes(1)}})
-	async checkEmailAvailability(@Query() query: EmailCheckDto) {
-		return await this.emailVerifierService.checkEmailAvailability(query.email);
+	async verifyEmail(@Body() dto: EmailVerifyDto, @Req() request: Request): Promise<AccountResponse> {
+		return toAccountResponse(await this.authService.confirmSignUp(dto, request));
 	}
 
 	@Post('change-email/request')

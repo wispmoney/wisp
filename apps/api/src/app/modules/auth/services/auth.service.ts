@@ -4,12 +4,18 @@ import {Request} from 'express';
 import {SessionService} from '@core/session/session.service';
 import {APP_TIME_ZONE, supportedTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
-import {AccountService} from '@modules/account/account.service';
+import {AccountService, isUniqueViolation} from '@modules/account/account.service';
 import {SecurityEmailService} from '@modules/account/security-email.service';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 import {PushNotificationService} from '@modules/notifications/push-notification.service';
 
-import {LOGIN_SUCCESS, LOGOUT_SUCCESS, PASSWORD_CHANGE_SUCCESS} from '../api/constants/api-messages.constants';
+import {
+	EMAIL_VERIFICATION_SENT,
+	LOGIN_SUCCESS,
+	LOGOUT_SUCCESS,
+	PASSWORD_CHANGE_SUCCESS,
+} from '../api/constants/api-messages.constants';
+import {EmailVerifyDto} from '../api/dtos/email-verify.dto';
 import {PasswordChangeDto} from '../api/dtos/password-change.dto';
 import {SignUpDto} from '../api/dtos/signup.dto';
 import {SignUpLimitsService} from '../sign-up/sign-up-limits.service';
@@ -32,21 +38,49 @@ export class AuthService {
 		private readonly signUpLimitsService: SignUpLimitsService,
 	) {}
 
-	async signUp({email, password, timeZone, ref, referrer}: SignUpDto, request: Request) {
-		await this.signUpLimitsService.countAttempt(request.ip);
+	/**
+	 * Every address gets the same reply, cookies and limits, and costs a password hash, so the reply never tells whether
+	 * the address has an account.
+	 */
+	async signUp({email, password, timeZone, ref, referrer}: SignUpDto, ip: string | undefined) {
+		await this.signUpLimitsService.countAttempt(ip);
 		this.signUpLimitsService.ensureNotDisposable(email);
-		await this.accountService.validateEmailIsUnique(email);
-		await this.signUpLimitsService.takeDailySlot();
 
 		const hash = await this.accountService.hashPassword(password);
-		const account = await this.accountService.save({
-			email,
-			password: hash,
-			timeZone: supportedTimeZone(timeZone) ?? APP_TIME_ZONE,
-			...sourceTag(ref, referrer),
-		});
+		let existing = await this.accountService.findByEmail(email);
+		if (!existing) {
+			await this.signUpLimitsService.takeDailySlot();
+			try {
+				const account = await this.accountService.save({
+					email,
+					password: hash,
+					timeZone: supportedTimeZone(timeZone) ?? APP_TIME_ZONE,
+					...sourceTag(ref, referrer),
+				});
+				await this.emailVerifierService.sendWelcomeEmail(account);
+				return {message: EMAIL_VERIFICATION_SENT};
+			} catch (error) {
+				if (!isUniqueViolation(error)) throw error;
+				existing = await this.accountService.findByEmail(email);
+				if (!existing) throw error;
+			}
+		} else {
+			await this.signUpLimitsService.ensureNotPaused();
+		}
 
-		await this.emailVerifierService.sendWelcomeEmail(account);
+		if (await this.accountService.replaceUnconfirmedPassword(existing.id, hash)) {
+			// Sessions logged in with the replaced password may belong to someone else.
+			await this.sessionService.revokeAllCredentials(existing.id, null);
+			await this.passwordResetService.revokeForAccount(existing.id);
+			await this.emailVerifierService.sendWelcomeEmail(existing);
+		} else {
+			await this.emailVerifierService.sendAddressInUseNotice(existing, 'sign-up');
+		}
+		return {message: EMAIL_VERIFICATION_SENT};
+	}
+
+	async confirmSignUp({code, email, password}: EmailVerifyDto, request: Request) {
+		const account = await this.emailVerifierService.verifySignup(code, email, password);
 		await this.logIn(account, request);
 		return account;
 	}
@@ -66,10 +100,8 @@ export class AuthService {
 	}
 
 	async logIn(account: Account, request: Request) {
-		await new Promise<void>((resolve) => {
-			request.logIn(account, () => {
-				resolve();
-			});
+		await new Promise<void>((resolve, reject) => {
+			request.logIn(account, (error?: Error) => (error ? reject(error) : resolve()));
 		});
 		await this.sessionService.initializeSessionMetadata(request);
 		return {message: LOGIN_SUCCESS};

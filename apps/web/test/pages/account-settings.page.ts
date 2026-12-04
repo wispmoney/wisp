@@ -15,7 +15,6 @@ export class AccountSettingsPage {
   readonly nameInput: Locator;
   readonly saveNameButton: Locator;
   readonly sameEmailError: Locator;
-  readonly emailAlreadyInUseError: Locator;
   readonly invalidEmailError: Locator;
   readonly deleteAccountButton: Locator;
   readonly deletePasswordInput: Locator;
@@ -41,7 +40,6 @@ export class AccountSettingsPage {
     this.nameInput = page.getByTestId('name-input');
     this.saveNameButton = page.getByTestId('save-name-button');
     this.sameEmailError = page.getByText('This is already your email.');
-    this.emailAlreadyInUseError = page.getByText('Another account already uses this email.');
     this.invalidEmailError = page.getByText('Please enter a valid email address.');
     this.deleteAccountButton = page.getByTestId('delete-account-button');
     this.deletePasswordInput = page.getByTestId('password-input');

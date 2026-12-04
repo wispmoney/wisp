@@ -21,6 +21,7 @@ import {
   ResponsiveDialogTrigger,
 } from '@/components/ui/responsive-dialog';
 import {useTwoFactorEnabled} from '@/hooks/use-current-account';
+import {wasToasted} from '@/utils/api';
 import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useChangeEmailRequest} from '../../api/use-change-email-request';
@@ -70,11 +71,12 @@ export function EmailChangeDialog({currentEmail, trigger}: EmailChangeDialogProp
             showReauthFailure(form, error, {passwordField: 'currentPassword'});
             return;
           }
-          const message =
-            error.status === 409
-              ? 'Another account already uses this email.'
-              : 'Something went wrong. Try again.';
-          form.setError('newEmail', {message}, {shouldFocus: true});
+          if (wasToasted(error)) return;
+          form.setError(
+            'newEmail',
+            {message: "Couldn't send a verification link. Try again."},
+            {shouldFocus: true},
+          );
         },
       },
     );

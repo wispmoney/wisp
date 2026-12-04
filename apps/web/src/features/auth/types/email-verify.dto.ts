@@ -12,9 +12,9 @@ export const searchParamsSchema = z.object({
 
 export type EmailVerifySearchParams = z.infer<typeof searchParamsSchema>;
 
-export const emailVerifyDtoSchema = z.object({
+export const emailVerifyFormSchema = z.object({
   code: z.string().regex(CODE_REGEX, {message: 'Please enter the 6-digit verification code.'}),
-  email: z.string().email(),
+  password: z.string().min(1, {message: 'Required'}),
 });
 
-export type EmailVerifyDto = z.infer<typeof emailVerifyDtoSchema>;
+export type EmailVerifyForm = z.infer<typeof emailVerifyFormSchema>;

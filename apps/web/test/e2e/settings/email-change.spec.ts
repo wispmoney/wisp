@@ -178,16 +178,6 @@ test.describe('Account Settings: Email change', () => {
 
     for (const {name, email, password = VERIFIED_ACCOUNT_PASSWORD, error} of [
       {
-        name: 'email already in use',
-        email: UNVERIFIED_ACCOUNT_EMAIL,
-        error: 'emailAlreadyInUseError',
-      },
-      {
-        name: 'email already in use with different casing',
-        email: UNVERIFIED_ACCOUNT_EMAIL.toUpperCase(),
-        error: 'emailAlreadyInUseError',
-      },
-      {
         name: 'new email is the same as the current one',
         email: VERIFIED_ACCOUNT_EMAIL,
         error: 'sameEmailError',
@@ -219,5 +209,16 @@ test.describe('Account Settings: Email change', () => {
         await expect(accountSettingsPage.emailChangeSentTo).toBeHidden();
       });
     }
+
+    test("an address another account uses gets the same 'check your inbox' screen", async ({
+      accountSettingsPage,
+    }) => {
+      await accountSettingsPage.requestEmailChange(
+        UNVERIFIED_ACCOUNT_EMAIL.toUpperCase(),
+        VERIFIED_ACCOUNT_PASSWORD,
+      );
+
+      await expect(accountSettingsPage.emailChangeSentTo).toBeVisible();
+    });
   });
 });
