@@ -30,7 +30,7 @@ export class AccountService {
 		return account;
 	}
 
-	/** Serializes pending email changes and confirmation against the same account row. */
+	/** Serializes writes that read the account row first, such as email changes and settings saves. */
 	async withLockedAccount<T>(
 		id: Account['id'],
 		action: (account: Account, repository: Repository<Account>) => Promise<T>,

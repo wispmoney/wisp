@@ -129,15 +129,16 @@ describe('AI categorization switch', () => {
 		expect(await statuses(other.agent)).toEqual(['SKIPPED']);
 	});
 
-	it('saving the switch unchanged sends nothing', async () => {
+	it('saving the switch unchanged or turning it off sends nothing', async () => {
 		const off = await ownerWithSkippedRow(EXAMPLE_IBAN, 'Example Deli');
 		const on = await ownerWithSkippedRow(OTHER_EXAMPLE_IBAN, 'Example Cafe');
 		await turnOnWithoutSending(on.id);
-		// A save decides whether to send before it responds, so these calls are final once both responses arrive.
+		// A save decides whether to send before it responds, so these calls are final once the responses arrive.
 		const send = jest.spyOn(app.get(CategorizationScheduler), 'enqueueSkippedForAccount');
 
 		await off.agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200);
 		await on.agent.patch('/accounts/me').send({aiCategorizationEnabled: true}).expect(200);
+		await on.agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200);
 
 		expect(send).not.toHaveBeenCalled();
 		send.mockRestore();
