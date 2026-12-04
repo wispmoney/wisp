@@ -4,6 +4,8 @@ import type {
   BankTransaction,
   BankTransactionBulkCategoryPreview,
   BankTransactionBulkCategoryPreviewRequest,
+  BankTransactionBulkCategoryResult,
+  BankTransactionBulkCategoryUpdate,
   BankTransactionCategoryImpact,
   BankTransactionDayTotals,
   BankTransactionTotals,
@@ -124,6 +126,18 @@ async function mockLedger(
     totals: [] as URLSearchParams[],
     dayTotals: [] as URLSearchParams[],
     writes: [] as Array<{id: string; category: string; applyToTransactionIds: string[]}>,
+    bulkWrites: [] as BankTransactionBulkCategoryUpdate[],
+  };
+  const setCategory = (ids: string[], category: Row['category']) => {
+    for (const [index, candidate] of rows.entries())
+      if (ids.includes(candidate.id))
+        rows[index] = {
+          ...candidate,
+          category,
+          categoryStatus: 'COMPLETED',
+          categorySource: 'MANUAL',
+          categoryWaitingUntil: null,
+        };
   };
   await page.clock.setFixedTime(NOW);
   await mockJson(page, '**/accounts/me', createAccount({baseCurrency: 'EUR'}));
@@ -133,7 +147,14 @@ async function mockLedger(
   await mockBankRefresh(page);
   await page.route('**/bank-transactions/review-counts', (route) => {
     const count = rows.filter(toCheck).length;
-    return fulfillJson(route, {...EMPTY_REVIEW_COUNTS, needsReview: count, needsAttention: count});
+    const waiting = rows.flatMap(({categoryWaitingUntil}) => categoryWaitingUntil ?? []).sort();
+    return fulfillJson(route, {
+      ...EMPTY_REVIEW_COUNTS,
+      needsReview: count,
+      needsAttention: count,
+      waiting: waiting.length,
+      waitingUntil: waiting[0] ?? null,
+    });
   });
   const matching = (params: URLSearchParams) => {
     const categories = params.getAll('filter[categories][]');
@@ -266,18 +287,18 @@ async function mockLedger(
     const id = segments[segments.length - 2];
     const body = route.request().postDataJSON() as Omit<(typeof requests.writes)[number], 'id'>;
     requests.writes.push({id, ...body});
-    for (const [index, candidate] of rows.entries())
-      if (candidate.id === id || body.applyToTransactionIds.includes(candidate.id))
-        rows[index] = {
-          ...candidate,
-          category: body.category as Row['category'],
-          categoryStatus: 'COMPLETED',
-          categorySource: 'MANUAL',
-        };
+    setCategory([id, ...body.applyToTransactionIds], body.category as Row['category']);
     return fulfillJson(
       route,
       rows.find((candidate) => candidate.id === id),
     );
+  });
+  await page.route('**/bank-transactions/bulk-category', (route) => {
+    const body = route.request().postDataJSON() as BankTransactionBulkCategoryUpdate;
+    const ids = body.transactionIds ?? [];
+    requests.bulkWrites.push(body);
+    setCategory(ids, body.category);
+    return fulfillJson(route, {updated: ids.length} satisfies BankTransactionBulkCategoryResult);
   });
   return requests;
 }
@@ -955,6 +976,72 @@ test('a row that keeps its category says when its re-check failed, and shows the
   await expect(rail.getByRole('heading', {name: 'Example Shop 4'})).toBeVisible();
   await expect(rail.getByRole('combobox', {name: 'Transaction category'})).toHaveText('Groceries');
   await expect(status).toHaveText('Suggested by AI');
+});
+
+test('rows past the AI allowance say Waiting under a note with their count and date, until each gets a category', async ({
+  page,
+}) => {
+  const rows = history();
+  const waiting = (index: number, categoryWaitingUntil: string) =>
+    (rows[index] = {
+      ...rows[index],
+      category: null,
+      categoryStatus: 'PENDING',
+      categoryWaitingUntil,
+    });
+  waiting(2, '2026-12-03');
+  waiting(3, '2027-01-15');
+  rows[6] = {...rows[6], category: null, categoryStatus: 'PENDING'};
+  const requests = await mockLedger(page, rows);
+  const note = page.getByTestId('waiting-note');
+  const label = (index: number) =>
+    page.getByTestId(`bank-transaction-row-${rows[index].id}`).getByTestId('ledger-row-category');
+
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  await expect(note).toHaveText(
+    '2 older transactions will be categorized from 3 Dec. You can set categories yourself meanwhile.',
+  );
+  await expect(label(2)).toHaveText('Waiting');
+  await expect(label(3)).toHaveText('Waiting');
+  await expect(label(6)).toHaveText('Categorizing…');
+  // Waiting rows are not to check: the tab counts the three the AI could not place or failed.
+  await expect(page.getByRole('tab', {name: /^To check/})).toHaveText(/^To check\s*3$/);
+
+  await page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button').click();
+  const rail = page.getByRole('complementary', {name: 'Transaction details'});
+  await expect(rail.getByTestId('bank-transaction-category-status')).toHaveText(
+    'Waiting until 3 Dec',
+  );
+  await rail.getByRole('combobox', {name: 'Transaction category'}).click();
+  await page.getByRole('option', {name: 'Groceries', exact: true}).click();
+  await expect(label(2)).toHaveText('Groceries');
+  await expect(note).toHaveText(
+    '1 older transaction will be categorized from 15 Jan 2027. You can set categories yourself meanwhile.',
+  );
+  await rail.getByRole('button', {name: 'Close transaction details'}).click();
+
+  await page.setViewportSize({width: 390, height: 844});
+  await expect(note).toBeVisible();
+  await expect(
+    page.getByTestId(`bank-transaction-row-${rows[3].id}`).getByTestId('ledger-row-meta-category'),
+  ).toHaveText('Waiting');
+  await expectNoHorizontalOverflow(page);
+  await page.getByRole('button', {name: 'Select'}).click();
+  await page.getByTestId(`bank-transaction-row-${rows[3].id}`).getByRole('checkbox').click();
+  await page
+    .getByRole('toolbar', {name: 'Selected transactions'})
+    .getByRole('button', {name: 'Category'})
+    .click();
+  await page.getByTestId('bulk-category-sheet').getByRole('button', {name: 'Groceries'}).click();
+  await page.getByTestId('bulk-category-step').getByRole('button', {name: 'Change 1'}).click();
+  await expect(
+    page.getByTestId(`bank-transaction-row-${rows[3].id}`).getByTestId('ledger-row-meta-category'),
+  ).toHaveText('Groceries');
+  await expect(note).toHaveCount(0);
+  expect(requests.bulkWrites).toEqual([
+    {transactionIds: [rows[3].id], category: 'GROCERIES', scope: 'SELECTED'},
+  ]);
 });
 
 test('+ Add filter lists the filters, then one filter’s options under a fixed search, as tall as they need up to its cap', async ({
@@ -1797,6 +1884,13 @@ for (const theme of ['light', 'dark'] as const) {
       test.slow();
       await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
       await mockLedger(page, worstCase(), {accounts: 'several', bulkOthers: worstCaseOthers()});
+      await mockJson(page, '**/bank-transactions/review-counts', {
+        ...EMPTY_REVIEW_COUNTS,
+        needsReview: 1,
+        needsAttention: 1,
+        waiting: 52840,
+        waitingUntil: '2027-10-28',
+      });
       // At 1440px the months wait until the first details have shown their room kept for them.
       let releaseMonths!: () => void;
       const monthsHeld = new Promise<void>((resolve) => (releaseMonths = resolve));
@@ -1819,6 +1913,9 @@ for (const theme of ['light', 'dark'] as const) {
         await page.goto('/transactions');
         await expect(page.locator('html')).toHaveClass(new RegExp(theme));
         await expect(listRows(page)).toHaveCount(4);
+        await expect(page.getByTestId('waiting-note')).toHaveText(
+          '52,840 older transactions will be categorized from 28 Oct 2027. You can set categories yourself meanwhile.',
+        );
         await expect(ledger(page).getByTestId('ledger-day-total')).toHaveText([
           'Day total -€12,345,678.90 · +€98,765,432.10',
           'Day total -€13,343,210.06',

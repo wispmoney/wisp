@@ -278,12 +278,17 @@ function LedgerRow({
   const activity = formatBankTransactionActivity(transaction);
   const isCategorizing =
     !transaction.category && ['PENDING', 'PROCESSING'].includes(transaction.categoryStatus);
+  const waiting = isCategorizing && transaction.categoryWaitingUntil !== null;
   // A row to check shows no category: there is no guess to show, and the owner picks one.
   const toCheck = !activity && isToCheck(transaction);
   const category = toCheck
     ? 'To check'
     : activity ||
-      (isCategorizing ? 'Categorizing…' : formatBankTransactionCategory(transaction.category));
+      (waiting
+        ? 'Waiting'
+        : isCategorizing
+          ? 'Categorizing…'
+          : formatBankTransactionCategory(transaction.category));
   const date = formatBankTransactionCompactDate(dayOf(transaction) || null);
   const pending = isPendingBankTransaction(transaction);
   // A hidden account's rows count in no total either, so they are marked the same way.

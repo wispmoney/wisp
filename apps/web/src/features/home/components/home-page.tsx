@@ -213,6 +213,7 @@ function HomeCards({
       ? toDoRows({
           hasData,
           toCheck: reviewCounts.needsAttention,
+          waiting: {count: reviewCounts.waiting, until: reviewCounts.waitingUntil},
           install,
           outOfDate: reminderRows.outOfDate,
           reminderSet: reminderStep ? reminderRows.reminderSet : undefined,

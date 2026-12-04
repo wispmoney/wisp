@@ -249,7 +249,14 @@ for (const [name, history, connections] of [
         history: history(),
         connections: connections(),
         reviewCounts:
-          name === 'worst-case' ? {...HOME_REVIEW_COUNTS, needsAttention: 1284} : undefined,
+          name === 'worst-case'
+            ? {
+                ...HOME_REVIEW_COUNTS,
+                needsAttention: 1284,
+                waiting: 52840,
+                waitingUntil: '2027-10-28',
+              }
+            : undefined,
       });
       if (name === 'worst-case') await mockWorstHomeCards(page);
       await page.goto('/');
@@ -284,6 +291,9 @@ for (const [name, history, connections] of [
       expect.soft(line.y + line.height).toBeLessThanOrEqual(chart.y + chart.height);
       if (name === 'worst-case') {
         await expect(homePage.card('To do')).toContainText('Check 1,284 transactions');
+        await expect(
+          homePage.card('To do').getByTestId('to-do-waiting').getByTestId('to-do-title'),
+        ).toHaveText('52,840 older transactions will be categorized from 28 Oct 2027');
         await expect(homePage.card('To do')).toContainText(
           'Import your Example Joint Household Account With A Very Long Name Number 2 statementLast imported 4,000 days ago',
         );

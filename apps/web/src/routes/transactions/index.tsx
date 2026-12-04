@@ -8,7 +8,7 @@ import {
   type Tag,
 } from '@wisp/contracts';
 import {parseISO} from 'date-fns';
-import {Check, CircleCheck, Layers, ListChecks} from 'lucide-react';
+import {Check, CircleCheck, Clock, Layers, ListChecks} from 'lucide-react';
 import {useCallback, useEffect, useState} from 'react';
 import {toast} from 'sonner';
 
@@ -17,6 +17,7 @@ import {LoadMore} from '@/components/shared/load-more';
 import {LoadingBar} from '@/components/shared/loading-bar';
 import {SearchInput} from '@/components/shared/search-input';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
+import {Alert, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
@@ -55,6 +56,7 @@ import {
   BANK_TRANSACTION_FILTER_KEYS,
   bankTransactionSearchParamsSchema,
 } from '@/features/banking/types/bank-transaction';
+import {WAITING_MEANWHILE, formatWaitingTransactions} from '@/features/banking/utils/formatters';
 import {Bone, LoadingLabel, TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {dateLabel} from '@/hooks/use-bank-transaction-filter-labels';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
@@ -117,7 +119,8 @@ function TransactionsPage() {
     filters,
     sort,
   } = useBankTransactionLedger(searchParams);
-  const toCheck = useGetBankTransactionReviewCounts().reviewCounts?.needsAttention ?? 0;
+  const {reviewCounts} = useGetBankTransactionReviewCounts();
+  const toCheck = reviewCounts?.needsAttention ?? 0;
   const tab = filters.needsAttention ? 'check' : 'all';
 
   // Picked rows hold while the list shows the same filters and order; another view starts over.
@@ -491,6 +494,19 @@ function TransactionsPage() {
                     )}
                     aria-busy={pages.isPlaceholderData || undefined}
                   >
+                    {tab === 'all' && reviewCounts?.waitingUntil && (
+                      <Alert data-testid='waiting-note'>
+                        <Clock aria-hidden='true' />
+                        <AlertTitle>
+                          {formatWaitingTransactions(
+                            reviewCounts.waiting,
+                            reviewCounts.waitingUntil,
+                          )}
+                          .
+                        </AlertTitle>{' '}
+                        <AlertDescription>{WAITING_MEANWHILE}.</AlertDescription>
+                      </Alert>
+                    )}
                     {list}
                   </div>
                 </TabsContent>
