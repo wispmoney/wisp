@@ -139,8 +139,9 @@ describe('Sign-up limits', () => {
 		const alerts = await EmailUtils.findEmailsByRecipient(OPERATOR_ALERT_E2E_EMAIL, MAILPIT_API_URL);
 		expect(alerts.map((alert) => alert.Subject)).toEqual([SIGN_UP_PAUSED_ALERT_SUBJECT]);
 
-		// Midnight in Amsterdam starts a new day's count.
-		clockOffsetMs = msUntilNextAmsterdamDay() + 1000;
+		// Midnight in Amsterdam starts a new day's count. The jump is at least an hour, so the address's hourly limit,
+		// already used up above, has passed too.
+		clockOffsetMs = Math.max(msUntilNextAmsterdamDay(), HOUR_MS) + 1000;
 		await signUp().expect(202);
 	});
 
