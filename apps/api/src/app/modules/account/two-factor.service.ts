@@ -128,10 +128,10 @@ export class TwoFactorService {
 		let secret: string;
 		try {
 			secret = this.decrypt(account.twoFactorSecret!);
-		} catch (error) {
+		} catch {
 			// A database restored on a server with another key (staging's copy of production): backup codes still work.
 			this.logger.error(
-				`Account ${account.id}: its two-factor secret doesn't decrypt with this key (${(error as Error).message}); app codes are refused.`,
+				`Account ${account.id}: its two-factor secret doesn't decrypt with this key; app codes are refused.`,
 			);
 			return false;
 		}

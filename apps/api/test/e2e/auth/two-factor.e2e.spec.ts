@@ -101,7 +101,6 @@ describe('Two-factor authentication', () => {
 	it('refuses app codes for a secret another server’s key encrypted, and signs in with a backup code', async () => {
 		const {credentials, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 		const {secret, backupCodes} = await enableTwoFactor(agent, credentials.password);
-		// A restored copy of another server's database, such as staging's copy of production.
 		await getApp()
 			.get(DataSource)
 			.query(`UPDATE "accounts" SET "twoFactorSecret" = $1 WHERE "email" = $2`, [
