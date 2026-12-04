@@ -858,7 +858,21 @@ describe('Merchant logos', () => {
 		);
 		expect(tunes).toMatchObject({brand: 'Example Tunes', company: 'Example Media'});
 
-		// One brand groups under one company: another key of it takes the company recorded first.
+		// One brand groups under one company: another key of it takes the company recorded first, however recently
+		// another key of the brand changed.
+		const later = await merchants.save(
+			merchants.create({
+				accountId: account.id,
+				key: 'example tunes store',
+				status: 'IDENTIFIED',
+				brand: 'Example Tunes',
+				company: 'Example Records',
+			}),
+		);
+		await merchants.query(`UPDATE merchants SET "updatedAt" = "createdAt" + interval '1 hour' WHERE id = $1`, [
+			tunes!.id,
+		]);
+		expect(later.createdAt.getTime()).toBeGreaterThan(tunes!.createdAt.getTime());
 		await fixtures.createTransaction(
 			bankAccount,
 			bookedRow('2026-10-08', '-4.99', {description: 'Example Tunes Online', transactionType: 'CARD_PAYMENT'}),

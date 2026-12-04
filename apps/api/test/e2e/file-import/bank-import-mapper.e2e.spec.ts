@@ -353,7 +353,7 @@ describe('Bank import column mapper', () => {
 		expect(await missesOf(other.owner)).toEqual([]);
 	});
 
-	it('discards a rejected proposal and refuses to confirm one an hour old', async () => {
+	it('discards a rejected proposal and refuses to confirm or reject one an hour old', async () => {
 		const {owner, agent} = await createOwner();
 		mapLayout.mockResolvedValue(ANSWER.balance);
 
@@ -369,6 +369,12 @@ describe('Bank import column mapper', () => {
 		const refused = await confirm(agent, expired.body.id, {bankName: 'Example Bank', currency: 'GBP'}).expect(410);
 
 		expect(refused.body).toMatchObject({code: 'layout_proposal_expired'});
+		const notRejected = await agent
+			.post(`/bank-imports/layout-proposals/${expired.body.id}/reject`)
+			.set('Origin', ORIGIN)
+			.expect(410);
+		expect(notRejected.body).toMatchObject({code: 'layout_proposal_expired'});
+		expect(await proposals.findOneByOrFail({id: expired.body.id})).toMatchObject({status: 'proposed'});
 		expect(await layouts.countBy({accountId: owner.id})).toBe(0);
 	});
 
@@ -750,6 +756,7 @@ describe('Bank import column mapper', () => {
 		for (const [bankName, bank] of [
 			[' revolut ', 'Revolut'],
 			['REVOLUT', 'Revolut'],
+			['Ｒｅｖｏｌｕｔ', 'Revolut'],
 			// Its credit card export names no account.
 			['rabobank', 'Rabobank'],
 		]) {

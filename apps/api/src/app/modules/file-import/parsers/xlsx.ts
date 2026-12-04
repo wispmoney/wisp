@@ -1,5 +1,6 @@
 import {type Element} from '@xmldom/xmldom';
 
+import {MAX_LAYOUT_COLUMNS} from './csv-layout';
 import {MAX_ARCHIVE_ENTRIES, MAX_ARCHIVE_UNPACKED_BYTES} from './parse-limits';
 import {ParseRefusal} from './parse-result';
 import {child, children, parseXml} from './xml';
@@ -18,9 +19,10 @@ export function isXlsx(bytes: Uint8Array): boolean {
 }
 
 /**
- * The cell values of the workbook's first sheet, row by row (empty rows left out, missing cells null). Only the
- * workbook, its relationships, that sheet and the shared strings are unpacked, within the archive limits. Formulas
- * are never read: a sheet holding one is refused, so only values the file states are imported.
+ * The cell values of the workbook's first sheet, row by row (empty rows left out, missing cells null). A value beyond
+ * the columns a layout can map refuses the file. Only the workbook, its relationships, that sheet and the shared
+ * strings are unpacked, within the archive limits. Formulas are never read: a sheet holding one is refused, so only
+ * values the file states are imported.
  */
 export function readFirstSheet(bytes: Uint8Array): (XlsxCell | null)[][] {
 	let budget = MAX_ARCHIVE_UNPACKED_BYTES;
@@ -60,8 +62,14 @@ function readRows(worksheet: Element, sharedStrings: readonly string[]): (XlsxCe
 			const reference = CELL_REFERENCE.exec(cell.getAttribute('r') ?? '');
 			const column = reference ? columnIndex(reference[1]) : cells.length;
 			if (column < cells.length) throw new ParseRefusal('parse_failed');
+			const value = cellValue(cell, sharedStrings);
+			// Spreadsheet apps write formatting-only cells far to the right of the data.
+			if (column >= MAX_LAYOUT_COLUMNS) {
+				if (value !== null) throw new ParseRefusal('parse_failed');
+				continue;
+			}
 			while (cells.length < column) cells.push(null);
-			cells.push(cellValue(cell, sharedStrings));
+			cells.push(value);
 		}
 		if (cells.some((cell) => cell !== null)) rows.push(cells);
 	}

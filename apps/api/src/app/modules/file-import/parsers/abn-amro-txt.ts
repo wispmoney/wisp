@@ -60,7 +60,7 @@ export function parseAbnAmroTxt(bytes: Uint8Array): NormalizedStatement[] {
 			valueDate: compactDate(valueDay),
 			transactionDate: null,
 			amount: formatUnits(change.units, amountScale(change)),
-			creditDebitIndicator: change.units > 0n ? 'CRDT' : 'DBIT',
+			creditDebitIndicator: change.units < 0n ? 'DBIT' : 'CRDT',
 			currency,
 			balanceAfter: formatUnits(balanceAfter.units, amountScale(balanceAfter)),
 			bankReference: null,

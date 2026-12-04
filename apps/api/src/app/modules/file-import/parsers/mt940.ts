@@ -131,7 +131,7 @@ function parseStatement(statement: RawStatement): NormalizedStatement {
 	let afterEntry = false;
 	for (const {tag, lines} of statement.fields) {
 		if (tag === '25') account = lines[0].trim();
-		else if (tag === '28' || tag === '28C') sequence = /^\d+/.exec(lines[0].trim())?.[0] ?? null;
+		else if (tag === '28' || tag === '28C') sequence = /^\d{1,32}(?!\d)/.exec(lines[0].trim())?.[0] ?? null;
 		else if (tag === '60F' || tag === '60M') opening ??= balance(lines[0]);
 		else if (tag === '62F' || tag === '62M') closing = balance(lines[0]);
 		// The closing available balance: read only to refuse a file cut inside it.
