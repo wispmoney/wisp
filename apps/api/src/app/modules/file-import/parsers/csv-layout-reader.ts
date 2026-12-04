@@ -587,11 +587,17 @@ function ungroup(number: string, layout: CsvLayout): string {
 	const decimal = layout.decimalMark;
 	const [whole, ...fraction] = number.split(decimal);
 	if (fraction.length > 1) throw new RowProblem();
-	const groups = separator === ' ' ? whole.split(/[\s\u00a0\u202f]/) : separator ? whole.split(separator) : [whole];
+	const groups = thousandsGroups(whole, separator);
 	if (groups.length > 1 && !groups.every((group, index) => (index === 0 ? /^\d{1,3}$/ : /^\d{3}$/).test(group))) {
 		throw new RowProblem();
 	}
 	return [groups.join(''), ...fraction].join(decimal);
+}
+
+function thousandsGroups(whole: string, separator: string | null): string[] {
+	if (separator === ' ') return whole.split(/[\s\u00a0\u202f]/);
+	if (separator) return whole.split(separator);
+	return [whole];
 }
 
 function readDate(cell: TableCell, layout: CsvLayout): string {

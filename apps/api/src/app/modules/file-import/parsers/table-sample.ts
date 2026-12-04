@@ -42,7 +42,7 @@ const LETTER = /\p{L}/u;
  * them. A file whose first line looks like a row has no header.
  */
 export function sampleTable(bytes: Uint8Array): TableSample | null {
-	const table = isZip(bytes) ? (isXlsx(bytes) ? workbookTable(bytes) : null) : textTable(bytes);
+	const table = findTable(bytes);
 	if (!table) return null;
 	const {shape, records} = table;
 	const text = shape.source === 'text';
@@ -209,6 +209,11 @@ function looksLikeHeader(row: readonly string[]): boolean {
 }
 
 type FoundTable = {shape: TableShape; records: string[][]; start: number; end: number};
+
+function findTable(bytes: Uint8Array): FoundTable | null {
+	if (!isZip(bytes)) return textTable(bytes);
+	return isXlsx(bytes) ? workbookTable(bytes) : null;
+}
 
 function textTable(bytes: Uint8Array): FoundTable | null {
 	const encoding = detectEncoding(bytes);

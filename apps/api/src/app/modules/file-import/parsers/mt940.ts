@@ -252,7 +252,7 @@ function parseEntry(
 	const row: NormalizedRow = {
 		// ABN AMRO books an entry on the statement's day; its entry date repeats the value date. Elsewhere an entry
 		// without an entry date is booked on its value date.
-		bookingDate: abnAmro ? statementDate : entryDay?.trim() ? nearestDate(entryDay, valueDate) : valueDate,
+		bookingDate: abnAmro ? statementDate : entryBookingDate(entryDay, valueDate),
 		valueDate,
 		transactionDate: null,
 		amount: formatUnits(units, amountScale(decimal)),
@@ -303,6 +303,10 @@ function dateOf(value: string): string {
 	const [year, month, day] = date.split('-').map(Number);
 	if (month < 1 || month > 12 || day < 29 || day > 31) throw new ParseRefusal('parse_failed');
 	return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+}
+
+function entryBookingDate(entryDay: string | undefined, valueDate: string): string {
+	return entryDay?.trim() ? nearestDate(entryDay, valueDate) : valueDate;
 }
 
 /** `MMDD` in the year that puts it within 180 days of the value date. */

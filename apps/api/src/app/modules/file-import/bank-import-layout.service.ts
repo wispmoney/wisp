@@ -536,7 +536,6 @@ export function buildLayout(
 	if (answer.currency && 'code' in answer.currency && !currencyShown(answer.currency.code, sample.masked)) {
 		answer.currency = null;
 	}
-	const {amount} = answer;
 	return {
 		currencyNeeded: answer.currency === null,
 		layout: {
@@ -557,27 +556,11 @@ export function buildLayout(
 			...(!answer.account && proposed.account && 'column' in proposed.account
 				? {oneAccountColumn: proposed.account.column}
 				: {}),
-			currency:
-				answer.currency === null
-					? {fixed: defaultCurrency}
-					: 'code' in answer.currency
-						? {fixed: answer.currency.code}
-						: {column: answer.currency.column},
+			currency: layoutCurrency(answer.currency, defaultCurrency),
 			bookingDate: answer.bookingDate,
 			...(answer.valueDate === null ? {} : {valueDate: answer.valueDate}),
 			...(answer.transactionDate === null ? {} : {transactionDate: answer.transactionDate}),
-			amount:
-				amount.kind === 'signed'
-					? {kind: 'signed', column: amount.column}
-					: amount.kind === 'direction'
-						? {
-								kind: 'direction',
-								column: amount.column,
-								directionColumn: amount.directionColumn,
-								debit: amount.moneyOut,
-								credit: amount.moneyIn,
-							}
-						: {kind: 'debitCredit', debitColumn: amount.moneyOutColumn, creditColumn: amount.moneyInColumn},
+			amount: layoutAmount(answer.amount),
 			...(answer.balance ? {balance: answer.balance} : {}),
 			...(answer.counterpartyName === null ? {} : {counterpartyName: answer.counterpartyName}),
 			...(answer.counterpartyAccount === null ? {} : {counterpartyIban: answer.counterpartyAccount}),
@@ -585,6 +568,26 @@ export function buildLayout(
 			description: answer.description,
 		},
 	};
+}
+
+function layoutCurrency(currency: LayoutAnswer['currency'], defaultCurrency: string) {
+	if (currency === null) return {fixed: defaultCurrency};
+	if ('code' in currency) return {fixed: currency.code};
+	return {column: currency.column};
+}
+
+function layoutAmount(amount: LayoutAnswer['amount']) {
+	if (amount.kind === 'signed') return {kind: 'signed', column: amount.column};
+	if (amount.kind === 'direction') {
+		return {
+			kind: 'direction',
+			column: amount.column,
+			directionColumn: amount.directionColumn,
+			debit: amount.moneyOut,
+			credit: amount.moneyIn,
+		};
+	}
+	return {kind: 'debitCredit', debitColumn: amount.moneyOutColumn, creditColumn: amount.moneyInColumn};
 }
 
 export function mappingOf(layout: CsvLayout, header: readonly string[] | null): BankImportLayoutMapping {

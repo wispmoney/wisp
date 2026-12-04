@@ -377,6 +377,11 @@ const HEADERLESS: CsvLayout = {
 	amount: {kind: 'signed', column: 1},
 	description: [3],
 };
+const FIXTURE_FILES = new Map([
+	[DEBIT_CREDIT, 'debit-credit-synthetic.csv'],
+	[BALANCE, 'balance-synthetic.csv'],
+	[HEADERLESS, 'headerless-synthetic.csv'],
+]);
 const WORKBOOK: CsvLayout = {
 	id: 'learned-workbook',
 	bank: 'Example Bank',
@@ -698,13 +703,7 @@ describe("an owner's saved layouts", () => {
 			to: '2026-03-03;-850.00;Euro',
 		},
 	])('refuse a file with $name', ({layout, from, to}) => {
-		const text = fixture(
-			layout === DEBIT_CREDIT
-				? 'debit-credit-synthetic.csv'
-				: layout === BALANCE
-					? 'balance-synthetic.csv'
-					: 'headerless-synthetic.csv',
-		);
+		const text = fixture(FIXTURE_FILES.get(layout)!);
 		expect(text).toContain(from);
 
 		// A header that matches makes the file a near miss of the layout; without one, nothing claims it.

@@ -305,16 +305,16 @@ function pairEditedRows(
 			return [{existing, incoming, equalDetails}];
 		});
 	});
-	candidates.sort(
-		(left, right) =>
+	candidates.sort((left, right) => {
+		const byDetailsThenIdentity =
 			right.equalDetails - left.equalDetails ||
-			left.existing.stableIdentityKey.localeCompare(right.existing.stableIdentityKey) ||
-			(left.incoming.contentKey < right.incoming.contentKey
-				? -1
-				: left.incoming.contentKey > right.incoming.contentKey
-					? 1
-					: left.incoming.index - right.incoming.index),
-	);
+			left.existing.stableIdentityKey.localeCompare(right.existing.stableIdentityKey);
+		if (byDetailsThenIdentity !== 0) return byDetailsThenIdentity;
+		if (left.incoming.contentKey !== right.incoming.contentKey) {
+			return left.incoming.contentKey < right.incoming.contentKey ? -1 : 1;
+		}
+		return left.incoming.index - right.incoming.index;
+	});
 	const paired = new Map<number, string>();
 	const pairedKeys = new Set<string>();
 	for (const {existing, incoming} of candidates) {

@@ -26,6 +26,7 @@ import {ImportedRowRecordsRegistry} from './imported-row-records';
 
 /** How long a write waits for a sync of a connection it writes to, then refuses as busy. */
 const SYNC_LEASE_WAIT_MS = 10_000;
+const FILE_CONNECTION_LOCKS = {create: lockFileConnection, existing: lockExistingFileConnection};
 
 export type AccountHistoryWriteLocks = {
 	/** Synced connections the write changes, whose sync lease it takes. A sync run passes none: it holds its own. */
@@ -122,12 +123,7 @@ export class AccountHistoryWriterService {
 		try {
 			return await this.dataSource.transaction(async (manager) => {
 				await lockReportingCurrencyForAmountWrites(manager, ownerId);
-				const locked =
-					fileConnection === 'create'
-						? await lockFileConnection(manager, ownerId)
-						: fileConnection === 'existing'
-							? await lockExistingFileConnection(manager, ownerId)
-							: null;
+				const locked = fileConnection ? await FILE_CONNECTION_LOCKS[fileConnection](manager, ownerId) : null;
 				const result = await work({ownerId, manager, fileConnection: locked});
 				for (const lease of [...heldLeases, ...leases]) lease.assertHealthy();
 				return result;

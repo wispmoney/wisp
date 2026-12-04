@@ -15,7 +15,13 @@ import {
 	createBankTransactionStableIdentityKey,
 } from '../bank-transaction-identity';
 import {BankTransactionLocation, normalizeBankTransactionLocation} from '../bank-transaction-location';
-import {MATCH_WINDOW_DAYS, MatchIncomingRow, matchDay, matchWithReferenceFallback} from '../bank-transaction-matcher';
+import {
+	MATCH_WINDOW_DAYS,
+	MatchIncomingRow,
+	MatchOutcome,
+	matchDay,
+	matchWithReferenceFallback,
+} from '../bank-transaction-matcher';
 import {deriveBankTransactionTextColumns} from '../bank-transaction-text-columns';
 import {normalizeBankTransactionType} from '../bank-transaction-type';
 import {BankTransaction} from '../bank-transaction.entity';
@@ -83,6 +89,12 @@ export type OwnerEdits = {
 };
 
 type AppliedOwnerEdits = Record<'category' | 'ownTransferOverride' | 'leftOutOfTotals' | 'note' | 'tags', boolean>;
+
+function candidateIdsOf(outcome: MatchOutcome): string[] {
+	if (outcome.kind === 'matched') return [outcome.existingId];
+	if (outcome.kind === 'doubtful') return outcome.candidateIds;
+	return [];
+}
 
 /** Whether a row carries any choice of its owner's that moves with it. */
 function hasOwnerEdits(edits: OwnerEdits): boolean {
@@ -624,13 +636,8 @@ export class BankTransactionPersistenceService {
 				{uniqueCandidatesOnly: true},
 			);
 			for (const [index, outcome] of continuedOutcomes.entries()) {
-				const ids =
-					outcome.kind === 'matched'
-						? [outcome.existingId]
-						: outcome.kind === 'doubtful'
-							? outcome.candidateIds
-							: [];
-				for (const id of ids) ask(candidatesById.get(id)!, {id: continued[index].stored.id});
+				for (const id of candidateIdsOf(outcome))
+					ask(candidatesById.get(id)!, {id: continued[index].stored.id});
 			}
 		}
 		return {takenOverIds: [...takenOverIds], questions};
@@ -1085,7 +1092,7 @@ export class BankTransactionPersistenceService {
 	}
 
 	private getInsertedTransactionIds(raw: unknown): string[] {
-		const rows = Array.isArray(raw) ? raw : raw ? [raw] : [];
+		const rows: unknown[] = Array.isArray(raw) ? raw : [raw];
 		return rows.flatMap((row) => {
 			if (!row || typeof row !== 'object') return [];
 			const {id, inserted} = row as {id?: unknown; inserted?: unknown};

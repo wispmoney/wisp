@@ -790,8 +790,9 @@ describe('Hosted MCP', () => {
 			]) {
 				const req = http(method).auth(token, {type: 'bearer'}).set('Cookie', cookie);
 				if (origin !== undefined) req.set('Origin', origin);
+				const allowedStatus = method === 'post' ? 200 : 405;
 				const response = await (method === 'post' ? req.send(INITIALIZE) : req).expect(
-					origin === undefined || origin === ORIGIN ? (method === 'post' ? 200 : 405) : 403,
+					origin === undefined || origin === ORIGIN ? allowedStatus : 403,
 				);
 				expect(response.headers['set-cookie']).toBeUndefined();
 				if (response.status === 405) expect(response.headers.allow).toBe('POST');

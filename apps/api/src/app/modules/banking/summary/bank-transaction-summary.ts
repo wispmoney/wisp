@@ -52,7 +52,10 @@ export function divideRounded(value: bigint, divisor: bigint): bigint {
 
 /** Median in whole cents, with an even-sized middle rounded half away from zero. */
 export function medianCents(values: readonly bigint[]): bigint {
-	const sorted = [...values].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+	const sorted = [...values].sort((a, b) => {
+		if (a === b) return 0;
+		return a < b ? -1 : 1;
+	});
 	const middle = Math.floor(sorted.length / 2);
 	return sorted.length % 2 ? sorted[middle] : divideRounded(sorted[middle - 1] + sorted[middle], 2n);
 }

@@ -179,16 +179,15 @@ describe('BankConnectionController', () => {
 			if (parsed.origin !== 'https://provider.example.test' || !parsed.pathname.endsWith('/transactions'))
 				throw new Error('Unexpected provider request');
 			const key = parsed.searchParams.get('continuation_key');
-			return new Response(
-				JSON.stringify(
-					key === 'last-page'
-						? {transactions: transactions.slice(2)}
-						: key === 'empty-page'
-							? {transactions: [], continuation_key: 'last-page'}
-							: {transactions: transactions.slice(0, 2), continuation_key: 'empty-page'},
-				),
-				{status: 200},
-			);
+			const laterPages = new Map<string | null, object>([
+				['last-page', {transactions: transactions.slice(2)}],
+				['empty-page', {transactions: [], continuation_key: 'last-page'}],
+			]);
+			const page = laterPages.get(key) ?? {
+				transactions: transactions.slice(0, 2),
+				continuation_key: 'empty-page',
+			};
+			return new Response(JSON.stringify(page), {status: 200});
 		});
 		getAccountTransactions.mockImplementation((...args) =>
 			EnableBankingClient.prototype.getAccountTransactions.call(enableBankingClient, ...args),

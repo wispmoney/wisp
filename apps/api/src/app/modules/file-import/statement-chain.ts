@@ -94,7 +94,8 @@ export function listsOldestFirst(rows: readonly NormalizedRow[], formatListsOlde
 	const byDates = sum(
 		neighbours.map(([earlier, later]) => {
 			const [from, to] = [matchDay(earlier), matchDay(later)];
-			return !from || !to || from === to ? 0 : from < to ? 1 : -1;
+			if (!from || !to || from === to) return 0;
+			return from < to ? 1 : -1;
 		}),
 	);
 	if (byDates !== 0) return byDates > 0;
@@ -108,7 +109,8 @@ function balanceDirection(earlier: NormalizedRow, later: NormalizedRow): number 
 	// Rows whose amounts cancel out (a payment and its refund, two zero rows) fit either way and tell nothing.
 	const forward = before + units(later.amount) === after;
 	const backward = after + units(earlier.amount) === before;
-	return forward === backward ? 0 : forward ? 1 : -1;
+	if (forward === backward) return 0;
+	return forward ? 1 : -1;
 }
 
 function units(amount: string): bigint {
