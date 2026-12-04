@@ -34,6 +34,11 @@ export function formatUsualComparison(
   return `${difference > 0 ? '+' : '−'}${Math.round((Math.abs(difference) / usual) * 100)}% vs usual`;
 }
 
+/** A payee that only ever paid the owner: its figures are what came in. */
+export function receivesOnly(merchant: Pick<MerchantGroup, 'paymentCount' | 'received'>) {
+  return merchant.paymentCount === 0 && toCents(merchant.received) > 0;
+}
+
 export function countLabel(count: number, singular: string, plural = `${singular}s`) {
   return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
 }

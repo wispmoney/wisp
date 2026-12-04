@@ -4,20 +4,15 @@ import {ArrowDown, Check, ChevronRight, CircleSlash2} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
-import {LoadErrorState} from '@/components/shared/state-message';
-import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
 import {Switch} from '@/components/ui/switch';
-import {useLocalDate} from '@/hooks/use-local-date';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {useActiveBankAccounts} from '../api/use-active-bank-accounts';
 import {bankLogoKey, useBankLogos} from '../api/use-bank-logos';
-import {useGetBankTransactionRecurring} from '../api/use-get-bank-transaction-recurring';
 import {useGetOwnTransferRecognition} from '../api/use-get-own-transfer-recognition';
 import {useUpdateLeftOutOfTotals} from '../api/use-left-out-of-totals';
 import {useUpdateBankTransactionOwnTransfer} from '../api/use-update-bank-transaction-own-transfer';
-import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
 import {
   formatBankTransactionDate,
   formatBankTransactionExchangeRate,
@@ -27,9 +22,8 @@ import {
 } from '../utils/formatters';
 import {type BankArtwork, BankLogo} from './bank-logo';
 import {BankTransactionCategorySelect} from './bank-transaction-category-select';
-import {BankTransactionMerchantSummary} from './bank-transaction-merchant-summary';
+import {BankTransactionHistory} from './bank-transaction-history';
 import {BankTransactionNoteAndTags} from './bank-transaction-note-and-tags';
-import {MerchantLogoTile} from './merchant-logo-tile';
 
 export function BankTransactionDetails({
   transaction,
@@ -72,16 +66,7 @@ export function BankTransactionDetails({
             History
           </h3>
           <div className={GROUP}>
-            {transaction.merchantGroupId ? (
-              <BankTransactionMerchantSummary
-                merchantGroupId={transaction.merchantGroupId}
-                onOpenHistory={onPaymentHistory}
-              >
-                <Recurring transaction={transaction} />
-              </BankTransactionMerchantSummary>
-            ) : (
-              <Recurring transaction={transaction} />
-            )}
+            <BankTransactionHistory transaction={transaction} onPaymentHistory={onPaymentHistory} />
           </div>
         </section>
       )}
@@ -437,104 +422,6 @@ function MovementAccount({
         {trailing}
       </span>
     </div>
-  );
-}
-
-function Recurring({transaction}: {transaction: BankTransaction}) {
-  const [expanded, setExpanded] = useState(false);
-  const asOf = useLocalDate();
-  const {
-    data: recurring,
-    isError,
-    error,
-    refetch,
-  } = useGetBankTransactionRecurring(transaction.id, asOf);
-  const historyId = `recurring-history-${transaction.id}`;
-  if (isError)
-    return (
-      <LoadErrorState
-        size='section'
-        className='px-4'
-        title="Couldn't load recurring details"
-        error={error}
-        onRetry={refetch}
-      />
-    );
-  if (!recurring) return null;
-  return (
-    <section className='pb-3' data-testid='recurring-fold'>
-      <DisclosureButton
-        expanded={expanded}
-        controls={historyId}
-        onClick={() => setExpanded(!expanded)}
-      >
-        Recurring payment
-      </DisclosureButton>
-      <p
-        data-testid='recurring-summary'
-        className='mx-4 -mt-1 text-body-small text-muted-foreground'
-      >
-        {RECURRING_CADENCE_LABELS[recurring.cadence]} ·{' '}
-        {recurring.status === 'ENDED'
-          ? 'Ended'
-          : `Next expected ${formatBankTransactionDate(recurring.nextExpectedDate)}`}
-      </p>
-      {expanded && (
-        <div id={historyId} className='px-4 pt-3'>
-          <p className='mb-3 text-label text-muted-foreground'>Recent payments</p>
-          <ul aria-label='Recent payments'>
-            {recurring.payments.map((payment) => {
-              const current = payment.id === transaction.id;
-              const content = (
-                <>
-                  <MerchantLogoTile transaction={transaction} className='size-9' />
-                  <span className='min-w-0 flex-1 text-body'>
-                    <span className='block'>
-                      {formatBankTransactionDate(payment.transactionDate || payment.bookingDate)}
-                    </span>
-                    {current && (
-                      <span className='mt-0.5 block text-label text-muted-foreground'>
-                        This payment
-                      </span>
-                    )}
-                  </span>
-                  <span className='numeric text-body'>
-                    <CurrencyAmount amount={Number(payment.amount)} currency={payment.currency} />
-                  </span>
-                </>
-              );
-              // Dividers stay at the content edge; a link's hover fill reaches past it like the series details' payments.
-              const rowClassName = 'flex h-15 items-center gap-3';
-              return (
-                <li key={payment.id} className='border-t'>
-                  {current ? (
-                    <div data-testid='recurring-payment' className={rowClassName}>
-                      {content}
-                    </div>
-                  ) : (
-                    <Link
-                      to='.'
-                      search={(prev) => ({...prev, transactionId: payment.id})}
-                      state={(prev) => ({transactionOpenedAt: prev.transactionOpenedAt})}
-                      data-testid='recurring-payment'
-                      className={`${rowClassName} -mx-4 px-4 hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring`}
-                    >
-                      {content}
-                    </Link>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          <TextAction asChild className='mt-2 -ml-2'>
-            {/* The series opens on the Recurring page; Back brings this transaction back. */}
-            <Link to='/recurring' search={{series: recurring.key}}>
-              All payments
-            </Link>
-          </TextAction>
-        </div>
-      )}
-    </section>
   );
 }
 
