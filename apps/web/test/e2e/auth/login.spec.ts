@@ -14,7 +14,7 @@ test.describe('Login', () => {
     // Every script must pass through page.route, not the offline shell.
     test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
 
-    test('the login and signup pages open with their heading and form at full opacity from the first frame', async ({
+    test('the login page is titled Wisp, with its heading and form at full opacity from the first frame', async ({
       page,
       loginPage,
     }) => {
@@ -27,7 +27,13 @@ test.describe('Login', () => {
         {element: 'Log in to Wisp', opacity: '1'},
         {element: 'form card', opacity: '1'},
       ]);
+    });
 
+    test('the signup page opens with its heading and form at full opacity from the first frame', async ({
+      page,
+    }) => {
+      await mockApi(page, '**/accounts/me', {message: 'Unauthorized'}, 401);
+      const entrances = await recordAuthPageEntrances(page);
       await page.goto('/signup');
       await expect(page.getByRole('heading', {level: 1})).toHaveText('Create your Wisp account');
       expect(await entrances()).toEqual([
@@ -166,6 +172,7 @@ test.describe('Login', () => {
       await loginPage.forgotPasswordLink.click();
       await expect(page).toHaveURL('/reset-password');
       await expect(page.locator('#auth-title')).toHaveCSS('opacity', '1');
+      await expect(page.getByTestId('auth-content')).toHaveCSS('opacity', '1');
 
       expect(await entrances()).toEqual([
         {element: 'Log in to Wisp', opacity: '1'},

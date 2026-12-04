@@ -18,7 +18,7 @@ type AuthLayoutProps = {
 // on page load can push that paint behind the page's other requests.
 let authPageShown = false;
 
-function useEntrance() {
+function useFadeInOnMount() {
   const [hasShownAuthPage] = useState(() => authPageShown);
   const reduceMotion = useReducedMotion();
   return hasShownAuthPage && !reduceMotion;
@@ -30,7 +30,7 @@ export function AuthLayout({
   disabledLogoLink = false,
   officialLink = false,
 }: AuthLayoutProps) {
-  const cardEnters = useEntrance();
+  const cardEnters = useFadeInOnMount();
 
   return (
     <div
@@ -74,7 +74,7 @@ export function AuthLayout({
 }
 
 function AuthTitle({title}: {title: string}) {
-  const fadeIn = useEntrance();
+  const fadeIn = useFadeInOnMount();
   useEffect(() => {
     authPageShown = true;
   }, []);
