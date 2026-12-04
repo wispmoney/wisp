@@ -13,13 +13,13 @@ const toggleVariants = cva(
         default: 'bg-transparent',
         outline: 'border border-input bg-transparent hover:bg-accent hover:text-accent-foreground',
         segment:
-          'touch-manipulation rounded-sm border border-input bg-transparent hover:bg-accent hover:text-accent-foreground active:bg-accent data-[state=on]:bg-secondary data-[state=on]:font-semibold data-[state=on]:text-secondary-foreground',
+          'touch-manipulation rounded-sm bg-transparent hover:bg-accent hover:text-accent-foreground active:bg-accent data-[state=on]:bg-secondary data-[state=on]:font-semibold data-[state=on]:text-secondary-foreground',
       },
       size: {
         default: 'h-8 min-w-8 px-3',
         sm: 'h-7 min-w-7 px-2.5',
         segment:
-          'h-7 min-w-7 px-3 max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+          'h-7 min-w-7 px-2 max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11',
       },
     },
     defaultVariants: {

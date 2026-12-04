@@ -103,7 +103,7 @@ export function BankTransactionDateFilter({
             const preset = DATE_FILTER_PRESETS.find((candidate) => candidate.label === label);
             if (preset) void handlePresetSelect(preset.getRange(today));
           }}
-          className='grid grid-cols-2 gap-1 border-b p-2'
+          className='grid grid-cols-2 gap-1 border-b p-2 min-[360px]:grid-cols-3'
         >
           {DATE_FILTER_PRESETS.map((preset) => (
             <ToggleGroupItem key={preset.label} value={preset.label}>
