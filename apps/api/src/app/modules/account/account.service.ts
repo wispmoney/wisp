@@ -1,12 +1,17 @@
-import {ConflictException, Injectable, NotFoundException, UnauthorizedException} from '@nestjs/common';
+import {Injectable, NotFoundException, UnauthorizedException} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import argon2 from 'argon2';
-import {Repository} from 'typeorm';
+import {QueryFailedError, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {EMAIL_ALREADY_IN_USE, INVALID_PASSWORD} from '@modules/auth/api/constants/api-messages.constants';
+import {INVALID_PASSWORD} from '@modules/auth/api/constants/api-messages.constants';
 
 import {Account} from './account.entity';
+
+/** PostgreSQL's `unique_violation`: another request stored the same unique value first. */
+export function isUniqueViolation(error: unknown): boolean {
+	return error instanceof QueryFailedError && (error.driverError as {code?: string}).code === '23505';
+}
 
 @Injectable()
 export class AccountService {
@@ -42,12 +47,23 @@ export class AccountService {
 		return await this.accountRepository.findOneBy({email});
 	}
 
-	async validateEmailIsUnique(email: Account['email']) {
-		const emailExists = await this.accountRepository.existsBy({email});
+	/** False when the account was confirmed first: a confirmed account's password changes only through its owner. */
+	async replaceUnconfirmedPassword(id: Account['id'], password: Account['password']): Promise<boolean> {
+		const result = await this.accountRepository.update({id, isEmailVerified: false}, {password});
+		return result.affected === 1;
+	}
 
-		if (emailExists) {
-			throw new ConflictException(EMAIL_ALREADY_IN_USE);
-		}
+	/** False when the password changed since it was checked, so a confirmation never keeps a password it didn't check. */
+	async confirmEmail(id: Account['id'], checkedPassword: Account['password']): Promise<boolean> {
+		const result = await this.accountRepository.update(
+			{id, password: checkedPassword, isEmailVerified: false},
+			{isEmailVerified: true},
+		);
+		return result.affected === 1;
+	}
+
+	emailExists(email: Account['email']): Promise<boolean> {
+		return this.accountRepository.existsBy({email});
 	}
 
 	hashPassword(password: string): Promise<Account['password']> {

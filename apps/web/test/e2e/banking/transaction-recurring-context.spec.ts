@@ -1,5 +1,5 @@
-import type {Page} from '@playwright/test';
-import {BankTransaction, BankTransactionRecurring} from '@wisp/contracts';
+import type {Page, Route} from '@playwright/test';
+import {BankTransaction, BankTransactionRecurring, MerchantGroup} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
@@ -66,6 +66,23 @@ const series: BankTransactionRecurring = {
   ],
 };
 
+const seriesRows = series.payments.map((payment) =>
+  createBankTransaction({
+    ...transaction,
+    ...payment,
+    date: payment.transactionDate,
+    valueDate: payment.bookingDate,
+  }),
+);
+
+/** Answers a list read scoped to the series with its payments, and any other list read with `rows`. */
+function listOf(route: Route, rows: BankTransaction[]) {
+  if (route.request().isNavigationRequest()) return route.continue();
+  const filter = new URL(route.request().url()).searchParams.get('filter[recurringSeriesKey]');
+  const transactions = filter === series.key ? seriesRows : rows;
+  return fulfillJson(route, {transactions, total: transactions.length});
+}
+
 async function mockDetails(page: Page) {
   await mockJson(
     page,
@@ -76,11 +93,7 @@ async function mockDetails(page: Page) {
       email: 'user@example.com',
     }),
   );
-  await page.route('**/bank-transactions?**', (route) =>
-    route.request().isNavigationRequest()
-      ? route.continue()
-      : fulfillJson(route, {transactions: [transaction], total: 1}),
-  );
+  await page.route('**/bank-transactions?**', (route) => listOf(route, [transaction]));
   await mockJson(page, `**/bank-transactions/${ID}`, transaction);
 }
 
@@ -103,11 +116,7 @@ for (const width of [320, 390, 1440]) {
       let saved = {...transaction};
       let recurring: typeof series | null = {...series};
       let reads = 0;
-      await page.route('**/bank-transactions?**', (route) =>
-        route.request().isNavigationRequest()
-          ? route.continue()
-          : fulfillJson(route, {transactions: [saved], total: 1}),
-      );
+      await page.route('**/bank-transactions?**', (route) => listOf(route, [saved]));
       await page.route(`**/bank-transactions/${ID}`, (route) => fulfillJson(route, saved));
       await page.route(`**/bank-transactions/${ID}/recurring?**`, (route) => {
         expect(new URL(route.request().url()).searchParams.get('asOf')).toBe('2026-11-02');
@@ -117,6 +126,7 @@ for (const width of [320, 390, 1440]) {
       await mockJson(page, `**/bank-transactions/${OLDER_ID}`, {
         ...transaction,
         id: OLDER_ID,
+        date: '2026-09-29',
         transactionDate: '2026-09-29',
         bookingDate: '2026-09-30',
         amount: '-11.49',
@@ -135,10 +145,11 @@ for (const width of [320, 390, 1440]) {
       });
       await page.goto(`/transactions?transactionId=${ID}`);
       const inspector = page.getByTestId('bank-transaction-inspector');
-      await expect(
-        inspector.getByRole('button', {name: 'Recurring payment', exact: true}),
-      ).toBeVisible();
-      await expect(inspector).toContainText('Monthly · Next expected Nov 29, 2026');
+      const seriesRow = inspector.getByTestId('recurring-series');
+      await expect(seriesRow.getByTestId('recurring-summary')).toHaveText(
+        'MonthlyNext expected Nov 29, 2026',
+      );
+      await expect(seriesRow).toHaveAttribute('href', `/recurring?series=${series.key}`);
       const source = inspector.getByTestId('bank-transaction-category-status');
       await expect(source).toHaveText('Suggested by AI');
       const category = inspector.getByTestId('bank-transaction-category-control');
@@ -147,12 +158,8 @@ for (const width of [320, 390, 1440]) {
       const before = await boxOf(category);
       const bank = inspector.getByRole('button', {name: 'Bank details', exact: true});
       const settings = inspector.getByRole('button', {name: 'Transfer settings', exact: true});
-      const recurringToggle = inspector.getByRole('button', {
-        name: 'Recurring payment',
-        exact: true,
-      });
-      const [first, field] = await Promise.all([boxOf(recurringToggle), boxOf(category)]);
-      for (const disclosure of [recurringToggle, bank, settings]) {
+      const [first, field] = await Promise.all([boxOf(bank), boxOf(category)]);
+      for (const disclosure of [bank, settings]) {
         const [box, chevron] = await Promise.all([
           boxOf(disclosure),
           boxOf(disclosure.locator('svg').first()),
@@ -166,9 +173,6 @@ for (const width of [320, 390, 1440]) {
         await settings.hover();
         await expect.poll(() => rowTint(settings)).toBe('hover');
       }
-      await inspector.getByRole('button', {name: 'Recurring payment', exact: true}).click();
-      await expect(inspector.getByText('This payment', {exact: true})).toBeVisible();
-      await expect(inspector.getByText('Sep 29, 2026', {exact: true})).toBeVisible();
       for (const disclosure of [bank, settings]) {
         const box = await boxOf(disclosure);
         await disclosure.click({position: {x: box.width - 8, y: box.height / 2}});
@@ -180,24 +184,25 @@ for (const width of [320, 390, 1440]) {
           {exact: true},
         ),
       ).toBeVisible();
-      const fold = inspector.getByTestId('recurring-fold');
+      const fold = inspector.getByRole('list', {name: 'Payments around this one'});
       const contentLeft = (await boxOf(category)).x;
-      const rows = fold.getByTestId('recurring-payment');
-      await expect(rows).toHaveCount(3);
+      const rows = fold.getByTestId('history-payment');
+      // Newest first, each saying how far it moved from the one before it.
+      await expect(rows).toHaveText([
+        'Oct 29, 2026This payment · €1.50 more than before-€12.99',
+        'Sep 29, 2026€1.50 less than before-€11.49',
+        'Aug 29, 2026-€12.99',
+      ]);
       for (const row of await rows.all()) expect((await boxOf(row)).height).toBe(60);
       for (const edge of [
-        fold.getByTestId('recurring-summary'),
-        fold.getByText('Recent payments', {exact: true}),
+        seriesRow.locator('> *').first(),
         ...(await rows.all()).map((row) => row.locator('> *').first()),
       ])
         expect(Math.abs((await boxOf(edge)).x - contentLeft)).toBeLessThanOrEqual(1);
       const current = rows.filter({hasText: 'This payment'});
       await expect(current).not.toHaveAttribute('href');
-      await expect(fold.getByRole('link')).toHaveCount(3);
-      await expect(fold.getByRole('link', {name: 'All payments', exact: true})).toHaveAttribute(
-        'href',
-        `/recurring?series=${series.key}`,
-      );
+      await expect(current).toHaveAttribute('aria-current', 'true');
+      await expect(fold.getByRole('link')).toHaveCount(2);
       const after = await boxOf(category);
       expect(after.x).toBe(before.x);
       expect(after.width).toBe(before.width);
@@ -249,8 +254,7 @@ for (const width of [320, 390, 1440]) {
         .locator('[data-radix-scroll-area-viewport]');
       await expect.poll(() => bodyScroll.evaluate((el) => el.scrollTop)).toBe(0);
       await expect(amount).toBeInViewport();
-      await expect(inspector.getByText('Sep 29, 2026', {exact: true}).first()).toBeVisible();
-      await inspector.getByRole('button', {name: 'Recurring payment', exact: true}).click();
+      await expect(rows.filter({hasText: 'This payment'})).toContainText('Sep 29, 2026');
       await bodyScroll.hover();
       await page.mouse.wheel(0, 1600);
       await expect.poll(() => bodyScroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
@@ -268,20 +272,22 @@ for (const width of [320, 390, 1440]) {
       await pickTransactionCategory(page, 'Shopping');
       await expect(source).toHaveText('Manual');
       await expect.poll(() => reads).toBeGreaterThan(1);
-      await expect(
-        inspector.getByRole('button', {name: 'Recurring payment', exact: true}),
-      ).toHaveCount(0);
+      await expect(seriesRow).toHaveCount(0);
+      await expect(fold).toHaveCount(0);
+      await expect(inspector.getByRole('heading', {name: 'History', exact: true})).toBeHidden();
     });
 
-    test('shows ended recurring history with its last payments', async ({page}) => {
+    test('shows an ended series with its last payments', async ({page}) => {
       await mockDetails(page);
       await mockJson(page, `**/bank-transactions/${ID}/recurring?**`, {...series, status: 'ENDED'});
       await page.goto(`/transactions?transactionId=${ID}`);
-      const fold = page.getByTestId('recurring-fold');
-      await expect(fold.locator('p').first()).toHaveText('Monthly · Ended');
-      await fold.getByRole('button', {name: 'Recurring payment', exact: true}).click();
-      await expect(fold.getByText('This payment', {exact: true})).toBeVisible();
-      await expect(fold.getByText('Sep 29, 2026', {exact: true})).toBeVisible();
+      await expect(page.getByTestId('recurring-summary')).toHaveText('MonthlyEnded');
+      const rows = page
+        .getByRole('list', {name: 'Payments around this one'})
+        .getByTestId('history-payment');
+      await expect(rows).toHaveCount(3);
+      await expect(rows.first()).toContainText('This payment');
+      await expect(rows.nth(1)).toContainText('Sep 29, 2026');
     });
 
     test('retries unavailable recurring context while preserving payment details', async ({
@@ -306,9 +312,87 @@ for (const width of [320, 390, 1440]) {
       await expect(inspector.getByTestId('bank-transaction-detail-amount')).toContainText('12.99');
       await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toBeEnabled();
       await alert.getByRole('button', {name: 'Try again', exact: true}).click();
-      await expect(
-        inspector.getByRole('button', {name: 'Recurring payment', exact: true}),
-      ).toBeVisible();
+      await expect(inspector.getByTestId('recurring-series')).toBeVisible();
     });
   });
 }
+
+test.describe('a series payment among one-off payments to the same payee', () => {
+  test.use({storageState: {cookies: [], origins: []}, viewport: {width: 390, height: 844}});
+
+  test('lists the series payments around it, each said against the one before it, the last row too', async ({
+    page,
+  }) => {
+    const GROUP = 'b_00000000000000000000000000000851';
+    const JULY_ID = '00000000-0000-4000-8000-000000000855';
+    const payment = (id: string, date: string, amount: string) =>
+      createBankTransaction({
+        ...transaction,
+        id,
+        merchantGroupId: GROUP,
+        date,
+        transactionDate: date,
+        amount,
+      });
+    const seriesPayments = [
+      payment(ID, '2026-10-29', '-12.99'),
+      payment(OLDER_ID, '2026-09-29', '-11.49'),
+      payment('00000000-0000-4000-8000-000000000853', '2026-08-29', '-12.99'),
+      payment(JULY_ID, '2026-07-29', '-10.99'),
+      payment('00000000-0000-4000-8000-000000000856', '2026-06-29', '-9.99'),
+    ];
+    const oneOff = payment('00000000-0000-4000-8000-000000000854', '2026-08-15', '-54.00');
+    await mockDetails(page);
+    await page.route('**/bank-transactions?**', (route) => {
+      if (route.request().isNavigationRequest()) return route.continue();
+      const inSeries = new URL(route.request().url()).searchParams.has(
+        'filter[recurringSeriesKey]',
+      );
+      const transactions = inSeries ? seriesPayments : [...seriesPayments, oneOff];
+      return fulfillJson(route, {transactions, total: transactions.length});
+    });
+    await mockJson(page, `**/bank-transactions/${JULY_ID}`, seriesPayments[3]);
+    // The series answer holds only its newest payments, not the one opened here.
+    await mockJson(page, `**/bank-transactions/${JULY_ID}/recurring?**`, series);
+    await mockJson(page, `**/bank-transactions/${seriesPayments[2].id}`, seriesPayments[2]);
+    await mockJson(page, `**/bank-transactions/${seriesPayments[2].id}/recurring?**`, series);
+    await mockJson(page, `**/merchants/${GROUP}`, {
+      id: GROUP,
+      name: 'Example Subscription',
+      kind: 'BRAND',
+      logoUrl: null,
+      spent: '112.45',
+      received: '0.00',
+      count: 6,
+      firstDate: '2026-06-29',
+      lastDate: '2026-10-29',
+      baseCurrency: 'EUR',
+      paid: '112.45',
+      refunded: '0.00',
+      paymentCount: 6,
+      averagePayment: '18.74',
+      excluded: {missingBaseAmount: 0},
+      variants: [],
+    } satisfies MerchantGroup);
+    await mockJson(page, `**/merchants/${GROUP}/periods?**`, {
+      baseCurrency: 'EUR',
+      interval: 'month',
+      periods: [],
+    });
+    await page.goto(`/transactions?transactionId=${JULY_ID}`);
+    const payments = page
+      .getByRole('list', {name: 'Payments around this one'})
+      .getByTestId('history-payment');
+    await expect(payments).toHaveText([
+      'Aug 29, 2026€2.00 more than before-€12.99',
+      'Jul 29, 2026This payment · €1.00 more than before-€10.99',
+      'Jun 29, 2026-€9.99',
+    ]);
+    await payments.filter({hasText: 'Aug 29, 2026'}).click();
+    await expect(payments).toHaveText([
+      'Sep 29, 2026€1.50 less than before-€11.49',
+      'Aug 29, 2026This payment · €2.00 more than before-€12.99',
+      'Jul 29, 2026€1.00 more than before-€10.99',
+    ]);
+  });
+});

@@ -8,7 +8,6 @@ import {ConfigurationService} from '@core/config/config.service';
 import {EmailService} from '@core/email/email.service';
 import {AccountService} from '@modules/account/account.service';
 import {
-	EMAIL_ALREADY_IN_USE,
 	EMAIL_CHANGE_SUCCESS,
 	EMAIL_INVALID_TOKEN,
 	EMAIL_VERIFICATION_SENT,
@@ -17,6 +16,7 @@ import {
 } from '@modules/auth/api/constants/api-messages.constants';
 import {
 	EMAIL_CHANGED_SUBJECT,
+	EMAIL_CHANGE_ATTEMPT_SUBJECT,
 	EMAIL_CHANGE_VERIFICATION_SUBJECT,
 	EmailVerifierService,
 } from '@modules/auth/services/email-verifier.service';
@@ -30,13 +30,7 @@ import {
 } from '../../../scripts/seed-data/seed.constants';
 import {getApp, loginAgent} from '../../setup/e2e.setup';
 import {UUID_REGEX} from '../../types/regex.constants';
-import {
-	createAccountCredentials,
-	createVerifiedAccount,
-	expectValidationMessage,
-	uniqueEmail,
-	uniquePassword,
-} from '../../utils/auth-utils';
+import {createVerifiedAccount, expectValidationMessage, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 
 const TEST_WEB_BASE_URL = 'https://app.example.test';
@@ -74,9 +68,7 @@ describe('AuthController - Change email', () => {
 		emailVerificationExpiration = config.get('EMAIL_VERIFICATION_EXPIRATION');
 		httpServer = app.getHttpServer();
 
-		const conflictAccount = createAccountCredentials();
-		await request(httpServer).post('/auth/signup').set('Origin', webOrigin).send(conflictAccount).expect(201);
-		existingEmail = conflictAccount.email;
+		existingEmail = (await createVerifiedAccount(httpServer, mailpitApiUrl)).credentials.email;
 
 		verifiedAgent = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
 	});
@@ -104,31 +96,8 @@ describe('AuthController - Change email', () => {
 		return agent.post('/auth/change-email/verify').set('Origin', webOrigin).send(body);
 	}
 
-	describe('HEAD /auth/change-email/check', () => {
-		function check(email?: string) {
-			const query = email === undefined ? '' : `?email=${encodeURIComponent(email)}`;
-			return verifiedAgent.head(`/auth/change-email/check${query}`);
-		}
-
-		it('should return 204 No Content for an available email', async () => {
-			await check(uniqueEmail()).expect(204);
-		});
-
-		it.each([
-			['the email is already in use by another account', () => existingEmail],
-			["the email is the account's own email", () => VERIFIED_ACCOUNT_EMAIL],
-			['the email differs from an existing one only by casing', () => existingEmail.toUpperCase()],
-		])('should return 409 Conflict if %s', async (_case, email) => {
-			await check(email()).expect(409);
-		});
-
-		it.each([
-			['missing', undefined],
-			['empty', ''],
-			['invalid', 'not-a-valid-email'],
-		])('should return 400 Bad Request if the email query parameter is %s', async (_case, email) => {
-			await check(email).expect(400);
-		});
+	it('has no route that checks whether an address is taken', async () => {
+		await verifiedAgent.head(`/auth/change-email/check?email=${encodeURIComponent(existingEmail)}`).expect(404);
 	});
 
 	describe('POST /auth/change-email/request', () => {
@@ -171,9 +140,19 @@ describe('AuthController - Change email', () => {
 			expect(verificationEmail?.To[0].Address).toBe(newEmail);
 		});
 
-		it('should fail with 409 Conflict if the new email is already in use', async () => {
-			const response = await requestVerifiedChange({newEmail: existingEmail}).expect(409);
-			expect(response.body.message).toBe(EMAIL_ALREADY_IN_USE);
+		it('answers a taken address like a free one, tells its owner, and sends no link', async () => {
+			const free = await requestVerifiedChange({newEmail: uniqueEmail()}).expect(200);
+			await EmailUtils.clearEmails(mailpitApiUrl);
+
+			const taken = await requestVerifiedChange({newEmail: existingEmail.toUpperCase()}).expect(200);
+
+			expect(taken.body).toEqual(free.body);
+			const emails = await EmailUtils.findEmailsByRecipient(existingEmail, mailpitApiUrl);
+			expect(emails.map((email) => email.Subject)).toEqual([EMAIL_CHANGE_ATTEMPT_SUBJECT]);
+			const notice = await EmailUtils.findEmailByRecipient(existingEmail, mailpitApiUrl);
+			expect(EmailUtils.normalizeEmailText(notice?.Text)).toBe(
+				EmailUtils.getEmailChangeAttemptBody(existingEmail, webUrl),
+			);
 		});
 
 		it('should refuse a wrong password with 401 before sending email', async () => {
@@ -274,11 +253,12 @@ describe('AuthController - Change email', () => {
 			const continueValidation = new Promise<void>((resolve) => {
 				release = resolve;
 			});
-			const validate = accounts.validateEmailIsUnique.bind(accounts);
-			const spy = jest.spyOn(accounts, 'validateEmailIsUnique').mockImplementationOnce(async (email) => {
-				await validate(email);
+			const emailExists = accounts.emailExists.bind(accounts);
+			const spy = jest.spyOn(accounts, 'emailExists').mockImplementationOnce(async (email) => {
+				const exists = await emailExists(email);
 				entered();
 				await continueValidation;
+				return exists;
 			});
 			try {
 				const confirming = verifier.verifyEmailChange(account!, token, newEmailAddress);
@@ -422,7 +402,26 @@ describe('AuthController - Change email', () => {
 			await expectAccountEmail(accountEmail);
 		});
 
-		it('should fail with 409 Conflict if the email associated with the token is now taken (race condition)', async () => {
+		it('lets one of two accounts confirming the same address at once take it, and refuses the other', async () => {
+			const otherAccount = await createVerifiedAccount(httpServer, mailpitApiUrl);
+			await requestChange(otherAccount.agent, {
+				newEmail: newEmailAddress,
+				currentPassword: otherAccount.credentials.password,
+			}).expect(200);
+			const otherToken = await EmailUtils.getToken(newEmailAddress, mailpitApiUrl);
+
+			const responses = await Promise.all([
+				verifyChange(agent, {token, email: newEmailAddress}),
+				verifyChange(otherAccount.agent, {token: otherToken, email: newEmailAddress}),
+			]);
+
+			expect(responses.map((response) => response.status).sort()).toEqual([200, 400]);
+			const refused = responses.find((response) => response.status === 400);
+			expect(refused?.body.message).toBe(EMAIL_INVALID_TOKEN);
+			if (responses[0].status === 200) accountEmail = newEmailAddress;
+		});
+
+		it('refuses a link whose address another account has taken since', async () => {
 			// Another verified account requests the same target email and verifies it first.
 			const otherAccount = await createVerifiedAccount(httpServer, mailpitApiUrl);
 			await requestChange(otherAccount.agent, {
@@ -433,8 +432,9 @@ describe('AuthController - Change email', () => {
 			expect(otherToken).not.toEqual(token);
 			await verifyChange(otherAccount.agent, {token: otherToken, email: newEmailAddress}).expect(200);
 
-			const response = await verifyChange(agent, {token, email: newEmailAddress}).expect(409);
-			expect(response.body.message).toBe(EMAIL_ALREADY_IN_USE);
+			const response = await verifyChange(agent, {token, email: newEmailAddress}).expect(400);
+			expect(response.body.message).toBe(EMAIL_INVALID_TOKEN);
+			await expectAccountEmail(accountEmail);
 		});
 	});
 });
