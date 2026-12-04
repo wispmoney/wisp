@@ -14,6 +14,7 @@ import {
   formatBankTransactionCategory,
   formatBankTransactionCategorySource,
   formatBankTransactionCategoryStatus,
+  formatBankTransactionCompactDate,
   isBankTransactionCategory,
   isToCheck,
   toBankTransactionCategory,
@@ -133,9 +134,11 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
               ? 'Saving…'
               : toCheck
                 ? 'To check'
-                : transaction.categoryStatus === 'COMPLETED' || transaction.categorySkipped
-                  ? (sourceLabel ?? statusLabel)
-                  : statusLabel}
+                : transaction.categoryWaitingUntil
+                  ? `Waiting until ${formatBankTransactionCompactDate(transaction.categoryWaitingUntil)}`
+                  : transaction.categoryStatus === 'COMPLETED' || transaction.categorySkipped
+                    ? (sourceLabel ?? statusLabel)
+                    : statusLabel}
         </span>
       </dt>
       <dd className='mt-2'>

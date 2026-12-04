@@ -2,7 +2,12 @@ import type {BankConnection} from '@wisp/contracts';
 
 import {HOME_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {createAccount} from '../../data/account.data';
-import {HOME_CONNECTION, HOME_NOW, mockSyntheticHome} from '../../data/home-history.data';
+import {
+  HOME_CONNECTION,
+  HOME_NOW,
+  HOME_REVIEW_COUNTS,
+  mockSyntheticHome,
+} from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {mockJson} from '../../utils/api-mocks';
@@ -364,5 +369,26 @@ test.describe('Home on a phone', () => {
 
     await page.setViewportSize({width: 768, height: 1024});
     await expect(homePage.card('Accounts').getByText(/^Synced/)).toBeVisible();
+  });
+
+  test('To do says how many older transactions wait to be categorized and from which day', async ({
+    page,
+    homePage,
+  }) => {
+    await mockSyntheticHome(page, {
+      reviewCounts: {...HOME_REVIEW_COUNTS, waiting: 1240, waitingUntil: '2026-12-03'},
+    });
+    await page.goto('/');
+    const waiting = homePage.card('To do').getByTestId('to-do-waiting');
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({width, height: 844});
+      await expect(waiting.getByTestId('to-do-title')).toHaveText(
+        '1,240 older transactions will be categorized from 3 Dec',
+      );
+      await expect(waiting.getByTestId('to-do-detail')).toHaveText(
+        'You can set categories yourself meanwhile',
+      );
+      await expectNoHorizontalOverflow(page);
+    }
   });
 });
