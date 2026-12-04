@@ -58,7 +58,8 @@ export function AccountSettingsCard({
   const name = accountName(account);
   const hiding = isPending && variables?.isHidden !== undefined;
   const hideLabel = () => {
-    if (hiding) return <PendingLabel>{account.isHidden ? 'Showing…' : 'Hiding…'}</PendingLabel>;
+    if (hiding && account.isHidden) return <PendingLabel>Showing…</PendingLabel>;
+    if (hiding) return <PendingLabel>Hiding…</PendingLabel>;
     if (account.isHidden) return 'Show in lists and totals';
     return 'Hide from lists and totals';
   };
