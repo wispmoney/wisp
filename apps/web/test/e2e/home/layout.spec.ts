@@ -332,6 +332,46 @@ for (const [name, history, connections] of [
   }
 }
 
+for (const width of [320, 1440]) {
+  test(`the To do waiting row wraps whole at 150% text at ${width}px`, async ({page, homePage}) => {
+    await page.setViewportSize({width, height: 1000});
+    await mockSyntheticHome(page, {
+      history: worstCase(),
+      connections: worstConnections(),
+      reviewCounts: {
+        ...HOME_REVIEW_COUNTS,
+        needsAttention: 1284,
+        waiting: 52840,
+        waitingUntil: '2027-10-28',
+      },
+    });
+    await mockWorstHomeCards(page);
+    await page.goto('/');
+    const toDo = homePage.card('To do');
+    await expect(toDo.getByTestId('to-do-waiting').getByTestId('to-do-title')).toHaveText(
+      '52,840 older transactions will be categorized from 28 Oct 2027',
+    );
+    await page.addStyleTag({content: 'html { font-size: 150%; }'});
+    const cut = await toDo.getByTestId('to-do-waiting').evaluate((row) => {
+      const edge = row.getBoundingClientRect().right;
+      return Array.from(
+        row.querySelectorAll<HTMLElement>(
+          '[data-testid="to-do-title"], [data-testid="to-do-detail"]',
+        ),
+      )
+        .filter(
+          (text) =>
+            text.scrollWidth > text.clientWidth || text.getBoundingClientRect().right > edge + 1,
+        )
+        .map((text) => text.textContent);
+    });
+    expect(cut).toEqual([]);
+    expect(await toDo.evaluate((card) => card.getBoundingClientRect().right)).toBeLessThanOrEqual(
+      width,
+    );
+  });
+}
+
 for (const {width, rows} of [
   {width: 390, rows: [2, 2]},
   {width: 1440, rows: [4]},
