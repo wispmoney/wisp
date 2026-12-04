@@ -122,7 +122,8 @@ export class TagService {
 		if (id === intoId) throw new BadRequestException(TAG_MERGE_SAME);
 		return this.tagRepository.manager.transaction(async (manager) => {
 			await assertOwnedTags(manager, accountId, [id, intoId]);
-			// Transactions, then tags: the order a transaction's tag write takes them, so neither waits on the other.
+			// Transactions, then tags: the order a transaction's tag write takes them. A bulk add of the kept tag can
+			// still deadlock with this; Postgres aborts one and a retry works.
 			const lockTagged = () =>
 				manager.query(
 					`SELECT 1 FROM "bank_transactions" WHERE "id" IN (
