@@ -130,6 +130,7 @@ export function DoubtfulRowsReview({
   );
   const doubled = rows.some(({importedTransactionId}) => importedTransactionId);
   const unanswered = rows.filter(({id}) => !picks[id] && !saved[id]).length;
+  const saveLabel = unsaved.length > 1 ? `Save ${plural(unsaved.length, 'answer')}` : 'Save answer';
 
   const save = async () => {
     setSaving(true);
@@ -218,13 +219,7 @@ export function DoubtfulRowsReview({
           </p>
         )}
         <Button disabled={saving || unsaved.length === 0} onClick={() => void save()}>
-          {saving ? (
-            <PendingLabel>Saving…</PendingLabel>
-          ) : unsaved.length > 1 ? (
-            `Save ${plural(unsaved.length, 'answer')}`
-          ) : (
-            'Save answer'
-          )}
+          {saving ? <PendingLabel>Saving…</PendingLabel> : saveLabel}
         </Button>
       </div>
     </div>
@@ -253,15 +248,24 @@ function DoubtfulRowBlock({
   const fileDate = fileRow.bookingDate ?? fileRow.valueDate;
   const date = formatBankTransactionCompactDate(fileDate);
   const name = `bank-import-doubtful-${row.id}`;
-  const newLabel = !inWisp
-    ? "It's a new transaction"
-    : row.candidates.length > 0
-      ? 'Different payments, keep both'
-      : 'Keep it';
+  const keepLabel = row.candidates.length > 0 ? 'Different payments, keep both' : 'Keep it';
+  const newLabel = !inWisp ? "It's a new transaction" : keepLabel;
   const savedCandidate =
     saved?.decision === 'duplicate'
       ? row.candidates.find(({id}) => id === saved.transactionId)
       : undefined;
+  const savedLine = () => {
+    if (saved?.decision === 'new') return inWisp ? 'Kept both' : 'Kept as new';
+    if (savedCandidate)
+      return `Marked as the same as ${candidateTitle(savedCandidate)} on ${formatBankTransactionCompactDate(candidateDate(savedCandidate))}`;
+    return 'Marked as the same';
+  };
+  const matchesLine = () => {
+    if (row.candidates.length > 0) return inWisp ? 'Your bank also sent' : 'Could be the same as';
+    return inWisp
+      ? 'Nothing from your bank matches it now'
+      : 'Nothing already in Wisp matches it now';
+  };
 
   return (
     <li
@@ -280,25 +284,13 @@ function DoubtfulRowBlock({
       </div>
       {saved ? (
         <p role='status' className='border-t px-3 py-2 text-body-small text-muted-foreground'>
-          {saved.decision === 'new'
-            ? inWisp
-              ? 'Kept both'
-              : 'Kept as new'
-            : savedCandidate
-              ? `Marked as the same as ${candidateTitle(savedCandidate)} on ${formatBankTransactionCompactDate(candidateDate(savedCandidate))}`
-              : 'Marked as the same'}
+          {savedLine()}
         </p>
       ) : (
         <fieldset className='min-w-0 border-t' disabled={disabled}>
           <legend className='sr-only'>What {title} is</legend>
           <p aria-hidden='true' className='px-3 pt-2 text-body-small text-muted-foreground'>
-            {row.candidates.length > 0
-              ? inWisp
-                ? 'Your bank also sent'
-                : 'Could be the same as'
-              : inWisp
-                ? 'Nothing from your bank matches it now'
-                : 'Nothing already in Wisp matches it now'}
+            {matchesLine()}
           </p>
           {row.candidates.map((candidate) => {
             const day = candidateDate(candidate);

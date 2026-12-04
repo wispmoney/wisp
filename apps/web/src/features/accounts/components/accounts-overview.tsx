@@ -30,6 +30,13 @@ import {accountSource, headlineFigure} from '../utils/account-labels';
 import {AccountTile, FreshnessLine} from './account-parts';
 import {RemoveConnectionDialog} from './remove-connection-dialog';
 
+function emptyDescription(bankSync: boolean, importable: boolean) {
+  if (!bankSync) return 'Import a statement file from your bank to see its accounts here.';
+  if (importable)
+    return 'Connect a bank to keep its accounts up to date, or import statement files.';
+  return 'Connect a bank to bring its accounts in.';
+}
+
 const ROW =
   'relative grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto_auto] max-sm:grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-left has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-ring';
 
@@ -88,13 +95,7 @@ export function AccountsOverview({
       <StateMessage
         icon={Landmark}
         title='No accounts yet'
-        description={
-          !bankSync
-            ? 'Import a statement file from your bank to see its accounts here.'
-            : onImport
-              ? 'Connect a bank to keep its accounts up to date, or import statement files.'
-              : 'Connect a bank to bring its accounts in.'
-        }
+        description={emptyDescription(bankSync, onImport !== undefined)}
       >
         {emptyActions}
       </StateMessage>

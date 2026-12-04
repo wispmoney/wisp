@@ -234,6 +234,15 @@ export function refuseBySize(files: readonly Pick<File, 'size'>[]): BankImportEr
   return total > MAX_DROP_BYTES ? refusal('drop_too_large', null) : null;
 }
 
+function refusalCopy(refusal: BankImportError, mappable: boolean) {
+  if (refusal.code === 'layout_not_recognized')
+    return layoutRefusalCopy(refusal.layout, {mappable});
+  if (mappable && refusal.code === 'layout_unknown') return MAPPER_COPY;
+  if (refusal.code === 'mapper_limit_reached') return limitCopy(refusal.retryAt);
+  if (refusal.code === 'too_many_files') return tooManyFilesCopy(refusal.file);
+  return REFUSAL_COPY[refusal.code];
+}
+
 /**
  * What a refused import means for the owner. `fileNames` are the drop's files in the order sent: a refusal
  * names its file by position, and the name is shown when there was more than one to tell apart. With `mapper`
@@ -259,16 +268,7 @@ export function describeRefusal(
         'mapper_unavailable',
       ] as const
     ).some((code) => code === refusal.code);
-  const copy =
-    refusal.code === 'layout_not_recognized'
-      ? layoutRefusalCopy(refusal.layout, {mappable})
-      : mappable && refusal.code === 'layout_unknown'
-        ? MAPPER_COPY
-        : refusal.code === 'mapper_limit_reached'
-          ? limitCopy(refusal.retryAt)
-          : refusal.code === 'too_many_files'
-            ? tooManyFilesCopy(refusal.file)
-            : REFUSAL_COPY[refusal.code];
+  const copy = refusalCopy(refusal, mappable);
   const fileName =
     refusal.file !== null && fileNames.length > 1 ? fileNames[refusal.file - 1] : undefined;
   // The layout copy says nothing came in from its file; with other files, the drop's outcome still needs saying.

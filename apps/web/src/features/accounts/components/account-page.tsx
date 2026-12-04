@@ -196,6 +196,7 @@ function BalanceCard({
       : null;
   const known = points?.filter((point) => point.balance !== null).length ?? 0;
   const reported = account.balanceUpdatedAt;
+  const pendingChart = trend.isError ? null : <BalanceChartSkeleton />;
 
   return (
     <Card className='p-4' data-testid='account-balance'>
@@ -216,32 +217,28 @@ function BalanceCard({
         {balanceAction}
       </div>
       {/* A line needs two points; the running month is one of them. */}
-      {points === null ? (
-        trend.isError ? null : (
-          <BalanceChartSkeleton />
-        )
-      ) : (
-        known > 1 && (
-          <div className='mt-3 flex'>
-            <BalanceChart
-              points={points}
-              unit='month'
-              currency={trend.balanceTrend!.baseCurrency}
-              onPick={(month) => {
-                const start = `${month}-01`;
-                const end = format(endOfMonth(parseISO(start)), 'yyyy-MM-dd');
-                void navigate({
-                  to: '/transactions',
-                  search: {
-                    ...periodDrill(start, end < today ? end : today),
-                    bankAccountIds: [account.id],
-                  },
-                });
-              }}
-            />
-          </div>
-        )
-      )}
+      {points === null
+        ? pendingChart
+        : known > 1 && (
+            <div className='mt-3 flex'>
+              <BalanceChart
+                points={points}
+                unit='month'
+                currency={trend.balanceTrend!.baseCurrency}
+                onPick={(month) => {
+                  const start = `${month}-01`;
+                  const end = format(endOfMonth(parseISO(start)), 'yyyy-MM-dd');
+                  void navigate({
+                    to: '/transactions',
+                    search: {
+                      ...periodDrill(start, end < today ? end : today),
+                      bankAccountIds: [account.id],
+                    },
+                  });
+                }}
+              />
+            </div>
+          )}
     </Card>
   );
 }
@@ -262,6 +259,41 @@ function RecentTransactions({
   query: ReturnType<typeof useAccountTransactions>;
 }) {
   const transactions = query.data?.pages[0]?.transactions;
+  const list = () => {
+    if (query.isPending)
+      return (
+        <ul aria-label='Loading transactions' className='-mx-3 grid grid-cols-1'>
+          <TileRowsSkeleton count={3} />
+        </ul>
+      );
+    if (!transactions)
+      return (
+        <LoadErrorState
+          size='section'
+          className='pb-2'
+          title="Couldn't load transactions"
+          error={query.error}
+          onRetry={() => query.refetch()}
+        />
+      );
+    if (transactions.length === 0)
+      return <p className='pb-2 text-body-small text-muted-foreground'>No transactions yet</p>;
+    return (
+      <ul className='-mx-3 divide-y divide-border/60'>
+        {transactions.map((transaction) => (
+          <li key={transaction.id}>
+            <TransactionListRow
+              transaction={transaction}
+              link={{
+                to: '/transactions',
+                search: {bankAccountIds: [account.id], transactionId: transaction.id},
+              }}
+            />
+          </li>
+        ))}
+      </ul>
+    );
+  };
 
   return (
     <Card
@@ -279,35 +311,7 @@ function RecentTransactions({
           </Link>
         </TextAction>
       </header>
-      {query.isPending ? (
-        <ul aria-label='Loading transactions' className='-mx-3 grid grid-cols-1'>
-          <TileRowsSkeleton count={3} />
-        </ul>
-      ) : !transactions ? (
-        <LoadErrorState
-          size='section'
-          className='pb-2'
-          title="Couldn't load transactions"
-          error={query.error}
-          onRetry={() => query.refetch()}
-        />
-      ) : transactions.length === 0 ? (
-        <p className='pb-2 text-body-small text-muted-foreground'>No transactions yet</p>
-      ) : (
-        <ul className='-mx-3 divide-y divide-border/60'>
-          {transactions.map((transaction) => (
-            <li key={transaction.id}>
-              <TransactionListRow
-                transaction={transaction}
-                link={{
-                  to: '/transactions',
-                  search: {bankAccountIds: [account.id], transactionId: transaction.id},
-                }}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+      {list()}
     </Card>
   );
 }

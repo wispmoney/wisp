@@ -93,6 +93,10 @@ export function AccountQuestions({
       {questions.map((question) => {
         const key = accountQuestionKey(question);
         const first = question.candidates[0];
+        const doubt =
+          code === 'target_account_unconfirmed' && first
+            ? `Few of these transactions match what's already in ${accountName(first)}.`
+            : 'You have more than one account this could be.';
         const options: Array<{value: string; title: string; detail: string; tile: ReactNode}> = [
           ...question.candidates.map((candidate) => ({
             value: candidate.bankAccountId,
@@ -129,9 +133,7 @@ export function AccountQuestions({
             <p className='text-body-small text-muted-foreground'>
               {question.layoutPreview
                 ? `This file has no header and names no account, so it may not be from ${question.bank}. Check the transactions below look right.`
-                : code === 'target_account_unconfirmed' && first
-                  ? `Few of these transactions match what's already in ${accountName(first)}.`
-                  : 'You have more than one account this could be.'}
+                : doubt}
             </p>
             {question.layoutPreview && (
               <PreviewRows preview={question.layoutPreview} currency={null} />

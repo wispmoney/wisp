@@ -42,16 +42,16 @@ export const bankImportsQueryOptions = queryOptions({
 export function useBankImports() {
   const {data: list, error, isError, isFetching, refetch} = useQuery(bankImportsQueryOptions);
   const data = list?.imports;
-  const state: 'on' | 'off' | 'unknown' =
-    data !== undefined
-      ? 'on'
-      : isOff(error)
-        ? 'off'
-        : error instanceof HttpError && isApiServerError(error.status, error.body)
-          ? 'on'
-          : 'unknown';
+  const state = importState(data !== undefined, error);
   const mapper = list?.mapper ?? false;
   return {data, error, isError, isFetching, refetch, state, mapper};
+}
+
+function importState(loaded: boolean, error: unknown): 'on' | 'off' | 'unknown' {
+  if (loaded) return 'on';
+  if (isOff(error)) return 'off';
+  if (error instanceof HttpError && isApiServerError(error.status, error.body)) return 'on';
+  return 'unknown';
 }
 
 export function invalidateAfterImportChange(queryClient: QueryClient) {

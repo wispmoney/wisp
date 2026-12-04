@@ -48,6 +48,20 @@ export function ImportSummaryBody({summary}: {summary: BankImportSummary}) {
       setNeverSentAdded((current) => new Set([...current, ...ids])),
   };
 
+  const importedCounts = isNothingNew(summary) ? (
+    <StateMessage size='section' icon={CheckCheck} {...nothingNewCopy(summary)} />
+  ) : (
+    <Counts
+      counts={[
+        {label: 'New transactions', value: summary.rowsAdded},
+        {label: 'Already in Wisp', value: summary.rowsAlreadyPresent},
+        ...(summary.rowsDoubtful > 0
+          ? [{label: 'To check', value: summary.rowsDoubtful, attention: true}]
+          : []),
+      ]}
+    />
+  );
+
   return (
     <div className='grid grid-cols-1 gap-5' data-testid='bank-import-summary'>
       {undoneAt && (
@@ -77,18 +91,8 @@ export function ImportSummaryBody({summary}: {summary: BankImportSummary}) {
             ]}
           />
         </section>
-      ) : isNothingNew(summary) ? (
-        <StateMessage size='section' icon={CheckCheck} {...nothingNewCopy(summary)} />
       ) : (
-        <Counts
-          counts={[
-            {label: 'New transactions', value: summary.rowsAdded},
-            {label: 'Already in Wisp', value: summary.rowsAlreadyPresent},
-            ...(summary.rowsDoubtful > 0
-              ? [{label: 'To check', value: summary.rowsDoubtful, attention: true}]
-              : []),
-          ]}
-        />
+        importedCounts
       )}
       {!undoneAt && <StatementGaps summary={summary} known={known} />}
       {!undoneAt && <NeverSentRows summary={summary} kind='not_in_bank' {...neverSent} />}
