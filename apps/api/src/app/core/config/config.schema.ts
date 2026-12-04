@@ -61,6 +61,12 @@ export const configSchema = z
 		AI_ALLOWANCE_FREE_DAILY_REFILL: z.coerce.number().int().positive().default(50),
 		AI_ALLOWANCE_SUBSCRIBER_MAX: z.coerce.number().int().positive().default(20_000),
 		AI_ALLOWANCE_SUBSCRIBER_DAILY_REFILL: z.coerce.number().int().positive().default(100),
+		/**
+		 * Merchant lookups a calendar month may send to the search API, shared by all free accounts (Brave's free
+		 * credit) and by all subscribers (paid searches).
+		 */
+		BRAVE_SEARCH_FREE_MONTHLY_BUDGET: z.coerce.number().int().nonnegative().default(1_000),
+		BRAVE_SEARCH_SUBSCRIBER_MONTHLY_BUDGET: z.coerce.number().int().nonnegative().default(4_000),
 
 		MERCHANT_LOGOS_ENABLED: strictBooleanEnvSchema.default(false),
 		// The call that names the business behind a merchant; it uses ANTHROPIC_API_KEY.

@@ -23,6 +23,7 @@ import {
 	type BankTransactionCategorizationInput,
 	MERCHANT_KINDS,
 } from '../bank-transaction-categorization.types';
+import type {BraveSearchBudget} from '../limits/brave-search-budget.service';
 import {type BraveWebSearchClient, BraveWebSearchError} from './brave-web-search.client';
 import {ClaudeBankTransactionCategorizationProvider} from './claude-bank-transaction-categorization.provider';
 import contract from './claude-categorization-contract.json';
@@ -95,8 +96,10 @@ function setup(overrides: Record<string, unknown> = {}) {
 	} as unknown as ConfigurationService;
 	const webSearch = {search} as unknown as BraveWebSearchClient;
 	const usage = {record: jest.fn()} as unknown as AiUsageRecorder;
+	// The month's search budget is never used up here; `test/e2e/banking/brave-search-budget.e2e.spec.ts` covers it.
+	const searchBudget = {take: jest.fn().mockResolvedValue(true)} as unknown as BraveSearchBudget;
 	return {
-		provider: new ClaudeBankTransactionCategorizationProvider(config, webSearch, usage, {
+		provider: new ClaudeBankTransactionCategorizationProvider(config, webSearch, usage, searchBudget, {
 			messages: {create},
 		} as never),
 		create,
@@ -698,6 +701,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 				{
 					record: jest.fn(),
 				} as unknown as AiUsageRecorder,
+				{} as BraveSearchBudget,
 			);
 			await expect(outcomeOf(provider, 'plain')).resolves.toBe('failed');
 			const logged = JSON.stringify(spies.flatMap((spy) => spy.mock.calls));

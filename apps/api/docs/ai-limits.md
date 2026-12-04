@@ -18,7 +18,12 @@ Each account may have a limited number of rows categorized by the model: an allo
 
     Marked rows skip the allowance; their calls still cost money and write usage records. The mark clears when a result lands (or any category write), so a failed call's retry stays free. Without the mark, the rows count like any re-check.
 
+## Merchant lookups
+
+Each search sent to the Brave Search API counts against a monthly budget for the account's plan (`BRAVE_SEARCH_FREE_MONTHLY_BUDGET`, `BRAVE_SEARCH_SUBSCRIBER_MONTHLY_BUDGET`): all free accounts share one count, sized to Brave's free monthly credit, and all subscribers another, paid. `BraveSearchBudget` takes a search before the request goes out, counted per calendar month (Amsterdam time) in `brave_search_months`, with the check and the count in one statement so concurrent workers never pass the budget. A request counts whether or not it returns results, as Brave bills it. Past the budget the first answer stands, as when a search fails; nothing waits. The budget does not cap Brave's bill by itself: subscribers' searches are paid, so the owner sets the matching spending limit in Brave's dashboard.
+
 ## Tests
 
 - E2E (`test/e2e/banking/ai-allowance.e2e.spec.ts`): `limitAiAllowancesE2e()` at module scope sets small sizes, which other specs keep at the production values; a test moves days by spying on `Clock.now`, which the allowance reads for "today".
+- E2E (`test/e2e/banking/brave-search-budget.e2e.spec.ts`): `limitBraveSearchesE2e()` sets small search budgets; each test sets its own month through `Clock.now`, since the counts are shared by every account of a plan.
 - The refill arithmetic has its own unit spec, `src/app/modules/banking/categorization/limits/ai-allowance.spec.ts`.
