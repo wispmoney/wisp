@@ -4291,6 +4291,15 @@ describe('Bank imports', () => {
 				"Old Excel files (.xls) can't be read. Download the statement again as CAMT.053, MT940, CSV or Excel (.xlsx).",
 		},
 		{
+			name: 'a PDF statement',
+			files: () => [ARCHIVE, Buffer.from('%PDF-1.7\nDate,Amount\n2026-03-02,1.00\n%%EOF\n')],
+			status: 415,
+			code: 'pdf_not_supported',
+			file: 2,
+			message:
+				"PDF statements can't be read yet. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or Excel (.xlsx).",
+		},
+		{
 			name: "a file with a bank's CSV header whose dates are written another way",
 			files: () => [ARCHIVE, Buffer.from(ING_CSV.toString('utf8').replace('"20260305"', '"05-03-2026"'))],
 			status: 422,

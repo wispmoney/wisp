@@ -4,7 +4,7 @@
  */
 import {CsvLayout, validateCsvLayout} from '../parsers/csv-layout';
 import {readCsvLayout} from '../parsers/csv-layout-reader';
-import {parseFile} from '../parsers/parse-file';
+import {parseFile, refuseUnreadFormat} from '../parsers/parse-file';
 import {MAX_FILE_BYTES, MAX_ROWS_PER_DROP} from '../parsers/parse-limits';
 import {ParseRefusal} from '../parsers/parse-result';
 import {sampleTable} from '../parsers/table-sample';
@@ -31,6 +31,7 @@ export async function runParseChild(input: AsyncIterable<Buffer>): Promise<Parse
 	if (bytes.length > MAX_FILE_BYTES) return {ok: false, code: 'file_too_large'};
 	try {
 		if (request?.mode === 'sample') {
+			refuseUnreadFormat(bytes);
 			const sample = sampleTable(bytes);
 			return sample ? {ok: true, sample} : {ok: false, code: 'unsupported_format'};
 		}

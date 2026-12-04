@@ -14,6 +14,7 @@ import {isZip, readZipEntries} from './zip-reader';
 
 /** The signature of the old binary Office file (OLE2 compound document) that `.xls` workbooks are. */
 const LEGACY_XLS_SIGNATURE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+const PDF_SIGNATURE = Buffer.from('%PDF-');
 
 const WORKBOOK_LAYOUTS = CSV_LAYOUTS.filter(({source}) => source === 'xlsx');
 
@@ -71,7 +72,7 @@ function parseWorkbook(bytes: Uint8Array, owned: readonly CsvLayout[]): Document
 }
 
 function parseDocument(bytes: Uint8Array, owned: readonly CsvLayout[]): Document {
-	if (isLegacyXls(bytes)) throw new ParseRefusal('legacy_xls_not_supported');
+	refuseUnreadFormat(bytes);
 	if (isZip(bytes)) throw new ParseRefusal('unsupported_format');
 	if (looksLikeCamt053(bytes)) return {format: 'camt053', statements: parseCamt053(bytes)};
 	if (looksLikeRevolutCsv(bytes)) return {format: 'revolutCsv', statements: parseRevolutCsv(bytes)};
@@ -109,9 +110,18 @@ function readOwned(bytes: Uint8Array, owned: readonly CsvLayout[], nearMiss: Par
 	throw new ParseRefusal(sampleTable(bytes) ? 'layout_unknown' : 'unsupported_format');
 }
 
-function isLegacyXls(bytes: Uint8Array): boolean {
+/**
+ * Refuses a file of a format Wisp does not read but recognises, so the owner is told which export to pick instead. A
+ * PDF's text can read as a table: this runs before anything samples one.
+ */
+export function refuseUnreadFormat(bytes: Uint8Array): void {
+	if (startsWith(bytes, LEGACY_XLS_SIGNATURE)) throw new ParseRefusal('legacy_xls_not_supported');
+	if (startsWith(bytes, PDF_SIGNATURE)) throw new ParseRefusal('pdf_not_supported');
+}
+
+function startsWith(bytes: Uint8Array, signature: Buffer): boolean {
 	return (
-		bytes.byteLength >= LEGACY_XLS_SIGNATURE.length &&
-		LEGACY_XLS_SIGNATURE.equals(Buffer.from(bytes.buffer, bytes.byteOffset, LEGACY_XLS_SIGNATURE.length))
+		bytes.byteLength >= signature.length &&
+		signature.equals(Buffer.from(bytes.buffer, bytes.byteOffset, signature.length))
 	);
 }
