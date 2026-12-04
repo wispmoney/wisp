@@ -122,6 +122,11 @@ function MonthTitle({
     [navigate, search],
   );
   useEffect(() => {
+    const arrowTarget = (key: string) => {
+      if (key === 'ArrowLeft') return prev;
+      if (key === 'ArrowRight') return next;
+      return null;
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
@@ -136,8 +141,7 @@ function MonthTitle({
         event.target.closest('input, textarea, select, [contenteditable], [role="dialog"]')
       )
         return;
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-      const target = event.key === 'ArrowLeft' ? prev : next;
+      const target = arrowTarget(event.key);
       if (!target) return;
       event.preventDefault();
       step(target);
