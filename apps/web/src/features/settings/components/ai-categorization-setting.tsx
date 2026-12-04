@@ -21,7 +21,7 @@ export function AiCategorizationSetting() {
           value={
             on
               ? 'Wisp sends new transactions to the AI to pick their category.'
-              : "Off. New transactions go to To check for you to choose a category. Reading a new file's columns and finding merchant logos still use the AI."
+              : "Off. You choose each new transaction's category in To check."
           }
           checked={on}
           disabled={isPending}

@@ -135,9 +135,7 @@ test.describe('Your data', () => {
     await aiSwitch.click();
     await expect(aiSwitch).not.toBeChecked();
     await expect(
-      page.getByText(
-        "Off. New transactions go to To check for you to choose a category. Reading a new file's columns and finding merchant logos still use the AI.",
-      ),
+      page.getByText("Off. You choose each new transaction's category in To check."),
     ).toBeVisible();
     await expect(allowance).toBeHidden();
     expect(await pageScrollsSideways(page)).toBe(false);
