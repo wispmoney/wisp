@@ -48,6 +48,10 @@ _Avoid_: post-sync hook, follow-up steps, after-write steps
 A zip the owner asks for in Settings › Your data, with the password asked again: the transactions as Wisp's own CSV, which imports again, and a JSON of everything the account holds. It is built in the background, emailed about, and downloadable by the owner for 24 hours, then deleted. **Export this view** is the Transactions list's filter as the same CSV, downloaded at once.
 _Avoid_: backup, takeout
 
+**Free pool**:
+The part of the monthly AI credit free accounts share, counted in the money their model calls cost. Each account's newest transactions go first; older history stops a little before the pool is used up, and past it free accounts' transactions wait for the next month. Subscribers are outside it.
+_Avoid_: shared quota, free budget
+
 **Hidden account**:
 An account the owner hid: it leaves the account lists and the balance total, its transactions count in no total (as if each were left out of totals), and it shows under Hidden on Accounts, where it can be shown again. Its transactions stay in the list, marked, and its balance stays on the account. Removing an account deletes it instead, and only an imported-files account can be removed on its own.
 _Avoid_: archived, closed, inactive
@@ -137,5 +141,5 @@ A bank whose real export a built-in reader (a built-in CSV or XLSX layout, or th
 _Avoid_: supported bank, working bank
 
 **Waiting**:
-A transaction past its owner's AI allowance, uncategorized until the date the allowance reaches it, newest first. The owner sees the date, never the reason, and can set its category meanwhile, which ends the wait.
+A transaction past its owner's AI allowance or the free pool, uncategorized until the date the allowance or the pool's new month reaches it, newest first. The owner sees the date, never the reason, and can set its category meanwhile, which ends the wait.
 _Avoid_: queued, throttled, rate-limited

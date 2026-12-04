@@ -1,6 +1,6 @@
 # AI limits
 
-How Wisp keeps AI categorization within its budget. `AiLimitsService` (`src/app/modules/banking/categorization/limits/`) makes every limit decision; the numbers are config (`src/app/core/config/config.schema.ts`, `AI_ALLOWANCE_*`). How rows reach the model is in `docs/categorization.md`.
+How Wisp keeps AI categorization within its budget. `AiLimitsService` (`src/app/modules/banking/categorization/limits/`) makes every limit decision; the numbers are config (`src/app/core/config/config.schema.ts`, `AI_ALLOWANCE_*` and `AI_FREE_POOL_*`). How rows reach the model is in `docs/categorization.md`.
 
 ## AI allowance
 
@@ -18,6 +18,14 @@ Each account may have a limited number of rows categorized by the model: an allo
 
     Marked rows skip the allowance; their calls still cost money and write usage records. The mark clears when a result lands (or any category write), so a failed call's retry stays free. Without the mark, the rows count like any re-check.
 
+## Free pool
+
+Free accounts together may spend only part of the AI credit, so subscribers keep room once free sign-ups crowd in. The pool is real money, not a row count: the cost of every usage record of a free account in the current credit period, plus records whose account was deleted (their plan is unknown and the money was spent). The period is the stats page's: the calendar month in Amsterdam time, since the credit renews on the 1st (`src/app/core/anthropic/ai-credit-period.ts`). Subscribers' calls are outside the pool, and an account's plan is read when the pool is counted, so an account that turns bank sync on takes its month's spend out of the pool.
+
+- **Newest rows first.** An account's newest rows (by date, among the rows the model categorizes, whatever their status) are queued at a higher priority than older history, so on a busy day a new account's first screen is categorized before anyone's backlog. Older history stops at the history stop; the newest rows go on until the pool's end, keeping the gap for new sign-ups.
+- **Waiting.** A free row the pool holds waits like one past the allowance, dated the 1st of the next month, or the allowance's date if that is later. Re-run rows wait too: their calls count toward the pool. The scheduler and the claim both check the pool, and the hourly sweep sends the rows in the new period.
+- **Overshoot.** Spend is read once per enqueue and per claim, and a call's cost is recorded only after it returns, so calls already in flight can take the pool a few cents past its limit.
+
 ## Merchant lookups
 
 Each search sent to the Brave Search API counts against a monthly budget for the account's plan (`BRAVE_SEARCH_FREE_MONTHLY_BUDGET`, `BRAVE_SEARCH_SUBSCRIBER_MONTHLY_BUDGET`): all free accounts share one count, sized to Brave's free monthly credit, and all subscribers another, paid. `BraveSearchBudget` takes a search before the request goes out, counted per calendar month (Amsterdam time) in `brave_search_months`, with the check and the count in one statement so concurrent workers never pass the budget. A request counts whether or not it returns results, as Brave bills it. Past the budget the first answer stands, as when a search fails; nothing waits. The budget does not cap Brave's bill by itself: subscribers' searches are paid, so the owner sets the matching spending limit in Brave's dashboard.
@@ -25,5 +33,6 @@ Each search sent to the Brave Search API counts against a monthly budget for the
 ## Tests
 
 - E2E (`test/e2e/banking/ai-allowance.e2e.spec.ts`): `limitAiAllowancesE2e()` at module scope sets small sizes, which other specs keep at the production values; a test moves days by spying on `Clock.now`, which the allowance reads for "today".
+- E2E (`test/e2e/banking/ai-free-pool.e2e.spec.ts`): `limitAiFreePoolE2e()` sets a pool of one USD and a newest-row count of two; tests seed spend by inserting usage records, since the test model writes none.
 - E2E (`test/e2e/banking/brave-search-budget.e2e.spec.ts`): `limitBraveSearchesE2e()` sets small search budgets; each test sets its own month through `Clock.now`, since the counts are shared by every account of a plan.
 - The refill arithmetic has its own unit spec, `src/app/modules/banking/categorization/limits/ai-allowance.spec.ts`.

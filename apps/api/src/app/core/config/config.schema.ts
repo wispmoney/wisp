@@ -62,6 +62,13 @@ export const configSchema = z
 		AI_ALLOWANCE_SUBSCRIBER_MAX: z.coerce.number().int().positive().default(20_000),
 		AI_ALLOWANCE_SUBSCRIBER_DAILY_REFILL: z.coerce.number().int().positive().default(100),
 		/**
+		 * What free accounts together may spend on model calls each credit period, in USD of recorded cost. All their
+		 * rows stop at the pool; rows past each account's newest (older history) stop at the history stop.
+		 */
+		AI_FREE_POOL_USD: z.coerce.number().positive().default(80),
+		AI_FREE_POOL_HISTORY_STOP_USD: z.coerce.number().positive().default(72),
+		AI_FREE_POOL_NEWEST_ROWS: z.coerce.number().int().positive().default(150),
+		/**
 		 * Merchant lookups a calendar month may send to the search API, shared by all free accounts (Brave's free
 		 * credit) and by all subscribers (paid searches).
 		 */

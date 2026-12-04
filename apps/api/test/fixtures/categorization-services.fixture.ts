@@ -131,9 +131,9 @@ export function createCategorizationServices({
 		update: jest.fn().mockResolvedValue({affected: 1}),
 		createQueryBuilder: jest.fn().mockReturnValue(queryBuilder ?? createUpdateQueryBuilder()),
 	};
-	// Every row fits its owner's allowance; `test/e2e/banking/ai-allowance.e2e.spec.ts` covers the limits.
+	// Every row fits the AI limits; `test/e2e/banking/ai-allowance.e2e.spec.ts` and `ai-free-pool.e2e.spec.ts` cover them.
 	const limits = {
-		admit: jest.fn(async (ids: readonly string[]) => [...ids]),
+		admit: jest.fn(async (ids: readonly string[]) => ({first: [...ids], later: []})),
 		reserve: jest.fn(async (granted: readonly unknown[]) => ({granted: [...granted], refused: []})),
 		release: jest.fn(async () => undefined),
 	};
