@@ -128,9 +128,6 @@ describe('Notes and tags', () => {
 
 		const recoloured = await agent.patch(`/tags/${work.id}`).send({color: 'violet'}).expect(200);
 		expect(recoloured.body).toEqual({id: work.id, name: 'Work', color: 'violet'});
-		for (const refused of [{color: 'red'}, {}, {color: null}, {name: '  '}]) {
-			await agent.patch(`/tags/${work.id}`).send(refused).expect(400);
-		}
 		const gifts = (await agent.post('/tags').send({name: 'Gifts'}).expect(201)).body as TagWithCount;
 		expect(gifts.color).toBe('orange');
 		await agent.delete(`/tags/${gifts.id}`).expect(204);
@@ -143,6 +140,18 @@ describe('Notes and tags', () => {
 		]);
 		expect((await listed(agent, byHoliday)).total).toBe(0);
 		await agent.delete(`/tags/${holiday.id}`).expect(404);
+	});
+
+	it.each([
+		['a colour outside the palette', {color: 'red'}],
+		['no name and no colour', {}],
+		['no colour', {color: null}],
+		['a blank name', {name: '  '}],
+	])('refuses a tag change with %s and keeps the tag', async (_case, body) => {
+		const {agent} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		const work = (await agent.post('/tags').send({name: 'Work'}).expect(201)).body as TagWithCount;
+		await agent.patch(`/tags/${work.id}`).send(body).expect(400);
+		expect(await tags(agent)).toEqual([{id: work.id, name: 'Work', color: 'blue', transactionCount: 0}]);
 	});
 
 	it('tags every row the list’s filter matches', async () => {
