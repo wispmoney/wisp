@@ -118,15 +118,27 @@ for (const width of [1440, 320]) {
     const tools = connect.getByRole('radiogroup', {name: 'Your AI tool'});
     await expect(tools).toBeHidden();
     await connect.getByText('How to connect an AI tool', {exact: true}).click();
+    await expect(connect).toContainText(
+      'Choose your AI tool. Any tool that accepts an access token works.',
+    );
     // Each logo's hidden title is part of the text, so match on how each label ends.
     await expect(tools.getByRole('radio')).toHaveText([
+      /Claude app$/,
       /Claude Code$/,
       /Codex$/,
       /GitHub Copilot$/,
       /Cursor$/,
       /Other tool$/,
     ]);
-    await expect(tools.getByRole('radio', {name: 'Claude Code'})).toHaveAttribute(
+    const forDevelopers = tools.getByRole('heading', {name: 'For developers', exact: true});
+    const [claudeAppBox, developersBox, claudeCodeBox] = await Promise.all([
+      boxOf(tools.getByRole('radio', {name: 'Claude app'})),
+      boxOf(forDevelopers),
+      boxOf(tools.getByRole('radio', {name: 'Claude Code'})),
+    ]);
+    expect(developersBox.y).toBeGreaterThan(claudeAppBox.y + claudeAppBox.height - 1);
+    expect(claudeCodeBox.y).toBeGreaterThan(developersBox.y + developersBox.height - 1);
+    await expect(tools.getByRole('radio', {name: 'Claude app'})).toHaveAttribute(
       'aria-checked',
       'true',
     );
@@ -138,16 +150,39 @@ for (const width of [1440, 320]) {
       probe.remove();
       return color;
     });
-    await expect(tools.getByRole('radio', {name: 'Claude Code'})).toHaveCSS(
+    await expect(tools.getByRole('radio', {name: 'Claude app'})).toHaveCSS(
       'border-top-color',
       primaryEdge,
     );
-    await expect(tools.getByRole('radio', {name: 'Codex'})).not.toHaveCSS(
+    await expect(tools.getByRole('radio', {name: 'Claude Code'})).not.toHaveCSS(
       'border-top-color',
       primaryEdge,
     );
     const serverUrl = new URL(`${API_URL.replace(/\/+$/, '')}/mcp`, page.url()).href;
     const steps = connect.getByRole('list', {name: 'Connection steps'}).getByRole('listitem');
+    await expect(steps).toHaveText([
+      /Create an access token/,
+      /Add Wisp to Claude/,
+      /Log in with your token/,
+    ]);
+    await expect(connect.getByRole('figure', {name: 'Server URL'}).locator('code')).toHaveText(
+      serverUrl,
+    );
+    await expect(steps.nth(1)).toContainText('Wisp also works in the Claude desktop app.');
+    await expect(steps.nth(1)).toContainText(
+      'In Claude, open Plugins. Choose Add, then Add custom connector. Enter this URL and choose Continue.',
+    );
+    await expect(steps.nth(2)).toContainText(
+      'Choose API key and paste your token. Keep Send as on Authorization: Bearer, then choose Add.',
+    );
+    const firstForClaude = connect.getByRole('button', {name: 'Create token', exact: true});
+    await firstForClaude.click();
+    const firstDialog = page.getByRole('dialog', {name: 'Create access token', exact: true});
+    await expect(firstDialog.getByRole('combobox', {name: 'Expiration'})).toHaveText('1 year');
+    await firstDialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+    await expect(firstDialog).toBeHidden();
+    await expect(firstForClaude).toBeFocused();
+    await tools.getByRole('radio', {name: 'Claude Code'}).click();
     // The token lives only in the shell profile; the command stores a reference to it, never the token itself.
     await expect(steps).toHaveText([
       /Create an access token/,
@@ -208,9 +243,9 @@ for (const width of [1440, 320]) {
     await expectNoHorizontalOverflow(page);
     await expect(page.getByRole('heading', {name: 'No access tokens yet'})).toBeVisible();
     await expect(tokensSection).toContainText(
-      "Access tokens let AI tools, such as Claude Code, read your accounts and transactions. They can't change anything.",
+      "Access tokens let AI tools, such as the Claude app, read your accounts and transactions. They can't change anything.",
     );
-    await expect(steps.first()).toHaveText(/Create an access token\s*Use Create token above\./);
+    await expect(steps.first()).toHaveText(/Create an access token\s*Use Create token above\.$/);
     await expect(connect.getByRole('button', {name: 'Create token', exact: true})).toHaveCount(0);
     const createInSection = tokensSection.getByRole('button', {name: 'Create token', exact: true});
     await expect(createInSection).toHaveCount(1);
@@ -344,6 +379,14 @@ for (const width of [1440, 320]) {
     await reopened.getByRole('button', {name: 'Cancel', exact: true}).click();
     await expect(reopened).toBeHidden();
     await expect(headerCreate).toBeFocused();
+    await tools.getByRole('radio', {name: 'Claude app'}).click();
+    const createInSteps = connect.getByRole('button', {name: 'Create token', exact: true});
+    await createInSteps.click();
+    const forClaude = page.getByRole('dialog', {name: 'Create access token', exact: true});
+    await expect(forClaude.getByRole('combobox', {name: 'Expiration'})).toHaveText('1 year');
+    await forClaude.getByRole('button', {name: 'Cancel', exact: true}).click();
+    await expect(forClaude).toBeHidden();
+    await expect(createInSteps).toBeFocused();
     await viewToken.focus();
     await page.keyboard.press('Enter');
     const details = page.getByRole('dialog', {name: tokenMetadata.name, exact: true});

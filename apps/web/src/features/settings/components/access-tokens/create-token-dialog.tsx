@@ -42,6 +42,7 @@ import {useCreatePersonalAccessToken} from '../../api/use-personal-access-tokens
 import {
   CreatePersonalAccessTokenDto,
   TOKEN_LIFETIMES,
+  TokenLifetime,
   createPersonalAccessTokenDtoSchema,
 } from '../../types/create-personal-access-token.dto';
 import {CopyField} from './copy-field';
@@ -51,18 +52,24 @@ type CreateTokenDialogProps = {
   onOpenChange: (open: boolean) => void;
   /** Runs after the dialog closes, to place focus on a control that still exists. */
   onClosed?: () => void;
+  defaultExpiresInDays?: TokenLifetime;
 };
 
 /**
  * Give it a new `key` for each opening: every open then starts clean, while a close keeps its content, so a
  * closing reveal does not flash the create form. The secret leaves memory on the next open or unmount.
  */
-export function CreateTokenDialog({open, onOpenChange, onClosed}: CreateTokenDialogProps) {
+export function CreateTokenDialog({
+  open,
+  onOpenChange,
+  onClosed,
+  defaultExpiresInDays = 90,
+}: CreateTokenDialogProps) {
   const [secret, setSecret] = useState<string>();
   const create = useCreatePersonalAccessToken(setSecret);
   const form = useForm<CreatePersonalAccessTokenDto>({
     resolver: zodResolver(createPersonalAccessTokenDtoSchema),
-    defaultValues: {name: '', expiresInDays: 90, password: ''},
+    defaultValues: {name: '', expiresInDays: defaultExpiresInDays, password: ''},
   });
   const twoFactorEnabled = useTwoFactorEnabled();
 

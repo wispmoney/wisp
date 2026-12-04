@@ -9,19 +9,27 @@ import {Button} from '@/components/ui/button';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 
 import {usePersonalAccessTokens} from '../../api/use-personal-access-tokens';
+import {TokenLifetime} from '../../types/create-personal-access-token.dto';
 import {CodeBlock} from './code-block';
 
-type Tool = 'claude-code' | 'copilot' | 'codex' | 'cursor' | 'other';
+type Tool = 'claude-app' | 'claude-code' | 'copilot' | 'codex' | 'cursor' | 'other';
 
-/**
- * The most used AI tools that take a Wisp token, the agent apps before the editor tools, each by its maker's monochrome
- * mark (Simple Icons, CC0); Other tool takes a plain glyph.
- */
-const TOOLS: {
+type ToolChoice = {
   value: Tool;
   label: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
-}[] = [
+};
+
+const CLAUDE_APP: ToolChoice = {value: 'claude-app', label: 'Claude app', icon: Claude};
+
+/** Claude keeps a token until its connector is added again, so a year spares most reconnecting. */
+const CLAUDE_APP_LIFETIME: TokenLifetime = 365;
+
+/**
+ * The most used developer tools that take a Wisp token, the agent apps before the editor tools, each by its maker's
+ * monochrome mark (Simple Icons, CC0); Other tool takes a plain glyph.
+ */
+const DEVELOPER_TOOLS: ToolChoice[] = [
   {value: 'claude-code', label: 'Claude Code', icon: Claude},
   {value: 'codex', label: 'Codex', icon: OpenAI},
   {value: 'copilot', label: 'GitHub Copilot', icon: GitHubCopilot},
@@ -102,6 +110,31 @@ function InstallLink({
 
 function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] {
   switch (tool) {
+    case 'claude-app':
+      return [
+        {
+          title: 'Add Wisp to Claude',
+          body: (
+            <>
+              <p className='mb-3'>
+                In Claude, open Plugins. Choose Add, then Add custom connector. Enter this URL and
+                choose Continue.
+              </p>
+              <CodeBlock label='Server URL' code={url} />
+              <p className='mt-3'>Wisp also works in the Claude desktop app.</p>
+            </>
+          ),
+        },
+        {
+          title: 'Log in with your token',
+          body: (
+            <p>
+              Choose API key and paste your token. Keep Send as on Authorization: Bearer, then
+              choose Add.
+            </p>
+          ),
+        },
+      ];
     case 'claude-code':
       return [
         saveTokenStep('Claude Code'),
@@ -212,9 +245,10 @@ function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] 
 export function McpConnectionSettings({
   onCreate,
 }: {
-  onCreate: (event: React.MouseEvent<HTMLElement>) => void;
+  onCreate: (event: React.MouseEvent<HTMLElement>, expiresInDays?: TokenLifetime) => void;
 }) {
-  const [tool, setTool] = useState<Tool>('claude-code');
+  const [tool, setTool] = useState<Tool>('claude-app');
+  const forClaudeApp = tool === 'claude-app';
   // With no tokens, the empty state above holds the only Create token.
   const {data: tokens} = usePersonalAccessTokens();
   const serverUrl = new URL(
@@ -225,10 +259,16 @@ export function McpConnectionSettings({
     {
       title: 'Create an access token',
       body:
-        tokens?.length === 0 ? (
+        // The Claude app's own button keeps its longer lifetime, which the empty state's button doesn't offer.
+        tokens?.length === 0 && !forClaudeApp ? (
           <p>Use Create token above.</p>
         ) : (
-          <Button variant='outline' size='sm' onClick={onCreate} className='mt-2 max-sm:h-11'>
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={(event) => onCreate(event, forClaudeApp ? CLAUDE_APP_LIFETIME : undefined)}
+            className='mt-2 max-sm:h-11'
+          >
             Create token
           </Button>
         ),
@@ -251,7 +291,7 @@ export function McpConnectionSettings({
       </summary>
       <div className='space-y-3 border-t p-4'>
         <p className='text-body-small text-muted-foreground'>
-          Choose your tool; any that accepts an access token works.
+          Choose your AI tool. Any tool that accepts an access token works.
         </p>
         <ToggleGroup
           type='single'
@@ -260,15 +300,10 @@ export function McpConnectionSettings({
           aria-label='Your AI tool'
           className='grid grid-cols-3 items-stretch gap-2 md:grid-cols-5'
         >
-          {TOOLS.map((item) => (
-            <ToggleGroupItem
-              key={item.value}
-              value={item.value}
-              className='h-auto min-h-18 touch-manipulation flex-col gap-1.5 border bg-background px-1.5 py-3 text-center text-body-small leading-tight hover:bg-accent hover:text-foreground active:bg-accent data-[state=on]:border-primary data-[state=on]:wash-selection data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-primary data-[state=on]:ring-inset data-[state=on]:hover:wash-selection-hover [&_svg]:size-6'
-            >
-              <item.icon aria-hidden='true' />
-              {item.label}
-            </ToggleGroupItem>
+          <ToolItem item={CLAUDE_APP} />
+          <h3 className='col-span-full pt-2 text-label text-muted-foreground'>For developers</h3>
+          {DEVELOPER_TOOLS.map((item) => (
+            <ToolItem key={item.value} item={item} />
           ))}
         </ToggleGroup>
       </div>
@@ -280,6 +315,18 @@ export function McpConnectionSettings({
         ))}
       </ol>
     </details>
+  );
+}
+
+function ToolItem({item}: {item: ToolChoice}) {
+  return (
+    <ToggleGroupItem
+      value={item.value}
+      className='h-auto min-h-18 touch-manipulation flex-col gap-1.5 border bg-background px-1.5 py-3 text-center text-body-small leading-tight hover:bg-accent hover:text-foreground active:bg-accent data-[state=on]:border-primary data-[state=on]:wash-selection data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-primary data-[state=on]:ring-inset data-[state=on]:hover:wash-selection-hover [&_svg]:size-6'
+    >
+      <item.icon aria-hidden='true' />
+      {item.label}
+    </ToggleGroupItem>
   );
 }
 
