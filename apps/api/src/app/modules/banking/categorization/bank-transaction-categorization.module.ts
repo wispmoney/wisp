@@ -13,6 +13,8 @@ import {CategorizationPipeline} from './categorization-pipeline.service';
 import {CategorizationRowStore} from './categorization-row-store.service';
 import {CategorizationScheduler} from './categorization-scheduler.service';
 import {AiLimitsService} from './limits/ai-limits.service';
+import {BraveSearchBudget} from './limits/brave-search-budget.service';
+import {BraveSearchMonth} from './limits/brave-search-month.entity';
 import {ManualCategoryService} from './manual-category.service';
 import {BraveWebSearchClient} from './providers/brave-web-search.client';
 import {ClaudeBankTransactionCategorizationProvider} from './providers/claude-bank-transaction-categorization.provider';
@@ -21,13 +23,14 @@ import {ClaudeBankTransactionCategorizationProvider} from './providers/claude-ba
 	imports: [
 		AiUsageModule,
 		BullModule.registerQueue({name: BANK_TRANSACTION_CATEGORIZATION_QUEUE}),
-		TypeOrmModule.forFeature([BankTransaction]),
+		TypeOrmModule.forFeature([BankTransaction, BraveSearchMonth]),
 	],
 	providers: [
 		BraveWebSearchClient,
 		ClaudeBankTransactionCategorizationProvider,
 		{provide: BANK_TRANSACTION_CATEGORIZATION_PROVIDER, useExisting: ClaudeBankTransactionCategorizationProvider},
 		AiLimitsService,
+		BraveSearchBudget,
 		CategorizationScheduler,
 		CategorizationRowStore,
 		CategorizationContextLoader,
