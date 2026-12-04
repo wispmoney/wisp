@@ -109,15 +109,10 @@ export class BankTransactionHistoryService {
 				const periodParts = (partsByStart.get(window.start) ?? [])
 					.map((row) => ({key: row.key, cents: sign * parseCents(row.amount), count: row.count}))
 					.filter((part) => part.cents !== 0n || by === 'allCategories')
-					.sort((left, right) =>
-						left.cents !== right.cents
-							? left.cents > right.cents
-								? -1
-								: 1
-							: left.key < right.key
-								? -1
-								: 1,
-					);
+					.sort((left, right) => {
+						if (left.cents !== right.cents) return left.cents > right.cents ? -1 : 1;
+						return left.key < right.key ? -1 : 1;
+					});
 				return {
 					...window,
 					total: formatCents(totalByStart.get(window.start) ?? 0n),

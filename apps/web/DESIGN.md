@@ -12,21 +12,23 @@ outcomes, and label synthetic data as synthetic.
 
 ### Name and colours
 
-The product is Wisp, store and trade name Wisp Money. Two brand colours:
+The product is Wisp, store and trade name Wisp Money. The brand colours:
 
-- **Midnight** `#232B66`: the action colour in the interface (light theme), and the logo's bars.
-- **Rose** `#D9577A`: the logo's dot only. Rose never appears in the interface.
+- **Midnight** `#232B66`: the action colour in the interface (light theme), and the logo's front
+  strips and wordmark.
+- **Dusky** `#9E4672`, logo only: the back strips on light.
+- **Blush** `#F1CCD8` and **Rose** `#D9577A`, logo only: front and back strips on dark and on the
+  Midnight app-icon tile.
 
 ### Logo
 
-The mark is the Wisp symbol: three rounded Midnight bars with a floating Rose dot. Bars and dot
-share one width, and the gap above the last bar equals the gaps between bars. The wordmark sets
-"Wisp" with its letters outlined to paths; the lockups pair it with the symbol, side by side or
-stacked. The app shows the symbol alone (`src/assets/logo.tsx`).
+The mark is a ribbon W: two wide downstrokes over two narrower upstrokes, the last upstroke split
+at its top end. The wordmark sets "wisp" in Manrope ExtraBold, outlined to paths; the lockups pair
+it with the symbol, side by side or stacked. The app shows the symbol alone
+(`src/assets/logo.tsx`).
 
-On dark and on the Midnight app-icon tile the bars turn white and the dot stays Rose; these are
-fixed brand colours, not theme roles. Keep clear space of one bar width all round. The smallest
-size is 16 px, drawn from its pixel-snapped cut.
+The app icons use a shaded depth version, everything else the flat one. Keep clear space of one
+front-strip width all round. The split (`split` on the symbol) shows only from 40 px up, never in favicons.
 
 Logo files are copied from the approved masters: never redraw, recolour or decorate the mark. The
 icons are listed in `config/app-icons.ts`. The browser's theme colour is each theme's page

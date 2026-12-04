@@ -355,12 +355,16 @@ function recognizePartition(rows: RecurringCandidate[], person: boolean): Recogn
 	// Isolated payments do not count as sustained price evidence for a genuinely variable bill.
 	const fixedRows = chains.filter((chain) => cadenceOf(chain)).reduce((count, chain) => count + chain.length, 0);
 	const rule = fixedRows / rows.length < MIN_REGULAR_GAP_SHARE ? combinedRule : null;
-	const recognized: RecognizedPartition[] =
-		combinedRule && latestPricePeriod(combined, chains, combinedRule)
-			? [{rows: combined, rule: combinedRule, amountKind: 'FIXED'}]
-			: rule && variableAllowed(rule, combined, person) && !hasRecurringOverlap(combined, rule)
-				? [{rows: combined, rule, amountKind: 'VARIABLE'}]
-				: fixed;
+	const pricePartitions = (): RecognizedPartition[] => {
+		if (combinedRule && latestPricePeriod(combined, chains, combinedRule)) {
+			return [{rows: combined, rule: combinedRule, amountKind: 'FIXED'}];
+		}
+		if (rule && variableAllowed(rule, combined, person) && !hasRecurringOverlap(combined, rule)) {
+			return [{rows: combined, rule, amountKind: 'VARIABLE'}];
+		}
+		return fixed;
+	};
+	const recognized = pricePartitions();
 	// One payer on one rhythm is one stream whatever its amounts; payments outside that rhythm stay out of it.
 	// Renamed histories linked by bank evidence are reconciled by their naming periods instead.
 	const sources = new Set(rows.map(({sourceMerchantKey}) => sourceMerchantKey));

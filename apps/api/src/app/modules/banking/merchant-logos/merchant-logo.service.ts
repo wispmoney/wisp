@@ -24,7 +24,10 @@ import {
 	toMerchantIdentificationName,
 } from '../categorization/bank-transaction-categorization-input';
 import {BankTransactionCategorizationUnavailableError} from '../categorization/bank-transaction-categorization.provider';
-import {MerchantIdentificationInput} from '../categorization/bank-transaction-categorization.types';
+import {
+	MerchantIdentification,
+	MerchantIdentificationInput,
+} from '../categorization/bank-transaction-categorization.types';
 import {
 	getMerchantKeyName,
 	getMerchantKeysForName,
@@ -71,6 +74,16 @@ const FAVICON_SERVICE_URL = 'https://icons.duckduckgo.com/ip3/';
 const {PENDING, IDENTIFIED, NONE} = MERCHANT_STATUSES;
 const WAITING = 'WAITING';
 const {READY, MISSING} = MERCHANT_LOGO_STATUSES;
+
+/** A refresh that fails keeps the logo it has and the names that confirmed it. */
+function failedFetchStatus(
+	logo: Pick<MerchantLogo, 'status'>,
+	parked: boolean | undefined,
+	exhausted: boolean | undefined,
+): MerchantLogo['status'] {
+	if (logo.status === READY && !parked) return READY;
+	return exhausted ? MISSING : PENDING;
+}
 
 /** A logo URL path: the version changes whenever the image does, so browsers can cache it forever. */
 function logoPath(id: string, version: string): string {
@@ -188,14 +201,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			const status = named && result.brand ? IDENTIFIED : NONE;
 			const domain = toMerchantDomain(result.domain);
 			const logo = status === IDENTIFIED && domain ? await this.findOrCreateLogo(domain) : null;
-			// A payment service moved someone else's money: it keeps its own brand even when a business of that brand
-			// recorded another company.
-			const company =
-				status !== IDENTIFIED
-					? null
-					: result.kind === 'PAYMENT_SERVICE'
-						? result.brand
-						: await this.toCompany(merchant.accountId, result.brand!, result.company);
+			const company = status === IDENTIFIED ? await this.identifiedCompany(result, merchant.accountId) : null;
 			await this.dataSource.transaction(async (manager) => {
 				const {affected} = await manager.update(
 					Merchant,
@@ -291,8 +297,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		const attempts = logo.attempts + 1;
 		const exhausted = attempts >= MAX_ATTEMPTS || homepage?.parked;
 		await this.logos.update(logo.id, {
-			// A refresh that fails keeps the logo it has and the names that confirmed it.
-			status: logo.status === READY && !homepage?.parked ? READY : exhausted ? MISSING : PENDING,
+			status: failedFetchStatus(logo, homepage?.parked, exhausted),
 			attempts: exhausted ? 0 : attempts,
 			fetchedAt: now,
 			// When logo.dev could not answer yet, it is asked again when it said.
@@ -457,6 +462,15 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			{logoId},
 			{jobId: `logo-${logoId}`, removeOnComplete: true, removeOnFail: true},
 		);
+	}
+
+	/**
+	 * A payment service moved someone else's money: it keeps its own brand even when a business of that brand recorded
+	 * another company.
+	 */
+	private async identifiedCompany(result: MerchantIdentification, accountId: string): Promise<string | null> {
+		if (result.kind === 'PAYMENT_SERVICE') return result.brand;
+		return this.toCompany(accountId, result.brand!, result.company);
 	}
 
 	private async findOrCreateLogo(domain: string): Promise<MerchantLogo> {

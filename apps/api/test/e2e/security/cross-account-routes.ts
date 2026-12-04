@@ -50,6 +50,16 @@ export type CrossAccountCall = {
 };
 
 const AS_OF = 'asOf=2026-10-18';
+const OWNER_ROW_TOOL_ARGUMENTS = {
+	get_transaction: (a: SeededOwner) => ({id: a.transactionId}),
+	get_merchant: (a: SeededOwner) => ({id: a.merchantGroupId}),
+	merchant_periods: (a: SeededOwner) => ({
+		id: a.merchantGroupId,
+		interval: 'month',
+		from: '2026-01-01',
+		to: '2026-10-18',
+	}),
+};
 const RANGE = `from=2026-01-01&to=2026-10-18&${AS_OF}`;
 /** A browser's Web Push keys, as the push tests send them. */
 export const PUSH_KEYS = {
@@ -108,12 +118,7 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 				method: 'tools/call',
 				params: {
 					name: tool,
-					arguments:
-						tool === 'get_transaction'
-							? {id: a.transactionId}
-							: tool === 'get_merchant'
-								? {id: a.merchantGroupId}
-								: {id: a.merchantGroupId, interval: 'month', from: '2026-01-01', to: '2026-10-18'},
+					arguments: OWNER_ROW_TOOL_ARGUMENTS[tool](a),
 				},
 			},
 		}),

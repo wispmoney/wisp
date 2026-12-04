@@ -14,6 +14,7 @@ import type {
 	BankTransactionOwnTransferRecognition,
 	BankTransactionRecurring,
 	BankTransaction as BankTransactionResponse,
+	BankTransactionSortField,
 	BankTransactionsResponse,
 } from '@wisp/contracts';
 import {EntityManager, Repository} from 'typeorm';
@@ -47,6 +48,13 @@ import {findSelectedTransactions, resolveBulkSelection} from './bulk-selection';
 import {findOwnedConnection} from './find-owned-connection';
 import {OwnTransferService} from './own-transfer.service';
 
+const SORT_COLUMNS: Record<BankTransactionSortField, string> = {
+	date: 'transaction.date',
+	amount: 'transaction.amountInBaseCurrency',
+	category: 'transaction.category',
+	source: 'connection.aspspName',
+};
+
 @Injectable()
 export class BankTransactionService {
 	constructor(
@@ -74,15 +82,7 @@ export class BankTransactionService {
 
 		const sortField = queryParams.sort?.by ?? 'date';
 		const sortOrder = queryParams.sort?.order ?? 'DESC';
-		const sortColumn =
-			sortField === 'amount'
-				? 'transaction.amountInBaseCurrency'
-				: sortField === 'category'
-					? 'transaction.category'
-					: sortField === 'source'
-						? 'connection.aspspName'
-						: 'transaction.date';
-		query.orderBy(sortColumn, sortOrder, 'NULLS LAST');
+		query.orderBy(SORT_COLUMNS[sortField], sortOrder, 'NULLS LAST');
 		if (sortField !== 'date') {
 			query.addOrderBy('transaction.date', 'DESC', 'NULLS LAST');
 		}

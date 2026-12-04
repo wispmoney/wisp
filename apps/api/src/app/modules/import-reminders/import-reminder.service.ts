@@ -63,6 +63,15 @@ export async function answerImportReminders(manager: EntityManager, bankAccountI
 	);
 }
 
+/** An unnamed imported account is named by its IBAN, which an email shows only as its last four characters. */
+function accountName(row: DueRow): string {
+	const named = row.alias || row.details || row.name;
+	if (named && !IBAN.test(named.replace(/\s/g, '').toUpperCase())) return named;
+	const digits = (row.maskedIdentifier ?? row.iban ?? named ?? '').replace(/[^0-9A-Za-z]/g, '').slice(-4);
+	if (digits) return `Bank account ••${digits}`;
+	return 'your imported account';
+}
+
 /**
  * An owner's imported-files accounts as import reminders: whether each is out of date, and the monthly email the owner
  * turned on for it. The email goes out hourly on the picked day once it is past `SEND_FROM_HOUR` on the owner's clock.
@@ -195,15 +204,7 @@ export class ImportReminderService implements OnModuleInit {
 
 	private reminderText(row: DueRow): string {
 		const webBaseUrl = this.configurationService.get('WEB_BASE_URL');
-		// An unnamed imported account is named by its IBAN, which an email shows only as its last four characters.
-		const named = row.alias || row.details || row.name;
-		const digits = (row.maskedIdentifier ?? row.iban ?? named ?? '').replace(/[^0-9A-Za-z]/g, '').slice(-4);
-		const account =
-			named && !IBAN.test(named.replace(/\s/g, '').toUpperCase())
-				? named
-				: digits
-					? `Bank account ••${digits}`
-					: 'your imported account';
+		const account = accountName(row);
 		return [
 			`It's time to import the newest statement for ${account}.`,
 			'',

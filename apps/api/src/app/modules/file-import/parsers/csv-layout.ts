@@ -298,16 +298,21 @@ function layoutOf(value: unknown): CsvLayout {
 	const skipAfter = count(layout.skipAfter, MAX_SKIP_AFTER, 'skipAfter');
 
 	const currencyValue = record(layout.currency, 'currency', {required: [], optional: ['column', 'fixed']});
-	const currency =
-		'column' in currencyValue && !('fixed' in currencyValue)
-			? {column: column(currencyValue.column, 'currency.column')}
-			: 'fixed' in currencyValue &&
-				  !('column' in currencyValue) &&
-				  typeof currencyValue.fixed === 'string' &&
-				  CURRENCY.test(currencyValue.fixed)
-				? {fixed: currencyValue.fixed}
-				: null;
-	if (!currency) throw new LayoutProblem('currency');
+	const readCurrency = () => {
+		if ('column' in currencyValue && !('fixed' in currencyValue)) {
+			return {column: column(currencyValue.column, 'currency.column')};
+		}
+		if (
+			'fixed' in currencyValue &&
+			!('column' in currencyValue) &&
+			typeof currencyValue.fixed === 'string' &&
+			CURRENCY.test(currencyValue.fixed)
+		) {
+			return {fixed: currencyValue.fixed};
+		}
+		throw new LayoutProblem('currency');
+	};
+	const currency = readCurrency();
 
 	const balanceValue =
 		layout.balance === undefined
@@ -399,17 +404,16 @@ function layoutOf(value: unknown): CsvLayout {
 	return validated;
 }
 
+function amountColumns(amount: CsvAmount): number[] {
+	if (amount.kind === 'debitCredit') return [amount.debitColumn, amount.creditColumn];
+	if (amount.kind === 'direction') return [amount.column, amount.directionColumn];
+	return [amount.column];
+}
+
 function checksAThirdColumn(layout: CsvLayout, recognize: {accountBankCodes?: readonly string[]}): boolean {
 	if (recognize.accountBankCodes) return layout.accountIban !== undefined;
 	const {amount} = layout;
-	const taken = new Set([
-		layout.bookingDate,
-		...(amount.kind === 'debitCredit'
-			? [amount.debitColumn, amount.creditColumn]
-			: amount.kind === 'direction'
-				? [amount.column, amount.directionColumn]
-				: [amount.column]),
-	]);
+	const taken = new Set([layout.bookingDate, ...amountColumns(amount)]);
 	return [
 		layout.accountIban,
 		'column' in layout.currency ? layout.currency.column : undefined,

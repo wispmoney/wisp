@@ -1161,14 +1161,9 @@ export class BankImportService {
 			}
 			return {kind: 'file', account};
 		}
-		const storedIban = normalizeStoredIban(account.iban);
-		const contradicts = iban
-			? storedIban
-				? storedIban !== iban
-				: isIbanIdentificationHash(account.identificationHash) &&
-					!verifyIbanAgainstIdentificationHash(account.identificationHash, iban, currency)
-			: false;
-		if (contradicts) throw new BankImportRefusalException('target_account_mismatch');
+		if (iban && contradictsAccount(account, iban, currency)) {
+			throw new BankImportRefusalException('target_account_mismatch');
+		}
 		return {kind: 'synced', account, confirmed: true};
 	}
 
@@ -1400,14 +1395,15 @@ export class BankImportService {
 		owned: BankImport,
 		recordedUnderFiles: boolean,
 	): Promise<{record: BankImport}> {
-		const connection = recordedUnderFiles
-			? fileConnection?.id === owned.bankConnectionId
-				? fileConnection
-				: null
-			: await manager.getRepository(BankConnection).findOne({
-					where: {id: owned.bankConnectionId, accountId: ownerId},
-					lock: {mode: 'pessimistic_write'},
-				});
+		let connection: BankConnection | null = null;
+		if (!recordedUnderFiles) {
+			connection = await manager.getRepository(BankConnection).findOne({
+				where: {id: owned.bankConnectionId, accountId: ownerId},
+				lock: {mode: 'pessimistic_write'},
+			});
+		} else if (fileConnection?.id === owned.bankConnectionId) {
+			connection = fileConnection;
+		}
 		const record = await manager.getRepository(BankImport).findOne({
 			where: {id: owned.id, accountId: ownerId, undoneAt: IsNull()},
 			lock: {mode: 'pessimistic_write'},
@@ -1498,6 +1494,25 @@ async function refuseMovedAccounts(
 	if (moved > 0) throw new BankImportRefusalException('account_busy');
 }
 
+function accountIdentifier(statement: NormalizedStatement): [kind: 'iban' | 'other' | 'bank', identifier: string] {
+	if (statement.accountIban) return ['iban', statement.accountIban];
+	if (statement.accountOtherId) return ['other', statement.accountOtherId];
+	return ['bank', statement.bank as string];
+}
+
+function contradictsAccount(
+	account: Pick<BankAccount, 'iban' | 'identificationHash'>,
+	iban: string,
+	currency: string,
+): boolean {
+	const storedIban = normalizeStoredIban(account.iban);
+	if (storedIban) return storedIban !== iban;
+	return (
+		isIbanIdentificationHash(account.identificationHash) &&
+		!verifyIbanAgainstIdentificationHash(account.identificationHash, iban, currency)
+	);
+}
+
 export function groupByAccount(
 	statements: readonly NormalizedStatement[],
 	learnedBanks: ReadonlyMap<string, string>,
@@ -1516,11 +1531,7 @@ export function groupByAccount(
 		}
 	>();
 	for (const statement of ordered) {
-		const [kind, identifier] = statement.accountIban
-			? ['iban', statement.accountIban]
-			: statement.accountOtherId
-				? ['other', statement.accountOtherId]
-				: ['bank', statement.bank as string];
+		const [kind, identifier] = accountIdentifier(statement);
 		const key = JSON.stringify([kind, identifier, statement.accountCurrency]);
 		const group = groups.get(key) ?? {
 			identifier,

@@ -42,6 +42,7 @@ module.exports = [
 			'@typescript-eslint/no-explicit-any': 'off',
 			'@typescript-eslint/no-unused-vars': ['error', {argsIgnorePattern: '^_', ignoreRestSiblings: true}],
 			'no-console': 'off',
+			'no-nested-ternary': 'error',
 		},
 	},
 	{

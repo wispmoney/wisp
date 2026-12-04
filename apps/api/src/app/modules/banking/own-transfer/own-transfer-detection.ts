@@ -359,5 +359,6 @@ function parseDay(value: string | null): number | null {
 }
 
 export function compareIds(first: string, second: string): number {
-	return first < second ? -1 : first > second ? 1 : 0;
+	if (first === second) return 0;
+	return first < second ? -1 : 1;
 }

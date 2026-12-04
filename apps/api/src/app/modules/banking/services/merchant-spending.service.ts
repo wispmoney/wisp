@@ -218,9 +218,10 @@ export class MerchantSpendingService {
 
 		const ranked = [...current.entries()]
 			.filter(([, cents]) => cents > 0n)
-			.sort(([leftId, left], [rightId, right]) =>
-				left !== right ? (left > right ? -1 : 1) : leftId < rightId ? -1 : 1,
-			);
+			.sort(([leftId, left], [rightId, right]) => {
+				if (left !== right) return left > right ? -1 : 1;
+				return leftId < rightId ? -1 : 1;
+			});
 		const shown = ranked.slice(0, limit);
 		const [groups, counts] = await Promise.all([
 			this.findGroups(
@@ -381,13 +382,10 @@ function toGroup(id: string, rows: VariantRow[], brandName: string | undefined):
 			count: row.count,
 			lastDate: row.lastDate,
 		}))
-		.sort((left, right) =>
-			left.spentCents !== right.spentCents
-				? left.spentCents > right.spentCents
-					? -1
-					: 1
-				: (right.lastDate ?? '').localeCompare(left.lastDate ?? ''),
-		);
+		.sort((left, right) => {
+			if (left.spentCents !== right.spentCents) return left.spentCents > right.spentCents ? -1 : 1;
+			return (right.lastDate ?? '').localeCompare(left.lastDate ?? '');
+		});
 	const paid = sum((row) => BigInt(row.paid));
 	const refunded = sum((row) => BigInt(row.refunded));
 	const paymentCount = count((row) => row.paymentCount);
