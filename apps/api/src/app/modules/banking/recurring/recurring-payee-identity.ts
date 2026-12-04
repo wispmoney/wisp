@@ -31,8 +31,8 @@ type PayeeNode = {
 	accounts: Set<string>;
 	names: Set<string>;
 	companies: Map<string, boolean>;
-	/** Merchant identification named this payee a person. */
 	identifiedPerson: boolean;
+	transferPerson: boolean;
 };
 
 /**
@@ -45,7 +45,6 @@ export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): Re
 	for (const row of rows) {
 		const key = nodeKey(row);
 		const direction = parseMerchantKey(row.merchantKey).direction;
-		if (isTransferDescriptionMerchantKey(row) || row.merchantKind === 'PERSON') people.add(key);
 		let node = nodes.get(key);
 		if (!node) {
 			node = {
@@ -58,12 +57,15 @@ export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): Re
 				names: new Set(),
 				companies: new Map(),
 				identifiedPerson: false,
+				transferPerson: false,
 			};
 			nodes.set(key, node);
 		}
 		node.categories.add(row.category);
 		node.accounts.add(row.bankAccountId);
 		if (row.merchantKind === 'PERSON') node.identifiedPerson = true;
+		if (isTransferDescriptionMerchantKey(row)) node.transferPerson = true;
+		if (isPerson(node)) people.add(key);
 		for (const name of declaredNames(row)) {
 			const normalized = normalizedPayeeName(name, direction);
 			if (normalized) node.names.add(normalized);
@@ -82,9 +84,9 @@ export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): Re
 	};
 	const connect = (a: PayeeNode, b: PayeeNode) => {
 		if (a.currency !== b.currency || a.direction !== b.direction) return;
-		// A person's payments never form a two-payment yearly series, so a payee identified as a person joins only other
-		// people: a shared name would otherwise carry that rule to a business or an unknown payee.
-		if (a.identifiedPerson !== b.identifiedPerson) return;
+		// A person's payments never form a two-payment yearly series, so a payee identified as a person joins only payees
+		// already known as people: a shared name would otherwise carry that rule to a business or an unknown payee.
+		if ((a.identifiedPerson && !isPerson(b)) || (b.identifiedPerson && !isPerson(a))) return;
 		// A cross-key link needs one known payment purpose on both sides; one key's history is never split by purpose.
 		const [purpose] = a.categories;
 		if (a.categories.size !== 1 || b.categories.size !== 1 || purpose === null || !b.categories.has(purpose))
@@ -148,6 +150,10 @@ export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): Re
 			};
 		},
 	);
+}
+
+function isPerson({identifiedPerson, transferPerson}: PayeeNode): boolean {
+	return identifiedPerson || transferPerson;
 }
 
 /** Only an identity spanning several names or bank accounts needs history reconciliation. */

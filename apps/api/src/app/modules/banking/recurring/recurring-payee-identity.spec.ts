@@ -39,6 +39,11 @@ function sepaDebit(name: string, overrides: Partial<RecurringEvidence> = {}): Re
 	});
 }
 
+/** A payment to a person identified as one, whose SEPA record also names `name`. */
+function personNaming(name: string): RecurringEvidence {
+	return sepaDebit(name, {bankAccountId: 'account-2', counterpartyName: 'Alex Example', merchantKind: 'PERSON'});
+}
+
 function card(merchant: string): RecurringEvidence {
 	return row({
 		counterpartyName: 'Example Acquirer',
@@ -101,17 +106,7 @@ describe('inferRecurringIdentities', () => {
 		},
 	);
 	it.each<[string, MerchantKind | null, () => RecurringEvidence[]]>([
-		[
-			'names the business',
-			'BUSINESS',
-			() => [
-				sepaDebit('Example Finance', {
-					bankAccountId: 'account-2',
-					counterpartyName: 'Alex Example',
-					merchantKind: 'PERSON',
-				}),
-			],
-		],
+		['names the business', 'BUSINESS', () => [personNaming('Example Finance')]],
 		[
 			'names an unidentified payee that names the business',
 			'BUSINESS',
@@ -124,28 +119,8 @@ describe('inferRecurringIdentities', () => {
 				sepaDebit('Example Finance', {bankAccountId: 'account-2', counterpartyName: 'Example Broker'}),
 			],
 		],
-		[
-			'names an unclear payee',
-			'UNCLEAR',
-			() => [
-				sepaDebit('Example Finance', {
-					bankAccountId: 'account-2',
-					counterpartyName: 'Alex Example',
-					merchantKind: 'PERSON',
-				}),
-			],
-		],
-		[
-			'names a payee not identified yet',
-			null,
-			() => [
-				sepaDebit('Example Finance', {
-					bankAccountId: 'account-2',
-					counterpartyName: 'Alex Example',
-					merchantKind: 'PERSON',
-				}),
-			],
-		],
+		['names an unclear payee', 'UNCLEAR', () => [personNaming('Example Finance')]],
+		['names a payee not identified yet', null, () => [personNaming('Example Finance')]],
 	])('keeps a yearly series when a payment to a person %s', (_case, kind, others) => {
 		const business = ['2025-03-10', '2026-03-12'].map((date) =>
 			row({
@@ -166,6 +141,29 @@ describe('inferRecurringIdentities', () => {
 		}));
 		expect(detectRecurringSeries(inferRecurringIdentities([...business, ...linked]), '2026-10-17')).toEqual([
 			expect.objectContaining({cadence: 'YEARLY', transactionIds: business.map(({id}) => id)}),
+		]);
+	});
+	it('keeps one monthly series to a person paid by transfer text and by payee name once identification names the person', () => {
+		const loan = {amountCents: 12000n, baseAmountCents: 12000n, category: 'LOANS_AND_DEBT'} as const;
+		const rows = [
+			row({
+				...loan,
+				date: '2026-01-10',
+				counterpartyName: null,
+				description: 'Transfer to Alex Example,',
+				transactionType: 'TRANSFER',
+			}),
+			row({
+				...loan,
+				date: '2026-02-10',
+				counterpartyName: null,
+				description: 'Transfer to Alex Example,',
+				transactionType: 'TRANSFER',
+			}),
+			row({...loan, date: '2026-03-10', counterpartyName: 'Alex Example', merchantKind: 'PERSON'}),
+		];
+		expect(detectRecurringSeries(inferRecurringIdentities(rows), '2026-03-20')).toEqual([
+			expect.objectContaining({cadence: 'MONTHLY', transactionIds: rows.map(({id}) => id)}),
 		]);
 	});
 	it('keeps a business yearly series split over two names a payment to a person also names, in any row order', () => {
