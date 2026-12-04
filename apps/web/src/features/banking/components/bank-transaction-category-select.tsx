@@ -45,6 +45,16 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
   const sourceLabel = formatBankTransactionCategorySource(transaction.categorySource);
   const [open, setOpen] = useState(false);
   const busy = isPending || isChecking;
+  const statusText = () => {
+    if (isChecking) return 'Checking other transactions…';
+    if (isPending) return 'Saving…';
+    if (toCheck) return 'To check';
+    if (transaction.categoryWaitingUntil)
+      return `Waiting until ${formatBankTransactionCompactDate(transaction.categoryWaitingUntil)}`;
+    return transaction.categoryStatus === 'COMPLETED' || transaction.categoryStatus === 'SKIPPED'
+      ? (sourceLabel ?? statusLabel)
+      : statusLabel;
+  };
   const sheet = !useHasRail();
 
   const save = async (category: BankTransactionCategory) => {
@@ -83,6 +93,14 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
     setOpen(false);
     if (category !== selectedCategory) handleValueChange(category);
   };
+  const emptyValue = toCheck ? (
+    <span className='truncate text-muted-foreground'>Choose a category</span>
+  ) : (
+    <span className='inline-flex min-w-0 items-center gap-2 text-muted-foreground'>
+      <BankTransactionCategoryIcon category={null} className='size-5' />
+      <span className='truncate'>{formatBankTransactionCategory(transaction.category)}</span>
+    </span>
+  );
   const trigger = (
     <button
       type='button'
@@ -100,13 +118,8 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
     >
       {selectedCategory ? (
         <BankTransactionCategoryOption category={selectedCategory} tileClassName='size-5' />
-      ) : toCheck ? (
-        <span className='truncate text-muted-foreground'>Choose a category</span>
       ) : (
-        <span className='inline-flex min-w-0 items-center gap-2 text-muted-foreground'>
-          <BankTransactionCategoryIcon category={null} className='size-5' />
-          <span className='truncate'>{formatBankTransactionCategory(transaction.category)}</span>
-        </span>
+        emptyValue
       )}
       <ChevronDown
         aria-hidden='true'
@@ -128,18 +141,7 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
           data-testid='bank-transaction-category-status'
           className='text-right font-normal'
         >
-          {isChecking
-            ? 'Checking other transactions…'
-            : isPending
-              ? 'Saving…'
-              : toCheck
-                ? 'To check'
-                : transaction.categoryWaitingUntil
-                  ? `Waiting until ${formatBankTransactionCompactDate(transaction.categoryWaitingUntil)}`
-                  : transaction.categoryStatus === 'COMPLETED' ||
-                      transaction.categoryStatus === 'SKIPPED'
-                    ? (sourceLabel ?? statusLabel)
-                    : statusLabel}
+          {statusText()}
         </span>
       </dt>
       <dd className='mt-2'>

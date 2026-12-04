@@ -42,6 +42,11 @@ export function BankLogo({bank, className, imageClassName, testId = 'bank-logo'}
   const src = logo?.url ?? (!metadataUrl ? bank.logoUrl : undefined);
   // Current API URLs are relative to its base, including the production /api proxy path.
   const url = src && (src.startsWith('/') ? `${import.meta.env.VITE_API_URL}${src}` : src);
+  const placeholder = bank.name ? (
+    <span>{initials(bank.name)}</span>
+  ) : (
+    <Building2 className='h-4 w-4' />
+  );
   return (
     <span
       ref={slot}
@@ -62,10 +67,8 @@ export function BankLogo({bank, className, imageClassName, testId = 'bank-logo'}
           referrerPolicy='no-referrer'
           onError={() => setFailed(src)}
         />
-      ) : bank.name ? (
-        <span>{initials(bank.name)}</span>
       ) : (
-        <Building2 className='h-4 w-4' />
+        placeholder
       )}
     </span>
   );

@@ -125,7 +125,8 @@ function TransactionsPage() {
   } = useBankTransactionLedger(searchParams);
   const {reviewCounts} = useGetBankTransactionReviewCounts();
   const toCheck = reviewCounts?.needsAttention ?? 0;
-  const tab = filters.needsAttention ? 'check' : filters.waiting ? 'waiting' : 'all';
+  const otherTab = filters.waiting ? 'waiting' : 'all';
+  const tab = filters.needsAttention ? 'check' : otherTab;
   const showsWaitingTab = (reviewCounts?.waiting ?? 0) > 0 || tab === 'waiting';
   const waitingClosed = useWaitingNoteDismissed(reviewCounts);
 
@@ -264,6 +265,11 @@ function TransactionsPage() {
   // Only the tab narrows the list: nothing left to check is done, not a filter that matches nothing.
   const onlyTab = tab === 'check' && countOtherFilters(filters) === 0;
 
+  const noRows = isFiltered ? (
+    <NoMatchingTransactions filters={filters} onClearFilters={clearAll} />
+  ) : (
+    <NoTransactionsYet />
+  );
   const list = isPending ? (
     <LedgerSkeleton />
   ) : (
@@ -290,10 +296,8 @@ function TransactionsPage() {
               title='All checked'
               description='Every transaction has a category.'
             />
-          ) : isFiltered ? (
-            <NoMatchingTransactions filters={filters} onClearFilters={clearAll} />
           ) : (
-            <NoTransactionsYet />
+            noRows
           )
         }
         onTransactionSelect={openTransaction}
@@ -359,6 +363,174 @@ function TransactionsPage() {
     </Button>
   );
 
+  const pageBody = () => {
+    if (isError)
+      return (
+        <>
+          {/* The title on a row of its own, so what follows starts where other pages' content does. */}
+          <div className='mb-5'>
+            <h1 className='text-page-title'>Transactions</h1>
+          </div>
+          <LoadErrorState
+            title="Couldn't load transactions"
+            error={pages.error}
+            onRetry={() => pages.refetch()}
+          >
+            {isFiltered && (
+              <Button variant='ghost' onClick={clearAll}>
+                Clear filters
+              </Button>
+            )}
+          </LoadErrorState>
+        </>
+      );
+    if (isEmpty)
+      return (
+        <>
+          {/* The title on a row of its own, so what follows starts where other pages' content does. */}
+          <div className='mb-5'>
+            <h1 className='text-page-title'>Transactions</h1>
+          </div>
+          <NoTransactionsYet />
+        </>
+      );
+    return (
+      <Tabs
+        value={tab}
+        onValueChange={showTab}
+        data-pinned-list
+        // How far down the day labels pin: under the phone header or the pinned toolbar, both 3rem tall.
+        className={hasRail ? '[--pinned-top:3rem]' : '[--pinned-top:3rem] md:[--pinned-top:0px]'}
+      >
+        {hasRail ? (
+          <>
+            <h1 className='mb-2 text-page-title'>Transactions</h1>
+            <div ref={toolbarMarker} aria-hidden='true' />
+            {/* 48px tall whatever it holds, since the day labels pin that far down. Under 28rem, beside the rail with touch-sized
+                  buttons, tighter tabs and gaps leave the search 128px; they're set on the children, since a
+                  container query styles only what is inside the container. */}
+            <div
+              data-stuck={toolbarStuck || undefined}
+              data-testid='transactions-toolbar'
+              className='@container sticky top-0 z-20 -mx-4 flex h-12 items-center gap-2 border-b border-transparent bg-background px-4 transition-colors duration-200 data-stuck:border-border motion-reduce:transition-none @max-md:[&_[role=tab]]:px-2 @max-md:[&>*+*]:-ml-1 [@media(max-height:30rem)]:static'
+            >
+              {tabs}
+              {oneByOne}
+              <LedgerSearch
+                search={filters.search}
+                wrapperClassName='ml-auto max-w-80 min-w-16 flex-1'
+              />
+              <BankTransactionFilterActions filters={filters} today={today} compact='narrow' />
+              <BankTransactionSortMenu sort={sort} compact='narrow' />
+              {/* Under 28rem the search would drop below 128px; closing the open transaction brings Export back. */}
+              <ExportViewButton filters={filters} className='@max-md:hidden' />
+            </div>
+            <div className='mt-2 empty:hidden'>
+              <BankTransactionFilterChips filters={filters} today={today} onClear={clearChips} />
+            </div>
+          </>
+        ) : (
+          <div className='grid gap-4'>
+            {/* Select overhangs the title's 26px row (44px tall on phones and touch screens, 32px otherwise), so the
+                  title starts where other pages' do; the padding keeps the next row clear of it. */}
+            <div className='flex items-center justify-between gap-3 max-md:pb-2.25 md:pb-0.75 md:pointer-coarse:pb-2.25'>
+              <h1 className='text-page-title'>Transactions</h1>
+              <Button
+                variant={selectMode ? 'default' : 'outline'}
+                aria-pressed={selectMode}
+                onClick={() => (selectMode ? endSelection() : setSelectMode(true))}
+                className={cn(
+                  '-my-2.25 shrink-0 max-sm:h-11 md:-my-1 md:pointer-coarse:-my-2.25',
+                  selectMode && 'border border-transparent',
+                )}
+              >
+                {selectMode ? <Check aria-hidden='true' /> : <ListChecks aria-hidden='true' />}
+                {/* Both labels share one cell, so the button keeps the wider one's width in either state. */}
+                <span className='grid'>
+                  <span className={cn('col-start-1 row-start-1', selectMode && 'invisible')}>
+                    Select
+                  </span>
+                  <span className={cn('col-start-1 row-start-1', !selectMode && 'invisible')}>
+                    Done
+                  </span>
+                </span>
+              </Button>
+            </div>
+            <div className='flex min-w-0 items-center gap-2'>
+              <LedgerSearch search={filters.search} />
+              <BankTransactionSortMenu sort={sort} />
+              <ExportViewButton filters={filters} />
+            </div>
+            <div className='flex flex-wrap items-center gap-2'>
+              {tabs}
+              {oneByOne}
+              {/* Beside One by one, the filter button keeps to its + so the row holds on one line. */}
+              <BankTransactionFilterActions
+                filters={filters}
+                today={today}
+                onClear={clearChips}
+                compact={Boolean(oneByOne)}
+              />
+            </div>
+            <BankTransactionFilterChips filters={filters} today={today} wrap={!isMobile} />
+          </div>
+        )}
+        <TabsContent value={tab} className='mt-6 max-lg:mt-5' tabIndex={-1}>
+          <div
+            className={cn(
+              'grid gap-2 transition-opacity duration-200',
+              // Rows for the previous filters stay put but fade, after a beat so quick answers don't flicker.
+              pages.isPlaceholderData && 'opacity-50 delay-150',
+            )}
+            aria-busy={pages.isPlaceholderData || undefined}
+          >
+            {tab !== 'check' && reviewCounts?.waitingUntil && !waitingClosed && (
+              <Alert data-testid='waiting-note'>
+                <Clock aria-hidden='true' />
+                <AlertTitle>
+                  {formatWaitingTransactions(reviewCounts.waiting, reviewCounts.waitingUntil)}.
+                </AlertTitle>{' '}
+                <AlertDescription>{WAITING_MEANWHILE}.</AlertDescription>
+                <AlertAction>
+                  {tab === 'all' && (
+                    <Button variant='outline' size='sm' onClick={() => showTab('waiting')}>
+                      Show
+                    </Button>
+                  )}
+                  <Button
+                    variant='ghost'
+                    size='icon'
+                    aria-label='Close'
+                    className='size-8'
+                    onClick={() =>
+                      dismissWaitingNote(reviewCounts.waitingLast ?? reviewCounts.waitingUntil!)
+                    }
+                  >
+                    <X aria-hidden='true' />
+                  </Button>
+                </AlertAction>
+              </Alert>
+            )}
+            {list}
+          </div>
+        </TabsContent>
+        {/* In the flow after the rows, so scrolled to the end the last one sits above it; the negative margin
+              reaches over AppBodyLayout's bottom margin, so it stays on the window's edge there too. On phones it
+              tucks under the tab bar's 1px top border: edge to edge, subpixel rounding at fractional device
+              pixel ratios leaves a hairline the rows show through. */}
+        {showTotals && picked === 0 && (
+          <div
+            ref={footerClearance}
+            className='@container sticky bottom-0 z-20 -mx-4 mt-4 -mb-8 flex min-h-11 items-center border-t bg-background px-4 py-2.5 max-md:bottom-[calc(--spacing(14)+env(safe-area-inset-bottom))] max-md:-mb-[calc(--spacing(6)+1px)] [@media(max-height:30rem)]:static'
+            data-testid='transactions-totals-footer'
+          >
+            <SummaryStrip {...totalsProps} />
+          </div>
+        )}
+      </Tabs>
+    );
+  };
+
   return (
     <TooltipProvider delayDuration={300}>
       {/* The first load shows skeleton rows; a refetch after a filter change uses the page's bar, never one on a card. */}
@@ -370,193 +542,7 @@ function TransactionsPage() {
         )}
       >
         <AppBodyLayout>
-          <div className='min-w-0'>
-            {isError ? (
-              <>
-                {/* The title on a row of its own, so what follows starts where other pages' content does. */}
-                <div className='mb-5'>
-                  <h1 className='text-page-title'>Transactions</h1>
-                </div>
-                <LoadErrorState
-                  title="Couldn't load transactions"
-                  error={pages.error}
-                  onRetry={() => pages.refetch()}
-                >
-                  {isFiltered && (
-                    <Button variant='ghost' onClick={clearAll}>
-                      Clear filters
-                    </Button>
-                  )}
-                </LoadErrorState>
-              </>
-            ) : isEmpty ? (
-              <>
-                {/* The title on a row of its own, so what follows starts where other pages' content does. */}
-                <div className='mb-5'>
-                  <h1 className='text-page-title'>Transactions</h1>
-                </div>
-                <NoTransactionsYet />
-              </>
-            ) : (
-              <Tabs
-                value={tab}
-                onValueChange={showTab}
-                data-pinned-list
-                // How far down the day labels pin: under the phone header or the pinned toolbar, both 3rem tall.
-                className={
-                  hasRail ? '[--pinned-top:3rem]' : '[--pinned-top:3rem] md:[--pinned-top:0px]'
-                }
-              >
-                {hasRail ? (
-                  <>
-                    <h1 className='mb-2 text-page-title'>Transactions</h1>
-                    <div ref={toolbarMarker} aria-hidden='true' />
-                    {/* 48px tall whatever it holds, since the day labels pin that far down. Under 28rem, beside the rail with touch-sized
-                        buttons, tighter tabs and gaps leave the search 128px; they're set on the children, since a
-                        container query styles only what is inside the container. */}
-                    <div
-                      data-stuck={toolbarStuck || undefined}
-                      data-testid='transactions-toolbar'
-                      className='@container sticky top-0 z-20 -mx-4 flex h-12 items-center gap-2 border-b border-transparent bg-background px-4 transition-colors duration-200 data-stuck:border-border motion-reduce:transition-none @max-md:[&_[role=tab]]:px-2 @max-md:[&>*+*]:-ml-1 [@media(max-height:30rem)]:static'
-                    >
-                      {tabs}
-                      {oneByOne}
-                      <LedgerSearch
-                        search={filters.search}
-                        wrapperClassName='ml-auto max-w-80 min-w-16 flex-1'
-                      />
-                      <BankTransactionFilterActions
-                        filters={filters}
-                        today={today}
-                        compact='narrow'
-                      />
-                      <BankTransactionSortMenu sort={sort} compact='narrow' />
-                      {/* Under 28rem the search would drop below 128px; closing the open transaction brings Export back. */}
-                      <ExportViewButton filters={filters} className='@max-md:hidden' />
-                    </div>
-                    <div className='mt-2 empty:hidden'>
-                      <BankTransactionFilterChips
-                        filters={filters}
-                        today={today}
-                        onClear={clearChips}
-                      />
-                    </div>
-                  </>
-                ) : (
-                  <div className='grid gap-4'>
-                    {/* Select overhangs the title's 26px row (44px tall on phones and touch screens, 32px otherwise), so the
-                        title starts where other pages' do; the padding keeps the next row clear of it. */}
-                    <div className='flex items-center justify-between gap-3 max-md:pb-2.25 md:pb-0.75 md:pointer-coarse:pb-2.25'>
-                      <h1 className='text-page-title'>Transactions</h1>
-                      <Button
-                        variant={selectMode ? 'default' : 'outline'}
-                        aria-pressed={selectMode}
-                        onClick={() => (selectMode ? endSelection() : setSelectMode(true))}
-                        className={cn(
-                          '-my-2.25 shrink-0 max-sm:h-11 md:-my-1 md:pointer-coarse:-my-2.25',
-                          selectMode && 'border border-transparent',
-                        )}
-                      >
-                        {selectMode ? (
-                          <Check aria-hidden='true' />
-                        ) : (
-                          <ListChecks aria-hidden='true' />
-                        )}
-                        {/* Both labels share one cell, so the button keeps the wider one's width in either state. */}
-                        <span className='grid'>
-                          <span
-                            className={cn('col-start-1 row-start-1', selectMode && 'invisible')}
-                          >
-                            Select
-                          </span>
-                          <span
-                            className={cn('col-start-1 row-start-1', !selectMode && 'invisible')}
-                          >
-                            Done
-                          </span>
-                        </span>
-                      </Button>
-                    </div>
-                    <div className='flex min-w-0 items-center gap-2'>
-                      <LedgerSearch search={filters.search} />
-                      <BankTransactionSortMenu sort={sort} />
-                      <ExportViewButton filters={filters} />
-                    </div>
-                    <div className='flex flex-wrap items-center gap-2'>
-                      {tabs}
-                      {oneByOne}
-                      {/* Beside One by one, the filter button keeps to its + so the row holds on one line. */}
-                      <BankTransactionFilterActions
-                        filters={filters}
-                        today={today}
-                        onClear={clearChips}
-                        compact={Boolean(oneByOne)}
-                      />
-                    </div>
-                    <BankTransactionFilterChips filters={filters} today={today} wrap={!isMobile} />
-                  </div>
-                )}
-                <TabsContent value={tab} className='mt-6 max-lg:mt-5' tabIndex={-1}>
-                  <div
-                    className={cn(
-                      'grid gap-2 transition-opacity duration-200',
-                      // Rows for the previous filters stay put but fade, after a beat so quick answers don't flicker.
-                      pages.isPlaceholderData && 'opacity-50 delay-150',
-                    )}
-                    aria-busy={pages.isPlaceholderData || undefined}
-                  >
-                    {tab !== 'check' && reviewCounts?.waitingUntil && !waitingClosed && (
-                      <Alert data-testid='waiting-note'>
-                        <Clock aria-hidden='true' />
-                        <AlertTitle>
-                          {formatWaitingTransactions(
-                            reviewCounts.waiting,
-                            reviewCounts.waitingUntil,
-                          )}
-                          .
-                        </AlertTitle>{' '}
-                        <AlertDescription>{WAITING_MEANWHILE}.</AlertDescription>
-                        <AlertAction>
-                          {tab === 'all' && (
-                            <Button variant='outline' size='sm' onClick={() => showTab('waiting')}>
-                              Show
-                            </Button>
-                          )}
-                          <Button
-                            variant='ghost'
-                            size='icon'
-                            aria-label='Close'
-                            className='size-8'
-                            onClick={() =>
-                              dismissWaitingNote(
-                                reviewCounts.waitingLast ?? reviewCounts.waitingUntil!,
-                              )
-                            }
-                          >
-                            <X aria-hidden='true' />
-                          </Button>
-                        </AlertAction>
-                      </Alert>
-                    )}
-                    {list}
-                  </div>
-                </TabsContent>
-                {/* In the flow after the rows, so scrolled to the end the last one sits above it; the negative margin
-                    reaches over AppBodyLayout's bottom margin, so it stays on the window's edge there too. On phones it
-                    tucks under the tab bar's 1px top border: edge to edge, subpixel rounding at fractional device
-                    pixel ratios leaves a hairline the rows show through. */}
-                {showTotals && picked === 0 && (
-                  <div
-                    ref={footerClearance}
-                    className='@container sticky bottom-0 z-20 -mx-4 mt-4 -mb-8 flex min-h-11 items-center border-t bg-background px-4 py-2.5 max-md:bottom-[calc(--spacing(14)+env(safe-area-inset-bottom))] max-md:-mb-[calc(--spacing(6)+1px)] [@media(max-height:30rem)]:static'
-                    data-testid='transactions-totals-footer'
-                  >
-                    <SummaryStrip {...totalsProps} />
-                  </div>
-                )}
-              </Tabs>
-            )}
-          </div>
+          <div className='min-w-0'>{pageBody()}</div>
         </AppBodyLayout>
       </div>
       {/* Beside the list, which narrows for it, from the top of the window to the bottom; a link to one row opens it whatever the list holds. */}

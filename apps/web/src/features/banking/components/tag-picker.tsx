@@ -52,6 +52,11 @@ export function TagPicker({
       />
     );
 
+  const emptyMessage = !onCreate ? (
+    <CommandEmpty>No tags found.</CommandEmpty>
+  ) : (
+    !name && <CommandEmpty>Type a name to create a tag.</CommandEmpty>
+  );
   const list = (
     <CommandList
       className={cn(
@@ -60,13 +65,7 @@ export function TagPicker({
         sheet ? 'min-h-0 flex-1 overscroll-contain p-1' : 'overflow-visible',
       )}
     >
-      {!tags ? (
-        <CommandEmpty>Loading tags…</CommandEmpty>
-      ) : !onCreate ? (
-        <CommandEmpty>No tags found.</CommandEmpty>
-      ) : (
-        !name && <CommandEmpty>Type a name to create a tag.</CommandEmpty>
-      )}
+      {!tags ? <CommandEmpty>Loading tags…</CommandEmpty> : emptyMessage}
       <CommandGroup>
         {onCreate && name && tags && !exists && (
           // Always listed while typed: its value matches whatever is typed.

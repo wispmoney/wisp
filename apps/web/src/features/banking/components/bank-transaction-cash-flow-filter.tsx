@@ -21,34 +21,36 @@ type InternalKind = (typeof BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS)[number];
 const isInternalKind = (value: BankTransactionCashFlowFilterValue): value is InternalKind =>
   (BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS as readonly string[]).includes(value);
 
+const selectionLabel = (selection: boolean | 'mixed') => {
+  if (selection === 'mixed') return 'Partially selected';
+  return selection ? 'Selected' : 'Not selected';
+};
+
 export function BankTransactionCashFlowFilter({filters}: {filters: BankTransactionFilterParams}) {
   const {selectedValues, setSelectedValues} = useBankTransactionArrayFilter(filters, 'cashFlows');
   const internalKinds = selectedValues.includes('INTERNAL')
     ? [...BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS]
     : BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS.filter((kind) => selectedValues.includes(kind));
-  const getSelection = (value: BankTransactionCashFlowFilterValue) =>
-    value === 'INTERNAL'
-      ? internalKinds.length === 2
-        ? true
-        : internalKinds.length === 1
-          ? 'mixed'
-          : false
-      : isInternalKind(value)
-        ? internalKinds.includes(value)
-        : selectedValues.includes(value);
+  const getSelection = (value: BankTransactionCashFlowFilterValue): boolean | 'mixed' => {
+    if (value === 'INTERNAL') {
+      if (internalKinds.length === 2) return true;
+      return internalKinds.length === 1 ? 'mixed' : false;
+    }
+    return isInternalKind(value) ? internalKinds.includes(value) : selectedValues.includes(value);
+  };
+  const nextInternalKinds = (value: 'INTERNAL' | InternalKind): InternalKind[] => {
+    if (value === 'INTERNAL')
+      return internalKinds.length === 2 ? [] : [...BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS];
+    return internalKinds.includes(value)
+      ? internalKinds.filter((kind) => kind !== value)
+      : [...internalKinds, value];
+  };
   const handleSelect = (value: BankTransactionCashFlowFilterValue) => {
     if (value === 'INTERNAL' || isInternalKind(value)) {
       const otherFlows = selectedValues.filter(
         (selected) => selected !== 'INTERNAL' && !isInternalKind(selected),
       );
-      const kinds =
-        value === 'INTERNAL'
-          ? internalKinds.length === 2
-            ? []
-            : [...BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS]
-          : internalKinds.includes(value)
-            ? internalKinds.filter((kind) => kind !== value)
-            : [...internalKinds, value];
+      const kinds = nextInternalKinds(value);
       return setSelectedValues([
         ...otherFlows,
         ...(kinds.length === 2 ? ['INTERNAL' as const] : kinds),
@@ -87,11 +89,7 @@ export function BankTransactionCashFlowFilter({filters}: {filters: BankTransacti
       </CommandGroup>
       {BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES.map((eventType) => (
         <span key={eventType} id={`${selectionDescriptionId}-${eventType}`} className='sr-only'>
-          {getSelection(eventType) === 'mixed'
-            ? 'Partially selected'
-            : getSelection(eventType)
-              ? 'Selected'
-              : 'Not selected'}
+          {selectionLabel(getSelection(eventType))}
         </span>
       ))}
     </FilterCommand>

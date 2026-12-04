@@ -22,17 +22,19 @@ const page = (filter: [string, string], date: string, side: 'older' | 'newer') =
   return api.get<BankTransactionsResponse>(`/bank-transactions?${params}`);
 };
 
+function scopeQuery(scope: NearbyScope | null): [readonly string[], [string, string] | null] {
+  if (scope === null) return [merchantQueryKeys.root, null];
+  if ('seriesKey' in scope)
+    return [recurringQueryKeys.root, ['filter[recurringSeriesKey]', scope.seriesKey]];
+  return [merchantQueryKeys.root, ['filter[merchantGroup]', scope.merchantGroupId]];
+}
+
 export function useGetNearbyTransactions(
   scope: NearbyScope | null,
   transaction: Pick<BankTransaction, 'id' | 'date'>,
 ) {
   const date = transaction.date;
-  const [root, filter]: [readonly string[], [string, string] | null] =
-    scope === null
-      ? [merchantQueryKeys.root, null]
-      : 'seriesKey' in scope
-        ? [recurringQueryKeys.root, ['filter[recurringSeriesKey]', scope.seriesKey]]
-        : [merchantQueryKeys.root, ['filter[merchantGroup]', scope.merchantGroupId]];
+  const [root, filter] = scopeQuery(scope);
   const [older, newer] = useQueries({
     queries: (['older', 'newer'] as const).map((side) => ({
       queryKey: [...root, 'nearby', filter, date, side],

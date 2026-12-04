@@ -39,6 +39,11 @@ const TICKED_ROW = 'wash-selection hover:wash-selection-hover';
 // A long target ("Move newest 100 to Taxes and government") wraps; the footer's equal rows keep the three actions one height.
 const FOOTER_BUTTON = 'h-full min-h-8 py-1 text-center whitespace-normal';
 
+const tickState = (ticked: number, total: number): boolean | 'indeterminate' => {
+  if (ticked === total) return true;
+  return ticked === 0 ? false : 'indeterminate';
+};
+
 const rowDate = (row: ImpactRow) =>
   formatBankTransactionDate(row.transactionDate ?? row.bookingDate);
 
@@ -143,7 +148,7 @@ function SwapGroup({
   const [open, setOpen] = useState(false);
   const listId = useId();
   const ticked = rows.filter(({id}) => selected.has(id)).length;
-  const state = ticked === rows.length ? true : ticked === 0 ? false : 'indeterminate';
+  const state = tickState(ticked, rows.length);
   const fromLabel = formatBankTransactionCategory(from);
   const toLabel = to ? formatBankTransactionCategory(to) : 'AI re-checks';
   const ids = rows.map(({id}) => id);
@@ -299,6 +304,8 @@ export function BankTransactionCategoryImpactStep({
   const count = selected.size;
   const all = count === shown;
   const scope = capped ? 'newest' : 'all';
+  const countLabel = all ? `${scope} ${count}` : `${count}`;
+  const confirmLabel = recheck ? `Re-check ${countLabel}` : `Move ${countLabel} to ${target}`;
 
   return (
     <section
@@ -370,19 +377,7 @@ export function BankTransactionCategoryImpactStep({
           className={FOOTER_BUTTON}
           onClick={() => void onConfirm(rows.filter(({id}) => selected.has(id)).map(({id}) => id))}
         >
-          {isPending ? (
-            <PendingLabel>Saving…</PendingLabel>
-          ) : recheck ? (
-            all ? (
-              `Re-check ${scope} ${count}`
-            ) : (
-              `Re-check ${count}`
-            )
-          ) : all ? (
-            `Move ${scope} ${count} to ${target}`
-          ) : (
-            `Move ${count} to ${target}`
-          )}
+          {isPending ? <PendingLabel>Saving…</PendingLabel> : confirmLabel}
         </Button>
         <Button
           variant='outline'

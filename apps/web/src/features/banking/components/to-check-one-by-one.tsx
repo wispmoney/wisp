@@ -130,6 +130,35 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
   const desktop = useHasRail();
   const Title = desktop ? DialogTitle : SheetTitle;
   const Description = desktop ? DialogDescription : SheetDescription;
+  const walkState = () => {
+    if (queue.isPending) return <WalkSkeleton />;
+    if (queue.isError)
+      return (
+        <LoadErrorState
+          size='section'
+          title="Couldn't load transactions to check"
+          error={queue.error}
+          onRetry={() => void (isFetchNextPageError ? fetchNextPage() : queue.refetch())}
+        />
+      );
+    if (hasNextPage) return <WalkSkeleton />;
+    return (
+      <section
+        aria-label='All checked'
+        className='grid justify-items-center gap-3 pt-12 text-center'
+      >
+        <CircleCheck aria-hidden='true' className='size-10 text-success' />
+        <h2 className='text-section-title'>All checked</h2>
+        <p className='text-body text-muted-foreground'>
+          {sorted.length.toLocaleString()} sorted
+          {skipped.length > 0 && ` · ${skipped.length.toLocaleString()} skipped, still in To check`}
+        </p>
+        <Button className='mt-3' onClick={onClose}>
+          Back to Transactions
+        </Button>
+      </section>
+    );
+  };
   const body = (
     <>
       <header className='grid shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center border-b px-2 py-1'>
@@ -186,36 +215,7 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
           desktop={desktop}
         />
       ) : (
-        <WalkStateScroll desktop={desktop}>
-          {queue.isPending ? (
-            <WalkSkeleton />
-          ) : queue.isError ? (
-            <LoadErrorState
-              size='section'
-              title="Couldn't load transactions to check"
-              error={queue.error}
-              onRetry={() => void (isFetchNextPageError ? fetchNextPage() : queue.refetch())}
-            />
-          ) : hasNextPage ? (
-            <WalkSkeleton />
-          ) : (
-            <section
-              aria-label='All checked'
-              className='grid justify-items-center gap-3 pt-12 text-center'
-            >
-              <CircleCheck aria-hidden='true' className='size-10 text-success' />
-              <h2 className='text-section-title'>All checked</h2>
-              <p className='text-body text-muted-foreground'>
-                {sorted.length.toLocaleString()} sorted
-                {skipped.length > 0 &&
-                  ` · ${skipped.length.toLocaleString()} skipped, still in To check`}
-              </p>
-              <Button className='mt-3' onClick={onClose}>
-                Back to Transactions
-              </Button>
-            </section>
-          )}
-        </WalkStateScroll>
+        <WalkStateScroll desktop={desktop}>{walkState()}</WalkStateScroll>
       )}
     </>
   );
@@ -426,6 +426,8 @@ function CheckCard({
   const sameName = asked?.impact.transactions.every(
     (row) => row.displayDescription === transaction.displayDescription,
   );
+  const applyAllLabel =
+    asked?.impact.action === 'RECHECK' ? `Re-check ${others}` : `All ${others + 1}`;
 
   const card = (
     <section
@@ -467,6 +469,7 @@ function CheckCard({
         ))}
     </section>
   );
+  const savingText = isSaving ? 'Saving…' : '';
   const categories = (
     <>
       <div role='group' aria-label='Categories' className='grid gap-3'>
@@ -484,7 +487,7 @@ function CheckCard({
         ))}
       </div>
       <p role='status' className='sr-only'>
-        {isChecking ? 'Checking other transactions…' : isSaving ? 'Saving…' : ''}
+        {isChecking ? 'Checking other transactions…' : savingText}
       </p>
     </>
   );
@@ -591,13 +594,7 @@ function CheckCard({
                 )
               }
             >
-              {isSaving ? (
-                <PendingLabel>Saving…</PendingLabel>
-              ) : asked.impact.action === 'RECHECK' ? (
-                `Re-check ${others}`
-              ) : (
-                `All ${others + 1}`
-              )}
+              {isSaving ? <PendingLabel>Saving…</PendingLabel> : applyAllLabel}
             </Button>
           </div>
         </QuestionPanel>

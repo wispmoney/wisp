@@ -11,8 +11,12 @@ import {bankQueryKeys} from './query-keys';
 export type CachedTransactionList =
   BankTransactionsResponse | InfiniteData<BankTransactionsResponse>;
 
-export const listedPages = (list: CachedTransactionList | undefined): BankTransactionsResponse[] =>
-  !list ? [] : 'pages' in list ? list.pages : [list];
+export const listedPages = (
+  list: CachedTransactionList | undefined,
+): BankTransactionsResponse[] => {
+  if (!list) return [];
+  return 'pages' in list ? list.pages : [list];
+};
 
 const mapListedPages = (
   list: CachedTransactionList,

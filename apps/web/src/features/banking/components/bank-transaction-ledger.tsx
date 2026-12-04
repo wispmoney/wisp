@@ -170,16 +170,14 @@ function SelectAllRow({
 }) {
   const picked = selection.selectedIds.length;
   const pickLabel = matching > count ? `Select ${count} shown` : `Select all ${count}`;
-  const label = selection.allMatching
-    ? `All ${matching} selected`
-    : picked > 0
-      ? `${picked} of ${count} selected`
-      : pickLabel;
+  const pickedLabel = picked > 0 ? `${picked} of ${count} selected` : pickLabel;
+  const label = selection.allMatching ? `All ${matching} selected` : pickedLabel;
+  const partlyChecked = picked > 0 ? 'indeterminate' : false;
   return (
     <div className='flex flex-wrap items-center gap-x-4 px-3 text-body-small text-muted-foreground max-sm:px-0'>
       <label className='flex min-h-8 cursor-pointer items-center gap-3 max-sm:min-h-11 pointer-coarse:min-h-11'>
         <Checkbox
-          checked={selection.allSelected ? true : picked > 0 ? 'indeterminate' : false}
+          checked={selection.allSelected ? true : partlyChecked}
           onCheckedChange={() => selection.toggleAll()}
           aria-label={selection.allSelected ? 'Clear the selection' : pickLabel}
           className='border-input'
@@ -273,14 +271,13 @@ function LedgerRow({
   const waiting = transaction.categoryWaitingUntil !== null;
   // A row to check shows no category: there is no guess to show, and the owner picks one.
   const toCheck = !activity && isToCheck(transaction);
-  const category = toCheck
-    ? 'To check'
-    : activity ||
-      (isCategorizing
-        ? waiting
-          ? null
-          : 'Categorizing…'
-        : formatBankTransactionCategory(transaction.category));
+  const categoryLabel = () => {
+    if (toCheck) return 'To check';
+    if (activity) return activity;
+    if (isCategorizing) return waiting ? null : 'Categorizing…';
+    return formatBankTransactionCategory(transaction.category);
+  };
+  const category = categoryLabel();
   const categoryText = (
     <>
       {category && <span className='min-w-0 truncate'>{category}</span>}

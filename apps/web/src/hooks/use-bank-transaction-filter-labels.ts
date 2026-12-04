@@ -109,14 +109,10 @@ export function useBankTransactionFilterLabels(
     const names = (tags ?? [])
       .filter((tag) => filters.tagIds!.includes(tag.id))
       .map((tag) => tag.name);
+    const countLabel = filters.tagIds.length === 1 ? 'One tag' : `${filters.tagIds.length} tags`;
     chips.push({
       key: 'tagIds',
-      label:
-        names.length === filters.tagIds.length
-          ? list(names, 'tags')
-          : filters.tagIds.length === 1
-            ? 'One tag'
-            : `${filters.tagIds.length} tags`,
+      label: names.length === filters.tagIds.length ? list(names, 'tags') : countLabel,
     });
   }
 

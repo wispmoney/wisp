@@ -39,12 +39,11 @@ type Facet = {
   pane: React.ReactNode;
 };
 
-const hasValue = (value: unknown) =>
-  Array.isArray(value)
-    ? value.length > 0
-    : value && typeof value === 'object'
-      ? Object.values(value).some(Boolean)
-      : Boolean(value);
+const hasValue = (value: unknown) => {
+  if (Array.isArray(value)) return value.length > 0;
+  if (value && typeof value === 'object') return Object.values(value).some(Boolean);
+  return Boolean(value);
+};
 
 function useFacets(filters: BankTransactionFilterParams, today: string): Facet[] {
   const labels = useBankTransactionFilterLabels(filters, today);

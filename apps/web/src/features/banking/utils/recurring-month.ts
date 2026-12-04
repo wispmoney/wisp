@@ -91,11 +91,12 @@ export function monthGroups(lists: RecurringSeriesLists): MonthGroup[] {
     const next = due[0];
     const date = next?.date ?? paid[paid.length - 1]?.date;
     if (!date) return [];
+    const dueKind = next?.late ? 'late' : 'coming';
     return [
       {
         series,
         date,
-        kind: next ? (next.late ? 'late' : 'coming') : 'paid',
+        kind: next ? dueKind : 'paid',
         paidCount: paid.length,
         cents: sumCents([...paid, ...due].map(({amount}) => amount)),
         count: paid.length + due.length,
