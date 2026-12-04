@@ -55,6 +55,7 @@ Provider callbacks, background sync, deletion and Redis authorization state over
 - Disconnect/abort cancels provider I/O and lease renewal and dispatches no further page. Cancellation during provider fetch fails the run and restores its prior automatic schedule; never queue or replay foreground presence. PSU metadata is not persisted in banking rows or jobs. Cancellation racing with persistence may arrive too late to undo imported data.
 - The existing trusted-proxy chain determines `req.ip`; a genuine private address (a VPN or local network) is not replaced or rejected merely for lacking public routability. Bank acceptance of such addresses is unproven and requires a separately approved live trial. See [Enable Banking's reference](https://enablebanking.com/docs/api/reference/) for PSU header and `required_psu_headers` semantics.
 - A recurring dispatcher enqueues AUTHORIZED connections past `nextSyncAt`. It writes QUEUED with a guarded update before adding the job (a failed add leaves the row due for the next dispatch), and one connection's error does not stop the others. Overlap and gate rules: `src/app/modules/banking/services/banking-sync-queue.service.spec.ts`.
+- A run's outcome (status, message, failures, next sync and retry calls) is decided from its provider calls in one place, `src/app/modules/banking/sync-run-outcome.ts`, for normal, cancelled and unsaved runs alike; its spec has a row per rule below.
 - A failed provider call is classified by `classifyProviderFailure` (`src/app/modules/banking/bank-sync-failure.ts`) from Enable Banking's documented error codes, never from substrings or a bare HTTP 403 (codes per class: `src/app/modules/banking/bank-sync-failure.spec.ts`):
     - Session ended (including a session the provider reports in another status than AUTHORIZED): the connection becomes EXPIRED with no next sync; only reconnecting the bank helps.
     - Rate limit: stops the run's remaining provider calls. The clamped `Retry-After` cooldown (`src/app/modules/banking/services/banking-sync.constants.ts`) becomes `nextSyncAt` with sync status RATE_LIMITED. Do not retry in a tight loop.
@@ -69,7 +70,7 @@ Provider callbacks, background sync, deletion and Redis authorization state over
 - Keep provider calls outside database transactions; enqueue categorization only after the rows commit.
 - Once the sync transaction commits, the run is finished: a later lease loss or disconnect does not fail it. Before it commits, fencing and the history writer's lease check protect the write.
 - Every failed or partial run stores why in `bank_sync_runs.failures` (`src/app/modules/banking/bank-sync-failure.ts`) and logs it at WARN with the run id. Never store or log provider messages, response bodies, provider ids or exception messages; the user-facing `errorMessage` stays generic.
-- The database requires an amount, currency and direction, so a transaction without a usable one is skipped and recorded as a run failure, never stored half-read (`src/app/modules/banking/services/banking-sync.service.ts`).
+- The database requires an amount, currency and direction, so a transaction without a usable one is skipped and recorded as a run failure, never stored half-read (`src/app/modules/banking/sync-run-outcome.ts`).
 
 ## Transaction identity
 

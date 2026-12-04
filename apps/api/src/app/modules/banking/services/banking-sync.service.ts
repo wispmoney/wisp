@@ -23,9 +23,7 @@ import {
 	BANKING_CONSENT_EXPIRED,
 	BANKING_FAILED_SYNC_ERROR,
 	BANKING_INTERNAL_ERROR,
-	BANKING_PARTIAL_SYNC_ERROR,
 	BANKING_PERSISTENCE_SYNC_ERROR,
-	BANKING_RATE_LIMITED_SYNC_ERROR,
 	BANKING_REFRESH_CONTEXT_UNAVAILABLE,
 	BANKING_SELECTED_BANK_UNAVAILABLE,
 	BANKING_SERVICE_UNAVAILABLE,
@@ -37,8 +35,6 @@ import {
 	BankSyncFailure,
 	BankSyncRetryCall,
 	INTERRUPTED_SYNC_CODE,
-	UNPARSEABLE_TRANSACTIONS_CODE,
-	classifyProviderFailure,
 	describeBankSyncFailures,
 	safeErrorStack,
 	toBankSyncFailure,
@@ -64,6 +60,20 @@ import {BankingSyncCooldownError} from '../errors/banking-sync-cooldown.error';
 import {BankingSyncOwnershipLostError} from '../errors/banking-sync-ownership-lost.error';
 import {FileConnectionNotSyncableException} from '../errors/file-connection-not-syncable.exception';
 import {INCREMENTAL_OVERLAP_DAYS} from '../sync-coverage';
+import {
+	SyncCall,
+	SyncRateLimit,
+	SyncRunEvidence,
+	SyncRunOutcome,
+	SyncRunUpdate,
+	consentExpiredConnectionUpdate,
+	decideCancelledRunOutcome,
+	decideSyncRunOutcome,
+	decideUnsavedRun,
+	syncCallFailureClass,
+	syncRunStopped,
+	unsavedRunConnectionUpdate,
+} from '../sync-run-outcome';
 import {AccountHistoryWriterService, RecordedBankFetch} from './account-history-writer.service';
 import {AspspCatalogService} from './aspsp-catalog.service';
 import {BankTransactionPersistenceService} from './bank-transaction-persistence.service';
@@ -71,21 +81,15 @@ import {BankingConnectionLock, BankingConnectionLockService} from './banking-con
 import {BankingEncryptionService} from './banking-encryption.service';
 import {
 	BANKING_FOREGROUND_REFRESH_MIN_INTERVAL_MS,
-	BANKING_TRANSIENT_RETRY_BASE_MS,
 	BANKING_UNATTENDED_HISTORY_DAYS,
 	BANK_CONNECTION_PROVIDERS,
 	BANK_CONNECTION_STATUSES,
 	BANK_SYNC_STATUSES,
-	rateLimitCooldownSeconds,
 	resolveDurationMs,
 } from './banking-sync.constants';
 import {DerivedDataRefreshService} from './derived-data-refresh.service';
 import {EnableBankingClient, EnableBankingClientError} from './enable-banking.client';
 import {findOwnedConnection} from './find-owned-connection';
-
-const SUCCEEDED = BANK_SYNC_STATUSES.SUCCEEDED;
-const FAILED = BANK_SYNC_STATUSES.FAILED;
-const PARTIAL = BANK_SYNC_STATUSES.PARTIAL;
 
 type AccountFetchResult = {
 	bankAccount: BankAccount;
@@ -104,24 +108,8 @@ type SyncFetchResult = {
 	accounts: AccountFetchResult[];
 	knownAccounts: BankAccount[];
 	authoritativeAccountIds: Set<string> | null;
-	hasFailure: boolean;
-	hasSuccessfulEndpoint: boolean;
-	connectionExpired: boolean;
-	rateLimit?: SyncRateLimit;
-	failures: BankSyncFailure[];
 	/** The date a complete transactions fetch covers, in the app's time zone. */
 	fetchedThrough: string;
-	/** The run repeated only the calls a previous run failed. */
-	targeted: boolean;
-	/** Provider calls that failed on their own and a targeted retry can repeat. */
-	retryCalls: BankSyncRetryCall[];
-	/** Something failed that only a full sync can retry, such as Wisp's credentials or an unexpected exception. */
-	fullRetry: boolean;
-};
-
-type SyncRateLimit = {
-	source: 'enable-banking';
-	retryAfterSeconds: number;
 };
 
 type PersistSyncResult = {
@@ -228,7 +216,7 @@ export class BankingSyncService {
 			}
 			let run: BankSyncRun | undefined;
 			let syncStartedAt: Date | undefined;
-			const failures: BankSyncFailure[] = [];
+			const evidence: SyncRunEvidence & {calls: SyncCall[]} = {calls: []};
 			let committed = false;
 
 			try {
@@ -282,7 +270,7 @@ export class BankingSyncService {
 						pendingStarts,
 						retryCalls,
 						lockLease,
-						failures,
+						evidence.calls,
 						psu,
 					);
 				} catch (error) {
@@ -290,25 +278,21 @@ export class BankingSyncService {
 					this.logger.warn(
 						`Bank synchronization run ${run.id} failed unexpectedly: ${safeErrorStack(error)}`,
 					);
-					failures.push(toBankSyncFailure(error, 'internal'));
+					evidence.fetchError = error;
 					fetchResult = {
 						accounts: [],
 						knownAccounts: bankAccounts,
 						authoritativeAccountIds: null,
-						hasFailure: true,
-						hasSuccessfulEndpoint: false,
-						connectionExpired: false,
-						failures,
 						fetchedThrough: requestedTo,
-						targeted: retryCalls !== null,
-						retryCalls: [],
-						fullRetry: true,
 					};
 				}
 				lockLease.assertHealthy();
 
-				const status = this.getRunStatus(fetchResult);
 				const finishedAt = new Date();
+				const outcome = decideSyncRunOutcome(evidence, retryCalls !== null, connection, {
+					finishedAt,
+					backgroundIntervalMs: this.getBackgroundIntervalMs(),
+				});
 				let persistenceResult: PersistSyncResult;
 				try {
 					persistenceResult = await this.persistSync(
@@ -316,7 +300,7 @@ export class BankingSyncService {
 						lease,
 						run,
 						fetchResult,
-						status,
+						outcome,
 						finishedAt,
 						syncStartedAt,
 					);
@@ -325,7 +309,7 @@ export class BankingSyncService {
 					throw error;
 				}
 				committed = true;
-				this.logFailures(run.id, connection.id, status, failures);
+				this.logFailures(run.id, connection.id, outcome.run.status, outcome.run.failures);
 				await this.derivedDataRefresh.refresh(accountId, persistenceResult.change);
 
 				// The run is committed: a lease blip or a disconnect from here on must not report it as failed.
@@ -333,41 +317,31 @@ export class BankingSyncService {
 				// Gone with its connection, which a deletion removed after the write.
 				if (!completedRun) throw new BankingSyncOwnershipLostError();
 
-				return this.toSyncRunResponse(completedRun, persistenceResult.transactionsAdded, fetchResult.rateLimit);
+				return this.toSyncRunResponse(completedRun, persistenceResult.transactionsAdded, outcome.rateLimit);
 			} catch (error) {
-				const cancelled = requestSignal?.aborted === true;
 				if (committed) {
 					// The finished run already holds its outcome; only the response failed.
 					this.logger.warn(
 						`Bank synchronization run ${run?.id} could not be reported: ${safeErrorStack(error)}`,
 					);
-				} else if (cancelled) {
-					failures.push({
-						kind: 'cancelled',
-						bankAccountId: null,
-						code: 'request_aborted',
-						httpStatus: null,
-						retryAfter: false,
-					});
 				} else {
-					if (!(error instanceof HttpException)) {
+					const cancelled = requestSignal?.aborted === true;
+					if (!cancelled && !(error instanceof HttpException)) {
 						this.logger.warn(
 							`Bank synchronization${run ? ` run ${run.id}` : ''} for connection ${connection.id} could not finish: ${safeErrorStack(error)}`,
 						);
 					}
-					failures.push(toBankSyncFailure(error, 'internal'));
-				}
-				if (run && !committed) this.logFailures(run.id, connection.id, FAILED, failures);
-				try {
-					if (cancelled) {
-						await this.markCancelledRefresh(connection, failures, run?.id, syncStartedAt);
-					} else {
-						await this.markPersistenceFailure(connection.id, failures, run?.id, syncStartedAt);
+					try {
+						if (cancelled) {
+							await this.markCancelledRefresh(connection, evidence, run?.id, syncStartedAt);
+						} else {
+							await this.markUnsavedRun(connection.id, evidence, error, run?.id, syncStartedAt);
+						}
+					} catch (failureError) {
+						this.logger.warn(
+							`Bank synchronization failure could not be recorded: ${safeErrorName(failureError)}`,
+						);
 					}
-				} catch (failureError) {
-					this.logger.warn(
-						`Bank synchronization failure could not be recorded: ${safeErrorName(failureError)}`,
-					);
 				}
 
 				if (error instanceof HttpException) throw error;
@@ -446,11 +420,7 @@ export class BankingSyncService {
 					status: BANK_CONNECTION_STATUSES.AUTHORIZED,
 					providerSessionId: connection.providerSessionId,
 				},
-				{
-					status: BANK_CONNECTION_STATUSES.EXPIRED,
-					lastSyncError: BANKING_CONSENT_EXPIRED,
-					...this.expiredSchedulingUpdate(),
-				},
+				consentExpiredConnectionUpdate(),
 			);
 			if (result.affected === 0) throw new BankingSyncOwnershipLostError();
 			lockLease.assertHealthy();
@@ -501,6 +471,7 @@ export class BankingSyncService {
 		return (starts as string[]).sort()[0];
 	}
 
+	/** Pushes each provider call to `calls` as it ends, so a run cut short still knows the calls it made. */
 	private async fetchAccounts(
 		connectionId: BankConnection['id'],
 		bankAccounts: BankAccount[],
@@ -509,60 +480,28 @@ export class BankingSyncService {
 		pendingStarts: ReadonlyMap<string, string>,
 		retryCalls: BankSyncRetryCall[] | null,
 		lockLease: BankingConnectionLock,
-		failures: BankSyncFailure[],
+		calls: SyncCall[],
 		psu?: EnableBankingPsuContext,
 	): Promise<SyncFetchResult> {
 		const accounts: AccountFetchResult[] = [];
 		let authoritativeAccountIds: Set<string> | null = null;
-		let hasFailure = false;
-		let hasSuccessfulEndpoint = false;
-		let connectionExpired = false;
-		let rateLimit: SyncRateLimit | undefined;
-		let applicationRefused = false;
-		let fullRetry = false;
-		const failedCalls: BankSyncRetryCall[] = [];
-		const stopped = () => connectionExpired || rateLimit !== undefined || applicationRefused;
+		const stopped = () => syncRunStopped(calls);
 		// A targeted retry repeats only the calls the previous run failed; the bank counts every unattended call.
 		const wanted = (kind: BankSyncRetryCall['kind'], bankAccountId: string | null) =>
 			!retryCalls || retryCalls.some((call) => call.kind === kind && call.bankAccountId === bankAccountId);
-		const recordFailure = (
-			error: unknown,
-			kind: 'session' | 'balances' | 'transactions',
-			bankAccount?: BankAccount,
-		) => {
+		const recordFailure = (call: SyncCall & {error: unknown}) => {
 			lockLease.assertHealthy();
-			hasFailure = true;
-			// Only the provider's error code and HTTP status are kept; responses can hold bank data.
-			const failure = toBankSyncFailure(error, kind, bankAccount?.id ?? null);
-			failures.push(failure);
-			if (!(error instanceof EnableBankingClientError)) {
-				fullRetry = true;
+			calls.push(call);
+			const failureClass = syncCallFailureClass(call.error);
+			if (failureClass === 'unexpected') {
 				this.logger.warn(
-					`Bank synchronization ${kind} request failed unexpectedly for connection ${connectionId}: ${safeErrorStack(error)}`,
+					`Bank synchronization ${call.kind} request failed unexpectedly for connection ${connectionId}: ${safeErrorStack(call.error)}`,
 				);
-				return;
-			}
-			switch (classifyProviderFailure(error)) {
-				case 'session_ended':
-					connectionExpired = true;
-					break;
-				case 'rate_limited':
-					rateLimit = this.mergeRateLimit(rateLimit, {
-						source: 'enable-banking',
-						retryAfterSeconds: rateLimitCooldownSeconds(error.retryAfterSeconds),
-					});
-					break;
-				case 'application_auth':
-					applicationRefused = true;
-					fullRetry = true;
-					// Every connection's sync fails the same way until Wisp's credentials, key or clock are fixed.
-					this.logger.error(
-						`Enable Banking refused Wisp's application credentials during the ${kind} request for connection ${connectionId}: ${describeBankSyncFailures([failure])}`,
-					);
-					break;
-				case 'failed':
-					failedCalls.push({kind, bankAccountId: bankAccount?.id ?? null});
-					break;
+			} else if (failureClass === 'application_auth') {
+				// Every connection's sync fails the same way until Wisp's credentials, key or clock are fixed.
+				this.logger.error(
+					`Enable Banking refused Wisp's application credentials during the ${call.kind} request for connection ${connectionId}: ${describeBankSyncFailures([toBankSyncFailure(call.error, call.kind, call.bankAccountId)])}`,
+				);
 			}
 		};
 
@@ -580,9 +519,9 @@ export class BankingSyncService {
 				}
 
 				authoritativeAccountIds = new Set(sessionAccounts.accountIds);
-				hasSuccessfulEndpoint = true;
+				calls.push({kind: 'session', bankAccountId: null});
 			} catch (error) {
-				recordFailure(error, 'session');
+				recordFailure({kind: 'session', bankAccountId: null, error});
 			}
 		}
 
@@ -601,19 +540,6 @@ export class BankingSyncService {
 			let transactionsSucceeded = false;
 			let transactionsComplete = false;
 			const fetchOptions = this.getTransactionFetchOptions(bankAccount, today, pendingStarts.get(bankAccount.id));
-			const recordUnparseable = (count: number) => {
-				if (count <= 0) return;
-				// The readable rows are still imported; the account's history is incomplete, so the run is partial.
-				hasFailure = true;
-				failures.push({
-					kind: 'transactions',
-					bankAccountId: bankAccount.id,
-					code: UNPARSEABLE_TRANSACTIONS_CODE,
-					httpStatus: null,
-					retryAfter: false,
-					droppedTransactions: count,
-				});
-			};
 
 			if (fetchBalances) {
 				try {
@@ -624,9 +550,9 @@ export class BankingSyncService {
 					);
 					lockLease.assertHealthy();
 					balancesSucceeded = true;
-					hasSuccessfulEndpoint = true;
+					calls.push({kind: 'balances', bankAccountId: bankAccount.id});
 				} catch (error) {
-					recordFailure(error, 'balances', bankAccount);
+					recordFailure({kind: 'balances', bankAccountId: bankAccount.id, error});
 				}
 			}
 
@@ -642,17 +568,24 @@ export class BankingSyncService {
 					transactions = fetched.transactions;
 					transactionsSucceeded = true;
 					transactionsComplete = fetched.unparseableCount === 0;
-					hasSuccessfulEndpoint = true;
-					recordUnparseable(fetched.unparseableCount);
+					// The readable rows are still imported; unreadable ones leave the account's history incomplete.
+					calls.push({
+						kind: 'transactions',
+						bankAccountId: bankAccount.id,
+						transactionsReceived: transactions.length,
+						unparseableTransactions: fetched.unparseableCount,
+					});
 				} catch (error) {
-					recordFailure(error, 'transactions', bankAccount);
 					// Pages fetched before the failure are imported; the watermark stays until a fetch completes.
 					const partial = error instanceof EnableBankingClientError ? error.partialTransactions : undefined;
-					if (partial) {
-						transactions = partial.transactions;
-						if (transactions.length) hasSuccessfulEndpoint = true;
-						recordUnparseable(partial.unparseableCount);
-					}
+					recordFailure({
+						kind: 'transactions',
+						bankAccountId: bankAccount.id,
+						error,
+						transactionsReceived: partial?.transactions.length ?? 0,
+						unparseableTransactions: partial?.unparseableCount ?? 0,
+					});
+					if (partial) transactions = partial.transactions;
 				}
 			}
 
@@ -670,25 +603,7 @@ export class BankingSyncService {
 			lockLease.assertHealthy();
 		}
 
-		return {
-			accounts,
-			knownAccounts: bankAccounts,
-			authoritativeAccountIds,
-			hasFailure,
-			hasSuccessfulEndpoint,
-			connectionExpired,
-			rateLimit,
-			failures,
-			fetchedThrough: today,
-			targeted: retryCalls !== null,
-			retryCalls: failedCalls,
-			fullRetry,
-		};
-	}
-
-	private getRunStatus(fetchResult: SyncFetchResult): string {
-		if (!fetchResult.hasFailure) return SUCCEEDED;
-		return fetchResult.hasSuccessfulEndpoint ? PARTIAL : FAILED;
+		return {accounts, knownAccounts: bankAccounts, authoritativeAccountIds, fetchedThrough: today};
 	}
 
 	private async persistSync(
@@ -696,25 +611,13 @@ export class BankingSyncService {
 		lease: BankingConnectionLock,
 		run: BankSyncRun,
 		fetchResult: SyncFetchResult,
-		status: string,
+		outcome: SyncRunOutcome,
 		finishedAt: Date,
 		syncStartedAt: Date,
 	): Promise<PersistSyncResult> {
-		let errorMessage: string | null = null;
 		let transactionsAdded = 0;
 		const persistedTransactionIds: string[] = [];
 		const formerCounterpartIds: string[] = [];
-		if (fetchResult.connectionExpired) {
-			errorMessage = BANKING_CONSENT_EXPIRED;
-		} else if (fetchResult.rateLimit) {
-			errorMessage = BANKING_RATE_LIMITED_SYNC_ERROR;
-		} else if (status === PARTIAL) {
-			errorMessage = BANKING_PARTIAL_SYNC_ERROR;
-		} else if (status === FAILED) {
-			errorMessage = BANKING_FAILED_SYNC_ERROR;
-		}
-
-		const schedulingUpdate = this.getSchedulingUpdate(connection, fetchResult, status, finishedAt);
 		// The run already holds the connection's sync lease.
 		await this.accountHistoryWriter.write(connection.accountId, {heldLeases: [lease]}, async (write) => {
 			const {manager} = write;
@@ -785,7 +688,7 @@ export class BankingSyncService {
 			await runRepository.update(
 				{id: run.id},
 				{
-					status,
+					status: outcome.run.status,
 					finishedAt,
 					accountsFetched: fetchResult.accounts.filter(
 						(account) =>
@@ -801,17 +704,12 @@ export class BankingSyncService {
 						(count, account) => count + account.transactions.length,
 						0,
 					),
-					errorMessage,
-					failures: fetchResult.failures.length ? fetchResult.failures : null,
+					errorMessage: outcome.run.errorMessage,
+					failures: outcome.run.failures.length ? outcome.run.failures : null,
 				},
 			);
 
-			const connectionUpdateResult = await connectionRepository.update(ownershipCriteria, {
-				status: fetchResult.connectionExpired ? BANK_CONNECTION_STATUSES.EXPIRED : connection.status,
-				lastSyncedAt: status === SUCCEEDED || status === PARTIAL ? finishedAt : connection.lastSyncedAt,
-				lastSyncError: errorMessage,
-				...schedulingUpdate,
-			});
+			const connectionUpdateResult = await connectionRepository.update(ownershipCriteria, outcome.connection);
 			if (connectionUpdateResult.affected === 0) throw new BankingSyncOwnershipLostError();
 		});
 
@@ -822,73 +720,6 @@ export class BankingSyncService {
 				writtenIds: [...new Set(persistedTransactionIds)],
 				formerCounterpartIds: [...new Set(formerCounterpartIds)],
 			},
-		};
-	}
-
-	private expiredSchedulingUpdate(): Pick<BankConnection, 'nextSyncAt' | 'syncStartedAt' | 'syncStatus'> {
-		return {
-			nextSyncAt: null,
-			syncStartedAt: null,
-			syncStatus: BANK_SYNC_STATUSES.EXPIRED,
-		};
-	}
-
-	private getSchedulingUpdate(
-		connection: BankConnection,
-		fetchResult: SyncFetchResult,
-		status: string,
-		finishedAt: Date,
-	): Pick<BankConnection, 'nextSyncAt' | 'syncStartedAt' | 'syncStatus' | 'syncFailureCount' | 'syncRetryCalls'> {
-		const previousFailureCount = Number.isFinite(connection.syncFailureCount) ? connection.syncFailureCount : 0;
-
-		if (fetchResult.connectionExpired) {
-			return {
-				...this.expiredSchedulingUpdate(),
-				syncFailureCount: previousFailureCount,
-				syncRetryCalls: null,
-			};
-		}
-
-		if (fetchResult.rateLimit) {
-			return {
-				nextSyncAt: new Date(finishedAt.getTime() + fetchResult.rateLimit.retryAfterSeconds * 1000),
-				syncStartedAt: null,
-				syncStatus: BANK_SYNC_STATUSES.RATE_LIMITED,
-				syncFailureCount: previousFailureCount,
-				syncRetryCalls: null,
-			};
-		}
-
-		if (status === SUCCEEDED) {
-			return {
-				nextSyncAt: new Date(finishedAt.getTime() + this.getBackgroundIntervalMs()),
-				syncStartedAt: null,
-				syncStatus: BANK_SYNC_STATUSES.SUCCEEDED,
-				syncFailureCount: 0,
-				syncRetryCalls: null,
-			};
-		}
-
-		const syncFailureCount = previousFailureCount + 1;
-		const syncStatus = status === PARTIAL ? BANK_SYNC_STATUSES.PARTIAL : BANK_SYNC_STATUSES.FAILED;
-		// A call that failed again in its own retry, or a failure no retry can fix (unreadable rows), waits for the
-		// next ordinary sync instead of spending more of the bank's daily allowance.
-		if (!fetchResult.fullRetry && (fetchResult.targeted || fetchResult.retryCalls.length === 0)) {
-			return {
-				nextSyncAt: new Date(finishedAt.getTime() + this.getBackgroundIntervalMs()),
-				syncStartedAt: null,
-				syncStatus,
-				syncFailureCount,
-				syncRetryCalls: null,
-			};
-		}
-
-		return {
-			nextSyncAt: new Date(finishedAt.getTime() + this.getRetryDelayMs(syncFailureCount)),
-			syncStartedAt: null,
-			syncStatus,
-			syncFailureCount,
-			syncRetryCalls: fetchResult.fullRetry ? null : fetchResult.retryCalls,
 		};
 	}
 
@@ -913,7 +744,7 @@ export class BankingSyncService {
 		const result = await this.bankSyncRunRepository.update(
 			{bankConnection: {id: connectionId}, status: BANK_SYNC_STATUSES.RUNNING},
 			{
-				status: FAILED,
+				status: BANK_SYNC_STATUSES.FAILED,
 				finishedAt,
 				errorMessage: BANKING_FAILED_SYNC_ERROR,
 				failures: [
@@ -936,69 +767,50 @@ export class BankingSyncService {
 
 	private async markCancelledRefresh(
 		connection: BankConnection,
-		failures: BankSyncFailure[],
+		evidence: SyncRunEvidence,
 		runId?: string,
 		syncStartedAt?: Date,
 	): Promise<void> {
-		if (runId) {
-			await this.bankSyncRunRepository.update(
-				{id: runId, status: BANK_SYNC_STATUSES.RUNNING},
-				{
-					status: FAILED,
-					finishedAt: new Date(),
-					errorMessage: BANKING_FAILED_SYNC_ERROR,
-					failures,
-				},
-			);
-		}
+		const outcome = decideCancelledRunOutcome(evidence, connection, {
+			finishedAt: new Date(),
+			backgroundIntervalMs: this.getBackgroundIntervalMs(),
+		});
+		await this.recordUnfinishedRun(connection.id, outcome.run, runId);
 		if (!syncStartedAt) return;
 		await this.bankConnectionRepository.update(
 			{id: connection.id, syncStatus: BANK_SYNC_STATUSES.RUNNING, syncStartedAt},
-			{
-				// A taken-over RUNNING row was an interrupted run, not a state to return to.
-				syncStatus: connection.syncStatus === BANK_SYNC_STATUSES.RUNNING ? FAILED : connection.syncStatus,
-				syncStartedAt: null,
-				nextSyncAt: connection.nextSyncAt,
-			},
+			outcome.connection,
 		);
 	}
 
-	private async markPersistenceFailure(
+	private async markUnsavedRun(
 		connectionId: string,
-		failures: BankSyncFailure[],
+		evidence: SyncRunEvidence,
+		error: unknown,
 		runId?: string,
 		syncStartedAt?: Date,
 	): Promise<void> {
-		if (runId) {
-			await this.bankSyncRunRepository.update(
-				{id: runId, status: BANK_SYNC_STATUSES.RUNNING},
-				{status: FAILED, finishedAt: new Date(), errorMessage: BANKING_PERSISTENCE_SYNC_ERROR, failures},
-			);
-		}
-
+		await this.recordUnfinishedRun(connectionId, decideUnsavedRun(evidence, error), runId);
 		if (!syncStartedAt) return;
-
-		const connectionCriteria = {
-			id: connectionId,
-			syncStatus: BANK_SYNC_STATUSES.RUNNING,
-			syncStartedAt,
-		};
+		const connectionCriteria = {id: connectionId, syncStatus: BANK_SYNC_STATUSES.RUNNING, syncStartedAt};
 		const connection = await this.bankConnectionRepository.findOne({where: connectionCriteria});
 		if (!connection) return;
-
-		const syncFailureCount = (connection.syncFailureCount ?? 0) + 1;
-		await this.bankConnectionRepository.update(connectionCriteria, {
-			lastSyncError: BANKING_PERSISTENCE_SYNC_ERROR,
-			syncStatus: BANK_SYNC_STATUSES.FAILED,
-			syncStartedAt: null,
-			syncFailureCount,
-			nextSyncAt: new Date(Date.now() + this.getRetryDelayMs(syncFailureCount)),
-			syncRetryCalls: null,
-		});
+		await this.bankConnectionRepository.update(
+			connectionCriteria,
+			unsavedRunConnectionUpdate(connection, {
+				finishedAt: new Date(),
+				backgroundIntervalMs: this.getBackgroundIntervalMs(),
+			}),
+		);
 	}
 
-	private getRetryDelayMs(syncFailureCount: number): number {
-		return Math.min(this.getBackgroundIntervalMs(), BANKING_TRANSIENT_RETRY_BASE_MS * 2 ** (syncFailureCount - 1));
+	private async recordUnfinishedRun(connectionId: string, run: SyncRunUpdate, runId?: string): Promise<void> {
+		if (!runId) return;
+		this.logFailures(runId, connectionId, run.status, run.failures);
+		await this.bankSyncRunRepository.update(
+			{id: runId, status: BANK_SYNC_STATUSES.RUNNING},
+			{...run, finishedAt: new Date()},
+		);
 	}
 
 	private toBalanceValues(
@@ -1024,7 +836,7 @@ export class BankingSyncService {
 	private toSyncRunResponse(
 		run: BankSyncRun,
 		transactionsAdded: number,
-		rateLimit?: SyncRateLimit,
+		rateLimit: SyncRateLimit | null,
 	): BankSyncRunResponse {
 		return {
 			id: run.id,
@@ -1042,15 +854,6 @@ export class BankingSyncService {
 			rateLimitSource: rateLimit?.source ?? null,
 			retryAfterSeconds: rateLimit?.retryAfterSeconds ?? null,
 		};
-	}
-
-	private mergeRateLimit(
-		current: SyncRateLimit | undefined,
-		next: SyncRateLimit | undefined,
-	): SyncRateLimit | undefined {
-		if (!current) return next;
-		if (!next || next.retryAfterSeconds <= current.retryAfterSeconds) return current;
-		return next;
 	}
 
 	private toDateTime(value: string | undefined): Date | null {
