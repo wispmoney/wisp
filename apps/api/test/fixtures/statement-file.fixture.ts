@@ -87,9 +87,9 @@ function camtEntry(entry: CamtEntry, accountCurrency: string, laterStatus: boole
 
 /**
  * A workbook whose first sheet holds `rows`: strings as inline text cells, numbers as numeric cells (day serials for
- * dates), `null` as a missing cell.
+ * dates, counted from 1904 when `date1904` is set), `null` as a missing cell.
  */
-export function createWorkbook(rows: Array<Array<string | number | null>>): Buffer {
+export function createWorkbook(rows: Array<Array<string | number | null>>, {date1904 = false} = {}): Buffer {
 	const column = (index: number) => String.fromCharCode(65 + index);
 	const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 	const sheetRows = rows.map(
@@ -108,7 +108,9 @@ export function createWorkbook(rows: Array<Array<string | number | null>>): Buff
 		{
 			name: 'xl/workbook.xml',
 			content:
-				'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>',
+				'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+				(date1904 ? '<workbookPr date1904="1"/>' : '') +
+				'<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>',
 		},
 		{
 			name: 'xl/_rels/workbook.xml.rels',

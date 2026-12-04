@@ -62,18 +62,21 @@ describe('readFirstSheet', () => {
 
 		expect(
 			readFirstSheet(workbook(sheet, ['<t>Date</t>', '<r><t>Curr</t></r><r><t>ency</t></r><rPh><t>x</t></rPh>'])),
-		).toEqual([
-			[{type: 'string', value: 'Date'}, null, {type: 'string', value: 'Currency'}],
-			[
-				{type: 'string', value: 'Example Shop'},
-				{type: 'number', value: '-12.5'},
-				{type: 'string', value: 'EUR'},
+		).toEqual({
+			rows: [
+				[{type: 'string', value: 'Date'}, null, {type: 'string', value: 'Currency'}],
+				[
+					{type: 'string', value: 'Example Shop'},
+					{type: 'number', value: '-12.5'},
+					{type: 'string', value: 'EUR'},
+				],
 			],
-		]);
+			dateSystem: '1900',
+		});
 	});
 
 	it('places cells without a reference after the cell before them', () => {
-		expect(readFirstSheet(workbook('<row><c r="B1"><v>1</v></c><c><v>2</v></c></row>'))).toEqual([
+		expect(readFirstSheet(workbook('<row><c r="B1"><v>1</v></c><c><v>2</v></c></row>')).rows).toEqual([
 			[null, {type: 'number', value: '1'}, {type: 'number', value: '2'}],
 		]);
 	});
@@ -82,11 +85,13 @@ describe('readFirstSheet', () => {
 		const last = columnLetters(MAX_LAYOUT_COLUMNS - 1);
 		const beyond = columnLetters(MAX_LAYOUT_COLUMNS);
 
-		expect(readFirstSheet(workbook(`<row><c r="${last}1"><v>1</v></c></row>`))[0]).toHaveLength(MAX_LAYOUT_COLUMNS);
+		expect(readFirstSheet(workbook(`<row><c r="${last}1"><v>1</v></c></row>`)).rows[0]).toHaveLength(
+			MAX_LAYOUT_COLUMNS,
+		);
 		expect(() => readFirstSheet(workbook(`<row><c r="${beyond}1"><v>1</v></c></row>`))).toThrow(
 			new ParseRefusal('parse_failed'),
 		);
-		expect(readFirstSheet(workbook(`<row><c r="A1"><v>1</v></c><c r="${beyond}1" s="3"/></row>`))).toEqual([
+		expect(readFirstSheet(workbook(`<row><c r="A1"><v>1</v></c><c r="${beyond}1" s="3"/></row>`)).rows).toEqual([
 			[{type: 'number', value: '1'}],
 		]);
 		expect(() => readFirstSheet(workbook('<row><c r="XFD1"><v>1</v></c></row>'))).toThrow(

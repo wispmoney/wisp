@@ -68,11 +68,14 @@ export function parseRevolutCsv(bytes: Uint8Array): NormalizedStatement[] {
 }
 
 /**
- * Reads Revolut's Excel statement: the CSV's columns on the first sheet, dates as day serials (days since
- * 1899-12-30 with a time fraction) and amounts as numbers. A workbook laid out any other way is not supported.
+ * Reads Revolut's Excel statement: the CSV's columns on the first sheet, dates as day serials (with a time
+ * fraction) and amounts as numbers. A workbook laid out any other way is not supported.
  */
 export function parseRevolutXlsx(bytes: Uint8Array): NormalizedStatement[] {
-	const [header, ...rows] = readFirstSheet(bytes);
+	const {
+		rows: [header, ...rows],
+		dateSystem,
+	} = readFirstSheet(bytes);
 	const names = header?.map((cell) => (cell?.type === 'string' ? cell.value : null));
 	if (names?.join(',') !== HEADER_LINE || names.length !== REVOLUT_HEADER.length) {
 		throw new ParseRefusal('unsupported_format');
@@ -85,7 +88,7 @@ export function parseRevolutXlsx(bytes: Uint8Array): NormalizedStatement[] {
 				text: (column) => cell(column)?.value.trim() ?? '',
 				date: (column) => {
 					const value = cell(column);
-					const date = value?.type === 'number' ? serialDate(Number(value.value)) : null;
+					const date = value?.type === 'number' ? serialDate(Number(value.value), dateSystem) : null;
 					if (date === null) throw new ParseRefusal('parse_failed');
 					return date;
 				},

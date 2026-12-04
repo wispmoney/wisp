@@ -12,11 +12,11 @@ import {
 	isPendingWord,
 } from './csv-layout';
 import {CSV_LAYOUTS} from './csv-layouts';
-import {isCalendarDate, serialDate} from './dates';
+import {type DateSystem, isCalendarDate, serialDate} from './dates';
 import {Decimal, amountScale, formatUnits, parseDecimal} from './decimal';
 import {MAX_ACCOUNT_OTHER_ID_LENGTH, NormalizedRow, NormalizedStatement, ParseRefusal} from './parse-result';
 import {rowsOfTable, withoutEmptyLines} from './table-sample';
-import {isXlsx, readFirstSheet} from './xlsx';
+import {type XlsxSheet, isXlsx, readFirstSheet} from './xlsx';
 import {isZip} from './zip-reader';
 
 export type CsvLayoutRead = {
@@ -29,7 +29,8 @@ export type CsvLayoutRead = {
 	dateCheck: {written: string; date: string} | null;
 };
 
-export type TableCell = {text: string; number: boolean};
+/** A workbook's number cell carries the date system its day serials count in. */
+export type TableCell = {text: string; number: false} | {text: string; number: true; dateSystem: DateSystem};
 
 export type CsvLayoutReadOptions = {
 	owned?: boolean;
@@ -220,15 +221,22 @@ class TableSource {
 
 	workbookRows(): TableCell[][] | null {
 		if (this.sheet === undefined) {
-			this.sheet =
-				isZip(this.bytes) && isXlsx(this.bytes)
-					? readFirstSheet(this.bytes).map((row) =>
-							trimRow(row.map((cell) => ({text: cell?.value ?? '', number: cell?.type === 'number'}))),
-						)
-					: null;
+			this.sheet = isZip(this.bytes) && isXlsx(this.bytes) ? workbookCells(readFirstSheet(this.bytes)) : null;
 		}
 		return this.sheet;
 	}
+}
+
+function workbookCells({rows, dateSystem}: XlsxSheet): TableCell[][] {
+	return rows.map((row) =>
+		trimRow(
+			row.map((cell): TableCell =>
+				cell?.type === 'number'
+					? {text: cell.value, number: true, dateSystem}
+					: {text: cell?.value ?? '', number: false},
+			),
+		),
+	);
 }
 
 function toCells(records: string[][]): TableCell[][] {
@@ -588,7 +596,7 @@ function ungroup(number: string, layout: CsvLayout): string {
 
 function readDate(cell: TableCell, layout: CsvLayout): string {
 	if (cell.number) {
-		const date = serialDate(Number(cell.text));
+		const date = serialDate(Number(cell.text), cell.dateSystem);
 		if (!date) throw new RowProblem();
 		return date;
 	}

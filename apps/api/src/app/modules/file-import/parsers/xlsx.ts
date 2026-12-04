@@ -1,6 +1,7 @@
 import {type Element} from '@xmldom/xmldom';
 
 import {MAX_LAYOUT_COLUMNS} from './csv-layout';
+import {type DateSystem} from './dates';
 import {MAX_ARCHIVE_ENTRIES, MAX_ARCHIVE_UNPACKED_BYTES} from './parse-limits';
 import {ParseRefusal} from './parse-result';
 import {child, children, parseXml} from './xml';
@@ -14,17 +15,19 @@ const CELL_REFERENCE = /^([A-Z]{1,3})\d+$/;
 
 export type XlsxCell = {type: 'string' | 'number'; value: string};
 
+export type XlsxSheet = {rows: (XlsxCell | null)[][]; dateSystem: DateSystem};
+
 export function isXlsx(bytes: Uint8Array): boolean {
 	return zipEntryNames(bytes).includes(WORKBOOK);
 }
 
 /**
- * The cell values of the workbook's first sheet, row by row (empty rows left out, missing cells null). A value beyond
- * the columns a layout can map refuses the file. Only the workbook, its relationships, that sheet and the shared
- * strings are unpacked, within the archive limits. Formulas are never read: a sheet holding one is refused, so only
- * values the file states are imported.
+ * The cell values of the workbook's first sheet, row by row (empty rows left out, missing cells null), and the date
+ * system its day serials count in. A value beyond the columns a layout can map refuses the file. Only the workbook,
+ * its relationships, that sheet and the shared strings are unpacked, within the archive limits. Formulas are never
+ * read: a sheet holding one is refused, so only values the file states are imported.
  */
-export function readFirstSheet(bytes: Uint8Array): (XlsxCell | null)[][] {
+export function readFirstSheet(bytes: Uint8Array): XlsxSheet {
 	let budget = MAX_ARCHIVE_UNPACKED_BYTES;
 	const read = (names: readonly string[]) => {
 		const entries = readZipEntries(bytes, {maxEntries: MAX_ARCHIVE_ENTRIES, maxUnpackedBytes: budget}, (name) =>
@@ -50,7 +53,11 @@ export function readFirstSheet(bytes: Uint8Array): (XlsxCell | null)[][] {
 	const worksheet = content.get(sheetPath);
 	if (!worksheet) throw new ParseRefusal('parse_failed');
 	const sharedStrings = stringsPath ? readSharedStrings(content.get(stringsPath)) : [];
-	return readRows(worksheet, sharedStrings);
+	const date1904 = descendants(workbook, 'workbookPr')[0]?.getAttribute('date1904');
+	return {
+		rows: readRows(worksheet, sharedStrings),
+		dateSystem: date1904 === '1' || date1904 === 'true' ? '1904' : '1900',
+	};
 }
 
 function readRows(worksheet: Element, sharedStrings: readonly string[]): (XlsxCell | null)[][] {
