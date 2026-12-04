@@ -121,25 +121,17 @@ function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] 
                 choose Continue.
               </p>
               <CodeBlock label='Server URL' code={url} />
-              <p className='mt-3'>The connector also works in the Claude desktop app.</p>
+              <p className='mt-3'>Wisp also works in the Claude desktop app.</p>
             </>
           ),
         },
         {
           title: 'Log in with your token',
           body: (
-            <>
-              <p>
-                Choose API key and paste your token. Keep Send as on Authorization: Bearer, then
-                choose Add.
-              </p>
-              <p className='mt-3'>
-                {
-                  "Claude can't change a saved token. To use a new one, remove Wisp from Claude and add it again."
-                }
-              </p>
-              <p className='mt-3'>{"Claude's Free plan allows one custom connector."}</p>
-            </>
+            <p>
+              Choose API key and paste your token. Keep Send as on Authorization: Bearer, then
+              choose Add.
+            </p>
           ),
         },
       ];
@@ -299,7 +291,7 @@ export function McpConnectionSettings({
       </summary>
       <div className='space-y-3 border-t p-4'>
         <p className='text-body-small text-muted-foreground'>
-          Choose your tool; any that accepts an access token works.
+          Choose your AI tool. Any tool that accepts an access token works.
         </p>
         <ToggleGroup
           type='single'

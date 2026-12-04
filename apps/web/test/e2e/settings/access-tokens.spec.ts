@@ -118,6 +118,9 @@ for (const width of [1440, 320]) {
     const tools = connect.getByRole('radiogroup', {name: 'Your AI tool'});
     await expect(tools).toBeHidden();
     await connect.getByText('How to connect an AI tool', {exact: true}).click();
+    await expect(connect).toContainText(
+      'Choose your AI tool. Any tool that accepts an access token works.',
+    );
     // Each logo's hidden title is part of the text, so match on how each label ends.
     await expect(tools.getByRole('radio')).toHaveText([
       /Claude app$/,
@@ -165,17 +168,13 @@ for (const width of [1440, 320]) {
     await expect(connect.getByRole('figure', {name: 'Server URL'}).locator('code')).toHaveText(
       serverUrl,
     );
-    await expect(steps.nth(1)).toContainText('The connector also works in the Claude desktop app.');
+    await expect(steps.nth(1)).toContainText('Wisp also works in the Claude desktop app.');
     await expect(steps.nth(1)).toContainText(
       'In Claude, open Plugins. Choose Add, then Add custom connector. Enter this URL and choose Continue.',
     );
     await expect(steps.nth(2)).toContainText(
       'Choose API key and paste your token. Keep Send as on Authorization: Bearer, then choose Add.',
     );
-    await expect(steps.nth(2)).toContainText(
-      "Claude can't change a saved token. To use a new one, remove Wisp from Claude and add it again.",
-    );
-    await expect(steps.nth(2)).toContainText("Claude's Free plan allows one custom connector.");
     const firstForClaude = connect.getByRole('button', {name: 'Create token', exact: true});
     await firstForClaude.click();
     const firstDialog = page.getByRole('dialog', {name: 'Create access token', exact: true});
