@@ -24,6 +24,15 @@ export function fulfillJson(route: Route, body: unknown, status = 200) {
   return route.fulfill({status, contentType: 'application/json', body: JSON.stringify(body)});
 }
 
+/** Answers the app's own requests to `url` with `body`; page loads of the same path still reach the preview server. */
+export function mockApi(page: Page, url: string, body: unknown, status = 200) {
+  return page.route(url, (route) =>
+    ['fetch', 'xhr'].includes(route.request().resourceType())
+      ? fulfillJson(route, body, status)
+      : route.continue(),
+  );
+}
+
 /** Sends a navigation on to `location`; WebKit refuses to fulfill a mocked 3xx. */
 export function fulfillRedirect(route: Route, location: string) {
   return route.fulfill({

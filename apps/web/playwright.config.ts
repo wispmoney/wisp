@@ -39,6 +39,8 @@ const appUrl = new URL(process.env.VITE_APP_URL!);
 // URL drops a scheme's default port, so http://localhost:80 has an empty port.
 const previewPort = appUrl.port || (appUrl.protocol === 'https:' ? '443' : '80');
 const backForwardCacheSpec = 'e2e/navigation/back-forward-cache.spec.ts';
+/** Opens every page once; one engine is enough to catch what axe finds on them. */
+const everyPageSpec = 'e2e/accessibility/every-page.spec.ts';
 /** Sign-up and confirm, first import, Home, Transactions and Settings › Security, which run axe and also run in Firefox. */
 const mainFlowSpecs = [
   'e2e/auth/signup.spec.ts',
@@ -99,8 +101,9 @@ export default defineConfig({
     {
       // Every iPhone browser is WebKit. Specs that set a phone width cover iPhone layouts here.
       name: 'webkit',
-      // Saved-app specs need the service worker, which this project blocks.
       testIgnore: [
+        everyPageSpec,
+        // Saved-app specs need the service worker, which this project blocks.
         'e2e/home/offline.spec.ts',
         'e2e/auth/network-resilience.spec.ts',
         'e2e/banking/offline-retention.spec.ts',

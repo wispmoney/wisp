@@ -151,8 +151,8 @@ export function RecurringPage({
           {tab === 'month' && (
             <ToggleGroup
               type='single'
-              variant='outline'
-              size='sm'
+              variant='segment'
+              size='segment'
               value={search.view ?? 'list'}
               onValueChange={(next) => {
                 if (next) onChange({view: next === 'calendar' ? 'calendar' : undefined});
@@ -165,11 +165,7 @@ export function RecurringPage({
                   ['calendar', 'Calendar', CalendarDays],
                 ] as const
               ).map(([value, label, Icon]) => (
-                <ToggleGroupItem
-                  key={value}
-                  value={value}
-                  className='rounded-sm px-3 text-body-small data-[state=on]:bg-secondary data-[state=on]:font-semibold data-[state=on]:text-secondary-foreground max-sm:min-h-11 pointer-coarse:min-h-11'
-                >
+                <ToggleGroupItem key={value} value={value}>
                   <Icon aria-hidden />
                   {label}
                 </ToggleGroupItem>

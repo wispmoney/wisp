@@ -12,10 +12,15 @@ const toggleVariants = cva(
       variant: {
         default: 'bg-transparent',
         outline: 'border border-input bg-transparent hover:bg-accent hover:text-accent-foreground',
+        /** Picks one of a few views of the same data: outline, `secondary` when chosen. */
+        segment:
+          'rounded-sm border border-input bg-transparent hover:bg-accent hover:text-accent-foreground data-[state=on]:bg-secondary data-[state=on]:font-semibold data-[state=on]:text-secondary-foreground',
       },
       size: {
         default: 'h-8 min-w-8 px-3',
         sm: 'h-7 min-w-7 px-2.5',
+        /** `sm`, at the touch target height on phones and touch screens. */
+        segment: 'h-7 min-w-7 px-3 max-sm:min-h-11 pointer-coarse:min-h-11',
       },
     },
     defaultVariants: {
