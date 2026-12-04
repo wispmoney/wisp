@@ -1,7 +1,7 @@
 // A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 
-import {nearbyPayments} from '../../src/features/merchants/utils/nearby-payments';
+import {nearbyPayments} from '../../src/features/banking/utils/nearby-payments';
 
 const row = (id: string, date: string) => ({id, date});
 // As the API answers: up to the day newest first, and from the day oldest day first with a day's rows newest first.

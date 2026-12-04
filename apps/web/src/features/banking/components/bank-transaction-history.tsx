@@ -12,7 +12,6 @@ import {formatMonth} from '@/features/dashboard/utils/month';
 import {latestWindow} from '@/features/dashboard/utils/period-window';
 import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
-import {useGetMerchantNearbyTransactions} from '@/features/merchants/api/use-get-merchant-nearby-transactions';
 import {useGetMerchantPeriods} from '@/features/merchants/api/use-get-merchant-periods';
 import {receivesOnly} from '@/features/merchants/utils/merchant-format';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
@@ -21,6 +20,7 @@ import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {useGetBankTransactionRecurring} from '../api/use-get-bank-transaction-recurring';
+import {type NearbyScope, useGetNearbyTransactions} from '../api/use-get-nearby-transactions';
 import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
 import {formatBankTransactionDate} from '../utils/formatters';
 import {MerchantLogoTile} from './merchant-logo-tile';
@@ -51,25 +51,20 @@ export function BankTransactionHistory({
   ) : recurring.data ? (
     <SeriesRow series={recurring.data} />
   ) : null;
-  // Only payments of the series are compared, never a one-off payment to the same payee.
-  const seriesIds = recurring.data
-    ? new Set(recurring.data.payments.map((payment) => payment.id))
-    : null;
+  // A series payment stands among its series, so each row can be said against the one before it.
+  const scope: NearbyScope | null = recurring.isPending
+    ? null
+    : recurring.data
+      ? {seriesKey: recurring.data.key}
+      : transaction.merchantGroupId
+        ? {merchantGroupId: transaction.merchantGroupId}
+        : null;
   if (!transaction.merchantGroupId) {
     if (!series) return null;
     return (
       <>
         {series}
-        {recurring.data && (
-          <PaymentRows
-            transaction={transaction}
-            payments={recurring.data.payments.map((payment) => ({
-              ...payment,
-              date: payment.transactionDate || payment.bookingDate,
-            }))}
-            seriesIds={seriesIds}
-          />
-        )}
+        {scope && <NearbyPayments transaction={transaction} scope={scope} rows={3} />}
       </>
     );
   }
@@ -78,7 +73,7 @@ export function BankTransactionHistory({
       transaction={transaction}
       merchantGroupId={transaction.merchantGroupId}
       series={series}
-      seriesIds={seriesIds}
+      scope={scope}
       onPaymentHistory={onPaymentHistory}
     />
   );
@@ -88,13 +83,14 @@ function MerchantHistory({
   transaction,
   merchantGroupId,
   series,
-  seriesIds,
+  scope,
   onPaymentHistory,
 }: {
   transaction: BankTransaction;
   merchantGroupId: string;
   series: ReactNode;
-  seriesIds: Set<string> | null;
+  /** Null while it is still unknown whether the payment belongs to a series. */
+  scope: NearbyScope | null;
   onPaymentHistory: (merchantGroupId: string, from: HTMLElement) => void;
 }) {
   const {merchant} = useGetMerchant(merchantGroupId);
@@ -121,8 +117,7 @@ function MerchantHistory({
       {!firstPayment && (
         <NearbyPayments
           transaction={transaction}
-          merchantGroupId={merchantGroupId}
-          seriesIds={seriesIds}
+          scope={scope}
           rows={Math.min(3, merchant?.count ?? 3)}
         />
       )}
@@ -177,19 +172,14 @@ function SeriesRow({series}: {series: BankTransactionRecurring}) {
 
 function NearbyPayments({
   transaction,
-  merchantGroupId,
-  seriesIds,
+  scope,
   rows,
 }: {
   transaction: BankTransaction;
-  merchantGroupId: string;
-  seriesIds: Set<string> | null;
+  scope: NearbyScope | null;
   rows: number;
 }) {
-  const {transactions, isError, error, refetch} = useGetMerchantNearbyTransactions(
-    merchantGroupId,
-    transaction,
-  );
+  const {transactions, isError, error, refetch} = useGetNearbyTransactions(scope, transaction);
   if (transaction.date === null) return null;
   if (isError)
     return (
@@ -218,7 +208,13 @@ function NearbyPayments({
       </ul>
     );
   if (transactions.length < 2) return null;
-  return <PaymentRows transaction={transaction} payments={transactions} seriesIds={seriesIds} />;
+  return (
+    <PaymentRows
+      transaction={transaction}
+      payments={transactions}
+      compare={scope !== null && 'seriesKey' in scope}
+    />
+  );
 }
 
 type Payment = Pick<BankTransaction, 'id' | 'date' | 'amount' | 'currency'>;
@@ -226,22 +222,19 @@ type Payment = Pick<BankTransaction, 'id' | 'date' | 'amount' | 'currency'>;
 function PaymentRows({
   transaction,
   payments,
-  seriesIds,
+  compare,
 }: {
   transaction: BankTransaction;
   payments: Payment[];
-  /** The series' payments, each said against the series payment before it. */
-  seriesIds: Set<string> | null;
+  /** Says each payment against the one before it: only payments of one series are alike enough. */
+  compare: boolean;
 }) {
   return (
     <ul aria-label='Payments around this one' className='divide-y'>
       {payments.map((payment, index) => {
         const current = payment.id === transaction.id;
         const before = payments[index + 1];
-        const change =
-          seriesIds?.has(payment.id) && before && seriesIds.has(before.id)
-            ? changeFrom(payment, before)
-            : null;
+        const change = compare && before ? changeFrom(payment, before) : null;
         const note = [current && 'This payment', change].filter(Boolean).join(' · ');
         const content = (
           <>

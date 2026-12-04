@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Page, Route} from '@playwright/test';
 import {BankTransaction, BankTransactionRecurring, MerchantGroup} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
@@ -66,6 +66,23 @@ const series: BankTransactionRecurring = {
   ],
 };
 
+const seriesRows = series.payments.map((payment) =>
+  createBankTransaction({
+    ...transaction,
+    ...payment,
+    date: payment.transactionDate,
+    valueDate: payment.bookingDate,
+  }),
+);
+
+/** Answers a list read scoped to the series with its payments, and any other list read with `rows`. */
+function listOf(route: Route, rows: BankTransaction[]) {
+  if (route.request().isNavigationRequest()) return route.continue();
+  const filter = new URL(route.request().url()).searchParams.get('filter[recurringSeriesKey]');
+  const transactions = filter === series.key ? seriesRows : rows;
+  return fulfillJson(route, {transactions, total: transactions.length});
+}
+
 async function mockDetails(page: Page) {
   await mockJson(
     page,
@@ -76,11 +93,7 @@ async function mockDetails(page: Page) {
       email: 'user@example.com',
     }),
   );
-  await page.route('**/bank-transactions?**', (route) =>
-    route.request().isNavigationRequest()
-      ? route.continue()
-      : fulfillJson(route, {transactions: [transaction], total: 1}),
-  );
+  await page.route('**/bank-transactions?**', (route) => listOf(route, [transaction]));
   await mockJson(page, `**/bank-transactions/${ID}`, transaction);
 }
 
@@ -103,11 +116,7 @@ for (const width of [320, 390, 1440]) {
       let saved = {...transaction};
       let recurring: typeof series | null = {...series};
       let reads = 0;
-      await page.route('**/bank-transactions?**', (route) =>
-        route.request().isNavigationRequest()
-          ? route.continue()
-          : fulfillJson(route, {transactions: [saved], total: 1}),
-      );
+      await page.route('**/bank-transactions?**', (route) => listOf(route, [saved]));
       await page.route(`**/bank-transactions/${ID}`, (route) => fulfillJson(route, saved));
       await page.route(`**/bank-transactions/${ID}/recurring?**`, (route) => {
         expect(new URL(route.request().url()).searchParams.get('asOf')).toBe('2026-11-02');
@@ -117,6 +126,7 @@ for (const width of [320, 390, 1440]) {
       await mockJson(page, `**/bank-transactions/${OLDER_ID}`, {
         ...transaction,
         id: OLDER_ID,
+        date: '2026-09-29',
         transactionDate: '2026-09-29',
         bookingDate: '2026-09-30',
         amount: '-11.49',
@@ -310,49 +320,55 @@ for (const width of [320, 390, 1440]) {
 test.describe('a series payment among one-off payments to the same payee', () => {
   test.use({storageState: {cookies: [], origins: []}, viewport: {width: 390, height: 844}});
 
-  test('says how much it moved from the series payment before it, and nothing beside a one-off payment', async ({
+  test('lists the series payments around it, each said against the one before it', async ({
     page,
   }) => {
     const GROUP = 'b_00000000000000000000000000000851';
-    const withPayee = (fields: Partial<BankTransaction>) =>
-      createBankTransaction({...transaction, merchantGroupId: GROUP, ...fields});
-    const rows = [
-      withPayee({}),
-      withPayee({id: OLDER_ID, transactionDate: '2026-09-29', amount: '-11.49'}),
-      withPayee({
-        id: '00000000-0000-4000-8000-000000000854',
-        transactionDate: '2026-09-15',
-        amount: '-54.00',
-      }),
-      withPayee({
-        id: '00000000-0000-4000-8000-000000000853',
-        transactionDate: '2026-08-29',
-        amount: '-12.99',
-      }),
-    ].map((row) => ({...row, date: row.transactionDate}));
+    const JULY_ID = '00000000-0000-4000-8000-000000000855';
+    const payment = (id: string, date: string, amount: string) =>
+      createBankTransaction({
+        ...transaction,
+        id,
+        merchantGroupId: GROUP,
+        date,
+        transactionDate: date,
+        amount,
+      });
+    const seriesPayments = [
+      payment(ID, '2026-10-29', '-12.99'),
+      payment(OLDER_ID, '2026-09-29', '-11.49'),
+      payment('00000000-0000-4000-8000-000000000853', '2026-08-29', '-12.99'),
+      payment(JULY_ID, '2026-07-29', '-10.99'),
+      payment('00000000-0000-4000-8000-000000000856', '2026-06-29', '-9.99'),
+    ];
+    const oneOff = payment('00000000-0000-4000-8000-000000000854', '2026-08-15', '-54.00');
     await mockDetails(page);
-    await page.route('**/bank-transactions?**', (route) =>
-      route.request().isNavigationRequest()
-        ? route.continue()
-        : fulfillJson(route, {transactions: rows, total: rows.length}),
-    );
-    await mockJson(page, `**/bank-transactions/${ID}`, rows[0]);
-    await mockJson(page, `**/bank-transactions/${ID}/recurring?**`, series);
+    await page.route('**/bank-transactions?**', (route) => {
+      if (route.request().isNavigationRequest()) return route.continue();
+      const inSeries = new URL(route.request().url()).searchParams.has(
+        'filter[recurringSeriesKey]',
+      );
+      const transactions = inSeries ? seriesPayments : [...seriesPayments, oneOff];
+      return fulfillJson(route, {transactions, total: transactions.length});
+    });
+    await mockJson(page, `**/bank-transactions/${JULY_ID}`, seriesPayments[3]);
+    // The series answer holds only its newest payments, not the one opened here.
+    await mockJson(page, `**/bank-transactions/${JULY_ID}/recurring?**`, series);
     await mockJson(page, `**/merchants/${GROUP}`, {
       id: GROUP,
       name: 'Example Subscription',
       kind: 'BRAND',
       logoUrl: null,
-      spent: '91.47',
+      spent: '112.45',
       received: '0.00',
-      count: 4,
-      firstDate: '2026-08-29',
+      count: 6,
+      firstDate: '2026-06-29',
       lastDate: '2026-10-29',
       baseCurrency: 'EUR',
-      paid: '91.47',
+      paid: '112.45',
       refunded: '0.00',
-      paymentCount: 4,
-      averagePayment: '22.87',
+      paymentCount: 6,
+      averagePayment: '18.74',
       excluded: {missingBaseAmount: 0},
       variants: [],
     } satisfies MerchantGroup);
@@ -361,14 +377,14 @@ test.describe('a series payment among one-off payments to the same payee', () =>
       interval: 'month',
       periods: [],
     });
-    await page.goto(`/transactions?transactionId=${ID}`);
+    await page.goto(`/transactions?transactionId=${JULY_ID}`);
     const payments = page
       .getByRole('list', {name: 'Payments around this one'})
       .getByTestId('history-payment');
     await expect(payments).toHaveText([
-      'Oct 29, 2026This payment · €1.50 more than before-€12.99',
-      'Sep 29, 2026-€11.49',
-      'Sep 15, 2026-€54.00',
+      'Aug 29, 2026€2.00 more than before-€12.99',
+      'Jul 29, 2026This payment · €1.00 more than before-€10.99',
+      'Jun 29, 2026-€9.99',
     ]);
   });
 });
