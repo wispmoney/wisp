@@ -304,6 +304,8 @@ test.describe('Home navigation badges', () => {
         categorizing: 4,
         missingBaseAmount: 2,
         needsAttention: 0,
+        waiting: 0,
+        waitingUntil: null,
       },
     });
     await page.goto('/');

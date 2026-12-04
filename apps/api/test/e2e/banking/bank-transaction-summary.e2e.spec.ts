@@ -478,9 +478,12 @@ describe('BankTransactionSummary', () => {
 				categorizing: 1,
 				missingBaseAmount: 2,
 				needsAttention: 2,
+				waiting: 0,
+				waitingUntil: null,
 			});
 
 			// Each count opens a list with exactly that many rows.
+			const {waiting, waitingUntil, ...listedCounts} = body as BankTransactionReviewCounts;
 			const listTotal = async (filter: Record<string, string | string[]>, agent = ownerAgent) =>
 				(await agent.get('/bank-transactions').query(filter).expect(200)).body.total;
 			expect({
@@ -492,7 +495,7 @@ describe('BankTransactionSummary', () => {
 					'filter[baseAmount]': 'MISSING',
 					'filter[cashFlows][]': ['SPENDING', 'INCOME'],
 				}),
-			} satisfies BankTransactionReviewCounts).toEqual(body);
+			} satisfies Omit<BankTransactionReviewCounts, 'waiting' | 'waitingUntil'>).toEqual(listedCounts);
 			const {body: totals} = await ownerAgent
 				.get('/bank-transactions/totals')
 				.query({'filter[needsAttention]': 'true'})

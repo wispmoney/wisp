@@ -27,6 +27,7 @@ import {
 	modelCategorizableSql,
 	modelFailureValues,
 } from './category-fields';
+import {AiLimitsService} from './limits/ai-limits.service';
 
 export type BankTransactionCategorizationJobData = {
 	transactionIds: string[];
@@ -83,6 +84,7 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		@InjectQueue(BANK_TRANSACTION_CATEGORIZATION_QUEUE)
 		private readonly queue: Queue<BankTransactionCategorizationQueueData>,
 		private readonly configurationService: ConfigurationService,
+		private readonly limits: AiLimitsService,
 	) {}
 
 	isEnabled(): boolean {
@@ -110,8 +112,9 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 			...leftForOwner,
 			...transactions.filter((transaction) => !isModelCategorizable(transaction)).map(({id}) => id),
 		]);
-		const categorizationIds = uniqueIds.filter((id) => !excludedIds.has(id));
+		const categorizationIds = await this.limits.admit(uniqueIds.filter((id) => !excludedIds.has(id)));
 		if (categorizationIds.length === 0) return;
+		categorizationIds.sort();
 		const inputHashes = new Map(transactions.map(({id, categoryInputHash}) => [id, categoryInputHash]));
 		await this.queue.addBulk(
 			chunkArray(categorizationIds, BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE).map((batch) => ({

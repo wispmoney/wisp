@@ -53,6 +53,14 @@ export const configSchema = z
 		/** The model-call credit, in USD, the stats page measures a month's AI spend against. */
 		AI_CREDIT_USD: z.coerce.number().positive().default(100),
 		BRAVE_SEARCH_API_KEY: z.string().min(1).optional(),
+		/**
+		 * Each account's AI allowance in categorized rows: its size when full and the rows it gets back each day (50 a
+		 * day is about 1,500 a month). Accounts with bank sync are subscribers (`ai-allowance.ts`).
+		 */
+		AI_ALLOWANCE_FREE_MAX: z.coerce.number().int().positive().default(10_000),
+		AI_ALLOWANCE_FREE_DAILY_REFILL: z.coerce.number().int().positive().default(50),
+		AI_ALLOWANCE_SUBSCRIBER_MAX: z.coerce.number().int().positive().default(20_000),
+		AI_ALLOWANCE_SUBSCRIBER_DAILY_REFILL: z.coerce.number().int().positive().default(100),
 
 		MERCHANT_LOGOS_ENABLED: strictBooleanEnvSchema.default(false),
 		// The call that names the business behind a merchant; it uses ANTHROPIC_API_KEY.

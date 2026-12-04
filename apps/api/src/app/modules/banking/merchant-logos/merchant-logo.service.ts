@@ -68,6 +68,7 @@ const ICON_BYTES = 1024 * 1024;
 const FAVICON_SERVICE_URL = 'https://icons.duckduckgo.com/ip3/';
 
 const {PENDING, IDENTIFIED, NONE} = MERCHANT_STATUSES;
+const WAITING = 'WAITING';
 const {READY, MISSING} = MERCHANT_LOGO_STATUSES;
 
 /** A logo URL path: the version changes whenever the image does, so browsers can cache it forever. */
@@ -158,6 +159,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		const inputs: MerchantIdentificationInput[] = [];
 		for (const merchant of merchants) {
 			const input = await this.toIdentificationInput(merchant);
+			if (input === WAITING) continue;
 			if (input) inputs.push(input);
 			else await this.merchants.update({id: merchant.id, status: PENDING}, {status: NONE});
 		}
@@ -474,7 +476,9 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 	}
 
 	/** Only what the categorization web search would see: no amounts, dates or references. */
-	private async toIdentificationInput(merchant: Merchant): Promise<MerchantIdentificationInput | null> {
+	private async toIdentificationInput(
+		merchant: Merchant,
+	): Promise<MerchantIdentificationInput | typeof WAITING | null> {
 		const rows = await this.transactions
 			.createQueryBuilder('transaction')
 			.innerJoinAndSelect('transaction.bankAccount', 'bankAccount')
@@ -485,6 +489,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			.orderBy('transaction.bookingDate', 'DESC', 'NULLS LAST')
 			.addOrderBy('transaction.createdAt', 'DESC')
 			.getMany();
+		if (rows.length > 0 && rows.every(({categoryWaitingUntil}) => categoryWaitingUntil !== null)) return WAITING;
 		// Filter before taking the recent sample so older business evidence on the same key remains eligible.
 		const candidates = rows.filter((row) => !isTransferDescriptionMerchantKey(row)).slice(0, 20);
 		const [newest] = candidates;

@@ -36,6 +36,7 @@ export type {BankTransactionBaseAmountMethod};
 @Index('idx_bank_transactions_account_merchant_key', ['bankAccountId', 'merchantKey'])
 @Index('idx_bank_transactions_import', ['importId'])
 @Index('idx_bank_transactions_account_amount', ['bankAccountId', 'amount'])
+@Index('idx_bank_transactions_account_waiting', ['bankAccountId'], {where: '"categoryWaitingUntil" IS NOT NULL'})
 export class BankTransaction {
 	@PrimaryGeneratedColumn('uuid')
 	id: string;
@@ -211,6 +212,14 @@ export class BankTransaction {
 
 	@Column({type: 'jsonb', nullable: true})
 	categorySearchTrace: BankTransactionCategorizationSearchTrace | null;
+
+	/** The day (Amsterdam time) a row past its owner's AI allowance fits it; null when the row is not waiting. */
+	@Column({type: 'date', nullable: true})
+	categoryWaitingUntil: string | null;
+
+	/** Set by an operator re-run over history (`docs/categorization.md`): the row's next model call takes no allowance. */
+	@Column({type: 'timestamptz', nullable: true})
+	categoryRerunAt: Date | null;
 
 	@Column({type: 'varchar', length: 32, nullable: true})
 	financialEventType: BankTransactionFinancialEventType | null;

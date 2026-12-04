@@ -1,0 +1,24 @@
+# AI limits
+
+How Wisp keeps AI categorization within its budget. `AiLimitsService` (`src/app/modules/banking/categorization/limits/`) makes every limit decision; the numbers are config (`src/app/core/config/config.schema.ts`, `AI_ALLOWANCE_*`). How rows reach the model is in `docs/categorization.md`.
+
+## AI allowance
+
+Each account may have a limited number of rows categorized by the model: an allowance that refills by a fixed number of rows each day (Amsterdam time) up to a maximum, so one account cannot spend the month's AI credit. An account with bank sync on is a subscriber with the larger allowance, every other account is free (`aiPlanOf`, the one plan resolver until subscription state exists). The balance and the day it was written are stored on the account; the refill since is added on read, and a balance left above the maximum by a larger plan is kept until used.
+
+- **What counts.** One unit per row whose model result is applied, re-checks after a sync change included. The worker reserves units at the claim, newest rows first, and gives back the unit of every reserved row whose result did not land (a failed or unavailable call, a row the owner set or that stopped being a counterparty payment meanwhile), so a retry counts once. Manual categories, history follow-ups and the own-transfer and exchange rules take none.
+- **Waiting.** The scheduler takes an account's rows newest first up to its allowance and stamps the rest with `categoryWaitingUntil`, the day the refill reaches them; their status stays `PENDING`. Each enqueue re-ranks the account's waiting rows with the new ones, and the hourly sweep sends the rows that fit again. The claim enforces the allowance again, so a job queued before the allowance ran out sends only what is left and hands the rest back to be stamped. The date clears when the row is claimed, categorized by hand or by a rule, or handed back because its owner turned AI categorization off; `GET /bank-transactions/review-counts` gives the count and the earliest date.
+- **Merchant logos** follow: a merchant whose every row waits is not identified until one of them leaves the wait.
+- **Operator re-runs over history take no units.** Re-running the model over rows already categorized is a manual write that marks the rows, and the hourly sweep sends them:
+
+    ```sql
+    UPDATE bank_transactions SET "categoryStatus" = 'PENDING', "categoryRerunAt" = now()
+    WHERE <the rows to re-run> AND "categoryStatus" = 'COMPLETED' AND "categorySource" = 'AI';
+    ```
+
+    Marked rows skip the allowance; their calls still cost money and write usage records. The mark clears when a result lands (or any category write), so a failed call's retry stays free. Without the mark, the rows count like any re-check.
+
+## Tests
+
+- E2E (`test/e2e/banking/ai-allowance.e2e.spec.ts`): `limitAiAllowancesE2e()` at module scope sets small sizes, which other specs keep at the production values; a test moves days by spying on `Clock.now`, which the allowance reads for "today".
+- The refill arithmetic has its own unit spec, `src/app/modules/banking/categorization/limits/ai-allowance.spec.ts`.

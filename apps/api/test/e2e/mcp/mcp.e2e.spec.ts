@@ -398,6 +398,8 @@ describe('Hosted MCP', () => {
 					categorizing: 0,
 					missingBaseAmount: 1,
 					needsAttention: 1,
+					waiting: 0,
+					waitingUntil: null,
 				});
 				expect(await call('list_categories')).toEqual(
 					expect.arrayContaining([
