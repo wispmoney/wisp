@@ -18,14 +18,14 @@ const SPLIT_BACK_STRIP = [
 const PLAIN_BACK_STRIP = 'M178.73 202.49 208.60 202.49 237.26 40.00 207.38 40.00Z';
 
 type LogoProps = SVGProps<SVGSVGElement> & {
-  /** Drops the split, which blurs below 40 px. */
-  small?: boolean;
+  /** Adds the split, which blurs below 40 px. */
+  split?: boolean;
 };
 
 // The Wisp symbol, copied from the masters `wisp-w-symbol.svg` and `wisp-w-symbol-small.svg` (light) and their
 // `-reversed` versions (dark). The reversed front strips are thinner so they look the same weight on dark.
-const Logo = ({small = false, ...props}: LogoProps) => {
-  const backStrips = [FIRST_BACK_STRIP, ...(small ? [PLAIN_BACK_STRIP] : SPLIT_BACK_STRIP)];
+const Logo = ({split = false, ...props}: LogoProps) => {
+  const backStrips = [FIRST_BACK_STRIP, ...(split ? SPLIT_BACK_STRIP : [PLAIN_BACK_STRIP])];
   return (
     <svg
       xmlns='http://www.w3.org/2000/svg'
