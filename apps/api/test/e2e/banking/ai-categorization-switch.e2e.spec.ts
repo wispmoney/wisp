@@ -51,7 +51,7 @@ describe('AI categorization switch', () => {
 
 	afterAll(() => categorizeSpy.mockRestore());
 
-	it('with AI categorization off, skips waiting and imported rows into To check without a model call, and sends that owner’s skipped rows once it is turned back on; the hourly sweep sends skipped rows of owners with it on', async () => {
+	it('with AI categorization off, skips waiting and imported rows into To check without a model call, and sends only that owner’s skipped rows once it is turned back on', async () => {
 		const {agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 		const account = await agent.get('/accounts/me').expect(200);
 		expect(account.body.aiCategorizationEnabled).toBe(true);
@@ -118,19 +118,10 @@ describe('AI categorization switch', () => {
 		await agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200);
 		expect(await queue.getJobCounts('waiting', 'active', 'delayed')).toEqual({waiting: 0, active: 0, delayed: 0});
 
-		// The other owner's switch is on while their row is still skipped, as after a save whose send failed.
-		const other = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
-		await other.agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200);
-		await importStatement(other.agent, OTHER_EXAMPLE_IBAN, [
-			{amount: '5.00', indicator: 'DBIT', bookingDate: '2026-10-08', info: 'Example Cafe'},
-		]);
-		await waitFor(
-			() => other.agent.get('/bank-transactions/review-counts'),
-			(response) => response.status === 200 && response.body.needsAttention === 1,
-		);
-		await app
-			.get(DataSource)
-			.query(`UPDATE "accounts" SET "aiCategorizationEnabled" = true WHERE "id" = $1`, [other.id]);
+		// The other owner's switch is on while their row is still skipped, as after a save whose send failed; saving it
+		// on again changes nothing, so it sends nothing.
+		const other = await skippedOwner(OTHER_EXAMPLE_IBAN, 'Example Cafe');
+		await other.agent.patch('/accounts/me').send({aiCategorizationEnabled: true}).expect(200);
 
 		await agent.patch('/accounts/me').send({aiCategorizationEnabled: true}).expect(200);
 		const categorized = await waitFor(
@@ -142,16 +133,41 @@ describe('AI categorization switch', () => {
 			Array(3).fill({category: AI_CATEGORY, categoryStatus: 'COMPLETED'}),
 		);
 		expect(categorizeSpy).toHaveBeenCalledTimes(1);
-		const otherRows = async () =>
-			(await other.agent.get('/bank-transactions').expect(200)).body.transactions as BankTransactionResponse[];
-		expect((await otherRows()).map(({categoryStatus}) => categoryStatus)).toEqual(['SKIPPED']);
-
-		await scheduler.reconcilePendingTransactions({includeFailed: false});
-		const otherCategorized = await waitFor(otherRows, (rows) =>
-			rows.every(({categoryStatus}) => categoryStatus === 'COMPLETED'),
-		);
-		expect(otherCategorized.map(({category}) => category)).toEqual([AI_CATEGORY]);
+		const otherRows = (await other.agent.get('/bank-transactions').expect(200)).body
+			.transactions as BankTransactionResponse[];
+		expect(otherRows.map(({categoryStatus}) => categoryStatus)).toEqual(['SKIPPED']);
 	});
+
+	it('the hourly sweep sends the skipped rows of an owner whose switch is on', async () => {
+		const owner = await skippedOwner(EXAMPLE_IBAN, 'Example Deli');
+
+		await app.get(CategorizationScheduler).reconcilePendingTransactions({includeFailed: false});
+
+		const categorized = await waitFor(
+			async () =>
+				(await owner.agent.get('/bank-transactions').expect(200)).body
+					.transactions as BankTransactionResponse[],
+			(rows) => rows.every(({categoryStatus}) => categoryStatus === 'COMPLETED'),
+		);
+		expect(categorized.map(({category}) => category)).toEqual([AI_CATEGORY]);
+	});
+
+	/** An owner with one skipped row whose switch is on again without a send. */
+	async function skippedOwner(iban: string, info: string) {
+		const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		await owner.agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200);
+		await importStatement(owner.agent, iban, [
+			{amount: '5.00', indicator: 'DBIT', bookingDate: '2026-10-08', info},
+		]);
+		await waitFor(
+			() => owner.agent.get('/bank-transactions/review-counts'),
+			(response) => response.status === 200 && response.body.needsAttention === 1,
+		);
+		await app
+			.get(DataSource)
+			.query(`UPDATE "accounts" SET "aiCategorizationEnabled" = true WHERE "id" = $1`, [owner.id]);
+		return owner;
+	}
 });
 
 type StatementEntries = Parameters<typeof camt053>[0][number]['entries'];

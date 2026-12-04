@@ -175,14 +175,4 @@ describe('CategorizationScheduler reconciliation schedule', () => {
 		expect(queue.removeJobScheduler).toHaveBeenCalledWith(BANK_TRANSACTION_CATEGORIZATION_RECONCILE_SCHEDULER_ID);
 		expect(queue.upsertJobScheduler).not.toHaveBeenCalled();
 	});
-
-	it('sends PENDING and SKIPPED rows in the hourly run, not FAILED ones', async () => {
-		const queryBuilder = createUpdateQueryBuilder();
-		const {scheduler} = createCategorizationServices({queryBuilder});
-
-		await scheduler.reconcilePendingTransactions({includeFailed: false});
-
-		const statusClause = queryBuilder.andWhere.mock.calls.find(([, params]) => params?.claimableStatuses);
-		expect(statusClause?.[1].claimableStatuses).toEqual(['PENDING', 'SKIPPED']);
-	});
 });

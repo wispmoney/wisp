@@ -87,18 +87,21 @@ export class AccountService {
 		return this.accountRepository.save(this.accountRepository.create({...fields, name: '', bankSyncEnabled}));
 	}
 
-	async update(id: Account['id'], updates: Partial<Account>) {
-		await this.updateFields(id, updates);
-		return this.findById(id);
-	}
-
-	/** True only for the request that changed the switch, so concurrent saves send skipped rows once. */
-	async turnOnAiCategorization(id: Account['id']): Promise<boolean> {
-		const result = await this.accountRepository.update(
-			{id, aiCategorizationEnabled: false},
-			{aiCategorizationEnabled: true},
-		);
-		return result.affected === 1;
+	/**
+	 * One write under the account's row lock, so overlapping saves agree on which one turned AI categorization on and a
+	 * refused save leaves the switch unchanged.
+	 */
+	async updateSettings(
+		id: Account['id'],
+		updates: Partial<Pick<Account, 'name' | 'timeZone' | 'aiCategorizationEnabled'>>,
+	): Promise<{account: Account; turnedOnAiCategorization: boolean}> {
+		return this.withLockedAccount(id, async (account, repository) => {
+			await repository.update({id}, updates);
+			return {
+				account: await repository.findOneByOrFail({id}),
+				turnedOnAiCategorization: !account.aiCategorizationEnabled && updates.aiCategorizationEnabled === true,
+			};
+		});
 	}
 
 	async updateFields(id: Account['id'], updates: Partial<Account>): Promise<void> {

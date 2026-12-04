@@ -38,11 +38,10 @@ export class AccountController {
 			...(aiCategorizationEnabled !== undefined && {aiCategorizationEnabled}),
 		};
 		if (Object.keys(updates).length === 0) return toAccountResponse(account);
-		const turnedOn =
-			aiCategorizationEnabled === true && (await this.accountService.turnOnAiCategorization(account.id));
-		const updated = await this.accountService.update(account.id, updates);
-		if (turnedOn) await this.categorizationScheduler.enqueueSkippedForAccount(account.id);
-		return toAccountResponse(updated);
+		const saved = await this.accountService.updateSettings(account.id, updates);
+		// The response doesn't wait for the queue: a late one could overwrite a newer save in the client's cache.
+		if (saved.turnedOnAiCategorization) void this.categorizationScheduler.enqueueSkippedForAccount(account.id);
+		return toAccountResponse(saved.account);
 	}
 
 	@Delete('me')
