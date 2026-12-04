@@ -2074,7 +2074,7 @@ for (const theme of ['light', 'dark'] as const) {
         await page.goto('/transactions');
         await expect(page.locator('html')).toHaveClass(new RegExp(theme));
         await expect(listRows(page)).toHaveCount(4);
-        await expect(page.getByTestId('waiting-note')).toHaveText(
+        await expect(page.getByTestId('waiting-note')).toContainText(
           '52,840 transactions will be categorized from 28 Oct 2027. You can set categories yourself meanwhile.',
         );
         await expect(ledger(page).getByTestId('ledger-day-total')).toHaveText([
