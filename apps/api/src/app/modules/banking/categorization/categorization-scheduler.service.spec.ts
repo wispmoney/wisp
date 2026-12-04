@@ -144,6 +144,7 @@ describe('CategorizationScheduler reconciliation schedule', () => {
 			{every: 60 * 60 * 1000},
 			expect.objectContaining({name: RECONCILE_BANK_TRANSACTION_CATEGORIZATION_JOB}),
 		);
+		expect(queryBuilder.getRawMany).toHaveBeenCalledTimes(1);
 	});
 
 	it('removes the schedule when AI categorization is off', async () => {
