@@ -498,7 +498,11 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
     (recognitionFailed ||
       (recognition !== undefined &&
         (recognition.automatic !== (override === 'MARKED') || pairsElsewhere)));
-  const markLabel = own ? 'Not my own transfer' : 'Mark as own transfer';
+  const markLabel = () => {
+    if (isPending) return 'Saving…';
+    if (own) return 'Not my own transfer';
+    return 'Mark as own transfer';
+  };
   return (
     <div>
       <DisclosureButton
@@ -528,7 +532,7 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
                 }).catch(() => undefined)
               }
             >
-              {isPending ? 'Saving…' : markLabel}
+              {markLabel()}
             </Button>
             {/* Only when handing it back would change it: otherwise it reads as a second undo. */}
             {differs && (

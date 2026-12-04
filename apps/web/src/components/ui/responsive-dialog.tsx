@@ -140,6 +140,14 @@ type Dismiss = 'cancel' | 'close' | 'own';
 
 const CornerCloseContext = React.createContext(false);
 
+const CONTENT = {drawer: DrawerContent, sheet: SheetContent, dialog: DialogContent};
+
+function contentKind(isDesktop: boolean, side: boolean): keyof typeof CONTENT {
+  if (!isDesktop) return 'drawer';
+  if (side) return 'sheet';
+  return 'dialog';
+}
+
 const ResponsiveDialogContent = ({
   className,
   children,
@@ -155,8 +163,7 @@ const ResponsiveDialogContent = ({
   onOpenAutoFocus?: (event: Event) => void;
 }) => {
   const {isDesktop, side, close} = useResponsiveDialogContext();
-  const DesktopContent = side ? SheetContent : DialogContent;
-  const ResponsiveDialogContent = !isDesktop ? DrawerContent : DesktopContent;
+  const ResponsiveDialogContent = CONTENT[contentKind(isDesktop, side)];
   const [escapeRef, escapeToTopmost] = useEscapeToTopmost(close);
 
   return (

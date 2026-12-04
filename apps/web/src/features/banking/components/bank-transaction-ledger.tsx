@@ -170,20 +170,27 @@ function SelectAllRow({
 }) {
   const picked = selection.selectedIds.length;
   const pickLabel = matching > count ? `Select ${count} shown` : `Select all ${count}`;
-  const pickedLabel = picked > 0 ? `${picked} of ${count} selected` : pickLabel;
-  const label = selection.allMatching ? `All ${matching} selected` : pickedLabel;
-  const partlyChecked = picked > 0 ? 'indeterminate' : false;
+  const selectionLabel = () => {
+    if (selection.allMatching) return `All ${matching} selected`;
+    if (picked > 0) return `${picked} of ${count} selected`;
+    return pickLabel;
+  };
+  const checkedState = (): boolean | 'indeterminate' => {
+    if (selection.allSelected) return true;
+    if (picked > 0) return 'indeterminate';
+    return false;
+  };
   return (
     <div className='flex flex-wrap items-center gap-x-4 px-3 text-body-small text-muted-foreground max-sm:px-0'>
       <label className='flex min-h-8 cursor-pointer items-center gap-3 max-sm:min-h-11 pointer-coarse:min-h-11'>
         <Checkbox
-          checked={selection.allSelected ? true : partlyChecked}
+          checked={checkedState()}
           onCheckedChange={() => selection.toggleAll()}
           aria-label={selection.allSelected ? 'Clear the selection' : pickLabel}
           className='border-input'
         />
         <span className='numeric' data-testid='ledger-selection-count'>
-          {label}
+          {selectionLabel()}
         </span>
       </label>
       {selection.allSelected && !selection.allMatching && matching > count && (

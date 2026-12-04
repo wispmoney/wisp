@@ -80,7 +80,11 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
   };
 
   const hint = pickerHint(selected, suggested);
-  const saveLabel = selected ? `Use ${selected}` : 'Save';
+  const saveLabel = () => {
+    if (isPending) return <PendingLabel>Saving…</PendingLabel>;
+    if (selected) return `Use ${selected}`;
+    return 'Save';
+  };
 
   return (
     <section
@@ -142,7 +146,7 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
             disabled={isPending}
             data-testid='reporting-currency-save'
           >
-            {isPending ? <PendingLabel>Saving…</PendingLabel> : saveLabel}
+            {saveLabel()}
           </Button>
         </div>
         {failure.failed && <FailureAlert>{CURRENCY_SAVE_FAILED}</FailureAlert>}

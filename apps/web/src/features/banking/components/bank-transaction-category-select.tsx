@@ -93,14 +93,17 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
     setOpen(false);
     if (category !== selectedCategory) handleValueChange(category);
   };
-  const emptyValue = toCheck ? (
-    <span className='truncate text-muted-foreground'>Choose a category</span>
-  ) : (
-    <span className='inline-flex min-w-0 items-center gap-2 text-muted-foreground'>
-      <BankTransactionCategoryIcon category={null} className='size-5' />
-      <span className='truncate'>{formatBankTransactionCategory(transaction.category)}</span>
-    </span>
-  );
+  const triggerValue = () => {
+    if (selectedCategory)
+      return <BankTransactionCategoryOption category={selectedCategory} tileClassName='size-5' />;
+    if (toCheck) return <span className='truncate text-muted-foreground'>Choose a category</span>;
+    return (
+      <span className='inline-flex min-w-0 items-center gap-2 text-muted-foreground'>
+        <BankTransactionCategoryIcon category={null} className='size-5' />
+        <span className='truncate'>{formatBankTransactionCategory(transaction.category)}</span>
+      </span>
+    );
+  };
   const trigger = (
     <button
       type='button'
@@ -116,11 +119,8 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
       }}
       className='group flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left text-body hover:wash-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-50 data-[state=open]:border-ring max-sm:min-h-11 pointer-coarse:min-h-11'
     >
-      {selectedCategory ? (
-        <BankTransactionCategoryOption category={selectedCategory} tileClassName='size-5' />
-      ) : (
-        emptyValue
-      )}
+      {triggerValue()}
+
       <ChevronDown
         aria-hidden='true'
         className='size-4 shrink-0 opacity-50 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none'

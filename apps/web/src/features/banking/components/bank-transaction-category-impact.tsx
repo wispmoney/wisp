@@ -304,8 +304,13 @@ export function BankTransactionCategoryImpactStep({
   const count = selected.size;
   const all = count === shown;
   const scope = capped ? 'newest' : 'all';
-  const countLabel = all ? `${scope} ${count}` : `${count}`;
-  const confirmLabel = recheck ? `Re-check ${countLabel}` : `Move ${countLabel} to ${target}`;
+  const confirmLabel = () => {
+    if (isPending) return <PendingLabel>Saving…</PendingLabel>;
+    if (recheck && all) return `Re-check ${scope} ${count}`;
+    if (recheck) return `Re-check ${count}`;
+    if (all) return `Move ${scope} ${count} to ${target}`;
+    return `Move ${count} to ${target}`;
+  };
 
   return (
     <section
@@ -377,7 +382,7 @@ export function BankTransactionCategoryImpactStep({
           className={FOOTER_BUTTON}
           onClick={() => void onConfirm(rows.filter(({id}) => selected.has(id)).map(({id}) => id))}
         >
-          {isPending ? <PendingLabel>Saving…</PendingLabel> : confirmLabel}
+          {confirmLabel()}
         </Button>
         <Button
           variant='outline'

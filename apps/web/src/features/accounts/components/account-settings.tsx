@@ -57,7 +57,11 @@ export function AccountSettingsCard({
   const {updateBankAccount, isPending, variables} = useUpdateBankAccount();
   const name = accountName(account);
   const hiding = isPending && variables?.isHidden !== undefined;
-  const hideLabel = account.isHidden ? 'Show in lists and totals' : 'Hide from lists and totals';
+  const hideLabel = () => {
+    if (hiding) return <PendingLabel>{account.isHidden ? 'Showing…' : 'Hiding…'}</PendingLabel>;
+    if (account.isHidden) return 'Show in lists and totals';
+    return 'Hide from lists and totals';
+  };
 
   const setHidden = async (isHidden: boolean) => {
     try {
@@ -96,11 +100,7 @@ export function AccountSettingsCard({
           disabled={hiding}
           onClick={() => void toggleHidden()}
         >
-          {hiding ? (
-            <PendingLabel>{account.isHidden ? 'Showing…' : 'Hiding…'}</PendingLabel>
-          ) : (
-            hideLabel
-          )}
+          {hideLabel()}
         </SettingsButton>
         {isFileConnection(connection) && (
           <SettingsButton

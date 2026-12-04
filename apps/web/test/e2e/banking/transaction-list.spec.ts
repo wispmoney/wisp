@@ -243,9 +243,14 @@ async function mockLedger(
         candidate.displayDescription === corrected.displayDescription &&
         candidate.category !== category,
     );
-    const action = recheck ? 'RECHECK' : 'APPLY';
+    const impactAction = () => {
+      if (others.length > 0 && recheck) return 'RECHECK';
+      if (others.length > 0) return 'APPLY';
+      return null;
+    };
     return fulfillJson(route, {
-      action: others.length > 0 ? action : null,
+      action: impactAction(),
+
       category: others.length > 0 && !recheck ? category : null,
       total: others.length,
       transactions: others.map((other) => ({

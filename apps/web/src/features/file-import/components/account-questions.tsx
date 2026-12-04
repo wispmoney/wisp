@@ -69,6 +69,15 @@ function CandidateTile({
   );
 }
 
+function questionHint(question: BankImportAccountQuestion, code: BankImportErrorCode) {
+  const first = question.candidates[0];
+  if (question.layoutPreview)
+    return `This file has no header and names no account, so it may not be from ${question.bank}. Check the transactions below look right.`;
+  if (code === 'target_account_unconfirmed' && first)
+    return `Few of these transactions match what's already in ${accountName(first)}.`;
+  return 'You have more than one account this could be.';
+}
+
 /**
  * Which account each statement that names none goes to: one question per bank and currency, each with the
  * accounts it could be, and a new account until the imported-files account of that bank and currency exists (it is
@@ -92,11 +101,6 @@ export function AccountQuestions({
     <div className='grid grid-cols-1 gap-6'>
       {questions.map((question) => {
         const key = accountQuestionKey(question);
-        const first = question.candidates[0];
-        const doubt =
-          code === 'target_account_unconfirmed' && first
-            ? `Few of these transactions match what's already in ${accountName(first)}.`
-            : 'You have more than one account this could be.';
         const options: Array<{value: string; title: string; detail: string; tile: ReactNode}> = [
           ...question.candidates.map((candidate) => ({
             value: candidate.bankAccountId,
@@ -130,11 +134,7 @@ export function AccountQuestions({
             <legend className='mb-1 text-body font-medium'>
               {question.bank} · {question.currency}
             </legend>
-            <p className='text-body-small text-muted-foreground'>
-              {question.layoutPreview
-                ? `This file has no header and names no account, so it may not be from ${question.bank}. Check the transactions below look right.`
-                : doubt}
-            </p>
+            <p className='text-body-small text-muted-foreground'>{questionHint(question, code)}</p>
             {question.layoutPreview && (
               <PreviewRows preview={question.layoutPreview} currency={null} />
             )}

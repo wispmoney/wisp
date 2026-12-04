@@ -196,7 +196,33 @@ function BalanceCard({
       : null;
   const known = points?.filter((point) => point.balance !== null).length ?? 0;
   const reported = account.balanceUpdatedAt;
-  const pendingChart = trend.isError ? null : <BalanceChartSkeleton />;
+  const chart = () => {
+    if (points === null && trend.isError) return null;
+    if (points === null) return <BalanceChartSkeleton />;
+    // A line needs two points; the running month is one of them.
+    if (known > 1)
+      return (
+        <div className='mt-3 flex'>
+          <BalanceChart
+            points={points}
+            unit='month'
+            currency={trend.balanceTrend!.baseCurrency}
+            onPick={(month) => {
+              const start = `${month}-01`;
+              const end = format(endOfMonth(parseISO(start)), 'yyyy-MM-dd');
+              void navigate({
+                to: '/transactions',
+                search: {
+                  ...periodDrill(start, end < today ? end : today),
+                  bankAccountIds: [account.id],
+                },
+              });
+            }}
+          />
+        </div>
+      );
+    return null;
+  };
 
   return (
     <Card className='p-4' data-testid='account-balance'>
@@ -216,29 +242,7 @@ function BalanceCard({
         )}
         {balanceAction}
       </div>
-      {/* A line needs two points; the running month is one of them. */}
-      {points === null
-        ? pendingChart
-        : known > 1 && (
-            <div className='mt-3 flex'>
-              <BalanceChart
-                points={points}
-                unit='month'
-                currency={trend.balanceTrend!.baseCurrency}
-                onPick={(month) => {
-                  const start = `${month}-01`;
-                  const end = format(endOfMonth(parseISO(start)), 'yyyy-MM-dd');
-                  void navigate({
-                    to: '/transactions',
-                    search: {
-                      ...periodDrill(start, end < today ? end : today),
-                      bankAccountIds: [account.id],
-                    },
-                  });
-                }}
-              />
-            </div>
-          )}
+      {chart()}
     </Card>
   );
 }

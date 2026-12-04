@@ -279,26 +279,9 @@ function ThisMonth({
 }) {
   const baseCurrency = lists.expenses.baseCurrency;
   const groups = monthGroups(lists).filter(({entries}) => entries.length > 0);
-  const monthList =
-    groups.length === 0 ? (
-      <p className='text-body-small text-muted-foreground'>
-        Nothing recurring is due in {format(parseCalendarDate(asOf), 'MMMM')}.
-      </p>
-    ) : (
-      groups.map((group) => (
-        <MonthGroupCard
-          key={group.id}
-          group={group}
-          baseCurrency={baseCurrency}
-          selectedKey={selectedKey}
-          onOpen={onOpen}
-        />
-      ))
-    );
-  return (
-    <>
-      <MonthFigures lists={lists} />
-      {calendar ? (
+  const monthView = () => {
+    if (calendar)
+      return (
         <RecurringCalendar
           asOf={asOf}
           items={calendarItems(lists)}
@@ -318,9 +301,27 @@ function ThisMonth({
           selectedKey={selectedKey}
           onOpen={onOpen}
         />
-      ) : (
-        monthList
-      )}
+      );
+    if (groups.length === 0)
+      return (
+        <p className='text-body-small text-muted-foreground'>
+          Nothing recurring is due in {format(parseCalendarDate(asOf), 'MMMM')}.
+        </p>
+      );
+    return groups.map((group) => (
+      <MonthGroupCard
+        key={group.id}
+        group={group}
+        baseCurrency={baseCurrency}
+        selectedKey={selectedKey}
+        onOpen={onOpen}
+      />
+    ));
+  };
+  return (
+    <>
+      <MonthFigures lists={lists} />
+      {monthView()}
     </>
   );
 }

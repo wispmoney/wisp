@@ -130,7 +130,11 @@ export function DoubtfulRowsReview({
   );
   const doubled = rows.some(({importedTransactionId}) => importedTransactionId);
   const unanswered = rows.filter(({id}) => !picks[id] && !saved[id]).length;
-  const saveLabel = unsaved.length > 1 ? `Save ${plural(unsaved.length, 'answer')}` : 'Save answer';
+  const saveLabel = () => {
+    if (saving) return <PendingLabel>Saving…</PendingLabel>;
+    if (unsaved.length > 1) return `Save ${plural(unsaved.length, 'answer')}`;
+    return 'Save answer';
+  };
 
   const save = async () => {
     setSaving(true);
@@ -219,7 +223,7 @@ export function DoubtfulRowsReview({
           </p>
         )}
         <Button disabled={saving || unsaved.length === 0} onClick={() => void save()}>
-          {saving ? <PendingLabel>Saving…</PendingLabel> : saveLabel}
+          {saveLabel()}
         </Button>
       </div>
     </div>
@@ -248,8 +252,11 @@ function DoubtfulRowBlock({
   const fileDate = fileRow.bookingDate ?? fileRow.valueDate;
   const date = formatBankTransactionCompactDate(fileDate);
   const name = `bank-import-doubtful-${row.id}`;
-  const keepLabel = row.candidates.length > 0 ? 'Different payments, keep both' : 'Keep it';
-  const newLabel = !inWisp ? "It's a new transaction" : keepLabel;
+  const newLabel = () => {
+    if (!inWisp) return "It's a new transaction";
+    if (row.candidates.length > 0) return 'Different payments, keep both';
+    return 'Keep it';
+  };
   const savedCandidate =
     saved?.decision === 'duplicate'
       ? row.candidates.find(({id}) => id === saved.transactionId)
@@ -314,7 +321,7 @@ function DoubtfulRowBlock({
           })}
           <Choice
             name={name}
-            label={newLabel}
+            label={newLabel()}
             checked={pick?.decision === 'new'}
             onChange={() => onPick({decision: 'new'})}
             divided={row.candidates.length > 0}
@@ -325,7 +332,7 @@ function DoubtfulRowBlock({
               ) : (
                 <FilePlus aria-hidden='true' className='size-4 shrink-0 text-muted-foreground' />
               )}
-              {newLabel}
+              {newLabel()}
             </span>
           </Choice>
           {failed && (

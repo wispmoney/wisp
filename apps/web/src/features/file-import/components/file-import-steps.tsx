@@ -385,15 +385,20 @@ function PreviewStep({
   const bankChoice = pickedBank ?? guessedBankChoice(proposal.bankName, banks);
   const [otherBankName, setOtherBankName] = useState(proposal.bankName ?? '');
   // Nothing is chosen until the owner's banks have loaded.
-  const chosenBank = bankChoice === OTHER_BANK ? otherBankName : bankChoice;
-  const bankName = bankList.isSuccess ? chosenBank : '';
+  const bankName = () => {
+    if (!bankList.isSuccess) return '';
+    if (bankChoice === OTHER_BANK) return otherBankName;
+    return bankChoice;
+  };
   const [currency, setCurrency] = useState(proposal.defaultCurrency);
   // Why the API refused the name, such as a bank whose own files Wisp reads; cleared as the name changes.
   const [bankError, setBankError] = useState<string | null>(null);
-  const name = bankName.trim();
-  const unloadedBanks = bankList.isError
-    ? {error: bankList.error, retry: bankList.refetch}
-    : 'pending';
+  const name = bankName().trim();
+  const bankOptions = () => {
+    if (bankList.isSuccess) return banks;
+    if (bankList.isError) return {error: bankList.error, retry: bankList.refetch};
+    return 'pending' as const;
+  };
 
   const confirm = async () => {
     setPending(true);
@@ -420,7 +425,7 @@ function PreviewStep({
       body={
         <LayoutPreview
           proposal={proposal}
-          banks={bankList.isSuccess ? banks : unloadedBanks}
+          banks={bankOptions()}
           bankChoice={bankChoice}
           onBankChoice={(value) => {
             setPickedBank(value);

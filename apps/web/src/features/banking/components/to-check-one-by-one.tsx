@@ -426,8 +426,11 @@ function CheckCard({
   const sameName = asked?.impact.transactions.every(
     (row) => row.displayDescription === transaction.displayDescription,
   );
-  const applyAllLabel =
-    asked?.impact.action === 'RECHECK' ? `Re-check ${others}` : `All ${others + 1}`;
+  const applyAllLabel = () => {
+    if (isSaving) return <PendingLabel>Saving…</PendingLabel>;
+    if (asked?.impact.action === 'RECHECK') return `Re-check ${others}`;
+    return `All ${others + 1}`;
+  };
 
   const card = (
     <section
@@ -469,7 +472,11 @@ function CheckCard({
         ))}
     </section>
   );
-  const savingText = isSaving ? 'Saving…' : '';
+  const statusText = () => {
+    if (isChecking) return 'Checking other transactions…';
+    if (isSaving) return 'Saving…';
+    return '';
+  };
   const categories = (
     <>
       <div role='group' aria-label='Categories' className='grid gap-3'>
@@ -487,7 +494,7 @@ function CheckCard({
         ))}
       </div>
       <p role='status' className='sr-only'>
-        {isChecking ? 'Checking other transactions…' : savingText}
+        {statusText()}
       </p>
     </>
   );
@@ -594,7 +601,7 @@ function CheckCard({
                 )
               }
             >
-              {isSaving ? <PendingLabel>Saving…</PendingLabel> : applyAllLabel}
+              {applyAllLabel()}
             </Button>
           </div>
         </QuestionPanel>

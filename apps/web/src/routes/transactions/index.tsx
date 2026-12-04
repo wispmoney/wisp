@@ -125,8 +125,12 @@ function TransactionsPage() {
   } = useBankTransactionLedger(searchParams);
   const {reviewCounts} = useGetBankTransactionReviewCounts();
   const toCheck = reviewCounts?.needsAttention ?? 0;
-  const otherTab = filters.waiting ? 'waiting' : 'all';
-  const tab = filters.needsAttention ? 'check' : otherTab;
+  const currentTab = () => {
+    if (filters.needsAttention) return 'check';
+    if (filters.waiting) return 'waiting';
+    return 'all';
+  };
+  const tab = currentTab();
   const showsWaitingTab = (reviewCounts?.waiting ?? 0) > 0 || tab === 'waiting';
   const waitingClosed = useWaitingNoteDismissed(reviewCounts);
 
@@ -265,11 +269,18 @@ function TransactionsPage() {
   // Only the tab narrows the list: nothing left to check is done, not a filter that matches nothing.
   const onlyTab = tab === 'check' && countOtherFilters(filters) === 0;
 
-  const noRows = isFiltered ? (
-    <NoMatchingTransactions filters={filters} onClearFilters={clearAll} />
-  ) : (
-    <NoTransactionsYet />
-  );
+  const emptyState = () => {
+    if (onlyTab)
+      return (
+        <StateMessage
+          icon={CircleCheck}
+          title='All checked'
+          description='Every transaction has a category.'
+        />
+      );
+    if (isFiltered) return <NoMatchingTransactions filters={filters} onClearFilters={clearAll} />;
+    return <NoTransactionsYet />;
+  };
   const list = isPending ? (
     <LedgerSkeleton />
   ) : (
@@ -289,17 +300,8 @@ function TransactionsPage() {
               }
             : undefined
         }
-        empty={
-          onlyTab ? (
-            <StateMessage
-              icon={CircleCheck}
-              title='All checked'
-              description='Every transaction has a category.'
-            />
-          ) : (
-            noRows
-          )
-        }
+        empty={emptyState()}
+
         onTransactionSelect={openTransaction}
       />
       {/* Rows kept from the previous filters can't be continued. */}

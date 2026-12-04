@@ -93,8 +93,11 @@ export function ConnectBankSteps({
     );
 
   const title = stepTitle(step);
-  const backToBanks = isStarting ? undefined : () => onStep({kind: 'bank'});
-  const back = step.kind === 'bank' ? onBack : backToBanks;
+  const backAction = () => {
+    if (step.kind === 'bank') return onBack;
+    if (isStarting) return undefined;
+    return () => onStep({kind: 'bank'});
+  };
   const stepBody = () => {
     // The chosen bank needs nothing from the list, so a later refresh of it never replaces Continue.
     if (step.kind === 'confirm')
@@ -154,7 +157,8 @@ export function ConnectBankSteps({
       title={title}
       truncateTitle
       srDescription='Choose your bank, then approve access at the bank.'
-      onBack={back}
+      onBack={backAction()}
+
       backLabel={step.kind === 'bank' ? 'Back to Add data' : 'Back'}
       scroll={false}
       body={

@@ -256,7 +256,11 @@ function InsightsReport({
     return null;
   };
   const detail = railDetail();
-  const detailLabel = search.merchant ? 'Merchant' : 'Merchants';
+  const railLabel = () => {
+    if (detail && search.merchant) return 'Merchant';
+    if (detail) return 'Merchants';
+    return 'Insights rail';
+  };
   const idleRail = (
     <>
       <TopMerchants
@@ -401,7 +405,7 @@ function InsightsReport({
           />
         </div>
         {railBeside ? (
-          <aside aria-label={detail ? detailLabel : 'Insights rail'} className='grid min-w-0 gap-3'>
+          <aside aria-label={railLabel()} className='grid min-w-0 gap-3'>
             {detail ? <Card className='p-4'>{detail}</Card> : idleRail}
           </aside>
         ) : (

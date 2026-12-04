@@ -104,11 +104,17 @@ function RemoveStep({
   const confirmingDelete = destructive && !keeping;
   const blocked = isRefreshing || isSyncInProgress(connection);
   const canConfirm = !isPending && !blocked;
-  const deletesWhat =
-    accountCount > 0
-      ? `This permanently deletes the connection and the ${accountsPhrase} transactions. This can't be undone.`
-      : "This permanently deletes the connection. This can't be undone.";
-  const confirmLabel = keeping ? 'Remove connection' : 'Delete permanently';
+  const description = () => {
+    if (choosing) return "The bank's access ends. Choose what happens to its accounts.";
+    if (accountCount > 0)
+      return `This permanently deletes the connection and the ${accountsPhrase} transactions. This can't be undone.`;
+    return "This permanently deletes the connection. This can't be undone.";
+  };
+  const confirmLabel = () => {
+    if (isPending) return <PendingLabel>Removing…</PendingLabel>;
+    if (keeping) return 'Remove connection';
+    return 'Delete permanently';
+  };
 
   const removal = (): BankConnectionRemoveRequest => {
     if (keeping) return {keepAccounts: true};
@@ -145,9 +151,7 @@ function RemoveStep({
     <>
       <ResponsiveDialogHeader className='text-start'>
         <ResponsiveDialogTitle>Remove {connectionName(connection)}?</ResponsiveDialogTitle>
-        <ResponsiveDialogDescription>
-          {choosing ? "The bank's access ends. Choose what happens to its accounts." : deletesWhat}
-        </ResponsiveDialogDescription>
+        <ResponsiveDialogDescription>{description()}</ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
       <ResponsiveDialogBody>
         <form
@@ -213,7 +217,7 @@ function RemoveStep({
               data-testid={`remove-bank-confirm-${connection.id}`}
               className='order-1 md:order-2'
             >
-              {isPending ? <PendingLabel>Removing…</PendingLabel> : confirmLabel}
+              {confirmLabel()}
             </Button>
             <Button
               variant='outline'
