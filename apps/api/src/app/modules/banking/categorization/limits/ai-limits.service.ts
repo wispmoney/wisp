@@ -289,7 +289,7 @@ export class AiLimitsService {
 				FROM (VALUES ${values.sql}) AS change("id", "until")
 				WHERE "bank_transactions"."id" = change."id"
 					AND "categoryWaitingUntil" IS DISTINCT FROM change."until"
-					AND "categoryStatus" IN ('PENDING', 'FAILED') AND ${modelCategorizableSql()}`,
+					AND "categoryStatus" IN ('PENDING', 'FAILED', 'SKIPPED') AND ${modelCategorizableSql()}`,
 				values.parameters,
 			);
 		}

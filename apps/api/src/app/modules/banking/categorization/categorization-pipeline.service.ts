@@ -12,14 +12,17 @@ import {
 	BankTransactionCategorizationProviderError,
 	BankTransactionCategorizationUnavailableError,
 } from './bank-transaction-categorization.provider';
-import {BankTransactionCategorizationResult} from './bank-transaction-categorization.types';
+import {
+	BankTransactionCategorizationResult,
+	CLAIMABLE_CATEGORIZATION_STATUSES,
+} from './bank-transaction-categorization.types';
 import {CategorizationContextLoader} from './categorization-context-loader.service';
 import {CategorizationRowStore, ClaimedTransaction} from './categorization-row-store.service';
 import {CategorizationScheduler} from './categorization-scheduler.service';
 import {AiLimitsService} from './limits/ai-limits.service';
 
 /** Rows a job may still send: claimable ones, and stale claims another worker left. */
-const AWAITING_MODEL = new Set<string>(['PENDING', 'FAILED', 'PROCESSING']);
+const AWAITING_MODEL = new Set<string>([...CLAIMABLE_CATEGORIZATION_STATUSES, 'PROCESSING']);
 
 type RowGroup = {accountId: string; searchQuery?: string; rows: ClaimedTransaction[]};
 

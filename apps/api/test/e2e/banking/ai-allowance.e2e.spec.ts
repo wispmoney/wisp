@@ -320,7 +320,7 @@ describe('AI allowance', () => {
 		});
 	});
 
-	it('takes the waiting date off waiting rows once their owner turns AI categorization off', async () => {
+	it('takes the waiting date off waiting rows while their owner has AI categorization off, and puts them back in the wait once it is on', async () => {
 		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		await useAllowance(id, 0, today());
 		await importRows(agent, 'NL91ABNA0417164300', ['2026-09-01', '2026-09-02']);
@@ -340,6 +340,15 @@ describe('AI allowance', () => {
 			{description: 'Example Shop 2026-09-01', categoryStatus: 'SKIPPED', categoryWaitingUntil: null},
 		]);
 		expect(await waitingSummary(agent)).toEqual({waiting: 0, waitingUntil: null});
+
+		await agent.patch('/accounts/me').send({aiCategorizationEnabled: true}).expect(200);
+		await app.get(CategorizationScheduler).reconcilePendingTransactions();
+		const tomorrow = addDays(today(), 1);
+		expect(await rows(agent)).toEqual([
+			{description: 'Example Shop 2026-09-02', categoryStatus: 'SKIPPED', categoryWaitingUntil: tomorrow},
+			{description: 'Example Shop 2026-09-01', categoryStatus: 'SKIPPED', categoryWaitingUntil: tomorrow},
+		]);
+		expect(await waitingSummary(agent)).toEqual({waiting: 2, waitingUntil: tomorrow});
 		expect(categorize).not.toHaveBeenCalled();
 	});
 
