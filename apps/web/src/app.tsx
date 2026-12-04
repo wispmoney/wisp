@@ -53,7 +53,7 @@ export function App() {
     <ThemeProvider storageKey='vite-ui-theme'>
       {isUnavailable || (!isOnline && !isAuthenticated) ? (
         <div className='flex min-h-screen flex-col items-center justify-center gap-6 p-4 sm:p-6'>
-          <Logo className='h-12 w-12 text-primary' />
+          <Logo split className='h-12 w-12 text-primary' />
           <StateMessage
             className='w-full max-w-md'
             tone='error'
@@ -95,7 +95,7 @@ function LoadingScreen() {
         animate={{scale: 1.3, opacity: 1}}
         transition={{duration: 3, ease: 'easeOut', delay: 0.5}}
       >
-        <Logo className='h-20 w-20 text-primary' />
+        <Logo split className='h-20 w-20 text-primary' />
       </motion.div>
     </div>
   );
