@@ -75,6 +75,11 @@ describe('AuthController - Login', () => {
 				/email must be an email/i,
 			],
 			[
+				'email holds a character the database refuses',
+				{email: 'user\u0000@example.test', password: 'password123'},
+				/email must be an email/i,
+			],
+			[
 				'password is too short',
 				{email: VERIFIED_ACCOUNT_EMAIL, password: '123'},
 				/password must be longer than or equal to 8 characters/i,

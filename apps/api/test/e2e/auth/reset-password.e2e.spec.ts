@@ -17,7 +17,13 @@ import {PasswordResetVerifyDto} from '@modules/auth/api/dtos/password-reset-veri
 import {PW_RESET_ACCOUNT_EMAIL, PW_RESET_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
 import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
 import {UUID_VALIDATION_REGEX} from '../../types/regex.constants';
-import {expectValidationMessage, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
+import {
+	expectValidationMessage,
+	startLoginPausedAfterPasswordCheck,
+	stopListening,
+	uniqueEmail,
+	uniquePassword,
+} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 
 describe('AuthController - Reset Password', () => {
@@ -98,6 +104,11 @@ describe('AuthController - Reset Password', () => {
 	describe('POST /auth/reset-password/verify', () => {
 		let resetToken: string;
 
+		afterEach(async () => {
+			jest.restoreAllMocks();
+			await stopListening(httpServer);
+		});
+
 		beforeEach(async () => {
 			await requestReset(PW_RESET_ACCOUNT_EMAIL).expect(200);
 			resetToken = await EmailUtils.getToken(PW_RESET_ACCOUNT_EMAIL, mailpitApiUrl);
@@ -114,17 +125,24 @@ describe('AuthController - Reset Password', () => {
 			await login(newPassword).expect(200);
 		});
 
-		it('resets the password, revokes personal access tokens and emails the account with a valid reset token', async () => {
+		it('resets the password, ends sessions, logins in progress and personal access tokens, and emails the account with a valid reset token', async () => {
 			const agent = await loginAgent(httpServer, PW_RESET_ACCOUNT_EMAIL, currentPassword);
 			const {body: pat} = await agent
 				.post('/personal-access-tokens')
 				.set('Origin', 'http://localhost:5173')
 				.send({name: 'Example reset client', password: currentPassword})
 				.expect(201);
+			const lateLogin = await startLoginPausedAfterPasswordCheck(httpServer, {
+				email: PW_RESET_ACCOUNT_EMAIL,
+				password: currentPassword,
+			});
 			const newPassword = uniquePassword();
 
 			const response = await verifyReset({token: resetToken, newPassword}).expect(200);
 			expect(response.body.message).toBe(PASSWORD_RESET_SUCCESS);
+			expect(await lateLogin.finish()).toBe(200);
+			await agent.get('/accounts/me').expect(401);
+			await lateLogin.agent.get('/accounts/me').expect(401);
 			await request(httpServer).get('/bank-transactions').auth(pat.token, {type: 'bearer'}).expect(401);
 			const notice = await EmailUtils.findEmailByRecipient(
 				PW_RESET_ACCOUNT_EMAIL,

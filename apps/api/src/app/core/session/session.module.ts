@@ -55,6 +55,7 @@ export class SessionModule implements NestModule {
 						},
 					}),
 				),
+				sessionOnly(this.sessionMiddleware.endStaleSession.bind(this.sessionMiddleware)),
 				sessionOnly(passport.initialize()),
 				sessionOnly(passport.session() as RequestHandler),
 				sessionOnly(this.sessionMiddleware.use.bind(this.sessionMiddleware)),

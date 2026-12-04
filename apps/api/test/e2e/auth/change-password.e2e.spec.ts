@@ -17,7 +17,12 @@ import {
 	VERIFIED_ACCOUNT_PASSWORD,
 } from '../../../scripts/seed-data/seed.constants';
 import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
-import {expectValidationMessage, uniquePassword} from '../../utils/auth-utils';
+import {
+	expectValidationMessage,
+	startLoginPausedAfterPasswordCheck,
+	stopListening,
+	uniquePassword,
+} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 
 describe('AuthController - Change password', () => {
@@ -27,8 +32,13 @@ describe('AuthController - Change password', () => {
 		httpServer = getApp().getHttpServer();
 	});
 
+	afterEach(async () => {
+		jest.restoreAllMocks();
+		await stopListening(httpServer);
+	});
+
 	describe('POST /auth/change-password', () => {
-		it('should change password, revoke other sessions and reset links, email the account, and allow login with new password', async () => {
+		it('should change password, revoke other sessions, logins in progress and reset links, email the account, and allow login with new password', async () => {
 			const mailpitApiUrl = MAILPIT_API_URL;
 			await EmailUtils.clearEmails(mailpitApiUrl);
 			await request(httpServer)
@@ -44,6 +54,11 @@ describe('AuthController - Change password', () => {
 				.set('Origin', 'http://localhost:5173')
 				.send({name: 'Example password client', password: PW_CHANGE_ACCOUNT_PASSWORD})
 				.expect(201);
+
+			const lateLogin = await startLoginPausedAfterPasswordCheck(httpServer, {
+				email: PW_CHANGE_ACCOUNT_EMAIL,
+				password: PW_CHANGE_ACCOUNT_PASSWORD,
+			});
 
 			const newPassword = uniquePassword();
 			const changePasswordDto: PasswordChangeDto = {
@@ -77,8 +92,10 @@ describe('AuthController - Change password', () => {
 				.send({token: resetToken, newPassword: uniquePassword()})
 				.expect(400);
 			expect(resetResponse.body.message).toBe(PASSWORD_RESET_INVALID_TOKEN);
+			expect(await lateLogin.finish()).toBe(200);
 			await agent.get('/accounts/me').expect(200);
 			await otherAgent.get('/accounts/me').expect(401);
+			await lateLogin.agent.get('/accounts/me').expect(401);
 			await agent.post('/auth/logout').expect(200);
 
 			await request(httpServer)

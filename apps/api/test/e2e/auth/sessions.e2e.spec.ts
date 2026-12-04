@@ -22,7 +22,8 @@ import {
 	VERIFIED_ACCOUNT_PASSWORD,
 } from '../../../scripts/seed-data/seed.constants';
 import {getApp, loginAgent} from '../../setup/e2e.setup';
-import {expectValidationMessage} from '../../utils/auth-utils';
+import {createVerifiedAccount, expectValidationMessage} from '../../utils/auth-utils';
+import {MAILPIT_API_URL} from '../../utils/email-utils';
 
 describe('AuthController - Sessions', () => {
 	let httpServer: Server;
@@ -111,6 +112,21 @@ describe('AuthController - Sessions', () => {
 	});
 
 	describe('authenticated requests', () => {
+		it('keeps a session saved without a generation signed in until its account ends its sessions', async () => {
+			const {credentials, agent: caller} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+			const agent = await loginAgent(httpServer, credentials.email, credentials.password);
+			const sessionId = await readCurrentSessionId(agent);
+			const key = sessionPrefix + sessionId;
+			const {generation: _generation, ...savedBeforeGenerations} = JSON.parse((await redis.get(key))!);
+			await redis.set(key, JSON.stringify(savedBeforeGenerations), 'KEEPTTL');
+
+			await agent.get('/accounts/me').expect(200);
+			await caller.delete('/auth/sessions').expect(200);
+			await redis.set(key, JSON.stringify(savedBeforeGenerations), 'EX', 60);
+			await agent.get('/accounts/me').expect(401);
+			expect(await redis.exists(key)).toBe(0);
+		});
+
 		it('records when a session was last seen at most once per update interval', async () => {
 			const cookieName = getApp().get(ConfigurationService).get('SESSION_COOKIE_NAME');
 			const agent = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
@@ -185,6 +201,13 @@ describe('AuthController - Sessions', () => {
 			await request(httpServer).get('/bank-transactions').auth(pat.token, {type: 'bearer'}).expect(200);
 			await verifiedAgent2.get('/accounts/me').expect(401);
 			await verifiedAgent3.get('/accounts/me').expect(401);
+
+			// A request of the caller's that loaded its session before the revoke can save that older copy afterwards.
+			const callerKey = sessionPrefix + currentSessionIdAgent1;
+			const {generation: _generation, ...loadedBefore} = JSON.parse((await redis.get(callerKey))!);
+			await redis.set(callerKey, JSON.stringify(loadedBefore), 'KEEPTTL');
+			await verifiedAgent1.get('/accounts/me').expect(200);
+			await verifiedAgent1.get('/accounts/me').expect(200);
 		});
 
 		it('should return success message and not change session count when only the current session exists', async () => {

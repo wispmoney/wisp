@@ -4,6 +4,7 @@ import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {TOO_MANY_REQUESTS} from '@core/rate-limit/api-messages.constants';
+import {SessionService} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 import {UnconfirmedAccountCleanupService} from '@modules/account/unconfirmed-account-cleanup.service';
@@ -29,6 +30,8 @@ import {
 	createAccountCredentials,
 	createVerifiedAccount,
 	expectValidationMessage,
+	startLoginPausedAfterPasswordCheck,
+	stopListening,
 	uniqueEmail,
 	uniquePassword,
 } from '../../utils/auth-utils';
@@ -327,17 +330,19 @@ describe('AuthController - Signup', () => {
 			await signUp(credentials).expect(202);
 		});
 
-		afterEach(() => {
+		afterEach(async () => {
 			jest.restoreAllMocks();
+			await stopListening(httpServer);
 		});
 
 		function verify(code: string, password: string) {
 			return confirm(credentials.email, code, password);
 		}
 
-		it('a second sign-up with an unconfirmed address replaces its password and code, and ends the sessions opened with the old password', async () => {
+		it('a second sign-up with an unconfirmed address replaces its password and code, and ends the sessions and logins in progress with the old password before its reply', async () => {
 			const firstCode = await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl);
 			const firstSession = await loginAgent(httpServer, credentials.email, credentials.password);
+			const lateLogin = await startLoginPausedAfterPasswordCheck(httpServer, credentials);
 			await EmailUtils.clearEmails(mailpitApiUrl);
 			const newPassword = uniquePassword();
 			const accounts = getApp().get(AccountService);
@@ -348,16 +353,33 @@ describe('AuthController - Signup', () => {
 				oldCodeRightAfterReplacing = (await verify(firstCode, newPassword)).status;
 				return replaced;
 			});
+			// Deleting the ended sessions runs after the reply; hold it until a login with the new password has happened.
+			const sessions = getApp().get(SessionService);
+			const cleanUp = sessions.revokeEndedCredentials.bind(sessions);
+			let releaseCleanup!: () => void;
+			const cleanupReleased = new Promise<void>((resolve) => (releaseCleanup = resolve));
+			let cleanupDone!: Promise<unknown>;
+			jest.spyOn(sessions, 'revokeEndedCredentials').mockImplementationOnce((id) => {
+				cleanupDone = cleanupReleased.then(() => cleanUp(id));
+				return cleanupDone as ReturnType<typeof cleanUp>;
+			});
 
 			await signUp({email: credentials.email, password: newPassword}).expect(202);
 
 			expect(oldCodeRightAfterReplacing).toBe(400);
-			const newCode = await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl);
+			expect(await lateLogin.finish()).toBe(200);
 			await firstSession.get('/accounts/me').expect(401);
+			await lateLogin.agent.get('/accounts/me').expect(401);
 			const laterSession = await loginAgent(httpServer, credentials.email, newPassword);
+			releaseCleanup();
+			await cleanupDone;
+			await laterSession.get('/accounts/me').expect(200);
+			const newCode = await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl);
 			expect((await verify(firstCode, newPassword).expect(400)).body.message).toBe(EMAIL_INVALID_TOKEN);
 			await verify(newCode, credentials.password).expect(400);
-			await verify(newCode, newPassword).expect(200);
+			const confirmedSession = request.agent(httpServer);
+			await confirm(credentials.email, newCode, newPassword, confirmedSession).expect(200);
+			await confirmedSession.get('/accounts/me').expect(200);
 			await laterSession.get('/accounts/me').expect(200);
 			await request(httpServer)
 				.post('/auth/login')
