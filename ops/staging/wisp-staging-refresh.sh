@@ -6,9 +6,9 @@
 #
 # A refresh takes its data from the production server's encrypted owner-only copy, fetched over the
 # tailnet as the account in feed.env (see feed.env.example) and decrypted here. Restores into a
-# temporary database, applies the current schema, clears bank provider sessions and sync state,
-# then swaps it in. If staging is unhealthy after the swap,
-# the previous database is restored. Never connects to production's database or copies its Redis.
+# temporary database, applies the current schema, clears bank provider sessions, sync state and
+# two-factor settings, then swaps it in. If staging is unhealthy after the swap, the previous database
+# is restored. Never connects to production's database or copies its Redis.
 set -Eeuo pipefail
 shopt -s inherit_errexit
 
@@ -163,10 +163,15 @@ SET "providerSessionId" = NULL,
     "syncStatus" = 'IDLE',
     "syncFailureCount" = 0,
     "updatedAt" = NOW();
+-- Encrypted with production's key, which staging does not have.
+UPDATE accounts
+SET "twoFactorSecret" = NULL,
+    "twoFactorBackupCodeHashes" = '{}',
+    "twoFactorLastStep" = NULL;
 COMMIT;
 SQL
-    left=$(psql_in "$TEMP_DB" -Atc 'SELECT (SELECT count(*) FROM bank_connections WHERE "providerSessionId" IS NOT NULL OR "authorizationStateHash" IS NOT NULL) + (SELECT count(*) FROM bank_sync_runs)')
-    [[ $left == 0 ]] || die 'provider sessions or sync runs survived sanitizing'
+    left=$(psql_in "$TEMP_DB" -Atc 'SELECT (SELECT count(*) FROM bank_connections WHERE "providerSessionId" IS NOT NULL OR "authorizationStateHash" IS NOT NULL) + (SELECT count(*) FROM bank_sync_runs) + (SELECT count(*) FROM accounts WHERE "twoFactorSecret" IS NOT NULL OR cardinality("twoFactorBackupCodeHashes") > 0)')
+    [[ $left == 0 ]] || die 'provider sessions, sync runs or two-factor settings survived sanitizing'
     accounts=$(psql_in "$TEMP_DB" -Atc 'SELECT count(*) FROM accounts')
     [[ $accounts == 1 ]] || die "the owner-only copy holds $accounts accounts"
 else
