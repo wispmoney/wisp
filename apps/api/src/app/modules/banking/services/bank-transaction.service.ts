@@ -361,7 +361,7 @@ export class BankTransactionService {
 	): Omit<BankTransactionResponse, 'tags'> {
 		return {
 			...this.toSharedResponseFields(transaction, merchantLogoUrl),
-			categoryWaitingUntil: transaction.categoryWaitingUntil,
+			categoryWaitingUntil: transaction.category === null ? transaction.categoryWaitingUntil : null,
 			merchantGroupId,
 			date: transaction.date,
 			transactionDate: transaction.transactionDate,

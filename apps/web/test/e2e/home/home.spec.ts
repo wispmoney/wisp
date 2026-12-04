@@ -371,7 +371,7 @@ test.describe('Home on a phone', () => {
     await expect(homePage.card('Accounts').getByText(/^Synced/)).toBeVisible();
   });
 
-  test('To do says how many older transactions wait to be categorized and from which day', async ({
+  test('To do says how many transactions wait to be categorized and from which day, opens them, and can be closed', async ({
     page,
     homePage,
   }) => {
@@ -383,12 +383,21 @@ test.describe('Home on a phone', () => {
     for (const width of [390, 1440]) {
       await page.setViewportSize({width, height: 844});
       await expect(waiting.getByTestId('to-do-title')).toHaveText(
-        '1,240 older transactions will be categorized from 3 Dec',
+        '1,240 transactions will be categorized from 3 Dec',
       );
       await expect(waiting.getByTestId('to-do-detail')).toHaveText(
         'You can set categories yourself meanwhile',
       );
       await expectNoHorizontalOverflow(page);
     }
+
+    await waiting.getByRole('link', {name: 'Show'}).click();
+    await expect(page).toHaveURL(/\/transactions\?waiting=true/);
+    await page.goBack();
+    await waiting.getByRole('button', {name: "Don't show again"}).click();
+    await expect(waiting).toHaveCount(0);
+    await page.reload();
+    await expect(homePage.card('To do')).toBeVisible();
+    await expect(waiting).toHaveCount(0);
   });
 });

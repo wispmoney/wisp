@@ -150,6 +150,12 @@ export class BankTransactionFilterQueryDto implements BankTransactionFilter {
 	@IsIn([true])
 	needsAttention?: true;
 
+	/** Only the rows the review counts count as waiting; sent as `true`. */
+	@IsOptional()
+	@Transform(({value}: {value: unknown}) => (value === 'true' ? true : value))
+	@IsIn([true])
+	waiting?: true;
+
 	@IsOptional()
 	@IsArray()
 	@IsUUID('4', {each: true})

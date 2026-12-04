@@ -183,7 +183,7 @@ export type BankTransactionReviewCounts = {
 	missingBaseAmount: number;
 	/** Rows to review or whose categorization failed, each counted once: the groups above can overlap. */
 	needsAttention: number;
-	/** Rows past the AI allowance that wait to be categorized. */
+	/** Rows with no category yet that are past the AI allowance and wait to be categorized. */
 	waiting: number;
 	/** `YYYY-MM-DD`: the day the first waiting rows are categorized; null when none wait. */
 	waitingUntil: string | null;

@@ -9,6 +9,7 @@ import {useAddData} from '@/features/add-data/use-add-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useGetRecurringSummary} from '@/features/banking/api/use-get-recurring-summary';
+import {useWaitingNoteDismissed} from '@/features/banking/use-waiting-note-dismissed';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {useGetBankTransactionBreakdown} from '@/features/dashboard/api/use-get-bank-transaction-breakdown';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
@@ -208,12 +209,15 @@ function HomeCards({
       : reminders.data && connections
         ? reminderToDos(reminders.data, connections, now)
         : undefined;
+  const waitingNote = useWaitingNoteDismissed(reviewCounts?.waiting);
   const rows =
     reviewCounts && hasData !== undefined && reminderRows
       ? toDoRows({
           hasData,
           toCheck: reviewCounts.needsAttention,
-          waiting: {count: reviewCounts.waiting, until: reviewCounts.waitingUntil},
+          waiting: waitingNote.dismissed
+            ? undefined
+            : {count: reviewCounts.waiting, until: reviewCounts.waitingUntil},
           install,
           outOfDate: reminderRows.outOfDate,
           reminderSet: reminderStep ? reminderRows.reminderSet : undefined,

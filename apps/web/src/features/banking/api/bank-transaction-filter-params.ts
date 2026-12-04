@@ -25,6 +25,7 @@ export function toBankTransactionFilter(
     ...(filters.tagIds?.length && {tagIds: filters.tagIds}),
     // The rows the nav badge counts.
     ...(filters.needsAttention && {needsAttention: true}),
+    ...(filters.waiting && {waiting: true}),
     ...(search && {search}),
   };
 }

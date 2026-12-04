@@ -152,8 +152,8 @@ export type BankTransaction = {
 	categoryStatus: BankTransactionCategorizationStatus;
 	categorySource: BankTransactionCategorizationSource | null;
 	/**
-	 * `YYYY-MM-DD`: the row is past its owner's AI allowance and waits to be categorized from this day. Null when it is
-	 * not waiting.
+	 * `YYYY-MM-DD`: the row has no category yet, is past its owner's AI allowance and waits to be categorized from
+	 * this day. Null when it is not waiting.
 	 */
 	categoryWaitingUntil: string | null;
 	financialEventType: BankTransactionFinancialEventType | null;
@@ -228,6 +228,8 @@ export type BankTransactionFilter = {
 	incomeSource?: string;
 	/** Only the rows review counts count as `needsAttention`: to review or failed to categorize. */
 	needsAttention?: true;
+	/** Only the rows review counts count as `waiting`. */
+	waiting?: true;
 	/** Only the rows carrying any of these tags. */
 	tagIds?: string[];
 };

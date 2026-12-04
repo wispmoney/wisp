@@ -278,7 +278,6 @@ function LedgerRow({
   const activity = formatBankTransactionActivity(transaction);
   const isCategorizing =
     !transaction.category && ['PENDING', 'PROCESSING'].includes(transaction.categoryStatus);
-  // A sync re-check keeps its earlier category while it waits.
   const waiting = transaction.categoryWaitingUntil !== null;
   // A row to check shows no category: there is no guess to show, and the owner picks one.
   const toCheck = !activity && isToCheck(transaction);

@@ -293,7 +293,7 @@ for (const [name, history, connections] of [
         await expect(homePage.card('To do')).toContainText('Check 1,284 transactions');
         await expect(
           homePage.card('To do').getByTestId('to-do-waiting').getByTestId('to-do-title'),
-        ).toHaveText('52,840 older transactions will be categorized from 28 Oct 2027');
+        ).toHaveText('52,840 transactions will be categorized from 28 Oct 2027');
         await expect(homePage.card('To do')).toContainText(
           'Import your Example Joint Household Account With A Very Long Name Number 2 statementLast imported 4,000 days ago',
         );
@@ -349,7 +349,7 @@ for (const width of [320, 1440]) {
     await page.goto('/');
     const toDo = homePage.card('To do');
     await expect(toDo.getByTestId('to-do-waiting').getByTestId('to-do-title')).toHaveText(
-      '52,840 older transactions will be categorized from 28 Oct 2027',
+      '52,840 transactions will be categorized from 28 Oct 2027',
     );
     await page.addStyleTag({content: 'html { font-size: 150%; }'});
     const cut = await toDo.getByTestId('to-do-waiting').evaluate((row) => {

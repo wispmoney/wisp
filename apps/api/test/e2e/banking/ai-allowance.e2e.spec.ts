@@ -142,6 +142,13 @@ describe('AI allowance', () => {
 		return {waiting, waitingUntil};
 	}
 
+	async function waitingRows(agent: TestAgent): Promise<string[]> {
+		const body = (await agent.get('/bank-transactions?filter[waiting]=true').expect(200)).body as {
+			transactions: BankTransactionResponse[];
+		};
+		return body.transactions.map(({description}) => description ?? '');
+	}
+
 	it('categorizes the newest rows of an import within the allowance and lets the rest wait for the daily refill, newest first', async () => {
 		const {agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		const days = ['2026-03-01', '2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07'];
@@ -160,6 +167,12 @@ describe('AI allowance', () => {
 			{description: 'Example Shop 2026-03-01', categoryStatus: 'PENDING', categoryWaitingUntil: dayAfter},
 		]);
 		expect(await waitingSummary(agent)).toEqual({waiting: 4, waitingUntil: tomorrow});
+		expect(await waitingRows(agent)).toEqual([
+			'Example Shop 2026-03-04',
+			'Example Shop 2026-03-03',
+			'Example Shop 2026-03-02',
+			'Example Shop 2026-03-01',
+		]);
 
 		// The next day the hourly sweep finds the refill and sends the next newest rows.
 		now.mockImplementation(() => new Date(Date.now() + 24 * 60 * 60 * 1000));
@@ -285,6 +298,25 @@ describe('AI allowance', () => {
 		]);
 		expect(await waitingSummary(agent)).toEqual({waiting: 1, waitingUntil: addDays(today(), 1)});
 		expect(categorize).not.toHaveBeenCalled();
+	});
+
+	it('shows a categorized row whose re-check waits for the allowance with its category, not as waiting', async () => {
+		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		await importRows(agent, 'NL91ABNA0417164300', ['2026-07-10']);
+		await waitFor(() => rows(agent), settled);
+		const rowId = (await rowIds(agent)).get('Example Shop 2026-07-10')!;
+		// The state a sync change leaves once the allowance is used up: sent for a re-check, which waits.
+		await useAllowance(id, 0, today());
+		await transactions.update(rowId, {categoryStatus: 'PENDING', categoryWaitingUntil: addDays(today(), 1)});
+
+		const [row] = (await agent.get('/bank-transactions').expect(200)).body
+			.transactions as BankTransactionResponse[];
+		expect({category: row.category, categoryWaitingUntil: row.categoryWaitingUntil}).toEqual({
+			category: 'SHOPPING',
+			categoryWaitingUntil: null,
+		});
+		expect(await waitingSummary(agent)).toEqual({waiting: 0, waitingUntil: null});
+		expect(await waitingRows(agent)).toEqual([]);
 	});
 
 	it('sends rows an operator re-run marks without using the allowance, and clears the mark once categorized', async () => {

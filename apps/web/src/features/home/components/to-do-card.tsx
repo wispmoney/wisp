@@ -14,6 +14,7 @@ import type {ReactNode} from 'react';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {useAddData} from '@/features/add-data/use-add-data';
+import {useWaitingNoteDismissed} from '@/features/banking/use-waiting-note-dismissed';
 import {WAITING_MEANWHILE, formatWaitingTransactions} from '@/features/banking/utils/formatters';
 import {LoadingLabel, TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {InstallButton} from '@/features/install/components/install-button';
@@ -41,6 +42,7 @@ const VIEWS: {[K in ToDoRow['kind']]: (row: Extract<ToDoRow, {kind: K}>) => RowV
     icon: Clock,
     title: formatWaitingTransactions(count, until),
     detail: WAITING_MEANWHILE,
+    action: <WaitingActions />,
   }),
   import: ({name, days}) => ({
     icon: FileUp,
@@ -123,6 +125,28 @@ function ImportAction() {
   );
 }
 
+function WaitingActions() {
+  const {dismiss} = useWaitingNoteDismissed(undefined);
+  return (
+    <span className='flex items-center gap-1'>
+      <Button asChild size='sm' variant='outline'>
+        <Link to='/transactions' search={{waiting: true}}>
+          Show
+        </Link>
+      </Button>
+      <Button
+        variant='ghost'
+        size='icon'
+        aria-label="Don't show again"
+        className='-mr-2 size-11'
+        onClick={dismiss}
+      >
+        <X aria-hidden='true' />
+      </Button>
+    </span>
+  );
+}
+
 function InstallActions() {
   const way = useInstallWay();
   const {dismiss} = useInstallCardDismissed();
@@ -152,25 +176,25 @@ function ToDoItem({
   view: RowView;
 }) {
   return (
-    <li
-      data-testid={`to-do-${kind}`}
-      className='grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2'
-    >
+    <li data-testid={`to-do-${kind}`} className='flex min-h-15 items-center gap-3 px-3 py-2'>
       <span
         aria-hidden='true'
-        className='grid size-9 place-items-center rounded-full border border-transaction-tile-border bg-transaction-tile text-transaction-tile-foreground'
+        className='grid size-9 shrink-0 place-items-center rounded-full border border-transaction-tile-border bg-transaction-tile text-transaction-tile-foreground'
       >
         <Icon className='size-4' />
       </span>
-      <span className='min-w-0'>
-        <span className='block text-body font-medium' data-testid='to-do-title'>
-          {title}
+      {/* The actions drop under the text when the text would get narrower than 10rem. */}
+      <span className='flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1'>
+        <span className='min-w-0 flex-[1_1_10rem]'>
+          <span className='block text-body font-medium' data-testid='to-do-title'>
+            {title}
+          </span>
+          <span className='block text-body-small text-muted-foreground' data-testid='to-do-detail'>
+            {detail}
+          </span>
         </span>
-        <span className='block text-body-small text-muted-foreground' data-testid='to-do-detail'>
-          {detail}
-        </span>
+        {action && <span className='ml-auto shrink-0'>{action}</span>}
       </span>
-      {action}
     </li>
   );
 }

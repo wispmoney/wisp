@@ -8,7 +8,7 @@ import {
   type Tag,
 } from '@wisp/contracts';
 import {parseISO} from 'date-fns';
-import {Check, CircleCheck, Clock, Layers, ListChecks} from 'lucide-react';
+import {Check, CircleCheck, Clock, Layers, ListChecks, X} from 'lucide-react';
 import {useCallback, useEffect, useState} from 'react';
 import {toast} from 'sonner';
 
@@ -17,7 +17,7 @@ import {LoadMore} from '@/components/shared/load-more';
 import {LoadingBar} from '@/components/shared/loading-bar';
 import {SearchInput} from '@/components/shared/search-input';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
-import {Alert, AlertDescription, AlertTitle} from '@/components/ui/alert';
+import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
@@ -56,6 +56,7 @@ import {
   BANK_TRANSACTION_FILTER_KEYS,
   bankTransactionSearchParamsSchema,
 } from '@/features/banking/types/bank-transaction';
+import {useWaitingNoteDismissed} from '@/features/banking/use-waiting-note-dismissed';
 import {WAITING_MEANWHILE, formatWaitingTransactions} from '@/features/banking/utils/formatters';
 import {Bone, LoadingLabel, TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {dateLabel} from '@/hooks/use-bank-transaction-filter-labels';
@@ -92,7 +93,7 @@ export const Route = createFileRoute('/transactions/')({
 });
 
 const CHIP_FILTER_KEYS = BANK_TRANSACTION_FILTER_KEYS.filter(
-  (key) => key !== 'needsAttention' && key !== 'search',
+  (key) => key !== 'needsAttention' && key !== 'waiting' && key !== 'search',
 );
 
 function TransactionsPage() {
@@ -121,7 +122,9 @@ function TransactionsPage() {
   } = useBankTransactionLedger(searchParams);
   const {reviewCounts} = useGetBankTransactionReviewCounts();
   const toCheck = reviewCounts?.needsAttention ?? 0;
-  const tab = filters.needsAttention ? 'check' : 'all';
+  const tab = filters.needsAttention ? 'check' : filters.waiting ? 'waiting' : 'all';
+  const showsWaitingTab = (reviewCounts?.waiting ?? 0) > 0 || tab === 'waiting';
+  const waitingNote = useWaitingNoteDismissed(reviewCounts?.waiting);
 
   // Picked rows hold while the list shows the same filters and order; another view starts over.
   const selection = useRowSelection(
@@ -231,7 +234,11 @@ function TransactionsPage() {
     });
   const showTab = (next: string) =>
     void navigate({
-      search: (prev) => ({...prev, needsAttention: next === 'check' ? true : undefined}),
+      search: (prev) => ({
+        ...prev,
+        needsAttention: next === 'check' ? true : undefined,
+        waiting: next === 'waiting' ? true : undefined,
+      }),
     });
 
   // Offline, a list never loaded reads as unavailable; a later page that fails keeps the rows (see LoadMore).
@@ -329,6 +336,7 @@ function TransactionsPage() {
           </span>
         )}
       </TabsTrigger>
+      {showsWaitingTab && <TabsTrigger value='waiting'>Waiting</TabsTrigger>}
     </TabsList>
   );
   const [toolbarMarker, toolbarStuck] = useScrolledAbove();
@@ -494,7 +502,7 @@ function TransactionsPage() {
                     )}
                     aria-busy={pages.isPlaceholderData || undefined}
                   >
-                    {tab === 'all' && reviewCounts?.waitingUntil && (
+                    {tab !== 'check' && reviewCounts?.waitingUntil && !waitingNote.dismissed && (
                       <Alert data-testid='waiting-note'>
                         <Clock aria-hidden='true' />
                         <AlertTitle>
@@ -505,6 +513,17 @@ function TransactionsPage() {
                           .
                         </AlertTitle>{' '}
                         <AlertDescription>{WAITING_MEANWHILE}.</AlertDescription>
+                        <AlertAction>
+                          <Button
+                            variant='ghost'
+                            size='icon'
+                            aria-label="Don't show again"
+                            className='size-8'
+                            onClick={waitingNote.dismiss}
+                          >
+                            <X aria-hidden='true' />
+                          </Button>
+                        </AlertAction>
                       </Alert>
                     )}
                     {list}

@@ -73,6 +73,12 @@ export const SQL_CATEGORIZATION_FAILED = `("transaction"."categoryStatus" = '${F
 export const SQL_UNCATEGORIZED = `("transaction"."category" IS NULL AND "transaction"."financialEventType" IS NULL)`;
 export const SQL_CATEGORIZING = `("transaction"."categoryStatus" IN ('${PENDING}', '${PROCESSING}') AND "transaction"."category" IS NULL AND "transaction"."financialEventType" IS NULL)`;
 
+/**
+ * Waiting: no category yet and past the owner's AI allowance. A categorized row whose re-check waits keeps its category
+ * and is not waiting.
+ */
+export const SQL_WAITING = `("transaction"."categoryWaitingUntil" IS NOT NULL AND "transaction"."category" IS NULL)`;
+
 const CATEGORY_STATUS_SQL: Record<BankTransactionCategoryStatusFilterValue, string> = {
 	FAILED: SQL_CATEGORIZATION_FAILED,
 	CATEGORIZING: SQL_CATEGORIZING,
@@ -182,6 +188,9 @@ export function applyBankTransactionFilters(
 	}
 	if (filter?.needsAttention) {
 		query.andWhere(SQL_NEEDS_ATTENTION);
+	}
+	if (filter?.waiting) {
+		query.andWhere(SQL_WAITING);
 	}
 	if (filter?.tagIds && filter.tagIds.length > 0) {
 		query.andWhere(

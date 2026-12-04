@@ -11,10 +11,10 @@ import {
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
 import {BankTransactionAddFilter} from './bank-transaction-add-filter';
 
-/** The filters in force as chips: To check is a tab and the search has its own box, so neither is one. */
+/** The filters in force as chips: To check and Waiting are tabs and the search has its own box, so none is one. */
 function useChips(filters: BankTransactionFilterParams, today: string) {
   return useBankTransactionFilterLabels(filters, today).filter(
-    (chip) => chip.key !== 'needsAttention',
+    (chip) => chip.key !== 'needsAttention' && chip.key !== 'waiting',
   );
 }
 
