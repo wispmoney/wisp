@@ -33,28 +33,30 @@ describe('AddMerchantKind migration', () => {
 				])
 			)[0] as Record<string, unknown>;
 
-		await run('down');
-		const before = await stored();
-		expect(before).not.toHaveProperty('kind');
-		const untouched = await tableFingerprints(
-			dataSource,
-			['accounts', 'bank_history_changes', 'merchant_logos', 'merchants'],
-			['kind'],
-		);
-
-		await run('up');
-		expect(await stored()).toEqual({...before, kind: null});
-		expect(
-			await tableFingerprints(
+		const fingerprints = () =>
+			tableFingerprints(
 				dataSource,
 				['accounts', 'bank_history_changes', 'merchant_logos', 'merchants'],
 				['kind'],
-			),
-		).toEqual(untouched);
+			);
+		// xmin changes on every write to a row, so an unchanged xmin proves a rerun left the rows alone.
+		const rowVersions = () =>
+			dataSource.query(`SELECT "id", xmin::text FROM "merchants" ORDER BY "id"`) as Promise<unknown[]>;
+
+		await run('down');
+		const before = await stored();
+		expect(before).not.toHaveProperty('kind');
+		const untouched = await fingerprints();
+
+		await run('up');
+		expect(await stored()).toEqual({...before, kind: null});
+		expect(await fingerprints()).toEqual(untouched);
 		await merchants.update({id, accountId: account.id}, {kind: 'BUSINESS'});
 		const written = await stored();
 		expect(written).toMatchObject({kind: 'BUSINESS', brand: 'Example Shop'});
+		const versions = await rowVersions();
 		await run('up');
+		expect(await rowVersions()).toEqual(versions);
 		expect(await stored()).toEqual(written);
 
 		await run('down');

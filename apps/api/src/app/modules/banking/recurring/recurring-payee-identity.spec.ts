@@ -143,6 +143,37 @@ describe('inferRecurringIdentities', () => {
 			expect.objectContaining({cadence: 'YEARLY', transactionIds: business.map(({id}) => id)}),
 		]);
 	});
+	it('keeps a business yearly series split over two names a payment to a person also names, in any row order', () => {
+		const yearly = {amountCents: 12000n, baseAmountCents: 12000n, category: 'LOANS_AND_DEBT'} as const;
+		const finance = row({
+			...yearly,
+			date: '2025-03-10',
+			counterpartyName: 'Example Finance',
+			merchantKind: 'BUSINESS',
+		});
+		const broker = sepaDebit('Example Finance', {
+			...yearly,
+			date: '2026-03-12',
+			counterpartyName: 'Example Broker',
+		});
+		const person = sepaDebit('Example Broker', {
+			...yearly,
+			date: '2026-06-01',
+			amountCents: 4500n,
+			baseAmountCents: 4500n,
+			bankAccountId: 'account-2',
+			counterpartyName: 'Alex Example',
+			merchantKind: 'PERSON',
+		});
+		for (const rows of [
+			[finance, broker, person],
+			[person, broker, finance],
+		])
+			expect(detectRecurringSeries(inferRecurringIdentities(rows), '2026-10-17')).toEqual([
+				expect.objectContaining({cadence: 'YEARLY', transactionIds: [finance.id, broker.id]}),
+			]);
+	});
+
 	it.each<[string, Partial<RecurringEvidence>, boolean]>([
 		['a single-word transfer payee', {counterpartyName: null, description: 'Transfer to Example'}, true],
 		[

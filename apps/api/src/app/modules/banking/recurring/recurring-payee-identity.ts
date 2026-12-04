@@ -90,27 +90,32 @@ export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): Re
 		const right = find(b.key);
 		if (left === right) return;
 		const joined = new Set([...componentKinds.get(left)!, ...componentKinds.get(right)!]);
-		// Merchant identification told a person and a business apart, so no chain of shared names makes them one payee.
 		if (joined.has('PERSON') && (joined.has('BUSINESS') || joined.has('PAYMENT_SERVICE'))) return;
 		parent.set(right, left);
 		componentKinds.set(left, joined);
 	};
+	const links: [PayeeNode, PayeeNode][] = [];
 	const byName = new Map<string, PayeeNode[]>();
 	const byCompany = new Map<string, {node: PayeeNode; legal: boolean}[]>();
 	for (const node of nodes.values()) {
 		for (const name of node.names) {
 			const prior = byName.get(name) ?? [];
-			for (const other of prior) connect(other, node);
+			for (const other of prior) links.push([other, node]);
 			prior.push(node);
 			byName.set(name, prior);
 		}
 		for (const [token, legal] of node.companies) {
 			const prior = byCompany.get(token) ?? [];
-			for (const other of prior) if (legal || other.legal) connect(other.node, node);
+			for (const other of prior) if (legal || other.legal) links.push([other.node, node]);
 			prior.push({node, legal});
 			byCompany.set(token, prior);
 		}
 	}
+	// Merchant identification told a person and a business apart, so no chain of shared names makes them one payee.
+	// Payees join before people do, so which business a shared name reaches never depends on the rows' order.
+	const person = ({kinds}: PayeeNode) => kinds.has('PERSON');
+	for (const [a, b] of links) if (!person(a) && !person(b)) connect(a, b);
+	for (const [a, b] of links) if (person(a) || person(b)) connect(a, b);
 
 	const components = new Map<string, PayeeNode[]>();
 	for (const node of nodes.values()) {
