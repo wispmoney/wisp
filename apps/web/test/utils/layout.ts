@@ -188,6 +188,10 @@ export function isInScroller(element: Element) {
 /** Runs `check` with the page's text at 150%, as a browser's large-text setting makes it, then sets it back. */
 export async function atLargeText(page: Page, check: () => Promise<void>) {
   await page.addStyleTag({content: 'html { font-size: 150%; }'});
+  // Charts size themselves from a ResizeObserver, which reports in the next frame.
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
   await check();
   await page.addStyleTag({content: 'html { font-size: 100%; }'});
 }
