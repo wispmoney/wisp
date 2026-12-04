@@ -7,16 +7,58 @@ import {
 import {createVerifiedAccount, expect, test} from '../../fixtures';
 import {LoginPage} from '../../pages/login.page';
 import {fulfillJson} from '../../utils/api-mocks';
+import {recordAuthPageEntrances} from '../../utils/layout';
 
 test.describe('Login', () => {
   test.describe('Opening Wisp signed out', () => {
     // Every script must pass through page.route, not the offline shell.
     test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
 
-    test('the login page is titled Wisp', async ({page, loginPage}) => {
+    test('the login page is titled Wisp, with its heading and form shown at full opacity from their first frame', async ({
+      page,
+      loginPage,
+    }) => {
+      await page.route('**/accounts/me', (route) =>
+        fulfillJson(route, {message: 'Unauthorized'}, 401),
+      );
+      const entrances = await recordAuthPageEntrances(page);
       await loginPage.navigate();
       await expect(page).toHaveTitle('Wisp');
       await expect(page.getByRole('heading', {level: 1})).toHaveText('Log in to Wisp');
+      expect(await entrances()).toEqual([
+        {element: 'Log in to Wisp', opacity: '1'},
+        {element: 'form card', opacity: '1'},
+      ]);
+    });
+
+    test('headings and forms after the first page fade in, and so does a heading when a page changes its title', async ({
+      page,
+      loginPage,
+      resetPasswordPage,
+    }) => {
+      await page.route('**/accounts/me', (route) =>
+        fulfillJson(route, {message: 'Unauthorized'}, 401),
+      );
+      await page.route('**/auth/reset-password/request', (route) =>
+        fulfillJson(route, {message: 'Sent'}),
+      );
+      const entrances = await recordAuthPageEntrances(page);
+      await loginPage.navigate();
+      await expect(page.getByRole('heading', {level: 1})).toHaveText('Log in to Wisp');
+
+      await loginPage.forgotPasswordLink.click();
+      await expect(page.getByRole('heading', {level: 1})).toHaveText('Reset your password');
+      await resetPasswordPage.emailInput.fill('user@example.com');
+      await resetPasswordPage.continueButton.click();
+      await expect(page.getByRole('heading', {level: 1})).toHaveText('Check your email');
+
+      expect(await entrances()).toEqual([
+        {element: 'Log in to Wisp', opacity: '1'},
+        {element: 'form card', opacity: '1'},
+        {element: 'Reset your password', opacity: '0'},
+        {element: 'form card', opacity: '0'},
+        {element: 'Check your email', opacity: '0'},
+      ]);
     });
 
     test('shows the login form while the requested page is still loading', async ({
