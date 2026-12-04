@@ -79,17 +79,21 @@ export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): Re
 		}
 		return key;
 	};
+	const componentKinds = new Map([...nodes.values()].map(({key, kinds}) => [key, kinds]));
 	const connect = (a: PayeeNode, b: PayeeNode) => {
 		if (a.currency !== b.currency || a.direction !== b.direction) return;
-		// Merchant identification told a person and a business apart, so a name they share does not make one payee.
-		if ((isPerson(a) && isBusiness(b)) || (isBusiness(a) && isPerson(b))) return;
 		// A cross-key link needs one known payment purpose on both sides; one key's history is never split by purpose.
 		const [purpose] = a.categories;
 		if (a.categories.size !== 1 || b.categories.size !== 1 || purpose === null || !b.categories.has(purpose))
 			return;
 		const left = find(a.key);
 		const right = find(b.key);
-		if (left !== right) parent.set(right, left);
+		if (left === right) return;
+		const joined = new Set([...componentKinds.get(left)!, ...componentKinds.get(right)!]);
+		// Merchant identification told a person and a business apart, so no chain of shared names makes them one payee.
+		if (joined.has('PERSON') && (joined.has('BUSINESS') || joined.has('PAYMENT_SERVICE'))) return;
+		parent.set(right, left);
+		componentKinds.set(left, joined);
 	};
 	const byName = new Map<string, PayeeNode[]>();
 	const byCompany = new Map<string, {node: PayeeNode; legal: boolean}[]>();
@@ -146,14 +150,6 @@ export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): Re
 			};
 		},
 	);
-}
-
-function isPerson({kinds}: PayeeNode): boolean {
-	return kinds.has('PERSON');
-}
-
-function isBusiness({kinds}: PayeeNode): boolean {
-	return kinds.has('BUSINESS') || kinds.has('PAYMENT_SERVICE');
 }
 
 /** Only an identity spanning several names or bank accounts needs history reconciliation. */

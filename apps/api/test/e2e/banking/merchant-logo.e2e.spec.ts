@@ -425,7 +425,7 @@ describe('Merchant logos', () => {
 		expect(added.map(({key}) => key)).toEqual([keys[0]]);
 		expect(
 			await waitFor(
-				() => merchants.findOneByOrFail({id: added[0].id}),
+				() => merchants.findOneByOrFail({id: added[0].id, accountId: owner.id}),
 				({status}) => status !== 'PENDING',
 			),
 		).toMatchObject({status: 'NONE', kind: 'UNCLEAR'});
@@ -574,7 +574,6 @@ describe('Merchant logos', () => {
 				bookedRow(date, '-120.00', {counterpartyName: 'Jane Example', category: 'LOANS_AND_DEBT'}),
 			),
 		);
-		// Another owner's merchant of the same name is already known as a person.
 		const neighbour = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		await merchants.save(
 			merchants.create({accountId: neighbour.id, key: 'jane example', status: 'NONE', kind: 'PERSON'}),
