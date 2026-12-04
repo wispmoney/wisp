@@ -57,19 +57,26 @@ export class CategorizationRowStore {
 	}
 
 	/**
-	 * A row keeps its category, even one given for an older input, until a new one is applied. The first refresh
-	 * failure comes back with the claimed rows, so those are still categorized before the job fails and retries the rest.
+	 * Builds each counterparty payment's input and stores its current input hash. The first refresh failure comes back
+	 * with the prepared rows, so those are still categorized before the job fails and retries the rest.
 	 */
-	async claim(transactions: readonly BankTransaction[]): Promise<{claimed: ClaimedTransaction[]; error?: unknown}> {
+	async prepare(
+		transactions: readonly BankTransaction[],
+	): Promise<{prepared: ClaimedTransaction[]; error?: unknown}> {
 		const prepared: ClaimedTransaction[] = [];
 		let error: unknown;
 		for (const chunk of chunkArray(transactions, REFRESH_CONCURRENCY)) {
-			for (const result of await Promise.allSettled(chunk.map((transaction) => this.prepare(transaction)))) {
+			for (const result of await Promise.allSettled(chunk.map((transaction) => this.prepareRow(transaction)))) {
 				if (result.status === 'rejected') error ??= result.reason;
 				else if (result.value) prepared.push(result.value);
 			}
 		}
-		if (prepared.length === 0) return {claimed: [], error};
+		return {prepared, error};
+	}
+
+	/** A row keeps its category, even one given for an older input, until a new one is applied. */
+	async claim(prepared: readonly ClaimedTransaction[]): Promise<ClaimedTransaction[]> {
+		if (prepared.length === 0) return [];
 
 		const claimValues = modelClaimValues(new Date());
 		const condition = claimableCondition();
@@ -80,7 +87,7 @@ export class CategorizationRowStore {
 		const claimedIds = new Set(((result.raw ?? []) as {id: string}[]).map(({id}) => id));
 		const claimed = prepared.filter(({transaction}) => claimedIds.has(transaction.id));
 		for (const {transaction} of claimed) Object.assign(transaction, claimValues);
-		return {claimed, error};
+		return claimed;
 	}
 
 	/** A row that was deleted, became a currency exchange or an own transfer, or changed input is no longer held. */
@@ -107,11 +114,20 @@ export class CategorizationRowStore {
 		return new Set(((result.raw ?? []) as {id: string}[]).map(({id}) => id));
 	}
 
+	/** Returns held rows unsent to the pending rows, so the scheduler can stamp them waiting. */
+	async handBack(batch: readonly ClaimedTransaction[]): Promise<void> {
+		if (batch.length === 0) return;
+		await this.guardedUpdate({categoryStatus: 'PENDING', categoryUpdatedAt: new Date()}, claimedInputs(batch))
+			.andWhere('"categoryStatus" = :processingStatus', {processingStatus: 'PROCESSING'})
+			.execute();
+	}
+
+	/** Resolves whether the result was applied: a guard can refuse it when the row changed since its claim. */
 	async complete(
 		claimed: ClaimedTransaction,
 		values: CompletionValues,
 		source: BankTransactionCategorizationSource | null = 'AI',
-	): Promise<void> {
+	): Promise<boolean> {
 		const completionValues = modelCompletionValues(values, source, claimed.inputHash);
 		const applied = await this.updateWithGuard(
 			claimed.transaction.id,
@@ -120,6 +136,7 @@ export class CategorizationRowStore {
 			'PROCESSING',
 		);
 		if (applied) Object.assign(claimed.transaction, completionValues);
+		return applied;
 	}
 
 	/**
@@ -139,7 +156,7 @@ export class CategorizationRowStore {
 		);
 	}
 
-	private async prepare(transaction: BankTransaction): Promise<ClaimedTransaction | null> {
+	private async prepareRow(transaction: BankTransaction): Promise<ClaimedTransaction | null> {
 		// Own transfers get their transfer category from the own-transfer rule, without a model call; the claim's guard
 		// skips manual rows.
 		if (!isCounterpartyPayment(transaction)) return null;

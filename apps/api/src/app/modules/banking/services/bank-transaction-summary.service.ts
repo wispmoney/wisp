@@ -57,6 +57,7 @@ import {
 	SQL_OWN_TRANSFER_DEBIT,
 	SQL_PERIOD_START,
 	SQL_SPENDING,
+	SQL_WAITING,
 	applyBankTransactionFilters,
 	createOwnerScopedQuery,
 	findFirstTransactionDate,
@@ -432,6 +433,15 @@ export class BankTransactionSummaryService {
 			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_CATEGORIZING})::int`, 'categorizing')
 			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_MISSING_BASE_AMOUNT})::int`, 'missingBaseAmount')
 			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_NEEDS_ATTENTION})::int`, 'needsAttention')
+			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_WAITING})::int`, 'waiting')
+			.addSelect(
+				`to_char(MIN("transaction"."categoryWaitingUntil") FILTER (WHERE ${SQL_WAITING}), 'YYYY-MM-DD')`,
+				'waitingUntil',
+			)
+			.addSelect(
+				`to_char(MAX("transaction"."categoryWaitingUntil") FILTER (WHERE ${SQL_WAITING}), 'YYYY-MM-DD')`,
+				'waitingLast',
+			)
 			.getRawOne<BankTransactionReviewCounts>();
 		return counts!;
 	}

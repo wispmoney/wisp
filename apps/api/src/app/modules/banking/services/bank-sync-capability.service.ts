@@ -4,6 +4,7 @@ import {DataSource, IsNull, Not} from 'typeorm';
 import {Account} from '@modules/account/account.entity';
 
 import {BankConnection} from '../bank-connection.entity';
+import {AiLimitsService} from '../categorization/limits/ai-limits.service';
 import {BankingAuthorizationStateService} from './banking-authorization-state.service';
 import {BankingConsentRevocationService} from './banking-consent-revocation.service';
 import {BANK_CONNECTION_PROVIDERS, BANK_CONNECTION_STATUSES, BANK_SYNC_STATUSES} from './banking-sync.constants';
@@ -17,6 +18,7 @@ export class BankSyncCapabilityService {
 		private readonly dataSource: DataSource,
 		private readonly consentRevocationService: BankingConsentRevocationService,
 		private readonly authorizationStateService: BankingAuthorizationStateService,
+		private readonly aiLimits: AiLimitsService,
 	) {}
 
 	/**
@@ -30,6 +32,8 @@ export class BankSyncCapabilityService {
 				.getRepository(Account)
 				.findOne({where: {id: accountId}, lock: {mode: 'pessimistic_write'}});
 			if (!account) throw new NotFoundException('Account not found.');
+			if (account.bankSyncEnabled !== enabled)
+				await this.aiLimits.settleBeforePlanChange(manager, accountId, enabled);
 			await manager.getRepository(Account).update({id: accountId}, {bankSyncEnabled: enabled});
 			if (enabled) return [];
 

@@ -30,6 +30,7 @@ import {
 	getMerchantKeysForName,
 	isTransferDescriptionMerchantKey,
 } from '../categorization/bank-transaction-merchant-key';
+import {AiLimitsService} from '../categorization/limits/ai-limits.service';
 import {ClaudeBankTransactionCategorizationProvider} from '../categorization/providers/claude-bank-transaction-categorization.provider';
 import merchantContract from '../categorization/providers/claude-merchant-contract.json';
 import {LogoDevClient} from './logo-dev.client';
@@ -68,6 +69,7 @@ const ICON_BYTES = 1024 * 1024;
 const FAVICON_SERVICE_URL = 'https://icons.duckduckgo.com/ip3/';
 
 const {PENDING, IDENTIFIED, NONE} = MERCHANT_STATUSES;
+const WAITING = 'WAITING';
 const {READY, MISSING} = MERCHANT_LOGO_STATUSES;
 
 /** A logo URL path: the version changes whenever the image does, so browsers can cache it forever. */
@@ -90,6 +92,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		private readonly provider: ClaudeBankTransactionCategorizationProvider,
 		private readonly fetcher: MerchantSiteFetcher,
 		private readonly logoDev: LogoDevClient,
+		private readonly aiLimits: AiLimitsService,
 	) {}
 
 	private isEnabled(): boolean {
@@ -154,10 +157,13 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			order: {id: 'ASC'},
 		});
 		const merchants = found.filter(({accountId}) => accountId === found[0]?.accountId);
+		// The merchants stay pending, so the hourly reconcile sends them once the pool resets.
+		if (merchants.length > 0 && (await this.aiLimits.freePoolStopped(merchants[0].accountId))) return;
 		const byId = new Map(merchants.map((merchant) => [merchant.id, merchant]));
 		const inputs: MerchantIdentificationInput[] = [];
 		for (const merchant of merchants) {
 			const input = await this.toIdentificationInput(merchant);
+			if (input === WAITING) continue;
 			if (input) inputs.push(input);
 			else await this.merchants.update({id: merchant.id, status: PENDING}, {status: NONE});
 		}
@@ -474,7 +480,9 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 	}
 
 	/** Only what the categorization web search would see: no amounts, dates or references. */
-	private async toIdentificationInput(merchant: Merchant): Promise<MerchantIdentificationInput | null> {
+	private async toIdentificationInput(
+		merchant: Merchant,
+	): Promise<MerchantIdentificationInput | typeof WAITING | null> {
 		const rows = await this.transactions
 			.createQueryBuilder('transaction')
 			.innerJoinAndSelect('transaction.bankAccount', 'bankAccount')
@@ -485,6 +493,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			.orderBy('transaction.bookingDate', 'DESC', 'NULLS LAST')
 			.addOrderBy('transaction.createdAt', 'DESC')
 			.getMany();
+		if (rows.length > 0 && rows.every(({categoryWaitingUntil}) => categoryWaitingUntil !== null)) return WAITING;
 		// Filter before taking the recent sample so older business evidence on the same key remains eligible.
 		const candidates = rows.filter((row) => !isTransferDescriptionMerchantKey(row)).slice(0, 20);
 		const [newest] = candidates;

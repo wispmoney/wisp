@@ -36,6 +36,7 @@ import {
 	MerchantIdentification,
 	MerchantIdentificationInput,
 } from '../bank-transaction-categorization.types';
+import {BraveSearchBudget} from '../limits/brave-search-budget.service';
 import {BraveWebSearchClient, BraveWebSearchError} from './brave-web-search.client';
 import contract from './claude-categorization-contract.json';
 import merchantContract from './claude-merchant-contract.json';
@@ -126,6 +127,7 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		configurationService: ConfigurationService,
 		private readonly webSearch: BraveWebSearchClient,
 		private readonly usage: AiUsageRecorder,
+		private readonly searchBudget: BraveSearchBudget,
 		@Optional() client?: ClaudeClient,
 	) {
 		this.model = configurationService.get('AI_CATEGORIZATION_MODEL');
@@ -146,7 +148,11 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 	async categorize(
 		transactions: readonly BankTransactionCategorizationInput[],
 		categories: readonly BankTransactionCategoryDefinition[],
-		{accountId, searchQuery}: {accountId: string; searchQuery?: string},
+		{
+			accountId,
+			searchQuery,
+			followUpAllowed,
+		}: {accountId: string; searchQuery?: string; followUpAllowed?: () => Promise<boolean>},
 	): Promise<readonly BankTransactionCategorizationResult[]> {
 		this.assertUniqueCorrelationIds(transactions);
 		if (!transactions.length) return [];
@@ -167,9 +173,11 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 				searchQuery &&
 				(first.lookUpMerchant || cardPaymentInReview) &&
 				!first.results.some(({category}) => PERSON_TRANSFER_CATEGORIES.has(category));
-			const merchantSearch = lookUp
-				? await this.searchMerchant(searchQuery, this.sharedOwnerCountry(transactions))
-				: undefined;
+			// Past the month's search budget the first answer stands, as when a search fails.
+			const merchantSearch =
+				lookUp && (await (followUpAllowed?.() ?? true)) && (await this.searchBudget.take(accountId))
+					? await this.searchMerchant(searchQuery, this.sharedOwnerCountry(transactions))
+					: undefined;
 			if (!merchantSearch) return first.results;
 			const second = await this.callCategorize(
 				accountId,

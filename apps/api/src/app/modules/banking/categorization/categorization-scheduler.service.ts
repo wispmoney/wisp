@@ -13,8 +13,12 @@ import {
 	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
 	BANK_TRANSACTION_CATEGORIZATION_RECONCILE_SCHEDULER_ID,
 	CATEGORIZE_BANK_TRANSACTIONS_JOB,
+	CATEGORIZE_HISTORY_PRIORITY,
+	CATEGORIZE_NEWEST_ROWS_PRIORITY,
 	RECONCILE_BANK_TRANSACTION_CATEGORIZATION_JOB,
 } from '@core/queue/queue.constants';
+import {dateInAppTimeZone} from '@core/time/app-time-zone';
+import {Clock} from '@core/time/clock';
 
 import {BankTransaction} from '../bank-transaction.entity';
 import {chunkArray, safeErrorName} from '../banking.utils';
@@ -27,6 +31,7 @@ import {
 	modelCategorizableSql,
 	skippedValues,
 } from './category-fields';
+import {AiLimitsService} from './limits/ai-limits.service';
 
 export type BankTransactionCategorizationJobData = {
 	transactionIds: string[];
@@ -85,6 +90,8 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		@InjectQueue(BANK_TRANSACTION_CATEGORIZATION_QUEUE)
 		private readonly queue: Queue<BankTransactionCategorizationQueueData>,
 		private readonly configurationService: ConfigurationService,
+		private readonly limits: AiLimitsService,
+		private readonly clock: Clock,
 	) {}
 
 	isEnabled(): boolean {
@@ -114,15 +121,20 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		}
 		const categorizationIds = uniqueIds.filter((id) => !excludedIds.has(id));
 		if (categorizationIds.length === 0) return;
+		const {first, later} = await this.limits.admit(categorizationIds);
+		if (first.length === 0 && later.length === 0) return;
 		const inputHashes = new Map(transactions.map(({id, categoryInputHash}) => [id, categoryInputHash]));
-		await this.queue.addBulk(
-			chunkArray(categorizationIds, BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE).map((batch) => ({
+		const jobs = (ids: string[], priority: number) =>
+			chunkArray(ids, BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE).map((batch) => ({
 				name: CATEGORIZE_BANK_TRANSACTIONS_JOB,
 				data: {transactionIds: batch},
 				// An identical batch keeps its job ID, so a sweep while the job waits for a retry adds nothing.
-				opts: {jobId: createJobId(batch, inputHashes), ...CATEGORIZE_JOB_OPTIONS},
-			})),
-		);
+				opts: {jobId: createJobId(batch, inputHashes), priority, ...CATEGORIZE_JOB_OPTIONS},
+			}));
+		await this.queue.addBulk([
+			...jobs(first, CATEGORIZE_NEWEST_ROWS_PRIORITY),
+			...jobs(later, CATEGORIZE_HISTORY_PRIORITY),
+		]);
 	}
 
 	/** A row already skipped is not written again: a sync hands back every row it wrote, changed or not. */
@@ -200,8 +212,8 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 
 	/**
 	 * The hourly run skips FAILED rows so a row that keeps failing is not sent to the provider every hour; those are
-	 * retried on the next start. It takes SKIPPED rows of owners whose switch is on: it can turn back on while a skip is
-	 * still being written.
+	 * retried on the next start. A FAILED row a limit stamped waiting is due like a pending one once its day has come.
+	 * It takes SKIPPED rows of owners whose switch is on: it can turn back on while a skip is still being written.
 	 */
 	async reconcilePendingTransactions({includeFailed = true}: {includeFailed?: boolean} = {}): Promise<void> {
 		if (!this.isEnabled()) return;
@@ -211,11 +223,14 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 				'transaction',
 				includeFailed ? CLAIMABLE_CATEGORIZATION_STATUSES : ['PENDING', 'SKIPPED'],
 			);
+			const due = includeFailed
+				? claimable.sql
+				: `(${claimable.sql} OR (transaction."categoryStatus" = 'FAILED' AND transaction."categoryWaitingUntil" <= :today))`;
 			const rows = await this.repository
 				.createQueryBuilder('transaction')
 				.select('transaction.id', 'id')
 				.where(modelCategorizableSql('transaction'))
-				.andWhere(claimable.sql, claimable.parameters)
+				.andWhere(due, {...claimable.parameters, today: dateInAppTimeZone(this.clock.now())})
 				.andWhere(
 					`(transaction.categoryStatus <> 'SKIPPED' OR transaction.bankAccountId IN (SELECT bank_account."id"
 						FROM "bank_accounts" bank_account

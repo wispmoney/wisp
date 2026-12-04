@@ -64,6 +64,16 @@ export class Account {
 	@Column({type: 'boolean', default: true})
 	aiCategorizationEnabled: boolean;
 
+	/**
+	 * The AI allowance's rows left as last written, and the day (Amsterdam time) it was written; the refill since is
+	 * added on read (`AiLimitsService`). Both null while the account never used any: its allowance is full.
+	 */
+	@Column({type: 'integer', nullable: true})
+	aiAllowanceBalance: number | null;
+
+	@Column({type: 'date', nullable: true})
+	aiAllowanceUpdatedOn: string | null;
+
 	/** Getting started offers setting an import reminder; the migration that added it turned it off for older accounts. */
 	@Column({type: 'boolean', default: true})
 	importReminderStep: boolean;

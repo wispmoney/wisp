@@ -270,12 +270,27 @@ function LedgerRow({
   const activity = formatBankTransactionActivity(transaction);
   const isCategorizing =
     !transaction.category && ['PENDING', 'PROCESSING'].includes(transaction.categoryStatus);
+  const waiting = transaction.categoryWaitingUntil !== null;
   // A row to check shows no category: there is no guess to show, and the owner picks one.
   const toCheck = !activity && isToCheck(transaction);
   const category = toCheck
     ? 'To check'
     : activity ||
-      (isCategorizing ? 'Categorizing…' : formatBankTransactionCategory(transaction.category));
+      (isCategorizing
+        ? waiting
+          ? null
+          : 'Categorizing…'
+        : formatBankTransactionCategory(transaction.category));
+  const categoryText = (
+    <>
+      {category && <span className='min-w-0 truncate'>{category}</span>}
+      {waiting && (
+        <span className='shrink-0' data-testid='ledger-row-waiting'>
+          {category ? ' · Waiting' : 'Waiting'}
+        </span>
+      )}
+    </>
+  );
   const date = formatBankTransactionCompactDate(dayOf(transaction) || null);
   const pending = isPendingBankTransaction(transaction);
   // A hidden account's rows count in no total either, so they are marked the same way.
@@ -353,10 +368,10 @@ function LedgerRow({
             {pending && <span className='shrink-0'>Pending ·</span>}
             {categoryIcon('h-4 w-4', 'h-2.5 w-2.5')}
             <span
-              className={cn('min-w-0 truncate', toCheck && 'text-warning')}
+              className={cn('flex min-w-0 whitespace-pre', toCheck && 'text-warning')}
               data-testid='ledger-row-meta-category'
             >
-              {category}
+              {categoryText}
             </span>
           </span>
           {account && (
@@ -382,7 +397,7 @@ function LedgerRow({
         data-testid='ledger-row-category'
       >
         {categoryIcon('h-5 w-5', 'h-3 w-3')}
-        <span className='truncate'>{category}</span>
+        <span className='flex min-w-0 whitespace-pre'>{categoryText}</span>
       </p>
       {account ? (
         <p

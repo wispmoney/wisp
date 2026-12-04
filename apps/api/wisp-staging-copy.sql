@@ -74,6 +74,8 @@ BEGIN
         ('account_tallies', 'shared', 'false'),
         -- Real-user speed samples link to no account, so none can be told to be the owner's; none are kept.
         ('web_vital_samples', 'shared', 'false'),
+        -- Monthly merchant-search counts across all accounts; staging counts its own, so none are kept.
+        ('brave_search_months', 'shared', 'false'),
         ('bank_transaction_fx_rates', 'global', NULL),
         ('operator_settings', 'global', NULL),
         ('sign_up_days', 'global', NULL),

@@ -122,6 +122,8 @@ export const bankTransactionSearchParamsSchema = z.object({
   incomeSource: z.string().max(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
   /** Only the rows the nav badge counts: to review or failed to categorize. */
   needsAttention: z.literal(true).optional(),
+  /** Only the rows past the AI allowance that have no category yet. */
+  waiting: z.literal(true).optional(),
   tagIds: z.array(z.string().uuid()).optional(),
   transactionId: z.string().optional(),
   oneByOne: z.literal(true).optional(),
@@ -150,6 +152,7 @@ export const BANK_TRANSACTION_FILTER_KEYS = [
   'incomeSource',
   'tagIds',
   'needsAttention',
+  'waiting',
   'search',
 ] as const satisfies readonly (keyof BankTransactionSearchParams)[];
 

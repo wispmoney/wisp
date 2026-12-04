@@ -16,6 +16,10 @@ _Avoid_: active user, onboarded
 The owner's switch in Settings › Categories, on by default. Off, new transactions are never sent to the AI to be categorized and land in To check; the own-transfer and exchange rules still run, and categories already given stay. Reading a new file's columns and finding merchant logos still use the AI.
 _Avoid_: AI switch, smart categories
 
+**AI allowance**:
+How many of an account's transactions the AI may categorize: it holds a maximum and refills a little each day, larger for subscribers (accounts with bank sync, until paid plans exist). Each transaction whose AI category lands uses one; a failed call, a category the owner sets and an operator re-run over history use none. Transactions past it wait.
+_Avoid_: quota, credits, AI limit
+
 **AI usage record**:
 What one billed model call cost: its account, its kind (categorizing, categorizing again after a merchant lookup, identifying merchants, mapping a file's columns), the model, its token counts, the searches it read and its cost at list price. It holds no transaction, merchant or file content. A deleted account's records stay without the account, because the money was spent.
 _Avoid_: AI log, call log, spend row
@@ -43,6 +47,10 @@ _Avoid_: post-sync hook, follow-up steps, after-write steps
 **Export all data**:
 A zip the owner asks for in Settings › Your data, with the password asked again: the transactions as Wisp's own CSV, which imports again, and a JSON of everything the account holds. It is built in the background, emailed about, and downloadable by the owner for 24 hours, then deleted. **Export this view** is the Transactions list's filter as the same CSV, downloaded at once.
 _Avoid_: backup, takeout
+
+**Free pool**:
+The part of the monthly AI credit free accounts share, counted in the money their model calls cost. Each account's newest transactions go first; older history stops a little before the pool is used up, and past it free accounts' transactions wait for the next month. Subscribers are outside it.
+_Avoid_: shared quota, free budget
 
 **Hidden account**:
 An account the owner hid: it leaves the account lists and the balance total, its transactions count in no total (as if each were left out of totals), and it shows under Hidden on Accounts, where it can be shown again. Its transactions stay in the list, marked, and its balance stays on the account. Removing an account deletes it instead, and only an imported-files account can be removed on its own.
@@ -131,3 +139,7 @@ _Avoid_: baseline, typical spending, average month
 **Verified bank**:
 A bank whose real export a built-in reader (a built-in CSV or XLSX layout, or the CAMT, MT940 or OFX reader) reads correctly, row for row. A real export is an owner's own, a public anonymised one of any year, or a bank-published example where the bank's help shows private customers can download that format. Hand-made samples and the column mapper never make a bank verified. The bank list (`packages/contracts/src/banks.ts`) names each verified bank's readers.
 _Avoid_: supported bank, working bank
+
+**Waiting**:
+A transaction past its owner's AI allowance or the free pool, uncategorized until the date the allowance or the pool's new month reaches it, newest first. The owner sees the date, never the reason, lists these transactions under Transactions' Waiting tab, and can set a category meanwhile, which ends the wait. A categorized transaction whose re-check waits keeps its category and is not Waiting.
+_Avoid_: queued, throttled, rate-limited

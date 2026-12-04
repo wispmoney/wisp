@@ -53,6 +53,27 @@ export const configSchema = z
 		/** The model-call credit, in USD, the stats page measures a month's AI spend against. */
 		AI_CREDIT_USD: z.coerce.number().positive().default(100),
 		BRAVE_SEARCH_API_KEY: z.string().min(1).optional(),
+		/**
+		 * Each account's AI allowance in categorized rows: its size when full and the rows it gets back each day (50 a
+		 * day is about 1,500 a month). Accounts with bank sync are subscribers (`ai-allowance.ts`).
+		 */
+		AI_ALLOWANCE_FREE_MAX: z.coerce.number().int().positive().default(10_000),
+		AI_ALLOWANCE_FREE_DAILY_REFILL: z.coerce.number().int().positive().default(50),
+		AI_ALLOWANCE_SUBSCRIBER_MAX: z.coerce.number().int().positive().default(20_000),
+		AI_ALLOWANCE_SUBSCRIBER_DAILY_REFILL: z.coerce.number().int().positive().default(100),
+		/**
+		 * What free accounts together may spend on model calls each credit period, in USD of recorded cost. All their
+		 * rows stop at the pool; rows past each account's newest (older history) stop at the history stop.
+		 */
+		AI_FREE_POOL_USD: z.coerce.number().positive().default(80),
+		AI_FREE_POOL_HISTORY_STOP_USD: z.coerce.number().positive().default(72),
+		AI_FREE_POOL_NEWEST_ROWS: z.coerce.number().int().positive().default(150),
+		/**
+		 * Merchant lookups a calendar month may send to the search API, shared by all free accounts (Brave's free
+		 * credit) and by all subscribers (paid searches).
+		 */
+		BRAVE_SEARCH_FREE_MONTHLY_BUDGET: z.coerce.number().int().nonnegative().default(1_000),
+		BRAVE_SEARCH_SUBSCRIBER_MONTHLY_BUDGET: z.coerce.number().int().nonnegative().default(4_000),
 
 		MERCHANT_LOGOS_ENABLED: strictBooleanEnvSchema.default(false),
 		// The call that names the business behind a merchant; it uses ANTHROPIC_API_KEY.

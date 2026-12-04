@@ -45,6 +45,7 @@ export function useBankTransactionFilterLabels(
   const {tags} = useGetTags();
   const chips: FilterLabel[] = [];
   if (filters.needsAttention) chips.push({key: 'needsAttention', label: 'To check'});
+  if (filters.waiting) chips.push({key: 'waiting', label: 'Waiting'});
   if (filters.date?.from || filters.date?.to)
     chips.push({key: 'date', label: dateLabel(filters.date, parseISO(today))});
   if (filters.categories?.length)

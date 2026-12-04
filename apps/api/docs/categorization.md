@@ -33,13 +33,22 @@ Own transfers and currency exchanges never reach the model, and `MANUAL` rows ar
 
 1. **Hints.** Every row carries `ownerBank`: its bank connection's name and country, never the holder's name. The user's `MANUAL` picks for the same `merchantKey` go to the model as `previousManualCategories`, one-off picks included, for the model to weigh; AI rows are never examples there. Outgoing payments also get `sameAmountPayments` (below). `counterpartyHistory` lists the owner's recent earlier `COMPLETED` payments with the same counterparty; an IBAN the owner's rows show under several merchant names is a processor's and does not match. A failed lookup drops only its own hints.
 2. **One call per row group** (`CategorizationPipeline.groupRows`). A group never mixes accounts, even in a sweep's batch, so every call's usage record has one account.
-3. **Merchant lookup.** For a business the model cannot identify with certainty, code may send the group's search query to the Brave Search API and give a second call the top results (gate and fallbacks in `src/app/modules/banking/categorization/providers/claude-bank-transaction-categorization.provider.ts`). A person's name never goes to the search API, so a group with a `TRANSFER_IN` or `TRANSFER_OUT` row is never searched.
+3. **Merchant lookup.** For a business the model cannot identify with certainty, code may send the group's search query to the Brave Search API and give a second call the top results (gate and fallbacks in `src/app/modules/banking/categorization/providers/claude-bank-transaction-categorization.provider.ts`). A person's name never goes to the search API, so a group with a `TRANSFER_IN` or `TRANSFER_OUT` row is never searched. Monthly search budgets: "AI limits" below.
 
     `categorySearchTrace` records the query and result hostnames when results reached the second call. Snippets are never stored and nothing is cached across batches: Brave's Search plan grants no storage rights. A result that names only a payment processor, terminal provider or acquirer is not evidence of what was bought.
 
 Outgoing payments to a person follow a fixed order in the contract instructions (purpose in the text, then the owner's consistent picks for that payee, then repeated same-amount payments, else `TRANSFER_OUT`). The amount matching happens in code (`sameAmountPayments`); the model only receives the matches. Money received from a person stays `TRANSFER_IN`.
 
 Money received from a government (an income tax refund, an allowance, a benefit) is `INCOME`. It is `REFUND` only when `counterpartyHistory` lists an earlier payment to that government body that it pays back, such as an overpaid municipal tax bill or a cancelled fine. Income tax is mostly withheld from salary and never shows as spending, so calling its refund `REFUND` would reduce spending that was never counted. The contract instructions carry the listed-payment condition; the `INCOME`, `REFUND` and `TAXES_AND_GOVERNMENT` descriptions in `packages/contracts/src/categories.ts` carry the general boundary.
+
+## AI limits
+
+Detail and the operator's re-run write: `docs/ai-limits.md`.
+
+- **Allowance** (`AI_ALLOWANCE_*`): rows per account, refilled daily up to a maximum, larger with bank sync. A unit is used when a model result lands, sync re-checks included; manual, rule and re-run categories use none.
+- **Waiting:** a row past a limit gets `categoryWaitingUntil`, the day it fits, for the hourly sweep.
+- **Free pool:** free accounts' model spend per credit period stops older history at `AI_FREE_POOL_HISTORY_STOP_USD` and all free rows at `AI_FREE_POOL_USD`, checked before each call; each account's newest `AI_FREE_POOL_NEWEST_ROWS` rows queue first.
+- **Brave:** free accounts share `BRAVE_SEARCH_FREE_MONTHLY_BUDGET` lookups a month, subscribers `BRAVE_SEARCH_SUBSCRIBER_MONTHLY_BUDGET`; past a budget the first answer stands.
 
 ## Calls and failure handling
 

@@ -13,6 +13,7 @@ import {
 } from '@wisp/contracts';
 import {DataSource} from 'typeorm';
 
+import {aiCreditPeriod, aiUsageInPeriodSql} from '@core/anthropic/ai-credit-period';
 import {ConfigurationService} from '@core/config/config.service';
 import {APP_TIME_ZONE, dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
@@ -32,15 +33,14 @@ export class OperatorPanelsService {
 	) {}
 
 	async aiSpend(): Promise<OperatorAiSpend> {
-		const {periodStart, periodEnd} = calendarMonth(dateInAppTimeZone(this.clock.now()));
+		const {periodStart, periodEnd} = aiCreditPeriod(dateInAppTimeZone(this.clock.now()));
 		const rows = await this.dataSource.query<
 			{kind: AiCallKind; calls: number; costUsd: string; unpriced: number}[]
 		>(
 			`SELECT "kind", count(*)::int AS "calls", COALESCE(sum("costUsd"), 0) AS "costUsd",
 				(count(*) FILTER (WHERE "costUsd" IS NULL))::int AS "unpriced"
 			FROM ai_usage_records
-			WHERE "createdAt" >= $1::date::timestamp AT TIME ZONE '${APP_TIME_ZONE}'
-				AND "createdAt" < ($2::date + 1)::timestamp AT TIME ZONE '${APP_TIME_ZONE}'
+			WHERE ${aiUsageInPeriodSql('"createdAt"', '$1', '$2')}
 			GROUP BY "kind"`,
 			[periodStart, periodEnd],
 		);
@@ -123,13 +123,4 @@ export class OperatorPanelsService {
 		);
 		return rows.map((row) => ({...row, bank: LISTED_BANKS.get(row.bankId)?.name ?? row.bankId}));
 	}
-}
-
-/** The AI credit renews on the 1st, so its period is the calendar month `today` falls in. */
-function calendarMonth(today: string): {periodStart: string; periodEnd: string} {
-	const [year, month] = today.split('-').map(Number);
-	const start = new Date(Date.UTC(year, month - 1, 1));
-	const end = new Date(Date.UTC(year, month, 0));
-	const iso = (date: Date) => date.toISOString().slice(0, 10);
-	return {periodStart: iso(start), periodEnd: iso(end)};
 }

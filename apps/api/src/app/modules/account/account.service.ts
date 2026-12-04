@@ -97,6 +97,14 @@ export class AccountService {
 	): Promise<{account: Account; turnedOnAiCategorization: boolean}> {
 		return this.withLockedAccount(id, async (account, repository) => {
 			await repository.update({id}, updates);
+			// Rows wait only for the AI; with it off, no read may show them as waiting.
+			if (updates.aiCategorizationEnabled === false)
+				await repository.manager.query(
+					`UPDATE "bank_transactions" t SET "categoryWaitingUntil" = NULL
+					FROM "bank_accounts" a JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
+					WHERE a."id" = t."bankAccountId" AND c."accountId" = $1 AND t."categoryWaitingUntil" IS NOT NULL`,
+					[id],
+				);
 			return {
 				account: await repository.findOneByOrFail({id}),
 				turnedOnAiCategorization: !account.aiCategorizationEnabled && updates.aiCategorizationEnabled === true,

@@ -104,9 +104,17 @@ describe('CategorizationPipeline', () => {
 			}),
 			expect.objectContaining({correlationId: cafeDinner.id}),
 		]);
-		expect(cafeCall[2]).toEqual({accountId: CATEGORIZATION_OWNER_ID, searchQuery: 'Example Cafe'});
+		expect(cafeCall[2]).toEqual({
+			accountId: CATEGORIZATION_OWNER_ID,
+			searchQuery: 'Example Cafe',
+			followUpAllowed: expect.any(Function),
+		});
 		expect(shopCall[0]).toEqual([expect.objectContaining({correlationId: shop.id})]);
-		expect(shopCall[2]).toEqual({accountId: CATEGORIZATION_OWNER_ID, searchQuery: 'Example Shop'});
+		expect(shopCall[2]).toEqual({
+			accountId: CATEGORIZATION_OWNER_ID,
+			searchQuery: 'Example Shop',
+			followUpAllowed: expect.any(Function),
+		});
 		// Without merchant text there is nothing to search for.
 		expect(unnamedCall[0]).toEqual([expect.objectContaining({correlationId: unnamed.id})]);
 		expect(unnamedCall[2]).toEqual({accountId: CATEGORIZATION_OWNER_ID});
@@ -216,21 +224,31 @@ describe('CategorizationPipeline', () => {
 		expect(working).toMatchObject({category: 'SHOPPING', categoryStatus: 'COMPLETED'});
 	});
 
-	it('fails the job when a result cannot be saved, so the queue retries it', async () => {
-		const transaction = createBankTransaction({id: 'unsaved-result', counterpartyName: 'Example Cafe'});
-		// The claim takes the row; the write that completes it fails.
+	it('fails the job when a result cannot be saved, so the queue retries it, and gives back the units of only the rows whose result did not land', async () => {
+		const unsaved = createBankTransaction({id: 'unsaved-result', counterpartyName: 'Example Cafe'});
+		const saved = createBankTransaction({id: 'saved-result', counterpartyName: 'Example Cafe'});
+		// The claim takes both rows; the write that completes the first fails while the second is still running.
 		const writeError = new Error('synthetic connection lost');
-		const queryBuilder = createUpdateQueryBuilder([claimedRows(transaction.id), writeError]);
-		const {pipeline, provider} = createCategorizationServices({
-			rows: [transaction],
+		const queryBuilder = createUpdateQueryBuilder([claimedRows(unsaved.id, saved.id), writeError]);
+		const execute = queryBuilder.execute.getMockImplementation()!;
+		let calls = 0;
+		queryBuilder.execute.mockImplementation(async () => {
+			// The claim, the AI-switch check, the failing write, then the slower write.
+			if (++calls === 4) await new Promise((resolve) => setTimeout(resolve, 10));
+			return execute();
+		});
+		const {pipeline, provider, limits} = createCategorizationServices({
+			rows: [unsaved, saved],
 			webSearchEnabled: true,
 			queryBuilder,
 		});
 
-		await expect(pipeline.processTransactionJob([transaction.id])).rejects.toBe(writeError);
+		await expect(pipeline.processTransactionJob([unsaved.id, saved.id])).rejects.toBe(writeError);
 
 		expect(provider.categorize).toHaveBeenCalledTimes(1);
-		expect(transaction.categoryStatus).not.toBe('FAILED');
+		expect(unsaved.categoryStatus).not.toBe('FAILED');
+		expect(saved.categoryStatus).toBe('COMPLETED');
+		expect(limits.release).toHaveBeenCalledWith([unsaved]);
 	});
 
 	it('leaves the rest of the batch pending, without further calls, once both routes are unavailable', async () => {

@@ -2,6 +2,7 @@ import {Link} from '@tanstack/react-router';
 import {
   CircleCheck,
   CircleDashed,
+  Clock,
   FileUp,
   ListChecks,
   type LucideIcon,
@@ -13,6 +14,8 @@ import type {ReactNode} from 'react';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {useAddData} from '@/features/add-data/use-add-data';
+import {dismissWaitingNote} from '@/features/banking/use-waiting-note-dismissed';
+import {WAITING_MEANWHILE, formatWaitingTransactions} from '@/features/banking/utils/formatters';
 import {LoadingLabel, TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {InstallButton} from '@/features/install/components/install-button';
 import {useInstallCardDismissed, useInstallWay} from '@/features/install/use-install';
@@ -34,6 +37,12 @@ const VIEWS: {[K in ToDoRow['kind']]: (row: Extract<ToDoRow, {kind: K}>) => RowV
         </Link>
       </Button>
     ),
+  }),
+  waiting: ({count, until, last}) => ({
+    icon: Clock,
+    title: formatWaitingTransactions(count, until),
+    detail: WAITING_MEANWHILE,
+    action: <WaitingActions last={last} />,
   }),
   import: ({name, days}) => ({
     icon: FileUp,
@@ -97,6 +106,7 @@ export function ToDoCard({
           {rows.map((row) => (
             <ToDoItem
               key={row.kind === 'import' ? `import-${row.bankAccountId}` : row.kind}
+              kind={row.kind}
               view={(VIEWS[row.kind] as (row: ToDoRow) => RowView)(row)}
             />
           ))}
@@ -112,6 +122,27 @@ function ImportAction() {
     <Button size='sm' onClick={(event) => openImport(event)}>
       Import
     </Button>
+  );
+}
+
+function WaitingActions({last}: {last: string}) {
+  return (
+    <span className='flex items-center gap-1'>
+      <Button asChild size='sm' variant='outline'>
+        <Link to='/transactions' search={{waiting: true}}>
+          Show
+        </Link>
+      </Button>
+      <Button
+        variant='ghost'
+        size='icon'
+        aria-label='Close'
+        className='-mr-2 size-11'
+        onClick={() => dismissWaitingNote(last)}
+      >
+        <X aria-hidden='true' />
+      </Button>
+    </span>
   );
 }
 
@@ -136,20 +167,32 @@ function InstallActions() {
   );
 }
 
-function ToDoItem({view: {icon: Icon, title, detail, action}}: {view: RowView}) {
+function ToDoItem({
+  kind,
+  view: {icon: Icon, title, detail, action},
+}: {
+  kind: ToDoRow['kind'];
+  view: RowView;
+}) {
   return (
-    <li className='grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2'>
+    <li data-testid={`to-do-${kind}`} className='flex min-h-15 items-center gap-3 px-3 py-2'>
       <span
         aria-hidden='true'
-        className='grid size-9 place-items-center rounded-full border border-transaction-tile-border bg-transaction-tile text-transaction-tile-foreground'
+        className='grid size-9 shrink-0 place-items-center rounded-full border border-transaction-tile-border bg-transaction-tile text-transaction-tile-foreground'
       >
         <Icon className='size-4' />
       </span>
-      <span className='min-w-0'>
-        <span className='block text-body font-medium'>{title}</span>
-        <span className='block text-body-small text-muted-foreground'>{detail}</span>
+      <span className='flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1'>
+        <span className='min-w-0 flex-[1_1_10rem]'>
+          <span className='block text-body font-medium' data-testid='to-do-title'>
+            {title}
+          </span>
+          <span className='block text-body-small text-muted-foreground' data-testid='to-do-detail'>
+            {detail}
+          </span>
+        </span>
+        {action && <span className='ml-auto shrink-0'>{action}</span>}
       </span>
-      {action}
     </li>
   );
 }

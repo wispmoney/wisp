@@ -135,10 +135,25 @@ export function createCategorizationServices({
 		update: jest.fn().mockResolvedValue({affected: 1}),
 		createQueryBuilder: jest.fn().mockReturnValue(queryBuilder ?? createUpdateQueryBuilder()),
 	};
-	const scheduler = new CategorizationScheduler(repository as never, queue as never, config);
+	const limits = {
+		admit: jest.fn(async (ids: readonly string[]) => ({first: [...ids], later: []})),
+		reserve: jest.fn(async (granted: readonly unknown[]) => ({granted: [...granted], refused: []})),
+		release: jest.fn(async (_released: readonly BankTransaction[]) => undefined),
+		heldByPool: jest.fn(async () => []),
+	};
+	const scheduler = new CategorizationScheduler(repository as never, queue as never, config, limits as never, {
+		now: () => new Date(),
+	});
 	const rowStore = new CategorizationRowStore(repository as never);
 	const contextLoader = new CategorizationContextLoader(repository as never);
-	const pipeline = new CategorizationPipeline(rowStore, contextLoader, scheduler, provider as never, config);
+	const pipeline = new CategorizationPipeline(
+		rowStore,
+		contextLoader,
+		scheduler,
+		provider as never,
+		config,
+		limits as never,
+	);
 	const manualCategories = new ManualCategoryService(repository as never, contextLoader, scheduler);
-	return {scheduler, pipeline, manualCategories, queue, provider, repository, config};
+	return {scheduler, pipeline, manualCategories, queue, provider, repository, config, limits};
 }

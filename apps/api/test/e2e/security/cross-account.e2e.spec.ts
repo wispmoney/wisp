@@ -83,6 +83,7 @@ const OWNED_ROWS: Record<string, string> = {
 const SHARED_TABLES = [
 	'account_tallies',
 	'bank_transaction_fx_rates',
+	'brave_search_months',
 	'merchant_logos',
 	'operator_changes',
 	'operator_settings',

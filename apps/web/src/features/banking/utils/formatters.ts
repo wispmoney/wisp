@@ -172,6 +172,17 @@ export function isToCheck(transaction: Pick<BankTransaction, 'category' | 'categ
   );
 }
 
+/**
+ * "1,240 transactions will be categorized from 3 Dec": the waiting rows' count and the day the first go. The date
+ * keeps to one line.
+ */
+export function formatWaitingTransactions(count: number, until: string) {
+  const rows = count === 1 ? 'transaction' : 'transactions';
+  return `${count.toLocaleString()} ${rows} will be categorized from ${formatBankTransactionCompactDate(until).replace(/ /g, '\u00a0')}`;
+}
+
+export const WAITING_MEANWHILE = 'You can set categories yourself meanwhile';
+
 export function formatBankTransactionCategoryStatus(
   value: BankTransactionCategorizationStatus | null | undefined,
 ) {

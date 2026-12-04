@@ -4,6 +4,8 @@ import type {
   BankTransaction,
   BankTransactionBulkCategoryPreview,
   BankTransactionBulkCategoryPreviewRequest,
+  BankTransactionBulkCategoryResult,
+  BankTransactionBulkCategoryUpdate,
   BankTransactionCategoryImpact,
   BankTransactionDayTotals,
   BankTransactionTotals,
@@ -124,6 +126,18 @@ async function mockLedger(
     totals: [] as URLSearchParams[],
     dayTotals: [] as URLSearchParams[],
     writes: [] as Array<{id: string; category: string; applyToTransactionIds: string[]}>,
+    bulkWrites: [] as BankTransactionBulkCategoryUpdate[],
+  };
+  const setCategory = (ids: string[], category: Row['category']) => {
+    for (const [index, candidate] of rows.entries())
+      if (ids.includes(candidate.id))
+        rows[index] = {
+          ...candidate,
+          category,
+          categoryStatus: 'COMPLETED',
+          categorySource: 'MANUAL',
+          categoryWaitingUntil: null,
+        };
   };
   await page.clock.setFixedTime(NOW);
   await mockJson(page, '**/accounts/me', createAccount({baseCurrency: 'EUR'}));
@@ -133,7 +147,17 @@ async function mockLedger(
   await mockBankRefresh(page);
   await page.route('**/bank-transactions/review-counts', (route) => {
     const count = rows.filter(toCheck).length;
-    return fulfillJson(route, {...EMPTY_REVIEW_COUNTS, needsReview: count, needsAttention: count});
+    const waiting = rows
+      .flatMap(({category, categoryWaitingUntil}) => (category ? [] : (categoryWaitingUntil ?? [])))
+      .sort();
+    return fulfillJson(route, {
+      ...EMPTY_REVIEW_COUNTS,
+      needsReview: count,
+      needsAttention: count,
+      waiting: waiting.length,
+      waitingUntil: waiting[0] ?? null,
+      waitingLast: waiting[waiting.length - 1] ?? null,
+    });
   });
   const matching = (params: URLSearchParams) => {
     const categories = params.getAll('filter[categories][]');
@@ -143,6 +167,8 @@ async function mockLedger(
     return rows.filter(
       (candidate) =>
         (params.get('filter[needsAttention]') !== 'true' || toCheck(candidate)) &&
+        (params.get('filter[waiting]') !== 'true' ||
+          (candidate.category === null && candidate.categoryWaitingUntil !== null)) &&
         (categories.length === 0 || categories.includes(String(candidate.category))) &&
         (!baseAmount || (baseAmount === 'MISSING') === (candidate.amountInBaseCurrency === null)) &&
         (!from || candidate.date! >= from) &&
@@ -266,18 +292,18 @@ async function mockLedger(
     const id = segments[segments.length - 2];
     const body = route.request().postDataJSON() as Omit<(typeof requests.writes)[number], 'id'>;
     requests.writes.push({id, ...body});
-    for (const [index, candidate] of rows.entries())
-      if (candidate.id === id || body.applyToTransactionIds.includes(candidate.id))
-        rows[index] = {
-          ...candidate,
-          category: body.category as Row['category'],
-          categoryStatus: 'COMPLETED',
-          categorySource: 'MANUAL',
-        };
+    setCategory([id, ...body.applyToTransactionIds], body.category as Row['category']);
     return fulfillJson(
       route,
       rows.find((candidate) => candidate.id === id),
     );
+  });
+  await page.route('**/bank-transactions/bulk-category', (route) => {
+    const body = route.request().postDataJSON() as BankTransactionBulkCategoryUpdate;
+    const ids = body.transactionIds ?? [];
+    requests.bulkWrites.push(body);
+    setCategory(ids, body.category);
+    return fulfillJson(route, {updated: ids.length} satisfies BankTransactionBulkCategoryResult);
   });
   return requests;
 }
@@ -965,6 +991,110 @@ test('a row that keeps its category says when its re-check failed; a row skipped
   await expect(rail).not.toContainText('Categorization failed');
 });
 
+test('rows past the AI allowance say Waiting under a note with their count and date, which can be closed, and list under a Waiting tab until each gets a category', async ({
+  page,
+}) => {
+  const rows = history();
+  const waiting = (index: number, categoryWaitingUntil: string) =>
+    (rows[index] = {
+      ...rows[index],
+      category: null,
+      categoryStatus: 'PENDING',
+      categoryWaitingUntil,
+    });
+  waiting(2, '2026-12-03');
+  waiting(3, '2027-01-15');
+  rows[6] = {...rows[6], category: null, categoryStatus: 'PENDING'};
+  const requests = await mockLedger(page, rows);
+  const note = page.getByTestId('waiting-note');
+  const waitingTab = page.getByRole('tab', {name: 'Waiting'});
+  const listed = page.getByTestId(/^bank-transaction-row-/);
+  const row = (index: number) => page.getByTestId(`bank-transaction-row-${rows[index].id}`);
+
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  await expect(note).toContainText(
+    '2 transactions will be categorized from 3 Dec. You can set categories yourself meanwhile.',
+  );
+  await expect(row(2).getByTestId('ledger-row-category')).toHaveText('Waiting');
+  await expect(row(3).getByTestId('ledger-row-category')).toHaveText('Waiting');
+  await expect(row(6).getByTestId('ledger-row-category')).toHaveText('Categorizing…');
+  await expect(page.getByRole('tab', {name: /^To check/})).toHaveText(/^To check\s*3$/);
+
+  await note.getByRole('button', {name: 'Show'}).click();
+  await expect(page).toHaveURL(/waiting=true/);
+  await expect(waitingTab).toHaveAttribute('aria-selected', 'true');
+  await expect(note.getByRole('button', {name: 'Show'})).toHaveCount(0);
+  await expect(listed).toHaveCount(2);
+  expect(requests.list.some((params) => params.get('filter[waiting]') === 'true')).toBe(true);
+  await expect(note).toBeVisible();
+
+  await row(2).getByRole('button').click();
+  const rail = page.getByRole('complementary', {name: 'Transaction details'});
+  await expect(rail.getByTestId('bank-transaction-category-status')).toHaveText(
+    'Waiting until 3 Dec',
+  );
+  await rail.getByRole('combobox', {name: 'Transaction category'}).click();
+  await page.getByRole('option', {name: 'Groceries', exact: true}).click();
+  await expect(listed).toHaveCount(1);
+  await expect(note).toContainText(
+    '1 transaction will be categorized from 15 Jan 2027. You can set categories yourself meanwhile.',
+  );
+  await rail.getByRole('button', {name: 'Close transaction details'}).click();
+
+  await note.getByRole('button', {name: 'Close'}).click();
+  await expect(note).toHaveCount(0);
+  await page.reload();
+  await expect(listed).toHaveCount(1);
+  await expect(note).toHaveCount(0);
+
+  // Rows that start waiting while the note is closed join the closed ones.
+  waiting(5, '2027-02-10');
+  await page.reload();
+  await expect(listed).toHaveCount(2);
+  await expect(note).toHaveCount(0);
+  rows[3] = {
+    ...rows[3],
+    category: 'GROCERIES',
+    categoryStatus: 'COMPLETED',
+    categoryWaitingUntil: null,
+  };
+  await page.reload();
+  await expect(listed).toHaveCount(1);
+  await expect(note).toHaveCount(0);
+  // Once every row it knew of is categorized, rows still waiting show it again, without a moment where none waited.
+  rows[5] = {
+    ...rows[5],
+    category: 'GROCERIES',
+    categoryStatus: 'COMPLETED',
+    categoryWaitingUntil: null,
+  };
+  waiting(4, '2027-03-01');
+  await page.reload();
+  await expect(note).toContainText(
+    '1 transaction will be categorized from 1 Mar 2027. You can set categories yourself meanwhile.',
+  );
+
+  await page.setViewportSize({width: 390, height: 844});
+  await expect(row(4).getByTestId('ledger-row-meta-category')).toHaveText('Waiting');
+  await expectNoHorizontalOverflow(page);
+  await page.getByRole('button', {name: 'Select'}).click();
+  await row(4).getByRole('checkbox').click();
+  await page
+    .getByRole('toolbar', {name: 'Selected transactions'})
+    .getByRole('button', {name: 'Category'})
+    .click();
+  await page.getByTestId('bulk-category-sheet').getByRole('button', {name: 'Groceries'}).click();
+  await page.getByTestId('bulk-category-step').getByRole('button', {name: 'Change 1'}).click();
+  await expect(listed).toHaveCount(0);
+  expect(requests.bulkWrites).toEqual([
+    {transactionIds: [rows[4].id], category: 'GROCERIES', scope: 'SELECTED'},
+  ]);
+  await expect(waitingTab).toBeVisible();
+  await page.getByRole('tab', {name: 'All'}).click();
+  await expect(waitingTab).toHaveCount(0);
+});
+
 test('+ Add filter lists the filters, then one filter’s options under a fixed search, as tall as they need up to its cap', async ({
   page,
 }) => {
@@ -1538,6 +1668,8 @@ const worstCase = (): Row[] => [
     bankAccountAlias: 'Gezamenlijke rekening huishouden, vaste lasten en vakanties 2026',
     description:
       'SEPA OVERBOEKING IBAN: NL91ABNA0417164300 BIC: ABNANL2A NAAM: ALEKSANDRA WISNIEWSKA-KOWALCZYK INTERIOR DESIGN OMSCHRIJVING: FACTUUR 2026-000123456789/RENOVATIE',
+    categoryStatus: 'PENDING',
+    categoryWaitingUntil: '2027-10-28',
   }),
   row(1, '2026-11-10', {
     displayDescription: '/TRTP/SEPA-TRANSFER/IBAN/NL91ABNA0417164300/REMI/INV-2026-000123456789',
@@ -1800,6 +1932,71 @@ test.describe('on a touch tablet with a keyboard', () => {
   });
 });
 
+for (const width of [320, 1440]) {
+  test(`fits the waiting note and keeps a row’s Waiting label at 150% text at ${width}px`, async ({
+    page,
+  }) => {
+    // At 150% text a 320px row has no room for a seven-figure amount or the Hidden account mark beside its name, so
+    // the Waiting row is an everyday one.
+    const rows = worstCase();
+    rows[3] = {
+      ...rows[3],
+      amount: '-12.50',
+      amountInBaseCurrency: '-1.10',
+      bankAccountHidden: false,
+      categoryStatus: 'PENDING',
+      categoryWaitingUntil: '2027-10-28',
+    };
+    await mockLedger(page, rows, {accounts: 'several'});
+    await mockJson(page, '**/bank-transactions/review-counts', {
+      ...EMPTY_REVIEW_COUNTS,
+      waiting: 52840,
+      waitingUntil: '2027-10-28',
+    });
+    await page.setViewportSize({width, height: 900});
+    await page.goto('/transactions');
+    await expect(listRows(page)).toHaveCount(4);
+    await page.addStyleTag({content: 'html { font-size: 150%; }'});
+    const note = page.getByTestId('waiting-note');
+    await expect(note).toContainText(
+      '52,840 transactions will be categorized from 28 Oct 2027. You can set categories yourself meanwhile.',
+    );
+    const line = listRows(page)
+      .nth(3)
+      .locator(
+        '[data-testid="ledger-row-meta"]:visible, [data-testid="ledger-row-category"]:visible',
+      );
+    await expect(line).toContainText('Housing and utilities · Waiting');
+    const label = line.getByTestId('ledger-row-waiting');
+    const [lineBox, labelBox, main, noteBox] = await Promise.all([
+      boxOf(line),
+      boxOf(label),
+      boxOf(page.locator('main')),
+      boxOf(note),
+    ]);
+    expect(labelBox.y + labelBox.height, 'Waiting on its line').toBeLessThanOrEqual(
+      lineBox.y + lineBox.height + 1,
+    );
+    if (width === 1440)
+      expect(labelBox.x + labelBox.width, 'Waiting inside its line').toBeLessThanOrEqual(
+        lineBox.x + lineBox.width + 1,
+      );
+    // At 320px and 150% text the page header is wider than the screen and a row's second line keeps under 80px: the
+    // category gives way before Waiting does.
+    else
+      expect(
+        await line
+          .getByTestId('ledger-row-meta-category')
+          .locator('span')
+          .first()
+          .evaluate((name) => name.getBoundingClientRect().width),
+      ).toBe(0);
+    expect(noteBox.x + noteBox.width).toBeLessThanOrEqual(main.x + main.width + 1);
+    expect(await note.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    if (width === 1440) await expectNoHorizontalOverflow(page);
+  });
+}
+
 test('keeps rows, tiles and the Category column in place beside the rail with worst-case values', async ({
   page,
 }) => {
@@ -1848,6 +2045,13 @@ for (const theme of ['light', 'dark'] as const) {
       test.slow();
       await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
       await mockLedger(page, worstCase(), {accounts: 'several', bulkOthers: worstCaseOthers()});
+      await mockJson(page, '**/bank-transactions/review-counts', {
+        ...EMPTY_REVIEW_COUNTS,
+        needsReview: 1,
+        needsAttention: 1,
+        waiting: 52840,
+        waitingUntil: '2027-10-28',
+      });
       // At 1440px the months wait until the first details have shown their room kept for them.
       let releaseMonths!: () => void;
       const monthsHeld = new Promise<void>((resolve) => (releaseMonths = resolve));
@@ -1870,6 +2074,9 @@ for (const theme of ['light', 'dark'] as const) {
         await page.goto('/transactions');
         await expect(page.locator('html')).toHaveClass(new RegExp(theme));
         await expect(listRows(page)).toHaveCount(4);
+        await expect(page.getByTestId('waiting-note')).toContainText(
+          '52,840 transactions will be categorized from 28 Oct 2027. You can set categories yourself meanwhile.',
+        );
         await expect(ledger(page).getByTestId('ledger-day-total')).toHaveText([
           'Day total -€12,345,678.90 · +€98,765,432.10',
           'Day total -€13,343,210.06',
@@ -1898,7 +2105,11 @@ for (const theme of ['light', 'dark'] as const) {
                   categoryBox.top < lineBox.top - 0.5 || categoryBox.bottom > lineBox.bottom + 0.5;
                 return {
                   categoryCut:
-                    (category.scrollWidth > category.clientWidth && !fillsLine) || overflowsLine,
+                    (Array.from(category.children).some(
+                      (part) => part.scrollWidth > part.clientWidth,
+                    ) &&
+                      !fillsLine) ||
+                    overflowsLine,
                   account: !accountBox
                     ? 'none'
                     : accountBox.top >= lineBox.bottom - 1

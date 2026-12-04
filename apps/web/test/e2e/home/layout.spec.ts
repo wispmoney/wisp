@@ -262,7 +262,15 @@ for (const [name, history, connections] of [
         history: history(),
         connections: connections(),
         reviewCounts:
-          name === 'worst-case' ? {...HOME_REVIEW_COUNTS, needsAttention: 1284} : undefined,
+          name === 'worst-case'
+            ? {
+                ...HOME_REVIEW_COUNTS,
+                needsAttention: 1284,
+                waiting: 52840,
+                waitingUntil: '2027-10-28',
+                waitingLast: '2027-11-30',
+              }
+            : undefined,
       });
       if (name === 'worst-case') await mockWorstHomeCards(page);
       await page.goto('/');
@@ -297,6 +305,9 @@ for (const [name, history, connections] of [
       expect.soft(line.y + line.height).toBeLessThanOrEqual(chart.y + chart.height);
       if (name === 'worst-case') {
         await expect(homePage.card('To do')).toContainText('Check 1,284 transactions');
+        await expect(
+          homePage.card('To do').getByTestId('to-do-waiting').getByTestId('to-do-title'),
+        ).toHaveText('52,840 transactions will be categorized from 28 Oct 2027');
         await expect(homePage.card('To do')).toContainText(
           'Import your Example Joint Household Account With A Very Long Name Number 2 statementLast imported 4,000 days ago',
         );
@@ -333,6 +344,47 @@ for (const [name, history, connections] of [
       expect(errors).toEqual([]);
     });
   }
+}
+
+for (const width of [320, 1440]) {
+  test(`the To do waiting row wraps whole at 150% text at ${width}px`, async ({page, homePage}) => {
+    await page.setViewportSize({width, height: 1000});
+    await mockSyntheticHome(page, {
+      history: worstCase(),
+      connections: worstConnections(),
+      reviewCounts: {
+        ...HOME_REVIEW_COUNTS,
+        needsAttention: 1284,
+        waiting: 52840,
+        waitingUntil: '2027-10-28',
+        waitingLast: '2027-11-30',
+      },
+    });
+    await mockWorstHomeCards(page);
+    await page.goto('/');
+    const toDo = homePage.card('To do');
+    await expect(toDo.getByTestId('to-do-waiting').getByTestId('to-do-title')).toHaveText(
+      '52,840 transactions will be categorized from 28 Oct 2027',
+    );
+    await page.addStyleTag({content: 'html { font-size: 150%; }'});
+    const cut = await toDo.getByTestId('to-do-waiting').evaluate((row) => {
+      const edge = row.getBoundingClientRect().right;
+      return Array.from(
+        row.querySelectorAll<HTMLElement>(
+          '[data-testid="to-do-title"], [data-testid="to-do-detail"]',
+        ),
+      )
+        .filter(
+          (text) =>
+            text.scrollWidth > text.clientWidth || text.getBoundingClientRect().right > edge + 1,
+        )
+        .map((text) => text.textContent);
+    });
+    expect(cut).toEqual([]);
+    expect(await toDo.evaluate((card) => card.getBoundingClientRect().right)).toBeLessThanOrEqual(
+      width,
+    );
+  });
 }
 
 for (const {width, rows} of [

@@ -26,6 +26,8 @@ export type CategoryFieldsUpdate = {
 	categorySearchTrace?: BankTransactionCategorizationSearchTrace | null;
 	categoryUpdatedAt?: Date;
 	categoryLastError?: string | null;
+	categoryWaitingUntil?: string | null;
+	categoryRerunAt?: Date | null;
 };
 
 export type CategoryEligibilityRow = Partial<
@@ -95,6 +97,8 @@ const CLEARED_CATEGORY_FIELDS = {
 	categoryPromptVersion: null,
 	categorySearchTrace: null,
 	categoryLastError: null,
+	categoryWaitingUntil: null,
+	categoryRerunAt: null,
 } as const satisfies CategoryFieldsUpdate;
 
 type ResetStatus = Extract<BankTransactionCategorizationStatus, 'PENDING' | 'NOT_APPLICABLE'>;
@@ -155,7 +159,8 @@ export function ruleCategorySql({
 	return `"category" = ${category}, "categoryStatus" = 'COMPLETED', "categorySource" = NULL,
 		"categoryConfidence" = '1', "categoryProvider" = ${provider}, "categoryModel" = NULL,
 		"categoryPromptVersion" = ${ruleVersion}, "categorySearchTrace" = NULL, "categoryLastError" = NULL,
-		"categoryAppliedInputHash" = "categoryInputHash", "categoryUpdatedAt" = now()`;
+		"categoryAppliedInputHash" = "categoryInputHash", "categoryWaitingUntil" = NULL, "categoryRerunAt" = NULL,
+		"categoryUpdatedAt" = now()`;
 }
 
 /** Sends a row whose input changed in a sync back to the model; it keeps its category until the new one lands. */
@@ -169,7 +174,7 @@ export function historyRecheckValues(): CategoryFieldsUpdate {
 }
 
 export function modelClaimValues(claimedAt: Date): CategoryFieldsUpdate {
-	return {categoryStatus: 'PROCESSING', categoryUpdatedAt: claimedAt};
+	return {categoryStatus: 'PROCESSING', categoryWaitingUntil: null, categoryUpdatedAt: claimedAt};
 }
 
 export function modelClaimRenewalValues(): CategoryFieldsUpdate {
@@ -195,6 +200,8 @@ export function modelCompletionValues(
 		categorySource: source,
 		categoryAppliedInputHash: inputHash,
 		categoryLastError: null,
+		categoryWaitingUntil: null,
+		categoryRerunAt: null,
 		categoryUpdatedAt: new Date(),
 	};
 }
@@ -212,7 +219,12 @@ export function aiCategorizationOffSql({forAccount = false}: {forAccount?: boole
 
 /** A row not sent because its owner turned AI categorization off keeps its category. */
 export function skippedValues(): CategoryFieldsUpdate {
-	return {categoryStatus: 'SKIPPED', categoryLastError: null, categoryUpdatedAt: new Date()};
+	return {
+		categoryStatus: 'SKIPPED',
+		categoryLastError: null,
+		categoryWaitingUntil: null,
+		categoryUpdatedAt: new Date(),
+	};
 }
 
 /** A failed model call: the row keeps its category and records a safe message. */
@@ -220,5 +232,5 @@ export function modelFailureValues(
 	categoryStatus: Extract<BankTransactionCategorizationStatus, 'PENDING' | 'FAILED'>,
 	categoryLastError: string,
 ): CategoryFieldsUpdate {
-	return {categoryStatus, categoryLastError, categoryUpdatedAt: new Date()};
+	return {categoryStatus, categoryLastError, categoryWaitingUntil: null, categoryUpdatedAt: new Date()};
 }
