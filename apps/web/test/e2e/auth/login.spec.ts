@@ -6,7 +6,7 @@ import {
 } from '../../constants/seed.constants';
 import {createVerifiedAccount, expect, test} from '../../fixtures';
 import {LoginPage} from '../../pages/login.page';
-import {fulfillJson} from '../../utils/api-mocks';
+import {fulfillJson, mockApi} from '../../utils/api-mocks';
 import {recordAuthPageEntrances} from '../../utils/layout';
 
 test.describe('Login', () => {
@@ -14,13 +14,11 @@ test.describe('Login', () => {
     // Every script must pass through page.route, not the offline shell.
     test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
 
-    test('the login page is titled Wisp, with its heading and form shown at full opacity from their first frame', async ({
+    test('the login and signup pages open with their heading and form at full opacity from the first frame', async ({
       page,
       loginPage,
     }) => {
-      await page.route('**/accounts/me', (route) =>
-        fulfillJson(route, {message: 'Unauthorized'}, 401),
-      );
+      await mockApi(page, '**/accounts/me', {message: 'Unauthorized'}, 401);
       const entrances = await recordAuthPageEntrances(page);
       await loginPage.navigate();
       await expect(page).toHaveTitle('Wisp');
@@ -29,35 +27,31 @@ test.describe('Login', () => {
         {element: 'Log in to Wisp', opacity: '1'},
         {element: 'form card', opacity: '1'},
       ]);
+
+      await page.goto('/signup');
+      await expect(page.getByRole('heading', {level: 1})).toHaveText('Create your Wisp account');
+      expect(await entrances()).toEqual([
+        {element: 'Create your Wisp account', opacity: '1'},
+        {element: 'form card', opacity: '1'},
+      ]);
     });
 
-    test('headings and forms after the first page fade in, and so does a heading when a page changes its title', async ({
+    test('with reduced motion, later auth pages open without fading in', async ({
       page,
       loginPage,
-      resetPasswordPage,
     }) => {
-      await page.route('**/accounts/me', (route) =>
-        fulfillJson(route, {message: 'Unauthorized'}, 401),
-      );
-      await page.route('**/auth/reset-password/request', (route) =>
-        fulfillJson(route, {message: 'Sent'}),
-      );
+      await page.emulateMedia({reducedMotion: 'reduce'});
+      await mockApi(page, '**/accounts/me', {message: 'Unauthorized'}, 401);
       const entrances = await recordAuthPageEntrances(page);
       await loginPage.navigate();
-      await expect(page.getByRole('heading', {level: 1})).toHaveText('Log in to Wisp');
-
       await loginPage.forgotPasswordLink.click();
       await expect(page.getByRole('heading', {level: 1})).toHaveText('Reset your password');
-      await resetPasswordPage.emailInput.fill('user@example.com');
-      await resetPasswordPage.continueButton.click();
-      await expect(page.getByRole('heading', {level: 1})).toHaveText('Check your email');
 
       expect(await entrances()).toEqual([
         {element: 'Log in to Wisp', opacity: '1'},
         {element: 'form card', opacity: '1'},
-        {element: 'Reset your password', opacity: '0'},
-        {element: 'form card', opacity: '0'},
-        {element: 'Check your email', opacity: '0'},
+        {element: 'Reset your password', opacity: '1'},
+        {element: 'form card', opacity: '1'},
       ]);
     });
 
@@ -157,13 +151,26 @@ test.describe('Login', () => {
       expect(page.url()).toContain('/signup');
     });
 
-    test('should navigate to reset password page when link is clicked', async ({
+    test('should navigate to reset password page when link is clicked, fading in its heading and form, then the heading for each step', async ({
       page,
       loginPage,
+      resetPasswordPage,
     }) => {
+      const entrances = await recordAuthPageEntrances(page);
       await loginPage.navigate();
       await loginPage.forgotPasswordLink.click();
       await expect(page).toHaveURL('/reset-password');
+      await resetPasswordPage.emailInput.fill('user@example.com');
+      await resetPasswordPage.continueButton.click();
+      await expect(page.getByRole('heading', {level: 1})).toHaveText('Check your email');
+
+      expect(await entrances()).toEqual([
+        {element: 'Log in to Wisp', opacity: '1'},
+        {element: 'form card', opacity: '1'},
+        {element: 'Reset your password', opacity: '0'},
+        {element: 'form card', opacity: '0'},
+        {element: 'Check your email', opacity: '0'},
+      ]);
     });
   });
 

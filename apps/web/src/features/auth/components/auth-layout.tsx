@@ -1,5 +1,5 @@
 import {Link} from '@tanstack/react-router';
-import {motion} from 'framer-motion';
+import {motion, useReducedMotion} from 'framer-motion';
 import {useEffect, useState} from 'react';
 
 import {LogoLink} from '@/components/shared/layout/logo-link';
@@ -15,7 +15,7 @@ type AuthLayoutProps = {
 };
 
 // Chrome counts the heading or card text as the page's largest paint only once it is painted visibly, so fading them in
-// on page load delays that paint until the fade's end, after the page's other requests. Later pages still fade in.
+// on page load delays that paint until the fade's end, after the page's other requests.
 let authPageShown = false;
 
 export function AuthLayout({
@@ -25,6 +25,7 @@ export function AuthLayout({
   officialLink = false,
 }: AuthLayoutProps) {
   const [cardEnters] = useState(() => authPageShown);
+  const reduceMotion = useReducedMotion();
 
   return (
     <div
@@ -41,7 +42,7 @@ export function AuthLayout({
         </div>
         <motion.section
           variants={cardVariants}
-          initial={cardEnters ? 'hidden' : false}
+          initial={cardEnters && !reduceMotion ? 'hidden' : false}
           animate='visible'
           layout
           aria-labelledby='auth-title'
@@ -69,6 +70,7 @@ export function AuthLayout({
 
 function AuthTitle({title}: {title: string}) {
   const [fadeIn] = useState(() => authPageShown);
+  const reduceMotion = useReducedMotion();
   useEffect(() => {
     authPageShown = true;
   }, []);
@@ -76,7 +78,7 @@ function AuthTitle({title}: {title: string}) {
   return (
     <motion.h1
       id='auth-title'
-      initial={fadeIn ? {opacity: 0, y: 5} : false}
+      initial={fadeIn && !reduceMotion ? {opacity: 0, y: 5} : false}
       animate={{opacity: 1, y: 0}}
       exit={{opacity: 0, y: -5}}
       transition={{duration: 0.3, ease: 'easeOut'}}
