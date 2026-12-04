@@ -1,5 +1,5 @@
 import {TAG_NAME_MAX_LENGTH, type TagWithCount, nextTagColor} from '@wisp/contracts';
-import {Check, Plus} from 'lucide-react';
+import {Plus} from 'lucide-react';
 import {useState} from 'react';
 
 import {LoadErrorState} from '@/components/shared/state-message';
@@ -15,6 +15,7 @@ import {ScrollArea} from '@/components/ui/scroll-area';
 import {cn} from '@/utils/cn';
 
 import {useGetTags} from '../api/use-notes-and-tags';
+import {FilterCheckIndicator} from './bank-transaction-multi-select-filter';
 import {TagDot} from './tag-pill';
 
 /**
@@ -95,18 +96,15 @@ export function TagPicker({
                 value={tag.id}
                 keywords={[tag.name]}
                 onSelect={() => onPick(tag)}
-                checked={on}
                 className='gap-3'
               >
+                {selectedIds && <FilterCheckIndicator isSelected={!!on} className='' />}
                 <TagDot color={tag.color} className='size-2.5' />
                 <span className='min-w-0 flex-1 wrap-anywhere'>{tag.name}</span>
                 {/* Out of the option's name, which is the tag's name alone. */}
                 <span aria-hidden='true' className='numeric text-body-small text-muted-foreground'>
                   {tag.transactionCount.toLocaleString()}
                 </span>
-                {selectedIds && (
-                  <Check aria-hidden='true' className={on ? 'opacity-100' : 'opacity-0'} />
-                )}
               </CommandItem>
             );
           })}

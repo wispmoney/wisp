@@ -186,7 +186,12 @@ test.describe('notes and tags', () => {
     await page.getByRole('button', {name: 'Edit Italy'}).click();
     await expect(dialog.getByRole('button', {name: 'Delete tag'})).toBeVisible();
     await expect(dialog.getByRole('button', {name: 'Merge into another tag'})).toHaveCount(0);
+    await dialog.getByRole('button', {name: 'Delete tag'}).click();
+    await expect(dialog.getByRole('heading', {name: 'Delete tag'})).toBeVisible();
     await dialog.getByRole('button', {name: 'Cancel'}).click();
+    await expect(dialog.getByRole('heading', {name: 'Edit tag'})).toBeVisible();
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
+    await expect(dialog).toBeHidden();
 
     await page.goto('/insights?period=2026');
     const tagTotals = page.getByRole('region', {name: 'Tags'});
