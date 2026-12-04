@@ -1,5 +1,6 @@
 import {Link} from '@tanstack/react-router';
-import {motion} from 'framer-motion';
+import {motion, useReducedMotion} from 'framer-motion';
+import {useEffect, useState} from 'react';
 
 import {LogoLink} from '@/components/shared/layout/logo-link';
 import {OFFICIAL_ADDRESSES_ID} from '@/features/support/constants';
@@ -13,12 +14,24 @@ type AuthLayoutProps = {
   officialLink?: boolean;
 };
 
+// Chrome counts the heading or card text as the page's largest paint only once it is painted visibly, so fading them in
+// on page load can push that paint behind the page's other requests.
+let authPageShown = false;
+
+function useFadeInOnMount() {
+  const [hasShownAuthPage] = useState(() => authPageShown);
+  const reduceMotion = useReducedMotion();
+  return hasShownAuthPage && !reduceMotion;
+}
+
 export function AuthLayout({
   title,
   children,
   disabledLogoLink = false,
   officialLink = false,
 }: AuthLayoutProps) {
+  const cardEnters = useFadeInOnMount();
+
   return (
     <div
       data-testid='auth-page'
@@ -30,21 +43,11 @@ export function AuthLayout({
             className='flex size-12 items-center justify-center text-foreground'
             disabled={disabledLogoLink}
           />
-          <motion.h1
-            id='auth-title'
-            key={title}
-            initial={{opacity: 0, y: 5}}
-            animate={{opacity: 1, y: 0}}
-            exit={{opacity: 0, y: -5}}
-            transition={{duration: 0.3, ease: 'easeOut'}}
-            className='text-page-title'
-          >
-            {title}
-          </motion.h1>
+          <AuthTitle key={title} title={title} />
         </div>
         <motion.section
           variants={cardVariants}
-          initial='hidden'
+          initial={cardEnters ? 'hidden' : false}
           animate='visible'
           layout
           aria-labelledby='auth-title'
@@ -67,5 +70,25 @@ export function AuthLayout({
         )}
       </div>
     </div>
+  );
+}
+
+function AuthTitle({title}: {title: string}) {
+  const fadeIn = useFadeInOnMount();
+  useEffect(() => {
+    authPageShown = true;
+  }, []);
+
+  return (
+    <motion.h1
+      id='auth-title'
+      initial={fadeIn ? {opacity: 0, y: 5} : false}
+      animate={{opacity: 1, y: 0}}
+      exit={{opacity: 0, y: -5}}
+      transition={{duration: 0.3, ease: 'easeOut'}}
+      className='text-page-title'
+    >
+      {title}
+    </motion.h1>
   );
 }

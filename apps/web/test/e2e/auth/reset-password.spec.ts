@@ -5,6 +5,7 @@ import {VERIFIED_ACCOUNT_EMAIL} from '../../constants/seed.constants';
 import {invalidResetPasswordSearchParams} from '../../data/reset-password-params.data';
 import {createVerifiedAccount, expect, test} from '../../fixtures';
 import {EmailUtils} from '../../utils/email-utils';
+import {recordAuthPageEntrances} from '../../utils/layout';
 import {withSearchParams} from '../../utils/url';
 
 test.describe.serial('Password Reset', () => {
@@ -50,12 +51,20 @@ test.describe.serial('Password Reset', () => {
   });
 
   test.describe('Request Phase', () => {
-    test('should show reset confirmation message but not send an email for a non-existent account', async ({
+    test('should show reset confirmation message, fading in its heading, but not send an email for a non-existent account', async ({
+      page,
       resetPasswordPage,
     }) => {
       await EmailUtils.clearEmails();
       const email = faker.internet.email();
+      const entrances = await recordAuthPageEntrances(page);
       await resetPasswordPage.requestPasswordReset(email);
+      await expect(page.locator('#auth-title')).toHaveCSS('opacity', '1');
+      expect(await entrances()).toEqual([
+        {element: 'Reset your password', shownAtOnce: true},
+        {element: 'form card', shownAtOnce: true},
+        {element: 'Check your email', shownAtOnce: false},
+      ]);
       const message = await EmailUtils.findEmailByRecipient(email);
       expect(message).toBeUndefined();
     });

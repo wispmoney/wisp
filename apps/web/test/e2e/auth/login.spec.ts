@@ -6,17 +6,65 @@ import {
 } from '../../constants/seed.constants';
 import {createVerifiedAccount, expect, test} from '../../fixtures';
 import {LoginPage} from '../../pages/login.page';
-import {fulfillJson} from '../../utils/api-mocks';
+import {fulfillJson, mockApi} from '../../utils/api-mocks';
+import {recordAuthPageEntrances} from '../../utils/layout';
 
 test.describe('Login', () => {
   test.describe('Opening Wisp signed out', () => {
     // Every script must pass through page.route, not the offline shell.
     test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
 
-    test('the login page is titled Wisp', async ({page, loginPage}) => {
+    test('the login page is titled Wisp, with its heading and form at full opacity from the first frame', async ({
+      page,
+      loginPage,
+    }) => {
+      await mockApi(page, '**/accounts/me', {message: 'Unauthorized'}, 401);
+      const entrances = await recordAuthPageEntrances(page);
       await loginPage.navigate();
       await expect(page).toHaveTitle('Wisp');
       await expect(page.getByRole('heading', {level: 1})).toHaveText('Log in to Wisp');
+      expect(await entrances()).toEqual([
+        {element: 'Log in to Wisp', shownAtOnce: true},
+        {element: 'form card', shownAtOnce: true},
+      ]);
+    });
+
+    test('the signup page opens with its heading and form at full opacity from the first frame', async ({
+      page,
+    }) => {
+      await mockApi(page, '**/accounts/me', {message: 'Unauthorized'}, 401);
+      const entrances = await recordAuthPageEntrances(page);
+      await page.goto('/signup');
+      await expect(page.getByRole('heading', {level: 1})).toHaveText('Create your Wisp account');
+      expect(await entrances()).toEqual([
+        {element: 'Create your Wisp account', shownAtOnce: true},
+        {element: 'form card', shownAtOnce: true},
+      ]);
+    });
+
+    test('with reduced motion, auth headings and form cards appear without fading in', async ({
+      page,
+      loginPage,
+      resetPasswordPage,
+    }) => {
+      await page.emulateMedia({reducedMotion: 'reduce'});
+      await mockApi(page, '**/accounts/me', {message: 'Unauthorized'}, 401);
+      await mockApi(page, '**/auth/reset-password/request', {message: 'Sent'});
+      const entrances = await recordAuthPageEntrances(page);
+      await loginPage.navigate();
+      await loginPage.forgotPasswordLink.click();
+      await expect(page.getByRole('heading', {level: 1})).toHaveText('Reset your password');
+      await resetPasswordPage.emailInput.fill('user@example.com');
+      await resetPasswordPage.continueButton.click();
+      await expect(page.getByRole('heading', {level: 1})).toHaveText('Check your email');
+
+      expect(await entrances()).toEqual([
+        {element: 'Log in to Wisp', shownAtOnce: true},
+        {element: 'form card', shownAtOnce: true},
+        {element: 'Reset your password', shownAtOnce: true},
+        {element: 'form card', shownAtOnce: true},
+        {element: 'Check your email', shownAtOnce: true},
+      ]);
     });
 
     test('shows the login form while the requested page is still loading', async ({
@@ -115,13 +163,23 @@ test.describe('Login', () => {
       expect(page.url()).toContain('/signup');
     });
 
-    test('should navigate to reset password page when link is clicked', async ({
+    test('should navigate to reset password page when link is clicked, fading in its heading and form', async ({
       page,
       loginPage,
     }) => {
+      const entrances = await recordAuthPageEntrances(page);
       await loginPage.navigate();
       await loginPage.forgotPasswordLink.click();
       await expect(page).toHaveURL('/reset-password');
+      await expect(page.locator('#auth-title')).toHaveCSS('opacity', '1');
+      await expect(page.getByTestId('auth-content')).toHaveCSS('opacity', '1');
+
+      expect(await entrances()).toEqual([
+        {element: 'Log in to Wisp', shownAtOnce: true},
+        {element: 'form card', shownAtOnce: true},
+        {element: 'Reset your password', shownAtOnce: false},
+        {element: 'form card', shownAtOnce: false},
+      ]);
     });
   });
 
