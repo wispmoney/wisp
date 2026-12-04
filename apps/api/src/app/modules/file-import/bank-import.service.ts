@@ -386,18 +386,20 @@ export class BankImportService {
 			files,
 			request,
 		);
-		const found = await Promise.all(
-			targets.map(async (target, index) => {
-				if (target.account)
-					return {account: target.account, placed: accountRows[index], rows: accountRows[index], target};
-				const placed =
-					target.kind === 'file' && target.bank
-						? withoutAccount(accountRows[index], target.bank)
-						: accountRows[index];
-				const {account, identity} = await findFileAccountIn(this.dataSource.manager, ownerId, null, placed);
-				return {account, identity, placed, rows: accountRows[index], target};
-			}),
+		const fileAccounts = await this.loadFileAccounts(
+			ownerId,
+			targets.flatMap((target, index) => (target.account ? [] : [accountRows[index].currency])),
 		);
+		const found = targets.map((target, index) => {
+			if (target.account)
+				return {account: target.account, placed: accountRows[index], rows: accountRows[index], target};
+			const placed =
+				target.kind === 'file' && target.bank
+					? withoutAccount(accountRows[index], target.bank)
+					: accountRows[index];
+			const {account, identity} = fileAccounts.find(placed);
+			return {account, identity, placed, rows: accountRows[index], target};
+		});
 		refuseBankConflicts(
 			found.map(({account, rows}) => ({
 				bankIdentity: account?.bankIdentity ?? null,
@@ -408,7 +410,7 @@ export class BankImportService {
 
 		// Two statements reaching one account are one account of the import, as its summary lists them: an account it
 		// creates for rows of a bank, a file that names none or one answered `new`, is that bank's, named ignoring case
-		// and spacing, as `findFileAccountIn` finds it.
+		// and spacing, as `FileAccounts` finds it.
 		const byAccount = new Map<string, {account: BankImportPreviewAccount; statements: AccountStatement[]}>();
 		for (const entry of found) {
 			const {account, rows, target} = entry;
@@ -936,6 +938,12 @@ export class BankImportService {
 		for (const key of accountChoices.keys()) {
 			if (!keys.includes(key)) throw new BankImportRefusalException('target_account_mismatch');
 		}
+		let loadedFileAccounts: Promise<FileAccounts> | undefined;
+		const fileAccountsOnce = () =>
+			(loadedFileAccounts ??= this.loadFileAccounts(
+				ownerId,
+				accountRows.map(({currency}) => currency),
+			));
 		const routed: Array<RoutedTarget | null> = [];
 		const ambiguous: Array<{index: number; matches: BankAccount[]}> = [];
 		const fittingByIndex = new Map<number, BankAccount[]>();
@@ -975,7 +983,7 @@ export class BankImportService {
 			} else if (iban && rows.learnedBank) {
 				// The IBAN came from a column or line the model chose, so the account it names, synced or imported,
 				// must hold the rows the saved layout read, as an account found by bank alone must.
-				const account = matches[0] ?? (await this.findFileAccount(ownerId, rows));
+				const account = matches[0] ?? (await fileAccountsOnce()).find(rows).account;
 				routed.push({
 					target: matches[0]
 						? {kind: 'synced', account: matches[0], confirmed: true}
@@ -1005,7 +1013,7 @@ export class BankImportService {
 			// that answer put it, once that account's rows confirm it.
 			const rows = accountRows[index];
 			const bank = banks[index];
-			const answered = !rows.bank && bank && (await this.findFileAccount(ownerId, newAccountRows(rows, bank)));
+			const answered = !rows.bank && bank && (await fileAccountsOnce()).find(newAccountRows(rows, bank)).account;
 			if (answered && (await this.isTargetConfirmed(ownerId, answered, entry.check))) {
 				routed[index] = {target: {kind: 'file', account: answered}, check: null};
 				continue;
@@ -1052,14 +1060,13 @@ export class BankImportService {
 				layoutPreview: askOwner[index] ? headerlessLayoutPreview(accountRows[index], headerlessLayouts) : null,
 			}));
 		// `new` goes to the imported-files account of the bank and currency once it exists, so it is offered as itself.
-		const fileAccounts = await Promise.all(
-			asked.map(({rows, bank}) => this.findFileAccount(ownerId, newAccountRows(rows, bank))),
-		);
+		const known = await fileAccountsOnce();
+		const newAccounts = asked.map(({rows, bank}) => known.find(newAccountRows(rows, bank)).account);
 		throw new BankImportRefusalException(
 			ambiguous.length > 0 ? 'ambiguous_target_account' : 'target_account_unconfirmed',
 			null,
 			asked.map(({rows, bank, candidates, layoutPreview}, askedIndex) => {
-				const fileAccount = fileAccounts[askedIndex];
+				const fileAccount = newAccounts[askedIndex];
 				const unlisted = fileAccount && !candidates.some(({id}) => id === fileAccount.id);
 				return {
 					bank,
@@ -1146,7 +1153,10 @@ export class BankImportService {
 		const {iban, bank, currency} = accountRows[0];
 		if (account.bankConnection.provider === BANK_CONNECTION_PROVIDERS.FILE) {
 			// A file that names no account fits any account in its currency.
-			if (!bank && (await this.findFileAccount(ownerId, accountRows[0]))?.id !== account.id) {
+			if (
+				!bank &&
+				(await this.loadFileAccounts(ownerId, [currency])).find(accountRows[0]).account?.id !== account.id
+			) {
 				throw new BankImportRefusalException('target_account_mismatch');
 			}
 			return {kind: 'file', account};
@@ -1187,6 +1197,14 @@ export class BankImportService {
 		fileConnection: BankConnection | null,
 	): Promise<ImportedAccount[]> {
 		const accounts: ImportedAccount[] = [];
+		const fileAccounts = await FileAccounts.load(
+			manager,
+			ownerId,
+			fileConnection?.id ?? null,
+			targets.flatMap((target, index) =>
+				target.kind === 'file' && !target.account ? [accountRows[index].currency] : [],
+			),
+		);
 		for (const [index, target] of targets.entries()) {
 			if (target.kind === 'file' && target.account) {
 				const account = await manager.getRepository(BankAccount).findOne({
@@ -1199,7 +1217,7 @@ export class BankImportService {
 			}
 			if (target.kind === 'file') {
 				const rows = target.bank ? withoutAccount(accountRows[index], target.bank) : accountRows[index];
-				accounts.push(await this.findOrCreateFileAccount(manager, fileConnection!, rows));
+				accounts.push(await this.findOrCreateFileAccount(manager, fileConnection!, fileAccounts, rows));
 				continue;
 			}
 			const account = await manager.getRepository(BankAccount).findOne({
@@ -1216,23 +1234,18 @@ export class BankImportService {
 		return accounts;
 	}
 
-	private async findFileAccount(ownerId: Account['id'], rows: AccountRows): Promise<BankAccount | null> {
-		const {account} = await findFileAccountIn(this.dataSource.manager, ownerId, null, rows);
-		return account;
+	private loadFileAccounts(ownerId: Account['id'], currencies: readonly string[]): Promise<FileAccounts> {
+		return FileAccounts.load(this.dataSource.manager, ownerId, null, currencies);
 	}
 
 	private async findOrCreateFileAccount(
 		manager: EntityManager,
 		connection: BankConnection,
+		fileAccounts: FileAccounts,
 		rows: AccountRows,
 	): Promise<ImportedAccount> {
 		const bankAccounts = manager.getRepository(BankAccount);
-		const {account: existing, identity} = await findFileAccountIn(
-			manager,
-			connection.accountId,
-			connection.id,
-			rows,
-		);
+		const {account: existing, identity} = fileAccounts.find(rows);
 		if (existing) return {account: existing, connection, created: false};
 		const account = await bankAccounts.save(
 			bankAccounts.create({
@@ -1245,6 +1258,7 @@ export class BankImportService {
 				isActive: true,
 			}),
 		);
+		fileAccounts.add(account);
 		return {account, connection, created: true};
 	}
 
@@ -1728,42 +1742,59 @@ async function recordBankIdentities(
 	}
 }
 
-async function findFileAccountIn(
-	manager: EntityManager,
-	ownerId: Account['id'],
-	connectionId: BankConnection['id'] | null,
-	rows: AccountRows,
-): Promise<{account: BankAccount | null; identity: FileAccountIdentity}> {
-	const accounts = await manager.getRepository(BankAccount).find({
-		where: {
-			bankConnection: {
-				...(connectionId ? {id: connectionId} : {}),
-				accountId: ownerId,
-				provider: BANK_CONNECTION_PROVIDERS.FILE,
-			},
-			currency: rows.currency,
-		},
-		relations: {bankConnection: true},
-		order: {id: 'ASC'},
-	});
-	const identity = fileAccountIdentity(rows);
-	if (rows.bank) {
-		const bank = rows.bank;
-		const ofBank = accounts.filter(({providerAccountId}) =>
-			fileBankAccountOf(providerAccountId, bank, rows.currency),
-		);
-		return {
-			account:
-				ofBank.find(({providerAccountId}) => providerAccountId === identity.providerAccountId) ??
-				ofBank[0] ??
-				null,
-			identity,
-		};
+/** Read once for a whole drop: one drop can reach hundreds of the owner's imported-files accounts. */
+class FileAccounts {
+	private readonly byKey = new Map<string, BankAccount>();
+	private readonly byBank = new Map<string, BankAccount>();
+
+	private constructor(accounts: readonly BankAccount[]) {
+		for (const account of accounts) this.add(account);
 	}
-	return {
-		account: accounts.find(({providerAccountId}) => providerAccountId === identity.providerAccountId) ?? null,
-		identity,
-	};
+
+	static async load(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		connectionId: BankConnection['id'] | null,
+		currencies: readonly string[],
+	): Promise<FileAccounts> {
+		if (currencies.length === 0) return new FileAccounts([]);
+		const accounts = await manager.getRepository(BankAccount).find({
+			where: {
+				bankConnection: {
+					...(connectionId ? {id: connectionId} : {}),
+					accountId: ownerId,
+					provider: BANK_CONNECTION_PROVIDERS.FILE,
+				},
+				currency: In([...new Set(currencies)]),
+			},
+			relations: {bankConnection: true},
+			order: {id: 'ASC'},
+		});
+		return new FileAccounts(accounts);
+	}
+
+	find(rows: AccountRows): {account: BankAccount | null; identity: FileAccountIdentity} {
+		const identity = fileAccountIdentity(rows);
+		const exact = this.byKey.get(accountKey(rows.currency, identity.providerAccountId));
+		const ofBank = rows.bank ? this.byBank.get(bankKey(rows.currency, rows.bank)) : undefined;
+		return {account: exact ?? ofBank ?? null, identity};
+	}
+
+	add(account: BankAccount): void {
+		const key = accountKey(account.currency, account.providerAccountId);
+		if (!this.byKey.has(key)) this.byKey.set(key, account);
+		const bank = fileAccountBank(account.providerAccountId, account.currency);
+		const ofBank = bank === null ? null : bankKey(account.currency, bank);
+		if (ofBank && !this.byBank.has(ofBank)) this.byBank.set(ofBank, account);
+	}
+}
+
+function accountKey(currency: string, providerAccountId: string): string {
+	return `${currency}:${providerAccountId}`;
+}
+
+function bankKey(currency: string, bank: string): string {
+	return `${currency}:${bankNameKey(bank)}`;
 }
 
 function statementBankIdentity(
@@ -1986,13 +2017,16 @@ type FileAccountIdentity = {providerAccountId: string; hashSeed: string; name: s
 
 const FILE_BANK_ACCOUNT_PREFIX = 'file-bank:';
 
-function fileBankAccountOf(providerAccountId: string, bank: string, currency: string): boolean {
+function fileAccountBank(providerAccountId: string, currency: string): string | null {
 	const suffix = `:${currency}`;
-	return (
-		providerAccountId.startsWith(FILE_BANK_ACCOUNT_PREFIX) &&
-		providerAccountId.endsWith(suffix) &&
-		bankNameKey(providerAccountId.slice(FILE_BANK_ACCOUNT_PREFIX.length, -suffix.length)) === bankNameKey(bank)
-	);
+	return providerAccountId.startsWith(FILE_BANK_ACCOUNT_PREFIX) && providerAccountId.endsWith(suffix)
+		? providerAccountId.slice(FILE_BANK_ACCOUNT_PREFIX.length, -suffix.length)
+		: null;
+}
+
+function fileBankAccountOf(providerAccountId: string, bank: string, currency: string): boolean {
+	const ofBank = fileAccountBank(providerAccountId, currency);
+	return ofBank !== null && bankNameKey(ofBank) === bankNameKey(bank);
 }
 
 /**
