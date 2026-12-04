@@ -1873,6 +1873,8 @@ for (const width of [320, 1440]) {
       amount: '-12.50',
       amountInBaseCurrency: '-1.10',
       bankAccountHidden: false,
+      categoryStatus: 'PENDING',
+      categoryWaitingUntil: '2027-10-28',
     };
     await mockLedger(page, rows, {accounts: 'several'});
     await mockJson(page, '**/bank-transactions/review-counts', {
