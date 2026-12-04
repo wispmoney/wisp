@@ -1908,7 +1908,7 @@ describe('BankConnectionController', () => {
 		await verifiedAgent.get('/bank-connections/not-a-uuid/transactions').expect(400);
 	});
 
-	it('books a pending payment into the same row and keeps its category; only a changed description sends an AI or skipped row back to the model', async () => {
+	it('books a pending payment into the same row and keeps its category; only a changed description sets an AI or skipped row back to waiting for the model', async () => {
 		const {connection, bankAccount} = await createAuthorizedConnection('pending-booked-session');
 		const pending = {
 			entry_reference: 'pending-booked-entry',

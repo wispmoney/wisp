@@ -105,7 +105,6 @@ describe('AI categorization switch', () => {
 			Array(3).fill({category: null, categoryStatus: 'SKIPPED'}),
 		);
 		expect(categorizeSpy).not.toHaveBeenCalled();
-		// The retried rows carried the unavailable route's error; a skipped row keeps none.
 		const stored = await app.get(DataSource).query(`SELECT "categoryLastError" FROM "bank_transactions"`);
 		expect(stored).toEqual(Array(3).fill({categoryLastError: null}));
 
