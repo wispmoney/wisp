@@ -18,9 +18,17 @@ export function signupCodeKey(prefix: string, accountId: Account['id']) {
 	return `${prefix}:signup:${accountId}`;
 }
 
-/** Redis sorted set of when the account was last sent a new signup code, for the resend limits. */
-export function signupCodeSendsKey(prefix: string, accountId: Account['id']) {
-	return `${prefix}:signup-sends:${accountId}`;
+/**
+ * Redis sorted set of when a new signup code was last asked for this address, for the resend limits. Keyed by the
+ * address, account or not, so the limits answer alike for every address.
+ */
+export function signupCodeSendsKey(prefix: string, email: Account['email']) {
+	return `${prefix}:signup-sends:${hashSecret(email)}`;
+}
+
+/** Redis sorted set of when an address was last told someone tried to use it, for the notice limits. */
+export function addressInUseNoticesKey(prefix: string, email: Account['email']) {
+	return `${prefix}:address-in-use-notices:${hashSecret(email)}`;
 }
 
 export function passwordResetAccountKey(prefix: string, accountId: Account['id']) {
@@ -43,10 +51,5 @@ export function twoFactorSetupKey(prefix: string, accountId: Account['id']) {
 
 /** Every per-account key under the email verification prefix; the password reset link has its own prefix. */
 export function accountCodeKeys(prefix: string, accountId: Account['id']) {
-	return [
-		signupCodeKey(prefix, accountId),
-		signupCodeSendsKey(prefix, accountId),
-		emailChangeKey(prefix, accountId),
-		twoFactorSetupKey(prefix, accountId),
-	];
+	return [signupCodeKey(prefix, accountId), emailChangeKey(prefix, accountId), twoFactorSetupKey(prefix, accountId)];
 }

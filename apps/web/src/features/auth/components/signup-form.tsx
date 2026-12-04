@@ -28,9 +28,7 @@ export function SignUpForm() {
     await signUp(formData, {
       onError: (error) => {
         const refusal = signUpRefusal(error);
-        if (error.status === 409) {
-          form.setError('email', {message: 'This email is already in use.'}, {shouldFocus: true});
-        } else if (refusal === 'disposable_email') {
+        if (refusal === 'disposable_email') {
           form.setError(
             'email',
             {message: SIGN_UP_REFUSAL_MESSAGES.disposable_email},

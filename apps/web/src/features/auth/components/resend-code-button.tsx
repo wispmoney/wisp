@@ -1,21 +1,17 @@
-import {VariantProps} from 'class-variance-authority';
+import {CircleAlert} from 'lucide-react';
 import {useEffect, useState} from 'react';
 
 import {PendingLabel} from '@/components/shared/pending-label';
-import {Button, buttonVariants} from '@/components/ui/button';
-import {cn} from '@/utils/cn';
+import {Alert, AlertDescription} from '@/components/ui/alert';
+import {Button} from '@/components/ui/button';
+import {wasToasted} from '@/utils/api';
 
 import {useResendVerificationEmail} from '../api/use-resend-verification-email';
 
-type ResendCodeButton = {
-  variant?: VariantProps<typeof buttonVariants>['variant'];
-  className?: string;
-  onSuccess?: () => void;
-};
-
-export function ResendCodeButton({variant = 'ghost', className, onSuccess}: ResendCodeButton) {
+export function ResendCodeButton({email}: {email: string}) {
   const {resendVerificationEmail, isPending} = useResendVerificationEmail();
   const [cooldown, setCooldown] = useState(0);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let interval: NodeJS.Timeout;
@@ -29,29 +25,42 @@ export function ResendCodeButton({variant = 'ghost', className, onSuccess}: Rese
   }, [cooldown]);
 
   const handleResendClick = async () => {
-    // A failure has already been toasted; the button stays ready for another try.
-    const result = await resendVerificationEmail({onSuccess}).catch(() => null);
-    if (result === 'sent') setCooldown(60);
+    setFailed(false);
+    try {
+      await resendVerificationEmail({email});
+      setCooldown(60);
+    } catch (error) {
+      // The api wrapper has already reported a rate limit or an unreachable Wisp.
+      if (!wasToasted(error)) setFailed(true);
+    }
   };
 
-  const isDisabled = isPending || cooldown > 0;
-
   return (
-    <Button
-      className={cn('w-full whitespace-normal', className)}
-      type='button'
-      variant={variant}
-      onClick={handleResendClick}
-      disabled={isDisabled}
-      data-testid='resend-code-button'
-    >
-      {isPending ? (
-        <PendingLabel>Sending new verification email…</PendingLabel>
-      ) : cooldown > 0 ? (
-        <span>Resend in {cooldown}s</span>
-      ) : (
-        <span>Send new verification email</span>
+    <>
+      <Button
+        className='w-full whitespace-normal'
+        type='button'
+        variant='outline'
+        onClick={handleResendClick}
+        disabled={isPending || cooldown > 0}
+        data-testid='resend-code-button'
+      >
+        {isPending ? (
+          <PendingLabel>Sending new verification email…</PendingLabel>
+        ) : cooldown > 0 ? (
+          <span>Resend in {cooldown}s</span>
+        ) : (
+          <span>Send new verification email</span>
+        )}
+      </Button>
+      {failed && (
+        <Alert variant='destructive' role='alert'>
+          <CircleAlert aria-hidden='true' />
+          <AlertDescription>
+            Couldn&apos;t send a new verification email. Try again.
+          </AlertDescription>
+        </Alert>
       )}
-    </Button>
+    </>
   );
 }

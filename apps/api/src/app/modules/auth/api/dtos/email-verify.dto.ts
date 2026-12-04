@@ -1,5 +1,5 @@
 import type {EmailVerifyRequest} from '@wisp/contracts';
-import {IsEmail, IsNotEmpty, Length, Matches} from 'class-validator';
+import {IsEmail, IsNotEmpty, IsString, Length, Matches, MaxLength} from 'class-validator';
 
 import {Account} from '@modules/account/account.entity';
 
@@ -15,4 +15,9 @@ export class EmailVerifyDto implements EmailVerifyRequest {
 	@IsEmail()
 	@Length(1, 255)
 	email: Account['email'];
+
+	@IsNotEmpty()
+	@IsString()
+	@MaxLength(255)
+	password: Account['password'];
 }
