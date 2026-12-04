@@ -28,8 +28,12 @@ const errors = [];
 for (const file of readdirSync(dir).filter((name) => /^lhr-.*\.json$/.test(name))) {
   const lhr = JSON.parse(readFileSync(join(dir, file), 'utf8'));
   const path = new URL(lhr.requestedUrl).pathname;
-  const landed = new URL(lhr.finalDisplayedUrl).pathname;
-  if (landed !== path) errors.push(`${path} landed on ${landed}`);
+  // `lhci assert` picks a page's budget by its final URL, so a page that ends anywhere else, even with a query
+  // string added, would be checked against another budget or none.
+  if (lhr.finalDisplayedUrl !== lhr.requestedUrl) {
+    const {pathname, search} = new URL(lhr.finalDisplayedUrl);
+    errors.push(`${path} landed on ${pathname}${search}`);
+  }
   if (lhr.runtimeError) errors.push(`${path}: ${lhr.runtimeError.code}`);
   runsByPath.set(path, [...(runsByPath.get(path) ?? []), lhr]);
 }

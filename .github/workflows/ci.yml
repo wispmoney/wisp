@@ -526,10 +526,7 @@ jobs:
             - name: Probe Nginx security headers
               run: bash scripts/wisp-web-security-headers-test.sh
 
-    # Warns, never blocks: `CI` does not need this job, and its budgets are warn-level assertions.
-    # Lighthouse runs 5 times per page against the production web image (Nginx, no API behind it)
-    # with the system Chrome; the medians over budget become warning annotations.
-    # Measures the production web image against the seeded E2E stack: two signed-out pages and two signed-in ones.
+    # Runs whenever web E2E does: a slower API slows the signed-in pages too.
     lighthouse:
         name: Lighthouse
         timeout-minutes: 30
@@ -593,7 +590,8 @@ jobs:
                   set -euo pipefail
                   docker compose -f docker-compose.e2e.yml up -d --wait
                   docker compose -f docker-compose.e2e.yml exec -T api node ./dist/scripts/seed.js
-                  docker run --detach --network wisp-web_default --publish 127.0.0.1:5173:8080 wisp-web:lighthouse
+                  network="$(docker compose -f docker-compose.e2e.yml config --format json | jq -r .name)_default"
+                  docker run --detach --network "$network" --publish 127.0.0.1:5173:8080 wisp-web:lighthouse
                   curl -fsS --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:5173/
 
             - name: Run Lighthouse
