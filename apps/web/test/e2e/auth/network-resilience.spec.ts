@@ -382,6 +382,7 @@ test.describe('saved app', () => {
         (path) =>
           path === '/index.html' ||
           path === '/manifest.webmanifest' ||
+          path === '/browser-check.js' ||
           path.startsWith('/assets/') ||
           /\.(png|svg|ico)$/.test(path),
       ),
