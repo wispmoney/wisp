@@ -72,7 +72,8 @@ function parseWorkbook(bytes: Uint8Array, owned: readonly CsvLayout[]): Document
 }
 
 function parseDocument(bytes: Uint8Array, owned: readonly CsvLayout[]): Document {
-	refuseUnreadFormat(bytes);
+	if (startsWith(bytes, LEGACY_XLS_SIGNATURE)) throw new ParseRefusal('legacy_xls_not_supported');
+	if (isPdf(bytes)) throw new ParseRefusal('pdf_not_supported');
 	if (isZip(bytes)) throw new ParseRefusal('unsupported_format');
 	if (looksLikeCamt053(bytes)) return {format: 'camt053', statements: parseCamt053(bytes)};
 	if (looksLikeRevolutCsv(bytes)) return {format: 'revolutCsv', statements: parseRevolutCsv(bytes)};
@@ -110,13 +111,9 @@ function readOwned(bytes: Uint8Array, owned: readonly CsvLayout[], nearMiss: Par
 	throw new ParseRefusal(sampleTable(bytes) ? 'layout_unknown' : 'unsupported_format');
 }
 
-/**
- * Refuses a file of a format Wisp does not read but recognises, so the owner is told which export to pick instead. A
- * PDF's text can read as a table: this runs before anything samples one.
- */
-export function refuseUnreadFormat(bytes: Uint8Array): void {
-	if (startsWith(bytes, LEGACY_XLS_SIGNATURE)) throw new ParseRefusal('legacy_xls_not_supported');
-	if (startsWith(bytes, PDF_SIGNATURE)) throw new ParseRefusal('pdf_not_supported');
+/** A PDF's text can read as a table, so a PDF is refused before anything samples one. */
+export function isPdf(bytes: Uint8Array): boolean {
+	return startsWith(bytes, PDF_SIGNATURE);
 }
 
 function startsWith(bytes: Uint8Array, signature: Buffer): boolean {

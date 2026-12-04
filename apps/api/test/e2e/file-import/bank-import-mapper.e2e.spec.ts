@@ -507,7 +507,7 @@ describe('Bank import column mapper', () => {
 
 	it.each([
 		{
-			name: 'a PDF statement whose text reads as a table',
+			name: 'the PDF signature and text that reads as a table',
 			code: 'pdf_not_supported',
 			status: 415,
 			file: () =>
