@@ -15,7 +15,8 @@ export const listedPages = (
   list: CachedTransactionList | undefined,
 ): BankTransactionsResponse[] => {
   if (!list) return [];
-  return 'pages' in list ? list.pages : [list];
+  if ('pages' in list) return list.pages;
+  return [list];
 };
 
 const mapListedPages = (

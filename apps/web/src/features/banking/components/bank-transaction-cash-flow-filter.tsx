@@ -23,7 +23,8 @@ const isInternalKind = (value: BankTransactionCashFlowFilterValue): value is Int
 
 const selectionLabel = (selection: boolean | 'mixed') => {
   if (selection === 'mixed') return 'Partially selected';
-  return selection ? 'Selected' : 'Not selected';
+  if (selection) return 'Selected';
+  return 'Not selected';
 };
 
 export function BankTransactionCashFlowFilter({filters}: {filters: BankTransactionFilterParams}) {
@@ -34,16 +35,19 @@ export function BankTransactionCashFlowFilter({filters}: {filters: BankTransacti
   const getSelection = (value: BankTransactionCashFlowFilterValue): boolean | 'mixed' => {
     if (value === 'INTERNAL') {
       if (internalKinds.length === 2) return true;
-      return internalKinds.length === 1 ? 'mixed' : false;
+      if (internalKinds.length === 1) return 'mixed';
+      return false;
     }
-    return isInternalKind(value) ? internalKinds.includes(value) : selectedValues.includes(value);
+    if (isInternalKind(value)) return internalKinds.includes(value);
+    return selectedValues.includes(value);
   };
   const nextInternalKinds = (value: 'INTERNAL' | InternalKind): InternalKind[] => {
-    if (value === 'INTERNAL')
-      return internalKinds.length === 2 ? [] : [...BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS];
-    return internalKinds.includes(value)
-      ? internalKinds.filter((kind) => kind !== value)
-      : [...internalKinds, value];
+    if (value === 'INTERNAL') {
+      if (internalKinds.length === 2) return [];
+      return [...BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS];
+    }
+    if (internalKinds.includes(value)) return internalKinds.filter((kind) => kind !== value);
+    return [...internalKinds, value];
   };
   const handleSelect = (value: BankTransactionCashFlowFilterValue) => {
     if (value === 'INTERNAL' || isInternalKind(value)) {

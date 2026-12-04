@@ -22,6 +22,8 @@ const MIN_ROWS = 3;
 const MAX_ROWS = 8;
 const TIP_FOLDED = 3;
 
+const DRILLS = {category: categoryDrill, source: sourceDrill};
+
 export type HeatYear = {
   period: Period;
   year: string;
@@ -142,7 +144,8 @@ export function buildHeatTable({
     const now = monthly(period, values(period));
     const then = monthly(before, values(before));
     if (then > 0) return signedPct((now - then) / then);
-    return now > 0 ? 'new' : '–';
+    if (now > 0) return 'new';
+    return '–';
   };
 
   const tipOf = (
@@ -184,8 +187,6 @@ export function buildHeatTable({
     };
   };
 
-  const drill = kind === 'category' ? categoryDrill : sourceDrill;
-
   const build = (row: Heading, values: Values): HeatRow => {
     const byYear = periods.map(values);
     const rowMax = Math.max(
@@ -212,7 +213,7 @@ export function buildHeatTable({
           search:
             value === 0 || row.role
               ? undefined
-              : drill(row.key, from, period.end, missingBaseAmounts),
+              : DRILLS[kind](row.key, from, period.end, missingBaseAmounts),
         };
       }),
     };

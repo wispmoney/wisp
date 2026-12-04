@@ -65,8 +65,12 @@ export function FileImportSteps({
   const fresh = noFiles && step.failure === null;
   const toPicker = () => setStep({kind: 'bank'});
   const backFromChoose = () => {
-    if (bankId) return noFiles ? toPicker : undefined;
-    return fresh ? onBack : undefined;
+    if (bankId) {
+      if (noFiles) return toPicker;
+      return undefined;
+    }
+    if (fresh) return onBack;
+    return undefined;
   };
 
   if (step.kind === 'bank')

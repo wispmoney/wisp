@@ -258,8 +258,7 @@ export function BalanceChart({
           <tbody>
             {points.map((point, index) => {
               const before = points[index - 1]?.balance;
-              const delta =
-                unit === 'day' ? dayChange(point.balance, before) : (point.kept ?? null);
+              const delta = pointChange(unit, point, before);
               return (
                 <tr key={point.end}>
                   <th scope='row'>
@@ -280,11 +279,21 @@ export function BalanceChart({
 
 function tickEvery(unit: 'month' | 'day', count: number) {
   if (unit === 'day') return 7;
-  return count > 14 ? 3 : 1;
+  if (count > 14) return 3;
+  return 1;
 }
 
-const dayChange = (balance: number | null, before: number | null | undefined) =>
-  balance !== null && before != null ? balance - before : null;
+function pointChange(
+  unit: 'month' | 'day',
+  point: BalancePoint,
+  before: number | null | undefined,
+) {
+  if (unit === 'day') {
+    if (point.balance !== null && before != null) return point.balance - before;
+    return null;
+  }
+  return point.kept ?? null;
+}
 
 const exact = (cents: number | null, currency: string | null) =>
   cents === null ? '—' : formatMoney(cents / 100, currency);

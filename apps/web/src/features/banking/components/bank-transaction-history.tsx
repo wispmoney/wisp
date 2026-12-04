@@ -60,7 +60,8 @@ export function BankTransactionHistory({
   const nearbyScope = (): NearbyScope | null => {
     if (recurring.isPending) return null;
     if (recurring.data) return {seriesKey: recurring.data.key};
-    return transaction.merchantGroupId ? {merchantGroupId: transaction.merchantGroupId} : null;
+    if (transaction.merchantGroupId) return {merchantGroupId: transaction.merchantGroupId};
+    return null;
   };
   const scope = nearbyScope();
   if (!transaction.merchantGroupId) {

@@ -356,7 +356,8 @@ function Movement({
 
 function treatmentLabel(treatment: BankTransaction['cashFlowTreatment']) {
   if (treatment === 'INTERNAL') return 'Excluded from income and spending';
-  return treatment === 'INCOME' ? 'Counts toward income' : 'Counts toward spending';
+  if (treatment === 'INCOME') return 'Counts toward income';
+  return 'Counts toward spending';
 }
 
 function counterpartLabel(counterpart: BankTransactionCounterpart) {
@@ -470,9 +471,8 @@ function leftOutStatus(transaction: BankTransaction, leftOut: boolean, isPending
   if (isPending) return 'Saving…';
   if (leftOut) return 'Balances still include it.';
   if (transaction.bankAccountHidden) return 'Its account is hidden from totals.';
-  return transaction.cashFlowTreatment === 'INTERNAL'
-    ? 'Outside income and spending already.'
-    : 'Counted in every total.';
+  if (transaction.cashFlowTreatment === 'INTERNAL') return 'Outside income and spending already.';
+  return 'Counted in every total.';
 }
 
 function TransferSetting({transaction}: {transaction: BankTransaction}) {

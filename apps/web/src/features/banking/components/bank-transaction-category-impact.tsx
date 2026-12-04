@@ -41,7 +41,8 @@ const FOOTER_BUTTON = 'h-full min-h-8 py-1 text-center whitespace-normal';
 
 const tickState = (ticked: number, total: number): boolean | 'indeterminate' => {
   if (ticked === total) return true;
-  return ticked === 0 ? false : 'indeterminate';
+  if (ticked === 0) return false;
+  return 'indeterminate';
 };
 
 const rowDate = (row: ImpactRow) =>

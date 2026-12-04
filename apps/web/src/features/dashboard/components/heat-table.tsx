@@ -251,7 +251,8 @@ function YearLabel({column}: {column: HeatYear}) {
 
 function readoutIcon(row: HeatRow) {
   if (row.category) return <ReadoutCategoryIcon category={row.category} />;
-  return row.source ? <SourceTile source={row.source} small /> : undefined;
+  if (row.source) return <SourceTile source={row.source} small />;
+  return undefined;
 }
 
 function readoutTip(row: HeatRow, {tip}: HeatCell): ReadoutTip {

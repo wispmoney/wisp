@@ -29,9 +29,8 @@ const SCROLL_AREA =
 
 const movementLabel = (transaction: BankTransaction) => {
   if (transaction.financialEventType === 'CURRENCY_EXCHANGE') return 'Currency exchange';
-  return transaction.ownTransfer
-    ? 'Own transfer'
-    : formatBankTransactionType(transaction.transactionType);
+  if (transaction.ownTransfer) return 'Own transfer';
+  return formatBankTransactionType(transaction.transactionType);
 };
 
 type BankTransactionDetailsPanelProps = {
@@ -158,19 +157,21 @@ export function BankTransactionDetailsPanel({
           <Skeleton className='h-72 w-full bg-muted' />
         </div>
       );
-    if (!transaction || (isError && isOnline))
-      return isNotFound ? (
-        <StateMessage
-          size='section'
-          icon={FileQuestion}
-          title='Transaction not found'
-          description='It may have been removed, or the link is out of date.'
-        >
-          <Button variant='outline' size='sm' onClick={onClose}>
-            Close
-          </Button>
-        </StateMessage>
-      ) : (
+    if (!transaction || (isError && isOnline)) {
+      if (isNotFound)
+        return (
+          <StateMessage
+            size='section'
+            icon={FileQuestion}
+            title='Transaction not found'
+            description='It may have been removed, or the link is out of date.'
+          >
+            <Button variant='outline' size='sm' onClick={onClose}>
+              Close
+            </Button>
+          </StateMessage>
+        );
+      return (
         <LoadErrorState
           size='section'
           title="Couldn't load this transaction"
@@ -178,6 +179,7 @@ export function BankTransactionDetailsPanel({
           onRetry={refetch}
         />
       );
+    }
     return (
       <BankTransactionDetails
         key={transaction.id}

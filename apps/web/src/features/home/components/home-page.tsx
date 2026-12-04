@@ -154,7 +154,8 @@ function FirstFetchHome({
 
 function hasAnyTransactions(recent: {isError: boolean; total: number | undefined}) {
   if (recent.isError) return true;
-  return recent.total === undefined ? undefined : recent.total > 0;
+  if (recent.total === undefined) return undefined;
+  return recent.total > 0;
 }
 
 function HomeCards({
@@ -211,9 +212,8 @@ function HomeCards({
       reminders.isError
     )
       return noReminders;
-    return reminders.data && connections
-      ? reminderToDos(reminders.data, connections, now)
-      : undefined;
+    if (reminders.data && connections) return reminderToDos(reminders.data, connections, now);
+    return undefined;
   };
   const reminderRows = listReminders();
   const waitingClosed = useWaitingNoteDismissed(reviewCounts);

@@ -9,7 +9,8 @@ export type CoverageDay = {date: string; state: CoverageState};
 
 function coverageState(covering: number, total: number): CoverageState {
   if (covering === 0) return 'none';
-  return covering === total ? 'all' : 'some';
+  if (covering === total) return 'all';
+  return 'some';
 }
 
 export function coverageDays({from, to, accounts}: DataCoverage): CoverageDay[] {

@@ -51,9 +51,9 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
     if (toCheck) return 'To check';
     if (transaction.categoryWaitingUntil)
       return `Waiting until ${formatBankTransactionCompactDate(transaction.categoryWaitingUntil)}`;
-    return transaction.categoryStatus === 'COMPLETED' || transaction.categoryStatus === 'SKIPPED'
-      ? (sourceLabel ?? statusLabel)
-      : statusLabel;
+    if (transaction.categoryStatus === 'COMPLETED' || transaction.categoryStatus === 'SKIPPED')
+      return sourceLabel ?? statusLabel;
+    return statusLabel;
   };
   const sheet = !useHasRail();
 

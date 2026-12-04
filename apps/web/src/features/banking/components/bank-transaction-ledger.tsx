@@ -281,7 +281,10 @@ function LedgerRow({
   const categoryLabel = () => {
     if (toCheck) return 'To check';
     if (activity) return activity;
-    if (isCategorizing) return waiting ? null : 'Categorizing…';
+    if (isCategorizing) {
+      if (waiting) return null;
+      return 'Categorizing…';
+    }
     return formatBankTransactionCategory(transaction.category);
   };
   const category = categoryLabel();

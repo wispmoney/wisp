@@ -262,16 +262,21 @@ function DoubtfulRowBlock({
       ? row.candidates.find(({id}) => id === saved.transactionId)
       : undefined;
   const savedLine = () => {
-    if (saved?.decision === 'new') return inWisp ? 'Kept both' : 'Kept as new';
+    if (saved?.decision === 'new') {
+      if (inWisp) return 'Kept both';
+      return 'Kept as new';
+    }
     if (savedCandidate)
       return `Marked as the same as ${candidateTitle(savedCandidate)} on ${formatBankTransactionCompactDate(candidateDate(savedCandidate))}`;
     return 'Marked as the same';
   };
   const matchesLine = () => {
-    if (row.candidates.length > 0) return inWisp ? 'Your bank also sent' : 'Could be the same as';
-    return inWisp
-      ? 'Nothing from your bank matches it now'
-      : 'Nothing already in Wisp matches it now';
+    if (row.candidates.length > 0) {
+      if (inWisp) return 'Your bank also sent';
+      return 'Could be the same as';
+    }
+    if (inWisp) return 'Nothing from your bank matches it now';
+    return 'Nothing already in Wisp matches it now';
   };
 
   return (

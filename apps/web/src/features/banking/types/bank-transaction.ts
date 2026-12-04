@@ -71,7 +71,8 @@ export const BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS = [
 // `new Date('yyyy-MM-dd')` reads a bare date as UTC midnight, the day before west of UTC.
 const toDate = (value: unknown) => {
   if (typeof value !== 'string') return value;
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? parseCalendarDate(value) : new Date(value);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return parseCalendarDate(value);
+  return new Date(value);
 };
 
 /** A recurring series' key: 32 lowercase hex characters. */
@@ -105,9 +106,9 @@ export const bankTransactionSearchParamsSchema = z.object({
         BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS.every((kind) => values.includes(kind));
       return BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES.filter((value) => {
         if (value === 'INTERNAL') return allInternal;
-        return (BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS as readonly string[]).includes(value)
-          ? !allInternal && values.includes(value)
-          : values.includes(value);
+        if ((BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS as readonly string[]).includes(value))
+          return !allInternal && values.includes(value);
+        return values.includes(value);
       });
     })
     .optional(),

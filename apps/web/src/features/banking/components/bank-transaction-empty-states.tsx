@@ -54,9 +54,8 @@ export function NoTransactionsYet() {
 
 const noMatchDescription = (quoted: string | null, filterCount: number) => {
   if (!quoted) return 'No transactions match these filters.';
-  return filterCount > 0
-    ? `Nothing matches ${quoted} with these filters.`
-    : `Nothing matches ${quoted}.`;
+  if (filterCount > 0) return `Nothing matches ${quoted} with these filters.`;
+  return `Nothing matches ${quoted}.`;
 };
 
 export function NoMatchingTransactions({

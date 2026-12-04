@@ -19,9 +19,8 @@ const shortDay = (date: string) => format(parseCalendarDate(date), 'd MMM');
 
 function spentNote(monthName: string, covered: boolean, upTo: string | null) {
   if (covered) return `spent in ${monthName}, up to ${upTo}`;
-  return upTo
-    ? `spent in ${monthName}. Your data runs up to ${upTo}`
-    : `spent in ${monthName}. No data has come in yet`;
+  if (upTo) return `spent in ${monthName}. Your data runs up to ${upTo}`;
+  return `spent in ${monthName}. No data has come in yet`;
 }
 
 /** Within this many cents of the usual pace, spending is on it. */
