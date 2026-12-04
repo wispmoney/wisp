@@ -602,12 +602,20 @@ test.describe('bank transactions', () => {
     await expect(page.getByText('Provider purchase')).not.toBeVisible();
   });
 
-  test('picks booking dates from quick ranges and the month and year dropdowns', async ({page}) => {
+  test('picks booking dates from one-line quick ranges and the month and year dropdowns', async ({
+    page,
+  }) => {
     await page.setViewportSize({width: 1280, height: 720});
     await page.goto('/transactions');
 
     await openTransactionFilter(page, 'Date');
     const quickRanges = page.getByRole('radiogroup', {name: 'Quick ranges'});
+    await quickRanges.getByRole('radio', {name: 'Last 30 days'}).click();
+    for (const range of await quickRanges.getByRole('radio').all()) {
+      expect(await range.evaluate((button) => button.scrollHeight <= button.clientHeight)).toBe(
+        true,
+      );
+    }
     await quickRanges.getByRole('radio', {name: 'Last year'}).click();
 
     const lastYear = new Date().getFullYear() - 1;

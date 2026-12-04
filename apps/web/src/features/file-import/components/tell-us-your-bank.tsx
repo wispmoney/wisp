@@ -128,8 +128,8 @@ export function TellUsYourBankStep({
             </span>
             <ToggleGroup
               type='multiple'
-              variant='outline'
-              size='sm'
+              variant='segment'
+              size='segment'
               role='group'
               aria-labelledby={ids.files}
               disabled={isPending}
@@ -143,11 +143,7 @@ export function TellUsYourBankStep({
               className='flex-wrap justify-start gap-2'
             >
               {BANK_REQUEST_FILE_TYPES.map((type) => (
-                <ToggleGroupItem
-                  key={type}
-                  value={type}
-                  className='data-[state=on]:bg-secondary data-[state=on]:text-secondary-foreground max-sm:h-11 pointer-coarse:h-11'
-                >
+                <ToggleGroupItem key={type} value={type}>
                   {BANK_REQUEST_FILE_TYPE_LABELS[type]}
                 </ToggleGroupItem>
               ))}
