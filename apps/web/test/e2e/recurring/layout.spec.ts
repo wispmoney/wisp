@@ -2,7 +2,13 @@ import type {Page} from '@playwright/test';
 
 import {demoRecurring, mockRecurringPage, worstCaseRecurring} from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
-import {boxOf, brokenAmounts, expectLoaded, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  atLargeText,
+  boxOf,
+  brokenAmounts,
+  expectLoaded,
+  expectNoHorizontalOverflow,
+} from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
@@ -98,6 +104,8 @@ for (const [name, lists] of [
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await offRows(page)).toEqual([]);
+      // The tab strip overflows at 320px with large text: WISP-269.
+      if (width > 320) await atLargeText(page, () => expectNoHorizontalOverflow(page));
 
       const first = data.expenses.series[0];
       await page.getByTestId(`recurring-series-${first.key}`).getByRole('button').click();

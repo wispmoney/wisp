@@ -78,7 +78,7 @@ for (const viewport of [
       /Example Employer.*Monthly · next 25 Oct.*\+€2,500\.00/,
     ]);
     await expect(page.getByRole('region', {name: 'Not this month'})).toContainText(
-      'Example InsurerQuarterly · next 25 Nov 2026',
+      'Example Insurer Quarterly · next 25 Nov 2026',
     );
     await expect(page.getByRole('region', {name: 'A year of bills'})).toContainText('€2,124');
     await expectNoHorizontalOverflow(page);

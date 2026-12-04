@@ -102,7 +102,7 @@ Run `test/e2e/navigation/back-forward-cache.spec.ts` with `--project=chrome --pr
 
 ## WebKit project
 
-Every iPhone browser is WebKit, so `playwright.config.ts` runs every spec a second time in the `webkit` project, a new spec included without listing it. It uses the desktop default viewport, so a spec reaches iPhone layouts by setting a phone width itself. Run one spec with `--project=webkit`.
+Every iPhone browser is WebKit, so `playwright.config.ts` runs the specs a second time in the `webkit` project, except those its `testIgnore` lists. It uses the desktop default viewport, so a spec reaches iPhone layouts by setting a phone width itself. Run one spec with `--project=webkit`.
 
 - WebKit sends requests from a controlling service worker past `page.route`, so mocks stop applying once the worker takes over and requests leak to the real API. The project blocks service workers and ignores the saved-app specs that need one (`testIgnore` in `playwright.config.ts`); a new spec that needs the worker goes on that list.
 - CDP touch gestures and hover-tooltip checks skip outside Chromium. Real iPhone touch, native drag-and-drop and the Android on-screen keyboard are not covered; check them by hand on a device.

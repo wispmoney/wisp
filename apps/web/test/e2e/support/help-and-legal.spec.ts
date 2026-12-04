@@ -3,21 +3,13 @@ import type {SupportBanner} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {mockApi} from '../../utils/api-mocks';
 import {expectBankConnectionLine} from '../../utils/bank-connections';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}});
 
 const BANNER = 'Imports are slow today. Your data is safe, and replies may take an extra day.';
-
-function mockApi(page: Page, url: string, body: unknown, status = 200) {
-  return page.route(url, (route) =>
-    ['fetch', 'xhr'].includes(route.request().resourceType())
-      ? fulfillJson(route, body, status)
-      : route.continue(),
-  );
-}
 
 function mockLoggedOut(page: Page) {
   return mockApi(page, '**/accounts/me', {message: 'Unauthorized'}, 401);

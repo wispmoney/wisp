@@ -3,7 +3,7 @@ import type {ErrorTrackingConfig, WebVitalsReport} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {mockApi} from '../../utils/api-mocks';
 
 test.use({storageState: {cookies: [], origins: []}, viewport: {width: 1280, height: 900}});
 
@@ -11,14 +11,6 @@ const ACCOUNT_ID = '0b6f3c1e-8d2a-4f5b-9c7e-1a2b3c4d5e6f';
 const ACCOUNT_PAGE = `/accounts/${ACCOUNT_ID}?search=Example%20Shop`;
 const TRACKER = 'https://errors.example.test';
 const MARKER = 'Example failure thrown by the monitoring spec';
-
-function mockApi(page: Page, url: string, body: unknown, status = 200) {
-  return page.route(url, (route) =>
-    ['fetch', 'xhr'].includes(route.request().resourceType())
-      ? fulfillJson(route, body, status)
-      : route.continue(),
-  );
-}
 
 async function signIn(page: Page) {
   await mockApi(page, '**/health', {status: 'ok'});

@@ -149,7 +149,7 @@ const tags: TagWithCount[] = Array.from({length: 24}, (_, index) => ({
 async function openMergePicker(page: Page) {
   await page.route(`${API_URL}/tags`, (route) => route.fulfill({json: tags}));
   await page.goto('/settings/tags');
-  const trigger = page.getByRole('button', {name: 'Edit Example tag 1', exact: true});
+  const trigger = page.getByRole('button', {name: /^Example tag 1 \d+ transactions?$/});
   await trigger.click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', {name: 'Merge into another tag'}).click();

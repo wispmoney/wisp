@@ -53,7 +53,8 @@ sheet at the import's first step. No copy calls import a fallback or assumes a b
   preselected, and a saved answer is final. When every row is on a synced account, a line says
   they are almost always in Wisp already and leaving them open loses nothing.
 - **Imports list.** On Accounts' Imports tab, and on an account page for the imports that wrote to
-  it. An undone import stays listed, muted, without the buttons.
+  it. An undone import stays listed, muted, without the buttons. Removing a connection deletes the
+  imports that wrote to it, so they leave the list.
 - **Column preview.** The bank a layout is saved under is a `Select` of the owner's own banks, then
   **Other** with a "Bank name" input. A failed load of that list is a section `LoadErrorState` and
   no toast (`quiet`), and Looks right stays disabled until it loads. With no guess from Wisp nothing is picked.

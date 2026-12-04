@@ -1,4 +1,5 @@
 import type {RecurringSeries} from '@wisp/contracts';
+import {Fragment} from 'react';
 
 import {Badge} from '@/components/ui/badge';
 import {cn} from '@/utils/cn';
@@ -46,25 +47,27 @@ export function RecurringSeriesRow({
         <span className='flex min-w-0 items-center gap-1.5'>
           <span className='truncate text-body font-medium'>{series.name}</span>
           {flags.map((flag) => (
-            <Badge
-              key={flag}
-              variant={flag === 'ended' ? 'secondary' : 'outline'}
-              className={cn(
-                'shrink-0 px-2 py-0',
-                flag !== 'ended' && 'border-warning/60 text-warning',
-              )}
-            >
-              {FLAG_LABELS[flag]}
-            </Badge>
+            <Fragment key={flag}>
+              {' '}
+              <Badge
+                variant={flag === 'ended' ? 'secondary' : 'outline'}
+                className={cn(
+                  'shrink-0 px-2 py-0',
+                  flag !== 'ended' && 'border-warning/60 text-warning',
+                )}
+              >
+                {FLAG_LABELS[flag]}
+              </Badge>
+            </Fragment>
           ))}
-        </span>
+        </span>{' '}
         <span className='block truncate text-body-small text-muted-foreground'>{detail}</span>
-      </span>
+      </span>{' '}
       <span className={cn('shrink-0 text-right', muted && 'opacity-70')}>
         <span className={cn('block numeric text-body font-medium', isIncome && 'text-success')}>
           {isIncome && '+'}
           {amount}
-        </span>
+        </span>{' '}
         {hint && (
           <span className='block numeric text-body-small whitespace-nowrap text-muted-foreground'>
             {hint}

@@ -616,6 +616,19 @@ describe('parseMt940', () => {
 		2 * PARSE_TIMEOUT_MS,
 	);
 
+	it('reads a statement number of up to 32 digits, and none from a longer one', () => {
+		const sequenceOf = (field: string) =>
+			parseMt940(
+				Buffer.from(
+					statement([':61:261005D10,00NTRFNONREF'], '90,00').replace(':28C:00001/001', field),
+					'latin1',
+				),
+			)[0].sequenceNumber;
+
+		expect(sequenceOf(`:28C:${'9'.repeat(32)}/001`)).toBe('9'.repeat(32));
+		expect(sequenceOf(`:28C:${'1'.repeat(33)}/001`)).toBeNull();
+	});
+
 	it('finds the statement after blank lines and a header', () => {
 		const file = statement([':61:261005D10,00NTRFNONREF', ':86:Example Shop'], '90,00', [
 			'',

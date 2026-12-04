@@ -454,7 +454,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		const [sibling]: Array<{company: string}> = await this.dataSource.query(
 			`SELECT "company" FROM merchants
 			WHERE "accountId" = $1 AND "status" = $2 AND "company" IS NOT NULL AND lower(btrim("brand")) = lower(btrim($3))
-			ORDER BY "updatedAt", "id"
+			ORDER BY "createdAt", "id"
 			LIMIT 1`,
 			[accountId, IDENTIFIED, brand],
 		);

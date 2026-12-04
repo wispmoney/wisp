@@ -391,7 +391,7 @@ export class BankTransactionPersistenceService {
 		const adoptedIds = takenOverIds.filter((id) => writtenIds.has(id));
 		for (const ids of chunkArray(adoptedIds, BATCH_WRITE_CHUNK_SIZE)) {
 			// The row now belongs to the bank's history, so undoing its import leaves it.
-			await repository.update({id: In(ids)}, {importId: null});
+			await repository.update({id: In(ids)}, {importId: null, statementNumbering: null});
 		}
 		if (hasImportedRows)
 			await this.recordImportQuestions(repository, ownerId, bankAccount.id, questions, adoptedIds);

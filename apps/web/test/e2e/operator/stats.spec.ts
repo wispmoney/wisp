@@ -1,4 +1,3 @@
-import type {Page} from '@playwright/test';
 import type {
   NotCountedRequest,
   OperatorChange,
@@ -10,36 +9,13 @@ import type {
 } from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
-import {
-  createOperatorAiSpend,
-  createOperatorBanks,
-  createOperatorSettings,
-  createOperatorStats,
-  createOperatorWebVitals,
-} from '../../data/operator.data';
+import {createOperatorSettings, createOperatorStats} from '../../data/operator.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {fulfillJson, mockApi} from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {signInAsOperator} from '../../utils/operator';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
-
-function mockApi(page: Page, url: string, body: unknown, status = 200) {
-  return page.route(url, (route) =>
-    ['fetch', 'xhr'].includes(route.request().resourceType())
-      ? fulfillJson(route, body, status)
-      : route.continue(),
-  );
-}
-
-async function signInAsOperator(page: Page) {
-  await mockApi(page, '**/health', {status: 'ok'});
-  await mockApi(page, '**/accounts/me', createAccount({isOperator: true, twoFactorEnabled: true}));
-  await mockApi(page, '**/operator/ai-spend', createOperatorAiSpend());
-  await mockApi(page, '**/operator/banks', createOperatorBanks());
-  await mockApi(page, '**/operator/web-vitals', createOperatorWebVitals());
-  await mockApi(page, '**/operator/settings', createOperatorSettings());
-  await mockApi(page, '**/operator/changes', {changes: []} satisfies OperatorChanges);
-}
 
 for (const width of [1280, 390]) {
   for (const colorScheme of ['light', 'dark'] as const) {
