@@ -14,6 +14,7 @@ import {
   useUpdateTransactionTags,
 } from '../api/use-notes-and-tags';
 import {TagPicker} from './tag-picker';
+import {TagPill} from './tag-pill';
 
 /** The owner's note and tags on one transaction, in its details. */
 export function BankTransactionNoteAndTags({transaction}: {transaction: BankTransaction}) {
@@ -134,10 +135,7 @@ function Tags({transaction}: {transaction: BankTransaction}) {
       <ul aria-labelledby={`tags-${transaction.id}`} className='flex flex-wrap gap-2'>
         {transaction.tags.map((tag) => (
           <li key={tag.id} className='min-w-0'>
-            <span className='inline-flex h-8 max-w-full items-center gap-1 rounded-full bg-secondary pr-1 pl-3 text-body-small text-secondary-foreground max-sm:h-11 pointer-coarse:h-11'>
-              <span className='truncate' title={tag.name}>
-                {tag.name}
-              </span>
+            <TagPill tag={tag} size='field'>
               <button
                 type='button'
                 disabled={busy}
@@ -147,7 +145,7 @@ function Tags({transaction}: {transaction: BankTransaction}) {
               >
                 <X aria-hidden='true' className='size-3.5' />
               </button>
-            </span>
+            </TagPill>
           </li>
         ))}
         <li>

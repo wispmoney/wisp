@@ -1,4 +1,4 @@
-import {TAG_NAME_MAX_LENGTH} from '@wisp/contracts';
+import {TAG_NAME_MAX_LENGTH, type TagColor} from '@wisp/contracts';
 import {Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
@@ -19,6 +19,10 @@ export class Tag {
 
 	@Column({type: 'varchar', length: TAG_NAME_MAX_LENGTH})
 	name: string;
+
+	/** One of `TAG_COLORS`, which the request DTOs check. The default lets an API image older than the column create tags. */
+	@Column({type: 'varchar', length: 16, default: 'blue'})
+	color: TagColor;
 
 	@CreateDateColumn({type: 'timestamptz'})
 	createdAt: Date;

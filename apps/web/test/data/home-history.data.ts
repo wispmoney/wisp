@@ -18,6 +18,7 @@ import type {
   RecurringSeriesLists,
   RecurringSummary,
   SpendingPace,
+  TagWithCount,
 } from '@wisp/contracts';
 
 import {fulfillJson, mockBankConnections, mockJson} from '../utils/api-mocks';
@@ -84,6 +85,7 @@ export async function mockSyntheticHome(
   await page.route('**/bank-connections/*/refresh', (route) => route.fulfill({status: 204}));
   await mockBankConnections(page, connections);
   await mockJson(page, '**/bank-transactions/review-counts', reviewCounts);
+  await mockJson(page, '**/tags', [] satisfies TagWithCount[]);
   await mockHomeHistory(page, history, {transactionsPerMonth});
 }
 

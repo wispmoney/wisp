@@ -426,6 +426,21 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	{route: 'post /tags', request: () => ({path: '/tags', body: {name: 'Example second tag'}}), status: 201},
 	{route: 'patch /tags/:id', request: (a) => ({path: `/tags/${a.tagId}`, body: {name: 'Example tag'}}), status: 404},
 	{route: 'delete /tags/:id', request: (a) => ({path: `/tags/${a.tagId}`}), status: 404},
+	{
+		route: 'post /tags/:id/merge',
+		request: (a, b) => ({path: `/tags/${a.tagId}/merge`, body: {intoTagId: b.tagId}}),
+		status: 404,
+	},
+	{
+		route: 'post /tags/:id/merge',
+		request: (a, b) => ({path: `/tags/${b.tagId}/merge`, body: {intoTagId: a.tagId}}),
+		status: 404,
+	},
+	{
+		route: 'get /tags/monthly-totals',
+		request: () => ({path: '/tags/monthly-totals?from=2026-01-01&to=2026-12-31'}),
+		status: 200,
+	},
 
 	// Merchants and recurring payments
 	{route: 'get /merchants', request: () => ({path: '/merchants'}), status: 200},

@@ -40,6 +40,10 @@ const ROW_STATES = [
 /** Heat-table cells tint up to 45% of `chart-heat` behind their amount. */
 const HEAT_MAX_ALPHA = 0.45;
 const CATEGORIES = [...css.matchAll(/^\s*--color-category-([\w-]+):/gm)].map((match) => match[1]);
+const TAGS = [...css.matchAll(/^\s*--color-tag-([\w-]+):/gm)].map((match) => match[1]);
+/** A tag's pill washes its colour into the card at a strength each theme sets (`tag-wash`). */
+const tagWash = (theme: Theme) =>
+  Number(lookup('--tagColor-wash-strength', theme)?.replace('%', '')) / 100;
 
 test('row states are washes of the text colour', () => {
   expect(ROW_STATES.map(({alpha}) => alpha)).toEqual(
@@ -132,6 +136,18 @@ const PAIRS: Pair[] = [
   })),
 ];
 
+/** Pairs whose ground differs by theme. */
+const themedPairs = (theme: Theme): Pair[] =>
+  TAGS.flatMap((tag): Pair[] => [
+    {
+      fg: 'foreground',
+      on: [{color: `tag-${tag}`, alpha: tagWash(theme), over: 'card'}],
+      min: TEXT,
+      job: 'tag name on its pill',
+    },
+    {fg: 'on-tag', on: [`tag-${tag}`], min: GRAPHIC, job: "the chosen tag colour's check"},
+  ]);
+
 const groundColour = (ground: Ground, theme: Theme): string =>
   typeof ground === 'string'
     ? utility(ground, theme)
@@ -143,7 +159,7 @@ const groundName = (ground: Ground): string =>
 
 for (const theme of ['light', 'dark'] as const) {
   test(`every declared colour pair is readable in the ${theme} theme`, () => {
-    const failures = PAIRS.flatMap(({fg, on, min, job}) =>
+    const failures = [...PAIRS, ...themedPairs(theme)].flatMap(({fg, on, min, job}) =>
       on.flatMap((ground) => {
         const ratio = contrast(utility(fg, theme), groundColour(ground, theme));
         return ratio < min
@@ -193,7 +209,7 @@ test('Tailwind colours reach the scales only through the role layer', () => {
   const isRaw = (value: string | undefined) => value !== undefined && /^#[0-9a-f]{6}$/i.test(value);
   /** Roles are named by job, Primer-style: `--fgColor-muted`, `--bgColor-sunk`, `--focus-outlineColor`. */
   const isRole = (property: string) =>
-    /^--(fgColor|bgColor|borderColor|focus|data|categoryColor)-/.test(property);
+    /^--(fgColor|bgColor|borderColor|focus|data|categoryColor|tagColor)-/.test(property);
   /** Scales hold the raw values, the same in both themes. */
   const isScale = (property: string) => !isRole(property) && isRaw(blocks.root.get(property));
 

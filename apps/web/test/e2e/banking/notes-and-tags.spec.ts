@@ -10,7 +10,7 @@ const PAYMENTS = [
   {name: 'Example Museum', amount: '18.00', day: '2026-10-12'},
 ];
 
-/** A one-statement camt.053 file with the payments above. */
+/** A one-statement camt.053 file with the payments above and a closing balance. */
 function statement() {
   const entries = PAYMENTS.map(
     ({name, amount, day}, index) =>
@@ -25,7 +25,10 @@ function statement() {
       `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt>` +
       `<GrpHdr><MsgId>EXAMPLE</MsgId><CreDtTm>2026-10-31T00:00:00</CreDtTm></GrpHdr>` +
       `<Stmt><Id>EXAMPLE-STMT</Id><Acct><Id><IBAN>NL91ABNA0417164300</IBAN></Id><Ccy>EUR</Ccy>` +
-      `<Svcr><FinInstnId><BIC>ABNANL2A</BIC></FinInstnId></Svcr></Acct>${entries}</Stmt>` +
+      `<Svcr><FinInstnId><BIC>ABNANL2A</BIC></FinInstnId></Svcr></Acct>` +
+      // A closing balance, so Insights has a history to show.
+      `<Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">1000.00</Amt>` +
+      `<CdtDbtInd>CRDT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>${entries}</Stmt>` +
       `</BkToCstmrStmt></Document>`,
   );
 }
@@ -48,7 +51,7 @@ const pageScrollsSideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 
 test.describe('notes and tags', () => {
-  test('adds a note, tags two rows from the bulk bar, filters by the tag with its total after a reload, and renames the tag in Settings', async ({
+  test('adds a note, tags rows from the bulk bar and from details, filters by a tag with its total after a reload, renames and recolours a tag in Settings, merges it into another, and opens a tag total from Insights', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -85,6 +88,15 @@ test.describe('notes and tags', () => {
     await expect(page.getByRole('tooltip')).toHaveText('Rome trip');
     await page.mouse.move(0, 0);
 
+    await rowButton(page, 'Example Museum').click();
+    await details.getByRole('button', {name: 'Add tag'}).click();
+    await page.getByPlaceholder('Search or create a tag…').fill('Italy');
+    await page.getByRole('option', {name: 'Create "Italy"'}).click();
+    await expect(details.getByRole('button', {name: 'Remove tag Italy'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await details.getByRole('button', {name: 'Close transaction details'}).click();
+    await expect(rowButton(page, 'Example Museum')).toHaveAccessibleName(/tagged Italy/);
+
     const panel = await openTransactionFilter(page, 'Tags');
     await panel.getByRole('option', {name: /Rome trip/}).click();
     await page.keyboard.press('Escape');
@@ -103,19 +115,63 @@ test.describe('notes and tags', () => {
     await expect(rowButton(page, 'Example Museum')).toBeHidden();
 
     await page.goto('/settings/tags');
+    const dialog = page.getByRole('dialog');
+    const colour = (label: string) => dialog.getByRole('radio', {name: label});
+    // Each new tag takes the colour after the newest tag's.
+    await page.getByRole('button', {name: 'Edit Italy'}).click();
+    await expect(colour('Orange')).toBeChecked();
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
     const tag = page.getByRole('button', {name: 'Edit Rome trip'});
     await expect(tag).toContainText('2 transactions');
     await tag.click();
+    await expect(colour('Blue')).toBeChecked();
+    await expectAccessible(page);
     const name = page.getByRole('textbox', {name: 'Name'});
     await name.fill('Rome 2026');
+    await colour('Teal').click();
     await page.getByRole('button', {name: 'Save'}).click();
+    await expect(dialog).toBeHidden();
     await expect(page.getByRole('button', {name: 'Edit Rome 2026'})).toContainText(
       '2 transactions',
     );
+    await page.getByRole('button', {name: 'Edit Rome 2026'}).click();
+    await expect(colour('Teal')).toBeChecked();
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
 
     await page.goBack();
     await expect(chips.getByRole('button', {name: 'Remove filter: Rome 2026'})).toBeVisible();
     await expect(rowButton(page, 'Example Hotel')).toHaveAccessibleName(/tagged Rome 2026/);
+
+    await page.goto('/settings/tags');
+    await page.getByRole('button', {name: 'Edit Rome 2026'}).click();
+    await dialog.getByRole('button', {name: 'Merge into another tag'}).click();
+    await expect(dialog.getByRole('option', {name: 'Rome 2026'})).toBeHidden();
+    await dialog.getByRole('option', {name: 'Italy'}).click();
+    await expect(dialog.getByRole('heading', {name: 'Merge tags'})).toBeVisible();
+    await expect(dialog).toContainText(
+      "Merge Rome 2026 into Italy? Its 2 transactions get Italy, and Rome 2026 is deleted. This can't be undone.",
+    );
+    await expectAccessible(page);
+    await page.route('**/tags/*/merge', (route) => route.fulfill({status: 500}));
+    await dialog.getByRole('button', {name: 'Merge tags'}).click();
+    await expect(dialog.getByRole('alert')).toHaveText("Couldn't merge the tags. Try again.");
+    await expect(page.getByText("Couldn't merge the tags. Try again.")).toHaveCount(1);
+    await page.unroute('**/tags/*/merge');
+    await dialog.getByRole('button', {name: 'Merge tags'}).click();
+    await expect(page.getByText('Merged Rome 2026 into Italy')).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', {name: 'Edit Italy'})).toContainText('3 transactions');
+    await expect(page.getByRole('button', {name: 'Edit Rome 2026'})).toBeHidden();
+
+    await page.goto('/insights?period=2026');
+    const tagTotals = page.getByRole('region', {name: 'Tags'});
+    await expect(tagTotals.getByRole('row')).toHaveCount(2);
+    await tagTotals.getByRole('link', {name: /^Italy, October 2026: .+ spent$/}).click();
+    await expect(page).toHaveURL(/\/transactions\?/);
+    await expect(chips.getByRole('button', {name: 'Remove filter: Italy'})).toBeVisible();
+    await expect.poll(() => textOf(totals)).toContain('Spent €318.50');
+    for (const {name: payment} of PAYMENTS)
+      await expect(rowButton(page, payment)).toHaveAccessibleName(/tagged Italy/);
   });
 
   for (const colorScheme of ['light', 'dark'] as const) {
