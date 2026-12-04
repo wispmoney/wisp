@@ -2,6 +2,7 @@ import {Link, type LinkProps} from '@tanstack/react-router';
 import type {BankTransaction} from '@wisp/contracts';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
+import {cn} from '@/utils/cn';
 
 import {
   formatBankTransactionCompactDate,
@@ -13,14 +14,20 @@ import {MerchantLogoTile} from './merchant-logo-tile';
 export function TransactionListRow({
   transaction,
   link,
+  current = false,
 }: {
   transaction: BankTransaction;
   link: Pick<LinkProps, 'to' | 'search' | 'state'>;
+  /** The transaction whose details the list was opened from. */
+  current?: boolean;
 }) {
   return (
     <Link
       {...link}
-      className='grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 hover:wash-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+      className={cn(
+        'grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        current ? 'selected-edge wash-selection hover:wash-selection-hover' : 'hover:wash-hover',
+      )}
     >
       <MerchantLogoTile transaction={transaction} />
       <div className='min-w-0'>
@@ -28,6 +35,7 @@ export function TransactionListRow({
         <p className='truncate text-body-small text-muted-foreground'>
           {formatBankTransactionCompactDate(transaction.date)}
           {isPendingBankTransaction(transaction) && ' · Pending'}
+          {current && ' · This payment'}
         </p>
       </div>
       <span className='text-body'>

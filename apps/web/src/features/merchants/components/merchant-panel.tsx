@@ -1,4 +1,4 @@
-import {ArrowLeft, FileQuestion, X} from 'lucide-react';
+import {ArrowLeft, FileQuestion} from 'lucide-react';
 
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
@@ -8,19 +8,21 @@ import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-
 import {HttpError} from '@/utils/api';
 
 import {useGetMerchant} from '../api/use-get-merchant';
-import {MerchantDetail} from './merchant-detail';
+import {MerchantDetail, MerchantPanelButtons} from './merchant-detail';
 
 export function MerchantPanel({
   id,
   onBack,
   backLabel = 'All merchants',
   keepListView,
+  currentTransactionId,
   onClose,
 }: {
   id: string;
   onBack?: () => void;
   backLabel?: string;
   keepListView?: boolean;
+  currentTransactionId?: string;
   onClose: () => void;
 }) {
   const {merchant, isPending, isError, error, refetch} = useGetMerchant(id);
@@ -43,47 +45,33 @@ export function MerchantPanel({
   );
   if (isPending || (merchant && !accepted(merchant.baseCurrency)))
     return (
-      // Close stays where the loaded merchant puts it, so the panel can be left before it loads.
-      <div className='grid gap-3'>
-        <div className='flex items-start justify-between'>
-          {back ?? <span />}
-          <Button
-            variant='ghost'
-            size='icon'
-            onClick={onClose}
-            aria-label='Close merchant'
-            className='-mt-1 -mr-2 max-sm:size-11'
-          >
-            <X aria-hidden />
-          </Button>
-        </div>
-        <div role='img' aria-label='Loading merchant' className='grid grid-cols-1 gap-6'>
-          <div className='flex items-center gap-3'>
-            <Skeleton className='size-12 shrink-0 rounded-lg' />
-            <Skeleton className='h-6 w-1/2' />
+      // Back and Close stay where the loaded merchant puts them, so the panel can be left before it loads.
+      <div className='relative grid grid-cols-1 gap-5'>
+        <MerchantPanelButtons onBack={onBack} backLabel={backLabel} onClose={onClose} />
+        <div role='img' aria-label='Loading merchant' className='grid grid-cols-1 gap-5'>
+          <div className='grid justify-items-center gap-2 px-10'>
+            <Skeleton className='size-14 rounded-full' />
+            <Skeleton className='mt-1 h-5 w-1/2' />
+            <Skeleton className='h-9 w-2/5' />
+            <Skeleton className='h-4 w-3/5' />
           </div>
-          <div className='grid gap-5'>
-            <Skeleton className='h-12 w-2/5' />
-            <div className='@container'>
-              <div className='grid grid-cols-1 gap-px overflow-hidden rounded-lg border bg-border @xs:grid-cols-2 @lg:grid-cols-4'>
-                {['Payments', 'Average payment', 'Since', 'How often'].map((label) => (
-                  <div key={label} className='min-w-0 bg-card px-3 py-2.5'>
-                    <p className='truncate text-body-small text-muted-foreground'>{label}</p>
-                    <p className='mt-0.5 text-body'>
-                      <TextBone className='w-[5em]' />
-                    </p>
-                  </div>
-                ))}
+          <div className='grid grid-cols-2 overflow-hidden rounded-lg border bg-card [&>div:nth-child(even)]:border-l [&>div:nth-child(n+3)]:border-t'>
+            {['Average payment', 'How often', 'First payment', 'Latest payment'].map((label) => (
+              <div key={label} className='min-w-0 px-4 py-3'>
+                <p className='truncate text-label text-muted-foreground'>{label}</p>
+                <p className='mt-0.5 text-body'>
+                  <TextBone className='w-[5em]' />
+                </p>
               </div>
-            </div>
+            ))}
           </div>
-          <div className='grid gap-3'>
-            <p className='text-card-title text-muted-foreground'>Over time</p>
-            <Skeleton className='h-56 rounded-lg' />
+          <div className='grid gap-2'>
+            <p className='px-1 text-card-title text-muted-foreground'>Over time</p>
+            <Skeleton className='h-62 rounded-lg' />
           </div>
-          <div className='grid gap-3'>
-            <p className='text-card-title text-muted-foreground'>Transactions</p>
-            <ul className='-mx-3'>
+          <div className='grid gap-2'>
+            <p className='px-1 text-card-title text-muted-foreground'>Transactions</p>
+            <ul className='divide-y overflow-hidden rounded-lg border bg-card'>
               <TileRowsSkeleton count={3} />
             </ul>
           </div>
@@ -123,6 +111,7 @@ export function MerchantPanel({
       onBack={onBack}
       backLabel={backLabel}
       keepListView={keepListView}
+      currentTransactionId={currentTransactionId}
       onClose={onClose}
     />
   );

@@ -1,0 +1,34 @@
+// A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
+import {expect, test} from '@playwright/test';
+
+import {nearbyPayments} from '../../src/features/merchants/utils/nearby-payments';
+
+const row = (id: string, date: string) => ({id, date});
+// As the API answers: up to the day newest first, and from the day oldest day first with a day's rows newest first.
+const upTo = [
+  row('c2', '2026-10-12'),
+  row('c1', '2026-10-12'),
+  row('b', '2026-09-30'),
+  row('a', '2026-09-01'),
+];
+const from = [
+  row('c2', '2026-10-12'),
+  row('c1', '2026-10-12'),
+  row('d', '2026-11-03'),
+  row('e', '2026-12-01'),
+];
+
+test('a payment shows with the newer one above it and the older one below, newest first', () => {
+  expect(nearbyPayments(upTo, from, 'c1').map((payment) => payment.id)).toEqual(['c2', 'c1', 'b']);
+  expect(nearbyPayments(upTo, from, 'b').map((payment) => payment.id)).toEqual(['c1', 'b', 'a']);
+});
+
+test('the newest and the oldest payment show with the two payments next to them', () => {
+  expect(nearbyPayments(upTo, from, 'e').map((payment) => payment.id)).toEqual(['e', 'd', 'c2']);
+  expect(nearbyPayments(upTo, from, 'a').map((payment) => payment.id)).toEqual(['c1', 'b', 'a']);
+});
+
+test('a group of two shows both payments', () => {
+  const two = [row('y', '2026-10-14'), row('x', '2026-10-12')];
+  expect(nearbyPayments(two.slice(1), two, 'x').map((payment) => payment.id)).toEqual(['y', 'x']);
+});

@@ -135,10 +135,11 @@ for (const width of [320, 390, 1440]) {
       });
       await page.goto(`/transactions?transactionId=${ID}`);
       const inspector = page.getByTestId('bank-transaction-inspector');
-      await expect(
-        inspector.getByRole('button', {name: 'Recurring payment', exact: true}),
-      ).toBeVisible();
-      await expect(inspector).toContainText('Monthly · Next expected Nov 29, 2026');
+      const seriesRow = inspector.getByTestId('recurring-series');
+      await expect(seriesRow.getByTestId('recurring-summary')).toHaveText(
+        'MonthlyNext expected Nov 29, 2026',
+      );
+      await expect(seriesRow).toHaveAttribute('href', `/recurring?series=${series.key}`);
       const source = inspector.getByTestId('bank-transaction-category-status');
       await expect(source).toHaveText('Suggested by AI');
       const category = inspector.getByTestId('bank-transaction-category-control');
@@ -147,12 +148,8 @@ for (const width of [320, 390, 1440]) {
       const before = await boxOf(category);
       const bank = inspector.getByRole('button', {name: 'Bank details', exact: true});
       const settings = inspector.getByRole('button', {name: 'Transfer settings', exact: true});
-      const recurringToggle = inspector.getByRole('button', {
-        name: 'Recurring payment',
-        exact: true,
-      });
-      const [first, field] = await Promise.all([boxOf(recurringToggle), boxOf(category)]);
-      for (const disclosure of [recurringToggle, bank, settings]) {
+      const [first, field] = await Promise.all([boxOf(bank), boxOf(category)]);
+      for (const disclosure of [bank, settings]) {
         const [box, chevron] = await Promise.all([
           boxOf(disclosure),
           boxOf(disclosure.locator('svg').first()),
@@ -166,9 +163,6 @@ for (const width of [320, 390, 1440]) {
         await settings.hover();
         await expect.poll(() => rowTint(settings)).toBe('hover');
       }
-      await inspector.getByRole('button', {name: 'Recurring payment', exact: true}).click();
-      await expect(inspector.getByText('This payment', {exact: true})).toBeVisible();
-      await expect(inspector.getByText('Sep 29, 2026', {exact: true})).toBeVisible();
       for (const disclosure of [bank, settings]) {
         const box = await boxOf(disclosure);
         await disclosure.click({position: {x: box.width - 8, y: box.height / 2}});
@@ -180,24 +174,25 @@ for (const width of [320, 390, 1440]) {
           {exact: true},
         ),
       ).toBeVisible();
-      const fold = inspector.getByTestId('recurring-fold');
+      const fold = inspector.getByRole('list', {name: 'Payments around this one'});
       const contentLeft = (await boxOf(category)).x;
-      const rows = fold.getByTestId('recurring-payment');
-      await expect(rows).toHaveCount(3);
+      const rows = fold.getByTestId('history-payment');
+      // Newest first, each saying how far it moved from the one before it.
+      await expect(rows).toHaveText([
+        'Oct 29, 2026This payment · €1.50 more than before-€12.99',
+        'Sep 29, 2026€1.50 less than before-€11.49',
+        'Aug 29, 2026-€12.99',
+      ]);
       for (const row of await rows.all()) expect((await boxOf(row)).height).toBe(60);
       for (const edge of [
-        fold.getByTestId('recurring-summary'),
-        fold.getByText('Recent payments', {exact: true}),
+        seriesRow.locator('> *').first(),
         ...(await rows.all()).map((row) => row.locator('> *').first()),
       ])
         expect(Math.abs((await boxOf(edge)).x - contentLeft)).toBeLessThanOrEqual(1);
       const current = rows.filter({hasText: 'This payment'});
       await expect(current).not.toHaveAttribute('href');
-      await expect(fold.getByRole('link')).toHaveCount(3);
-      await expect(fold.getByRole('link', {name: 'All payments', exact: true})).toHaveAttribute(
-        'href',
-        `/recurring?series=${series.key}`,
-      );
+      await expect(current).toHaveAttribute('aria-current', 'true');
+      await expect(fold.getByRole('link')).toHaveCount(2);
       const after = await boxOf(category);
       expect(after.x).toBe(before.x);
       expect(after.width).toBe(before.width);
@@ -249,8 +244,7 @@ for (const width of [320, 390, 1440]) {
         .locator('[data-radix-scroll-area-viewport]');
       await expect.poll(() => bodyScroll.evaluate((el) => el.scrollTop)).toBe(0);
       await expect(amount).toBeInViewport();
-      await expect(inspector.getByText('Sep 29, 2026', {exact: true}).first()).toBeVisible();
-      await inspector.getByRole('button', {name: 'Recurring payment', exact: true}).click();
+      await expect(rows.filter({hasText: 'This payment'})).toContainText('Sep 29, 2026');
       await bodyScroll.hover();
       await page.mouse.wheel(0, 1600);
       await expect.poll(() => bodyScroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
@@ -268,20 +262,22 @@ for (const width of [320, 390, 1440]) {
       await pickTransactionCategory(page, 'Shopping');
       await expect(source).toHaveText('Manual');
       await expect.poll(() => reads).toBeGreaterThan(1);
-      await expect(
-        inspector.getByRole('button', {name: 'Recurring payment', exact: true}),
-      ).toHaveCount(0);
+      await expect(seriesRow).toHaveCount(0);
+      await expect(fold).toHaveCount(0);
+      await expect(inspector.getByRole('heading', {name: 'History', exact: true})).toBeHidden();
     });
 
-    test('shows ended recurring history with its last payments', async ({page}) => {
+    test('shows an ended series with its last payments', async ({page}) => {
       await mockDetails(page);
       await mockJson(page, `**/bank-transactions/${ID}/recurring?**`, {...series, status: 'ENDED'});
       await page.goto(`/transactions?transactionId=${ID}`);
-      const fold = page.getByTestId('recurring-fold');
-      await expect(fold.locator('p').first()).toHaveText('Monthly · Ended');
-      await fold.getByRole('button', {name: 'Recurring payment', exact: true}).click();
-      await expect(fold.getByText('This payment', {exact: true})).toBeVisible();
-      await expect(fold.getByText('Sep 29, 2026', {exact: true})).toBeVisible();
+      await expect(page.getByTestId('recurring-summary')).toHaveText('MonthlyEnded');
+      const rows = page
+        .getByRole('list', {name: 'Payments around this one'})
+        .getByTestId('history-payment');
+      await expect(rows).toHaveCount(3);
+      await expect(rows.first()).toContainText('This payment');
+      await expect(rows.nth(1)).toContainText('Sep 29, 2026');
     });
 
     test('retries unavailable recurring context while preserving payment details', async ({
@@ -306,9 +302,7 @@ for (const width of [320, 390, 1440]) {
       await expect(inspector.getByTestId('bank-transaction-detail-amount')).toContainText('12.99');
       await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toBeEnabled();
       await alert.getByRole('button', {name: 'Try again', exact: true}).click();
-      await expect(
-        inspector.getByRole('button', {name: 'Recurring payment', exact: true}),
-      ).toBeVisible();
+      await expect(inspector.getByTestId('recurring-series')).toBeVisible();
     });
   });
 }
