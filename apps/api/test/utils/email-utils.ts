@@ -202,17 +202,18 @@ ${emailFooterText(webUrl)}`;
 	}
 
 	static getSignUpAttemptBody(email: Account['email'], webUrl: string) {
-		return `Someone tried to sign up with your email
-Someone tried to create an account with ${email}. Your account already uses this address. Nothing changed.
-If this was you, log in instead.
+		return `You already have a Wisp account
+Someone tried to sign up with ${email}. That email already has an account. Nothing changed.
+If it was you, log in.
 Log in ( ${webUrl}/login )
-If it wasn't you, reset your password from the login page.
+Forgot your password? Reset it from the login page.
+If it wasn't you, you can ignore this email.
 ${emailFooterText(webUrl)}`;
 	}
 
 	static getEmailChangeAttemptBody(email: Account['email'], webUrl: string) {
 		return `Someone tried to use your email
-Someone asked to move another account to ${email}. Your account already uses this address. Nothing changed.
+Someone tried to change the email on another Wisp account to ${email}. That email belongs to your account. Nothing changed.
 You don't need to do anything.
 ${emailFooterText(webUrl)}`;
 	}

@@ -31,8 +31,8 @@ type PendingEmailChange = {tokenHash: string; email: Account['email']};
 
 export const EMAIL_CHANGE_VERIFICATION_SUBJECT = 'Confirm your new Wisp email';
 export const EMAIL_CHANGED_SUBJECT = 'Your Wisp email was changed';
-export const SIGN_UP_ATTEMPT_SUBJECT = 'Someone tried to sign up to Wisp with your email';
-export const EMAIL_CHANGE_ATTEMPT_SUBJECT = 'Someone tried to move a Wisp account to your email';
+export const SIGN_UP_ATTEMPT_SUBJECT = 'You already have a Wisp account';
+export const EMAIL_CHANGE_ATTEMPT_SUBJECT = 'Someone tried to use your email on another Wisp account';
 
 /** Notices to an address's owner that someone tried to use it; past these, attempts go unreported. */
 const ADDRESS_IN_USE_NOTICE_WINDOWS = [
