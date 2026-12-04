@@ -210,15 +210,16 @@ export class BankTransactionSummaryService {
 		const baselineAverage = (byMonth: ReadonlyMap<string, bigint> | undefined) =>
 			formatCents(averageCents(baselineMonths.map((baselineMonth) => byMonth?.get(baselineMonth) ?? 0n)));
 		const hasBaseline = baselineMonths.length > 0;
-		const usual = !hasBaseline
-			? null
-			: isPastMonth
-				? summarizeBaseline(
-						baselineMonths.map((baselineMonth) =>
-							[...baselineDaily.get(baselineMonth)!.values()].reduce((sum, value) => sum + value, 0n),
-						),
-					)
-				: pace.baseline[throughDay - 1];
+		const usualSpending = () => {
+			if (!hasBaseline) return null;
+			if (!isPastMonth) return pace.baseline[throughDay - 1];
+			return summarizeBaseline(
+				baselineMonths.map((baselineMonth) =>
+					[...baselineDaily.get(baselineMonth)!.values()].reduce((sum, value) => sum + value, 0n),
+				),
+			);
+		};
+		const usual = usualSpending();
 
 		return {
 			month,
@@ -519,5 +520,6 @@ function compareCategories(
 	const refundOrder = Number(leftKey === 'REFUND') - Number(rightKey === 'REFUND');
 	if (refundOrder !== 0) return refundOrder;
 	if (left.cents !== right.cents) return left.cents > right.cents ? -1 : 1;
-	return leftKey < rightKey ? -1 : leftKey > rightKey ? 1 : 0;
+	if (leftKey === rightKey) return 0;
+	return leftKey < rightKey ? -1 : 1;
 }

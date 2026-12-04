@@ -957,9 +957,8 @@ describe('detectRecurringSeries', () => {
 
 	it('recognizes a variable monthly stream with a short fixed-price period and extra purchases', () => {
 		const dates = ['2033-01-18', '2033-02-15', '2033-03-15', '2033-04-12', '2033-05-17', '2033-06-14'];
-		const recurring = dates.map((date, index) =>
-			payment(date, index < 4 ? '12.00' : index === 4 ? '24.00' : '5.00'),
-		);
+		const amounts = ['12.00', '12.00', '12.00', '12.00', '24.00', '5.00'];
+		const recurring = dates.map((date, index) => payment(date, amounts[index]));
 		const extras = ['2033-01-21', '2033-03-18', '2033-05-20'].map((date) => payment(date, '39.00'));
 		expect(detectRecurringSeries([...recurring, ...extras], dates.at(-1)!)).toEqual([
 			expect.objectContaining({cadence: 'MONTHLY', transactionIds: recurring.map(({id}) => id)}),
