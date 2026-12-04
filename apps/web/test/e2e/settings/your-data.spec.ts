@@ -105,7 +105,7 @@ test.describe('Your data', () => {
     expect((await readFile(await file.path())).subarray(0, 4).toString('hex')).toBe('504b0304');
   });
 
-  test('turning AI categorization off asks first in place, and the choice stays after a reload', async ({
+  test('the AI categorization switch shows the AI allowance while on, turns off at once, and the choice stays after a reload', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -121,7 +121,9 @@ test.describe('Your data', () => {
     await expect(aiSwitch).toBeChecked();
     const allowance = page.getByTestId('ai-allowance');
     await expect(allowance).toContainText('AI allowance');
-    await expect(allowance).toContainText('20,000 of 20,000 left. 100 more each day.');
+    await expect(allowance).toContainText(
+      '20,000 of 20,000 transactions left. It refills by 100 a day.',
+    );
     const left = allowance.getByRole('progressbar', {name: 'AI allowance left'});
     await expect(left).toHaveAttribute('aria-valuenow', '20000');
     await expect(left).toHaveAttribute('aria-valuemax', '20000');
@@ -131,17 +133,12 @@ test.describe('Your data', () => {
     await page.goBack();
 
     await aiSwitch.click();
-    const confirm = page.getByRole('group', {name: 'Turn off AI categorization'});
-    await expect(confirm).toBeVisible();
-    await confirm.getByRole('button', {name: 'Cancel'}).click();
-    await expect(confirm).toBeHidden();
-    await expect(aiSwitch).toBeChecked();
-
-    await aiSwitch.click();
-    await confirm.getByRole('button', {name: 'Turn off'}).click();
-    await expect(confirm).toBeHidden();
     await expect(aiSwitch).not.toBeChecked();
-    await expect(page.getByText(/^Off\. New transactions go to To check/)).toBeVisible();
+    await expect(
+      page.getByText(
+        "Off. New transactions go to To check for you to choose a category. Reading a new file's columns and finding merchant logos still use the AI.",
+      ),
+    ).toBeVisible();
     await expect(allowance).toBeHidden();
     expect(await pageScrollsSideways(page)).toBe(false);
 

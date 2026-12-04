@@ -17,7 +17,7 @@ export function AiAllowanceRow() {
       label='AI allowance'
       value={
         allowance
-          ? `${allowance.left.toLocaleString()} of ${allowance.max.toLocaleString()} left. ${allowance.dailyRefill.toLocaleString()} more each day.`
+          ? `${allowance.left.toLocaleString()} of ${allowance.max.toLocaleString()} ${allowance.max === 1 ? 'transaction' : 'transactions'} left. It refills by ${allowance.dailyRefill.toLocaleString()} a day.`
           : error && !wasToasted(error) && "Couldn't load your allowance."
       }
       data-testid='ai-allowance'

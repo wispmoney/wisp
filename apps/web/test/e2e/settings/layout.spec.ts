@@ -191,7 +191,7 @@ for (const [name, {account, years, allowance, waiting}] of Object.entries(data))
       expect.soft(await countFits(list)).toEqual([]);
       const allowanceRow = page.getByTestId('ai-allowance');
       await expect(allowanceRow).toContainText(
-        `${allowance.left.toLocaleString('en-US')} of ${allowance.max.toLocaleString('en-US')} left`,
+        `${allowance.left.toLocaleString('en-US')} of ${allowance.max.toLocaleString('en-US')} transactions left. It refills by ${allowance.dailyRefill.toLocaleString('en-US')} a day.`,
       );
       await expect(allowanceRow.getByRole('link')).toHaveCount(waiting ? 1 : 0);
       const bar = await boxOf(allowanceRow.getByRole('progressbar'));
