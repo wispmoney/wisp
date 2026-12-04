@@ -4,6 +4,7 @@ import type {Account as AccountResponse, MessageResponse} from '@wisp/contracts'
 
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {SkipEmailVerification} from '@modules/auth/decorators/skip-email-verification.decorator';
+import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
 
 import {AccountDeletionService} from '../account-deletion.service';
 import {Account} from '../account.entity';
@@ -17,6 +18,7 @@ export class AccountController {
 	constructor(
 		private readonly accountService: AccountService,
 		private readonly accountDeletionService: AccountDeletionService,
+		private readonly categorizationScheduler: CategorizationScheduler,
 	) {}
 
 	@Get('me')
@@ -36,7 +38,10 @@ export class AccountController {
 			...(aiCategorizationEnabled !== undefined && {aiCategorizationEnabled}),
 		};
 		if (Object.keys(updates).length === 0) return toAccountResponse(account);
-		return toAccountResponse(await this.accountService.update(account.id, updates));
+		const saved = await this.accountService.updateSettings(account.id, updates);
+		// The response doesn't wait for the queue: a late one could overwrite a newer save in the client's cache.
+		if (saved.turnedOnAiCategorization) void this.categorizationScheduler.enqueueSkippedForAccount(account.id);
+		return toAccountResponse(saved.account);
 	}
 
 	@Delete('me')
