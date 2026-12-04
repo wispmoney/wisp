@@ -115,45 +115,47 @@ describe('AI categorization switch', () => {
 		expect(await rowVersions()).toEqual(versions);
 		expect(await queue.getJobCounts('waiting', 'active', 'delayed')).toEqual({waiting: 0, active: 0, delayed: 0});
 
-		await agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200);
-		expect(await queue.getJobCounts('waiting', 'active', 'delayed')).toEqual({waiting: 0, active: 0, delayed: 0});
-
-		// The other owner's switch is on while their row is still skipped, as after a save whose send failed; saving it
-		// on again changes nothing, so it sends nothing.
-		const other = await skippedOwner(OTHER_EXAMPLE_IBAN, 'Example Cafe');
-		await other.agent.patch('/accounts/me').send({aiCategorizationEnabled: true}).expect(200);
+		// The other owner's switch is on while their row is still skipped, as after a save whose send failed.
+		const other = await ownerWithSkippedRow(OTHER_EXAMPLE_IBAN, 'Example Cafe');
+		await turnOnWithoutSending(other.id);
 
 		await agent.patch('/accounts/me').send({aiCategorizationEnabled: true}).expect(200);
-		const categorized = await waitFor(
-			async () =>
-				(await agent.get('/bank-transactions').expect(200)).body.transactions as BankTransactionResponse[],
-			(rows) => rows.every(({categoryStatus}) => categoryStatus === 'COMPLETED'),
-		);
+		const categorized = await categorizedRows(agent);
 		expect(categorized.map(({category, categoryStatus}) => ({category, categoryStatus}))).toEqual(
 			Array(3).fill({category: AI_CATEGORY, categoryStatus: 'COMPLETED'}),
 		);
 		expect(categorizeSpy).toHaveBeenCalledTimes(1);
-		const otherRows = (await other.agent.get('/bank-transactions').expect(200)).body
-			.transactions as BankTransactionResponse[];
-		expect(otherRows.map(({categoryStatus}) => categoryStatus)).toEqual(['SKIPPED']);
+		expect(await statuses(other.agent)).toEqual(['SKIPPED']);
+	});
+
+	it('saving the switch unchanged sends nothing', async () => {
+		const off = await ownerWithSkippedRow(EXAMPLE_IBAN, 'Example Deli');
+		const on = await ownerWithSkippedRow(OTHER_EXAMPLE_IBAN, 'Example Cafe');
+		await turnOnWithoutSending(on.id);
+		categorizeSpy.mockClear();
+
+		await off.agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200);
+		await on.agent.patch('/accounts/me').send({aiCategorizationEnabled: true}).expect(200);
+
+		// Turned on after both saves, so its rows are sent after anything those saves sent.
+		const later = await ownerWithSkippedRow(EXAMPLE_IBAN, 'Example Bakery');
+		await later.agent.patch('/accounts/me').send({aiCategorizationEnabled: true}).expect(200);
+		await categorizedRows(later.agent);
+		expect(categorizeSpy).toHaveBeenCalledTimes(1);
+		expect(await statuses(off.agent)).toEqual(['SKIPPED']);
+		expect(await statuses(on.agent)).toEqual(['SKIPPED']);
 	});
 
 	it('the hourly sweep sends the skipped rows of an owner whose switch is on', async () => {
-		const owner = await skippedOwner(EXAMPLE_IBAN, 'Example Deli');
+		const owner = await ownerWithSkippedRow(EXAMPLE_IBAN, 'Example Deli');
+		await turnOnWithoutSending(owner.id);
 
 		await app.get(CategorizationScheduler).reconcilePendingTransactions({includeFailed: false});
 
-		const categorized = await waitFor(
-			async () =>
-				(await owner.agent.get('/bank-transactions').expect(200)).body
-					.transactions as BankTransactionResponse[],
-			(rows) => rows.every(({categoryStatus}) => categoryStatus === 'COMPLETED'),
-		);
-		expect(categorized.map(({category}) => category)).toEqual([AI_CATEGORY]);
+		expect((await categorizedRows(owner.agent)).map(({category}) => category)).toEqual([AI_CATEGORY]);
 	});
 
-	/** An owner with one skipped row whose switch is on again without a send. */
-	async function skippedOwner(iban: string, info: string) {
+	async function ownerWithSkippedRow(iban: string, info: string) {
 		const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 		await owner.agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200);
 		await importStatement(owner.agent, iban, [
@@ -163,12 +165,30 @@ describe('AI categorization switch', () => {
 			() => owner.agent.get('/bank-transactions/review-counts'),
 			(response) => response.status === 200 && response.body.needsAttention === 1,
 		);
-		await app
-			.get(DataSource)
-			.query(`UPDATE "accounts" SET "aiCategorizationEnabled" = true WHERE "id" = $1`, [owner.id]);
 		return owner;
 	}
+
+	function turnOnWithoutSending(accountId: string) {
+		return app
+			.get(DataSource)
+			.query(`UPDATE "accounts" SET "aiCategorizationEnabled" = true WHERE "id" = $1`, [accountId]);
+	}
 });
+
+async function transactions(agent: TestAgent) {
+	return (await agent.get('/bank-transactions').expect(200)).body.transactions as BankTransactionResponse[];
+}
+
+async function statuses(agent: TestAgent) {
+	return (await transactions(agent)).map(({categoryStatus}) => categoryStatus);
+}
+
+function categorizedRows(agent: TestAgent) {
+	return waitFor(
+		() => transactions(agent),
+		(rows) => rows.every(({categoryStatus}) => categoryStatus === 'COMPLETED'),
+	);
+}
 
 type StatementEntries = Parameters<typeof camt053>[0][number]['entries'];
 

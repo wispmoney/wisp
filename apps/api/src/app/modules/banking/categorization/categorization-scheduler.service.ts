@@ -48,8 +48,8 @@ const FOLLOW_UP_JOB_OPTIONS = {
 	removeOnComplete: true,
 	removeOnFail: {age: 7 * 86_400, count: 100},
 } as const;
-// PostgreSQL takes at most 65,535 bind parameters per query; a multiple of the batch size keeps batches whole.
-const ENQUEUE_LOOKUP_CHUNK_SIZE = BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE * 20;
+// PostgreSQL takes at most 65,535 bind parameters per query.
+const ENQUEUE_LOOKUP_CHUNK_SIZE = 1_000;
 // The queue connection retries forever while Redis is down, so an enqueue from a request must not hold it open.
 const ENQUEUE_TIMEOUT_MS = 2_000;
 /** Backoff type of categorize jobs, resolved by {@link categorizationRetryDelay} in the worker. */
@@ -95,25 +95,23 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		if (!this.isEnabled()) return;
 
 		const uniqueIds = [...new Set(transactionIds.filter((id) => id.length > 0))].sort();
-		for (const chunk of chunkArray(uniqueIds, ENQUEUE_LOOKUP_CHUNK_SIZE)) await this.enqueueChunk(chunk);
-	}
-
-	private async enqueueChunk(uniqueIds: readonly string[]): Promise<void> {
-		const transactions = await this.repository.find({
-			select: {
-				id: true,
-				categoryInputHash: true,
-				categorySource: true,
-				financialEventType: true,
-				ownTransferEvidence: true,
-			},
-			where: {id: In(uniqueIds)},
-		});
-		const leftForOwner = await this.leaveForOwner(uniqueIds);
-		const excludedIds = new Set([
-			...leftForOwner,
-			...transactions.filter((transaction) => !isModelCategorizable(transaction)).map(({id}) => id),
-		]);
+		const transactions: BankTransaction[] = [];
+		const excludedIds = new Set<string>();
+		for (const chunk of chunkArray(uniqueIds, ENQUEUE_LOOKUP_CHUNK_SIZE)) {
+			const found = await this.repository.find({
+				select: {
+					id: true,
+					categoryInputHash: true,
+					categorySource: true,
+					financialEventType: true,
+					ownTransferEvidence: true,
+				},
+				where: {id: In(chunk)},
+			});
+			transactions.push(...found);
+			for (const id of await this.leaveForOwner(chunk)) excludedIds.add(id);
+			for (const {id} of found.filter((transaction) => !isModelCategorizable(transaction))) excludedIds.add(id);
+		}
 		const categorizationIds = uniqueIds.filter((id) => !excludedIds.has(id));
 		if (categorizationIds.length === 0) return;
 		const inputHashes = new Map(transactions.map(({id, categoryInputHash}) => [id, categoryInputHash]));
@@ -202,8 +200,8 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 
 	/**
 	 * The hourly run skips FAILED rows so a row that keeps failing is not sent to the provider every hour; those are
-	 * retried on the next start. It takes SKIPPED rows: an owner's switch can turn back on while a skip is still being
-	 * written, and rows of owners whose switch is off are left skipped by the enqueue.
+	 * retried on the next start. It takes SKIPPED rows of owners whose switch is on: it can turn back on while a skip is
+	 * still being written.
 	 */
 	async reconcilePendingTransactions({includeFailed = true}: {includeFailed?: boolean} = {}): Promise<void> {
 		if (!this.isEnabled()) return;
@@ -218,6 +216,13 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 				.select('transaction.id', 'id')
 				.where(modelCategorizableSql('transaction'))
 				.andWhere(claimable.sql, claimable.parameters)
+				.andWhere(
+					`(transaction.categoryStatus <> 'SKIPPED' OR transaction.bankAccountId IN (SELECT bank_account."id"
+						FROM "bank_accounts" bank_account
+						JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
+						JOIN "accounts" owner ON owner."id" = connection."accountId"
+						WHERE owner."aiCategorizationEnabled" = true))`,
+				)
 				.getRawMany<{id: string}>();
 
 			await this.enqueueForTransactions(rows.map(({id}) => id));
