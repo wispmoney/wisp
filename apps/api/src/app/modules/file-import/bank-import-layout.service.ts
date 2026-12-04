@@ -279,8 +279,6 @@ export class BankImportLayoutService {
 		return this.dataSource.transaction(async (manager) => {
 			await lockOwner(manager, ownerId);
 			const proposal = await this.lockProposal(manager, ownerId, proposalId);
-			if (proposal.expiresAt.getTime() <= Date.now())
-				throw new BankImportRefusalException('layout_proposal_expired');
 			const refusal = layoutBankRefusal(bankName, proposal.layout);
 			if (refusal) throw new BadRequestException(refusal);
 			if (proposal.currencyNeeded) {
@@ -386,6 +384,7 @@ export class BankImportLayoutService {
 		});
 		if (!proposal) throw new NotFoundException(LAYOUT_PROPOSAL_NOT_FOUND);
 		if (proposal.status !== 'proposed' || !proposal.layout) throw new ConflictException(LAYOUT_PROPOSAL_DECIDED);
+		if (proposal.expiresAt.getTime() <= Date.now()) throw new BankImportRefusalException('layout_proposal_expired');
 		return proposal as BankImportLayoutProposal & {layout: CsvLayout};
 	}
 
@@ -413,7 +412,12 @@ function layoutBankName(name: string): string | null {
 }
 
 function reservedBank(name: string): string | undefined {
-	return STATEMENT_BANKS.find((bank) => bankNameKey(bank) === bankNameKey(name));
+	return STATEMENT_BANKS.find((bank) => reservationKey(bank) === reservationKey(name));
+}
+
+/** Compatibility forms count as the bank they spell, so full-width or ligature letters cannot take a reserved name. */
+function reservationKey(name: string): string {
+	return bankNameKey(name.normalize('NFKC'));
 }
 
 /**
@@ -425,7 +429,7 @@ function layoutBankRefusal(bankName: string, layout: CsvLayout): string | null {
 	const reserved =
 		reservedBank(bankName) ??
 		(namesNoAccount(layout)
-			? NO_ACCOUNT_LAYOUT_BANKS.find((bank) => bankNameKey(bank) === bankNameKey(bankName))
+			? NO_ACCOUNT_LAYOUT_BANKS.find((bank) => reservationKey(bank) === reservationKey(bankName))
 			: undefined);
 	return reserved ? reservedBankName(reserved) : null;
 }

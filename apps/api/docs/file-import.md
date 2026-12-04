@@ -36,7 +36,7 @@ The ladder is in `src/app/modules/banking/bank-transaction-matcher.ts`. Traps it
 
 `bank_import_doubtful_rows.kind` tells a question (`doubtful`) from a row the bank never sent: one the import left out (`not_in_bank`) or one a later sync removed from a final day (`removed_by_sync`). Both are listed and added through the never-sent endpoints. Log lines count never-sent and removed rows, never their content.
 
-Undo (`DELETE /bank-imports/:id`) deletes the rows that import inserted (never-sent rows the user added among them) and its open doubtful and never-sent rows, and nothing else; rows a later sync took over stay.
+Undo (`DELETE /bank-imports/:id`) deletes the rows that import inserted (never-sent rows the user added among them) and its open doubtful and never-sent rows, and nothing else; rows a later sync took over stay, with neither the import nor its statement numbering. Removing the connection an import wrote to deletes the import with its rows and questions (the foreign keys cascade, `docs/banking-invariants.md` § Connection removal and sync coordination), so it leaves nothing to undo.
 
 ## Imported rows and later syncs
 

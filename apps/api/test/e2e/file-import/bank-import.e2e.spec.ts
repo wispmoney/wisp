@@ -3343,6 +3343,7 @@ describe('Bank imports', () => {
 		const importedRow = (reference: string) =>
 			transactions.findOneByOrFail({importId: imported.body.id, entryReference: reference});
 		const twin = await importedRow('FILE-ADOPT-1');
+		expect(twin.statementNumbering).toBe('camt053');
 		const kept = await importedRow('FILE-ADOPT-2');
 		const lookAlikes = [await importedRow('FILE-ADOPT-3'), await importedRow('FILE-ADOPT-4')];
 		const held = await importedRow('FILE-ADOPT-5');
@@ -3514,6 +3515,7 @@ describe('Bank imports', () => {
 			const adopted = await transactions.findOneByOrFail({id: twin.id});
 			expect(adopted).toMatchObject({
 				importId: null,
+				statementNumbering: null,
 				providerTransactionId: 'provider-adopt-1',
 				transactionDate: '2026-03-19',
 				bookingDate: '2026-03-20',
