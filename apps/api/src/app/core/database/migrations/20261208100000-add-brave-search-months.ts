@@ -1,8 +1,8 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
 /** The month's merchant-lookup count per plan, checked against the Brave search budgets. */
-export class AddBraveSearchMonths20261207100000 implements MigrationInterface {
-	name = 'AddBraveSearchMonths20261207100000';
+export class AddBraveSearchMonths20261208100000 implements MigrationInterface {
+	name = 'AddBraveSearchMonths20261208100000';
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
 		// Fresh installations are bootstrapped from entities by the schema script.

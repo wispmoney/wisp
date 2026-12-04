@@ -13,8 +13,12 @@ import {
 	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
 	BANK_TRANSACTION_CATEGORIZATION_RECONCILE_SCHEDULER_ID,
 	CATEGORIZE_BANK_TRANSACTIONS_JOB,
+	CATEGORIZE_HISTORY_PRIORITY,
+	CATEGORIZE_NEWEST_ROWS_PRIORITY,
 	RECONCILE_BANK_TRANSACTION_CATEGORIZATION_JOB,
 } from '@core/queue/queue.constants';
+import {dateInAppTimeZone} from '@core/time/app-time-zone';
+import {Clock} from '@core/time/clock';
 
 import {BankTransaction} from '../bank-transaction.entity';
 import {chunkArray, safeErrorName} from '../banking.utils';
@@ -56,9 +60,6 @@ export const CATEGORIZATION_RETRY_BACKOFF_TYPE = 'categorization-retry';
 // An API refusal (rate limit, overload, credit balance, key) or an unreachable API usually clears within minutes.
 const UNAVAILABLE_RETRY_DELAYS_MS = [60_000, 120_000, 300_000, 600_000, 1_200_000] as const;
 const ORDINARY_RETRY_ATTEMPTS = 3;
-// BullMQ runs a lower priority number first, and jobs without one (follow-ups, the sweep) before any prioritized job.
-const NEWEST_ROWS_PRIORITY = 1;
-const HISTORY_PRIORITY = 2;
 const ORDINARY_RETRY_BASE_DELAY_MS = 1_000;
 const CATEGORIZE_JOB_OPTIONS = {
 	attempts: UNAVAILABLE_RETRY_DELAYS_MS.length + 1,
@@ -88,6 +89,7 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		private readonly queue: Queue<BankTransactionCategorizationQueueData>,
 		private readonly configurationService: ConfigurationService,
 		private readonly limits: AiLimitsService,
+		private readonly clock: Clock,
 	) {}
 
 	isEnabled(): boolean {
@@ -119,14 +121,16 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		if (first.length === 0 && later.length === 0) return;
 		const inputHashes = new Map(transactions.map(({id, categoryInputHash}) => [id, categoryInputHash]));
 		const jobs = (ids: string[], priority: number) =>
-			chunkArray(ids.sort(), BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE).map((batch) => ({
+			chunkArray(ids, BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE).map((batch) => ({
 				name: CATEGORIZE_BANK_TRANSACTIONS_JOB,
 				data: {transactionIds: batch},
 				// An identical batch keeps its job ID, so a sweep while the job waits for a retry adds nothing.
 				opts: {jobId: createJobId(batch, inputHashes), priority, ...CATEGORIZE_JOB_OPTIONS},
 			}));
-		// Each account's newest rows go before any account's older history.
-		await this.queue.addBulk([...jobs(first, NEWEST_ROWS_PRIORITY), ...jobs(later, HISTORY_PRIORITY)]);
+		await this.queue.addBulk([
+			...jobs(first, CATEGORIZE_NEWEST_ROWS_PRIORITY),
+			...jobs(later, CATEGORIZE_HISTORY_PRIORITY),
+		]);
 	}
 
 	/**
@@ -180,7 +184,7 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 
 	/**
 	 * The hourly run skips FAILED rows so a row that keeps failing is not sent to the provider every hour; those are
-	 * retried on the next start.
+	 * retried on the next start. A FAILED row a limit stamped waiting is due like a pending one once its day has come.
 	 */
 	async reconcilePendingTransactions({includeFailed = true}: {includeFailed?: boolean} = {}): Promise<void> {
 		if (!this.isEnabled()) return;
@@ -190,11 +194,14 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 				'transaction',
 				includeFailed ? CLAIMABLE_CATEGORIZATION_STATUSES : ['PENDING'],
 			);
+			const due = includeFailed
+				? claimable.sql
+				: `(${claimable.sql} OR (transaction."categoryStatus" = 'FAILED' AND transaction."categoryWaitingUntil" <= :today))`;
 			const rows = await this.repository
 				.createQueryBuilder('transaction')
 				.select('transaction.id', 'id')
 				.where(modelCategorizableSql('transaction'))
-				.andWhere(claimable.sql, claimable.parameters)
+				.andWhere(due, {...claimable.parameters, today: dateInAppTimeZone(this.clock.now())})
 				.getRawMany<{id: string}>();
 
 			await this.enqueueForTransactions(rows.map(({id}) => id));

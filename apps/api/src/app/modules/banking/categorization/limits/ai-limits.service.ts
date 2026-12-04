@@ -17,10 +17,8 @@ const STAMP_CHUNK_SIZE = 1000;
 
 type OwnerAllowance = Pick<Account, 'bankSyncEnabled' | 'aiAllowanceBalance' | 'aiAllowanceUpdatedOn'>;
 
-/** A row the model may categorize, as the allowance ranks it. */
 type RankedRow = {id: string; accountId: string; rerun: boolean};
 
-/** Free accounts' recorded spend in the current credit period, and the day the next one starts. */
 type FreePool = {spentUsd: number; resetOn: string};
 
 /** Rows to send: those among their owner's newest go to the queue before older history. */
@@ -68,17 +66,14 @@ export class AiLimitsService {
 			const state = left.get(row.accountId) ?? {available: this.balanceOf(owner, size, today), position: 0};
 			left.set(row.accountId, state);
 			const poolResetOn = plan === 'FREE' && this.poolHolds(pool, newest.has(row.id)) ? pool.resetOn : null;
-			if (row.rerun) {
-				if (poolResetOn) waiting.push({id: row.id, until: poolResetOn});
-				else admitted.push(row.id);
-			} else if (state.available > 0) {
-				state.available -= 1;
-				if (poolResetOn) waiting.push({id: row.id, until: poolResetOn});
-				else admitted.push(row.id);
-			} else {
+			if (!row.rerun && state.available === 0) {
 				const refillOn = refillDateFor(state.position++, size, today);
 				waiting.push({id: row.id, until: poolResetOn && poolResetOn > refillOn ? poolResetOn : refillOn});
+				continue;
 			}
+			if (!row.rerun) state.available -= 1;
+			if (poolResetOn) waiting.push({id: row.id, until: poolResetOn});
+			else admitted.push(row.id);
 		}
 		await this.stampWaiting(waiting);
 		return {
@@ -93,8 +88,7 @@ export class AiLimitsService {
 	/**
 	 * Reserves one unit for each row that is not an operator re-run, newest first per owner; the rows past an owner's
 	 * allowance, and a free owner's rows the free pool has no room for, are refused. Each owner's balance is read and
-	 * written under its account row's lock, so concurrent claims never spend the same units. The pool is read once:
-	 * calls already in flight may take it slightly past its limit.
+	 * written under its account row's lock, so concurrent claims never spend the same units.
 	 */
 	async reserve(rows: readonly BankTransaction[]): Promise<{granted: BankTransaction[]; refused: BankTransaction[]}> {
 		const granted: BankTransaction[] = [];
@@ -113,8 +107,8 @@ export class AiLimitsService {
 					(row) => plan !== 'FREE' || !this.poolHolds(pool, newest.has(row.id)),
 				);
 				refused.push(...ownerRows.filter((row) => !sendable.includes(row)));
-				granted.push(...sendable.filter((row) => !holdsUnit(row)));
-				const newestFirst = sendable.filter(holdsUnit).sort(newestFirstOrder);
+				granted.push(...sendable.filter((row) => !usesAllowance(row)));
+				const newestFirst = sendable.filter(usesAllowance).sort(newestFirstOrder);
 				if (newestFirst.length === 0) return;
 				const available = this.balanceOf(owner, this.sizeOf(plan), today);
 				const take = Math.min(available, newestFirst.length);
@@ -126,37 +120,63 @@ export class AiLimitsService {
 		return {granted, refused};
 	}
 
+	/**
+	 * The rows of free owners the free pool now keeps waiting. Spend grows while a job runs, so the worker asks again
+	 * before each model call.
+	 */
+	async heldByPool(rows: readonly BankTransaction[]): Promise<BankTransaction[]> {
+		const owners = await this.loadOwners([...groupByOwner(rows).keys()]);
+		const free = rows.filter((row) => {
+			const owner = owners.get(row.bankAccount.bankConnection.accountId);
+			return owner && aiPlanOf(owner) === 'FREE';
+		});
+		if (free.length === 0) return [];
+		const pool = await this.freePool(this.today());
+		if (!this.poolHolds(pool, false) && !this.poolHolds(pool, true)) return [];
+		const newest = await this.newestRowIds([...groupByOwner(free).keys()]);
+		return free.filter((row) => this.poolHolds(pool, newest.has(row.id)));
+	}
+
+	async freePoolStopped(accountId: string): Promise<boolean> {
+		const owner = (await this.loadOwners([accountId])).get(accountId);
+		if (!owner || aiPlanOf(owner) !== 'FREE') return false;
+		return this.poolHolds(await this.freePool(this.today()), true);
+	}
+
 	/** Gives back the units of reserved rows whose result was not applied: a failed call, or a row skipped after its claim. */
 	async release(rows: readonly BankTransaction[]): Promise<void> {
 		const today = this.today();
-		for (const [accountId, paying] of groupByOwner(rows.filter(holdsUnit))) {
+		for (const [accountId, paying] of groupByOwner(rows.filter(usesAllowance))) {
 			await this.dataSource.transaction(async (manager) => {
 				const owner = await this.lockOwner(manager, accountId);
 				if (!owner) return;
 				const size = this.sizeOf(aiPlanOf(owner));
 				const balance = this.balanceOf(owner, size, today);
-				const restored = Math.max(balance, Math.min(size.max, balance + paying.length));
-				await this.writeBalance(manager, accountId, restored, today);
+				await this.writeBalance(manager, accountId, Math.min(size.max, balance + paying.length), today);
 			});
 		}
 	}
 
 	/**
-	 * Writes down what an account's allowance holds today on its current plan, so a plan change applies the new refill
-	 * rate and maximum from today on. Runs in the transaction that changes the plan, before the change.
+	 * Writes down what an account's allowance holds today on its current plan, capped at the new plan's maximum, so a
+	 * plan change applies the new refill rate and maximum from today on. Runs in the transaction that changes the plan,
+	 * before the change.
 	 */
-	async settleBeforePlanChange(manager: EntityManager, accountId: string): Promise<void> {
+	async settleBeforePlanChange(manager: EntityManager, accountId: string, bankSyncEnabled: boolean): Promise<void> {
 		const owner = await this.lockOwner(manager, accountId);
 		if (!owner) return;
 		const today = this.today();
-		await this.writeBalance(manager, accountId, this.balanceOf(owner, this.sizeOf(aiPlanOf(owner)), today), today);
+		const settled = Math.min(
+			this.balanceOf(owner, this.sizeOf(aiPlanOf(owner)), today),
+			this.sizeOf(aiPlanOf({bankSyncEnabled})).max,
+		);
+		await this.writeBalance(manager, accountId, settled, today);
 	}
 
 	private today(): string {
 		return dateInAppTimeZone(this.clock.now());
 	}
 
-	/** Whether the free pool keeps a free account's row waiting: older history stops before the account's newest rows. */
 	private poolHolds(pool: FreePool, amongNewest: boolean): boolean {
 		const stopUsd = amongNewest
 			? this.configurationService.get('AI_FREE_POOL_USD')
@@ -298,7 +318,7 @@ export class AiLimitsService {
 	}
 }
 
-function holdsUnit(row: Pick<BankTransaction, 'categoryRerunAt'>): boolean {
+function usesAllowance(row: Pick<BankTransaction, 'categoryRerunAt'>): boolean {
 	return row.categoryRerunAt === null;
 }
 

@@ -247,7 +247,11 @@ describe('Bank transaction categorization integration', () => {
 			]),
 		);
 		// The call may search for the merchant; this model skipped it, so the row stores no search trace.
-		expect(categorizeSpy.mock.calls[0][2]).toEqual({accountId: expect.any(String), searchQuery: 'Lantern Books'});
+		expect(categorizeSpy.mock.calls[0][2]).toEqual({
+			accountId: expect.any(String),
+			searchQuery: 'Lantern Books',
+			followUpAllowed: expect.any(Function),
+		});
 
 		const persisted = await bankTransactionRepository.findOneByOrFail({id: CATEGORIZATION_E2E_AI_TRANSACTION_ID});
 		expect(persisted).toMatchObject({
@@ -671,6 +675,7 @@ describe('Bank transaction categorization integration', () => {
 		expect(categorizeSpy.mock.calls[0][2]).toEqual({
 			accountId: expect.any(String),
 			searchQuery: 'Synthetic ambiguous merchant',
+			followUpAllowed: expect.any(Function),
 		});
 
 		const persisted = await bankTransactionRepository.findOneByOrFail({id: CATEGORIZATION_E2E_WEB_TRANSACTION_ID});
@@ -716,7 +721,11 @@ describe('Bank transaction categorization integration', () => {
 				() => bankTransactionRepository.findOneByOrFail({id: CATEGORIZATION_E2E_WEB_TRANSACTION_ID}),
 				(row) => row.categoryStatus === 'COMPLETED',
 			);
-			expect(categorizeSpy.mock.calls[0][2]).toEqual({accountId: expect.any(String), searchQuery: query});
+			expect(categorizeSpy.mock.calls[0][2]).toEqual({
+				accountId: expect.any(String),
+				searchQuery: query,
+				followUpAllowed: expect.any(Function),
+			});
 			expect(search.mock.calls).toEqual([[query, 'NL']]);
 			expect(create).toHaveBeenCalledTimes(2);
 			const [[first], [second]] = create.mock.calls;

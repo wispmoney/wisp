@@ -22,11 +22,11 @@ describe('allowanceOn', () => {
 			10_250,
 		],
 		[
-			'a subscriber that becomes free keeps a balance above the free maximum, with no refill',
-			{balance: 15_000, updatedOn: '2026-12-01'},
+			'a subscriber that becomes free keeps its balance up to the free maximum',
+			{balance: 15_000, updatedOn: '2026-12-04'},
 			FREE,
 			'2026-12-04',
-			15_000,
+			10_000,
 		],
 	])('%s', (_name, stored, size, today, expected) => {
 		expect(allowanceOn(stored, size, today)).toBe(expected);

@@ -96,7 +96,6 @@ function setup(overrides: Record<string, unknown> = {}) {
 	} as unknown as ConfigurationService;
 	const webSearch = {search} as unknown as BraveWebSearchClient;
 	const usage = {record: jest.fn()} as unknown as AiUsageRecorder;
-	// The month's search budget is never used up here; `test/e2e/banking/brave-search-budget.e2e.spec.ts` covers it.
 	const searchBudget = {take: jest.fn().mockResolvedValue(true)} as unknown as BraveSearchBudget;
 	return {
 		provider: new ClaudeBankTransactionCategorizationProvider(config, webSearch, usage, searchBudget, {

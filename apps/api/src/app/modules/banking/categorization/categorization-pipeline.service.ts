@@ -63,14 +63,16 @@ export class CategorizationPipeline {
 		const grantedIds = new Set(granted.map(({id}) => id));
 		const reserved = prepared.filter(({transaction}) => grantedIds.has(transaction.id));
 		const applied = new Set<string>();
+		const handedBack: string[] = [];
 		try {
 			const claimed = await this.rowStore.claim(reserved);
 			// batchIds is capped at the batch size, so every claimed transaction fits in one provider call.
-			if (claimed.length > 0) await this.categorizeClaimedBatch(claimed, applied);
+			if (claimed.length > 0) await this.categorizeClaimedBatch(claimed, applied, handedBack);
 		} finally {
 			await this.limits.release(granted.filter(({id}) => !applied.has(id)));
 		}
-		if (refused.length > 0) await this.scheduler.enqueueForTransactions(refused.map(({id}) => id));
+		const unsent = [...refused.map(({id}) => id), ...handedBack];
+		if (unsent.length > 0) await this.scheduler.enqueueForTransactions(unsent);
 		// Rows already claimed are categorized first, so a failed claim retries only the rows it left unclaimed.
 		// eslint-disable-next-line @typescript-eslint/only-throw-error -- the refresh's rejection reason is rethrown as is, so the queue retries it like any other job failure
 		if (error) throw error;
@@ -79,6 +81,7 @@ export class CategorizationPipeline {
 	private async categorizeClaimedBatch(
 		claimedBatch: readonly ClaimedTransaction[],
 		applied: Set<string>,
+		handedBack: string[],
 	): Promise<void> {
 		// The owner's history for the same merchant is only a hint for the model, never applied on its own: one payee
 		// can receive different kinds of payments, such as rent and small shared costs.
@@ -118,13 +121,22 @@ export class CategorizationPipeline {
 			}
 			const leftIds = await this.rowStore.leaveForOwner(held, accountId);
 			held = held.filter(({transaction}) => !leftIds.has(transaction.id));
+			const poolHeldIds = new Set(
+				(await this.limits.heldByPool(held.map(({transaction}) => transaction))).map(({id}) => id),
+			);
+			const poolHeld = held.filter(({transaction}) => poolHeldIds.has(transaction.id));
+			await this.rowStore.handBack(poolHeld);
+			handedBack.push(...poolHeldIds);
+			held = held.filter(({transaction}) => !poolHeldIds.has(transaction.id));
 			if (held.length === 0) continue;
+			const sent = held.map(({transaction}) => transaction);
+			const followUpAllowed = async () => (await this.limits.heldByPool(sent)).length === 0;
 			let results: readonly BankTransactionCategorizationResult[];
 			try {
 				results = await this.provider.categorize(
 					held.map(({input}) => input),
 					BANK_TRANSACTION_CATEGORY_DEFINITIONS,
-					searchQuery ? {accountId, searchQuery} : {accountId},
+					searchQuery ? {accountId, searchQuery, followUpAllowed} : {accountId},
 				);
 			} catch (error) {
 				// Rows that could run on neither route wait for the job retry, and so do the groups after them.
@@ -138,8 +150,9 @@ export class CategorizationPipeline {
 				continue;
 			}
 			// A failed write is not a provider failure: it fails the job, and the rows wait for their claim to lapse.
+			// Every write settles first, so no row whose result still lands has its unit given back.
 			const resultById = new Map(results.map((result) => [result.correlationId, result] as const));
-			await Promise.all(
+			const writes = await Promise.allSettled(
 				held.map(async (claimed) => {
 					const result = resultById.get(claimed.input.correlationId);
 					if (!result) return;
@@ -154,6 +167,8 @@ export class CategorizationPipeline {
 					if (done) applied.add(claimed.transaction.id);
 				}),
 			);
+			const failedWrite = writes.find((write) => write.status === 'rejected');
+			if (failedWrite) throw failedWrite.reason;
 		}
 		if (unavailable) await this.rowStore.markFailed(pending, unavailable);
 		// Completed rows are no longer claimable, so the queue retry only picks up the pending and failed ones.

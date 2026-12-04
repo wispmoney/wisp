@@ -19,12 +19,14 @@ import {
 import {CATEGORIZATION_RETRY_BACKOFF_TYPE, categorizationRetryDelay} from './categorization-scheduler.service';
 
 describe('CategorizationScheduler queue scheduling', () => {
-	it('deduplicates transaction IDs and enqueues deterministic batches of 50', async () => {
-		const {scheduler, queue} = createCategorizationServices();
+	it('deduplicates transaction IDs and enqueues the admitted rows in batches of 50, in the order the limits ranked them', async () => {
+		const {scheduler, queue, limits} = createCategorizationServices();
 		const ids = Array.from(
 			{length: BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE + 1},
 			(_, index) => `transaction-${index}`,
 		);
+		const ranked = [...ids].sort().reverse();
+		limits.admit.mockResolvedValueOnce({first: [...ranked], later: []});
 
 		await scheduler.enqueueForTransactions([...ids, ids[0]]);
 
@@ -55,7 +57,7 @@ describe('CategorizationScheduler queue scheduling', () => {
 		});
 		expect(jobs[0].data.transactionIds).toHaveLength(50);
 		expect(jobs[1].data.transactionIds).toHaveLength(1);
-		expect([...jobs[0].data.transactionIds, ...jobs[1].data.transactionIds].sort()).toEqual(ids.sort());
+		expect([...jobs[0].data.transactionIds, ...jobs[1].data.transactionIds]).toEqual(ranked);
 	});
 
 	it.each([

@@ -12,15 +12,14 @@ import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@core/queue/queue.constants
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
+import {BankTransactionCategorizationProviderError} from '@modules/banking/categorization/bank-transaction-categorization.provider';
 import type {
 	BankTransactionCategorizationInput,
 	BankTransactionCategorizationResult,
 } from '@modules/banking/categorization/bank-transaction-categorization.types';
-import {CategorizationPipeline} from '@modules/banking/categorization/categorization-pipeline.service';
 import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {camt053} from '../../fixtures/statement-file.fixture';
 import {
 	enableAiCategorizationE2e,
@@ -30,7 +29,6 @@ import {
 	startNewAccountsFileFirstE2e,
 } from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
-import {createBankingOwner} from '../../utils/banking-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 import {waitFor} from '../../utils/wait-utils';
 
@@ -39,7 +37,6 @@ startNewAccountsFileFirstE2e();
 limitAiFreePoolE2e({usd: 1, historyStopUsd: 0.9, newestRows: 2});
 limitAiAllowancesE2e({free: {max: 10, dailyRefill: 1}, subscriber: {max: 10, dailyRefill: 1}});
 
-/** The test model: every row it is sent comes back as shopping. */
 const categorize = jest
 	.spyOn(ClaudeBankTransactionCategorizationProvider.prototype, 'categorize')
 	.mockImplementation(
@@ -57,7 +54,6 @@ const categorize = jest
 
 type Row = Pick<BankTransactionResponse, 'description' | 'categoryStatus' | 'categoryWaitingUntil'>;
 
-/** The first day of the month after the one `day` falls in. */
 function nextMonthStart(day: string): string {
 	const [year, month] = day.split('-').map(Number);
 	return month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`;
@@ -178,7 +174,16 @@ describe('Free AI pool', () => {
 	});
 
 	it("lets every free row wait once free spend reaches the pool while a subscriber's rows are categorized, and sends the waiting rows in the next credit period", async () => {
+		// A row whose model call failed before the pool filled; the next start's retry finds the pool used up.
+		const failed = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		categorize.mockRejectedValueOnce(new BankTransactionCategorizationProviderError('Synthetic failure', false));
+		await importRows(failed.agent, 'GB82WEST12345698765432', ['2026-02-15']);
+		await waitFor(
+			() => rows(failed.agent),
+			(found) => found.every(({categoryStatus}) => categoryStatus === 'FAILED'),
+		);
 		await recordSpend('1.00');
+		await app.get(CategorizationScheduler).reconcilePendingTransactions();
 		const first = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		const second = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		const subscriber = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
@@ -196,6 +201,9 @@ describe('Free AI pool', () => {
 			(await waitFor(() => rows(second.agent), settled)).map(({categoryWaitingUntil}) => categoryWaitingUntil),
 		).toEqual([reset, reset]);
 		expect(completed(await waitFor(() => rows(subscriber.agent), settled))).toBe(true);
+		expect(await waitFor(() => rows(failed.agent), settled)).toEqual([
+			{description: 'Example Shop 2026-02-15', categoryStatus: 'FAILED', categoryWaitingUntil: reset},
+		]);
 
 		// On the 1st the hourly sweep finds the new credit period and sends the waiting rows.
 		categorize.mockClear();
@@ -204,6 +212,7 @@ describe('Free AI pool', () => {
 
 		expect(await waitFor(() => rows(first.agent), completed)).toHaveLength(4);
 		expect(await waitFor(() => rows(second.agent), completed)).toHaveLength(2);
+		expect(await waitFor(() => rows(failed.agent), completed)).toHaveLength(1);
 	});
 
 	it("sends each account's newest rows before older history queued earlier", async () => {
@@ -227,7 +236,6 @@ describe('Free AI pool', () => {
 
 		await waitFor(() => rows(first.agent), completed);
 		await waitFor(() => rows(second.agent), completed);
-		// The model is called once per account in a job.
 		expect(categorize.mock.calls.map(([inputs]) => inputs.map(({bookingDate}) => bookingDate).sort())).toEqual([
 			['2026-08-03', '2026-08-04'],
 			['2026-09-01', '2026-09-02'],
@@ -282,21 +290,17 @@ describe('Free AI pool', () => {
 	});
 
 	it("categorizes only the newest rows of a queued free account's job once free spend passes the history stop, and lets the rest wait", async () => {
-		const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const queued = await new BankingFixtures(app).createTransactions(
-			bankAccount,
-			['2026-07-01', '2026-07-02', '2026-07-03'].map((day) => ({
-				bookingDate: day,
-				transactionType: 'CARD_PAYMENT',
-				description: `Example Shop ${day}`,
-				counterpartyName: `Example Shop ${day}`,
-				categoryStatus: 'PENDING' as const,
-			})),
-		);
-		// The job was queued while the pool had room; other free accounts have used it since.
-		await recordSpend('0.95');
+		const {agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
 
-		await app.get(CategorizationPipeline).processTransactionJob(queued.map(({id}) => id));
+		// The job is queued while the pool has room; other free accounts use it before the job runs.
+		await queue.pause();
+		try {
+			await importRows(agent, 'NL91ABNA0417164300', ['2026-07-01', '2026-07-02', '2026-07-03']);
+			await recordSpend('0.95');
+		} finally {
+			await queue.resume();
+		}
 
 		const reset = nextMonthStart(today());
 		expect(await waitFor(() => rows(agent), settled)).toEqual([

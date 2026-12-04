@@ -19,12 +19,10 @@ export function aiPlanOf(account: {bankSyncEnabled: boolean}): AiPlan {
 
 /**
  * The rows an account may have categorized on `today`: the stored balance plus one daily refill for every day since
- * it was written, never refilled past the maximum. A balance above the maximum (left from a larger plan) is kept until
- * it is used.
+ * it was written, never more than the plan's maximum, so a balance left from a larger plan is capped too.
  */
 export function allowanceOn(stored: StoredAllowance, size: AllowanceSize, today: string): number {
 	if (!stored) return size.max;
-	if (stored.balance >= size.max) return stored.balance;
 	const days = Math.max(0, daysBetween(stored.updatedOn, today));
 	return Math.min(size.max, stored.balance + days * size.dailyRefill);
 }

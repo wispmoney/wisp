@@ -148,7 +148,11 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 	async categorize(
 		transactions: readonly BankTransactionCategorizationInput[],
 		categories: readonly BankTransactionCategoryDefinition[],
-		{accountId, searchQuery}: {accountId: string; searchQuery?: string},
+		{
+			accountId,
+			searchQuery,
+			followUpAllowed,
+		}: {accountId: string; searchQuery?: string; followUpAllowed?: () => Promise<boolean>},
 	): Promise<readonly BankTransactionCategorizationResult[]> {
 		this.assertUniqueCorrelationIds(transactions);
 		if (!transactions.length) return [];
@@ -171,7 +175,7 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 				!first.results.some(({category}) => PERSON_TRANSFER_CATEGORIES.has(category));
 			// Past the month's search budget the first answer stands, as when a search fails.
 			const merchantSearch =
-				lookUp && (await this.searchBudget.take(accountId))
+				lookUp && (await (followUpAllowed?.() ?? true)) && (await this.searchBudget.take(accountId))
 					? await this.searchMerchant(searchQuery, this.sharedOwnerCountry(transactions))
 					: undefined;
 			if (!merchantSearch) return first.results;
