@@ -1,10 +1,11 @@
 // Prints each page's median LCP, CLS and TBT next to its budget, as a job summary on CI. `lhci assert` decides
-// pass or fail; this fails only when a page was not the one asked for, such as a signed-in page that landed on /login.
+// pass or fail; this fails only when a page was not the one asked for, such as a signed-in page that landed on /login,
+// or has no budget.
 import {appendFileSync, readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 
 const [dir = '.lighthouseci'] = process.argv.slice(2);
-const {assertions} = JSON.parse(
+const {assertMatrix} = JSON.parse(
   readFileSync(new URL('./lighthouserc.json', import.meta.url), 'utf8'),
 ).ci.assert;
 const METRICS = [
@@ -34,6 +35,15 @@ for (const file of readdirSync(dir).filter((name) => /^lhr-.*\.json$/.test(name)
 }
 
 const rows = [...runsByPath].map(([path, lhrs]) => {
+  const {requestedUrl} = lhrs[0];
+  const {assertions} =
+    assertMatrix.find(({matchingUrlPattern}) =>
+      new RegExp(matchingUrlPattern).test(requestedUrl),
+    ) ?? {};
+  if (!assertions) {
+    errors.push(`${path} has no budget`);
+    return `| ${path} | ${lhrs.length} | ${METRICS.map(() => 'no budget').join(' | ')} |`;
+  }
   const cells = METRICS.map(([auditId]) => {
     const value = median(lhrs.map((lhr) => lhr.audits[auditId].numericValue));
     const budget = assertions[auditId][1].maxNumericValue;
@@ -47,7 +57,7 @@ const summary = [
   `| Page | Runs | ${METRICS.map(([, name]) => name).join(' | ')} |`,
   `| --- | --- | ${METRICS.map(() => '---').join(' | ')} |`,
   ...rows,
-  ...errors.map((error) => `\n**Not measured:** ${error}`),
+  ...errors.map((error) => `\n**Failed:** ${error}`),
 ];
 
 for (const error of errors) console.log(`::error title=Lighthouse::${error}`);
