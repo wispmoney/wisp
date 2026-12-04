@@ -287,7 +287,7 @@ for (const width of [1440, 320]) {
     await dialog.getByRole('button', {name: 'Done', exact: true}).click();
     await expect(dialog).toBeHidden();
     const row = page.getByTestId('access-token-row');
-    const viewToken = page.getByRole('button', {name: `View ${tokenMetadata.name}`, exact: true});
+    const viewToken = page.getByRole('button', {name: tokenMetadata.name});
     await expect(viewToken).toHaveText(
       /^Example integration\s*Never used\s*·\s*Expires 2 Jan 2027$/,
     );

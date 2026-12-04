@@ -2,7 +2,7 @@ import {ChartColumn, Table2} from 'lucide-react';
 import {type ReactNode, useLayoutEffect, useRef, useState} from 'react';
 
 import {Card} from '@/components/ui/card';
-import {Tabs, TabsList, TabsTrigger} from '@/components/ui/tabs';
+import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {TextBone} from '@/features/dashboard/components/loading';
 import {axisFormatter, axisTicks} from '@/features/dashboard/utils/chart-axis';
 import {pct, signed, wholeCents} from '@/features/dashboard/utils/format';
@@ -51,22 +51,29 @@ export function CashFlowCard({
       <header className='flex items-center justify-between gap-4'>
         <h2 className='text-card-title'>Cash flow</h2>
         {/* Overhangs the title row so the title sits where it does on every other card. */}
-        <Tabs
+        <ToggleGroup
+          type='single'
+          variant='segment'
+          size='segment'
           value={view}
-          onValueChange={(next) => onViewChange(next === 'table' ? 'table' : 'chart')}
+          onValueChange={(next) => {
+            if (next) onViewChange(next === 'table' ? 'table' : 'chart');
+          }}
+          aria-label='Cash flow view'
           className='-my-1.5 max-sm:-my-2.5 pointer-coarse:-my-2.5'
         >
-          <TabsList aria-label='Cash flow view' className='max-sm:h-12 pointer-coarse:h-12'>
-            <TabsTrigger value='chart'>
-              <ChartColumn aria-hidden className='size-4' />
-              Chart
-            </TabsTrigger>
-            <TabsTrigger value='table'>
-              <Table2 aria-hidden className='size-4' />
-              Table
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+          {(
+            [
+              ['chart', 'Chart', ChartColumn],
+              ['table', 'Table', Table2],
+            ] as const
+          ).map(([value, label, Icon]) => (
+            <ToggleGroupItem key={value} value={value}>
+              <Icon aria-hidden />
+              {label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       </header>
       <dl className='grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-4 gap-y-3'>
         <Figure label='In'>
@@ -189,8 +196,29 @@ function PairedBars({
           >
             {bars.map((bar, index) => {
               const label = `${bar.name}${bar.complete ? '' : ' so far'}: in ${wholeCents(bar.income, currency)}, out ${wholeCents(bar.spending, currency)}, kept ${keptLabels[index]}`;
-              const pair = (
-                <>
+              const plot = (
+                <span
+                  aria-hidden='true'
+                  className={cn(
+                    'flex items-end justify-center gap-px group-hover:bg-muted/60',
+                    PLOT,
+                    !bar.complete && 'opacity-50',
+                  )}
+                >
+                  <span
+                    className='w-2/5 max-w-4.5 rounded-t-sm bg-success'
+                    style={{height: height(bar.income)}}
+                  />
+                  <span
+                    className='w-2/5 max-w-4.5 rounded-t-sm bg-chart-primary'
+                    style={{height: height(bar.spending)}}
+                  />
+                </span>
+              );
+              // Captions stay outside the link, as visible text inside a link must be part of its name (WCAG 2.5.3);
+              // the link's ::before still covers them, so clicking one opens the bar.
+              return (
+                <li key={bar.key} className='relative flex min-w-0 flex-1 flex-col items-stretch'>
                   {showKept ? (
                     <span
                       aria-hidden='true'
@@ -204,33 +232,6 @@ function PairedBars({
                   ) : (
                     <span aria-hidden='true' className='h-4' />
                   )}
-                  <span
-                    aria-hidden='true'
-                    className={cn(
-                      'mt-1 flex items-end justify-center gap-px group-hover:bg-muted/60',
-                      PLOT,
-                      !bar.complete && 'opacity-50',
-                    )}
-                  >
-                    <span
-                      className='w-2/5 max-w-4.5 rounded-t-sm bg-success'
-                      style={{height: height(bar.income)}}
-                    />
-                    <span
-                      className='w-2/5 max-w-4.5 rounded-t-sm bg-chart-primary'
-                      style={{height: height(bar.spending)}}
-                    />
-                  </span>
-                  <span
-                    aria-hidden='true'
-                    className='mt-1 h-4 overflow-visible text-center text-caption whitespace-nowrap text-muted-foreground'
-                  >
-                    {index % step === (bars.length - 1) % step ? bar.tick : ''}
-                  </span>
-                </>
-              );
-              return (
-                <li key={bar.key} className='min-w-0 flex-1'>
                   {linked ? (
                     <a
                       href={bar.href}
@@ -240,16 +241,22 @@ function PairedBars({
                         bar.onOpen();
                       }}
                       aria-label={label}
-                      className='group flex flex-col items-stretch rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+                      className='group mt-1 flex flex-col items-stretch rounded-sm before:absolute before:inset-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
                     >
-                      {pair}
+                      {plot}
                     </a>
                   ) : (
-                    <div className='flex flex-col items-stretch'>
+                    <div className='mt-1 flex flex-col items-stretch'>
                       <span className='sr-only'>{label}</span>
-                      {pair}
+                      {plot}
                     </div>
                   )}
+                  <span
+                    aria-hidden='true'
+                    className='mt-1 h-4 overflow-visible text-center text-caption whitespace-nowrap text-muted-foreground'
+                  >
+                    {index % step === (bars.length - 1) % step ? bar.tick : ''}
+                  </span>
                 </li>
               );
             })}

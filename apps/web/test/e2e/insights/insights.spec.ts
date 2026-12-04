@@ -149,12 +149,12 @@ test.describe('Insights over the seeded history', () => {
     await expect(page).toHaveURL(/\/insights\?period=month$/);
 
     await picker.getByRole('radio', {name: '2026'}).click();
-    const view = page.getByRole('tablist', {name: 'Cash flow view'});
-    await view.getByRole('tab', {name: 'Table'}).click();
+    const view = page.getByRole('radiogroup', {name: 'Cash flow view'});
+    await view.getByRole('radio', {name: 'Table'}).click();
     await expect(page).toHaveURL(/\/insights\?period=2026&view=table$/);
     await expect(page.getByRole('region', {name: 'Year by year'})).toBeVisible();
     await expect(page.getByRole('region', {name: 'Spending by category'})).toBeVisible();
-    await view.getByRole('tab', {name: 'Chart'}).click();
+    await view.getByRole('radio', {name: 'Chart'}).click();
     await expect(page).toHaveURL(/\/insights\?period=2026$/);
     await expect(page.getByRole('list', {name: /^In and out per month/})).toBeVisible();
 
@@ -217,9 +217,13 @@ test.describe('Insights over the seeded history', () => {
         0,
       );
     await expect(page.getByTestId('category-figure').first()).toHaveText(`Spent${whole(spent)}`);
-    await expect(
-      page.getByRole('list', {name: /^Spent per month, .+ 2026 to October 2026$/}),
-    ).toBeVisible();
+    const perMonth = page.getByRole('list', {name: /^Spent per month, .+ 2026 to October 2026$/});
+    await expect(perMonth.getByRole('link', {name: /^September 2026:/})).toBeVisible();
+    const caption = await boxOf(perMonth.getByText('Sep', {exact: true}));
+    await page.mouse.click(caption.x + caption.width / 2, caption.y + caption.height / 2);
+    await expect(page).toHaveURL('/insights/months/2026-09?period=2026');
+    await page.goBack();
+    await expect(page).toHaveURL(`/insights/categories/${key}?period=2026`);
     const listed = `${key} ${range('2026-01')}`;
     await expect.poll(() => categoryLists.has(listed)).toBe(true);
     const merchants = categoryLists
@@ -239,7 +243,10 @@ test.describe('Insights over the seeded history', () => {
     await page.getByRole('main').getByRole('link', {name: 'Insights', exact: true}).click();
     await expect(page).toHaveURL(/\/insights\?period=2026$/);
 
-    await page.getByRole('link', {name: /^September 2026:/}).click();
+    const bars = page.getByRole('list', {name: /^In and out per month/});
+    await expect(bars.getByRole('link', {name: /^September 2026:/})).toBeVisible();
+    const tick = await boxOf(bars.getByText('Sep', {exact: true}));
+    await page.mouse.click(tick.x + tick.width / 2, tick.y + tick.height / 2);
     await expect(page).toHaveURL('/insights/months/2026-09?period=2026');
     await expect(page.getByRole('article', {name: 'September 2026'})).toBeVisible();
     const previous = page.getByRole('button', {name: 'Previous month'});
@@ -413,15 +420,15 @@ test.describe('Insights over a synthetic multi-year history', () => {
 
     await picker.getByRole('radio', {name: '12 months'}).click();
     await expect(page).toHaveURL(/\/insights$/);
-    const view = page.getByRole('tablist', {name: 'Cash flow view'});
-    await view.getByRole('tab', {name: 'Table'}).click();
+    const view = page.getByRole('radiogroup', {name: 'Cash flow view'});
+    await view.getByRole('radio', {name: 'Table'}).click();
     await expect(page).toHaveURL(/\/insights\?view=table$/);
     await expect(page.getByRole('region', {name: 'Year by year'})).toBeVisible();
     const spending = page.getByRole('region', {name: 'Spending by category'});
     await expect(spending.getByRole('columnheader', {name: /^2025/})).toHaveText(/from Dec/);
     await expect(spending.getByRole('columnheader', {name: /^2026/})).toHaveText(/so far/);
     await expect(page.getByRole('region', {name: 'Income by source'})).toBeVisible();
-    await view.getByRole('tab', {name: 'Chart'}).click();
+    await view.getByRole('radio', {name: 'Chart'}).click();
     await expect(page).toHaveURL(/\/insights$/);
     await expect(page.getByRole('region', {name: 'Year by year'})).toHaveCount(0);
     await expect(page.getByRole('list', {name: /^In and out per month/})).toBeVisible();
