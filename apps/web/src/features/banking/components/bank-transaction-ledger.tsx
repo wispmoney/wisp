@@ -23,6 +23,7 @@ import {
 } from '../utils/formatters';
 import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
 import {MerchantLogoTile} from './merchant-logo-tile';
+import {TagPill} from './tag-pill';
 
 type LedgerProps = {
   transactions: BankTransaction[];
@@ -220,23 +221,14 @@ function NoteAndTagMarks({transaction}: {transaction: BankTransaction}) {
         // Hover only: the row is the button, and its name already lists every tag.
         <Tooltip>
           <TooltipTrigger asChild>
-            <span
-              className='flex h-4.5 max-w-28 min-w-0 items-center rounded-full bg-secondary px-1.5 text-caption text-secondary-foreground'
-              data-testid='ledger-row-tags'
-            >
-              <span className='truncate'>{first.name}</span>
-              {more.length > 0 && <span className='shrink-0 numeric'>&nbsp;+{more.length}</span>}
+            <span className='flex min-w-0' data-testid='ledger-row-tags'>
+              <TagPill tag={first} more={more.length} />
             </span>
           </TooltipTrigger>
           <TooltipPortal>
             <TooltipContent className='flex max-w-72 flex-wrap gap-1 p-2'>
-              {transaction.tags.map(({id, name}) => (
-                <span
-                  key={id}
-                  className='max-w-full truncate rounded-full bg-secondary px-1.5 text-caption text-secondary-foreground'
-                >
-                  {name}
-                </span>
+              {transaction.tags.map((tag) => (
+                <TagPill key={tag.id} tag={tag} className='max-w-full' />
               ))}
             </TooltipContent>
           </TooltipPortal>

@@ -57,6 +57,11 @@ const REFUSAL_COPY: Record<
     title: "Old Excel files aren't supported",
     description: 'Download the statement as CAMT.053, MT940, CSV or Excel (.xlsx) instead.',
   },
+  pdf_not_supported: {
+    title: "PDF statements can't be read yet",
+    description:
+      'Download the statement from your bank as CSV, CAMT.053, MT940, OFX or Excel (.xlsx) instead.',
+  },
   file_too_large: {
     title: 'This file is too large',
     description: 'Export shorter periods and import them together.',

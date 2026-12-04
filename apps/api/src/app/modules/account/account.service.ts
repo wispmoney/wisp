@@ -30,7 +30,7 @@ export class AccountService {
 		return account;
 	}
 
-	/** Serializes pending email changes and confirmation against the same account row. */
+	/** Serializes writes that read the account row first, such as email changes and settings saves. */
 	async withLockedAccount<T>(
 		id: Account['id'],
 		action: (account: Account, repository: Repository<Account>) => Promise<T>,
@@ -87,19 +87,29 @@ export class AccountService {
 		return this.accountRepository.save(this.accountRepository.create({...fields, name: '', bankSyncEnabled}));
 	}
 
-	async update(id: Account['id'], updates: Partial<Account>) {
-		await this.accountRepository.manager.transaction(async (manager) => {
-			await manager.getRepository(Account).update({id}, updates);
+	/**
+	 * One write under the account's row lock, so overlapping saves agree on which one turned AI categorization on and a
+	 * refused save leaves the switch unchanged.
+	 */
+	async updateSettings(
+		id: Account['id'],
+		updates: Partial<Pick<Account, 'name' | 'timeZone' | 'aiCategorizationEnabled'>>,
+	): Promise<{account: Account; turnedOnAiCategorization: boolean}> {
+		return this.withLockedAccount(id, async (account, repository) => {
+			await repository.update({id}, updates);
 			// Rows wait only for the AI; with it off, no read may show them as waiting.
 			if (updates.aiCategorizationEnabled === false)
-				await manager.query(
+				await repository.manager.query(
 					`UPDATE "bank_transactions" t SET "categoryWaitingUntil" = NULL
 					FROM "bank_accounts" a JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
 					WHERE a."id" = t."bankAccountId" AND c."accountId" = $1 AND t."categoryWaitingUntil" IS NOT NULL`,
 					[id],
 				);
+			return {
+				account: await repository.findOneByOrFail({id}),
+				turnedOnAiCategorization: !account.aiCategorizationEnabled && updates.aiCategorizationEnabled === true,
+			};
 		});
-		return this.findById(id);
 	}
 
 	async updateFields(id: Account['id'], updates: Partial<Account>): Promise<void> {

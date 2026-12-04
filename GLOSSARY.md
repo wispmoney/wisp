@@ -121,7 +121,7 @@ Wisp fetching a live bank connection's new transactions and balances from the ba
 _Avoid_: synchronization, refresh, update
 
 **Tag**:
-A label an owner makes and puts on any of their transactions, across categories, to group them (a trip, a renovation). A transaction can carry several; filtering by a tag lists its transactions with their total. Deleting a tag takes it off every transaction and leaves the transactions. Not the same as a source tag.
+A label an owner makes and puts on any of their transactions, across categories, to group them (a trip, a renovation). A transaction can carry several; filtering by a tag lists its transactions with their total. Each tag has one of eight tag colours, kept apart from the category colours; a new tag takes the colour the owner's tags use least, the earlier one in the palette on a tie. Merging a tag into another gives its transactions the kept tag (once, if they had both), including imported rows sync removed when they are added back, and deletes it. Deleting a tag takes it off every transaction and leaves the transactions. Not the same as a source tag.
 _Avoid_: label, group, project
 
 **To check**:

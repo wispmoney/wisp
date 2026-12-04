@@ -31,6 +31,9 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Wisp" />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- Deferred and module scripts run in document order once the page is parsed, so this check runs before the
+         app's entry, which the build adds after it, without holding up the page. -->
+    <script defer src="%BASE_URL%browser-check.js"></script>
   </head>
   <body>
     <div id="root"></div>

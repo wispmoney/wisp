@@ -1,3 +1,5 @@
+import {Logger} from '@nestjs/common';
+
 import {
 	BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE,
 	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
@@ -8,6 +10,7 @@ import {
 
 import {createBankTransaction} from '../../../../../test/fixtures/bank-transaction.fixture';
 import {
+	CATEGORIZATION_OWNER_ID,
 	createCategorizationServices,
 	createUpdateQueryBuilder,
 } from '../../../../../test/fixtures/categorization-services.fixture';
@@ -135,6 +138,23 @@ describe('CategorizationScheduler reconciliation', () => {
 	});
 });
 
+describe('CategorizationScheduler skipped rows of an owner', () => {
+	it.each(['lookup', 'queue'] as const)('returns without an error when the %s fails', async (failing) => {
+		const skipped = createBankTransaction({id: 'skipped-transaction', categoryStatus: 'SKIPPED'});
+		const queryBuilder = createUpdateQueryBuilder([], [{id: skipped.id}]);
+		const {scheduler, queue} = createCategorizationServices({rows: [skipped], queryBuilder});
+		if (failing === 'lookup')
+			queryBuilder.getRawMany.mockRejectedValueOnce(new Error('Synthetic database failure'));
+		else queue.addBulk.mockRejectedValueOnce(new Error('Synthetic queue failure'));
+		const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+		await expect(scheduler.enqueueSkippedForAccount(CATEGORIZATION_OWNER_ID)).resolves.toBeUndefined();
+
+		expect(warn).toHaveBeenCalledWith('Skipped transaction categorization enqueue failed: Error');
+		warn.mockRestore();
+	});
+});
+
 describe('CategorizationScheduler reconciliation schedule', () => {
 	it('schedules hourly reconciliation and starts a sweep without holding up boot', async () => {
 		const queryBuilder = createUpdateQueryBuilder();
@@ -158,15 +178,5 @@ describe('CategorizationScheduler reconciliation schedule', () => {
 
 		expect(queue.removeJobScheduler).toHaveBeenCalledWith(BANK_TRANSACTION_CATEGORIZATION_RECONCILE_SCHEDULER_ID);
 		expect(queue.upsertJobScheduler).not.toHaveBeenCalled();
-	});
-
-	it('skips FAILED rows in the hourly run', async () => {
-		const queryBuilder = createUpdateQueryBuilder();
-		const {scheduler} = createCategorizationServices({queryBuilder});
-
-		await scheduler.reconcilePendingTransactions({includeFailed: false});
-
-		const statusClause = queryBuilder.andWhere.mock.calls.find(([, params]) => params?.claimableStatuses);
-		expect(statusClause?.[1].claimableStatuses).toEqual(['PENDING']);
 	});
 });

@@ -1,4 +1,4 @@
-import {hashKey, keepPreviousData, useQuery} from '@tanstack/react-query';
+import {hashKey, keepPreviousData, queryOptions, useQuery} from '@tanstack/react-query';
 import type {BankTransactionDayTotals, BankTransactionTotals} from '@wisp/contracts';
 import {parseISO} from 'date-fns';
 import {useMemo} from 'react';
@@ -19,6 +19,15 @@ import {useTransactionPages} from './use-transaction-pages';
 
 const LEDGER_PAGE_SIZE = 50;
 
+export const listTotalsQueryOptions = (filters: BankTransactionFilterParams) =>
+  queryOptions({
+    queryKey: dashboardQueryKeys.listTotals(filters),
+    queryFn: () =>
+      api.get<BankTransactionTotals>(
+        `/bank-transactions/totals?${appendBankTransactionFilterParams(new URLSearchParams(), filters)}`,
+      ),
+  });
+
 export function useBankTransactionLedger(searchParams: BankTransactionSearchParams) {
   // Query keys compare by value, so a fresh object each render selects the same cached pages.
   const filters = Object.fromEntries(
@@ -35,14 +44,7 @@ export function useBankTransactionLedger(searchParams: BankTransactionSearchPara
     keepPrevious: true,
   });
 
-  const totals = useQuery({
-    queryKey: dashboardQueryKeys.listTotals(filters),
-    queryFn: () =>
-      api.get<BankTransactionTotals>(
-        `/bank-transactions/totals?${appendBankTransactionFilterParams(new URLSearchParams(), filters)}`,
-      ),
-    placeholderData: keepPreviousData,
-  });
+  const totals = useQuery({...listTotalsQueryOptions(filters), placeholderData: keepPreviousData});
 
   const transactions = useMemo(
     () => pages.data?.pages.flatMap((page) => page.transactions) ?? [],

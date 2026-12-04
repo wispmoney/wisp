@@ -4,6 +4,7 @@ import type {CreditDebitIndicator} from '@wisp/contracts';
 export const PARSE_REFUSAL_CODES = [
 	'unsupported_format',
 	'legacy_xls_not_supported',
+	'pdf_not_supported',
 	'file_too_large',
 	'archive_too_large',
 	'too_many_files',

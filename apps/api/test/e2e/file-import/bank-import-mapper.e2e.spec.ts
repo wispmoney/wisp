@@ -507,6 +507,22 @@ describe('Bank import column mapper', () => {
 
 	it.each([
 		{
+			name: 'the PDF signature and text that reads as a table',
+			code: 'pdf_not_supported',
+			status: 415,
+			file: () =>
+				Buffer.from(
+					[
+						'%PDF-1.7',
+						'Date,Amount,Description',
+						'2026-03-02,-12.50,Example Shop',
+						'2026-03-03,-4.20,Example Cafe',
+						'%%EOF',
+						'',
+					].join('\n'),
+				),
+		},
+		{
 			name: 'a header wider than a layout holds',
 			// The table is wider than any layout, so it is refused as no table before its header is checked.
 			code: 'unsupported_format',

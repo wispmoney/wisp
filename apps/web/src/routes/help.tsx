@@ -4,7 +4,12 @@ import {DocumentLayout} from '@/features/support/components/document-layout';
 import {OfficialAddresses} from '@/features/support/components/official-addresses';
 import {PageSection} from '@/features/support/components/page-section';
 import {SupportBanner} from '@/features/support/components/support-banner';
-import {OFFICIAL_ADDRESSES_ID, SUPPORT_EMAIL, TEXT_LINK} from '@/features/support/constants';
+import {
+  OFFICIAL_ADDRESSES_ID,
+  SUPPORTED_BROWSERS,
+  SUPPORT_EMAIL,
+  TEXT_LINK,
+} from '@/features/support/constants';
 import {pageHead} from '@/utils/page-title';
 
 type Answer = {
@@ -162,10 +167,7 @@ function Help() {
           </a>
           . Wisp replies within 3 working days.
         </p>
-        <p>
-          Wisp works in Chrome and Edge 111 or later, Firefox 128 or later, Safari 16.4 or later,
-          and Samsung Internet 22 or later.
-        </p>
+        <p>Wisp works in {SUPPORTED_BROWSERS}.</p>
       </PageSection>
       <PageSection id={OFFICIAL_ADDRESSES_ID} title='Is this email or link really from Wisp?'>
         <OfficialAddresses />

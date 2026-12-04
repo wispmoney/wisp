@@ -16,6 +16,8 @@ const NOT_OFFLINE = [
   'social-preview.png',
 ];
 
+const PAGE_SCRIPTS = ['browser-check.js'];
+
 export function unlistedPublicFiles(publicDir: string, cached: readonly string[]) {
   return readdirSync(publicDir, {recursive: true, withFileTypes: true})
     .filter((entry) => entry.isFile())
@@ -71,14 +73,14 @@ export function offlineShellPlugin(base: string): Plugin {
         const output = bundle[name];
         hash.update(name).update(output.type === 'chunk' ? output.code : output.source);
       }
-      for (const name of [...PAGE_ICONS, ...PWA_ICONS.map((icon) => icon.file)]) {
+      for (const name of [...PAGE_ICONS, ...PWA_ICONS.map((icon) => icon.file), ...PAGE_SCRIPTS]) {
         hash.update(name).update(readFileSync(path.resolve('public', name)));
         files.push(name);
       }
       const unlisted = unlistedPublicFiles(path.resolve('public'), files);
       if (unlisted.length > 0) {
         this.error(
-          `public/ ${unlisted.join(', ')}: add each to config/app-icons.ts to cache it offline, or to NOT_OFFLINE in config/offline-shell.ts`,
+          `public/ ${unlisted.join(', ')}: add each to config/app-icons.ts or PAGE_SCRIPTS in config/offline-shell.ts to cache it offline, or to NOT_OFFLINE there`,
         );
       }
       const encoded = namesNeedingEncoding(files);

@@ -7,6 +7,7 @@ import type {
 	BankImportList,
 	BankImportNeverSentRow,
 	BankImportSummary,
+	Tag,
 } from '@wisp/contracts';
 import {BANK_REQUEST_MAX_PER_DAY, OTHER_BANK_ID} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
@@ -3687,7 +3688,7 @@ describe('Bank imports', () => {
 				},
 			);
 			const trip = (await agent.post('/tags').set('Origin', ORIGIN).send({name: 'Example trip'}).expect(201))
-				.body as {id: string};
+				.body as Tag;
 			await agent
 				.put(`/bank-transactions/${lookAlikes[0].id}/tags`)
 				.set('Origin', ORIGIN)
@@ -3742,9 +3743,7 @@ describe('Bank imports', () => {
 				leftOutOfTotals: true,
 				note: 'Example note',
 			});
-			expect((await agent.get(`/bank-transactions/${lookAlikeSynced.id}`).expect(200)).body.tags).toEqual([
-				{id: trip.id, name: 'Example trip'},
-			]);
+			expect((await agent.get(`/bank-transactions/${lookAlikeSynced.id}`).expect(200)).body.tags).toEqual([trip]);
 			const different = await resolve(lookAlikes[1].id, {decision: 'new'}).expect(200);
 			expect(different.body).toMatchObject({
 				rowsAdded: before.rowsAdded - 1,
@@ -3873,7 +3872,7 @@ describe('Bank imports', () => {
 		// Left out of totals, a note and a tag: edits the row keeps.
 		await transactions.update({id: pocket.id}, {leftOutOfTotals: true, note: 'Example note'});
 		const pocketTag = (await agent.post('/tags').set('Origin', ORIGIN).send({name: 'Example pocket'}).expect(201))
-			.body as {id: string};
+			.body as Tag;
 		await agent
 			.put(`/bank-transactions/${pocket.id}/tags`)
 			.set('Origin', ORIGIN)
@@ -4034,7 +4033,7 @@ describe('Bank imports', () => {
 				leftOutOfTotals: true,
 			});
 			expect((await agent.get(`/bank-transactions/${storedPharmacy.id}`).expect(200)).body.tags).toEqual([
-				{id: pocketTag.id, name: 'Example pocket'},
+				pocketTag,
 			]);
 			// A hidden series follows each removed payment to its look-alike, edits or not, and drops one without.
 			expect((await hides.findOneByOrFail({id: hide.id})).transactionIds).toEqual([
@@ -4084,6 +4083,15 @@ describe('Bank imports', () => {
 			await addBack(unknownIds(500)).expect(404);
 			expect(await imports.findOneByOrFail({id: importId})).toMatchObject({rowsRemovedBySync: 4});
 
+			// A tag merged away meanwhile comes back as the tag it was merged into.
+			const keptTag = (await agent.post('/tags').set('Origin', ORIGIN).send({name: 'Example kept'}).expect(201))
+				.body as Tag;
+			await agent
+				.post(`/tags/${pocketTag.id}/merge`)
+				.set('Origin', ORIGIN)
+				.send({intoTagId: keptTag.id})
+				.expect(200);
+
 			// Added back in one request, all or none: rows of the import again, with the edits they had.
 			const removedPharmacy = removedRows.find(({row}) => row.bankReference === 'FILE-SWEEP-8')!;
 			const removedPocket = removedRows.find(({row}) => row.bankReference === null)!;
@@ -4102,9 +4110,7 @@ describe('Bank imports', () => {
 			});
 			const pocketBack = await transactions.findOneByOrFail({importId, amount: '-0.40000000'});
 			expect(pocketBack).toMatchObject({leftOutOfTotals: true, note: 'Example note'});
-			expect((await agent.get(`/bank-transactions/${pocketBack.id}`).expect(200)).body.tags).toEqual([
-				{id: pocketTag.id, name: 'Example pocket'},
-			]);
+			expect((await agent.get(`/bank-transactions/${pocketBack.id}`).expect(200)).body.tags).toEqual([keptTag]);
 			expect((await listed()).map(({row}) => row.bankReference)).toEqual(['FILE-SWEEP-4', 'FILE-SWEEP-6']);
 
 			// A later file's row the bank never sent, added by the owner.
@@ -4289,6 +4295,15 @@ describe('Bank imports', () => {
 			file: 1,
 			message:
 				"Old Excel files (.xls) can't be read. Download the statement again as CAMT.053, MT940, CSV or Excel (.xlsx).",
+		},
+		{
+			name: 'a PDF statement',
+			files: () => [ARCHIVE, Buffer.from('%PDF-1.7\nDate,Amount\n2026-03-02,1.00\n%%EOF\n')],
+			status: 415,
+			code: 'pdf_not_supported',
+			file: 2,
+			message:
+				"PDF statements can't be read yet. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or Excel (.xlsx).",
 		},
 		{
 			name: "a file with a bank's CSV header whose dates are written another way",
