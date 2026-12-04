@@ -92,6 +92,15 @@ export class AccountService {
 		return this.findById(id);
 	}
 
+	/** True only for the request that changed the switch, so concurrent saves send skipped rows once. */
+	async turnOnAiCategorization(id: Account['id']): Promise<boolean> {
+		const result = await this.accountRepository.update(
+			{id, aiCategorizationEnabled: false},
+			{aiCategorizationEnabled: true},
+		);
+		return result.affected === 1;
+	}
+
 	async updateFields(id: Account['id'], updates: Partial<Account>): Promise<void> {
 		await this.accountRepository.update({id}, updates);
 	}

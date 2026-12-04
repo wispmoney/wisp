@@ -3,6 +3,7 @@ import {INestApplication} from '@nestjs/common';
 import type {BankTransaction as BankTransactionResponse} from '@wisp/contracts';
 import {Queue} from 'bullmq';
 import {Server} from 'node:net';
+import TestAgent from 'supertest/lib/agent';
 import {DataSource} from 'typeorm';
 
 import {BANK_TRANSACTION_CATEGORIZATION_QUEUE, CATEGORIZE_BANK_TRANSACTIONS_JOB} from '@core/queue/queue.constants';
@@ -11,7 +12,7 @@ import type {BankTransactionCategorizationResult} from '@modules/banking/categor
 import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 
-import {camt053} from '../../fixtures/statement-file.fixture';
+import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
 import {enableAiCategorizationE2e, enableFileImportE2e, getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
@@ -50,17 +51,12 @@ describe('AI categorization switch', () => {
 
 	afterAll(() => categorizeSpy.mockRestore());
 
-	it('with AI categorization off, skips waiting and imported rows into To check without a model call, and sends them once it is back on', async () => {
+	it('with AI categorization off, skips waiting and imported rows into To check without a model call, and sends that owner’s skipped rows once it is turned back on; the hourly sweep sends skipped rows of owners with it on', async () => {
 		const {agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 		const account = await agent.get('/accounts/me').expect(200);
 		expect(account.body.aiCategorizationEnabled).toBe(true);
 		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
-		const importFile = (entries: Parameters<typeof camt053>[0][number]['entries']) =>
-			agent
-				.post('/bank-imports')
-				.set('Origin', 'http://localhost:5173')
-				.attach('files', Buffer.from(camt053([{iban: 'NL91ABNA0417164300', entries}])), 'upload-0.bin')
-				.expect(201);
+		const importFile = (entries: StatementEntries) => importStatement(agent, EXAMPLE_IBAN, entries);
 		const rowsToCheck = async () =>
 			(await agent.get('/bank-transactions?filter[needsAttention]=true').expect(200)).body
 				.transactions as BankTransactionResponse[];
@@ -119,8 +115,24 @@ describe('AI categorization switch', () => {
 		expect(await rowVersions()).toEqual(versions);
 		expect(await queue.getJobCounts('waiting', 'active', 'delayed')).toEqual({waiting: 0, active: 0, delayed: 0});
 
+		await agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200);
+		expect(await queue.getJobCounts('waiting', 'active', 'delayed')).toEqual({waiting: 0, active: 0, delayed: 0});
+
+		// The other owner's switch is on while their row is still skipped, as after a save whose send failed.
+		const other = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		await other.agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200);
+		await importStatement(other.agent, OTHER_EXAMPLE_IBAN, [
+			{amount: '5.00', indicator: 'DBIT', bookingDate: '2026-10-08', info: 'Example Cafe'},
+		]);
+		await waitFor(
+			() => other.agent.get('/bank-transactions/review-counts'),
+			(response) => response.status === 200 && response.body.needsAttention === 1,
+		);
+		await app
+			.get(DataSource)
+			.query(`UPDATE "accounts" SET "aiCategorizationEnabled" = true WHERE "id" = $1`, [other.id]);
+
 		await agent.patch('/accounts/me').send({aiCategorizationEnabled: true}).expect(200);
-		await scheduler.reconcilePendingTransactions();
 		const categorized = await waitFor(
 			async () =>
 				(await agent.get('/bank-transactions').expect(200)).body.transactions as BankTransactionResponse[],
@@ -130,5 +142,24 @@ describe('AI categorization switch', () => {
 			Array(3).fill({category: AI_CATEGORY, categoryStatus: 'COMPLETED'}),
 		);
 		expect(categorizeSpy).toHaveBeenCalledTimes(1);
+		const otherRows = async () =>
+			(await other.agent.get('/bank-transactions').expect(200)).body.transactions as BankTransactionResponse[];
+		expect((await otherRows()).map(({categoryStatus}) => categoryStatus)).toEqual(['SKIPPED']);
+
+		await scheduler.reconcilePendingTransactions({includeFailed: false});
+		const otherCategorized = await waitFor(otherRows, (rows) =>
+			rows.every(({categoryStatus}) => categoryStatus === 'COMPLETED'),
+		);
+		expect(otherCategorized.map(({category}) => category)).toEqual([AI_CATEGORY]);
 	});
 });
+
+type StatementEntries = Parameters<typeof camt053>[0][number]['entries'];
+
+function importStatement(agent: TestAgent, iban: string, entries: StatementEntries) {
+	return agent
+		.post('/bank-imports')
+		.set('Origin', 'http://localhost:5173')
+		.attach('files', Buffer.from(camt053([{iban, entries}])), 'upload-0.bin')
+		.expect(201);
+}
