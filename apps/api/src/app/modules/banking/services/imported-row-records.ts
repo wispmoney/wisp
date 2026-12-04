@@ -53,6 +53,11 @@ export interface ImportedRowRecords {
 		questions: readonly ImportedRowQuestion[],
 	): Promise<number>;
 	/**
+	 * Locks the owner's import records of these ids, in id order, and returns the ids still there. Taken before the
+	 * rows they recorded, as the lock order puts it.
+	 */
+	lockImports(manager: EntityManager, ownerId: Account['id'], importIds: readonly string[]): Promise<Set<string>>;
+	/**
 	 * Sync is about to delete these imported rows of the account: each is kept on its import as removed by sync, with
 	 * its edits, its open questions go and answered ones stop pointing at it.
 	 */

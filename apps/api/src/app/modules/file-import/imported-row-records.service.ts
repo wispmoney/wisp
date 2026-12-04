@@ -100,6 +100,19 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		return asked;
 	}
 
+	async lockImports(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		importIds: readonly string[],
+	): Promise<Set<string>> {
+		if (importIds.length === 0) return new Set();
+		const locked: Array<{id: string}> = await manager.query(
+			`SELECT "id" FROM "bank_imports" WHERE "id" = ANY($1::uuid[]) AND "accountId" = $2 ORDER BY "id" FOR UPDATE`,
+			[importIds, ownerId],
+		);
+		return new Set(locked.map(({id}) => id));
+	}
+
 	async recordRemovedBySync(
 		manager: EntityManager,
 		ownerId: Account['id'],
