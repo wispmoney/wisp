@@ -7,7 +7,6 @@ export class SignupPage {
   readonly passwordInput: Locator;
   readonly submitButton: Locator;
   readonly emailInvalidError: Locator;
-  readonly emailAlreadyInUseError: Locator;
   readonly requiredError: Locator;
   readonly disposableEmailError: Locator;
   readonly pausedMessage: Locator;
@@ -24,7 +23,6 @@ export class SignupPage {
     this.submitButton = page.getByTestId('signup-submit');
     this.requiredError = page.getByText('Required');
     this.emailInvalidError = page.getByText('Please enter a valid email address.');
-    this.emailAlreadyInUseError = page.getByText('This email is already in use');
     this.disposableEmailError = page.getByText(
       "This looks like a disposable email address. Sign up with an address you'll keep.",
     );

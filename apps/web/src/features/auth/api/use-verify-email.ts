@@ -1,65 +1,57 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import {useNavigate, useRouter} from '@tanstack/react-router';
-import type {EmailVerifyRequest, MessageResponse} from '@wisp/contracts';
+import type {Account, EmailVerifyRequest} from '@wisp/contracts';
 import {useCallback} from 'react';
 import {toast} from 'sonner';
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
+import {signIn} from '@/query-client';
 import {HttpError, api} from '@/utils/api';
+
+import {forgetSignUpPassword} from '../utils/sign-up-password';
 
 export const VERIFY_EMAIL_MUTATION_KEY = ['verify-email'];
 
-/**
- * Takes the signed-in browser whose email is now verified into the app. `alreadyVerified` is for a
- * request this tab made after the email was verified elsewhere.
- */
 export const useContinueVerified = () => {
   const queryClient = useQueryClient();
   const router = useRouter();
   const navigate = useNavigate();
 
-  return useCallback(
-    async ({alreadyVerified = false} = {}) => {
-      router.update({context: {isAuthenticated: true, isEmailVerified: true}});
-      await queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
+  return useCallback(async () => {
+    router.update({context: {isAuthenticated: true, isEmailVerified: true}});
+    await queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
 
-      await navigate({to: '/', replace: true});
-      if (alreadyVerified) {
-        toast.info('Your email has already been verified.', {id: 'email-already-verified'});
-        return;
-      }
-      toast.success('Welcome to Wisp!', {
-        description: 'Your email has been verified.',
-        id: 'welcome',
-      });
-    },
-    [navigate, queryClient, router],
-  );
+    await navigate({to: '/', replace: true});
+    toast.success('Welcome to Wisp!', {
+      description: 'Your email has been verified.',
+      id: 'welcome',
+    });
+  }, [navigate, queryClient, router]);
 };
 
-/**
- * Verifying never signs in: the browser that signed up continues into the app; any other stays on
- * the page, which shows the email as confirmed.
- */
+/** `quiet` is for a confirmation the user didn't click for: the form reports its failure instead of a toast. */
+type VerifyEmailVariables = EmailVerifyRequest & {quiet?: boolean};
+
 export const useVerifyEmail = () => {
-  const router = useRouter();
   const continueVerified = useContinueVerified();
 
-  const {
-    mutateAsync: verifyEmail,
-    isPending,
-    isSuccess,
-    error,
-    reset,
-  } = useMutation<MessageResponse, HttpError, EmailVerifyRequest>({
+  const {mutateAsync: verifyEmail, isPending} = useMutation<
+    Account,
+    HttpError,
+    VerifyEmailVariables
+  >({
     mutationKey: VERIFY_EMAIL_MUTATION_KEY,
-    mutationFn: async (dto: EmailVerifyRequest) => {
-      return await api.post<MessageResponse>('/auth/signup/verify', dto);
+    mutationFn: async ({quiet, ...dto}) => {
+      return await api.post<Account>('/auth/signup/verify', dto satisfies EmailVerifyRequest, {
+        quiet,
+      });
     },
-    onSuccess: async () => {
-      if (router.options.context.isAuthenticated) await continueVerified();
+    onSuccess: async (account) => {
+      forgetSignUpPassword();
+      signIn(account);
+      await continueVerified();
     },
   });
 
-  return {verifyEmail, isPending, isSuccess, error, reset};
+  return {verifyEmail, isPending};
 };

@@ -123,17 +123,12 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 
 	// Email and password
 	{
-		route: 'head /auth/change-email/check',
-		request: (a) => ({path: `/auth/change-email/check?email=${encodeURIComponent(a.email)}`}),
-		status: 409,
-	},
-	{
 		route: 'post /auth/change-email/request',
 		request: (a, b) => ({
 			path: '/auth/change-email/request',
 			body: {newEmail: a.email, currentPassword: b.password},
 		}),
-		status: 409,
+		status: 200,
 	},
 	{
 		route: 'post /auth/change-email/verify',
@@ -147,12 +142,6 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 			body: {currentPassword: b.password, newPassword: b.password},
 		}),
 		status: 200,
-	},
-	{route: 'post /auth/signup/resend', request: () => ({path: '/auth/signup/resend'}), status: 400},
-	{
-		route: 'post /auth/signup/change-email',
-		request: (a) => ({path: '/auth/signup/change-email', body: {email: a.email}}),
-		status: 400,
 	},
 
 	// Two-factor authentication, on the caller's own account.
@@ -603,11 +592,19 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 			path: '/auth/signup',
 			body: {email: a.email, password: 'example-password'},
 		}),
-		status: 409,
+		status: 202,
+	},
+	{
+		route: 'post /auth/signup/resend',
+		request: (a) => ({path: '/auth/signup/resend', body: {email: a.email}}),
+		status: 200,
 	},
 	{
 		route: 'post /auth/signup/verify',
-		request: (a) => ({path: '/auth/signup/verify', body: {email: a.email, code: '000000'}}),
+		request: (a) => ({
+			path: '/auth/signup/verify',
+			body: {email: a.email, code: '000000', password: 'example-password'},
+		}),
 		status: 400,
 	},
 	{

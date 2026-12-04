@@ -1,10 +1,12 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import type {Account} from '@wisp/contracts';
+import {CircleAlert} from 'lucide-react';
 import {ReactElement, useState} from 'react';
 import {useForm} from 'react-hook-form';
 
 import {PendingLabel} from '@/components/shared/pending-label';
 import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
+import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
 import {Input} from '@/components/ui/input';
@@ -21,6 +23,7 @@ import {
   ResponsiveDialogTrigger,
 } from '@/components/ui/responsive-dialog';
 import {useTwoFactorEnabled} from '@/hooks/use-current-account';
+import {wasToasted} from '@/utils/api';
 import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useChangeEmailRequest} from '../../api/use-change-email-request';
@@ -36,6 +39,7 @@ const normalizeEmail = (email: string) => email.trim().toLowerCase();
 export function EmailChangeDialog({currentEmail, trigger}: EmailChangeDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const {changeEmailRequest, isPending} = useChangeEmailRequest();
   const twoFactorEnabled = useTwoFactorEnabled();
 
@@ -50,11 +54,13 @@ export function EmailChangeDialog({currentEmail, trigger}: EmailChangeDialogProp
     setIsOpen(open);
     if (!open) {
       setSentTo(null);
+      setFailed(false);
       form.reset();
     }
   };
 
   const onSubmit = ({newEmail, currentPassword, twoFactorCode}: EmailChangeDto) => {
+    setFailed(false);
     const email = normalizeEmail(newEmail);
     if (email === normalizeEmail(currentEmail)) {
       form.setError('newEmail', {message: 'This is already your email.'}, {shouldFocus: true});
@@ -70,11 +76,7 @@ export function EmailChangeDialog({currentEmail, trigger}: EmailChangeDialogProp
             showReauthFailure(form, error, {passwordField: 'currentPassword'});
             return;
           }
-          const message =
-            error.status === 409
-              ? 'Another account already uses this email.'
-              : 'Something went wrong. Try again.';
-          form.setError('newEmail', {message}, {shouldFocus: true});
+          if (!wasToasted(error)) setFailed(true);
         },
       },
     );
@@ -180,6 +182,14 @@ export function EmailChangeDialog({currentEmail, trigger}: EmailChangeDialogProp
                       id='email-change-two-factor-code'
                       disabled={isPending}
                     />
+                  )}
+                  {failed && (
+                    <Alert variant='destructive' role='alert'>
+                      <CircleAlert aria-hidden='true' />
+                      <AlertDescription>
+                        Couldn&apos;t send a verification link. Try again.
+                      </AlertDescription>
+                    </Alert>
                   )}
                 </ResponsiveDialogBody>
                 <ResponsiveDialogFooter className='gap-2'>

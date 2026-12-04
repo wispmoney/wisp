@@ -16,7 +16,7 @@ describe('AuthController - Signup without a configured sender', () => {
 			.post('/auth/signup')
 			.set('Origin', webOrigin())
 			.send(signUpDto)
-			.expect(201);
+			.expect(202);
 
 		const welcomeEmail = await EmailUtils.findEmailByRecipient(signUpDto.email, MAILPIT_API_URL);
 		expect(welcomeEmail?.Subject).toBe('Confirm your email for Wisp');

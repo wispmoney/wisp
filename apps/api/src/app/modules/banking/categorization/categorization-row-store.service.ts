@@ -15,8 +15,8 @@ import {
 } from './bank-transaction-categorization.provider';
 import {BankTransactionCategorizationInput} from './bank-transaction-categorization.types';
 import {
-	AI_CATEGORIZATION_OFF_ERROR,
 	CategoryFieldsUpdate,
+	aiCategorizationOffSql,
 	claimableCondition,
 	isCounterpartyPayment,
 	modelCategorizableSql,
@@ -24,6 +24,7 @@ import {
 	modelClaimValues,
 	modelCompletionValues,
 	modelFailureValues,
+	skippedValues,
 } from './category-fields';
 
 export type ClaimedTransaction = {
@@ -98,17 +99,9 @@ export class CategorizationRowStore {
 	 */
 	async leaveForOwner(batch: readonly ClaimedTransaction[], accountId: string): Promise<Set<string>> {
 		if (batch.length === 0) return new Set();
-		const result = await this.guardedUpdate(
-			modelFailureValues('FAILED', AI_CATEGORIZATION_OFF_ERROR),
-			claimedInputs(batch),
-		)
+		const result = await this.guardedUpdate(skippedValues(), claimedInputs(batch))
 			.andWhere('"categoryStatus" = :processingStatus', {processingStatus: 'PROCESSING'})
-			.andWhere(
-				'EXISTS (SELECT 1 FROM "accounts" WHERE "id" = :accountId AND "aiCategorizationEnabled" = false)',
-				{
-					accountId,
-				},
-			)
+			.andWhere(aiCategorizationOffSql({forAccount: true}), {accountId})
 			.returning('id')
 			.execute();
 		return new Set(((result.raw ?? []) as {id: string}[]).map(({id}) => id));

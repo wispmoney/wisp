@@ -1,0 +1,7 @@
+# Sign-up
+
+Rules for sign-up, confirming the address and the checks that take an address (`src/app/modules/auth/`), beside `docs/auth-and-sessions.md`.
+
+- No reply says whether an address has an account. Sign-up, resend and the email-change request answer every address with the same status, body, cookies and limits; sign-up hashes the password on every path and confirming checks a throwaway hash for an unknown address, so timing matches too. A confirmed address's owner is emailed instead, at most as often as `ADDRESS_IN_USE_NOTICE_WINDOWS` in `src/app/modules/auth/services/email-verifier.service.ts` allows. The sign-up and resend E2E compare a new, an unconfirmed and a confirmed address; a new public route that takes an address joins them.
+- Sign-up never creates a session. Confirming needs the emailed code and the sign-up password, then signs in. A second sign-up with an unconfirmed address replaces its password and code and ends its sessions, so a typo or a squatter can't hold an address; the password check is what stops whoever signed up last from keeping a working password on the account the inbox's owner confirms. The web app keeps the typed password in the tab's memory only, and asks for it when the tab was reloaded or opened from the emailed link.
+- `src/app/modules/auth/sign-up/disposable-email-domains.json` comes from GitHub's CC0 disposable-email-domains list; `npm run disposable-domains:refresh` updates it.

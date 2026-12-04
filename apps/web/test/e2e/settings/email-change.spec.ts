@@ -7,8 +7,10 @@ import {
   VERIFIED_ACCOUNT_PASSWORD,
 } from '../../constants/seed.constants';
 import {expect, test} from '../../fixtures';
+import {fulfillJson} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled, boxOf} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 
 test.describe('Account Settings: Email change', () => {
   test('should change email through the emailed link', async ({
@@ -178,16 +180,6 @@ test.describe('Account Settings: Email change', () => {
 
     for (const {name, email, password = VERIFIED_ACCOUNT_PASSWORD, error} of [
       {
-        name: 'email already in use',
-        email: UNVERIFIED_ACCOUNT_EMAIL,
-        error: 'emailAlreadyInUseError',
-      },
-      {
-        name: 'email already in use with different casing',
-        email: UNVERIFIED_ACCOUNT_EMAIL.toUpperCase(),
-        error: 'emailAlreadyInUseError',
-      },
-      {
         name: 'new email is the same as the current one',
         email: VERIFIED_ACCOUNT_EMAIL,
         error: 'sameEmailError',
@@ -219,5 +211,33 @@ test.describe('Account Settings: Email change', () => {
         await expect(accountSettingsPage.emailChangeSentTo).toBeHidden();
       });
     }
+
+    test('shows one error and keeps the form when sending the link fails', async ({
+      page,
+      accountSettingsPage,
+    }) => {
+      await page.route('**/auth/change-email/request', (route) =>
+        fulfillJson(route, {message: 'Internal server error'}, 500),
+      );
+      const email = 'server-error@example.com';
+
+      await accountSettingsPage.requestEmailChange(email, VERIFIED_ACCOUNT_PASSWORD);
+
+      await expect(accountSettingsPage.emailChangeFailedError).toBeVisible();
+      expect(await countAfterToasts(page, accountSettingsPage.emailChangeFailedError)).toBe(1);
+      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
+      await expect(accountSettingsPage.newEmailInput).toHaveValue(email);
+    });
+
+    test("an address another account uses gets the same 'check your inbox' screen", async ({
+      accountSettingsPage,
+    }) => {
+      await accountSettingsPage.requestEmailChange(
+        UNVERIFIED_ACCOUNT_EMAIL.toUpperCase(),
+        VERIFIED_ACCOUNT_PASSWORD,
+      );
+
+      await expect(accountSettingsPage.emailChangeSentTo).toBeVisible();
+    });
   });
 });

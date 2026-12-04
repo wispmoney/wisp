@@ -1,6 +1,7 @@
 import {FlatCompat} from '@eslint/eslintrc';
 import js from '@eslint/js';
 import reactRefresh from 'eslint-plugin-react-refresh';
+import * as espree from 'espree';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -146,6 +147,18 @@ export default [
         },
       ],
     },
+  },
+  {
+    // Old browsers run this script to learn they are too old, so it must parse as ES5 (public/browser-check.js).
+    files: ['public/browser-check.js'],
+    languageOptions: {
+      parser: espree,
+      ecmaVersion: 5,
+      sourceType: 'script',
+      parserOptions: {project: null},
+    },
+    plugins: {copy},
+    rules: {'copy/text': 'error'},
   },
   {
     files: ['src/routes/**/*.{ts,tsx}'],

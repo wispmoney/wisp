@@ -201,6 +201,7 @@ class Head(HTMLParser):
         self.in_title = False
         self.meta = {}
         self.manifest = None
+        self.classic_scripts = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -210,6 +211,8 @@ class Head(HTMLParser):
             self.meta[attrs.get('property') or attrs.get('name')] = attrs['content']
         elif tag == 'link' and attrs.get('rel') == 'manifest':
             self.manifest = attrs['href']
+        elif tag == 'script' and attrs.get('type') != 'module':
+            self.classic_scripts.append(attrs.get('src'))
 
     def handle_endtag(self, tag):
         if tag == 'title':
@@ -246,7 +249,10 @@ assert manifest['id'] == '/' and manifest['start_url'] == '/' and manifest['scop
 assert manifest['icons'], 'the manifest names no icons'
 for icon in manifest['icons']:
     served(icon['src'], icon['type'])
-print('wisp web title, link preview and manifest: PASS')
+# The old-browser check runs under the CSP's script-src 'self', so it must be a same-origin file.
+assert '/browser-check.js' in head.classic_scripts, head.classic_scripts
+served('/browser-check.js', ('text/javascript', 'application/javascript'))
+print('wisp web title, link preview, manifest and old-browser check: PASS')
 PY
 
 # The first streamed event must arrive before a second request releases the final event.

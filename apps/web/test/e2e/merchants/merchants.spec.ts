@@ -567,13 +567,14 @@ test('merchant details show all-time totals, periods, grouped names and transact
   const details = panel(page);
   await expect(details.getByRole('heading', {name: 'Example Burger'})).toBeVisible();
   await expect(details.getByText('2 names grouped by brand')).toBeVisible();
-  await expect(details.getByText('Spent all time€310.40')).toBeVisible();
+  await expect(details.getByTestId('merchant-total')).toHaveText('€310.40');
+  await expect(details.getByText('Spent across 40 payments since Oct 2025')).toBeVisible();
   await expect(details.getByText('€320.40 paid, €10.00 refunded')).toBeVisible();
   await expect(details.getByTestId('merchant-fact')).toHaveText([
-    'Payments40',
     'Average payment€8.01',
-    'Since 20 Oct 2025Last 14 Oct',
     'How oftenAbout weekly',
+    'First paymentOct 20, 2025',
+    'Latest paymentOct 14, 2026',
   ]);
   await expect(
     details.getByText('2 transactions without a converted amount are not counted.'),
@@ -654,6 +655,19 @@ for (const scenario of [
     const inspector = page.getByTestId('bank-transaction-inspector');
     const history = inspector.getByRole('button', {name: 'Payment history'});
     await expect(history).toBeVisible();
+    const around = inspector.getByRole('list', {name: 'Payments around this one'});
+    await expect(around.getByTestId('history-payment')).toHaveText([
+      /^Oct 14, 2026This payment-€8\.00$/,
+      /^Oct 12, 2026\+?€10\.00$/,
+    ]);
+    await expect(around.locator('[aria-current="true"]')).toContainText('Oct 14, 2026');
+    // Two payments have no converted amount, so no total is shown; payments in two months only draw no bars.
+    await expect(inspector.getByTestId('history-figure')).toHaveText([
+      'Payments41',
+      'SinceOct 2025',
+    ]);
+    await expect(inspector.getByRole('status', {name: 'Loading months'})).toHaveCount(0);
+    await expect(inspector.getByTestId('merchant-months')).toHaveCount(0);
     const listView = new URL(page.url()).search;
     expect(listView).toContain('search=Burger');
     expect(listView).toContain('amount');
@@ -673,7 +687,7 @@ for (const scenario of [
     }
     await animationsSettled(inspector);
     const amount = inspector.getByTestId('bank-transaction-detail-amount');
-    const date = inspector.getByText('Oct 14, 2026', {exact: true});
+    const date = inspector.locator('header').getByText('Oct 14, 2026', {exact: true});
     const type = inspector.getByText('Card Payment', {exact: true});
     const [amountBox, dateBox, typeBox, historyBox, inspectorBox] = await Promise.all(
       [amount, date, type, history, inspector].map(boxOf),
@@ -724,6 +738,9 @@ for (const scenario of [
     const rows = merchant
       .getByRole('region', {name: 'Transactions'})
       .getByRole('link', {name: /Example Burger NL/});
+    await expect(rows.first()).toHaveAttribute('aria-current', 'page');
+    await expect(rows.first()).toContainText('14 Oct · Pending · This payment');
+    await expect(rows.nth(1)).not.toHaveAttribute('aria-current');
     if (scenario.scale === 1) {
       const [rowBox, tileBox] = await Promise.all([
         boxOf(rows.first()),
@@ -741,7 +758,7 @@ for (const scenario of [
       if (!(await last.evaluate(isInView))) await page.mouse.wheel(0, 120);
       expect(await last.evaluate(isInView)).toBe(true);
     }).toPass();
-    await merchant.getByRole('button', {name: 'Transaction'}).click();
+    await merchant.getByRole('button', {name: 'Back to transaction', exact: true}).click();
     await expect(merchant).toHaveCount(0);
     await expect(history).toBeFocused();
     await expect(history).toBeInViewport();

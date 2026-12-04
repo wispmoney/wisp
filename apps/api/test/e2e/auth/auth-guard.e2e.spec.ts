@@ -36,8 +36,6 @@ const MCP_TOKEN_ROUTES: GuardedRoute[] = [
 // Routes that accept unverified accounts (@SkipEmailVerification) only require a session.
 const SESSION_ROUTES: GuardedRoute[] = [
 	['post', '/auth/logout'],
-	['post', '/auth/signup/resend'],
-	['post', '/auth/signup/change-email'],
 	['get', '/accounts/me'],
 ];
 
@@ -71,7 +69,6 @@ const MISSING_RESOURCE_PATHS = new Set(TOKEN_READABLE_PATHS.slice(-5));
 
 // Routes that require a session for an account with a verified email; personal tokens are refused.
 const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
-	['head', '/auth/change-email/check?email=available%40example.test'],
 	['post', '/auth/change-email/request'],
 	['post', '/auth/change-email/verify'],
 	['post', '/auth/change-password'],
@@ -167,6 +164,7 @@ const TOKEN_DENIED_ROUTES: GuardedRoute[] = [
 	['head', '/bank-transactions'],
 	['post', '/auth/login'],
 	['post', '/auth/signup'],
+	['post', '/auth/signup/resend'],
 	['post', '/auth/signup/verify'],
 	['post', '/auth/reset-password/request'],
 	['post', '/auth/reset-password/verify'],
@@ -182,6 +180,7 @@ const SESSION_CHANGE_ROUTES = [...SESSION_ROUTES, ...VERIFIED_SESSION_ONLY_ROUTE
 const PUBLIC_CHANGE_ROUTES: [path: string, body: object, status: number][] = [
 	['/auth/login', {email: VERIFIED_ACCOUNT_EMAIL, password: VERIFIED_ACCOUNT_PASSWORD}, 200],
 	['/auth/signup', {}, 400],
+	['/auth/signup/resend', {}, 400],
 	['/auth/signup/verify', {}, 400],
 	['/auth/reset-password/request', {}, 400],
 	['/auth/reset-password/verify', {}, 400],

@@ -31,6 +31,8 @@ export const BANK_IMPORT_ERROR_CODES = [
 	'layout_unknown',
 	/** An old binary Excel (`.xls`) file: the owner picks another export of the same data. */
 	'legacy_xls_not_supported',
+	/** A PDF statement: the owner downloads the same data as a file Wisp reads. */
+	'pdf_not_supported',
 	'file_too_large',
 	/** The drop's files together are larger than 25 MB. */
 	'drop_too_large',

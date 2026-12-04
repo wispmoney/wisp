@@ -1,6 +1,7 @@
 import {faker} from '@faker-js/faker';
 import {APIRequestContext, type Page, test as base, expect} from '@playwright/test';
 import type {
+  EmailVerifyRequest,
   ImportReminderList,
   LatestDataExportResponse,
   NotificationSettings,
@@ -44,11 +45,11 @@ export async function createVerifiedAccount(request: APIRequestContext): Promise
     data: {email: account.email, password: account.password} satisfies SignUpRequest,
     headers: APP_ORIGIN_HEADERS,
   });
-  expect(signup.status()).toBe(201);
+  expect(signup.status()).toBe(202);
 
   const code = await EmailUtils.getVerificationCode(account.email);
   const verify = await request.post(`${API_URL}/auth/signup/verify`, {
-    data: {email: account.email, code},
+    data: {email: account.email, code, password: account.password} satisfies EmailVerifyRequest,
     headers: APP_ORIGIN_HEADERS,
   });
   expect(verify.status()).toBe(200);

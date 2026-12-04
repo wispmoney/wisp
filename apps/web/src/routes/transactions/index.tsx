@@ -495,11 +495,13 @@ function TransactionsPage() {
                   </div>
                 </TabsContent>
                 {/* In the flow after the rows, so scrolled to the end the last one sits above it; the negative margin
-                    reaches over AppBodyLayout's bottom margin, so it stays on the window's edge there too. */}
+                    reaches over AppBodyLayout's bottom margin, so it stays on the window's edge there too. On phones it
+                    tucks under the tab bar's 1px top border: edge to edge, subpixel rounding at fractional device
+                    pixel ratios leaves a hairline the rows show through. */}
                 {showTotals && picked === 0 && (
                   <div
                     ref={footerClearance}
-                    className='@container sticky bottom-0 z-20 -mx-4 mt-4 -mb-8 flex min-h-11 items-center border-t bg-background px-4 py-2.5 max-md:bottom-[calc(--spacing(14)+1px+env(safe-area-inset-bottom))] max-md:-mb-6 [@media(max-height:30rem)]:static'
+                    className='@container sticky bottom-0 z-20 -mx-4 mt-4 -mb-8 flex min-h-11 items-center border-t bg-background px-4 py-2.5 max-md:bottom-[calc(--spacing(14)+env(safe-area-inset-bottom))] max-md:-mb-[calc(--spacing(6)+1px)] [@media(max-height:30rem)]:static'
                     data-testid='transactions-totals-footer'
                   >
                     <SummaryStrip {...totalsProps} />
