@@ -257,8 +257,14 @@ describe('Free AI pool', () => {
 		);
 		await app.get(CategorizationScheduler).reconcilePendingTransactions({includeFailed: false});
 
+		// Re-run rows keep their category, so the list shows no waiting date for them; the stored one is read here.
 		const reset = nextMonthStart(today());
-		expect(await waitFor(() => rows(agent), settled)).toEqual([
+		const stored = () =>
+			app.get(DataSource).query<Row[]>(
+				`SELECT "description", "categoryStatus", to_char("categoryWaitingUntil", 'YYYY-MM-DD') AS "categoryWaitingUntil"
+				FROM "bank_transactions" WHERE "description" LIKE 'Example Shop 2026-10-%' ORDER BY "description" DESC`,
+			);
+		expect(await waitFor(stored, settled)).toEqual([
 			{description: 'Example Shop 2026-10-02', categoryStatus: 'PENDING', categoryWaitingUntil: reset},
 			{description: 'Example Shop 2026-10-01', categoryStatus: 'PENDING', categoryWaitingUntil: reset},
 		]);
