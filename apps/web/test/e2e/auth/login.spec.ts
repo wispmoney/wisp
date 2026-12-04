@@ -36,22 +36,28 @@ test.describe('Login', () => {
       ]);
     });
 
-    test('with reduced motion, later auth pages open without fading in', async ({
+    test('with reduced motion, auth pages and their headings appear without fading in', async ({
       page,
       loginPage,
+      resetPasswordPage,
     }) => {
       await page.emulateMedia({reducedMotion: 'reduce'});
       await mockApi(page, '**/accounts/me', {message: 'Unauthorized'}, 401);
+      await mockApi(page, '**/auth/reset-password/request', {message: 'Sent'});
       const entrances = await recordAuthPageEntrances(page);
       await loginPage.navigate();
       await loginPage.forgotPasswordLink.click();
       await expect(page.getByRole('heading', {level: 1})).toHaveText('Reset your password');
+      await resetPasswordPage.emailInput.fill('user@example.com');
+      await resetPasswordPage.continueButton.click();
+      await expect(page.getByRole('heading', {level: 1})).toHaveText('Check your email');
 
       expect(await entrances()).toEqual([
         {element: 'Log in to Wisp', opacity: '1'},
         {element: 'form card', opacity: '1'},
         {element: 'Reset your password', opacity: '1'},
         {element: 'form card', opacity: '1'},
+        {element: 'Check your email', opacity: '1'},
       ]);
     });
 
@@ -151,25 +157,21 @@ test.describe('Login', () => {
       expect(page.url()).toContain('/signup');
     });
 
-    test('should navigate to reset password page when link is clicked, fading in its heading and form, then the heading for each step', async ({
+    test('should navigate to reset password page when link is clicked, fading in its heading and form', async ({
       page,
       loginPage,
-      resetPasswordPage,
     }) => {
       const entrances = await recordAuthPageEntrances(page);
       await loginPage.navigate();
       await loginPage.forgotPasswordLink.click();
       await expect(page).toHaveURL('/reset-password');
-      await resetPasswordPage.emailInput.fill('user@example.com');
-      await resetPasswordPage.continueButton.click();
-      await expect(page.getByRole('heading', {level: 1})).toHaveText('Check your email');
+      await expect(page.locator('#auth-title')).toHaveCSS('opacity', '1');
 
       expect(await entrances()).toEqual([
         {element: 'Log in to Wisp', opacity: '1'},
         {element: 'form card', opacity: '1'},
         {element: 'Reset your password', opacity: '0'},
         {element: 'form card', opacity: '0'},
-        {element: 'Check your email', opacity: '0'},
       ]);
     });
   });
