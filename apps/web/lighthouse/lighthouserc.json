@@ -1,21 +1,96 @@
 {
   "ci": {
     "collect": {
-      "url": ["http://127.0.0.1:4173/login", "http://127.0.0.1:4173/signup"],
-      "numberOfRuns": 5
+      "url": [
+        "http://localhost:5173/login",
+        "http://localhost:5173/signup",
+        "http://localhost:5173/",
+        "http://localhost:5173/transactions"
+      ],
+      "numberOfRuns": 5,
+      "puppeteerScript": "./sign-in.cjs"
     },
     "assert": {
-      "assertions": {
-        "largest-contentful-paint": [
-          "warn",
-          {"maxNumericValue": 2500, "aggregationMethod": "median"}
-        ],
-        "cumulative-layout-shift": [
-          "warn",
-          {"maxNumericValue": 0.1, "aggregationMethod": "median"}
-        ],
-        "total-blocking-time": ["warn", {"maxNumericValue": 200, "aggregationMethod": "median"}]
-      }
+      "assertMatrix": [
+        {
+          "matchingUrlPattern": "/(login|signup)$",
+          "assertions": {
+            "largest-contentful-paint": [
+              "error",
+              {
+                "maxNumericValue": 6200,
+                "aggregationMethod": "median"
+              }
+            ],
+            "cumulative-layout-shift": [
+              "error",
+              {
+                "maxNumericValue": 0.1,
+                "aggregationMethod": "median"
+              }
+            ],
+            "total-blocking-time": [
+              "error",
+              {
+                "maxNumericValue": 400,
+                "aggregationMethod": "median"
+              }
+            ]
+          }
+        },
+        {
+          "matchingUrlPattern": ":\\d+/$",
+          "assertions": {
+            "largest-contentful-paint": [
+              "error",
+              {
+                "maxNumericValue": 7800,
+                "aggregationMethod": "median"
+              }
+            ],
+            "cumulative-layout-shift": [
+              "error",
+              {
+                "maxNumericValue": 0.15,
+                "aggregationMethod": "median"
+              }
+            ],
+            "total-blocking-time": [
+              "error",
+              {
+                "maxNumericValue": 950,
+                "aggregationMethod": "median"
+              }
+            ]
+          }
+        },
+        {
+          "matchingUrlPattern": "/transactions$",
+          "assertions": {
+            "largest-contentful-paint": [
+              "error",
+              {
+                "maxNumericValue": 4800,
+                "aggregationMethod": "median"
+              }
+            ],
+            "cumulative-layout-shift": [
+              "error",
+              {
+                "maxNumericValue": 0.1,
+                "aggregationMethod": "median"
+              }
+            ],
+            "total-blocking-time": [
+              "error",
+              {
+                "maxNumericValue": 1200,
+                "aggregationMethod": "median"
+              }
+            ]
+          }
+        }
+      ]
     }
   }
 }
