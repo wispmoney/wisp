@@ -46,6 +46,11 @@ const REFUSALS: Record<BankImportErrorCode, {status: HttpStatus; message: string
 		message:
 			"Old Excel files (.xls) can't be read. Download the statement again as CAMT.053, MT940, CSV or Excel (.xlsx).",
 	},
+	pdf_not_supported: {
+		status: HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+		message:
+			"PDF statements can't be read yet. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or Excel (.xlsx).",
+	},
 	file_too_large: {status: HttpStatus.PAYLOAD_TOO_LARGE, message: 'A file can be at most 10 MB.'},
 	drop_too_large: {
 		status: HttpStatus.PAYLOAD_TOO_LARGE,

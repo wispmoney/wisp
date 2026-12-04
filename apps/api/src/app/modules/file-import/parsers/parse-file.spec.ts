@@ -152,6 +152,16 @@ describe('parseFile', () => {
 			code: 'legacy_xls_not_supported',
 		},
 		{
+			name: 'a PDF whose text reads as a table',
+			file: () => Buffer.from('%PDF-1.7\nDate,Amount\n2026-03-02,1.00\n%%EOF\n'),
+			code: 'pdf_not_supported',
+		},
+		{
+			name: 'an archive holding a PDF',
+			file: () => createZip([{name: 'a', content: '%PDF-1.4\n%%EOF\n'}]),
+			code: 'pdf_not_supported',
+		},
+		{
 			name: 'a workbook whose first row is not the Revolut header',
 			file: () =>
 				createZip([

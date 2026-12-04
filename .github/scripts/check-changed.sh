@@ -48,7 +48,7 @@ check() {
 		exit $rc
 	) || status=1
 }
-check web '^(src|test)/.*\.tsx?$' '^(src|test)/.*\.(js|jsx|ts|tsx)$'
+check web '^((src|test)/.*\.tsx?|public/browser-check\.js)$' '^(src|test)/.*\.(js|jsx|ts|tsx)$'
 check api '^(src|test|eslint-rules)/.*\.ts$' '^((src|test)/.*\.ts|eslint-rules/.*\.(js|ts)|\.\./\.\./packages/contracts/(src/.*\.ts|[^/]*\.json))$'
 ((status == 0)) || echo "check-changed: fix the files above (npm run format, npm run lint in the app) before pushing" >&2
 exit $status

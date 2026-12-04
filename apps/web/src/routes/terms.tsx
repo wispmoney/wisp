@@ -5,6 +5,7 @@ import {PageSection} from '@/features/support/components/page-section';
 import {
   CONTROLLER_KVK_NUMBER,
   CONTROLLER_VAT_NUMBER,
+  SUPPORTED_BROWSERS,
   SUPPORT_EMAIL,
   TEXT_LINK,
 } from '@/features/support/constants';
@@ -57,9 +58,8 @@ function Terms() {
           or legal advice. Check important numbers against your bank.
         </p>
         <p>
-          Wisp aims to be available at all times but can&apos;t promise it. It works in Chrome and
-          Edge 111 or later, Firefox 128 or later, Safari 16.4 or later, and Samsung Internet 22 or
-          later.
+          Wisp aims to be available at all times but can&apos;t promise it. It works in{' '}
+          {SUPPORTED_BROWSERS}.
         </p>
       </PageSection>
 
