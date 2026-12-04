@@ -131,7 +131,7 @@ function HomeLink({className}: {className?: string}) {
         className,
       )}
     >
-      <Logo className='size-7' />
+      <Logo small className='size-7' />
     </Link>
   );
 }

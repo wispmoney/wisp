@@ -2,33 +2,55 @@ import {SVGProps} from 'react';
 
 // eslint-disable-next-line design/tokens -- the logo's Midnight is a fixed brand colour, not a theme role
 const MIDNIGHT = '#232B66';
-// eslint-disable-next-line design/tokens -- the reversed logo's bars are fixed white, not a theme role
-const WHITE = '#FFFFFF';
-// eslint-disable-next-line design/tokens -- Rose appears only in the logo, as a fixed brand colour
+// eslint-disable-next-line design/tokens -- Dusky appears only in the logo, as a fixed brand colour
+const DUSKY = '#9E4672';
+// eslint-disable-next-line design/tokens -- the reversed logo's Blush is a fixed brand colour, not a theme role
+const BLUSH = '#F1CCD8';
+// eslint-disable-next-line design/tokens -- Rose appears only in the reversed logo, as a fixed brand colour
 const ROSE = '#D9577A';
 
-// The Wisp symbol, copied from the masters `wisp-symbol.svg` (light) and `wisp-symbol-reversed.svg` (dark).
-const Logo = (props: SVGProps<SVGSVGElement>) => (
-  <svg
-    xmlns='http://www.w3.org/2000/svg'
-    width='1rem'
-    height='1rem'
-    viewBox='0 0 176 154'
-    role='img'
-    aria-hidden='true'
-    {...props}
-  >
-    <g className='dark:hidden'>
-      <rect x='0' y='66' width='44' height='88' rx='22' fill={MIDNIGHT} />
-      <rect x='66' y='32' width='44' height='122' rx='22' fill={MIDNIGHT} />
-      <rect x='132' y='66' width='44' height='88' rx='22' fill={MIDNIGHT} />
-    </g>
-    <g className='hidden dark:inline'>
-      <rect x='0' y='66' width='44' height='88' rx='22' fill={WHITE} />
-      <rect x='66' y='32' width='44' height='122' rx='22' fill={WHITE} />
-      <rect x='132' y='66' width='44' height='88' rx='22' fill={WHITE} />
-    </g>
-    <circle cx='154' cy='22' r='22' fill={ROSE} />
-  </svg>
-);
+const FIRST_BACK_STRIP = 'M84.41 202.49 114.29 202.49 140.56 53.51 110.68 53.51Z';
+const SPLIT_BACK_STRIP = [
+  'M178.73 202.49 208.60 202.49 226.32 102.00 196.45 102.00Z',
+  'M207.38 40.00 220.07 40.00 211.21 103.00 196.27 103.00Z',
+  'M224.57 40.00 237.26 40.00 226.15 103.00 211.21 103.00Z',
+];
+const PLAIN_BACK_STRIP = 'M178.73 202.49 208.60 202.49 237.26 40.00 207.38 40.00Z';
+
+type LogoProps = SVGProps<SVGSVGElement> & {
+  /** Drops the split, which blurs below 40 px. */
+  small?: boolean;
+};
+
+// The Wisp symbol, copied from the masters `wisp-w-symbol.svg` and `wisp-w-symbol-small.svg` (light) and their
+// `-reversed` versions (dark). The reversed front strips are thinner so they look the same weight on dark.
+const Logo = ({small = false, ...props}: LogoProps) => {
+  const backStrips = [FIRST_BACK_STRIP, ...(small ? [PLAIN_BACK_STRIP] : SPLIT_BACK_STRIP)];
+  return (
+    <svg
+      xmlns='http://www.w3.org/2000/svg'
+      width='1rem'
+      height='1rem'
+      viewBox='18 40 220 176'
+      role='img'
+      aria-hidden='true'
+      {...props}
+    >
+      <g className='dark:hidden'>
+        {backStrips.map((d) => (
+          <path key={d} fill={DUSKY} d={d} />
+        ))}
+        <path fill={MIDNIGHT} d='M18.74 40.00 64.74 40.00 111.90 216.00 65.90 216.00Z' />
+        <path fill={MIDNIGHT} d='M113.06 40.00 159.06 40.00 206.22 216.00 160.22 216.00Z' />
+      </g>
+      <g className='hidden dark:inline'>
+        {backStrips.map((d) => (
+          <path key={d} fill={ROSE} d={d} />
+        ))}
+        <path fill={BLUSH} d='M19.20 40.00 64.28 40.00 111.44 216.00 66.36 216.00Z' />
+        <path fill={BLUSH} d='M113.52 40.00 158.60 40.00 205.76 216.00 160.68 216.00Z' />
+      </g>
+    </svg>
+  );
+};
 export default Logo;

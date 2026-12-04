@@ -47,7 +47,7 @@ export function DocumentLayout({
       <header className='border-b'>
         <div className='mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6'>
           <Link to='/' aria-label='Wisp home' className='flex min-h-11 items-center'>
-            <Logo className='size-8 text-foreground' />
+            <Logo small className='size-8 text-foreground' />
           </Link>
           <nav aria-label='Wisp pages' className='flex gap-1'>
             {DOCUMENTS.map(({to, label}) => (
