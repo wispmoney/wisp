@@ -18,7 +18,7 @@ import {join} from 'node:path';
 import {deflateRawSync} from 'node:zlib';
 import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
-import {DataSource, In, IsNull, Repository} from 'typeorm';
+import {DataSource, EntitySubscriberInterface, In, IsNull, Repository} from 'typeorm';
 
 import {dateInAppTimeZone, dateInTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
@@ -456,6 +456,31 @@ describe('Bank imports', () => {
 		balances: Pick<CamtStatement, 'opening' | 'closing'> = {},
 	) {
 		return Buffer.from(camt053([{otherId: '001234', servicerBic, ...balances, entries}]));
+	}
+
+	/** How many bank account rows the database hands back while `work` runs. */
+	async function countAccountReads<T>(work: () => Promise<T>): Promise<{reply: T; reads: number}> {
+		let reads = 0;
+		const subscriber: EntitySubscriberInterface<BankAccount> = {
+			listenTo: () => BankAccount,
+			afterLoad: () => {
+				reads += 1;
+			},
+		};
+		dataSource.subscribers.push(subscriber);
+		try {
+			return {reply: await work(), reads};
+		} finally {
+			dataSource.subscribers.splice(dataSource.subscribers.indexOf(subscriber), 1);
+		}
+	}
+
+	/** A Dutch example IBAN of ABN AMRO's bank code with valid check digits, one per `number`. */
+	function exampleNlIban(number: number): string {
+		const bban = `ABNA${String(number).padStart(10, '0')}`;
+		const digits = `${bban}NL00`.replace(/[A-Z]/g, (letter) => String(letter.charCodeAt(0) - 55));
+		const check = 98 - Number(BigInt(digits) % 97n);
+		return `NL${String(check).padStart(2, '0')}${bban}`;
 	}
 
 	function debit(amount: string, bookingDate: string, info: string): CamtEntry {
@@ -1618,6 +1643,29 @@ describe('Bank imports', () => {
 			expect(await bankAccounts.findOneByOrFail({id: account.id})).toMatchObject({bankIdentity: 'name:revolut'});
 		},
 	);
+
+	it("reads each imported account a few times per drop, however many of the owner's accounts its statements reach", async () => {
+		const {agent} = await createOwner();
+		const count = 24;
+		const statement = Buffer.from(
+			camt053(
+				Array.from({length: count}, (_, index) => ({
+					iban: exampleNlIban(index + 1),
+					sequence: '1',
+					entries: [
+						{amount: '1.00', reference: `MANY-${index}`, bookingDate: '2026-03-05', info: 'Example Shop'},
+					],
+				})),
+			),
+		);
+		const first = await countAccountReads(() => drop(agent, [statement]).expect(201));
+		const again = await countAccountReads(() => drop(agent, [statement]).expect(201));
+
+		expect(first.reply.body).toMatchObject({rowsAdded: count});
+		expect(again.reply.body).toMatchObject({rowsAdded: 0});
+		expect(first.reads).toBeLessThanOrEqual(4 * count);
+		expect(again.reads).toBeLessThanOrEqual(4 * count);
+	});
 
 	it('lists an import that recorded an account twice with that account once', async () => {
 		const {agent} = await createOwner();
