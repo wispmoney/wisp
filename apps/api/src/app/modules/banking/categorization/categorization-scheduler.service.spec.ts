@@ -36,6 +36,7 @@ describe('CategorizationScheduler queue scheduling', () => {
 			data: {transactionIds: expect.any(Array)},
 			opts: {
 				jobId: expect.any(String),
+				priority: 1,
 				attempts: 6,
 				backoff: {type: CATEGORIZATION_RETRY_BACKOFF_TYPE},
 				removeOnFail: true,
@@ -46,6 +47,7 @@ describe('CategorizationScheduler queue scheduling', () => {
 			data: {transactionIds: expect.any(Array)},
 			opts: {
 				jobId: expect.any(String),
+				priority: 1,
 				attempts: 6,
 				backoff: {type: CATEGORIZATION_RETRY_BACKOFF_TYPE},
 				removeOnFail: true,

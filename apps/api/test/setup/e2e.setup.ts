@@ -30,8 +30,10 @@ let productionSignUpLimits = false;
 let errorTrackingEnabled = false;
 let errorTrackingReceiver: ErrorTrackingReceiver | undefined;
 let aiAllowances: AiAllowancesE2e | undefined;
+let aiFreePool: AiFreePoolE2e | undefined;
 
 type AiAllowancesE2e = Record<'free' | 'subscriber', {max: number; dailyRefill: number}>;
+type AiFreePoolE2e = {usd: number; historyStopUsd: number; newestRows: number};
 
 /** The web app's error tracking address the API hands out when error tracking is on; nothing is sent to it. */
 export const WEB_ERROR_TRACKING_E2E_DSN = 'https://e2e0web0key@errors.example.test/2';
@@ -101,6 +103,11 @@ export function limitAiAllowancesE2e(allowances: AiAllowancesE2e): void {
 	aiAllowances = allowances;
 }
 
+/** A small free pool, so a spec can use it up with seeded usage records; others keep the production sizes. */
+export function limitAiFreePoolE2e(pool: AiFreePoolE2e): void {
+	aiFreePool = pool;
+}
+
 export function receivedErrors(): ErrorTrackingReceiver {
 	if (!errorTrackingReceiver) throw new Error('Call enableErrorTrackingE2e() in the spec first.');
 	return errorTrackingReceiver;
@@ -123,13 +130,16 @@ beforeAll(async () => {
 		process.env.SIGN_UP_LIMIT_PER_IP_DAY = '100000';
 	}
 
-	const allowanceEnv = {
+	const aiLimitEnv = {
 		AI_ALLOWANCE_FREE_MAX: aiAllowances?.free.max,
 		AI_ALLOWANCE_FREE_DAILY_REFILL: aiAllowances?.free.dailyRefill,
 		AI_ALLOWANCE_SUBSCRIBER_MAX: aiAllowances?.subscriber.max,
 		AI_ALLOWANCE_SUBSCRIBER_DAILY_REFILL: aiAllowances?.subscriber.dailyRefill,
+		AI_FREE_POOL_USD: aiFreePool?.usd,
+		AI_FREE_POOL_HISTORY_STOP_USD: aiFreePool?.historyStopUsd,
+		AI_FREE_POOL_NEWEST_ROWS: aiFreePool?.newestRows,
 	};
-	for (const [name, value] of Object.entries(allowanceEnv)) {
+	for (const [name, value] of Object.entries(aiLimitEnv)) {
 		if (value === undefined) delete process.env[name];
 		else process.env[name] = String(value);
 	}
