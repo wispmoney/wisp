@@ -51,10 +51,8 @@ export const useUpdateAiCategorization = () => {
     },
   });
 
-  const updateAiCategorization = (
-    aiCategorizationEnabled: boolean,
-    options?: {onSuccess?: () => void},
-  ) => mutate({aiCategorizationEnabled}, options);
+  const updateAiCategorization = (aiCategorizationEnabled: boolean) =>
+    mutate({aiCategorizationEnabled});
 
   return {updateAiCategorization, isPending};
 };
