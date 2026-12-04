@@ -71,7 +71,7 @@ async function openExpirationSelect(page: Page) {
   return select;
 }
 
-test('touch date selection fills the available seven-column calendar on a narrow phone', async ({
+test('touch date selection offers finger-sized quick ranges and a full seven-column calendar on a narrow phone', async ({
   page,
 }) => {
   await page.goto('/transactions');
@@ -113,6 +113,14 @@ test('touch date selection fills the available seven-column calendar on a narrow
   expect(lastDay.x + lastDay.width).toBeLessThanOrEqual(bounds.x + bounds.width);
   await calendar.getByRole('gridcell', {name: '5', exact: true}).tap();
   await expect(page).toHaveURL(/[?&]date=/);
+  const quickRanges = calendar.getByRole('radiogroup', {name: 'Quick ranges'});
+  for (const range of await quickRanges.getByRole('radio').all()) {
+    expect((await boxOf(range)).height).toBeGreaterThanOrEqual(44);
+  }
+  const thisMonth = quickRanges.getByRole('radio', {name: 'This month'});
+  await thisMonth.tap();
+  await expect(thisMonth).toBeChecked();
+  await expect(thisMonth).toHaveCSS('font-weight', '600');
 });
 
 for (const width of [320, 820]) {

@@ -93,7 +93,8 @@ export function BankTransactionDateFilter({
       >
         <ToggleGroup
           type='single'
-          size='sm'
+          variant='segment'
+          size='segment'
           aria-label='Quick ranges'
           orientation='horizontal'
           value={activePreset?.label ?? ''}
@@ -102,14 +103,10 @@ export function BankTransactionDateFilter({
             const preset = DATE_FILTER_PRESETS.find((candidate) => candidate.label === label);
             if (preset) void handlePresetSelect(preset.getRange(today));
           }}
-          className='grid grid-cols-2 gap-1 border-b p-2 min-[360px]:grid-cols-3'
+          className='grid grid-cols-2 gap-1 border-b p-2'
         >
           {DATE_FILTER_PRESETS.map((preset) => (
-            <ToggleGroupItem
-              key={preset.label}
-              value={preset.label}
-              className='h-10 px-2 font-normal data-[state=on]:bg-secondary data-[state=on]:text-secondary-foreground md:h-8'
-            >
+            <ToggleGroupItem key={preset.label} value={preset.label}>
               {preset.label}
             </ToggleGroupItem>
           ))}

@@ -174,7 +174,7 @@ for "All" and "Open in Transactions". Pending states pair motion with text.
 ### Toggles and segmented controls
 
 Pick-one buttons are a `ToggleGroup`; chosen preview tiles add a 2px `primary` edge. Separate
-segments (interval, bills or income) are `outline` `sm` buttons, `secondary` when chosen.
+segments (interval, view, date range, file type) are `segment`, `secondary` when chosen.
 
 ### Cards and grouped surfaces
 

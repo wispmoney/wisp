@@ -20,8 +20,8 @@ export function IntervalToggle({
   return (
     <ToggleGroup
       type='single'
-      variant='outline'
-      size='sm'
+      variant='segment'
+      size='segment'
       value={value}
       onValueChange={(next) => {
         const item = INTERVALS.find((interval) => interval.value === next);
@@ -30,11 +30,7 @@ export function IntervalToggle({
       aria-label={label}
     >
       {INTERVALS.map((item) => (
-        <ToggleGroupItem
-          key={item.value}
-          value={item.value}
-          className='min-h-7 touch-manipulation rounded-sm px-3 text-body-small active:bg-accent data-[state=on]:bg-secondary data-[state=on]:font-semibold data-[state=on]:text-secondary-foreground max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11'
-        >
+        <ToggleGroupItem key={item.value} value={item.value}>
           {item.label}
         </ToggleGroupItem>
       ))}
