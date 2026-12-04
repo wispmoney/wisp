@@ -56,14 +56,13 @@ describe('AI categorization switch', () => {
 		const account = await agent.get('/accounts/me').expect(200);
 		expect(account.body.aiCategorizationEnabled).toBe(true);
 		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
-		const importFile = (entries: StatementEntries) => importStatement(agent, EXAMPLE_IBAN, entries);
 		const rowsToCheck = async () =>
 			(await agent.get('/bank-transactions?filter[needsAttention]=true').expect(200)).body
 				.transactions as BankTransactionResponse[];
 
 		// Imported with AI on while the model is unavailable: the job waits a minute to retry.
 		unavailable = true;
-		await importFile([
+		await importStatement(agent, EXAMPLE_IBAN, [
 			{amount: '12.40', indicator: 'DBIT', bookingDate: '2026-10-05', info: 'Example Bakery'},
 			{amount: '30.00', indicator: 'DBIT', bookingDate: '2026-10-06', info: 'Example Garage'},
 		]);
@@ -91,7 +90,9 @@ describe('AI categorization switch', () => {
 			(response) => response.status === 200 && response.body.needsAttention === 2,
 		);
 
-		await importFile([{amount: '8.10', indicator: 'DBIT', bookingDate: '2026-10-07', info: 'Example Kiosk'}]);
+		await importStatement(agent, EXAMPLE_IBAN, [
+			{amount: '8.10', indicator: 'DBIT', bookingDate: '2026-10-07', info: 'Example Kiosk'},
+		]);
 		const counts = await waitFor(
 			() => agent.get('/bank-transactions/review-counts'),
 			(response) => response.status === 200 && response.body.needsAttention === 3,
@@ -132,16 +133,14 @@ describe('AI categorization switch', () => {
 		const off = await ownerWithSkippedRow(EXAMPLE_IBAN, 'Example Deli');
 		const on = await ownerWithSkippedRow(OTHER_EXAMPLE_IBAN, 'Example Cafe');
 		await turnOnWithoutSending(on.id);
-		categorizeSpy.mockClear();
+		// A save decides whether to send before it responds, so these calls are final once both responses arrive.
+		const send = jest.spyOn(app.get(CategorizationScheduler), 'enqueueSkippedForAccount');
 
 		await off.agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200);
 		await on.agent.patch('/accounts/me').send({aiCategorizationEnabled: true}).expect(200);
 
-		// Turned on after both saves, so its rows are sent after anything those saves sent.
-		const later = await ownerWithSkippedRow(EXAMPLE_IBAN, 'Example Bakery');
-		await later.agent.patch('/accounts/me').send({aiCategorizationEnabled: true}).expect(200);
-		await categorizedRows(later.agent);
-		expect(categorizeSpy).toHaveBeenCalledTimes(1);
+		expect(send).not.toHaveBeenCalled();
+		send.mockRestore();
 		expect(await statuses(off.agent)).toEqual(['SKIPPED']);
 		expect(await statuses(on.agent)).toEqual(['SKIPPED']);
 	});
