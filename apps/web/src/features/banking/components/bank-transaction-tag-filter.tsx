@@ -6,6 +6,7 @@ import {useGetTags} from '../api/use-notes-and-tags';
 import {BankTransactionFilterParams} from '../types/bank-transaction';
 import {FilterCommand, FilterPaneScroll} from './bank-transaction-filter-pane';
 import {FilterCheckIndicator} from './bank-transaction-multi-select-filter';
+import {TagLabel} from './tag-pill';
 
 /** The tag options for "+ Add filter": a row matches when it carries any picked tag. */
 export function BankTransactionTagFilter({filters}: {filters: BankTransactionFilterParams}) {
@@ -49,7 +50,7 @@ export function BankTransactionTagFilter({filters}: {filters: BankTransactionFil
             onSelect={() => toggle(tag.id)}
           >
             <FilterCheckIndicator isSelected={selectedValues.includes(tag.id)} />
-            <span className='min-w-0 flex-1 truncate'>{tag.name}</span>
+            <TagLabel tag={tag} />
             <span className='numeric text-body-small text-muted-foreground'>
               {tag.transactionCount.toLocaleString()}
             </span>

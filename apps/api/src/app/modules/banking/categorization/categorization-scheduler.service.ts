@@ -48,8 +48,10 @@ const FOLLOW_UP_JOB_OPTIONS = {
 	removeOnComplete: true,
 	removeOnFail: {age: 7 * 86_400, count: 100},
 } as const;
-// The queue connection retries forever while Redis is down, so a follow-up enqueue must not hold the request open.
-const FOLLOW_UP_ENQUEUE_TIMEOUT_MS = 2_000;
+// PostgreSQL takes at most 65,535 bind parameters per query.
+const ENQUEUE_LOOKUP_CHUNK_SIZE = 1_000;
+// The queue connection retries forever while Redis is down, so an enqueue from a request must not hold it open.
+const ENQUEUE_TIMEOUT_MS = 2_000;
 /** Backoff type of categorize jobs, resolved by {@link categorizationRetryDelay} in the worker. */
 export const CATEGORIZATION_RETRY_BACKOFF_TYPE = 'categorization-retry';
 // An API refusal (rate limit, overload, credit balance, key) or an unreachable API usually clears within minutes.
@@ -93,23 +95,23 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		if (!this.isEnabled()) return;
 
 		const uniqueIds = [...new Set(transactionIds.filter((id) => id.length > 0))].sort();
-		if (uniqueIds.length === 0) return;
-
-		const transactions = await this.repository.find({
-			select: {
-				id: true,
-				categoryInputHash: true,
-				categorySource: true,
-				financialEventType: true,
-				ownTransferEvidence: true,
-			},
-			where: {id: In(uniqueIds)},
-		});
-		const leftForOwner = await this.leaveForOwner(uniqueIds);
-		const excludedIds = new Set([
-			...leftForOwner,
-			...transactions.filter((transaction) => !isModelCategorizable(transaction)).map(({id}) => id),
-		]);
+		const transactions: BankTransaction[] = [];
+		const excludedIds = new Set<string>();
+		for (const chunk of chunkArray(uniqueIds, ENQUEUE_LOOKUP_CHUNK_SIZE)) {
+			const found = await this.repository.find({
+				select: {
+					id: true,
+					categoryInputHash: true,
+					categorySource: true,
+					financialEventType: true,
+					ownTransferEvidence: true,
+				},
+				where: {id: In(chunk)},
+			});
+			transactions.push(...found);
+			for (const id of await this.leaveForOwner(chunk)) excludedIds.add(id);
+			for (const {id} of found.filter((transaction) => !isModelCategorizable(transaction))) excludedIds.add(id);
+		}
 		const categorizationIds = uniqueIds.filter((id) => !excludedIds.has(id));
 		if (categorizationIds.length === 0) return;
 		const inputHashes = new Map(transactions.map(({id, categoryInputHash}) => [id, categoryInputHash]));
@@ -149,24 +151,48 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 
 	/**
 	 * Every failed correction gets its own job: follow-ups are idempotent and read the current choices, so an extra run
-	 * is harmless, while sharing a job id could drop a newer correction behind a running or exhausted job. The wait is
-	 * bounded; if Redis is down, the add still completes once the connection returns.
+	 * is harmless, while sharing a job id could drop a newer correction behind a running or exhausted job.
 	 */
 	async enqueueManualCategoryFollowUp(data: ManualCategoryFollowUpJobData): Promise<void> {
-		const added = this.queue.add(APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB, data, FOLLOW_UP_JOB_OPTIONS);
+		await this.waitForEnqueue(
+			this.queue.add(APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB, data, FOLLOW_UP_JOB_OPTIONS),
+			'Manual category follow-up',
+		);
+	}
+
+	/** A failure leaves the rows for the next sweep. */
+	async enqueueSkippedForAccount(accountId: string): Promise<void> {
+		const enqueued = this.repository
+			.createQueryBuilder('transaction')
+			.select('transaction.id', 'id')
+			.where('transaction.categoryStatus = :skippedStatus', {skippedStatus: 'SKIPPED'})
+			.andWhere(modelCategorizableSql('transaction'))
+			.andWhere(
+				`transaction.bankAccountId IN (SELECT bank_account."id" FROM "bank_accounts" bank_account
+					JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
+					WHERE connection."accountId" = :accountId)`,
+				{accountId},
+			)
+			.getRawMany<{id: string}>()
+			.then((rows) => this.enqueueForTransactions(rows.map(({id}) => id)));
+		await this.waitForEnqueue(enqueued, 'Skipped transaction categorization');
+	}
+
+	/** The wait is bounded; if Redis is down, the add still completes once the connection returns. */
+	private async waitForEnqueue(added: Promise<unknown>, label: string): Promise<void> {
 		let timer: NodeJS.Timeout | undefined;
 		const timeout = new Promise<never>((_, reject) => {
 			timer = setTimeout(() => {
-				const error = new Error('The follow-up job was not added in time');
+				const error = new Error('The job was not added in time');
 				error.name = 'EnqueueTimeout';
 				reject(error);
-			}, FOLLOW_UP_ENQUEUE_TIMEOUT_MS);
+			}, ENQUEUE_TIMEOUT_MS);
 		});
 		try {
 			await Promise.race([added, timeout]);
 		} catch (error) {
 			added.catch(() => undefined);
-			this.logger.warn(`Manual category follow-up enqueue failed: ${safeErrorName(error)}`);
+			this.logger.warn(`${label} enqueue failed: ${safeErrorName(error)}`);
 		} finally {
 			clearTimeout(timer);
 		}
@@ -174,7 +200,8 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 
 	/**
 	 * The hourly run skips FAILED rows so a row that keeps failing is not sent to the provider every hour; those are
-	 * retried on the next start.
+	 * retried on the next start. It takes SKIPPED rows of owners whose switch is on: it can turn back on while a skip is
+	 * still being written.
 	 */
 	async reconcilePendingTransactions({includeFailed = true}: {includeFailed?: boolean} = {}): Promise<void> {
 		if (!this.isEnabled()) return;
@@ -182,13 +209,20 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		try {
 			const claimable = claimableCondition(
 				'transaction',
-				includeFailed ? CLAIMABLE_CATEGORIZATION_STATUSES : ['PENDING'],
+				includeFailed ? CLAIMABLE_CATEGORIZATION_STATUSES : ['PENDING', 'SKIPPED'],
 			);
 			const rows = await this.repository
 				.createQueryBuilder('transaction')
 				.select('transaction.id', 'id')
 				.where(modelCategorizableSql('transaction'))
 				.andWhere(claimable.sql, claimable.parameters)
+				.andWhere(
+					`(transaction.categoryStatus <> 'SKIPPED' OR transaction.bankAccountId IN (SELECT bank_account."id"
+						FROM "bank_accounts" bank_account
+						JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
+						JOIN "accounts" owner ON owner."id" = connection."accountId"
+						WHERE owner."aiCategorizationEnabled" = true))`,
+				)
 				.getRawMany<{id: string}>();
 
 			await this.enqueueForTransactions(rows.map(({id}) => id));

@@ -30,7 +30,7 @@ export class AccountService {
 		return account;
 	}
 
-	/** Serializes pending email changes and confirmation against the same account row. */
+	/** Serializes writes that read the account row first, such as email changes and settings saves. */
 	async withLockedAccount<T>(
 		id: Account['id'],
 		action: (account: Account, repository: Repository<Account>) => Promise<T>,
@@ -87,9 +87,21 @@ export class AccountService {
 		return this.accountRepository.save(this.accountRepository.create({...fields, name: '', bankSyncEnabled}));
 	}
 
-	async update(id: Account['id'], updates: Partial<Account>) {
-		await this.updateFields(id, updates);
-		return this.findById(id);
+	/**
+	 * One write under the account's row lock, so overlapping saves agree on which one turned AI categorization on and a
+	 * refused save leaves the switch unchanged.
+	 */
+	async updateSettings(
+		id: Account['id'],
+		updates: Partial<Pick<Account, 'name' | 'timeZone' | 'aiCategorizationEnabled'>>,
+	): Promise<{account: Account; turnedOnAiCategorization: boolean}> {
+		return this.withLockedAccount(id, async (account, repository) => {
+			await repository.update({id}, updates);
+			return {
+				account: await repository.findOneByOrFail({id}),
+				turnedOnAiCategorization: !account.aiCategorizationEnabled && updates.aiCategorizationEnabled === true,
+			};
+		});
 	}
 
 	async updateFields(id: Account['id'], updates: Partial<Account>): Promise<void> {

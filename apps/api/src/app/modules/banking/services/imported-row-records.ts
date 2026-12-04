@@ -93,6 +93,8 @@ export interface ImportedRowRecords {
 		from: BankConnection['id'],
 		to: BankConnection['id'],
 	): Promise<void>;
+	/** Tag `from` was merged into `into`: rows sync removed get `into` back in its place when the owner adds them. */
+	replaceSavedTag(manager: EntityManager, ownerId: Account['id'], from: string, into: string): Promise<void>;
 }
 
 /** Holds the registered `ImportedRowRecords`, so banking keeps file import's records true without depending on it. */

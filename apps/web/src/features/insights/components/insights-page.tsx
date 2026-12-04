@@ -48,6 +48,7 @@ import {CategoryList} from './category-list';
 import {AllMerchantsPanel, BalanceCard, BillsCard, TopMerchants} from './insights-rail';
 import {MoneyFlowView} from './money-flow';
 import {PeriodPicker} from './period-picker';
+import {TagTotalsCard} from './tag-totals-card';
 
 /** Monthly bars up to this many months; a longer period is drawn by year. */
 const MONTH_BARS = 24;
@@ -361,6 +362,13 @@ function InsightsReport({
               <div aria-hidden='true' className='h-72 animate-pulse rounded-md bg-muted' />
             </Section>
           )}
+          <TagTotalsCard
+            today={today}
+            from={from}
+            to={to}
+            byYear={byYear}
+            months={sliced?.months ?? null}
+          />
         </div>
         {railBeside ? (
           <aside

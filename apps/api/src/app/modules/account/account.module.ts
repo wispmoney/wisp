@@ -8,6 +8,7 @@ import {ACCOUNT_CLEANUP_QUEUE} from '@core/queue/queue.constants';
 import {RedisModule} from '@core/redis/redis.module';
 import {SessionModule} from '@core/session/session.module';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
+import {BankTransactionCategorizationModule} from '@modules/banking/categorization/bank-transaction-categorization.module';
 import {BankingAuthorizationStateModule} from '@modules/banking/services/banking-authorization-state.module';
 import {BankingConsentRevocationModule} from '@modules/banking/services/banking-consent-revocation.module';
 
@@ -32,6 +33,7 @@ import {UnconfirmedAccountCleanupService} from './unconfirmed-account-cleanup.se
 		SessionModule,
 		BankingAuthorizationStateModule,
 		BankingConsentRevocationModule,
+		BankTransactionCategorizationModule,
 	],
 	providers: [
 		AccountService,

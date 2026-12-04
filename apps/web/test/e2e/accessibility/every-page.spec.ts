@@ -120,7 +120,12 @@ const PAGES: PageScan[] = [
     visitor: 'seeded owner',
     mock: (page) =>
       mockJson(page, `${API_URL}/tags`, [
-        {id: '00000000-0000-4000-8000-0000000000a1', name: 'Example trip', transactionCount: 3},
+        {
+          id: '00000000-0000-4000-8000-0000000000a1',
+          name: 'Example trip',
+          color: 'blue',
+          transactionCount: 3,
+        },
       ] satisfies TagWithCount[]),
     ready: (page) => page.getByText('Example trip'),
   },

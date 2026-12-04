@@ -165,7 +165,7 @@ describe('Export all data', () => {
 				expect.objectContaining({iban: 'NL91ABNA0417164300', currency: 'EUR', importReminderDay: 5}),
 			]),
 		);
-		expect(data.tags).toEqual([expect.objectContaining({id: tag.id, name: 'Example car'})]);
+		expect(data.tags).toEqual([expect.objectContaining({id: tag.id, name: 'Example car', color: 'blue'})]);
 		expect(data.transactions).toHaveLength(5);
 		expect(data.transactions.find(({id}: {id: string}) => id === garage.id)).toMatchObject({
 			amount: '-30.00',
