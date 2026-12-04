@@ -158,7 +158,9 @@ test.describe('Email Verification', () => {
 
           await otherVerifyPage.inputPasswordAndSubmit(faker.internet.password());
           await expect(otherVerifyPage.wrongCodeOrPasswordError).toBeVisible();
-          expect(await countAfterToasts(otherPage, otherPage.locator('[data-sonner-toast]'))).toBe(0);
+          expect(await countAfterToasts(otherPage, otherPage.locator('[data-sonner-toast]'))).toBe(
+            0,
+          );
         } finally {
           await otherBrowser.close();
         }

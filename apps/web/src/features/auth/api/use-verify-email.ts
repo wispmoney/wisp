@@ -18,19 +18,16 @@ export const useContinueVerified = () => {
   const router = useRouter();
   const navigate = useNavigate();
 
-  return useCallback(
-    async () => {
-      router.update({context: {isAuthenticated: true, isEmailVerified: true}});
-      await queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
+  return useCallback(async () => {
+    router.update({context: {isAuthenticated: true, isEmailVerified: true}});
+    await queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
 
-      await navigate({to: '/', replace: true});
-      toast.success('Welcome to Wisp!', {
-        description: 'Your email has been verified.',
-        id: 'welcome',
-      });
-    },
-    [navigate, queryClient, router],
-  );
+    await navigate({to: '/', replace: true});
+    toast.success('Welcome to Wisp!', {
+      description: 'Your email has been verified.',
+      id: 'welcome',
+    });
+  }, [navigate, queryClient, router]);
 };
 
 export const useVerifyEmail = () => {

@@ -51,9 +51,5 @@ export function twoFactorSetupKey(prefix: string, accountId: Account['id']) {
 
 /** Every per-account key under the email verification prefix; the password reset link has its own prefix. */
 export function accountCodeKeys(prefix: string, accountId: Account['id']) {
-	return [
-		signupCodeKey(prefix, accountId),
-		emailChangeKey(prefix, accountId),
-		twoFactorSetupKey(prefix, accountId),
-	];
+	return [signupCodeKey(prefix, accountId), emailChangeKey(prefix, accountId), twoFactorSetupKey(prefix, accountId)];
 }

@@ -56,7 +56,9 @@ export function ResendCodeButton({email}: {email: string}) {
       {failed && (
         <Alert variant='destructive' role='alert'>
           <CircleAlert aria-hidden='true' />
-          <AlertDescription>Couldn&apos;t send a new verification email. Try again.</AlertDescription>
+          <AlertDescription>
+            Couldn&apos;t send a new verification email. Try again.
+          </AlertDescription>
         </Alert>
       )}
     </>
