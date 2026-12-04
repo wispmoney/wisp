@@ -1,6 +1,6 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
-/** `ai_categorization_off` is the error the previous image wrote for a row it did not send with AI categorization off. */
+/** A FAILED row with the error `ai_categorization_off` was not sent because its owner had AI categorization off. */
 export class StoreSkippedCategorizationStatus20261207090000 implements MigrationInterface {
 	name = 'StoreSkippedCategorizationStatus20261207090000';
 

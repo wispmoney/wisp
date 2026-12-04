@@ -125,7 +125,8 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 
 	/**
 	 * Rows of an owner who turned AI categorization off are never sent: those still waiting are marked skipped with no
-	 * new category, so they land in To check for the owner to pick one. Resolves the rows it marked.
+	 * new category, so they land in To check for the owner to pick one, and rows already skipped stay as they are.
+	 * Resolves both.
 	 */
 	private async leaveForOwner(transactionIds: readonly string[]): Promise<string[]> {
 		const claimable = claimableCondition();
@@ -136,10 +137,18 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 			.where('"id" IN (:...transactionIds)', {transactionIds})
 			.andWhere(modelCategorizableSql())
 			.andWhere(claimable.sql, claimable.parameters)
+			.andWhere('"categoryStatus" IS DISTINCT FROM :skippedStatus', {skippedStatus: 'SKIPPED'})
 			.andWhere(aiCategorizationOffSql())
 			.returning(['id'])
 			.execute();
-		return ((result.raw ?? []) as {id: string}[]).map(({id}) => id);
+		const alreadySkipped = await this.repository
+			.createQueryBuilder('transaction')
+			.select('transaction.id', 'id')
+			.where('transaction.id IN (:...transactionIds)', {transactionIds})
+			.andWhere('transaction.categoryStatus = :skippedStatus', {skippedStatus: 'SKIPPED'})
+			.andWhere(aiCategorizationOffSql())
+			.getRawMany<{id: string}>();
+		return [...((result.raw ?? []) as {id: string}[]), ...alreadySkipped].map(({id}) => id);
 	}
 
 	/**
@@ -184,10 +193,6 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 				.select('transaction.id', 'id')
 				.where(modelCategorizableSql('transaction'))
 				.andWhere(claimable.sql, claimable.parameters)
-				// A skipped row stays settled until its owner turns AI categorization back on.
-				.andWhere(`NOT ("transaction"."categoryStatus" = :skippedStatus AND ${aiCategorizationOffSql()})`, {
-					skippedStatus: 'SKIPPED',
-				})
 				.getRawMany<{id: string}>();
 
 			await this.enqueueForTransactions(rows.map(({id}) => id));
