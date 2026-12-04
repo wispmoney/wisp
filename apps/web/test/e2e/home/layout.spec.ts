@@ -770,7 +770,7 @@ for (const [name, data] of Object.entries(insightsData)) {
         width >= 1280
           ? page.getByRole('complementary', {name: 'Merchant'})
           : page.getByRole('dialog', {name: 'Merchant'});
-      await expect(details.getByText('Spent all time')).toBeVisible();
+      await expect(details.getByTestId('merchant-total')).toBeVisible();
       await expectLoaded(details);
       await capture('insights-merchant');
       await expectNoHorizontalOverflow(page);

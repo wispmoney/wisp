@@ -61,9 +61,9 @@ export function MerchantDetail({
   return (
     <div className='@container relative grid grid-cols-1 gap-5'>
       <MerchantPanelButtons onBack={onBack} backLabel={backLabel} onClose={onClose} />
-      <header className='grid justify-items-center gap-2 px-10 text-center'>
+      <header className='grid justify-items-center gap-2 text-center'>
         <MerchantTile merchant={merchant} className='size-14' />
-        <h2 className='mt-1 max-w-full text-section-title leading-snug wrap-anywhere'>
+        <h2 className='mt-1 max-w-full px-10 text-section-title leading-snug wrap-anywhere'>
           {merchant.name}
         </h2>
         <p
@@ -101,7 +101,7 @@ export function MerchantDetail({
       </header>
 
       <section aria-label='All-time totals' className='grid grid-cols-1 gap-2'>
-        <dl className='grid grid-cols-2 overflow-hidden rounded-lg border bg-card [&>div:nth-child(even)]:border-l [&>div:nth-child(n+3)]:border-t'>
+        <dl className='grid grid-cols-1 overflow-hidden rounded-lg border bg-card @xs:grid-cols-2 [&>div+div]:border-t @xs:[&>div:nth-child(2)]:border-t-0 @xs:[&>div:nth-child(even)]:border-l'>
           {merchant.averagePayment !== null && (
             <Fact
               label='Average payment'

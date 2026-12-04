@@ -70,7 +70,9 @@ test.describe('Login', () => {
       await homePage.expectToBeOnPage();
       await page.goto(transactionUrl);
       const inspector = page.getByTestId('bank-transaction-inspector');
-      await expect(inspector.getByRole('heading', {name: 'Coffee shop'})).toBeVisible();
+      await expect(
+        inspector.getByRole('heading', {name: 'Coffee shop', exact: true}),
+      ).toBeVisible();
       await inspector.getByRole('button', {name: 'Close transaction details'}).click();
       await expect(inspector).toBeHidden();
 

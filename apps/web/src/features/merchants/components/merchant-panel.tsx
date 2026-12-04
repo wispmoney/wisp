@@ -46,7 +46,7 @@ export function MerchantPanel({
   if (isPending || (merchant && !accepted(merchant.baseCurrency)))
     return (
       // Back and Close stay where the loaded merchant puts them, so the panel can be left before it loads.
-      <div className='relative grid grid-cols-1 gap-5'>
+      <div className='@container relative grid grid-cols-1 gap-5'>
         <MerchantPanelButtons onBack={onBack} backLabel={backLabel} onClose={onClose} />
         <div role='img' aria-label='Loading merchant' className='grid grid-cols-1 gap-5'>
           <div className='grid justify-items-center gap-2 px-10'>
@@ -55,7 +55,7 @@ export function MerchantPanel({
             <Skeleton className='h-9 w-2/5' />
             <Skeleton className='h-4 w-3/5' />
           </div>
-          <div className='grid grid-cols-2 overflow-hidden rounded-lg border bg-card [&>div:nth-child(even)]:border-l [&>div:nth-child(n+3)]:border-t'>
+          <div className='grid grid-cols-1 overflow-hidden rounded-lg border bg-card @xs:grid-cols-2 [&>div+div]:border-t @xs:[&>div:nth-child(2)]:border-t-0 @xs:[&>div:nth-child(even)]:border-l'>
             {['Average payment', 'How often', 'First payment', 'Latest payment'].map((label) => (
               <div key={label} className='min-w-0 px-4 py-3'>
                 <p className='truncate text-label text-muted-foreground'>{label}</p>

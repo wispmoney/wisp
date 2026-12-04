@@ -68,7 +68,7 @@ test.describe('bank transactions', () => {
     const openedUrl = new URL(page.url());
     expect(openedUrl.searchParams.get('transactionId')).toBe(DETAIL_TRANSACTION_ID);
     await expect(inspector).toBeVisible();
-    await expect(inspector.getByRole('heading', {name: 'Coffee shop'})).toBeVisible();
+    await expect(inspector.getByRole('heading', {name: 'Coffee shop', exact: true})).toBeVisible();
     await expect(inspector.getByTestId('bank-transaction-detail-amount')).toHaveText('-€4.50');
     await expect(inspector.getByRole('region', {name: 'Account', exact: true})).toContainText(
       'Daily spending',
@@ -469,7 +469,9 @@ test.describe('bank transactions', () => {
       await expect(inspector).toBeVisible();
       expect(new URL(page.url()).searchParams.get('transactionId')).toBe(DETAIL_TRANSACTION_ID);
       expect(await inspector.getAttribute('role')).toBe(viewport.width < 1024 ? 'dialog' : null);
-      await expect(inspector.getByRole('heading', {name: 'Coffee shop'})).toBeVisible();
+      await expect(
+        inspector.getByRole('heading', {name: 'Coffee shop', exact: true}),
+      ).toBeVisible();
       await expect(inspector.getByRole('region', {name: 'Category', exact: true})).toBeVisible();
       await expect(inspector.getByRole('region', {name: 'Account', exact: true})).toContainText(
         'Daily spending',
