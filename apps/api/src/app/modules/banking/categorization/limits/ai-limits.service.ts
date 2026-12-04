@@ -141,6 +141,17 @@ export class AiLimitsService {
 		}
 	}
 
+	/**
+	 * Writes down what an account's allowance holds today on its current plan, so a plan change applies the new refill
+	 * rate and maximum from today on. Runs in the transaction that changes the plan, before the change.
+	 */
+	async settleBeforePlanChange(manager: EntityManager, accountId: string): Promise<void> {
+		const owner = await this.lockOwner(manager, accountId);
+		if (!owner) return;
+		const today = this.today();
+		await this.writeBalance(manager, accountId, this.balanceOf(owner, this.sizeOf(aiPlanOf(owner)), today), today);
+	}
+
 	private today(): string {
 		return dateInAppTimeZone(this.clock.now());
 	}

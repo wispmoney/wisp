@@ -23,6 +23,7 @@ import {LogoDevClient} from '@modules/banking/merchant-logos/logo-dev.client';
 import {MerchantLogoService} from '@modules/banking/merchant-logos/merchant-logo.service';
 import {MerchantSiteFetcher} from '@modules/banking/merchant-logos/merchant-site-fetcher';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
+import {BankSyncCapabilityService} from '@modules/banking/services/bank-sync-capability.service';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {camt053} from '../../fixtures/statement-file.fixture';
@@ -220,6 +221,23 @@ describe('AI allowance', () => {
 			categoryStatus: 'PENDING',
 			categoryWaitingUntil: addDays(today(), 1),
 		});
+	});
+
+	it('keeps what a free account had refilled when it gets bank sync, and refills at the subscriber rate from then on', async () => {
+		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		await useAllowance(id, 0, addDays(today(), -1));
+
+		await app.get(BankSyncCapabilityService).setBankSync(id, true);
+		await importRows(agent, 'NL91ABNA0417164300', ['2026-06-01', '2026-06-02', '2026-06-03', '2026-06-04']);
+
+		const found = await waitFor(() => rows(agent), settled);
+		expect(found.map(({categoryStatus}) => categoryStatus)).toEqual([
+			'COMPLETED',
+			'COMPLETED',
+			'PENDING',
+			'PENDING',
+		]);
+		expect(found.at(-1)?.categoryWaitingUntil).toBe(addDays(today(), 1));
 	});
 
 	it('takes no units for a failed model call, and one for each row when its retry lands', async () => {

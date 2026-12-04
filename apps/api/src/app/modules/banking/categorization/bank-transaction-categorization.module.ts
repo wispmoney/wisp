@@ -38,6 +38,11 @@ import {ClaudeBankTransactionCategorizationProvider} from './providers/claude-ba
 		CategorizationPipeline,
 		BankTransactionCategorizationProcessor,
 	],
-	exports: [CategorizationScheduler, ManualCategoryService, ClaudeBankTransactionCategorizationProvider],
+	exports: [
+		AiLimitsService,
+		CategorizationScheduler,
+		ManualCategoryService,
+		ClaudeBankTransactionCategorizationProvider,
+	],
 })
 export class BankTransactionCategorizationModule {}
