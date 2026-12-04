@@ -6,6 +6,7 @@
     "node": ">=26.0.0"
   },
   "devDependencies": {
-    "@lhci/cli": "^0.16.1"
+    "@lhci/cli": "^0.16.1",
+    "puppeteer-core": "^26.0.0"
   }
 }

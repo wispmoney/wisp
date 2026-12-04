@@ -1,8 +1,14 @@
 {
   "ci": {
     "collect": {
-      "url": ["http://127.0.0.1:4173/login", "http://127.0.0.1:4173/signup"],
-      "numberOfRuns": 5
+      "url": [
+        "http://localhost:5173/login",
+        "http://localhost:5173/signup",
+        "http://localhost:5173/",
+        "http://localhost:5173/transactions"
+      ],
+      "numberOfRuns": 5,
+      "puppeteerScript": "./sign-in.cjs"
     },
     "assert": {
       "assertions": {

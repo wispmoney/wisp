@@ -185,7 +185,7 @@ jobs:
 
             - name: Check deploy scripts and Compose files
               run: |
-                  shellcheck -x ops/deploy.sh ops/install.sh ops/backup.sh ops/targets/*.env ops/staging/wisp-staging-refresh.sh ops/ghcr-retention.sh ops/sync-pins.sh ops/wisp-api-egress.sh ops/restore-drill.sh ops/failure-email.sh ops/wisp-staging-copy.sh ops/wisp-staging-copy-serve.sh ops/wizard.sh ops/release-trigger.sh ops/test-deploy.sh ops/test-sync-pins.sh ops/test-backup.sh ops/test-release-trigger.sh ops/test-staging-compose.sh .github/scripts/check-changed.sh apps/web/scripts/e2e-compose.sh .github/scripts/move-tag.sh .github/scripts/move-tag.test.sh .github/scripts/released-revision.sh .github/scripts/released-digest.sh .github/scripts/released-is-current.sh .github/scripts/released-is-current.test.sh
+                  shellcheck -x ops/deploy.sh ops/install.sh ops/backup.sh ops/targets/*.env ops/staging/wisp-staging-refresh.sh ops/ghcr-retention.sh ops/sync-pins.sh ops/wisp-api-egress.sh ops/restore-drill.sh ops/failure-email.sh ops/wisp-staging-copy.sh ops/wisp-staging-copy-serve.sh ops/wizard.sh ops/release-trigger.sh ops/test-deploy.sh ops/test-sync-pins.sh ops/test-backup.sh ops/test-release-trigger.sh ops/test-staging-compose.sh .github/scripts/check-changed.sh apps/web/scripts/e2e-compose.sh .github/scripts/move-tag.sh .github/scripts/move-tag.test.sh .github/scripts/released-revision.sh .github/scripts/released-digest.sh .github/scripts/released-is-current.sh .github/scripts/released-is-current.test.sh .github/scripts/select-api-image.sh
                   export WISP_API_IMAGE=api WISP_WEB_IMAGE=web DB_USERNAME=u DB_PASSWORD=p DB_NAME=d WISP_PRODUCTION_ENV_FILE=/dev/null ENABLE_BANKING_PRIVATE_KEY_HOST_PATH=/dev/null
                   docker compose -f ops/production.compose.yml config -q
                   docker run --rm -v "$PWD/ops/Caddyfile:/etc/caddy/Caddyfile:ro" "$(docker compose -f ops/production.compose.yml config --images caddy)" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
@@ -529,19 +529,49 @@ jobs:
     # Warns, never blocks: `CI` does not need this job, and its budgets are warn-level assertions.
     # Lighthouse runs 5 times per page against the production web image (Nginx, no API behind it)
     # with the system Chrome; the medians over budget become warning annotations.
+    # Measures the production web image against the seeded E2E stack: two signed-out pages and two signed-in ones.
     lighthouse:
-        name: Lighthouse
+        name: Lighthouse ${{ matrix.sample }}
+        timeout-minutes: 30
         runs-on: ubuntu-latest
-        needs: [changes]
-        if: needs.changes.outputs.web == 'true'
+        needs: [changes, api-image]
+        if: ${{ !cancelled() && needs.changes.outputs.e2e == 'true' && (needs.api-image.result == 'success' || (needs.api-image.result == 'skipped' && needs.changes.outputs.api_image != 'true')) }}
+        strategy:
+            fail-fast: false
+            matrix:
+                sample: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
         defaults:
             run:
                 working-directory: apps/web/lighthouse
+        env:
+            API_CHANGED: ${{ needs.changes.outputs.api }}
+            API_BUILT: ${{ needs.changes.outputs.api_image }}
+            API_MAIN: ${{ needs.changes.outputs.api_main }}
+            API_IMAGE: ${{ needs.api-image.outputs.image }}
         steps:
             - name: Checkout repository
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
               with:
                   persist-credentials: false
+
+            - name: Download this run's unpublished API image
+              if: env.API_BUILT == 'true' && !contains(env.API_IMAGE, '@sha256:')
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: api-image
+                  path: ${{ runner.temp }}
+
+            - name: Select API image
+              id: api-image
+              env:
+                  ARCHIVE: ${{ runner.temp }}/api-image.tar
+              run: ../../../.github/scripts/select-api-image.sh "$ARCHIVE"
+
+            - name: Start Docker E2E environment
+              working-directory: apps/web
+              env:
+                  WISP_API_E2E_IMAGE: ${{ steps.api-image.outputs.image }}
+              run: docker compose -f docker-compose.e2e.yml up -d
 
             - name: Setup Node.js 26.x
               uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
@@ -553,24 +583,37 @@ jobs:
             - name: Install Lighthouse CI
               run: npm ci
 
-            - name: Start the web image
+            - name: Build the web image
               working-directory: .
+              run: docker build --file apps/web/Dockerfile.production --tag wisp-web:lighthouse .
+
+            # The web image reaches the API as `api`, its name on the stack's network, and is served on the origin
+            # the stack's API accepts (WEB_BASE_URL).
+            - name: Seed the stack and start the web image
+              working-directory: apps/web
+              env:
+                  WISP_API_E2E_IMAGE: ${{ steps.api-image.outputs.image }}
               run: |
                   set -euo pipefail
-                  docker build --file apps/web/Dockerfile.production --tag wisp-web:lighthouse .
-                  docker run --detach --publish 127.0.0.1:4173:8080 --add-host api:127.0.0.1 wisp-web:lighthouse
-                  curl -fsS --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:4173/
+                  docker compose -f docker-compose.e2e.yml up -d --wait
+                  docker compose -f docker-compose.e2e.yml exec -T api node ./dist/scripts/seed.js
+                  docker run --detach --network wisp-web_default --publish 127.0.0.1:5173:8080 wisp-web:lighthouse
+                  curl -fsS --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:5173/
 
             - name: Run Lighthouse
-              run: |
-                  npx lhci collect
-                  npx lhci assert
-                  node warnings.mjs
+              run: npx lhci collect
+
+            - name: Summarize
+              if: ${{ !cancelled() }}
+              run: node summary.mjs
+
+            - name: Check budgets
+              run: npx lhci assert
 
             - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
               if: ${{ !cancelled() }}
               with:
-                  name: lighthouse-reports
+                  name: lighthouse-reports-${{ matrix.sample }}
                   path: apps/web/lighthouse/.lighthouseci/
                   retention-days: 7
                   include-hidden-files: true
@@ -616,27 +659,7 @@ jobs:
               id: api-image
               env:
                   ARCHIVE: ${{ runner.temp }}/api-image.tar
-              run: |
-                  set -euo pipefail
-                  if [[ $API_BUILT != true ]]; then
-                      source='main'
-                  elif [[ $API_CHANGED == true ]]; then
-                      source='this run'
-                  else
-                      # shellcheck disable=SC2016 # the backticks are Markdown for the run summary
-                      source='this run, because `:main` was not shown to include the last API change in the base'
-                  fi
-                  if [[ $API_BUILT == true && -f $ARCHIVE ]]; then
-                      docker load --input "$ARCHIVE"
-                      image=$API_IMAGE
-                      source="$source (not published)"
-                  else
-                      if [[ $API_BUILT == true ]]; then image=$API_IMAGE; else image=ghcr.io/wispmoney/api@$API_MAIN; fi
-                      docker pull "$image"
-                  fi
-                  revision=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")
-                  echo "image=$image" >> "$GITHUB_OUTPUT"
-                  echo "API image from $source: \`$image\` (revision \`$revision\`)" >> "$GITHUB_STEP_SUMMARY"
+              run: ../../.github/scripts/select-api-image.sh "$ARCHIVE"
 
             # Start the services now and wait for them later, so they boot while dependencies install.
             - name: Start Docker E2E environment
@@ -846,7 +869,7 @@ jobs:
         name: CI
         runs-on: ubuntu-latest
         needs:
-            [changes, docs, secret-scan, ops, api-lint-format, api-build, api-unit-test, api-corpus-check, api-e2e-test, api-image, web-lint-format, web-build, web-e2e-shards, web-e2e-test, web-image]
+            [changes, docs, secret-scan, ops, api-lint-format, api-build, api-unit-test, api-corpus-check, api-e2e-test, api-image, web-lint-format, web-build, web-e2e-shards, web-e2e-test, lighthouse, web-image]
         if: ${{ always() }}
         steps:
             - name: Require every needed job to pass or be skipped
