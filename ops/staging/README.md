@@ -29,11 +29,11 @@ Staging makes no billable AI calls and no bank calls: `ops/test-staging-compose.
 
 ## Database refresh
 
-After a deploy changes an image, `wisp-staging-refresh.sh` restores production data from the feed (below) into a temporary staging database, applies the current schema, clears provider sessions and sync state, swaps it in, flushes staging Redis and health-checks the stack. If staging is unhealthy after the swap, the previous database is put back. It never connects to production's database. `wisp-staging-refresh.sh seed --confirm-seeded-reset` does the same with seed data instead.
+After a deploy changes an image, `wisp-staging-refresh.sh` restores production data from the feed (below) into a temporary staging database, applies the current schema, clears provider sessions, sync state and two-factor settings, swaps it in, flushes staging Redis and health-checks the stack. If staging is unhealthy after the swap, the previous database is put back. It never connects to production's database. `wisp-staging-refresh.sh seed --confirm-seeded-reset` does the same with seed data instead.
 
 Restored bank connections are marked `EXPIRED` with provider sessions, consent and sync scheduling cleared. Retained accounts, balances and transactions stay visible in Home with a reconnect warning.
 
-The restored data includes production logins, which is why staging is reachable only on loopback and from the tailnet, through its own device. Never enable Funnel on it. Production sessions are not copied, so sign in again after a refresh.
+The restored data includes production logins, which is why staging is reachable only on loopback and from the tailnet, through its own device. Never enable Funnel on it. Production sessions are not copied, so sign in again after a refresh. Two-factor authentication is off on every restored account, because its secrets are encrypted with production's key, which staging does not have: sign in with the production password alone. Operator pages need two-factor, so set it up again on staging before opening them.
 
 ## Database feed
 

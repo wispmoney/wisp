@@ -265,6 +265,7 @@ export function BankTransactionDetailsPanel({
                 onBack={() => setHistoryMerchantId(null)}
                 backLabel='Transaction'
                 keepListView
+                currentTransactionId={transactionId}
                 onClose={onClose}
               />
             </div>

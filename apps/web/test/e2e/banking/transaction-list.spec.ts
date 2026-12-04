@@ -1476,15 +1476,15 @@ const worstMerchant = (id: string): MerchantGroup =>
         logoUrl: null,
         spent: '0.00',
         received: '98765432.10',
-        // A second row, left out of totals, is in no amount.
-        count: 2,
+        // A third row, left out of totals, is in no amount.
+        count: 3,
         lastDate: '2026-11-10',
         baseCurrency: 'EUR',
         paid: '0.00',
         refunded: '0.00',
         paymentCount: 0,
         averagePayment: null,
-        firstDate: '2026-11-10',
+        firstDate: '2026-09-10',
         excluded: {missingBaseAmount: 0},
         variants: [],
       }
@@ -1495,16 +1495,16 @@ const worstMerchant = (id: string): MerchantGroup =>
         logoUrl: null,
         spent: '123456789.01',
         received: '0.00',
-        count: 1,
+        count: 3,
         lastDate: '2026-11-10',
         baseCurrency: 'EUR',
-        // The other payee's one payment has no rate yet, so it is in no total.
+        // The other payee's latest payment has no rate yet, so its payments are in no total.
         paid: id === WORST_MERCHANT ? '123456789.01' : '0.00',
         refunded: '0.00',
-        // Still converting, the payment is in no total yet, though it is still a payment.
-        paymentCount: id === WORST_MERCHANT ? 1 : 0,
-        averagePayment: '123456789.01',
-        firstDate: '2026-11-10',
+        // Still converting, the payments are in no total yet, though they are still payments.
+        paymentCount: id === WORST_MERCHANT ? 3 : 0,
+        averagePayment: '41152263.00',
+        firstDate: '2026-09-10',
         excluded: {missingBaseAmount: id === WORST_MERCHANT ? 0 : 1},
         variants: [],
       };
@@ -1518,9 +1518,10 @@ const worstMerchantMonths = (): MerchantGroupPeriods => ({
       start: `${month}-01`,
       end: `${month}-28`,
       complete: index < 11,
-      spent: index === 11 ? '123456789.01' : index === 10 ? '-80.00' : '0.00',
+      spent:
+        index === 11 ? '123456789.01' : index === 10 ? '-80.00' : index === 9 ? '45.00' : '0.00',
       received: index === 11 ? '98765432.10' : '0.00',
-      count: index >= 10 ? 1 : 0,
+      count: index >= 9 ? 1 : 0,
     };
   }),
 });
@@ -1643,7 +1644,45 @@ test('a payee’s history that fails to load says so once in History and loads o
   await summary.getByRole('button', {name: 'Try again'}).click();
   await expect(summary.getByRole('alert')).toHaveCount(0);
   await expect(summary.getByTestId('merchant-months').getByRole('listitem')).toHaveCount(12);
-  await expect(summary).toContainText('€123,456,789.01 across 1 payment');
+  await expect(summary.getByTestId('history-figure')).toHaveText([
+    'Payments3',
+    'Paid€123,456,789.01',
+    'SinceSep 2026',
+  ]);
+});
+
+test('a payee’s first payment says so in History, with no totals, months or payment history', async ({
+  page,
+}) => {
+  await mockLedger(page, worstCase(), {accounts: 'several'});
+  await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
+    fulfillJson(route, {
+      ...worstMerchant(new URL(route.request().url()).pathname.split('/').pop()!),
+      count: 1,
+      paymentCount: 1,
+      averagePayment: '123456789.01',
+      firstDate: '2026-11-10',
+    }),
+  );
+  await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, (route) =>
+    fulfillJson(route, worstMerchantMonths()),
+  );
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  await listRows(page).first().getByRole('button').click();
+  const inspector = page.getByTestId('bank-transaction-inspector');
+  const summary = inspector.getByTestId('merchant-summary');
+  await expect(
+    summary.getByRole('heading', {
+      name: 'First payment to Aleksandra Wiśniewska-Kowalczyk Interior Design and Renovation Studio',
+    }),
+  ).toBeVisible();
+  await expect(summary).toContainText('Later ones will show up here.');
+  await expect(summary.getByTestId('history-figure')).toHaveCount(0);
+  await expect(inspector.getByTestId('merchant-months')).toHaveCount(0);
+  await expect(inspector.getByRole('list', {name: 'Payments around this one'})).toHaveCount(0);
+  await expect(inspector.getByRole('button', {name: 'Payment history'})).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
 });
 
 test('while a payee’s totals fail to load, its months wait under the one alert', async ({page}) => {
@@ -1714,7 +1753,9 @@ test('past midnight into a new month, a payee’s months in History wait for the
     held.forEach((release) => release());
   }
   await expect(months.getByRole('listitem').last()).toHaveText('December 2026 so far: €45.00');
-  await expect(months.getByRole('listitem').nth(10)).toHaveText('November 2026: €123,456,789.01');
+  await expect(months.getByRole('listitem').nth(10)).toHaveText(
+    "November 2026: €123,456,789.01, this payment's month",
+  );
 });
 
 test.describe('on a touch tablet with a keyboard', () => {
@@ -1964,8 +2005,11 @@ for (const theme of ['light', 'dark'] as const) {
           expect(await brokenAmounts(amount), `${figure} at ${width}px`).toEqual([]);
           const summary = inspector.getByTestId('merchant-summary');
           if (index === 0) {
-            await expect(summary).toContainText('€123,456,789.01 across 1 payment');
-            await expect(summary).toContainText('Since Nov 10, 2026 · about €123,456,789.01 each');
+            await expect(summary.getByTestId('history-figure')).toHaveText([
+              'Payments3',
+              'Paid€123,456,789.01',
+              'SinceSep 2026',
+            ]);
             // Until its months arrive their room is kept, so nothing under them moves.
             const months = summary.getByTestId('merchant-months');
             const loading = summary.getByRole('status', {name: 'Loading months'});
@@ -1979,8 +2023,10 @@ for (const theme of ['light', 'dark'] as const) {
             await expect(months).toContainText('This month so far');
             await expect(months.getByRole('listitem')).toHaveCount(12);
             await expect(months.getByRole('listitem').last()).toHaveText(
-              'November 2026 so far: €123,456,789.01',
+              "November 2026 so far: €123,456,789.01, this payment's month",
             );
+            await expect(months.locator('[data-current]')).toHaveCount(1);
+            await expect(months.locator('span.flex-1').last()).toHaveAttribute('data-current');
             // A month refunded more than was paid there reads as a minus and draws no bar; the tallest month keeps
             // headroom under the round top of the scale.
             await expect(months.getByRole('listitem').nth(10)).toHaveText('October 2026: -€80.00');
@@ -1998,7 +2044,11 @@ for (const theme of ['light', 'dark'] as const) {
               .nth(11)
               .evaluate((bar) => getComputedStyle(bar).backgroundColor);
           } else if (index === 1) {
-            await expect(summary.locator('p').first()).toHaveText('€98,765,432.10 received');
+            await expect(summary.getByTestId('history-figure')).toHaveText([
+              'Payments3',
+              'Received€98,765,432.10',
+              'SinceSep 2026',
+            ]);
             await expect(summary.getByRole('list', {name: 'Received per month'})).toHaveCount(1);
             expect(
               await summary
@@ -2008,7 +2058,10 @@ for (const theme of ['light', 'dark'] as const) {
                 .evaluate((bar) => getComputedStyle(bar).backgroundColor),
             ).not.toBe(outflowBar);
           } else if (index === 2) {
-            await expect(summary.locator('p').first()).toHaveText('1 payment');
+            await expect(summary.getByTestId('history-figure')).toHaveText([
+              'Payments3',
+              'SinceSep 2026',
+            ]);
             // While a payment has no rate yet, the bars count payments: the refunded month's one payment stands as tall as this
             // month's.
             const months = summary.getByTestId('merchant-months');
@@ -2047,8 +2100,7 @@ for (const theme of ['light', 'dark'] as const) {
             const [group, figures] = await Promise.all([
               boxOf(summary),
               summary
-                .locator('p')
-                .first()
+                .locator('dl')
                 .evaluate((element) => element.scrollWidth <= element.clientWidth),
             ]);
             expect(group.x + group.width, `history at ${width}px`).toBeLessThanOrEqual(
