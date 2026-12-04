@@ -9,7 +9,7 @@ import {
 	isPendingWord,
 } from './csv-layout';
 import {MaskedTable, maskTable} from './table-mask';
-import {isXlsx, readFirstSheet} from './xlsx';
+import {type XlsxSheet, isXlsx, readFirstSheet} from './xlsx';
 import {isZip} from './zip-reader';
 
 export type TableShape =
@@ -293,9 +293,9 @@ function longestRun(records: readonly string[][]): {start: number; end: number} 
  * cells. Its empty cells at a row's end are not stored.
  */
 function workbookTable(bytes: Uint8Array): FoundTable | null {
-	let sheet: ReturnType<typeof readFirstSheet>;
+	let sheet: XlsxSheet['rows'];
 	try {
-		sheet = readFirstSheet(bytes);
+		sheet = readFirstSheet(bytes).rows;
 	} catch {
 		return null;
 	}

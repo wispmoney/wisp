@@ -20,11 +20,11 @@ function editedCsv(start: string, line: string | null): Buffer {
 	return Buffer.from(lines.toSpliced(index, 1, ...(line === null ? [] : [line])).join('\r\n'));
 }
 
-function editedWorkbook(edit: (sheet: string) => string): Buffer {
+function editedWorkbook(edit: (sheet: string) => string, part = 'xl/worksheets/sheet1.xml'): Buffer {
 	return createZip(
 		readZipEntries(WORKBOOK).map(({name, content}) => ({
 			name,
-			content: name === 'xl/worksheets/sheet1.xml' ? edit(content.toString('utf8')) : content,
+			content: name === part ? edit(content.toString('utf8')) : content,
 		})),
 	);
 }
@@ -129,6 +129,18 @@ describe('parseRevolutXlsx', () => {
 			['99.50', '100000000.01'],
 			['-0.01', '100000000.00'],
 		]);
+	});
+
+	it('reads day serials from 1904 in a workbook saved with that date system', () => {
+		const workbook = editedWorkbook(
+			(xml) => xml.replace('<sheets>', '<workbookPr date1904="true"/><sheets>'),
+			'xl/workbook.xml',
+		);
+
+		const [first] = parseRevolutXlsx(WORKBOOK)[0].rows;
+		const [shifted] = parseRevolutXlsx(workbook)[0].rows;
+
+		expect([first.bookingDate, shifted.bookingDate]).toEqual(['2026-03-01', '2030-03-02']);
 	});
 
 	it('reads inline strings like shared ones', () => {

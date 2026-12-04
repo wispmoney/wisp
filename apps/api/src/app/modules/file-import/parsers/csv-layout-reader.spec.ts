@@ -440,19 +440,22 @@ describe("an owner's saved layouts", () => {
 		]);
 	});
 
-	it('read a file without a header, and the first sheet of a workbook', () => {
+	it('read a file without a header, and the first sheet of a workbook in either date system', () => {
+		const statement = {
+			accountIban: null,
+			bank: 'Example Bank',
+			accountCurrency: 'EUR',
+			rows: [
+				['2026-03-02', '-12.50', null],
+				['2026-03-04', '2500.00', null],
+			],
+		};
+		// The 1904 date system counts from 1,462 days later, so the same day has a serial 1,462 lower.
+		const rows1904 = WORKBOOK_ROWS.map((cells) => cells.map((cell) => (cell === 46083 ? 46083 - 1462 : cell)));
+
 		expect(ROWS_OF(HEADERLESS, fixture('headerless-synthetic.csv'))?.[0].rows).toHaveLength(4);
-		expect(ROWS_OF(WORKBOOK, createWorkbook(WORKBOOK_ROWS))).toEqual([
-			{
-				accountIban: null,
-				bank: 'Example Bank',
-				accountCurrency: 'EUR',
-				rows: [
-					['2026-03-02', '-12.50', null],
-					['2026-03-04', '2500.00', null],
-				],
-			},
-		]);
+		expect(ROWS_OF(WORKBOOK, createWorkbook(WORKBOOK_ROWS))).toEqual([statement]);
+		expect(ROWS_OF(WORKBOOK, createWorkbook(rows1904, {date1904: true}))).toEqual([statement]);
 	});
 
 	it('skip the rows a status column marks as not booked yet, and count them', () => {
