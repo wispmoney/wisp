@@ -1,5 +1,6 @@
 import {test as setup} from '@playwright/test';
-import {writeFile} from 'node:fs/promises';
+import {mkdir, writeFile} from 'node:fs/promises';
+import {dirname} from 'node:path';
 
 import {
   BULK_CATEGORY_USER_AUTH_FILE,
@@ -126,6 +127,7 @@ for (const {email, password, authFile, landsOn} of userConfig) {
       ...origin,
       localStorage: origin.localStorage.filter(({name}) => name !== 'wisp-offline-cache'),
     }));
+    await mkdir(dirname(authFile), {recursive: true});
     await writeFile(authFile, JSON.stringify({...state, origins}, null, 2));
   });
 }
