@@ -1162,6 +1162,32 @@ describe('detectRecurringSeries', () => {
 	});
 
 	it.each([
+		['a quiet payee', 0, true],
+		['a busy payee', 4, false],
+	])(
+		'suggests a yearly series from two payments of one amount beside a closer payment at another price only for %s',
+		(_label, extraPayments, suggested) => {
+			const pair = [
+				payment('2025-06-01', '100.00', {category: 'INSURANCE'}),
+				payment('2026-06-08', '100.00', {category: 'INSURANCE'}),
+			];
+			const others = [
+				payment('2026-06-01', '110.00', {category: 'INSURANCE'}),
+				...['2025-08-01', '2025-10-01', '2025-12-01', '2026-02-01']
+					.slice(0, extraPayments)
+					.map((date) => payment(date, '35.00')),
+			];
+
+			const series = expect.objectContaining({
+				cadence: 'YEARLY',
+				amountKind: 'FIXED',
+				transactionIds: pair.map(({id}) => id),
+			});
+			expect(detectRecurringSeries([...pair, ...others], TODAY)).toEqual(suggested ? [series] : []);
+		},
+	);
+
+	it.each([
 		['groceries', ['GROCERIES', 'GROCERIES'], ['120.00', '120.00']],
 		['eating out', ['EATING_OUT', 'EATING_OUT'], ['120.00', '120.00']],
 		['shopping', ['SHOPPING', 'SHOPPING'], ['120.00', '120.00']],
