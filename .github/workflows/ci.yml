@@ -528,9 +528,13 @@ jobs:
 
     # Runs whenever web E2E does: a slower API slows the signed-in pages too.
     lighthouse:
-        name: Lighthouse
+        name: Lighthouse ${{ matrix.sample }}
         timeout-minutes: 30
         runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                sample: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
         needs: [changes, api-image]
         if: ${{ !cancelled() && needs.changes.outputs.e2e == 'true' && (needs.api-image.result == 'success' || (needs.api-image.result == 'skipped' && needs.changes.outputs.api_image != 'true')) }}
         defaults:
@@ -608,7 +612,7 @@ jobs:
             - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
               if: ${{ !cancelled() }}
               with:
-                  name: lighthouse-reports
+                  name: lighthouse-reports-${{ matrix.sample }}
                   path: apps/web/lighthouse/.lighthouseci/
                   retention-days: 7
                   include-hidden-files: true
