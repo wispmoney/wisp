@@ -31,9 +31,11 @@ let errorTrackingEnabled = false;
 let errorTrackingReceiver: ErrorTrackingReceiver | undefined;
 let aiAllowances: AiAllowancesE2e | undefined;
 let aiFreePool: AiFreePoolE2e | undefined;
+let braveSearches: BraveSearchesE2e | undefined;
 
 type AiAllowancesE2e = Record<'free' | 'subscriber', {max: number; dailyRefill: number}>;
 type AiFreePoolE2e = {usd: number; historyStopUsd: number; newestRows: number};
+type BraveSearchesE2e = Record<'free' | 'subscriber', number>;
 
 /** The web app's error tracking address the API hands out when error tracking is on; nothing is sent to it. */
 export const WEB_ERROR_TRACKING_E2E_DSN = 'https://e2e0web0key@errors.example.test/2';
@@ -108,6 +110,11 @@ export function limitAiFreePoolE2e(pool: AiFreePoolE2e): void {
 	aiFreePool = pool;
 }
 
+/** Small monthly search budgets, so a spec can search past them; others keep the production budgets. */
+export function limitBraveSearchesE2e(budgets: BraveSearchesE2e): void {
+	braveSearches = budgets;
+}
+
 export function receivedErrors(): ErrorTrackingReceiver {
 	if (!errorTrackingReceiver) throw new Error('Call enableErrorTrackingE2e() in the spec first.');
 	return errorTrackingReceiver;
@@ -138,6 +145,8 @@ beforeAll(async () => {
 		AI_FREE_POOL_USD: aiFreePool?.usd,
 		AI_FREE_POOL_HISTORY_STOP_USD: aiFreePool?.historyStopUsd,
 		AI_FREE_POOL_NEWEST_ROWS: aiFreePool?.newestRows,
+		BRAVE_SEARCH_FREE_MONTHLY_BUDGET: braveSearches?.free,
+		BRAVE_SEARCH_SUBSCRIBER_MONTHLY_BUDGET: braveSearches?.subscriber,
 	};
 	for (const [name, value] of Object.entries(aiLimitEnv)) {
 		if (value === undefined) delete process.env[name];
