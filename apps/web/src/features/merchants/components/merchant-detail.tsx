@@ -28,7 +28,7 @@ import {cn} from '@/utils/cn';
 
 import {useGetMerchantPeriods} from '../api/use-get-merchant-periods';
 import {useGetMerchantTransactions} from '../api/use-get-merchant-transactions';
-import {countLabel, formatFrequency} from '../utils/merchant-format';
+import {countLabel, formatFrequency, receivesOnly} from '../utils/merchant-format';
 import {MerchantTile} from './merchant-tile';
 
 export function MerchantDetail({
@@ -50,7 +50,7 @@ export function MerchantDetail({
 }) {
   const currency = merchant.baseCurrency;
   const hasIncome = toCents(merchant.received) > 0;
-  const incomeOnly = merchant.paymentCount === 0 && hasIncome;
+  const incomeOnly = receivesOnly(merchant);
   const frequency = formatFrequency(merchant);
   const excluded = merchant.excluded.missingBaseAmount;
   const count = incomeOnly ? merchant.count : merchant.paymentCount;

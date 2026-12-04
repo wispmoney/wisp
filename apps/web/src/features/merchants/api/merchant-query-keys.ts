@@ -16,4 +16,7 @@ export const merchantQueryKeys = {
     [...merchantQueryKeys.root, 'ranking', interval, period, asOf, limit] as const,
   /** Pages of one group's transactions; kept apart from transaction lists, whose caches hold one page. */
   transactions: (id: string) => [...merchantQueryKeys.root, 'transactions', id] as const,
+  /** One page of a group's rows up to, or from, a day. */
+  nearby: (id: string, date: string | null, side: 'older' | 'newer') =>
+    [...merchantQueryKeys.root, 'nearby', id, date, side] as const,
 };

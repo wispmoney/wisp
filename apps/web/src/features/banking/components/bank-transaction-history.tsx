@@ -1,11 +1,6 @@
 import {useQueryClient} from '@tanstack/react-query';
 import {Link} from '@tanstack/react-router';
-import type {
-  BankTransaction,
-  BankTransactionRecurring,
-  MerchantGroup,
-  MerchantGroupPeriod,
-} from '@wisp/contracts';
+import type {BankTransaction, BankTransactionRecurring, MerchantGroupPeriod} from '@wisp/contracts';
 import {ChevronRight, History, Repeat} from 'lucide-react';
 import type {ReactNode} from 'react';
 
@@ -19,6 +14,7 @@ import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useGetMerchantNearbyTransactions} from '@/features/merchants/api/use-get-merchant-nearby-transactions';
 import {useGetMerchantPeriods} from '@/features/merchants/api/use-get-merchant-periods';
+import {receivesOnly} from '@/features/merchants/utils/merchant-format';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
@@ -35,10 +31,6 @@ const MIN_MONTHS_FOR_BARS = 3;
 const ROW_LINK =
   'hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
 
-/**
- * The rows of a transaction's History card: the payee's totals and months, its series, the payments around this one
- * and the way into the payee's full history. Renders nothing when the transaction has no payee group and no series.
- */
 export function BankTransactionHistory({
   transaction,
   onPaymentHistory,
@@ -59,7 +51,10 @@ export function BankTransactionHistory({
   ) : recurring.data ? (
     <SeriesRow series={recurring.data} />
   ) : null;
-  const compare = Boolean(recurring.data);
+  // Only payments of the series are compared, never a one-off payment to the same payee.
+  const seriesIds = recurring.data
+    ? new Set(recurring.data.payments.map((payment) => payment.id))
+    : null;
   if (!transaction.merchantGroupId) {
     if (!series) return null;
     return (
@@ -72,7 +67,7 @@ export function BankTransactionHistory({
               ...payment,
               date: payment.transactionDate || payment.bookingDate,
             }))}
-            compare
+            seriesIds={seriesIds}
           />
         )}
       </>
@@ -83,7 +78,7 @@ export function BankTransactionHistory({
       transaction={transaction}
       merchantGroupId={transaction.merchantGroupId}
       series={series}
-      compare={compare}
+      seriesIds={seriesIds}
       onPaymentHistory={onPaymentHistory}
     />
   );
@@ -93,22 +88,21 @@ function MerchantHistory({
   transaction,
   merchantGroupId,
   series,
-  compare,
+  seriesIds,
   onPaymentHistory,
 }: {
   transaction: BankTransaction;
   merchantGroupId: string;
   series: ReactNode;
-  compare: boolean;
+  seriesIds: Set<string> | null;
   onPaymentHistory: (merchantGroupId: string, from: HTMLElement) => void;
 }) {
   const {merchant} = useGetMerchant(merchantGroupId);
-  // The group's only row is this one: there is no history to sum, chart or list yet.
-  const first = merchant !== undefined && merchant.count <= 1;
+  const firstPayment = merchant !== undefined && merchant.count <= 1;
   return (
     <>
       <div className='grid gap-4 p-4' data-testid='merchant-summary'>
-        {first ? (
+        {firstPayment ? (
           <StateMessage
             size='section'
             className='py-0'
@@ -124,15 +118,15 @@ function MerchantHistory({
         )}
       </div>
       {series}
-      {!first && (
+      {!firstPayment && (
         <NearbyPayments
           transaction={transaction}
           merchantGroupId={merchantGroupId}
-          compare={compare}
+          seriesIds={seriesIds}
           rows={Math.min(3, merchant?.count ?? 3)}
         />
       )}
-      {!first && (
+      {!firstPayment && (
         <button
           type='button'
           onClick={(event) => onPaymentHistory(merchantGroupId, event.currentTarget)}
@@ -184,12 +178,12 @@ function SeriesRow({series}: {series: BankTransactionRecurring}) {
 function NearbyPayments({
   transaction,
   merchantGroupId,
-  compare,
+  seriesIds,
   rows,
 }: {
   transaction: BankTransaction;
   merchantGroupId: string;
-  compare: boolean;
+  seriesIds: Set<string> | null;
   rows: number;
 }) {
   const {transactions, isError, error, refetch} = useGetMerchantNearbyTransactions(
@@ -224,27 +218,30 @@ function NearbyPayments({
       </ul>
     );
   if (transactions.length < 2) return null;
-  return <PaymentRows transaction={transaction} payments={transactions} compare={compare} />;
+  return <PaymentRows transaction={transaction} payments={transactions} seriesIds={seriesIds} />;
 }
 
 type Payment = Pick<BankTransaction, 'id' | 'date' | 'amount' | 'currency'>;
 
-/** Payments of one payee or series, newest first, this one marked; the others open in these details. */
 function PaymentRows({
   transaction,
   payments,
-  compare,
+  seriesIds,
 }: {
   transaction: BankTransaction;
   payments: Payment[];
-  /** Says how far each payment moved from the one before it, for a bill whose amount can change. */
-  compare: boolean;
+  /** The series' payments, each said against the series payment before it. */
+  seriesIds: Set<string> | null;
 }) {
   return (
     <ul aria-label='Payments around this one' className='divide-y'>
       {payments.map((payment, index) => {
         const current = payment.id === transaction.id;
-        const change = compare ? changeFrom(payment, payments[index + 1]) : null;
+        const before = payments[index + 1];
+        const change =
+          seriesIds?.has(payment.id) && before && seriesIds.has(before.id)
+            ? changeFrom(payment, before)
+            : null;
         const note = [current && 'This payment', change].filter(Boolean).join(' · ');
         const content = (
           <>
@@ -291,8 +288,8 @@ function PaymentRows({
   );
 }
 
-function changeFrom(payment: Payment, before: Payment | undefined) {
-  if (!before || before.currency !== payment.currency) return null;
+function changeFrom(payment: Payment, before: Payment) {
+  if (before.currency !== payment.currency) return null;
   const cents =
     Math.round(Math.abs(Number(payment.amount)) * 100) -
     Math.round(Math.abs(Number(before.amount)) * 100);
@@ -383,10 +380,6 @@ function Figure({
       </dd>
     </div>
   );
-}
-
-function receivesOnly(merchant: Pick<MerchantGroup, 'paymentCount' | 'received'>) {
-  return merchant.paymentCount === 0 && Number(merchant.received) > 0;
 }
 
 function MonthBars({merchantGroupId, date}: {merchantGroupId: string; date: string | null}) {

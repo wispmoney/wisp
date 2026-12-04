@@ -16,6 +16,8 @@ export function nearbyPayments<T extends {id: string; date: string | null}>(
     .filter((row) => !seen.has(row.id) && seen.add(row.id))
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
   const at = merged.findIndex((row) => row.id === id);
+  // Past both pages among a crowded day's rows: none of the rows shown would stand next to it.
+  if (at === -1) return [];
   const from = Math.max(0, Math.min(at - 1, merged.length - SHOWN));
   return merged.slice(from, from + SHOWN);
 }

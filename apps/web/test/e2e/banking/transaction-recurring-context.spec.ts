@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import {BankTransaction, BankTransactionRecurring} from '@wisp/contracts';
+import {BankTransaction, BankTransactionRecurring, MerchantGroup} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
@@ -306,3 +306,69 @@ for (const width of [320, 390, 1440]) {
     });
   });
 }
+
+test.describe('a series payment among one-off payments to the same payee', () => {
+  test.use({storageState: {cookies: [], origins: []}, viewport: {width: 390, height: 844}});
+
+  test('says how much it moved from the series payment before it, and nothing beside a one-off payment', async ({
+    page,
+  }) => {
+    const GROUP = 'b_00000000000000000000000000000851';
+    const withPayee = (fields: Partial<BankTransaction>) =>
+      createBankTransaction({...transaction, merchantGroupId: GROUP, ...fields});
+    const rows = [
+      withPayee({}),
+      withPayee({id: OLDER_ID, transactionDate: '2026-09-29', amount: '-11.49'}),
+      withPayee({
+        id: '00000000-0000-4000-8000-000000000854',
+        transactionDate: '2026-09-15',
+        amount: '-54.00',
+      }),
+      withPayee({
+        id: '00000000-0000-4000-8000-000000000853',
+        transactionDate: '2026-08-29',
+        amount: '-12.99',
+      }),
+    ].map((row) => ({...row, date: row.transactionDate}));
+    await mockDetails(page);
+    await page.route('**/bank-transactions?**', (route) =>
+      route.request().isNavigationRequest()
+        ? route.continue()
+        : fulfillJson(route, {transactions: rows, total: rows.length}),
+    );
+    await mockJson(page, `**/bank-transactions/${ID}`, rows[0]);
+    await mockJson(page, `**/bank-transactions/${ID}/recurring?**`, series);
+    await mockJson(page, `**/merchants/${GROUP}`, {
+      id: GROUP,
+      name: 'Example Subscription',
+      kind: 'BRAND',
+      logoUrl: null,
+      spent: '91.47',
+      received: '0.00',
+      count: 4,
+      firstDate: '2026-08-29',
+      lastDate: '2026-10-29',
+      baseCurrency: 'EUR',
+      paid: '91.47',
+      refunded: '0.00',
+      paymentCount: 4,
+      averagePayment: '22.87',
+      excluded: {missingBaseAmount: 0},
+      variants: [],
+    } satisfies MerchantGroup);
+    await mockJson(page, `**/merchants/${GROUP}/periods?**`, {
+      baseCurrency: 'EUR',
+      interval: 'month',
+      periods: [],
+    });
+    await page.goto(`/transactions?transactionId=${ID}`);
+    const payments = page
+      .getByRole('list', {name: 'Payments around this one'})
+      .getByTestId('history-payment');
+    await expect(payments).toHaveText([
+      'Oct 29, 2026This payment · €1.50 more than before-€12.99',
+      'Sep 29, 2026-€11.49',
+      'Sep 15, 2026-€54.00',
+    ]);
+  });
+});

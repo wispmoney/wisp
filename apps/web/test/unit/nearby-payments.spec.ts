@@ -32,3 +32,7 @@ test('a group of two shows both payments', () => {
   const two = [row('y', '2026-10-14'), row('x', '2026-10-12')];
   expect(nearbyPayments(two.slice(1), two, 'x').map((payment) => payment.id)).toEqual(['y', 'x']);
 });
+
+test('a payment missing from both pages shows no neighbours', () => {
+  expect(nearbyPayments(upTo, from, 'z')).toEqual([]);
+});

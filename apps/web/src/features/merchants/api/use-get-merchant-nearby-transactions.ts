@@ -18,7 +18,6 @@ const page = (merchantGroupId: string, date: string, side: 'older' | 'newer') =>
   return api.get<BankTransactionsResponse>(`/bank-transactions?${params}`);
 };
 
-/** The group's payments either side of one transaction, newest first. */
 export function useGetMerchantNearbyTransactions(
   merchantGroupId: string,
   transaction: Pick<BankTransaction, 'id' | 'date'>,
@@ -26,7 +25,7 @@ export function useGetMerchantNearbyTransactions(
   const date = transaction.date;
   const [older, newer] = useQueries({
     queries: (['older', 'newer'] as const).map((side) => ({
-      queryKey: [...merchantQueryKeys.transactions(merchantGroupId), 'nearby', date, side],
+      queryKey: merchantQueryKeys.nearby(merchantGroupId, date, side),
       queryFn: () => page(merchantGroupId, date!, side),
       enabled: date !== null,
       refetchOnReconnect: 'always' as const,
