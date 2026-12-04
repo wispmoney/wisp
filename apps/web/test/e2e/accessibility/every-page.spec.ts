@@ -7,6 +7,7 @@ import {
   UNVERIFIED_USER_AUTH_FILE,
   VERIFIED_USER_AUTH_FILE,
 } from '../../constants/auth.constants';
+import {SEEDED_TRANSACTION_YEAR_NOW} from '../../constants/seed.constants';
 import {createOperatorStats} from '../../data/operator.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
@@ -27,7 +28,7 @@ type PageScan = {
   /** Mocks for what the seed can't hold. */
   mock?: (page: Page) => Promise<unknown>;
   /** Content shown only once the page's data has loaded, so a pending, failed or empty read can't be scanned. */
-  ready?: (page: Page) => Locator;
+  ready?: (page: Page) => Locator | Locator[];
 };
 
 const PAGES: PageScan[] = [
@@ -35,7 +36,9 @@ const PAGES: PageScan[] = [
     route: '/',
     visitor: 'seeded owner',
     ready: (page) =>
-      page.getByRole('region', {name: 'Recent transactions'}).getByRole('link').first(),
+      page
+        .getByRole('region', {name: 'Recent transactions'})
+        .getByRole('link', {name: /^Coffee shop/}),
   },
   {
     route: '/transactions/',
@@ -98,12 +101,19 @@ const PAGES: PageScan[] = [
   {
     route: '/settings/notifications/',
     visitor: 'seeded owner',
-    ready: (page) => page.getByRole('region', {name: 'Emails'}),
+    ready: (page) => [
+      page.getByText("This server isn't set up to send notifications."),
+      page.getByText('Security emails'),
+    ],
   },
   {
     route: '/settings/categories/',
     visitor: 'seeded owner',
-    ready: (page) => page.getByRole('region', {name: 'All categories'}),
+    ready: (page) =>
+      page
+        .getByRole('region', {name: 'All categories'})
+        .getByRole('listitem')
+        .filter({hasText: /^Shopping\s*\d+$/}),
   },
   {
     route: '/settings/tags/',
@@ -219,10 +229,13 @@ for (const {route, visitor, open, width, mock, ready} of PAGES) {
   test.describe(`${route} for the ${visitor}`, () => {
     test.use({
       storageState: STORAGE_STATE[visitor],
+      timezoneId: 'Europe/Amsterdam',
       ...(width && {viewport: {width, height: 900}}),
     });
 
     test('has no serious or critical accessibility findings', async ({page}) => {
+      // The seeded owner's months stay inside the default periods and the monthly bars.
+      if (visitor === 'seeded owner') await page.clock.setFixedTime(SEEDED_TRANSACTION_YEAR_NOW);
       await mock?.(page);
       const url =
         typeof open === 'function' ? await open(page) : (open ?? withoutTrailingSlash(route));
@@ -235,7 +248,7 @@ for (const {route, visitor, open, width, mock, ready} of PAGES) {
           withoutTrailingSlash(new URL(url, address).pathname),
       );
       await expect(page.getByRole('heading', {level: 1})).toBeVisible();
-      if (ready) await expect(ready(page)).toBeVisible();
+      for (const content of [ready?.(page) ?? []].flat()) await expect(content).toBeVisible();
       await page.waitForLoadState('networkidle');
       await expectLoaded(page);
       await expectAccessible(page);

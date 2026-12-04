@@ -17,7 +17,13 @@ import {
 } from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
-import {boxOf, brokenAmounts, expectLoaded, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  atLargeText,
+  boxOf,
+  brokenAmounts,
+  expectLoaded,
+  expectNoHorizontalOverflow,
+} from '../../utils/layout';
 
 const layouts = [
   {width: 1440, theme: 'light'},
@@ -760,6 +766,15 @@ for (const [name, data] of Object.entries(insightsData)) {
         const side = await boxOf(rail);
         if (width >= 1280) expect(side.x).toBeGreaterThan(main.x + main.width);
         else expect(side.y).toBeGreaterThan(main.y + main.height);
+        // Phone widths overflow with large text: WISP-269.
+        if (width >= 1024) {
+          await atLargeText(page, async () => {
+            await expectNoHorizontalOverflow(page);
+            expect
+              .soft(await outside(page.getByRole('region', {name: 'Cash flow'}), 'li span'))
+              .toEqual([]);
+          });
+        }
       }
 
       await top
@@ -793,6 +808,11 @@ for (const [name, data] of Object.entries(insightsData)) {
         expect.soft(await brokenAmounts(page)).toEqual([]);
         if (width < 640) expect.soft(await smallTargets(page, 'main')).toEqual([]);
         expect.soft(await outside(spending, 'dd, li, span')).toEqual([]);
+        await atLargeText(page, async () => {
+          // The page overflows at 320px with large text: WISP-269.
+          if (width > 320) await expectNoHorizontalOverflow(page);
+          expect.soft(await outside(spending, 'dd, li, span')).toEqual([]);
+        });
         expect.soft(await outside(merchants, 'button, span')).toEqual([]);
         const rowHeights = await transactions
           .getByRole('listitem')

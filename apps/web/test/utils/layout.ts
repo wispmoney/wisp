@@ -184,3 +184,10 @@ export function isInScroller(element: Element) {
   const box = element.getBoundingClientRect();
   return box.top >= area.top - 1 && box.bottom <= area.bottom + 1;
 }
+
+/** Runs `check` with the page's text at 150%, as a browser's large-text setting makes it, then sets it back. */
+export async function atLargeText(page: Page, check: () => Promise<void>) {
+  await page.addStyleTag({content: 'html { font-size: 150%; }'});
+  await check();
+  await page.addStyleTag({content: 'html { font-size: 100%; }'});
+}
