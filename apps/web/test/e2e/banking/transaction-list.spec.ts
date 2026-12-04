@@ -68,7 +68,7 @@ const row = (index: number, bookingDate: string, overrides: Partial<Row> = {}): 
 
 const toCheck = (candidate: Row) =>
   candidate.category === 'NEEDS_REVIEW' ||
-  (candidate.categoryStatus === 'FAILED' && candidate.category === null);
+  (['FAILED', 'SKIPPED'].includes(candidate.categoryStatus) && candidate.category === null);
 
 const history = (): Row[] =>
   Array.from({length: 120}, (_, index) =>
@@ -934,13 +934,14 @@ test('To check says all checked and shows no count while nothing waits', async (
   await expect(listRows(page)).toHaveCount(0);
 });
 
-test('a row that keeps its category says when its re-check failed, and shows the source when it was skipped with AI categorization off', async ({
+test('a row that keeps its category says when its re-check failed; a row skipped with AI categorization off shows its source, or To check without a category', async ({
   page,
 }) => {
   const rows = history();
   const kept = {category: 'GROCERIES', categoryStatus: 'FAILED', categorySource: 'AI'} as const;
   rows[2] = {...rows[2], ...kept};
-  rows[3] = {...rows[3], ...kept, categorySkipped: true};
+  rows[3] = {...rows[3], ...kept, categoryStatus: 'SKIPPED'};
+  rows[6] = {...rows[6], category: null, categoryStatus: 'SKIPPED', categorySource: null};
   await mockLedger(page, rows);
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
@@ -955,6 +956,13 @@ test('a row that keeps its category says when its re-check failed, and shows the
   await expect(rail.getByRole('heading', {name: 'Example Shop 4'})).toBeVisible();
   await expect(rail.getByRole('combobox', {name: 'Transaction category'})).toHaveText('Groceries');
   await expect(status).toHaveText('Suggested by AI');
+
+  const skipped = page.getByTestId(`bank-transaction-row-${rows[6].id}`);
+  await expect(skipped).not.toContainText('Categorization failed');
+  await skipped.getByRole('button').click();
+  await expect(rail.getByRole('heading', {name: 'Example Shop 7'})).toBeVisible();
+  await expect(status).toHaveText('To check');
+  await expect(rail).not.toContainText('Categorization failed');
 });
 
 test('+ Add filter lists the filters, then one filter’s options under a fixed search, as tall as they need up to its cap', async ({

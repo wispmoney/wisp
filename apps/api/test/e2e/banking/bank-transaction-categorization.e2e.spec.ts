@@ -262,7 +262,7 @@ describe('Bank transaction categorization integration', () => {
 		});
 	});
 
-	it('with AI categorization off, sends no waiting row and imports rows into To check without any model call', async () => {
+	it('with AI categorization off, skips waiting and imported rows into To check without a model call, and sends them once it is back on', async () => {
 		const {agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 		const account = await agent.get('/accounts/me').expect(200);
 		expect(account.body.aiCategorizationEnabled).toBe(true);
@@ -313,14 +313,31 @@ describe('Bank transaction categorization integration', () => {
 			(response) => response.status === 200 && response.body.needsAttention === 3,
 		);
 		expect(counts.body).toMatchObject({categorizing: 0, needsAttention: 3});
-		expect(
-			(await rowsToCheck()).map(({category, categoryStatus, categorySkipped}) => ({
-				category,
-				categoryStatus,
-				categorySkipped,
-			})),
-		).toEqual(Array(3).fill({category: null, categoryStatus: 'FAILED', categorySkipped: true}));
+		expect((await rowsToCheck()).map(({category, categoryStatus}) => ({category, categoryStatus}))).toEqual(
+			Array(3).fill({category: null, categoryStatus: 'SKIPPED'}),
+		);
 		expect(categorizeSpy).not.toHaveBeenCalled();
+
+		// A start's sweep leaves the skipped rows while the switch is off, and finds them once it is back on. It also
+		// finds other tests' waiting rows, so only this test's rows are sent.
+		const skippedIds = (await rowsToCheck()).map(({id}) => id);
+		const scheduler = app.get(CategorizationScheduler);
+		const sweep = jest.spyOn(scheduler, 'enqueueForTransactions').mockResolvedValue(undefined);
+		await scheduler.reconcilePendingTransactions();
+		expect(sweep.mock.calls[0][0]).not.toEqual(expect.arrayContaining(skippedIds.slice(0, 1)));
+		await agent.patch('/accounts/me').send({aiCategorizationEnabled: true}).expect(200);
+		await scheduler.reconcilePendingTransactions();
+		expect(sweep.mock.calls[1][0]).toEqual(expect.arrayContaining(skippedIds));
+		sweep.mockRestore();
+		await scheduler.enqueueForTransactions(skippedIds);
+		const categorized = await waitFor(
+			async () =>
+				(await agent.get('/bank-transactions').expect(200)).body.transactions as BankTransactionResponse[],
+			(rows) => rows.every(({categoryStatus}) => categoryStatus === 'COMPLETED'),
+		);
+		expect(categorized.map(({category, categoryStatus}) => ({category, categoryStatus}))).toEqual(
+			Array(3).fill({category: AI_CATEGORY, categoryStatus: 'COMPLETED'}),
+		);
 	});
 
 	it("never applies the owner's manual category to another row; it is only a hint for the model", async () => {

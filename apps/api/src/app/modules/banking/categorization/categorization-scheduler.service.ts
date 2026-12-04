@@ -21,11 +21,11 @@ import {chunkArray, safeErrorName} from '../banking.utils';
 import {BankTransactionCategorizationUnavailableError} from './bank-transaction-categorization.provider';
 import {CLAIMABLE_CATEGORIZATION_STATUSES} from './bank-transaction-categorization.types';
 import {
-	AI_CATEGORIZATION_OFF_ERROR,
+	aiCategorizationOffSql,
 	claimableCondition,
 	isModelCategorizable,
 	modelCategorizableSql,
-	modelFailureValues,
+	skippedValues,
 } from './category-fields';
 
 export type BankTransactionCategorizationJobData = {
@@ -124,7 +124,7 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 	}
 
 	/**
-	 * Rows of an owner who turned AI categorization off are never sent: those still waiting are marked failed with no
+	 * Rows of an owner who turned AI categorization off are never sent: those still waiting are marked skipped with no
 	 * new category, so they land in To check for the owner to pick one. Resolves the rows it marked.
 	 */
 	private async leaveForOwner(transactionIds: readonly string[]): Promise<string[]> {
@@ -132,16 +132,11 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		const result = await this.repository
 			.createQueryBuilder()
 			.update(BankTransaction)
-			.set(modelFailureValues('FAILED', AI_CATEGORIZATION_OFF_ERROR))
+			.set(skippedValues())
 			.where('"id" IN (:...transactionIds)', {transactionIds})
 			.andWhere(modelCategorizableSql())
 			.andWhere(claimable.sql, claimable.parameters)
-			.andWhere(
-				`"bankAccountId" IN (SELECT a."id" FROM "bank_accounts" a
-					JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
-					JOIN "accounts" o ON o."id" = c."accountId"
-					WHERE o."aiCategorizationEnabled" = false)`,
-			)
+			.andWhere(aiCategorizationOffSql())
 			.returning(['id'])
 			.execute();
 		return ((result.raw ?? []) as {id: string}[]).map(({id}) => id);
@@ -189,6 +184,10 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 				.select('transaction.id', 'id')
 				.where(modelCategorizableSql('transaction'))
 				.andWhere(claimable.sql, claimable.parameters)
+				// A skipped row stays settled until its owner turns AI categorization back on.
+				.andWhere(`NOT ("transaction"."categoryStatus" = :skippedStatus AND ${aiCategorizationOffSql()})`, {
+					skippedStatus: 'SKIPPED',
+				})
 				.getRawMany<{id: string}>();
 
 			await this.enqueueForTransactions(rows.map(({id}) => id));

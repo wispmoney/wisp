@@ -17,6 +17,7 @@ const REFUND = 'REFUND' satisfies BankTransactionCategory;
 const FAILED = 'FAILED' satisfies BankTransactionCategorizationStatus;
 const PENDING = 'PENDING' satisfies BankTransactionCategorizationStatus;
 const PROCESSING = 'PROCESSING' satisfies BankTransactionCategorizationStatus;
+const SKIPPED = 'SKIPPED' satisfies BankTransactionCategorizationStatus;
 
 /** The row's amount in the owner's base currency; null until it is converted. */
 export const SQL_BASE_AMOUNT = '"transaction"."amountInBaseCurrency"';
@@ -80,8 +81,9 @@ const CATEGORY_STATUS_SQL: Record<BankTransactionCategoryStatusFilterValue, stri
 const anyOf = (conditions: string[]) => `(${conditions.join(' OR ')})`;
 
 export const SQL_INCOME_SOURCE = `COALESCE(NULLIF("transaction"."merchantKey", ''), "transaction"."displayDescription")`;
-/** Rows to review or whose categorization failed: what the owner still has to settle, each row once. */
-export const SQL_NEEDS_ATTENTION = `("transaction"."category" = 'NEEDS_REVIEW' OR ${SQL_CATEGORIZATION_FAILED})`;
+const SQL_CATEGORIZATION_SKIPPED = `("transaction"."categoryStatus" = '${SKIPPED}' AND "transaction"."category" IS NULL)`;
+/** To check: what the owner still has to settle, each row once. */
+export const SQL_NEEDS_ATTENTION = `("transaction"."category" = 'NEEDS_REVIEW' OR ${SQL_CATEGORIZATION_FAILED} OR ${SQL_CATEGORIZATION_SKIPPED})`;
 
 /** Owner-scoped ledger query; transaction and bankAccount aliases are shared with the filters below. */
 export function createOwnerScopedQuery(repository: Repository<BankTransaction>, accountId: string) {

@@ -133,7 +133,8 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
               ? 'Saving…'
               : toCheck
                 ? 'To check'
-                : transaction.categoryStatus === 'COMPLETED' || transaction.categorySkipped
+                : transaction.categoryStatus === 'COMPLETED' ||
+                    transaction.categoryStatus === 'SKIPPED'
                   ? (sourceLabel ?? statusLabel)
                   : statusLabel}
         </span>
