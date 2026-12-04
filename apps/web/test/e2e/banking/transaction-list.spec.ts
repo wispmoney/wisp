@@ -1567,6 +1567,8 @@ const worstCase = (): Row[] => [
     amountInBaseCurrency: '-108642.17',
     currency: 'SEK',
     category: 'HOUSING_AND_UTILITIES',
+    categoryStatus: 'SKIPPED',
+    categorySource: null,
     bankAccountId: CLOSED_ACCOUNT.id,
     bankAccountName: CLOSED_ACCOUNT.name,
     bankAccountHidden: true,
@@ -2023,6 +2025,13 @@ for (const theme of ['light', 'dark'] as const) {
             await expect(
               inspector.getByRole('heading', {name: 'History', exact: true}),
             ).toBeHidden();
+            const status = inspector.getByTestId('bank-transaction-category-status');
+            await expect(status).toHaveText('AI categorization is off. Choose a category.');
+            const statusBox = await boxOf(status);
+            expect(
+              statusBox.x + statusBox.width,
+              `category status at ${width}px`,
+            ).toBeLessThanOrEqual(panel.x + panel.width + 1);
           }
           if (index === 1) {
             const field = inspector.getByRole('combobox', {name: 'Transaction category'});

@@ -77,7 +77,6 @@ describe('StoreSkippedCategorizationStatus migration', () => {
 	});
 });
 
-/** Row count and an md5 over the data the migration must not change: other tables, and the rows' other columns. */
 async function fingerprints(dataSource: DataSource) {
 	const result: Record<string, unknown> = {};
 	for (const table of [
