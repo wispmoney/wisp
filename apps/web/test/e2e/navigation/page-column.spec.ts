@@ -62,7 +62,10 @@ for (const width of [1440, 1280]) {
       .getByRole('navigation', {name: 'Primary'})
       .getByRole('link', {name: 'Accounts'})
       .click();
-    await expect(page.getByRole('heading', {name: 'Accounts', exact: true})).toBeVisible();
+    // Home's Accounts card has a heading of the same name.
+    await expect(
+      page.getByRole('heading', {name: 'Accounts', exact: true, level: 1}),
+    ).toBeVisible();
     expect(await scrolls(page)).toBe(false);
     expect(await column(page)).toEqual(home);
     const connections = await title(page);

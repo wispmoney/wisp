@@ -167,7 +167,8 @@ export function formatBankTransactionCategory(value: string | null | undefined) 
 export function isToCheck(transaction: Pick<BankTransaction, 'category' | 'categoryStatus'>) {
   return (
     transaction.category === 'NEEDS_REVIEW' ||
-    (transaction.categoryStatus === 'FAILED' && transaction.category === null)
+    ((transaction.categoryStatus === 'FAILED' || transaction.categoryStatus === 'SKIPPED') &&
+      transaction.category === null)
   );
 }
 
@@ -177,6 +178,7 @@ export function formatBankTransactionCategoryStatus(
   const normalized = value?.toUpperCase();
   if (normalized === 'PENDING' || normalized === 'PROCESSING') return 'Categorizing…';
   if (normalized === 'FAILED') return 'Categorization failed. Choose a category.';
+  if (normalized === 'SKIPPED') return 'AI categorization is off. Choose a category.';
   if (normalized === 'COMPLETED') return 'Categorized';
   if (normalized === 'NOT_APPLICABLE') return 'Category not applicable';
   return BANK_TRANSACTION_UNCATEGORIZED_LABEL;
@@ -192,35 +194,4 @@ export function formatBankTransactionCategorySource(
   value: BankTransactionCategorizationSource | null | undefined,
 ) {
   return value ? (CATEGORY_SOURCE_LABELS[value] ?? null) : null;
-}
-
-/**
- * The muted line under a transaction's category. Regular transactions only get one for manual or
- * history categories or while categorization is pending, failed or not applicable.
- */
-export function formatBankTransactionCategorySubtitle(transaction: BankTransaction) {
-  const source = formatBankTransactionCategorySource(transaction.categorySource);
-  const isManual = transaction.categorySource === 'MANUAL';
-
-  const isExchange = Boolean(formatBankTransactionFinancialEvent(transaction.financialEventType));
-  if (isExchange || transaction.ownTransfer) {
-    // Exchanges and own transfers keep no counted category, so only the treatment shows; an own
-    // transfer's manual category does not count either.
-    const cashFlowTreatment = formatBankTransactionCashFlowTreatment(transaction.cashFlowTreatment);
-    if (
-      isExchange &&
-      isManual &&
-      transaction.category &&
-      isBankTransactionCategory(transaction.category)
-    ) {
-      const category = `Category: ${formatBankTransactionCategory(transaction.category)}`;
-      return [category, source, cashFlowTreatment].join(' · ');
-    }
-    return cashFlowTreatment;
-  }
-
-  // AI is the default, so only other sources get a subtitle.
-  if (transaction.categorySource && transaction.categorySource !== 'AI') return source;
-  if (transaction.categoryStatus === 'COMPLETED' || transaction.categorySkipped) return null;
-  return formatBankTransactionCategoryStatus(transaction.categoryStatus);
 }

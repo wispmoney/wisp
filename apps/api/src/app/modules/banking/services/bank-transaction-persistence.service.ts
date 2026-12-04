@@ -430,7 +430,7 @@ export class BankTransactionPersistenceService {
 				.andWhere('id IN (:...ids)', {ids})
 				.andWhere(modelCategorizableSql())
 				.andWhere('"categoryStatus" IN (:...recheckStatuses)', {
-					recheckStatuses: ['COMPLETED', 'FAILED', 'NOT_APPLICABLE'],
+					recheckStatuses: ['COMPLETED', 'FAILED', 'SKIPPED', 'NOT_APPLICABLE'],
 				})
 				.execute();
 		}
