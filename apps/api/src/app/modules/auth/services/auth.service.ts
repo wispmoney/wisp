@@ -78,7 +78,7 @@ export class AuthService {
 			// this address than for any other.
 			await this.sessionService.endAllSessions(existing.id, null);
 			void this.sessionService
-				.revokeAllCredentials(existing.id, null)
+				.revokeEndedCredentials(existing.id)
 				.catch((error: unknown) => this.logger.error('Failed to end sessions after a repeat sign-up.', error));
 			await this.passwordResetService.revokeForAccount(existing.id);
 			await this.emailVerifierService.sendWelcomeEmail(existing);

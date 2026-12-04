@@ -63,45 +63,9 @@ export class SessionService {
 
 	/** Scans every session key in Redis, which does not scale well. */
 	async getSessions(accountId: Account['id'], currentSessionId: string | null) {
-		const sessions: SessionResponseDto[] = [];
-
-		const scanBatchSize = '250';
-		let cursor = '0';
-		const prefix = `${this.REDIS_KEY}:`;
-		const matchPattern = `${prefix}*`;
-
-		while (true) {
-			const reply = await this.redisClient.scan(cursor, 'MATCH', matchPattern, 'COUNT', scanBatchSize);
-
-			cursor = reply[0];
-			const keys = reply[1];
-
-			if (keys.length > 0) {
-				const sessionDataStrings = await this.redisClient.mget(keys);
-
-				for (let i = 0; i < keys.length; i++) {
-					const key = keys[i];
-					const sessionDataString = sessionDataStrings[i];
-					if (!sessionDataString) continue;
-
-					const sessionData = JSON.parse(sessionDataString) as AuthenticatedSession;
-
-					if (sessionData?.passport?.user !== accountId) continue;
-					const sessionId = key.substring(prefix.length);
-
-					sessions.push(
-						new SessionResponseDto({
-							id: sessionId,
-							...sessionData.metadata,
-							isCurrent: sessionId === currentSessionId,
-						}),
-					);
-				}
-			}
-
-			if (cursor === '0') break;
-		}
-		return sessions;
+		return (await this._findStoredSessions(accountId)).map(
+			({id, data}) => new SessionResponseDto({id, ...data.metadata, isCurrent: id === currentSessionId}),
+		);
 	}
 
 	async findActiveSessionIds(accountId: Account['id'], sessionIds: readonly string[]): Promise<Set<string>> {
@@ -136,21 +100,27 @@ export class SessionService {
 	}
 
 	async revokeAllCredentials(accountId: Account['id'], currentSession: StoredSession | null) {
-		await this.endAllSessions(accountId, currentSession);
 		await this.tokens.revokeAll(accountId);
-		return await this._deleteOtherSessions(accountId, currentSession?.id ?? null);
+		await this.endAllSessions(accountId, currentSession);
+		return await this._deleteEndedSessions(accountId);
 	}
 
 	/** Personal access tokens keep working. */
 	async revokeAllOtherSessions(accountId: Account['id'], currentSession: StoredSession) {
 		await this.endAllSessions(accountId, currentSession);
-		return await this._deleteOtherSessions(accountId, currentSession.id);
+		return await this._deleteEndedSessions(accountId);
+	}
+
+	/** For an account whose sessions `endAllSessions` has ended: revokes its tokens and deletes the ended sessions. */
+	async revokeEndedCredentials(accountId: Account['id']) {
+		await this.tokens.revokeAll(accountId);
+		return await this._deleteEndedSessions(accountId);
 	}
 
 	/**
 	 * Every session of the account but `currentSession` stops working, including one whose login checked its
 	 * credentials before this call and saves its session after it. The stopped sessions stay in Redis until a request
-	 * uses them or `revokeAllCredentials` / `revokeAllOtherSessions` deletes them.
+	 * uses them or one of the revoke methods deletes them.
 	 */
 	async endAllSessions(accountId: Account['id'], currentSession: StoredSession | null) {
 		await this.redisClient.eval(
@@ -234,22 +204,59 @@ export class SessionService {
 		session.metadata.lastSeenAt = new Date(now).toISOString();
 	}
 
-	private async _deleteOtherSessions(accountId: Account['id'], currentSessionId: string | null) {
-		const allSessions = await this.getSessions(accountId, currentSessionId);
-
-		const sessionsToRevoke = allSessions.filter((session) => !session.isCurrent);
-		if (sessionsToRevoke.length === 0) {
+	/**
+	 * Deletes the sessions the last ending left on an older generation. The session that asked for it is spared, and
+	 * so is any login that read the generation after it: when two endings overlap, the later one's session survives.
+	 */
+	private async _deleteEndedSessions(accountId: Account['id']) {
+		const [stored, keeper] = await this.redisClient.hmget(this._generationKey(accountId), 'generation', 'keeper');
+		const generation = Number(stored ?? 0);
+		const ended = (await this._findStoredSessions(accountId)).filter(
+			({id, data}) => id !== keeper && (data.generation ?? 0) < generation,
+		);
+		if (ended.length === 0) {
 			return {message: NO_OTHER_SESSIONS_TO_REVOKE};
 		}
 
 		const pipeline = this.redisClient.pipeline();
-		for (const session of sessionsToRevoke) {
-			const sessionKey = `${this.REDIS_KEY}:${session.id}`;
-			pipeline.del(sessionKey);
+		for (const {id} of ended) {
+			pipeline.del(`${this.REDIS_KEY}:${id}`);
 		}
 		await pipeline.exec();
 
 		return {message: ALL_OTHER_SESSIONS_REVOKED};
+	}
+
+	private async _findStoredSessions(accountId: Account['id']) {
+		const sessions: {id: string; data: AuthenticatedSession}[] = [];
+
+		const scanBatchSize = '250';
+		let cursor = '0';
+		const prefix = `${this.REDIS_KEY}:`;
+		const matchPattern = `${prefix}*`;
+
+		while (true) {
+			const reply = await this.redisClient.scan(cursor, 'MATCH', matchPattern, 'COUNT', scanBatchSize);
+
+			cursor = reply[0];
+			const keys = reply[1];
+
+			if (keys.length > 0) {
+				const sessionDataStrings = await this.redisClient.mget(keys);
+
+				for (let i = 0; i < keys.length; i++) {
+					const sessionDataString = sessionDataStrings[i];
+					if (!sessionDataString) continue;
+
+					const data = JSON.parse(sessionDataString) as AuthenticatedSession;
+					if (data?.passport?.user !== accountId) continue;
+					sessions.push({id: keys[i].substring(prefix.length), data});
+				}
+			}
+
+			if (cursor === '0') break;
+		}
+		return sessions;
 	}
 
 	private _generationKey(accountId: Account['id']) {
