@@ -1,6 +1,6 @@
 import type {Locator, Page} from '@playwright/test';
 
-import {createAccount} from '../../data/account.data';
+import {AI_ALLOWANCE, createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 import {mockBankConnections, mockBankRefresh, mockEmptyHome} from '../../utils/api-mocks';
 import {effectiveOpacity, expectSubPageHeader} from '../../utils/layout';
@@ -18,6 +18,7 @@ test.beforeEach(async ({page}) => {
       }),
     }),
   );
+  await page.route('**/accounts/me/ai-allowance', (route) => route.fulfill({json: AI_ALLOWANCE}));
   await page.route('**/auth/sessions', (route) => route.fulfill({json: []}));
   await page.route('**/personal-access-tokens', (route) => route.fulfill({json: []}));
   await page.route('**/data-exports/latest', (route) => route.fulfill({json: {export: null}}));
