@@ -241,7 +241,7 @@ for (const {width, theme, text} of [
     await page.goto('/settings/tags');
     if (text !== 100) await page.addStyleTag({content: `html { font-size: ${text}%; }`});
     const [longest, kept] = worstTags;
-    await page.getByRole('button', {name: `Edit ${longest.name}`}).click();
+    await page.getByRole('button', {name: new RegExp(`^${longest.name} `)}).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', {name: 'Edit tag'})).toBeVisible();
     await animationsSettled(dialog);
