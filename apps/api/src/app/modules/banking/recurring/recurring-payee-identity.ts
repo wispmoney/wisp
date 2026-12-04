@@ -31,7 +31,8 @@ type PayeeNode = {
 	accounts: Set<string>;
 	names: Set<string>;
 	companies: Map<string, boolean>;
-	kinds: Set<MerchantKind>;
+	/** Merchant identification named this payee a person. */
+	identifiedPerson: boolean;
 };
 
 /**
@@ -56,13 +57,13 @@ export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): Re
 				accounts: new Set(),
 				names: new Set(),
 				companies: new Map(),
-				kinds: new Set(),
+				identifiedPerson: false,
 			};
 			nodes.set(key, node);
 		}
 		node.categories.add(row.category);
 		node.accounts.add(row.bankAccountId);
-		if (row.merchantKind) node.kinds.add(row.merchantKind);
+		if (row.merchantKind === 'PERSON') node.identifiedPerson = true;
 		for (const name of declaredNames(row)) {
 			const normalized = normalizedPayeeName(name, direction);
 			if (normalized) node.names.add(normalized);
@@ -79,43 +80,35 @@ export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): Re
 		}
 		return key;
 	};
-	const componentKinds = new Map([...nodes.values()].map(({key, kinds}) => [key, kinds]));
 	const connect = (a: PayeeNode, b: PayeeNode) => {
 		if (a.currency !== b.currency || a.direction !== b.direction) return;
+		// A person's payments never form a two-payment yearly series, so a payee identified as a person joins only other
+		// people: a shared name would otherwise carry that rule to a business or an unknown payee.
+		if (a.identifiedPerson !== b.identifiedPerson) return;
 		// A cross-key link needs one known payment purpose on both sides; one key's history is never split by purpose.
 		const [purpose] = a.categories;
 		if (a.categories.size !== 1 || b.categories.size !== 1 || purpose === null || !b.categories.has(purpose))
 			return;
 		const left = find(a.key);
 		const right = find(b.key);
-		if (left === right) return;
-		const joined = new Set([...componentKinds.get(left)!, ...componentKinds.get(right)!]);
-		if (joined.has('PERSON') && (joined.has('BUSINESS') || joined.has('PAYMENT_SERVICE'))) return;
-		parent.set(right, left);
-		componentKinds.set(left, joined);
+		if (left !== right) parent.set(right, left);
 	};
-	const links: [PayeeNode, PayeeNode][] = [];
 	const byName = new Map<string, PayeeNode[]>();
 	const byCompany = new Map<string, {node: PayeeNode; legal: boolean}[]>();
 	for (const node of nodes.values()) {
 		for (const name of node.names) {
 			const prior = byName.get(name) ?? [];
-			for (const other of prior) links.push([other, node]);
+			for (const other of prior) connect(other, node);
 			prior.push(node);
 			byName.set(name, prior);
 		}
 		for (const [token, legal] of node.companies) {
 			const prior = byCompany.get(token) ?? [];
-			for (const other of prior) if (legal || other.legal) links.push([other.node, node]);
+			for (const other of prior) if (legal || other.legal) connect(other.node, node);
 			prior.push({node, legal});
 			byCompany.set(token, prior);
 		}
 	}
-	// Merchant identification told a person and a business apart, so no chain of shared names makes them one payee.
-	// Payees join before people do, so which business a shared name reaches never depends on the rows' order.
-	const person = ({kinds}: PayeeNode) => kinds.has('PERSON');
-	for (const [a, b] of links) if (!person(a) && !person(b)) connect(a, b);
-	for (const [a, b] of links) if (person(a) || person(b)) connect(a, b);
 
 	const components = new Map<string, PayeeNode[]>();
 	for (const node of nodes.values()) {

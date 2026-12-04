@@ -7,7 +7,7 @@ import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
-import {tableFingerprints} from '../../utils/table-fingerprints';
+import {tableFingerprinter} from '../../utils/table-fingerprints';
 
 describe('StoreSkippedCategorizationStatus migration', () => {
 	it('stores rows skipped with AI categorization off as SKIPPED, leaves real failures and other data alone, writes nothing on a rerun, and reverts', async () => {
@@ -57,11 +57,12 @@ describe('StoreSkippedCategorizationStatus migration', () => {
 		const rowVersions = () =>
 			dataSource.query(`SELECT "id", xmin::text FROM "bank_transactions" ORDER BY "id"`) as Promise<unknown[]>;
 		const before = await rows();
-		const untouched = await tableFingerprints(
+		const fingerprints = await tableFingerprinter(
 			dataSource,
 			['accounts', 'bank_accounts', 'bank_connections', 'bank_history_changes', 'bank_transactions'],
 			['categoryStatus', 'categoryLastError'],
 		);
+		const untouched = await fingerprints();
 
 		await run('up');
 		const migrated = [
@@ -70,13 +71,7 @@ describe('StoreSkippedCategorizationStatus migration', () => {
 			{category: null, categoryStatus: 'FAILED', categoryLastError: 'Provider timeout'},
 		];
 		expect(await rows()).toEqual(migrated);
-		expect(
-			await tableFingerprints(
-				dataSource,
-				['accounts', 'bank_accounts', 'bank_connections', 'bank_history_changes', 'bank_transactions'],
-				['categoryStatus', 'categoryLastError'],
-			),
-		).toEqual(untouched);
+		expect(await fingerprints()).toEqual(untouched);
 		const versions = await rowVersions();
 		await run('up');
 		expect(await rowVersions()).toEqual(versions);

@@ -3,7 +3,7 @@ import {DataSource, QueryRunner} from 'typeorm';
 
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
-import {tableFingerprints} from '../../utils/table-fingerprints';
+import {tableFingerprinter} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'AddTagColors20261207100000';
 
@@ -33,11 +33,12 @@ describe('AddTagColors migration', () => {
 			await runner.query(`UPDATE "tags" SET "createdAt" = now() - interval '30 seconds' WHERE "id" = $1`, [
 				apple.id,
 			]);
-			const before = await tableFingerprints(
+			const fingerprints = await tableFingerprinter(
 				runner,
 				['tags', 'bank_transaction_tags', 'bank_transactions', 'accounts'],
 				['color'],
 			);
+			const before = await fingerprints();
 
 			await migration!.up(runner);
 
@@ -49,13 +50,7 @@ describe('AddTagColors migration', () => {
 				);
 			const migrated = {[apple.id]: 'blue', [zoo.id]: 'orange', [mango.id]: 'teal', [other.id]: 'blue'};
 			expect(await colors()).toEqual(migrated);
-			expect(
-				await tableFingerprints(
-					runner,
-					['tags', 'bank_transaction_tags', 'bank_transactions', 'accounts'],
-					['color'],
-				),
-			).toEqual(before);
+			expect(await fingerprints()).toEqual(before);
 
 			// The previous API image inserts tags without a colour.
 			const [{id: older}] = (await runner.query(

@@ -6,7 +6,7 @@ import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 import {getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
-import {tableFingerprints} from '../../utils/table-fingerprints';
+import {tableFingerprinter} from '../../utils/table-fingerprints';
 
 describe('AddMerchantKind migration', () => {
 	it('adds an empty kind to existing merchants that identification can then store, applies nothing on a rerun, and reverts', async () => {
@@ -33,12 +33,6 @@ describe('AddMerchantKind migration', () => {
 				])
 			)[0] as Record<string, unknown>;
 
-		const fingerprints = () =>
-			tableFingerprints(
-				dataSource,
-				['accounts', 'bank_history_changes', 'merchant_logos', 'merchants'],
-				['kind'],
-			);
 		// xmin changes on every write to a row, so an unchanged xmin proves a rerun left the rows alone.
 		const rowVersions = () =>
 			dataSource.query(`SELECT "id", xmin::text FROM "merchants" ORDER BY "id"`) as Promise<unknown[]>;
@@ -46,6 +40,11 @@ describe('AddMerchantKind migration', () => {
 		await run('down');
 		const before = await stored();
 		expect(before).not.toHaveProperty('kind');
+		const fingerprints = await tableFingerprinter(
+			dataSource,
+			['accounts', 'bank_history_changes', 'merchant_logos', 'merchants'],
+			['kind'],
+		);
 		const untouched = await fingerprints();
 
 		await run('up');

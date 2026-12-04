@@ -1,5 +1,6 @@
 import type {BankTransactionCategory} from '@wisp/contracts';
 
+import type {MerchantKind} from '../categorization/bank-transaction-categorization.types';
 import {getBankTransactionMerchantKey} from '../categorization/bank-transaction-merchant-key';
 import {type RecurringEvidence, inferRecurringIdentities} from './recurring-payee-identity';
 import {detectRecurringSeries} from './recurring-series-detection';
@@ -99,9 +100,10 @@ describe('inferRecurringIdentities', () => {
 			);
 		},
 	);
-	it.each<[string, () => RecurringEvidence[]]>([
+	it.each<[string, MerchantKind | null, () => RecurringEvidence[]]>([
 		[
 			'names the business',
+			'BUSINESS',
 			() => [
 				sepaDebit('Example Finance', {
 					bankAccountId: 'account-2',
@@ -112,6 +114,7 @@ describe('inferRecurringIdentities', () => {
 		],
 		[
 			'names an unidentified payee that names the business',
+			'BUSINESS',
 			() => [
 				sepaDebit('Example Broker', {
 					bankAccountId: 'account-2',
@@ -121,7 +124,29 @@ describe('inferRecurringIdentities', () => {
 				sepaDebit('Example Finance', {bankAccountId: 'account-2', counterpartyName: 'Example Broker'}),
 			],
 		],
-	])('keeps a business yearly series when a payment to a person %s', (_case, others) => {
+		[
+			'names an unclear payee',
+			'UNCLEAR',
+			() => [
+				sepaDebit('Example Finance', {
+					bankAccountId: 'account-2',
+					counterpartyName: 'Alex Example',
+					merchantKind: 'PERSON',
+				}),
+			],
+		],
+		[
+			'names a payee not identified yet',
+			null,
+			() => [
+				sepaDebit('Example Finance', {
+					bankAccountId: 'account-2',
+					counterpartyName: 'Alex Example',
+					merchantKind: 'PERSON',
+				}),
+			],
+		],
+	])('keeps a yearly series when a payment to a person %s', (_case, kind, others) => {
 		const business = ['2025-03-10', '2026-03-12'].map((date) =>
 			row({
 				date,
@@ -129,7 +154,7 @@ describe('inferRecurringIdentities', () => {
 				baseAmountCents: 12000n,
 				counterpartyName: 'Example Finance',
 				category: 'LOANS_AND_DEBT',
-				merchantKind: 'BUSINESS',
+				merchantKind: kind,
 			}),
 		);
 		const linked = others().map((other) => ({
