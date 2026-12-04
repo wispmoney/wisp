@@ -560,6 +560,7 @@ jobs:
                   ARCHIVE: ${{ runner.temp }}/api-image.tar
               run: ../../../.github/scripts/select-api-image.sh "$ARCHIVE"
 
+            # Start the services now and wait for them later, so they boot while Lighthouse installs and the image builds.
             - name: Start Docker E2E environment
               working-directory: apps/web
               env:

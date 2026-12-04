@@ -1,6 +1,4 @@
-// Prints each page's median LCP, CLS and TBT next to its budget, as a job summary on CI. `lhci assert` decides
-// pass or fail; this fails only when a page was not the one asked for, such as a signed-in page that landed on /login,
-// or has no budget.
+// `lhci assert` decides pass or fail on the budgets; this script fails the job only for a page it cannot vouch for.
 import {appendFileSync, readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 
