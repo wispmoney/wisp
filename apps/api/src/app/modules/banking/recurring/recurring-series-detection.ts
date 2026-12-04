@@ -783,10 +783,10 @@ function rhythmStream(
 ): RecognizedPartition | null {
 	let best: RecognizedPartition | null = null;
 	for (const rule of CADENCE_RULES) {
-		const candidate = rhythmPath(rows, rule);
-		if (!candidate) continue;
-		const path = qualifiedBillingHistory(candidate, person);
-		if (cadenceOf(path)?.cadence !== rule.cadence) continue;
+		const path = rhythmPaths(rows, rule)
+			.map((candidate) => qualifiedBillingHistory(candidate, person))
+			.find((candidate) => cadenceOf(candidate)?.cadence === rule.cadence);
+		if (!path) continue;
 		const inPath = new Set(path);
 		const outside = rows.filter((row) => !inPath.has(row));
 		// A second charge on a stream payment's own day is billed alongside it, not a one-off.
@@ -840,6 +840,25 @@ function hasOtherCadencePrice(rows: readonly RecurringCandidate[], rule: Cadence
 		const matches = matchingCadences(chain);
 		return matches.length > 0 && !matches.includes(rule);
 	});
+}
+
+/** A yearly pair at two prices fails where a same-amount pair of the same length beside it can qualify. */
+function rhythmPaths(rows: readonly RecurringCandidate[], rule: CadenceRule): RecurringCandidate[][] {
+	const best = rhythmPath(rows, rule);
+	if (!best) return [];
+	if (rule.cadence !== 'YEARLY') return [best];
+	const byAmount = new Map<bigint, RecurringCandidate[]>();
+	for (const row of rows) {
+		const group = byAmount.get(row.amountCents);
+		if (group) group.push(row);
+		else byAmount.set(row.amountCents, [row]);
+	}
+	if (byAmount.size === 1) return [best];
+	const sameAmount = [...byAmount.values()].flatMap((group) => {
+		const path = rhythmPath(group, rule);
+		return path?.length === best.length ? [path] : [];
+	});
+	return [best, ...sameAmount];
 }
 
 function rhythmPath(rows: readonly RecurringCandidate[], rule: CadenceRule): RecurringCandidate[] | null {
