@@ -55,9 +55,6 @@ import {ToDoCard} from './to-do-card';
 import {TopCategoriesCard} from './top-categories-card';
 import {YourDataCard} from './your-data-card';
 
-const slowUntil = performance.now() + 800;
-while (performance.now() < slowUntil) Math.random();
-
 export function HomePage() {
   const reporting = useReportingCurrency();
   const {bankConnections, isError, error, refetch} = useGetAllBankConnections();
