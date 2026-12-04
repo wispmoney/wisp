@@ -136,7 +136,8 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
                 ? 'To check'
                 : transaction.categoryWaitingUntil
                   ? `Waiting until ${formatBankTransactionCompactDate(transaction.categoryWaitingUntil)}`
-                  : transaction.categoryStatus === 'COMPLETED' || transaction.categorySkipped
+                  : transaction.categoryStatus === 'COMPLETED' ||
+                      transaction.categoryStatus === 'SKIPPED'
                     ? (sourceLabel ?? statusLabel)
                     : statusLabel}
         </span>

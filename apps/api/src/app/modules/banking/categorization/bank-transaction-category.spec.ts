@@ -52,6 +52,7 @@ describe('bank transaction categorization contract', () => {
 			'PROCESSING',
 			'COMPLETED',
 			'FAILED',
+			'SKIPPED',
 			'NOT_APPLICABLE',
 		]);
 		expect(BANK_TRANSACTION_CATEGORIZATION_SOURCES).toEqual(['AI', 'HISTORY', 'MANUAL']);

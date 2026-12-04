@@ -336,8 +336,8 @@ describe('AI allowance', () => {
 
 		await app.get(CategorizationScheduler).reconcilePendingTransactions({includeFailed: false});
 		expect(await rows(agent)).toEqual([
-			{description: 'Example Shop 2026-09-02', categoryStatus: 'FAILED', categoryWaitingUntil: null},
-			{description: 'Example Shop 2026-09-01', categoryStatus: 'FAILED', categoryWaitingUntil: null},
+			{description: 'Example Shop 2026-09-02', categoryStatus: 'SKIPPED', categoryWaitingUntil: null},
+			{description: 'Example Shop 2026-09-01', categoryStatus: 'SKIPPED', categoryWaitingUntil: null},
 		]);
 		expect(await waitingSummary(agent)).toEqual({waiting: 0, waitingUntil: null});
 		expect(categorize).not.toHaveBeenCalled();

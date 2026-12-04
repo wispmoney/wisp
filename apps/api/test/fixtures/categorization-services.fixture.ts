@@ -25,8 +25,8 @@ export function claimedRows(...ids: string[]) {
 }
 
 /**
- * A query builder double shared by every query. Every owner has AI categorization on, so an update limited to owners
- * with it off takes no row. `results` answer (or, as errors, fail) the next other `execute` calls in order; after that, an update succeeds,
+ * A query builder double shared by every query. Every owner has AI categorization on, so a query limited to owners
+ * with it off finds no row. `results` answer (or, as errors, fail) the next other `execute` calls in order; after that, an update succeeds,
  * and a claim takes every row it asked for.
  */
 export function createUpdateQueryBuilder(
@@ -61,7 +61,11 @@ export function createUpdateQueryBuilder(
 			if (next instanceof Error) throw next;
 			return next ?? {affected: Math.max(requestedIds.length, 1), raw: requestedIds.map((id) => ({id}))};
 		}),
-		getRawMany: jest.fn().mockResolvedValue(rawRows),
+		getRawMany: jest.fn(async (): Promise<readonly object[]> => {
+			if (!aiOffOwnersOnly) return rawRows;
+			aiOffOwnersOnly = false;
+			return [];
+		}),
 	};
 	for (const condition of [builder.where, builder.andWhere])
 		condition.mockImplementation((sql: string, parameters?: {claimedIds?: string[]}) => {

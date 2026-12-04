@@ -10,7 +10,7 @@ export type {
 	SameAmountPayment,
 } from './bank-transaction-categorization-input.schema';
 
-export const CLAIMABLE_CATEGORIZATION_STATUSES = ['PENDING', 'FAILED'] as const;
+export const CLAIMABLE_CATEGORIZATION_STATUSES = ['PENDING', 'FAILED', 'SKIPPED'] as const;
 
 /** Manual categories belong to the owner: nothing automatic may overwrite them. */
 export function isManualCategorySource(source: string | null | undefined): boolean {

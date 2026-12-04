@@ -25,11 +25,11 @@ import {chunkArray, safeErrorName} from '../banking.utils';
 import {BankTransactionCategorizationUnavailableError} from './bank-transaction-categorization.provider';
 import {CLAIMABLE_CATEGORIZATION_STATUSES} from './bank-transaction-categorization.types';
 import {
-	AI_CATEGORIZATION_OFF_ERROR,
+	aiCategorizationOffSql,
 	claimableCondition,
 	isModelCategorizable,
 	modelCategorizableSql,
-	modelFailureValues,
+	skippedValues,
 } from './category-fields';
 import {AiLimitsService} from './limits/ai-limits.service';
 
@@ -133,28 +133,28 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		]);
 	}
 
-	/**
-	 * Rows of an owner who turned AI categorization off are never sent: those still waiting are marked failed with no
-	 * new category, so they land in To check for the owner to pick one. Resolves the rows it marked.
-	 */
+	/** A row already skipped is not written again: a sync hands back every row it wrote, changed or not. */
 	private async leaveForOwner(transactionIds: readonly string[]): Promise<string[]> {
 		const claimable = claimableCondition();
 		const result = await this.repository
 			.createQueryBuilder()
 			.update(BankTransaction)
-			.set(modelFailureValues('FAILED', AI_CATEGORIZATION_OFF_ERROR))
+			.set(skippedValues())
 			.where('"id" IN (:...transactionIds)', {transactionIds})
 			.andWhere(modelCategorizableSql())
 			.andWhere(claimable.sql, claimable.parameters)
-			.andWhere(
-				`"bankAccountId" IN (SELECT a."id" FROM "bank_accounts" a
-					JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
-					JOIN "accounts" o ON o."id" = c."accountId"
-					WHERE o."aiCategorizationEnabled" = false)`,
-			)
+			.andWhere('"categoryStatus" IS DISTINCT FROM :skippedStatus', {skippedStatus: 'SKIPPED'})
+			.andWhere(aiCategorizationOffSql())
 			.returning(['id'])
 			.execute();
-		return ((result.raw ?? []) as {id: string}[]).map(({id}) => id);
+		const alreadySkipped = await this.repository
+			.createQueryBuilder('transaction')
+			.select('transaction.id', 'id')
+			.where('transaction.id IN (:...transactionIds)', {transactionIds})
+			.andWhere('transaction.categoryStatus = :skippedStatus', {skippedStatus: 'SKIPPED'})
+			.andWhere(aiCategorizationOffSql())
+			.getRawMany<{id: string}>();
+		return [...((result.raw ?? []) as {id: string}[]), ...alreadySkipped].map(({id}) => id);
 	}
 
 	/**

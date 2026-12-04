@@ -37,6 +37,7 @@ export const BANK_TRANSACTION_CATEGORIZATION_STATUSES = [
 	'PROCESSING',
 	'COMPLETED',
 	'FAILED',
+	'SKIPPED',
 	'NOT_APPLICABLE',
 ] as const;
 export type BankTransactionCategorizationStatus = (typeof BANK_TRANSACTION_CATEGORIZATION_STATUSES)[number];
@@ -150,8 +151,6 @@ export type BankTransaction = {
 	category: BankTransactionCategory | null;
 	categoryStatus: BankTransactionCategorizationStatus;
 	categorySource: BankTransactionCategorizationSource | null;
-	/** The row was not sent to be categorized because its owner had AI categorization off; it waits for the owner. */
-	categorySkipped: boolean;
 	/**
 	 * `YYYY-MM-DD`: the row is past its owner's AI allowance and waits to be categorized from this day. Null when it is
 	 * not waiting.

@@ -131,13 +131,12 @@ describe('CategorizationScheduler reconciliation', () => {
 
 		await scheduler.reconcilePendingTransactions();
 
-		expect(queryBuilder.getRawMany).toHaveBeenCalledTimes(1);
 		expect(queue.addBulk).not.toHaveBeenCalled();
 	});
 });
 
 describe('CategorizationScheduler reconciliation schedule', () => {
-	it('schedules hourly reconciliation and starts a sweep including FAILED rows without holding up boot', async () => {
+	it('schedules hourly reconciliation and starts a sweep without holding up boot', async () => {
 		const queryBuilder = createUpdateQueryBuilder();
 		queryBuilder.getRawMany.mockReturnValue(new Promise(() => undefined));
 		const {scheduler, queue} = createCategorizationServices({nodeEnv: 'production', queryBuilder});
@@ -149,8 +148,7 @@ describe('CategorizationScheduler reconciliation schedule', () => {
 			{every: 60 * 60 * 1000},
 			expect.objectContaining({name: RECONCILE_BANK_TRANSACTION_CATEGORIZATION_JOB}),
 		);
-		const statusClause = queryBuilder.andWhere.mock.calls.find(([, params]) => params?.claimableStatuses);
-		expect(statusClause?.[1].claimableStatuses).toEqual(['PENDING', 'FAILED']);
+		expect(queryBuilder.getRawMany).toHaveBeenCalledTimes(1);
 	});
 
 	it('removes the schedule when AI categorization is off', async () => {

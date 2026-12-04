@@ -32,7 +32,6 @@ import {toBankTransactionDirection} from '../bank-transaction-direction';
 import {getBankTransactionCashFlowTreatment} from '../bank-transaction-financial-event';
 import {BANK_TRANSACTION_TYPES} from '../bank-transaction-type';
 import {BankTransaction} from '../bank-transaction.entity';
-import {AI_CATEGORIZATION_OFF_ERROR} from '../categorization/category-fields';
 import {ManualCategoryService} from '../categorization/manual-category.service';
 import {findExportedTransactions, toTransactionsCsv} from '../export/transactions-csv';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
@@ -362,9 +361,6 @@ export class BankTransactionService {
 	): Omit<BankTransactionResponse, 'tags'> {
 		return {
 			...this.toSharedResponseFields(transaction, merchantLogoUrl),
-			categorySkipped:
-				transaction.categoryStatus === 'FAILED' &&
-				transaction.categoryLastError === AI_CATEGORIZATION_OFF_ERROR,
 			categoryWaitingUntil: transaction.categoryWaitingUntil,
 			merchantGroupId,
 			date: transaction.date,
