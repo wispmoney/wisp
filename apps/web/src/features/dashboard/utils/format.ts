@@ -13,14 +13,20 @@ export function categoryLabel(key: string) {
   );
 }
 
+export function signOf(value: number) {
+  if (value > 0) return '+';
+  if (value < 0) return '−';
+  return '';
+}
+
 export function signed(cents: number, currency: string | null) {
-  const sign = cents > 0 ? '+' : cents < 0 ? '−' : '';
+  const sign = signOf(cents);
   return `${sign}${formatWholeMoney(Math.abs(cents) / 100, currency)}`;
 }
 
 export function signedPct(ratio: number) {
   const value = Math.round(ratio * 100);
-  return `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value)}%`;
+  return `${signOf(value)}${Math.abs(value)}%`;
 }
 
 export function pct(ratio: number) {

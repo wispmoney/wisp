@@ -15,7 +15,7 @@ import {cn} from '@/utils/cn';
 
 import {axisFormatter, axisTicks} from '../utils/chart-axis';
 import {parseCalendarDate} from '../utils/drill-links';
-import {signed, wholeCents} from '../utils/format';
+import {signOf, signed, wholeCents} from '../utils/format';
 import {formatMoney} from '../utils/money';
 import {formatMonth} from '../utils/month';
 import type {BalancePoint} from '../utils/overview';
@@ -99,7 +99,7 @@ export function BalanceChart({
   const yWidth = labelWidth + Y_GAP;
   const n = data.length;
   // Days about weekly, months every one or every third, ending at the latest; long spans mark each year.
-  const every = unit === 'day' ? 7 : n > 14 ? 3 : 1;
+  const every = tickEvery(unit, n);
   const xTicks = data
     .filter((d) =>
       unit === 'month' && n > 40
@@ -259,11 +259,7 @@ export function BalanceChart({
             {points.map((point, index) => {
               const before = points[index - 1]?.balance;
               const delta =
-                unit === 'day'
-                  ? point.balance !== null && before != null
-                    ? point.balance - before
-                    : null
-                  : (point.kept ?? null);
+                unit === 'day' ? dayChange(point.balance, before) : (point.kept ?? null);
               return (
                 <tr key={point.end}>
                   <th scope='row'>
@@ -282,11 +278,19 @@ export function BalanceChart({
   );
 }
 
+function tickEvery(unit: 'month' | 'day', count: number) {
+  if (unit === 'day') return 7;
+  return count > 14 ? 3 : 1;
+}
+
+const dayChange = (balance: number | null, before: number | null | undefined) =>
+  balance !== null && before != null ? balance - before : null;
+
 const exact = (cents: number | null, currency: string | null) =>
   cents === null ? '—' : formatMoney(cents / 100, currency);
 
 const signedExact = (cents: number, currency: string | null) =>
-  `${cents > 0 ? '+' : cents < 0 ? '−' : ''}${formatMoney(Math.abs(cents) / 100, currency)}`;
+  `${signOf(cents)}${formatMoney(Math.abs(cents) / 100, currency)}`;
 
 /**
  * The point nearest to `x` px into a plot `width` px wide holding `count` points, which sit {@link X_PAD} in from

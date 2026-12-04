@@ -141,7 +141,8 @@ export function buildHeatTable({
   const changeIn = (values: Values, period: Period, before: Period) => {
     const now = monthly(period, values(period));
     const then = monthly(before, values(before));
-    return then > 0 ? signedPct((now - then) / then) : now > 0 ? 'new' : '–';
+    if (then > 0) return signedPct((now - then) / then);
+    return now > 0 ? 'new' : '–';
   };
 
   const tipOf = (
@@ -183,6 +184,8 @@ export function buildHeatTable({
     };
   };
 
+  const drill = kind === 'category' ? categoryDrill : sourceDrill;
+
   const build = (row: Heading, values: Values): HeatRow => {
     const byYear = periods.map(values);
     const rowMax = Math.max(
@@ -209,9 +212,7 @@ export function buildHeatTable({
           search:
             value === 0 || row.role
               ? undefined
-              : kind === 'category'
-                ? categoryDrill(row.key, from, period.end, missingBaseAmounts)
-                : sourceDrill(row.key, from, period.end, missingBaseAmounts),
+              : drill(row.key, from, period.end, missingBaseAmounts),
         };
       }),
     };

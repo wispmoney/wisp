@@ -20,15 +20,9 @@ export function BalanceHistoryCard({
   onRetry: () => unknown;
   onPick: (month: string) => void;
 }) {
-  return (
-    <Card
-      role='region'
-      aria-label='Balance over time'
-      aria-busy={(points === null && !error) || undefined}
-      className='grid min-w-0 gap-4 p-4'
-    >
-      <h2 className='text-card-title'>Balance over time</h2>
-      {points === null ? (
+  const balanceChart = () => {
+    if (points === null) {
+      return (
         <BalanceChartSkeleton>
           {error ? (
             <LoadErrorState
@@ -39,7 +33,10 @@ export function BalanceHistoryCard({
             />
           ) : undefined}
         </BalanceChartSkeleton>
-      ) : points.length === 0 ? (
+      );
+    }
+    if (points.length === 0) {
+      return (
         <BalanceChartSkeleton>
           <StateMessage
             size='section'
@@ -48,11 +45,23 @@ export function BalanceHistoryCard({
             description='Balances add up only for shown accounts, in your main currency.'
           />
         </BalanceChartSkeleton>
-      ) : (
-        <div className='flex'>
-          <BalanceChart points={points} unit={unit} currency={currency} onPick={onPick} />
-        </div>
-      )}
+      );
+    }
+    return (
+      <div className='flex'>
+        <BalanceChart points={points} unit={unit} currency={currency} onPick={onPick} />
+      </div>
+    );
+  };
+  return (
+    <Card
+      role='region'
+      aria-label='Balance over time'
+      aria-busy={(points === null && !error) || undefined}
+      className='grid min-w-0 gap-4 p-4'
+    >
+      <h2 className='text-card-title'>Balance over time</h2>
+      {balanceChart()}
     </Card>
   );
 }

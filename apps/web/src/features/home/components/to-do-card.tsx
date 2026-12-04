@@ -81,38 +81,57 @@ export function ToDoCard({
   if (rows?.length === 0 && !editing) return null;
   return (
     <HomeCard name='To do' editing={editing}>
-      {!rows && failure ? (
-        <LoadErrorState
-          size='section'
-          title="Couldn't load what needs you"
-          error={failure.error}
-          onRetry={failure.retry}
-        />
-      ) : !rows ? (
-        <div aria-busy='true'>
-          {/* Shown with data, the card holds what to check and the setup still left: two rows. */}
-          <ul className='-mx-3 grid'>
-            <TileRowsSkeleton count={2} />
-          </ul>
-          <LoadingLabel>Loading what needs you</LoadingLabel>
-        </div>
-      ) : rows.length === 0 ? (
-        <p className='flex items-center gap-2 text-body-small text-muted-foreground'>
-          <CircleCheck aria-hidden='true' className='size-4 text-success' />
-          Nothing needs you right now.
-        </p>
-      ) : (
-        <ul className='-mx-3 grid'>
-          {rows.map((row) => (
-            <ToDoItem
-              key={row.kind === 'import' ? `import-${row.bankAccountId}` : row.kind}
-              kind={row.kind}
-              view={(VIEWS[row.kind] as (row: ToDoRow) => RowView)(row)}
-            />
-          ))}
-        </ul>
-      )}
+      <ToDoBody rows={rows} failure={failure} />
     </HomeCard>
+  );
+}
+
+function ToDoBody({
+  rows,
+  failure,
+}: {
+  rows: ToDoRow[] | undefined;
+  failure?: {error: unknown; retry: () => unknown};
+}) {
+  if (!rows && failure) {
+    return (
+      <LoadErrorState
+        size='section'
+        title="Couldn't load what needs you"
+        error={failure.error}
+        onRetry={failure.retry}
+      />
+    );
+  }
+  if (!rows) {
+    return (
+      <div aria-busy='true'>
+        {/* Shown with data, the card holds what to check and the setup still left: two rows. */}
+        <ul className='-mx-3 grid'>
+          <TileRowsSkeleton count={2} />
+        </ul>
+        <LoadingLabel>Loading what needs you</LoadingLabel>
+      </div>
+    );
+  }
+  if (rows.length === 0) {
+    return (
+      <p className='flex items-center gap-2 text-body-small text-muted-foreground'>
+        <CircleCheck aria-hidden='true' className='size-4 text-success' />
+        Nothing needs you right now.
+      </p>
+    );
+  }
+  return (
+    <ul className='-mx-3 grid'>
+      {rows.map((row) => (
+        <ToDoItem
+          key={row.kind === 'import' ? `import-${row.bankAccountId}` : row.kind}
+          kind={row.kind}
+          view={(VIEWS[row.kind] as (row: ToDoRow) => RowView)(row)}
+        />
+      ))}
+    </ul>
   );
 }
 

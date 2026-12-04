@@ -69,6 +69,46 @@ function AllMerchants({
   const consistent =
     !!data?.pages.every((page) => page.baseCurrency === currency) && accepted(currency);
 
+  const merchantList = () => {
+    // Another search's or period's list never stands under this one's count.
+    if (isPending || isPlaceholderData || (last && !consistent)) {
+      return <Skeleton className='h-72' role='img' aria-label='Loading merchants' />;
+    }
+    if (!last) {
+      return (
+        <LoadErrorState
+          size='section'
+          title="Couldn't load merchants"
+          error={error}
+          onRetry={refetch}
+        />
+      );
+    }
+    if (merchants.length === 0) {
+      return (
+        <p className='text-body-small text-muted-foreground'>
+          {search ? 'No merchant or person matches that name.' : 'No merchants in this period.'}
+        </p>
+      );
+    }
+    return (
+      <>
+        <ul className='-mx-3 divide-y divide-border/60'>
+          {merchants.map((merchant) => (
+            <li key={merchant.id}>
+              <MerchantRow
+                merchant={merchant}
+                onSelect={onSelect}
+                detail={merchantDetail(merchant)}
+                {...listAmount(merchant, currency)}
+              />
+            </li>
+          ))}
+        </ul>
+        <LoadMore query={query} />
+      </>
+    );
+  };
   return (
     <section
       className='grid grid-cols-1 gap-4'
@@ -80,37 +120,7 @@ function AllMerchants({
           {!search && ', most spent first'}
         </p>
       )}
-      {/* Another search's or period's list never stands under this one's count. */}
-      {isPending || isPlaceholderData || (last && !consistent) ? (
-        <Skeleton className='h-72' role='img' aria-label='Loading merchants' />
-      ) : !last ? (
-        <LoadErrorState
-          size='section'
-          title="Couldn't load merchants"
-          error={error}
-          onRetry={refetch}
-        />
-      ) : merchants.length === 0 ? (
-        <p className='text-body-small text-muted-foreground'>
-          {search ? 'No merchant or person matches that name.' : 'No merchants in this period.'}
-        </p>
-      ) : (
-        <>
-          <ul className='-mx-3 divide-y divide-border/60'>
-            {merchants.map((merchant) => (
-              <li key={merchant.id}>
-                <MerchantRow
-                  merchant={merchant}
-                  onSelect={onSelect}
-                  detail={merchantDetail(merchant)}
-                  {...listAmount(merchant, currency)}
-                />
-              </li>
-            ))}
-          </ul>
-          <LoadMore query={query} />
-        </>
-      )}
+      {merchantList()}
     </section>
   );
 }

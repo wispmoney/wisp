@@ -17,6 +17,13 @@ import {PaceChart} from './pace-chart';
 
 const shortDay = (date: string) => format(parseCalendarDate(date), 'd MMM');
 
+function spentNote(monthName: string, covered: boolean, upTo: string | null) {
+  if (covered) return `spent in ${monthName}, up to ${upTo}`;
+  return upTo
+    ? `spent in ${monthName}. Your data runs up to ${upTo}`
+    : `spent in ${monthName}. No data has come in yet`;
+}
+
 /** Within this many cents of the usual pace, spending is on it. */
 const ON_PACE_CENTS = 100;
 
@@ -82,11 +89,7 @@ export function PaceCard({
             {wholeCents(spent, currency)}
           </span>
           <span data-testid='pace-up-to' className='text-body-small text-muted-foreground'>
-            {covered
-              ? `spent in ${monthName}, up to ${upTo}`
-              : upTo
-                ? `spent in ${monthName}. Your data runs up to ${upTo}`
-                : `spent in ${monthName}. No data has come in yet`}
+            {spentNote(monthName, covered, upTo)}
           </span>
         </p>
         <PaceComparison spent={spent} usualBy={usualBy} currency={currency} covered={covered} />

@@ -176,29 +176,32 @@ function InsightsReport({
   const navigate = useNavigate();
   const monthLink = (month: string) =>
     ({to: '/insights/months/$month', params: {month}, search: kept}) as const;
-  const bars: FlowBar[] | null = sliced
-    ? byYear
-      ? sliced.years.map((year) => ({
-          key: year.year,
-          tick: year.year,
-          name: year.year,
-          income: year.income,
-          spending: year.spending,
-          complete: year.months.every((point) => point.complete),
-          href: `?period=${year.year}`,
-          onOpen: () => navigation.setPeriod(year.year),
-        }))
-      : sliced.months.map((point) => ({
-          key: point.month,
-          tick: formatMonth(point.month, 'MMM'),
-          name: formatMonth(point.month),
-          income: point.income,
-          spending: point.spending,
-          complete: point.complete,
-          href: router.buildLocation(monthLink(point.month)).href,
-          onOpen: () => void navigate(monthLink(point.month)),
-        }))
-    : null;
+  const flowBars = (): FlowBar[] | null => {
+    if (!sliced) return null;
+    if (byYear) {
+      return sliced.years.map((year) => ({
+        key: year.year,
+        tick: year.year,
+        name: year.year,
+        income: year.income,
+        spending: year.spending,
+        complete: year.months.every((point) => point.complete),
+        href: `?period=${year.year}`,
+        onOpen: () => navigation.setPeriod(year.year),
+      }));
+    }
+    return sliced.months.map((point) => ({
+      key: point.month,
+      tick: formatMonth(point.month, 'MMM'),
+      name: formatMonth(point.month),
+      income: point.income,
+      spending: point.spending,
+      complete: point.complete,
+      href: router.buildLocation(monthLink(point.month)).href,
+      onOpen: () => void navigate(monthLink(point.month)),
+    }));
+  };
+  const bars = flowBars();
   const flow =
     figures && breakdowns
       ? buildMoneyFlow({
@@ -228,22 +231,32 @@ function InsightsReport({
     navigation.setSearch({merchant: undefined, merchants: undefined});
   };
   const selectMerchant = (merchant: string) => navigation.setSearch({merchant});
-  const detail = search.merchant ? (
-    <MerchantPanel
-      id={search.merchant}
-      onBack={search.merchants ? () => navigation.setSearch({merchant: undefined}) : undefined}
-      onClose={closeRail}
-    />
-  ) : search.merchants ? (
-    <AllMerchantsPanel
-      range={range}
-      periodLabel={periodLabel}
-      onSelect={selectMerchant}
-      onClose={closeRail}
-      searchInput={merchantSearch}
-      onSearchInputChange={setMerchantSearch}
-    />
-  ) : null;
+  const railDetail = () => {
+    if (search.merchant) {
+      return (
+        <MerchantPanel
+          id={search.merchant}
+          onBack={search.merchants ? () => navigation.setSearch({merchant: undefined}) : undefined}
+          onClose={closeRail}
+        />
+      );
+    }
+    if (search.merchants) {
+      return (
+        <AllMerchantsPanel
+          range={range}
+          periodLabel={periodLabel}
+          onSelect={selectMerchant}
+          onClose={closeRail}
+          searchInput={merchantSearch}
+          onSearchInputChange={setMerchantSearch}
+        />
+      );
+    }
+    return null;
+  };
+  const detail = railDetail();
+  const detailLabel = search.merchant ? 'Merchant' : 'Merchants';
   const idleRail = (
     <>
       <TopMerchants
@@ -284,6 +297,55 @@ function InsightsReport({
       </>
     );
 
+  const moneyFlow = () => {
+    if (flow === undefined && history.breakdownsError) {
+      return (
+        <LoadErrorState
+          size='section'
+          title="Couldn't load where the money went"
+          error={history.breakdownsError}
+          onRetry={history.refetchBreakdowns}
+        />
+      );
+    }
+    if (flow === undefined) {
+      return <div aria-hidden='true' className='h-60 animate-pulse rounded-md bg-muted' />;
+    }
+    if (flow === null) {
+      return (
+        <p className='text-body-small text-muted-foreground'>
+          Nothing came in or went out in this period.
+        </p>
+      );
+    }
+    return <MoneyFlowView flow={flow} currency={currency} />;
+  };
+  const categorySection = () => {
+    if (categories) {
+      return (
+        <CategoryList
+          rows={categories}
+          currency={currency}
+          search={kept}
+          periodLabel={periodLabel}
+        />
+      );
+    }
+    if (history.breakdownsError) {
+      return (
+        <LoadErrorState
+          title="Couldn't load spending by category"
+          error={history.breakdownsError}
+          onRetry={history.refetchBreakdowns}
+        />
+      );
+    }
+    return (
+      <Section title='Categories' loaded={false}>
+        <div aria-hidden='true' className='h-72 animate-pulse rounded-md bg-muted' />
+      </Section>
+    );
+  };
   return (
     <div className='grid gap-4'>
       <div className='grid gap-3'>
@@ -327,41 +389,9 @@ function InsightsReport({
             onPick={(month) => void navigate(monthLink(month))}
           />
           <Section title='Where the money went' loaded={flow !== undefined}>
-            {flow === undefined && history.breakdownsError ? (
-              <LoadErrorState
-                size='section'
-                title="Couldn't load where the money went"
-                error={history.breakdownsError}
-                onRetry={history.refetchBreakdowns}
-              />
-            ) : flow === undefined ? (
-              <div aria-hidden='true' className='h-60 animate-pulse rounded-md bg-muted' />
-            ) : flow === null ? (
-              <p className='text-body-small text-muted-foreground'>
-                Nothing came in or went out in this period.
-              </p>
-            ) : (
-              <MoneyFlowView flow={flow} currency={currency} />
-            )}
+            {moneyFlow()}
           </Section>
-          {categories ? (
-            <CategoryList
-              rows={categories}
-              currency={currency}
-              search={kept}
-              periodLabel={periodLabel}
-            />
-          ) : history.breakdownsError ? (
-            <LoadErrorState
-              title="Couldn't load spending by category"
-              error={history.breakdownsError}
-              onRetry={history.refetchBreakdowns}
-            />
-          ) : (
-            <Section title='Categories' loaded={false}>
-              <div aria-hidden='true' className='h-72 animate-pulse rounded-md bg-muted' />
-            </Section>
-          )}
+          {categorySection()}
           <TagTotalsCard
             today={today}
             from={from}
@@ -371,10 +401,7 @@ function InsightsReport({
           />
         </div>
         {railBeside ? (
-          <aside
-            aria-label={detail ? (search.merchant ? 'Merchant' : 'Merchants') : 'Insights rail'}
-            className='grid min-w-0 gap-3'
-          >
+          <aside aria-label={detail ? detailLabel : 'Insights rail'} className='grid min-w-0 gap-3'>
             {detail ? <Card className='p-4'>{detail}</Card> : idleRail}
           </aside>
         ) : (
@@ -472,10 +499,9 @@ function PeriodTables({
   const columnWidth = years
     ? yearColumnWidth([...years.categories, ...years.sources], sliced.months, sliced.currency)
     : '';
-  return (
-    <>
-      <YearTable key={`${from}-${to}`} overview={sliced} search={search} />
-      {years ? (
+  const heatTables = () => {
+    if (years) {
+      return (
         <>
           <HeatTable
             title='Spending by category'
@@ -495,18 +521,28 @@ function PeriodTables({
             columnWidth={columnWidth}
           />
         </>
-      ) : error ? (
+      );
+    }
+    if (error) {
+      return (
         <LoadErrorState
           title="Couldn't load spending and income by year"
           error={error}
           onRetry={onRetry}
         />
-      ) : (
-        <>
-          <HeatTableSkeleton title='Spending by category' kind='category' />
-          <HeatTableSkeleton title='Income by source' kind='source' />
-        </>
-      )}
+      );
+    }
+    return (
+      <>
+        <HeatTableSkeleton title='Spending by category' kind='category' />
+        <HeatTableSkeleton title='Income by source' kind='source' />
+      </>
+    );
+  };
+  return (
+    <>
+      <YearTable key={`${from}-${to}`} overview={sliced} search={search} />
+      {heatTables()}
     </>
   );
 }

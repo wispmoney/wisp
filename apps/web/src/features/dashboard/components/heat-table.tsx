@@ -119,30 +119,11 @@ export function HeatTable({
                 className={cn(row.role === 'total' && 'border-t text-muted-foreground')}
               >
                 <th scope='row' className='sticky left-0 z-[1] bg-card pl-4 text-left font-normal'>
-                  {row.role === 'more' ? (
-                    <span className='flex min-h-10 items-center'>
-                      <TextAction onClick={() => setAll(true)} className='-ml-2'>
-                        {row.name}
-                      </TextAction>
-                    </span>
-                  ) : row.category && categorySearch ? (
-                    <Link
-                      to='/insights/categories/$category'
-                      params={{category: row.category}}
-                      search={categorySearch}
-                      className='-ml-2 flex rounded-sm pl-2 hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
-                    >
-                      <CategoryName category={row.category} className='min-h-10 pr-2' />
-                    </Link>
-                  ) : row.category ? (
-                    <CategoryName category={row.category} className='min-h-10 pr-2' />
-                  ) : row.source ? (
-                    <SourceName source={row.source} label={row.name} className='min-h-10 pr-2' />
-                  ) : (
-                    <span className='flex min-h-10 min-w-0 items-center pr-2'>
-                      <TruncatedText className='truncate'>{row.name}</TruncatedText>
-                    </span>
-                  )}
+                  <RowHeading
+                    row={row}
+                    categorySearch={categorySearch}
+                    onShowAll={() => setAll(true)}
+                  />
                 </th>
                 <td className='pr-3 pl-2 text-right numeric text-muted-foreground'>{row.change}</td>
                 {row.cells.map((item) => (
@@ -176,6 +157,47 @@ export function HeatTable({
 }
 
 const nameHeading = (kind: 'category' | 'source') => (kind === 'category' ? 'Category' : 'Source');
+
+function RowHeading({
+  row,
+  categorySearch,
+  onShowAll,
+}: {
+  row: HeatRow;
+  categorySearch?: InsightsPeriodSearch;
+  onShowAll: () => void;
+}) {
+  if (row.role === 'more') {
+    return (
+      <span className='flex min-h-10 items-center'>
+        <TextAction onClick={onShowAll} className='-ml-2'>
+          {row.name}
+        </TextAction>
+      </span>
+    );
+  }
+  if (row.category && categorySearch) {
+    return (
+      <Link
+        to='/insights/categories/$category'
+        params={{category: row.category}}
+        search={categorySearch}
+        className='-ml-2 flex rounded-sm pl-2 hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+      >
+        <CategoryName category={row.category} className='min-h-10 pr-2' />
+      </Link>
+    );
+  }
+  if (row.category) return <CategoryName category={row.category} className='min-h-10 pr-2' />;
+  if (row.source) {
+    return <SourceName source={row.source} label={row.name} className='min-h-10 pr-2' />;
+  }
+  return (
+    <span className='flex min-h-10 min-w-0 items-center pr-2'>
+      <TruncatedText className='truncate'>{row.name}</TruncatedText>
+    </span>
+  );
+}
 
 function HeatTableHeader({title}: {title: string}) {
   return (
@@ -227,21 +249,17 @@ function YearLabel({column}: {column: HeatYear}) {
   );
 }
 
+function readoutIcon(row: HeatRow) {
+  if (row.category) return <ReadoutCategoryIcon category={row.category} />;
+  return row.source ? <SourceTile source={row.source} small /> : undefined;
+}
+
 function readoutTip(row: HeatRow, {tip}: HeatCell): ReadoutTip {
   return {
     label: tip.label,
     readout: (
       <>
-        <ReadoutTitle
-          note={tip.note}
-          icon={
-            row.category ? (
-              <ReadoutCategoryIcon category={row.category} />
-            ) : row.source ? (
-              <SourceTile source={row.source} small />
-            ) : undefined
-          }
-        >
+        <ReadoutTitle note={tip.note} icon={readoutIcon(row)}>
           {row.name}
         </ReadoutTitle>
         <ReadoutRow label='A month' value={tip.month} strong />
@@ -405,17 +423,7 @@ function PhoneRows({
                     expanded && 'rotate-90',
                   )}
                 />
-                {row.category ? (
-                  <CategoryName category={row.category} labelClassName={name} />
-                ) : row.source ? (
-                  <SourceName source={row.source} label={row.name} labelClassName={name} />
-                ) : (
-                  <span className='flex min-w-0 items-center gap-2'>
-                    {/* Every name starts at the same place, icon or not. */}
-                    <CategoryIconSpacer />
-                    <TruncatedText className={name}>{row.name}</TruncatedText>
-                  </span>
-                )}
+                <PhoneRowName row={row} labelClassName={name} />
                 {figures}
               </button>
               {expanded && (
@@ -462,5 +470,19 @@ function PhoneRows({
       </ul>
       {fewer && <div className='px-4'>{fewer}</div>}
     </div>
+  );
+}
+
+function PhoneRowName({row, labelClassName}: {row: HeatRow; labelClassName: string}) {
+  if (row.category) return <CategoryName category={row.category} labelClassName={labelClassName} />;
+  if (row.source) {
+    return <SourceName source={row.source} label={row.name} labelClassName={labelClassName} />;
+  }
+  return (
+    <span className='flex min-w-0 items-center gap-2'>
+      {/* Every name starts at the same place, icon or not. */}
+      <CategoryIconSpacer />
+      <TruncatedText className={labelClassName}>{row.name}</TruncatedText>
+    </span>
   );
 }
