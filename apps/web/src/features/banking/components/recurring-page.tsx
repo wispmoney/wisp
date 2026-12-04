@@ -279,10 +279,9 @@ function ThisMonth({
 }) {
   const baseCurrency = lists.expenses.baseCurrency;
   const groups = monthGroups(lists).filter(({entries}) => entries.length > 0);
-  return (
-    <>
-      <MonthFigures lists={lists} />
-      {calendar ? (
+  const monthView = () => {
+    if (calendar)
+      return (
         <RecurringCalendar
           asOf={asOf}
           items={calendarItems(lists)}
@@ -302,21 +301,27 @@ function ThisMonth({
           selectedKey={selectedKey}
           onOpen={onOpen}
         />
-      ) : groups.length === 0 ? (
+      );
+    if (groups.length === 0)
+      return (
         <p className='text-body-small text-muted-foreground'>
           Nothing recurring is due in {format(parseCalendarDate(asOf), 'MMMM')}.
         </p>
-      ) : (
-        groups.map((group) => (
-          <MonthGroupCard
-            key={group.id}
-            group={group}
-            baseCurrency={baseCurrency}
-            selectedKey={selectedKey}
-            onOpen={onOpen}
-          />
-        ))
-      )}
+      );
+    return groups.map((group) => (
+      <MonthGroupCard
+        key={group.id}
+        group={group}
+        baseCurrency={baseCurrency}
+        selectedKey={selectedKey}
+        onOpen={onOpen}
+      />
+    ));
+  };
+  return (
+    <>
+      <MonthFigures lists={lists} />
+      {monthView()}
     </>
   );
 }
@@ -585,11 +590,7 @@ function CatalogueRow({
         parseCalendarDate(series.nextExpectedDate),
         series.nextExpectedDate.slice(0, 4) === asOf.slice(0, 4) ? 'd MMM' : 'd MMM yyyy',
       )}`;
-  const hint = series.priceChange
-    ? formatPriceChange(series.priceChange, series.currency)
-    : series.amountRange
-      ? `${formatMoney(series.amountRange.low, series.currency)}–${formatMoney(series.amountRange.high, series.currency)}`
-      : formatMonthlyEquivalent(series, baseCurrency);
+  const hint = seriesHint(series, baseCurrency);
   return (
     <RecurringSeriesRow
       series={series}
@@ -602,6 +603,13 @@ function CatalogueRow({
       onOpen={onOpen}
     />
   );
+}
+
+function seriesHint(series: RecurringSeries, baseCurrency: string | null) {
+  if (series.priceChange) return formatPriceChange(series.priceChange, series.currency);
+  if (series.amountRange)
+    return `${formatMoney(series.amountRange.low, series.currency)}–${formatMoney(series.amountRange.high, series.currency)}`;
+  return formatMonthlyEquivalent(series, baseCurrency);
 }
 
 const LATER_ROWS = 5;

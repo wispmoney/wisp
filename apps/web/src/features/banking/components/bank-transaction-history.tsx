@@ -40,25 +40,30 @@ export function BankTransactionHistory({
 }) {
   const asOf = useLocalDate();
   const recurring = useGetBankTransactionRecurring(transaction.id, asOf);
-  const series = recurring.isError ? (
-    <LoadErrorState
-      size='section'
-      className='px-4'
-      title="Couldn't load recurring details"
-      error={recurring.error}
-      onRetry={recurring.refetch}
-    />
-  ) : recurring.data ? (
-    <SeriesRow series={recurring.data} />
-  ) : null;
+  const seriesSection = () => {
+    if (recurring.isError)
+      return (
+        <LoadErrorState
+          size='section'
+          className='px-4'
+          title="Couldn't load recurring details"
+          error={recurring.error}
+          onRetry={recurring.refetch}
+        />
+      );
+    if (recurring.data) return <SeriesRow series={recurring.data} />;
+    return null;
+  };
+  const series = seriesSection();
+
   // A series payment stands among its series, so each row can be said against the one before it.
-  const scope: NearbyScope | null = recurring.isPending
-    ? null
-    : recurring.data
-      ? {seriesKey: recurring.data.key}
-      : transaction.merchantGroupId
-        ? {merchantGroupId: transaction.merchantGroupId}
-        : null;
+  const nearbyScope = (): NearbyScope | null => {
+    if (recurring.isPending) return null;
+    if (recurring.data) return {seriesKey: recurring.data.key};
+    if (transaction.merchantGroupId) return {merchantGroupId: transaction.merchantGroupId};
+    return null;
+  };
+  const scope = nearbyScope();
   if (!transaction.merchantGroupId) {
     if (!series) return null;
     return (

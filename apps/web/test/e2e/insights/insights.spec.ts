@@ -32,7 +32,12 @@ function expectedFigures(flow: BankTransactionCashFlow, from: string, to: string
       currency: flow.baseCurrency ?? 'EUR',
       maximumFractionDigits: 0,
     }).format(Math.abs(value) / 100);
-  const signed = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${whole(value)}`;
+  const sign = (value: number) => {
+    if (value > 0) return '+';
+    if (value < 0) return '−';
+    return '';
+  };
+  const signed = (value: number) => `${sign(value)}${whole(value)}`;
   return [
     `In${signed(income)}`,
     `Out${whole(spending)}`,

@@ -92,74 +92,89 @@ export function ConnectBankSteps({
       />
     );
 
-  const title =
-    step.kind === 'country'
-      ? 'Choose a country'
-      : step.kind === 'confirm'
-        ? `Connect ${step.bank.name}`
-        : 'Connect a bank';
-  const back =
-    step.kind === 'bank' ? onBack : isStarting ? undefined : () => onStep({kind: 'bank'});
+  const title = stepTitle(step);
+  const backAction = () => {
+    if (step.kind === 'bank') return onBack;
+    if (isStarting) return undefined;
+    return () => onStep({kind: 'bank'});
+  };
+  const stepBody = () => {
+    // The chosen bank needs nothing from the list, so a later refresh of it never replaces Continue.
+    if (step.kind === 'confirm')
+      return (
+        <ConfirmStep
+          bank={step.bank}
+          isStarting={isStarting}
+          startFailure={startFailure}
+          onContinue={() => void onConnect(step.bank)}
+        />
+      );
+    if (isError)
+      return (
+        <LoadErrorState
+          size='section'
+          title="Couldn't load banks"
+          error={error}
+          onRetry={refetch}
+        />
+      );
+    if (isPending) return <BankStepSkeleton />;
+    if (!country)
+      return (
+        <p className='m-auto text-center text-body-small text-muted-foreground'>
+          No banks are available to connect right now.
+        </p>
+      );
+    if (step.kind === 'country')
+      return (
+        <CountryStep
+          countries={countries}
+          selected={country.code}
+          onSelect={(code) => {
+            onCountryCode(code);
+            onStep({kind: 'bank'});
+          }}
+        />
+      );
+    return (
+      <BankStep
+        key={country.code}
+        country={country}
+        banks={banks}
+        // Once the user searches or picks, a late guess from connected banks no longer moves the country.
+        onInteract={() => onCountryCode(country.code)}
+        onChangeCountry={() => onStep({kind: 'country'})}
+        onSelect={(option) => {
+          onCountryCode(country.code);
+          onStep({kind: 'confirm', bank: option});
+        }}
+      />
+    );
+  };
 
   return (
     <StepFrame
       title={title}
       truncateTitle
       srDescription='Choose your bank, then approve access at the bank.'
-      onBack={back}
+      onBack={backAction()}
+
       backLabel={step.kind === 'bank' ? 'Back to Add data' : 'Back'}
       scroll={false}
       body={
         // On phones one height for every step and for loading; on desktop the sheet's own height.
         <div className='flex min-h-0 flex-col max-md:h-[min(68dvh,--spacing(128))] md:flex-1'>
-          {/* The chosen bank needs nothing from the list, so a later refresh of it never replaces Continue. */}
-          {step.kind === 'confirm' ? (
-            <ConfirmStep
-              bank={step.bank}
-              isStarting={isStarting}
-              startFailure={startFailure}
-              onContinue={() => void onConnect(step.bank)}
-            />
-          ) : isError ? (
-            <LoadErrorState
-              size='section'
-              title="Couldn't load banks"
-              error={error}
-              onRetry={refetch}
-            />
-          ) : isPending ? (
-            <BankStepSkeleton />
-          ) : !country ? (
-            <p className='m-auto text-center text-body-small text-muted-foreground'>
-              No banks are available to connect right now.
-            </p>
-          ) : step.kind === 'country' ? (
-            <CountryStep
-              countries={countries}
-              selected={country.code}
-              onSelect={(code) => {
-                onCountryCode(code);
-                onStep({kind: 'bank'});
-              }}
-            />
-          ) : (
-            <BankStep
-              key={country.code}
-              country={country}
-              banks={banks}
-              // Once the user searches or picks, a late guess from connected banks no longer moves the country.
-              onInteract={() => onCountryCode(country.code)}
-              onChangeCountry={() => onStep({kind: 'country'})}
-              onSelect={(option) => {
-                onCountryCode(country.code);
-                onStep({kind: 'confirm', bank: option});
-              }}
-            />
-          )}
+          {stepBody()}
         </div>
       }
     />
   );
+}
+
+function stepTitle(step: ConnectStep) {
+  if (step.kind === 'country') return 'Choose a country';
+  if (step.kind === 'confirm') return `Connect ${step.bank.name}`;
+  return 'Connect a bank';
 }
 
 export function ConnectBankButton({

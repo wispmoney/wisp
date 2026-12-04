@@ -48,6 +48,45 @@ export function TopMerchants({
     isPlaceholderData ||
     (!!page && page.merchants.length > 0 && !accepted(page.baseCurrency));
   const merchants = page?.merchants.filter((merchant) => toCents(merchant.spent) > 0) ?? [];
+  const merchantList = () => {
+    if (isPending || waiting) {
+      return (
+        <div aria-busy='true'>
+          <LoadingLabel>Loading merchants</LoadingLabel>
+          <ul aria-hidden='true' className='-mx-4 -mb-2 divide-y divide-border/60'>
+            <TileRowsSkeleton count={TOP} />
+          </ul>
+        </div>
+      );
+    }
+    if (!page) {
+      return (
+        <LoadErrorState
+          size='section'
+          title="Couldn't load merchants"
+          error={error}
+          onRetry={refetch}
+        />
+      );
+    }
+    if (merchants.length === 0) {
+      return <p className='text-body-small text-muted-foreground'>No spending in this period.</p>;
+    }
+    return (
+      <ul className='-mx-4 -mb-2 divide-y divide-border/60'>
+        {merchants.map((merchant) => (
+          <li key={merchant.id}>
+            <MerchantRow
+              merchant={merchant}
+              onSelect={onSelect}
+              detail={countLabel(merchant.count, 'transaction')}
+              amount={formatMoney(merchant.spent, page.baseCurrency)}
+            />
+          </li>
+        ))}
+      </ul>
+    );
+  };
   return (
     <Card role='region' aria-label='Top merchants' className={CARD}>
       <RailHeader
@@ -58,36 +97,7 @@ export function TopMerchants({
           </TextAction>
         }
       />
-      {isPending || waiting ? (
-        <div aria-busy='true'>
-          <LoadingLabel>Loading merchants</LoadingLabel>
-          <ul aria-hidden='true' className='-mx-4 -mb-2 divide-y divide-border/60'>
-            <TileRowsSkeleton count={TOP} />
-          </ul>
-        </div>
-      ) : !page ? (
-        <LoadErrorState
-          size='section'
-          title="Couldn't load merchants"
-          error={error}
-          onRetry={refetch}
-        />
-      ) : merchants.length === 0 ? (
-        <p className='text-body-small text-muted-foreground'>No spending in this period.</p>
-      ) : (
-        <ul className='-mx-4 -mb-2 divide-y divide-border/60'>
-          {merchants.map((merchant) => (
-            <li key={merchant.id}>
-              <MerchantRow
-                merchant={merchant}
-                onSelect={onSelect}
-                detail={countLabel(merchant.count, 'transaction')}
-                amount={formatMoney(merchant.spent, page.baseCurrency)}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+      {merchantList()}
     </Card>
   );
 }

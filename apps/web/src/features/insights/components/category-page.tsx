@@ -241,39 +241,49 @@ function CategoryMerchants({
     isPlaceholderData ||
     (!!page && page.merchants.length > 0 && !accepted(page.baseCurrency));
   const merchants = page?.merchants.filter((merchant) => toCents(merchant.spent) > 0) ?? [];
-  return (
-    <Card role='region' aria-label='Top merchants' className='grid min-w-0 content-start gap-3 p-4'>
-      <h2 className='text-card-title'>Top merchants</h2>
-      {isPending || waiting ? (
+  const merchantList = () => {
+    if (isPending || waiting) {
+      return (
         <div aria-busy='true'>
           <LoadingLabel>Loading merchants</LoadingLabel>
           <ul aria-hidden='true' className='-mx-4 -mb-2 divide-y divide-border/60'>
             <TileRowsSkeleton count={TOP} />
           </ul>
         </div>
-      ) : !page ? (
+      );
+    }
+    if (!page) {
+      return (
         <LoadErrorState
           size='section'
           title="Couldn't load merchants"
           error={error}
           onRetry={refetch}
         />
-      ) : merchants.length === 0 ? (
-        <p className='text-body-small text-muted-foreground'>No merchants in this period.</p>
-      ) : (
-        <ul className='-mx-4 -mb-2 divide-y divide-border/60'>
-          {merchants.map((merchant) => (
-            <li key={merchant.id}>
-              <MerchantRow
-                merchant={merchant}
-                onSelect={onSelect}
-                detail={countLabel(merchant.count, 'transaction')}
-                amount={formatMoney(merchant.spent, page.baseCurrency)}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+      );
+    }
+    if (merchants.length === 0) {
+      return <p className='text-body-small text-muted-foreground'>No merchants in this period.</p>;
+    }
+    return (
+      <ul className='-mx-4 -mb-2 divide-y divide-border/60'>
+        {merchants.map((merchant) => (
+          <li key={merchant.id}>
+            <MerchantRow
+              merchant={merchant}
+              onSelect={onSelect}
+              detail={countLabel(merchant.count, 'transaction')}
+              amount={formatMoney(merchant.spent, page.baseCurrency)}
+            />
+          </li>
+        ))}
+      </ul>
+    );
+  };
+  return (
+    <Card role='region' aria-label='Top merchants' className='grid min-w-0 content-start gap-3 p-4'>
+      <h2 className='text-card-title'>Top merchants</h2>
+      {merchantList()}
     </Card>
   );
 }
@@ -339,12 +349,10 @@ function TransactionPages({
   const query = useCategoryTransactions(drill);
   const {data, isPending, error, refetch} = query;
   const transactions = data?.pages.flatMap((page) => page.transactions) ?? [];
-  return (
-    <>
-      <TransactionsHeader drill={drill} />
-      {isPending ? (
-        <TransactionsSkeleton />
-      ) : !data ? (
+  const transactionList = () => {
+    if (isPending) return <TransactionsSkeleton />;
+    if (!data) {
+      return (
         <div className='px-4 pb-4'>
           <LoadErrorState
             size='section'
@@ -353,23 +361,31 @@ function TransactionPages({
             onRetry={refetch}
           />
         </div>
-      ) : transactions.length === 0 ? (
-        <p className='px-4 pb-4 text-body-small text-muted-foreground'>{empty}</p>
-      ) : (
-        <>
-          <ul className='divide-y divide-border/60 px-2 pb-2'>
-            {transactions.map((transaction) => (
-              <li key={transaction.id}>
-                <TransactionListRow
-                  transaction={transaction}
-                  link={{to: '/transactions', search: {...drill, transactionId: transaction.id}}}
-                />
-              </li>
-            ))}
-          </ul>
-          <LoadMore query={query} />
-        </>
-      )}
+      );
+    }
+    if (transactions.length === 0) {
+      return <p className='px-4 pb-4 text-body-small text-muted-foreground'>{empty}</p>;
+    }
+    return (
+      <>
+        <ul className='divide-y divide-border/60 px-2 pb-2'>
+          {transactions.map((transaction) => (
+            <li key={transaction.id}>
+              <TransactionListRow
+                transaction={transaction}
+                link={{to: '/transactions', search: {...drill, transactionId: transaction.id}}}
+              />
+            </li>
+          ))}
+        </ul>
+        <LoadMore query={query} />
+      </>
+    );
+  };
+  return (
+    <>
+      <TransactionsHeader drill={drill} />
+      {transactionList()}
     </>
   );
 }

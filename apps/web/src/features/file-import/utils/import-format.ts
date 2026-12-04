@@ -99,13 +99,14 @@ export function nothingNewCopy(
   const count = summary.rowsAlreadyPresent;
   return {
     title: `Nothing new in ${files}`,
-    description:
-      count === 0
-        ? `There are no transactions in ${files}.`
-        : count === 1
-          ? 'The only transaction is already in Wisp.'
-          : `All ${formatCount(count)} transactions are already in Wisp.`,
+    description: alreadyInWisp(count, files),
   };
+}
+
+function alreadyInWisp(count: number, files: string) {
+  if (count === 0) return `There are no transactions in ${files}.`;
+  if (count === 1) return 'The only transaction is already in Wisp.';
+  return `All ${formatCount(count)} transactions are already in Wisp.`;
 }
 
 /**
@@ -136,11 +137,7 @@ export function undoDescription(
   const added = summary.rowsAdded;
   const created = summary.accounts.filter((account) => account.created).length;
   return [
-    added === 0
-      ? 'It added no transactions, so none are removed.'
-      : added === 1
-        ? 'This removes the transaction it added.'
-        : `This removes the ${plural(added, 'transaction')} it added.`,
+    removedRows(added),
     intoSyncedAccount && added > 0 && 'Any that bank sync has picked up since then are kept.',
     created === 1 &&
       'The account it created is removed too, unless another import also added transactions to it.',
@@ -151,14 +148,21 @@ export function undoDescription(
     .join(' ');
 }
 
+function removedRows(added: number) {
+  if (added === 0) return 'It added no transactions, so none are removed.';
+  if (added === 1) return 'This removes the transaction it added.';
+  return `This removes the ${plural(added, 'transaction')} it added.`;
+}
+
 export function undoneTitle(undoneAt: string) {
+  return `This import was undone ${undoneWhen(undoneAt)}`;
+}
+
+function undoneWhen(undoneAt: string) {
   const date = parseISO(undoneAt);
-  const when = isToday(date)
-    ? 'today'
-    : isYesterday(date)
-      ? 'yesterday'
-      : `on ${formatShortDate(undoneAt)}`;
-  return `This import was undone ${when}`;
+  if (isToday(date)) return 'today';
+  if (isYesterday(date)) return 'yesterday';
+  return `on ${formatShortDate(undoneAt)}`;
 }
 
 export function undoneDescription(

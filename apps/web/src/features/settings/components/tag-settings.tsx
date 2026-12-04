@@ -47,31 +47,47 @@ const transactionCount = (count: number) =>
 export function TagSettings() {
   const {tags, isError, error, refetch} = useGetTags();
 
+  const tagList = () => {
+    if (isError && !tags)
+      return <LoadErrorState title="Couldn't load your tags" error={error} onRetry={refetch} />;
+    if (!tags) return <Skeleton className='h-32 w-full rounded-lg bg-card' />;
+    if (tags.length === 0)
+      return (
+        <StateMessage
+          icon={Tag}
+          title='No tags yet'
+          description="Add a tag in a transaction's details, or tag several at once with Select on Transactions."
+        />
+      );
+    return (
+      <SettingsList>
+        {tags.map((tag) => (
+          <TagDialog key={tag.id} tag={tag} hasOthers={tags.length > 1} />
+        ))}
+      </SettingsList>
+    );
+  };
+
   return (
     <SettingsGroup
       id='tags-heading'
       title='Your tags'
       description='Group transactions across categories, such as a trip or a renovation.'
     >
-      {isError && !tags ? (
-        <LoadErrorState title="Couldn't load your tags" error={error} onRetry={refetch} />
-      ) : !tags ? (
-        <Skeleton className='h-32 w-full rounded-lg bg-card' />
-      ) : tags.length === 0 ? (
-        <StateMessage
-          icon={Tag}
-          title='No tags yet'
-          description="Add a tag in a transaction's details, or tag several at once with Select on Transactions."
-        />
-      ) : (
-        <SettingsList>
-          {tags.map((tag) => (
-            <TagDialog key={tag.id} tag={tag} hasOthers={tags.length > 1} />
-          ))}
-        </SettingsList>
-      )}
+      {tagList()}
     </SettingsGroup>
   );
+}
+
+function mergedTransactionCount(
+  tag: TagWithCount,
+  target: TagWithCount | null,
+  overlapCount: number | undefined,
+) {
+  if (!target) return undefined;
+  if (tag.transactionCount === 0) return target.transactionCount;
+  if (overlapCount === undefined) return undefined;
+  return target.transactionCount + tag.transactionCount - overlapCount;
 }
 
 function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
@@ -90,13 +106,7 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
   const overlap = useTransactionsWithBoth(
     step === 'merge-confirm' && target && tag.transactionCount > 0 ? [tag, target] : null,
   );
-  const mergedCount = !target
-    ? undefined
-    : tag.transactionCount === 0
-      ? target.transactionCount
-      : overlap.count === undefined
-        ? undefined
-        : target.transactionCount + tag.transactionCount - overlap.count;
+  const mergedCount = mergedTransactionCount(tag, target, overlap.count);
   const inputId = useId();
   const busy = isSaving || isMerging || isDeleting;
   const merging = step === 'merge' || step === 'merge-confirm';

@@ -342,11 +342,7 @@ function Movement({
         )}
         <p className='flex items-start gap-2'>
           <Check className='mt-0.5 size-4 shrink-0' aria-hidden='true' />
-          {transaction.cashFlowTreatment === 'INTERNAL'
-            ? 'Excluded from income and spending'
-            : transaction.cashFlowTreatment === 'INCOME'
-              ? 'Counts toward income'
-              : 'Counts toward spending'}
+          {treatmentLabel(transaction.cashFlowTreatment)}
         </p>
       </div>
       {isExchange && transaction.categorySource === 'MANUAL' && (
@@ -356,6 +352,12 @@ function Movement({
       )}
     </section>
   );
+}
+
+function treatmentLabel(treatment: BankTransaction['cashFlowTreatment']) {
+  if (treatment === 'INTERNAL') return 'Excluded from income and spending';
+  if (treatment === 'INCOME') return 'Counts toward income';
+  return 'Counts toward spending';
 }
 
 function counterpartLabel(counterpart: BankTransactionCounterpart) {
@@ -433,15 +435,7 @@ function LeftOutSetting({transaction}: {transaction: BankTransaction}) {
     isPending && pendingValue !== undefined ? pendingValue : transaction.leftOutOfTotals;
   // Always one line under the label, so turning it on or off moves nothing.
   // With the switch off, a hidden account or a move between the owner's accounts still keeps the row out of totals.
-  const status = isPending
-    ? 'Saving…'
-    : leftOut
-      ? 'Balances still include it.'
-      : transaction.bankAccountHidden
-        ? 'Its account is hidden from totals.'
-        : transaction.cashFlowTreatment === 'INTERNAL'
-          ? 'Outside income and spending already.'
-          : 'Counted in every total.';
+  const status = leftOutStatus(transaction, leftOut, isPending);
   return (
     // The whole row is the switch's label, so it is a large enough target on phones.
     <label
@@ -473,6 +467,14 @@ function LeftOutSetting({transaction}: {transaction: BankTransaction}) {
   );
 }
 
+function leftOutStatus(transaction: BankTransaction, leftOut: boolean, isPending: boolean) {
+  if (isPending) return 'Saving…';
+  if (leftOut) return 'Balances still include it.';
+  if (transaction.bankAccountHidden) return 'Its account is hidden from totals.';
+  if (transaction.cashFlowTreatment === 'INTERNAL') return 'Outside income and spending already.';
+  return 'Counted in every total.';
+}
+
 function TransferSetting({transaction}: {transaction: BankTransaction}) {
   const {updateBankTransactionOwnTransfer, isPending} = useUpdateBankTransactionOwnTransfer();
   const [expanded, setExpanded] = useState(false);
@@ -496,6 +498,11 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
     (recognitionFailed ||
       (recognition !== undefined &&
         (recognition.automatic !== (override === 'MARKED') || pairsElsewhere)));
+  const markLabel = () => {
+    if (isPending) return 'Saving…';
+    if (own) return 'Not my own transfer';
+    return 'Mark as own transfer';
+  };
   return (
     <div>
       <DisclosureButton
@@ -525,7 +532,7 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
                 }).catch(() => undefined)
               }
             >
-              {isPending ? 'Saving…' : own ? 'Not my own transfer' : 'Mark as own transfer'}
+              {markLabel()}
             </Button>
             {/* Only when handing it back would change it: otherwise it reads as a second undo. */}
             {differs && (

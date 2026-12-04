@@ -52,6 +52,12 @@ export function NoTransactionsYet() {
   );
 }
 
+const noMatchDescription = (quoted: string | null, filterCount: number) => {
+  if (!quoted) return 'No transactions match these filters.';
+  if (filterCount > 0) return `Nothing matches ${quoted} with these filters.`;
+  return `Nothing matches ${quoted}.`;
+};
+
 export function NoMatchingTransactions({
   filters,
   onClearFilters,
@@ -67,11 +73,7 @@ export function NoMatchingTransactions({
     ? `"${search.length > SEARCH_SHOWN ? `${search.slice(0, SEARCH_SHOWN)}…` : search}"`
     : null;
   // The chips above name the filters, so the description points at them rather than listing them.
-  const description = !quoted
-    ? 'No transactions match these filters.'
-    : filterCount > 0
-      ? `Nothing matches ${quoted} with these filters.`
-      : `Nothing matches ${quoted}.`;
+  const description = noMatchDescription(quoted, filterCount);
   // Dropping only the date is a different way out when something else narrows the list too.
   const canWidenDates =
     Boolean(filters.date?.from || filters.date?.to) && (Boolean(search) || filterCount > 1);

@@ -85,6 +85,22 @@ export function BulkLeftOutAction({
   isSaving: boolean;
   onApply: (leftOutOfTotals: boolean) => void;
 }) {
+  const buttonLabel = () => {
+    if (isSaving) return <PendingLabel>Saving…</PendingLabel>;
+    if (allLeftOut)
+      return (
+        <>
+          <CircleCheck aria-hidden='true' />
+          <BarLabel>Count in totals</BarLabel>
+        </>
+      );
+    return (
+      <>
+        <CircleSlash2 aria-hidden='true' />
+        <BarLabel>Leave out</BarLabel>
+      </>
+    );
+  };
   return (
     <Button
       variant='ghost'
@@ -92,19 +108,7 @@ export function BulkLeftOutAction({
       onClick={() => onApply(!allLeftOut)}
       className={cn(BAR_BUTTON, 'shrink-0')}
     >
-      {isSaving ? (
-        <PendingLabel>Saving…</PendingLabel>
-      ) : allLeftOut ? (
-        <>
-          <CircleCheck aria-hidden='true' />
-          <BarLabel>Count in totals</BarLabel>
-        </>
-      ) : (
-        <>
-          <CircleSlash2 aria-hidden='true' />
-          <BarLabel>Leave out</BarLabel>
-        </>
-      )}
+      {buttonLabel()}
     </Button>
   );
 }

@@ -40,6 +40,12 @@ export function ReportingCurrencySetup({className}: {className?: string}) {
   return <SetupCard settings={settings} className={className} />;
 }
 
+function pickerHint(selected: string | null, suggested: boolean) {
+  if (selected === null) return 'Choose a currency before saving.';
+  if (suggested) return 'Suggested from your recent transactions.';
+  return null;
+}
+
 function SetupCard({settings, className}: {settings: ReportingCurrency; className?: string}) {
   const headingId = useId();
   const hintId = useId();
@@ -73,12 +79,12 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
     }
   };
 
-  const hint =
-    selected === null
-      ? 'Choose a currency before saving.'
-      : suggested
-        ? 'Suggested from your recent transactions.'
-        : null;
+  const hint = pickerHint(selected, suggested);
+  const saveLabel = () => {
+    if (isPending) return <PendingLabel>Saving…</PendingLabel>;
+    if (selected) return `Use ${selected}`;
+    return 'Save';
+  };
 
   return (
     <section
@@ -140,13 +146,7 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
             disabled={isPending}
             data-testid='reporting-currency-save'
           >
-            {isPending ? (
-              <PendingLabel>Saving…</PendingLabel>
-            ) : selected ? (
-              `Use ${selected}`
-            ) : (
-              'Save'
-            )}
+            {saveLabel()}
           </Button>
         </div>
         {failure.failed && <FailureAlert>{CURRENCY_SAVE_FAILED}</FailureAlert>}

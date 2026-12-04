@@ -122,6 +122,11 @@ function MonthTitle({
     [navigate, search],
   );
   useEffect(() => {
+    const arrowTarget = (key: string) => {
+      if (key === 'ArrowLeft') return prev;
+      if (key === 'ArrowRight') return next;
+      return null;
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
@@ -136,7 +141,7 @@ function MonthTitle({
         event.target.closest('input, textarea, select, [contenteditable], [role="dialog"]')
       )
         return;
-      const target = event.key === 'ArrowLeft' ? prev : event.key === 'ArrowRight' ? next : null;
+      const target = arrowTarget(event.key);
       if (!target) return;
       event.preventDefault();
       step(target);
@@ -570,6 +575,55 @@ function MonthTransactions({from, to}: {from: string; to: string}) {
   const query = useGetMonthTransactions(from, to);
   const {data, isPending, error, refetch} = query;
   const transactions = data?.pages.flatMap((page) => page.transactions) ?? [];
+  const transactionList = () => {
+    if (isPending) {
+      return (
+        <div aria-busy='true'>
+          <LoadingLabel>Loading transactions</LoadingLabel>
+          <ul aria-hidden='true' className='divide-y divide-border/60 px-2 pb-2'>
+            <TileRowsSkeleton count={5} />
+          </ul>
+        </div>
+      );
+    }
+    if (!data) {
+      return (
+        <div className='px-4 pb-4'>
+          <LoadErrorState
+            size='section'
+            title="Couldn't load transactions"
+            error={error}
+            onRetry={refetch}
+          />
+        </div>
+      );
+    }
+    if (transactions.length === 0) {
+      return (
+        <p className='px-4 pb-4 text-body-small text-muted-foreground'>
+          No transactions this month.
+        </p>
+      );
+    }
+    return (
+      <>
+        <ul className='divide-y divide-border/60 px-2 pb-2'>
+          {transactions.map((transaction) => (
+            <li key={transaction.id}>
+              <TransactionListRow
+                transaction={transaction}
+                link={{
+                  to: '/transactions',
+                  search: {...periodDrill(from, to), transactionId: transaction.id},
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+        <LoadMore query={query} />
+      </>
+    );
+  };
   return (
     <section aria-label='Transactions' className='min-w-0 rounded-lg border bg-card'>
       <header className='flex items-center justify-between gap-3 px-4 pt-3 pb-1'>
@@ -580,44 +634,7 @@ function MonthTransactions({from, to}: {from: string; to: string}) {
           </Link>
         </TextAction>
       </header>
-      {isPending ? (
-        <div aria-busy='true'>
-          <LoadingLabel>Loading transactions</LoadingLabel>
-          <ul aria-hidden='true' className='divide-y divide-border/60 px-2 pb-2'>
-            <TileRowsSkeleton count={5} />
-          </ul>
-        </div>
-      ) : !data ? (
-        <div className='px-4 pb-4'>
-          <LoadErrorState
-            size='section'
-            title="Couldn't load transactions"
-            error={error}
-            onRetry={refetch}
-          />
-        </div>
-      ) : transactions.length === 0 ? (
-        <p className='px-4 pb-4 text-body-small text-muted-foreground'>
-          No transactions this month.
-        </p>
-      ) : (
-        <>
-          <ul className='divide-y divide-border/60 px-2 pb-2'>
-            {transactions.map((transaction) => (
-              <li key={transaction.id}>
-                <TransactionListRow
-                  transaction={transaction}
-                  link={{
-                    to: '/transactions',
-                    search: {...periodDrill(from, to), transactionId: transaction.id},
-                  }}
-                />
-              </li>
-            ))}
-          </ul>
-          <LoadMore query={query} />
-        </>
-      )}
+      {transactionList()}
     </section>
   );
 }
@@ -703,17 +720,19 @@ function BiggestMerchants({
   const accepted = useFiguresCurrencyAccepted();
   // A ranking read mid-conversion or in another currency waits for its refetch; an empty one has nothing to label.
   const waiting = !!ranking && ranking.merchants.length > 0 && !accepted(ranking.baseCurrency);
-  return (
-    <section aria-label='Biggest merchants' className='grid gap-3 rounded-lg border bg-card p-4'>
-      <h2 className='text-card-title'>Biggest merchants</h2>
-      {isPending || waiting ? (
+  const merchantList = () => {
+    if (isPending || waiting) {
+      return (
         <div aria-busy='true'>
           <LoadingLabel>Loading merchants</LoadingLabel>
           <ul aria-hidden='true' className='-mx-3 -mb-3 divide-y divide-border/60'>
             <TileRowsSkeleton count={5} />
           </ul>
         </div>
-      ) : !ranking ? (
+      );
+    }
+    if (!ranking) {
+      return (
         // A failed refresh keeps the loaded ranking.
         <LoadErrorState
           size='section'
@@ -721,30 +740,38 @@ function BiggestMerchants({
           error={error}
           onRetry={refetch}
         />
-      ) : ranking.merchants.length === 0 ? (
-        <p className='text-body-small text-muted-foreground'>No spending this month.</p>
-      ) : (
-        <ul className='-mx-3 -mb-3 divide-y divide-border/60'>
-          {ranking.merchants.map((merchant) => {
-            const comparison = formatUsualComparison(merchant, ranking.baseCurrency);
-            return (
-              <li key={merchant.id}>
-                <MerchantRow
-                  merchant={merchant}
-                  onSelect={open}
-                  detail={
-                    <>
-                      {countLabel(merchant.count, 'transaction')}
-                      {comparison && <> · {comparison}</>}
-                    </>
-                  }
-                  amount={formatMoney(merchant.spent, ranking.baseCurrency)}
-                />
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      );
+    }
+    if (ranking.merchants.length === 0) {
+      return <p className='text-body-small text-muted-foreground'>No spending this month.</p>;
+    }
+    return (
+      <ul className='-mx-3 -mb-3 divide-y divide-border/60'>
+        {ranking.merchants.map((merchant) => {
+          const comparison = formatUsualComparison(merchant, ranking.baseCurrency);
+          return (
+            <li key={merchant.id}>
+              <MerchantRow
+                merchant={merchant}
+                onSelect={open}
+                detail={
+                  <>
+                    {countLabel(merchant.count, 'transaction')}
+                    {comparison && <> · {comparison}</>}
+                  </>
+                }
+                amount={formatMoney(merchant.spent, ranking.baseCurrency)}
+              />
+            </li>
+          );
+        })}
+      </ul>
+    );
+  };
+  return (
+    <section aria-label='Biggest merchants' className='grid gap-3 rounded-lg border bg-card p-4'>
+      <h2 className='text-card-title'>Biggest merchants</h2>
+      {merchantList()}
     </section>
   );
 }

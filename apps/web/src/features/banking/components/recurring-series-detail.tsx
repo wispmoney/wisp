@@ -227,6 +227,36 @@ function PaymentHistory({series}: {series: RecurringSeries}) {
 
   const transactions = data?.pages.flatMap((page) => page.transactions) ?? [];
   const total = data?.pages[data.pages.length - 1].total ?? series.transactionCount;
+  const paymentList = () => {
+    if (isPending) return <Skeleton className='h-40' aria-label='Loading payments' />;
+    if (!data)
+      return (
+        <LoadErrorState
+          size='section'
+          title="Couldn't load payments"
+          error={error}
+          onRetry={refetch}
+        />
+      );
+    return (
+      <>
+        <ul aria-label={`Payments to ${series.name}`} className='-mx-3 divide-y divide-border/60'>
+          {transactions.map((transaction) => (
+            <li key={transaction.id}>
+              <TransactionListRow
+                transaction={transaction}
+                link={{
+                  to: '/transactions',
+                  search: {recurringSeriesKey: series.key, transactionId: transaction.id},
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+        <LoadMore query={query} />
+      </>
+    );
+  };
   return (
     <>
       {data && <PaymentChart series={series} transactions={transactions.slice(0, CHART_SIZE)} />}
@@ -239,36 +269,7 @@ function PaymentHistory({series}: {series: RecurringSeries}) {
             </Link>
           </TextAction>
         </header>
-        {isPending ? (
-          <Skeleton className='h-40' aria-label='Loading payments' />
-        ) : !data ? (
-          <LoadErrorState
-            size='section'
-            title="Couldn't load payments"
-            error={error}
-            onRetry={refetch}
-          />
-        ) : (
-          <>
-            <ul
-              aria-label={`Payments to ${series.name}`}
-              className='-mx-3 divide-y divide-border/60'
-            >
-              {transactions.map((transaction) => (
-                <li key={transaction.id}>
-                  <TransactionListRow
-                    transaction={transaction}
-                    link={{
-                      to: '/transactions',
-                      search: {recurringSeriesKey: series.key, transactionId: transaction.id},
-                    }}
-                  />
-                </li>
-              ))}
-            </ul>
-            <LoadMore query={query} />
-          </>
-        )}
+        {paymentList()}
       </section>
     </>
   );

@@ -52,6 +52,11 @@ export function MerchantLogoTile({
   }
 
   const categoryMeta = !activity && category ? BANK_TRANSACTION_CATEGORY_META[category] : null;
+  const tileClassName = () => {
+    if (brand) return PLATE_TILE;
+    if (categoryMeta) return cn('border', categoryMeta.colorClassName);
+    return NEUTRAL_TILE;
+  };
   return (
     <span
       aria-hidden='true'
@@ -59,11 +64,8 @@ export function MerchantLogoTile({
       className={cn(
         'relative inline-flex overflow-hidden',
         TILE_SHAPE,
-        brand
-          ? PLATE_TILE
-          : categoryMeta
-            ? cn('border', categoryMeta.colorClassName)
-            : NEUTRAL_TILE,
+        tileClassName(),
+
         className,
       )}
     >

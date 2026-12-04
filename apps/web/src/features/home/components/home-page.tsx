@@ -138,11 +138,7 @@ function FirstFetchHome({
   onEdit: (editing: boolean) => void;
 }) {
   const recent = useRecentTransactions();
-  const hasTransactions = recent.isError
-    ? true
-    : recent.total === undefined
-      ? undefined
-      : recent.total > 0;
+  const hasTransactions = hasAnyTransactions(recent);
   const waiting = awaitingFirstFetch(connections, hasTransactions);
   return (
     <>
@@ -154,6 +150,12 @@ function FirstFetchHome({
       )}
     </>
   );
+}
+
+function hasAnyTransactions(recent: {isError: boolean; total: number | undefined}) {
+  if (recent.isError) return true;
+  if (recent.total === undefined) return undefined;
+  return recent.total > 0;
 }
 
 function HomeCards({
@@ -200,15 +202,20 @@ function HomeCards({
   const failure = (query: {isError: boolean; error: unknown; refetch: () => unknown}) =>
     query.isError ? {error: query.error, retry: () => query.refetch()} : undefined;
   // Without the newest transactions to say whether any exist, a bank or file is connected, so data is taken as in.
-  const hasData = recent.isError ? true : recent.total === undefined ? undefined : recent.total > 0;
+  const hasData = hasAnyTransactions(recent);
   // Without the reminders the card still shows what else needs the owner, with no reminder rows.
   const noReminders = {outOfDate: [], reminderSet: undefined};
-  const reminderRows =
-    imports.state === 'off' || (imports.state === 'unknown' && imports.isError) || reminders.isError
-      ? noReminders
-      : reminders.data && connections
-        ? reminderToDos(reminders.data, connections, now)
-        : undefined;
+  const listReminders = () => {
+    if (
+      imports.state === 'off' ||
+      (imports.state === 'unknown' && imports.isError) ||
+      reminders.isError
+    )
+      return noReminders;
+    if (reminders.data && connections) return reminderToDos(reminders.data, connections, now);
+    return undefined;
+  };
+  const reminderRows = listReminders();
   const waitingClosed = useWaitingNoteDismissed(reviewCounts);
   const rows =
     reviewCounts && hasData !== undefined && reminderRows

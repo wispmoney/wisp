@@ -3,7 +3,7 @@ import {TWO_FACTOR_ERROR_CODES} from '@wisp/contracts';
 import {Check, CircleAlert, Copy, Download} from 'lucide-react';
 import {QRCodeSVG} from 'qrcode.react';
 import {useState} from 'react';
-import {useForm} from 'react-hook-form';
+import {type UseFormReturn, useForm} from 'react-hook-form';
 import {z} from 'zod';
 
 import {PendingLabel} from '@/components/shared/pending-label';
@@ -71,117 +71,29 @@ export function TwoFactorSetupDialog({open, onOpenChange}: TwoFactorSetupDialogP
     }
   };
 
+  const dialogStep = () => {
+    if (backupCodes) return <BackupCodes codes={backupCodes} />;
+    if (!setup.data)
+      return (
+        <PasswordStep
+          form={passwordForm}
+          isPending={setup.isPending}
+          onSubmit={async ({password}) => {
+            await setup.mutateAsync({password});
+            // The password is not needed again; drop it from the form.
+            passwordForm.reset();
+          }}
+        />
+      );
+    return (
+      <AuthenticatorStep setupData={setup.data} form={form} enable={enable} onSubmit={submit} />
+    );
+  };
+
   return (
     <ResponsiveDialog open={open} onOpenChange={handleOpenChange}>
       <ResponsiveDialogContent dismiss='cancel' className='md:max-w-md'>
-        {backupCodes ? (
-          <BackupCodes codes={backupCodes} />
-        ) : !setup.data ? (
-          <>
-            <ResponsiveDialogHeader className='text-start'>
-              <ResponsiveDialogTitle>Turn on two-factor authentication</ResponsiveDialogTitle>
-              <ResponsiveDialogDescription>
-                Enter your password to set up two-factor authentication.
-              </ResponsiveDialogDescription>
-            </ResponsiveDialogHeader>
-            <PasswordReauthForm
-              form={passwordForm}
-              id='two-factor-setup'
-              passwordLabel='Your password'
-              submitLabel='Continue'
-              pendingLabel='Checking…'
-              isPending={setup.isPending}
-              onSubmit={async ({password}) => {
-                await setup.mutateAsync({password});
-                // The password is not needed again; drop it from the form.
-                passwordForm.reset();
-              }}
-              failure="Couldn't start setting up two-factor authentication. Try again."
-              layout='dialog'
-              bodyClassName='space-y-5'
-              asksForCode={false}
-            />
-          </>
-        ) : (
-          <>
-            <ResponsiveDialogHeader className='text-start'>
-              <ResponsiveDialogTitle>Turn on two-factor authentication</ResponsiveDialogTitle>
-              <ResponsiveDialogDescription>
-                Scan the QR code with an authenticator app, then enter the 6-digit code it shows.
-              </ResponsiveDialogDescription>
-            </ResponsiveDialogHeader>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(submit)} className='grid gap-4' noValidate>
-                <ResponsiveDialogBody className='min-w-0 space-y-5'>
-                  {/* Authenticator apps need a white quiet zone of 4 modules, in either theme. */}
-                  <QRCodeSVG
-                    value={setup.data.otpauthUrl}
-                    size={200}
-                    marginSize={4}
-                    title='QR code for your authenticator app'
-                    className='mx-auto block rounded-md'
-                    data-testid='two-factor-qr-code'
-                  />
-                  <CopyField
-                    id='two-factor-secret'
-                    label="Can't scan it? Enter this key in the app"
-                    value={setup.data.secret}
-                    copyLabel='Copy key'
-                    errorMessage="Couldn't copy. Select the key and copy it."
-                  />
-                  <FormField
-                    control={form.control}
-                    name='code'
-                    render={({field}) => (
-                      <FormItem>
-                        <FormLabel htmlFor='two-factor-enable-code'>6-digit code</FormLabel>
-                        <FormControl>
-                          <AuthenticatorCodeInput
-                            {...field}
-                            id='two-factor-enable-code'
-                            disabled={enable.isPending}
-                            data-testid='two-factor-enable-code'
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  {enable.isError && !isInvalidCode(enable.error) && !wasToasted(enable.error) && (
-                    <Alert role='alert' variant='destructive'>
-                      <CircleAlert aria-hidden='true' />
-                      <AlertDescription className='text-foreground'>
-                        {enable.error.status === 400
-                          ? enable.error.message
-                          : "Couldn't turn on two-factor authentication. Try again."}
-                      </AlertDescription>
-                    </Alert>
-                  )}
-                </ResponsiveDialogBody>
-                <ResponsiveDialogFooter className='gap-2'>
-                  <Button
-                    type='submit'
-                    disabled={enable.isPending}
-                    className='max-sm:h-11 md:order-2'
-                    data-testid='two-factor-enable-submit'
-                  >
-                    {enable.isPending ? <PendingLabel>Turning on…</PendingLabel> : 'Turn on'}
-                  </Button>
-                  <ResponsiveDialogClose asChild>
-                    <Button
-                      type='button'
-                      variant='outline'
-                      disabled={enable.isPending}
-                      className='max-sm:h-11 md:order-1'
-                    >
-                      Cancel
-                    </Button>
-                  </ResponsiveDialogClose>
-                </ResponsiveDialogFooter>
-              </form>
-            </Form>
-          </>
-        )}
+        {dialogStep()}
       </ResponsiveDialogContent>
     </ResponsiveDialog>
   );
@@ -189,6 +101,133 @@ export function TwoFactorSetupDialog({open, onOpenChange}: TwoFactorSetupDialogP
 
 const isInvalidCode = (error: unknown) =>
   errorCode(error, TWO_FACTOR_ERROR_CODES) === 'two_factor_invalid';
+
+function PasswordStep({
+  form,
+  isPending,
+  onSubmit,
+}: {
+  form: ReturnType<typeof usePasswordReauthForm>;
+  isPending: boolean;
+  onSubmit: (values: {password: string}) => Promise<void>;
+}) {
+  return (
+    <>
+      <ResponsiveDialogHeader className='text-start'>
+        <ResponsiveDialogTitle>Turn on two-factor authentication</ResponsiveDialogTitle>
+        <ResponsiveDialogDescription>
+          Enter your password to set up two-factor authentication.
+        </ResponsiveDialogDescription>
+      </ResponsiveDialogHeader>
+      <PasswordReauthForm
+        form={form}
+        id='two-factor-setup'
+        passwordLabel='Your password'
+        submitLabel='Continue'
+        pendingLabel='Checking…'
+        isPending={isPending}
+        onSubmit={onSubmit}
+        failure="Couldn't start setting up two-factor authentication. Try again."
+        layout='dialog'
+        bodyClassName='space-y-5'
+        asksForCode={false}
+      />
+    </>
+  );
+}
+
+function AuthenticatorStep({
+  setupData,
+  form,
+  enable,
+  onSubmit,
+}: {
+  setupData: NonNullable<ReturnType<typeof useStartTwoFactorSetup>['data']>;
+  form: UseFormReturn<EnableDto>;
+  enable: ReturnType<typeof useEnableTwoFactor>;
+  onSubmit: (values: EnableDto) => Promise<void>;
+}) {
+  return (
+    <>
+      <ResponsiveDialogHeader className='text-start'>
+        <ResponsiveDialogTitle>Turn on two-factor authentication</ResponsiveDialogTitle>
+        <ResponsiveDialogDescription>
+          Scan the QR code with an authenticator app, then enter the 6-digit code it shows.
+        </ResponsiveDialogDescription>
+      </ResponsiveDialogHeader>
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className='grid gap-4' noValidate>
+          <ResponsiveDialogBody className='min-w-0 space-y-5'>
+            {/* Authenticator apps need a white quiet zone of 4 modules, in either theme. */}
+            <QRCodeSVG
+              value={setupData.otpauthUrl}
+              size={200}
+              marginSize={4}
+              title='QR code for your authenticator app'
+              className='mx-auto block rounded-md'
+              data-testid='two-factor-qr-code'
+            />
+            <CopyField
+              id='two-factor-secret'
+              label="Can't scan it? Enter this key in the app"
+              value={setupData.secret}
+              copyLabel='Copy key'
+              errorMessage="Couldn't copy. Select the key and copy it."
+            />
+            <FormField
+              control={form.control}
+              name='code'
+              render={({field}) => (
+                <FormItem>
+                  <FormLabel htmlFor='two-factor-enable-code'>6-digit code</FormLabel>
+                  <FormControl>
+                    <AuthenticatorCodeInput
+                      {...field}
+                      id='two-factor-enable-code'
+                      disabled={enable.isPending}
+                      data-testid='two-factor-enable-code'
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {enable.isError && !isInvalidCode(enable.error) && !wasToasted(enable.error) && (
+              <Alert role='alert' variant='destructive'>
+                <CircleAlert aria-hidden='true' />
+                <AlertDescription className='text-foreground'>
+                  {enable.error.status === 400
+                    ? enable.error.message
+                    : "Couldn't turn on two-factor authentication. Try again."}
+                </AlertDescription>
+              </Alert>
+            )}
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter className='gap-2'>
+            <Button
+              type='submit'
+              disabled={enable.isPending}
+              className='max-sm:h-11 md:order-2'
+              data-testid='two-factor-enable-submit'
+            >
+              {enable.isPending ? <PendingLabel>Turning on…</PendingLabel> : 'Turn on'}
+            </Button>
+            <ResponsiveDialogClose asChild>
+              <Button
+                type='button'
+                variant='outline'
+                disabled={enable.isPending}
+                className='max-sm:h-11 md:order-1'
+              >
+                Cancel
+              </Button>
+            </ResponsiveDialogClose>
+          </ResponsiveDialogFooter>
+        </form>
+      </Form>
+    </>
+  );
+}
 
 function BackupCodes({codes}: {codes: string[]}) {
   const text = codes.join('\n');

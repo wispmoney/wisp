@@ -21,6 +21,12 @@ export type FilterLabel = {key: BankTransactionFilterKey; label: string};
 const list = (labels: string[], noun: string) =>
   labels.length <= 2 ? labels.join(', ') : `${labels.length} ${noun}`;
 
+function tagsLabel(names: string[], count: number) {
+  if (names.length === count) return list(names, 'tags');
+  if (count === 1) return 'One tag';
+  return `${count} tags`;
+}
+
 export function dateLabel(range: NonNullable<BankTransactionFilterParams['date']>, today: Date) {
   const preset = DATE_FILTER_PRESETS.find(({getRange}) => {
     const r = getRange(today);
@@ -109,15 +115,7 @@ export function useBankTransactionFilterLabels(
     const names = (tags ?? [])
       .filter((tag) => filters.tagIds!.includes(tag.id))
       .map((tag) => tag.name);
-    chips.push({
-      key: 'tagIds',
-      label:
-        names.length === filters.tagIds.length
-          ? list(names, 'tags')
-          : filters.tagIds.length === 1
-            ? 'One tag'
-            : `${filters.tagIds.length} tags`,
-    });
+    chips.push({key: 'tagIds', label: tagsLabel(names, filters.tagIds.length)});
   }
 
   return chips;

@@ -69,12 +69,11 @@ export const BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS = [
   'OWN_TRANSFER',
 ] as const;
 // `new Date('yyyy-MM-dd')` reads a bare date as UTC midnight, the day before west of UTC.
-const toDate = (value: unknown) =>
-  typeof value !== 'string'
-    ? value
-    : /^\d{4}-\d{2}-\d{2}$/.test(value)
-      ? parseCalendarDate(value)
-      : new Date(value);
+const toDate = (value: unknown) => {
+  if (typeof value !== 'string') return value;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return parseCalendarDate(value);
+  return new Date(value);
+};
 
 /** A recurring series' key: 32 lowercase hex characters. */
 export const recurringSeriesKeySchema = z.string().regex(/^[0-9a-f]{32}$/);
@@ -105,13 +104,12 @@ export const bankTransactionSearchParamsSchema = z.object({
       const allInternal =
         values.includes('INTERNAL') ||
         BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS.every((kind) => values.includes(kind));
-      return BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES.filter((value) =>
-        value === 'INTERNAL'
-          ? allInternal
-          : (BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS as readonly string[]).includes(value)
-            ? !allInternal && values.includes(value)
-            : values.includes(value),
-      );
+      return BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES.filter((value) => {
+        if (value === 'INTERNAL') return allInternal;
+        if ((BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS as readonly string[]).includes(value))
+          return !allInternal && values.includes(value);
+        return values.includes(value);
+      });
     })
     .optional(),
   baseAmount: z.enum(BANK_TRANSACTION_BASE_AMOUNT_FILTER_VALUES).optional(),

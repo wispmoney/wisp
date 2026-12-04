@@ -51,6 +51,12 @@ const withMonth = (series: RecurringSeries[]) =>
 const counted = ({expenses, income}: RecurringSeriesLists) =>
   withMonth([...expenses.series, ...income.series]);
 
+const incomeKind = (next: CountedSeries['thisMonth']['due'][number] | undefined): MonthGroupId => {
+  if (next && next.late) return 'late';
+  if (next) return 'coming';
+  return 'paid';
+};
+
 const byDate = (a: MonthEntry, b: MonthEntry) =>
   a.date.localeCompare(b.date) || a.series.name.localeCompare(b.series.name);
 
@@ -95,7 +101,7 @@ export function monthGroups(lists: RecurringSeriesLists): MonthGroup[] {
       {
         series,
         date,
-        kind: next ? (next.late ? 'late' : 'coming') : 'paid',
+        kind: incomeKind(next),
         paidCount: paid.length,
         cents: sumCents([...paid, ...due].map(({amount}) => amount)),
         count: paid.length + due.length,

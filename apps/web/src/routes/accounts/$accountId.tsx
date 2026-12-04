@@ -40,54 +40,53 @@ function AccountRoute() {
   const account = connection?.bankAccounts.find(({id}) => id === accountId);
   const balance = account && isFileConnection(connection!) ? balanceActionOf(account) : null;
 
+  const accountBody = () => {
+    if (isPending) return null;
+    if (isError)
+      return (
+        <LoadErrorState
+          title="Couldn't load this account"
+          error={query.error}
+          onRetry={() => query.refetch()}
+        />
+      );
+    if (!account || !connection) return <AccountNotFound />;
+    return (
+      <AccountPage
+        key={account.id}
+        account={account}
+        connection={connection}
+        imports={imports.data}
+        importsList={
+          importOn &&
+          imports.data?.some((summary) => summary.accounts.some(({id}) => id === account.id)) ? (
+            <ImportsList
+              query={imports}
+              accountId={account.id}
+              title='Imports for this account'
+              onOpen={(summary, event) => addData.showImport({kind: 'summary', summary}, event)}
+              onReview={(summary, event) =>
+                addData.showImport({kind: 'review', summary, count: summary.rowsDoubtful}, event)
+              }
+            />
+          ) : undefined
+        }
+        onImport={importOn ? addData.openImport : undefined}
+        balanceAction={
+          importOn && balance ? (
+            <AccountBalanceAction account={account} action={balance} />
+          ) : undefined
+        }
+        today={today}
+        now={now}
+      />
+    );
+  };
+
   return (
     <>
       <LoadingBar isPending={isPending} />
-      <AppBodyLayout>
-        {isPending ? null : isError ? (
-          <LoadErrorState
-            title="Couldn't load this account"
-            error={query.error}
-            onRetry={() => query.refetch()}
-          />
-        ) : !account || !connection ? (
-          <AccountNotFound />
-        ) : (
-          <AccountPage
-            key={account.id}
-            account={account}
-            connection={connection}
-            imports={imports.data}
-            importsList={
-              importOn &&
-              imports.data?.some((summary) =>
-                summary.accounts.some(({id}) => id === account.id),
-              ) ? (
-                <ImportsList
-                  query={imports}
-                  accountId={account.id}
-                  title='Imports for this account'
-                  onOpen={(summary, event) => addData.showImport({kind: 'summary', summary}, event)}
-                  onReview={(summary, event) =>
-                    addData.showImport(
-                      {kind: 'review', summary, count: summary.rowsDoubtful},
-                      event,
-                    )
-                  }
-                />
-              ) : undefined
-            }
-            onImport={importOn ? addData.openImport : undefined}
-            balanceAction={
-              importOn && balance ? (
-                <AccountBalanceAction account={account} action={balance} />
-              ) : undefined
-            }
-            today={today}
-            now={now}
-          />
-        )}
-      </AppBodyLayout>
+      <AppBodyLayout>{accountBody()}</AppBodyLayout>
     </>
   );
 }

@@ -170,6 +170,47 @@ export function AddDataSheet({
     setView('import');
   };
 
+  const viewBody = () => {
+    if (view === 'menu')
+      return (
+        <AddDataMenu
+          onImport={startImport}
+          onConnect={() => {
+            changeConnectStep(BANK_LIST);
+            setView('connect');
+          }}
+        />
+      );
+    if (view === 'import' && importShown)
+      return (
+        <FileImportSteps
+          controller={fileImport}
+          onBack={fromMenu ? () => setView('menu') : undefined}
+          firstRun={firstRun}
+        />
+      );
+    return (
+      <ConnectBankSteps
+        step={connectStep}
+        onStep={changeConnectStep}
+        countryCode={countryCode}
+        onCountryCode={setCountryCode}
+        onBack={fromMenu ? () => setView('menu') : undefined}
+        onConnect={connect}
+        isStarting={isStarting}
+        startFailure={startFailure.failed ? CONNECT_START_FAILED : null}
+        onImportInstead={
+          importOn
+            ? () => {
+                openNew();
+                showImportSteps();
+              }
+            : undefined
+        }
+      />
+    );
+  };
+
   return (
     // The first run keeps a centred dialog over the empty Home; everywhere else it is a side sheet.
     <ResponsiveDialog side={!firstRun} open={open} onOpenChange={setOpen}>
@@ -189,40 +230,7 @@ export function AddDataSheet({
       >
         {/* Centred on the title's row, which a phone sheet's drag handle pushes down. */}
         <ResponsiveDialogCornerClose label='Close' className='max-md:top-9' />
-        {view === 'menu' ? (
-          <AddDataMenu
-            onImport={startImport}
-            onConnect={() => {
-              changeConnectStep(BANK_LIST);
-              setView('connect');
-            }}
-          />
-        ) : view === 'import' && importShown ? (
-          <FileImportSteps
-            controller={fileImport}
-            onBack={fromMenu ? () => setView('menu') : undefined}
-            firstRun={firstRun}
-          />
-        ) : (
-          <ConnectBankSteps
-            step={connectStep}
-            onStep={changeConnectStep}
-            countryCode={countryCode}
-            onCountryCode={setCountryCode}
-            onBack={fromMenu ? () => setView('menu') : undefined}
-            onConnect={connect}
-            isStarting={isStarting}
-            startFailure={startFailure.failed ? CONNECT_START_FAILED : null}
-            onImportInstead={
-              importOn
-                ? () => {
-                    openNew();
-                    showImportSteps();
-                  }
-                : undefined
-            }
-          />
-        )}
+        {viewBody()}
       </ResponsiveDialogContent>
     </ResponsiveDialog>
   );

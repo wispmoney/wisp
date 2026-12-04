@@ -665,13 +665,16 @@ test.describe('bank transactions', () => {
         transactions: Array<Record<string, unknown>>;
         total: number;
       };
+      const categorizedAs = (index: number) => {
+        if (index === 0) return {category: 'EATING_OUT', categorySource: 'MANUAL'};
+        if (index === 1) return {category: 'SHOPPING', categorySource: 'HISTORY'};
+        return {category: 'NEEDS_REVIEW', categorySource: 'AI'};
+      };
       const categorizedTransactions = [
-        ...payload.transactions.map((transaction, index) => ({
-          ...transaction,
-          category: index === 0 ? 'EATING_OUT' : index === 1 ? 'SHOPPING' : 'NEEDS_REVIEW',
-          categoryStatus: 'COMPLETED',
-          categorySource: index === 0 ? 'MANUAL' : index === 1 ? 'HISTORY' : 'AI',
-        })),
+        ...payload.transactions.map((transaction, index) => {
+          const {category, categorySource} = categorizedAs(index);
+          return {...transaction, category, categoryStatus: 'COMPLETED', categorySource};
+        }),
         {
           ...payload.transactions[payload.transactions.length - 1],
           id: '00000000-0000-4000-8000-000000000099',

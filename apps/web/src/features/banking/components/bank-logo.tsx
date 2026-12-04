@@ -42,6 +42,22 @@ export function BankLogo({bank, className, imageClassName, testId = 'bank-logo'}
   const src = logo?.url ?? (!metadataUrl ? bank.logoUrl : undefined);
   // Current API URLs are relative to its base, including the production /api proxy path.
   const url = src && (src.startsWith('/') ? `${import.meta.env.VITE_API_URL}${src}` : src);
+  const artwork = () => {
+    if (url && src !== failed)
+      return (
+        <img
+          key={url}
+          src={url}
+          alt=''
+          className={cn('h-full w-full object-contain p-1', imageClassName)}
+          loading='lazy'
+          referrerPolicy='no-referrer'
+          onError={() => setFailed(src)}
+        />
+      );
+    if (bank.name) return <span>{initials(bank.name)}</span>;
+    return <Building2 className='h-4 w-4' />;
+  };
   return (
     <span
       ref={slot}
@@ -52,21 +68,7 @@ export function BankLogo({bank, className, imageClassName, testId = 'bank-logo'}
       aria-hidden='true'
       data-testid={testId}
     >
-      {url && src !== failed ? (
-        <img
-          key={url}
-          src={url}
-          alt=''
-          className={cn('h-full w-full object-contain p-1', imageClassName)}
-          loading='lazy'
-          referrerPolicy='no-referrer'
-          onError={() => setFailed(src)}
-        />
-      ) : bank.name ? (
-        <span>{initials(bank.name)}</span>
-      ) : (
-        <Building2 className='h-4 w-4' />
-      )}
+      {artwork()}
     </span>
   );
 }

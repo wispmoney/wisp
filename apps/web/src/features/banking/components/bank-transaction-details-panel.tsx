@@ -27,6 +27,12 @@ import {MerchantLogoTile} from './merchant-logo-tile';
 const SCROLL_AREA =
   'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] [&_[data-radix-scroll-area-viewport]>div]:block! [&>[data-radix-scroll-area-viewport]]:min-h-0 [&>[data-radix-scroll-area-viewport]]:overscroll-contain';
 
+const movementLabel = (transaction: BankTransaction) => {
+  if (transaction.financialEventType === 'CURRENCY_EXCHANGE') return 'Currency exchange';
+  if (transaction.ownTransfer) return 'Own transfer';
+  return formatBankTransactionType(transaction.transactionType);
+};
+
 type BankTransactionDetailsPanelProps = {
   transactionId: BankTransaction['id'];
   onClose: () => void;
@@ -144,6 +150,44 @@ export function BankTransactionDetailsPanel({
       <X aria-hidden='true' />
     </Button>
   );
+  const detailsBody = () => {
+    if (isLoading)
+      return (
+        <div role='status' aria-label='Loading bank transaction'>
+          <Skeleton className='h-72 w-full bg-muted' />
+        </div>
+      );
+    if (!transaction || (isError && isOnline)) {
+      if (isNotFound)
+        return (
+          <StateMessage
+            size='section'
+            icon={FileQuestion}
+            title='Transaction not found'
+            description='It may have been removed, or the link is out of date.'
+          >
+            <Button variant='outline' size='sm' onClick={onClose}>
+              Close
+            </Button>
+          </StateMessage>
+        );
+      return (
+        <LoadErrorState
+          size='section'
+          title="Couldn't load this transaction"
+          error={error}
+          onRetry={refetch}
+        />
+      );
+    }
+    return (
+      <BankTransactionDetails
+        key={transaction.id}
+        transaction={transaction}
+        onPaymentHistory={openHistory}
+      />
+    );
+  };
 
   return (
     <CategoryDraftContext.Provider value={startDraft}>
@@ -189,48 +233,12 @@ export function BankTransactionDetailsPanel({
                   <p className='flex flex-wrap justify-center gap-x-1.5 text-body-small text-muted-foreground'>
                     <span>{date ? formatBankTransactionDate(date) : 'Date unavailable'}</span>
                     <span aria-hidden='true'>·</span>
-                    <span>
-                      {transaction.financialEventType === 'CURRENCY_EXCHANGE'
-                        ? 'Currency exchange'
-                        : transaction.ownTransfer
-                          ? 'Own transfer'
-                          : formatBankTransactionType(transaction.transactionType)}
-                    </span>
+                    <span>{movementLabel(transaction)}</span>
                   </p>
                 </>
               )}
             </header>
-            {isLoading ? (
-              <div role='status' aria-label='Loading bank transaction'>
-                <Skeleton className='h-72 w-full bg-muted' />
-              </div>
-            ) : !transaction || (isError && isOnline) ? (
-              isNotFound ? (
-                <StateMessage
-                  size='section'
-                  icon={FileQuestion}
-                  title='Transaction not found'
-                  description='It may have been removed, or the link is out of date.'
-                >
-                  <Button variant='outline' size='sm' onClick={onClose}>
-                    Close
-                  </Button>
-                </StateMessage>
-              ) : (
-                <LoadErrorState
-                  size='section'
-                  title="Couldn't load this transaction"
-                  error={error}
-                  onRetry={refetch}
-                />
-              )
-            ) : (
-              <BankTransactionDetails
-                key={transaction.id}
-                transaction={transaction}
-                onPaymentHistory={openHistory}
-              />
-            )}
+            {detailsBody()}
           </div>
         </ScrollArea>
         {historyMerchantId && (

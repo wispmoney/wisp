@@ -31,6 +31,37 @@ import {type KnownAccount, importAccountName, useKnownAccounts} from './use-know
 
 type Count = {label: string; value: number; attention?: boolean};
 
+function SummaryCounts({summary}: {summary: BankImportSummary}) {
+  if (summary.undoneAt)
+    return (
+      <section aria-labelledby='bank-import-counts' className='grid grid-cols-1 gap-1.5'>
+        <h3 id='bank-import-counts' className='text-label text-muted-foreground'>
+          When imported
+        </h3>
+        <Counts
+          muted
+          counts={[
+            {label: 'Were new', value: summary.rowsAdded},
+            {label: 'Were already in Wisp', value: summary.rowsAlreadyPresent},
+          ]}
+        />
+      </section>
+    );
+  if (isNothingNew(summary))
+    return <StateMessage size='section' icon={CheckCheck} {...nothingNewCopy(summary)} />;
+  return (
+    <Counts
+      counts={[
+        {label: 'New transactions', value: summary.rowsAdded},
+        {label: 'Already in Wisp', value: summary.rowsAlreadyPresent},
+        ...(summary.rowsDoubtful > 0
+          ? [{label: 'To check', value: summary.rowsDoubtful, attention: true}]
+          : []),
+      ]}
+    />
+  );
+}
+
 /**
  * What one import did: its counts, the dates it covered and the accounts it went to. An undone import says so first,
  * and its counts read as what it found when it ran.
@@ -64,32 +95,7 @@ export function ImportSummaryBody({summary}: {summary: BankImportSummary}) {
           </AlertDescription>
         </Alert>
       )}
-      {undoneAt ? (
-        <section aria-labelledby='bank-import-counts' className='grid grid-cols-1 gap-1.5'>
-          <h3 id='bank-import-counts' className='text-label text-muted-foreground'>
-            When imported
-          </h3>
-          <Counts
-            muted
-            counts={[
-              {label: 'Were new', value: summary.rowsAdded},
-              {label: 'Were already in Wisp', value: summary.rowsAlreadyPresent},
-            ]}
-          />
-        </section>
-      ) : isNothingNew(summary) ? (
-        <StateMessage size='section' icon={CheckCheck} {...nothingNewCopy(summary)} />
-      ) : (
-        <Counts
-          counts={[
-            {label: 'New transactions', value: summary.rowsAdded},
-            {label: 'Already in Wisp', value: summary.rowsAlreadyPresent},
-            ...(summary.rowsDoubtful > 0
-              ? [{label: 'To check', value: summary.rowsDoubtful, attention: true}]
-              : []),
-          ]}
-        />
-      )}
+      <SummaryCounts summary={summary} />
       {!undoneAt && <StatementGaps summary={summary} known={known} />}
       {!undoneAt && <NeverSentRows summary={summary} kind='not_in_bank' {...neverSent} />}
       {!undoneAt && <NeverSentRows summary={summary} kind='removed_by_sync' {...neverSent} />}

@@ -241,6 +241,40 @@ function PeriodsCard({merchant, hasIncome}: {merchant: MerchantGroup; hasIncome:
   const shown = loaded?.periods ?? [];
   const hasActivity = shown.some((period) => period.count > 0);
 
+  const spendingChart = () => {
+    if (isError && !loaded) {
+      return (
+        <LoadErrorState
+          size='section'
+          title="Couldn't load spending over time"
+          error={error}
+          onRetry={refetch}
+        />
+      );
+    }
+    if (isPending || !loaded) {
+      return (
+        <Skeleton className='h-62 rounded-lg' role='img' aria-label='Loading spending over time' />
+      );
+    }
+    if (!hasActivity) {
+      return (
+        <p className='px-1 text-body-small text-muted-foreground'>
+          Nothing in the last {shown.length} {interval}s.
+        </p>
+      );
+    }
+    return (
+      <div className='rounded-lg border bg-card px-2 pt-3 pb-2'>
+        <PeriodsChart
+          periods={shown}
+          interval={interval}
+          currency={loaded.baseCurrency}
+          showReceived={hasIncome}
+        />
+      </div>
+    );
+  };
   return (
     <section className='grid min-w-0 grid-cols-1 gap-2' aria-label='Spending over time'>
       <div className='px-1'>
@@ -251,29 +285,7 @@ function PeriodsCard({merchant, hasIncome}: {merchant: MerchantGroup; hasIncome:
           toggleLabel='Group spending by'
         />
       </div>
-      {isError && !loaded ? (
-        <LoadErrorState
-          size='section'
-          title="Couldn't load spending over time"
-          error={error}
-          onRetry={refetch}
-        />
-      ) : isPending || !loaded ? (
-        <Skeleton className='h-62 rounded-lg' role='img' aria-label='Loading spending over time' />
-      ) : !hasActivity ? (
-        <p className='px-1 text-body-small text-muted-foreground'>
-          Nothing in the last {shown.length} {interval}s.
-        </p>
-      ) : (
-        <div className='rounded-lg border bg-card px-2 pt-3 pb-2'>
-          <PeriodsChart
-            periods={shown}
-            interval={interval}
-            currency={loaded.baseCurrency}
-            showReceived={hasIncome}
-          />
-        </div>
-      )}
+      {spendingChart()}
     </section>
   );
 }
@@ -446,6 +458,59 @@ function Transactions({
   const transactions = data?.pages.flatMap((page) => page.transactions) ?? [];
   const total = data?.pages[data.pages.length - 1].total ?? merchant.count;
 
+  const transactionList = () => {
+    if (isPending) {
+      return (
+        <ul
+          role='status'
+          aria-label='Loading transactions'
+          className='divide-y overflow-hidden rounded-lg border bg-card'
+        >
+          <TileRowsSkeleton count={3} />
+        </ul>
+      );
+    }
+    if (!data) {
+      return (
+        <LoadErrorState
+          size='section'
+          title="Couldn't load transactions"
+          error={error}
+          onRetry={refetch}
+        />
+      );
+    }
+    return (
+      <>
+        <ul
+          aria-label={`Transactions with ${merchant.name}`}
+          className='divide-y overflow-hidden rounded-lg border bg-card'
+        >
+          {transactions.map((transaction) => (
+            <li key={transaction.id}>
+              <TransactionListRow
+                transaction={transaction}
+                current={transaction.id === currentTransactionId}
+                link={
+                  keepListView
+                    ? {
+                        to: '/transactions',
+                        search: (prev) => ({...prev, transactionId: transaction.id}),
+                        state: (prev) => ({transactionOpenedAt: prev.transactionOpenedAt}),
+                      }
+                    : {
+                        to: '/transactions',
+                        search: {merchantGroup: merchant.id, transactionId: transaction.id},
+                      }
+                }
+              />
+            </li>
+          ))}
+        </ul>
+        <LoadMore query={query} />
+      </>
+    );
+  };
   return (
     <section className='grid grid-cols-1 gap-2' aria-label='Transactions'>
       <header className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pl-1'>
@@ -456,51 +521,7 @@ function Transactions({
           </Link>
         </TextAction>
       </header>
-      {isPending ? (
-        <ul
-          role='status'
-          aria-label='Loading transactions'
-          className='divide-y overflow-hidden rounded-lg border bg-card'
-        >
-          <TileRowsSkeleton count={3} />
-        </ul>
-      ) : !data ? (
-        <LoadErrorState
-          size='section'
-          title="Couldn't load transactions"
-          error={error}
-          onRetry={refetch}
-        />
-      ) : (
-        <>
-          <ul
-            aria-label={`Transactions with ${merchant.name}`}
-            className='divide-y overflow-hidden rounded-lg border bg-card'
-          >
-            {transactions.map((transaction) => (
-              <li key={transaction.id}>
-                <TransactionListRow
-                  transaction={transaction}
-                  current={transaction.id === currentTransactionId}
-                  link={
-                    keepListView
-                      ? {
-                          to: '/transactions',
-                          search: (prev) => ({...prev, transactionId: transaction.id}),
-                          state: (prev) => ({transactionOpenedAt: prev.transactionOpenedAt}),
-                        }
-                      : {
-                          to: '/transactions',
-                          search: {merchantGroup: merchant.id, transactionId: transaction.id},
-                        }
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-          <LoadMore query={query} />
-        </>
-      )}
+      {transactionList()}
     </section>
   );
 }

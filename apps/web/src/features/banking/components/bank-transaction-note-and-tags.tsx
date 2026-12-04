@@ -64,6 +64,11 @@ function Note({transaction}: {transaction: BankTransaction}) {
     }
   }, [updateNote, transaction.id]);
   useEffect(() => () => void save(), [save]);
+  const saveStatus = () => {
+    if (isPending) return 'Saving…';
+    if (status === 'saved' && draft.trim() === saved) return 'Saved';
+    return '';
+  };
 
   return (
     <div className='grid gap-2 p-4'>
@@ -77,7 +82,7 @@ function Note({transaction}: {transaction: BankTransaction}) {
           aria-live='polite'
           className='text-body-small text-muted-foreground'
         >
-          {isPending ? 'Saving…' : status === 'saved' && draft.trim() === saved ? 'Saved' : ''}
+          {saveStatus()}
         </span>
       </div>
       <textarea

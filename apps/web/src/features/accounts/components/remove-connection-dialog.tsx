@@ -1,5 +1,5 @@
 import {useIsMutating} from '@tanstack/react-query';
-import type {BankConnection} from '@wisp/contracts';
+import type {BankConnection, BankConnectionRemoveRequest} from '@wisp/contracts';
 import {useEffect, useState} from 'react';
 import {toast} from 'sonner';
 
@@ -104,15 +104,29 @@ function RemoveStep({
   const confirmingDelete = destructive && !keeping;
   const blocked = isRefreshing || isSyncInProgress(connection);
   const canConfirm = !isPending && !blocked;
+  const description = () => {
+    if (choosing) return "The bank's access ends. Choose what happens to its accounts.";
+    if (accountCount > 0)
+      return `This permanently deletes the connection and the ${accountsPhrase} transactions. This can't be undone.`;
+    return "This permanently deletes the connection. This can't be undone.";
+  };
+  const confirmLabel = () => {
+    if (isPending) return <PendingLabel>Removing…</PendingLabel>;
+    if (keeping) return 'Remove connection';
+    return 'Delete permanently';
+  };
+
+  const removal = (): BankConnectionRemoveRequest => {
+    if (keeping) return {keepAccounts: true};
+    if (confirmingDelete) return {confirmation: 'DELETE'};
+    return {};
+  };
 
   const remove = async () => {
     if (!canConfirm) return;
     const reportFailure = failure.attempt();
     try {
-      await deleteBankConnection(
-        connection.id,
-        keeping ? {keepAccounts: true} : confirmingDelete ? {confirmation: 'DELETE'} : {},
-      );
+      await deleteBankConnection(connection.id, removal());
       toast.success('Bank connection removed', {id: `bank-connection-removed-${connection.id}`});
       onRemoved({kept: keeping});
     } catch (error) {
@@ -137,13 +151,7 @@ function RemoveStep({
     <>
       <ResponsiveDialogHeader className='text-start'>
         <ResponsiveDialogTitle>Remove {connectionName(connection)}?</ResponsiveDialogTitle>
-        <ResponsiveDialogDescription>
-          {choosing
-            ? "The bank's access ends. Choose what happens to its accounts."
-            : accountCount > 0
-              ? `This permanently deletes the connection and the ${accountsPhrase} transactions. This can't be undone.`
-              : "This permanently deletes the connection. This can't be undone."}
-        </ResponsiveDialogDescription>
+        <ResponsiveDialogDescription>{description()}</ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
       <ResponsiveDialogBody>
         <form
@@ -209,13 +217,7 @@ function RemoveStep({
               data-testid={`remove-bank-confirm-${connection.id}`}
               className='order-1 md:order-2'
             >
-              {isPending ? (
-                <PendingLabel>Removing…</PendingLabel>
-              ) : keeping ? (
-                'Remove connection'
-              ) : (
-                'Delete permanently'
-              )}
+              {confirmLabel()}
             </Button>
             <Button
               variant='outline'

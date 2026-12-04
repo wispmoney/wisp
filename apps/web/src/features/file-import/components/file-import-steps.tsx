@@ -64,142 +64,173 @@ export function FileImportSteps({
   const noFiles = step.kind === 'choose' && step.files.length === 0;
   const fresh = noFiles && step.failure === null;
   const toPicker = () => setStep({kind: 'bank'});
+  const backFromChoose = () => {
+    if (bankId) {
+      if (noFiles) return toPicker;
+      return undefined;
+    }
+    if (fresh) return onBack;
+    return undefined;
+  };
 
-  return step.kind === 'bank' ? (
-    <Frame
-      title='Which bank is the file from?'
-      onBack={onBack}
-      backLabel='Back to Add data'
-      scroll={false}
-      body={
-        <BankPicker
-          country={pickerCountry}
-          onChangeCountry={() => setStep({kind: 'bankCountry'})}
-          onPick={pickBank}
-        />
-      }
-    />
-  ) : step.kind === 'bankCountry' ? (
-    <Frame
-      title='Choose a country'
-      onBack={toPicker}
-      scroll={false}
-      body={
-        <div className='flex min-h-0 flex-col max-md:h-[min(68dvh,--spacing(128))] md:flex-1'>
-          <CountryStep
-            countries={PICKER_COUNTRY_OPTIONS}
-            selected={pickerCountry}
-            onSelect={(code) => {
-              setPickerCountry(code);
-              toPicker();
-            }}
+  if (step.kind === 'bank')
+    return (
+      <Frame
+        title='Which bank is the file from?'
+        onBack={onBack}
+        backLabel='Back to Add data'
+        scroll={false}
+        body={
+          <BankPicker
+            country={pickerCountry}
+            onChangeCountry={() => setStep({kind: 'bankCountry'})}
+            onPick={pickBank}
           />
-        </div>
-      }
-    />
-  ) : step.kind === 'choose' ? (
-    <ChooseStep
-      step={step}
-      bankId={bankId}
-      onBack={bankId ? (noFiles ? toPicker : undefined) : fresh ? onBack : undefined}
-      onChangeBank={noFiles ? toPicker : undefined}
-      onFiles={(files) => void run(files)}
-      onMapColumns={(failure) => void propose(step.files, failure)}
-      onTellUs={() => setStep({kind: 'tell', back: step})}
-    />
-  ) : step.kind === 'tell' ? (
-    <TellUsYourBankStep
-      bankId={bankId}
-      onBack={() => setStep(step.back)}
-      onSent={() => setStep({kind: 'told'})}
-    />
-  ) : step.kind === 'told' ? (
-    <BankRequestSentStep onDone={() => setOpen(false)} />
-  ) : step.kind === 'reading' ? (
-    <Frame
-      title='Import a file'
-      body={
-        <div className='grid grid-cols-1 gap-4'>
+        }
+      />
+    );
+  if (step.kind === 'bankCountry')
+    return (
+      <Frame
+        title='Choose a country'
+        onBack={toPicker}
+        scroll={false}
+        body={
+          <div className='flex min-h-0 flex-col max-md:h-[min(68dvh,--spacing(128))] md:flex-1'>
+            <CountryStep
+              countries={PICKER_COUNTRY_OPTIONS}
+              selected={pickerCountry}
+              onSelect={(code) => {
+                setPickerCountry(code);
+                toPicker();
+              }}
+            />
+          </div>
+        }
+      />
+    );
+  if (step.kind === 'choose')
+    return (
+      <ChooseStep
+        step={step}
+        bankId={bankId}
+        onBack={backFromChoose()}
+        onChangeBank={noFiles ? toPicker : undefined}
+        onFiles={(files) => void run(files)}
+        onMapColumns={(failure) => void propose(step.files, failure)}
+        onTellUs={() => setStep({kind: 'tell', back: step})}
+      />
+    );
+  if (step.kind === 'tell')
+    return (
+      <TellUsYourBankStep
+        bankId={bankId}
+        onBack={() => setStep(step.back)}
+        onSent={() => setStep({kind: 'told'})}
+      />
+    );
+  if (step.kind === 'told') return <BankRequestSentStep onDone={() => setOpen(false)} />;
+  if (step.kind === 'reading')
+    return (
+      <Frame
+        title='Import a file'
+        body={
+          <div className='grid grid-cols-1 gap-4'>
+            <p role='status' className='flex items-center text-body-small text-muted-foreground'>
+              <PendingLabel>Finding accounts and dates…</PendingLabel>
+            </p>
+            <FileList files={step.files} />
+          </div>
+        }
+      />
+    );
+  if (step.kind === 'found')
+    return (
+      <FoundStep
+        key={step.preview.accounts.map(({id, name}) => id ?? name).join('|')}
+        step={step}
+        onBack={() => setStep({kind: 'choose', files: step.files, failure: null})}
+        onImport={(names) => void controller.importFound(step, names)}
+      />
+    );
+  if (step.kind === 'importing' && firstRun)
+    return (
+      <Frame
+        title='Building your Home'
+        body={
           <p role='status' className='flex items-center text-body-small text-muted-foreground'>
-            <PendingLabel>Finding accounts and dates…</PendingLabel>
+            <PendingLabel>Saving your transactions and filling in Home…</PendingLabel>
           </p>
-          <FileList files={step.files} />
-        </div>
-      }
-    />
-  ) : step.kind === 'found' ? (
-    <FoundStep
-      key={step.preview.accounts.map(({id, name}) => id ?? name).join('|')}
-      step={step}
-      onBack={() => setStep({kind: 'choose', files: step.files, failure: null})}
-      onImport={(names) => void controller.importFound(step, names)}
-    />
-  ) : step.kind === 'importing' && firstRun ? (
-    <Frame
-      title='Building your Home'
-      body={
-        <p role='status' className='flex items-center text-body-small text-muted-foreground'>
-          <PendingLabel>Saving your transactions and filling in Home…</PendingLabel>
-        </p>
-      }
-    />
-  ) : step.kind === 'importing' ? (
-    <Frame
-      title='Import a file'
-      body={<FileList files={step.files} />}
-      footer={
-        <Button disabled>
-          <PendingLabel>Importing…</PendingLabel>
-        </Button>
-      }
-    />
-  ) : step.kind === 'proposing' ? (
-    <Frame
-      title='Import a file'
-      body={
-        <div className='grid grid-cols-1 gap-4'>
-          {/* A flex row keeps the spinner on the text's line. */}
-          <p role='status' className='flex items-center text-body-small text-muted-foreground'>
-            <PendingLabel>Working out the columns…</PendingLabel>
-          </p>
-          <FileList files={[step.files[step.file - 1]]} />
-        </div>
-      }
-      footer={
-        <Button variant='outline' onClick={controller.cancelProposal}>
-          Cancel
-        </Button>
-      }
-    />
-  ) : step.kind === 'preview' ? (
-    <PreviewStep
-      key={step.proposal.id}
-      step={step}
-      onConfirm={(request) => controller.confirmProposal(step, request)}
-      onReject={() => controller.rejectProposal(step)}
-    />
-  ) : step.kind === 'question' ? (
-    <QuestionStep
-      key={step.questions.map(accountQuestionKey).join('|')}
-      step={step}
-      onCancel={() => setStep({kind: 'choose', files: [], failure: null})}
-      onImport={(choices) => void run(step.files, choices)}
-    />
-  ) : step.kind === 'summary' ? (
-    <SummaryStep summary={shown!} onStep={setStep} onClose={() => setOpen(false)} />
-  ) : step.kind === 'review' ? (
-    <Frame
-      title={`Check ${plural(step.count, 'transaction')}`}
-      onBack={() => setStep({kind: 'summary', summary: shown!})}
-      body={
-        <DoubtfulRowsReview
-          summary={shown!}
-          onSummary={(summary) => setStep({...step, summary})}
-          onDone={(summary) => setStep({kind: 'summary', summary})}
-        />
-      }
-    />
-  ) : (
+        }
+      />
+    );
+  if (step.kind === 'importing')
+    return (
+      <Frame
+        title='Import a file'
+        body={<FileList files={step.files} />}
+        footer={
+          <Button disabled>
+            <PendingLabel>Importing…</PendingLabel>
+          </Button>
+        }
+      />
+    );
+  if (step.kind === 'proposing')
+    return (
+      <Frame
+        title='Import a file'
+        body={
+          <div className='grid grid-cols-1 gap-4'>
+            {/* A flex row keeps the spinner on the text's line. */}
+            <p role='status' className='flex items-center text-body-small text-muted-foreground'>
+              <PendingLabel>Working out the columns…</PendingLabel>
+            </p>
+            <FileList files={[step.files[step.file - 1]]} />
+          </div>
+        }
+        footer={
+          <Button variant='outline' onClick={controller.cancelProposal}>
+            Cancel
+          </Button>
+        }
+      />
+    );
+  if (step.kind === 'preview')
+    return (
+      <PreviewStep
+        key={step.proposal.id}
+        step={step}
+        onConfirm={(request) => controller.confirmProposal(step, request)}
+        onReject={() => controller.rejectProposal(step)}
+      />
+    );
+  if (step.kind === 'question')
+    return (
+      <QuestionStep
+        key={step.questions.map(accountQuestionKey).join('|')}
+        step={step}
+        onCancel={() => setStep({kind: 'choose', files: [], failure: null})}
+        onImport={(choices) => void run(step.files, choices)}
+      />
+    );
+  if (step.kind === 'summary')
+    return <SummaryStep summary={shown!} onStep={setStep} onClose={() => setOpen(false)} />;
+  if (step.kind === 'review')
+    return (
+      <Frame
+        title={`Check ${plural(step.count, 'transaction')}`}
+        onBack={() => setStep({kind: 'summary', summary: shown!})}
+        body={
+          <DoubtfulRowsReview
+            summary={shown!}
+            onSummary={(summary) => setStep({...step, summary})}
+            onDone={(summary) => setStep({kind: 'summary', summary})}
+          />
+        }
+      />
+    );
+  return (
     <UndoStep
       summary={shown!}
       onCancel={() => setStep({kind: 'summary', summary: shown!})}
@@ -242,6 +273,20 @@ function ChooseStep({
   const {failure, files} = step;
   const mappable = failure?.kind === 'refused' && failure.mapFile !== null ? failure : null;
   const tellUs = failure?.kind === 'refused' && cannotReadLayout(failure);
+  // Files kept after a lost connection or a busy bank go again as they are; a file in no layout Wisp knows
+  // has its columns worked out first. A file Wisp cannot read at all offers to tell us the bank.
+  const footer = () => {
+    if (mappable && files.length > 0)
+      return <Button onClick={() => onMapColumns(mappable)}>Work out the columns</Button>;
+    if (files.length > 0) return <Button onClick={() => onFiles(files)}>Import</Button>;
+    return (
+      tellUs && (
+        <Button variant='outline' onClick={onTellUs}>
+          Tell us your bank
+        </Button>
+      )
+    );
+  };
   return (
     <Frame
       title='Import a file'
@@ -256,21 +301,7 @@ function ChooseStep({
           {failure && <FailureAlert failure={failure} onRetry={() => onFiles(files)} />}
         </div>
       }
-      // Files kept after a lost connection or a busy bank go again as they are; a file in no layout Wisp knows
-      // has its columns worked out first. A file Wisp cannot read at all offers to tell us the bank.
-      footer={
-        mappable && files.length > 0 ? (
-          <Button onClick={() => onMapColumns(mappable)}>Work out the columns</Button>
-        ) : files.length > 0 ? (
-          <Button onClick={() => onFiles(files)}>Import</Button>
-        ) : (
-          tellUs && (
-            <Button variant='outline' onClick={onTellUs}>
-              Tell us your bank
-            </Button>
-          )
-        )
-      }
+      footer={footer()}
     />
   );
 }
@@ -358,15 +389,20 @@ function PreviewStep({
   const bankChoice = pickedBank ?? guessedBankChoice(proposal.bankName, banks);
   const [otherBankName, setOtherBankName] = useState(proposal.bankName ?? '');
   // Nothing is chosen until the owner's banks have loaded.
-  const bankName = !bankList.isSuccess
-    ? ''
-    : bankChoice === OTHER_BANK
-      ? otherBankName
-      : bankChoice;
+  const bankName = () => {
+    if (!bankList.isSuccess) return '';
+    if (bankChoice === OTHER_BANK) return otherBankName;
+    return bankChoice;
+  };
   const [currency, setCurrency] = useState(proposal.defaultCurrency);
   // Why the API refused the name, such as a bank whose own files Wisp reads; cleared as the name changes.
   const [bankError, setBankError] = useState<string | null>(null);
-  const name = bankName.trim();
+  const name = bankName().trim();
+  const bankOptions = () => {
+    if (bankList.isSuccess) return banks;
+    if (bankList.isError) return {error: bankList.error, retry: bankList.refetch};
+    return 'pending' as const;
+  };
 
   const confirm = async () => {
     setPending(true);
@@ -393,13 +429,7 @@ function PreviewStep({
       body={
         <LayoutPreview
           proposal={proposal}
-          banks={
-            bankList.isSuccess
-              ? banks
-              : bankList.isError
-                ? {error: bankList.error, retry: bankList.refetch}
-                : 'pending'
-          }
+          banks={bankOptions()}
           bankChoice={bankChoice}
           onBankChoice={(value) => {
             setPickedBank(value);

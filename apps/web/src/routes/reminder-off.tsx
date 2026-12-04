@@ -37,25 +37,30 @@ function ReminderOff() {
       Notifications
     </Link>
   );
+  const outcome = () => {
+    if (linkBroken)
+      return <p>This link doesn&apos;t work. Log in and turn the reminder off in {settings}.</p>;
+    if (turnOff.isSuccess)
+      return (
+        <p>
+          The reminder is off, so it won&apos;t email you again. You can turn it back on in{' '}
+          {settings}.
+        </p>
+      );
+    if (turnOff.isError)
+      return (
+        <>
+          <p>Couldn&apos;t turn off the reminder.</p>
+          <Button onClick={() => mutate(token)}>Try again</Button>
+        </>
+      );
+    return <p>Turning off the reminder…</p>;
+  };
 
   return (
     <AuthLayout title='Import reminder' officialLink>
       <div role='status' className='space-y-3 text-body text-pretty'>
-        {linkBroken ? (
-          <p>This link doesn&apos;t work. Log in and turn the reminder off in {settings}.</p>
-        ) : turnOff.isSuccess ? (
-          <p>
-            The reminder is off, so it won&apos;t email you again. You can turn it back on in{' '}
-            {settings}.
-          </p>
-        ) : turnOff.isError ? (
-          <>
-            <p>Couldn&apos;t turn off the reminder.</p>
-            <Button onClick={() => mutate(token)}>Try again</Button>
-          </>
-        ) : (
-          <p>Turning off the reminder…</p>
-        )}
+        {outcome()}
       </div>
     </AuthLayout>
   );
