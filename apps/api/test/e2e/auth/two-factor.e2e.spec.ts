@@ -1,7 +1,10 @@
+import {randomBytes} from 'node:crypto';
 import {Server} from 'node:net';
 import request from 'supertest';
+import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {encryptAes256Gcm} from '@core/crypto/aes-256-gcm';
 import {TWO_FACTOR_TURNED_OFF_SUBJECT} from '@modules/account/security-email.service';
 import {INVALID_PASSWORD} from '@modules/auth/api/constants/api-messages.constants';
 
@@ -93,6 +96,22 @@ describe('Two-factor authentication', () => {
 		const usedBackup = await logIn(credentials.email, credentials.password, backupCode).expect(401);
 		expect(usedBackup.body.code).toBe('two_factor_invalid');
 		await logIn(credentials.email, credentials.password, enabled.backupCodes[1]).expect(200);
+	});
+
+	it('refuses app codes for a secret another server’s key encrypted, and signs in with a backup code', async () => {
+		const {credentials, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const {secret, backupCodes} = await enableTwoFactor(agent, credentials.password);
+		await getApp()
+			.get(DataSource)
+			.query(`UPDATE "accounts" SET "twoFactorSecret" = $1 WHERE "email" = $2`, [
+				encryptAes256Gcm(randomBytes(32), secret),
+				credentials.email,
+			]);
+
+		const appCode = await logIn(credentials.email, credentials.password, authenticatorCode(secret, 1)).expect(401);
+		expect(appCode.body.code).toBe('two_factor_invalid');
+		expect(getSessionCookie(appCode)).toBeUndefined();
+		await logIn(credentials.email, credentials.password, backupCodes[0]).expect(200);
 	});
 
 	it('turns off only with the password and a code, then login takes the password alone and the account is emailed', async () => {

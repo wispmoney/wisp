@@ -1,4 +1,4 @@
-import {BadRequestException, ConflictException, Inject, Injectable} from '@nestjs/common';
+import {BadRequestException, ConflictException, Inject, Injectable, Logger} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import type {TwoFactorEnabled, TwoFactorErrorCode, TwoFactorSetup} from '@wisp/contracts';
 import Redis from 'ioredis';
@@ -39,6 +39,7 @@ const twoFactorError = (code: TwoFactorErrorCode, message: string, status: 400 |
  */
 @Injectable()
 export class TwoFactorService {
+	private readonly logger = new Logger(TwoFactorService.name);
 	private readonly key: Buffer;
 	private readonly redisPrefix: string;
 
@@ -124,7 +125,16 @@ export class TwoFactorService {
 	}
 
 	private async useAppCode(account: Account, code: string): Promise<boolean> {
-		const secret = this.decrypt(account.twoFactorSecret!);
+		let secret: string;
+		try {
+			secret = this.decrypt(account.twoFactorSecret!);
+		} catch {
+			// A database restored on a server with another key (staging's copy of production): backup codes still work.
+			this.logger.error(
+				`Account ${account.id}: its two-factor secret doesn't decrypt with this key; app codes are refused.`,
+			);
+			return false;
+		}
 		const step = this.matchingStep(secret, account.email, code);
 		if (step === null) return false;
 		// The step only moves forward, so two requests racing with one code can't both pass.
