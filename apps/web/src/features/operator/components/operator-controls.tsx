@@ -34,6 +34,24 @@ const CONTROL_LABELS: Record<OperatorControl, string> = {
 
 export function OperatorControls() {
   const settings = useOperatorSettings();
+  const savedControls = () => {
+    if (settings.isPending) return null;
+    if (settings.error)
+      return (
+        <LoadErrorState
+          size='section'
+          title="Couldn't load the controls"
+          error={settings.error}
+          onRetry={settings.refetch}
+        />
+      );
+    return (
+      <>
+        <BannerControl saved={settings.data} />
+        <DailyLimitControl saved={settings.data} />
+      </>
+    );
+  };
   return (
     <Card>
       <CardHeader>
@@ -45,19 +63,7 @@ export function OperatorControls() {
         </CardDescription>
       </CardHeader>
       <CardContent className='grid gap-6'>
-        {settings.isPending ? null : settings.error ? (
-          <LoadErrorState
-            size='section'
-            title="Couldn't load the controls"
-            error={settings.error}
-            onRetry={settings.refetch}
-          />
-        ) : (
-          <>
-            <BannerControl saved={settings.data} />
-            <DailyLimitControl saved={settings.data} />
-          </>
-        )}
+        {savedControls()}
         <NotCountedControl />
         <ChangeLog />
       </CardContent>
@@ -297,34 +303,40 @@ function changeValue(change: OperatorChange) {
 
 function ChangeLog() {
   const changes = useOperatorChanges();
-  return (
-    <section className='grid gap-2'>
-      <h3 className='text-body font-medium'>Latest changes</h3>
-      {changes.isPending ? null : changes.error ? (
+  const changeList = () => {
+    if (changes.isPending) return null;
+    if (changes.error)
+      return (
         <LoadErrorState
           size='section'
           title="Couldn't load the changes"
           error={changes.error}
           onRetry={changes.refetch}
         />
-      ) : changes.data.changes.length === 0 ? (
-        <p className='text-body-small text-muted-foreground'>No changes yet.</p>
-      ) : (
-        <ul className='divide-y rounded-lg border' aria-label='Latest changes'>
-          {changes.data.changes.map((change, index) => (
-            <li key={`${change.at}-${index}`} className='grid gap-0.5 px-3 py-2'>
-              <p className='text-body wrap-anywhere'>
-                <span className='font-medium'>{CONTROL_LABELS[change.control]}</span>{' '}
-                <span className='text-muted-foreground'>{changeValue(change)}</span>
-              </p>
-              <p className='text-body-small wrap-anywhere text-muted-foreground'>
-                {format(new Date(change.at), 'd MMM yyyy, HH:mm')} by{' '}
-                {change.operator ?? 'a deleted account'}
-              </p>
-            </li>
-          ))}
-        </ul>
-      )}
+      );
+    if (changes.data.changes.length === 0)
+      return <p className='text-body-small text-muted-foreground'>No changes yet.</p>;
+    return (
+      <ul className='divide-y rounded-lg border' aria-label='Latest changes'>
+        {changes.data.changes.map((change, index) => (
+          <li key={`${change.at}-${index}`} className='grid gap-0.5 px-3 py-2'>
+            <p className='text-body wrap-anywhere'>
+              <span className='font-medium'>{CONTROL_LABELS[change.control]}</span>{' '}
+              <span className='text-muted-foreground'>{changeValue(change)}</span>
+            </p>
+            <p className='text-body-small wrap-anywhere text-muted-foreground'>
+              {format(new Date(change.at), 'd MMM yyyy, HH:mm')} by{' '}
+              {change.operator ?? 'a deleted account'}
+            </p>
+          </li>
+        ))}
+      </ul>
+    );
+  };
+  return (
+    <section className='grid gap-2'>
+      <h3 className='text-body font-medium'>Latest changes</h3>
+      {changeList()}
     </section>
   );
 }

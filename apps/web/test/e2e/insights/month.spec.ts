@@ -229,12 +229,11 @@ test('the running month reads as so far, against the usual by this day of the mo
 }) => {
   // Five days in, the rent and €100 of food are paid; food usually lands mid-month.
   const history = homeHistory({
-    spending: (month) =>
-      month === '2026-11'
-        ? {HOUSING_AND_UTILITIES: 1200, GROCERIES: 100}
-        : month === FLIGHT.month
-          ? {...USUAL_SPENDING, TRAVEL: FLIGHT.amount}
-          : {...USUAL_SPENDING},
+    spending: (month) => {
+      if (month === '2026-11') return {HOUSING_AND_UTILITIES: 1200, GROCERIES: 100};
+      if (month === FLIGHT.month) return {...USUAL_SPENDING, TRAVEL: FLIGHT.amount};
+      return {...USUAL_SPENDING};
+    },
   });
   await mockSyntheticHome(page, {history});
   await page.goto('/insights/months/2026-11');

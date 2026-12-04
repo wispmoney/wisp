@@ -72,39 +72,33 @@ const toCheck = (candidate: Row) =>
   candidate.category === 'NEEDS_REVIEW' ||
   (['FAILED', 'SKIPPED'].includes(candidate.categoryStatus) && candidate.category === null);
 
+const historyDate = (index: number) => {
+  if (index < 2) return '2026-11-10';
+  if (index < 4) return '2026-11-09';
+  if (index < 6) return '2026-11-08';
+  if (index < 48) return '2026-10-01';
+  if (index < 50) return '2025-12-31';
+  return '2025-06-01';
+};
+
+const historyOverrides = (index: number): Partial<Row> => {
+  if (index === 1) return {category: 'NEEDS_REVIEW'};
+  if (index === 4) return {category: null, categoryStatus: 'FAILED'};
+  if (index === 5)
+    return {
+      amount: '25.00',
+      amountInBaseCurrency: '25.00',
+      creditDebitIndicator: 'CRDT',
+      direction: 'INCOME',
+      cashFlowTreatment: 'INCOME',
+      category: 'NEEDS_REVIEW',
+    };
+  if (index % 3 === 0) return {category: 'SHOPPING'};
+  return {};
+};
+
 const history = (): Row[] =>
-  Array.from({length: 120}, (_, index) =>
-    row(
-      index,
-      index < 2
-        ? '2026-11-10'
-        : index < 4
-          ? '2026-11-09'
-          : index < 6
-            ? '2026-11-08'
-            : index < 48
-              ? '2026-10-01'
-              : index < 50
-                ? '2025-12-31'
-                : '2025-06-01',
-      index === 1
-        ? {category: 'NEEDS_REVIEW'}
-        : index === 4
-          ? {category: null, categoryStatus: 'FAILED'}
-          : index === 5
-            ? {
-                amount: '25.00',
-                amountInBaseCurrency: '25.00',
-                creditDebitIndicator: 'CRDT',
-                direction: 'INCOME',
-                cashFlowTreatment: 'INCOME',
-                category: 'NEEDS_REVIEW',
-              }
-            : index % 3 === 0
-              ? {category: 'SHOPPING'}
-              : {},
-    ),
-  );
+  Array.from({length: 120}, (_, index) => row(index, historyDate(index), historyOverrides(index)));
 
 const connection = (accounts: 'one' | 'several'): BankConnection => ({
   ...MOCK_CONNECTION,
@@ -249,8 +243,9 @@ async function mockLedger(
         candidate.displayDescription === corrected.displayDescription &&
         candidate.category !== category,
     );
+    const action = recheck ? 'RECHECK' : 'APPLY';
     return fulfillJson(route, {
-      action: others.length > 0 ? (recheck ? 'RECHECK' : 'APPLY') : null,
+      action: others.length > 0 ? action : null,
       category: others.length > 0 && !recheck ? category : null,
       total: others.length,
       transactions: others.map((other) => ({
@@ -1512,11 +1507,15 @@ test('one by one goes on past the first hundred rows to check until To check is 
   page,
 }) => {
   // 150 rows to check: 99 from one payee, then a payee of its own, then 50 from another payee.
+  const payee = (index: number) => {
+    if (index < 99) return 'Example Bulk';
+    if (index === 99) return 'Example Single';
+    return 'Example Later';
+  };
   const rows = Array.from({length: 150}, (_, index) =>
     row(index, '2026-11-10', {
       category: 'NEEDS_REVIEW',
-      displayDescription:
-        index < 99 ? 'Example Bulk' : index === 99 ? 'Example Single' : 'Example Later',
+      displayDescription: payee(index),
     }),
   );
   await mockLedger(page, rows);
@@ -1639,6 +1638,13 @@ const worstMerchant = (id: string): MerchantGroup =>
         variants: [],
       };
 
+const worstMonthSpent = (index: number) => {
+  if (index === 11) return '123456789.01';
+  if (index === 10) return '-80.00';
+  if (index === 9) return '45.00';
+  return '0.00';
+};
+
 const worstMerchantMonths = (): MerchantGroupPeriods => ({
   baseCurrency: 'EUR',
   interval: 'month',
@@ -1648,8 +1654,7 @@ const worstMerchantMonths = (): MerchantGroupPeriods => ({
       start: `${month}-01`,
       end: `${month}-28`,
       complete: index < 11,
-      spent:
-        index === 11 ? '123456789.01' : index === 10 ? '-80.00' : index === 9 ? '45.00' : '0.00',
+      spent: worstMonthSpent(index),
       received: index === 11 ? '98765432.10' : '0.00',
       count: index >= 9 ? 1 : 0,
     };
@@ -2103,6 +2108,12 @@ for (const theme of ['light', 'dark'] as const) {
                 // The line clips what passes its edges, so text taller than the line loses its descenders.
                 const overflowsLine =
                   categoryBox.top < lineBox.top - 0.5 || categoryBox.bottom > lineBox.bottom + 0.5;
+                const accountPlacement = () => {
+                  if (!accountBox) return 'none';
+                  if (accountBox.top >= lineBox.bottom - 1) return 'off the line';
+                  if (accountBox.width >= 64) return 'shown';
+                  return 'stub';
+                };
                 return {
                   categoryCut:
                     (Array.from(category.children).some(
@@ -2110,13 +2121,7 @@ for (const theme of ['light', 'dark'] as const) {
                     ) &&
                       !fillsLine) ||
                     overflowsLine,
-                  account: !accountBox
-                    ? 'none'
-                    : accountBox.top >= lineBox.bottom - 1
-                      ? 'off the line'
-                      : accountBox.width >= 64
-                        ? 'shown'
-                        : 'stub',
+                  account: accountPlacement(),
                 };
               }),
             );

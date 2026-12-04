@@ -344,8 +344,11 @@ function get<T = unknown>(resource: string, init?: RequestOptions): Promise<T> {
   return request<T>(resource, {...init, method: 'GET'});
 }
 
-const json = (body: unknown) =>
-  body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body);
+const json = (body: unknown) => {
+  if (body === undefined) return undefined;
+  if (body instanceof FormData) return body;
+  return JSON.stringify(body);
+};
 
 function post<T = unknown>(resource: string, body?: unknown, init?: WriteOptions): Promise<T> {
   return request<T>(resource, {...init, method: 'POST', body: json(body)});

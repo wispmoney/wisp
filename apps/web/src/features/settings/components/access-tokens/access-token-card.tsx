@@ -97,16 +97,13 @@ function TokenExpiry({
   expired: boolean;
   short?: boolean;
 }) {
+  const expiredLabel = short ? 'Expired' : `Expired ${formatDay(expiresAt)}`;
   return (
     <span
       data-testid='access-token-expiry'
       className={expired ? 'shrink-0 text-destructive' : 'shrink-0'}
     >
-      {expired
-        ? short
-          ? 'Expired'
-          : `Expired ${formatDay(expiresAt)}`
-        : `Expires ${formatDay(expiresAt)}`}
+      {expired ? expiredLabel : `Expires ${formatDay(expiresAt)}`}
     </span>
   );
 }

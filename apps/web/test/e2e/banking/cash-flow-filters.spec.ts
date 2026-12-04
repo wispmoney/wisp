@@ -203,6 +203,12 @@ for (const mobile of [false, true]) {
   });
 }
 
+function internalFilterLabel(values: string[]) {
+  if (values.includes('INTERNAL') || values.length === 2) return 'Internal movements';
+  if (values[0] === 'OWN_TRANSFER') return 'Own transfer';
+  return 'Currency exchange';
+}
+
 for (const mobile of [false, true]) {
   for (const [key, values, remaining] of [
     ['cashFlows', ['INTERNAL'], 'OWN_TRANSFER'],
@@ -222,7 +228,7 @@ for (const mobile of [false, true]) {
       await page.goto(`/transactions?${params}`);
       await expect(
         page.getByRole('button', {
-          name: `Remove filter: ${values.includes('INTERNAL') || values.length === 2 ? 'Internal movements' : values[0] === 'OWN_TRANSFER' ? 'Own transfer' : 'Currency exchange'}`,
+          name: `Remove filter: ${internalFilterLabel(values)}`,
           exact: true,
         }),
       ).toBeVisible();

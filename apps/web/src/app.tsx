@@ -49,9 +49,9 @@ export function App() {
   // Below md, signed-in pages keep the tab bar at the bottom; toasts stay above it.
   const hasTabBar = useIsMobile() && isAuthenticated && !!isEmailVerified;
 
-  return (
-    <ThemeProvider storageKey='vite-ui-theme'>
-      {isUnavailable || (!isOnline && !isAuthenticated) ? (
+  const screen = () => {
+    if (isUnavailable || (!isOnline && !isAuthenticated))
+      return (
         <div className='flex min-h-screen flex-col items-center justify-center gap-6 p-4 sm:p-6'>
           <Logo className='h-12 w-12 text-primary' />
           <StateMessage
@@ -72,13 +72,19 @@ export function App() {
             </Button>
           </StateMessage>
         </div>
-      ) : isPending || (isSavedSessionUnconfirmed && isOnline && !wasSavedSessionShown()) ? (
-        <LoadingScreen />
-      ) : (
-        <React.Suspense fallback={<LoadingScreen />}>
-          <RouterProvider router={router} context={{isAuthenticated, isEmailVerified}} />
-        </React.Suspense>
-      )}
+      );
+    if (isPending || (isSavedSessionUnconfirmed && isOnline && !wasSavedSessionShown()))
+      return <LoadingScreen />;
+    return (
+      <React.Suspense fallback={<LoadingScreen />}>
+        <RouterProvider router={router} context={{isAuthenticated, isEmailVerified}} />
+      </React.Suspense>
+    );
+  };
+
+  return (
+    <ThemeProvider storageKey='vite-ui-theme'>
+      {screen()}
       <Toaster
         offset={hasTabBar ? {bottom: TAB_BAR_TOAST_OFFSET} : undefined}
         mobileOffset={hasTabBar ? {bottom: TAB_BAR_TOAST_OFFSET} : undefined}

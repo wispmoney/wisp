@@ -65,6 +65,7 @@ export default [
       '@typescript-eslint/no-unused-vars': ['error', {argsIgnorePattern: '^_'}],
       // TanStack Router redirects and not-found responses are thrown objects (`throw redirect()`).
       '@typescript-eslint/only-throw-error': 'off',
+      'no-nested-ternary': 'error',
       // Only reports what the React Compiler would skip memoizing (react-hook-form's `watch`); the compiler isn't used.
       'react-hooks/incompatible-library': 'off',
       // TypeScript checks props; the rule misreads typed forwarded props (`components/ui/calendar.tsx`).

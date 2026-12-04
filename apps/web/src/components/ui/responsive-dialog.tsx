@@ -155,7 +155,8 @@ const ResponsiveDialogContent = ({
   onOpenAutoFocus?: (event: Event) => void;
 }) => {
   const {isDesktop, side, close} = useResponsiveDialogContext();
-  const ResponsiveDialogContent = !isDesktop ? DrawerContent : side ? SheetContent : DialogContent;
+  const DesktopContent = side ? SheetContent : DialogContent;
+  const ResponsiveDialogContent = !isDesktop ? DrawerContent : DesktopContent;
   const [escapeRef, escapeToTopmost] = useEscapeToTopmost(close);
 
   return (

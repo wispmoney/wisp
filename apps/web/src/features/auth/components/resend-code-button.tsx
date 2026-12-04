@@ -45,13 +45,7 @@ export function ResendCodeButton({email}: {email: string}) {
         disabled={isPending || cooldown > 0}
         data-testid='resend-code-button'
       >
-        {isPending ? (
-          <PendingLabel>Sending new verification email…</PendingLabel>
-        ) : cooldown > 0 ? (
-          <span>Resend in {cooldown}s</span>
-        ) : (
-          <span>Send new verification email</span>
-        )}
+        <ResendLabel isPending={isPending} cooldown={cooldown} />
       </Button>
       {failed && (
         <Alert variant='destructive' role='alert'>
@@ -63,4 +57,10 @@ export function ResendCodeButton({email}: {email: string}) {
       )}
     </>
   );
+}
+
+function ResendLabel({isPending, cooldown}: {isPending: boolean; cooldown: number}) {
+  if (isPending) return <PendingLabel>Sending new verification email…</PendingLabel>;
+  if (cooldown > 0) return <span>Resend in {cooldown}s</span>;
+  return <span>Send new verification email</span>;
 }

@@ -307,13 +307,13 @@ test.describe('mocked Enable Banking bank connection', () => {
   }) => {
     await page.addInitScript(() => {
       const fetch = window.fetch.bind(window);
+      const requestUrl = (input: RequestInfo | URL) => {
+        if (typeof input === 'string') return input;
+        if (input instanceof URL) return input.href;
+        return input.url;
+      };
       window.fetch = async (...args) => {
-        const url =
-          typeof args[0] === 'string'
-            ? args[0]
-            : args[0] instanceof URL
-              ? args[0].href
-              : args[0].url;
+        const url = requestUrl(args[0]);
         if (url.endsWith('/refresh'))
           args[1]?.signal?.addEventListener(
             'abort',
@@ -652,9 +652,13 @@ test.describe('mocked Enable Banking bank connection', () => {
   }) => {
     await page.addInitScript(() => {
       const fetch = window.fetch.bind(window);
+      const requestUrl = (request: RequestInfo | URL) => {
+        if (typeof request === 'string') return request;
+        if (request instanceof URL) return request.href;
+        return request.url;
+      };
       window.fetch = (input, init) => {
-        const url =
-          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        const url = requestUrl(input);
         if (url.endsWith('/refresh')) {
           init?.signal?.addEventListener(
             'abort',

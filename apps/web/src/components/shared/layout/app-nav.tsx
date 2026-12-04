@@ -54,6 +54,18 @@ const SETTINGS = '/settings';
 
 type NavBadge = {count: number | null; label: string};
 
+function problemsLabel(problems: number) {
+  if (problems === 0) return null;
+  if (problems === 1) return 'a bank needs attention';
+  return `${problems} banks need attention`;
+}
+
+function endingSoonLabel(endingSoon: number) {
+  if (endingSoon === 0) return null;
+  if (endingSoon === 1) return 'a bank needs reconnecting soon';
+  return `${endingSoon} banks need reconnecting soon`;
+}
+
 /**
  * What needs the owner sits on the page that settles it: transactions to check as a count on Transactions, a bank
  * whose automatic sync needs attention, or whose consent ends within a week, as a dot on Accounts.
@@ -67,18 +79,7 @@ function useNavBadges() {
   const connections = useBankSync() ? (bankConnections ?? []) : [];
   const problems = connections.filter(getAutomaticSyncProblemForConnection).length;
   const endingSoon = connections.filter(isConsentEndingSoon).length;
-  const banksLabel = [
-    problems === 0
-      ? null
-      : problems === 1
-        ? 'a bank needs attention'
-        : `${problems} banks need attention`,
-    endingSoon === 0
-      ? null
-      : endingSoon === 1
-        ? 'a bank needs reconnecting soon'
-        : `${endingSoon} banks need reconnecting soon`,
-  ]
+  const banksLabel = [problemsLabel(problems), endingSoonLabel(endingSoon)]
     .filter(Boolean)
     .join(' and ');
   return (item: NavItem): NavBadge | null => {

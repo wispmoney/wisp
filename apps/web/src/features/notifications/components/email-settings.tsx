@@ -42,6 +42,34 @@ export function EmailSettings() {
   const {bankConnections, isError, error, refetch} = useGetAllBankConnections();
   const failed = reminders.isError || (isError && !bankConnections);
 
+  const emailList = () => {
+    if (importOn && failed)
+      return (
+        <LoadErrorState
+          size='section'
+          title="Couldn't load import reminders"
+          error={reminders.error ?? error}
+          onRetry={() => {
+            void reminders.refetch();
+            void refetch();
+          }}
+        />
+      );
+    if (importOn && (!reminders.data || !bankConnections))
+      return <Skeleton className='h-32 w-full rounded-lg bg-card' />;
+    return (
+      <SettingsList>
+        {importOn && reminders.data && bankConnections && (
+          <ImportReminderRows accounts={importReminderAccounts(reminders.data, bankConnections)} />
+        )}
+        <SettingsRow
+          label='Security emails'
+          value='Wisp always sends these when your password or email address changes, or when someone turns off two-factor authentication.'
+        />
+      </SettingsList>
+    );
+  };
+
   return (
     <SettingsGroup
       id='email-notifications-heading'
@@ -52,31 +80,7 @@ export function EmailSettings() {
           : undefined
       }
     >
-      {importOn && failed ? (
-        <LoadErrorState
-          size='section'
-          title="Couldn't load import reminders"
-          error={reminders.error ?? error}
-          onRetry={() => {
-            void reminders.refetch();
-            void refetch();
-          }}
-        />
-      ) : importOn && (!reminders.data || !bankConnections) ? (
-        <Skeleton className='h-32 w-full rounded-lg bg-card' />
-      ) : (
-        <SettingsList>
-          {importOn && reminders.data && bankConnections && (
-            <ImportReminderRows
-              accounts={importReminderAccounts(reminders.data, bankConnections)}
-            />
-          )}
-          <SettingsRow
-            label='Security emails'
-            value='Wisp always sends these when your password or email address changes, or when someone turns off two-factor authentication.'
-          />
-        </SettingsList>
-      )}
+      {emailList()}
     </SettingsGroup>
   );
 }
@@ -98,6 +102,14 @@ function ImportReminderRows({accounts}: {accounts: ImportReminderAccount[]}) {
   ));
 }
 
+function reminderStatus(isSaving: boolean, day: ImportReminder['day'], paused: boolean) {
+  if (isSaving) return 'Saving…';
+  if (day === null) return 'Reminder off';
+  if (paused)
+    return 'Stopped after two reminders with no import. Your next import starts them again.';
+  return `Reminder on day ${day} of each month`;
+}
+
 function ImportReminderRow({
   reminder: {bankAccountId, day, paused},
   name,
@@ -107,13 +119,7 @@ function ImportReminderRow({
 }) {
   const update = useUpdateImportReminder();
   const dayId = useId();
-  const status = update.isPending
-    ? 'Saving…'
-    : day === null
-      ? 'Reminder off'
-      : paused
-        ? 'Stopped after two reminders with no import. Your next import starts them again.'
-        : `Reminder on day ${day} of each month`;
+  const status = reminderStatus(update.isPending, day, paused);
   return (
     <div data-testid='import-reminder-row'>
       <SettingsSwitchRow
