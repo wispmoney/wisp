@@ -186,71 +186,89 @@ export type SyncRunOutcome = {
 	connection: Pick<BankConnection, 'status' | 'lastSyncedAt' | 'lastSyncError'> & SyncSchedule;
 };
 
+type FailedCall = {call: SyncCall; failureClass: SyncCallFailureClass};
+
+/** What a run's calls established: the facts every outcome rule below reads. */
+type RunFacts = {
+	failures: BankSyncFailure[];
+	failedCalls: FailedCall[];
+	succeededSomewhere: boolean;
+	connectionExpired: boolean;
+	rateLimit: SyncRateLimit | null;
+	/** Wisp's own credentials, an unexpected exception or a fetch that threw: only a full sync can retry them. */
+	fullRetry: boolean;
+};
+
+function findRunFacts(evidence: SyncRunEvidence): RunFacts {
+	// An exception that ended the fetch discards what the calls brought, so nothing of the run succeeded.
+	const calls = evidence.fetchError === undefined ? evidence.calls : [];
+	const failedCalls = calls.flatMap((call): FailedCall[] =>
+		call.error === undefined ? [] : [{call, failureClass: syncCallFailureClass(call.error)}],
+	);
+	const hasClass = (failureClass: SyncCallFailureClass) =>
+		failedCalls.some((failed) => failed.failureClass === failureClass);
+	return {
+		failures: runFailures(evidence),
+		failedCalls,
+		succeededSomewhere: calls.some((call) => call.error === undefined || (call.transactionsReceived ?? 0) > 0),
+		connectionExpired: hasClass('session_ended'),
+		rateLimit: runRateLimit(failedCalls),
+		fullRetry: evidence.fetchError !== undefined || hasClass('application_auth') || hasClass('unexpected'),
+	};
+}
+
+/** The first rate limit stops the run, so it is the only one. */
+function runRateLimit(failedCalls: FailedCall[]): SyncRateLimit | null {
+	const error = failedCalls.find((failed) => failed.failureClass === 'rate_limited')?.call.error;
+	if (!(error instanceof EnableBankingClientError)) return null;
+	return {source: 'enable-banking', retryAfterSeconds: rateLimitCooldownSeconds(error.retryAfterSeconds)};
+}
+
+function runStatus(facts: RunFacts): SyncRunStatus {
+	if (!facts.failures.length) return BANK_SYNC_STATUSES.SUCCEEDED;
+	if (facts.succeededSomewhere) return BANK_SYNC_STATUSES.PARTIAL;
+	return BANK_SYNC_STATUSES.FAILED;
+}
+
+function runMessage(facts: RunFacts, status: SyncRunStatus): string | null {
+	if (facts.connectionExpired) return BANKING_CONSENT_EXPIRED;
+	if (facts.rateLimit) return BANKING_RATE_LIMITED_SYNC_ERROR;
+	if (status === BANK_SYNC_STATUSES.PARTIAL) return BANKING_PARTIAL_SYNC_ERROR;
+	if (status === BANK_SYNC_STATUSES.FAILED) return BANKING_FAILED_SYNC_ERROR;
+	return null;
+}
+
+function nextSync(facts: RunFacts, status: SyncRunStatus, targeted: boolean): NextSync {
+	if (facts.connectionExpired) return {kind: 'expired'};
+	if (facts.rateLimit) return {kind: 'cooldown', retryAfterSeconds: facts.rateLimit.retryAfterSeconds};
+	if (status === BANK_SYNC_STATUSES.SUCCEEDED) return {kind: 'interval', syncStatus: status, failed: false};
+	if (facts.fullRetry) return {kind: 'backoff', syncStatus: status, retryCalls: null};
+	const retryCalls = facts.failedCalls
+		.filter((failed) => failed.failureClass === 'failed')
+		.map(({call}): BankSyncRetryCall => ({kind: call.kind, bankAccountId: call.bankAccountId}));
+	// A call that failed again in its own retry, or a failure no retry can fix (unreadable rows), waits for the next
+	// ordinary sync instead of spending more of the bank's daily allowance.
+	if (targeted || !retryCalls.length) return {kind: 'interval', syncStatus: status, failed: true};
+	return {kind: 'backoff', syncStatus: status, retryCalls};
+}
+
 export function decideSyncRunOutcome(
 	evidence: SyncRunEvidence,
 	targeted: boolean,
 	previous: PreviousSyncState,
 	timing: SyncTiming,
 ): SyncRunOutcome {
-	const failures = runFailures(evidence);
-	// An exception that ended the fetch discards what the calls brought, so nothing of the run succeeded.
-	const calls = evidence.fetchError === undefined ? evidence.calls : [];
-	const classes = calls.flatMap((call) => (call.error === undefined ? [] : [syncCallFailureClass(call.error)]));
-	const connectionExpired = classes.includes('session_ended');
-	// The first rate limit stops the run, so it is the only one.
-	const rateLimited = calls.find(
-		(call) => call.error !== undefined && syncCallFailureClass(call.error) === 'rate_limited',
-	);
-	const rateLimit: SyncRateLimit | null =
-		rateLimited?.error instanceof EnableBankingClientError
-			? {
-					source: 'enable-banking',
-					retryAfterSeconds: rateLimitCooldownSeconds(rateLimited.error.retryAfterSeconds),
-				}
-			: null;
-	const succeededSomewhere = calls.some((call) => call.error === undefined || (call.transactionsReceived ?? 0) > 0);
-	const status: SyncRunStatus = !failures.length
-		? BANK_SYNC_STATUSES.SUCCEEDED
-		: succeededSomewhere
-			? BANK_SYNC_STATUSES.PARTIAL
-			: BANK_SYNC_STATUSES.FAILED;
-	const errorMessage = connectionExpired
-		? BANKING_CONSENT_EXPIRED
-		: rateLimit
-			? BANKING_RATE_LIMITED_SYNC_ERROR
-			: status === BANK_SYNC_STATUSES.PARTIAL
-				? BANKING_PARTIAL_SYNC_ERROR
-				: status === BANK_SYNC_STATUSES.FAILED
-					? BANKING_FAILED_SYNC_ERROR
-					: null;
-	const retryCalls = calls.flatMap((call): BankSyncRetryCall[] =>
-		call.error !== undefined && syncCallFailureClass(call.error) === 'failed'
-			? [{kind: call.kind, bankAccountId: call.bankAccountId}]
-			: [],
-	);
-	// Wisp's own credentials, an unexpected exception or a fetch that threw: only a full sync can retry them.
-	const fullRetry =
-		evidence.fetchError !== undefined || classes.includes('application_auth') || classes.includes('unexpected');
-	const next: NextSync = connectionExpired
-		? {kind: 'expired'}
-		: rateLimit
-			? {kind: 'cooldown', retryAfterSeconds: rateLimit.retryAfterSeconds}
-			: status === BANK_SYNC_STATUSES.SUCCEEDED
-				? {kind: 'interval', syncStatus: status, failed: false}
-				: // A call that failed again in its own retry, or a failure no retry can fix (unreadable rows), waits for
-					// the next ordinary sync instead of spending more of the bank's daily allowance.
-					!fullRetry && (targeted || !retryCalls.length)
-					? {kind: 'interval', syncStatus: status, failed: true}
-					: {kind: 'backoff', syncStatus: status, retryCalls: fullRetry ? null : retryCalls};
-	const run: SyncRunUpdate = {status, errorMessage, failures};
+	const facts = findRunFacts(evidence);
+	const status = runStatus(facts);
+	const errorMessage = runMessage(facts, status);
 	return {
-		run,
-		rateLimit,
+		run: {status, errorMessage, failures: facts.failures},
+		rateLimit: facts.rateLimit,
 		connection: {
-			status: connectionExpired ? BANK_CONNECTION_STATUSES.EXPIRED : previous.status,
+			status: facts.connectionExpired ? BANK_CONNECTION_STATUSES.EXPIRED : previous.status,
 			lastSyncedAt: status === BANK_SYNC_STATUSES.FAILED ? previous.lastSyncedAt : timing.finishedAt,
 			lastSyncError: errorMessage,
-			...schedule(previous, next, timing),
+			...schedule(previous, nextSync(facts, status, targeted), timing),
 		},
 	};
 }
