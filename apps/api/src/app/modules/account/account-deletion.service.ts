@@ -80,8 +80,12 @@ export class AccountDeletionService {
 			await writeAccountTally(manager, accountId, dateInAppTimeZone(this.clock.now()));
 			await manager.delete(Account, {id: accountId});
 		});
-
 		await this.removeOutstandingTokens(accountId);
+		try {
+			await this.sessionService.forgetGeneration(accountId);
+		} catch {
+			this.logger.warn('Failed to remove the session generation during account deletion.');
+		}
 		try {
 			await this.authorizationStateService.removeForAccount(accountId);
 		} catch {

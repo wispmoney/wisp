@@ -35,6 +35,7 @@ function buildService() {
 	};
 	const sessionService = {
 		revokeAllCredentials: jest.fn().mockResolvedValue({message: ''}),
+		forgetGeneration: jest.fn().mockResolvedValue(undefined),
 	};
 	const authorizationStateService = {
 		removeForAccount: jest.fn().mockResolvedValue(0),

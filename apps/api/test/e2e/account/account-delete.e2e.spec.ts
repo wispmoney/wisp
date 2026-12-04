@@ -192,6 +192,8 @@ describe('AccountController - DELETE /accounts/me', () => {
 			await dataSource.query('SELECT id FROM personal_access_tokens WHERE "accountId" = $1', [accountId]),
 		).toEqual([]);
 		await request(httpServer).get('/bank-transactions').auth(pat.token, {type: 'bearer'}).expect(401);
+		const sessionKey = app.get(ConfigurationService).get('SESSION_REDIS_KEY');
+		expect(await redis.exists(`${sessionKey}-generation:${accountId}`)).toBe(0);
 
 		// FK cascades must have removed every bank-owned row.
 		expect(await countOwnedAccounts(connectionRepository, accountId)).toBe(0);

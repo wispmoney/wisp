@@ -1,5 +1,6 @@
 import {ConflictException, Inject, Injectable, NotFoundException} from '@nestjs/common';
 import {Request} from 'express';
+import {Session} from 'express-session';
 import * as geoip from 'fast-geoip';
 import Redis from 'ioredis';
 import ms from 'ms';
@@ -28,10 +29,26 @@ import {SessionResponseDto, UNKNOWN} from './session-response.dto';
  */
 export const LAST_SEEN_UPDATE_INTERVAL_MS = 5 * 60 * 1000;
 
+type StoredSession = Session & AuthenticatedSession;
+
+/**
+ * Moves an account's session generation past both its last value and now (ms), records the session that keeps
+ * working, and keeps the key for twice the session lifetime. A session from before the move is refused at its first
+ * request, so none outlives the key; once the key has expired, the next move still lands above every stored value.
+ */
+const ADVANCE_GENERATION_SCRIPT = `
+local current = tonumber(redis.call('HGET', KEYS[1], 'generation') or '0')
+local generation = math.max(current + 1, tonumber(ARGV[1]))
+redis.call('HSET', KEYS[1], 'generation', generation, 'keeper', ARGV[2])
+redis.call('PEXPIRE', KEYS[1], ARGV[3])
+return generation
+`;
+
 @Injectable()
 export class SessionService {
 	private readonly REDIS_KEY: string;
 	private readonly lastSeenUpdateIntervalMs: number;
+	private readonly generationLifetimeMs: number;
 
 	constructor(
 		@Inject(REDIS) private readonly redisClient: Redis,
@@ -41,6 +58,7 @@ export class SessionService {
 		this.REDIS_KEY = this.configService.get('SESSION_REDIS_KEY');
 		const sessionLifetimeMs = ms(this.configService.get('SESSION_EXPIRATION') as ms.StringValue);
 		this.lastSeenUpdateIntervalMs = Math.min(LAST_SEEN_UPDATE_INTERVAL_MS, sessionLifetimeMs / 2);
+		this.generationLifetimeMs = 2 * sessionLifetimeMs;
 	}
 
 	/** Scans every session key in Redis, which does not scale well. */
@@ -117,28 +135,72 @@ export class SessionService {
 		return {message: SESSION_REVOKE_SUCCESS};
 	}
 
-	async revokeAllCredentials(accountId: Account['id'], currentSessionId: string | null) {
+	async revokeAllCredentials(accountId: Account['id'], currentSession: StoredSession | null) {
+		await this.endAllSessions(accountId, currentSession);
 		await this.tokens.revokeAll(accountId);
-		return await this.revokeAllOtherSessions(accountId, currentSessionId);
+		return await this._deleteOtherSessions(accountId, currentSession?.id ?? null);
 	}
 
 	/** Personal access tokens keep working. */
-	async revokeAllOtherSessions(accountId: Account['id'], currentSessionId: string | null) {
-		const allSessions = await this.getSessions(accountId, currentSessionId);
+	async revokeAllOtherSessions(accountId: Account['id'], currentSession: StoredSession) {
+		await this.endAllSessions(accountId, currentSession);
+		return await this._deleteOtherSessions(accountId, currentSession.id);
+	}
 
-		const sessionsToRevoke = allSessions.filter((session) => !session.isCurrent);
-		if (sessionsToRevoke.length === 0) {
-			return {message: NO_OTHER_SESSIONS_TO_REVOKE};
+	/**
+	 * Every session of the account but `currentSession` stops working, including one whose login checked its
+	 * credentials before this call and saves its session after it. The stopped sessions stay in Redis until a request
+	 * uses them or `revokeAllCredentials` / `revokeAllOtherSessions` deletes them.
+	 */
+	async endAllSessions(accountId: Account['id'], currentSession: StoredSession | null) {
+		await this.redisClient.eval(
+			ADVANCE_GENERATION_SCRIPT,
+			1,
+			this._generationKey(accountId),
+			Date.now(),
+			currentSession?.id ?? '',
+			this.generationLifetimeMs,
+		);
+	}
+
+	/**
+	 * Every path that signs a session in reads this before it checks the credentials, and stores it in the session
+	 * with `startSession`: read after the check, it could already include the change that should end the session.
+	 * An address without an account reads too, so the timing doesn't tell them apart. An account whose sessions
+	 * were never ended is at generation 0.
+	 */
+	async readGeneration(accountId: Account['id'] | undefined): Promise<number> {
+		const key = this._generationKey(accountId ?? 'unknown');
+		return Number((await this.redisClient.hget(key, 'generation')) ?? 0);
+	}
+
+	/** Call once the account is deleted. */
+	async forgetGeneration(accountId: Account['id']) {
+		await this.redisClient.del(this._generationKey(accountId));
+	}
+
+	/** Gives a session that `request.logIn` just signed in the generation read before its credentials were checked. */
+	async startSession(request: Request, generation: number) {
+		(request.session as AuthenticatedSession).generation = generation;
+		await this.initializeSessionMetadata(request);
+	}
+
+	/** Signs the request out, deleting its session, when the session is older than its account's last ending of sessions. */
+	async endIfStale(request: Request) {
+		const session: StoredSession = request.session;
+		const accountId = session.passport?.user;
+		if (!accountId) return;
+		const [stored, keeper] = await this.redisClient.hmget(this._generationKey(accountId), 'generation', 'keeper');
+		const generation = Number(stored ?? 0);
+		if ((session.generation ?? 0) >= generation) return;
+		// The session that ended the others keeps working, and takes the new generation with this request's save.
+		if (session.id === keeper) {
+			session.generation = generation;
+			return;
 		}
-
-		const pipeline = this.redisClient.pipeline();
-		for (const session of sessionsToRevoke) {
-			const sessionKey = `${this.REDIS_KEY}:${session.id}`;
-			pipeline.del(sessionKey);
-		}
-		await pipeline.exec();
-
-		return {message: ALL_OTHER_SESSIONS_REVOKED};
+		await new Promise<void>((resolve, reject) =>
+			session.regenerate((error?: Error) => (error ? reject(error) : resolve())),
+		);
 	}
 
 	async initializeSessionMetadata(request: Request) {
@@ -170,6 +232,29 @@ export class SessionService {
 		const now = Date.now();
 		if (now - Date.parse(session.metadata.lastSeenAt) < this.lastSeenUpdateIntervalMs) return;
 		session.metadata.lastSeenAt = new Date(now).toISOString();
+	}
+
+	private async _deleteOtherSessions(accountId: Account['id'], currentSessionId: string | null) {
+		const allSessions = await this.getSessions(accountId, currentSessionId);
+
+		const sessionsToRevoke = allSessions.filter((session) => !session.isCurrent);
+		if (sessionsToRevoke.length === 0) {
+			return {message: NO_OTHER_SESSIONS_TO_REVOKE};
+		}
+
+		const pipeline = this.redisClient.pipeline();
+		for (const session of sessionsToRevoke) {
+			const sessionKey = `${this.REDIS_KEY}:${session.id}`;
+			pipeline.del(sessionKey);
+		}
+		await pipeline.exec();
+
+		return {message: ALL_OTHER_SESSIONS_REVOKED};
+	}
+
+	private _generationKey(accountId: Account['id']) {
+		// Outside the `${REDIS_KEY}:` namespace that session scans match.
+		return `${this.REDIS_KEY}-generation:${accountId}`;
 	}
 
 	private _parseUserAgent(userAgent?: string) {

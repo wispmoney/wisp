@@ -29,6 +29,8 @@ import {
 	createAccountCredentials,
 	createVerifiedAccount,
 	expectValidationMessage,
+	startLoginPausedAfterPasswordCheck,
+	stopListening,
 	uniqueEmail,
 	uniquePassword,
 } from '../../utils/auth-utils';
@@ -327,17 +329,19 @@ describe('AuthController - Signup', () => {
 			await signUp(credentials).expect(202);
 		});
 
-		afterEach(() => {
+		afterEach(async () => {
 			jest.restoreAllMocks();
+			await stopListening(httpServer);
 		});
 
 		function verify(code: string, password: string) {
 			return confirm(credentials.email, code, password);
 		}
 
-		it('a second sign-up with an unconfirmed address replaces its password and code, and ends the sessions opened with the old password', async () => {
+		it('a second sign-up with an unconfirmed address replaces its password and code, and ends the sessions and logins in progress with the old password', async () => {
 			const firstCode = await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl);
 			const firstSession = await loginAgent(httpServer, credentials.email, credentials.password);
+			const lateLogin = await startLoginPausedAfterPasswordCheck(httpServer, credentials);
 			await EmailUtils.clearEmails(mailpitApiUrl);
 			const newPassword = uniquePassword();
 			const accounts = getApp().get(AccountService);
@@ -353,11 +357,15 @@ describe('AuthController - Signup', () => {
 
 			expect(oldCodeRightAfterReplacing).toBe(400);
 			const newCode = await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl);
+			expect(await lateLogin.finish()).toBe(200);
 			await firstSession.get('/accounts/me').expect(401);
+			await lateLogin.agent.get('/accounts/me').expect(401);
 			const laterSession = await loginAgent(httpServer, credentials.email, newPassword);
 			expect((await verify(firstCode, newPassword).expect(400)).body.message).toBe(EMAIL_INVALID_TOKEN);
 			await verify(newCode, credentials.password).expect(400);
-			await verify(newCode, newPassword).expect(200);
+			const confirmedSession = request.agent(httpServer);
+			await confirm(credentials.email, newCode, newPassword, confirmedSession).expect(200);
+			await confirmedSession.get('/accounts/me').expect(200);
 			await laterSession.get('/accounts/me').expect(200);
 			await request(httpServer)
 				.post('/auth/login')
