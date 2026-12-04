@@ -51,6 +51,7 @@ import {BankImportLayout} from '@modules/file-import/bank-import-layout.entity';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 import {BankImportService} from '@modules/file-import/bank-import.service';
 import {BankRequest} from '@modules/file-import/bank-request.entity';
+import {ImportedRowRecordsService} from '@modules/file-import/imported-row-records.service';
 import {MAX_DROP_BYTES} from '@modules/file-import/parsers/parse-limits';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
@@ -406,20 +407,26 @@ describe('Bank imports', () => {
 		};
 	}
 
-	/** Pauses the next imported-files balance recompute, inside its caller's transaction, until `release`. */
-	function pauseNextRecompute() {
-		const balances = app.get(FileAccountBalanceService);
-		const recompute = balances.recompute.bind(balances);
-		let reachedRecompute!: () => void;
-		const reached = new Promise<void>((resolve) => (reachedRecompute = resolve));
+	/** Pauses the next call of `method` on `target` until `release`, then runs it. */
+	function pauseNext<T extends object, K extends keyof T & string>(target: T, method: K) {
+		const original = (target[method] as (...args: unknown[]) => Promise<unknown>).bind(target);
+		let reachedCall!: () => void;
+		const reached = new Promise<void>((resolve) => (reachedCall = resolve));
 		let release!: () => void;
 		const held = new Promise<void>((resolve) => (release = resolve));
-		const spy = jest.spyOn(balances, 'recompute').mockImplementationOnce(async (...args) => {
-			reachedRecompute();
-			await held;
-			return recompute(...args);
-		});
+		const spy = (jest.spyOn(target, method as never) as unknown as jest.SpyInstance).mockImplementationOnce(
+			async (...args: unknown[]) => {
+				reachedCall();
+				await held;
+				return original(...args);
+			},
+		);
 		return {reached, release, restore: () => spy.mockRestore()};
+	}
+
+	/** Pauses the next imported-files balance recompute, inside its caller's transaction, until `release`. */
+	function pauseNextRecompute() {
+		return pauseNext(app.get(FileAccountBalanceService), 'recompute');
 	}
 
 	async function balanceFields(bankAccountId: string) {
@@ -4190,6 +4197,155 @@ describe('Bank imports', () => {
 		expect(await doubtfulRows.countBy({importId, resolution: IsNull()})).toBe(0);
 		expect(await imports.findOneByOrFail({id: importId})).toMatchObject({rowsRemovedBySync: 0});
 		expect(await transactions.countBy({importId})).toBe(0);
+	});
+
+	/**
+	 * A drop into bank A's synced account, whose account then moves to bank B, as an authorization taking a kept account
+	 * back does. A bakery row B's sync stored is filed under A's import too, with the identity B's sync gives it. B's
+	 * next sync takes that row over, is final for the shop row's day, never sent it, and so sweeps it from A's import.
+	 */
+	async function rowsOfAnotherBanksImport() {
+		const {owner, agent} = await createOwner();
+		const bankA = await fixtures.createConnection(owner, {nextSyncAt: new Date('2030-01-01T00:00:00.000Z')});
+		const bankB = await fixtures.createConnection(owner, {
+			aspspName: 'Example Bank',
+			providerSessionId: app.get(BankingEncryptionService).encrypt('file-import-race-session'),
+			consentValidUntil: new Date(Date.now() + 60 * 60 * 1000),
+		});
+		const account = await fixtures.createBankAccount(bankA, {
+			iban: EXAMPLE_IBAN,
+			providerAccountId: 'race-account',
+		});
+		const imported = await drop(agent, [
+			Buffer.from(
+				camt053([
+					{
+						entries: [
+							{
+								amount: '25.00',
+								bookingDate: '2026-03-15',
+								info: 'Example Shop',
+								reference: 'FILE-RACE-1',
+							},
+						],
+					},
+				]),
+			),
+		]).expect(201);
+		const importId = imported.body.id as string;
+		const row = await transactions.findOneByOrFail({importId});
+		await bankAccounts.update(account.id, {bankConnection: {id: bankB.id}});
+
+		const booked = (id: string, amount: string, day: string): EnableBankingTransaction => ({
+			providerTransactionId: id,
+			amount,
+			currency: 'EUR',
+			creditDebitIndicator: 'DBIT',
+			status: 'BOOK',
+			transactionDate: day,
+			bookingDate: day,
+			valueDate: day,
+			description: 'Example Bakery',
+		});
+		// Coverage from 2 March; the pending row's day is read again, so the final days end the day before it.
+		const delivered: EnableBankingTransaction[] = [
+			{...booked('provider-race-salary', '900.00', '2026-03-01'), creditDebitIndicator: 'CRDT'},
+			booked('provider-race-bakery', '3.00', '2026-03-20'),
+			{...booked('provider-race-pending', '7.00', '2026-03-26'), status: 'PDNG'},
+		];
+		let unreadable = 1;
+		const client = app.get(EnableBankingClient);
+		const spies = [
+			jest
+				.spyOn(client, 'getSessionAccounts')
+				.mockResolvedValue({status: 'AUTHORIZED', accountIds: ['race-account']}),
+			jest.spyOn(client, 'getAccountBalances').mockResolvedValue([]),
+			jest
+				.spyOn(client, 'getAccountTransactions')
+				.mockImplementation(async () => ({transactions: delivered, unparseableCount: unreadable})),
+		];
+		const syncBankB = async () => {
+			await connections.update(bankB.id, {nextSyncAt: new Date(Date.now() - 1), syncStatus: 'QUEUED'});
+			return app.get(BankingSyncService).synchronizeAutomatically(bankB.id);
+		};
+		try {
+			// A row it could not read: no coverage, so nothing is final yet.
+			expect(await syncBankB()).toMatchObject({status: 'PARTIAL'});
+		} catch (error) {
+			spies.forEach((spy) => spy.mockRestore());
+			throw error;
+		}
+		const bakery = await transactions.findOneByOrFail({providerTransactionId: 'provider-race-bakery'});
+		await transactions.update(bakery.id, {importId, providerTransactionId: null});
+		unreadable = 0;
+		await bankAccounts.update(account.id, {transactionsFetchedThrough: null});
+		return {
+			importId,
+			rowId: row.id,
+			bakeryId: bakery.id,
+			syncBankB,
+			removeBankA: () =>
+				agent
+					.delete(`/bank-connections/${bankA.id}`)
+					.send({confirmation: 'DELETE'})
+					.then((reply) => reply),
+			restore: () => spies.forEach((spy) => spy.mockRestore()),
+		};
+	}
+
+	it("lets a sync take over and sweep rows of another bank's import while that bank is removed, the removal waiting for the sync", async () => {
+		const {importId, rowId, bakeryId, syncBankB, removeBankA, restore} = await rowsOfAnotherBanksImport();
+		// The sync pauses holding its locks, once it took over the bakery row and before it sweeps the shop row.
+		const sweep = pauseNext(app.get(ImportedRowRecordsService), 'recordTakenOver');
+		try {
+			const sync = syncBankB();
+			await sweep.reached;
+			const removal = removeBankA();
+			await waitFor(
+				() => lockWaits(dataSource),
+				(waiting) => waiting > 0,
+			);
+			sweep.release();
+
+			expect(await sync).toMatchObject({status: 'SUCCEEDED'});
+			expect((await removal).status).toBe(204);
+		} finally {
+			sweep.release();
+			sweep.restore();
+			restore();
+		}
+		expect(await transactions.findOneBy({id: rowId})).toBeNull();
+		expect(await transactions.findOneByOrFail({id: bakeryId})).toMatchObject({
+			importId: null,
+			providerTransactionId: 'provider-race-bakery',
+		});
+		expect(await imports.countBy({id: importId})).toBe(0);
+		expect(await doubtfulRows.countBy({importId})).toBe(0);
+	});
+
+	it("lets a sync that reaches a row of another bank's import while that bank is being removed wait for the removal, and keep the row the import left", async () => {
+		const {importId, rowId, syncBankB, removeBankA, restore} = await rowsOfAnotherBanksImport();
+		// The removal pauses after deleting the bank with its import, before it commits.
+		const removing = pauseNext(app.get(FileAccountBalanceService), 'recomputeAll');
+		try {
+			const removal = removeBankA();
+			await removing.reached;
+			const sync = syncBankB();
+			await waitFor(
+				() => lockWaits(dataSource),
+				(waiting) => waiting > 0,
+			);
+			removing.release();
+
+			expect((await removal).status).toBe(204);
+			expect(await sync).toMatchObject({status: 'SUCCEEDED'});
+		} finally {
+			removing.release();
+			removing.restore();
+			restore();
+		}
+		expect(await imports.countBy({id: importId})).toBe(0);
+		expect(await transactions.findOneByOrFail({id: rowId})).toMatchObject({importId: null});
 	});
 
 	it('never lets a pending sync row take over an imported row, not even one equal to it in every identity field', async () => {

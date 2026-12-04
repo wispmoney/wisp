@@ -329,11 +329,18 @@ export class BankTransactionPersistenceService {
 		const stableIdentityKeys = transactionValues.map(({stableIdentityKey}) => stableIdentityKey);
 		// Rows the write takes over from a file import: imported rows it updates by identity, and imported twins the
 		// ladder finds for rows it would otherwise insert. Accounts without imported rows skip this entirely.
-		const importedRows: unknown[] = await repository.query(
-			`SELECT 1 FROM "bank_transactions" WHERE "bankAccountId" = $1 AND "importId" IS NOT NULL LIMIT 1`,
+		const importedRows: Array<{importId: string}> = await repository.query(
+			`SELECT DISTINCT "importId" FROM "bank_transactions" WHERE "bankAccountId" = $1 AND "importId" IS NOT NULL`,
 			[bankAccount.id],
 		);
 		const hasImportedRows = importedRows.length > 0;
+		// Their import records before any of their rows, as the sweep takes them: an import can be filed under another
+		// bank, whose removal deletes the record and then clears the rows' import.
+		await this.importedRowRecords.records.lockImports(
+			repository.manager,
+			ownerId,
+			importedRows.map(({importId}) => importId),
+		);
 		const {takenOverIds, questions} = hasImportedRows
 			? await this.adoptImportedTwins(
 					repository,
@@ -677,8 +684,8 @@ export class BankTransactionPersistenceService {
 		takenOverIds: readonly string[],
 	): Promise<SweepImportedRowsResult> {
 		const records = this.importedRowRecords.records;
-		const onFinalDays: Array<{id: string}> = await repository.query(
-			`SELECT t."id" FROM "bank_transactions" t
+		const onFinalDays: Array<{id: string; importId: string}> = await repository.query(
+			`SELECT t."id", t."importId" FROM "bank_transactions" t
 			INNER JOIN "bank_accounts" bank_account ON bank_account."id" = t."bankAccountId"
 			INNER JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
 			WHERE t."bankAccountId" = $1 AND connection."accountId" = $5
@@ -687,18 +694,26 @@ export class BankTransactionPersistenceService {
 				AND NOT (t."id" = ANY($4::uuid[]))`,
 			[bankAccount.id, finalDays.from, finalDays.through, takenOverIds, ownerId],
 		);
+		if (onFinalDays.length === 0) return {removedCount: 0, recomputeIds: []};
+		// Their import records first, so a removal of the bank they are filed under, which deletes the records and then
+		// clears the rows' import, waits for the sweep or makes it wait. A row whose record went meanwhile stays. An
+		// owner's answer holds its import record too, so the rows kept are read once these are locked.
+		const importIds = await records.lockImports(repository.manager, ownerId, [
+			...new Set(onFinalDays.map(({importId}) => importId)),
+		]);
 		const kept = await records.findKeptByOwner(
 			repository.manager,
 			ownerId,
 			onFinalDays.map(({id}) => id),
 		);
-		const removedIds = onFinalDays.filter(({id}) => !kept.has(id));
+		const removedIds = onFinalDays.filter(({id, importId}) => importIds.has(importId) && !kept.has(id));
 		if (removedIds.length === 0) return {removedCount: 0, recomputeIds: []};
 		// Locked, so an edit saved meanwhile either lands before the snapshot or finds the row gone.
 		const removed = await repository.find({
 			// The owner's accounts by subquery: a relation filter's outer join cannot be locked.
 			where: {
 				id: In(removedIds.map(({id}) => id)),
+				importId: In([...importIds]),
 				bankAccountId: Raw((column) => `${column} = :bankAccountId AND ${OWNED_BANK_ACCOUNT_SQL}`, {
 					bankAccountId: bankAccount.id,
 					ownerId,
