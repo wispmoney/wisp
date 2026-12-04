@@ -218,12 +218,6 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
             </ResponsiveDialogHeader>
             <ResponsiveDialogBody className='grid gap-5'>
               {failureAlert}
-              <div
-                aria-hidden='true'
-                className='grid place-items-center rounded-lg bg-muted px-4 py-5'
-              >
-                <TagPill tag={{name: name.trim() || 'Tag name', color}} size='field' />
-              </div>
               <div className='grid gap-2'>
                 <label htmlFor={inputId} className='text-body-small font-medium'>
                   Name
