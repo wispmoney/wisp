@@ -56,6 +56,9 @@ export const CATEGORIZATION_RETRY_BACKOFF_TYPE = 'categorization-retry';
 // An API refusal (rate limit, overload, credit balance, key) or an unreachable API usually clears within minutes.
 const UNAVAILABLE_RETRY_DELAYS_MS = [60_000, 120_000, 300_000, 600_000, 1_200_000] as const;
 const ORDINARY_RETRY_ATTEMPTS = 3;
+// BullMQ runs a lower priority number first, and jobs without one (follow-ups, the sweep) before any prioritized job.
+const NEWEST_ROWS_PRIORITY = 1;
+const HISTORY_PRIORITY = 2;
 const ORDINARY_RETRY_BASE_DELAY_MS = 1_000;
 const CATEGORIZE_JOB_OPTIONS = {
 	attempts: UNAVAILABLE_RETRY_DELAYS_MS.length + 1,
@@ -112,18 +115,18 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 			...leftForOwner,
 			...transactions.filter((transaction) => !isModelCategorizable(transaction)).map(({id}) => id),
 		]);
-		const categorizationIds = await this.limits.admit(uniqueIds.filter((id) => !excludedIds.has(id)));
-		if (categorizationIds.length === 0) return;
-		categorizationIds.sort();
+		const {first, later} = await this.limits.admit(uniqueIds.filter((id) => !excludedIds.has(id)));
+		if (first.length === 0 && later.length === 0) return;
 		const inputHashes = new Map(transactions.map(({id, categoryInputHash}) => [id, categoryInputHash]));
-		await this.queue.addBulk(
-			chunkArray(categorizationIds, BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE).map((batch) => ({
+		const jobs = (ids: string[], priority: number) =>
+			chunkArray(ids.sort(), BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE).map((batch) => ({
 				name: CATEGORIZE_BANK_TRANSACTIONS_JOB,
 				data: {transactionIds: batch},
 				// An identical batch keeps its job ID, so a sweep while the job waits for a retry adds nothing.
-				opts: {jobId: createJobId(batch, inputHashes), ...CATEGORIZE_JOB_OPTIONS},
-			})),
-		);
+				opts: {jobId: createJobId(batch, inputHashes), priority, ...CATEGORIZE_JOB_OPTIONS},
+			}));
+		// Each account's newest rows go before any account's older history.
+		await this.queue.addBulk([...jobs(first, NEWEST_ROWS_PRIORITY), ...jobs(later, HISTORY_PRIORITY)]);
 	}
 
 	/**

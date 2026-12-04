@@ -2,6 +2,7 @@ import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {DataSource, EntityManager, Repository} from 'typeorm';
 
+import {aiCreditPeriod, aiUsageInPeriodSql} from '@core/anthropic/ai-credit-period';
 import {ConfigurationService} from '@core/config/config.service';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
@@ -19,6 +20,12 @@ type OwnerAllowance = Pick<Account, 'bankSyncEnabled' | 'aiAllowanceBalance' | '
 /** A row the model may categorize, as the allowance ranks it. */
 type RankedRow = {id: string; accountId: string; rerun: boolean};
 
+/** Free accounts' recorded spend in the current credit period, and the day the next one starts. */
+type FreePool = {spentUsd: number; resetOn: string};
+
+/** Rows to send: those among their owner's newest go to the queue before older history. */
+export type AdmittedRows = {first: string[]; later: string[]};
+
 /**
  * The one place that decides how many rows an account may send to the model (`docs/categorization.md`, "AI
  * allowance"). The scheduler asks it before enqueueing, and the worker's claim reserves units through it, so no path
@@ -35,50 +42,81 @@ export class AiLimitsService {
 	) {}
 
 	/**
-	 * Which rows to send now: the given rows and their owners' waiting rows, newest first up to each owner's allowance.
-	 * Every row past it is stamped with the day it fits; given rows the model has no work for pass through unchanged,
-	 * for the claim to skip.
+	 * Which rows to send now: the given rows and their owners' waiting rows, newest first up to each owner's allowance,
+	 * and for free accounts only while the free pool has room. Every row past a limit is stamped with the day it fits;
+	 * given rows the model has no work for pass through unchanged, for the claim to skip.
 	 */
-	async admit(transactionIds: readonly string[]): Promise<string[]> {
-		if (transactionIds.length === 0) return [];
+	async admit(transactionIds: readonly string[]): Promise<AdmittedRows> {
+		if (transactionIds.length === 0) return {first: [], later: []};
 		const today = this.today();
 		const rows = await this.rankCandidates(transactionIds);
 		const candidateIds = new Set(rows.map(({id}) => id));
-		const owners = await this.loadOwners([...new Set(rows.map(({accountId}) => accountId))]);
+		const accountIds = [...new Set(rows.map(({accountId}) => accountId))];
+		const [owners, newest, pool] = await Promise.all([
+			this.loadOwners(accountIds),
+			this.newestRowIds(accountIds),
+			this.freePool(today),
+		]);
 
 		const admitted: string[] = [];
 		const waiting: Array<{id: string; until: string}> = [];
 		const left = new Map<string, {available: number; position: number}>();
 		for (const row of rows) {
 			const owner = owners.get(row.accountId)!;
-			const size = this.sizeOf(aiPlanOf(owner));
+			const plan = aiPlanOf(owner);
+			const size = this.sizeOf(plan);
 			const state = left.get(row.accountId) ?? {available: this.balanceOf(owner, size, today), position: 0};
 			left.set(row.accountId, state);
-			if (row.rerun) admitted.push(row.id);
-			else if (state.available > 0) {
+			const poolResetOn = plan === 'FREE' && this.poolHolds(pool, newest.has(row.id)) ? pool.resetOn : null;
+			if (row.rerun) {
+				if (poolResetOn) waiting.push({id: row.id, until: poolResetOn});
+				else admitted.push(row.id);
+			} else if (state.available > 0) {
 				state.available -= 1;
-				admitted.push(row.id);
-			} else waiting.push({id: row.id, until: refillDateFor(state.position++, size, today)});
+				if (poolResetOn) waiting.push({id: row.id, until: poolResetOn});
+				else admitted.push(row.id);
+			} else {
+				const refillOn = refillDateFor(state.position++, size, today);
+				waiting.push({id: row.id, until: poolResetOn && poolResetOn > refillOn ? poolResetOn : refillOn});
+			}
 		}
 		await this.stampWaiting(waiting);
-		return [...transactionIds.filter((id) => !candidateIds.has(id)), ...admitted];
+		return {
+			first: [
+				...transactionIds.filter((id) => !candidateIds.has(id)),
+				...admitted.filter((id) => newest.has(id)),
+			],
+			later: admitted.filter((id) => !newest.has(id)),
+		};
 	}
 
 	/**
 	 * Reserves one unit for each row that is not an operator re-run, newest first per owner; the rows past an owner's
-	 * allowance are refused. Each owner's balance is read and written under its account row's lock, so concurrent
-	 * claims never spend the same units.
+	 * allowance, and a free owner's rows the free pool has no room for, are refused. Each owner's balance is read and
+	 * written under its account row's lock, so concurrent claims never spend the same units. The pool is read once:
+	 * calls already in flight may take it slightly past its limit.
 	 */
 	async reserve(rows: readonly BankTransaction[]): Promise<{granted: BankTransaction[]; refused: BankTransaction[]}> {
-		const granted = rows.filter((row) => !holdsUnit(row));
+		const granted: BankTransaction[] = [];
 		const refused: BankTransaction[] = [];
+		if (rows.length === 0) return {granted, refused};
 		const today = this.today();
-		for (const [accountId, paying] of groupByOwner(rows.filter(holdsUnit))) {
-			const newestFirst = [...paying].sort(newestFirstOrder);
+		const byOwner = groupByOwner(rows);
+		const [newest, pool] = await Promise.all([this.newestRowIds([...byOwner.keys()]), this.freePool(today)]);
+		for (const [accountId, ownerRows] of byOwner) {
 			await this.dataSource.transaction(async (manager) => {
 				const owner = await this.lockOwner(manager, accountId);
 				// A deleted account's rows are gone with it.
-				const available = owner ? this.balanceOf(owner, this.sizeOf(aiPlanOf(owner)), today) : 0;
+				if (!owner) return void refused.push(...ownerRows);
+				const plan = aiPlanOf(owner);
+				const sendable = ownerRows.filter(
+					(row) => plan !== 'FREE' || !this.poolHolds(pool, newest.has(row.id)),
+				);
+				refused.push(...ownerRows.filter((row) => !sendable.includes(row)));
+				granted.push(...sendable.filter((row) => !holdsUnit(row)));
+				const newestFirst = sendable.filter(holdsUnit).sort(newestFirstOrder);
+				if (newestFirst.length === 0) return;
+				const available = this.balanceOf(owner, this.sizeOf(plan), today);
 				const take = Math.min(available, newestFirst.length);
 				granted.push(...newestFirst.slice(0, take));
 				refused.push(...newestFirst.slice(take));
@@ -105,6 +143,51 @@ export class AiLimitsService {
 
 	private today(): string {
 		return dateInAppTimeZone(this.clock.now());
+	}
+
+	/** Whether the free pool keeps a free account's row waiting: older history stops before the account's newest rows. */
+	private poolHolds(pool: FreePool, amongNewest: boolean): boolean {
+		const stopUsd = amongNewest
+			? this.configurationService.get('AI_FREE_POOL_USD')
+			: this.configurationService.get('AI_FREE_POOL_HISTORY_STOP_USD');
+		return pool.spentUsd >= stopUsd;
+	}
+
+	/**
+	 * Recorded model-call cost of free accounts in the current credit period, as the stats page counts AI spend. A
+	 * deleted account's records count too: their plan is unknown and the money was spent.
+	 */
+	private async freePool(today: string): Promise<FreePool> {
+		const {periodStart, periodEnd, nextStart} = aiCreditPeriod(today);
+		const spend = await this.dataSource.query<{bankSyncEnabled: boolean | null; spentUsd: string}[]>(
+			`SELECT a."bankSyncEnabled", COALESCE(sum(r."costUsd"), 0) AS "spentUsd"
+			FROM ai_usage_records r LEFT JOIN accounts a ON a."id" = r."accountId"
+			WHERE ${aiUsageInPeriodSql('r."createdAt"', '$1', '$2')}
+			GROUP BY a."bankSyncEnabled"`,
+			[periodStart, periodEnd],
+		);
+		const spentUsd = spend
+			.filter(({bankSyncEnabled}) => bankSyncEnabled === null || aiPlanOf({bankSyncEnabled}) === 'FREE')
+			.reduce((sum, row) => sum + Number(row.spentUsd), 0);
+		return {spentUsd, resetOn: nextStart};
+	}
+
+	/** The rows among each account's newest the model categorizes, whatever their status. */
+	private async newestRowIds(accountIds: readonly string[]): Promise<Set<string>> {
+		if (accountIds.length === 0) return new Set();
+		const rows = await this.dataSource.query<{id: string}[]>(
+			`SELECT "id" FROM (
+				SELECT t."id", row_number() OVER (
+					PARTITION BY c."accountId" ORDER BY t."date" DESC NULLS LAST, t."createdAt" DESC, t."id"
+				) AS "rank"
+				FROM bank_transactions t
+				JOIN bank_accounts a ON a."id" = t."bankAccountId"
+				JOIN bank_connections c ON c."id" = a."bankConnectionId"
+				WHERE c."accountId" = ANY($1::uuid[]) AND ${modelCategorizableSql('t')}
+			) ranked WHERE "rank" <= $2`,
+			[accountIds, this.configurationService.get('AI_FREE_POOL_NEWEST_ROWS')],
+		);
+		return new Set(rows.map(({id}) => id));
 	}
 
 	private sizeOf(plan: AiPlan): AllowanceSize {
