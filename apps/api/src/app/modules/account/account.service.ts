@@ -72,7 +72,17 @@ export class AccountService {
 	}
 
 	async update(id: Account['id'], updates: Partial<Account>) {
-		await this.updateFields(id, updates);
+		await this.accountRepository.manager.transaction(async (manager) => {
+			await manager.getRepository(Account).update({id}, updates);
+			// Rows wait only for the AI; with it off, no read may show them as waiting.
+			if (updates.aiCategorizationEnabled === false)
+				await manager.query(
+					`UPDATE "bank_transactions" t SET "categoryWaitingUntil" = NULL
+					FROM "bank_accounts" a JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
+					WHERE a."id" = t."bankAccountId" AND c."accountId" = $1 AND t."categoryWaitingUntil" IS NOT NULL`,
+					[id],
+				);
+		});
 		return this.findById(id);
 	}
 

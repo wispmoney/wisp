@@ -32,7 +32,8 @@ export class BankSyncCapabilityService {
 				.getRepository(Account)
 				.findOne({where: {id: accountId}, lock: {mode: 'pessimistic_write'}});
 			if (!account) throw new NotFoundException('Account not found.');
-			if (account.bankSyncEnabled !== enabled) await this.aiLimits.settleBeforePlanChange(manager, accountId);
+			if (account.bankSyncEnabled !== enabled)
+				await this.aiLimits.settleBeforePlanChange(manager, accountId, enabled);
 			await manager.getRepository(Account).update({id: accountId}, {bankSyncEnabled: enabled});
 			if (enabled) return [];
 

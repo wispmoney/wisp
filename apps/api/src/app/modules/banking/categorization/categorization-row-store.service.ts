@@ -121,6 +121,14 @@ export class CategorizationRowStore {
 		return new Set(((result.raw ?? []) as {id: string}[]).map(({id}) => id));
 	}
 
+	/** Returns held rows unsent to the pending rows, so the scheduler can stamp them waiting. */
+	async handBack(batch: readonly ClaimedTransaction[]): Promise<void> {
+		if (batch.length === 0) return;
+		await this.guardedUpdate({categoryStatus: 'PENDING', categoryUpdatedAt: new Date()}, claimedInputs(batch))
+			.andWhere('"categoryStatus" = :processingStatus', {processingStatus: 'PROCESSING'})
+			.execute();
+	}
+
 	/** Resolves whether the result was applied: a guard can refuse it when the row changed since its claim. */
 	async complete(
 		claimed: ClaimedTransaction,

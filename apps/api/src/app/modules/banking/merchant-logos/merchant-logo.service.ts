@@ -30,6 +30,7 @@ import {
 	getMerchantKeysForName,
 	isTransferDescriptionMerchantKey,
 } from '../categorization/bank-transaction-merchant-key';
+import {AiLimitsService} from '../categorization/limits/ai-limits.service';
 import {ClaudeBankTransactionCategorizationProvider} from '../categorization/providers/claude-bank-transaction-categorization.provider';
 import merchantContract from '../categorization/providers/claude-merchant-contract.json';
 import {LogoDevClient} from './logo-dev.client';
@@ -91,6 +92,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		private readonly provider: ClaudeBankTransactionCategorizationProvider,
 		private readonly fetcher: MerchantSiteFetcher,
 		private readonly logoDev: LogoDevClient,
+		private readonly aiLimits: AiLimitsService,
 	) {}
 
 	private isEnabled(): boolean {
@@ -155,6 +157,8 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			order: {id: 'ASC'},
 		});
 		const merchants = found.filter(({accountId}) => accountId === found[0]?.accountId);
+		// The merchants stay pending, so the hourly reconcile sends them once the pool resets.
+		if (merchants.length > 0 && (await this.aiLimits.freePoolStopped(merchants[0].accountId))) return;
 		const byId = new Map(merchants.map((merchant) => [merchant.id, merchant]));
 		const inputs: MerchantIdentificationInput[] = [];
 		for (const merchant of merchants) {

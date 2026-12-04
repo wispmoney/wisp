@@ -131,13 +131,15 @@ export function createCategorizationServices({
 		update: jest.fn().mockResolvedValue({affected: 1}),
 		createQueryBuilder: jest.fn().mockReturnValue(queryBuilder ?? createUpdateQueryBuilder()),
 	};
-	// Every row fits the AI limits; `test/e2e/banking/ai-allowance.e2e.spec.ts` and `ai-free-pool.e2e.spec.ts` cover them.
 	const limits = {
 		admit: jest.fn(async (ids: readonly string[]) => ({first: [...ids], later: []})),
 		reserve: jest.fn(async (granted: readonly unknown[]) => ({granted: [...granted], refused: []})),
-		release: jest.fn(async () => undefined),
+		release: jest.fn(async (_released: readonly BankTransaction[]) => undefined),
+		heldByPool: jest.fn(async () => []),
 	};
-	const scheduler = new CategorizationScheduler(repository as never, queue as never, config, limits as never);
+	const scheduler = new CategorizationScheduler(repository as never, queue as never, config, limits as never, {
+		now: () => new Date(),
+	});
 	const rowStore = new CategorizationRowStore(repository as never);
 	const contextLoader = new CategorizationContextLoader(repository as never);
 	const pipeline = new CategorizationPipeline(
@@ -149,5 +151,5 @@ export function createCategorizationServices({
 		limits as never,
 	);
 	const manualCategories = new ManualCategoryService(repository as never, contextLoader, scheduler);
-	return {scheduler, pipeline, manualCategories, queue, provider, repository, config};
+	return {scheduler, pipeline, manualCategories, queue, provider, repository, config, limits};
 }
