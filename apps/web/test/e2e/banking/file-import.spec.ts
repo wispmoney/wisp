@@ -864,20 +864,35 @@ test.describe('statement file import on Accounts', () => {
     expect(api.uploads).toHaveLength(1);
   });
 
-  test('an old Excel file is refused with the formats to download instead', async ({page}) => {
-    await mockFileImport(page, {
-      uploads: [refused({code: 'legacy_xls_not_supported', file: 1, statusCode: 415})],
-    });
-    await page.goto('/accounts');
-    const dialog = await openImport(page);
-    await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('statement.xls')]);
+  for (const {name, code, file, title, description} of [
+    {
+      name: 'an old Excel file',
+      code: 'legacy_xls_not_supported',
+      file: 'statement.xls',
+      title: "Old Excel files aren't supported",
+      description: 'Download the statement as CAMT.053, MT940, CSV or Excel (.xlsx) instead.',
+    },
+    {
+      name: 'a PDF statement',
+      code: 'pdf_not_supported',
+      file: 'statement.pdf',
+      title: "PDF statements can't be read yet",
+      description:
+        'Download the statement from your bank as CSV, CAMT.053, MT940, OFX or Excel (.xlsx) instead.',
+    },
+  ] as const) {
+    test(`${name} is refused with the formats to download instead`, async ({page}) => {
+      await mockFileImport(page, {uploads: [refused({code, file: 1, statusCode: 415})]});
+      await page.goto('/accounts');
+      const dialog = await openImport(page);
+      await dialog.getByTestId('bank-import-file-input').setInputFiles([statement(file)]);
 
-    const alert = dialog.getByRole('alert');
-    await expect(alert.getByText("Old Excel files aren't supported")).toBeVisible();
-    await expect(alert).toContainText(
-      'Download the statement as CAMT.053, MT940, CSV or Excel (.xlsx) instead. Nothing was imported.',
-    );
-  });
+      const alert = dialog.getByRole('alert');
+      await expect(alert.getByText(title)).toBeVisible();
+      await expect(alert).toContainText(`${description} Nothing was imported.`);
+      expect(await countAfterToasts(page, page.getByText(title))).toBe(1);
+    });
+  }
 
   test("lists the supported files, and a file laid out like a bank's export that doesn't read as one names the bank", async ({
     page,
