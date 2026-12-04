@@ -250,7 +250,7 @@ describe('Free AI pool', () => {
 		await recordSpend('1.00');
 		categorize.mockClear();
 
-		// The operator's re-run write from docs/categorization.md; the hourly sweep sends the rows.
+		// The operator's re-run write from docs/ai-limits.md; the hourly sweep sends the rows.
 		await app.get(DataSource).query(
 			`UPDATE "bank_transactions" SET "categoryStatus" = 'PENDING', "categoryRerunAt" = now()
 			WHERE "description" LIKE 'Example Shop 2026-10-%' AND "categoryStatus" = 'COMPLETED' AND "categorySource" = 'AI'`,

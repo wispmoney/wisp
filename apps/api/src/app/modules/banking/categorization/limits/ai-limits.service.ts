@@ -25,8 +25,7 @@ type FreePool = {spentUsd: number; resetOn: string};
 export type AdmittedRows = {first: string[]; later: string[]};
 
 /**
- * The one place that decides how many rows an account may send to the model (`docs/categorization.md`, "AI
- * allowance"). The scheduler asks it before enqueueing, and the worker's claim reserves units through it, so no path
+ * The one place that decides how many rows an account may send to the model (`docs/ai-limits.md`). The scheduler asks it before enqueueing, and the worker's claim reserves units through it, so no path
  * categorizes past an account's allowance. Rows marked by an operator re-run take no units.
  */
 @Injectable()

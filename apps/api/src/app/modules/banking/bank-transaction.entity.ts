@@ -217,7 +217,7 @@ export class BankTransaction {
 	@Column({type: 'date', nullable: true})
 	categoryWaitingUntil: string | null;
 
-	/** Set by an operator re-run over history (`docs/categorization.md`): the row's next model call takes no allowance. */
+	/** Set by an operator re-run over history (`docs/ai-limits.md`): the row's next model call takes no allowance. */
 	@Column({type: 'timestamptz', nullable: true})
 	categoryRerunAt: Date | null;
 
