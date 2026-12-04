@@ -199,8 +199,21 @@ export function modelCompletionValues(
 	};
 }
 
-/** The `categoryLastError` of a row not sent because its owner turned AI categorization off. */
-export const AI_CATEGORIZATION_OFF_ERROR = 'ai_categorization_off';
+/**
+ * Rows whose owner turned AI categorization off; with `forAccount`, only that account's rows (binds `:accountId`).
+ * Bare column names, so it reads the row of an update or of a single-table select.
+ */
+export function aiCategorizationOffSql({forAccount = false}: {forAccount?: boolean} = {}): string {
+	return `"bankAccountId" IN (SELECT a."id" FROM "bank_accounts" a
+		JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
+		JOIN "accounts" o ON o."id" = c."accountId"
+		WHERE o."aiCategorizationEnabled" = false${forAccount ? ' AND o."id" = :accountId' : ''})`;
+}
+
+/** A row not sent because its owner turned AI categorization off keeps its category. */
+export function skippedValues(): CategoryFieldsUpdate {
+	return {categoryStatus: 'SKIPPED', categoryLastError: null, categoryUpdatedAt: new Date()};
+}
 
 /** A failed model call: the row keeps its category and records a safe message. */
 export function modelFailureValues(
