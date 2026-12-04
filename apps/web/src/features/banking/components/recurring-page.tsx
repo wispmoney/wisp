@@ -28,7 +28,7 @@ import {
 } from '@/components/ui/responsive-dialog';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {Skeleton} from '@/components/ui/skeleton';
-import {Tabs, TabsList, TabsTrigger} from '@/components/ui/tabs';
+import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
@@ -134,20 +134,19 @@ export function RecurringPage({
 
   return (
     <div className='grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_--spacing(90)] lg:items-start'>
-      <div className='grid min-w-0 grid-cols-1 gap-3'>
+      <Tabs
+        value={tab}
+        onValueChange={(next) => onChange({tab: next === 'all' ? 'all' : undefined})}
+        className='grid min-w-0 grid-cols-1 gap-3'
+      >
         <div className='flex flex-wrap items-center justify-between gap-2'>
-          <Tabs
-            value={tab}
-            onValueChange={(next) => onChange({tab: next === 'all' ? 'all' : undefined})}
-          >
-            <TabsList>
-              <TabsTrigger value='month'>This month</TabsTrigger>
-              <TabsTrigger value='all'>
-                All recurring
-                <span className='numeric font-normal text-muted-foreground'>{all.length}</span>
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+          <TabsList>
+            <TabsTrigger value='month'>This month</TabsTrigger>
+            <TabsTrigger value='all'>
+              All recurring
+              <span className='numeric font-normal text-muted-foreground'>{all.length}</span>
+            </TabsTrigger>
+          </TabsList>
           {tab === 'month' && (
             <ToggleGroup
               type='single'
@@ -173,18 +172,20 @@ export function RecurringPage({
             </ToggleGroup>
           )}
         </div>
-        {tab === 'all' ? (
-          <Catalogue lists={lists} asOf={asOf} selectedKey={selectedKey} onOpen={open} />
-        ) : (
-          <ThisMonth
-            lists={lists}
-            asOf={asOf}
-            calendar={search.view === 'calendar'}
-            selectedKey={selectedKey}
-            onOpen={open}
-          />
-        )}
-      </div>
+        <TabsContent value={tab} className='mt-0 grid min-w-0 grid-cols-1 gap-3' tabIndex={-1}>
+          {tab === 'all' ? (
+            <Catalogue lists={lists} asOf={asOf} selectedKey={selectedKey} onOpen={open} />
+          ) : (
+            <ThisMonth
+              lists={lists}
+              asOf={asOf}
+              calendar={search.view === 'calendar'}
+              selectedKey={selectedKey}
+              onOpen={open}
+            />
+          )}
+        </TabsContent>
+      </Tabs>
       <aside
         aria-label={selected ? undefined : 'About your bills'}
         className='grid min-w-0 grid-cols-1 gap-3'

@@ -103,15 +103,13 @@ test.describe('notes and tags', () => {
     await expect(rowButton(page, 'Example Museum')).toBeHidden();
 
     await page.goto('/settings/tags');
-    const tag = page.getByRole('button', {name: 'Edit Rome trip'});
+    const tag = page.getByRole('button', {name: /^Rome trip/});
     await expect(tag).toContainText('2 transactions');
     await tag.click();
     const name = page.getByRole('textbox', {name: 'Name'});
     await name.fill('Rome 2026');
     await page.getByRole('button', {name: 'Save'}).click();
-    await expect(page.getByRole('button', {name: 'Edit Rome 2026'})).toContainText(
-      '2 transactions',
-    );
+    await expect(page.getByRole('button', {name: /^Rome 2026/})).toContainText('2 transactions');
 
     await page.goBack();
     await expect(chips.getByRole('button', {name: 'Remove filter: Rome 2026'})).toBeVisible();

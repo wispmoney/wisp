@@ -217,9 +217,13 @@ test.describe('Insights over the seeded history', () => {
         0,
       );
     await expect(page.getByTestId('category-figure').first()).toHaveText(`Spent${whole(spent)}`);
-    await expect(
-      page.getByRole('list', {name: /^Spent per month, .+ 2026 to October 2026$/}),
-    ).toBeVisible();
+    const perMonth = page.getByRole('list', {name: /^Spent per month, .+ 2026 to October 2026$/});
+    await expect(perMonth.getByRole('link', {name: /^September 2026:/})).toBeVisible();
+    const caption = await boxOf(perMonth.getByText('Sep', {exact: true}));
+    await page.mouse.click(caption.x + caption.width / 2, caption.y + caption.height / 2);
+    await expect(page).toHaveURL('/insights/months/2026-09?period=2026');
+    await page.goBack();
+    await expect(page).toHaveURL(`/insights/categories/${key}?period=2026`);
     const listed = `${key} ${range('2026-01')}`;
     await expect.poll(() => categoryLists.has(listed)).toBe(true);
     const merchants = categoryLists

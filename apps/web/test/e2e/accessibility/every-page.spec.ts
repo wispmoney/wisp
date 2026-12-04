@@ -1,16 +1,20 @@
-import type {Page} from '@playwright/test';
-import type {BankConnection} from '@wisp/contracts';
+import type {Locator, Page} from '@playwright/test';
+import type {BankConnection, PersonalAccessToken, TagWithCount} from '@wisp/contracts';
 import {readFileSync} from 'node:fs';
 
-import {UNVERIFIED_USER_AUTH_FILE, VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
+import {
+  RECURRING_USER_AUTH_FILE,
+  UNVERIFIED_USER_AUTH_FILE,
+  VERIFIED_USER_AUTH_FILE,
+} from '../../constants/auth.constants';
 import {createOperatorStats} from '../../data/operator.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {mockApi} from '../../utils/api-mocks';
+import {mockApi, mockJson} from '../../utils/api-mocks';
 import {expectLoaded} from '../../utils/layout';
 import {signInAsOperator} from '../../utils/operator';
 
-type Visitor = 'signed out' | 'seeded owner' | 'unverified' | 'operator';
+type Visitor = 'signed out' | 'seeded owner' | 'recurring owner' | 'unverified' | 'operator';
 
 type PageScan = {
   /** The route's full path as the router lists it. */
@@ -22,33 +26,127 @@ type PageScan = {
   width?: number;
   /** Mocks for what the seed can't hold. */
   mock?: (page: Page) => Promise<unknown>;
+  /** Content shown only once the page's data has loaded, so a pending, failed or empty read can't be scanned. */
+  ready?: (page: Page) => Locator;
 };
 
 const PAGES: PageScan[] = [
-  {route: '/', visitor: 'seeded owner'},
-  {route: '/transactions/', visitor: 'seeded owner'},
-  {route: '/insights/', visitor: 'seeded owner', open: '/insights?period=all'},
-  {route: '/insights/months/$month', visitor: 'seeded owner', open: '/insights/months/2026-08'},
+  {
+    route: '/',
+    visitor: 'seeded owner',
+    ready: (page) =>
+      page.getByRole('region', {name: 'Recent transactions'}).getByRole('link').first(),
+  },
+  {
+    route: '/transactions/',
+    visitor: 'seeded owner',
+    ready: (page) => page.getByRole('button', {name: /^Coffee shop/}),
+  },
+  {
+    route: '/insights/',
+    visitor: 'seeded owner',
+    open: '/insights?period=all',
+    ready: (page) => page.getByRole('link', {name: /^August 2026: in €100/}),
+  },
+  {
+    route: '/insights/months/$month',
+    visitor: 'seeded owner',
+    open: '/insights/months/2026-08',
+    ready: (page) => page.getByText('32% of income'),
+  },
   {
     route: '/insights/categories/$category',
     visitor: 'seeded owner',
     open: '/insights/categories/SHOPPING?period=all',
+    ready: (page) => page.getByRole('link', {name: /^August 2026/}),
   },
-  {route: '/recurring/', visitor: 'seeded owner'},
-  {route: '/accounts/', visitor: 'seeded owner'},
-  {route: '/accounts/$accountId', visitor: 'seeded owner', open: firstAccountPage},
+  {
+    route: '/recurring/',
+    visitor: 'recurring owner',
+    open: '/recurring?tab=all',
+    ready: (page) => page.getByRole('region', {name: 'Bills'}).getByRole('listitem').first(),
+  },
+  {
+    route: '/accounts/',
+    visitor: 'seeded owner',
+    ready: (page) => page.getByRole('link', {name: 'Daily spending'}),
+  },
+  {
+    route: '/accounts/$accountId',
+    visitor: 'seeded owner',
+    open: firstAccountPage,
+    ready: (page) => page.getByRole('table', {name: /^Total balance at each month end/}),
+  },
   {route: '/help', visitor: 'seeded owner'},
-  {route: '/settings/', visitor: 'seeded owner', width: 390},
-  {route: '/settings/profile/', visitor: 'seeded owner'},
-  {route: '/settings/security/', visitor: 'seeded owner'},
+  {
+    route: '/settings/',
+    visitor: 'seeded owner',
+    width: 390,
+    ready: (page) => page.getByRole('link', {name: 'Profile'}),
+  },
+  {
+    route: '/settings/profile/',
+    visitor: 'seeded owner',
+    ready: (page) => page.getByRole('button', {name: /^Email verified@test.com/}),
+  },
+  {
+    route: '/settings/security/',
+    visitor: 'seeded owner',
+    ready: (page) => page.getByRole('button', {name: /This device/}),
+  },
   {route: '/settings/appearance/', visitor: 'seeded owner'},
-  {route: '/settings/notifications/', visitor: 'seeded owner'},
-  {route: '/settings/categories/', visitor: 'seeded owner'},
-  {route: '/settings/tags/', visitor: 'seeded owner'},
-  {route: '/settings/data/', visitor: 'seeded owner'},
-  {route: '/settings/integrations/', visitor: 'seeded owner'},
-  {route: '/stats/', visitor: 'operator', mock: mockOperator},
-  {route: '/verify-email', visitor: 'unverified'},
+  {
+    route: '/settings/notifications/',
+    visitor: 'seeded owner',
+    ready: (page) => page.getByRole('region', {name: 'Emails'}),
+  },
+  {
+    route: '/settings/categories/',
+    visitor: 'seeded owner',
+    ready: (page) => page.getByRole('region', {name: 'All categories'}),
+  },
+  {
+    route: '/settings/tags/',
+    visitor: 'seeded owner',
+    mock: (page) =>
+      mockJson(page, `${API_URL}/tags`, [
+        {id: '00000000-0000-4000-8000-0000000000a1', name: 'Example trip', transactionCount: 3},
+      ] satisfies TagWithCount[]),
+    ready: (page) => page.getByText('Example trip'),
+  },
+  {
+    route: '/settings/data/',
+    visitor: 'seeded owner',
+    ready: (page) => page.getByRole('button', {name: /^Export all data/}),
+  },
+  {
+    route: '/settings/integrations/',
+    visitor: 'seeded owner',
+    mock: (page) =>
+      mockJson(page, `${API_URL}/personal-access-tokens`, [
+        {
+          id: '00000000-0000-4000-8000-0000000000b1',
+          name: 'Example token',
+          prefix: 'wisp_exam',
+          scopes: ['read'],
+          createdAt: '2026-08-01T10:00:00.000Z',
+          lastUsedAt: null,
+          expiresAt: null,
+        },
+      ] satisfies PersonalAccessToken[]),
+    ready: (page) => page.getByText('Example token'),
+  },
+  {
+    route: '/stats/',
+    visitor: 'operator',
+    mock: mockOperator,
+    ready: (page) => page.getByRole('table', {name: 'Counts by source'}),
+  },
+  {
+    route: '/verify-email',
+    visitor: 'unverified',
+    ready: (page) => page.getByText('unverified@test.com'),
+  },
   {route: '/login', visitor: 'signed out'},
   {route: '/signup', visitor: 'signed out'},
   {route: '/reset-password', visitor: 'signed out'},
@@ -60,6 +158,7 @@ const PAGES: PageScan[] = [
       page.route(`${API_URL}/import-reminders/unsubscribe`, (route) =>
         route.fulfill({status: 204}),
       ),
+    ready: (page) => page.getByText(/^The reminder is off/),
   },
   {route: '/privacy', visitor: 'signed out'},
   {route: '/terms', visitor: 'signed out'},
@@ -75,6 +174,7 @@ const NOT_SCANNED: Record<string, string> = {
 
 const STORAGE_STATE: Record<Visitor, string | {cookies: []; origins: []}> = {
   'seeded owner': VERIFIED_USER_AUTH_FILE,
+  'recurring owner': RECURRING_USER_AUTH_FILE,
   unverified: UNVERIFIED_USER_AUTH_FILE,
   'signed out': {cookies: [], origins: []},
   operator: {cookies: [], origins: []},
@@ -94,7 +194,7 @@ async function firstAccountPage(page: Page) {
   return `/accounts/${connection.bankAccounts[0].id}`;
 }
 
-/** The router's full paths, from the route tree the build generates from `src/routes`. */
+// Git ignores the route tree; the web server's `npm run build` generates it before any spec runs.
 function routerPaths() {
   const tree = readFileSync(`${import.meta.dirname}/../../../src/routeTree.gen.ts`, 'utf8');
   const block = /export interface FileRoutesByFullPath \{([^}]*)\}/.exec(tree);
@@ -115,7 +215,7 @@ test('every route is scanned or has a reason not to be', () => {
   ).toEqual([]);
 });
 
-for (const {route, visitor, open, width, mock} of PAGES) {
+for (const {route, visitor, open, width, mock, ready} of PAGES) {
   test.describe(`${route} for the ${visitor}`, () => {
     test.use({
       storageState: STORAGE_STATE[visitor],
@@ -135,7 +235,7 @@ for (const {route, visitor, open, width, mock} of PAGES) {
           withoutTrailingSlash(new URL(url, address).pathname),
       );
       await expect(page.getByRole('heading', {level: 1})).toBeVisible();
-      // Some pages show nothing while a read is pending, with no busy marker to wait for.
+      if (ready) await expect(ready(page)).toBeVisible();
       await page.waitForLoadState('networkidle');
       await expectLoaded(page);
       await expectAccessible(page);

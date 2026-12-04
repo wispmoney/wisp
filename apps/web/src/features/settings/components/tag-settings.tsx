@@ -119,7 +119,6 @@ function TagDialog({tag}: {tag: TagWithCount}) {
         <SettingsRowButton
           label={<span className='wrap-anywhere'>{tag.name}</span>}
           value={transactionCount(tag.transactionCount)}
-          aria-label={`Edit ${tag.name}`}
         />
       </ResponsiveDialogTrigger>
       <ResponsiveDialogContent dismiss='cancel' className='md:max-w-md'>

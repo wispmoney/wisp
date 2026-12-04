@@ -46,7 +46,7 @@ test('a signed-in account creates a one-time token and revokes its read-only acc
   await expect(dialog).toBeHidden();
   const row = page.getByTestId('access-token-row');
   await expect(row).toContainText('Example API integration');
-  await page.getByRole('button', {name: 'View Example API integration', exact: true}).click();
+  await page.getByRole('button', {name: 'Example API integration'}).click();
   const details = page.getByRole('dialog', {name: 'Example API integration', exact: true});
   await expect(details).toContainText(metadata.prefix);
   await expect(details).not.toContainText(secret);
