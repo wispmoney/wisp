@@ -164,10 +164,9 @@ Outlines, not box-shadow rings, because they survive forced-colours mode.
 
 `Button` labels are specific ("Connect a bank", "Reconnect"). `default` is the view's one primary
 action, in Midnight (on Accounts, Import a file without bank sync); `outline` serves secondary,
-row and empty-state actions; `secondary` is a quiet
-filled action beside a primary one; `ghost` serves toolbar and dismiss actions; `link` is an inline
-action inside text; `destructive` confirms a destructive action. An `icon` button always has an
-`aria-label`.
+row and empty-state actions; `secondary` is a filled action beside a primary one; `ghost`
+serves toolbar and dismiss actions; `link` is an action inside text; `destructive` confirms
+a destructive action, `default` a merge. An `icon` button has an `aria-label`.
 
 `TextAction` (`src/components/shared/text-action.tsx`) is the `sm` ghost button in `primary` text
 for "All" and "Open in Transactions". Pending states pair motion with text.

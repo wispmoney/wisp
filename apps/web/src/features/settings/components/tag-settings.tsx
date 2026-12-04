@@ -381,7 +381,7 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
                           <TextBone className='w-[9em]' />
                         </>
                       ) : (
-                        !!overlap.count && <> ({overlap.count.toLocaleString()} already have it)</>
+                        !!overlap.count && <>, {overlap.count.toLocaleString()} already have it</>
                       )}
                       .
                     </li>

@@ -103,27 +103,43 @@ function Note({transaction}: {transaction: BankTransaction}) {
 }
 
 function Tags({transaction}: {transaction: BankTransaction}) {
-  const {updateTransactionTags, isPending} = useUpdateTransactionTags();
-  const {createTag, isPending: isCreating} = useCreateTag();
+  const {updateTransactionTags} = useUpdateTransactionTags();
+  const {createTag} = useCreateTag();
   const [open, setOpen] = useState(false);
   const phone = useIsMobile();
   const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => setOpen(false));
-  const ids = transaction.tags.map(({id}) => id);
-  const busy = isPending || isCreating;
+  // Picks in the sheet can come faster than a save returns: each save sends the whole
+  // list, so it builds on the last pick and saves run one at a time, in order.
+  const [wanted, setWanted] = useState<string[] | null>(null);
+  const latest = useRef<string[] | null>(null);
+  const queue = useRef(Promise.resolve());
+  const ids = wanted ?? transaction.tags.map(({id}) => id);
+  const current = () => latest.current ?? transaction.tags.map(({id}) => id);
 
-  const save = async (tagIds: string[]) => {
-    try {
-      await updateTransactionTags({id: transaction.id, tagIds});
-    } catch (error) {
-      if (!wasToasted(error)) toast.error("Couldn't save the tags. Try again.");
-    }
+  const save = (tagIds: string[]) => {
+    latest.current = tagIds;
+    setWanted(tagIds);
+    queue.current = queue.current.then(async () => {
+      try {
+        await updateTransactionTags({id: transaction.id, tagIds});
+      } catch (error) {
+        if (!wasToasted(error)) toast.error("Couldn't save the tags. Try again.");
+      }
+      if (latest.current === tagIds) {
+        latest.current = null;
+        setWanted(null);
+      }
+    });
+    return queue.current;
   };
-  const toggle = (tag: Tag) =>
-    void save(ids.includes(tag.id) ? ids.filter((id) => id !== tag.id) : [...ids, tag.id]);
+  const toggle = (tag: Tag) => {
+    const now = current();
+    void save(now.includes(tag.id) ? now.filter((id) => id !== tag.id) : [...now, tag.id]);
+  };
   const create = async (name: string) => {
     try {
       const tag = await createTag({name});
-      await save([...ids, tag.id]);
+      await save([...current(), tag.id]);
     } catch (error) {
       const failure = tagSaveFailure(error, "Couldn't create the tag. Try again.");
       if (failure) toast.error(failure);
@@ -134,7 +150,6 @@ function Tags({transaction}: {transaction: BankTransaction}) {
     <Button
       variant='outline'
       size='sm'
-      disabled={busy}
       className='h-8 rounded-full border-dashed font-normal max-sm:h-11 pointer-coarse:h-11'
     >
       <Plus aria-hidden='true' />
@@ -164,10 +179,9 @@ function Tags({transaction}: {transaction: BankTransaction}) {
             <TagPill tag={tag} size='field'>
               <button
                 type='button'
-                disabled={busy}
                 aria-label={`Remove tag ${tag.name}`}
-                onClick={() => void save(ids.filter((id) => id !== tag.id))}
-                className='relative grid size-6 shrink-0 place-items-center rounded-full after:absolute after:-inset-2 hover:bg-background/60 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50'
+                onClick={() => void save(current().filter((id) => id !== tag.id))}
+                className='relative grid size-6 shrink-0 place-items-center rounded-full after:absolute after:-inset-2 hover:bg-background/60 focus-visible:outline-2 focus-visible:outline-ring'
               >
                 <X aria-hidden='true' className='size-3.5' />
               </button>

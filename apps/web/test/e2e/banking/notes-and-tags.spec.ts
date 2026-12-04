@@ -226,6 +226,11 @@ test.describe('notes and tags', () => {
         headers: APP_ORIGIN_HEADERS,
       });
       expect(created.status()).toBe(201);
+      const trip = await page.request.post(`${API_URL}/tags`, {
+        data: {name: 'Example trip'},
+        headers: APP_ORIGIN_HEADERS,
+      });
+      expect(trip.status()).toBe(201);
       await page.emulateMedia({colorScheme});
       await page.setViewportSize({width: 320, height: 640});
       await page.goto('/transactions');
@@ -263,13 +268,25 @@ test.describe('notes and tags', () => {
       expect(await optionFits(newTag)).toBe(true);
       expect(await pageScrollsSideways(page)).toBe(false);
       await expectAccessible(page);
+
+      let firstSave = true;
+      await page.route('**/bank-transactions/*/tags', async (route) => {
+        if (firstSave) {
+          firstSave = false;
+          await new Promise((resolve) => setTimeout(resolve, 800));
+        }
+        await route.continue();
+      });
+      await longestOption.click();
+      await picker.getByRole('option', {name: 'Example trip', exact: true}).click();
       await picker.getByRole('button', {name: 'Done'}).click();
       await expect(picker).toBeHidden();
       await expect(addTag).toBeFocused();
       const tags = sheet.getByTestId('transaction-tags');
-      await expect(
-        tags.getByRole('button', {name: 'Remove tag A rather long tag name for work'}),
-      ).toBeVisible();
+      await expect(tags.getByRole('button', {name: /^Remove tag/})).toHaveCount(3);
+      for (const name of ['A rather long tag name for work', longest, 'Example trip']) {
+        await expect(tags.getByRole('button', {name: `Remove tag ${name}`})).toBeVisible();
+      }
       expect(await pageScrollsSideways(page)).toBe(false);
       const box = await tags.boundingBox();
       expect(box!.x + box!.width).toBeLessThanOrEqual(320);
