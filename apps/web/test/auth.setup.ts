@@ -1,4 +1,5 @@
 import {test as setup} from '@playwright/test';
+import {writeFile} from 'node:fs/promises';
 
 import {
   BULK_CATEGORY_USER_AUTH_FILE,
@@ -118,6 +119,13 @@ for (const {email, password, authFile, landsOn} of userConfig) {
         break;
       }
     }
-    await page.context().storageState({path: authFile});
+    // The app saves its offline copy on a timer, so whether it lands before this capture varies.
+    // Tests start signed in with nothing saved, and save their own copy when they need one.
+    const state = await page.context().storageState();
+    const origins = state.origins.map((origin) => ({
+      ...origin,
+      localStorage: origin.localStorage.filter(({name}) => name !== 'wisp-offline-cache'),
+    }));
+    await writeFile(authFile, JSON.stringify({...state, origins}, null, 2));
   });
 }
