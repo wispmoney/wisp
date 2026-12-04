@@ -1,15 +1,6 @@
 import {TAG_COLORS, TAG_NAME_MAX_LENGTH, type TagColor, type TagWithCount} from '@wisp/contracts';
-import {
-  ArrowDown,
-  ArrowRight,
-  Check,
-  ChevronRight,
-  CloudOff,
-  GitMerge,
-  Tag,
-  Trash2,
-} from 'lucide-react';
-import {type ReactNode, useId, useRef, useState} from 'react';
+import {ArrowDown, ArrowRight, Check, CloudOff, Tag} from 'lucide-react';
+import {useId, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {FailureAlert} from '@/components/shared/failure-alert';
@@ -261,22 +252,22 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
                 )}
               </div>
               <ColorChoice value={color} disabled={busy} onChange={setColor} />
-              <div className='divide-y overflow-hidden rounded-lg border'>
-                <ActionRow
-                  icon={<GitMerge />}
-                  label='Merge into another tag'
-                  hint='Its transactions move there'
-                  disabled={busy || !hasOthers}
-                  onClick={() => goTo('merge')}
-                />
-                <ActionRow
-                  icon={<Trash2 />}
+              <SettingsList>
+                {hasOthers && (
+                  <SettingsRowButton
+                    label='Merge into another tag'
+                    value='Its transactions move there'
+                    disabled={busy}
+                    onClick={() => goTo('merge')}
+                  />
+                )}
+                <SettingsRowButton
                   label='Delete tag'
-                  destructive
+                  tone='destructive'
                   disabled={busy}
                   onClick={() => goTo('delete')}
                 />
-              </div>
+              </SettingsList>
             </ResponsiveDialogBody>
             <ResponsiveDialogFooter className='gap-2'>
               <Button type='submit' disabled={busy} className='max-sm:h-11 md:order-2'>
@@ -334,7 +325,7 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
                 <div className='grid grid-cols-1 gap-1 rounded-lg border p-1'>
                   <div className='flex items-center gap-3 rounded-md px-3 py-2.5'>
                     <TagPill tag={tag} size='field' />
-                    <span className='ml-auto shrink-0 text-body-small text-muted-foreground line-through'>
+                    <span className='ml-auto shrink-0 text-body-small text-muted-foreground'>
                       Deleted
                     </span>
                   </div>
@@ -369,9 +360,9 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
                     </span>
                   </div>
                 </div>
-                <ul className='grid list-disc gap-1 pl-5 text-body-small text-muted-foreground'>
+                <div className='grid gap-1 text-body-small text-muted-foreground'>
                   {tag.transactionCount > 0 && (
-                    <li>
+                    <p>
                       {transactionCount(tag.transactionCount)}{' '}
                       {tag.transactionCount === 1 ? 'gets' : 'get'}{' '}
                       <span className='wrap-anywhere text-foreground'>{target.name}</span>
@@ -384,13 +375,13 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
                         !!overlap.count && <>, {overlap.count.toLocaleString()} already have it</>
                       )}
                       .
-                    </li>
+                    </p>
                   )}
-                  <li>
+                  <p>
                     <span className='wrap-anywhere text-foreground'>{tag.name}</span> is deleted.
                     This can&apos;t be undone.
-                  </li>
-                </ul>
+                  </p>
+                </div>
               </div>
             }
             footer={
@@ -443,57 +434,13 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
                 onClick={() => goTo('edit')}
                 className='order-2 max-sm:h-11 md:order-1'
               >
-                Back
+                Cancel
               </Button>
             </ResponsiveDialogFooter>
           </>
         )}
       </ResponsiveDialogContent>
     </ResponsiveDialog>
-  );
-}
-
-function ActionRow({
-  icon,
-  label,
-  hint,
-  destructive = false,
-  disabled,
-  onClick,
-}: {
-  icon: ReactNode;
-  label: string;
-  hint?: string;
-  destructive?: boolean;
-  disabled: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type='button'
-      disabled={disabled}
-      onClick={onClick}
-      className='flex min-h-14 w-full items-center gap-3 px-3 py-2.5 text-left hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60'
-    >
-      <span
-        className={cn(
-          'grid size-8 shrink-0 place-items-center rounded-md bg-muted [&_svg]:size-4',
-          destructive && 'text-destructive',
-        )}
-        aria-hidden='true'
-      >
-        {icon}
-      </span>
-      <span className='min-w-0 flex-1'>
-        <span className={cn('block text-body font-medium', destructive && 'text-destructive')}>
-          {label}
-        </span>
-        {hint && <span className='block text-body-small text-muted-foreground'>{hint}</span>}
-      </span>
-      {!destructive && (
-        <ChevronRight aria-hidden='true' className='size-4 shrink-0 text-muted-foreground' />
-      )}
-    </button>
   );
 }
 
@@ -530,7 +477,7 @@ function ColorChoice({
           >
             <span
               className={cn(
-                'grid aspect-square w-[calc(100%-(--spacing(2)))] max-w-8 place-items-center rounded-full bg-(--tag) text-on-tag ring-offset-2 ring-offset-background in-data-[state=on]:ring-2 in-data-[state=on]:ring-foreground max-[359px]:max-w-7 sm:max-w-7',
+                'grid aspect-square w-[calc(100%-(--spacing(2)))] max-w-8 place-items-center rounded-full bg-(--tag) text-on-tag ring-offset-2 ring-offset-background in-data-[state=on]:ring-2 in-data-[state=on]:ring-primary max-[359px]:max-w-7 sm:max-w-7',
                 TAG_COLOR_META[color].className,
               )}
             >

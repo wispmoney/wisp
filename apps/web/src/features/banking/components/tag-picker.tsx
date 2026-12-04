@@ -15,7 +15,6 @@ import {ScrollArea} from '@/components/ui/scroll-area';
 import {cn} from '@/utils/cn';
 
 import {useGetTags} from '../api/use-notes-and-tags';
-import {TAG_COLOR_META} from '../utils/tag-color-meta';
 import {TagDot} from './tag-pill';
 
 /**
@@ -96,30 +95,18 @@ export function TagPicker({
                 value={tag.id}
                 keywords={[tag.name]}
                 onSelect={() => onPick(tag)}
+                checked={on}
                 className='gap-3'
               >
-                {selectedIds ? (
-                  <span
-                    className={cn(
-                      'grid size-6 shrink-0 place-items-center rounded-full border transition-colors',
-                      on ? 'border-transparent bg-(--tag) text-on-tag' : 'border-input',
-                      TAG_COLOR_META[tag.color].className,
-                    )}
-                  >
-                    {on ? (
-                      <Check aria-hidden='true' className='size-3.5' strokeWidth={3} />
-                    ) : (
-                      <TagDot color={tag.color} className='size-2.5' />
-                    )}
-                  </span>
-                ) : (
-                  <TagDot color={tag.color} className='size-2.5' />
-                )}
+                <TagDot color={tag.color} className='size-2.5' />
                 <span className='min-w-0 flex-1 wrap-anywhere'>{tag.name}</span>
                 {/* Out of the option's name, which is the tag's name alone. */}
                 <span aria-hidden='true' className='numeric text-body-small text-muted-foreground'>
                   {tag.transactionCount.toLocaleString()}
                 </span>
+                {selectedIds && (
+                  <Check aria-hidden='true' className={on ? 'opacity-100' : 'opacity-0'} />
+                )}
               </CommandItem>
             );
           })}
@@ -129,19 +116,12 @@ export function TagPicker({
 
   return (
     <Command className={cn('bg-transparent', sheet && 'min-h-0 flex-1')}>
-      <div
-        className={cn(
-          sheet &&
-            'border-b p-3 **:[[cmdk-input-wrapper]]:h-11 **:[[cmdk-input-wrapper]]:rounded-full **:[[cmdk-input-wrapper]]:border-0 **:[[cmdk-input-wrapper]]:bg-muted',
-        )}
-      >
-        <CommandInput
-          placeholder={onCreate ? 'Search or create a tag…' : 'Search tags…'}
-          value={search}
-          onValueChange={setSearch}
-          maxLength={TAG_NAME_MAX_LENGTH}
-        />
-      </div>
+      <CommandInput
+        placeholder={onCreate ? 'Search or create a tag…' : 'Search tags…'}
+        value={search}
+        onValueChange={setSearch}
+        maxLength={TAG_NAME_MAX_LENGTH}
+      />
       {sheet ? (
         list
       ) : (

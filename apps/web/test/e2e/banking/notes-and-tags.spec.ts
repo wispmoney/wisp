@@ -170,10 +170,8 @@ test.describe('notes and tags', () => {
     await countFailure.getByRole('button', {name: 'Try again'}).click();
     await expect(countFailure).toBeHidden();
     await expect(counts).toHaveText('2 to 4 transactions');
-    await expect(dialog.getByRole('listitem')).toHaveText([
-      '2 transactions get Italy.',
-      "Rome 2026 is deleted. This can't be undone.",
-    ]);
+    await expect(dialog.getByText('2 transactions get Italy.')).toBeVisible();
+    await expect(dialog.getByText("Rome 2026 is deleted. This can't be undone.")).toBeVisible();
     await expectAccessible(page);
     await page.route('**/tags/*/merge', (route) => route.fulfill({status: 500}));
     await confirm.click();
@@ -185,6 +183,10 @@ test.describe('notes and tags', () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('button', {name: 'Edit Italy'})).toContainText('4 transactions');
     await expect(page.getByRole('button', {name: 'Edit Rome 2026'})).toBeHidden();
+    await page.getByRole('button', {name: 'Edit Italy'}).click();
+    await expect(dialog.getByRole('button', {name: 'Delete tag'})).toBeVisible();
+    await expect(dialog.getByRole('button', {name: 'Merge into another tag'})).toHaveCount(0);
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
 
     await page.goto('/insights?period=2026');
     const tagTotals = page.getByRole('region', {name: 'Tags'});
