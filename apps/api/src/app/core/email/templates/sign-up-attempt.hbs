@@ -1,0 +1,16 @@
+{{#> layout
+    subject="You already have a Wisp account"
+    preheader="Log in, or reset your password if you've forgotten it."
+}}
+  <h1>You already have a Wisp account</h1>
+  <p>Someone tried to sign up with <strong>{{email}}</strong>. That email already has an account. Nothing changed.</p>
+  <p>If it was you, log in.</p>
+  {{> button
+      url=loginUrl
+      text="Log in"
+      bgColor="#8F4032"
+      textColor="#F6F1E8"
+  }}
+  <p>Forgot your password? Reset it from the login page.</p>
+  <p>If it wasn't you, you can ignore this email.</p>
+{{/layout}}

@@ -5,7 +5,7 @@ import TestAgent from 'supertest/lib/agent';
 
 import {SignUpDto} from '@modules/auth/api/dtos/signup.dto';
 
-import {loginAgent, webOrigin} from '../setup/e2e.setup';
+import {webOrigin} from '../setup/e2e.setup';
 import {EmailUtils} from './email-utils';
 
 export function uniqueEmail(): string {
@@ -38,17 +38,12 @@ export async function createVerifiedAccount(
 	signup: Pick<SignUpDto, 'timeZone' | 'ref' | 'referrer'> = {},
 ): Promise<{id: string; credentials: SignUpDto; agent: TestAgent}> {
 	const credentials = {...createAccountCredentials(), ...signup};
-	const signupResponse = await request(httpServer)
-		.post('/auth/signup')
-		.set('Origin', webOrigin())
-		.send(credentials)
-		.expect(201);
+	await request(httpServer).post('/auth/signup').set('Origin', webOrigin()).send(credentials).expect(202);
 	const code = await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl);
-	await request(httpServer)
+	const agent = request.agent(httpServer).set('Origin', webOrigin());
+	const verified = await agent
 		.post('/auth/signup/verify')
-		.set('Origin', webOrigin())
-		.send({email: credentials.email, code})
+		.send({email: credentials.email, password: credentials.password, code})
 		.expect(200);
-	const agent = await loginAgent(httpServer, credentials.email, credentials.password);
-	return {id: signupResponse.body.id, credentials, agent};
+	return {id: verified.body.id, credentials, agent};
 }

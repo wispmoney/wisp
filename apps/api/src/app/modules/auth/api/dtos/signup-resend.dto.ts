@@ -1,11 +1,11 @@
-import type {SignUpEmailChangeRequest} from '@wisp/contracts';
+import type {SignUpResendRequest} from '@wisp/contracts';
 import {IsEmail, IsNotEmpty, Length} from 'class-validator';
 
 import {Account} from '@modules/account/account.entity';
 
 import {NormalizeEmail} from './normalize-email';
 
-export class SignUpEmailChangeDto implements SignUpEmailChangeRequest {
+export class SignUpResendDto implements SignUpResendRequest {
 	@NormalizeEmail()
 	@IsNotEmpty()
 	@IsEmail()

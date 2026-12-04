@@ -44,6 +44,10 @@ const emailTemplates: Array<{name: string; context: Record<string, string>}> = [
 		},
 	},
 	{
+		name: 'email-change-attempt',
+		context: {email: 'user@example.test'},
+	},
+	{
 		name: 'email-changed',
 		context: {name: 'Example User', oldEmail: 'old@example.test', newEmail: 'new@example.test'},
 	},
@@ -64,6 +68,10 @@ const emailTemplates: Array<{name: string; context: Record<string, string>}> = [
 	{
 		name: 'reset-password',
 		context: resetPasswordContext,
+	},
+	{
+		name: 'sign-up-attempt',
+		context: {email: 'user@example.test', loginUrl: 'https://wisp.example.test/login'},
 	},
 	{
 		name: 'two-factor-turned-off',

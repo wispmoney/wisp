@@ -9,8 +9,14 @@ import {EmailService} from '@core/email/email.service';
 import {SlidingWindowLimiter} from '@core/rate-limit/sliding-window-limiter';
 import {REDIS} from '@core/redis/redis.constants';
 import {Account} from '@modules/account/account.entity';
-import {AccountService} from '@modules/account/account.service';
-import {emailChangeKey, hashSecret, signupCodeKey, signupCodeSendsKey} from '@modules/account/auth-secret-keys';
+import {AccountService, isUniqueViolation} from '@modules/account/account.service';
+import {
+	addressInUseNoticesKey,
+	emailChangeKey,
+	hashSecret,
+	signupCodeKey,
+	signupCodeSendsKey,
+} from '@modules/account/auth-secret-keys';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 
 import {
@@ -19,15 +25,21 @@ import {
 	EMAIL_INVALID_TOKEN,
 	EMAIL_VERIFICATION_SENT,
 } from '../api/constants/api-messages.constants';
-import {SignUpLimitsService} from '../sign-up/sign-up-limits.service';
 import {PasswordResetService} from './password-reset.service';
 
 type PendingEmailChange = {tokenHash: string; email: Account['email']};
 
 export const EMAIL_CHANGE_VERIFICATION_SUBJECT = 'Confirm your new Wisp email';
 export const EMAIL_CHANGED_SUBJECT = 'Your Wisp email was changed';
+export const SIGN_UP_ATTEMPT_SUBJECT = 'You already have a Wisp account';
+export const EMAIL_CHANGE_ATTEMPT_SUBJECT = 'Someone tried to use your email on another Wisp account';
 
-/** New signup codes after the one sign-up sends: resent or sent to a corrected address. */
+/** Notices to an address's owner that someone tried to use it; past these, attempts go unreported. */
+const ADDRESS_IN_USE_NOTICE_WINDOWS = [
+	{limit: 1, windowMs: 60 * 60 * 1000},
+	{limit: 3, windowMs: 24 * 60 * 60 * 1000},
+];
+
 const SIGNUP_CODE_SEND_WINDOWS = [
 	{limit: 1, windowMs: 60 * 1000},
 	{limit: 5, windowMs: 24 * 60 * 60 * 1000},
@@ -59,6 +71,8 @@ export class EmailVerifierService {
 	private readonly EXPIRATION_MS: number;
 	private readonly REDIS_KEY;
 	private readonly WEB_BASE_URL;
+	/** Hash of a random secret with the same cost as real passwords, checked when the address has no account. */
+	private readonly dummyPasswordHash: Promise<string>;
 
 	constructor(
 		@Inject(REDIS) private readonly redisClient: Redis,
@@ -67,20 +81,25 @@ export class EmailVerifierService {
 		private readonly accountService: AccountService,
 		private readonly passwordResetService: PasswordResetService,
 		private readonly limiter: SlidingWindowLimiter,
-		private readonly signUpLimitsService: SignUpLimitsService,
 		private readonly twoFactorService: TwoFactorService,
 	) {
 		this.EXPIRATION_MS = ms(this.configService.get('EMAIL_VERIFICATION_EXPIRATION') as ms.StringValue);
 		this.REDIS_KEY = this.configService.get('EMAIL_VERIFICATION_REDIS_KEY');
 		this.WEB_BASE_URL = this.configService.get('WEB_BASE_URL');
+		this.dummyPasswordHash = accountService.hashPassword(crypto.randomBytes(32).toString('base64url'));
 	}
 
-	checkEmailAvailability(email: Account['email']) {
-		return this.accountService.validateEmailIsUnique(email);
-	}
-
-	async verifySignup(code: string, email: Account['email']) {
+	/**
+	 * Confirms the address when both the code and the sign-up password match. Asking for the password means a second
+	 * sign-up with an unconfirmed address can't leave its own password on an account the inbox's owner then confirms.
+	 * A wrong password counts as a wrong guess of the code, and an unknown address costs the same password check.
+	 */
+	async verifySignup(code: string, email: Account['email'], password: Account['password']) {
 		const account = await this.accountService.findByEmail(email);
+		const isPasswordValid = await this.accountService.isPasswordValid(
+			account?.password ?? (await this.dummyPasswordHash),
+			password,
+		);
 		if (!account) {
 			throw new BadRequestException(EMAIL_INVALID_TOKEN);
 		}
@@ -89,40 +108,21 @@ export class EmailVerifierService {
 			CHECK_SIGNUP_CODE_SCRIPT,
 			1,
 			signupCodeKey(this.REDIS_KEY, account.id),
-			hashSecret(code),
+			isPasswordValid ? hashSecret(code) : '',
 			SIGNUP_CODE_MAX_ATTEMPTS,
 		);
-		if (matched !== 1) {
+		if (matched !== 1 || !(await this.accountService.confirmEmail(account.id, account.password))) {
 			throw new BadRequestException(EMAIL_INVALID_TOKEN);
 		}
-
-		if (account.isEmailVerified) {
-			throw new BadRequestException(EMAIL_ALREADY_VERIFIED);
-		}
-
-		return await this.accountService.update(account.id, {isEmailVerified: true});
+		return await this.accountService.findById(account.id);
 	}
 
-	/** Sends a new code, within the resend limits. */
-	async resendWelcomeEmail(account: Account) {
-		if (account.isEmailVerified) throw new BadRequestException(EMAIL_ALREADY_VERIFIED);
-		await this.limiter.take(signupCodeSendsKey(this.REDIS_KEY, account.id), SIGNUP_CODE_SEND_WINDOWS);
-		return this.sendWelcomeEmail(account);
-	}
-
-	/**
-	 * Moves an account not yet confirmed to a corrected address and sends the code there; the code sent to the old
-	 * address stops working. The signed-in session is the proof of ownership, so no password is asked.
-	 */
-	async changeSignUpEmail(account: Account, email: Account['email']) {
-		if (account.isEmailVerified) throw new BadRequestException(EMAIL_ALREADY_VERIFIED);
-		this.signUpLimitsService.ensureNotDisposable(email);
-		await this.accountService.validateEmailIsUnique(email);
-		await this.limiter.take(signupCodeSendsKey(this.REDIS_KEY, account.id), SIGNUP_CODE_SEND_WINDOWS);
-
-		const updated = await this.accountService.update(account.id, {email});
-		await this.sendWelcomeEmail(updated);
-		return updated;
+	/** Every address takes the same limits and gets the same reply. */
+	async resendWelcomeEmail(email: Account['email']) {
+		await this.limiter.take(signupCodeSendsKey(this.REDIS_KEY, email), SIGNUP_CODE_SEND_WINDOWS);
+		const account = await this.accountService.findByEmail(email);
+		if (account && !account.isEmailVerified) await this.sendWelcomeEmail(account);
+		return {message: EMAIL_VERIFICATION_SENT};
 	}
 
 	async sendWelcomeEmail(account: Account) {
@@ -149,6 +149,26 @@ export class EmailVerifierService {
 		return {message: EMAIL_VERIFICATION_SENT};
 	}
 
+	/** Sent in place of telling the person who tried; the limits keep repeated attempts from flooding the owner's inbox. */
+	async sendAddressInUseNotice(owner: Account, attempt: 'sign-up' | 'email-change') {
+		const waitMs = await this.limiter.takeOrGetWait(
+			addressInUseNoticesKey(this.REDIS_KEY, owner.email),
+			ADDRESS_IN_USE_NOTICE_WINDOWS,
+		);
+		if (waitMs > 0) return;
+
+		const signUp = attempt === 'sign-up';
+		await this.emailService.send(
+			{
+				to: owner.email,
+				subject: signUp ? SIGN_UP_ATTEMPT_SUBJECT : EMAIL_CHANGE_ATTEMPT_SUBJECT,
+				template: signUp ? 'sign-up-attempt' : 'email-change-attempt',
+				context: {email: owner.email, loginUrl: this._createUrl('/login', {})},
+			},
+			owner.id,
+		);
+	}
+
 	async requestEmailChange(
 		account: Account,
 		newEmail: Account['email'],
@@ -156,7 +176,11 @@ export class EmailVerifierService {
 		twoFactorCode: string | undefined,
 	) {
 		await this.twoFactorService.confirmIdentity(account, currentPassword, twoFactorCode);
-		await this.accountService.validateEmailIsUnique(newEmail);
+		const owner = await this.accountService.findByEmail(newEmail);
+		if (owner) {
+			if (owner.id !== account.id) await this.sendAddressInUseNotice(owner, 'email-change');
+			return {message: EMAIL_VERIFICATION_SENT};
+		}
 
 		const token = await this.accountService.withLockedAccount(account.id, () =>
 			this._createEmailChangeToken(account.id, newEmail),
@@ -184,8 +208,16 @@ export class EmailVerifierService {
 				throw new BadRequestException(EMAIL_INVALID_TOKEN);
 			}
 
-			await this.accountService.validateEmailIsUnique(newEmail);
-			await repository.update({id: current.id}, {email: newEmail});
+			if (await this.accountService.emailExists(newEmail)) {
+				throw new BadRequestException(EMAIL_INVALID_TOKEN);
+			}
+			try {
+				await repository.update({id: current.id}, {email: newEmail});
+			} catch (error) {
+				// Each confirmation locks only its own account, so two can race for one free address.
+				if (isUniqueViolation(error)) throw new BadRequestException(EMAIL_INVALID_TOKEN);
+				throw error;
+			}
 			await this.redisClient.del(key);
 			return current;
 		});
@@ -211,6 +243,10 @@ export class EmailVerifierService {
 	}
 	private _createUrl(path: string, params: Record<string, string>) {
 		return createWebUrl(path, this.WEB_BASE_URL, params);
+	}
+
+	async discardSignUpCode(accountId: Account['id']) {
+		await this.redisClient.del(signupCodeKey(this.REDIS_KEY, accountId));
 	}
 
 	private async _createCode(accountId: Account['id']) {

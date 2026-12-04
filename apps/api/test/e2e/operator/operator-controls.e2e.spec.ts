@@ -112,12 +112,12 @@ describe('Operator controls', () => {
 
 	it('pauses sign-up with the pause message once the daily limit is reached, closes it at once with 0, and logs each change', async () => {
 		await operator.patch('/operator/settings').send({signUpDailyLimit: 1}).expect(200);
-		await signUp().expect(201);
+		await signUp().expect(202);
 		const paused = await signUp().expect(503);
 		expect(paused.body).toMatchObject({code: 'sign_up_paused', message: SIGN_UP_PAUSED});
 
 		await operator.patch('/operator/settings').send({signUpDailyLimit: 100}).expect(200);
-		await signUp().expect(201);
+		await signUp().expect(202);
 
 		await operator.patch('/operator/settings').send({signUpDailyLimit: 0}).expect(200);
 		expect((await signUp().expect(503)).body).toMatchObject({code: 'sign_up_paused', message: SIGN_UP_PAUSED});

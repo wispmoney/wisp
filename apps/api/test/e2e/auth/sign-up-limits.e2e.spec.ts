@@ -22,7 +22,7 @@ import {
 	limitSignUpsPerIpE2e,
 	webOrigin,
 } from '../../setup/e2e.setup';
-import {createAccountCredentials} from '../../utils/auth-utils';
+import {createAccountCredentials, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 
 limitSignUpsPerIpE2e();
@@ -75,7 +75,7 @@ describe('Sign-up limits', () => {
 	}
 
 	async function signUpTimes(count: number) {
-		for (let index = 0; index < count; index++) await signUp().expect(201);
+		for (let index = 0; index < count; index++) await signUp().expect(202);
 	}
 
 	it('refuses a sixth sign-up from one address within an hour and a twenty-first within a day', async () => {
@@ -108,7 +108,7 @@ describe('Sign-up limits', () => {
 		expect(daily.body.retryAfterSeconds).toBeLessThanOrEqual(20 * 60 * 60);
 
 		clockOffsetMs = 24 * HOUR_MS + 2000;
-		await signUp().expect(201);
+		await signUp().expect(202);
 	});
 
 	it.each(['someone@mailinator.com', 'someone@inbox.Mailinator.com'])(
@@ -122,22 +122,26 @@ describe('Sign-up limits', () => {
 		},
 	);
 
-	it('pauses sign-up for the rest of the day at the threshold and emails the operator once', async () => {
+	it('pauses sign-up for the rest of the day at the threshold, for every address, and emails the operator once', async () => {
 		await setDailyThreshold(2);
-		await signUpTimes(2);
+		const first = createAccountCredentials();
+		await signUp(first).expect(202);
+		// Signing up again with an address that has an account takes none of the day's sign-ups.
+		await signUp({...first, password: uniquePassword()}).expect(202);
+		await signUpTimes(1);
 
 		const refused = createAccountCredentials();
 		const paused = await signUp(refused).expect(503);
 		expect(paused.body).toMatchObject({code: 'sign_up_paused', message: SIGN_UP_PAUSED});
 		expect(await accountExists(refused.email)).toBe(false);
-		await signUp().expect(503);
+		expect((await signUp({...first, password: uniquePassword()}).expect(503)).body).toEqual(paused.body);
 
 		const alerts = await EmailUtils.findEmailsByRecipient(OPERATOR_ALERT_E2E_EMAIL, MAILPIT_API_URL);
 		expect(alerts.map((alert) => alert.Subject)).toEqual([SIGN_UP_PAUSED_ALERT_SUBJECT]);
 
 		// Midnight in Amsterdam starts a new day's count.
 		clockOffsetMs = msUntilNextAmsterdamDay() + 1000;
-		await signUp().expect(201);
+		await signUp().expect(202);
 	});
 
 	it('refuses every sign-up while the threshold is 0, without alerting the operator', async () => {

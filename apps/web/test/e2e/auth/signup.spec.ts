@@ -4,8 +4,6 @@ import type {CodedErrorResponse, SignUpErrorCode} from '@wisp/contracts';
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {VERIFIED_ACCOUNT_EMAIL} from '../../constants/seed.constants';
 import {expect, test} from '../../fixtures';
-import {HomePage} from '../../pages/home.page';
-import {LoginPage} from '../../pages/login.page';
 import {expectAccessible} from '../../utils/accessibility';
 import {fulfillJson} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
@@ -17,13 +15,15 @@ test.describe('Signup', () => {
   });
 
   test.describe('Successful signup flow', () => {
-    test('signs up with an email and password alone from a link with a source tag, corrects the address and confirms it with the code', async ({
+    test('signs up with an email and password alone from a link with a source tag, goes back to fix the address and confirms it with the code', async ({
       page,
       signupPage,
       verifyEmailPage,
       homePage,
       loginPage,
     }) => {
+      // Two sign-ups and a confirmation each hash a password on the API, three of the slowest steps in any flow.
+      test.slow();
       await page.goto('/accounts?ref=example-newsletter');
       await expect(page).toHaveURL(/\/login\?ref=example-newsletter$/);
       await loginPage.signupLink.click();
@@ -49,10 +49,12 @@ test.describe('Signup', () => {
 
       await verifyEmailPage.expectToBeOnPage();
       await expect(verifyEmailPage.sentToEmail).toHaveText(mistyped.toLowerCase());
+      await expect(verifyEmailPage.passwordInput).toHaveCount(0);
       await expectAccessible(page);
-      const corrected = faker.internet.email().toLowerCase();
-      await verifyEmailPage.changeAddress(corrected);
-      await expect(verifyEmailPage.sentToEmail).toHaveText(corrected);
+      await verifyEmailPage.signUpAgainLink.click();
+      await expect(page).toHaveURL(/\/signup/);
+      const corrected = await signupPage.fillAndSubmitForm();
+      await expect(verifyEmailPage.sentToEmail).toHaveText(corrected.toLowerCase());
 
       await verifyEmailPage.inputCodeAndSubmit(await EmailUtils.getVerificationCode(corrected));
 
@@ -62,18 +64,23 @@ test.describe('Signup', () => {
       await expectAccessible(page);
     });
 
-    test('should create account, verify email via LINK, and land on home page', async ({
+    test('confirms from the emailed link with the sign-up password and lands on home', async ({
       page,
       signupPage,
       verifyEmailPage,
       homePage,
     }) => {
-      const email = await signupPage.fillAndSubmitForm();
+      const password = faker.internet.password({length: 12});
+      const email = await signupPage.fillAndSubmitForm(password);
 
       await verifyEmailPage.expectToBeOnPage();
       const message = await EmailUtils.findEmailByRecipient(email);
       const verificationLink = EmailUtils.extractOnboardingVerifyEmailLink(message?.Text);
+      // Opening the link loads the app afresh, as another tab or browser would, so it asks for the password.
       await page.goto(verificationLink);
+      await verifyEmailPage.expectToBeOnPage();
+      await expectAccessible(page);
+      await verifyEmailPage.inputPasswordAndSubmit(password);
 
       await homePage.expectToBeOnPage();
       await homePage.expectWelcomeMessage();
@@ -83,53 +90,6 @@ test.describe('Signup', () => {
       await homePage.expectToBeOnPage();
       await homePage.expectUserLoggedIn();
       await expect(homePage.alreadyVerifiedToastTitle).toBeVisible();
-    });
-
-    test('should confirm email via LINK in another browser, move the signup tab on, and offer login there', async ({
-      browser,
-      page,
-      signupPage,
-      verifyEmailPage,
-      homePage,
-    }) => {
-      // Two browsers each sign in, so this journey needs more than the default budget.
-      test.slow();
-      const password = faker.internet.password({length: 12});
-      const email = await signupPage.fillAndSubmitForm(password);
-      await verifyEmailPage.expectToBeOnPage();
-      const message = await EmailUtils.findEmailByRecipient(email);
-
-      const otherContext = await browser.newContext({storageState: {cookies: [], origins: []}});
-      try {
-        const otherPage = await otherContext.newPage();
-        const otherLoginPage = new LoginPage(otherPage);
-        const otherHomePage = new HomePage(otherPage);
-        await otherPage.goto(EmailUtils.extractOnboardingVerifyEmailLink(message?.Text));
-
-        await expect(otherPage.getByText('Email confirmed')).toBeVisible();
-        await expect(
-          otherPage.getByText('Go back to where you signed up, or log in here.'),
-        ).toBeVisible();
-
-        await page.bringToFront();
-        await page.evaluate(() =>
-          document.dispatchEvent(new Event('visibilitychange', {bubbles: true})),
-        );
-        await homePage.expectToBeOnPage();
-        await homePage.expectWelcomeMessage();
-        await homePage.expectUserLoggedIn();
-
-        await otherPage.bringToFront();
-        await otherPage.getByTestId('log-in-button').click();
-        await expect(otherPage).toHaveURL(/\/login\?email=/);
-        await expect(otherLoginPage.emailInput).toHaveValue(email.toLowerCase());
-        await otherLoginPage.passwordInput.fill(password);
-        await otherLoginPage.submitButton.click();
-        await otherHomePage.expectToBeOnPage();
-        await otherHomePage.expectUserLoggedIn();
-      } finally {
-        await otherContext.close();
-      }
     });
 
     test('should redirect to login on link click', async ({page, signupPage}) => {
@@ -178,12 +138,16 @@ test.describe('Signup', () => {
   });
 
   test.describe('Validation errors', () => {
-    test('should show error for email already in use', async ({signupPage}) => {
-      await signupPage.emailInput.fill(VERIFIED_ACCOUNT_EMAIL);
-      await signupPage.passwordInput.fill(faker.internet.password());
-      await signupPage.submitButton.click();
+    test("an address that already has an account gets the same 'check your email' screen", async ({
+      page,
+      signupPage,
+      verifyEmailPage,
+    }) => {
+      await signupPage.fillAndSubmitForm(undefined, VERIFIED_ACCOUNT_EMAIL);
 
-      await expect(signupPage.emailAlreadyInUseError).toBeVisible();
+      await verifyEmailPage.expectToBeOnPage();
+      await expect(verifyEmailPage.sentToEmail).toHaveText(VERIFIED_ACCOUNT_EMAIL);
+      await expect(page.getByText(/already in use/i)).toHaveCount(0);
     });
 
     test('refuses a disposable address at the email field', async ({page, signupPage}) => {

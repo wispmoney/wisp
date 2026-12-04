@@ -3,38 +3,40 @@ import {Locator, Page, expect} from '@playwright/test';
 export class VerifyEmailPage {
   readonly page: Page;
   readonly inputOtp: Locator;
+  readonly passwordInput: Locator;
   readonly verifyCodeButton: Locator;
-  readonly wrongAddressButton: Locator;
-  readonly newEmailInput: Locator;
-  readonly sendToNewAddressButton: Locator;
   readonly sentToEmail: Locator;
   readonly pageTitle: Locator;
-  readonly logOutButton: Locator;
+  readonly signUpAgainButton: Locator;
+  readonly signUpAgainLink: Locator;
   readonly invalidOrExpiredCodeError: Locator;
+  readonly wrongCodeOrPasswordError: Locator;
+  readonly confirmFailedError: Locator;
   readonly invalidLinkToastTitle: Locator;
-  readonly invalidOrExpiredLinkError: Locator;
   readonly emailAlreadyVerifiedToast: Locator;
   readonly resendSuccessToastTitle: Locator;
   readonly resendCodeButton: Locator;
-  readonly logInButton: Locator;
+  readonly resendFailedError: Locator;
 
   constructor(page: Page) {
     this.page = page;
     this.inputOtp = page.getByTestId('input-otp');
+    this.passwordInput = page.locator('#verify-password');
     this.verifyCodeButton = page.getByTestId('verify-button');
-    this.wrongAddressButton = page.getByRole('button', {name: 'Wrong address?'});
-    this.newEmailInput = page.getByLabel('Email address');
-    this.sendToNewAddressButton = page.getByRole('button', {name: 'Send code'});
     this.sentToEmail = page.getByTestId('verify-email-address');
     this.pageTitle = page.getByText('Check your email');
-    this.logOutButton = page.getByRole('button', {name: 'Log out'});
+    this.signUpAgainButton = page.getByTestId('sign-up-again-button');
+    this.signUpAgainLink = page.getByTestId('sign-up-again-link');
     this.invalidOrExpiredCodeError = page.getByText('This code is invalid or has expired.');
-    this.invalidOrExpiredLinkError = page.getByText('Invalid or expired verification link');
+    this.wrongCodeOrPasswordError = page.getByText(
+      'The code or password is wrong, or the code has expired.',
+    );
+    this.confirmFailedError = page.getByText("Couldn't confirm your email. Try again.");
     this.invalidLinkToastTitle = page.getByText('Invalid verification link');
     this.emailAlreadyVerifiedToast = page.getByText('Your email has already been verified');
     this.resendSuccessToastTitle = page.getByText('New verification email sent');
     this.resendCodeButton = page.getByTestId('resend-code-button');
-    this.logInButton = page.getByTestId('log-in-button');
+    this.resendFailedError = page.getByText("Couldn't send a new verification email. Try again.");
   }
 
   async navigate() {
@@ -53,9 +55,9 @@ export class VerifyEmailPage {
     await this.verifyCodeButton.click();
   }
 
-  async changeAddress(email: string) {
-    await this.wrongAddressButton.click();
-    await this.newEmailInput.fill(email);
-    await this.sendToNewAddressButton.click();
+  /** For a tab that doesn't hold the sign-up password: after a reload, or from the emailed link. */
+  async inputPasswordAndSubmit(password: string) {
+    await this.passwordInput.fill(password);
+    await this.verifyCodeButton.click();
   }
 }
