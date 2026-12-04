@@ -63,7 +63,7 @@ Detail and the operator's re-run write: `docs/ai-limits.md`.
 
 ## The contract
 
-`src/app/modules/banking/categorization/providers/claude-categorization-contract.json` holds the prompt, schemas, enums and limits. Merchant identification's prompt and schema are in `src/app/modules/banking/categorization/providers/claude-merchant-contract.json`. Both are imported by the provider, so the build copies them into `dist/`.
+`src/app/modules/banking/categorization/providers/claude-categorization-contract.json` holds the prompt, schemas, enums and limits. Merchant identification's prompt and schema are in `src/app/modules/banking/categorization/providers/claude-merchant-contract.json`; merchants store its `kind`. The provider imports both, so the build copies them into `dist/`.
 
 - A prompt change bumps `BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION`, which the provider spec pins to a hash of the requests it builds.
 - Category values, labels and the boundary descriptions the model reads live in `@wisp/contracts` (`packages/contracts/src/categories.ts`). `category` is a plain `varchar(32)` column, so a new category needs no migration, but changes the contract's enums: `npm run contract:input` regenerates them. The web app needs its label, icon and color tokens (`apps/web/src/features/banking/utils/bank-transaction-category-meta.ts`, `apps/web/src/index.css`). Stored rows keep their category until re-checked.

@@ -2,6 +2,7 @@ import {getQueueToken} from '@nestjs/bullmq';
 import {INestApplication} from '@nestjs/common';
 import {ConfigService} from '@nestjs/config';
 import {getRepositoryToken} from '@nestjs/typeorm';
+import type {RecurringSeriesLists} from '@wisp/contracts';
 import {Queue} from 'bullmq';
 import Redis from 'ioredis';
 import {createHash} from 'node:crypto';
@@ -33,6 +34,7 @@ import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {enableMerchantLogosE2e, getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
+import {createBankingOwner} from '../../utils/banking-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 import {waitFor} from '../../utils/wait-utils';
 
@@ -389,11 +391,26 @@ describe('Merchant logos', () => {
 		);
 		expect(await merchants.findBy({accountId: owner.id})).toEqual(
 			expect.arrayContaining([
-				expect.objectContaining({key: 'example shop', status: 'IDENTIFIED', brand: 'Example Shop'}),
-				expect.objectContaining({key: 'jane example', status: 'NONE', logoId: null}),
-				expect.objectContaining({key: 'alex example', status: 'NONE', logoId: null, attempts: 0}),
-				expect.objectContaining({key: 'example shop station', status: 'IDENTIFIED', logoId: null}),
-				expect.objectContaining({key: 'example pay', status: 'IDENTIFIED', brand: 'Example Pay'}),
+				expect.objectContaining({
+					key: 'example shop',
+					status: 'IDENTIFIED',
+					kind: 'BUSINESS',
+					brand: 'Example Shop',
+				}),
+				expect.objectContaining({key: 'jane example', status: 'NONE', kind: 'PERSON', logoId: null}),
+				expect.objectContaining({key: 'alex example', status: 'NONE', kind: null, logoId: null, attempts: 0}),
+				expect.objectContaining({
+					key: 'example shop station',
+					status: 'IDENTIFIED',
+					kind: 'BUSINESS',
+					logoId: null,
+				}),
+				expect.objectContaining({
+					key: 'example pay',
+					status: 'IDENTIFIED',
+					kind: 'PAYMENT_SERVICE',
+					brand: 'Example Pay',
+				}),
 			]),
 		);
 		expect(await merchants.countBy({accountId: owner.id})).toBe(5);
@@ -406,10 +423,12 @@ describe('Merchant logos', () => {
 		const keys = [synced, unsynced].map(({merchantKey}) => getMerchantKeyName(merchantKey)!);
 		const added = await merchants.findBy({accountId: owner.id, key: In(keys)});
 		expect(added.map(({key}) => key)).toEqual([keys[0]]);
-		await waitFor(
-			() => merchants.findOneByOrFail({id: added[0].id}),
-			({status}) => status !== 'PENDING',
-		);
+		expect(
+			await waitFor(
+				() => merchants.findOneByOrFail({id: added[0].id}),
+				({status}) => status !== 'PENDING',
+			),
+		).toMatchObject({status: 'NONE', kind: 'UNCLEAR'});
 		// logo.dev's logo, rated by its vector original; a site logo.dev doesn't know shows its own icon.
 		expect(await logos.findOneByOrFail({domain: 'shop.example.test'})).toMatchObject({
 			sourceUrl: `${LOGO_DEV_ASSET}shop`,
@@ -545,6 +564,36 @@ describe('Merchant logos', () => {
 		expect(renewed.version).not.toBe(logo.version);
 		const refreshed = await owner.agent.get(`/bank-transactions/${purchase.id}`).expect(200);
 		expect(refreshed.body.merchantLogoUrl).toBe(`/merchant-logos/${logo.id}/${renewed.version}`);
+	});
+
+	it('leaves two equal yearly payments to a payee identified as a person out of recurring payments', async () => {
+		const {owner: payer, agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await fixtures.createTransactions(
+			bankAccount,
+			['2025-03-10', '2026-03-12'].map((date) =>
+				bookedRow(date, '-120.00', {counterpartyName: 'Jane Example', category: 'LOANS_AND_DEBT'}),
+			),
+		);
+		// Another owner's merchant of the same name is already known as a person.
+		const neighbour = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		await merchants.save(
+			merchants.create({accountId: neighbour.id, key: 'jane example', status: 'NONE', kind: 'PERSON'}),
+		);
+		const expenses = async () =>
+			(
+				(await agent.get('/recurring-series').query({asOf: '2026-10-17'}).expect(200))
+					.body as RecurringSeriesLists
+			).expenses.series;
+		expect(await expenses()).toEqual([expect.objectContaining({name: 'Jane Example', cadence: 'YEARLY'})]);
+
+		await app.get(MerchantLogoService).enqueueForOwnerSafely(payer.id);
+		expect(
+			await waitFor(
+				() => merchants.findOneByOrFail({accountId: payer.id, key: 'jane example'}),
+				({status}) => status !== 'PENDING',
+			),
+		).toMatchObject({status: 'NONE', kind: 'PERSON'});
+		expect(await expenses()).toEqual([]);
 	});
 
 	it('serves cached logos with acquisition and identification disabled', async () => {

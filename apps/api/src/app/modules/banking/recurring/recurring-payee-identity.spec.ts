@@ -2,6 +2,7 @@ import type {BankTransactionCategory} from '@wisp/contracts';
 
 import {getBankTransactionMerchantKey} from '../categorization/bank-transaction-merchant-key';
 import {type RecurringEvidence, inferRecurringIdentities} from './recurring-payee-identity';
+import {detectRecurringSeries} from './recurring-series-detection';
 
 let nextId = 0;
 
@@ -75,6 +76,51 @@ describe('inferRecurringIdentities', () => {
 		expect(inferRecurringIdentities([source, counterpartyOnly])).toEqual([
 			expect.objectContaining({merchantKey: 'EXPENSE:alex-sam example', personTransfer: true}),
 			expect.objectContaining({merchantKey: 'EXPENSE:alex-sam example', personTransfer: true}),
+		]);
+	});
+	it.each([
+		['a person', 'PERSON', []],
+		['a business', 'BUSINESS', [{cadence: 'YEARLY', amountKind: 'FIXED'}]],
+	] as const)(
+		'gives two equal yearly payments to a payee that merchant identification named %s the series %j',
+		(_case, merchantKind, expected) => {
+			const rows = ['2025-03-10', '2026-03-12'].map((date) =>
+				row({
+					date,
+					amountCents: 12000n,
+					baseAmountCents: 12000n,
+					counterpartyName: 'Alex Example',
+					category: 'LOANS_AND_DEBT',
+					merchantKind,
+				}),
+			);
+			expect(detectRecurringSeries(inferRecurringIdentities(rows), '2026-10-17')).toEqual(
+				expected.map((series) => expect.objectContaining(series)),
+			);
+		},
+	);
+	it('keeps a business yearly series when a payment to a person names the business', () => {
+		const business = ['2025-03-10', '2026-03-12'].map((date) =>
+			row({
+				date,
+				amountCents: 12000n,
+				baseAmountCents: 12000n,
+				counterpartyName: 'Example Finance',
+				category: 'LOANS_AND_DEBT',
+				merchantKind: 'BUSINESS',
+			}),
+		);
+		const person = sepaDebit('Example Finance', {
+			date: '2026-06-01',
+			amountCents: 4500n,
+			baseAmountCents: 4500n,
+			bankAccountId: 'account-2',
+			counterpartyName: 'Alex Example',
+			category: 'LOANS_AND_DEBT',
+			merchantKind: 'PERSON',
+		});
+		expect(detectRecurringSeries(inferRecurringIdentities([...business, person]), '2026-10-17')).toEqual([
+			expect.objectContaining({cadence: 'YEARLY', transactionIds: business.map(({id}) => id)}),
 		]);
 	});
 	it.each<[string, Partial<RecurringEvidence>, boolean]>([
