@@ -87,8 +87,8 @@ never a data series.
 
 Each category keeps one colour and icon everywhere, from
 `src/features/banking/utils/bank-transaction-category-meta.ts`; `test/unit/category-colours.spec.ts`
-keeps the colours apart and off the navigation icons. The category label, its source and pending or
-failed status are always text as well.
+keeps the colours apart and off the navigation icons; `test/unit/tag-colours.spec.ts`, off tag
+colours. A category's label, source and pending or failed status are always text.
 
 ### Typography
 
@@ -145,7 +145,7 @@ Lucide icons, 16px in controls. A meaningful icon has a text equivalent; a decor
 - **Lint** (`eslint-rules/design.js`): raw colours, one-off sizes, focus rings, backdrop blur,
   gradients and a text colour on a destructive fill are refused in component source; an exception
   is a disable comment that gives its reason.
-- **Contrast and categories:** the two specs above.
+- **Contrast, categories, tags:** the specs above.
 - **Layout:** the layout specs under `test/e2e`, 1440 to 320px, both themes, demo and
   worst-case data.
 
@@ -164,10 +164,9 @@ Outlines, not box-shadow rings, because they survive forced-colours mode.
 
 `Button` labels are specific ("Connect a bank", "Reconnect"). `default` is the view's one primary
 action, in Midnight (on Accounts, Import a file without bank sync); `outline` serves secondary,
-row and empty-state actions; `secondary` is a quiet
-filled action beside a primary one; `ghost` serves toolbar and dismiss actions; `link` is an inline
-action inside text; `destructive` confirms a destructive action. An `icon` button always has an
-`aria-label`.
+row and empty-state actions; `secondary` is a filled action beside a primary one; `ghost`
+serves toolbar and dismiss actions; `link` is an action inside text; `destructive` confirms
+a destructive action, `default` a merge. An `icon` button has an `aria-label`.
 
 `TextAction` (`src/components/shared/text-action.tsx`) is the `sm` ghost button in `primary` text
 for "All" and "Open in Transactions". Pending states pair motion with text.

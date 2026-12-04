@@ -35,7 +35,7 @@ export async function buildDataExport(
 				FROM "bank_accounts" a JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
 				WHERE c."accountId" = $1 ORDER BY a."createdAt", a."id"`,
 			),
-			one(`SELECT "id", "name", "createdAt" FROM "tags" WHERE "accountId" = $1 ORDER BY lower("name")`),
+			one(`SELECT "id", "name", "color", "createdAt" FROM "tags" WHERE "accountId" = $1 ORDER BY lower("name")`),
 			one(
 				`SELECT "seriesKey", "transactionIds", "createdAt" FROM "recurring_series_hides"
 				WHERE "accountId" = $1 ORDER BY "createdAt"`,

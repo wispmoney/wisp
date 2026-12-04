@@ -15,6 +15,7 @@ import {
   type RecurringSummary,
   type ReportingCurrency,
   type SpendingPace,
+  type TagMonthlyTotals,
 } from '@wisp/contracts';
 
 import {successfulBankRefresh} from '../data/bank-sync-run.data';
@@ -182,6 +183,10 @@ export async function mockEmptyHome(page: Page) {
     } satisfies BankTransactionBreakdown);
   });
   await mockJson(page, '**/bank-transactions/review-counts', EMPTY_REVIEW_COUNTS);
+  await mockJson(page, '**/tags/monthly-totals?**', {
+    baseCurrency: null,
+    months: [],
+  } satisfies TagMonthlyTotals);
   await mockJson(page, '**/bank-transactions/totals?**', {
     baseCurrency: null,
     spending: '0.00',

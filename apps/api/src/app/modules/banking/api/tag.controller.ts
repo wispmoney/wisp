@@ -1,12 +1,25 @@
-import {Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post} from '@nestjs/common';
-import type {Tag, TagWithCount} from '@wisp/contracts';
+import {
+	Body,
+	Controller,
+	Delete,
+	Get,
+	HttpCode,
+	Param,
+	ParseUUIDPipe,
+	Patch,
+	Post,
+	Query,
+	UseInterceptors,
+} from '@nestjs/common';
+import type {Tag, TagMonthlyTotals, TagWithCount} from '@wisp/contracts';
 
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 
 import {TagService} from '../tags/tag.service';
-import {TagSaveDto} from './dtos/notes-and-tags.dto';
+import {TagMergeDto, TagMonthlyTotalsQueryDto, TagSaveDto, TagUpdateDto} from './dtos/notes-and-tags.dto';
+import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
 
 @Controller('tags')
 export class TagController {
@@ -18,18 +31,38 @@ export class TagController {
 		return this.tagService.findAll(account.id);
 	}
 
+	@Get('monthly-totals')
+	@TokenReadable()
+	@UseInterceptors(TotalsCurrencyInterceptor)
+	monthlyTotals(
+		@CurrentAccount() account: Account,
+		@Query() query: TagMonthlyTotalsQueryDto,
+	): Promise<TagMonthlyTotals> {
+		return this.tagService.monthlyTotals(account, query.from, query.to);
+	}
+
 	@Post()
 	create(@CurrentAccount() account: Account, @Body() dto: TagSaveDto): Promise<Tag> {
 		return this.tagService.create(account.id, dto.name);
 	}
 
 	@Patch(':id')
-	rename(
+	update(
 		@CurrentAccount() account: Account,
 		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
-		@Body() dto: TagSaveDto,
+		@Body() dto: TagUpdateDto,
 	): Promise<Tag> {
-		return this.tagService.rename(account.id, id, dto.name);
+		return this.tagService.update(account.id, id, {name: dto.name, color: dto.color});
+	}
+
+	@Post(':id/merge')
+	@HttpCode(200)
+	merge(
+		@CurrentAccount() account: Account,
+		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
+		@Body() dto: TagMergeDto,
+	): Promise<TagWithCount> {
+		return this.tagService.merge(account.id, id, dto.intoTagId);
 	}
 
 	@Delete(':id')

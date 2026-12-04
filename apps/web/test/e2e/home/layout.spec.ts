@@ -1,5 +1,11 @@
 import type {Locator, Page} from '@playwright/test';
-import type {ImportReminderList} from '@wisp/contracts';
+import {
+  type ImportReminderList,
+  TAG_COLORS,
+  TAG_NAME_MAX_LENGTH,
+  type TagMonthlyTotals,
+  type TagWithCount,
+} from '@wisp/contracts';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 
@@ -14,6 +20,7 @@ import {
   homeRecurring,
   mockSyntheticHome,
   monthTransactions,
+  monthsBetween,
 } from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
@@ -624,6 +631,105 @@ for (const {width, theme} of [
     }
     await expectNoHorizontalOverflow(page);
     expect.soft(await outside(days, 'svg, text')).toEqual([]);
+  });
+}
+
+/** Eight tags, one per colour, with long, unbreakable and non-Latin names, and huge amounts every month. */
+function worstTags() {
+  const names = [
+    'W'.repeat(40),
+    'Shared with flatmates, split every month',
+    'Renovation of the kitchen and bathroom 2026',
+    'Überweisungen für die Ferienwohnung',
+    '日本旅行と東京での出張費用',
+    'Gifts',
+    'Work expenses to claim back',
+    'Lisbon',
+  ];
+  const tags: TagWithCount[] = TAG_COLORS.map((color, index) => ({
+    id: `00000000-0000-4000-8000-00000000f0${index}0`,
+    name: names[index].slice(0, TAG_NAME_MAX_LENGTH),
+    color,
+    transactionCount: 99_999 - index,
+  }));
+  const totals: TagMonthlyTotals = {
+    baseCurrency: 'EUR',
+    months: monthsBetween(FIRST_MONTH, '2026-11').map((month, monthIndex) => ({
+      month: `${month}-01`,
+      tags: tags.map((tag, index) => ({
+        tagId: tag.id,
+        spending: (9_876_543.21 - index * 1000 - monthIndex).toFixed(2),
+        income: index % 2 === 0 ? (8_765_432.1 - index).toFixed(2) : '0.00',
+      })),
+    })),
+  };
+  return {tags, totals};
+}
+
+for (const {width, theme, text} of [
+  {width: 1440, theme: 'light', text: 100},
+  {width: 1440, theme: 'dark', text: 100},
+  {width: 1440, theme: 'light', text: 150},
+  {width: 390, theme: 'light', text: 100},
+  {width: 320, theme: 'light', text: 100},
+  {width: 320, theme: 'dark', text: 100},
+  {width: 320, theme: 'light', text: 150},
+] as const) {
+  test(`the Tags card on Insights fits worst-case tags at ${width}px in ${theme} at ${text}% text`, async ({
+    page,
+  }) => {
+    const phone = width < 640;
+    await page.setViewportSize({width, height: 1000});
+    await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+    await mockSyntheticHome(page, {history: worstInsights()});
+    const {tags, totals} = worstTags();
+    await mockJson(page, '**/tags', tags);
+    await mockJson(page, '**/tags/monthly-totals?**', totals);
+    await page.goto('/insights');
+    await expect(page.getByRole('heading', {name: 'Insights', level: 1})).toBeVisible();
+    if (text !== 100) await page.addStyleTag({content: `html { font-size: ${text}%; }`});
+    const card = page.getByRole('region', {name: 'Tags'});
+    await expectLoaded(card);
+    // A phone lists one row per tag that opens its months; wider screens show the table.
+    const rows = phone
+      ? card.getByRole('button', {expanded: false})
+      : card.getByRole('row').filter({has: page.locator('th[scope="row"]')});
+    await expect(rows).toHaveCount(tags.length);
+    await page.evaluate(() => document.fonts.ready);
+    if (phone) await rows.first().click();
+    if (process.env.HOME_POLISH_CAPTURE_DIR) {
+      await mkdir(process.env.HOME_POLISH_CAPTURE_DIR, {recursive: true});
+      await card.screenshot({
+        path: join(
+          process.env.HOME_POLISH_CAPTURE_DIR,
+          `insights-tags-${theme}-${width}-${text}.png`,
+        ),
+      });
+    }
+    // The card alone: at 150% text other Insights cards answer for their own overflow.
+    const cardFits = () => card.evaluate((element) => element.scrollWidth <= element.clientWidth);
+    expect(await cardFits()).toBe(true);
+    const box = await boxOf(card);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    const names = phone
+      ? card.getByRole('button', {expanded: false}).or(card.getByRole('button', {expanded: true}))
+      : card.locator('th[scope="row"]');
+    for (const name of await names.all()) expect.soft(await outside(name, 'span')).toEqual([]);
+    const amounts = await card.locator('.numeric').allTextContents();
+    expect
+      .soft((await brokenAmounts(page)).filter((text) => amounts.includes(text ?? '')))
+      .toEqual([]);
+    if (phone)
+      for (const link of await card.getByRole('link').all())
+        expect.soft((await boxOf(link)).height).toBeGreaterThanOrEqual(44);
+
+    await card.getByRole('button', {name: 'Received'}).click();
+    await expect(
+      phone
+        ? card.getByRole('button', {expanded: false}).or(card.getByRole('button', {expanded: true}))
+        : rows,
+    ).toHaveCount(tags.length / 2);
+    expect(await cardFits()).toBe(true);
   });
 }
 

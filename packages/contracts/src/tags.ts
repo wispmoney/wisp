@@ -1,10 +1,26 @@
 /** Longest tag name, in characters. */
 export const TAG_NAME_MAX_LENGTH = 40;
 
+/** The tag colours, in the order new tags take them. Keys, not colour values, so the web app can tune the shades. */
+export const TAG_COLORS = ['blue', 'orange', 'teal', 'pink', 'green', 'violet', 'amber', 'sky'] as const;
+export type TagColor = (typeof TAG_COLORS)[number];
+
+/**
+ * The colour a new tag gets beside tags that have `colors`: the one fewest of them have, the earliest in
+ * {@link TAG_COLORS} on a tie. So an owner's first eight tags take the eight in order, and a recoloured or deleted tag
+ * frees its colour for the next.
+ */
+export function nextTagColor(colors: readonly TagColor[]): TagColor {
+	const counts = new Map<TagColor, number>(TAG_COLORS.map((color) => [color, 0]));
+	for (const color of colors) counts.set(color, (counts.get(color) ?? 0) + 1);
+	return TAG_COLORS.reduce((best, color) => (counts.get(color)! < counts.get(best)! ? color : best));
+}
+
 /** One of the owner's tags, as a transaction carries it. */
 export type Tag = {
 	id: string;
 	name: string;
+	color: TagColor;
 };
 
 /** One entry of `GET /tags`, which lists the owner's tags by name. */
@@ -14,7 +30,40 @@ export type TagWithCount = Tag & {
 };
 
 /**
- * `POST /tags` and `PATCH /tags/:id` body; the response is the saved {@link Tag}. The name is trimmed, and a name another
- * of the owner's tags has in any letter case is refused (409).
+ * `POST /tags` body; the response is the saved {@link Tag}. The name is trimmed, and a name another of the owner's tags
+ * has in any letter case is refused (409).
  */
 export type TagSaveRequest = {name: string};
+
+/** `PATCH /tags/:id` body: a new name (checked as on create), a new colour, or both. The response is the saved {@link Tag}. */
+export type TagUpdateRequest = {name?: string; color?: TagColor};
+
+/**
+ * `POST /tags/:id/merge` body. Every transaction with this tag gets `intoTagId` instead (once, when it had both) and this
+ * tag is deleted. The response is the kept tag as `GET /tags` lists it.
+ */
+export type TagMergeRequest = {intoTagId: string};
+
+/** `GET /tags/monthly-totals` query: calendar dates, each month from the one `from` falls in through `to`. */
+export type TagMonthlyTotalsQuery = {from: string; to: string};
+
+/** One tag's money in one month, on the definitions of `GET /bank-transactions/totals` filtered to that tag and month. */
+export type TagMonthTotal = {
+	tagId: string;
+	/** Spending net of refunds, positive. */
+	spending: string;
+	income: string;
+};
+
+/**
+ * `GET /tags/monthly-totals`: per month, oldest first, the tags with money in it by name. A transaction with two tags counts
+ * toward each. Months and tags with nothing counted are left out.
+ */
+export type TagMonthlyTotals = {
+	baseCurrency: string | null;
+	months: Array<{
+		/** The month's first day, `YYYY-MM-01`. */
+		month: string;
+		tags: TagMonthTotal[];
+	}>;
+};

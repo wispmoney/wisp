@@ -213,6 +213,7 @@ export function BulkTagAction({
         setOpen(false);
         onCreate(name);
       }}
+      sheet={sheet}
     />
   );
 
@@ -230,7 +231,7 @@ export function BulkTagAction({
             }
             description='Choose or create a tag for the selected transactions'
           >
-            <div className='p-2'>{picker}</div>
+            <div className='flex h-[78dvh] min-h-0 flex-col'>{picker}</div>
           </PickerSheetContent>
         </Drawer>
       </>
