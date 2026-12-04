@@ -32,15 +32,10 @@ import {
 /** The strongest cell's share of the heat colour behind its amount. */
 const HEAT_MAX = 0.18;
 const SKELETON_ROWS = 3;
-/** The figure columns' width while the amounts load. */
 const SKELETON_COLUMN = '6rem';
 const NAME_COLUMN = 'w-36 sm:w-48';
 const PHONE_LINE = 'grid items-center gap-x-2';
 
-/**
- * Each tag's spending or income in the period picked on Insights, by month or, for a long period, by year. Hidden
- * while the owner has no tags, or none has money in the whole history.
- */
 export function TagTotalsCard({
   today,
   from,
@@ -53,7 +48,6 @@ export function TagTotalsCard({
   from: string;
   to: string;
   byYear: boolean;
-  /** The period's months as the history reports them; null while it loads. */
   months: MonthPoint[] | null;
 }) {
   const [flow, setFlow] = useState<TagFlow>('spending');
@@ -191,7 +185,6 @@ function ColumnLabel({column}: {column: TagColumn}) {
   );
 }
 
-/** The table from `sm`; null rows draw the loading rows under the same headings. */
 function TagTable({
   columns,
   columnWidth,
@@ -289,7 +282,6 @@ const cellLabel = (row: TagRow, column: TagColumn, cell: TagCell, rows: ShownRow
 const totalLabel = (row: TagRow, rows: ShownRows) =>
   `${row.tag.name}, total: ${money(row.total, rows.currency)} ${rows.verb}`;
 
-/** Change from the column before the latest to the latest. */
 function change(row: TagRow) {
   const latest = row.cells[row.cells.length - 1].cents;
   const before = row.cells[row.cells.length - 2]?.cents ?? 0;
@@ -297,10 +289,6 @@ function change(row: TagRow) {
   return latest > 0 ? 'new' : '–';
 }
 
-/**
- * Below `sm`: one row per tag with the latest month or year and its change; the row opens every period and the
- * total. Null rows draw the loading rows under the same headings.
- */
 function PhoneRows({
   columns,
   columnWidth,
@@ -363,7 +351,7 @@ function PhoneRows({
                       <TagPill tag={row.tag} className='max-w-full' />
                     </span>
                     <span className='text-right numeric whitespace-nowrap'>
-                      <span className={cn(latestCell.cents === 0 && 'text-faint')}>
+                      <span className={cn(latestCell.cents === 0 && 'text-muted-foreground')}>
                         {latestCell.cents === 0 ? '–' : money(latestCell, rows.currency)}
                       </span>
                       {previous && (
@@ -454,7 +442,7 @@ function Amount({
   );
   if (cell.cents === 0)
     return (
-      <span aria-hidden={!lead || undefined} className={cn(classes, 'text-faint')}>
+      <span aria-hidden={!lead || undefined} className={cn(classes, 'text-muted-foreground')}>
         {leading}–
       </span>
     );

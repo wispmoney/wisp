@@ -7,10 +7,6 @@ import {historyFrom} from '@/features/dashboard/utils/overview';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {api} from '@/utils/api';
 
-/**
- * Each tag's spending and income by month over the history Insights reads, as of the local date `today`. Read only
- * when `enabled`, such as once the owner has a tag.
- */
 export function useTagMonthlyTotals(today: string, enabled: boolean) {
   const from = historyFrom(today);
   const accepted = useFiguresCurrencyAccepted();

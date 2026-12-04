@@ -4,7 +4,7 @@ import {BANK_TRANSACTION_CATEGORIES, TAG_COLORS, type TagColor} from '@wisp/cont
 
 import {BANK_TRANSACTION_CATEGORY_META} from '../../src/features/banking/utils/bank-transaction-category-meta';
 import {TAG_COLOR_META} from '../../src/features/banking/utils/tag-color-meta';
-import {type Theme, resolve} from '../utils/theme-css';
+import {type Theme, oklab, resolve} from '../utils/theme-css';
 
 const CATEGORIES = BANK_TRANSACTION_CATEGORIES.filter((category) => category !== 'NEEDS_REVIEW');
 
@@ -16,22 +16,6 @@ function resolveVariable(color: string, theme: Theme) {
 const tagColour = (color: TagColor, theme: Theme) =>
   resolveVariable(TAG_COLOR_META[color].color, theme);
 
-/** A colour in OKLab, where the straight distance between two colours follows how different they look. */
-function oklab(hex: string) {
-  const [r, g, b] = [1, 3, 5]
-    .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
-    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  const [l, m, s] = [
-    0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b,
-    0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b,
-    0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b,
-  ].map(Math.cbrt);
-  return [
-    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
-  ];
-}
 const difference = (a: string, b: string) => Math.hypot(...oklab(a).map((v, i) => v - oklab(b)[i]));
 
 /** Two tags' dots side by side on a row read as two colours. */

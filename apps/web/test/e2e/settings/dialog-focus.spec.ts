@@ -1,8 +1,9 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
+import {TAG_COLORS, type TagWithCount} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
-import {expect, test} from '../../fixtures';
-import {animationsSettled} from '../../utils/layout';
+import {API_URL, expect, test} from '../../fixtures';
+import {animationsSettled, boxOf} from '../../utils/layout';
 
 const account = createAccount({
   id: '00000000-0000-4000-8000-000000000001',
@@ -137,3 +138,108 @@ for (const width of [390, 1024]) {
     await expect(trigger).toBeFocused();
   });
 }
+
+const tags: TagWithCount[] = Array.from({length: 24}, (_, index) => ({
+  id: `00000000-0000-4000-8000-0000000001${String(index).padStart(2, '0')}`,
+  name: `Example tag ${index + 1}`,
+  color: TAG_COLORS[index % TAG_COLORS.length],
+  transactionCount: index + 1,
+}));
+
+async function openMergePicker(page: Page) {
+  await page.route(`${API_URL}/tags`, (route) => route.fulfill({json: tags}));
+  await page.goto('/settings/tags');
+  const trigger = page.getByRole('button', {name: 'Edit Example tag 1', exact: true});
+  await trigger.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', {name: 'Merge into another tag'}).click();
+  await expect(dialog.getByRole('heading', {name: 'Merge Example tag 1'})).toBeVisible();
+  await animationsSettled(dialog);
+  const list = dialog
+    .locator('[data-radix-scroll-area-viewport]')
+    .filter({has: page.getByRole('listbox')})
+    .last();
+  return {trigger, dialog, list};
+}
+
+const scrollTopOf = (list: Locator) => list.evaluate((element) => element.scrollTop);
+// True once a touch fling has stopped moving the list, so a following wheel is not swallowed by it.
+const settled = (list: Locator) => {
+  let last = -1;
+  return async () => {
+    const now = await scrollTopOf(list);
+    const still = now === last;
+    last = now;
+    return still;
+  };
+};
+
+for (const dismissal of ['Escape', 'Close'] as const) {
+  test(`the Tags merge picker scrolls by wheel and touch inside its drawer and closes on ${dismissal}`, async ({
+    page,
+    browserName,
+  }) => {
+    const {trigger, dialog, list} = await openMergePicker(page);
+    const drawerTop = (await boxOf(dialog)).y;
+
+    await list.hover();
+    await page.mouse.wheel(0, 300);
+    await expect.poll(() => scrollTopOf(list)).toBeGreaterThan(0);
+    await page.mouse.wheel(0, -3000);
+    await expect.poll(() => scrollTopOf(list)).toBe(0);
+
+    if (browserName === 'chromium') {
+      const box = await boxOf(list);
+      const touch = await page.context().newCDPSession(page);
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height - 20;
+      await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
+      for (let step = 1; step <= 10; step++) {
+        await touch.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{x, y: y - step * 16}],
+        });
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+      }
+      await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+      await touch.detach();
+      await expect.poll(() => scrollTopOf(list)).toBeGreaterThan(0);
+      await expect.poll(settled(list)).toBe(true);
+    }
+
+    await list.hover();
+    await page.mouse.wheel(0, 3000);
+    await expect(dialog.getByRole('option', {name: 'Example tag 24'})).toBeInViewport({ratio: 1});
+    expect((await boxOf(dialog)).y).toBe(drawerTop);
+
+    if (dismissal === 'Escape') await page.keyboard.press('Escape');
+    else await dialog.getByRole('button', {name: 'Close', exact: true}).click();
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+}
+
+test('the Tags merge picker fits a short phone viewport and reaches its last tag', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 568, height: 320});
+  const {trigger, dialog, list} = await openMergePicker(page);
+  const bounds = await boxOf(dialog);
+  expect(bounds.y).toBeGreaterThanOrEqual(0);
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(320);
+  // The list starts low in the short drawer: wheel over its visible top, as a person would.
+  const top = await boxOf(list);
+  await page.mouse.move(top.x + top.width / 2, top.y + 20);
+  await page.mouse.wheel(0, 3000);
+  await expect
+    .poll(() => list.evaluate((e) => e.scrollTop + e.clientHeight >= e.scrollHeight - 1))
+    .toBe(true);
+  // A wheel gesture stays with the list it started in; the next one moves the drawer's body to the list's end.
+  await page.mouse.wheel(0, 3000);
+  await expect(dialog.getByRole('option', {name: 'Example tag 24'})).toBeInViewport({ratio: 1});
+  const close = dialog.getByRole('button', {name: 'Close', exact: true});
+  await expect(close).toBeInViewport({ratio: 1});
+  await close.click();
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+});

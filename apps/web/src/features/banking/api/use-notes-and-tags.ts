@@ -5,7 +5,6 @@ import type {
   BankTransactionBulkTagUpdate,
   BankTransactionNoteUpdate,
   BankTransactionTagsUpdate,
-  BankTransactionTotals,
   Tag,
   TagMergeRequest,
   TagSaveRequest,
@@ -17,9 +16,9 @@ import {HttpError, api, wasToasted} from '@/utils/api';
 
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
 import {dashboardQueryKeys} from './aggregate-query-keys';
-import {appendBankTransactionFilterParams} from './bank-transaction-filter-params';
 import {replaceListedTransaction} from './listed-transactions';
 import {bankQueryKeys} from './query-keys';
+import {listTotalsQueryOptions} from './use-bank-transaction-ledger';
 
 const tagQueryKeys = {all: ['tags'] as const};
 
@@ -187,19 +186,17 @@ export const useDeleteTag = () => {
 };
 
 /**
- * How many transactions carry both tags, or undefined until known: a tag filter matches rows with any of its tags,
- * so rows with either tag less the two tags' own counts.
+ * How many transactions carry both tags, undefined until known. A tag filter matches rows with any of its tags, so
+ * this is the two tags' own counts less the rows with either.
  */
 export function useTransactionsWithBoth(tags: readonly [TagWithCount, TagWithCount] | null) {
-  const filters: BankTransactionFilterParams = {tagIds: tags ? tags.map(({id}) => id) : []};
-  const {data} = useQuery({
-    queryKey: dashboardQueryKeys.listTotals(filters),
-    queryFn: () =>
-      api.get<BankTransactionTotals>(
-        `/bank-transactions/totals?${appendBankTransactionFilterParams(new URLSearchParams(), filters)}`,
-      ),
+  const query = useQuery({
+    ...listTotalsQueryOptions({tagIds: tags ? tags.map(({id}) => id) : []}),
     enabled: !!tags,
   });
-  if (!tags || !data) return undefined;
-  return Math.max(0, tags[0].transactionCount + tags[1].transactionCount - data.count);
+  const count =
+    tags && query.data
+      ? Math.max(0, tags[0].transactionCount + tags[1].transactionCount - query.data.count)
+      : undefined;
+  return {count, isLoading: query.isLoading, error: query.error, refetch: query.refetch};
 }

@@ -5,6 +5,7 @@ import {expectAccessible} from '../../utils/accessibility';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
 const PAYMENTS = [
+  {name: 'Example Bakery', amount: '12.00', day: '2026-09-20'},
   {name: 'Example Hotel', amount: '240.00', day: '2026-10-10'},
   {name: 'Example Railways', amount: '60.50', day: '2026-10-11'},
   {name: 'Example Museum', amount: '18.00', day: '2026-10-12'},
@@ -96,6 +97,13 @@ test.describe('notes and tags', () => {
     await page.keyboard.press('Escape');
     await details.getByRole('button', {name: 'Close transaction details'}).click();
     await expect(rowButton(page, 'Example Museum')).toHaveAccessibleName(/tagged Italy/);
+    await rowButton(page, 'Example Bakery').click();
+    await details.getByRole('button', {name: 'Add tag'}).click();
+    await page.getByRole('option', {name: 'Italy', exact: true}).click();
+    await expect(details.getByRole('button', {name: 'Remove tag Italy'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await details.getByRole('button', {name: 'Close transaction details'}).click();
+    await expect(rowButton(page, 'Example Bakery')).toHaveAccessibleName(/tagged Italy/);
 
     const panel = await openTransactionFilter(page, 'Tags');
     await panel.getByRole('option', {name: /Rome trip/}).click();
@@ -117,7 +125,6 @@ test.describe('notes and tags', () => {
     await page.goto('/settings/tags');
     const dialog = page.getByRole('dialog');
     const colour = (label: string) => dialog.getByRole('radio', {name: label});
-    // Each new tag takes the colour after the newest tag's.
     await page.getByRole('button', {name: 'Edit Italy'}).click();
     await expect(colour('Orange')).toBeChecked();
     await dialog.getByRole('button', {name: 'Cancel'}).click();
@@ -146,8 +153,16 @@ test.describe('notes and tags', () => {
     await page.getByRole('button', {name: 'Edit Rome 2026'}).click();
     await dialog.getByRole('button', {name: 'Merge into another tag'}).click();
     await expect(dialog.getByRole('option', {name: 'Rome 2026'})).toBeHidden();
+    await page.route('**/bank-transactions/totals*', (route) => route.fulfill({status: 500}));
     await dialog.getByRole('option', {name: 'Italy'}).click();
     await expect(dialog.getByRole('heading', {name: 'Merge tags'})).toBeVisible();
+    // The count's request is retried three times before it fails.
+    const countFailure = dialog.getByRole('alert').filter({hasText: "Couldn't count"});
+    await expect(countFailure).toBeVisible({timeout: 15_000});
+    await expect(dialog.getByRole('button', {name: 'Merge tags'})).toBeEnabled();
+    await page.unroute('**/bank-transactions/totals*');
+    await countFailure.getByRole('button', {name: 'Try again'}).click();
+    await expect(countFailure).toBeHidden();
     await expect(dialog).toContainText(
       "Merge Rome 2026 into Italy? Its 2 transactions get Italy, and Rome 2026 is deleted. This can't be undone.",
     );
@@ -160,18 +175,35 @@ test.describe('notes and tags', () => {
     await dialog.getByRole('button', {name: 'Merge tags'}).click();
     await expect(page.getByText('Merged Rome 2026 into Italy')).toBeVisible();
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole('button', {name: 'Edit Italy'})).toContainText('3 transactions');
+    await expect(page.getByRole('button', {name: 'Edit Italy'})).toContainText('4 transactions');
     await expect(page.getByRole('button', {name: 'Edit Rome 2026'})).toBeHidden();
 
     await page.goto('/insights?period=2026');
     const tagTotals = page.getByRole('region', {name: 'Tags'});
     await expect(tagTotals.getByRole('row')).toHaveCount(2);
+    const tagList = await page.request.get(`${API_URL}/tags`);
+    const italy = ((await tagList.json()) as {id: string; name: string}[]).find(
+      (each) => each.name === 'Italy',
+    );
+    const listRequest = page.waitForRequest(
+      (request) =>
+        new URL(request.url()).pathname.endsWith('/bank-transactions') &&
+        new URL(request.url()).searchParams.has('filter[tagIds][]'),
+    );
     await tagTotals.getByRole('link', {name: /^Italy, October 2026: .+ spent$/}).click();
-    await expect(page).toHaveURL(/\/transactions\?/);
+    const sent = new URL((await listRequest).url()).searchParams;
+    expect(sent.getAll('filter[tagIds][]')).toEqual([italy?.id]);
+    expect(sent.get('filter[date][from]')).toBe('2026-10-01');
+    expect(sent.get('filter[date][to]')).toBe('2026-10-31');
     await expect(chips.getByRole('button', {name: 'Remove filter: Italy'})).toBeVisible();
     await expect.poll(() => textOf(totals)).toContain('Spent €318.50');
-    for (const {name: payment} of PAYMENTS)
-      await expect(rowButton(page, payment)).toHaveAccessibleName(/tagged Italy/);
+    const tagged = page.getByRole('button', {name: /^Example .*tagged Italy/});
+    await expect(tagged).toHaveCount(3);
+    expect(await tagged.evaluateAll((rows) => rows.map((row) => row.textContent ?? ''))).toEqual([
+      expect.stringContaining('Example Museum'),
+      expect.stringContaining('Example Railways'),
+      expect.stringContaining('Example Hotel'),
+    ]);
   });
 
   for (const colorScheme of ['light', 'dark'] as const) {

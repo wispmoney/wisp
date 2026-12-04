@@ -292,6 +292,20 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		);
 	}
 
+	async replaceSavedTag(manager: EntityManager, ownerId: Account['id'], from: string, into: string): Promise<void> {
+		await manager.query(
+			`UPDATE "bank_import_doubtful_rows" saved
+			SET "ownerEdits" = jsonb_set(saved."ownerEdits", '{tagIds}', (
+				SELECT jsonb_agg(DISTINCT CASE WHEN tag_id = $2 THEN $3 ELSE tag_id END)
+				FROM jsonb_array_elements_text(saved."ownerEdits"->'tagIds') tag_id
+			))
+			FROM "bank_imports" bank_import
+			WHERE bank_import."id" = saved."importId" AND bank_import."accountId" = $1
+				AND saved."ownerEdits"->'tagIds' ? $2`,
+			[ownerId, from, into],
+		);
+	}
+
 	private async changeDoubtfulCount(
 		manager: EntityManager,
 		ownerId: Account['id'],

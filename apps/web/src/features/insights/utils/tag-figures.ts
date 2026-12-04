@@ -8,9 +8,7 @@ export type TagFlow = 'spending' | 'income';
 
 export type TagColumn = {
   key: string;
-  /** The column heading: a short month, or a year. */
   label: string;
-  /** The month or year in full, for amounts' accessible names. */
   name: string;
   /** The running month or year, or a year cut short by where history starts. */
   soFar: boolean;
@@ -29,10 +27,7 @@ export type TagRow = {
 
 const earlier = (a: string, b: string) => (a < b ? a : b);
 
-/**
- * The period's columns: each month from `from` through `to` (`YYYY-MM`), or each calendar year cut to them.
- * `incomplete` holds the months (`YYYY-MM`) not yet over, as the history reports them.
- */
+/** `from`, `to` and `incomplete` are `YYYY-MM` months. */
 export function tagColumns({
   from,
   to,
@@ -79,10 +74,7 @@ const tagDrill = (tagId: string, from: string, to: string): BankTransactionDrill
   tagIds: [tagId],
 });
 
-/**
- * One row per tag with money in the columns in `flow`, largest total first. Tags the list no longer has, deleted
- * since, are left out.
- */
+/** Totals can name tags deleted since; those have no row. */
 export function tagRows(
   totals: TagMonthlyTotals,
   tags: Tag[],

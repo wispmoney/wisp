@@ -1,12 +1,13 @@
 import {TAG_COLORS, TAG_NAME_MAX_LENGTH, type TagColor, type TagWithCount} from '@wisp/contracts';
-import {Check, ChevronRight, Tag} from 'lucide-react';
-import {useId, useState} from 'react';
+import {Check, ChevronRight, CloudOff, Tag} from 'lucide-react';
+import {useId, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {StepFrame} from '@/components/shared/step-frame';
+import {Alert, AlertAction, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {
@@ -34,6 +35,7 @@ import {
 import {TagPicker} from '@/features/banking/components/tag-picker';
 import {TagDot, TagPill} from '@/features/banking/components/tag-pill';
 import {TAG_COLOR_META} from '@/features/banking/utils/tag-color-meta';
+import {TextBone} from '@/features/dashboard/components/loading';
 import {HttpError, wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
@@ -72,12 +74,10 @@ export function TagSettings() {
   );
 }
 
-/**
- * Renames the tag or changes its colour; merges it into another tag, or deletes it, after a second step that says what
- * goes with it.
- */
 function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
   const [open, setOpen] = useState(false);
+  const openRef = useRef(false);
+  const [opened, setOpened] = useState({name: tag.name, color: tag.color});
   const [step, setStep] = useState<'edit' | 'merge' | 'merge-confirm' | 'delete'>('edit');
   const [name, setName] = useState(tag.name);
   const [color, setColor] = useState<TagColor>(tag.color);
@@ -87,15 +87,17 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
   const {updateTag, isPending: isSaving} = useUpdateTag();
   const {mergeTag, isPending: isMerging} = useMergeTag();
   const {deleteTag, isPending: isDeleting} = useDeleteTag();
-  const withBoth = useTransactionsWithBoth(
-    step === 'merge-confirm' && target ? [tag, target] : null,
+  const overlap = useTransactionsWithBoth(
+    step === 'merge-confirm' && target && tag.transactionCount > 0 ? [tag, target] : null,
   );
   const inputId = useId();
   const busy = isSaving || isMerging || isDeleting;
   const merging = step === 'merge' || step === 'merge-confirm';
 
   const changeOpen = (next: boolean) => {
+    openRef.current = next;
     if (next) {
+      setOpened({name: tag.name, color: tag.color});
       setStep('edit');
       setName(tag.name);
       setColor(tag.color);
@@ -104,6 +106,12 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
       setFailure(null);
     }
     setOpen(next);
+  };
+  const close = () => changeOpen(false);
+  // The dialog may have closed while the request ran; then only a toast can say it failed.
+  const fail = (message: string) => {
+    if (openRef.current) setFailure(message);
+    else toast.error(message);
   };
   const goTo = (next: typeof step) => {
     setFailure(null);
@@ -116,23 +124,26 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
       setNameProblem('Enter a name.');
       return;
     }
-    if (trimmed === tag.name && color === tag.color) {
-      setOpen(false);
+    const renamed = trimmed !== opened.name;
+    const recoloured = color !== opened.color;
+    if (!renamed && !recoloured) {
+      close();
       return;
     }
     setFailure(null);
     try {
       await updateTag({
         id: tag.id,
-        ...(trimmed !== tag.name && {name: trimmed}),
-        ...(color !== tag.color && {color}),
+        ...(renamed && {name: trimmed}),
+        ...(recoloured && {color}),
       });
-      setOpen(false);
+      close();
     } catch (error) {
       const message = tagSaveFailure(error, "Couldn't save the tag. Try again.");
       if (!message) return;
-      if (error instanceof HttpError && error.status === 409) setNameProblem(message);
-      else setFailure(message);
+      if (openRef.current && error instanceof HttpError && error.status === 409)
+        setNameProblem(message);
+      else fail(message);
     }
   };
 
@@ -140,10 +151,10 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
     setFailure(null);
     try {
       await mergeTag({id: tag.id, intoTagId: into.id});
-      setOpen(false);
+      close();
       toast.success(`Merged ${tag.name} into ${into.name}`);
     } catch (error) {
-      if (!wasToasted(error)) setFailure("Couldn't merge the tags. Try again.");
+      if (!wasToasted(error)) fail("Couldn't merge the tags. Try again.");
     }
   };
 
@@ -151,10 +162,10 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
     setFailure(null);
     try {
       await deleteTag(tag.id);
-      setOpen(false);
+      close();
       toast.success(`Deleted ${tag.name}`);
     } catch (error) {
-      if (!wasToasted(error)) setFailure("Couldn't delete the tag. Try again.");
+      if (!wasToasted(error)) fail("Couldn't delete the tag. Try again.");
     }
   };
 
@@ -295,6 +306,19 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
             body={
               <div className='grid gap-4'>
                 {failureAlert}
+                {overlap.error && !wasToasted(overlap.error) && (
+                  <Alert role='alert' variant='destructive'>
+                    <CloudOff aria-hidden='true' />
+                    <AlertDescription className='text-foreground'>
+                      Couldn&apos;t count the transactions that have both tags. You can still merge.
+                    </AlertDescription>
+                    <AlertAction>
+                      <Button variant='outline' size='sm' onClick={() => void overlap.refetch()}>
+                        Try again
+                      </Button>
+                    </AlertAction>
+                  </Alert>
+                )}
                 <p className='text-body-small text-muted-foreground'>
                   Merge <span className='wrap-anywhere text-foreground'>{tag.name}</span> into{' '}
                   <span className='wrap-anywhere text-foreground'>{target.name}</span>?{' '}
@@ -303,8 +327,15 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
                       Its {transactionCount(tag.transactionCount)}{' '}
                       {tag.transactionCount === 1 ? 'gets' : 'get'}{' '}
                       <span className='wrap-anywhere'>{target.name}</span>
-                      {!!withBoth && <> ({withBoth.toLocaleString()} already have it)</>}, and{' '}
-                      <span className='wrap-anywhere'>{tag.name}</span> is deleted.
+                      {overlap.isLoading ? (
+                        <>
+                          {' '}
+                          <TextBone className='w-[9em]' />
+                        </>
+                      ) : (
+                        !!overlap.count && <> ({overlap.count.toLocaleString()} already have it)</>
+                      )}
+                      , and <span className='wrap-anywhere'>{tag.name}</span> is deleted.
                     </>
                   ) : (
                     <>
@@ -332,7 +363,7 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
                 </Button>
                 <Button
                   variant='destructive'
-                  disabled={busy}
+                  disabled={busy || overlap.isLoading}
                   onClick={() => void merge(target)}
                   className='order-1 md:order-2'
                 >
@@ -377,7 +408,6 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
   );
 }
 
-/** One of the tag colours; the chosen one shows a check inside a ring. */
 function ColorChoice({
   value,
   disabled,

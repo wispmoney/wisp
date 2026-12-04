@@ -2,7 +2,6 @@ import type {TagColor} from '@wisp/contracts';
 
 export type TagColorMeta = {
   label: string;
-  /** The colour for dots and inline styles: a theme variable, so it follows light and dark. */
   color: string;
   /** Sets `--tag`, which `TagDot` and `TagPill` draw with. */
   className: string;

@@ -28,7 +28,6 @@ export function TagPicker({
   onCreate,
 }: {
   selectedIds?: readonly string[];
-  /** A tag left out of the list, such as the one being merged. */
   excludeId?: string;
   onPick: (tag: TagWithCount) => void;
   onCreate?: (name: string) => void;
@@ -79,7 +78,7 @@ export function TagPicker({
                   keywords={[tag.name]}
                   onSelect={() => onPick(tag)}
                 >
-                  <TagLabel tag={tag} wrap={!onCreate} />
+                  <TagLabel tag={tag} wrap />
                   {selectedIds && (
                     <Check
                       aria-hidden='true'
@@ -96,7 +95,7 @@ export function TagPicker({
                 onSelect={() => onCreate(name)}
               >
                 <Plus aria-hidden='true' />
-                <span className='min-w-0 truncate'>{`Create "${name}"`}</span>
+                <span className='min-w-0 wrap-anywhere'>{`Create "${name}"`}</span>
                 <TagDot color={nextTagColor(tags.map((tag) => tag.color))} className='ml-auto' />
               </CommandItem>
             )}

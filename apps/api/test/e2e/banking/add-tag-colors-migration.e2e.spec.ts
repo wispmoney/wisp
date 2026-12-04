@@ -57,6 +57,11 @@ describe('AddTagColors migration', () => {
 
 			expect(await countWrites(runner, () => migration!.up(runner))).toBe(0);
 			expect(await colors()).toEqual(migrated);
+
+			await migration!.down(runner);
+			expect(await runner.hasColumn('tags', 'color')).toBe(false);
+			await migration!.up(runner);
+			expect(await colors()).toEqual(migrated);
 		} finally {
 			await runner.rollbackTransaction();
 			await runner.release();

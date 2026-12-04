@@ -128,9 +128,9 @@ describe('Notes and tags', () => {
 
 		const recoloured = await agent.patch(`/tags/${work.id}`).send({color: 'violet'}).expect(200);
 		expect(recoloured.body).toEqual({id: work.id, name: 'Work', color: 'violet'});
-		await agent.patch(`/tags/${work.id}`).send({color: 'red'}).expect(400);
-		await agent.patch(`/tags/${work.id}`).send({}).expect(400);
-		await agent.patch(`/tags/${work.id}`).send({color: null}).expect(400);
+		for (const refused of [{color: 'red'}, {}, {color: null}, {name: '  '}]) {
+			await agent.patch(`/tags/${work.id}`).send(refused).expect(400);
+		}
 		const gifts = (await agent.post('/tags').send({name: 'Gifts'}).expect(201)).body as TagWithCount;
 		expect(gifts.color).toBe('orange');
 		await agent.delete(`/tags/${gifts.id}`).expect(204);

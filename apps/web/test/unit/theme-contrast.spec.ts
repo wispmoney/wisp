@@ -1,7 +1,7 @@
 // A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 
-import {type Theme, blocks, css, lookup, utility} from '../utils/theme-css';
+import {type Theme, blocks, css, lookup, mixOklab, utility} from '../utils/theme-css';
 
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const luminance = (hex: string) => {
@@ -20,7 +20,7 @@ const over = (top: string, alpha: number, below: string) =>
     .map((c) => c.toString(16).padStart(2, '0'))
     .join('')}`;
 
-type Ground = string | {color: string; alpha: number; over: Ground};
+type Ground = string | {color: string; alpha: number; over: Ground; oklab?: true};
 type Pair = {fg: string; on: Ground[]; min: 4.5 | 3; job: string};
 
 const TEXT = 4.5;
@@ -141,7 +141,7 @@ const themedPairs = (theme: Theme): Pair[] =>
   TAGS.flatMap((tag): Pair[] => [
     {
       fg: 'foreground',
-      on: [{color: `tag-${tag}`, alpha: tagWash(theme), over: 'card'}],
+      on: [{color: `tag-${tag}`, alpha: tagWash(theme), over: 'card', oklab: true}],
       min: TEXT,
       job: 'tag name on its pill',
     },
@@ -151,7 +151,11 @@ const themedPairs = (theme: Theme): Pair[] =>
 const groundColour = (ground: Ground, theme: Theme): string =>
   typeof ground === 'string'
     ? utility(ground, theme)
-    : over(utility(ground.color, theme), ground.alpha, groundColour(ground.over, theme));
+    : (ground.oklab ? mixOklab : over)(
+        utility(ground.color, theme),
+        ground.alpha,
+        groundColour(ground.over, theme),
+      );
 const groundName = (ground: Ground): string =>
   typeof ground === 'string'
     ? ground

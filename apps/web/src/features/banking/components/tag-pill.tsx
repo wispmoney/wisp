@@ -5,7 +5,6 @@ import {cn} from '@/utils/cn';
 
 import {TAG_COLOR_META} from '../utils/tag-color-meta';
 
-/** A tag's colour as a round dot. */
 export function TagDot({color, className}: {color: Tag['color']; className?: string}) {
   return (
     <span
@@ -19,7 +18,6 @@ export function TagDot({color, className}: {color: Tag['color']; className?: str
   );
 }
 
-/** A tag's dot and name as a list option's label. `wrap` keeps a long name whole, as dialog selection rows do. */
 export function TagLabel({tag, wrap = false}: {tag: Pick<Tag, 'name' | 'color'>; wrap?: boolean}) {
   return (
     <>
@@ -29,10 +27,7 @@ export function TagLabel({tag, wrap = false}: {tag: Pick<Tag, 'name' | 'color'>;
   );
 }
 
-/**
- * A tag's name on a wash of its colour, after its dot. `row` sits in a line of text; `field` is control-sized and takes
- * an action, such as a remove button, as its children.
- */
+/** `field` is control-sized and takes an action, such as a remove button, as its children. */
 export function TagPill({
   tag,
   size = 'row',
@@ -42,7 +37,6 @@ export function TagPill({
 }: {
   tag: Pick<Tag, 'name' | 'color'>;
   size?: 'row' | 'field';
-  /** How many more tags the row has, shown after the name. */
   more?: number;
   className?: string;
   children?: ReactNode;
