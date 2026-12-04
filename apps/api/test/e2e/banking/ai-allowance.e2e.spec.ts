@@ -1,7 +1,7 @@
 import {getQueueToken} from '@nestjs/bullmq';
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import type {BankTransaction as BankTransactionResponse} from '@wisp/contracts';
+import type {AiAllowance, BankTransaction as BankTransactionResponse} from '@wisp/contracts';
 import {Queue} from 'bullmq';
 import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
@@ -142,6 +142,10 @@ describe('AI allowance', () => {
 		return {waiting, waitingUntil};
 	}
 
+	async function allowance(agent: TestAgent): Promise<AiAllowance> {
+		return (await agent.get('/accounts/me/ai-allowance').expect(200)).body as AiAllowance;
+	}
+
 	async function waitingRows(agent: TestAgent): Promise<string[]> {
 		const body = (await agent.get('/bank-transactions?filter[waiting]=true').expect(200)).body as {
 			transactions: BankTransactionResponse[];
@@ -152,6 +156,7 @@ describe('AI allowance', () => {
 	it('categorizes the newest rows of an import within the allowance and lets the rest wait for the daily refill, newest first', async () => {
 		const {agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		const days = ['2026-03-01', '2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07'];
+		expect(await allowance(agent)).toEqual({left: 3, max: 3, dailyRefill: 2});
 
 		await importRows(agent, 'NL91ABNA0417164300', days);
 
@@ -174,9 +179,11 @@ describe('AI allowance', () => {
 			'Example Shop 2026-03-02',
 			'Example Shop 2026-03-01',
 		]);
+		expect(await allowance(agent)).toEqual({left: 0, max: 3, dailyRefill: 2});
 
 		// The next day the hourly sweep finds the refill and sends the next newest rows.
 		now.mockImplementation(() => new Date(Date.now() + 24 * 60 * 60 * 1000));
+		expect(await allowance(agent)).toEqual({left: 2, max: 3, dailyRefill: 2});
 		await app.get(CategorizationScheduler).reconcilePendingTransactions({includeFailed: false});
 
 		expect(
@@ -210,6 +217,7 @@ describe('AI allowance', () => {
 	it('categorizes a bank imported later from the allowance refilled since it was used', async () => {
 		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		await useAllowance(id, 0, addDays(today(), -2));
+		expect(await allowance(agent)).toEqual({left: 3, max: 3, dailyRefill: 2});
 
 		await importRows(agent, 'DE89370400440532013000', ['2026-04-01', '2026-04-02', '2026-04-03']);
 
@@ -223,6 +231,7 @@ describe('AI allowance', () => {
 	it('gives an account with bank sync the subscriber allowance', async () => {
 		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		await accounts.update(id, {bankSyncEnabled: true});
+		expect(await allowance(agent)).toEqual({left: 6, max: 6, dailyRefill: 4});
 		const days = ['2026-05-01', '2026-05-02', '2026-05-03', '2026-05-04', '2026-05-05', '2026-05-06', '2026-05-07'];
 
 		await importRows(agent, 'NL91ABNA0417164300', days);

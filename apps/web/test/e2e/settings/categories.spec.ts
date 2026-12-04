@@ -1,6 +1,6 @@
 import {BANK_TRANSACTION_CATEGORIES, type BankTransactionBreakdown} from '@wisp/contracts';
 
-import {createAccount} from '../../data/account.data';
+import {AI_ALLOWANCE, createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
 
@@ -12,6 +12,7 @@ test('Categories lists every category under its group with the transactions the 
   page,
 }) => {
   await mockJson(page, '**/accounts/me', createAccount());
+  await mockJson(page, '**/accounts/me/ai-allowance', AI_ALLOWANCE);
   const requests: URLSearchParams[] = [];
   await page.route('**/bank-transactions/breakdown?**', (route) => {
     const params = new URL(route.request().url()).searchParams;

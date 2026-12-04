@@ -1,5 +1,6 @@
-import {Injectable} from '@nestjs/common';
+import {Injectable, NotFoundException} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
+import type {AiAllowance} from '@wisp/contracts';
 import {DataSource, EntityManager, Repository} from 'typeorm';
 
 import {aiCreditPeriod, aiUsageInPeriodSql} from '@core/anthropic/ai-credit-period';
@@ -134,6 +135,13 @@ export class AiLimitsService {
 		if (!this.poolHolds(pool, false) && !this.poolHolds(pool, true)) return [];
 		const newest = await this.newestRowIds([...groupByOwner(free).keys()]);
 		return free.filter((row) => this.poolHolds(pool, newest.has(row.id)));
+	}
+
+	async allowanceOf(accountId: string): Promise<AiAllowance> {
+		const owner = (await this.loadOwners([accountId])).get(accountId);
+		if (!owner) throw new NotFoundException();
+		const size = this.sizeOf(aiPlanOf(owner));
+		return {left: this.balanceOf(owner, size, this.today()), ...size};
 	}
 
 	async freePoolStopped(accountId: string): Promise<boolean> {
