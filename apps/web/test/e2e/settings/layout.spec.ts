@@ -194,6 +194,9 @@ for (const [name, {account, years, allowance, waiting}] of Object.entries(data))
         `${allowance.left.toLocaleString('en-US')} of ${allowance.max.toLocaleString('en-US')} left`,
       );
       await expect(allowanceRow.getByRole('link')).toHaveCount(waiting ? 1 : 0);
+      const bar = await boxOf(allowanceRow.getByRole('progressbar'));
+      const row = await boxOf(allowanceRow);
+      expect.soft(bar.x + bar.width).toBeLessThanOrEqual(row.x + row.width);
       if (phone) expect.soft(await smallTargets(allowanceRow)).toEqual([]);
       if (name === 'worst-case') {
         await expect(list.getByRole('listitem').filter({hasText: 'Groceries'})).toHaveText(

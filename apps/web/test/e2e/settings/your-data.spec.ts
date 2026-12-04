@@ -122,6 +122,9 @@ test.describe('Your data', () => {
     const allowance = page.getByTestId('ai-allowance');
     await expect(allowance).toContainText('AI allowance');
     await expect(allowance).toContainText('20,000 of 20,000 left. 100 more each day.');
+    const left = allowance.getByRole('progressbar', {name: 'AI allowance left'});
+    await expect(left).toHaveAttribute('aria-valuenow', '20000');
+    await expect(left).toHaveAttribute('aria-valuemax', '20000');
     await allowance.getByRole('link', {name: '2,000 waiting'}).click();
     await expect(page).toHaveURL(/\/transactions\?waiting=true/);
     await expect(page.getByRole('tab', {name: 'Waiting'})).toHaveAttribute('aria-selected', 'true');
