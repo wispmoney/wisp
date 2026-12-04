@@ -1,7 +1,9 @@
 import type {Page} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 
+import {HOME_REVIEW_COUNTS} from '../../data/home-history.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
+import {mockJson} from '../../utils/api-mocks';
 
 const PAYMENTS = [
   {name: 'Example Bakery', amount: '12.40', day: '2026-10-05'},
@@ -108,9 +110,22 @@ test.describe('Your data', () => {
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 393, height: 852});
+    await mockJson(page, '**/bank-transactions/review-counts', {
+      ...HOME_REVIEW_COUNTS,
+      waiting: 2000,
+      waitingUntil: '2026-12-05',
+      waitingLast: '2027-01-13',
+    });
     await page.goto('/settings/categories');
     const aiSwitch = page.getByRole('switch', {name: /Categorize with AI/});
     await expect(aiSwitch).toBeChecked();
+    const allowance = page.getByTestId('ai-allowance');
+    await expect(allowance).toContainText('AI allowance');
+    await expect(allowance).toContainText('20,000 of 20,000 left. 100 more each day.');
+    await allowance.getByRole('link', {name: '2,000 waiting'}).click();
+    await expect(page).toHaveURL(/\/transactions\?waiting=true/);
+    await expect(page.getByRole('tab', {name: 'Waiting'})).toHaveAttribute('aria-selected', 'true');
+    await page.goBack();
 
     await aiSwitch.click();
     const confirm = page.getByRole('group', {name: 'Turn off AI categorization'});
@@ -124,6 +139,7 @@ test.describe('Your data', () => {
     await expect(confirm).toBeHidden();
     await expect(aiSwitch).not.toBeChecked();
     await expect(page.getByText(/^Off\. New transactions go to To check/)).toBeVisible();
+    await expect(allowance).toBeHidden();
     expect(await pageScrollsSideways(page)).toBe(false);
 
     await page.reload();

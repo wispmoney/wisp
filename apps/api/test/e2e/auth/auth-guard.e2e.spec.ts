@@ -78,6 +78,7 @@ const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
 	['get', '/auth/sessions'],
 	['delete', '/auth/sessions'],
 	['delete', `/auth/sessions/${SESSION_ID}`],
+	['get', '/accounts/me/ai-allowance'],
 	['patch', '/accounts/me'],
 	['delete', '/accounts/me'],
 	['post', '/data-exports'],

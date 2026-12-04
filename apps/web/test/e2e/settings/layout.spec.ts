@@ -1,5 +1,6 @@
 import type {Locator, Page} from '@playwright/test';
 import {
+  type AiAllowance,
   type BankTransactionBreakdown,
   type BankTransactionBreakdownPart,
   type BankTransactionTotals,
@@ -11,6 +12,7 @@ import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 
 import {createAccount} from '../../data/account.data';
+import {HOME_REVIEW_COUNTS} from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
@@ -26,6 +28,8 @@ const data = {
       {GROCERIES: 96, EATING_OUT: 31, SHOPPING: 14, HOUSING_AND_UTILITIES: 24, REFUND: 2},
       {GROCERIES: 48, EATING_OUT: 17, TRANSPORTATION: 9, HOUSING_AND_UTILITIES: 12},
     ] as Counts[],
+    allowance: {left: 18_640, max: 20_000, dailyRefill: 100} satisfies AiAllowance,
+    waiting: 0,
   },
   'worst-case': {
     account: createAccount({
@@ -45,6 +49,9 @@ const data = {
       UNCATEGORIZED: 4999,
       ...(year === 0 ? {EDUCATION: 1} : {}),
     })),
+    // The allowance config has no upper bound, so a seven-digit maximum is possible.
+    allowance: {left: 0, max: 1_000_000, dailyRefill: 25_000} satisfies AiAllowance,
+    waiting: 987_654,
   },
 };
 
@@ -116,7 +123,7 @@ async function capture(page: Page, view: string) {
   });
 }
 
-for (const [name, {account, years}] of Object.entries(data)) {
+for (const [name, {account, years, allowance, waiting}] of Object.entries(data)) {
   for (const {width, theme} of [
     {width: 1440, theme: 'light'},
     {width: 1440, theme: 'dark'},
@@ -132,6 +139,13 @@ for (const [name, {account, years}] of Object.entries(data)) {
       await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
       await mockJson(page, '**/accounts/me', account);
       await mockJson(page, '**/auth/sessions', []);
+      await mockJson(page, '**/accounts/me/ai-allowance', allowance);
+      await mockJson(page, '**/bank-transactions/review-counts', {
+        ...HOME_REVIEW_COUNTS,
+        waiting,
+        waitingUntil: waiting ? '2026-12-05' : null,
+        waitingLast: waiting ? '2027-03-14' : null,
+      });
       await page.route('**/bank-transactions/breakdown?**', (route) => {
         const today = new URL(route.request().url()).searchParams.get('to')!;
         return fulfillJson(route, breakdown(years, today));
@@ -175,6 +189,12 @@ for (const [name, {account, years}] of Object.entries(data)) {
       await capture(page, `categories-${name}-${theme}-${width}`);
       await expectNoHorizontalOverflow(page);
       expect.soft(await countFits(list)).toEqual([]);
+      const allowanceRow = page.getByTestId('ai-allowance');
+      await expect(allowanceRow).toContainText(
+        `${allowance.left.toLocaleString('en-US')} of ${allowance.max.toLocaleString('en-US')} left`,
+      );
+      await expect(allowanceRow.getByRole('link')).toHaveCount(waiting ? 1 : 0);
+      if (phone) expect.soft(await smallTargets(allowanceRow)).toEqual([]);
       if (name === 'worst-case') {
         await expect(list.getByRole('listitem').filter({hasText: 'Groceries'})).toHaveText(
           /128,590$/,

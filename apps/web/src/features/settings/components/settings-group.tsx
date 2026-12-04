@@ -42,15 +42,19 @@ export function SettingsList({children}: {children: ReactNode}) {
 type SettingsRowProps = {
   label: ReactNode;
   value?: ReactNode;
+  /** Shown under the value, such as a link to the items the row counts. */
+  children?: ReactNode;
+  'data-testid'?: string;
 };
 
-export function SettingsRow({label, value}: SettingsRowProps) {
+export function SettingsRow({label, value, children, 'data-testid': testId}: SettingsRowProps) {
   return (
-    <div className='min-h-16 px-4 py-3'>
+    <div className='min-h-16 px-4 py-3' data-testid={testId}>
       <p className='text-body font-medium'>{label}</p>
       {value && (
         <p className='mt-0.5 text-body-small wrap-break-word text-muted-foreground'>{value}</p>
       )}
+      {children}
     </div>
   );
 }

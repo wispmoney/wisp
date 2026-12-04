@@ -1,0 +1,33 @@
+import {Link} from '@tanstack/react-router';
+
+import {Button} from '@/components/ui/button';
+import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
+import {wasToasted} from '@/utils/api';
+
+import {useAiAllowance} from '../api/use-ai-allowance';
+import {SettingsRow} from './settings-group';
+
+export function AiAllowanceRow() {
+  const {data: allowance, error} = useAiAllowance();
+  const waiting = useGetBankTransactionReviewCounts().reviewCounts?.waiting ?? 0;
+
+  return (
+    <SettingsRow
+      label='AI allowance'
+      value={
+        allowance
+          ? `${allowance.left.toLocaleString()} of ${allowance.max.toLocaleString()} left. ${allowance.dailyRefill.toLocaleString()} more each day.`
+          : error && !wasToasted(error) && "Couldn't load your allowance."
+      }
+      data-testid='ai-allowance'
+    >
+      {waiting > 0 && (
+        <Button variant='link' asChild className='mt-1 h-auto p-0'>
+          <Link to='/transactions' search={{waiting: true}}>
+            {`${waiting.toLocaleString()} waiting`}
+          </Link>
+        </Button>
+      )}
+    </SettingsRow>
+  );
+}

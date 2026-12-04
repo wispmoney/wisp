@@ -5,6 +5,7 @@ import {Button} from '@/components/ui/button';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 
 import {useUpdateAiCategorization} from '../api/use-patch-account';
+import {AiAllowanceRow} from './ai-allowance-row';
 import {SettingsGroup, SettingsList, SettingsSwitchRow} from './settings-group';
 
 /** The owner's switch for AI categorization; turning it off asks first, in place. */
@@ -38,6 +39,7 @@ export function AiCategorizationSetting() {
           }}
           data-testid='ai-categorization-switch'
         />
+        {on && <AiAllowanceRow />}
         {confirmingOff && (
           <div
             role='group'

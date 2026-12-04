@@ -38,6 +38,16 @@ export type AccountUpdateRequest = {
 	aiCategorizationEnabled?: boolean;
 };
 
+/** `GET /accounts/me/ai-allowance`: how many transactions the AI may still categorize for the account. */
+export type AiAllowance = {
+	/** Transactions the AI may categorize today. */
+	left: number;
+	/** The most the allowance holds; it never refills past this. */
+	max: number;
+	/** Transactions added back each day (Amsterdam time). */
+	dailyRefill: number;
+};
+
 /** `DELETE /accounts/me` */
 export type AccountDeleteRequest = PasswordReauthRequest;
 

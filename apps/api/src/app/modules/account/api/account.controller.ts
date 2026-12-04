@@ -1,10 +1,11 @@
 import {Body, Controller, Delete, Get, HttpCode, Patch} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
-import type {Account as AccountResponse, MessageResponse} from '@wisp/contracts';
+import type {Account as AccountResponse, AiAllowance, MessageResponse} from '@wisp/contracts';
 
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {SkipEmailVerification} from '@modules/auth/decorators/skip-email-verification.decorator';
 import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
+import {AiLimitsService} from '@modules/banking/categorization/limits/ai-limits.service';
 
 import {AccountDeletionService} from '../account-deletion.service';
 import {Account} from '../account.entity';
@@ -19,12 +20,18 @@ export class AccountController {
 		private readonly accountService: AccountService,
 		private readonly accountDeletionService: AccountDeletionService,
 		private readonly categorizationScheduler: CategorizationScheduler,
+		private readonly aiLimitsService: AiLimitsService,
 	) {}
 
 	@Get('me')
 	@SkipEmailVerification()
 	findOne(@CurrentAccount() account: Account): AccountResponse {
 		return toAccountResponse(account);
+	}
+
+	@Get('me/ai-allowance')
+	getAiAllowance(@CurrentAccount() account: Account): Promise<AiAllowance> {
+		return this.aiLimitsService.allowanceOf(account.id);
 	}
 
 	@Patch('me')
