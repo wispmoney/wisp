@@ -1,4 +1,3 @@
-// A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
@@ -9,7 +8,6 @@ const packageJson = JSON.parse(
   readFileSync(path.resolve(import.meta.dirname, '../../package.json'), 'utf8'),
 ) as {browserslist: string[]};
 
-/** The minimum version a `browserslist` entry of package.json sets, such as 16.4 for `safari >= 16.4`. */
 function oldest(browser: string) {
   const query = packageJson.browserslist.find((entry) => entry.startsWith(`${browser} >= `));
   if (!query) throw new Error(`package.json's browserslist sets no minimum for ${browser}`);
@@ -32,5 +30,5 @@ test('the old-browser message names the same supported browsers', () => {
     path.resolve(import.meta.dirname, '../../public/browser-check.js'),
     'utf8',
   );
-  expect(script).toContain(`Wisp works in ${SUPPORTED_BROWSERS}.`);
+  expect(script).toContain(`Supported browsers are ${SUPPORTED_BROWSERS}.`);
 });

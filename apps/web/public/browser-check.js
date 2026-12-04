@@ -28,7 +28,7 @@
     ['h1', 'This browser is too old for Wisp'],
     [
       'p',
-      'Wisp works in Chrome and Edge 111 or later, Firefox 128 or later, Safari 16.4 or later, and Samsung Internet 22 or later.',
+      'Supported browsers are Chrome and Edge 111 or later, Firefox 128 or later, Safari 16.4 or later, and Samsung Internet 22 or later.',
     ],
     ['p', 'Update this browser, or switch to one of these.'],
   ];
