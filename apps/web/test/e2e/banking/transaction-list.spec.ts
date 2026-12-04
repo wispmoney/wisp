@@ -2577,7 +2577,8 @@ test('keeps the toolbar to one pinned row and the totals pinned under the list, 
         boxOf(page.getByTestId('app-phone-header')),
         boxOf(page.getByTestId('app-tab-bar')),
       ]);
-      await expectPinned(header.y + header.height, tabBar.y);
+      // Tucked under the tab bar's 1px top border, so no seam opens between them.
+      await expectPinned(header.y + header.height, tabBar.y + 1);
     }
     const tops = await chips.evaluateAll((buttons) =>
       buttons.map((button) => Math.round(button.getBoundingClientRect().top)),
