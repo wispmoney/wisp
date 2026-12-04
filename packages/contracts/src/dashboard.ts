@@ -187,6 +187,8 @@ export type BankTransactionReviewCounts = {
 	waiting: number;
 	/** `YYYY-MM-DD`: the day the first waiting rows are categorized; null when none wait. */
 	waitingUntil: string | null;
+	/** `YYYY-MM-DD`: the day the last waiting rows are categorized; null when none wait. */
+	waitingLast: string | null;
 };
 
 /** `GET /bank-transactions/totals`: totals over all filtered rows, as decimal base-currency strings. */

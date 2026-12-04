@@ -167,6 +167,7 @@ describe('AI allowance', () => {
 			{description: 'Example Shop 2026-03-01', categoryStatus: 'PENDING', categoryWaitingUntil: dayAfter},
 		]);
 		expect(await waitingSummary(agent)).toEqual({waiting: 4, waitingUntil: tomorrow});
+		expect((await agent.get('/bank-transactions/review-counts').expect(200)).body.waitingLast).toBe(dayAfter);
 		expect(await waitingRows(agent)).toEqual([
 			'Example Shop 2026-03-04',
 			'Example Shop 2026-03-03',

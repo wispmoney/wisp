@@ -567,6 +567,7 @@ export const HOME_REVIEW_COUNTS: BankTransactionReviewCounts = {
   needsAttention: 3,
   waiting: 0,
   waitingUntil: null,
+  waitingLast: null,
 };
 
 export const MARKET_ID = `k_${'d4'.repeat(16)}`;

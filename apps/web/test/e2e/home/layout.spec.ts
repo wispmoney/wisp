@@ -255,6 +255,7 @@ for (const [name, history, connections] of [
                 needsAttention: 1284,
                 waiting: 52840,
                 waitingUntil: '2027-10-28',
+                waitingLast: '2027-11-30',
               }
             : undefined,
       });
@@ -343,6 +344,7 @@ for (const width of [320, 1440]) {
         needsAttention: 1284,
         waiting: 52840,
         waitingUntil: '2027-10-28',
+        waitingLast: '2027-11-30',
       },
     });
     await mockWorstHomeCards(page);

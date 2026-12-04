@@ -56,7 +56,10 @@ import {
   BANK_TRANSACTION_FILTER_KEYS,
   bankTransactionSearchParamsSchema,
 } from '@/features/banking/types/bank-transaction';
-import {useWaitingNoteDismissed} from '@/features/banking/use-waiting-note-dismissed';
+import {
+  dismissWaitingNote,
+  useWaitingNoteDismissed,
+} from '@/features/banking/use-waiting-note-dismissed';
 import {WAITING_MEANWHILE, formatWaitingTransactions} from '@/features/banking/utils/formatters';
 import {Bone, LoadingLabel, TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {dateLabel} from '@/hooks/use-bank-transaction-filter-labels';
@@ -124,7 +127,7 @@ function TransactionsPage() {
   const toCheck = reviewCounts?.needsAttention ?? 0;
   const tab = filters.needsAttention ? 'check' : filters.waiting ? 'waiting' : 'all';
   const showsWaitingTab = (reviewCounts?.waiting ?? 0) > 0 || tab === 'waiting';
-  const waitingNote = useWaitingNoteDismissed(reviewCounts?.waiting);
+  const waitingClosed = useWaitingNoteDismissed(reviewCounts);
 
   // Picked rows hold while the list shows the same filters and order; another view starts over.
   const selection = useRowSelection(
@@ -502,7 +505,7 @@ function TransactionsPage() {
                     )}
                     aria-busy={pages.isPlaceholderData || undefined}
                   >
-                    {tab !== 'check' && reviewCounts?.waitingUntil && !waitingNote.dismissed && (
+                    {tab !== 'check' && reviewCounts?.waitingUntil && !waitingClosed && (
                       <Alert data-testid='waiting-note'>
                         <Clock aria-hidden='true' />
                         <AlertTitle>
@@ -514,12 +517,21 @@ function TransactionsPage() {
                         </AlertTitle>{' '}
                         <AlertDescription>{WAITING_MEANWHILE}.</AlertDescription>
                         <AlertAction>
+                          {tab === 'all' && (
+                            <Button variant='outline' size='sm' onClick={() => showTab('waiting')}>
+                              Show
+                            </Button>
+                          )}
                           <Button
                             variant='ghost'
                             size='icon'
-                            aria-label="Don't show again"
+                            aria-label='Close'
                             className='size-8'
-                            onClick={waitingNote.dismiss}
+                            onClick={() =>
+                              dismissWaitingNote(
+                                reviewCounts.waitingLast ?? reviewCounts.waitingUntil!,
+                              )
+                            }
                           >
                             <X aria-hidden='true' />
                           </Button>

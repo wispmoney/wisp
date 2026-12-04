@@ -438,6 +438,10 @@ export class BankTransactionSummaryService {
 				`to_char(MIN("transaction"."categoryWaitingUntil") FILTER (WHERE ${SQL_WAITING}), 'YYYY-MM-DD')`,
 				'waitingUntil',
 			)
+			.addSelect(
+				`to_char(MAX("transaction"."categoryWaitingUntil") FILTER (WHERE ${SQL_WAITING}), 'YYYY-MM-DD')`,
+				'waitingLast',
+			)
 			.getRawOne<BankTransactionReviewCounts>();
 		return counts!;
 	}

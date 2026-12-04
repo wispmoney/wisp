@@ -134,6 +134,7 @@ export const EMPTY_REVIEW_COUNTS: BankTransactionReviewCounts = {
   needsAttention: 0,
   waiting: 0,
   waitingUntil: null,
+  waitingLast: null,
 };
 
 export const SETTLED_REPORTING_CURRENCY: ReportingCurrency = {

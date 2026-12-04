@@ -1,10 +1,12 @@
+import type {BankTransactionReviewCounts} from '@wisp/contracts';
 import {useEffect, useSyncExternalStore} from 'react';
 
 const DISMISSED_KEY = 'wisp-waiting-note-dismissed';
 
-let dismissedHere = false;
+type WaitingCounts = Pick<BankTransactionReviewCounts, 'waiting' | 'waitingUntil' | 'waitingLast'>;
+
+let closedHere: string | null = null;
 const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((listener) => listener());
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -19,35 +21,44 @@ function subscribe(listener: () => void) {
   };
 }
 
-function readDismissed() {
+/** The last waiting day the device knew of while the note was closed; null while it is open. */
+function readClosedThrough(): string | null {
   try {
-    return localStorage.getItem(DISMISSED_KEY) === '1';
+    return localStorage.getItem(DISMISSED_KEY) ?? closedHere;
   } catch {
-    return false;
+    return closedHere;
   }
 }
 
-const getDismissed = () => dismissedHere || readDismissed();
-
-function writeDismissed(value: boolean) {
+function writeClosedThrough(value: string | null) {
   try {
-    if (value) localStorage.setItem(DISMISSED_KEY, '1');
+    if (value) localStorage.setItem(DISMISSED_KEY, value);
     else localStorage.removeItem(DISMISSED_KEY);
   } catch {
     // Without storage the choice lasts until the page reloads.
   }
-  dismissedHere = value;
-  notify();
+  closedHere = value;
+  listeners.forEach((listener) => listener());
+}
+
+/** Closes the waiting note on this device for the rows waiting through `waitingLast`. */
+export function dismissWaitingNote(waitingLast: string) {
+  writeClosedThrough(waitingLast);
 }
 
 /**
- * Whether the waiting note is closed on this device. It stays closed while rows wait; once none wait, the next rows
- * that wait show it again.
+ * Whether the waiting note is closed on this device. It stays closed while rows it knew of wait, and rows that start
+ * waiting meanwhile join them. Once every row it knew of is categorized, the rows that still wait show it again.
  */
-export function useWaitingNoteDismissed(waiting: number | undefined) {
-  const dismissed = useSyncExternalStore(subscribe, getDismissed);
+export function useWaitingNoteDismissed(counts: WaitingCounts | undefined) {
+  const closedThrough = useSyncExternalStore(subscribe, readClosedThrough);
+  const dismissed =
+    closedThrough !== null && counts?.waitingUntil != null && counts.waitingUntil <= closedThrough;
   useEffect(() => {
-    if (waiting === 0 && getDismissed()) writeDismissed(false);
-  }, [waiting]);
-  return {dismissed, dismiss: () => writeDismissed(true)};
+    if (closedThrough === null || !counts) return;
+    if (!counts.waitingUntil || counts.waitingUntil > closedThrough) writeClosedThrough(null);
+    else if (counts.waitingLast && counts.waitingLast > closedThrough)
+      writeClosedThrough(counts.waitingLast);
+  }, [closedThrough, counts]);
+  return dismissed;
 }

@@ -156,6 +156,7 @@ async function mockLedger(
       needsAttention: count,
       waiting: waiting.length,
       waitingUntil: waiting[0] ?? null,
+      waitingLast: waiting[waiting.length - 1] ?? null,
     });
   });
   const matching = (params: URLSearchParams) => {
@@ -1012,7 +1013,7 @@ test('rows past the AI allowance say Waiting under a note with their count and d
 
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
-  await expect(note).toHaveText(
+  await expect(note).toContainText(
     '2 transactions will be categorized from 3 Dec. You can set categories yourself meanwhile.',
   );
   await expect(row(2).getByTestId('ledger-row-category')).toHaveText('Waiting');
@@ -1020,8 +1021,10 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await expect(row(6).getByTestId('ledger-row-category')).toHaveText('Categorizing…');
   await expect(page.getByRole('tab', {name: /^To check/})).toHaveText(/^To check\s*3$/);
 
-  await waitingTab.click();
+  await note.getByRole('button', {name: 'Show'}).click();
   await expect(page).toHaveURL(/waiting=true/);
+  await expect(waitingTab).toHaveAttribute('aria-selected', 'true');
+  await expect(note.getByRole('button', {name: 'Show'})).toHaveCount(0);
   await expect(listed).toHaveCount(2);
   expect(requests.list.some((params) => params.get('filter[waiting]') === 'true')).toBe(true);
   await expect(note).toBeVisible();
@@ -1034,22 +1037,49 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await rail.getByRole('combobox', {name: 'Transaction category'}).click();
   await page.getByRole('option', {name: 'Groceries', exact: true}).click();
   await expect(listed).toHaveCount(1);
-  await expect(note).toHaveText(
+  await expect(note).toContainText(
     '1 transaction will be categorized from 15 Jan 2027. You can set categories yourself meanwhile.',
   );
   await rail.getByRole('button', {name: 'Close transaction details'}).click();
 
-  await note.getByRole('button', {name: "Don't show again"}).click();
+  await note.getByRole('button', {name: 'Close'}).click();
   await expect(note).toHaveCount(0);
   await page.reload();
   await expect(listed).toHaveCount(1);
   await expect(note).toHaveCount(0);
 
+  // Rows that start waiting while the note is closed join the closed ones.
+  waiting(5, '2027-02-10');
+  await page.reload();
+  await expect(listed).toHaveCount(2);
+  await expect(note).toHaveCount(0);
+  rows[3] = {
+    ...rows[3],
+    category: 'GROCERIES',
+    categoryStatus: 'COMPLETED',
+    categoryWaitingUntil: null,
+  };
+  await page.reload();
+  await expect(listed).toHaveCount(1);
+  await expect(note).toHaveCount(0);
+  // Once every row it knew of is categorized, rows still waiting show it again, without a moment where none waited.
+  rows[5] = {
+    ...rows[5],
+    category: 'GROCERIES',
+    categoryStatus: 'COMPLETED',
+    categoryWaitingUntil: null,
+  };
+  waiting(4, '2027-03-01');
+  await page.reload();
+  await expect(note).toContainText(
+    '1 transaction will be categorized from 1 Mar 2027. You can set categories yourself meanwhile.',
+  );
+
   await page.setViewportSize({width: 390, height: 844});
-  await expect(row(3).getByTestId('ledger-row-meta-category')).toHaveText('Waiting');
+  await expect(row(4).getByTestId('ledger-row-meta-category')).toHaveText('Waiting');
   await expectNoHorizontalOverflow(page);
   await page.getByRole('button', {name: 'Select'}).click();
-  await row(3).getByRole('checkbox').click();
+  await row(4).getByRole('checkbox').click();
   await page
     .getByRole('toolbar', {name: 'Selected transactions'})
     .getByRole('button', {name: 'Category'})
@@ -1058,18 +1088,11 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await page.getByTestId('bulk-category-step').getByRole('button', {name: 'Change 1'}).click();
   await expect(listed).toHaveCount(0);
   expect(requests.bulkWrites).toEqual([
-    {transactionIds: [rows[3].id], category: 'GROCERIES', scope: 'SELECTED'},
+    {transactionIds: [rows[4].id], category: 'GROCERIES', scope: 'SELECTED'},
   ]);
   await expect(waitingTab).toBeVisible();
   await page.getByRole('tab', {name: 'All'}).click();
   await expect(waitingTab).toHaveCount(0);
-
-  waiting(4, '2027-03-01');
-  await page.reload();
-  await expect(note).toHaveText(
-    '1 transaction will be categorized from 1 Mar 2027. You can set categories yourself meanwhile.',
-  );
-  await expect(waitingTab).toBeVisible();
 });
 
 test('+ Add filter lists the filters, then one filter’s options under a fixed search, as tall as they need up to its cap', async ({
@@ -1894,7 +1917,7 @@ for (const width of [320, 1440]) {
     await expect(listRows(page)).toHaveCount(4);
     await page.addStyleTag({content: 'html { font-size: 150%; }'});
     const note = page.getByTestId('waiting-note');
-    await expect(note).toHaveText(
+    await expect(note).toContainText(
       '52,840 transactions will be categorized from 28 Oct 2027. You can set categories yourself meanwhile.',
     );
     const line = listRows(page)

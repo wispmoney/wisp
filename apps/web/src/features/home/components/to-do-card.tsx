@@ -14,7 +14,7 @@ import type {ReactNode} from 'react';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {useAddData} from '@/features/add-data/use-add-data';
-import {useWaitingNoteDismissed} from '@/features/banking/use-waiting-note-dismissed';
+import {dismissWaitingNote} from '@/features/banking/use-waiting-note-dismissed';
 import {WAITING_MEANWHILE, formatWaitingTransactions} from '@/features/banking/utils/formatters';
 import {LoadingLabel, TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {InstallButton} from '@/features/install/components/install-button';
@@ -38,11 +38,11 @@ const VIEWS: {[K in ToDoRow['kind']]: (row: Extract<ToDoRow, {kind: K}>) => RowV
       </Button>
     ),
   }),
-  waiting: ({count, until}) => ({
+  waiting: ({count, until, last}) => ({
     icon: Clock,
     title: formatWaitingTransactions(count, until),
     detail: WAITING_MEANWHILE,
-    action: <WaitingActions />,
+    action: <WaitingActions last={last} />,
   }),
   import: ({name, days}) => ({
     icon: FileUp,
@@ -125,8 +125,7 @@ function ImportAction() {
   );
 }
 
-function WaitingActions() {
-  const {dismiss} = useWaitingNoteDismissed(undefined);
+function WaitingActions({last}: {last: string}) {
   return (
     <span className='flex items-center gap-1'>
       <Button asChild size='sm' variant='outline'>
@@ -137,9 +136,9 @@ function WaitingActions() {
       <Button
         variant='ghost'
         size='icon'
-        aria-label="Don't show again"
+        aria-label='Close'
         className='-mr-2 size-11'
-        onClick={dismiss}
+        onClick={() => dismissWaitingNote(last)}
       >
         <X aria-hidden='true' />
       </Button>
@@ -183,7 +182,6 @@ function ToDoItem({
       >
         <Icon className='size-4' />
       </span>
-      {/* The actions drop under the text when the text would get narrower than 10rem. */}
       <span className='flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1'>
         <span className='min-w-0 flex-[1_1_10rem]'>
           <span className='block text-body font-medium' data-testid='to-do-title'>

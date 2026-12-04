@@ -311,6 +311,7 @@ test.describe('Home navigation badges', () => {
         needsAttention: 0,
         waiting: 0,
         waitingUntil: null,
+        waitingLast: null,
       },
     });
     await page.goto('/');
@@ -376,7 +377,12 @@ test.describe('Home on a phone', () => {
     homePage,
   }) => {
     await mockSyntheticHome(page, {
-      reviewCounts: {...HOME_REVIEW_COUNTS, waiting: 1240, waitingUntil: '2026-12-03'},
+      reviewCounts: {
+        ...HOME_REVIEW_COUNTS,
+        waiting: 1240,
+        waitingUntil: '2026-12-03',
+        waitingLast: '2026-12-28',
+      },
     });
     await page.goto('/');
     const waiting = homePage.card('To do').getByTestId('to-do-waiting');
@@ -394,7 +400,7 @@ test.describe('Home on a phone', () => {
     await waiting.getByRole('link', {name: 'Show'}).click();
     await expect(page).toHaveURL(/\/transactions\?waiting=true/);
     await page.goBack();
-    await waiting.getByRole('button', {name: "Don't show again"}).click();
+    await waiting.getByRole('button', {name: 'Close'}).click();
     await expect(waiting).toHaveCount(0);
     await page.reload();
     await expect(homePage.card('To do')).toBeVisible();

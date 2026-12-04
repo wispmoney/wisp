@@ -209,15 +209,19 @@ function HomeCards({
       : reminders.data && connections
         ? reminderToDos(reminders.data, connections, now)
         : undefined;
-  const waitingNote = useWaitingNoteDismissed(reviewCounts?.waiting);
+  const waitingClosed = useWaitingNoteDismissed(reviewCounts);
   const rows =
     reviewCounts && hasData !== undefined && reminderRows
       ? toDoRows({
           hasData,
           toCheck: reviewCounts.needsAttention,
-          waiting: waitingNote.dismissed
+          waiting: waitingClosed
             ? undefined
-            : {count: reviewCounts.waiting, until: reviewCounts.waitingUntil},
+            : {
+                count: reviewCounts.waiting,
+                until: reviewCounts.waitingUntil,
+                last: reviewCounts.waitingLast,
+              },
           install,
           outOfDate: reminderRows.outOfDate,
           reminderSet: reminderStep ? reminderRows.reminderSet : undefined,
