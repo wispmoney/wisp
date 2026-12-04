@@ -16,6 +16,7 @@ export class VerifyEmailPage {
   readonly emailAlreadyVerifiedToast: Locator;
   readonly resendSuccessToastTitle: Locator;
   readonly resendCodeButton: Locator;
+  readonly resendFailedError: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -35,6 +36,7 @@ export class VerifyEmailPage {
     this.emailAlreadyVerifiedToast = page.getByText('Your email has already been verified');
     this.resendSuccessToastTitle = page.getByText('New verification email sent');
     this.resendCodeButton = page.getByTestId('resend-code-button');
+    this.resendFailedError = page.getByText("Couldn't send a new verification email. Try again.");
   }
 
   async navigate() {

@@ -67,6 +67,13 @@ export class SignUpLimitsService {
 		if (today && today.count >= signUpDailyLimit) throw signUpPaused();
 	}
 
+	/** Gives back a slot taken for a sign-up that turned out to be for an existing address. */
+	async returnDailySlot(): Promise<void> {
+		await this.dataSource.query('UPDATE sign_up_days SET count = count - 1 WHERE day = $1 AND count > 0', [
+			dateInAppTimeZone(new Date(Date.now())),
+		]);
+	}
+
 	/**
 	 * Takes one of today's sign-ups, or refuses while the day's are used up. The sign-up that reaches the limit alerts
 	 * the operator; a limit of 0 closes sign-up without an alert.

@@ -55,12 +55,12 @@ export class SlidingWindowLimiter {
 
 	/** Records the action, or throws `SlidingWindowLimitException` without recording it. */
 	async take(key: string, windows: SlidingWindow[]): Promise<void> {
-		const waitMs = await this.tryTake(key, windows);
+		const waitMs = await this.takeOrGetWait(key, windows);
 		if (waitMs > 0) throw new SlidingWindowLimitException(Math.ceil(waitMs / 1000));
 	}
 
 	/** Records the action and returns 0, or returns the wait in milliseconds without recording it. */
-	async tryTake(key: string, windows: SlidingWindow[]): Promise<number> {
+	async takeOrGetWait(key: string, windows: SlidingWindow[]): Promise<number> {
 		const now = Date.now();
 		const longest = Math.max(...windows.map((window) => window.windowMs));
 		return Number(

@@ -9,6 +9,7 @@ export class AccountSettingsPage {
   readonly emailChangeMissingPasswordError: Locator;
   readonly sendVerificationLinkButton: Locator;
   readonly emailChangeSentTo: Locator;
+  readonly emailChangeFailedError: Locator;
   readonly useDifferentEmailButton: Locator;
   readonly emailChangeDoneButton: Locator;
   readonly editNameButton: Locator;
@@ -34,6 +35,7 @@ export class AccountSettingsPage {
     this.emailChangeMissingPasswordError = page.getByText('Please enter your current password.');
     this.sendVerificationLinkButton = page.getByTestId('send-verification-link-button');
     this.emailChangeSentTo = page.getByTestId('email-change-sent-to');
+    this.emailChangeFailedError = page.getByText("Couldn't send a verification link. Try again.");
     this.useDifferentEmailButton = page.getByTestId('use-different-email-button');
     this.emailChangeDoneButton = page.getByTestId('email-change-done-button');
     this.editNameButton = page.getByTestId('edit-name-button');

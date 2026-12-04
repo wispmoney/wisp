@@ -217,6 +217,7 @@ test('touch verification-code entry uses readable digits across the phone field'
   expect(
     await input.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)),
   ).toBeGreaterThanOrEqual(16);
+  await page.locator('#verify-password').fill('example-password');
   await expect(page.getByTestId('verify-button')).toBeEnabled();
   await expectNoHorizontalOverflow(page);
 });

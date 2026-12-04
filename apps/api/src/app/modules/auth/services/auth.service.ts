@@ -61,6 +61,7 @@ export class AuthService {
 				return {message: EMAIL_VERIFICATION_SENT};
 			} catch (error) {
 				if (!isUniqueViolation(error)) throw error;
+				await this.signUpLimitsService.returnDailySlot();
 				existing = await this.accountService.findByEmail(email);
 				if (!existing) throw error;
 			}
@@ -68,9 +69,14 @@ export class AuthService {
 			await this.signUpLimitsService.ensureNotPaused();
 		}
 
+		// The earlier code goes before the password changes, so no code ever confirms a password it wasn't sent for.
+		if (!existing.isEmailVerified) await this.emailVerifierService.discardSignUpCode(existing.id);
 		if (await this.accountService.replaceUnconfirmedPassword(existing.id, hash)) {
-			// Sessions logged in with the replaced password may belong to someone else.
-			await this.sessionService.revokeAllCredentials(existing.id, null);
+			// Sessions logged in with the replaced password may belong to someone else. Ending them scans every session,
+			// so it runs after the reply, which would otherwise take longer for this address than for any other.
+			void this.sessionService
+				.revokeAllCredentials(existing.id, null)
+				.catch((error: unknown) => this.logger.error('Failed to end sessions after a repeat sign-up.', error));
 			await this.passwordResetService.revokeForAccount(existing.id);
 			await this.emailVerifierService.sendWelcomeEmail(existing);
 		} else {

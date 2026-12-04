@@ -12,7 +12,6 @@ import {forgetSignUpPassword} from '../utils/sign-up-password';
 
 export const VERIFY_EMAIL_MUTATION_KEY = ['verify-email'];
 
-/** Takes the signed-in browser whose email is now verified into the app. */
 export const useContinueVerified = () => {
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -30,22 +29,29 @@ export const useContinueVerified = () => {
   }, [navigate, queryClient, router]);
 };
 
+/** `quiet` is for a confirmation the user didn't click for: the form reports its failure instead of a toast. */
+type VerifyEmailVariables = EmailVerifyRequest & {quiet?: boolean};
+
 export const useVerifyEmail = () => {
   const continueVerified = useContinueVerified();
 
-  const {mutateAsync: verifyEmail, isPending} = useMutation<Account, HttpError, EmailVerifyRequest>(
-    {
-      mutationKey: VERIFY_EMAIL_MUTATION_KEY,
-      mutationFn: async (dto: EmailVerifyRequest) => {
-        return await api.post<Account>('/auth/signup/verify', dto);
-      },
-      onSuccess: async (account) => {
-        forgetSignUpPassword();
-        signIn(account);
-        await continueVerified();
-      },
+  const {mutateAsync: verifyEmail, isPending} = useMutation<
+    Account,
+    HttpError,
+    VerifyEmailVariables
+  >({
+    mutationKey: VERIFY_EMAIL_MUTATION_KEY,
+    mutationFn: async ({quiet, ...dto}) => {
+      return await api.post<Account>('/auth/signup/verify', dto satisfies EmailVerifyRequest, {
+        quiet,
+      });
     },
-  );
+    onSuccess: async (account) => {
+      forgetSignUpPassword();
+      signIn(account);
+      await continueVerified();
+    },
+  });
 
   return {verifyEmail, isPending};
 };

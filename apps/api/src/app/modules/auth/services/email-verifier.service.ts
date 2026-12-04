@@ -40,7 +40,6 @@ const ADDRESS_IN_USE_NOTICE_WINDOWS = [
 	{limit: 3, windowMs: 24 * 60 * 60 * 1000},
 ];
 
-/** New signup codes asked for after the one sign-up sends. */
 const SIGNUP_CODE_SEND_WINDOWS = [
 	{limit: 1, windowMs: 60 * 1000},
 	{limit: 5, windowMs: 24 * 60 * 60 * 1000},
@@ -152,7 +151,7 @@ export class EmailVerifierService {
 
 	/** Sent in place of telling the person who tried; the limits keep repeated attempts from flooding the owner's inbox. */
 	async sendAddressInUseNotice(owner: Account, attempt: 'sign-up' | 'email-change') {
-		const waitMs = await this.limiter.tryTake(
+		const waitMs = await this.limiter.takeOrGetWait(
 			addressInUseNoticesKey(this.REDIS_KEY, owner.email),
 			ADDRESS_IN_USE_NOTICE_WINDOWS,
 		);
@@ -244,6 +243,10 @@ export class EmailVerifierService {
 	}
 	private _createUrl(path: string, params: Record<string, string>) {
 		return createWebUrl(path, this.WEB_BASE_URL, params);
+	}
+
+	async discardSignUpCode(accountId: Account['id']) {
+		await this.redisClient.del(signupCodeKey(this.REDIS_KEY, accountId));
 	}
 
 	private async _createCode(accountId: Account['id']) {

@@ -5,6 +5,7 @@ import {DataSource} from 'typeorm';
 import {ConfigurationService} from '@core/config/config.service';
 import {TOO_MANY_REQUESTS} from '@core/rate-limit/api-messages.constants';
 import {Account} from '@modules/account/account.entity';
+import {AccountService} from '@modules/account/account.service';
 import {UnconfirmedAccountCleanupService} from '@modules/account/unconfirmed-account-cleanup.service';
 import {EMAIL_INVALID_TOKEN, EMAIL_VERIFICATION_SENT} from '@modules/auth/api/constants/api-messages.constants';
 import {SignUpDto} from '@modules/auth/api/dtos/signup.dto';
@@ -111,19 +112,27 @@ describe('AuthController - Signup', () => {
 			);
 		});
 
-		it('answers two sign-ups for one new address at once alike, and makes one account', async () => {
+		it("answers alike when an address turns out to be taken only as its account is saved, and uses one of the day's sign-ups", async () => {
 			const email = uniqueEmail();
+			const dataSource = getApp().get(DataSource);
+			const signUpsToday = async () =>
+				Number(
+					(
+						await dataSource.query<{total: number}[]>(
+							'SELECT COALESCE(SUM(count), 0) AS total FROM sign_up_days',
+						)
+					)[0].total,
+				);
+			const before = await signUpsToday();
+			await signUp({email, password: uniquePassword()}).expect(202);
+			// The second sign-up looks the address up before the first one's account exists.
+			jest.spyOn(getApp().get(AccountService), 'findByEmail').mockResolvedValueOnce(null);
 
-			const replies = await Promise.all([
-				signUp({email, password: uniquePassword()}),
-				signUp({email, password: uniquePassword()}),
-			]);
+			const reply = await signUp({email, password: uniquePassword()});
 
-			expect(replies.map((reply) => [reply.status, reply.body])).toEqual([
-				[202, {message: EMAIL_VERIFICATION_SENT}],
-				[202, {message: EMAIL_VERIFICATION_SENT}],
-			]);
-			expect(await getApp().get(DataSource).getRepository(Account).countBy({email})).toBe(1);
+			expect([reply.status, reply.body]).toEqual([202, {message: EMAIL_VERIFICATION_SENT}]);
+			expect(await dataSource.getRepository(Account).countBy({email})).toBe(1);
+			expect(await signUpsToday()).toBe(before + 1);
 		});
 
 		it("creates an account from an email and password alone, in the browser's time zone, and sends the welcome email", async () => {
@@ -331,9 +340,18 @@ describe('AuthController - Signup', () => {
 			const firstSession = await loginAgent(httpServer, credentials.email, credentials.password);
 			await EmailUtils.clearEmails(mailpitApiUrl);
 			const newPassword = uniquePassword();
+			const accounts = getApp().get(AccountService);
+			const replace = accounts.replaceUnconfirmedPassword.bind(accounts);
+			let oldCodeRightAfterReplacing: number | undefined;
+			jest.spyOn(accounts, 'replaceUnconfirmedPassword').mockImplementationOnce(async (id, password) => {
+				const replaced = await replace(id, password);
+				oldCodeRightAfterReplacing = (await verify(firstCode, newPassword)).status;
+				return replaced;
+			});
 
 			await signUp({email: credentials.email, password: newPassword}).expect(202);
 
+			expect(oldCodeRightAfterReplacing).toBe(400);
 			const newCode = await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl);
 			await firstSession.get('/accounts/me').expect(401);
 			const laterSession = await loginAgent(httpServer, credentials.email, newPassword);

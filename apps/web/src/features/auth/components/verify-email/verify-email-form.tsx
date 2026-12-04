@@ -35,10 +35,10 @@ export function VerifyEmailForm({email, linkCode, rememberedPassword}: VerifyEma
     defaultValues: {code: linkCode ?? '', password: rememberedPassword ?? ''},
   });
 
-  async function onSubmit({code, password}: EmailVerifyForm) {
+  async function confirm({code, password}: EmailVerifyForm, quiet = false) {
     setFailure(null);
     await verifyEmail(
-      {email, code, password},
+      {email, code, password, quiet},
       {
         onError: (error) => {
           if (error.status === 400) {
@@ -55,12 +55,14 @@ export function VerifyEmailForm({email, linkCode, rememberedPassword}: VerifyEma
     ).catch(() => undefined);
   }
 
-  // A link opened in the tab that signed up confirms without another click.
+  const onSubmit = (values: EmailVerifyForm) => confirm(values);
+
+  // The effect runs after every render; the ref keeps the link to one automatic confirmation.
   const submittedLink = useRef(false);
   useEffect(() => {
     if (submittedLink.current || !linkCode || asksPassword) return;
     submittedLink.current = true;
-    void form.handleSubmit(onSubmit)();
+    void form.handleSubmit((values) => confirm(values, true))();
   });
 
   return (

@@ -15,7 +15,8 @@ import {searchParamsSchema} from '@/features/auth/types/email-verify.dto';
 import {signUpPasswordFor} from '@/features/auth/utils/sign-up-password';
 import {currentAccountQuery, useCurrentAccount} from '@/hooks/use-current-account';
 import {useLogOut} from '@/hooks/use-logout';
-import type {HttpError} from '@/utils/api';
+import {signIn} from '@/query-client';
+import {type HttpError, api} from '@/utils/api';
 
 const VERIFIED_CHECK_INTERVAL_MS = 5000;
 
@@ -65,6 +66,37 @@ function useContinueWhenVerifiedElsewhere(isWaiting: boolean) {
   }, [isVerified, continueVerified]);
 }
 
+/**
+ * A signed-out tab gets a session only from a confirmation in another tab of this browser, which
+ * shares its cookie, so it checks when it becomes visible again. The check stays out of the
+ * account query: a failed check there signs the tab out.
+ */
+function useContinueWhenConfirmedInAnotherTab(isSignedOut: boolean) {
+  const isVerifyingHere = useIsMutating({mutationKey: VERIFY_EMAIL_MUTATION_KEY}) > 0;
+  const continueVerified = useContinueVerified();
+
+  useEffect(() => {
+    if (!isSignedOut || isVerifyingHere) return;
+    let cancelled = false;
+    const check = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const account = await api
+        .get<Account>('/accounts/me', {expectUnauthorized: true, quiet: true})
+        .catch(() => null);
+      if (cancelled || !account?.isEmailVerified) return;
+      cancelled = true;
+      signIn(account);
+      await continueVerified();
+    };
+    const onVisibilityChange = () => void check();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [isSignedOut, isVerifyingHere, continueVerified]);
+}
+
 function VerifyEmailIndex() {
   const searchParams = Route.useSearch();
   const {currentAccount, isAuthenticated} = useCurrentAccount({skipFetch: true});
@@ -74,6 +106,7 @@ function VerifyEmailIndex() {
   const email = searchParams.email ?? currentAccount?.email;
   const linkCode = searchParams.code ? String(searchParams.code) : undefined;
   useContinueWhenVerifiedElsewhere(isAuthenticated);
+  useContinueWhenConfirmedInAnotherTab(!isAuthenticated);
 
   return (
     <AuthLayout title='Check your email'>
@@ -106,28 +139,23 @@ function VerifyEmailIndex() {
           </div>
         )}
         <p className='pt-0 text-center text-body-small text-muted-foreground'>
+          Wrong address?{' '}
           {isAuthenticated ? (
-            <>
-              Wrong address?{' '}
-              <Button
-                variant='link'
-                className='h-fit px-1 py-0 text-foreground'
-                onClick={() => void logOut().then(() => navigate({to: '/signup'}))}
-                disabled={isLoggingOut}
-                data-testid='sign-up-again-button'
-              >
-                {isLoggingOut ? 'Logging out…' : 'Sign up again'}
-              </Button>
-            </>
+            <Button
+              variant='link'
+              className='h-fit px-1 py-0 text-foreground'
+              onClick={() => void logOut().then(() => navigate({to: '/signup'}))}
+              disabled={isLoggingOut}
+              data-testid='sign-up-again-button'
+            >
+              {isLoggingOut ? 'Logging out…' : 'Sign up again'}
+            </Button>
           ) : (
-            <>
-              Wrong address?{' '}
-              <Button variant='link' asChild className='h-fit px-1 py-0'>
-                <Link to='/signup' className='text-foreground' data-testid='sign-up-again-link'>
-                  Sign up again
-                </Link>
-              </Button>
-            </>
+            <Button variant='link' asChild className='h-fit px-1 py-0'>
+              <Link to='/signup' className='text-foreground' data-testid='sign-up-again-link'>
+                Sign up again
+              </Link>
+            </Button>
           )}
         </p>
       </FadeSwitch>

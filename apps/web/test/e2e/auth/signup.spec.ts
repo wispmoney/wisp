@@ -22,6 +22,8 @@ test.describe('Signup', () => {
       homePage,
       loginPage,
     }) => {
+      // Two sign-ups and a confirmation each hash a password on the API, three of the slowest steps in any flow.
+      test.slow();
       await page.goto('/accounts?ref=example-newsletter');
       await expect(page).toHaveURL(/\/login\?ref=example-newsletter$/);
       await loginPage.signupLink.click();

@@ -4,6 +4,7 @@ import type {EmailVerifyRequest} from '@wisp/contracts';
 import {UNVERIFIED_USER_AUTH_FILE, VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {invalidEmailVerifySearchParams} from '../../data/verify-email-params.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
+import {HomePage} from '../../pages/home.page';
 import {VerifyEmailPage} from '../../pages/verify-email.page';
 import {fulfillJson} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
@@ -27,6 +28,7 @@ test.describe('Email Verification', () => {
     await verifyEmailPage.inputPasswordAndSubmit(faker.internet.password());
 
     await expect(verifyEmailPage.confirmFailedError).toBeVisible();
+    expect(await countAfterToasts(page, verifyEmailPage.confirmFailedError)).toBe(1);
     expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
     await verifyEmailPage.verifyCodeButton.click();
     await expect.poll(() => attempts).toBe(2);
@@ -46,6 +48,7 @@ test.describe('Email Verification', () => {
       const wrongCode = code === '123456' ? '111111' : '123456';
       await verifyEmailPage.inputCodeAndSubmit(wrongCode);
       await expect(verifyEmailPage.invalidOrExpiredCodeError).toBeVisible();
+      expect(await countAfterToasts(page, verifyEmailPage.invalidOrExpiredCodeError)).toBe(1);
       expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
     });
 
@@ -63,6 +66,52 @@ test.describe('Email Verification', () => {
 
       await expect(verifyEmailPage.resendSuccessToastTitle).toBeVisible();
       expect(await EmailUtils.countEmailsByRecipient(email, 1)).toBe(1);
+    });
+
+    test('shows one error when a new code cannot be sent', async ({
+      page,
+      signupPage,
+      verifyEmailPage,
+    }) => {
+      await signupPage.navigate();
+      await signupPage.fillAndSubmitForm();
+      await verifyEmailPage.expectToBeOnPage();
+      await page.route('**/auth/signup/resend', (route) =>
+        fulfillJson(route, {message: 'Internal server error'}, 500),
+      );
+
+      await verifyEmailPage.resendCodeButton.click();
+
+      await expect(verifyEmailPage.resendFailedError).toBeVisible();
+      expect(await countAfterToasts(page, verifyEmailPage.resendFailedError)).toBe(1);
+      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
+      await expect(verifyEmailPage.resendCodeButton).toBeEnabled();
+    });
+
+    test('the tab that signed up moves on once the link is confirmed in another tab', async ({
+      page,
+      signupPage,
+      verifyEmailPage,
+      homePage,
+    }) => {
+      const password = faker.internet.password({length: 12});
+      await signupPage.navigate();
+      const email = await signupPage.fillAndSubmitForm(password);
+      await verifyEmailPage.expectToBeOnPage();
+      const code = await EmailUtils.getVerificationCode(email);
+
+      const linkTab = await page.context().newPage();
+      await linkTab.goto(verifyEmailUrl({email, code}));
+      await new VerifyEmailPage(linkTab).inputPasswordAndSubmit(password);
+      await new HomePage(linkTab).expectToBeOnPage();
+      await linkTab.close();
+
+      await page.bringToFront();
+      await page.evaluate(() =>
+        document.dispatchEvent(new Event('visibilitychange', {bubbles: true})),
+      );
+      await homePage.expectToBeOnPage();
+      await homePage.expectUserLoggedIn();
     });
   });
 
@@ -158,6 +207,9 @@ test.describe('Email Verification', () => {
 
           await otherVerifyPage.inputPasswordAndSubmit(faker.internet.password());
           await expect(otherVerifyPage.wrongCodeOrPasswordError).toBeVisible();
+          expect(await countAfterToasts(otherPage, otherVerifyPage.wrongCodeOrPasswordError)).toBe(
+            1,
+          );
           expect(await countAfterToasts(otherPage, otherPage.locator('[data-sonner-toast]'))).toBe(
             0,
           );
