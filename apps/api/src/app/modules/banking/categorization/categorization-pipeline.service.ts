@@ -168,7 +168,6 @@ export class CategorizationPipeline {
 				}),
 			);
 			const failedWrite = writes.find((write) => write.status === 'rejected');
-
 			if (failedWrite) throw failedWrite.reason;
 		}
 		if (unavailable) await this.rowStore.markFailed(pending, unavailable);
