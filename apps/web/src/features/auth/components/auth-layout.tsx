@@ -15,14 +15,13 @@ type AuthLayoutProps = {
 };
 
 // Chrome counts the heading or card text as the page's largest paint only once it is painted visibly, so fading them in
-// on page load delays that paint until the fade's end, after the page's other requests.
+// on page load can push that paint behind the page's other requests.
 let authPageShown = false;
 
-/** Whether an auth heading or card fades in as it mounts: never on the tab's first auth page or under reduced motion. */
 function useEntrance() {
-  const [afterFirstPage] = useState(() => authPageShown);
+  const [hasShownAuthPage] = useState(() => authPageShown);
   const reduceMotion = useReducedMotion();
-  return afterFirstPage && !reduceMotion;
+  return hasShownAuthPage && !reduceMotion;
 }
 
 export function AuthLayout({

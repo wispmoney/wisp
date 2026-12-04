@@ -36,7 +36,7 @@ test.describe('Login', () => {
       ]);
     });
 
-    test('with reduced motion, auth pages and their headings appear without fading in', async ({
+    test('with reduced motion, auth headings and form cards appear without fading in', async ({
       page,
       loginPage,
       resetPasswordPage,
