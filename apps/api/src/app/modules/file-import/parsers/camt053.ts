@@ -1,5 +1,6 @@
 import {type Element} from '@xmldom/xmldom';
 
+import {normalizeIban} from '../../banking/own-transfer/iban';
 import {checkedDate} from './dates';
 import {amountScale, formatUnits, parseDecimal} from './decimal';
 import {NormalizedRow, NormalizedStatement, ParseRefusal, StatementBalance, institutionBic} from './parse-result';
@@ -67,7 +68,7 @@ function decode(bytes: Uint8Array): string {
 function parseStatement(statement: Element): NormalizedStatement {
 	const account = child(statement, 'Acct');
 	const accountId = child(account, 'Id');
-	const iban = text(child(accountId, 'IBAN'))?.replace(/\s+/g, '').toUpperCase() ?? null;
+	const iban = normalizeIban(text(child(accountId, 'IBAN')));
 	const otherId = iban ? null : text(child(child(accountId, 'Othr'), 'Id'));
 	if (!iban && !otherId) throw new ParseRefusal('parse_failed');
 
