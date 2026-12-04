@@ -18,7 +18,7 @@ Routes set their tab title with `pageHead` (`src/utils/page-title.ts`); one with
 
 ## Offline shell
 
-`config/offline-shell.ts` emits `sw.js` at build time only; what it caches, how the cache is named and why the bank picker's country flags stay out are in that file. A new file in `public/` fails the build until it is cached (`config/app-icons.ts`) or listed in that file's `NOT_OFFLINE`.
+`config/offline-shell.ts` emits `sw.js` at build time only; what it caches, how the cache is named and why the bank picker's country flags stay out are in that file. A new file in `public/` fails the build until it is cached (`config/app-icons.ts`, or `PAGE_SCRIPTS` in that file) or listed in its `NOT_OFFLINE`.
 
 `src/utils/register-offline-shell.ts` registers it only when `import.meta.env.PROD`, in a secure context. On activation the worker claims every open page. A page whose request started before activation but which opened after that claim is missed by it, so once a worker is active, a page it does not control sends it `claim` and the worker claims it. A build with `NODE_ENV=test` does not register it (see `docs/env-boundaries.md`), and the offline specs wait for `navigator.serviceWorker.controller`.
 
