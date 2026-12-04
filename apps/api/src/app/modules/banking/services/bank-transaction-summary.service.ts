@@ -432,6 +432,8 @@ export class BankTransactionSummaryService {
 			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_CATEGORIZING})::int`, 'categorizing')
 			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_MISSING_BASE_AMOUNT})::int`, 'missingBaseAmount')
 			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_NEEDS_ATTENTION})::int`, 'needsAttention')
+			.addSelect(`COUNT("transaction"."categoryWaitingUntil")::int`, 'waiting')
+			.addSelect(`to_char(MIN("transaction"."categoryWaitingUntil"), 'YYYY-MM-DD')`, 'waitingUntil')
 			.getRawOne<BankTransactionReviewCounts>();
 		return counts!;
 	}

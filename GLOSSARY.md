@@ -16,6 +16,10 @@ _Avoid_: active user, onboarded
 The owner's switch in Settings › Categories, on by default. Off, new transactions are never sent to the AI to be categorized and land in To check; the own-transfer and exchange rules still run, and categories already given stay. Reading a new file's columns and finding merchant logos still use the AI.
 _Avoid_: AI switch, smart categories
 
+**AI allowance**:
+How many of an account's transactions the AI may categorize: it holds a maximum and refills a little each day, larger for subscribers (accounts with bank sync, until paid plans exist). Each transaction whose AI category lands uses one; a failed call, a category the owner sets and an operator re-run over history use none. Transactions past it wait.
+_Avoid_: quota, credits, AI limit
+
 **AI usage record**:
 What one billed model call cost: its account, its kind (categorizing, categorizing again after a merchant lookup, identifying merchants, mapping a file's columns), the model, its token counts, the searches it read and its cost at list price. It holds no transaction, merchant or file content. A deleted account's records stay without the account, because the money was spent.
 _Avoid_: AI log, call log, spend row
@@ -131,3 +135,7 @@ _Avoid_: baseline, typical spending, average month
 **Verified bank**:
 A bank whose real export a built-in reader (a built-in CSV or XLSX layout, or the CAMT, MT940 or OFX reader) reads correctly, row for row. A real export is an owner's own, a public anonymised one of any year, or a bank-published example where the bank's help shows private customers can download that format. Hand-made samples and the column mapper never make a bank verified. The bank list (`packages/contracts/src/banks.ts`) names each verified bank's readers.
 _Avoid_: supported bank, working bank
+
+**Waiting**:
+A transaction past its owner's AI allowance, uncategorized until the date the allowance reaches it, newest first. The owner sees the date, never the reason, and can set its category meanwhile, which ends the wait.
+_Avoid_: queued, throttled, rate-limited

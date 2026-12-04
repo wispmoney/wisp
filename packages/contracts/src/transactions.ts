@@ -152,6 +152,11 @@ export type BankTransaction = {
 	categorySource: BankTransactionCategorizationSource | null;
 	/** The row was not sent to be categorized because its owner had AI categorization off; it waits for the owner. */
 	categorySkipped: boolean;
+	/**
+	 * `YYYY-MM-DD`: the row is past its owner's AI allowance and waits to be categorized from this day. Null when it is
+	 * not waiting.
+	 */
+	categoryWaitingUntil: string | null;
 	financialEventType: BankTransactionFinancialEventType | null;
 	financialEventSource: BankTransactionFinancialEventSource | null;
 	financialEventRuleVersion: string | null;

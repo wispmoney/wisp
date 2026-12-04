@@ -16,6 +16,10 @@ import {BankTransactionCategorizationResult} from './bank-transaction-categoriza
 import {CategorizationContextLoader} from './categorization-context-loader.service';
 import {CategorizationRowStore, ClaimedTransaction} from './categorization-row-store.service';
 import {CategorizationScheduler} from './categorization-scheduler.service';
+import {AiLimitsService} from './limits/ai-limits.service';
+
+/** Rows a job may still send: claimable ones, and stale claims another worker left. */
+const AWAITING_MODEL = new Set<string>(['PENDING', 'FAILED', 'PROCESSING']);
 
 type RowGroup = {accountId: string; searchQuery?: string; rows: ClaimedTransaction[]};
 
@@ -32,6 +36,7 @@ export class CategorizationPipeline {
 		@Inject(BANK_TRANSACTION_CATEGORIZATION_PROVIDER)
 		private readonly provider: BankTransactionCategorizationProvider,
 		private readonly configurationService: ConfigurationService,
+		private readonly limits: AiLimitsService,
 	) {}
 
 	async processTransactionJob(transactionIds: readonly string[]): Promise<void> {
@@ -46,16 +51,35 @@ export class CategorizationPipeline {
 
 		const transactions = await this.rowStore.loadBatch(batchIds);
 		const transactionsById = new Map(transactions.map((transaction) => [transaction.id, transaction]));
-		const {claimed, error} = await this.rowStore.claim(batchIds.flatMap((id) => transactionsById.get(id) ?? []));
+		const {prepared, error} = await this.rowStore.prepare(batchIds.flatMap((id) => transactionsById.get(id) ?? []));
 
-		// batchIds is capped at the batch size, so every claimed transaction fits in one provider call.
-		if (claimed.length > 0) await this.categorizeClaimedBatch(claimed);
+		// Units are reserved before the claim and given back for every reserved row whose result is not applied, so a
+		// row takes one unit only when the model's category lands.
+		const {granted, refused} = await this.limits.reserve(
+			prepared
+				.filter(({transaction}) => AWAITING_MODEL.has(transaction.categoryStatus))
+				.map(({transaction}) => transaction),
+		);
+		const grantedIds = new Set(granted.map(({id}) => id));
+		const reserved = prepared.filter(({transaction}) => grantedIds.has(transaction.id));
+		const applied = new Set<string>();
+		try {
+			const claimed = await this.rowStore.claim(reserved);
+			// batchIds is capped at the batch size, so every claimed transaction fits in one provider call.
+			if (claimed.length > 0) await this.categorizeClaimedBatch(claimed, applied);
+		} finally {
+			await this.limits.release(granted.filter(({id}) => !applied.has(id)));
+		}
+		if (refused.length > 0) await this.scheduler.enqueueForTransactions(refused.map(({id}) => id));
 		// Rows already claimed are categorized first, so a failed claim retries only the rows it left unclaimed.
 		// eslint-disable-next-line @typescript-eslint/only-throw-error -- the refresh's rejection reason is rethrown as is, so the queue retries it like any other job failure
 		if (error) throw error;
 	}
 
-	private async categorizeClaimedBatch(claimedBatch: readonly ClaimedTransaction[]): Promise<void> {
+	private async categorizeClaimedBatch(
+		claimedBatch: readonly ClaimedTransaction[],
+		applied: Set<string>,
+	): Promise<void> {
 		// The owner's history for the same merchant is only a hint for the model, never applied on its own: one payee
 		// can receive different kinds of payments, such as rent and small shared costs.
 		const [manualHistory, paymentHistory] = await Promise.all([
@@ -119,7 +143,7 @@ export class CategorizationPipeline {
 				held.map(async (claimed) => {
 					const result = resultById.get(claimed.input.correlationId);
 					if (!result) return;
-					await this.rowStore.complete(claimed, {
+					const done = await this.rowStore.complete(claimed, {
 						category: result.category,
 						categoryConfidence: String(result.confidence),
 						categoryProvider: result.provider,
@@ -127,6 +151,7 @@ export class CategorizationPipeline {
 						categoryPromptVersion: BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION,
 						categorySearchTrace: result.searchTrace ?? null,
 					});
+					if (done) applied.add(claimed.transaction.id);
 				}),
 			);
 		}

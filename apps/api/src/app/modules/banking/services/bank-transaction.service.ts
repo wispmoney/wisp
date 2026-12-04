@@ -365,6 +365,7 @@ export class BankTransactionService {
 			categorySkipped:
 				transaction.categoryStatus === 'FAILED' &&
 				transaction.categoryLastError === AI_CATEGORIZATION_OFF_ERROR,
+			categoryWaitingUntil: transaction.categoryWaitingUntil,
 			merchantGroupId,
 			date: transaction.date,
 			transactionDate: transaction.transactionDate,

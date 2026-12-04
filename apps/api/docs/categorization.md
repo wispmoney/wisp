@@ -41,6 +41,10 @@ Outgoing payments to a person follow a fixed order in the contract instructions 
 
 Money received from a government (an income tax refund, an allowance, a benefit) is `INCOME`. It is `REFUND` only when `counterpartyHistory` lists an earlier payment to that government body that it pays back, such as an overpaid municipal tax bill or a cancelled fine. Income tax is mostly withheld from salary and never shows as spending, so calling its refund `REFUND` would reduce spending that was never counted. The contract instructions carry the listed-payment condition; the `INCOME`, `REFUND` and `TAXES_AND_GOVERNMENT` descriptions in `packages/contracts/src/categories.ts` carry the general boundary.
 
+## AI allowance
+
+Rows past an account's daily-refilling allowance wait with a date; an operator re-run over history marks its rows to take none (`docs/ai-limits.md`, with the write).
+
 ## Calls and failure handling
 
 - **Failure rule** (`callFailed`; each status in the provider spec): a call with no usable answer leaves its rows `PENDING` (the unavailable error) only when the API refused it before running, for a reason that clears without a code change (auth, rate limit, overload, credit balance, a connection that never opened). Anything that may have run or would fail the same way again (a truncated or invalid reply, a timeout, most 4xx and 5xx) is a retryable provider error. An exhausted credit balance therefore never fails a row or turns it into `NEEDS_REVIEW`. Merchant identification (`identifyMerchants`) uses the same rule.
