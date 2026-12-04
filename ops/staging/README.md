@@ -31,7 +31,7 @@ After a deploy changes an image, `wisp-staging-refresh.sh` restores production d
 
 Restored bank connections are marked `EXPIRED` with provider sessions, consent and sync scheduling cleared. Retained accounts, balances and transactions stay visible in Home with a reconnect warning.
 
-The restored data includes production logins, which is why staging is reachable only on loopback and from the tailnet, through its own device. Never enable Funnel on it. Production sessions are not copied, so sign in again after a refresh. Two-factor authentication is off on every restored account, because its secrets are encrypted with production's key, which staging does not have: sign in with the production password alone.
+The restored data includes production logins, which is why staging is reachable only on loopback and from the tailnet, through its own device. Never enable Funnel on it. Production sessions are not copied, so sign in again after a refresh. Two-factor authentication is off on every restored account, because its secrets are encrypted with production's key, which staging does not have: sign in with the production password alone. Operator pages need two-factor, so set it up again on staging before opening them.
 
 ## Database feed
 
