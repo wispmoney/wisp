@@ -1,12 +1,19 @@
 import type {Locator, Page} from '@playwright/test';
-import type {BankTransactionBreakdown, BankTransactionBreakdownPart} from '@wisp/contracts';
+import {
+  type BankTransactionBreakdown,
+  type BankTransactionBreakdownPart,
+  type BankTransactionTotals,
+  TAG_COLORS,
+  TAG_NAME_MAX_LENGTH,
+  type TagWithCount,
+} from '@wisp/contracts';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 
 import {createAccount} from '../../data/account.data';
-import {expect, test} from '../../fixtures';
+import {API_URL, expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
-import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}});
 
@@ -177,4 +184,94 @@ for (const [name, {account, years}] of Object.entries(data)) {
       expect(errors).toEqual([]);
     });
   }
+}
+
+/** One tag per colour with long, unbreakable and non-Latin names and five-digit counts. */
+const worstTags: TagWithCount[] = [
+  'W'.repeat(TAG_NAME_MAX_LENGTH),
+  'Renovation of the kitchen and bathroom 2026',
+  'Überweisungen für die Ferienwohnung',
+  '日本旅行と東京での出張費用',
+  'Gifts',
+  'Shared with flatmates, split every month',
+  'Work expenses to claim back',
+  'Lisbon',
+].map((name, index) => ({
+  id: `00000000-0000-4000-8000-00000000e0${index}0`,
+  name: name.slice(0, TAG_NAME_MAX_LENGTH),
+  color: TAG_COLORS[index],
+  transactionCount: 99_999 - index,
+}));
+
+/** Names of the elements in `root` wider than their box or past its right edge. */
+const overflowing = (root: Locator, selector: string) =>
+  root.evaluate((element, selector) => {
+    const right = element.getBoundingClientRect().right;
+    return Array.from(element.querySelectorAll<HTMLElement>(selector))
+      .filter(
+        (child) =>
+          child.scrollWidth > child.clientWidth + 0.5 ||
+          child.getBoundingClientRect().right > right + 0.5,
+      )
+      .map((child) => child.textContent);
+  }, selector);
+
+for (const {width, theme, text} of [
+  {width: 1440, theme: 'light', text: 100},
+  {width: 1440, theme: 'dark', text: 150},
+  {width: 320, theme: 'light', text: 100},
+  {width: 320, theme: 'dark', text: 100},
+  {width: 320, theme: 'light', text: 150},
+] as const) {
+  test(`Edit tag and its merge steps fit worst-case tags at ${width}px in ${theme} at ${text}% text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 800});
+    await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+    await mockJson(page, '**/accounts/me', data['worst-case'].account);
+    await mockJson(page, `${API_URL}/tags`, worstTags);
+    await mockJson(page, `${API_URL}/bank-transactions/totals?**`, {
+      baseCurrency: 'EUR',
+      spending: '0.00',
+      income: '0.00',
+      net: '0.00',
+      count: 150_000,
+      excluded: {missingBaseAmount: 0},
+    } satisfies BankTransactionTotals);
+    await page.goto('/settings/tags');
+    if (text !== 100) await page.addStyleTag({content: `html { font-size: ${text}%; }`});
+    const [longest, kept] = worstTags;
+    await page.getByRole('button', {name: `Edit ${longest.name}`}).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('heading', {name: 'Edit tag'})).toBeVisible();
+    await animationsSettled(dialog);
+    await page.evaluate(() => document.fonts.ready);
+
+    const colours = dialog.getByRole('radio');
+    await expect(colours).toHaveCount(TAG_COLORS.length);
+    const boxes = await Promise.all((await colours.all()).map(boxOf));
+    expect(new Set(boxes.map((box) => Math.round(box.y))).size).toBe(1);
+    if (width < 640) for (const box of boxes) expect.soft(box.height).toBeGreaterThanOrEqual(44);
+    expect.soft(await overflowing(dialog, '[role="radiogroup"], form > *')).toEqual([]);
+    await expectNoHorizontalOverflow(page);
+    await capture(page, `tag-edit-${theme}-${width}-${text}`);
+
+    await dialog.getByRole('button', {name: 'Merge into another tag'}).click();
+    const keptOption = dialog.getByRole('option', {name: kept.name, exact: true});
+    await expect(keptOption).toBeVisible();
+    await animationsSettled(dialog);
+    expect.soft(await overflowing(dialog, '[role="option"]')).toEqual([]);
+    await expectNoHorizontalOverflow(page);
+    await capture(page, `tag-merge-${theme}-${width}-${text}`);
+
+    await keptOption.click();
+    await expect(dialog.getByTestId('merge-count')).toHaveText(
+      `${kept.transactionCount.toLocaleString('en')} to 150,000 transactions`,
+    );
+    const confirm = dialog.getByRole('button', {name: `Merge into ${kept.name}`});
+    await expect(confirm).toBeEnabled();
+    expect.soft(await overflowing(dialog, 'button, li, [data-testid="merge-count"]')).toEqual([]);
+    await expectNoHorizontalOverflow(page);
+    await capture(page, `tag-merge-confirm-${theme}-${width}-${text}`);
+  });
 }

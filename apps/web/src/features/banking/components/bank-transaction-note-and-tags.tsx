@@ -4,7 +4,10 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {Button} from '@/components/ui/button';
+import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
+import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
+import {useIsMobile} from '@/hooks/use-is-mobile';
 import {wasToasted} from '@/utils/api';
 
 import {
@@ -13,6 +16,7 @@ import {
   useUpdateNote,
   useUpdateTransactionTags,
 } from '../api/use-notes-and-tags';
+import {PickerSheetContent} from './picker-sheet-content';
 import {TagPicker} from './tag-picker';
 import {TagPill} from './tag-pill';
 
@@ -102,6 +106,8 @@ function Tags({transaction}: {transaction: BankTransaction}) {
   const {updateTransactionTags, isPending} = useUpdateTransactionTags();
   const {createTag, isPending: isCreating} = useCreateTag();
   const [open, setOpen] = useState(false);
+  const phone = useIsMobile();
+  const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => setOpen(false));
   const ids = transaction.tags.map(({id}) => id);
   const busy = isPending || isCreating;
 
@@ -123,6 +129,26 @@ function Tags({transaction}: {transaction: BankTransaction}) {
       if (failure) toast.error(failure);
     }
   };
+
+  const trigger = (
+    <Button
+      variant='outline'
+      size='sm'
+      disabled={busy}
+      className='h-8 rounded-full border-dashed font-normal max-sm:h-11 pointer-coarse:h-11'
+    >
+      <Plus aria-hidden='true' />
+      Add tag
+    </Button>
+  );
+  const picker = (sheet: boolean) => (
+    <TagPicker
+      selectedIds={ids}
+      onPick={toggle}
+      onCreate={(name) => void create(name)}
+      sheet={sheet}
+    />
+  );
 
   return (
     <div className='grid gap-2 p-4' data-testid='transaction-tags'>
@@ -149,28 +175,40 @@ function Tags({transaction}: {transaction: BankTransaction}) {
           </li>
         ))}
         <li>
-          <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                variant='outline'
-                size='sm'
-                disabled={busy}
-                className='h-8 rounded-full border-dashed font-normal max-sm:h-11 pointer-coarse:h-11'
+          {phone ? (
+            <Drawer open={open} onOpenChange={setOpen}>
+              <DrawerTrigger asChild>{trigger}</DrawerTrigger>
+              <PickerSheetContent
+                ref={escapeRef}
+                onEscapeKeyDown={escapeToTopmost}
+                data-testid='add-tag-sheet'
+                title='Tags'
+                description='Choose the tags for this transaction, or create one'
               >
-                <Plus aria-hidden='true' />
-                Add tag
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent
-              align='start'
-              className='w-64 p-0'
-              onOpenAutoFocus={(event) => {
-                if (matchMedia('(pointer: coarse)').matches) event.preventDefault();
-              }}
-            >
-              <TagPicker selectedIds={ids} onPick={toggle} onCreate={(name) => void create(name)} />
-            </PopoverContent>
-          </Popover>
+                <div className='flex h-[78dvh] min-h-0 flex-col'>
+                  <div className='flex min-h-0 flex-1 flex-col'>{picker(true)}</div>
+                  <div className='border-t p-3'>
+                    <Button className='h-11 w-full' onClick={() => setOpen(false)}>
+                      Done
+                    </Button>
+                  </div>
+                </div>
+              </PickerSheetContent>
+            </Drawer>
+          ) : (
+            <Popover open={open} onOpenChange={setOpen}>
+              <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+              <PopoverContent
+                align='start'
+                className='w-72 p-0'
+                onOpenAutoFocus={(event) => {
+                  if (matchMedia('(pointer: coarse)').matches) event.preventDefault();
+                }}
+              >
+                {picker(false)}
+              </PopoverContent>
+            </Popover>
+          )}
         </li>
       </ul>
     </div>

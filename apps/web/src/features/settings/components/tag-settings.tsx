@@ -1,6 +1,15 @@
 import {TAG_COLORS, TAG_NAME_MAX_LENGTH, type TagColor, type TagWithCount} from '@wisp/contracts';
-import {Check, ChevronRight, CloudOff, Tag} from 'lucide-react';
-import {useId, useRef, useState} from 'react';
+import {
+  ArrowDown,
+  ArrowRight,
+  Check,
+  ChevronRight,
+  CloudOff,
+  GitMerge,
+  Tag,
+  Trash2,
+} from 'lucide-react';
+import {type ReactNode, useId, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {FailureAlert} from '@/components/shared/failure-alert';
@@ -90,6 +99,13 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
   const overlap = useTransactionsWithBoth(
     step === 'merge-confirm' && target && tag.transactionCount > 0 ? [tag, target] : null,
   );
+  const mergedCount = !target
+    ? undefined
+    : tag.transactionCount === 0
+      ? target.transactionCount
+      : overlap.count === undefined
+        ? undefined
+        : target.transactionCount + tag.transactionCount - overlap.count;
   const inputId = useId();
   const busy = isSaving || isMerging || isDeleting;
   const merging = step === 'merge' || step === 'merge-confirm';
@@ -196,7 +212,7 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
         {merging && <ResponsiveDialogCornerClose label='Close' className='max-md:top-9' />}
         {step === 'edit' && (
           <form
-            className='grid gap-4'
+            className='grid gap-5'
             noValidate
             onSubmit={(event) => {
               event.preventDefault();
@@ -209,8 +225,14 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
                 On {transactionCount(tag.transactionCount)}.
               </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
-            <ResponsiveDialogBody className='grid gap-4'>
+            <ResponsiveDialogBody className='grid gap-5'>
               {failureAlert}
+              <div
+                aria-hidden='true'
+                className='grid place-items-center rounded-lg bg-muted px-4 py-5'
+              >
+                <TagPill tag={{name: name.trim() || 'Tag name', color}} size='field' />
+              </div>
               <div className='grid gap-2'>
                 <label htmlFor={inputId} className='text-body-small font-medium'>
                   Name
@@ -239,49 +261,39 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
                 )}
               </div>
               <ColorChoice value={color} disabled={busy} onChange={setColor} />
-              <div className='grid gap-1 border-t pt-4'>
-                <p className='text-body-small font-medium'>Merge</p>
-                <p className='text-body-small text-muted-foreground'>
-                  Move this tag&apos;s transactions to another tag and delete this one.
-                </p>
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
+              <div className='divide-y overflow-hidden rounded-lg border'>
+                <ActionRow
+                  icon={<GitMerge />}
+                  label='Merge into another tag'
+                  hint='Its transactions move there'
                   disabled={busy || !hasOthers}
                   onClick={() => goTo('merge')}
-                  className='mt-1 justify-self-start'
-                >
-                  Merge into another tag
-                  <ChevronRight aria-hidden='true' />
-                </Button>
+                />
+                <ActionRow
+                  icon={<Trash2 />}
+                  label='Delete tag'
+                  destructive
+                  disabled={busy}
+                  onClick={() => goTo('delete')}
+                />
               </div>
             </ResponsiveDialogBody>
             <ResponsiveDialogFooter className='gap-2'>
-              <Button type='submit' disabled={busy} className='max-sm:h-11 md:order-3'>
+              <Button type='submit' disabled={busy} className='max-sm:h-11 md:order-2'>
                 {isSaving ? <PendingLabel>Saving…</PendingLabel> : 'Save'}
               </Button>
               <ResponsiveDialogClose asChild>
-                <Button variant='outline' type='button' className='max-sm:h-11 md:order-2'>
+                <Button variant='outline' type='button' className='max-sm:h-11 md:order-1'>
                   Cancel
                 </Button>
               </ResponsiveDialogClose>
-              <Button
-                variant='ghost'
-                type='button'
-                disabled={busy}
-                onClick={() => goTo('delete')}
-                className='text-destructive hover:text-destructive max-sm:h-11 md:order-1 md:mr-auto'
-              >
-                Delete tag
-              </Button>
             </ResponsiveDialogFooter>
           </form>
         )}
         {step === 'merge' && (
           <StepFrame
-            title={`Merge ${tag.name}`}
-            description='Choose the tag to keep.'
+            title={`Merge ${tag.name} into…`}
+            description='Choose the tag to keep. It keeps its name and colour.'
             onBack={() => goTo('edit')}
             backLabel='Back to the tag'
             body={
@@ -304,7 +316,7 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
             onBack={busy ? undefined : () => goTo('merge')}
             backLabel='Back to the tags'
             body={
-              <div className='grid gap-4'>
+              <div className='grid grid-cols-1 gap-4'>
                 {failureAlert}
                 {overlap.error && !wasToasted(overlap.error) && (
                   <Alert role='alert' variant='destructive'>
@@ -319,14 +331,50 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
                     </AlertAction>
                   </Alert>
                 )}
-                <p className='text-body-small text-muted-foreground'>
-                  Merge <span className='wrap-anywhere text-foreground'>{tag.name}</span> into{' '}
-                  <span className='wrap-anywhere text-foreground'>{target.name}</span>?{' '}
-                  {tag.transactionCount > 0 ? (
-                    <>
-                      Its {transactionCount(tag.transactionCount)}{' '}
+                <div className='grid grid-cols-1 gap-1 rounded-lg border p-1'>
+                  <div className='flex items-center gap-3 rounded-md px-3 py-2.5'>
+                    <TagPill tag={tag} size='field' />
+                    <span className='ml-auto shrink-0 text-body-small text-muted-foreground line-through'>
+                      Deleted
+                    </span>
+                  </div>
+                  <div className='flex justify-center text-muted-foreground'>
+                    <ArrowDown aria-hidden='true' className='size-4' />
+                  </div>
+                  <div className='flex flex-wrap items-center gap-3 rounded-md bg-muted px-3 py-2.5'>
+                    <TagPill tag={target} size='field' />
+                    <span
+                      data-testid='merge-count'
+                      className='ml-auto flex items-center gap-1.5 numeric text-body-small'
+                    >
+                      {mergedCount === undefined && !overlap.isLoading ? (
+                        transactionCount(target.transactionCount)
+                      ) : (
+                        <>
+                          <span className='text-muted-foreground'>
+                            {target.transactionCount.toLocaleString()}
+                          </span>
+                          <ArrowRight
+                            aria-hidden='true'
+                            className='size-3.5 text-muted-foreground'
+                          />
+                          <span className='sr-only'> to </span>
+                          {mergedCount === undefined ? (
+                            <TextBone className='w-[7em]' />
+                          ) : (
+                            <span className='font-medium'>{transactionCount(mergedCount)}</span>
+                          )}
+                        </>
+                      )}
+                    </span>
+                  </div>
+                </div>
+                <ul className='grid list-disc gap-1 pl-5 text-body-small text-muted-foreground'>
+                  {tag.transactionCount > 0 && (
+                    <li>
+                      {transactionCount(tag.transactionCount)}{' '}
                       {tag.transactionCount === 1 ? 'gets' : 'get'}{' '}
-                      <span className='wrap-anywhere'>{target.name}</span>
+                      <span className='wrap-anywhere text-foreground'>{target.name}</span>
                       {overlap.isLoading ? (
                         <>
                           {' '}
@@ -335,20 +383,14 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
                       ) : (
                         !!overlap.count && <> ({overlap.count.toLocaleString()} already have it)</>
                       )}
-                      , and <span className='wrap-anywhere'>{tag.name}</span> is deleted.
-                    </>
-                  ) : (
-                    <>
-                      <span className='wrap-anywhere'>{tag.name}</span> is deleted.
-                    </>
-                  )}{' '}
-                  This can&apos;t be undone.
-                </p>
-                <div className='flex flex-wrap items-center gap-2 rounded-md bg-muted p-3'>
-                  <TagPill tag={tag} size='field' />
-                  <ChevronRight aria-hidden='true' className='size-4 text-muted-foreground' />
-                  <TagPill tag={target} size='field' />
-                </div>
+                      .
+                    </li>
+                  )}
+                  <li>
+                    <span className='wrap-anywhere text-foreground'>{tag.name}</span> is deleted.
+                    This can&apos;t be undone.
+                  </li>
+                </ul>
               </div>
             }
             footer={
@@ -362,12 +404,15 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
                   Cancel
                 </Button>
                 <Button
-                  variant='destructive'
                   disabled={busy || overlap.isLoading}
                   onClick={() => void merge(target)}
-                  className='order-1 md:order-2'
+                  className='order-1 min-w-0 md:order-2'
                 >
-                  {isMerging ? <PendingLabel>Merging…</PendingLabel> : 'Merge tags'}
+                  {isMerging ? (
+                    <PendingLabel>Merging…</PendingLabel>
+                  ) : (
+                    <span className='truncate'>Merge into {target.name}</span>
+                  )}
                 </Button>
               </>
             }
@@ -408,6 +453,50 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
   );
 }
 
+function ActionRow({
+  icon,
+  label,
+  hint,
+  destructive = false,
+  disabled,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  hint?: string;
+  destructive?: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type='button'
+      disabled={disabled}
+      onClick={onClick}
+      className='flex min-h-14 w-full items-center gap-3 px-3 py-2.5 text-left hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60'
+    >
+      <span
+        className={cn(
+          'grid size-8 shrink-0 place-items-center rounded-md bg-muted [&_svg]:size-4',
+          destructive && 'text-destructive',
+        )}
+        aria-hidden='true'
+      >
+        {icon}
+      </span>
+      <span className='min-w-0 flex-1'>
+        <span className={cn('block text-body font-medium', destructive && 'text-destructive')}>
+          {label}
+        </span>
+        {hint && <span className='block text-body-small text-muted-foreground'>{hint}</span>}
+      </span>
+      {!destructive && (
+        <ChevronRight aria-hidden='true' className='size-4 shrink-0 text-muted-foreground' />
+      )}
+    </button>
+  );
+}
+
 function ColorChoice({
   value,
   disabled,
@@ -430,18 +519,18 @@ function ColorChoice({
         disabled={disabled}
         // Choosing the chosen colour again would clear the choice; a tag always has one.
         onValueChange={(next) => next && onChange(next as TagColor)}
-        className='flex-wrap justify-start gap-2'
+        className='w-full flex-nowrap gap-0'
       >
         {TAG_COLORS.map((color) => (
           <ToggleGroupItem
             key={color}
             value={color}
             aria-label={TAG_COLOR_META[color].label}
-            className='size-8 rounded-full p-0 data-[state=on]:bg-transparent max-sm:size-11 pointer-coarse:size-11'
+            className='h-11 min-w-0 flex-1 rounded-full p-0 data-[state=on]:bg-transparent sm:h-10'
           >
             <span
               className={cn(
-                'grid size-6 place-items-center rounded-full bg-(--tag) text-on-tag ring-offset-2 ring-offset-background in-data-[state=on]:ring-2 in-data-[state=on]:ring-foreground max-sm:size-8 pointer-coarse:size-8',
+                'grid aspect-square w-[calc(100%-(--spacing(2)))] max-w-8 place-items-center rounded-full bg-(--tag) text-on-tag ring-offset-2 ring-offset-background in-data-[state=on]:ring-2 in-data-[state=on]:ring-foreground max-[359px]:max-w-7 sm:max-w-7',
                 TAG_COLOR_META[color].className,
               )}
             >

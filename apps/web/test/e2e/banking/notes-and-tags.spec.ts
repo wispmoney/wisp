@@ -1,7 +1,9 @@
 import type {Locator, Page} from '@playwright/test';
+import {TAG_NAME_MAX_LENGTH} from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
+import {animationsSettled} from '../../utils/layout';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
 const PAYMENTS = [
@@ -152,6 +154,7 @@ test.describe('notes and tags', () => {
     await page.goto('/settings/tags');
     await page.getByRole('button', {name: 'Edit Rome 2026'}).click();
     await dialog.getByRole('button', {name: 'Merge into another tag'}).click();
+    await expect(dialog.getByRole('heading', {name: 'Merge Rome 2026 into…'})).toBeVisible();
     await expect(dialog.getByRole('option', {name: 'Rome 2026'})).toBeHidden();
     await page.route('**/bank-transactions/totals*', (route) => route.fulfill({status: 500}));
     await dialog.getByRole('option', {name: 'Italy'}).click();
@@ -159,20 +162,25 @@ test.describe('notes and tags', () => {
     // The count's request is retried three times before it fails.
     const countFailure = dialog.getByRole('alert').filter({hasText: "Couldn't count"});
     await expect(countFailure).toBeVisible({timeout: 15_000});
-    await expect(dialog.getByRole('button', {name: 'Merge tags'})).toBeEnabled();
+    const confirm = dialog.getByRole('button', {name: 'Merge into Italy'});
+    await expect(confirm).toBeEnabled();
+    const counts = dialog.getByTestId('merge-count');
+    await expect(counts).toHaveText('2 transactions');
     await page.unroute('**/bank-transactions/totals*');
     await countFailure.getByRole('button', {name: 'Try again'}).click();
     await expect(countFailure).toBeHidden();
-    await expect(dialog).toContainText(
-      "Merge Rome 2026 into Italy? Its 2 transactions get Italy, and Rome 2026 is deleted. This can't be undone.",
-    );
+    await expect(counts).toHaveText('2 to 4 transactions');
+    await expect(dialog.getByRole('listitem')).toHaveText([
+      '2 transactions get Italy.',
+      "Rome 2026 is deleted. This can't be undone.",
+    ]);
     await expectAccessible(page);
     await page.route('**/tags/*/merge', (route) => route.fulfill({status: 500}));
-    await dialog.getByRole('button', {name: 'Merge tags'}).click();
+    await confirm.click();
     await expect(dialog.getByRole('alert')).toHaveText("Couldn't merge the tags. Try again.");
     await expect(page.getByText("Couldn't merge the tags. Try again.")).toHaveCount(1);
     await page.unroute('**/tags/*/merge');
-    await dialog.getByRole('button', {name: 'Merge tags'}).click();
+    await confirm.click();
     await expect(page.getByText('Merged Rome 2026 into Italy')).toBeVisible();
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('button', {name: 'Edit Italy'})).toContainText('4 transactions');
@@ -212,6 +220,12 @@ test.describe('notes and tags', () => {
       freshAccount: _account,
     }) => {
       await importPayments(page);
+      const longest = 'W'.repeat(TAG_NAME_MAX_LENGTH);
+      const created = await page.request.post(`${API_URL}/tags`, {
+        data: {name: longest},
+        headers: APP_ORIGIN_HEADERS,
+      });
+      expect(created.status()).toBe(201);
       await page.emulateMedia({colorScheme});
       await page.setViewportSize({width: 320, height: 640});
       await page.goto('/transactions');
@@ -223,22 +237,49 @@ test.describe('notes and tags', () => {
         .fill(
           'Return ticket for the Example Conference, second class, booked with a long reference',
         );
-      await sheet.getByRole('button', {name: 'Add tag'}).click();
-      await page
-        .getByPlaceholder('Search or create a tag…')
-        .fill('A rather long tag name for work');
-      await page.getByRole('option', {name: /^Create/}).click();
+      const addTag = sheet.getByRole('button', {name: 'Add tag'});
+      await addTag.click();
+      const picker = page.getByTestId('add-tag-sheet');
+      await expect(picker.getByRole('heading', {name: 'Tags'})).toBeVisible();
+      await animationsSettled(picker);
+      const search = picker.getByPlaceholder('Search or create a tag…');
+      await expect(search).not.toBeFocused();
+      const longestOption = picker.getByRole('option', {name: longest, exact: true});
+      await expect(longestOption).toBeVisible();
+      const optionFits = (option: Locator) =>
+        option.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          return element.scrollWidth <= element.clientWidth && box.right <= 320;
+        });
+      expect(await optionFits(longestOption)).toBe(true);
+
+      await search.fill('A rather long tag name for work');
+      await picker.getByRole('option', {name: /^Create/}).click();
+      const newTag = picker.getByRole('option', {
+        name: 'A rather long tag name for work',
+        exact: true,
+      });
+      await expect(newTag).toBeVisible();
+      expect(await optionFits(newTag)).toBe(true);
+      expect(await pageScrollsSideways(page)).toBe(false);
+      await expectAccessible(page);
+      await picker.getByRole('button', {name: 'Done'}).click();
+      await expect(picker).toBeHidden();
+      await expect(addTag).toBeFocused();
       const tags = sheet.getByTestId('transaction-tags');
       await expect(
         tags.getByRole('button', {name: 'Remove tag A rather long tag name for work'}),
       ).toBeVisible();
       expect(await pageScrollsSideways(page)).toBe(false);
-      await expectAccessible(page);
       const box = await tags.boundingBox();
       expect(box!.x + box!.width).toBeLessThanOrEqual(320);
 
+      await addTag.click();
+      await expect(picker).toBeVisible();
+      await animationsSettled(picker);
       await page.keyboard.press('Escape');
-      await expect(page.getByPlaceholder('Search or create a tag…')).toBeHidden();
+      await expect(picker).toBeHidden();
+      await expect(sheet).toBeVisible();
       await sheet.getByRole('button', {name: 'Close transaction details'}).click();
       await expect(sheet).toBeHidden();
       await expect(rowButton(page, 'Example Railways')).toHaveAccessibleName(
