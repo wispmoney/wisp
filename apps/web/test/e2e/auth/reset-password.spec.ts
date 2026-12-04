@@ -61,9 +61,9 @@ test.describe.serial('Password Reset', () => {
       await resetPasswordPage.requestPasswordReset(email);
       await expect(page.locator('#auth-title')).toHaveCSS('opacity', '1');
       expect(await entrances()).toEqual([
-        {element: 'Reset your password', opacity: '1'},
-        {element: 'form card', opacity: '1'},
-        {element: 'Check your email', opacity: '0'},
+        {element: 'Reset your password', shownAtOnce: true},
+        {element: 'form card', shownAtOnce: true},
+        {element: 'Check your email', shownAtOnce: false},
       ]);
       const message = await EmailUtils.findEmailByRecipient(email);
       expect(message).toBeUndefined();

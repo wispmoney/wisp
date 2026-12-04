@@ -24,8 +24,8 @@ test.describe('Login', () => {
       await expect(page).toHaveTitle('Wisp');
       await expect(page.getByRole('heading', {level: 1})).toHaveText('Log in to Wisp');
       expect(await entrances()).toEqual([
-        {element: 'Log in to Wisp', opacity: '1'},
-        {element: 'form card', opacity: '1'},
+        {element: 'Log in to Wisp', shownAtOnce: true},
+        {element: 'form card', shownAtOnce: true},
       ]);
     });
 
@@ -37,8 +37,8 @@ test.describe('Login', () => {
       await page.goto('/signup');
       await expect(page.getByRole('heading', {level: 1})).toHaveText('Create your Wisp account');
       expect(await entrances()).toEqual([
-        {element: 'Create your Wisp account', opacity: '1'},
-        {element: 'form card', opacity: '1'},
+        {element: 'Create your Wisp account', shownAtOnce: true},
+        {element: 'form card', shownAtOnce: true},
       ]);
     });
 
@@ -59,11 +59,11 @@ test.describe('Login', () => {
       await expect(page.getByRole('heading', {level: 1})).toHaveText('Check your email');
 
       expect(await entrances()).toEqual([
-        {element: 'Log in to Wisp', opacity: '1'},
-        {element: 'form card', opacity: '1'},
-        {element: 'Reset your password', opacity: '1'},
-        {element: 'form card', opacity: '1'},
-        {element: 'Check your email', opacity: '1'},
+        {element: 'Log in to Wisp', shownAtOnce: true},
+        {element: 'form card', shownAtOnce: true},
+        {element: 'Reset your password', shownAtOnce: true},
+        {element: 'form card', shownAtOnce: true},
+        {element: 'Check your email', shownAtOnce: true},
       ]);
     });
 
@@ -175,10 +175,10 @@ test.describe('Login', () => {
       await expect(page.getByTestId('auth-content')).toHaveCSS('opacity', '1');
 
       expect(await entrances()).toEqual([
-        {element: 'Log in to Wisp', opacity: '1'},
-        {element: 'form card', opacity: '1'},
-        {element: 'Reset your password', opacity: '0'},
-        {element: 'form card', opacity: '0'},
+        {element: 'Log in to Wisp', shownAtOnce: true},
+        {element: 'form card', shownAtOnce: true},
+        {element: 'Reset your password', shownAtOnce: false},
+        {element: 'form card', shownAtOnce: false},
       ]);
     });
   });

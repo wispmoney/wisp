@@ -196,18 +196,18 @@ export async function atLargeText(page: Page, check: () => Promise<void>) {
   await page.addStyleTag({content: 'html { font-size: 100%; }'});
 }
 
-type AuthPageEntrance = {element: string; opacity: string};
+type AuthPageEntrance = {element: string; shownAtOnce: boolean};
 
 /**
- * Records the opacity each auth page heading (by its text) and form card has when it enters the page, before its first
- * frame is painted. Chrome counts an element as the page's largest paint only once it is painted at non-zero opacity.
+ * Records whether each auth page heading (by its text) and form card is at full opacity when it enters the page, before
+ * its first frame is painted. Chrome counts an element as the page's largest paint only once it is painted at non-zero opacity.
  */
 export async function recordAuthPageEntrances(page: Page) {
   await page.addInitScript(() => {
     const entrances: AuthPageEntrance[] = [];
     Object.assign(window, {authPageEntrances: entrances});
     const record = (element: string, node: Element) =>
-      entrances.push({element, opacity: getComputedStyle(node).opacity});
+      entrances.push({element, shownAtOnce: getComputedStyle(node).opacity === '1'});
     new MutationObserver((mutations) => {
       for (const mutation of mutations)
         for (const node of mutation.addedNodes) {
