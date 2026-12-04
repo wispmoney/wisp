@@ -44,13 +44,14 @@ export function useGetNearbyTransactions(
   const refetch = () => Promise.all([older.refetch(), newer.refetch()]);
   if (!older.data || !newer.data)
     return {
-      transactions: undefined,
+      shown: undefined,
+      below: null,
       isError: older.isError || newer.isError,
       error: older.error ?? newer.error,
       refetch,
     };
   return {
-    transactions: nearbyPayments(older.data.transactions, newer.data.transactions, transaction.id),
+    ...nearbyPayments(older.data.transactions, newer.data.transactions, transaction.id),
     isError: false,
     error: null,
     refetch,

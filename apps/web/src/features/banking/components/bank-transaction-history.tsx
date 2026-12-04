@@ -179,7 +179,7 @@ function NearbyPayments({
   scope: NearbyScope | null;
   rows: number;
 }) {
-  const {transactions, isError, error, refetch} = useGetNearbyTransactions(scope, transaction);
+  const {shown, below, isError, error, refetch} = useGetNearbyTransactions(scope, transaction);
   if (transaction.date === null) return null;
   if (isError)
     return (
@@ -191,7 +191,7 @@ function NearbyPayments({
         onRetry={() => refetch()}
       />
     );
-  if (!transactions)
+  if (!shown)
     return (
       <ul role='status' aria-label='Loading payments' className='divide-y'>
         {Array.from({length: rows}, (_, index) => (
@@ -207,11 +207,12 @@ function NearbyPayments({
         ))}
       </ul>
     );
-  if (transactions.length < 2) return null;
+  if (shown.length < 2) return null;
   return (
     <PaymentRows
       transaction={transaction}
-      payments={transactions}
+      payments={shown}
+      below={below}
       compare={scope !== null && 'seriesKey' in scope}
     />
   );
@@ -222,10 +223,13 @@ type Payment = Pick<BankTransaction, 'id' | 'date' | 'amount' | 'currency'>;
 function PaymentRows({
   transaction,
   payments,
+  below,
   compare,
 }: {
   transaction: BankTransaction;
   payments: Payment[];
+  /** The payment under the last row, which that row is said against. */
+  below: Payment | null;
   /** Says each payment against the one before it: only payments of one series are alike enough. */
   compare: boolean;
 }) {
@@ -233,7 +237,7 @@ function PaymentRows({
     <ul aria-label='Payments around this one' className='divide-y'>
       {payments.map((payment, index) => {
         const current = payment.id === transaction.id;
-        const before = payments[index + 1];
+        const before = payments[index + 1] ?? below;
         const change = compare && before ? changeFrom(payment, before) : null;
         const note = [current && 'This payment', change].filter(Boolean).join(' · ');
         const content = (

@@ -320,7 +320,7 @@ for (const width of [320, 390, 1440]) {
 test.describe('a series payment among one-off payments to the same payee', () => {
   test.use({storageState: {cookies: [], origins: []}, viewport: {width: 390, height: 844}});
 
-  test('lists the series payments around it, each said against the one before it', async ({
+  test('lists the series payments around it, each said against the one before it, the last row too', async ({
     page,
   }) => {
     const GROUP = 'b_00000000000000000000000000000851';
@@ -354,6 +354,8 @@ test.describe('a series payment among one-off payments to the same payee', () =>
     await mockJson(page, `**/bank-transactions/${JULY_ID}`, seriesPayments[3]);
     // The series answer holds only its newest payments, not the one opened here.
     await mockJson(page, `**/bank-transactions/${JULY_ID}/recurring?**`, series);
+    await mockJson(page, `**/bank-transactions/${seriesPayments[2].id}`, seriesPayments[2]);
+    await mockJson(page, `**/bank-transactions/${seriesPayments[2].id}/recurring?**`, series);
     await mockJson(page, `**/merchants/${GROUP}`, {
       id: GROUP,
       name: 'Example Subscription',
@@ -385,6 +387,12 @@ test.describe('a series payment among one-off payments to the same payee', () =>
       'Aug 29, 2026€2.00 more than before-€12.99',
       'Jul 29, 2026This payment · €1.00 more than before-€10.99',
       'Jun 29, 2026-€9.99',
+    ]);
+    await payments.filter({hasText: 'Aug 29, 2026'}).click();
+    await expect(payments).toHaveText([
+      'Sep 29, 2026€1.50 less than before-€11.49',
+      'Aug 29, 2026This payment · €2.00 more than before-€12.99',
+      'Jul 29, 2026€1.00 more than before-€10.99',
     ]);
   });
 });

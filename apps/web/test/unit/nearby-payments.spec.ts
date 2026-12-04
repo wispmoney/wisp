@@ -19,20 +19,44 @@ const from = [
 ];
 
 test('a payment shows with the newer one above it and the older one below, newest first', () => {
-  expect(nearbyPayments(upTo, from, 'c1').map((payment) => payment.id)).toEqual(['c2', 'c1', 'b']);
-  expect(nearbyPayments(upTo, from, 'b').map((payment) => payment.id)).toEqual(['c1', 'b', 'a']);
+  expect(nearbyPayments(upTo, from, 'c1').shown.map((payment) => payment.id)).toEqual([
+    'c2',
+    'c1',
+    'b',
+  ]);
+  expect(nearbyPayments(upTo, from, 'b').shown.map((payment) => payment.id)).toEqual([
+    'c1',
+    'b',
+    'a',
+  ]);
+});
+
+test('the payment under the last one shown comes along, so the last row has one to be said against', () => {
+  expect(nearbyPayments(upTo, from, 'c1').below?.id).toBe('a');
+  expect(nearbyPayments(upTo, from, 'b').below).toBeNull();
 });
 
 test('the newest and the oldest payment show with the two payments next to them', () => {
-  expect(nearbyPayments(upTo, from, 'e').map((payment) => payment.id)).toEqual(['e', 'd', 'c2']);
-  expect(nearbyPayments(upTo, from, 'a').map((payment) => payment.id)).toEqual(['c1', 'b', 'a']);
+  expect(nearbyPayments(upTo, from, 'e').shown.map((payment) => payment.id)).toEqual([
+    'e',
+    'd',
+    'c2',
+  ]);
+  expect(nearbyPayments(upTo, from, 'a').shown.map((payment) => payment.id)).toEqual([
+    'c1',
+    'b',
+    'a',
+  ]);
 });
 
 test('a group of two shows both payments', () => {
   const two = [row('y', '2026-10-14'), row('x', '2026-10-12')];
-  expect(nearbyPayments(two.slice(1), two, 'x').map((payment) => payment.id)).toEqual(['y', 'x']);
+  expect(nearbyPayments(two.slice(1), two, 'x').shown.map((payment) => payment.id)).toEqual([
+    'y',
+    'x',
+  ]);
 });
 
 test('a payment missing from both pages shows no neighbours', () => {
-  expect(nearbyPayments(upTo, from, 'z')).toEqual([]);
+  expect(nearbyPayments(upTo, from, 'z')).toEqual({shown: [], below: null});
 });
