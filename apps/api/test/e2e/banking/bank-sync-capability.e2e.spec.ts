@@ -14,6 +14,7 @@ import {Account} from '@modules/account/account.entity';
 import {BankConnectionAlertService} from '@modules/banking/alerts/bank-connection-alert.service';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankSyncCapabilityService} from '@modules/banking/services/bank-sync-capability.service';
+import {CONSENT_REVOCATION_TIMEOUT_MS} from '@modules/banking/services/banking-consent-revocation.service';
 import {BankingEncryptionService} from '@modules/banking/services/banking-encryption.service';
 import {BankingSyncQueueService} from '@modules/banking/services/banking-sync-queue.service';
 import {BankingSyncService} from '@modules/banking/services/banking-sync.service';
@@ -179,6 +180,10 @@ describe('Bank sync capability', () => {
 				throw new EnableBankingClientError('provider_request_failed', 404);
 		});
 		try {
+			await sweepPendingProviderDeletes(app, CONSENT_REVOCATION_TIMEOUT_MS - 1_000);
+			expect(
+				deleteSession.mock.calls.filter(([sessionId]) => sessionId === 'session-refused-at-switch-off'),
+			).toHaveLength(1);
 			await sweepPendingProviderDeletes(app);
 		} finally {
 			deleteSession.mockResolvedValue(undefined);

@@ -21,7 +21,7 @@ const BANK_AUTHORIZATION_SERVICE_DEPENDENCIES = [
 	'bankingSyncQueueService',
 	'derivedDataRefresh',
 	'consentRevocationService',
-	'bankDisconnectRetryService',
+	'pendingProviderDeletes',
 ] as const;
 
 const DEFAULT_DEPENDENCIES: Partial<Record<string, unknown>> = {
@@ -295,6 +295,58 @@ describe('BankAuthorizationService authorization state lifecycle', () => {
 			2,
 			state.connectionId,
 			expect.objectContaining({waitForMs: expect.any(Number)}),
+		);
+	});
+});
+
+describe('BankAuthorizationService refused bank session', () => {
+	it('closes the session of a bank that shares no accounts and keeps a refused close when its transaction fails', async () => {
+		const callbackState = 'no-accounts-state';
+		const state = {
+			accountId: 'account-id',
+			connectionId: 'connection-id',
+			aspspName: 'Example Bank',
+			aspspCountry: 'NL',
+			replacesConnectionId: null,
+			expiresAt: Date.now() + 60_000,
+		};
+		const bankConnectionRepository = {
+			findOne: jest.fn().mockResolvedValue({id: state.connectionId}),
+			update: jest.fn().mockRejectedValue(new Error('lock timeout')),
+		};
+		const manager = {};
+		const consentRevocationService = {revokeSessions: jest.fn().mockResolvedValue(['encrypted-session'])};
+		const pendingProviderDeletes = {record: jest.fn().mockResolvedValue(new Map()), closeRecorded: jest.fn()};
+		const service = createBankAuthorizationService({
+			bankConnectionRepository,
+			dataSource: {transaction: jest.fn().mockRejectedValue(new Error('lock timeout')), manager},
+			enableBankingClient: {
+				createSession: jest.fn().mockResolvedValue({
+					sessionId: 'provider-session',
+					consentValidUntil: '2030-01-01T00:00:00.000Z',
+					aspsp: {name: 'Example Bank', country: 'NL'},
+					accounts: [{identificationHash: 'account-hash', currency: 'EUR'}],
+				}),
+			},
+			authorizationStateService: {consumeWithStatus: jest.fn().mockResolvedValue({status: 'consumed', state})},
+			encryptionService: {encrypt: jest.fn().mockReturnValue('encrypted-session')},
+			consentRevocationService,
+			pendingProviderDeletes,
+		});
+
+		await expect(service.handleCallback({state: callbackState, code: 'provider-code'})).resolves.toBe(
+			'no_accounts',
+		);
+
+		expect(consentRevocationService.revokeSessions).toHaveBeenCalledWith([
+			{providerSessionId: 'encrypted-session'},
+		]);
+		expect(pendingProviderDeletes.record).toHaveBeenCalledWith(manager, 'enable-banking', 'session', [
+			'encrypted-session',
+		]);
+		expect(bankConnectionRepository.update).toHaveBeenCalledWith(
+			expect.objectContaining({id: state.connectionId}),
+			expect.objectContaining({status: 'FAILED'}),
 		);
 	});
 });

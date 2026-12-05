@@ -10,6 +10,7 @@ import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {EnableBankingTransaction, EnableBankingTransactionsResult} from '@modules/banking/enable-banking.types';
 import {PendingProviderDelete} from '@modules/banking/pending-provider-delete.entity';
+import {CONSENT_REVOCATION_TIMEOUT_MS} from '@modules/banking/services/banking-consent-revocation.service';
 import {BankingEncryptionService} from '@modules/banking/services/banking-encryption.service';
 
 import {BankingFixtures} from '../../scripts/seed-data/banking-fixtures';
@@ -58,8 +59,14 @@ export async function pendingProviderDeletes(
 		.map(({reference: _encrypted, ...row}) => row);
 }
 
-/** Runs one pending provider delete sweep through the real queue and worker, with the clock `ahead` milliseconds on. */
-export async function sweepPendingProviderDeletes(app: INestApplication, ahead = 1_000): Promise<Date> {
+/**
+ * Runs one pending provider delete sweep through the real queue and worker, with the clock `ahead` milliseconds on: by
+ * default just past a new row's first wait.
+ */
+export async function sweepPendingProviderDeletes(
+	app: INestApplication,
+	ahead = CONSENT_REVOCATION_TIMEOUT_MS + 1_000,
+): Promise<Date> {
 	const sweptAt = new Date(Date.now() + ahead);
 	const now = jest.spyOn(app.get(Clock), 'now').mockReturnValue(sweptAt);
 	try {

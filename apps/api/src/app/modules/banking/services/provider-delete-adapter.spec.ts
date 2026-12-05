@@ -50,7 +50,7 @@ describe('EnableBankingDeleteAdapter', () => {
 		[
 			'a refusal by code and status',
 			() => jsonResponse(503, {error: 'ASPSP_ERROR'}),
-			'provider_ASPSP_ERROR (HTTP 503)',
+			'provider_refused (HTTP 503)',
 		],
 		[
 			'a body that is not JSON',
@@ -58,9 +58,9 @@ describe('EnableBankingDeleteAdapter', () => {
 			'provider_invalid_provider_response (HTTP 502)',
 		],
 		[
-			'an error code echoing the reference',
-			() => jsonResponse(500, {error: 'example-session'}),
-			'provider_unrecognized_error (HTTP 500)',
+			'an error code echoing a name',
+			() => jsonResponse(500, {error: 'ExamplePerson'}),
+			'provider_refused (HTTP 500)',
 		],
 	])('reports %s without the reference or the provider message', async (_case, reply, failure) => {
 		fetchMock.mockImplementation(async () => reply());

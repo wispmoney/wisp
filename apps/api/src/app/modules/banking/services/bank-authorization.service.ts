@@ -486,11 +486,15 @@ export class BankAuthorizationService {
 				{providerSessionId: encryptedSessionId},
 			]);
 			try {
-				await this.updatePendingAuthorization(criteria, BANK_CONNECTION_STATUSES.FAILED);
 				await this.pendingProviderDeletes.record(this.dataSource.manager, PROVIDER, 'session', unconfirmed);
 			} catch (retryError) {
 				this.logger.error(`Refused bank session could not be recorded: ${safeErrorCode(retryError)}`);
 			}
+			await this.updatePendingAuthorization(criteria, BANK_CONNECTION_STATUSES.FAILED).catch((updateError) =>
+				this.logger.warn(
+					`Refused bank authorization could not be marked failed: ${safeErrorCode(updateError)}`,
+				),
+			);
 			return;
 		}
 		await this.pendingProviderDeletes.closeRecorded(pending);

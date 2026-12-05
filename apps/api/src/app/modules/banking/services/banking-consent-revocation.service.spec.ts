@@ -62,7 +62,7 @@ describe('BankingConsentRevocationService', () => {
 		]);
 		expect(warn.mock.calls.map(([message]) => message)).toEqual([
 			'Bank consent revocation failed: encryption_invalid_ciphertext',
-			'Bank consent revocation failed: provider_INTERNAL_ERROR (HTTP 500)',
+			'Bank consent revocation failed: provider_refused (HTTP 500)',
 			'Bank consent revocation failed: provider_provider_unreachable',
 		]);
 	});

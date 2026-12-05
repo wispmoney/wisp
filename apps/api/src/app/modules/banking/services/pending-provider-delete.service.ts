@@ -70,7 +70,8 @@ export class PendingProviderDeleteService implements OnModuleInit {
 		encryptedReferences: readonly string[],
 	): Promise<Map<string, PendingProviderDelete['id']>> {
 		if (encryptedReferences.length === 0) return new Map();
-		const nextTryAt = new Date(this.clock.now().getTime() + this.retryDelay());
+		// The first try is still running: its call's time limit passes before the row is due.
+		const nextTryAt = new Date(this.clock.now().getTime() + CONSENT_REVOCATION_TIMEOUT_MS + this.retryDelay());
 		const result = await manager
 			.createQueryBuilder()
 			.insert()
@@ -124,7 +125,6 @@ export class PendingProviderDeleteService implements OnModuleInit {
 		const startedAt = Date.now();
 		let tried = 0;
 		for (;;) {
-			// A later batch starts later, and its waits count from then.
 			const batchStart = new Date(now.getTime() + Date.now() - startedAt);
 			await this.giveUpUnfinished(batchStart);
 			const claimed = await this.claimDue(batchStart);
@@ -162,11 +162,12 @@ export class PendingProviderDeleteService implements OnModuleInit {
 			})
 			.where(
 				`"id" IN (SELECT "id" FROM "pending_provider_deletes"
-					WHERE "givenUpAt" IS NULL AND "nextTryAt" <= :now
+					WHERE "givenUpAt" IS NULL AND "nextTryAt" <= :now AND "tries" < :attempts
 					ORDER BY "nextTryAt" LIMIT :limit FOR UPDATE SKIP LOCKED)`,
 			)
 			.setParameters({
 				now,
+				attempts: BANK_DISCONNECT_ATTEMPTS,
 				callSeconds: CONSENT_REVOCATION_TIMEOUT_MS / 1000,
 				delaySeconds: this.retryDelay() / 1000,
 				limit: SWEEP_BATCH_SIZE,

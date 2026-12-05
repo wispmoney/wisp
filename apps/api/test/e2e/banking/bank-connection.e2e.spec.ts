@@ -1223,7 +1223,7 @@ describe('BankConnectionController', () => {
 			expect(await bankConnectionRepository.findOneBy({id: connection.id})).toBeNull();
 			expect(await bankAccountRepository.findOneBy({id: bankAccount.id})).toBeNull();
 			const logged = warn.mock.calls.map(([message]) => String(message));
-			expect(logged).toContain('Bank consent revocation failed: provider_INTERNAL_ERROR (HTTP 503)');
+			expect(logged).toContain('Bank consent revocation failed: provider_refused (HTTP 503)');
 			expect(logged.join('\n')).not.toMatch(/delete-provider-failure|Example provider failure/);
 			expect(await pendingProviderDeletes(app, 'delete-provider-failure')).toEqual([
 				expect.objectContaining({provider: 'enable-banking', kind: 'session', tries: 0, givenUpAt: null}),
@@ -1453,11 +1453,9 @@ describe('BankConnectionController', () => {
 
 	it('refuses a connection whose bank shares no accounts and keeps its refused consent close until a sweep closes it', async () => {
 		const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
-		let refusedClose = false;
 		deleteSession.mockImplementation(async (sessionId) => {
-			if (sessionId !== 'provider-session-no-accounts' || refusedClose) return;
-			refusedClose = true;
-			throw new EnableBankingClientError('provider_unavailable', 503);
+			if (sessionId === 'provider-session-no-accounts')
+				throw new EnableBankingClientError('provider_unavailable', 503);
 		});
 		const state = await authorize(owner.agent);
 		answerSession('no-accounts-code', {
@@ -1470,6 +1468,7 @@ describe('BankConnectionController', () => {
 		await callback({state, code: 'no-accounts-code'}, 'no_accounts');
 
 		expect(await pendingProviderDeletes(app, 'provider-session-no-accounts')).toHaveLength(1);
+		deleteSession.mockResolvedValue(undefined);
 		await sweepPendingProviderDeletes(app);
 		const closes = deleteSession.mock.calls.filter(([sessionId]) => sessionId === 'provider-session-no-accounts');
 		expect(closes).toHaveLength(2);
