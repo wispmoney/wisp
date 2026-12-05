@@ -84,7 +84,7 @@ export class BankDisconnectRetryProcessor extends WorkerHost {
 			kind: 'bank-disconnect-failed',
 			subject: BANK_DISCONNECT_FAILED_SUBJECT,
 			text: [
-				'Wisp could not close the bank consent of a deleted account at Enable Banking, and has stopped trying.',
+				'Wisp could not close a bank consent it no longer keeps at Enable Banking, and has stopped trying.',
 				`Last failure: ${error.message}. The API log has a line for each disconnect Wisp stopped retrying.`,
 				'The consent ends when it expires at the bank, or you can revoke it in the Enable Banking control panel.',
 			].join('\n\n'),

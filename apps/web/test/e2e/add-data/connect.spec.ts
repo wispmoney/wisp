@@ -108,6 +108,7 @@ test.describe('Connect a bank from Add data', () => {
     await sheet.getByRole('button', {name: 'Try again'}).click();
     await expect(sheet.getByRole('heading', {name: "Example Bank didn't connect"})).toBeVisible();
     await expect(sheet.getByRole('alert')).toContainText("Couldn't finish the connection");
+    expect(await countAfterToasts(page, page.getByText("Couldn't finish the connection"))).toBe(1);
     await expect(sheet.getByRole('button', {name: 'Import a file instead'})).toBeVisible();
     await sheet.getByRole('button', {name: 'Try again'}).click();
     await expect(

@@ -218,8 +218,8 @@ export class BankAuthorizationService {
 			session = await this.enableBankingClient.createSession(query.code);
 			// The connection being re-authorized, if any, keeps its session and accounts.
 			if (!session.accounts.some((account) => account.uid)) {
-				await this.updatePendingAuthorization(pendingConnectionCriteria, BANK_CONNECTION_STATUSES.FAILED);
 				await this.closeSession(session.sessionId);
+				await this.updatePendingAuthorization(pendingConnectionCriteria, BANK_CONNECTION_STATUSES.FAILED);
 				return 'no_accounts';
 			}
 			await this.persistAuthorizedSession(
@@ -465,12 +465,12 @@ export class BankAuthorizationService {
 		}
 	}
 
-	/** Closes the bank consent of a session Wisp does not keep; a close the provider does not confirm is retried. */
 	private async closeSession(sessionId: string): Promise<void> {
 		const unconfirmed = await this.consentRevocationService.revokeSessions([
 			{providerSessionId: this.encryptionService.encrypt(sessionId)},
 		]);
-		await this.bankDisconnectRetryService.retryLater(unconfirmed).catch((error: unknown) => {
+		// Not awaited: the queue's Redis client waits out an outage, and the bank's redirect must not wait with it.
+		void this.bankDisconnectRetryService.retryLater(unconfirmed).catch((error: unknown) => {
 			this.logger.error(`Bank disconnect retry scheduling failed: ${safeErrorCode(error)}`);
 		});
 	}

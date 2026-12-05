@@ -1433,7 +1433,12 @@ describe('BankConnectionController', () => {
 
 	it('refuses a connection whose bank shares no accounts and keeps closing its consent until the provider confirms', async () => {
 		const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
-		deleteSession.mockRejectedValueOnce(new EnableBankingClientError('provider_unavailable', 503));
+		let refusedClose = false;
+		deleteSession.mockImplementation(async (sessionId) => {
+			if (sessionId !== 'provider-session-no-accounts' || refusedClose) return;
+			refusedClose = true;
+			throw new EnableBankingClientError('provider_unavailable', 503);
+		});
 		const state = await authorize(owner.agent);
 		answerSession('no-accounts-code', {
 			sessionId: 'provider-session-no-accounts',
@@ -4068,7 +4073,6 @@ describe('BankConnectionController', () => {
 		return state;
 	}
 
-	// A session the next callback gets only for its own code; any other code gets none.
 	function answerSession(code: string, session: EnableBankingSession) {
 		sessionsByCode.set(code, session);
 		createSession.mockImplementation(async (received) => {
