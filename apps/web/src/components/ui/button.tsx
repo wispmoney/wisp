@@ -16,6 +16,7 @@ const buttonVariants = cva(
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
         ghost: 'hover:bg-accent hover:text-accent-foreground',
         destructiveGhost: 'text-destructive hover:bg-destructive-muted hover:text-destructive',
+        row: 'w-full rounded-none border-t text-muted-foreground hover:wash-hover',
         link: 'underline-offset-4 hover:underline decoration-muted underline hover:decoration-foreground',
       },
       size: {
@@ -24,6 +25,7 @@ const buttonVariants = cva(
         icon: 'size-8',
       },
     },
+    compoundVariants: [{variant: 'row', class: 'h-11'}],
     defaultVariants: {
       variant: 'default',
       size: 'default',

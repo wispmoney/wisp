@@ -176,11 +176,7 @@ function NeverSentList({
         ))}
       </ul>
       {more > 0 && (
-        <Button
-          variant='ghost'
-          className='h-11 w-full rounded-none border-t text-muted-foreground'
-          onClick={() => setShown(shown + GROUPS_PAGE)}
-        >
+        <Button variant='row' onClick={() => setShown(shown + GROUPS_PAGE)}>
           Show {formatCount(more)} more
         </Button>
       )}

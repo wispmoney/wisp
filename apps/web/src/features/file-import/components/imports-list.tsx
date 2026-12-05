@@ -90,11 +90,7 @@ export function ImportsList({
         ))}
       </ul>
       {!showAll && imports.length > SHOWN[size] && (
-        <Button
-          variant='ghost'
-          className='h-11 w-full rounded-none border-t text-muted-foreground'
-          onClick={() => setShowAll(true)}
-        >
+        <Button variant='row' onClick={() => setShowAll(true)}>
           Show all
         </Button>
       )}

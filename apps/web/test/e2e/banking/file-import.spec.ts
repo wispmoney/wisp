@@ -495,9 +495,7 @@ test.describe('statement file import on Accounts', () => {
     held = Promise.resolve();
     await groups.nth(0).getByRole('button', {name: 'Add 3 from Example Pocket'}).click();
     await expect(pocketRows.getByRole('status')).toHaveText(['Added', 'Added', 'Added']);
-    await expect(
-      summaryBody.getByRole('button', {name: 'Added every row not added'}),
-    ).toBeVisible();
+    await expect(summaryBody.getByRole('button', {name: 'Added every row'})).toBeVisible();
     await expect(
       summaryBody.getByText('New transactions', {exact: true}).locator('..'),
     ).toContainText('4');
