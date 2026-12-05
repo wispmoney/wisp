@@ -230,7 +230,6 @@ function RenameForm({
           maxLength={BANK_ACCOUNT_ALIAS_MAX_LENGTH}
           value={value}
           disabled={isPending}
-          // Cleared, the field shows the name it falls back to.
           placeholder={bankName}
           onChange={(event) => setValue(event.target.value)}
           className='max-sm:h-12'

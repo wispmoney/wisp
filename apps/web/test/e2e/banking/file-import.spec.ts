@@ -456,7 +456,7 @@ test.describe('statement file import on Accounts', () => {
     await expect(summaryBody.getByText('To check')).toHaveCount(0);
     await expect(dialog.getByRole('button', {name: /^Check \d/})).toHaveCount(0);
     const line = summaryBody.getByRole('button', {
-      name: '4 rows left out',
+      name: '4 rows not added',
     });
     await expect(line).toHaveAttribute('aria-expanded', 'false');
     expect(api.neverSentReads).toBe(0);
@@ -465,7 +465,7 @@ test.describe('statement file import on Accounts', () => {
     await expect(line).toHaveAttribute('aria-expanded', 'true');
     await expect(
       summaryBody.getByText(
-        "Your bank's own records for these days don't include these rows, so Wisp left them out. Add any you know happened.",
+        "Your bank's own records for these days don't include these rows, so Wisp didn't add them. Add any you know happened.",
       ),
     ).toBeVisible();
     const groups = summaryBody.getByTestId('bank-import-never-sent-group');
@@ -487,7 +487,7 @@ test.describe('statement file import on Accounts', () => {
     ).toBeDisabled();
     release();
     await expect(groups.nth(1).getByRole('status')).toHaveText('Added');
-    await expect(summaryBody.getByRole('button', {name: '3 rows left out'})).toBeVisible();
+    await expect(summaryBody.getByRole('button', {name: '3 rows not added'})).toBeVisible();
     await expect(
       summaryBody.getByText('New transactions', {exact: true}).locator('..'),
     ).toContainText('1');
@@ -495,7 +495,9 @@ test.describe('statement file import on Accounts', () => {
     held = Promise.resolve();
     await groups.nth(0).getByRole('button', {name: 'Add 3 from Example Pocket'}).click();
     await expect(pocketRows.getByRole('status')).toHaveText(['Added', 'Added', 'Added']);
-    await expect(summaryBody.getByRole('button', {name: 'Added every row left out'})).toBeVisible();
+    await expect(
+      summaryBody.getByRole('button', {name: 'Added every row not added'}),
+    ).toBeVisible();
     await expect(
       summaryBody.getByText('New transactions', {exact: true}).locator('..'),
     ).toContainText('4');
@@ -569,7 +571,7 @@ test.describe('statement file import on Accounts', () => {
     await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('june.xml')]);
     await importFound(dialog);
     const summaryBody = dialog.getByTestId('bank-import-summary');
-    await summaryBody.getByRole('button', {name: '502 rows left out'}).click();
+    await summaryBody.getByRole('button', {name: '502 rows not added'}).click();
     const groups = summaryBody
       .getByTestId('bank-import-never-sent')
       .getByTestId('bank-import-never-sent-group');
@@ -647,7 +649,7 @@ test.describe('statement file import on Accounts', () => {
     await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('june.xml')]);
     await importFound(dialog);
     const list = dialog.getByTestId('bank-import-never-sent');
-    await list.getByRole('button', {name: '2 rows left out'}).click();
+    await list.getByRole('button', {name: '2 rows not added'}).click();
     await list.getByRole('button', {name: 'Add Example Fee on 3 Jun'}).click();
     return {api, list, reads: () => reads};
   }
@@ -805,7 +807,7 @@ test.describe('statement file import on Accounts', () => {
       .getByRole('button', {name: '3 files · 212 new'})
       .click();
     const summaryBody = page.getByRole('dialog').getByTestId('bank-import-summary');
-    await summaryBody.getByRole('button', {name: '1 row left out'}).click();
+    await summaryBody.getByRole('button', {name: '1 row not added'}).click();
     const removedLine = summaryBody.getByRole('button', {
       name: '2 transactions removed',
     });
@@ -2617,7 +2619,7 @@ test.describe('statement file import on Accounts', () => {
         true,
       );
       await expectNothingWiderThan(dialog);
-      await dialog.getByRole('button', {name: '1,234 rows left out'}).click();
+      await dialog.getByRole('button', {name: '1,234 rows not added'}).click();
       const groups = dialog.getByTestId('bank-import-never-sent-group');
       await expect(groups).toHaveCount(50);
       await expect(groups.first()).toContainText('5 rows');

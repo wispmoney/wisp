@@ -780,7 +780,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     await expect(settings).toContainText('Shown in lists and totals');
     await hideSwitch.click();
     await expect(page.getByTestId('account-hidden-note')).toHaveText(
-      'Hidden from your lists and totals',
+      'Hidden from lists and totals',
       {useInnerText: true},
     );
     await expect(hideSwitch).toBeChecked();

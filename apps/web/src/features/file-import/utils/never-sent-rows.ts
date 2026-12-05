@@ -9,7 +9,7 @@ import {plural} from './import-format';
 export type NeverSentGroup = {key: string; label: string; rows: BankImportNeverSentRow[]};
 
 /**
- * What each list of rows the bank never sent says: rows the import left out (`not_in_bank`), which the owner adds,
+ * What each list of rows the bank never sent says: rows the import didn't add (`not_in_bank`), which the owner adds,
  * and rows of the import a later sync removed (`removed_by_sync`), which the owner adds back.
  */
 export const NEVER_SENT_COPY: Record<
@@ -26,10 +26,10 @@ export const NEVER_SENT_COPY: Record<
 > = {
   not_in_bank: {
     line: (count) =>
-      count === 0 ? 'Added every row left out' : `${plural(count, 'row')} left out`,
+      count === 0 ? 'Added every row not added' : `${plural(count, 'row')} not added`,
     intro:
-      "Your bank's own records for these days don't include these rows, so Wisp left them out. Add any you know happened.",
-    loading: 'Loading the rows left out',
+      "Your bank's own records for these days don't include these rows, so Wisp didn't add them. Add any you know happened.",
+    loading: 'Loading the rows not added',
     add: 'Add',
     adding: 'Adding…',
     added: 'Added',
