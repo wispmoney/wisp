@@ -25,6 +25,8 @@ const TALLIES = 'account_tallies';
 const WEB_VITALS = 'web_vital_samples';
 // Monthly merchant-search counts across all accounts; the copy keeps none.
 const SEARCH_MONTHS = 'brave_search_months';
+// Provider references still to delete, which staging must never send; the copy keeps none.
+const PENDING_DELETES = 'pending_provider_deletes';
 
 type Snapshot = Map<string, string[]>;
 
@@ -64,6 +66,10 @@ describe('Staging copy filter', () => {
 			`INSERT INTO "web_vital_samples" ("route", "metric", "value", "day") VALUES ('/transactions', 'LCP', 1200, '2026-01-02')`,
 		);
 		await copy.query(`INSERT INTO "brave_search_months" ("month", "plan", "count") VALUES ('2026-01', 'FREE', 3)`);
+		await copy.query(
+			`INSERT INTO "pending_provider_deletes" ("provider", "kind", "reference", "nextTryAt")
+			VALUES ('enable-banking', 'session', 'encrypted-example', '2026-01-02T00:00:00Z')`,
+		);
 		ownerId = await seedAccount(copy, 'owner');
 		ownerRows = await snapshot(copy);
 		otherId = await seedAccount(copy, 'other');
@@ -78,7 +84,9 @@ describe('Staging copy filter', () => {
 
 	it('keeps exactly the configured account, its rows, the logos its merchants use and all reference data', async () => {
 		const accountTables = [...allRows.keys()].filter(
-			(table) => !GLOBAL_TABLES.includes(table) && ![LOGOS, TALLIES, WEB_VITALS, SEARCH_MONTHS].includes(table),
+			(table) =>
+				!GLOBAL_TABLES.includes(table) &&
+				![LOGOS, TALLIES, WEB_VITALS, SEARCH_MONTHS, PENDING_DELETES].includes(table),
 		);
 		for (const table of accountTables) {
 			expect({table, ownerRows: ownerRows.get(table)!.length > 0}).toEqual({table, ownerRows: true});
@@ -91,6 +99,7 @@ describe('Staging copy filter', () => {
 		expect(allRows.get(TALLIES)).toHaveLength(1);
 		expect(allRows.get(WEB_VITALS)).toHaveLength(1);
 		expect(allRows.get(SEARCH_MONTHS)).toHaveLength(1);
+		expect(allRows.get(PENDING_DELETES)).toHaveLength(1);
 
 		await runFilter(copy, ownerId);
 
@@ -99,6 +108,7 @@ describe('Staging copy filter', () => {
 		expect(kept.get(TALLIES)).toEqual([]);
 		expect(kept.get(WEB_VITALS)).toEqual([]);
 		expect(kept.get(SEARCH_MONTHS)).toEqual([]);
+		expect(kept.get(PENDING_DELETES)).toEqual([]);
 		for (const table of accountTables)
 			expect({table, rows: kept.get(table)}).toEqual({table, rows: ownerRows.get(table)});
 		for (const table of GLOBAL_TABLES.filter((name) => allRows.has(name))) {

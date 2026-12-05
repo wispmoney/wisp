@@ -96,6 +96,10 @@ _Avoid_: admin, superuser
 A transaction that moves money between two of an owner's own accounts. Wisp recognizes it or the owner marks it, and it counts in no spending or income total.
 _Avoid_: money movement, transfer between accounts
 
+**Pending provider delete**:
+A reference at a bank data provider (a session, a connection or a whole user) that Wisp has dropped and the provider has not yet confirmed deleted. Wisp keeps it, encrypted, and retries until the provider confirms it or reports it already gone. After the last retry it is given up but kept, so the operator can revoke it by hand.
+_Avoid_: disconnect retry, pending close, revocation job
+
 **Reconnect**:
 Giving Wisp a bank's access again after it ends or before it runs out, so that the bank connection can sync again.
 _Avoid_: re-authorize, renew consent

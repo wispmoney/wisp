@@ -38,7 +38,6 @@ import {
 	releaseLockSafely,
 	safeErrorCode,
 } from './bank-connection.utils';
-import {BankDisconnectRetryService} from './bank-disconnect-retry.service';
 import {BankingAuthorizationStateService} from './banking-authorization-state.service';
 import {type BankingConnectionLock, BankingConnectionLockService} from './banking-connection-lock.service';
 import {BankingConsentRevocationService} from './banking-consent-revocation.service';
@@ -53,6 +52,7 @@ import {
 } from './banking-sync.constants';
 import {DerivedDataRefreshService} from './derived-data-refresh.service';
 import {EnableBankingClient, EnableBankingClientError} from './enable-banking.client';
+import {PendingProviderDeleteService} from './pending-provider-delete.service';
 
 const PROVIDER = BANK_CONNECTION_PROVIDERS.ENABLE_BANKING;
 const AUTHORIZATION_LOCK_WAIT_MS = 10_000;
@@ -75,7 +75,7 @@ export class BankAuthorizationService {
 		private readonly bankingSyncQueueService: BankingSyncQueueService,
 		private readonly derivedDataRefresh: DerivedDataRefreshService,
 		private readonly consentRevocationService: BankingConsentRevocationService,
-		private readonly bankDisconnectRetryService: BankDisconnectRetryService,
+		private readonly pendingProviderDeletes: PendingProviderDeleteService,
 	) {}
 
 	async startAuthorization(
@@ -218,8 +218,7 @@ export class BankAuthorizationService {
 			session = await this.enableBankingClient.createSession(query.code);
 			// The connection being re-authorized, if any, keeps its session and accounts.
 			if (!session.accounts.some((account) => account.uid)) {
-				await this.closeSession(session.sessionId);
-				await this.updatePendingAuthorization(pendingConnectionCriteria, BANK_CONNECTION_STATUSES.FAILED);
+				await this.refuseSession(session.sessionId, pendingConnectionCriteria);
 				return 'no_accounts';
 			}
 			await this.persistAuthorizedSession(
@@ -232,10 +231,11 @@ export class BankAuthorizationService {
 			return 'connected';
 		} catch (error) {
 			this.logger.warn(`Enable Banking authorization failed: ${safeErrorCode(error)}`);
-			await this.updatePendingAuthorization(pendingConnectionCriteria, BANK_CONNECTION_STATUSES.FAILED);
 			// Bank sync was switched off while the bank answered: close the consent the bank just gave.
 			if (session && error instanceof BankSyncNotEnabledException) {
-				await this.closeSession(session.sessionId);
+				await this.refuseSession(session.sessionId, pendingConnectionCriteria);
+			} else {
+				await this.updatePendingAuthorization(pendingConnectionCriteria, BANK_CONNECTION_STATUSES.FAILED);
 			}
 			return 'error';
 		}
@@ -465,21 +465,32 @@ export class BankAuthorizationService {
 		}
 	}
 
-	private async closeSession(sessionId: string): Promise<void> {
-		const unconfirmed = await this.consentRevocationService.revokeSessions([
-			{providerSessionId: this.encryptionService.encrypt(sessionId)},
-		]);
-		// Not awaited: the queue's Redis client waits out an outage, and the bank's redirect must not wait with it.
-		void this.bankDisconnectRetryService.retryLater(unconfirmed).catch((error: unknown) => {
-			this.logger.error(`Bank disconnect retry scheduling failed: ${safeErrorCode(error)}`);
+	/**
+	 * Fails the attempt and records the session as a pending provider delete in one transaction, before closing it: no
+	 * row will name the session, so a restart during the close must not lose it.
+	 */
+	private async refuseSession(
+		sessionId: string,
+		criteria: Parameters<BankAuthorizationService['updatePendingAuthorization']>[0],
+	): Promise<void> {
+		const encryptedSessionId = this.encryptionService.encrypt(sessionId);
+		const pending = await this.dataSource.transaction(async (manager) => {
+			await this.updatePendingAuthorization(criteria, BANK_CONNECTION_STATUSES.FAILED, manager);
+			return this.pendingProviderDeletes.record(manager, PROVIDER, 'session', [encryptedSessionId]);
 		});
+		const unconfirmed = await this.consentRevocationService.revokeSessions([
+			{providerSessionId: encryptedSessionId},
+		]);
+		await this.pendingProviderDeletes.forgetConfirmed(pending, unconfirmed);
 	}
 
 	private async updatePendingAuthorization(
 		criteria: {id: string; accountId: string; status: string; authorizationStateHash: string},
 		status: string,
+		manager?: EntityManager,
 	): Promise<boolean> {
-		const result = await this.bankConnectionRepository.update(criteria, {status, authorizationStateHash: null});
+		const repository = manager ? manager.getRepository(BankConnection) : this.bankConnectionRepository;
+		const result = await repository.update(criteria, {status, authorizationStateHash: null});
 		return result.affected !== 0;
 	}
 

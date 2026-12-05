@@ -76,6 +76,8 @@ BEGIN
         ('web_vital_samples', 'shared', 'false'),
         -- Monthly merchant-search counts across all accounts; staging counts its own, so none are kept.
         ('brave_search_months', 'shared', 'false'),
+        -- Production's provider references still to delete; staging must never send them, so none are kept.
+        ('pending_provider_deletes', 'shared', 'false'),
         ('bank_transaction_fx_rates', 'global', NULL),
         ('operator_settings', 'global', NULL),
         ('sign_up_days', 'global', NULL),

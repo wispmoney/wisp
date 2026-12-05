@@ -1,52 +1,17 @@
-import {InjectQueue, OnWorkerEvent, Processor, WorkerHost} from '@nestjs/bullmq';
-import {Injectable, Logger} from '@nestjs/common';
-import {Job, Queue, UnrecoverableError} from 'bullmq';
+import {OnWorkerEvent, Processor, WorkerHost} from '@nestjs/bullmq';
+import {Logger} from '@nestjs/common';
+import {Job, UnrecoverableError} from 'bullmq';
 
-import {ConfigurationService} from '@core/config/config.service';
 import {OperatorAlertService} from '@core/operator-alert/operator-alert.service';
 import {BANK_DISCONNECT_QUEUE, RETRY_BANK_DISCONNECT_JOB} from '@core/queue/queue.constants';
 
 import {BankingConsentRevocationService} from './banking-consent-revocation.service';
-
-/** Tries before a disconnect counts as failed for good; with the default wait the last runs about 34 hours on. */
-export const BANK_DISCONNECT_ATTEMPTS = 12;
-export const BANK_DISCONNECT_FAILED_SUBJECT = 'A bank disconnect failed and Wisp stopped retrying';
+import {BANK_DISCONNECT_FAILED_SUBJECT} from './pending-provider-delete.service';
 
 type BankDisconnectJobData = {
 	/** The provider session, encrypted as the connection stored it. */
 	providerSessionId: string;
 };
-
-/**
- * Keeps trying to close bank consents Wisp no longer keeps, from a deleted account or a refused authorization, at the
- * provider, with a growing wait (`BANK_DISCONNECT_RETRY_DELAY_MS`, doubled after each try), until the provider confirms
- * or the tries run out.
- */
-@Injectable()
-export class BankDisconnectRetryService {
-	constructor(
-		@InjectQueue(BANK_DISCONNECT_QUEUE) private readonly queue: Queue<BankDisconnectJobData>,
-		private readonly configurationService: ConfigurationService,
-	) {}
-
-	async retryLater(encryptedSessionIds: readonly string[]): Promise<void> {
-		if (encryptedSessionIds.length === 0) return;
-		const delay = this.configurationService.get('BANK_DISCONNECT_RETRY_DELAY_MS');
-		await this.queue.addBulk(
-			encryptedSessionIds.map((providerSessionId) => ({
-				name: RETRY_BANK_DISCONNECT_JOB,
-				data: {providerSessionId},
-				opts: {
-					delay,
-					attempts: BANK_DISCONNECT_ATTEMPTS,
-					backoff: {type: 'exponential', delay},
-					removeOnComplete: true,
-					removeOnFail: {age: 7 * 86_400, count: 100},
-				},
-			})),
-		);
-	}
-}
 
 class BankDisconnectFailedError extends Error {
 	constructor(failure: string) {
@@ -55,6 +20,10 @@ class BankDisconnectFailedError extends Error {
 	}
 }
 
+/**
+ * Runs bank disconnect retry jobs left in Redis; nothing queues new ones (refused deletes go to
+ * `pending_provider_deletes`). It goes once the queue has drained (WISP-278).
+ */
 @Processor(BANK_DISCONNECT_QUEUE)
 export class BankDisconnectRetryProcessor extends WorkerHost {
 	private readonly logger = new Logger(BankDisconnectRetryProcessor.name);

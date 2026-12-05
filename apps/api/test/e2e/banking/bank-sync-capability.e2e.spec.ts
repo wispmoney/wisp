@@ -17,11 +17,12 @@ import {BankSyncCapabilityService} from '@modules/banking/services/bank-sync-cap
 import {BankingEncryptionService} from '@modules/banking/services/banking-encryption.service';
 import {BankingSyncQueueService} from '@modules/banking/services/banking-sync-queue.service';
 import {BankingSyncService} from '@modules/banking/services/banking-sync.service';
-import {EnableBankingClient} from '@modules/banking/services/enable-banking.client';
+import {EnableBankingClient, EnableBankingClientError} from '@modules/banking/services/enable-banking.client';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp, startNewAccountsFileFirstE2e} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
+import {pendingProviderDeletes, sweepPendingProviderDeletes} from '../../utils/banking-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 
 startNewAccountsFileFirstE2e();
@@ -121,6 +122,7 @@ describe('Bank sync capability', () => {
 		await capability.setBankSync(id, false);
 
 		expect(deleteSession.mock.calls.map(([sessionId]) => sessionId)).toEqual(['session-to-close']);
+		expect(await pendingProviderDeletes(app, 'session-to-close')).toEqual([]);
 		expect(await fixtures.connections.findOneByOrFail({id: connection.id})).toMatchObject({
 			status: 'EXPIRED',
 			providerSessionId: null,
@@ -146,6 +148,47 @@ describe('Bank sync capability', () => {
 			.send({aspspName: 'Example Bank', aspspCountry: 'NL'})
 			.expect(201);
 		expect(startAuthorization).toHaveBeenCalledTimes(1);
+	});
+
+	it('turning bank sync off while the provider refuses the close clears the session and keeps the close until the provider reports it gone', async () => {
+		const {id} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		await capability.setBankSync(id, true);
+		const connection = await fixtures.createConnection(
+			{id},
+			{aspspName: 'Example Bank', providerSessionId: encryption.encrypt('session-refused-at-switch-off')},
+		);
+		deleteSession.mockImplementation(async (sessionId) => {
+			if (sessionId === 'session-refused-at-switch-off') throw new EnableBankingClientError('ASPSP_ERROR', 503);
+		});
+		try {
+			await capability.setBankSync(id, false);
+		} finally {
+			deleteSession.mockResolvedValue(undefined);
+		}
+
+		expect(await fixtures.connections.findOneByOrFail({id: connection.id})).toMatchObject({
+			status: 'EXPIRED',
+			providerSessionId: null,
+		});
+		expect(await pendingProviderDeletes(app, 'session-refused-at-switch-off')).toEqual([
+			expect.objectContaining({provider: 'enable-banking', kind: 'session', tries: 0, givenUpAt: null}),
+		]);
+
+		// A session the provider no longer has counts as closed.
+		deleteSession.mockImplementation(async (sessionId) => {
+			if (sessionId === 'session-refused-at-switch-off')
+				throw new EnableBankingClientError('provider_request_failed', 404);
+		});
+		try {
+			await sweepPendingProviderDeletes(app);
+		} finally {
+			deleteSession.mockResolvedValue(undefined);
+		}
+
+		expect(
+			deleteSession.mock.calls.filter(([sessionId]) => sessionId === 'session-refused-at-switch-off'),
+		).toHaveLength(2);
+		expect(await pendingProviderDeletes(app, 'session-refused-at-switch-off')).toEqual([]);
 	});
 
 	it('a bank returning to an account whose bank sync was switched off connects nothing', async () => {
@@ -197,6 +240,7 @@ describe('Bank sync capability', () => {
 
 		expect(await fixtures.connections.countBy({accountId: id, status: 'AUTHORIZED'})).toBe(0);
 		expect(deleteSession.mock.calls.map(([sessionId]) => sessionId)).toEqual(['session-given-too-late']);
+		expect(await pendingProviderDeletes(app, 'session-given-too-late')).toEqual([]);
 	});
 
 	it('scheduled sync, bank alerts and consent emails skip accounts without bank sync', async () => {

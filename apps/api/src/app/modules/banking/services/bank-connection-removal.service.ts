@@ -29,6 +29,7 @@ import {FileAccountBalanceService} from './file-account-balance.service';
 import {fileAccountProviderId, lockExistingFileConnection, lockFileConnection} from './file-connection';
 import {findOwnedConnection} from './find-owned-connection';
 import {ImportedRowRecordsRegistry} from './imported-row-records';
+import {PendingProviderDeleteService} from './pending-provider-delete.service';
 
 const REMOVABLE_CONNECTION_STATUSES = [
 	...UNFINISHED_AUTHORIZATION_STATUSES,
@@ -53,6 +54,7 @@ export class BankConnectionRemovalService {
 		private readonly authorizationStateService: BankingAuthorizationStateService,
 		private readonly connectionLockService: BankingConnectionLockService,
 		private readonly consentRevocationService: BankingConsentRevocationService,
+		private readonly pendingProviderDeletes: PendingProviderDeleteService,
 		private readonly fileAccountBalanceService: FileAccountBalanceService,
 		private readonly derivedDataRefresh: DerivedDataRefreshService,
 		private readonly importedRowRecords: ImportedRowRecordsRegistry,
@@ -79,7 +81,7 @@ export class BankConnectionRemovalService {
 				connectionId,
 			);
 			await this.assertRemovable(connectionToRevoke, removal, this.bankAccountRepository);
-			await this.consentRevocationService.revokeSessions([connectionToRevoke]);
+			const unconfirmed = await this.consentRevocationService.revokeSessions([connectionToRevoke]);
 			connectionLock.assertHealthy();
 
 			await this.dataSource.transaction(async (manager) => {
@@ -142,6 +144,12 @@ export class BankConnectionRemovalService {
 						? await this.moveAccountsToFileConnection(manager, accountId, connection, fileConnection)
 						: [];
 				await connectionRepository.remove(connection);
+				await this.pendingProviderDeletes.record(
+					manager,
+					BANK_CONNECTION_PROVIDERS.ENABLE_BANKING,
+					'session',
+					unconfirmed,
+				);
 				await this.fileAccountBalanceService.recomputeAll(manager, accountId, [
 					...new Set([...anchored, ...kept]),
 				]);

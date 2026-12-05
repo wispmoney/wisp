@@ -78,7 +78,7 @@ const OWNED_ROWS: Record<string, string> = {
 /**
  * Tables no account owns: exchange rates, logos (shared by every merchant with that domain), the operator's settings
  * and log of control changes (read only by operator routes), the daily sign-up counts, the anonymous tally of deleted
- * accounts, real-user speed samples and TypeORM's own.
+ * accounts, real-user speed samples, provider references still to delete (read by no route) and TypeORM's own.
  */
 const SHARED_TABLES = [
 	'account_tallies',
@@ -87,6 +87,7 @@ const SHARED_TABLES = [
 	'merchant_logos',
 	'operator_changes',
 	'operator_settings',
+	'pending_provider_deletes',
 	'sign_up_days',
 	'typeorm_metadata',
 	'web_vital_samples',
