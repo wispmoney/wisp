@@ -1967,6 +1967,9 @@ for (const width of [320, 1440]) {
     await page.goto('/transactions');
     await expect(listRows(page)).toHaveCount(4);
     await page.addStyleTag({content: 'html { font-size: 150%; }'});
+    // The sidebar's width is in rem and eases to its larger size, narrowing the ledger past the width where a row's
+    // category moves from the Category column to the line under its name.
+    await animationsSettled(page.locator('body'));
     const note = page.getByTestId('waiting-note');
     await expect(note).toContainText(
       '52,840 transactions will be categorized from 28 Oct 2027. You can set categories yourself meanwhile.',
