@@ -22,7 +22,7 @@ class BankDisconnectFailedError extends Error {
 
 /**
  * Runs bank disconnect retry jobs left in Redis; nothing queues new ones (refused deletes go to
- * `pending_provider_deletes`). It goes once the queue has drained (WISP-278).
+ * `pending_provider_deletes`). It goes once the queue has drained (WISP-282).
  */
 @Processor(BANK_DISCONNECT_QUEUE)
 export class BankDisconnectRetryProcessor extends WorkerHost {
