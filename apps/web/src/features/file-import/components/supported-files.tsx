@@ -58,7 +58,7 @@ export function SupportedFiles() {
 
 /**
  * The layouts the owner confirmed for files Wisp did not know, each with Remove; shown once there is one. Removing
- * one leaves what it imported; Undo on the import removes that.
+ * one leaves what it imported; Remove on the import removes that.
  */
 function YourLayouts({enabled}: {enabled: boolean}) {
   const {data: layouts} = useBankImportLayouts(enabled);

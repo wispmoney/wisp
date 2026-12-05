@@ -1,10 +1,9 @@
 import {Link, useNavigate, useRouter} from '@tanstack/react-router';
 import type {BankAccount, BankConnection, BankImportSummary} from '@wisp/contracts';
 import {addMonths, endOfMonth, format, isSameYear, parseISO} from 'date-fns';
-import {EyeOff, FileQuestion, FileUp, RefreshCw, Unlink} from 'lucide-react';
+import {EyeOff, FileQuestion, FileUp, RefreshCw} from 'lucide-react';
 import {type MouseEvent, type ReactNode, useState} from 'react';
 
-import {BankConnectionLine} from '@/components/shared/bank-connection-line';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
@@ -18,7 +17,8 @@ import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {useGetBankBalanceTrend} from '@/features/dashboard/api/use-get-bank-balance-trend';
 import {BalanceChart, BalanceChartSkeleton} from '@/features/dashboard/components/balance-chart';
 import {TileRowsSkeleton} from '@/features/dashboard/components/loading';
-import {periodDrill} from '@/features/dashboard/utils/drill-links';
+import {parseCalendarDate, periodDrill} from '@/features/dashboard/utils/drill-links';
+import {signed} from '@/features/dashboard/utils/format';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useBankSync} from '@/hooks/use-current-account';
 import {cn} from '@/utils/cn';
@@ -28,13 +28,15 @@ import {useConnectBank} from '../api/use-connect-bank';
 import {accountBalancePoints} from '../utils/account-balance-points';
 import {accountFreshness} from '../utils/account-freshness';
 import {accountBalance} from '../utils/account-groups';
-import {accountSource, connectionName, headlineFigure} from '../utils/account-labels';
-import {AccountTile, FreshnessLine} from './account-parts';
+import {headlineFigure} from '../utils/account-labels';
+import {AccountSource, AccountTile, FreshnessLine} from './account-parts';
 import {AccountSettingsCard} from './account-settings';
 import {RemoveConnectionDialog} from './remove-connection-dialog';
 
 const RECENT = 5;
 const CHART_MONTHS = 12;
+/** Shorter than on Insights: here the line is one card among several. */
+const CHART_HEIGHT = 'min-h-52 sm:min-h-56';
 
 export function AccountPage({
   account,
@@ -86,35 +88,34 @@ export function AccountPage({
         <AccountTile
           connection={connection}
           artwork={bankLogos[bankLogoKey(connection.aspspName, connection.aspspCountry)]}
-          className='mt-0.5'
+          className='size-11.5 text-body [&_svg]:size-5'
         />
         <div className='min-w-0'>
           <h1 className='text-page-title wrap-break-word'>{name}</h1>
-          <p className='mt-0.5 text-body-small wrap-break-word text-muted-foreground'>
-            {accountSource(account, connection, bankSync)}
-          </p>
-          <FreshnessLine
-            freshness={freshness}
-            onImport={onImport}
-            onReconnect={() => void reconnect(connection)}
-            isStarting={isStarting}
-          />
-          {account.isHidden && (
-            <p
-              className='mt-1 flex items-center gap-1.5 text-body-small text-muted-foreground'
-              data-testid='account-hidden-note'
-            >
-              <EyeOff aria-hidden='true' className='size-4 shrink-0' />
-              Hidden from your lists and totals
-            </p>
-          )}
+          <div className='flex flex-wrap items-center gap-x-2.5 text-body-small text-muted-foreground'>
+            <span className='wrap-break-word'>
+              <AccountSource account={account} connection={connection} compact />
+            </span>
+            <FreshnessLine freshness={freshness} compact />
+          </div>
         </div>
+        {/* On the source line, so the heading keeps two lines; phones have room only for the word. */}
+        {account.isHidden && (
+          <p
+            className='ml-auto flex shrink-0 items-center gap-1.5 self-end text-body-small whitespace-nowrap text-muted-foreground'
+            data-testid='account-hidden-note'
+          >
+            <EyeOff aria-hidden='true' className='size-4 shrink-0' />
+            <span className='sm:hidden'>Hidden</span>
+            <span className='max-sm:hidden'>Hidden from lists and totals</span>
+          </p>
+        )}
       </header>
       <div className='grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_20rem]'>
         <div className='grid min-w-0 grid-cols-1 gap-3'>
           <BalanceCard account={account} today={today} balanceAction={balanceAction} />
           <RecentTransactions account={account} query={transactions} />
-          {importsList && <Card className='p-4'>{importsList}</Card>}
+          {importsList}
         </div>
         <div className='grid min-w-0 grid-cols-1 gap-3'>
           <AboutCard
@@ -122,21 +123,18 @@ export function AccountPage({
             connection={connection}
             bankSync={bankSync}
             onImport={files ? onImport : undefined}
+            hasFile={
+              !!imports?.some((summary) => summary.accounts.some(({id}) => id === account.id))
+            }
+            canReconnect={!files && freshness.action === 'reconnect'}
+            isStarting={isStarting}
+            onReconnect={() => void reconnect(connection)}
           />
-          {!files && (
-            <ConnectionCard
-              connection={connection}
-              bankSync={bankSync}
-              canReconnect={freshness.action === 'reconnect'}
-              isStarting={isStarting}
-              onReconnect={() => void reconnect(connection)}
-              onRemove={() => setRemoving(true)}
-            />
-          )}
           <AccountSettingsCard
             account={account}
             connection={connection}
             removalCounts={removalCounts}
+            onRemoveConnection={files ? undefined : () => setRemoving(true)}
           />
         </div>
       </div>
@@ -167,7 +165,7 @@ export function AccountNotFound() {
       icon={FileQuestion}
       titleAs='h1'
       title='Account not found'
-      description='It may have been removed, or its import undone.'
+      description='It may have been removed, along with its bank connection or import.'
     >
       <Button variant='outline' asChild>
         <Link to='/accounts'>All accounts</Link>
@@ -194,11 +192,14 @@ function BalanceCard({
     trend.balanceTrend && accepted(trend.balanceTrend.baseCurrency)
       ? accountBalancePoints(trend.balanceTrend, account.id)
       : null;
-  const known = points?.filter((point) => point.balance !== null).length ?? 0;
+  const knownPoints = points?.filter((point) => point.balance !== null) ?? [];
+  const known = knownPoints.length;
+  const since = known > 1 ? knownPoints[0] : null;
+  const latest = knownPoints[known - 1];
   const reported = account.balanceUpdatedAt;
   const chart = () => {
     if (points === null && trend.isError) return null;
-    if (points === null) return <BalanceChartSkeleton />;
+    if (points === null) return <BalanceChartSkeleton className={CHART_HEIGHT} />;
     // A line needs two points; the running month is one of them.
     if (known > 1)
       return (
@@ -207,6 +208,7 @@ function BalanceCard({
             points={points}
             unit='month'
             currency={trend.balanceTrend!.baseCurrency}
+            className={CHART_HEIGHT}
             onPick={(month) => {
               const start = `${month}-01`;
               const end = format(endOfMonth(parseISO(start)), 'yyyy-MM-dd');
@@ -242,6 +244,15 @@ function BalanceCard({
         )}
         {balanceAction}
       </div>
+      {/* From the line's own first and last points, so it states what the line shows. */}
+      {since && latest && (
+        <p className='mt-0.5 text-body-small text-muted-foreground' data-testid='balance-change'>
+          <span className='numeric'>
+            {signed(latest.balance! - since.balance!, trend.balanceTrend!.baseCurrency)}
+          </span>{' '}
+          since {shortDay(since.end, today)}
+        </p>
+      )}
       {chart()}
     </Card>
   );
@@ -266,7 +277,7 @@ function RecentTransactions({
   const list = () => {
     if (query.isPending)
       return (
-        <ul aria-label='Loading transactions' className='-mx-3 grid grid-cols-1'>
+        <ul aria-label='Loading transactions' className='grid grid-cols-1 px-1'>
           <TileRowsSkeleton count={3} />
         </ul>
       );
@@ -274,20 +285,21 @@ function RecentTransactions({
       return (
         <LoadErrorState
           size='section'
-          className='pb-2'
+          className='px-4 pb-4'
           title="Couldn't load transactions"
           error={query.error}
           onRetry={() => query.refetch()}
         />
       );
     if (transactions.length === 0)
-      return <p className='pb-2 text-body-small text-muted-foreground'>No transactions yet</p>;
+      return <p className='px-4 pb-4 text-body-small text-muted-foreground'>No transactions yet</p>;
     return (
-      <ul className='-mx-3 divide-y divide-border/60'>
+      <ul className='divide-y divide-border/60'>
         {transactions.map((transaction) => (
           <li key={transaction.id}>
             <TransactionListRow
               transaction={transaction}
+              flush
               link={{
                 to: '/transactions',
                 search: {bankAccountIds: [account.id], transactionId: transaction.id},
@@ -303,132 +315,96 @@ function RecentTransactions({
     <Card
       role='region'
       aria-labelledby='account-transactions-heading'
-      className='grid grid-cols-1 gap-2 p-4 pb-2'
+      className='grid grid-cols-1 overflow-hidden p-0'
     >
-      <header className='flex items-center justify-between gap-3'>
+      <header className='flex items-center justify-between gap-3 px-4 pt-4 pb-2'>
         <h2 id='account-transactions-heading' className='text-card-title'>
           Transactions
         </h2>
-        <TextAction asChild className='-my-1 -mr-2'>
-          <Link to='/transactions' search={{bankAccountIds: [account.id]}}>
-            All in Transactions
-          </Link>
-        </TextAction>
+        {/* Its 44px touch target overhangs the padding, so the heading sits where other cards' do. */}
+        {transactions?.length !== 0 && (
+          <TextAction asChild className='-my-1 -mr-2 max-sm:-my-3 pointer-coarse:-my-3'>
+            <Link to='/transactions' search={{bankAccountIds: [account.id]}}>
+              All in Transactions
+            </Link>
+          </TextAction>
+        )}
       </header>
       {list()}
     </Card>
   );
 }
 
+/** The account, and for a bank's account the connection it comes through: one record of facts. */
 function AboutCard({
   account,
   connection,
   bankSync,
   onImport,
+  hasFile,
+  canReconnect,
+  isStarting,
+  onReconnect,
 }: {
   account: BankAccount;
   connection: BankConnection;
   bankSync: boolean;
   onImport?: (event: MouseEvent<HTMLElement>) => void;
+  /** A file has been imported into it, so the next one is a newer one. */
+  hasFile: boolean;
+  canReconnect: boolean;
+  isStarting: boolean;
+  onReconnect: () => void;
 }) {
   const files = isFileConnection(connection);
   const covered = useCoveredDates(account.id);
+  const synced = !files && bankSync;
+  const consent = connection.consentValidUntil;
   const facts = [
     {label: 'Type', value: formatAccountType(account.cashAccountType) ?? 'Account'},
     !files && {label: 'Bank', value: connection.aspspName},
     account.maskedIdentifier && {label: 'Number', value: account.maskedIdentifier},
     {label: 'Currency', value: account.currency},
     (files || bankSync) && {label: 'Data from', value: files ? 'Imported files' : 'Bank sync'},
-    {label: 'Covers', value: covered ?? '—'},
+    synced && {
+      label: 'Access until',
+      value: consent ? format(new Date(consent), 'd MMM yyyy') : '—',
+      warn: canReconnect,
+    },
+    synced && {
+      label: 'Updated',
+      value: connection.lastSyncedAt
+        ? format(new Date(connection.lastSyncedAt), 'd MMM, HH:mm')
+        : 'Never',
+    },
+    {label: 'Covers', value: covered ?? '—', wide: true},
   ].filter((fact) => !!fact);
 
   return (
     <Card className='grid grid-cols-1 gap-4 p-4' data-testid='account-about'>
       <h2 className='text-card-title'>About this account</h2>
       <Facts facts={facts} />
-      {!files && bankSync && <BankConnectionLine />}
+      {canReconnect && (
+        <Button disabled={isStarting} onClick={onReconnect}>
+          <RefreshCw aria-hidden='true' />
+          {isStarting ? 'Starting…' : 'Reconnect'}
+        </Button>
+      )}
       {onImport && (
         <Button variant='outline' onClick={onImport}>
           <FileUp aria-hidden='true' />
-          Import a newer file
+          {hasFile ? 'Import a newer file' : 'Import a file'}
         </Button>
       )}
     </Card>
   );
 }
 
-function ConnectionCard({
-  connection,
-  bankSync,
-  canReconnect,
-  isStarting,
-  onReconnect,
-  onRemove,
-}: {
-  connection: BankConnection;
-  bankSync: boolean;
-  canReconnect: boolean;
-  isStarting: boolean;
-  onReconnect: () => void;
-  onRemove: () => void;
-}) {
-  const consent = connection.consentValidUntil;
-  const facts = [
-    {label: 'Country', value: formatCountry(connection.aspspCountry)},
-    {label: 'Accounts', value: String(connection.bankAccounts.length)},
-    ...(bankSync
-      ? [
-          {
-            label: 'Access until',
-            value: consent ? format(new Date(consent), 'd MMM yyyy') : '—',
-            warn: canReconnect,
-          },
-          {
-            label: 'Updated',
-            value: connection.lastSyncedAt
-              ? format(new Date(connection.lastSyncedAt), 'd MMM, HH:mm')
-              : 'Never',
-          },
-        ]
-      : []),
-  ];
-
-  return (
-    <Card
-      role='region'
-      aria-labelledby='account-connection-heading'
-      className='grid grid-cols-1 gap-4 p-4'
-      data-testid='account-connection'
-    >
-      <h2 id='account-connection-heading' className='text-card-title'>
-        {connectionName(connection)} connection
-      </h2>
-      <Facts facts={facts} />
-      <div className='grid grid-cols-1 gap-2'>
-        {canReconnect && (
-          <Button disabled={isStarting} onClick={onReconnect}>
-            <RefreshCw aria-hidden='true' />
-            {isStarting ? 'Starting…' : 'Reconnect'}
-          </Button>
-        )}
-        <Button
-          variant='ghost'
-          onClick={onRemove}
-          className='text-destructive hover:text-destructive'
-        >
-          <Unlink aria-hidden='true' />
-          Remove connection
-        </Button>
-      </div>
-    </Card>
-  );
-}
-
-function Facts({facts}: {facts: {label: string; value: string; warn?: boolean}[]}) {
+function Facts({facts}: {facts: {label: string; value: string; warn?: boolean; wide?: boolean}[]}) {
   return (
     <dl className='grid grid-cols-2 gap-x-4 gap-y-3'>
       {facts.map((fact) => (
-        <div key={fact.label} className='min-w-0'>
+        <div key={fact.label} className={cn('min-w-0', fact.wide && 'col-span-2')}>
           <dt className='text-label text-muted-foreground'>{fact.label}</dt>
           <dd className={cn('text-body wrap-break-word', fact.warn && 'text-warning')}>
             {fact.value}
@@ -456,14 +432,9 @@ function useCoveredDates(accountId: string) {
   return `${format(from, isSameYear(from, to) ? 'd MMM' : 'd MMM yyyy')} – ${format(to, 'd MMM yyyy')}`;
 }
 
-const regionNames = new Intl.DisplayNames(undefined, {type: 'region'});
-
-function formatCountry(code: string) {
-  try {
-    return regionNames.of(code.toUpperCase()) ?? code;
-  } catch {
-    return code;
-  }
+function shortDay(day: string, today: string) {
+  const date = parseCalendarDate(day);
+  return format(date, isSameYear(date, parseISO(today)) ? 'd MMM' : 'd MMM yyyy');
 }
 
 function shortDate(value: string, today: string) {

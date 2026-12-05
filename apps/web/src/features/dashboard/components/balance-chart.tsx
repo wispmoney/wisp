@@ -31,6 +31,8 @@ const Y_GAP = 6;
 const Y_PLACEHOLDER = 34;
 /** From each end of the plot to the first and last point: room for the end dot, and to hover the end points. */
 const X_PAD = 6;
+/** The room a month label takes on the x axis with the gap to the next: `Sep`, or `Sep 25` past 14 months. */
+const X_LABEL = {short: 40, long: 56};
 /** With a mouse, a point shows a pointer, since a click opens its month. */
 const POINTER = '[@media(hover:hover)_and_(pointer:fine)]:cursor-pointer';
 /**
@@ -75,31 +77,60 @@ function useLabelWidth(labels: string[]) {
   return {width, measurer};
 }
 
+function useWidth(ref: React.RefObject<HTMLElement | null>) {
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const measure = () => setWidth(element.getBoundingClientRect().width);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
+}
+
 export function BalanceChart({
   points,
   unit,
   currency,
   onPick,
+  className,
 }: {
   points: BalancePoint[];
   unit: 'month' | 'day';
   currency: string | null;
   onPick: (month: string) => void;
+  /** Overrides the box's height. */
+  className?: string;
 }) {
   const plotRef = useRef<HTMLDivElement>(null);
   const axis = axisFormatter(currency);
-  const data = points.map((point, index) => ({
-    index,
-    balance: point.balance === null ? null : point.balance / 100,
-    point,
-  }));
+  // A running period's balance can still move, so the stretch into it is drawn dashed.
+  const lastKnown = points.map((point) => point.balance !== null).lastIndexOf(true);
+  const running =
+    lastKnown > 0 && !points[lastKnown].complete && points[lastKnown - 1].balance !== null
+      ? lastKnown
+      : -1;
+  const data = points.map((point, index) => {
+    const balance = point.balance === null ? null : point.balance / 100;
+    return {
+      index,
+      balance,
+      settled: index === running ? null : balance,
+      running: running > 0 && (index === running || index === running - 1) ? balance : null,
+      point,
+    };
+  });
   const known = points.flatMap((point) => (point.balance === null ? [] : [point.balance]));
   const ticks = axisTicks(Math.min(0, ...known), Math.max(0, ...known));
   const {width: labelWidth, measurer} = useLabelWidth(ticks.map((value) => axis.format(value)));
   const yWidth = labelWidth + Y_GAP;
   const n = data.length;
-  // Days about weekly, months every one or every third, ending at the latest; long spans mark each year.
-  const every = tickEvery(unit, n);
+  const plotWidth = useWidth(plotRef) - yWidth - RIGHT - 2 * X_PAD;
+  // Days about weekly, months as often as their labels fit, ending at the latest; long spans mark each year.
+  const every = tickEvery(unit, n, plotWidth);
   const xTicks = data
     .filter((d) =>
       unit === 'month' && n > 40
@@ -127,7 +158,7 @@ export function BalanceChart({
     points.filter((point) => point.month !== month && point.month.slice(5) === month.slice(5))
       .length > 0;
   return (
-    <div ref={plotRef} className={BALANCE_BOX}>
+    <div ref={plotRef} className={cn(BALANCE_BOX, className)}>
       {measurer}
       <ChartContainer
         className={cn('aspect-auto min-h-0 w-full flex-1', POINTER)}
@@ -160,6 +191,8 @@ export function BalanceChart({
             domain={n > 1 ? [0, n - 1] : [-1, 1]}
             padding={{left: X_PAD, right: X_PAD}}
             ticks={xTicks}
+            // Only the ticks chosen above, all of them: Recharts' own thinning drops them unevenly.
+            interval={0}
             tickLine={false}
             axisLine={false}
             tick={{className: 'text-caption fill-muted-foreground'}}
@@ -184,7 +217,7 @@ export function BalanceChart({
             tickFormatter={(value: number) => axis.format(value)}
           />
           <Area
-            dataKey='balance'
+            dataKey='settled'
             type='monotone'
             stroke='var(--color-balance)'
             strokeWidth={2}
@@ -207,6 +240,20 @@ export function BalanceChart({
             }
             activeDot={{r: 4}}
           />
+          {running > 0 && (
+            <Area
+              dataKey='running'
+              type='monotone'
+              stroke='var(--color-balance)'
+              strokeWidth={2}
+              strokeDasharray='4 4'
+              fill='var(--color-balance)'
+              fillOpacity={0.08}
+              isAnimationActive={false}
+              dot={false}
+              activeDot={{r: 4}}
+            />
+          )}
           <ChartTooltip
             cursor={<PointBand count={n} />}
             // A month without a balance still reads out what was kept.
@@ -277,10 +324,11 @@ export function BalanceChart({
   );
 }
 
-function tickEvery(unit: 'month' | 'day', count: number) {
+function tickEvery(unit: 'month' | 'day', count: number, plotWidth: number) {
   if (unit === 'day') return 7;
-  if (count > 14) return 3;
-  return 1;
+  const step = count > 1 && plotWidth > 0 ? plotWidth / (count - 1) : Infinity;
+  const room = count > 14 ? X_LABEL.long : X_LABEL.short;
+  return [1, 2, 3, 4, 6].find((every) => every * step >= room) ?? 12;
 }
 
 function pointChange(
@@ -311,9 +359,15 @@ function nearestIndex(x: number, width: number, count: number) {
   return Math.min(count - 1, Math.max(0, Math.round((x - X_PAD) / step)));
 }
 
-export function BalanceChartSkeleton({children}: {children?: ReactNode}) {
+export function BalanceChartSkeleton({
+  children,
+  className,
+}: {
+  children?: ReactNode;
+  className?: string;
+}) {
   return (
-    <div className={BALANCE_BOX}>
+    <div className={cn(BALANCE_BOX, className)}>
       <div
         data-slot='plot-placeholder'
         className='flex min-h-0 flex-1'

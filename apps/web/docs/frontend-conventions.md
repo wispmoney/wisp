@@ -14,7 +14,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 - Retry copy says what failed and "Try again", without "Please".
 - An edit whose result shows where it was made (category select, inline fields) shows progress and outcome on the control and its status line.
 - A flow that can fail asserts its failure message appears exactly once.
-- A toast Undo is a shortcut only. Every reversible choice (hide, unlink, dismiss) also needs a persistent way back on the affected row.
+- A toast Undo is a shortcut only. Every reversible choice (hide, unlink, dismiss) also needs a persistent way back on the affected row (for a hidden account, its page).
 - Toasts must stay clickable over modals: `src/components/ui/sonner.tsx` and `src/components/ui/responsive-dialog.tsx` each hold half of that; keep both.
 - Stepped sheets use `StepFrame` (`src/components/shared/step-frame.tsx`). The Add data sheet loads on first use, then stays mounted.
 - When a hook changes which `sonner` methods it calls, update the `sonner` stub in hook-harness specs (see `docs/e2e-helpers.md`).
@@ -41,7 +41,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 - A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify real wheel and touch scrolling and that the final action is reachable, not only programmatic scrolling.
 - Secondary folds are a ghost Button with a leading chevron; inside a grouped card, such as a transaction's details, a fold is a full-width row of the group instead.
 - A paged list ends in `LoadMore` (`src/components/shared/load-more.tsx`), which also reports a failed later page; a failed first page shows the list's own error state.
-- Hoverable list rows keep their text on the section's edge: each row pads its sides and the list takes the same negative margin, so the hover wash extends past the text.
+- Hoverable list rows run to their card's edges: the card has no padding (`overflow-hidden p-0`) and its heading and rows pad 16px (`px-4`), so the hover fills the row.
 
 ## Interaction feedback and motion
 

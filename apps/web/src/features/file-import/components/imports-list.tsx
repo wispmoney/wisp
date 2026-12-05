@@ -1,40 +1,39 @@
 import type {BankImportSummary} from '@wisp/contracts';
-import {FileUp} from 'lucide-react';
-import {type MouseEvent, useState} from 'react';
+import {ChevronRight, FileUp} from 'lucide-react';
+import {type MouseEvent, type ReactNode, useState} from 'react';
 
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
+import {Card} from '@/components/ui/card';
 import {Bone, TextBone} from '@/features/dashboard/components/loading';
-import {ConfirmActionDialog} from '@/features/settings/components/session/confirm-action-dialog';
 
 import type {useBankImports} from '../api/use-bank-imports';
-import {
-  formatImportedDay,
-  formatShortDate,
-  importHeadline,
-  needALook,
-} from '../utils/import-format';
+import {formatImportedDay, importHeadline, needALook} from '../utils/import-format';
 import {IMPORT_TILE} from '../utils/import-tile';
 import {importAccountName, useKnownAccounts} from './use-known-accounts';
-import {UNDO_FAILED, useUndoImport} from './use-undo-import';
 
-const SHOWN = 5;
-/** The settings-list row: 16px each side, so the always-visible action keeps its 16px too. */
-const ROW = 'grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2';
+/** How many imports show before Show all: more where the list is the whole view. */
+const SHOWN = {page: 20, section: 10} as const;
+const ROW =
+  'grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 max-sm:grid-cols-[auto_minmax(0,1fr)]';
 
 export function ImportsList({
   query,
   onOpen,
-  onReview,
   accountId,
   title = 'Imports',
+  size = 'section',
+  empty = null,
 }: {
   query: ReturnType<typeof useBankImports>;
   /** `event` is the click, whose button focus returns to. */
   onOpen: (summary: BankImportSummary, event: MouseEvent<HTMLElement>) => void;
-  onReview: (summary: BankImportSummary, event: MouseEvent<HTMLElement>) => void;
   accountId?: string;
   title?: string;
+  /** `page` when the list is all its view shows: a failure then takes the page's own error card. */
+  size?: 'page' | 'section';
+  /** Shown in place of the list when there are no imports. */
+  empty?: ReactNode;
 }) {
   const {data: all, error, isError, isFetching, refetch} = query;
   const [showAll, setShowAll] = useState(false);
@@ -46,20 +45,27 @@ export function ImportsList({
   if (!imports) {
     // Import is on but the list failed: the cards above stay; this section says so and retries.
     if (!isError && !isFetching) return null;
+    const loading = (
+      <ul role='status' aria-label='Loading imports' className='divide-y'>
+        <ImportRowSkeleton />
+        <ImportRowSkeleton />
+      </ul>
+    );
+    // As the whole view, it loads and fails like other pages: no title until there is a list to name.
+    if (size === 'page')
+      return isFetching ? (
+        <Card className='overflow-hidden p-0'>{loading}</Card>
+      ) : (
+        <LoadErrorState title="Couldn't load your imports" error={error} onRetry={refetch} />
+      );
     return (
       <ImportsSection title={title}>
         {isFetching ? (
-          <ul
-            role='status'
-            aria-label='Loading imports'
-            className='divide-y overflow-hidden rounded-lg border bg-card'
-          >
-            <ImportRowSkeleton />
-            <ImportRowSkeleton />
-          </ul>
+          loading
         ) : (
           <LoadErrorState
             size='section'
+            className='px-4 pb-4'
             title="Couldn't load your imports"
             error={error}
             onRetry={refetch}
@@ -68,30 +74,22 @@ export function ImportsList({
       </ImportsSection>
     );
   }
-  if (imports.length === 0) return null;
-  const shown = showAll ? imports : imports.slice(0, SHOWN);
+  if (imports.length === 0) return empty;
+  const shown = showAll ? imports : imports.slice(0, SHOWN[size]);
 
   return (
     <ImportsSection title={title}>
-      <ul
-        className='divide-y overflow-hidden rounded-lg border bg-card'
-        data-testid='bank-imports-list'
-      >
+      <ul className='divide-y' data-testid='bank-imports-list'>
         {shown.map((summary) => (
           <ImportRow
             key={summary.id}
             summary={summary}
             onOpen={(event) => onOpen(summary, event)}
-            onReview={(event) => onReview(summary, event)}
           />
         ))}
       </ul>
-      {!showAll && imports.length > SHOWN && (
-        <Button
-          variant='ghost'
-          className='mt-1 w-full text-muted-foreground max-sm:h-11'
-          onClick={() => setShowAll(true)}
-        >
+      {!showAll && imports.length > SHOWN[size] && (
+        <Button variant='row' onClick={() => setShowAll(true)}>
           Show all
         </Button>
       )}
@@ -101,27 +99,27 @@ export function ImportsList({
 
 function ImportsSection({title, children}: {title: string; children: React.ReactNode}) {
   return (
-    <section aria-labelledby='bank-imports-heading' className='grid grid-cols-1'>
-      <h2 id='bank-imports-heading' className='mb-3 text-card-title'>
+    <Card
+      role='region'
+      aria-labelledby='bank-imports-heading'
+      className='grid grid-cols-1 overflow-hidden p-0'
+    >
+      <h2 id='bank-imports-heading' className='px-4 pt-4 pb-2 text-card-title'>
         {title}
       </h2>
       {children}
-    </section>
+    </Card>
   );
 }
 
 function ImportRow({
   summary,
   onOpen,
-  onReview,
 }: {
   summary: BankImportSummary;
   onOpen: (event: MouseEvent<HTMLElement>) => void;
-  onReview: (event: MouseEvent<HTMLElement>) => void;
 }) {
   const known = useKnownAccounts();
-  const {undoOrThrow, describe, isPending} = useUndoImport();
-  const day = formatShortDate(summary.createdAt);
   const details = [
     formatImportedDay(summary.createdAt),
     summary.accounts.map((account) => importAccountName(account, known)).join(', '),
@@ -134,7 +132,6 @@ function ImportRow({
           <FileUp strokeWidth={2} />
         </span>
         <span className='min-w-0'>
-          {/* The whole row opens the summary; Undo sits above this button's area. */}
           <button
             type='button'
             onClick={onOpen}
@@ -152,40 +149,7 @@ function ImportRow({
             )}
           </span>
         </span>
-        <span className='flex gap-2'>
-          {summary.rowsDoubtful > 0 && (
-            <Button
-              variant='outline'
-              size='sm'
-              onClick={onReview}
-              aria-label={`Review import from ${day}`}
-              className='relative max-sm:h-11'
-            >
-              Review
-            </Button>
-          )}
-          <ConfirmActionDialog
-            trigger={
-              <Button
-                variant='outline'
-                size='sm'
-                aria-label={`Undo import from ${day}`}
-                className='relative max-sm:h-11'
-              >
-                Undo
-              </Button>
-            }
-            title='Undo this import?'
-            description={describe(summary)}
-            confirmLabel='Undo import'
-            pendingLabel='Undoing…'
-            confirmVariant='destructive'
-            confirmTestId={`bank-import-undo-confirm-${summary.id}`}
-            isPending={isPending}
-            onConfirm={() => undoOrThrow(summary)}
-            failureMessage={`${UNDO_FAILED}. Try again in a moment.`}
-          />
-        </span>
+        <ChevronRight aria-hidden='true' className='size-4 text-faint max-sm:hidden' />
       </div>
     </li>
   );
@@ -203,7 +167,6 @@ function ImportRowSkeleton() {
           <TextBone className='w-[14em]' />
         </span>
       </span>
-      <Bone className='h-9 w-16 rounded-md max-sm:h-11' />
     </li>
   );
 }

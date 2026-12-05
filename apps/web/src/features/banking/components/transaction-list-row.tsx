@@ -15,17 +15,21 @@ export function TransactionListRow({
   transaction,
   link,
   current = false,
+  flush = false,
 }: {
   transaction: BankTransaction;
   link: Pick<LinkProps, 'to' | 'search' | 'state'>;
   /** The transaction whose details the list was opened from. */
   current?: boolean;
+  /** In a card whose rows meet its edges: square hover corners and the card's 16px inset. */
+  flush?: boolean;
 }) {
   return (
     <Link
       {...link}
       className={cn(
-        'grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        flush ? 'px-4' : 'rounded-md px-3',
         current ? 'wash-selection hover:wash-selection-hover' : 'hover:wash-hover',
       )}
     >

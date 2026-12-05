@@ -11,6 +11,7 @@ import {
   ResponsiveDialogBody,
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
@@ -153,83 +154,80 @@ function RemoveStep({
         <ResponsiveDialogTitle>Remove {connectionName(connection)}?</ResponsiveDialogTitle>
         <ResponsiveDialogDescription>{description()}</ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
-      <ResponsiveDialogBody>
-        <form
-          className='grid items-start gap-4'
-          onSubmit={(event) => {
-            event.preventDefault();
-            void remove();
-          }}
-        >
-          {choosing && (
-            <fieldset className='grid min-w-0 gap-2' disabled={isPending}>
-              <legend className='sr-only'>What happens to the accounts</legend>
-              <div className='divide-y overflow-hidden rounded-md border'>
-                {choices.map((choice) => {
-                  const checked = keepAccounts === choice.keep;
-                  return (
-                    <label
-                      key={choice.title}
-                      className={cn(
-                        'grid min-h-15 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-3 px-3 py-3 hover:wash-hover has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring',
-                        checked && 'wash-selection hover:wash-selection-hover',
-                      )}
-                    >
-                      <input
-                        type='radio'
-                        name={`remove-bank-choice-${connection.id}`}
-                        checked={checked}
-                        onChange={() => setKeepAccounts(choice.keep)}
-                        className='sr-only'
-                      />
-                      <span
-                        aria-hidden='true'
+      <form
+        className='grid grid-cols-1 gap-4'
+        onSubmit={(event) => {
+          event.preventDefault();
+          void remove();
+        }}
+      >
+        {(choosing || failure.failed || (blocked && !isPending)) && (
+          <ResponsiveDialogBody className='grid grid-cols-1 items-start gap-4'>
+            {choosing && (
+              <fieldset className='grid min-w-0 gap-2' disabled={isPending}>
+                <legend className='sr-only'>What happens to the accounts</legend>
+                <div className='divide-y overflow-hidden rounded-md border'>
+                  {choices.map((choice) => {
+                    const checked = keepAccounts === choice.keep;
+                    return (
+                      <label
+                        key={choice.title}
                         className={cn(
-                          'mt-0.5 grid size-4 place-items-center rounded-full border border-muted-foreground',
-                          checked && 'border-primary',
+                          'grid min-h-15 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-3 px-3 py-3 hover:wash-hover has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring',
+                          checked && 'wash-selection hover:wash-selection-hover',
                         )}
                       >
-                        {checked && <span className='size-2 rounded-full bg-primary' />}
-                      </span>
-                      <span className='min-w-0'>
-                        <span className='block text-body font-medium'>{choice.title}</span>
-                        <span className='block text-body-small text-muted-foreground'>
-                          {choice.detail}
+                        <input
+                          type='radio'
+                          name={`remove-bank-choice-${connection.id}`}
+                          checked={checked}
+                          onChange={() => setKeepAccounts(choice.keep)}
+                          className='sr-only'
+                        />
+                        <span
+                          aria-hidden='true'
+                          className={cn(
+                            'mt-0.5 grid size-4 place-items-center rounded-full border border-muted-foreground',
+                            checked && 'border-primary',
+                          )}
+                        >
+                          {checked && <span className='size-2 rounded-full bg-primary' />}
                         </span>
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-          )}
-          {failure.failed && <FailureAlert>{REMOVAL_FAILED}</FailureAlert>}
-          {blocked && !isPending && (
-            <p role='status' className='text-body-small text-muted-foreground'>
-              {SYNC_IN_PROGRESS_REMOVAL}
-            </p>
-          )}
-          <div className='mt-2 flex flex-col justify-end gap-4 pb-4 md:flex-row md:pb-0'>
-            <Button
-              type='submit'
-              variant={keeping ? 'default' : 'destructive'}
-              disabled={!canConfirm}
-              data-testid={`remove-bank-confirm-${connection.id}`}
-              className='order-1 md:order-2'
-            >
-              {confirmLabel()}
-            </Button>
-            <Button
-              variant='outline'
-              type='button'
-              onClick={onCancel}
-              className='order-2 md:order-1'
-            >
-              Cancel
-            </Button>
-          </div>
-        </form>
-      </ResponsiveDialogBody>
+                        <span className='min-w-0'>
+                          <span className='block text-body font-medium'>{choice.title}</span>
+                          <span className='block text-body-small text-muted-foreground'>
+                            {choice.detail}
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            )}
+            {failure.failed && <FailureAlert>{REMOVAL_FAILED}</FailureAlert>}
+            {blocked && !isPending && (
+              <p role='status' className='text-body-small text-muted-foreground'>
+                {SYNC_IN_PROGRESS_REMOVAL}
+              </p>
+            )}
+          </ResponsiveDialogBody>
+        )}
+        <ResponsiveDialogFooter className='gap-2'>
+          <Button
+            type='submit'
+            variant='destructive'
+            disabled={!canConfirm}
+            data-testid={`remove-bank-confirm-${connection.id}`}
+            className='md:order-2'
+          >
+            {confirmLabel()}
+          </Button>
+          <Button variant='outline' type='button' onClick={onCancel} className='md:order-1'>
+            Cancel
+          </Button>
+        </ResponsiveDialogFooter>
+      </form>
     </>
   );
 }

@@ -88,7 +88,6 @@ test.describe('Add data', () => {
     await page.getByRole('link', {name: 'Accounts'}).click();
     const row = page.getByTestId(/^account-row-/);
     await expect(row).toHaveCount(1);
-    await expect(row).toContainText('imported files');
     await expect(row.getByTestId('account-freshness')).toContainText('File up to 10 Mar');
     await page.getByRole('tab', {name: 'Imports'}).click();
     await expect(page.getByTestId('bank-import-row')).toContainText('3 new');

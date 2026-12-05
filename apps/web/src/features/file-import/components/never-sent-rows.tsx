@@ -10,7 +10,8 @@ import {toast} from 'sonner';
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {LoadErrorState} from '@/components/shared/state-message';
-import {Button, ROW_ACTION} from '@/components/ui/button';
+import {TextAction} from '@/components/shared/text-action';
+import {Button} from '@/components/ui/button';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {HttpError, wasToasted} from '@/utils/api';
@@ -34,7 +35,7 @@ const GROUPS_PAGE = 50;
 const GROUP_ROWS = 5;
 
 /**
- * The import's rows on days bank sync is final for that the bank never sent, of one kind: left out by the import, or
+ * The import's rows on days bank sync is final for that the bank never sent, of one kind: not added by the import, or
  * removed by a later sync. One folded line, which opens a list grouped by counterparty (else description), so a kind
  * of payment the bank leaves out shows as one group. Each row and each group can be added (back); nothing adds every
  * row at once. Added rows stay listed as added.
@@ -57,26 +58,26 @@ export function NeverSentRows({
   if (count === 0 && !open) return null;
   return (
     <section
-      className='grid grid-cols-1 gap-3'
+      className='grid grid-cols-1 overflow-hidden rounded-lg border'
       data-testid={
         kind === 'not_in_bank' ? 'bank-import-never-sent' : 'bank-import-removed-by-sync'
       }
     >
-      <Button
-        variant='ghost'
+      <button
+        type='button'
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen(!open)}
-        className='h-auto min-h-11 w-full justify-start rounded-lg border px-4 py-2.5 text-left text-body font-normal whitespace-normal'
+        className='flex min-h-11 w-full items-center gap-2 px-4 py-2.5 text-left text-body hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
       >
         <ChevronRight
           aria-hidden='true'
-          className={`shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}
+          className={`size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}
         />
         {NEVER_SENT_COPY[kind].line(count)}
-      </Button>
+      </button>
       {open && (
-        <div id={listId}>
+        <div id={listId} className='border-t'>
           <NeverSentList summary={summary} kind={kind} added={added} onAdded={onAdded} />
         </div>
       )}
@@ -111,7 +112,7 @@ function NeverSentList({
 
   if (isPending)
     return (
-      <ul role='status' aria-label={copy.loading} className='grid grid-cols-1'>
+      <ul role='status' aria-label={copy.loading} className='grid grid-cols-1 px-1'>
         <TileRowsSkeleton count={Math.min(neverSentCount(summary, kind), 4) || 1} />
       </ul>
     );
@@ -119,6 +120,7 @@ function NeverSentList({
     return (
       <LoadErrorState
         size='section'
+        className='px-4'
         title="Couldn't load these rows"
         error={error}
         onRetry={refetch}
@@ -159,9 +161,9 @@ function NeverSentList({
   const groups = neverSentGroups(allRows.filter((row) => row.kind === kind));
   const more = Math.min(GROUPS_PAGE, groups.length - shown);
   return (
-    <div className='grid grid-cols-1 gap-3'>
-      <p className='text-body-small text-muted-foreground'>{copy.intro}</p>
-      <ul className='grid grid-cols-1 gap-3'>
+    <div className='grid grid-cols-1'>
+      <p className='px-4 pt-3 pb-2 text-body-small text-muted-foreground'>{copy.intro}</p>
+      <ul className='grid grid-cols-1 divide-y border-t'>
         {groups.slice(0, shown).map((group) => (
           <Group
             key={group.key}
@@ -174,11 +176,7 @@ function NeverSentList({
         ))}
       </ul>
       {more > 0 && (
-        <Button
-          variant='ghost'
-          className='w-full text-muted-foreground max-sm:h-11'
-          onClick={() => setShown(shown + GROUPS_PAGE)}
-        >
+        <Button variant='row' onClick={() => setShown(shown + GROUPS_PAGE)}>
           Show {formatCount(more)} more
         </Button>
       )}
@@ -208,11 +206,8 @@ function Group({
     adding.every((id) => group.rows.some((row) => row.id === id));
   const rows = all ? group.rows : group.rows.slice(0, GROUP_ROWS);
   return (
-    <li
-      className='grid grid-cols-1 overflow-hidden rounded-md border'
-      data-testid='bank-import-never-sent-group'
-    >
-      <div className='grid min-h-15 grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2'>
+    <li className='grid grid-cols-1' data-testid='bank-import-never-sent-group'>
+      <div className='grid min-h-15 grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2'>
         <span aria-hidden='true' className={IMPORT_TILE}>
           <FileX strokeWidth={2} />
         </span>
@@ -233,7 +228,7 @@ function Group({
                 : `${NEVER_SENT_COPY[kind].add} ${formatCount(open.length)} from ${group.label}`
             }
             onClick={() => onAdd(open)}
-            className={ROW_ACTION}
+            className='max-sm:h-11'
           >
             {addingGroup ? (
               <PendingLabel>{NEVER_SENT_COPY[kind].adding}</PendingLabel>
@@ -245,7 +240,7 @@ function Group({
           <span />
         )}
       </div>
-      <ul className='grid grid-cols-1 divide-y border-t'>
+      <ul className='grid grid-cols-1 divide-y divide-border/60'>
         {rows.map((row) => (
           <Row
             key={row.id}
@@ -260,13 +255,9 @@ function Group({
         ))}
       </ul>
       {!all && group.rows.length > GROUP_ROWS && (
-        <Button
-          variant='ghost'
-          className='rounded-none border-t text-muted-foreground max-sm:h-11'
-          onClick={() => setAll(true)}
-        >
+        <TextAction onClick={() => setAll(true)} className='mb-2 ml-14 max-sm:h-11'>
           Show all {formatCount(group.rows.length)}
-        </Button>
+        </TextAction>
       )}
     </li>
   );
@@ -295,31 +286,32 @@ function Row({
   // The group's name already says it: the row shows its day alone.
   const sameAsGroup = title.toLocaleLowerCase() === groupLabel.toLocaleLowerCase();
   return (
-    <li className='grid min-h-14 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 px-3 py-2'>
+    <li className='grid min-h-11 grid-cols-[minmax(0,1fr)_auto_5.5rem] items-center gap-x-3 py-1.5 pr-2 pl-16 max-sm:grid-cols-[minmax(0,1fr)_auto]'>
       <span className='min-w-0'>
         <span className='block text-body wrap-anywhere'>{sameAsGroup ? date : title}</span>
         {!sameAsGroup && (
           <span className='block truncate text-body-small text-muted-foreground'>{date}</span>
         )}
       </span>
-      <span className='text-right text-body'>
+      <span className='text-right text-body max-sm:row-start-2 max-sm:text-left'>
         <CurrencyAmount amount={Number(row.row.amount)} currency={row.row.currency} />
       </span>
       {added ? (
-        <span role='status' className='min-w-20 text-right text-body-small text-muted-foreground'>
+        <span
+          role='status'
+          className='pr-2 text-right text-body-small text-muted-foreground max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1'
+        >
           {copy.added}
         </span>
       ) : (
-        <Button
-          variant='outline'
-          size='sm'
+        <TextAction
           disabled={disabled}
           aria-label={adding ? undefined : `${copy.add} ${title} on ${date}`}
           onClick={onAdd}
-          className={ROW_ACTION}
+          className='justify-self-end max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1 max-sm:h-11'
         >
           {adding ? <PendingLabel>{copy.adding}</PendingLabel> : copy.add}
-        </Button>
+        </TextAction>
       )}
     </li>
   );

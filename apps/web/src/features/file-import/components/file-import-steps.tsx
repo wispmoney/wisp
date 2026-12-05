@@ -568,15 +568,22 @@ function SummaryStep({
   return (
     <Frame
       title={summaryTitle(summary)}
-      body={<ImportSummaryBody summary={summary} />}
+      body={
+        <ImportSummaryBody
+          key={summary.id}
+          summary={summary}
+          onImport={() => onStep({kind: 'choose', files: [], failure: null})}
+          onClose={onClose}
+        />
+      }
       footer={
         <>
           <Button
-            variant='ghost'
+            variant='destructiveGhost'
             onClick={() => onStep({kind: 'undo', summary})}
             className='order-3 md:order-1 md:mr-auto md:-ml-4'
           >
-            Undo import
+            Remove import
           </Button>
           <Button
             variant={review ? 'outline' : 'default'}
@@ -611,7 +618,7 @@ function UndoStep({
   const {undo, describe, isPending} = useUndoImport();
   return (
     <Frame
-      title='Undo this import?'
+      title='Remove this import?'
       description={describe(summary)}
       body={null}
       footer={
@@ -630,7 +637,7 @@ function UndoStep({
             onClick={() => void undo(summary).then((undone) => undone && onUndone())}
             className='order-1 md:order-2'
           >
-            {isPending ? <PendingLabel>Undoing…</PendingLabel> : 'Undo import'}
+            {isPending ? <PendingLabel>Removing…</PendingLabel> : 'Remove import'}
           </Button>
         </>
       }

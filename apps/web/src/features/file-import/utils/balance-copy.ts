@@ -47,7 +47,7 @@ export function describeBalanceFailure(error: unknown): BalanceCopy {
   if (error instanceof AccountGoneError || (error instanceof HttpError && error.status === 404))
     return {
       title: 'This account is no longer here',
-      description: 'It was removed, for example by undoing its import.',
+      description: 'It was removed, for example with its import.',
     };
   if (error instanceof HttpError && error.code === 'balance_from_bank')
     return {

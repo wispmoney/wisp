@@ -9,7 +9,7 @@ import {plural} from './import-format';
 export type NeverSentGroup = {key: string; label: string; rows: BankImportNeverSentRow[]};
 
 /**
- * What each list of rows the bank never sent says: rows the import left out (`not_in_bank`), which the owner adds,
+ * What each list of rows the bank never sent says: rows the import didn't add (`not_in_bank`), which the owner adds,
  * and rows of the import a later sync removed (`removed_by_sync`), which the owner adds back.
  */
 export const NEVER_SENT_COPY: Record<
@@ -25,13 +25,10 @@ export const NEVER_SENT_COPY: Record<
   }
 > = {
   not_in_bank: {
-    line: (count) =>
-      count === 0
-        ? 'Added every row your bank never sent'
-        : `Not added: ${plural(count, 'row')} your bank never sent`,
+    line: (count) => (count === 0 ? 'Added every row' : `${plural(count, 'row')} not added`),
     intro:
-      "Your bank sent every transaction for these days, and these weren't among them. Add any you know are real.",
-    loading: 'Loading the rows your bank never sent',
+      "Your bank's own records for these days don't include these rows, so Wisp didn't add them. Add any you know happened.",
+    loading: 'Loading the rows not added',
     add: 'Add',
     adding: 'Adding…',
     added: 'Added',
@@ -41,11 +38,11 @@ export const NEVER_SENT_COPY: Record<
   removed_by_sync: {
     line: (count) =>
       count === 0
-        ? 'Added back every transaction your bank never sent'
-        : `Removed: ${plural(count, 'transaction')} your bank never sent`,
+        ? 'Added back every removed transaction'
+        : `${plural(count, 'transaction')} removed`,
     intro:
-      "Your bank sent every transaction for these days, and these weren't among them, so Wisp removed the file's copies. Add back any you know are real.",
-    loading: 'Loading the removed transactions your bank never sent',
+      "Your bank's own records for these days don't include these, so Wisp removed them. Add back any you know happened.",
+    loading: 'Loading the removed transactions',
     add: 'Add back',
     adding: 'Adding back…',
     added: 'Added back',
