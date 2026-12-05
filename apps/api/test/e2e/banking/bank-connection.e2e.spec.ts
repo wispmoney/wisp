@@ -1386,7 +1386,8 @@ describe('BankConnectionController', () => {
 	});
 
 	it('handles cancellation and prevents callback replay', async () => {
-		const cancelledState = await authorize();
+		const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const cancelledState = await authorize(owner.agent);
 
 		await callback(
 			{state: cancelledState, error: 'access_denied', error_description: 'do not persist this'},
@@ -1394,12 +1395,12 @@ describe('BankConnectionController', () => {
 		);
 
 		const cancelledConnection = await bankConnectionRepository.findOne({
-			where: {account: {id: account.id}},
+			where: {account: {id: owner.id}},
 			order: {createdAt: 'DESC'},
 		});
 		expect(cancelledConnection?.status).toBe('CANCELLED');
 
-		const successfulResponse = await verifiedAgent
+		const successfulResponse = await owner.agent
 			.post('/bank-connections/authorize')
 			.send({aspspName: 'ABN AMRO', aspspCountry: 'NL'})
 			.expect(201);
@@ -1414,7 +1415,7 @@ describe('BankConnectionController', () => {
 		await callback({state: successfulState, code: 'replay-test-code'}, 'connected');
 
 		const successfulConnection = await bankConnectionRepository.findOne({
-			where: {account: {id: account.id}, status: 'AUTHORIZED'},
+			where: {account: {id: owner.id}, status: 'AUTHORIZED'},
 			order: {createdAt: 'DESC'},
 		});
 		if (!successfulConnection) throw new Error('Successful authorization connection was not persisted.');
@@ -1423,7 +1424,10 @@ describe('BankConnectionController', () => {
 		await callback({state: successfulState, code: 'replay-test-code'}, 'error');
 		expect(successfulResponse.body).toEqual({authorizationUrl: 'https://auth.example.test/authorize'});
 
-		const replayedConnection = await bankConnectionRepository.findOneBy({id: successfulConnection.id});
+		const replayedConnection = await bankConnectionRepository.findOneBy({
+			id: successfulConnection.id,
+			accountId: owner.id,
+		});
 		expect(replayedConnection).toMatchObject({
 			status: 'AUTHORIZED',
 			providerSessionId: encryptedProviderSessionId,
@@ -1759,9 +1763,11 @@ describe('BankConnectionController', () => {
 		expect(deleteSession).toHaveBeenCalledWith('provider-session-reauth-no-accounts', expect.any(AbortSignal));
 		await authorize(owner.agent);
 
-		const liveConnection = await bankConnectionRepository.findOneBy({id: connection.id});
+		const liveConnection = await bankConnectionRepository.findOneBy({id: connection.id, accountId: owner.id});
 		expect(liveConnection).toMatchObject({status: 'AUTHORIZED', providerSessionId: encryptedSessionId});
-		expect(await bankAccountRepository.count({where: {bankConnection: {id: connection.id}}})).toBe(1);
+		expect(
+			await bankAccountRepository.count({where: {bankConnection: {id: connection.id, accountId: owner.id}}}),
+		).toBe(1);
 		const attempts = await bankConnectionRepository.find({
 			where: {account: {id: owner.id}, status: In(['CANCELLED', 'FAILED', 'PENDING_AUTHORIZATION'])},
 		});
