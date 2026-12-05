@@ -5,8 +5,8 @@ import {
   type BankAccount,
   type BankConnection,
 } from '@wisp/contracts';
-import {CircleAlert, Eye, EyeOff, Pencil, Trash2} from 'lucide-react';
-import {type ReactNode, useId, useState} from 'react';
+import {CircleAlert, Trash2} from 'lucide-react';
+import {useId, useState} from 'react';
 import {toast} from 'sonner';
 
 import {PendingLabel} from '@/components/shared/pending-label';
@@ -25,8 +25,8 @@ import {
 } from '@/components/ui/responsive-dialog';
 import {accountName} from '@/features/banking/utils/bank-account-name';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
+import {SettingsRowButton, SettingsSwitchRow} from '@/features/settings/components/settings-group';
 import {wasToasted} from '@/utils/api';
-import {cn} from '@/utils/cn';
 
 import {
   REMOVE_BANK_ACCOUNT_KEY,
@@ -47,21 +47,26 @@ export function AccountSettingsCard({
   account,
   connection,
   removalCounts,
+  onRemoveConnection,
 }: {
   account: BankAccount;
   connection: BankConnection;
   removalCounts: RemovalCounts;
+  /** A bank's account: removing goes through its connection, which may hold other accounts. */
+  onRemoveConnection?: () => void;
 }) {
   const [renaming, setRenaming] = useState(false);
   const [removing, setRemoving] = useState(false);
   const {updateBankAccount, isPending, variables} = useUpdateBankAccount();
   const name = accountName(account);
   const hiding = isPending && variables?.isHidden !== undefined;
-  const hideLabel = () => {
-    if (hiding && account.isHidden) return <PendingLabel>Showing…</PendingLabel>;
-    if (hiding) return <PendingLabel>Hiding…</PendingLabel>;
-    if (account.isHidden) return 'Show in lists and totals';
-    return 'Hide from lists and totals';
+  const hidden = hiding ? !!variables?.isHidden : account.isHidden;
+  // Always one line under the label, so switching moves nothing.
+  const hideStatus = () => {
+    // Plain words, as on a transaction's switch: the switch itself shows the change.
+    if (hiding) return hidden ? 'Hiding…' : 'Showing…';
+    if (hidden) return 'Hidden from lists and totals';
+    return 'Shown in lists and totals';
   };
 
   const setHidden = async (isHidden: boolean) => {
@@ -73,8 +78,7 @@ export function AccountSettingsCard({
     }
   };
   // From the card, which stays as it was, a failure is a toast.
-  const toggleHidden = async () => {
-    const isHidden = !account.isHidden;
+  const toggleHidden = async (isHidden: boolean) => {
     const {untold} = await setHidden(isHidden);
     if (untold)
       toast.error(`Couldn't ${isHidden ? 'hide' : 'show'} ${name}. Try again.`, {
@@ -86,31 +90,41 @@ export function AccountSettingsCard({
     <Card
       role='region'
       aria-labelledby='account-settings-heading'
-      className='grid grid-cols-1 gap-2 p-4'
+      className='overflow-hidden p-0'
       data-testid='account-settings'
     >
-      <h2 id='account-settings-heading' className='text-card-title'>
+      <h2 id='account-settings-heading' className='px-4 pt-4 pb-1 text-card-title'>
         Settings
       </h2>
-      <div className='grid grid-cols-1 gap-2'>
-        <SettingsButton icon={<Pencil aria-hidden='true' />} onClick={() => setRenaming(true)}>
-          Rename
-        </SettingsButton>
-        <SettingsButton
-          icon={account.isHidden ? <Eye aria-hidden='true' /> : <EyeOff aria-hidden='true' />}
+      <div className='divide-y'>
+        <SettingsRowButton
+          label='Rename'
+          value={name}
+          onClick={() => setRenaming(true)}
+          aria-label={`Rename ${name}`}
+        />
+        <SettingsSwitchRow
+          label='Hide account'
+          value={hideStatus()}
+          checked={hidden}
           disabled={hiding}
-          onClick={() => void toggleHidden()}
-        >
-          {hideLabel()}
-        </SettingsButton>
+          onCheckedChange={(checked) => void toggleHidden(checked)}
+          data-testid='account-hidden-switch'
+        />
         {isFileConnection(connection) && (
-          <SettingsButton
-            icon={<Trash2 aria-hidden='true' />}
-            destructive
+          <SettingsRowButton
+            label='Remove account'
+            tone='destructive'
             onClick={() => setRemoving(true)}
-          >
-            Remove account
-          </SettingsButton>
+          />
+        )}
+        {onRemoveConnection && (
+          <SettingsRowButton
+            label='Remove connection'
+            value={`${connection.aspspName} · ${plural(connection.bankAccounts.length, 'account', 'accounts')}`}
+            tone='destructive'
+            onClick={onRemoveConnection}
+          />
         )}
       </div>
       <RenameAccountDialog
@@ -135,30 +149,6 @@ export function AccountSettingsCard({
         />
       )}
     </Card>
-  );
-}
-
-function SettingsButton({
-  icon,
-  destructive,
-  children,
-  ...props
-}: {
-  icon: ReactNode;
-  destructive?: boolean;
-  children: ReactNode;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <Button
-      variant='ghost'
-      className={cn('justify-start', destructive && 'text-destructive hover:text-destructive')}
-      {...props}
-    >
-      {icon}
-      {children}
-    </Button>
   );
 }
 
@@ -245,13 +235,11 @@ function RenameForm({
           maxLength={BANK_ACCOUNT_ALIAS_MAX_LENGTH}
           value={value}
           disabled={isPending}
-          aria-describedby={`${id}-help`}
+          // Cleared, the field shows the name it falls back to.
+          placeholder={bankName}
           onChange={(event) => setValue(event.target.value)}
           className='max-sm:h-12'
         />
-        <p id={`${id}-help`} className='text-body-small wrap-anywhere text-muted-foreground'>
-          Leave it empty to use the bank&apos;s name, {bankName}.
-        </p>
         {failed && <FailedAlert title="Couldn't rename the account" className='mt-2' />}
       </ResponsiveDialogBody>
       <ResponsiveDialogFooter className='gap-2'>

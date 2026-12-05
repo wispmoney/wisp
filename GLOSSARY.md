@@ -5,11 +5,11 @@ Wisp shows people their spending and income across the bank accounts they connec
 ## Language
 
 **Account-history writer**:
-The one way a write to an owner's transaction history (a sync, an import, a doubtful or never-sent row, an undo) starts: it takes the write's locks in one fixed order before any row is touched. Inside it, recording a bank fetch for an account, or adding file rows to an account, runs that account's steps in one fixed order too.
+The one way a write to an owner's transaction history (a sync, an import, a doubtful or never-sent row, a removed import) starts: it takes the write's locks in one fixed order before any row is touched. Inside it, recording a bank fetch for an account, or adding file rows to an account, runs that account's steps in one fixed order too.
 _Avoid_: import transaction, sync transaction, lock helper
 
 **Activated account**:
-An account that has completed a file import. Its activation day is the day of that first import, stored on the account and kept when the import is undone or its account removed. The account counts measure returning from it.
+An account that has completed a file import. Its activation day is the day of that first import, stored on the account and kept when the import or the account is removed. The account counts measure returning from it.
 _Avoid_: active user, onboarded
 
 **AI categorization**:
@@ -53,7 +53,7 @@ The part of the monthly AI credit free accounts share, counted in the money thei
 _Avoid_: shared quota, free budget
 
 **Hidden account**:
-An account the owner hid: it leaves the account lists and the balance total, its transactions count in no total (as if each were left out of totals), and it shows under Hidden on Accounts, where it can be shown again. Its transactions stay in the list, marked, and its balance stays on the account. Removing an account deletes it instead, and only an imported-files account can be removed on its own.
+An account the owner hid: it leaves the account lists and the balance total, its transactions count in no total (as if each were left out of totals), and it shows under Hidden on Accounts; the Hide account switch on its page shows it again. Its transactions stay in the list, marked, and its balance stays on the account. Removing an account deletes it instead, and only an imported-files account can be removed on its own.
 _Avoid_: archived, closed, inactive
 
 **Imported files**:

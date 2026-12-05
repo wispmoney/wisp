@@ -24,7 +24,7 @@ const NOW = Date.now();
 
 const ids = (accounts: {account: BankAccount}[]) => accounts.map(({account}) => account.id);
 
-test('accounts group by type, cash before credit, with each group and all of them totalled', () => {
+test('accounts group by type, cash before cards, with each group and all of them totalled', () => {
   const result = groupAccounts(
     [{...MOCK_CONNECTION, bankAccounts: [card, current]}, files],
     NOW,
@@ -33,7 +33,7 @@ test('accounts group by type, cash before credit, with each group and all of the
   // An account of no known type counts as cash.
   expect(result.groups.map(({type, label}) => [type, label])).toEqual([
     ['cash', 'Cash'],
-    ['credit', 'Credit'],
+    ['cards', 'Cards'],
   ]);
   expect(ids(result.groups[0].accounts)).toEqual([current.id, files.bankAccounts[0].id]);
   expect(ids(result.groups[1].accounts)).toEqual([card.id]);

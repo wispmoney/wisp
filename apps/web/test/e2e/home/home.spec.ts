@@ -218,7 +218,7 @@ test.describe('Home navigation badges', () => {
     syncStatus: 'EXPIRED',
   };
 
-  test('Accounts flags a bank whose consent ends within a week, and its card offers reconnecting', async ({
+  test('Accounts flags a bank whose consent ends within a week, and its row asks to reconnect', async ({
     page,
   }) => {
     await mockSyntheticHome(page, {
@@ -236,7 +236,6 @@ test.describe('Home navigation badges', () => {
     await expect(page).toHaveURL(/\/accounts$/);
     const notice = page.locator('[data-testid="account-freshness"][data-tone="warning"]');
     await expect(notice).toContainText('Access ends in 3 days · reconnect to keep syncing');
-    await expect(notice.getByRole('button', {name: 'Reconnect'})).toBeVisible();
   });
 
   test('a bank with a sync problem whose consent ends soon leads with reconnecting', async ({
@@ -252,7 +251,6 @@ test.describe('Home navigation badges', () => {
     const notice = page.locator('[data-testid="account-freshness"][data-tone="warning"]');
     await expect(notice).toHaveCount(1);
     await expect(notice).toContainText('Access ends in 3 days');
-    await expect(notice.getByRole('button', {name: 'Reconnect'})).toBeVisible();
   });
 
   for (const {name, connections, label} of [

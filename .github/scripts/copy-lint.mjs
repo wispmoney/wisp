@@ -25,6 +25,7 @@ const TERMS = [
   {avoid: /\bcurrency for totals\b/i, use: 'main currency'},
   {avoid: /\btwo-step login\b/i, use: 'two-factor authentication'},
   {avoid: /\b(?:disconnect retr(?:y|ies)|pending close|revocation jobs?)\b/i, use: 'pending provider delete'},
+  {avoid: /\bpick\b/i, use: 'choose'},
 ];
 
 // JSX attributes whose value is an id, a key or a class, never text a person reads.

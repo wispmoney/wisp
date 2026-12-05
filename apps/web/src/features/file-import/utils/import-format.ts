@@ -64,48 +64,18 @@ export function nameEndsWithCurrency(name: string, currency: string) {
 }
 
 export const STATEMENT_GAPS_COPY = {
-  title: 'Some days are missing',
+  title: 'No statement for some days',
   description:
-    "These statements skip some days, so the transactions from those days aren't in Wisp. Everything else was imported. Import the statements for these days to add them.",
+    "Your statements don't cover these days, so their transactions aren't in Wisp. The balances before and after show what they add up to.",
+  action: 'Import a statement',
 };
 
 export function missingAmount(amount: string, currency: string) {
-  return `${formatCurrency(Number(amount), currency)} missing`;
+  return `${formatCurrency(Number(amount), currency)} not in Wisp`;
 }
 
 export function summaryTitle(summary: Pick<BankImportSummary, 'filesCount'>) {
   return `Imported ${plural(summary.filesCount, 'file')}`;
-}
-
-export function isNothingNew(
-  summary: Pick<
-    BankImportSummary,
-    'rowsAdded' | 'rowsDoubtful' | 'rowsNotInBank' | 'rowsRemovedBySync'
-  >,
-) {
-  return (
-    summary.rowsAdded === 0 &&
-    summary.rowsDoubtful === 0 &&
-    summary.rowsNotInBank === 0 &&
-    summary.rowsRemovedBySync === 0
-  );
-}
-
-export function nothingNewCopy(
-  summary: Pick<BankImportSummary, 'filesCount' | 'rowsAlreadyPresent'>,
-) {
-  const files = summary.filesCount === 1 ? 'this file' : 'these files';
-  const count = summary.rowsAlreadyPresent;
-  return {
-    title: `Nothing new in ${files}`,
-    description: alreadyInWisp(count, files),
-  };
-}
-
-function alreadyInWisp(count: number, files: string) {
-  if (count === 0) return `There are no transactions in ${files}.`;
-  if (count === 1) return 'The only transaction is already in Wisp.';
-  return `All ${formatCount(count)} transactions are already in Wisp.`;
 }
 
 /** An import's first line in the Imports list: `3 files · 212 new`, `1 file · nothing new`. */

@@ -1,15 +1,12 @@
-import type {BankConnection} from '@wisp/contracts';
-import {RefreshCw} from 'lucide-react';
-import type {MouseEvent} from 'react';
+import type {BankAccount, BankConnection} from '@wisp/contracts';
 
-import {TextAction} from '@/components/shared/text-action';
-import {Button} from '@/components/ui/button';
 import {ImportedFilesTile} from '@/features/banking/components/account-tiles';
 import {type BankArtwork, BankLogo} from '@/features/banking/components/bank-logo';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {cn} from '@/utils/cn';
 
 import type {AccountFreshness} from '../utils/account-freshness';
+import {accountSource} from '../utils/account-labels';
 
 export function AccountTile({
   connection,
@@ -32,28 +29,42 @@ export function AccountTile({
   );
 }
 
+/** Bank, then type and number. In a `compact` list row phones show only the bank, so the sync status keeps its room. */
+export function AccountSource({
+  account,
+  connection,
+  compact,
+}: {
+  account: BankAccount;
+  connection: BankConnection;
+  compact?: boolean;
+}) {
+  const {bank, detail} = accountSource(account, connection);
+  return (
+    <>
+      {bank}
+      <span className={cn(compact && bank && 'max-sm:hidden')}>
+        {bank && ' · '}
+        {detail}
+      </span>
+    </>
+  );
+}
+
 const DOT = {ok: 'bg-success', warning: 'bg-warning', quiet: 'bg-faint'} as const;
 
-/**
- * The dot repeats the tone; the words carry it. In a list, `names` puts the account and its bank into the actions'
- * accessible names, so each row's action can be told apart.
- */
+/** The dot repeats the tone; the words carry it. Its actions (import, reconnect) are on the account's About card. */
 export function FreshnessLine({
   freshness,
-  onReconnect,
-  onImport,
-  isStarting,
-  names,
+  compact,
   className,
 }: {
   freshness: AccountFreshness;
-  onReconnect?: () => void;
-  onImport?: (event: MouseEvent<HTMLElement>) => void;
-  isStarting?: boolean;
-  names?: {account: string; bank: string};
+  /** Where room is short: the status stays on one line and phones leave out its detail. */
+  compact?: boolean;
   className?: string;
 }) {
-  const {tone, label, detail, action} = freshness;
+  const {tone, label, detail} = freshness;
   return (
     <span
       data-testid='account-freshness'
@@ -63,39 +74,20 @@ export function FreshnessLine({
         className,
       )}
     >
-      <span className={cn('min-w-0', tone === 'warning' && 'text-warning')}>
+      <span className={cn('min-w-0', compact && 'truncate', tone === 'warning' && 'text-warning')}>
         {/* Inline, so a wrapped line keeps its dot beside the first word. */}
         <span
           aria-hidden='true'
           className={cn('mr-1.5 inline-block size-1.5 rounded-full align-middle', DOT[tone])}
         />
         {label}
-        {detail && <span className='text-muted-foreground'> · {detail}</span>}
+        {detail && (
+          <span className={cn('text-muted-foreground', compact && 'max-sm:hidden')}>
+            {' '}
+            · {detail}
+          </span>
+        )}
       </span>
-      {action === 'import' && onImport && (
-        <TextAction
-          onClick={onImport}
-          aria-label={
-            names && `${tone === 'warning' ? 'Import newer' : 'Import a file'} for ${names.account}`
-          }
-          className='relative -my-1 h-auto px-1 py-0.5 text-body-small max-sm:min-h-11 pointer-coarse:min-h-11'
-        >
-          {tone === 'warning' ? 'Import newer' : 'Import a file'}
-        </TextAction>
-      )}
-      {action === 'reconnect' && onReconnect && (
-        <Button
-          variant='outline'
-          size='sm'
-          disabled={isStarting}
-          onClick={onReconnect}
-          aria-label={names && !isStarting ? `Reconnect ${names.bank}` : undefined}
-          className='relative my-1 basis-auto'
-        >
-          <RefreshCw aria-hidden='true' />
-          {isStarting ? 'Starting…' : 'Reconnect'}
-        </Button>
-      )}
     </span>
   );
 }

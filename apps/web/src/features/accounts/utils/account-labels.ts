@@ -8,15 +8,12 @@ export function connectionName(connection: BankConnection) {
   return isFileConnection(connection) ? 'Imported files' : connection.aspspName;
 }
 
-export function accountSource(account: BankAccount, connection: BankConnection, bankSync: boolean) {
-  const files = isFileConnection(connection);
-  return [
-    !files && connection.aspspName,
-    accountSubline(account) || account.currency,
-    files ? 'imported files' : bankSync && 'live sync',
-  ]
-    .filter(Boolean)
-    .join(' · ');
+/** Where an account comes from: its bank (none for imported files) and its type and number, or its currency. */
+export function accountSource(account: BankAccount, connection: BankConnection) {
+  return {
+    bank: isFileConnection(connection) ? null : connection.aspspName,
+    detail: accountSubline(account) || account.currency,
+  };
 }
 
 /**

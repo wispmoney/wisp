@@ -41,7 +41,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 - A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify real wheel and touch scrolling and that the final action is reachable, not only programmatic scrolling.
 - Secondary folds are a ghost Button with a leading chevron; inside a grouped card, such as a transaction's details, a fold is a full-width row of the group instead.
 - A paged list ends in `LoadMore` (`src/components/shared/load-more.tsx`), which also reports a failed later page; a failed first page shows the list's own error state.
-- Hoverable list rows keep their text on the section's edge: each row pads its sides and the list takes the same negative margin, so the hover wash extends past the text.
+- Hoverable list rows run to their card's edges: the card has no padding (`overflow-hidden p-0`) and its heading and rows pad 16px (`px-4`), so the hover fills the row.
 
 ## Interaction feedback and motion
 

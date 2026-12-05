@@ -131,6 +131,41 @@ function worstCase() {
       rowsAdded: 12_345,
       rowsDoubtful: 1_284,
     }),
+    // One drop into four accounts, with gaps: the summary lists every account and each gap.
+    bankImport('00000000-0000-4000-8000-0000000000b1', {
+      createdAt: ago(2),
+      filesCount: 1,
+      rowsAdded: 0,
+      rowsAlreadyPresent: 1_234_567,
+      rowsDoubtful: 1,
+      accounts: [
+        {id: '00000000-0000-4000-8000-0000000000b1', name: null, currency: 'EUR', created: false},
+        {id: '00000000-0000-4000-8000-0000000000b3', name: null, currency: 'EUR', created: false},
+        {id: '00000000-0000-4000-8000-0000000000f2', name: null, currency: 'EUR', created: false},
+        {
+          id: '00000000-0000-4000-8000-0000000000f9',
+          name: 'Removed since: Rekening courant voor de vereniging van eigenaars Noord',
+          currency: 'GBP',
+          created: true,
+        },
+      ],
+      statementGaps: [
+        {
+          bankAccountId: '00000000-0000-4000-8000-0000000000b1',
+          from: '2025-12-30',
+          to: '2026-01-02',
+          amount: '-1234567.89',
+          currency: 'EUR',
+        },
+        {
+          bankAccountId: '00000000-0000-4000-8000-0000000000f2',
+          from: '2026-02-01',
+          to: '2026-02-01',
+          amount: '0.01',
+          currency: 'EUR',
+        },
+      ],
+    }),
   ];
   return {connections, imports, open: '00000000-0000-4000-8000-0000000000b1'};
 }
@@ -199,11 +234,6 @@ test.describe('accounts layout', () => {
             expect(await amount.evaluate((el) => el.scrollWidth <= el.clientWidth), name).toBe(
               true,
             );
-          for (const button of await row.getByRole('button').all()) {
-            const box = await boxOf(button);
-            expect(box.x + box.width, name).toBeLessThanOrEqual(rowBox.x + rowBox.width);
-            if (width < 640) expect(box.height, name).toBeGreaterThanOrEqual(44);
-          }
         }
         const total = page.getByTestId('accounts-total');
         if (name === 'demo') {
@@ -211,12 +241,7 @@ test.describe('accounts layout', () => {
           const figure = total.locator('.numeric').first();
           expect(await figure.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
         }
-        if (name === 'worst case') {
-          await expect(total).toHaveCount(0);
-          await expect(page.getByRole('button', {name: 'Reconnect'})).toHaveCount(4);
-          await expect(page.getByRole('button', {name: 'Import newer'})).toHaveCount(1);
-          await expect(page.getByRole('button', {name: /^Add balance of /})).toHaveCount(1);
-        }
+        if (name === 'worst case') await expect(total).toHaveCount(0);
         await expectNoHorizontalOverflow(page);
         await page.screenshot({
           path: testInfo.outputPath(`accounts-${name}-${width}-${theme}.png`),
@@ -230,10 +255,16 @@ test.describe('accounts layout', () => {
         await expect(balance.locator('.recharts-surface')).toBeVisible();
         for (const figure of await balance.locator('.numeric').all())
           expect(await figure.evaluate((el) => el.scrollWidth <= el.clientWidth), name).toBe(true);
+        const transactions = page.getByRole('region', {name: 'Transactions'});
+        await expect(transactions.getByRole('listitem').first()).toBeVisible();
+        const accountImports = page.getByRole('region', {name: /^Imports/});
+        if (name === 'worst case') await expect(accountImports).toBeVisible();
         for (const card of [
           balance,
+          transactions,
+          ...(name === 'worst case' ? [accountImports] : []),
           page.getByTestId('account-about'),
-          page.getByTestId('account-connection'),
+          page.getByTestId('account-settings'),
         ]) {
           const box = await boxOf(card);
           expect(box.x + box.width, name).toBeLessThanOrEqual(width);
@@ -249,6 +280,29 @@ test.describe('accounts layout', () => {
           path: testInfo.outputPath(`account-${name}-${width}-${theme}.png`),
           fullPage: width > 640,
         });
+
+        await page.goto('/accounts?tab=imports');
+        const importRows = page.getByTestId('bank-import-row');
+        await expect(importRows).toHaveCount(data.imports.length);
+        for (const row of await importRows.all()) {
+          const rowBox = await boxOf(row);
+          expect(rowBox.height, name).toBeGreaterThanOrEqual(60);
+          expect(rowBox.x + rowBox.width, name).toBeLessThanOrEqual(width);
+          for (const line of await row.locator('.truncate').all())
+            expect(await line.evaluate((el) => el.clientWidth > 0), name).toBe(true);
+        }
+        await expectNoHorizontalOverflow(page);
+        await importRows.first().getByRole('button').click();
+        const summary = page.getByRole('dialog').getByTestId('bank-import-summary');
+        await expect(summary).toBeVisible();
+        const summaryBox = await boxOf(summary);
+        for (const part of await summary.locator('dd, li').all()) {
+          const box = await boxOf(part);
+          expect(box.x + box.width, name).toBeLessThanOrEqual(summaryBox.x + summaryBox.width + 1);
+          expect(await part.evaluate((el) => el.scrollWidth <= el.clientWidth), name).toBe(true);
+        }
+        await expectNoHorizontalOverflow(page);
+        await page.screenshot({path: testInfo.outputPath(`import-${name}-${width}-${theme}.png`)});
       }
     });
   }

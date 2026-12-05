@@ -1,9 +1,10 @@
+import {Link} from '@tanstack/react-router';
 import type {BankImportSummary} from '@wisp/contracts';
-import {ArrowDownToLine, CalendarRange, CheckCheck, FileWarning} from 'lucide-react';
-import {type ElementType, type ReactNode, useState} from 'react';
+import {ChevronRight, FileWarning} from 'lucide-react';
+import {useState} from 'react';
 
-import {StateMessage} from '@/components/shared/state-message';
 import {Alert, AlertDescription, AlertTitle} from '@/components/ui/alert';
+import {Button} from '@/components/ui/button';
 import {type BankLogos, bankLogoKey, useBankLogos} from '@/features/banking/api/use-bank-logos';
 import {
   ACCOUNT_TILE,
@@ -18,37 +19,49 @@ import {
   STATEMENT_GAPS_COPY,
   formatCount,
   formatDateRange,
-  isNothingNew,
   missingAmount,
   nameEndsWithCurrency,
-  nothingNewCopy,
 } from '../utils/import-format';
 import {ImportBalancePrompts} from './account-balance';
 import {NeverSentRows} from './never-sent-rows';
 import {type KnownAccount, importAccountName, useKnownAccounts} from './use-known-accounts';
 
-type Count = {label: string; value: number; attention?: boolean};
+type Fact = {label: string; value: string; attention?: boolean};
 
-function SummaryCounts({summary}: {summary: BankImportSummary}) {
-  if (isNothingNew(summary))
-    return <StateMessage size='section' icon={CheckCheck} {...nothingNewCopy(summary)} />;
-  return (
-    <Counts
-      counts={[
-        {label: 'New transactions', value: summary.rowsAdded},
-        {label: 'Already in Wisp', value: summary.rowsAlreadyPresent},
-        ...(summary.rowsDoubtful > 0
-          ? [{label: 'To check', value: summary.rowsDoubtful, attention: true}]
-          : []),
-      ]}
-    />
-  );
+/** The import's new transactions, its other counts above zero, then the dates its statements cover. */
+function summaryFacts(summary: BankImportSummary): Fact[] {
+  const range = formatDateRange(summary.dateFrom, summary.dateTo);
+  const facts: Fact[] = [
+    {
+      label: 'New transactions',
+      value: summary.rowsAdded === 0 ? 'None' : formatCount(summary.rowsAdded),
+    },
+    ...(summary.rowsAlreadyPresent > 0
+      ? [{label: 'Already in Wisp', value: formatCount(summary.rowsAlreadyPresent)}]
+      : []),
+    ...(summary.rowsDoubtful > 0
+      ? [{label: 'To check', value: formatCount(summary.rowsDoubtful), attention: true}]
+      : []),
+  ];
+  return range ? [...facts, {label: 'Period', value: range}] : facts;
 }
 
-/** What one import did: its counts, the dates it covered and the accounts it went to. */
-export function ImportSummaryBody({summary}: {summary: BankImportSummary}) {
+/**
+ * What one import did: a statement gap first, then one card of its counts, the dates it covered and the accounts it
+ * went to, which open their account page. `onImport` starts another import, offered where the statements skip days;
+ * `onClose` closes the import as an account opens.
+ */
+export function ImportSummaryBody({
+  summary,
+  onImport,
+  onClose,
+}: {
+  summary: BankImportSummary;
+  onImport?: () => void;
+  onClose?: () => void;
+}) {
   const known = useKnownAccounts();
-  const range = formatDateRange(summary.dateFrom, summary.dateTo);
+  const facts = summaryFacts(summary);
   // The never-sent rows added, in either list: both read one list of rows, and an added row stays shown as added
   // when a list folds or the list is read again.
   const [neverSentAdded, setNeverSentAdded] = useState<ReadonlySet<string>>(new Set());
@@ -60,41 +73,29 @@ export function ImportSummaryBody({summary}: {summary: BankImportSummary}) {
 
   return (
     <div className='grid grid-cols-1 gap-5' data-testid='bank-import-summary'>
-      <SummaryCounts summary={summary} />
-      <StatementGaps summary={summary} known={known} />
+      <StatementGaps summary={summary} known={known} onImport={onImport} />
+      <div className='divide-y overflow-hidden rounded-lg border bg-card'>
+        <dl className='divide-y'>
+          {facts.map(({label, value, attention}) => (
+            <div
+              key={label}
+              className='flex min-h-11 items-center justify-between gap-4 px-4 py-2.5'
+            >
+              <dt className='text-body'>{label}</dt>
+              <dd className={cn('text-right numeric text-body', attention && 'text-warning')}>
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {summary.accounts.length > 0 && (
+          <ImportAccounts summary={summary} known={known} onOpen={onClose} />
+        )}
+      </div>
       <NeverSentRows summary={summary} kind='not_in_bank' {...neverSent} />
       <NeverSentRows summary={summary} kind='removed_by_sync' {...neverSent} />
-      {(range || summary.accounts.length > 0) && (
-        <dl className='grid grid-cols-1 gap-4'>
-          {range && (
-            <DetailRow icon={CalendarRange} label='Period'>
-              <span className='text-body'>{range}</span>
-            </DetailRow>
-          )}
-          {summary.accounts.length > 0 && (
-            <DetailRow icon={ArrowDownToLine} label='Went to'>
-              <ImportAccounts summary={summary} known={known} />
-            </DetailRow>
-          )}
-        </dl>
-      )}
       <ImportBalancePrompts summary={summary} />
     </div>
-  );
-}
-
-function Counts({counts}: {counts: Count[]}) {
-  return (
-    <dl className='divide-y overflow-hidden rounded-lg border bg-card'>
-      {counts.map(({label, value, attention}) => (
-        <div key={label} className='flex min-h-11 items-center justify-between gap-4 px-4 py-2.5'>
-          <dt className='text-body'>{label}</dt>
-          <dd className={cn('numeric text-body', attention && 'text-warning')}>
-            {formatCount(value)}
-          </dd>
-        </div>
-      ))}
-    </dl>
   );
 }
 
@@ -105,9 +106,11 @@ function Counts({counts}: {counts: Count[]}) {
 function StatementGaps({
   summary,
   known,
+  onImport,
 }: {
   summary: BankImportSummary;
   known: Map<string, KnownAccount>;
+  onImport?: () => void;
 }) {
   const gaps = summary.statementGaps;
   if (gaps.length === 0) return null;
@@ -118,7 +121,7 @@ function StatementGaps({
       <AlertTitle>{STATEMENT_GAPS_COPY.title}</AlertTitle>
       <AlertDescription>
         <p>{STATEMENT_GAPS_COPY.description}</p>
-        <ul className='mt-2 grid w-full grid-cols-1 gap-2'>
+        <ul className='mt-3 grid w-full grid-cols-1 gap-2'>
           {gaps.map((gap, index) => {
             const account = summary.accounts.find(({id}) => id === gap.bankAccountId);
             return (
@@ -142,41 +145,33 @@ function StatementGaps({
             );
           })}
         </ul>
+        {onImport && (
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={onImport}
+            className='mt-3 text-foreground max-sm:h-11 max-sm:w-full'
+          >
+            {STATEMENT_GAPS_COPY.action}
+          </Button>
+        )}
       </AlertDescription>
     </Alert>
-  );
-}
-
-function DetailRow({
-  icon: Icon,
-  label,
-  children,
-}: {
-  icon: ElementType;
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className='grid grid-cols-1 gap-1.5'>
-      <dt className='flex items-center gap-1.5 text-label text-muted-foreground'>
-        <Icon aria-hidden='true' className='size-3.5' strokeWidth={2} />
-        {label}
-      </dt>
-      <dd className='min-w-0'>{children}</dd>
-    </div>
   );
 }
 
 function ImportAccounts({
   summary,
   known,
+  onOpen,
 }: {
   summary: BankImportSummary;
   known: Map<string, KnownAccount>;
+  onOpen?: () => void;
 }) {
   const logos = useBankLogos(true);
   return (
-    <ul className='grid grid-cols-1 gap-3' data-testid='bank-import-accounts'>
+    <ul aria-label='Went to' className='divide-y' data-testid='bank-import-accounts'>
       {summary.accounts.map((account) => {
         const match = known.get(account.id);
         const name = importAccountName(account, known);
@@ -190,14 +185,30 @@ function ImportAccounts({
           .filter(Boolean)
           .join(' · ');
         return (
-          <li key={account.id} className='grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3'>
+          <li
+            key={account.id}
+            className='relative grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 has-[a]:hover:wash-hover has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-ring'
+          >
             <AccountTile match={match} logos={logos} />
             <span className='min-w-0'>
-              <span className='block text-body wrap-anywhere'>{name}</span>
+              {/* An account removed since the import has no page to open. */}
+              {match ? (
+                <Link
+                  to='/accounts/$accountId'
+                  params={{accountId: account.id}}
+                  onClick={onOpen}
+                  className='block text-body wrap-anywhere outline-none after:absolute after:inset-0'
+                >
+                  {name}
+                </Link>
+              ) : (
+                <span className='block text-body wrap-anywhere'>{name}</span>
+              )}
               <span className='block text-body-small wrap-anywhere text-muted-foreground'>
                 {detail}
               </span>
             </span>
+            {match && <ChevronRight aria-hidden='true' className='size-4 text-faint' />}
           </li>
         );
       })}

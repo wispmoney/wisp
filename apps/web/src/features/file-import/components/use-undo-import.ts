@@ -7,7 +7,7 @@ import {useUndoBankImport} from '../api/use-undo-bank-import';
 import {undoDescription} from '../utils/import-format';
 import {useKnownAccounts} from './use-known-accounts';
 
-export const UNDO_FAILED = "Couldn't undo the import";
+const UNDO_FAILED = "Couldn't remove the import";
 
 export function useUndoImport() {
   const {undoBankImport, isPending} = useUndoBankImport();
@@ -22,11 +22,11 @@ export function useUndoImport() {
   const undoOrThrow = async (summary: BankImportSummary) => {
     try {
       await undoBankImport(summary.id);
-      toast.success('Import undone', {id: `bank-import-undone-${summary.id}`});
+      toast.success('Import removed', {id: `bank-import-undone-${summary.id}`});
     } catch (error) {
       // The API only finds imports that are not undone yet.
       if (!(error instanceof HttpError && error.status === 404)) throw error;
-      toast.info('This import was already undone', {id: `bank-import-undone-${summary.id}`});
+      toast.info('This import was already removed', {id: `bank-import-undone-${summary.id}`});
     }
   };
 
@@ -44,5 +44,5 @@ export function useUndoImport() {
     }
   };
 
-  return {undo, undoOrThrow, describe, isPending};
+  return {undo, describe, isPending};
 }

@@ -23,7 +23,8 @@ type PhoneSubPageBarProps = {
    * other, `leave` with their path, which returns to the last page outside it (Home when there is none).
    */
   back:
-    ({label: string; to: '/settings' | '/insights'} & Pick<LinkProps, 'search'>) | {leave: string};
+    | ({label: string; to: '/settings' | '/insights' | '/accounts'} & Pick<LinkProps, 'search'>)
+    | {leave: string};
   title?: string;
   /** Centred in place of the title when the title comes with its own controls, such as the month and its arrows. */
   centre?: ReactNode;

@@ -51,9 +51,9 @@ sheet at the import's first step. No copy calls import a fallback or assumes a b
 - **Account question.** Native radio rows, so arrow keys move between them.
 - **Rows to check** (`src/features/file-import/components/doubtful-rows-review.tsx`). Nothing is
   preselected, and a saved answer is final. When every row is on a synced account, a line says
-  they are almost always in Wisp already and leaving them open loses nothing.
+  the bank has usually sent them already, so any can be skipped.
 - **Imports list.** On Accounts' Imports tab, and on an account page for the imports that wrote to
-  it. Undoing an import or removing a connection it wrote to deletes the import, so it leaves the
+  it. Removing an import, or a connection it wrote to, deletes the import, so it leaves the
   list.
 - **Column preview.** The bank a layout is saved under is a `Select` of the owner's own banks, then
   **Other** with a "Bank name" input. A failed load of that list is a section `LoadErrorState` and
