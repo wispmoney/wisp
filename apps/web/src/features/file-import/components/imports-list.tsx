@@ -14,7 +14,6 @@ import {importAccountName, useKnownAccounts} from './use-known-accounts';
 
 /** How many imports show before Show all: more where the list is the whole view. */
 const SHOWN = {page: 20, section: 10} as const;
-/** The settings-list row: 16px each side, so the always-visible action keeps its 16px too. */
 const ROW =
   'grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 max-sm:grid-cols-[auto_minmax(0,1fr)]';
 
@@ -90,11 +89,7 @@ export function ImportsList({
         ))}
       </ul>
       {!showAll && imports.length > SHOWN[size] && (
-        <Button
-          variant='ghost'
-          className='h-11 w-full rounded-none border-t text-muted-foreground'
-          onClick={() => setShowAll(true)}
-        >
+        <Button variant='row' onClick={() => setShowAll(true)}>
           Show all
         </Button>
       )}

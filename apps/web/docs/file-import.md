@@ -58,6 +58,6 @@ sheet at the import's first step. No copy calls import a fallback or assumes a b
 - **Column preview.** The bank a layout is saved under is a `Select` of the owner's own banks, then
   **Other** with a "Bank name" input. A failed load of that list is a section `LoadErrorState` and
   no toast (`quiet`), and Looks right stays disabled until it loads. With no guess from Wisp nothing is picked.
-- **Imported files.** An imported-files account has "imported files" as its source, and its
-  freshness line runs up to its newest import's last day. It never shows consent, sync or
+- **Imported files.** An imported-files account names no bank (its About card says Data from:
+  Imported files), and its freshness line runs up to its newest import's last day. It never shows consent, sync or
   reconnecting.

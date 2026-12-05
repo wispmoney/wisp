@@ -15,17 +15,16 @@ export function axisTicks(minCents: number, maxCents: number) {
   for (const scale of [magnitude, magnitude * 10])
     for (const s of STEPS) {
       const step = s * scale;
-      const first = Math.floor(low / step);
-      const last = Math.ceil(high / step);
+      // Headroom, so the tallest bar or deepest dip never touches the frame.
+      const first = Math.floor((low * 1.02) / step);
+      const last = Math.ceil((high * 1.02) / step);
       const count = last - first;
       if (count < 4 || count > 6) continue;
       const reach = count * step;
       const bestReach = best ? (best.last - best.first) * best.step : Infinity;
-      // Equal reach: fewer, wider steps.
       if (reach <= bestReach + 1e-9) best = {first, last, step};
     }
-  // Four to six steps always exist above; the fallback keeps the type total.
-  const {first, last, step} = best ?? {first: Math.floor(low / high), last: 1, step: high};
+  const {first, last, step} = best!;
   return Array.from({length: last - first + 1}, (_, index) => (first + index) * step);
 }
 

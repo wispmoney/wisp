@@ -180,8 +180,8 @@ test.describe('imports on Accounts', () => {
     const dialog = page.getByRole('dialog');
 
     await rows.nth(0).getByRole('button').click();
-    await dialog.getByRole('button', {name: '2 rows left out'}).click();
-    await expect(dialog).toContainText('so Wisp left them out');
+    await dialog.getByRole('button', {name: '2 rows not added'}).click();
+    await expect(dialog).toContainText("so Wisp didn't add them");
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 

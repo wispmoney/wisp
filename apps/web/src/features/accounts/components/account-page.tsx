@@ -84,7 +84,6 @@ export function AccountPage({
   return (
     <div className='grid grid-cols-1 gap-5 max-md:gap-4'>
       {/* The heading block sits 12px above the first card, closer than the page's gap between cards. */}
-      {/* The tile is as tall as the title line and the line under it together. */}
       <header className='-mb-2 flex min-w-0 items-start gap-3 max-md:-mb-1'>
         <AccountTile
           connection={connection}
@@ -108,7 +107,7 @@ export function AccountPage({
           >
             <EyeOff aria-hidden='true' className='size-4 shrink-0' />
             <span className='sm:hidden'>Hidden</span>
-            <span className='max-sm:hidden'>Hidden from your lists and totals</span>
+            <span className='max-sm:hidden'>Hidden from lists and totals</span>
           </p>
         )}
       </header>
@@ -378,7 +377,6 @@ function AboutCard({
         ? format(new Date(connection.lastSyncedAt), 'd MMM, HH:mm')
         : 'Never',
     },
-    // A date range: given the full width, it stays on one line.
     {label: 'Covers', value: covered ?? '—', wide: true},
   ].filter((fact) => !!fact);
 

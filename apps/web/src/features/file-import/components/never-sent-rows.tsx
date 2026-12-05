@@ -35,7 +35,7 @@ const GROUPS_PAGE = 50;
 const GROUP_ROWS = 5;
 
 /**
- * The import's rows on days bank sync is final for that the bank never sent, of one kind: left out by the import, or
+ * The import's rows on days bank sync is final for that the bank never sent, of one kind: not added by the import, or
  * removed by a later sync. One folded line, which opens a list grouped by counterparty (else description), so a kind
  * of payment the bank leaves out shows as one group. Each row and each group can be added (back); nothing adds every
  * row at once. Added rows stay listed as added.
@@ -63,19 +63,19 @@ export function NeverSentRows({
         kind === 'not_in_bank' ? 'bank-import-never-sent' : 'bank-import-removed-by-sync'
       }
     >
-      <Button
-        variant='ghost'
+      <button
+        type='button'
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen(!open)}
-        className='h-auto min-h-11 w-full justify-start rounded-none px-4 py-2.5 text-left text-body font-normal whitespace-normal hover:wash-hover focus-visible:-outline-offset-2'
+        className='flex min-h-11 w-full items-center gap-2 px-4 py-2.5 text-left text-body hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
       >
         <ChevronRight
           aria-hidden='true'
-          className={`shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}
+          className={`size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}
         />
         {NEVER_SENT_COPY[kind].line(count)}
-      </Button>
+      </button>
       {open && (
         <div id={listId} className='border-t'>
           <NeverSentList summary={summary} kind={kind} added={added} onAdded={onAdded} />
@@ -176,11 +176,7 @@ function NeverSentList({
         ))}
       </ul>
       {more > 0 && (
-        <Button
-          variant='ghost'
-          className='h-11 w-full rounded-none border-t text-muted-foreground'
-          onClick={() => setShown(shown + GROUPS_PAGE)}
-        >
+        <Button variant='row' onClick={() => setShown(shown + GROUPS_PAGE)}>
           Show {formatCount(more)} more
         </Button>
       )}
@@ -290,7 +286,6 @@ function Row({
   // The group's name already says it: the row shows its day alone.
   const sameAsGroup = title.toLocaleLowerCase() === groupLabel.toLocaleLowerCase();
   return (
-    // Phones have no room for the amount beside a long name: it goes under the name, and the action spans both lines.
     <li className='grid min-h-11 grid-cols-[minmax(0,1fr)_auto_5.5rem] items-center gap-x-3 py-1.5 pr-2 pl-16 max-sm:grid-cols-[minmax(0,1fr)_auto]'>
       <span className='min-w-0'>
         <span className='block text-body wrap-anywhere'>{sameAsGroup ? date : title}</span>

@@ -14,7 +14,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 - Retry copy says what failed and "Try again", without "Please".
 - An edit whose result shows where it was made (category select, inline fields) shows progress and outcome on the control and its status line.
 - A flow that can fail asserts its failure message appears exactly once.
-- A toast Undo is a shortcut only. Every reversible choice (hide, unlink, dismiss) also needs a persistent way back on the affected row.
+- A toast Undo is a shortcut only. Every reversible choice (hide, unlink, dismiss) also needs a persistent way back on the affected row (for a hidden account, its page).
 - Toasts must stay clickable over modals: `src/components/ui/sonner.tsx` and `src/components/ui/responsive-dialog.tsx` each hold half of that; keep both.
 - Stepped sheets use `StepFrame` (`src/components/shared/step-frame.tsx`). The Add data sheet loads on first use, then stays mounted.
 - When a hook changes which `sonner` methods it calls, update the `sonner` stub in hook-harness specs (see `docs/e2e-helpers.md`).

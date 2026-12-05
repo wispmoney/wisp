@@ -3,7 +3,7 @@ import type {BankImportSummary} from '@wisp/contracts';
 import {ChevronRight, FileWarning} from 'lucide-react';
 import {useState} from 'react';
 
-import {Alert, AlertDescription, AlertTitle} from '@/components/ui/alert';
+import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {type BankLogos, bankLogoKey, useBankLogos} from '@/features/banking/api/use-bank-logos';
 import {
@@ -145,17 +145,19 @@ function StatementGaps({
             );
           })}
         </ul>
-        {onImport && (
+      </AlertDescription>
+      {onImport && (
+        <AlertAction>
           <Button
             variant='outline'
             size='sm'
             onClick={onImport}
-            className='mt-3 text-foreground max-sm:h-11 max-sm:w-full'
+            className='max-sm:h-11 max-sm:w-full'
           >
             {STATEMENT_GAPS_COPY.action}
           </Button>
-        )}
-      </AlertDescription>
+        </AlertAction>
+      )}
     </Alert>
   );
 }

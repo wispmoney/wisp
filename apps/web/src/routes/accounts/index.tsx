@@ -155,7 +155,7 @@ function AccountsIndex() {
                       title='No imports yet'
                       description='Statement files you import are listed here. You can remove any import.'
                     >
-                      <Button onClick={addData.openImport}>
+                      <Button variant='outline' onClick={addData.openImport}>
                         <FileUp />
                         Import a file
                       </Button>
