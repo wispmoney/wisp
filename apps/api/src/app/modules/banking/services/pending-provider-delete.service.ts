@@ -27,7 +27,7 @@ type ClaimedDelete = Pick<PendingProviderDelete, 'id' | 'provider' | 'kind' | 'r
 
 /**
  * Keeps provider references Wisp has dropped (`pending_provider_deletes`) until the provider confirms them deleted.
- * A sweep retries each due row with a growing wait (`BANK_DISCONNECT_RETRY_DELAY_MS`, doubled after each try), and
+ * A sweep retries each due row with a growing wait (`PENDING_PROVIDER_DELETE_RETRY_DELAY_MS`, doubled after each try), and
  * after the last try marks it given up and alerts the operator.
  */
 @Injectable()
@@ -218,7 +218,7 @@ export class PendingProviderDeleteService implements OnModuleInit {
 	}
 
 	private retryDelay(): number {
-		return this.configurationService.get('BANK_DISCONNECT_RETRY_DELAY_MS');
+		return this.configurationService.get('PENDING_PROVIDER_DELETE_RETRY_DELAY_MS');
 	}
 }
 
