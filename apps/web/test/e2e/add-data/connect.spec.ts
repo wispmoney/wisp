@@ -116,6 +116,9 @@ test.describe('Connect a bank from Add data', () => {
     await expect(sheet.getByRole('alert')).toHaveText(
       'Nothing was connectedTry again and choose at least one account to share.',
     );
+    expect(
+      await countAfterToasts(page, page.getByText('choose at least one account to share')),
+    ).toBe(1);
     await expect(page.getByTestId(/^account-row-/)).toHaveCount(0);
     await sheet.getByRole('button', {name: 'Choose another bank'}).click();
     await expect(sheet.getByRole('heading', {name: 'Connect a bank'})).toBeVisible();

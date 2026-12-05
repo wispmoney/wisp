@@ -1,6 +1,6 @@
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import type {BankConnectionAspsp} from '@wisp/contracts';
-import {ChevronRight, CircleAlert, CircleX, Loader, Plus, Search} from 'lucide-react';
+import {ChevronRight, CircleAlert, CircleX, ListX, Loader, Plus, Search} from 'lucide-react';
 import {type MouseEvent, useMemo, useState} from 'react';
 
 import {BankConnectionLine} from '@/components/shared/bank-connection-line';
@@ -227,7 +227,7 @@ function ReturnedStep({
   const {result, bank} = step;
   const cancelled = result === 'cancelled';
   const copy = returnedCopy(result, bank);
-  const Icon = copy.variant === 'warning' ? CircleAlert : CircleX;
+  const Icon = copy.icon;
   return (
     <StepFrame
       title={copy.title}
@@ -284,6 +284,7 @@ function returnedCopy(result: ReturnedResult, bank: ConnectingBank | null) {
       return {
         title: `You didn't finish at ${bank?.name ?? 'your bank'}`,
         variant: 'warning',
+        icon: CircleAlert,
         alertTitle: 'Nothing was connected',
         description: `You left ${bank ? `${bank.name}'s` : "your bank's"} site before approving access.`,
       } as const;
@@ -291,6 +292,7 @@ function returnedCopy(result: ReturnedResult, bank: ConnectingBank | null) {
       return {
         title: `${shownName} didn't share any accounts`,
         variant: 'warning',
+        icon: ListX,
         alertTitle: 'Nothing was connected',
         description: 'Try again and choose at least one account to share.',
       } as const;
@@ -298,8 +300,9 @@ function returnedCopy(result: ReturnedResult, bank: ConnectingBank | null) {
       return {
         title: `${shownName} didn't connect`,
         variant: 'destructive',
+        icon: CircleX,
         alertTitle: "Couldn't finish the connection",
-        description: 'Nothing was connected. Try again in a few minutes.',
+        description: 'Nothing was connected. Try again in a moment.',
       } as const;
   }
 }

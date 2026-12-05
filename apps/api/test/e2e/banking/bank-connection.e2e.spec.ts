@@ -33,7 +33,11 @@ import {
 import {BankTransactionFxRate} from '@modules/banking/bank-transaction-fx-rate.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {addDays} from '@modules/banking/banking.utils';
-import {EnableBankingBalance, EnableBankingTransaction} from '@modules/banking/enable-banking.types';
+import {
+	EnableBankingBalance,
+	EnableBankingSession,
+	EnableBankingTransaction,
+} from '@modules/banking/enable-banking.types';
 import {AccountHistoryWriterService} from '@modules/banking/services/account-history-writer.service';
 import {BankTransactionAmountConversionQueueService} from '@modules/banking/services/bank-transaction-amount-conversion.queue.service';
 import {BankingAuthorizationStateService} from '@modules/banking/services/banking-authorization-state.service';
@@ -1433,7 +1437,7 @@ describe('BankConnectionController', () => {
 			.where('accountId = :accountId', {accountId: account.id})
 			.execute();
 		const state = await authorize();
-		createSession.mockResolvedValueOnce({
+		answerSession('no-accounts-code', {
 			sessionId: 'provider-session-no-accounts',
 			consentValidUntil: '2030-01-01T00:00:00.000Z',
 			aspsp: {name: 'ABN AMRO', country: 'NL'},
@@ -1735,7 +1739,7 @@ describe('BankConnectionController', () => {
 		const failedState = await authorize();
 		await callback({state: failedState, error: 'server_error'}, 'error');
 		const noAccountsState = await authorize();
-		createSession.mockResolvedValueOnce({
+		answerSession('reauth-no-accounts-code', {
 			sessionId: 'provider-session-reauth-no-accounts',
 			consentValidUntil: '2031-01-01T00:00:00.000Z',
 			aspsp: {name: 'ABN AMRO', country: 'NL'},
@@ -4057,6 +4061,13 @@ describe('BankConnectionController', () => {
 		const state = startAuthorization.mock.calls.at(-1)?.[0].state;
 		if (!state) throw new Error('Authorization state was not created.');
 		return state;
+	}
+
+	function answerSession(code: string, session: EnableBankingSession) {
+		createSession.mockImplementationOnce(async (received) => {
+			if (received !== code) throw new Error(`No session for code ${received}.`);
+			return session;
+		});
 	}
 
 	function callback(query: Record<string, string | undefined>, result: BankConnectionCallbackResult) {
