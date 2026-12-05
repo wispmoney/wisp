@@ -90,7 +90,7 @@ function logoPath(id: string, version: string): string {
 	return `/merchant-logos/${id}/${version}`;
 }
 
-/** Display only: categories, merchant keys and recurring payments never read it. */
+/** Display and merchant spending; recurring detection reads only the stored kind. Categories and merchant keys never read it. */
 @Injectable()
 export class MerchantLogoService implements OnApplicationBootstrap {
 	private readonly logger = new Logger(MerchantLogoService.name);
@@ -178,7 +178,11 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			const input = await this.toIdentificationInput(merchant);
 			if (input === WAITING) continue;
 			if (input) inputs.push(input);
-			else await this.merchants.update({id: merchant.id, status: PENDING}, {status: NONE});
+			else
+				await this.merchants.update(
+					{id: merchant.id, accountId: merchant.accountId, status: PENDING},
+					{status: NONE},
+				);
 		}
 		if (!inputs.length) return;
 		let results;
@@ -191,27 +195,37 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			return;
 		}
 		for (const result of results) {
+			const merchant = byId.get(result.correlationId)!;
 			// A payment service the statement names on its own shows its own logo.
 			const named = result.kind === 'BUSINESS' || result.kind === 'PAYMENT_SERVICE';
 			const status = named && result.brand ? IDENTIFIED : NONE;
 			const domain = toMerchantDomain(result.domain);
 			const logo = status === IDENTIFIED && domain ? await this.findOrCreateLogo(domain) : null;
-			const company =
-				status === IDENTIFIED
-					? await this.identifiedCompany(result, byId.get(result.correlationId)!.accountId)
-					: null;
-			await this.merchants.update(
-				{id: result.correlationId, status: PENDING},
-				{
-					status,
-					brand: result.brand,
-					company,
-					domain,
-					domainConfident: !!domain && result.domainConfident,
-					logoId: logo?.id ?? null,
-					retryAfter: null,
-				},
-			);
+			const company = status === IDENTIFIED ? await this.identifiedCompany(result, merchant.accountId) : null;
+			await this.dataSource.transaction(async (manager) => {
+				const {affected} = await manager.update(
+					Merchant,
+					{id: merchant.id, accountId: merchant.accountId, status: PENDING},
+					{
+						status,
+						kind: result.kind,
+						brand: result.brand,
+						company,
+						domain,
+						domainConfident: !!domain && result.domainConfident,
+						logoId: logo?.id ?? null,
+						retryAfter: null,
+					},
+				);
+				// Recurring detection reads the kind and reuses its stored result until the owner's history version
+				// changes, so a changed kind adds a note to that version.
+				if (affected && merchant.kind !== result.kind)
+					await manager.query(
+						`INSERT INTO "bank_history_changes" ("accountId", "transactionId") VALUES ($1, txid_current())
+						ON CONFLICT DO NOTHING`,
+						[merchant.accountId],
+					);
+			});
 			if (logo?.status === PENDING) await this.enqueueLogo(logo.id);
 		}
 	}

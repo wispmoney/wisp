@@ -9,7 +9,7 @@ Paths are relative to `apps/api` unless they start at the repository root.
 - `src/app/modules/file-import/`, and sync's handling of imported rows (`src/app/modules/banking/sync-sweep.ts`, the takeover in `src/app/modules/banking/services/bank-transaction-persistence.service.ts`): `docs/file-import.md`.
 - `src/app/modules/banking/categorization/`: `docs/categorization.md`.
 - `src/app/modules/banking/bank-logos/`: `docs/bank-logos.md`.
-- `src/app/modules/banking/merchant-logos/`: `docs/merchant-logos.md`. Logos are for display and merchant spending totals only: categories, merchant keys and recurring payments never read them.
+- `src/app/modules/banking/merchant-logos/`: `docs/merchant-logos.md`. Logos are for display and merchant spending totals only: categories, merchant keys and recurring payments never read them. Recurring detection reads only the merchant's identified `kind`.
 - `src/app/modules/auth/`, `src/app/core/session/` and `src/app/core/personal-access-token/`: `docs/auth-and-sessions.md`.
 - Anything calling Enable Banking or Claude, or tests that mock them: `docs/provider-testing.md`.
 - E2E setup, test helpers, seeds, Compose stacks, `NODE_ENV`, image consumers: `docs/e2e-and-seeding.md`.

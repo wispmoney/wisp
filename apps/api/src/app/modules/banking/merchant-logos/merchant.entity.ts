@@ -11,6 +11,7 @@ import {
 
 import {Account} from '@modules/account/account.entity';
 
+import type {MerchantKind} from '../categorization/bank-transaction-categorization.types';
 import {MerchantLogo} from './merchant-logo.entity';
 
 export const MERCHANT_STATUSES = {PENDING: 'PENDING', IDENTIFIED: 'IDENTIFIED', NONE: 'NONE'} as const;
@@ -18,8 +19,8 @@ export type MerchantStatus = (typeof MERCHANT_STATUSES)[keyof typeof MERCHANT_ST
 
 /**
  * One merchant of an owner, keyed by the transactions' merchant key without its direction, so a purchase and its
- * refund share it. Read for display and for merchant spending totals, which group keys by `brand`; categories,
- * merchant keys and recurring payments never read it.
+ * refund share it. Read for display, for merchant spending totals, which group keys by `brand`, and by recurring
+ * detection, which reads only `kind`; categories and merchant keys never read it.
  */
 @Entity('merchants')
 @Index('idx_merchants_account_key', ['accountId', 'key'], {unique: true})
@@ -40,6 +41,10 @@ export class Merchant {
 	/** PENDING until identified; NONE for people and merchants the model could not name. */
 	@Column({type: 'varchar', length: 16, default: 'PENDING'})
 	status: MerchantStatus;
+
+	/** What identification named the payee; null until it answered for this merchant. */
+	@Column({type: 'varchar', length: 16, nullable: true})
+	kind: MerchantKind | null;
 
 	@Column({type: 'varchar', length: 120, nullable: true})
 	brand: string | null;

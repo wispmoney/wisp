@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {BANK_TRANSACTION_DIRECTIONS, type BankTransactionDirection} from '../bank-transaction-direction';
 import {extractCardMerchantName, extractStructuredCounterpartyName} from '../bank-transaction-display';
 import {BANK_TRANSACTION_TYPES} from '../bank-transaction-type';
+import type {MerchantKind} from '../categorization/bank-transaction-categorization.types';
 import {
 	endsWithLegalForm,
 	getBankTransactionMerchantKey,
@@ -17,6 +18,8 @@ export type RecurringEvidence = RecurringCandidate & {
 	counterpartyName: string | null;
 	counterpartyIban?: string | null;
 	transactionType: string | null;
+	/** What merchant identification named the owner's merchant of this key; null until it answered. */
+	merchantKind?: MerchantKind | null;
 };
 
 type PayeeNode = {
@@ -28,6 +31,8 @@ type PayeeNode = {
 	accounts: Set<string>;
 	names: Set<string>;
 	companies: Map<string, boolean>;
+	identifiedPerson: boolean;
+	transferPerson: boolean;
 };
 
 /**
@@ -40,7 +45,6 @@ export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): Re
 	for (const row of rows) {
 		const key = nodeKey(row);
 		const direction = parseMerchantKey(row.merchantKey).direction;
-		if (isTransferDescriptionMerchantKey(row)) people.add(key);
 		let node = nodes.get(key);
 		if (!node) {
 			node = {
@@ -52,11 +56,16 @@ export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): Re
 				accounts: new Set(),
 				names: new Set(),
 				companies: new Map(),
+				identifiedPerson: false,
+				transferPerson: false,
 			};
 			nodes.set(key, node);
 		}
 		node.categories.add(row.category);
 		node.accounts.add(row.bankAccountId);
+		if (row.merchantKind === 'PERSON') node.identifiedPerson = true;
+		if (isTransferDescriptionMerchantKey(row)) node.transferPerson = true;
+		if (isPerson(node)) people.add(key);
 		for (const name of declaredNames(row)) {
 			const normalized = normalizedPayeeName(name, direction);
 			if (normalized) node.names.add(normalized);
@@ -75,6 +84,9 @@ export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): Re
 	};
 	const connect = (a: PayeeNode, b: PayeeNode) => {
 		if (a.currency !== b.currency || a.direction !== b.direction) return;
+		// A person's payments never form a two-payment yearly series, so a payee identified as a person joins only payees
+		// already known as people: a shared name would otherwise carry that rule to a business or an unknown payee.
+		if ((a.identifiedPerson && !isPerson(b)) || (b.identifiedPerson && !isPerson(a))) return;
 		// A cross-key link needs one known payment purpose on both sides; one key's history is never split by purpose.
 		const [purpose] = a.categories;
 		if (a.categories.size !== 1 || b.categories.size !== 1 || purpose === null || !b.categories.has(purpose))
@@ -114,7 +126,14 @@ export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): Re
 		if (members.some(({key}) => people.has(key))) for (const {key} of members) people.add(key);
 	}
 	return rows.map(
-		({description, counterpartyName: _counterparty, counterpartyIban, transactionType: _type, ...row}) => {
+		({
+			description,
+			counterpartyName: _counterparty,
+			counterpartyIban,
+			transactionType: _type,
+			merchantKind: _kind,
+			...row
+		}) => {
 			const recurringPayeeKey = identities.get(nodeKey(row));
 			const recipientIbans = [
 				...new Set(
@@ -131,6 +150,10 @@ export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): Re
 			};
 		},
 	);
+}
+
+function isPerson({identifiedPerson, transferPerson}: PayeeNode): boolean {
+	return identifiedPerson || transferPerson;
 }
 
 /** Only an identity spanning several names or bank accounts needs history reconciliation. */
