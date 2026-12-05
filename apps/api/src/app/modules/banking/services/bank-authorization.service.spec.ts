@@ -179,7 +179,12 @@ describe('BankAuthorizationService authorization state lifecycle', () => {
 			lock: {mode: 'pessimistic_write'},
 		});
 		expect(bankConnectionRepository.update).toHaveBeenCalledWith(
-			{id: state.connectionId, status: 'PENDING_AUTHORIZATION', authorizationStateHash: hashState(callbackState)},
+			{
+				id: state.connectionId,
+				accountId: state.accountId,
+				status: 'PENDING_AUTHORIZATION',
+				authorizationStateHash: hashState(callbackState),
+			},
 			{status: 'FAILED', authorizationStateHash: null},
 		);
 	});

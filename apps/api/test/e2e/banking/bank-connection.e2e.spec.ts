@@ -1403,7 +1403,7 @@ describe('BankConnectionController', () => {
 			.send({aspspName: 'ABN AMRO', aspspCountry: 'NL'})
 			.expect(201);
 		const successfulState = startAuthorization.mock.calls.at(-1)?.[0].state;
-		createSession.mockResolvedValueOnce({
+		answerSession('replay-test-code', {
 			sessionId: 'provider-session-replay-test',
 			consentValidUntil: '2030-01-01T00:00:00.000Z',
 			aspsp: {name: 'ABN AMRO', country: 'NL'},
@@ -1431,12 +1431,8 @@ describe('BankConnectionController', () => {
 	});
 
 	it('refuses a connection whose bank shares no accounts and closes its consent', async () => {
-		await bankConnectionRepository
-			.createQueryBuilder()
-			.delete()
-			.where('accountId = :accountId', {accountId: account.id})
-			.execute();
-		const state = await authorize();
+		const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const state = await authorize(owner.agent);
 		answerSession('no-accounts-code', {
 			sessionId: 'provider-session-no-accounts',
 			consentValidUntil: '2030-01-01T00:00:00.000Z',
@@ -1447,10 +1443,10 @@ describe('BankConnectionController', () => {
 		await callback({state, code: 'no-accounts-code'}, 'no_accounts');
 
 		expect(deleteSession).toHaveBeenCalledWith('provider-session-no-accounts');
-		const attempt = await bankConnectionRepository.findOne({where: {account: {id: account.id}}});
+		const attempt = await bankConnectionRepository.findOne({where: {account: {id: owner.id}}});
 		expect(attempt).toMatchObject({status: 'FAILED', providerSessionId: null, authorizationStateHash: null});
 		expect(await bankAccountRepository.count({where: {bankConnection: {id: attempt?.id}}})).toBe(0);
-		const listed = await verifiedAgent.get('/bank-connections').expect(200);
+		const listed = await owner.agent.get('/bank-connections').expect(200);
 		expect(listed.body).toEqual([]);
 	});
 

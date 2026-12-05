@@ -310,105 +310,6 @@ test.describe('accounts', () => {
     await expect(page.getByRole('button', {name: 'Reconnect'}).first()).toBeVisible();
   });
 
-  test('removes a bank connection after failed attempts: in the open dialog, rate-limited, and after closing', async ({
-    page,
-  }) => {
-    const connectionId = '00000000-0000-4000-8000-000000000098';
-    let connectionVisible = true;
-    const failures = [500, 429, 'held', 'held'];
-    const releases: Array<() => void> = [];
-    let accountId = '';
-
-    await transformBankConnections(page, (connections) => {
-      const connection = {...connections[0], id: connectionId, status: 'AUTHORIZED'};
-      accountId = connection.bankAccounts[0].id;
-      return connectionVisible ? [connection] : [];
-    });
-    await page.route(`**/bank-connections/${connectionId}`, async (route) => {
-      if (route.request().method() !== 'DELETE') {
-        await route.continue();
-        return;
-      }
-      const failure = failures.shift();
-      if (failure === 500) return fulfillJson(route, {message: 'Internal server error'}, 500);
-      if (failure === 429) return fulfillJson(route, {retryAfterSeconds: 30}, 429);
-      if (failure === 'held') {
-        await new Promise<void>((resolve) => releases.push(resolve));
-        return fulfillJson(route, {message: 'Internal server error'}, 500);
-      }
-
-      connectionVisible = false;
-      await route.fulfill({status: 204, body: ''});
-    });
-
-    await page.goto('/accounts');
-    await expect(page.getByTestId(/^account-row-/).first()).toBeVisible();
-
-    const dialog = await openRemoval(page, accountId);
-    const reopen = async () => {
-      await page.getByRole('button', {name: 'Remove connection', exact: true}).click();
-      await chooseDeleteEverything(dialog);
-    };
-    await chooseDeleteEverything(dialog);
-    const confirm = dialog.getByRole('button', {name: 'Delete permanently'});
-    const failed = page.getByText("Couldn't remove the bank connection. Try again in a moment.");
-    await confirm.click();
-
-    await expect(dialog.getByRole('alert')).toHaveText(
-      "Couldn't remove the bank connection. Try again in a moment.",
-    );
-    expect(await countAfterToasts(page, failed)).toBe(1);
-    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
-
-    await confirm.click();
-    const rateLimited = page.getByText('Too many requests', {exact: true});
-    await expect(rateLimited).toBeVisible();
-    expect(await countAfterToasts(page, rateLimited)).toBe(1);
-    await expect(failed).toHaveCount(0);
-    await expect(dialog).toBeVisible();
-
-    try {
-      await confirm.click();
-      await expect.poll(() => releases.length).toBe(1);
-      await page.keyboard.press('Escape');
-      await expect(dialog).toBeHidden();
-    } finally {
-      releases.shift()?.();
-    }
-    const failedToast = page
-      .locator('[data-sonner-toast]')
-      .filter({hasText: "Couldn't remove the bank connection"});
-    await expect(failedToast).toHaveText(
-      "Couldn't remove the bank connectionTry again in a moment.",
-    );
-    expect(await countAfterToasts(page, failedToast)).toBe(1);
-
-    const secondFailure = page.waitForResponse(
-      (response) =>
-        response.url().endsWith(`/bank-connections/${connectionId}`) &&
-        response.request().method() === 'DELETE',
-    );
-    try {
-      await reopen();
-      await confirm.click();
-      await expect.poll(() => releases.length).toBe(1);
-      await page.keyboard.press('Escape');
-      await expect(dialog).toBeHidden();
-    } finally {
-      releases.shift()?.();
-    }
-    await secondFailure;
-    expect(await countAfterToasts(page, failedToast)).toBe(1);
-
-    await reopen();
-    await expect(dialog.getByRole('alert')).toHaveCount(0);
-    await confirm.click();
-    await expect(page.getByText('Bank connection removed', {exact: true})).toBeVisible();
-    await expect(dialog).toBeHidden();
-    await expect(page).toHaveURL(/\/accounts$/);
-    await expect(page.getByTestId(/^account-row-/)).toHaveCount(0);
-  });
-
   test('requires explicit confirmation before removing a connected bank connection', async ({
     page,
   }) => {
@@ -754,6 +655,97 @@ test.describe('mocked Enable Banking bank connection', () => {
     await expect(page.getByTestId('account-connection')).toHaveCount(0);
     await page.goto('/accounts');
     await expect(accountRow(page, CHECKING.id)).toContainText('imported files');
+  });
+
+  test('removes a bank connection after failed attempts: in the open dialog, rate-limited, and after closing', async ({
+    page,
+  }) => {
+    const connectionId = MOCK_CONNECTION.id;
+    let connectionVisible = true;
+    const failures = [500, 429, 'held', 'held'];
+    const releases: Array<() => void> = [];
+    await mockAccountsApi(page, () => ({
+      connections: connectionVisible ? [MOCK_CONNECTION] : [],
+      imports: [],
+    }));
+    await page.route(`**/bank-connections/${connectionId}`, async (route) => {
+      if (route.request().method() !== 'DELETE') return route.fallback();
+      const failure = failures.shift();
+      if (failure === 500) return fulfillJson(route, {message: 'Internal server error'}, 500);
+      if (failure === 429) return fulfillJson(route, {retryAfterSeconds: 30}, 429);
+      if (failure === 'held') {
+        await new Promise<void>((resolve) => releases.push(resolve));
+        return fulfillJson(route, {message: 'Internal server error'}, 500);
+      }
+
+      connectionVisible = false;
+      await route.fulfill({status: 204, body: ''});
+    });
+
+    await page.goto('/accounts');
+    const dialog = await openRemoval(page, CHECKING.id);
+    const reopen = async () => {
+      await page.getByRole('button', {name: 'Remove connection', exact: true}).click();
+      await chooseDeleteEverything(dialog);
+    };
+    await chooseDeleteEverything(dialog);
+    const confirm = dialog.getByRole('button', {name: 'Delete permanently'});
+    const failed = page.getByText("Couldn't remove the bank connection. Try again in a moment.");
+    await confirm.click();
+
+    await expect(dialog.getByRole('alert')).toHaveText(
+      "Couldn't remove the bank connection. Try again in a moment.",
+    );
+    expect(await countAfterToasts(page, failed)).toBe(1);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
+
+    await confirm.click();
+    const rateLimited = page.getByText('Too many requests', {exact: true});
+    await expect(rateLimited).toBeVisible();
+    expect(await countAfterToasts(page, rateLimited)).toBe(1);
+    await expect(failed).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+
+    try {
+      await confirm.click();
+      await expect.poll(() => releases.length).toBe(1);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+    } finally {
+      releases.shift()?.();
+    }
+    const failedToast = page
+      .locator('[data-sonner-toast]')
+      .filter({hasText: "Couldn't remove the bank connection"});
+    await expect(failedToast).toHaveText(
+      "Couldn't remove the bank connectionTry again in a moment.",
+    );
+    expect(await countAfterToasts(page, failedToast)).toBe(1);
+
+    const secondFailure = page.waitForResponse(
+      (response) =>
+        response.url().endsWith(`/bank-connections/${connectionId}`) &&
+        response.request().method() === 'DELETE',
+    );
+    try {
+      await reopen();
+      await confirm.click();
+      await expect.poll(() => releases.length).toBe(1);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+    } finally {
+      releases.shift()?.();
+    }
+    await secondFailure;
+    expect(await countAfterToasts(page, failedToast)).toBe(1);
+
+    await reopen();
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+    await confirm.click();
+    await expect(page.getByText('Bank connection removed', {exact: true})).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(/\/accounts$/);
+    await expect(page.getByTestId(/^account-row-/)).toHaveCount(0);
   });
 
   test('renames an account, hides it under Hidden with the total dropping, and shows it again', async ({

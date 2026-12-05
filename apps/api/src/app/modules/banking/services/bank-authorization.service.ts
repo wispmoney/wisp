@@ -142,6 +142,7 @@ export class BankAuthorizationService {
 				await this.updatePendingAuthorization(
 					{
 						id: connection.id,
+						accountId: account.id,
 						status: BANK_CONNECTION_STATUSES.PENDING_AUTHORIZATION,
 						authorizationStateHash: this.hashAuthorizationState(state),
 					},
@@ -186,11 +187,12 @@ export class BankAuthorizationService {
 		const authorizationStateHash = this.hashAuthorizationState(query.state);
 		const pendingConnectionCriteria = {
 			id: state.connectionId,
+			accountId: state.accountId,
 			status: BANK_CONNECTION_STATUSES.PENDING_AUTHORIZATION,
 			authorizationStateHash,
 		};
 		const connection = await this.bankConnectionRepository.findOne({
-			where: {...pendingConnectionCriteria, account: {id: state.accountId}},
+			where: pendingConnectionCriteria,
 		});
 		if (!connection) return 'error';
 
@@ -462,7 +464,7 @@ export class BankAuthorizationService {
 	}
 
 	private async updatePendingAuthorization(
-		criteria: {id: string; status: string; authorizationStateHash: string},
+		criteria: {id: string; accountId: string; status: string; authorizationStateHash: string},
 		status: string,
 	): Promise<boolean> {
 		const result = await this.bankConnectionRepository.update(criteria, {status, authorizationStateHash: null});

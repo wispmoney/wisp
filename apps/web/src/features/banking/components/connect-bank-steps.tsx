@@ -1,6 +1,6 @@
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import type {BankConnectionAspsp} from '@wisp/contracts';
-import {ChevronRight, CircleAlert, CircleX, ListX, Loader, Plus, Search} from 'lucide-react';
+import {ChevronRight, ListX, Loader, LogOut, Plus, Search, Unplug} from 'lucide-react';
 import {type MouseEvent, useMemo, useState} from 'react';
 
 import {BankConnectionLine} from '@/components/shared/bank-connection-line';
@@ -284,7 +284,7 @@ function returnedCopy(result: ReturnedResult, bank: ConnectingBank | null) {
       return {
         title: `You didn't finish at ${bank?.name ?? 'your bank'}`,
         variant: 'warning',
-        icon: CircleAlert,
+        icon: LogOut,
         alertTitle: 'Nothing was connected',
         description: `You left ${bank ? `${bank.name}'s` : "your bank's"} site before approving access.`,
       } as const;
@@ -300,7 +300,7 @@ function returnedCopy(result: ReturnedResult, bank: ConnectingBank | null) {
       return {
         title: `${shownName} didn't connect`,
         variant: 'destructive',
-        icon: CircleX,
+        icon: Unplug,
         alertTitle: "Couldn't finish the connection",
         description: 'Nothing was connected. Try again in a moment.',
       } as const;
