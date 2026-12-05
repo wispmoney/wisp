@@ -54,13 +54,11 @@ export function FileImportSteps({
     enabled: false,
     select: (list) => list.imports,
   });
-  const shown =
-    'summary' in step
-      ? (imports?.find((summary) => summary.id === step.summary.id) ?? step.summary)
-      : null;
+  const shownId = 'summary' in step ? step.summary.id : null;
+  const listedSummary = imports?.find((summary) => summary.id === shownId);
+  const shown = 'summary' in step ? (listedSummary ?? step.summary) : null;
   // An import the list held and no longer does was undone elsewhere or went with its connection: its sheet closes.
-  const shownId = shown?.id ?? null;
-  const listed = !!imports?.some((summary) => summary.id === shownId);
+  const listed = listedSummary !== undefined;
   const wasListed = useRef<string | null>(null);
   useEffect(() => {
     if (listed) wasListed.current = shownId;

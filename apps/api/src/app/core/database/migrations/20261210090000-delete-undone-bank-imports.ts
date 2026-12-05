@@ -1,9 +1,6 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
-/**
- * Deletes the records of imports undone before: their rows are already gone, and their answered questions go with them
- * by their foreign key.
- */
+/** Undone imports' rows are already gone; their answered questions go with them by their foreign key. */
 export class DeleteUndoneBankImports20261210090000 implements MigrationInterface {
 	name = 'DeleteUndoneBankImports20261210090000';
 
