@@ -118,8 +118,9 @@ export class PendingProviderDeleteService implements OnModuleInit {
 	}
 
 	/** Gives up rows past their last retry, then retries every other due row once. Resolves how many it tried. */
-	async sweep(now = this.clock.now()): Promise<number> {
+	async sweep(): Promise<number> {
 		if (!this.isEnabled()) return 0;
+		const now = this.clock.now();
 		const startedAt = Date.now();
 		let tried = 0;
 		for (;;) {

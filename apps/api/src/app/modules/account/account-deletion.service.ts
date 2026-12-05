@@ -78,20 +78,26 @@ export class AccountDeletionService {
 				select: {id: true, providerSessionId: true},
 				where: {accountId, providerSessionId: Not(IsNull())},
 			});
+			const named = new Set(current.map(({providerSessionId}) => providerSessionId));
 			await writeAccountTally(manager, accountId, dateInAppTimeZone(this.clock.now()));
 			await manager.delete(Account, {id: accountId});
 			const provider = BANK_CONNECTION_PROVIDERS.ENABLE_BANKING;
-			await this.pendingProviderDeletes.record(manager, provider, 'session', unconfirmed);
+			// A session no row names any more was recorded by the removal or bank sync switch-off that dropped it.
+			await this.pendingProviderDeletes.record(
+				manager,
+				provider,
+				'session',
+				unconfirmed.filter((reference) => named.has(reference)),
+			);
 			return this.pendingProviderDeletes.record(
 				manager,
 				provider,
 				'session',
-				current.flatMap(({providerSessionId}) =>
-					providerSessionId && !tried.has(providerSessionId) ? [providerSessionId] : [],
-				),
+				[...named].flatMap((reference) => (reference && !tried.has(reference) ? [reference] : [])),
 			);
 		});
-		await this.pendingProviderDeletes.closeRecorded(savedSince);
+		// Not awaited: the rows are kept already, and the deletion does not wait on the provider a second time.
+		void this.pendingProviderDeletes.closeRecorded(savedSince);
 		await this.removeOutstandingTokens(accountId);
 		try {
 			await this.sessionService.forgetGeneration(accountId);

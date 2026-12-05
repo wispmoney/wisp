@@ -259,13 +259,19 @@ describe('AccountController - DELETE /accounts/me', () => {
 
 		await agent.delete('/accounts/me').send({password}).expect(200);
 
+		const closes = () =>
+			deleteSession.mock.calls.filter(([sessionId]) => sessionId === 'account-delete-lasting-failure');
+		await sweepPendingProviderDeletes(app, 86_400_000);
+		expect(closes()).toHaveLength(2);
+		// Two seconds on, the retry's wait (the call's time limit plus the delay) has not passed.
+		await sweepPendingProviderDeletes(app, 86_400_000 + 2_000);
+		expect(closes()).toHaveLength(2);
 		// One sweep a day is past every doubled wait; the sweep after the last retry finds nothing due.
-		for (let day = 1; day <= BANK_DISCONNECT_ATTEMPTS + 1; day++) {
+		for (let day = 2; day <= BANK_DISCONNECT_ATTEMPTS + 1; day++) {
 			await sweepPendingProviderDeletes(app, day * 86_400_000);
 		}
 
-		const closes = deleteSession.mock.calls.filter(([sessionId]) => sessionId === 'account-delete-lasting-failure');
-		expect(closes).toHaveLength(1 + BANK_DISCONNECT_ATTEMPTS);
+		expect(closes()).toHaveLength(1 + BANK_DISCONNECT_ATTEMPTS);
 		expect(await pendingProviderDeletes(app, 'account-delete-lasting-failure')).toEqual([
 			expect.objectContaining({tries: BANK_DISCONNECT_ATTEMPTS, givenUpAt: expect.any(Date)}),
 		]);
@@ -295,24 +301,54 @@ describe('AccountController - DELETE /accounts/me', () => {
 			{id: accountId},
 			{providerSessionId: encryption.encrypt('account-delete-closed-first')},
 		);
-		// A bank callback saves a new session while the provider answers the deletion's close.
+		// A bank callback locks the owner's account row and saves a new session while the provider answers the
+		// deletion's close; it commits only once the deletion waits on that lock.
+		const callback = dataSource.createQueryRunner();
 		deleteSession.mockImplementation(async (sessionId) => {
 			if (sessionId !== 'account-delete-closed-first') return;
-			await fixtures.createConnection(
-				{id: accountId},
-				{aspspName: 'Example Bank', providerSessionId: encryption.encrypt('account-delete-saved-meanwhile')},
+			await callback.connect();
+			await callback.startTransaction();
+			await callback.query('SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [accountId]);
+			const connections = callback.manager.getRepository(BankConnection);
+			await connections.save(
+				connections.create({
+					account: {id: accountId},
+					provider: 'enable-banking',
+					aspspName: 'Example Bank',
+					aspspCountry: 'NL',
+					status: 'AUTHORIZED',
+					consentValidUntil: new Date('2030-01-01T00:00:00.000Z'),
+					providerSessionId: encryption.encrypt('account-delete-saved-meanwhile'),
+				}),
 			);
 		});
 
-		await agent.delete('/accounts/me').send({password}).expect(200);
+		try {
+			const deletion = agent
+				.delete('/accounts/me')
+				.send({password})
+				.then((response) => response.status);
+			await waitFor(
+				() => lockWaits(dataSource),
+				(waiting) => waiting === 1,
+			);
+			await callback.commitTransaction();
+			expect(await deletion).toBe(200);
+		} finally {
+			if (callback.isTransactionActive) await callback.rollbackTransaction();
+			await callback.release();
+		}
 
+		expect(await connectionRepository.countBy({accountId})).toBe(0);
+		await waitFor(
+			() => pendingProviderDeletes(app, 'account-delete-saved-meanwhile'),
+			(rows) => rows.length === 0,
+		);
 		expect(deleteSession.mock.calls.map(([sessionId]) => sessionId)).toEqual([
 			'account-delete-closed-first',
 			'account-delete-saved-meanwhile',
 		]);
-		expect(await connectionRepository.countBy({accountId})).toBe(0);
 		expect(await pendingProviderDeletes(app, 'account-delete-closed-first')).toEqual([]);
-		expect(await pendingProviderDeletes(app, 'account-delete-saved-meanwhile')).toEqual([]);
 	});
 
 	it('gives up a row whose last retry never stored its outcome, without trying it again', async () => {
