@@ -18,8 +18,9 @@ type BankDisconnectJobData = {
 };
 
 /**
- * Keeps trying to close bank consents a deleted account left open at the provider, with a growing wait
- * (`BANK_DISCONNECT_RETRY_DELAY_MS`, doubled after each try), until the provider confirms or the tries run out.
+ * Keeps trying to close bank consents Wisp no longer keeps, from a deleted account or a refused authorization, at the
+ * provider, with a growing wait (`BANK_DISCONNECT_RETRY_DELAY_MS`, doubled after each try), until the provider confirms
+ * or the tries run out.
  */
 @Injectable()
 export class BankDisconnectRetryService {
@@ -84,7 +85,7 @@ export class BankDisconnectRetryProcessor extends WorkerHost {
 			kind: 'bank-disconnect-failed',
 			subject: BANK_DISCONNECT_FAILED_SUBJECT,
 			text: [
-				'Wisp could not close a bank consent it no longer keeps at Enable Banking, and has stopped trying.',
+				"Wisp couldn't close a bank consent it no longer keeps at Enable Banking. It has stopped trying.",
 				`Last failure: ${error.message}. The API log has a line for each disconnect Wisp stopped retrying.`,
 				'The consent ends when it expires at the bank, or you can revoke it in the Enable Banking control panel.',
 			].join('\n\n'),

@@ -1449,7 +1449,6 @@ describe('BankConnectionController', () => {
 
 		await callback({state, code: 'no-accounts-code'}, 'no_accounts');
 
-		// The refused close during the callback, then the retry the provider confirms.
 		const closes = await waitFor(
 			async () => deleteSession.mock.calls.filter(([sessionId]) => sessionId === 'provider-session-no-accounts'),
 			(calls) => calls.length === 2,
@@ -1457,7 +1456,9 @@ describe('BankConnectionController', () => {
 		expect(closes).toHaveLength(2);
 		const attempt = await bankConnectionRepository.findOne({where: {account: {id: owner.id}}});
 		expect(attempt).toMatchObject({status: 'FAILED', providerSessionId: null, authorizationStateHash: null});
-		expect(await bankAccountRepository.count({where: {bankConnection: {id: attempt?.id}}})).toBe(0);
+		expect(
+			await bankAccountRepository.count({where: {bankConnection: {id: attempt?.id, accountId: owner.id}}}),
+		).toBe(0);
 		const listed = await owner.agent.get('/bank-connections').expect(200);
 		expect(listed.body).toEqual([]);
 	});
