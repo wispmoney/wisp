@@ -225,7 +225,6 @@ function AccountRow({
       >
         {name}
       </Link>
-      {/* On phones the second line runs under a one-line amount too. */}
       <span
         className={cn(
           'flex flex-col items-end text-right',

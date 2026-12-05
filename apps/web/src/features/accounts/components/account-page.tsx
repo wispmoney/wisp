@@ -378,7 +378,6 @@ function AboutCard({
         ? format(new Date(connection.lastSyncedAt), 'd MMM, HH:mm')
         : 'Never',
     },
-    // A date range: given the full width, it stays on one line.
     {label: 'Covers', value: covered ?? '—', wide: true},
   ].filter((fact) => !!fact);
 

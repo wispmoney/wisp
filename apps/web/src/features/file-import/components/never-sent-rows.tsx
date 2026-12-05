@@ -63,19 +63,19 @@ export function NeverSentRows({
         kind === 'not_in_bank' ? 'bank-import-never-sent' : 'bank-import-removed-by-sync'
       }
     >
-      <Button
-        variant='ghost'
+      <button
+        type='button'
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen(!open)}
-        className='h-auto min-h-11 w-full justify-start rounded-none px-4 py-2.5 text-left text-body font-normal whitespace-normal hover:wash-hover focus-visible:-outline-offset-2'
+        className='flex min-h-11 w-full items-center gap-2 px-4 py-2.5 text-left text-body hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
       >
         <ChevronRight
           aria-hidden='true'
-          className={`shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}
+          className={`size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}
         />
         {NEVER_SENT_COPY[kind].line(count)}
-      </Button>
+      </button>
       {open && (
         <div id={listId} className='border-t'>
           <NeverSentList summary={summary} kind={kind} added={added} onAdded={onAdded} />

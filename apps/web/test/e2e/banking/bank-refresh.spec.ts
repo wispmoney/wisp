@@ -158,8 +158,13 @@ test.describe('mocked Enable Banking bank connection', () => {
     let dialog = await openRemoval(page, CHECKING.id);
     await chooseDeleteEverything(dialog);
     await dialog.getByRole('button', {name: 'Delete permanently', exact: true}).click();
+    // The failed removal's toast can sit over the row, so the keyboard opens it.
     const reopenRemoval = async () => {
-      await page.getByRole('button', {name: 'Remove connection'}).click();
+      await page
+        .getByTestId('account-settings')
+        .getByRole('button', {name: /^Remove connection/})
+        .focus();
+      await page.keyboard.press('Enter');
       return page.getByRole('dialog');
     };
     try {

@@ -97,12 +97,7 @@ export function AccountSettingsCard({
         Settings
       </h2>
       <div className='divide-y'>
-        <SettingsRowButton
-          label='Rename'
-          value={name}
-          onClick={() => setRenaming(true)}
-          aria-label={`Rename ${name}`}
-        />
+        <SettingsRowButton label='Rename' value={name} onClick={() => setRenaming(true)} />
         <SettingsSwitchRow
           label='Hide account'
           value={hideStatus()}

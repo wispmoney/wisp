@@ -154,7 +154,6 @@ function RemoveStep({
         <ResponsiveDialogTitle>Remove {connectionName(connection)}?</ResponsiveDialogTitle>
         <ResponsiveDialogDescription>{description()}</ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
-      {/* Laid out like every other dialog's form: its body, then the footer's buttons 8px apart. */}
       <form
         className='grid grid-cols-1 gap-4'
         onSubmit={(event) => {
