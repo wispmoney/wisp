@@ -7,6 +7,7 @@ import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {tableFingerprinter} from '../../utils/table-fingerprints';
 
 describe('StoreSkippedCategorizationStatus migration', () => {
 	it('stores rows skipped with AI categorization off as SKIPPED, leaves real failures and other data alone, writes nothing on a rerun, and reverts', async () => {
@@ -56,7 +57,12 @@ describe('StoreSkippedCategorizationStatus migration', () => {
 		const rowVersions = () =>
 			dataSource.query(`SELECT "id", xmin::text FROM "bank_transactions" ORDER BY "id"`) as Promise<unknown[]>;
 		const before = await rows();
-		const untouched = await fingerprints(dataSource);
+		const fingerprints = await tableFingerprinter(
+			dataSource,
+			['accounts', 'bank_accounts', 'bank_connections', 'bank_history_changes', 'bank_transactions'],
+			['categoryStatus', 'categoryLastError'],
+		);
+		const untouched = await fingerprints();
 
 		await run('up');
 		const migrated = [
@@ -65,7 +71,7 @@ describe('StoreSkippedCategorizationStatus migration', () => {
 			{category: null, categoryStatus: 'FAILED', categoryLastError: 'Provider timeout'},
 		];
 		expect(await rows()).toEqual(migrated);
-		expect(await fingerprints(dataSource)).toEqual(untouched);
+		expect(await fingerprints()).toEqual(untouched);
 		const versions = await rowVersions();
 		await run('up');
 		expect(await rowVersions()).toEqual(versions);
@@ -76,27 +82,3 @@ describe('StoreSkippedCategorizationStatus migration', () => {
 		expect(await rows()).toEqual(migrated);
 	});
 });
-
-async function fingerprints(dataSource: DataSource) {
-	const result: Record<string, unknown> = {};
-	for (const table of [
-		'accounts',
-		'bank_accounts',
-		'bank_connections',
-		'bank_history_changes',
-		'bank_transactions',
-	]) {
-		const columns = (
-			(await dataSource.query(
-				`SELECT column_name FROM information_schema.columns
-				WHERE table_name = $1 AND column_name NOT IN ('categoryStatus', 'categoryLastError') ORDER BY column_name`,
-				[table],
-			)) as Array<{column_name: string}>
-		).map(({column_name}) => `"${column_name}"`);
-		result[table] = await dataSource.query(
-			`SELECT count(*)::int AS "rows", md5(coalesce(string_agg(row_text, '|' ORDER BY row_text), '')) AS "hash"
-			FROM (SELECT ROW(${columns.join(', ')})::text AS row_text FROM "${table}") rows`,
-		);
-	}
-	return result;
-}

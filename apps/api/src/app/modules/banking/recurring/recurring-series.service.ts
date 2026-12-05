@@ -23,9 +23,14 @@ import {
 } from '../api/constants/banking-messages.constants';
 import {BankTransaction} from '../bank-transaction.entity';
 import {safeErrorName} from '../banking.utils';
+import type {MerchantKind} from '../categorization/bank-transaction-categorization.types';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
-import {SQL_COUNTED_IN_TOTALS, createOwnerScopedQuery} from '../services/bank-transaction-filters';
+import {
+	SQL_COUNTED_IN_TOTALS,
+	SQL_MERCHANT_KEY_NAME,
+	createOwnerScopedQuery,
+} from '../services/bank-transaction-filters';
 import {daysInMonth, formatCents, previousMonths} from '../summary/bank-transaction-summary';
 import {type ContinuationPair, findContinuationPairs} from './recurring-continuation';
 import {RecurringContinuationUnlink} from './recurring-continuation-unlink.entity';
@@ -48,7 +53,7 @@ const REFUND = 'REFUND' satisfies BankTransactionCategory;
  * `recurring-series-detection`, `recurring-payee-identity`, `recurring-continuation` or `recurring-series-eligibility`,
  * or the payload shape in `toPayload`. Stored detections from other rules are not reused.
  */
-export const RECURRING_DETECTION_RULES_VERSION = '14';
+export const RECURRING_DETECTION_RULES_VERSION = '15';
 const UPCOMING_COUNT = 3;
 /** Above this many change notes, a read folds the owner's notes into one; their sum stays the same. */
 const CHANGE_NOTES_FOLDED_AFTER = 32;
@@ -64,7 +69,10 @@ const HISTORY_VERSION_SQL = `md5(concat_ws('|',
 		WHERE connection."accountId" = account."id"),
 	(SELECT COALESCE(SUM(change."weight"), 0) FROM "bank_history_changes" change WHERE change."accountId" = account."id")))`;
 const HISTORY_CHANGE_NOTES_SQL = `(SELECT COUNT(*)::int FROM "bank_history_changes" change WHERE change."accountId" = account."id")`;
-/** Every payment field detection reads; a write to any of them changes the owner's history version. */
+/**
+ * Every payment field detection reads; a write to any of them changes the owner's history version. The payee's merchant
+ * kind is not a payment field: identification adds a change note itself when it changes the kind.
+ */
 const CANDIDATE_COLUMNS: readonly [sql: string, alias: keyof CandidateRow][] = [
 	['"transaction"."id"', 'id'],
 	['"transaction"."bankAccountId"', 'bankAccountId'],
@@ -79,6 +87,11 @@ const CANDIDATE_COLUMNS: readonly [sql: string, alias: keyof CandidateRow][] = [
 	['"transaction"."counterpartyName"', 'counterpartyName'],
 	['"transaction"."counterpartyIban"', 'counterpartyIban'],
 	['"transaction"."transactionType"', 'transactionType'],
+	[
+		`(SELECT merchant."kind" FROM "merchants" merchant WHERE merchant."accountId" = "connection"."accountId"
+			AND merchant."key" = ${SQL_MERCHANT_KEY_NAME})`,
+		'merchantKind',
+	],
 ];
 
 type Continuation = {
@@ -128,6 +141,7 @@ type CandidateRow = {
 	counterpartyName: string | null;
 	counterpartyIban: string | null;
 	transactionType: string | null;
+	merchantKind: MerchantKind | null;
 };
 
 /**
@@ -467,6 +481,7 @@ export class RecurringSeriesService {
 			counterpartyName: row.counterpartyName,
 			counterpartyIban: row.counterpartyIban,
 			transactionType: row.transactionType,
+			merchantKind: row.merchantKind,
 		}));
 		const candidates = inferRecurringIdentities(evidence);
 		const candidatesById = new Map(candidates.map((row) => [row.id, row]));

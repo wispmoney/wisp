@@ -5,6 +5,7 @@ import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '@modules/banking/bank-tran
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {tableFingerprinter} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'AddBankAccountBankIdentity20261121090000';
 const EXCHANGE_PAIRING_MIGRATION_NAME = 'AddCurrencyExchangePairing20261004120000';
@@ -33,7 +34,12 @@ describe('AddBankAccountBankIdentity migration', () => {
 		try {
 			await migration!.down(runner);
 			expect(await runner.hasColumn('bank_accounts', 'bankIdentity')).toBe(false);
-			const before = await fingerprints(runner);
+			const fingerprints = await tableFingerprinter(
+				runner,
+				['bank_accounts', 'bank_connections', 'bank_transactions'],
+				['bankIdentity'],
+			);
+			const before = await fingerprints();
 
 			await migration!.up(runner);
 
@@ -52,7 +58,7 @@ describe('AddBankAccountBankIdentity migration', () => {
 				[fileAccount.id]: null,
 			};
 			expect(await identities()).toEqual(migrated);
-			expect(await fingerprints(runner)).toEqual(before);
+			expect(await fingerprints()).toEqual(before);
 
 			// The migrated schema takes the column as the import writes it.
 			await runner.query(`UPDATE "bank_accounts" SET "bankIdentity" = 'bic:EXMPDEFF' WHERE "id" = $1`, [
@@ -152,23 +158,4 @@ async function countWrites(runner: QueryRunner, work: () => Promise<void>): Prom
 		count: number;
 	}>;
 	return count;
-}
-
-/** Row count and an md5 over the rows of the tables the migration must not change, over the columns before it. */
-async function fingerprints(runner: QueryRunner) {
-	const result: Record<string, unknown> = {};
-	for (const table of ['bank_accounts', 'bank_connections', 'bank_transactions']) {
-		const columns = (
-			(await runner.query(
-				`SELECT column_name FROM information_schema.columns
-				WHERE table_name = $1 AND column_name <> 'bankIdentity' ORDER BY column_name`,
-				[table],
-			)) as Array<{column_name: string}>
-		).map(({column_name}) => `"${column_name}"`);
-		result[table] = await runner.query(
-			`SELECT count(*)::int AS "rows", md5(coalesce(string_agg(row_text, '|' ORDER BY row_text), '')) AS "hash"
-			FROM (SELECT ROW(${columns.join(', ')})::text AS row_text FROM "${table}") rows`,
-		);
-	}
-	return result;
 }
