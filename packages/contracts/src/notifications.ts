@@ -38,7 +38,7 @@ export const IMPORT_REMINDERS_UNANSWERED_LIMIT = 2;
 /** One imported-files account the owner can be reminded to import a statement for. */
 export type ImportReminder = {
 	bankAccountId: string;
-	/** When its newest import that is not undone ran; null when none is left. */
+	/** When its newest import ran; null when none is left. */
 	lastImportedAt: string | null;
 	/** Its newest import is more than `STATEMENT_OUT_OF_DATE_DAYS` days old. */
 	outOfDate: boolean;

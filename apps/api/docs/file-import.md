@@ -36,7 +36,7 @@ The ladder is in `src/app/modules/banking/bank-transaction-matcher.ts`. Traps it
 
 `bank_import_doubtful_rows.kind` tells a question (`doubtful`) from a row the bank never sent: one the import left out (`not_in_bank`) or one a later sync removed from a final day (`removed_by_sync`). Both are listed and added through the never-sent endpoints. Log lines count never-sent and removed rows, never their content.
 
-Undo (`DELETE /bank-imports/:id`) deletes the rows that import inserted (never-sent rows the user added among them) and its open doubtful and never-sent rows, and nothing else; rows a later sync took over stay, with neither the import nor its statement numbering. Removing the connection an import wrote to deletes the import with its rows and questions (the foreign keys cascade, `docs/banking-invariants.md` § Connection removal and sync coordination), so it leaves nothing to undo.
+Undo (`DELETE /bank-imports/:id`) deletes the rows that import inserted (never-sent rows the user added among them), then the import record, whose doubtful and never-sent rows, answered or open, go with it by their foreign key. Rows a later sync took over stay, with neither the import nor its statement numbering. Nothing reads an undone import afterwards: the account keeps its activation day (`accounts.firstImportOn`), and the inactive-account job also reads visits, which every import stores, since only a signed-in session can import. Removing the connection an import wrote to deletes the import with its rows and questions (the foreign keys cascade, `docs/banking-invariants.md` § Connection removal and sync coordination), so it leaves nothing to undo.
 
 ## Imported rows and later syncs
 
@@ -51,7 +51,7 @@ Real exports of the verified banks are checked by a local corpus check outside C
 
 ## Balances
 
-An imported-files account's balance is an anchor plus the rows booked after the anchor's day (`src/app/modules/banking/services/file-account-balance.service.ts`), recomputed in the transaction of every import, undo, row added and balance entered. The anchor is the newest unambiguous stated day balance in the rows (`findFileAnchor`) or the newest statement closing balance a live import recorded, else the balance the user entered (`statedBalanceAmount`), else none. No balance history rows or computed per-row balances are stored (a statement's own `balanceAfterAmount` is kept); the balance trend derives its history from `balanceUpdatedAt`. An imported row without a booking date takes its value date, else its transaction date, with `bookingDateFilled`.
+An imported-files account's balance is an anchor plus the rows booked after the anchor's day (`src/app/modules/banking/services/file-account-balance.service.ts`), recomputed in the transaction of every import, undo, row added and balance entered. The anchor is the newest unambiguous stated day balance in the rows (`findFileAnchor`) or the newest statement closing balance an import recorded, else the balance the user entered (`statedBalanceAmount`), else none. No balance history rows or computed per-row balances are stored (a statement's own `balanceAfterAmount` is kept); the balance trend derives its history from `balanceUpdatedAt`. An imported row without a booking date takes its value date, else its transaction date, with `bookingDateFilled`.
 
 ## The column mapper
 

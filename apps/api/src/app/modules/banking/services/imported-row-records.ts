@@ -16,7 +16,7 @@ export type RemovedImportedRow = {row: BankTransaction; ownerEdits: OwnerEdits |
 export type StatementClosingBalance = {date: string; amount: string};
 
 /**
- * What an owner's imports that are not undone say about one account they wrote to: the newest import end date, and
+ * What an owner's imports say about one account they wrote to: the newest import end date, and
  * the stretches between two of its statements whose balances do not follow on (`YYYY-MM-DD`, the earlier statement's
  * closing day and the later one's opening day).
  */
@@ -68,7 +68,7 @@ export interface ImportedRowRecords {
 		removed: readonly RemovedImportedRow[],
 	): Promise<void>;
 	/**
-	 * The newest closing balance an import not undone recorded for the account, the newest import's on a tie; only the
+	 * The newest closing balance an import recorded for the account, the newest import's on a tie; only the
 	 * imports of the account's owner count.
 	 */
 	findNewestClosingBalance(

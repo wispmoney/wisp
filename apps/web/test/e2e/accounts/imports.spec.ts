@@ -33,7 +33,7 @@ test.describe('imports on Accounts', () => {
     await mockAccountsApi(page, () => ({connections: []}));
   });
 
-  test('the Imports tab lists imports newest first, undoes one after confirming, also on a second try, and keeps it listed as undone', async ({
+  test('the Imports tab lists imports newest first, opens one, and undoes one after confirming, also on a second try, which takes it off the list', async ({
     page,
   }) => {
     const imports = [
@@ -52,13 +52,7 @@ test.describe('imports on Accounts', () => {
         rowsDoubtful: 0,
         createdAt: '2026-11-11T08:00:00.000Z',
       }),
-      importSummary({
-        id: '00000000-0000-4000-8000-000000000513',
-        createdAt: '2026-10-02T08:00:00.000Z',
-        undoneAt: '2026-10-03T08:00:00.000Z',
-        rowsDoubtful: 0,
-      }),
-      ...[4, 5, 6].map((n) =>
+      ...[3, 4, 5, 6].map((n) =>
         importSummary({
           id: `00000000-0000-4000-8000-00000000052${n}`,
           createdAt: `2026-09-0${n}T08:00:00.000Z`,
@@ -85,13 +79,22 @@ test.describe('imports on Accounts', () => {
     const rows = list.getByTestId('bank-import-row');
     await expect(rows.nth(1)).toContainText('1 file · nothing new');
     await expect(rows.nth(1)).toContainText('Yesterday');
-    const undone = rows.nth(2);
-    await expect(undone.getByRole('button', {name: '3 files', exact: true})).toBeVisible();
-    await expect(undone).toContainText('Undone 3 Oct');
-    await expect(undone.getByRole('button', {name: /^Undo/})).toHaveCount(0);
     await page.getByRole('button', {name: 'Show all'}).click();
     await expect(rows).toHaveCount(6);
     await expect(page.getByRole('button', {name: 'Show all'})).toHaveCount(0);
+
+    await rows.first().getByRole('button', {name: '3 files · 212 new', exact: true}).click();
+    const summary = page.getByRole('dialog', {name: 'Imported 3 files'});
+    const wentTo = summary.getByTestId('bank-import-accounts').getByRole('listitem');
+    await expect(wentTo).toHaveCount(2);
+    await expect(wentTo.nth(0).getByTestId('bank-logo')).toBeVisible();
+    await expect(wentTo.nth(0)).toContainText('Current account · ••1234 · EUR · Mock ASPSP');
+    await expect(wentTo.nth(1)).toContainText('Example Card · EUR');
+    await expect(wentTo.nth(1)).toContainText('New account · Imported files');
+    await expect(wentTo.nth(1).getByTestId('bank-logo')).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await page.keyboard.press('Escape');
+    await expect(summary).toBeHidden();
 
     await rows.first().getByRole('button', {name: 'Undo import from 12 Nov'}).click();
     const confirm = page.getByRole('dialog');
@@ -111,34 +114,9 @@ test.describe('imports on Accounts', () => {
     await expect(page.getByText('Import undone')).toBeVisible();
     await expect(confirm).toBeHidden();
     expect(api.undos).toEqual(['00000000-0000-4000-8000-000000000511']);
-    await expect(rows.first()).toContainText('Undone 12 Nov');
-    await expect(rows.first().getByRole('button', {name: /^Undo/})).toHaveCount(0);
-
-    await rows.first().getByRole('button', {name: '3 files', exact: true}).click();
-    const summary = page.getByRole('dialog', {name: 'Import undone'});
-    await expect(summary.getByRole('heading', {name: 'Import undone'})).toBeVisible();
-    await expect(summary.getByRole('heading', {name: /^Imported/})).toHaveCount(0);
-    const undoneAlert = summary.getByTestId('bank-import-undone');
-    await expect(undoneAlert).toContainText('This import was undone today');
-    await expect(undoneAlert).toContainText(
-      'The transactions it added were removed, except any that bank sync had picked up by then.',
-    );
-    const counts = summary.getByRole('region', {name: 'When imported'});
-    await expect(counts.getByText('Were new', {exact: true}).locator('..')).toContainText('212');
-    await expect(
-      counts.getByText('Were already in Wisp', {exact: true}).locator('..'),
-    ).toContainText('98');
-    await expect(summary.getByText('New transactions')).toHaveCount(0);
-    const wentTo = summary.getByTestId('bank-import-accounts').getByRole('listitem');
-    await expect(wentTo).toHaveCount(2);
-    await expect(wentTo.nth(0).getByTestId('bank-logo')).toBeVisible();
-    await expect(wentTo.nth(0)).toContainText('Current account · ••1234 · EUR · Mock ASPSP');
-    await expect(wentTo.nth(1)).toContainText('Example Card · EUR');
-    await expect(wentTo.nth(1)).toContainText('New account · Imported files');
-    await expect(wentTo.nth(1).getByTestId('bank-logo')).toHaveCount(0);
-    await expect(summary.getByRole('button', {name: 'Undo import'})).toHaveCount(0);
-    await expectNoHorizontalOverflow(page);
-    await page.keyboard.press('Escape');
+    await expect(rows).toHaveCount(5);
+    await expect(rows.first()).toContainText('1 file · nothing new');
+    await expect(list.getByRole('button', {name: 'Undo import from 12 Nov'})).toHaveCount(0);
 
     await page.getByRole('tab', {name: 'Accounts'}).click();
     await expect(page).toHaveURL(/\/accounts$/);
@@ -156,6 +134,30 @@ test.describe('imports on Accounts', () => {
     await expect(
       page.getByRole('dialog').getByRole('heading', {name: 'Check 3 transactions'}),
     ).toBeVisible();
+  });
+
+  test('an open import closes once the list no longer has it, as after an undo in another tab', async ({
+    page,
+  }) => {
+    await mockBankConnections(page, [MOCK_CONNECTION]);
+    const api = await mockFileImport(page, {imports: [importSummary({rowsDoubtful: 0})]});
+    await page.goto('/accounts?tab=imports');
+
+    await page
+      .getByTestId('bank-import-row')
+      .getByRole('button', {name: '3 files · 212 new'})
+      .click();
+    const summary = page.getByRole('dialog', {name: 'Imported 3 files'});
+    await expect(summary).toBeVisible();
+    api.imports = [];
+    await page.clock.fastForward('10:00');
+    const reread = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === '/bank-imports',
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    await reread;
+    await expect(summary).toBeHidden();
+    await expect(page.getByTestId('bank-import-row')).toHaveCount(0);
   });
 
   test("an account's page lists only the imports that wrote to it, with Undo, and says which dates it covers", async ({
@@ -188,7 +190,7 @@ test.describe('imports on Accounts', () => {
     await page.getByRole('dialog').getByRole('button', {name: 'Undo import'}).click();
     await expect(page.getByText('Import undone')).toBeVisible();
     expect(api.undos).toEqual([mine.id]);
-    await expect(imports.getByTestId('bank-import-row')).toContainText('Undone 12 Nov');
+    await expect(imports.getByTestId('bank-import-row')).toHaveCount(0);
   });
 
   test('offers Add balance or Edit on imported-files accounts as their balance comes, in a dialog', async ({

@@ -156,7 +156,7 @@ describe('Inactive accounts', () => {
 		);
 	}, 60_000);
 
-	it('starts the 24 months again from an import, undone or kept', async () => {
+	it('starts the 24 months again from an import', async () => {
 		const owner = await unusedAccount();
 		const email = owner.credentials.email;
 		const statement = camt053([
@@ -168,7 +168,7 @@ describe('Inactive accounts', () => {
 		const {id} = (
 			await owner.agent.post('/bank-imports').attach('files', Buffer.from(statement), 'statement.xml').expect(201)
 		).body;
-		await imports.update({id}, {createdAt: at(monthsAfterUse(2)), undoneAt: at(monthsAfterUse(2))});
+		await imports.update({id}, {createdAt: at(monthsAfterUse(2))});
 		// The import request was a visit too.
 		await accounts.update({id: owner.id}, {lastVisitOn: lastUsedOn});
 

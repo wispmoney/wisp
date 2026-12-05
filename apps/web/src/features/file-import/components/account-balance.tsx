@@ -170,7 +170,7 @@ export function ImportBalancePrompts({summary}: {summary: BankImportSummary}) {
   const [saved, setSaved] = useState<
     Array<{account: AccountWithoutBalance; balance: BankAccount['currentBalanceAmount']}>
   >([]);
-  const asking = summary.undoneAt ? [] : summary.accountsWithoutBalance;
+  const asking = summary.accountsWithoutBalance;
   // In the order the summary lists its accounts, so a saved row stays where it was.
   const order = summary.accounts.map(({id}) => id);
   const rows = [

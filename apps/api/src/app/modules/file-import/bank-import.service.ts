@@ -495,8 +495,9 @@ export class BankImportService {
 	}
 
 	/**
-	 * Rows a sync took over are no longer the import's own. Pointers to deleted rows (own-transfer and exchange
-	 * counterparts) are cleared by their foreign keys and recomputed after.
+	 * Deletes the import's rows and then its record, whose questions go with it by their foreign key. Rows a sync took
+	 * over are no longer the import's own. Pointers to deleted rows (own-transfer and exchange counterparts) are cleared
+	 * by their foreign keys and recomputed after.
 	 */
 	async undo(ownerId: Account['id'], importId: BankImport['id']): Promise<void> {
 		const owned = await this.findOwnedImport(ownerId, importId);
@@ -532,13 +533,7 @@ export class BankImportService {
 						AND connection."accountId" = $2`,
 					[record.id, ownerId],
 				);
-				await manager.getRepository(BankImportDoubtfulRow).delete({importId: record.id, resolution: IsNull()});
-				await manager
-					.getRepository(BankImport)
-					.update(
-						{id: record.id, accountId: ownerId},
-						{undoneAt: new Date(), rowsDoubtful: 0, rowsNotInBank: 0, rowsRemovedBySync: 0},
-					);
+				await manager.getRepository(BankImport).delete({id: record.id, accountId: ownerId});
 				if (fileConnection) {
 					await manager.query(
 						`DELETE FROM "bank_accounts" bank_account
@@ -1369,7 +1364,7 @@ export class BankImportService {
 	private async findOwnedImport(ownerId: Account['id'], importId: BankImport['id']): Promise<BankImport> {
 		const record = await this.dataSource
 			.getRepository(BankImport)
-			.findOne({where: {id: importId, accountId: ownerId, undoneAt: IsNull()}});
+			.findOne({where: {id: importId, accountId: ownerId}});
 		if (!record) throw new NotFoundException(BANK_IMPORT_NOT_FOUND);
 		return record;
 	}
@@ -1405,7 +1400,7 @@ export class BankImportService {
 			connection = fileConnection;
 		}
 		const record = await manager.getRepository(BankImport).findOne({
-			where: {id: owned.id, accountId: ownerId, undoneAt: IsNull()},
+			where: {id: owned.id, accountId: ownerId},
 			lock: {mode: 'pessimistic_write'},
 		});
 		if (!connection || !record) throw new NotFoundException(BANK_IMPORT_NOT_FOUND);
@@ -1681,21 +1676,18 @@ function toSummary(record: BankImport, accounts: readonly BankAccount[]): BankIm
 				},
 			];
 		}),
-		accountsWithoutBalance: record.undoneAt
-			? []
-			: accountIds.flatMap((id) => {
-					const account = accountsById.get(id);
-					if (
-						!account ||
-						account.bankConnection?.provider !== BANK_CONNECTION_PROVIDERS.FILE ||
-						account.currentBalanceAmount !== null
-					) {
-						return [];
-					}
-					return [{id, name: account.name, currency: account.currency}];
-				}),
+		accountsWithoutBalance: accountIds.flatMap((id) => {
+			const account = accountsById.get(id);
+			if (
+				!account ||
+				account.bankConnection?.provider !== BANK_CONNECTION_PROVIDERS.FILE ||
+				account.currentBalanceAmount !== null
+			) {
+				return [];
+			}
+			return [{id, name: account.name, currency: account.currency}];
+		}),
 		statementGaps: record.statementGaps,
-		undoneAt: record.undoneAt?.toISOString() ?? null,
 		createdAt: record.createdAt.toISOString(),
 	};
 }

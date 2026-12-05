@@ -65,7 +65,7 @@ An owner's monthly email for one of their imported-files accounts, off until the
 _Avoid_: statement reminder, nudge, digest
 
 **Inactive account**:
-An account with no visit and no import, kept or undone, for 24 months. Wisp emails its owner at 23 months and again 15 days before the deletion day, then deletes it the normal way, leaving its anonymous tally. The deletion day is always at least a month after the first email and 14 days after the second, and a visit or an import voids both emails. The operator and not-counted accounts are never deleted this way. Accounts made before the rule count their unused time from the day it began, since no visit was stored before.
+An account with no visit and no import for 24 months. Wisp emails its owner at 23 months and again 15 days before the deletion day, then deletes it the normal way, leaving its anonymous tally. The deletion day is always at least a month after the first email and 14 days after the second, and a visit or an import voids both emails. The operator and not-counted accounts are never deleted this way. Accounts made before the rule count their unused time from the day it began, since no visit was stored before.
 _Avoid_: dormant, abandoned, expired
 
 **Internal movement**:
