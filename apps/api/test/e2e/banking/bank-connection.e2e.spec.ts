@@ -21,6 +21,7 @@ import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 import {BankAccountBalance} from '@modules/banking/bank-account-balance.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
+import {BankConnectionCallbackResult} from '@modules/banking/bank-connection-callback-result';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {nameBankIdentity} from '@modules/banking/bank-identity';
 import {BankSyncRun} from '@modules/banking/bank-sync-run.entity';
@@ -1402,7 +1403,7 @@ describe('BankConnectionController', () => {
 			sessionId: 'provider-session-replay-test',
 			consentValidUntil: '2030-01-01T00:00:00.000Z',
 			aspsp: {name: 'ABN AMRO', country: 'NL'},
-			accounts: [],
+			accounts: [{uid: 'provider-account-replay-test', identificationHash: 'hash-replay-test', currency: 'EUR'}],
 		});
 
 		await callback({state: successfulState, code: 'replay-test-code'}, 'connected');
@@ -1423,6 +1424,30 @@ describe('BankConnectionController', () => {
 			providerSessionId: encryptedProviderSessionId,
 			authorizationStateHash: null,
 		});
+	});
+
+	it('refuses a connection whose bank shares no accounts and closes its consent', async () => {
+		await bankConnectionRepository
+			.createQueryBuilder()
+			.delete()
+			.where('accountId = :accountId', {accountId: account.id})
+			.execute();
+		const state = await authorize();
+		createSession.mockResolvedValueOnce({
+			sessionId: 'provider-session-no-accounts',
+			consentValidUntil: '2030-01-01T00:00:00.000Z',
+			aspsp: {name: 'ABN AMRO', country: 'NL'},
+			accounts: [{identificationHash: 'hash-without-uid', currency: 'EUR'}],
+		});
+
+		await callback({state, code: 'no-accounts-code'}, 'no_accounts');
+
+		expect(deleteSession).toHaveBeenCalledWith('provider-session-no-accounts');
+		const attempt = await bankConnectionRepository.findOne({where: {account: {id: account.id}}});
+		expect(attempt).toMatchObject({status: 'FAILED', providerSessionId: null, authorizationStateHash: null});
+		expect(await bankAccountRepository.count({where: {bankConnection: {id: attempt?.id}}})).toBe(0);
+		const listed = await verifiedAgent.get('/bank-connections').expect(200);
+		expect(listed.body).toEqual([]);
 	});
 
 	it('rejects an expired authorization state', async () => {
@@ -1696,7 +1721,7 @@ describe('BankConnectionController', () => {
 		getAccountTransactions.mockReset();
 	});
 
-	it('keeps the live connection untouched and lists only it when re-authorization is cancelled, fails or is left open', async () => {
+	it('keeps the live connection untouched and lists only it when re-authorization is cancelled, fails, shares no accounts or is left open', async () => {
 		await bankConnectionRepository
 			.createQueryBuilder()
 			.delete()
@@ -1709,6 +1734,14 @@ describe('BankConnectionController', () => {
 		await callback({state: cancelledState, error: 'access_denied'}, 'cancelled');
 		const failedState = await authorize();
 		await callback({state: failedState, error: 'server_error'}, 'error');
+		const noAccountsState = await authorize();
+		createSession.mockResolvedValueOnce({
+			sessionId: 'provider-session-reauth-no-accounts',
+			consentValidUntil: '2031-01-01T00:00:00.000Z',
+			aspsp: {name: 'ABN AMRO', country: 'NL'},
+			accounts: [],
+		});
+		await callback({state: noAccountsState, code: 'reauth-no-accounts-code'}, 'no_accounts');
 		await authorize();
 
 		const liveConnection = await bankConnectionRepository.findOneBy({id: connection.id});
@@ -1717,7 +1750,12 @@ describe('BankConnectionController', () => {
 		const attempts = await bankConnectionRepository.find({
 			where: {account: {id: account.id}, status: In(['CANCELLED', 'FAILED', 'PENDING_AUTHORIZATION'])},
 		});
-		expect(attempts.map(({status}) => status).sort()).toEqual(['CANCELLED', 'FAILED', 'PENDING_AUTHORIZATION']);
+		expect(attempts.map(({status}) => status).sort()).toEqual([
+			'CANCELLED',
+			'FAILED',
+			'FAILED',
+			'PENDING_AUTHORIZATION',
+		]);
 
 		const listed = await verifiedAgent.get('/bank-connections').expect(200);
 		expect(listed.body.map(({id}: {id: string}) => id)).toEqual([connection.id]);
@@ -4021,7 +4059,7 @@ describe('BankConnectionController', () => {
 		return state;
 	}
 
-	function callback(query: Record<string, string | undefined>, result: 'connected' | 'cancelled' | 'error') {
+	function callback(query: Record<string, string | undefined>, result: BankConnectionCallbackResult) {
 		return request(httpServer)
 			.get('/bank-connections/callback')
 			.query(query)

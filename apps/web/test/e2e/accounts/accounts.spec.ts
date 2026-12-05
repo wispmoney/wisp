@@ -310,33 +310,21 @@ test.describe('accounts', () => {
     await expect(page.getByRole('button', {name: 'Reconnect'}).first()).toBeVisible();
   });
 
-  test('removes a bank connection that holds no account after failed attempts: in the open dialog, rate-limited, and after closing', async ({
+  test('removes a bank connection after failed attempts: in the open dialog, rate-limited, and after closing', async ({
     page,
   }) => {
-    const emptyConnectionId = '00000000-0000-4000-8000-000000000098';
-    let emptyConnectionVisible = true;
+    const connectionId = '00000000-0000-4000-8000-000000000098';
+    let connectionVisible = true;
     const failures = [500, 429, 'held', 'held'];
     const releases: Array<() => void> = [];
-    const emptyConnection = {
-      id: emptyConnectionId,
-      provider: 'enable-banking',
-      aspspName: 'ABN AMRO',
-      aspspCountry: 'NL',
-      status: 'AUTHORIZED',
-      consentValidUntil: '2030-01-01T00:00:00.000Z',
-      lastSyncedAt: null,
-      lastSuccessfulSyncAt: null,
-      createdAt: '2026-01-01T00:00:00.000Z',
-      lastSyncError: null,
-      nextSyncAt: null,
-      syncStatus: 'IDLE',
-      bankAccounts: [],
-    };
+    let accountId = '';
 
-    await transformBankConnections(page, (connections) =>
-      emptyConnectionVisible ? [...connections, emptyConnection] : connections,
-    );
-    await page.route(`**/bank-connections/${emptyConnectionId}`, async (route) => {
+    await transformBankConnections(page, (connections) => {
+      const connection = {...connections[0], id: connectionId, status: 'AUTHORIZED'};
+      accountId = connection.bankAccounts[0].id;
+      return connectionVisible ? [connection] : [];
+    });
+    await page.route(`**/bank-connections/${connectionId}`, async (route) => {
       if (route.request().method() !== 'DELETE') {
         await route.continue();
         return;
@@ -349,19 +337,19 @@ test.describe('accounts', () => {
         return fulfillJson(route, {message: 'Internal server error'}, 500);
       }
 
-      emptyConnectionVisible = false;
+      connectionVisible = false;
       await route.fulfill({status: 204, body: ''});
     });
 
     await page.goto('/accounts');
+    await expect(page.getByTestId(/^account-row-/).first()).toBeVisible();
 
-    const empty = page.getByTestId(`unlinked-connection-${emptyConnectionId}`);
-    await expect(page.getByRole('region', {name: 'Banks without accounts'})).toBeVisible();
-    await expect(empty).toContainText('No accounts shared');
-    await empty.getByRole('button', {name: 'Remove ABN AMRO'}).click();
-    const dialog = page.getByRole('dialog');
-    // The connection holds no accounts, so removing it offers no choice.
-    await expect(dialog.getByRole('radio')).toHaveCount(0);
+    const dialog = await openRemoval(page, accountId);
+    const reopen = async () => {
+      await page.getByRole('button', {name: 'Remove connection', exact: true}).click();
+      await chooseDeleteEverything(dialog);
+    };
+    await chooseDeleteEverything(dialog);
     const confirm = dialog.getByRole('button', {name: 'Delete permanently'});
     const failed = page.getByText("Couldn't remove the bank connection. Try again in a moment.");
     await confirm.click();
@@ -397,11 +385,11 @@ test.describe('accounts', () => {
 
     const secondFailure = page.waitForResponse(
       (response) =>
-        response.url().endsWith(`/bank-connections/${emptyConnectionId}`) &&
+        response.url().endsWith(`/bank-connections/${connectionId}`) &&
         response.request().method() === 'DELETE',
     );
     try {
-      await empty.getByRole('button', {name: 'Remove ABN AMRO'}).click();
+      await reopen();
       await confirm.click();
       await expect.poll(() => releases.length).toBe(1);
       await page.keyboard.press('Escape');
@@ -412,12 +400,13 @@ test.describe('accounts', () => {
     await secondFailure;
     expect(await countAfterToasts(page, failedToast)).toBe(1);
 
-    await empty.getByRole('button', {name: 'Remove ABN AMRO'}).click();
+    await reopen();
     await expect(dialog.getByRole('alert')).toHaveCount(0);
     await confirm.click();
     await expect(page.getByText('Bank connection removed', {exact: true})).toBeVisible();
     await expect(dialog).toBeHidden();
-    await expect(empty).toHaveCount(0);
+    await expect(page).toHaveURL(/\/accounts$/);
+    await expect(page.getByTestId(/^account-row-/)).toHaveCount(0);
   });
 
   test('requires explicit confirmation before removing a connected bank connection', async ({
@@ -1386,22 +1375,13 @@ test.describe('an account without bank sync', () => {
       lastSuccessfulSyncAt: '2025-05-01T10:00:00.000Z',
       bankAccounts: [CHECKING],
     };
-    const unlinked: BankConnection = {
-      ...leftover,
-      id: '00000000-0000-4000-8000-000000000095',
-      aspspName: 'Example Bank',
-      bankAccounts: [],
-    };
-    await mockAccountsApi(page, () => ({connections: [leftover, unlinked], imports: []}));
+    await mockAccountsApi(page, () => ({connections: [leftover], imports: []}));
 
     await page.goto('/accounts');
     const row = accountRow(page, CHECKING.id);
     await expect(row).toContainText('Mock ASPSP · Current account · ••1234€1,234.56');
     await expect(row.getByTestId('account-freshness')).toHaveText('Up to 1 May 2025');
     await expect(row.getByTestId('account-freshness')).toHaveAttribute('data-tone', 'quiet');
-    await expect(page.getByTestId(`unlinked-connection-${unlinked.id}`)).toContainText(
-      'No accounts shared',
-    );
     await expect(page.getByRole('button', {name: /Reconnect/})).toHaveCount(0);
     await expect(page.getByText(/sync|Access/i)).toHaveCount(0);
     await expect(page.getByRole('link', {name: /attention|reconnecting/})).toHaveCount(0);

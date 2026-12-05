@@ -152,7 +152,7 @@ describe('BankAuthorizationService authorization state lifecycle', () => {
 					sessionId: 'provider-session',
 					consentValidUntil: '2030-01-01T00:00:00.000Z',
 					aspsp: {name: 'ABN AMRO', country: 'NL'},
-					accounts: [],
+					accounts: [{uid: 'provider-account', identificationHash: 'account-hash', currency: 'EUR'}],
 				}),
 			},
 			authorizationStateService,
@@ -218,7 +218,9 @@ describe('BankAuthorizationService authorization state lifecycle', () => {
 				const result = await callback({
 					query: jest.fn().mockResolvedValue([{bankSyncEnabled: true}]),
 					getRepository: jest.fn((entity: unknown) =>
-						entity === BankConnection ? transactionConnectionRepository : {findOne: jest.fn()},
+						entity === BankConnection
+							? transactionConnectionRepository
+							: {findOne: jest.fn(), create: jest.fn((values) => values), save: jest.fn()},
 					),
 				});
 				events.push('transaction-commit');
@@ -249,7 +251,7 @@ describe('BankAuthorizationService authorization state lifecycle', () => {
 					sessionId: 'provider-session',
 					consentValidUntil: '2030-01-01T00:00:00.000Z',
 					aspsp: {name: 'ABN AMRO', country: 'NL'},
-					accounts: [],
+					accounts: [{uid: 'provider-account', identificationHash: 'account-hash', currency: 'EUR'}],
 				}),
 			},
 			authorizationStateService,

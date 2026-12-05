@@ -210,6 +210,13 @@ export class BankAuthorizationService {
 		let session: EnableBankingSession | undefined;
 		try {
 			session = await this.enableBankingClient.createSession(query.code);
+			// A connection without accounts would only sync on schedule and email about consent, so it is not kept;
+			// the connection being re-authorized, if any, stays as it was.
+			if (!session.accounts.some((account) => account.uid)) {
+				await this.updatePendingAuthorization(pendingConnectionCriteria, BANK_CONNECTION_STATUSES.FAILED);
+				await this.enableBankingClient.deleteSession(session.sessionId).catch(() => undefined);
+				return 'no_accounts';
+			}
 			await this.persistAuthorizedSession(
 				state.accountId,
 				connection.id,
