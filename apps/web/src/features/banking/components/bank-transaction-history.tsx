@@ -268,7 +268,7 @@ function PaymentRows({
               <div
                 data-testid='history-payment'
                 aria-current='true'
-                className={`${rowClassName} selected-edge wash-selection`}
+                className={`${rowClassName} wash-selection`}
               >
                 {content}
               </div>

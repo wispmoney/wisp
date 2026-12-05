@@ -295,7 +295,7 @@ function YearLine({
         open && 'wash-selection hover:wash-selection-hover',
       )}
     >
-      <td className={cn('py-2 pr-1 pl-1 sm:pr-3 sm:pl-2', open && 'selected-edge')}>
+      <td className='py-2 pr-1 pl-1 sm:pr-3 sm:pl-2'>
         <span className={YEAR_CELL}>
           <button
             type='button'

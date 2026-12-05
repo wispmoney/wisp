@@ -21,7 +21,7 @@ import {
   expectNoHorizontalOverflow,
   swipeDrawerDown,
 } from '../../utils/layout';
-import {rowState, rowTint} from '../../utils/row-state';
+import {rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
@@ -629,7 +629,7 @@ test.describe('bank transactions', () => {
     await year.click();
     const pickedYear = page.getByRole('option', {name: String(lastYear), exact: true});
     await expect(pickedYear).toHaveAttribute('data-state', 'checked');
-    await expect.poll(() => rowState(pickedYear)).toEqual({tint: 'selection-hover', edge: true});
+    await expect.poll(() => rowTint(pickedYear)).toBe('selection-hover');
     await page.getByRole('option', {name: String(targetYear), exact: true}).click();
     await page.getByRole('combobox', {name: 'Month', exact: true}).click();
     await page.getByRole('option', {name: 'March', exact: true}).click();
@@ -1012,7 +1012,7 @@ test.describe('bank transactions', () => {
       await order(current).click();
       const picked = page.getByRole('menuitemradio', {name: current});
       await expect(picked).toHaveAttribute('aria-checked', 'true');
-      await expect.poll(() => rowState(picked)).toEqual({tint: 'selection', edge: true});
+      await expect.poll(() => rowTint(picked)).toBe('selection');
       await page.getByRole('menuitemradio', {name: next}).click();
       const response = await responsePromise;
       expect(response.ok()).toBe(true);

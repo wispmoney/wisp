@@ -126,7 +126,7 @@ const DropdownMenuRadioItem = React.forwardRef<
   <DropdownMenuPrimitive.RadioItem
     ref={ref}
     className={cn(
-      'relative flex cursor-default items-center rounded-sm py-1.5 pr-2 pl-8 text-body transition-colors select-none focus:wash-hover focus:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-disabled:pointer-events-none data-disabled:opacity-50 data-[state=checked]:selected-edge data-[state=checked]:wash-selection data-[state=checked]:focus:wash-selection-hover',
+      'relative flex cursor-default items-center rounded-sm py-1.5 pr-2 pl-8 text-body transition-colors select-none focus:wash-hover focus:text-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-disabled:pointer-events-none data-disabled:opacity-50 data-[state=checked]:wash-selection data-[state=checked]:focus:wash-selection-hover',
       className,
     )}
     {...props}

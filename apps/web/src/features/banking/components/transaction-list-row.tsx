@@ -26,7 +26,7 @@ export function TransactionListRow({
       {...link}
       className={cn(
         'grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-        current ? 'selected-edge wash-selection hover:wash-selection-hover' : 'hover:wash-hover',
+        current ? 'wash-selection hover:wash-selection-hover' : 'hover:wash-hover',
       )}
     >
       <MerchantLogoTile transaction={transaction} />
