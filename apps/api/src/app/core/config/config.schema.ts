@@ -137,7 +137,7 @@ export const configSchema = z
 		/** Where operator alerts go, such as a scheduled bank sync run that fails as a whole; unset or empty sends none. */
 		OPERATOR_ALERT_EMAIL: emptyAsUnset(z.string().trim().email().optional()),
 		/** The wait before a refused pending provider delete is tried again, doubled after each try. */
-		BANK_DISCONNECT_RETRY_DELAY_MS: z.coerce.number().int().positive().default(60_000),
+		PENDING_PROVIDER_DELETE_RETRY_DELAY_MS: z.coerce.number().int().positive().default(60_000),
 		EMAIL_VERIFICATION_EXPIRATION: durationSchema,
 		EMAIL_VERIFICATION_REDIS_KEY: z.string().min(1),
 
