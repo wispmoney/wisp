@@ -82,13 +82,9 @@ export class AccountDeletionService {
 			await writeAccountTally(manager, accountId, dateInAppTimeZone(this.clock.now()));
 			await manager.delete(Account, {id: accountId});
 			const provider = BANK_CONNECTION_PROVIDERS.ENABLE_BANKING;
-			// A session no row names any more was recorded by the removal or bank sync switch-off that dropped it.
-			await this.pendingProviderDeletes.record(
-				manager,
-				provider,
-				'session',
-				unconfirmed.filter((reference) => named.has(reference)),
-			);
+			// Every refused session, even one a removal or bank sync switch-off recorded meanwhile: a second row costs a
+			// retry that finds the session gone, while a reconnect may have replaced it on its row.
+			await this.pendingProviderDeletes.record(manager, provider, 'session', unconfirmed);
 			return this.pendingProviderDeletes.record(
 				manager,
 				provider,

@@ -57,7 +57,11 @@ describe('EnableBankingDeleteAdapter', () => {
 			() => new Response('<html>', {status: 502}),
 			'provider_invalid_provider_response (HTTP 502)',
 		],
-		['an error code with odd characters', () => jsonResponse(500, {error: 'a b/c'}), 'provider_a_b_c (HTTP 500)'],
+		[
+			'an error code echoing the reference',
+			() => jsonResponse(500, {error: 'example-session'}),
+			'provider_unrecognized_error (HTTP 500)',
+		],
 	])('reports %s without the reference or the provider message', async (_case, reply, failure) => {
 		fetchMock.mockImplementation(async () => reply());
 

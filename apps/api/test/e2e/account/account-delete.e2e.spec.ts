@@ -5,7 +5,7 @@ import {Queue} from 'bullmq';
 import Redis from 'ioredis';
 import {Server} from 'node:net';
 import request from 'supertest';
-import {DataSource, EntityManager} from 'typeorm';
+import {DataSource, EntityManager, IsNull} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {BANK_DISCONNECT_QUEUE} from '@core/queue/queue.constants';
@@ -21,6 +21,7 @@ import {BankingSyncOwnershipLostError} from '@modules/banking/errors/banking-syn
 import {PendingProviderDelete} from '@modules/banking/pending-provider-delete.entity';
 import {AccountHistoryWriterService} from '@modules/banking/services/account-history-writer.service';
 import {BankingAuthorizationStateService} from '@modules/banking/services/banking-authorization-state.service';
+import {CONSENT_REVOCATION_TIMEOUT_MS} from '@modules/banking/services/banking-consent-revocation.service';
 import {BankingEncryptionService} from '@modules/banking/services/banking-encryption.service';
 import {BankingSyncService} from '@modules/banking/services/banking-sync.service';
 import {DerivedDataRefreshService} from '@modules/banking/services/derived-data-refresh.service';
@@ -28,6 +29,7 @@ import {EnableBankingClient, EnableBankingClientError} from '@modules/banking/se
 import {
 	BANK_DISCONNECT_ATTEMPTS,
 	BANK_DISCONNECT_FAILED_SUBJECT,
+	PendingProviderDeleteService,
 } from '@modules/banking/services/pending-provider-delete.service';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
@@ -268,7 +270,15 @@ describe('AccountController - DELETE /accounts/me', () => {
 		expect(closes()).toHaveLength(2);
 		// One sweep a day is past every doubled wait; the sweep after the last retry finds nothing due.
 		for (let day = 2; day <= BANK_DISCONNECT_ATTEMPTS + 1; day++) {
-			await sweepPendingProviderDeletes(app, day * 86_400_000);
+			const sweptAt = await sweepPendingProviderDeletes(app, day * 86_400_000);
+			if (day !== BANK_DISCONNECT_ATTEMPTS - 1) continue;
+			// After retry 11 the wait is the call's time limit plus the delay (1 ms in tests) times 2^10.
+			const [row] = await dataSource
+				.getRepository(PendingProviderDelete)
+				.find({where: {tries: BANK_DISCONNECT_ATTEMPTS - 1, givenUpAt: IsNull()}});
+			const wait = row.nextTryAt.getTime() - sweptAt.getTime();
+			expect(wait).toBeGreaterThanOrEqual(CONSENT_REVOCATION_TIMEOUT_MS + 1_024);
+			expect(wait).toBeLessThan(CONSENT_REVOCATION_TIMEOUT_MS + 1_024 + 5_000);
 		}
 
 		expect(closes()).toHaveLength(1 + BANK_DISCONNECT_ATTEMPTS);
@@ -366,6 +376,64 @@ describe('AccountController - DELETE /accounts/me', () => {
 		expect(await pendingProviderDeletes(app, 'account-delete-last-outcome-lost')).toEqual([
 			expect.objectContaining({tries: BANK_DISCONNECT_ATTEMPTS, givenUpAt: expect.any(Date)}),
 		]);
+	});
+
+	it('retries a due row once when two sweeps overlap', async () => {
+		await dataSource.getRepository(PendingProviderDelete).insert({
+			provider: 'enable-banking',
+			kind: 'session',
+			reference: encryption.encrypt('account-delete-overlapping-sweeps'),
+			nextTryAt: new Date(Date.now() - 1_000),
+		});
+		deleteSession.mockImplementation(async (sessionId) => {
+			if (sessionId !== 'account-delete-overlapping-sweeps') return;
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			throw new EnableBankingClientError('ASPSP_ERROR', 503);
+		});
+		const sweeps = app.get(PendingProviderDeleteService);
+
+		await Promise.all([sweeps.sweep(), sweeps.sweep()]);
+
+		expect(
+			deleteSession.mock.calls.filter(([sessionId]) => sessionId === 'account-delete-overlapping-sweeps'),
+		).toHaveLength(1);
+		const rows = await pendingProviderDeletes(app, 'account-delete-overlapping-sweeps');
+		expect(rows).toEqual([expect.objectContaining({tries: 1, givenUpAt: null})]);
+		await dataSource.getRepository(PendingProviderDelete).delete(rows[0].id);
+	});
+
+	it('passes over a due row another sweep holds', async () => {
+		const {identifiers} = await dataSource.getRepository(PendingProviderDelete).insert({
+			provider: 'enable-banking',
+			kind: 'session',
+			reference: encryption.encrypt('account-delete-held-row'),
+			nextTryAt: new Date(Date.now() - 1_000),
+		});
+		const otherSweep = dataSource.createQueryRunner();
+		await otherSweep.connect();
+		try {
+			await otherSweep.startTransaction();
+			await otherSweep.query('SELECT "id" FROM "pending_provider_deletes" WHERE "id" = $1 FOR UPDATE', [
+				identifiers[0].id,
+			]);
+
+			const outcome = await Promise.race([
+				app
+					.get(PendingProviderDeleteService)
+					.sweep()
+					.then(() => 'finished'),
+				new Promise((resolve) => setTimeout(() => resolve('waiting on the lock'), 3_000)),
+			]);
+
+			expect(outcome).toBe('finished');
+			expect(deleteSession.mock.calls.filter(([sessionId]) => sessionId === 'account-delete-held-row')).toEqual(
+				[],
+			);
+		} finally {
+			await otherSweep.rollbackTransaction();
+			await otherSweep.release();
+			await dataSource.getRepository(PendingProviderDelete).delete(identifiers[0].id);
+		}
 	});
 
 	it('deletes the account while a bank sync is running, and the sync writes nothing back', async () => {

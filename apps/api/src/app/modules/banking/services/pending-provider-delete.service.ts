@@ -196,7 +196,7 @@ export class PendingProviderDeleteService implements OnModuleInit {
 			await this.forget([row.id]);
 			return;
 		}
-		if (row.tries < BANK_DISCONNECT_ATTEMPTS && !failure.startsWith('encryption_')) return;
+		if (row.tries < BANK_DISCONNECT_ATTEMPTS) return;
 		await this.giveUp(row, failure, now);
 	}
 

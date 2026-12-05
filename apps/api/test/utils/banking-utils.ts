@@ -58,12 +58,10 @@ export async function pendingProviderDeletes(
 		.map(({reference: _encrypted, ...row}) => row);
 }
 
-/**
- * Runs one pending provider delete sweep through the real queue and worker, with the clock `ahead` milliseconds on, so
- * every waiting retry is due.
- */
-export async function sweepPendingProviderDeletes(app: INestApplication, ahead = 1_000): Promise<void> {
-	const now = jest.spyOn(app.get(Clock), 'now').mockReturnValue(new Date(Date.now() + ahead));
+/** Runs one pending provider delete sweep through the real queue and worker, with the clock `ahead` milliseconds on. */
+export async function sweepPendingProviderDeletes(app: INestApplication, ahead = 1_000): Promise<Date> {
+	const sweptAt = new Date(Date.now() + ahead);
+	const now = jest.spyOn(app.get(Clock), 'now').mockReturnValue(sweptAt);
 	try {
 		const job = await app
 			.get<Queue>(getQueueToken(PENDING_PROVIDER_DELETE_QUEUE))
@@ -74,6 +72,7 @@ export async function sweepPendingProviderDeletes(app: INestApplication, ahead =
 			20_000,
 		);
 		if (state !== 'completed') throw new Error(`The pending provider delete sweep ended ${state}.`);
+		return sweptAt;
 	} finally {
 		now.mockRestore();
 	}

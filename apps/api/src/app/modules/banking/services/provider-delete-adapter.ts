@@ -22,7 +22,8 @@ export class EnableBankingDeleteAdapter implements ProviderDeleteAdapter {
 		} catch (error) {
 			if (!(error instanceof EnableBankingClientError)) return 'internal_error';
 			if (error.providerStatus === 404 || classifyProviderFailure(error) === 'session_ended') return null;
-			const code = `provider_${error.code.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64)}`;
+			// The provider's error field is free text and may echo the reference; only a word-like code is kept.
+			const code = `provider_${/^[A-Za-z_]{1,64}$/.test(error.code) ? error.code : 'unrecognized_error'}`;
 			return error.providerStatus === undefined ? code : `${code} (HTTP ${error.providerStatus})`;
 		}
 	}

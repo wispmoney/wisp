@@ -58,7 +58,7 @@ export class BankingConsentRevocationService {
 
 	/**
 	 * Decrypts the reference and asks its provider's adapter to delete it; resolves null once it is gone, else the
-	 * failure by code only. A failure starting `encryption_` will not change on a later try.
+	 * failure by code only.
 	 */
 	async deleteAtProvider(
 		{provider, kind, reference}: Pick<PendingProviderDelete, 'provider' | 'kind' | 'reference'>,

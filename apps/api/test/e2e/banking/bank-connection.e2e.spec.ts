@@ -1207,9 +1207,10 @@ describe('BankConnectionController', () => {
 				status: 503,
 			});
 		});
-		deleteSession.mockImplementationOnce((...args) =>
-			EnableBankingClient.prototype.deleteSession.call(enableBankingClient, ...args),
-		);
+		deleteSession.mockImplementation(async (...args) => {
+			if (args[0] === 'delete-provider-failure')
+				await EnableBankingClient.prototype.deleteSession.call(enableBankingClient, ...args);
+		});
 		const warn = jest.spyOn(Logger.prototype, 'warn');
 
 		try {
@@ -1228,6 +1229,7 @@ describe('BankConnectionController', () => {
 				expect.objectContaining({provider: 'enable-banking', kind: 'session', tries: 0, givenUpAt: null}),
 			]);
 		} finally {
+			deleteSession.mockResolvedValue(undefined);
 			transport.mockRestore();
 			warn.mockRestore();
 			await bankConnectionRepository.delete(connection.id);

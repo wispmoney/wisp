@@ -481,12 +481,12 @@ export class BankAuthorizationService {
 				return this.pendingProviderDeletes.record(manager, PROVIDER, 'session', [encryptedSessionId]);
 			});
 		} catch (error) {
-			// The first close still runs, and a refused one is recorded on its own once more.
 			this.logger.error(`Refused bank session could not be recorded: ${safeErrorCode(error)}`);
 			const unconfirmed = await this.consentRevocationService.revokeSessions([
 				{providerSessionId: encryptedSessionId},
 			]);
 			try {
+				await this.updatePendingAuthorization(criteria, BANK_CONNECTION_STATUSES.FAILED);
 				await this.pendingProviderDeletes.record(this.dataSource.manager, PROVIDER, 'session', unconfirmed);
 			} catch (retryError) {
 				this.logger.error(`Refused bank session could not be recorded: ${safeErrorCode(retryError)}`);
