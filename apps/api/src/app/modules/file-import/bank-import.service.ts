@@ -228,7 +228,7 @@ export class BankImportService {
 					imports.create({
 						accountId: ownerId,
 						// Removing the synced connection takes the record along with the rows it tracks; removing the
-						// imported-files connection takes only its own accounts, and the record still undoes the rest.
+						// imported-files connection takes only its own accounts, and the record still removes the rest.
 						bankConnectionId: (syncedAccount?.connection ?? fileConnection!).id,
 						fileHash: hashDrop(files),
 						bankId,
@@ -499,7 +499,7 @@ export class BankImportService {
 	 * over are no longer the import's own. Pointers to deleted rows (own-transfer and exchange counterparts) are cleared
 	 * by their foreign keys and recomputed after.
 	 */
-	async undo(ownerId: Account['id'], importId: BankImport['id']): Promise<void> {
+	async remove(ownerId: Account['id'], importId: BankImport['id']): Promise<void> {
 		const owned = await this.findOwnedImport(ownerId, importId);
 		const ownedAccounts = await this.findOwnedAccounts(ownerId, owned.bankAccountIds);
 		const fileConnectionId = ownedAccounts.find(
@@ -1200,7 +1200,7 @@ export class BankImportService {
 				const account = await manager.getRepository(BankAccount).findOne({
 					where: {id: target.account.id, bankConnection: {id: fileConnection!.id, accountId: ownerId}},
 				});
-				// Only an undo or removal committing before the lock was taken gets here.
+				// Only an import or connection removal committing before the lock was taken gets here.
 				if (!account) throw new ConflictException(BANK_IMPORT_NOT_SAVED);
 				accounts.push({account, connection: fileConnection!, created: false});
 				continue;
@@ -1716,8 +1716,8 @@ function refuseBankConflicts(
 }
 
 /**
- * A bank once given stays while the account has rows; it goes with the account when an undo leaves it none. An account
- * kept from a bank connection (its bank's hash, not a file one) keeps its connection's bank.
+ * A bank once given stays while the account has rows; it goes with the account when removing an import leaves it
+ * none. An account kept from a bank connection (its bank's hash, not a file one) keeps its connection's bank.
  */
 async function recordBankIdentities(
 	manager: EntityManager,

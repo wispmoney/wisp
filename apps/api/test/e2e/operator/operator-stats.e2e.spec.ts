@@ -139,7 +139,7 @@ describe('Operator stats', () => {
 		await withCode.get('/operator/stats').expect(200);
 	});
 
-	it('activates an account on its first completed import and keeps that day after the import is undone and its account removed', async () => {
+	it('activates an account on its first completed import and keeps that day after the import and its account are removed', async () => {
 		const ref = `activation-${randomUUID().slice(0, 8)}`;
 		const {id, agent} = await signUp(ref);
 		const drop = (day: number, amount: string) => {

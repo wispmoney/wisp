@@ -265,7 +265,7 @@ export class BankTransaction {
 	@Column({type: 'varchar', length: 32, nullable: true})
 	referenceNumberScheme: string | null;
 
-	/** The file import that inserted this row; null for synced rows. Undoing the import deletes the row. */
+	/** The file import that inserted this row; null for synced rows. Removing the import deletes the row. */
 	@Column({type: 'uuid', nullable: true})
 	importId: string | null;
 

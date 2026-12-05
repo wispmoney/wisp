@@ -5,9 +5,9 @@ import {api} from '@/utils/api';
 import {invalidateAfterImportChange, updateImports} from './use-bank-imports';
 
 /**
- * Undoes an import: the API deletes the import, the rows it still owns and any account it created that is left empty.
+ * Removes an import: the API deletes the import, the rows it still owns and any account it created that is left empty.
  */
-export function useUndoBankImport() {
+export function useRemoveBankImport() {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation({
     mutationFn: (importId: string) => api.delete<null>(`/bank-imports/${importId}`),
@@ -16,5 +16,5 @@ export function useUndoBankImport() {
     },
     onSettled: () => invalidateAfterImportChange(queryClient),
   });
-  return {undoBankImport: mutateAsync, isPending};
+  return {removeBankImport: mutateAsync, isPending};
 }

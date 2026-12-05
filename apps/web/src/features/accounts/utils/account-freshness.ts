@@ -27,8 +27,8 @@ export type AccountFreshness = {
 
 /**
  * The freshness of one account of `connection`. A file account runs up to the newest end date of the imports that
- * wrote to it and are not undone; `imports` is undefined while the deployment has file import off or the list has
- * not answered. A synced account runs up to its connection's last successful sync.
+ * wrote to it; `imports` is undefined while the deployment has file import off or the list has not answered. A synced
+ * account runs up to its connection's last successful sync.
  */
 export function accountFreshness({
   connection,

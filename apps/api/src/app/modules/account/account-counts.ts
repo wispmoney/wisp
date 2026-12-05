@@ -35,7 +35,7 @@ export const COUNTED_ACCOUNTS_SQL = `
 	FROM accounts a
 	WHERE a."isEmailVerified" AND NOT a."notCounted"`;
 
-/** Stores `today` as the account's first-import date unless it has one; undoing or removing imports keeps it. */
+/** Stores `today` as the account's first-import date unless it has one; removing imports keeps it. */
 export async function recordFirstImport(manager: EntityManager, accountId: string, today: string): Promise<void> {
 	await manager.query(`UPDATE accounts SET "firstImportOn" = $2::date WHERE "id" = $1 AND "firstImportOn" IS NULL`, [
 		accountId,

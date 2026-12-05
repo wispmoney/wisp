@@ -199,8 +199,8 @@ export class BankImportController {
 
 	@Delete(':importId')
 	@HttpCode(204)
-	async undo(@Param('importId', UUID_PIPE) importId: string, @CurrentAccount() account: Account): Promise<void> {
-		await this.bankImportService.undo(account.id, importId);
+	async remove(@Param('importId', UUID_PIPE) importId: string, @CurrentAccount() account: Account): Promise<void> {
+		await this.bankImportService.remove(account.id, importId);
 	}
 }
 

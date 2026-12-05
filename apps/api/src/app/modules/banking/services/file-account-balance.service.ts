@@ -48,7 +48,7 @@ export class FileAccountBalanceService {
 		if (!owned) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
 		if (owned.bankConnection.provider !== BANK_CONNECTION_PROVIDERS.FILE) throw new BalanceFromBankException();
 		await this.dataSource.transaction(async (manager) => {
-			// The imported-files connection is locked as an import and an undo lock it, so its rows stay as read.
+			// Imports and import removals lock the imported-files connection, so its rows stay as read.
 			const connection = await manager.getRepository(BankConnection).findOne({
 				where: {id: connectionId, accountId: owner.id, provider: BANK_CONNECTION_PROVIDERS.FILE},
 				lock: {mode: 'pessimistic_write'},
@@ -58,7 +58,7 @@ export class FileAccountBalanceService {
 				(await manager
 					.getRepository(BankAccount)
 					.findOne({where: {id: owned.id, bankConnection: {id: connection.id}}}));
-			// Only an undo or a removal committing in between gets here.
+			// Only an import or connection removal committing in between gets here.
 			if (!account) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
 			await manager
 				.getRepository(BankAccount)
@@ -111,7 +111,7 @@ export class FileAccountBalanceService {
 		bankAccountIds: readonly BankAccount['id'][],
 	): Promise<void> {
 		if (bankAccountIds.length === 0) return;
-		// Locked as an import and an undo lock it, so its rows stay as read.
+		// Imports and import removals lock it, so its rows stay as read.
 		const connection = await manager.getRepository(BankConnection).findOne({
 			where: {accountId: ownerId, provider: BANK_CONNECTION_PROVIDERS.FILE},
 			lock: {mode: 'pessimistic_write'},

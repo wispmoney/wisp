@@ -6,7 +6,7 @@ import {isApiServerError} from '../../src/features/file-import/utils/import-avai
 import {
   formatDateRange,
   nameEndsWithCurrency,
-  undoDescription,
+  removeDescription,
 } from '../../src/features/file-import/utils/import-format';
 import {mappingInWords} from '../../src/features/file-import/utils/layout-mapping';
 import {
@@ -220,17 +220,17 @@ test('removing an import says what goes and what stays', () => {
     created,
   });
   expect(
-    undoDescription({rowsAdded: 212, accounts: [account(false)]}, {intoSyncedAccount: true}),
+    removeDescription({rowsAdded: 212, accounts: [account(false)]}, {intoSyncedAccount: true}),
   ).toBe(
     'This removes the 212 transactions it added. Any that bank sync has picked up since then are kept.',
   );
   expect(
-    undoDescription({rowsAdded: 1, accounts: [account(true)]}, {intoSyncedAccount: false}),
+    removeDescription({rowsAdded: 1, accounts: [account(true)]}, {intoSyncedAccount: false}),
   ).toBe(
     'This removes the transaction it added. The account it created is removed too, unless another import also added transactions to it.',
   );
   expect(
-    undoDescription(
+    removeDescription(
       {rowsAdded: 0, accounts: [account(true), account(true)]},
       {intoSyncedAccount: false},
     ),

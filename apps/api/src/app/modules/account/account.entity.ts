@@ -119,7 +119,7 @@ export class Account {
 
 	/**
 	 * The day (Amsterdam time) of the account's first completed file import: its activation. Set once and never
-	 * cleared, so undoing that import or removing its account keeps it.
+	 * cleared, so removing that import or its account keeps it.
 	 */
 	@Column({type: 'date', nullable: true})
 	firstImportOn: string | null;

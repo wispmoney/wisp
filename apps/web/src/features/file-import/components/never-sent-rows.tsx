@@ -148,7 +148,7 @@ function NeverSentList({
           id: `bank-import-add-failed-${summary.id}`,
         });
       // Rows of this add may have landed without their answer, or another tab may have added rows: the list is read
-      // again, and rows it no longer lists show as added. A 404 means the import is gone, undone elsewhere, and its
+      // again, and rows it no longer lists show as added. A 404 means the import is gone, removed elsewhere, and its
       // rows with it, so nothing is read again.
       if (!(failure instanceof HttpError && failure.status === 404))
         void refreshRows().then(onAdded);

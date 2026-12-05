@@ -281,7 +281,7 @@ describe('Spending pace and data coverage', () => {
 			expect(theirs.accounts).toHaveLength(1);
 		});
 
-		it('leaves out an undone import', async () => {
+		it('leaves out a removed import', async () => {
 			const {agent} = await syncedOwner(null);
 			const october = (await importFile(agent, statement(['2026-10-01', '2026-10-09'])))
 				.body as BankImportSummary;

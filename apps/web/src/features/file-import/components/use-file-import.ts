@@ -70,7 +70,7 @@ export type ImportStep =
   | {kind: 'summary'; summary: BankImportSummary}
   /** `count` is how many rows there were to check when the review opened; answered rows stay listed. */
   | {kind: 'review'; summary: BankImportSummary; count: number}
-  | {kind: 'undo'; summary: BankImportSummary}
+  | {kind: 'remove'; summary: BankImportSummary}
   | {kind: 'tell'; back: Extract<ImportStep, {kind: 'choose'}>}
   | {kind: 'told'};
 
