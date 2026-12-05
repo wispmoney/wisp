@@ -296,7 +296,6 @@ test.describe('statement file import on Accounts', () => {
     await expect(wentTo).toContainText('Example everyday account');
     await expect(wentTo).toContainText('Current account · ••1234 · EUR · Mock ASPSP');
     await expect(wentTo.getByTestId('bank-logo')).toBeVisible();
-    await expect(dialog.getByTestId('bank-import-undone')).toHaveCount(0);
     await expect(dialog.getByRole('button', {name: 'Check 3 transactions'})).toBeVisible();
     await expect(dialog.getByRole('button', {name: 'Undo import'})).toBeVisible();
     // A synced account keeps the balance its bank reports: nothing to ask.

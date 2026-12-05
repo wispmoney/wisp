@@ -189,7 +189,6 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 			FROM "bank_accounts" bank_account
 			JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
 			JOIN "bank_imports" bank_import ON bank_import."accountId" = connection."accountId"
-				AND bank_import."undoneAt" IS NULL
 			CROSS JOIN LATERAL jsonb_array_elements(bank_import."closingBalances") closing
 			WHERE bank_account."id" = $1 AND connection."accountId" = $2 AND closing->>'bankAccountId' = $1::text
 			ORDER BY closing->>'date' DESC, bank_import."createdAt" DESC
@@ -214,7 +213,7 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 				AND connection."accountId" = $1
 			LEFT JOIN LATERAL jsonb_array_elements(bank_import."statementGaps") gap
 				ON gap->>'bankAccountId' = written."id"::text
-			WHERE bank_import."accountId" = $1 AND bank_import."undoneAt" IS NULL
+			WHERE bank_import."accountId" = $1
 			GROUP BY bank_account."id"`,
 			[ownerId],
 		);

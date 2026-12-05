@@ -56,7 +56,6 @@ export function importSummary(fields: Partial<BankImportSummary> = {}): BankImpo
     accounts: [{id: CHECKING.id, name: 'Holder Name', currency: 'EUR', created: false}],
     accountsWithoutBalance: [],
     statementGaps: [],
-    undoneAt: null,
     createdAt: '2026-11-12T09:30:00.000Z',
     ...fields,
   };
@@ -300,9 +299,7 @@ export async function mockFileImport(
     if (route.request().method() !== 'DELETE') return route.fallback();
     const id = new URL(route.request().url()).pathname.split('/').pop()!;
     api.undos.push(id);
-    api.imports = api.imports.map((summary) =>
-      summary.id === id ? {...summary, undoneAt: TODAY.toISOString(), rowsDoubtful: 0} : summary,
-    );
+    api.imports = api.imports.filter((summary) => summary.id !== id);
     return route.fulfill({status: 204});
   });
   return api;

@@ -39,7 +39,6 @@ function anImport(overrides: Partial<BankImportSummary>): BankImportSummary {
     accounts: [{id: account.id, name: null, currency: 'EUR', created: false}],
     accountsWithoutBalance: [],
     statementGaps: [],
-    undoneAt: null,
     createdAt: new Date(NOW - HOUR).toISOString(),
     ...overrides,
   };
@@ -48,11 +47,10 @@ function anImport(overrides: Partial<BankImportSummary>): BankImportSummary {
 const freshness = (connection: BankConnection, imports?: BankImportSummary[]) =>
   accountFreshness({connection, accountId: account.id, imports, now: NOW, bankSync: true});
 
-test('a file account runs up to its newest import that is not undone, and says when it was imported', () => {
+test('a file account runs up to its newest import, and says when it was imported', () => {
   expect(
     freshness(files, [
       anImport({dateTo: '2026-11-20'}),
-      anImport({dateTo: '2026-11-24', undoneAt: new Date(NOW - HOUR).toISOString()}),
       anImport({
         dateTo: '2026-11-10',
         createdAt: new Date(NOW - 3 * DAY).toISOString(),

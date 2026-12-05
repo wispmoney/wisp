@@ -54,10 +54,16 @@ export function FileImportSteps({
     enabled: false,
     select: (list) => list.imports,
   });
-  const shown =
-    'summary' in step
-      ? (imports?.find((summary) => summary.id === step.summary.id) ?? step.summary)
-      : null;
+  const shownId = 'summary' in step ? step.summary.id : null;
+  const listedSummary = imports?.find((summary) => summary.id === shownId);
+  const shown = 'summary' in step ? (listedSummary ?? step.summary) : null;
+  // An import the list held and no longer does was undone elsewhere or went with its connection: its sheet closes.
+  const listed = listedSummary !== undefined;
+  const wasListed = useRef<string | null>(null);
+  useEffect(() => {
+    if (listed) wasListed.current = shownId;
+    else if (shownId !== null && wasListed.current === shownId) setOpen(false);
+  }, [listed, shownId, setOpen]);
 
   // Kept files stay until they are settled or the sheet closes. Without them the bank can change; with no bank picked
   // (a page drop), a fresh choice goes back to what the sheet offered first.
@@ -558,22 +564,20 @@ function SummaryStep({
   onStep: (step: ImportStep) => void;
   onClose: () => void;
 }) {
-  const review = summary.rowsDoubtful > 0 && !summary.undoneAt;
+  const review = summary.rowsDoubtful > 0;
   return (
     <Frame
       title={summaryTitle(summary)}
       body={<ImportSummaryBody summary={summary} />}
       footer={
         <>
-          {!summary.undoneAt && (
-            <Button
-              variant='ghost'
-              onClick={() => onStep({kind: 'undo', summary})}
-              className='order-3 md:order-1 md:mr-auto md:-ml-4'
-            >
-              Undo import
-            </Button>
-          )}
+          <Button
+            variant='ghost'
+            onClick={() => onStep({kind: 'undo', summary})}
+            className='order-3 md:order-1 md:mr-auto md:-ml-4'
+          >
+            Undo import
+          </Button>
           <Button
             variant={review ? 'outline' : 'default'}
             onClick={onClose}

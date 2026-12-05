@@ -121,7 +121,7 @@ function fileFreshness(
   if (!imports) return {tone: 'quiet', label: 'From imported files', action: null};
   let newest: BankImportSummary | null = null;
   for (const summary of imports) {
-    if (summary.undoneAt || !summary.dateTo) continue;
+    if (!summary.dateTo) continue;
     if (!summary.accounts.some((account) => account.id === accountId)) continue;
     if (!newest || summary.dateTo > newest.dateTo!) newest = summary;
   }

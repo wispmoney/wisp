@@ -23,7 +23,7 @@ export type FileAccountBalance = Pick<BankAccount, 'currentBalanceAmount' | 'cur
  * after the anchor's day, reported as of midnight UTC of the later of that day and the newest booking day, so the
  * balance trend rebuilds history from it like a synced account's. The anchor is the newest balance the account's
  * files state: an unambiguous end-of-day balance of its stored rows (`findFileAnchor`) or a statement's closing
- * balance an import that is not undone recorded for it, the rows' on the same day. Without one it is the balance the
+ * balance an import recorded for it, the rows' on the same day. Without one it is the balance the
  * owner stated, dated the day they stated it.
  */
 @Injectable()
@@ -145,7 +145,7 @@ export class FileAccountBalanceService {
 
 	/**
 	 * The account's file anchor: the newer of its rows' (`findRowAnchor`) and the newest closing balance its imports
-	 * that are not undone recorded, the rows' on the same day.
+	 * recorded, the rows' on the same day.
 	 */
 	private async findFileAnchor(
 		manager: EntityManager,

@@ -600,7 +600,6 @@ describe('Bank imports', () => {
 			accounts: [{id: account.id, name: 'NL91 ABNA 0417 1643 00', currency: 'EUR', created: true}],
 			accountsWithoutBalance: [],
 			statementGaps: [],
-			undoneAt: null,
 			createdAt: expect.any(String),
 		} satisfies BankImportSummary);
 
@@ -658,13 +657,7 @@ describe('Bank imports', () => {
 		expect(await listed(agent, 'entryReference')).toEqual(newestFirst);
 
 		const history = await agent.get('/bank-imports').expect(200);
-		expect((history.body as BankImportList).imports.map(({id, undoneAt}) => [id, Boolean(undoneAt)])).toEqual([
-			[unzipped.body.id, false],
-			[again.body.id, false],
-			[first.body.id, true],
-		]);
-		// The undone import's account is gone; the unzipped drop created a new one.
-		expect((history.body as BankImportList).imports[2].accounts).toEqual([]);
+		expect((history.body as BankImportList).imports.map(({id}) => id)).toEqual([unzipped.body.id, again.body.id]);
 
 		// MT940 lists rows oldest first, yet the list shows each day's newest row first: the statement's dates tell
 		// its order, and within statements of one day each, its running balances do.
@@ -713,7 +706,7 @@ describe('Bank imports', () => {
 		expect(rows.every(({importId}) => importId === archive.body.id)).toBe(true);
 		expect(await bankAccounts.findOneBy({id: otherAccount.id})).toBeNull();
 		expect(await bankAccounts.findOneBy({id: archiveAccount.id})).not.toBeNull();
-		expect(await imports.findOneByOrFail({id: overlapping.body.id})).toMatchObject({undoneAt: expect.any(Date)});
+		expect(await imports.findOneBy({id: overlapping.body.id})).toBeNull();
 
 		await agent.delete(`/bank-imports/${overlapping.body.id}`).set('Origin', ORIGIN).expect(404);
 	});
@@ -1295,7 +1288,7 @@ describe('Bank imports', () => {
 		} finally {
 			takenBack.mockRestore();
 		}
-		expect(await imports.findOneByOrFail({id: importId})).toMatchObject({undoneAt: null});
+		expect(await imports.findOneBy({id: importId})).not.toBeNull();
 		expect(await transactions.countBy({importId})).toBe(1);
 		expect(await doubtfulRows.findOneByOrFail({id: doubtfulId})).toMatchObject({resolution: null});
 	});
@@ -2582,7 +2575,7 @@ describe('Bank imports', () => {
 		await fixtures.createBankAccount(await fixtures.createConnection(owner), {iban: OTHER_EXAMPLE_IBAN});
 		const refused = await drop(agent, [STATEMENT_FILES[0], OTHER_STATEMENT]).expect(422);
 		expect(refused.body).toMatchObject({code: 'multiple_bank_connections', file: null});
-		expect(await imports.countBy({accountId: owner.id})).toBe(1);
+		expect(await imports.countBy({accountId: owner.id})).toBe(0);
 		expect(await transactions.countBy({bankAccountId: synced.id})).toBe(0);
 
 		// Removing the synced connection takes the record, and with it the balance its statements gave the
@@ -4194,8 +4187,8 @@ describe('Bank imports', () => {
 		}
 
 		await agent.delete(`/bank-imports/${importId}`).set('Origin', ORIGIN).expect(204);
-		expect(await doubtfulRows.countBy({importId, resolution: IsNull()})).toBe(0);
-		expect(await imports.findOneByOrFail({id: importId})).toMatchObject({rowsRemovedBySync: 0});
+		expect(await imports.findOneBy({id: importId})).toBeNull();
+		expect(await doubtfulRows.countBy({importId})).toBe(0);
 		expect(await transactions.countBy({importId})).toBe(0);
 	});
 

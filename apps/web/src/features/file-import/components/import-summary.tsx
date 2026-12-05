@@ -1,5 +1,5 @@
 import type {BankImportSummary} from '@wisp/contracts';
-import {ArrowDownToLine, CalendarRange, CheckCheck, FileWarning, Undo2} from 'lucide-react';
+import {ArrowDownToLine, CalendarRange, CheckCheck, FileWarning} from 'lucide-react';
 import {type ElementType, type ReactNode, useState} from 'react';
 
 import {StateMessage} from '@/components/shared/state-message';
@@ -22,8 +22,6 @@ import {
   missingAmount,
   nameEndsWithCurrency,
   nothingNewCopy,
-  undoneDescription,
-  undoneTitle,
 } from '../utils/import-format';
 import {ImportBalancePrompts} from './account-balance';
 import {NeverSentRows} from './never-sent-rows';
@@ -32,21 +30,6 @@ import {type KnownAccount, importAccountName, useKnownAccounts} from './use-know
 type Count = {label: string; value: number; attention?: boolean};
 
 function SummaryCounts({summary}: {summary: BankImportSummary}) {
-  if (summary.undoneAt)
-    return (
-      <section aria-labelledby='bank-import-counts' className='grid grid-cols-1 gap-1.5'>
-        <h3 id='bank-import-counts' className='text-label text-muted-foreground'>
-          When imported
-        </h3>
-        <Counts
-          muted
-          counts={[
-            {label: 'Were new', value: summary.rowsAdded},
-            {label: 'Were already in Wisp', value: summary.rowsAlreadyPresent},
-          ]}
-        />
-      </section>
-    );
   if (isNothingNew(summary))
     return <StateMessage size='section' icon={CheckCheck} {...nothingNewCopy(summary)} />;
   return (
@@ -62,14 +45,10 @@ function SummaryCounts({summary}: {summary: BankImportSummary}) {
   );
 }
 
-/**
- * What one import did: its counts, the dates it covered and the accounts it went to. An undone import says so first,
- * and its counts read as what it found when it ran.
- */
+/** What one import did: its counts, the dates it covered and the accounts it went to. */
 export function ImportSummaryBody({summary}: {summary: BankImportSummary}) {
   const known = useKnownAccounts();
   const range = formatDateRange(summary.dateFrom, summary.dateTo);
-  const undoneAt = summary.undoneAt;
   // The never-sent rows added, in either list: both read one list of rows, and an added row stays shown as added
   // when a list folds or the list is read again.
   const [neverSentAdded, setNeverSentAdded] = useState<ReadonlySet<string>>(new Set());
@@ -81,24 +60,10 @@ export function ImportSummaryBody({summary}: {summary: BankImportSummary}) {
 
   return (
     <div className='grid grid-cols-1 gap-5' data-testid='bank-import-summary'>
-      {undoneAt && (
-        <Alert data-testid='bank-import-undone'>
-          <Undo2 aria-hidden='true' />
-          <AlertTitle>{undoneTitle(undoneAt)}</AlertTitle>
-          <AlertDescription>
-            {undoneDescription(summary, {
-              // An account the loaded list lacks may be synced: say what sync keeps unless it is known not to be.
-              intoSyncedAccount: summary.accounts.some(
-                (account) => known.get(account.id)?.synced !== false,
-              ),
-            })}
-          </AlertDescription>
-        </Alert>
-      )}
       <SummaryCounts summary={summary} />
-      {!undoneAt && <StatementGaps summary={summary} known={known} />}
-      {!undoneAt && <NeverSentRows summary={summary} kind='not_in_bank' {...neverSent} />}
-      {!undoneAt && <NeverSentRows summary={summary} kind='removed_by_sync' {...neverSent} />}
+      <StatementGaps summary={summary} known={known} />
+      <NeverSentRows summary={summary} kind='not_in_bank' {...neverSent} />
+      <NeverSentRows summary={summary} kind='removed_by_sync' {...neverSent} />
       {(range || summary.accounts.length > 0) && (
         <dl className='grid grid-cols-1 gap-4'>
           {range && (
@@ -118,14 +83,9 @@ export function ImportSummaryBody({summary}: {summary: BankImportSummary}) {
   );
 }
 
-function Counts({counts, muted}: {counts: Count[]; muted?: boolean}) {
+function Counts({counts}: {counts: Count[]}) {
   return (
-    <dl
-      className={cn(
-        'divide-y overflow-hidden rounded-lg border bg-card',
-        muted && 'text-muted-foreground',
-      )}
-    >
+    <dl className='divide-y overflow-hidden rounded-lg border bg-card'>
       {counts.map(({label, value, attention}) => (
         <div key={label} className='flex min-h-11 items-center justify-between gap-4 px-4 py-2.5'>
           <dt className='text-body'>{label}</dt>

@@ -24,7 +24,7 @@ export const COUNTED_ACCOUNTS_SQL = `
 		a."firstImportOn" IS NOT NULL AND (
 			EXISTS (
 				SELECT 1 FROM bank_imports later
-				WHERE later."accountId" = a."id" AND later."undoneAt" IS NULL AND later."rowsAdded" > 0
+				WHERE later."accountId" = a."id" AND later."rowsAdded" > 0
 					AND ${importDay('later')} BETWEEN a."firstImportOn" + ${RETURNING_AFTER_DAYS} AND $1::date
 			)
 			OR (

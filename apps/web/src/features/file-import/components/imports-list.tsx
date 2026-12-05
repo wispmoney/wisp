@@ -6,7 +6,6 @@ import {LoadErrorState} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {ConfirmActionDialog} from '@/features/settings/components/session/confirm-action-dialog';
-import {cn} from '@/utils/cn';
 
 import type {useBankImports} from '../api/use-bank-imports';
 import {
@@ -122,22 +121,16 @@ function ImportRow({
 }) {
   const known = useKnownAccounts();
   const {undoOrThrow, describe, isPending} = useUndoImport();
-  const undone = !!summary.undoneAt;
   const day = formatShortDate(summary.createdAt);
-  const details = undone
-    ? [`Undone ${formatShortDate(summary.undoneAt!)}`]
-    : [
-        formatImportedDay(summary.createdAt),
-        summary.accounts.map((account) => importAccountName(account, known)).join(', '),
-      ].filter(Boolean);
+  const details = [
+    formatImportedDay(summary.createdAt),
+    summary.accounts.map((account) => importAccountName(account, known)).join(', '),
+  ].filter(Boolean);
 
   return (
-    <li
-      className={cn('relative hover:wash-hover', undone && 'text-muted-foreground')}
-      data-testid='bank-import-row'
-    >
+    <li className='relative hover:wash-hover' data-testid='bank-import-row'>
       <div className={ROW}>
-        <span aria-hidden='true' className={cn(IMPORT_TILE, undone && 'opacity-60')}>
+        <span aria-hidden='true' className={IMPORT_TILE}>
           <FileUp strokeWidth={2} />
         </span>
         <span className='min-w-0'>
@@ -151,7 +144,7 @@ function ImportRow({
           </button>
           <span className='block truncate text-body-small text-muted-foreground'>
             {details.join(' · ')}
-            {!undone && summary.rowsDoubtful > 0 && (
+            {summary.rowsDoubtful > 0 && (
               <>
                 {' · '}
                 <span className='text-warning'>{needALook(summary.rowsDoubtful)}</span>
@@ -159,42 +152,40 @@ function ImportRow({
             )}
           </span>
         </span>
-        {!undone && (
-          <span className='flex gap-2'>
-            {summary.rowsDoubtful > 0 && (
+        <span className='flex gap-2'>
+          {summary.rowsDoubtful > 0 && (
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={onReview}
+              aria-label={`Review import from ${day}`}
+              className='relative max-sm:h-11'
+            >
+              Review
+            </Button>
+          )}
+          <ConfirmActionDialog
+            trigger={
               <Button
                 variant='outline'
                 size='sm'
-                onClick={onReview}
-                aria-label={`Review import from ${day}`}
+                aria-label={`Undo import from ${day}`}
                 className='relative max-sm:h-11'
               >
-                Review
+                Undo
               </Button>
-            )}
-            <ConfirmActionDialog
-              trigger={
-                <Button
-                  variant='outline'
-                  size='sm'
-                  aria-label={`Undo import from ${day}`}
-                  className='relative max-sm:h-11'
-                >
-                  Undo
-                </Button>
-              }
-              title='Undo this import?'
-              description={describe(summary)}
-              confirmLabel='Undo import'
-              pendingLabel='Undoing…'
-              confirmVariant='destructive'
-              confirmTestId={`bank-import-undo-confirm-${summary.id}`}
-              isPending={isPending}
-              onConfirm={() => undoOrThrow(summary)}
-              failureMessage={`${UNDO_FAILED}. Try again in a moment.`}
-            />
-          </span>
-        )}
+            }
+            title='Undo this import?'
+            description={describe(summary)}
+            confirmLabel='Undo import'
+            pendingLabel='Undoing…'
+            confirmVariant='destructive'
+            confirmTestId={`bank-import-undo-confirm-${summary.id}`}
+            isPending={isPending}
+            onConfirm={() => undoOrThrow(summary)}
+            failureMessage={`${UNDO_FAILED}. Try again in a moment.`}
+          />
+        </span>
       </div>
     </li>
   );

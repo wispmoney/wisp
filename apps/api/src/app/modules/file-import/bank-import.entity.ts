@@ -91,15 +91,12 @@ export class BankImport {
 	@Column({type: 'uuid', array: true})
 	createdBankAccountIds: string[];
 
-	/** The account's balance may anchor on it until the import is undone. */
+	/** The account's balance may anchor on it while the import exists. */
 	@Column({type: 'jsonb', default: () => `'[]'::jsonb`})
 	closingBalances: BankImportClosingBalance[];
 
 	@Column({type: 'jsonb', default: () => `'[]'::jsonb`})
 	statementGaps: BankImportStatementGap[];
-
-	@Column({type: 'timestamptz', nullable: true})
-	undoneAt: Date | null;
 
 	@CreateDateColumn({type: 'timestamptz'})
 	createdAt: Date;

@@ -73,8 +73,7 @@ export function missingAmount(amount: string, currency: string) {
   return `${formatCurrency(Number(amount), currency)} missing`;
 }
 
-export function summaryTitle(summary: Pick<BankImportSummary, 'filesCount' | 'undoneAt'>) {
-  if (summary.undoneAt) return 'Import undone';
+export function summaryTitle(summary: Pick<BankImportSummary, 'filesCount'>) {
   return `Imported ${plural(summary.filesCount, 'file')}`;
 }
 
@@ -109,15 +108,9 @@ function alreadyInWisp(count: number, files: string) {
   return `All ${formatCount(count)} transactions are already in Wisp.`;
 }
 
-/**
- * An import's first line in the Imports list: `3 files · 212 new`, `1 file · nothing new`. An undone import shows only
- * its files (`1 file`), since the rows it added are gone.
- */
-export function importHeadline(
-  summary: Pick<BankImportSummary, 'filesCount' | 'rowsAdded' | 'undoneAt'>,
-) {
+/** An import's first line in the Imports list: `3 files · 212 new`, `1 file · nothing new`. */
+export function importHeadline(summary: Pick<BankImportSummary, 'filesCount' | 'rowsAdded'>) {
   const files = plural(summary.filesCount, 'file');
-  if (summary.undoneAt) return files;
   const added = summary.rowsAdded === 0 ? 'nothing new' : `${formatCount(summary.rowsAdded)} new`;
   return `${files} · ${added}`;
 }
@@ -152,29 +145,4 @@ function removedRows(added: number) {
   if (added === 0) return 'It added no transactions, so none are removed.';
   if (added === 1) return 'This removes the transaction it added.';
   return `This removes the ${plural(added, 'transaction')} it added.`;
-}
-
-export function undoneTitle(undoneAt: string) {
-  return `This import was undone ${undoneWhen(undoneAt)}`;
-}
-
-function undoneWhen(undoneAt: string) {
-  const date = parseISO(undoneAt);
-  if (isToday(date)) return 'today';
-  if (isYesterday(date)) return 'yesterday';
-  return `on ${formatShortDate(undoneAt)}`;
-}
-
-export function undoneDescription(
-  summary: Pick<BankImportSummary, 'rowsAdded'>,
-  {intoSyncedAccount}: {intoSyncedAccount: boolean},
-) {
-  if (summary.rowsAdded === 0) return "It hadn't added any transactions, so none were removed.";
-  const removed =
-    summary.rowsAdded === 1
-      ? 'The transaction it added was removed'
-      : 'The transactions it added were removed';
-  return intoSyncedAccount
-    ? `${removed}, except any that bank sync had picked up by then.`
-    : `${removed}.`;
 }
