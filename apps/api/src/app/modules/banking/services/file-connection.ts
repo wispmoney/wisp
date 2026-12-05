@@ -13,8 +13,8 @@ import {
 /**
  * The owner's imported-files connection, created when missing and locked for the caller's transaction, after the
  * owner's account row (`lockOwnerForFileConnection`). The partial unique index makes two concurrent creations end up
- * with one connection; the row lock serializes imports, undo, and the connection removals and authorizations that
- * move accounts to or from it. Null only when the owner's account or connection is gone.
+ * with one connection; the row lock serializes imports, import removals, and the connection removals and
+ * authorizations that move accounts to or from it. Null only when the owner's account or connection is gone.
  */
 export async function lockFileConnection(
 	manager: EntityManager,

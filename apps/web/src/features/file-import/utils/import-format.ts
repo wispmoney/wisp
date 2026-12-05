@@ -90,10 +90,10 @@ export function needALook(count: number) {
 }
 
 /**
- * What undoing an import does, as the API does it: the rows it still owns go (rows bank sync has taken over are
+ * What removing an import does, as the API does it: the rows it still owns go (rows bank sync has taken over are
  * no longer its own), and an account it created goes once no other import's rows are in it.
  */
-export function undoDescription(
+export function removeDescription(
   summary: Pick<BankImportSummary, 'rowsAdded' | 'accounts'>,
   {intoSyncedAccount}: {intoSyncedAccount: boolean},
 ) {

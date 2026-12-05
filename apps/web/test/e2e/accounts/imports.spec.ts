@@ -64,10 +64,10 @@ test.describe('imports on Accounts', () => {
     ];
     await mockBankConnections(page, [MOCK_CONNECTION, IMPORTED_FILES]);
     const api = await mockFileImport(page, {imports});
-    let undoFails = true;
+    let removeFails = true;
     await page.route(`${API_URL}/bank-imports/*`, (route) => {
-      if (route.request().method() !== 'DELETE' || !undoFails) return route.fallback();
-      undoFails = false;
+      if (route.request().method() !== 'DELETE' || !removeFails) return route.fallback();
+      removeFails = false;
       return fulfillJson(route, {statusCode: 500, message: 'Internal server error'}, 500);
     });
     await page.goto('/accounts');
@@ -109,11 +109,11 @@ test.describe('imports on Accounts', () => {
     await confirm.getByRole('button', {name: 'Remove import'}).click();
     await expect(page.getByText("Couldn't remove the import")).toBeVisible();
     await expect(confirm).toBeVisible();
-    expect(api.undos).toEqual([]);
+    expect(api.removals).toEqual([]);
     await confirm.getByRole('button', {name: 'Remove import'}).click();
     await expect(page.getByText('Import removed')).toBeVisible();
     await expect(confirm).toBeHidden();
-    expect(api.undos).toEqual(['00000000-0000-4000-8000-000000000511']);
+    expect(api.removals).toEqual(['00000000-0000-4000-8000-000000000511']);
     await expect(rows).toHaveCount(20);
     await expect(rows.first()).toContainText('1 file · nothing new');
     await expect(list.getByRole('button', {name: '3 files · 212 new'})).toHaveCount(0);
@@ -246,7 +246,7 @@ test.describe('imports on Accounts', () => {
       .getByRole('button', {name: 'Remove import'})
       .click();
     await expect(page.getByText('Import removed')).toBeVisible();
-    expect(api.undos).toEqual([mine.id]);
+    expect(api.removals).toEqual([mine.id]);
     await expect(imports.getByTestId('bank-import-row')).toHaveCount(0);
   });
 

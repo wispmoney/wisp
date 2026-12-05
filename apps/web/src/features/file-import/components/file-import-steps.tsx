@@ -35,7 +35,7 @@ import {
   IMPORT_FAILED_TITLE,
   type ImportStep,
 } from './use-file-import';
-import {useUndoImport} from './use-undo-import';
+import {useRemoveImport} from './use-remove-import';
 
 export function FileImportSteps({
   controller,
@@ -57,7 +57,7 @@ export function FileImportSteps({
   const shownId = 'summary' in step ? step.summary.id : null;
   const listedSummary = imports?.find((summary) => summary.id === shownId);
   const shown = 'summary' in step ? (listedSummary ?? step.summary) : null;
-  // An import the list held and no longer does was undone elsewhere or went with its connection: its sheet closes.
+  // An import the list held and no longer does was removed elsewhere or went with its connection: its sheet closes.
   const listed = listedSummary !== undefined;
   const wasListed = useRef<string | null>(null);
   useEffect(() => {
@@ -237,10 +237,10 @@ export function FileImportSteps({
       />
     );
   return (
-    <UndoStep
+    <RemoveStep
       summary={shown!}
       onCancel={() => setStep({kind: 'summary', summary: shown!})}
-      onUndone={() => setOpen(false)}
+      onRemoved={() => setOpen(false)}
     />
   );
 }
@@ -580,7 +580,7 @@ function SummaryStep({
         <>
           <Button
             variant='destructiveGhost'
-            onClick={() => onStep({kind: 'undo', summary})}
+            onClick={() => onStep({kind: 'remove', summary})}
             className='order-3 md:order-1 md:mr-auto md:-ml-4'
           >
             Remove import
@@ -606,16 +606,16 @@ function SummaryStep({
   );
 }
 
-function UndoStep({
+function RemoveStep({
   summary,
   onCancel,
-  onUndone,
+  onRemoved,
 }: {
   summary: BankImportSummary;
   onCancel: () => void;
-  onUndone: () => void;
+  onRemoved: () => void;
 }) {
-  const {undo, describe, isPending} = useUndoImport();
+  const {remove, describe, isPending} = useRemoveImport();
   return (
     <Frame
       title='Remove this import?'
@@ -634,7 +634,7 @@ function UndoStep({
           <Button
             variant='destructive'
             disabled={isPending}
-            onClick={() => void undo(summary).then((undone) => undone && onUndone())}
+            onClick={() => void remove(summary).then((removed) => removed && onRemoved())}
             className='order-1 md:order-2'
           >
             {isPending ? <PendingLabel>Removing…</PendingLabel> : 'Remove import'}

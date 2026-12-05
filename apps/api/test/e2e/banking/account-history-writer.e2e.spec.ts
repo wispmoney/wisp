@@ -185,7 +185,7 @@ describe('AccountHistoryWriterService', () => {
 
 		let fileLocked!: () => void;
 		const holdsFileConnection = new Promise<void>((resolve) => (fileLocked = resolve));
-		// Locks the bank connection after the imported-files one, as an undo of a drop recorded under the bank does.
+		// Locks the bank connection after the imported-files one, as removing an import recorded under the bank does.
 		const write = writer.write(owner.id, {fileConnection: 'existing'}, async ({manager, fileConnection}) => {
 			expect(fileConnection).not.toBeNull();
 			fileLocked();

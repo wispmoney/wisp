@@ -409,7 +409,7 @@ export class BankTransactionPersistenceService {
 		const writtenIds = new Set((upsertResult.raw as Array<{id: string}>).map(({id}) => id));
 		const adoptedIds = takenOverIds.filter((id) => writtenIds.has(id));
 		for (const ids of chunkArray(adoptedIds, BATCH_WRITE_CHUNK_SIZE)) {
-			// The row now belongs to the bank's history, so undoing its import leaves it.
+			// The row now belongs to the bank's history, so removing its import leaves it.
 			await repository.update({id: In(ids)}, {importId: null, statementNumbering: null});
 		}
 		if (hasImportedRows)
