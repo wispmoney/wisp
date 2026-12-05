@@ -146,7 +146,7 @@ export function AccountQuestions({
                     key={option.value}
                     className={cn(
                       'grid min-h-15 cursor-pointer grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-3 px-3 py-2 hover:wash-hover has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring',
-                      checked && 'selected-edge wash-selection hover:wash-selection-hover',
+                      checked && 'wash-selection hover:wash-selection-hover',
                     )}
                   >
                     <input

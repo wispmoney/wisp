@@ -414,7 +414,7 @@ function PhoneRows({
                 className={cn(
                   line,
                   'relative min-h-11 w-full py-1.5 pr-4 pl-8 text-left text-body hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                  expanded && 'selected-edge wash-selection hover:wash-selection-hover',
+                  expanded && 'wash-selection hover:wash-selection-hover',
                 )}
               >
                 <ChevronRight

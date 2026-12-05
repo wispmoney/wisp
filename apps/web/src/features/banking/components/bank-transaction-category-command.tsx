@@ -43,7 +43,7 @@ export function BankTransactionCategoryCommand({
                   key={category}
                   value={BANK_TRANSACTION_CATEGORY_META[category].label}
                   onSelect={() => onPick(category)}
-                  picked={category === selected}
+                  checked={category === selected}
                 >
                   <BankTransactionCategoryOption category={category} />
                   {selected !== undefined && (
