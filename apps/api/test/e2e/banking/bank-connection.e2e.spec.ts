@@ -68,7 +68,6 @@ import {
 	createBankingOwner,
 	fetchedTransactions,
 	pendingProviderDeletes,
-	queuePendingProviderDeleteSweep,
 	sweepPendingProviderDeletes,
 } from '../../utils/banking-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
@@ -1235,12 +1234,8 @@ describe('BankConnectionController', () => {
 		}
 
 		deleteSession.mockClear();
-		await queuePendingProviderDeleteSweep(app);
+		await sweepPendingProviderDeletes(app);
 
-		await waitFor(
-			() => pendingProviderDeletes(app, 'delete-provider-failure'),
-			(rows) => rows.length === 0,
-		);
 		expect(deleteSession).toHaveBeenCalledWith('delete-provider-failure', expect.any(AbortSignal));
 		expect(await pendingProviderDeletes(app, 'delete-provider-failure')).toEqual([]);
 	});

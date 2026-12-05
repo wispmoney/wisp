@@ -474,14 +474,19 @@ export class BankAuthorizationService {
 		criteria: Parameters<BankAuthorizationService['updatePendingAuthorization']>[0],
 	): Promise<void> {
 		const encryptedSessionId = this.encryptionService.encrypt(sessionId);
-		const pending = await this.dataSource.transaction(async (manager) => {
-			await this.updatePendingAuthorization(criteria, BANK_CONNECTION_STATUSES.FAILED, manager);
-			return this.pendingProviderDeletes.record(manager, PROVIDER, 'session', [encryptedSessionId]);
-		});
-		const unconfirmed = await this.consentRevocationService.revokeSessions([
-			{providerSessionId: encryptedSessionId},
-		]);
-		await this.pendingProviderDeletes.forgetConfirmed(pending, unconfirmed);
+		let pending: Map<string, string>;
+		try {
+			pending = await this.dataSource.transaction(async (manager) => {
+				await this.updatePendingAuthorization(criteria, BANK_CONNECTION_STATUSES.FAILED, manager);
+				return this.pendingProviderDeletes.record(manager, PROVIDER, 'session', [encryptedSessionId]);
+			});
+		} catch (error) {
+			// The first close still runs; only its retry is lost.
+			this.logger.error(`Refused bank session could not be recorded: ${safeErrorCode(error)}`);
+			await this.consentRevocationService.revokeSessions([{providerSessionId: encryptedSessionId}]);
+			return;
+		}
+		await this.pendingProviderDeletes.closeRecorded(pending);
 	}
 
 	private async updatePendingAuthorization(

@@ -79,7 +79,10 @@ function buildService() {
 		bankConnectionRepository as unknown as Repository<BankConnection>,
 		twoFactorService as unknown as TwoFactorService,
 		new Clock(),
-		{record: jest.fn().mockResolvedValue(new Map())} as unknown as PendingProviderDeleteService,
+		{
+			record: jest.fn().mockResolvedValue(new Map()),
+			closeRecorded: jest.fn().mockResolvedValue(undefined),
+		} as unknown as PendingProviderDeleteService,
 	);
 
 	return {

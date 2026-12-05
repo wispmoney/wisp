@@ -63,30 +63,35 @@ export class AccountDeletionService {
 		// Close every bank consent at the provider first: once the rows are gone, Wisp can no longer name the sessions,
 		// so the ones the provider did not confirm are kept as pending provider deletes with the deletion. This takes no
 		// sync lease. A sync still running finds its connection gone at its fenced write and rolls back.
-		const revoked = await this.bankConnectionRepository.find({
+		const withSession = await this.bankConnectionRepository.find({
 			select: {id: true, providerSessionId: true},
 			where: {accountId, providerSessionId: Not(IsNull())},
 		});
-		const unconfirmed = await this.consentRevocationService.revokeSessions(revoked);
+		const unconfirmed = await this.consentRevocationService.revokeSessions(withSession);
 
-		await this.dataSource.transaction(async (manager) => {
+		const savedSince = await this.dataSource.transaction(async (manager) => {
 			// The owner's account row first, as an authorization callback takes it before saving a session: a session
-			// saved after the revocation above is read here and kept too, though no close was tried for it yet.
+			// saved after the revocation above is read here, kept, and closed once the deletion commits.
 			await manager.query('SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [accountId]);
-			const tried = new Set(revoked.map(({providerSessionId}) => providerSessionId));
-			const savedSince = await manager.getRepository(BankConnection).find({
+			const tried = new Set(withSession.map(({providerSessionId}) => providerSessionId));
+			const current = await manager.getRepository(BankConnection).find({
 				select: {id: true, providerSessionId: true},
 				where: {accountId, providerSessionId: Not(IsNull())},
 			});
 			await writeAccountTally(manager, accountId, dateInAppTimeZone(this.clock.now()));
 			await manager.delete(Account, {id: accountId});
-			await this.pendingProviderDeletes.record(manager, BANK_CONNECTION_PROVIDERS.ENABLE_BANKING, 'session', [
-				...unconfirmed,
-				...savedSince.flatMap(({providerSessionId}) =>
+			const provider = BANK_CONNECTION_PROVIDERS.ENABLE_BANKING;
+			await this.pendingProviderDeletes.record(manager, provider, 'session', unconfirmed);
+			return this.pendingProviderDeletes.record(
+				manager,
+				provider,
+				'session',
+				current.flatMap(({providerSessionId}) =>
 					providerSessionId && !tried.has(providerSessionId) ? [providerSessionId] : [],
 				),
-			]);
+			);
 		});
+		await this.pendingProviderDeletes.closeRecorded(savedSince);
 		await this.removeOutstandingTokens(accountId);
 		try {
 			await this.sessionService.forgetGeneration(accountId);

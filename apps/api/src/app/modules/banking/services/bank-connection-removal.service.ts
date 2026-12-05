@@ -143,12 +143,14 @@ export class BankConnectionRemovalService {
 					isDestructive && keepsAccounts(connection, removal)
 						? await this.moveAccountsToFileConnection(manager, accountId, connection, fileConnection)
 						: [];
+				// Bank sync switched off meanwhile has cleared the session and recorded it already.
+				const stillNamed = unconfirmed.filter((reference) => reference === connection.providerSessionId);
 				await connectionRepository.remove(connection);
 				await this.pendingProviderDeletes.record(
 					manager,
 					BANK_CONNECTION_PROVIDERS.ENABLE_BANKING,
 					'session',
-					unconfirmed,
+					stillNamed,
 				);
 				await this.fileAccountBalanceService.recomputeAll(manager, accountId, [
 					...new Set([...anchored, ...kept]),

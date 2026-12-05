@@ -174,7 +174,6 @@ describe('Bank sync capability', () => {
 			expect.objectContaining({provider: 'enable-banking', kind: 'session', tries: 0, givenUpAt: null}),
 		]);
 
-		// A session the provider no longer has counts as closed.
 		deleteSession.mockImplementation(async (sessionId) => {
 			if (sessionId === 'session-refused-at-switch-off')
 				throw new EnableBankingClientError('provider_request_failed', 404);
@@ -189,6 +188,33 @@ describe('Bank sync capability', () => {
 			deleteSession.mock.calls.filter(([sessionId]) => sessionId === 'session-refused-at-switch-off'),
 		).toHaveLength(2);
 		expect(await pendingProviderDeletes(app, 'session-refused-at-switch-off')).toEqual([]);
+	});
+
+	it('a connection removed while bank sync is switched off keeps one pending close for its refused session', async () => {
+		const {id, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		await capability.setBankSync(id, true);
+		const connection = await fixtures.createConnection(
+			{id},
+			{aspspName: 'Example Bank', providerSessionId: encryption.encrypt('session-removed-while-switching-off')},
+		);
+		let switchedOff = false;
+		deleteSession.mockImplementation(async (sessionId) => {
+			if (sessionId !== 'session-removed-while-switching-off') return;
+			if (!switchedOff) {
+				switchedOff = true;
+				await capability.setBankSync(id, false);
+			}
+			throw new EnableBankingClientError('ASPSP_ERROR', 503);
+		});
+
+		try {
+			await agent.delete(`/bank-connections/${connection.id}`).send({confirmation: 'DELETE'}).expect(204);
+		} finally {
+			deleteSession.mockResolvedValue(undefined);
+		}
+
+		expect(await fixtures.connections.countBy({id: connection.id})).toBe(0);
+		expect(await pendingProviderDeletes(app, 'session-removed-while-switching-off')).toHaveLength(1);
 	});
 
 	it('a bank returning to an account whose bank sync was switched off connects nothing', async () => {

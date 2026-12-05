@@ -285,7 +285,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 		expect(alerts.filter(({Subject}) => Subject === BANK_DISCONNECT_FAILED_SUBJECT)).toHaveLength(1);
 	}, 30_000);
 
-	it('keeps a bank session saved while the deletion closed the others, for the sweep to close', async () => {
+	it('closes a bank session saved while the deletion closed the others', async () => {
 		const {
 			id: accountId,
 			credentials: {password},
@@ -306,12 +306,13 @@ describe('AccountController - DELETE /accounts/me', () => {
 
 		await agent.delete('/accounts/me').send({password}).expect(200);
 
-		expect(deleteSession.mock.calls.map(([sessionId]) => sessionId)).toEqual(['account-delete-closed-first']);
+		expect(deleteSession.mock.calls.map(([sessionId]) => sessionId)).toEqual([
+			'account-delete-closed-first',
+			'account-delete-saved-meanwhile',
+		]);
 		expect(await connectionRepository.countBy({accountId})).toBe(0);
 		expect(await pendingProviderDeletes(app, 'account-delete-closed-first')).toEqual([]);
-		expect(await pendingProviderDeletes(app, 'account-delete-saved-meanwhile')).toEqual([
-			expect.objectContaining({tries: 0, givenUpAt: null}),
-		]);
+		expect(await pendingProviderDeletes(app, 'account-delete-saved-meanwhile')).toEqual([]);
 	});
 
 	it('gives up a row whose last retry never stored its outcome, without trying it again', async () => {

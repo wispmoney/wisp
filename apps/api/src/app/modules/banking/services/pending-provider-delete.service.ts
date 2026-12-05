@@ -108,15 +108,24 @@ export class PendingProviderDeleteService implements OnModuleInit {
 		}
 	}
 
+	/** Tries the first delete of recorded sessions right away, dropping the rows the provider confirms. */
+	async closeRecorded(idByReference: ReadonlyMap<string, PendingProviderDelete['id']>): Promise<void> {
+		if (idByReference.size === 0) return;
+		const unconfirmed = await this.revocationService.revokeSessions(
+			[...idByReference.keys()].map((providerSessionId) => ({providerSessionId})),
+		);
+		await this.forgetConfirmed(idByReference, unconfirmed);
+	}
+
 	/** Gives up rows past their last retry, then retries every other due row once. Resolves how many it tried. */
 	async sweep(now = this.clock.now()): Promise<number> {
 		if (!this.isEnabled()) return 0;
 		const startedAt = Date.now();
-		await this.giveUpUnfinished(now);
 		let tried = 0;
 		for (;;) {
 			// A later batch starts later, and its waits count from then.
 			const batchStart = new Date(now.getTime() + Date.now() - startedAt);
+			await this.giveUpUnfinished(batchStart);
 			const claimed = await this.claimDue(batchStart);
 			tried += claimed.length;
 			const signal = AbortSignal.timeout(CONSENT_REVOCATION_TIMEOUT_MS);
@@ -145,8 +154,10 @@ export class PendingProviderDeleteService implements OnModuleInit {
 			.update(PendingProviderDelete)
 			.set({
 				tries: () => '"tries" + 1',
-				// SET reads "tries" from before the update: the wait after retry n is the delay times 2^(n-1).
-				nextTryAt: () => `:now::timestamptz + make_interval(secs => :delaySeconds * power(2, "tries"))`,
+				// SET reads "tries" from before the update: the wait after retry n is the delay times 2^(n-1). It counts
+				// from the end of the provider call's time limit, however long the call takes.
+				nextTryAt: () =>
+					`:now::timestamptz + make_interval(secs => :callSeconds + :delaySeconds * power(2, "tries"))`,
 			})
 			.where(
 				`"id" IN (SELECT "id" FROM "pending_provider_deletes"
@@ -155,6 +166,7 @@ export class PendingProviderDeleteService implements OnModuleInit {
 			)
 			.setParameters({
 				now,
+				callSeconds: CONSENT_REVOCATION_TIMEOUT_MS / 1000,
 				delaySeconds: this.retryDelay() / 1000,
 				limit: SWEEP_BATCH_SIZE,
 			})
@@ -163,7 +175,7 @@ export class PendingProviderDeleteService implements OnModuleInit {
 		return result.raw as ClaimedDelete[];
 	}
 
-	/** Gives up rows whose last try was claimed but whose outcome was never stored, once that try's wait has passed. */
+	/** Runs before each claim, so a row whose last retry lost its outcome is given up instead of tried a 13th time. */
 	private async giveUpUnfinished(now: Date): Promise<void> {
 		const unfinished = await this.dataSource
 			.getRepository(PendingProviderDelete)
@@ -197,7 +209,7 @@ export class PendingProviderDeleteService implements OnModuleInit {
 				"Wisp couldn't close a bank consent it no longer keeps. It has stopped trying.",
 				'The API log names the last failure.',
 				'Each reference Wisp stopped retrying stays in the pending_provider_deletes table, encrypted, with "givenUpAt" set. A read-only query finds them.',
-				'To revoke one by hand, decrypt it with the banking encryption key and delete it at the provider.',
+				'To revoke one by hand, decrypt it with the banking encryption key. Then delete it at the provider.',
 			].join('\n\n'),
 		});
 		await this.dataSource.getRepository(PendingProviderDelete).update({id: row.id}, {givenUpAt: now});
