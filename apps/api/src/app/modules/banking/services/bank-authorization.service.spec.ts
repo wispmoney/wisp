@@ -20,6 +20,8 @@ const BANK_AUTHORIZATION_SERVICE_DEPENDENCIES = [
 	'connectionLockService',
 	'bankingSyncQueueService',
 	'derivedDataRefresh',
+	'consentRevocationService',
+	'bankDisconnectRetryService',
 ] as const;
 
 const DEFAULT_DEPENDENCIES: Partial<Record<string, unknown>> = {

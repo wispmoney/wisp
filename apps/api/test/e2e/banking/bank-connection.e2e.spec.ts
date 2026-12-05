@@ -99,6 +99,7 @@ describe('BankConnectionController', () => {
 	let getSessionAccounts: jest.SpiedFunction<EnableBankingClient['getSessionAccounts']>;
 	let getAccountBalances: jest.SpiedFunction<EnableBankingClient['getAccountBalances']>;
 	let getAccountTransactions: jest.SpiedFunction<EnableBankingClient['getAccountTransactions']>;
+	const sessionsByCode = new Map<string, EnableBankingSession>();
 	let deleteSession: jest.SpiedFunction<EnableBankingClient['deleteSession']>;
 	const sessionAccountIdsBySession = new Map<string, string[]>();
 
@@ -1430,8 +1431,9 @@ describe('BankConnectionController', () => {
 		});
 	});
 
-	it('refuses a connection whose bank shares no accounts and closes its consent', async () => {
+	it('refuses a connection whose bank shares no accounts and keeps closing its consent until the provider confirms', async () => {
 		const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		deleteSession.mockRejectedValueOnce(new EnableBankingClientError('provider_unavailable', 503));
 		const state = await authorize(owner.agent);
 		answerSession('no-accounts-code', {
 			sessionId: 'provider-session-no-accounts',
@@ -1442,7 +1444,12 @@ describe('BankConnectionController', () => {
 
 		await callback({state, code: 'no-accounts-code'}, 'no_accounts');
 
-		expect(deleteSession).toHaveBeenCalledWith('provider-session-no-accounts');
+		// The refused close during the callback, then the retry the provider confirms.
+		const closes = await waitFor(
+			async () => deleteSession.mock.calls.filter(([sessionId]) => sessionId === 'provider-session-no-accounts'),
+			(calls) => calls.length === 2,
+		);
+		expect(closes).toHaveLength(2);
 		const attempt = await bankConnectionRepository.findOne({where: {account: {id: owner.id}}});
 		expect(attempt).toMatchObject({status: 'FAILED', providerSessionId: null, authorizationStateHash: null});
 		expect(await bankAccountRepository.count({where: {bankConnection: {id: attempt?.id}}})).toBe(0);
@@ -1722,19 +1729,20 @@ describe('BankConnectionController', () => {
 	});
 
 	it('keeps the live connection untouched and lists only it when re-authorization is cancelled, fails, shares no accounts or is left open', async () => {
-		await bankConnectionRepository
-			.createQueryBuilder()
-			.delete()
-			.where('accountId = :accountId', {accountId: account.id})
-			.execute();
-		const {connection} = await createAuthorizedConnection('cancel-reauth-session');
+		const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const {connection} = await createAuthorizedConnectionFixture(
+			'cancel-reauth-session',
+			[{providerAccountId: 'cancel-reauth-account', identificationHash: 'hash-cancel-reauth-session'}],
+			'ABN AMRO',
+			owner,
+		);
 		const encryptedSessionId = connection.providerSessionId;
 
-		const cancelledState = await authorize();
+		const cancelledState = await authorize(owner.agent);
 		await callback({state: cancelledState, error: 'access_denied'}, 'cancelled');
-		const failedState = await authorize();
+		const failedState = await authorize(owner.agent);
 		await callback({state: failedState, error: 'server_error'}, 'error');
-		const noAccountsState = await authorize();
+		const noAccountsState = await authorize(owner.agent);
 		answerSession('reauth-no-accounts-code', {
 			sessionId: 'provider-session-reauth-no-accounts',
 			consentValidUntil: '2031-01-01T00:00:00.000Z',
@@ -1742,13 +1750,14 @@ describe('BankConnectionController', () => {
 			accounts: [],
 		});
 		await callback({state: noAccountsState, code: 'reauth-no-accounts-code'}, 'no_accounts');
-		await authorize();
+		expect(deleteSession).toHaveBeenCalledWith('provider-session-reauth-no-accounts', expect.any(AbortSignal));
+		await authorize(owner.agent);
 
 		const liveConnection = await bankConnectionRepository.findOneBy({id: connection.id});
 		expect(liveConnection).toMatchObject({status: 'AUTHORIZED', providerSessionId: encryptedSessionId});
 		expect(await bankAccountRepository.count({where: {bankConnection: {id: connection.id}}})).toBe(1);
 		const attempts = await bankConnectionRepository.find({
-			where: {account: {id: account.id}, status: In(['CANCELLED', 'FAILED', 'PENDING_AUTHORIZATION'])},
+			where: {account: {id: owner.id}, status: In(['CANCELLED', 'FAILED', 'PENDING_AUTHORIZATION'])},
 		});
 		expect(attempts.map(({status}) => status).sort()).toEqual([
 			'CANCELLED',
@@ -1757,7 +1766,7 @@ describe('BankConnectionController', () => {
 			'PENDING_AUTHORIZATION',
 		]);
 
-		const listed = await verifiedAgent.get('/bank-connections').expect(200);
+		const listed = await owner.agent.get('/bank-connections').expect(200);
 		expect(listed.body.map(({id}: {id: string}) => id)).toEqual([connection.id]);
 	});
 
@@ -4059,10 +4068,13 @@ describe('BankConnectionController', () => {
 		return state;
 	}
 
+	// A session the next callback gets only for its own code; any other code gets none.
 	function answerSession(code: string, session: EnableBankingSession) {
-		createSession.mockImplementationOnce(async (received) => {
-			if (received !== code) throw new Error(`No session for code ${received}.`);
-			return session;
+		sessionsByCode.set(code, session);
+		createSession.mockImplementation(async (received) => {
+			const answer = sessionsByCode.get(received);
+			if (!answer) throw new Error(`No session for code ${received}.`);
+			return answer;
 		});
 	}
 
@@ -4147,8 +4159,9 @@ describe('BankConnectionController', () => {
 		providerSessionId: string,
 		bankAccountFixtures: BankAccountFixture[],
 		aspspName = 'ABN AMRO',
+		owner: Pick<Account, 'id'> = account,
 	) {
-		const connection = await fixtures.createConnection(account, {
+		const connection = await fixtures.createConnection(owner, {
 			aspspName,
 			providerSessionId: app.get(BankingEncryptionService).encrypt(providerSessionId),
 			consentValidUntil: new Date(Date.now() + 60 * 60 * 1000),

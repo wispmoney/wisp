@@ -38,8 +38,10 @@ import {
 	releaseLockSafely,
 	safeErrorCode,
 } from './bank-connection.utils';
+import {BankDisconnectRetryService} from './bank-disconnect-retry.service';
 import {BankingAuthorizationStateService} from './banking-authorization-state.service';
 import {type BankingConnectionLock, BankingConnectionLockService} from './banking-connection-lock.service';
+import {BankingConsentRevocationService} from './banking-consent-revocation.service';
 import {BankingEncryptionService} from './banking-encryption.service';
 import {BankingSyncQueueService} from './banking-sync-queue.service';
 import {
@@ -72,6 +74,8 @@ export class BankAuthorizationService {
 		private readonly connectionLockService: BankingConnectionLockService,
 		private readonly bankingSyncQueueService: BankingSyncQueueService,
 		private readonly derivedDataRefresh: DerivedDataRefreshService,
+		private readonly consentRevocationService: BankingConsentRevocationService,
+		private readonly bankDisconnectRetryService: BankDisconnectRetryService,
 	) {}
 
 	async startAuthorization(
@@ -215,9 +219,7 @@ export class BankAuthorizationService {
 			// The connection being re-authorized, if any, keeps its session and accounts.
 			if (!session.accounts.some((account) => account.uid)) {
 				await this.updatePendingAuthorization(pendingConnectionCriteria, BANK_CONNECTION_STATUSES.FAILED);
-				await this.enableBankingClient.deleteSession(session.sessionId).catch((error: unknown) => {
-					this.logger.warn(`Enable Banking session without accounts was not closed: ${safeErrorCode(error)}`);
-				});
+				await this.closeSession(session.sessionId);
 				return 'no_accounts';
 			}
 			await this.persistAuthorizedSession(
@@ -233,7 +235,7 @@ export class BankAuthorizationService {
 			await this.updatePendingAuthorization(pendingConnectionCriteria, BANK_CONNECTION_STATUSES.FAILED);
 			// Bank sync was switched off while the bank answered: close the consent the bank just gave.
 			if (session && error instanceof BankSyncNotEnabledException) {
-				await this.enableBankingClient.deleteSession(session.sessionId).catch(() => undefined);
+				await this.closeSession(session.sessionId);
 			}
 			return 'error';
 		}
@@ -461,6 +463,16 @@ export class BankAuthorizationService {
 				);
 			}
 		}
+	}
+
+	/** Closes the bank consent of a session Wisp does not keep; a close the provider does not confirm is retried. */
+	private async closeSession(sessionId: string): Promise<void> {
+		const unconfirmed = await this.consentRevocationService.revokeSessions([
+			{providerSessionId: this.encryptionService.encrypt(sessionId)},
+		]);
+		await this.bankDisconnectRetryService.retryLater(unconfirmed).catch((error: unknown) => {
+			this.logger.error(`Bank disconnect retry scheduling failed: ${safeErrorCode(error)}`);
+		});
 	}
 
 	private async updatePendingAuthorization(
