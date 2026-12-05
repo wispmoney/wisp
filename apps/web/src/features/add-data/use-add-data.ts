@@ -1,9 +1,12 @@
 import {createContext, useContext} from 'react';
 
-import type {ConnectingBank} from '@/features/banking/components/connect-bank-steps';
+import type {
+  ConnectingBank,
+  ReturnedResult,
+} from '@/features/banking/components/connect-bank-steps';
 import type {ImportStep} from '@/features/file-import/components/use-file-import';
 
-export type ConnectResult = 'connected' | 'cancelled' | 'error';
+export type ConnectResult = 'connected' | ReturnedResult;
 
 /** The click that opens the sheet: focus goes back to its button when the sheet closes. */
 export type Opener = {currentTarget: EventTarget | null};
@@ -15,7 +18,7 @@ export type AddDataAsk =
   | {kind: 'connect'}
   | {kind: 'show'; step: ImportStep}
   | {kind: 'drop'; files: File[]}
-  | {kind: 'returned'; result: 'cancelled' | 'error'; bank: ConnectingBank | null};
+  | {kind: 'returned'; result: ReturnedResult; bank: ConnectingBank | null};
 
 export type SheetState = {open: boolean; busy: boolean};
 

@@ -23,7 +23,7 @@ import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {pageHead} from '@/utils/page-title';
 import {savedDataStatus} from '@/utils/query-status';
 
-const bankConnectionResultSchema = z.enum(['connected', 'cancelled', 'error']);
+const bankConnectionResultSchema = z.enum(['connected', 'no_accounts', 'cancelled', 'error']);
 
 const searchSchema = z.object({
   result: bankConnectionResultSchema.optional(),

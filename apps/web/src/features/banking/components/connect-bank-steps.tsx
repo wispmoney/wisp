@@ -1,6 +1,6 @@
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import type {BankConnectionAspsp} from '@wisp/contracts';
-import {ChevronRight, CircleAlert, CircleX, Loader, Plus, Search} from 'lucide-react';
+import {ChevronRight, ListX, Loader, LogOut, Plus, Search, Unplug} from 'lucide-react';
 import {type MouseEvent, useMemo, useState} from 'react';
 
 import {BankConnectionLine} from '@/components/shared/bank-connection-line';
@@ -36,11 +36,14 @@ const prefetchedBanks = {...supportedBanksQueryOptions, meta: {background: true}
 
 export type ConnectingBank = Pick<BankConnectionAspsp, 'name' | 'country'>;
 
+/** How the bank's redirect ended when nothing was connected. */
+export type ReturnedResult = 'no_accounts' | 'cancelled' | 'error';
+
 export type ConnectStep =
   | {kind: 'bank'}
   | {kind: 'country'}
   | {kind: 'confirm'; bank: BankConnectionAspsp}
-  | {kind: 'returned'; result: 'cancelled' | 'error'; bank: ConnectingBank | null};
+  | {kind: 'returned'; result: ReturnedResult; bank: ConnectingBank | null};
 
 export function ConnectBankSteps({
   step,
@@ -223,27 +226,19 @@ function ReturnedStep({
 }) {
   const {result, bank} = step;
   const cancelled = result === 'cancelled';
-  const name = bank?.name ?? 'your bank';
-  const Icon = cancelled ? CircleAlert : CircleX;
+  const copy = returnedCopy(result, bank);
+  const Icon = copy.icon;
   return (
     <StepFrame
-      title={
-        cancelled ? `You didn't finish at ${name}` : `${bank?.name ?? 'Your bank'} didn't connect`
-      }
+      title={copy.title}
       srDescription='Nothing was connected.'
       body={
         <div className='grid gap-3'>
           {startFailure && <FailureAlert>{startFailure}</FailureAlert>}
-          <Alert role='alert' variant={cancelled ? 'warning' : 'destructive'}>
+          <Alert role='alert' variant={copy.variant}>
             <Icon aria-hidden='true' />
-            <AlertTitle>
-              {cancelled ? 'Nothing was connected' : "Couldn't finish the connection"}
-            </AlertTitle>
-            <AlertDescription className='wrap-anywhere'>
-              {cancelled
-                ? `You left ${bank ? `${bank.name}'s` : "your bank's"} site before approving access.`
-                : 'Nothing was connected. Try again in a few minutes.'}
-            </AlertDescription>
+            <AlertTitle>{copy.alertTitle}</AlertTitle>
+            <AlertDescription className='wrap-anywhere'>{copy.description}</AlertDescription>
           </Alert>
         </div>
       }
@@ -280,6 +275,36 @@ function ReturnedStep({
       }
     />
   );
+}
+
+function returnedCopy(result: ReturnedResult, bank: ConnectingBank | null) {
+  const shownName = bank?.name ?? 'Your bank';
+  switch (result) {
+    case 'cancelled':
+      return {
+        title: `You didn't finish at ${bank?.name ?? 'your bank'}`,
+        variant: 'warning',
+        icon: LogOut,
+        alertTitle: 'Nothing was connected',
+        description: `You left ${bank ? `${bank.name}'s` : "your bank's"} site before approving access.`,
+      } as const;
+    case 'no_accounts':
+      return {
+        title: `${shownName} didn't share any accounts`,
+        variant: 'warning',
+        icon: ListX,
+        alertTitle: 'Nothing was connected',
+        description: 'Try again and choose at least one account to share.',
+      } as const;
+    case 'error':
+      return {
+        title: `${shownName} didn't connect`,
+        variant: 'destructive',
+        icon: Unplug,
+        alertTitle: "Couldn't finish the connection",
+        description: 'Nothing was connected. Try again in a moment.',
+      } as const;
+  }
 }
 
 function BankStep({
