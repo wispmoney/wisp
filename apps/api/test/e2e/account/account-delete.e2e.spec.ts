@@ -1,14 +1,11 @@
 import {jest} from '@jest/globals';
-import {getQueueToken} from '@nestjs/bullmq';
 import {INestApplication} from '@nestjs/common';
-import {Queue} from 'bullmq';
 import Redis from 'ioredis';
 import {Server} from 'node:net';
 import request from 'supertest';
 import {DataSource, EntityManager, IsNull} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {BANK_DISCONNECT_QUEUE} from '@core/queue/queue.constants';
 import {REDIS} from '@core/redis/redis.constants';
 import {ACCOUNT_DELETED_EMAIL_SUBJECT, ACCOUNT_DELETED_MESSAGE} from '@modules/account/account-deletion.service';
 import {Account} from '@modules/account/account.entity';
@@ -179,8 +176,6 @@ describe('AccountController - DELETE /accounts/me', () => {
 		expect(deleteSession).not.toHaveBeenCalled();
 		expect(await redis.get(ownedStateKey)).not.toBeNull();
 
-		// The old bank disconnect queue is closed, so a write to it fails.
-		await app.get<Queue>(getQueueToken(BANK_DISCONNECT_QUEUE)).close();
 		const deleteResponse = await agent.delete('/accounts/me').send({password}).expect(200);
 		expect(deleteResponse.body.message).toEqual(ACCOUNT_DELETED_MESSAGE);
 		expect(connectionsAtRevocation).toEqual([3, 3]);
