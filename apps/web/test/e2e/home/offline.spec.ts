@@ -2,6 +2,7 @@ import type {Page} from '@playwright/test';
 import type {BankConnection} from '@wisp/contracts';
 
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
+import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {
   HOME_NOW,
   HOME_REVIEW_COUNTS,
@@ -53,7 +54,7 @@ const connection: BankConnection = {
   nextSyncAt: null,
   syncStatus: 'SUCCEEDED',
   baseCurrency: 'EUR',
-  bankAccounts: [],
+  bankAccounts: [MOCK_CONNECTION.bankAccounts[0]],
 };
 const LOGO_URL = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#2563eb"/></svg>',

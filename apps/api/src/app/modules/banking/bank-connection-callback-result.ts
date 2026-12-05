@@ -1,1 +1,1 @@
-export type BankConnectionCallbackResult = 'connected' | 'cancelled' | 'error';
+export type BankConnectionCallbackResult = 'connected' | 'no_accounts' | 'cancelled' | 'error';

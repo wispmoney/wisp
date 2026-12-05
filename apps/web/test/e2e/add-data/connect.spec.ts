@@ -70,12 +70,12 @@ test.describe('Connect a bank from Add data', () => {
     await expect(row.getByTestId('account-freshness')).toHaveText('Synced just now');
   });
 
-  test('back from the bank unfinished, the sheet says nothing was connected and tries the same bank again, through a failed start', async ({
+  test('back from the bank unfinished or without accounts, the sheet says nothing was connected and tries the same bank again, through a failed start', async ({
     page,
     baseURL,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
-    const answers = ['cancelled', 'error', 'connected'];
+    const answers = ['cancelled', 'error', 'no_accounts', 'connected'];
     const authorizations = await mockConnect(page, baseURL, () => answers.shift()!);
     await page.goto('/settings/profile');
 
@@ -108,14 +108,26 @@ test.describe('Connect a bank from Add data', () => {
     await sheet.getByRole('button', {name: 'Try again'}).click();
     await expect(sheet.getByRole('heading', {name: "Example Bank didn't connect"})).toBeVisible();
     await expect(sheet.getByRole('alert')).toContainText("Couldn't finish the connection");
+    expect(await countAfterToasts(page, page.getByText("Couldn't finish the connection"))).toBe(1);
     await expect(sheet.getByRole('button', {name: 'Import a file instead'})).toBeVisible();
+    await sheet.getByRole('button', {name: 'Try again'}).click();
+    await expect(
+      sheet.getByRole('heading', {name: "Example Bank didn't share any accounts"}),
+    ).toBeVisible();
+    await expect(sheet.getByRole('alert')).toHaveText(
+      'Nothing was connectedTry again and choose at least one account to share.',
+    );
+    expect(
+      await countAfterToasts(page, page.getByText('choose at least one account to share')),
+    ).toBe(1);
+    await expect(page.getByTestId(/^account-row-/)).toHaveCount(0);
     await sheet.getByRole('button', {name: 'Choose another bank'}).click();
     await expect(sheet.getByRole('heading', {name: 'Connect a bank'})).toBeVisible();
     await sheet.getByRole('button', {name: 'Example Bank', exact: true}).click();
     await sheet.getByRole('button', {name: 'Continue to Example Bank'}).click();
 
     await expect(page.getByText('Bank connection added')).toBeVisible();
-    expect(authorizations).toHaveLength(3);
+    expect(authorizations).toHaveLength(4);
   });
 
   test('a hand-off that fails to start says so on the bank step while the sheet is open, also after a failed bank list refresh, or as a toast once it has closed', async ({

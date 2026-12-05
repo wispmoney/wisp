@@ -101,7 +101,7 @@ function worstCase() {
       ...MOCK_CONNECTION,
       id: '00000000-0000-4000-8000-0000000000a3',
       aspspName: 'Банк Пример Северо-Западного федерального округа',
-      bankAccounts: [],
+      bankAccounts: [{...account, id: '00000000-0000-4000-8000-0000000000b7'}],
     },
     importedFiles([
       {
@@ -213,7 +213,6 @@ test.describe('accounts layout', () => {
         }
         if (name === 'worst case') {
           await expect(total).toHaveCount(0);
-          await expect(page.getByTestId('accounts-unlinked')).toContainText('No accounts shared');
           await expect(page.getByRole('button', {name: 'Reconnect'})).toHaveCount(4);
           await expect(page.getByRole('button', {name: 'Import newer'})).toHaveCount(1);
           await expect(page.getByRole('button', {name: /^Add balance of /})).toHaveCount(1);

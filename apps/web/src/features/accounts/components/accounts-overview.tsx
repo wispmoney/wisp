@@ -1,7 +1,7 @@
 import {Link} from '@tanstack/react-router';
 import type {BankAccount, BankConnection, BankImportSummary} from '@wisp/contracts';
-import {ChevronRight, Eye, Landmark, Trash2} from 'lucide-react';
-import {type MouseEvent, type ReactNode, useState} from 'react';
+import {ChevronRight, Eye, Landmark} from 'lucide-react';
+import {type MouseEvent, type ReactNode} from 'react';
 import {toast} from 'sonner';
 
 import {PendingLabel} from '@/components/shared/pending-label';
@@ -19,7 +19,7 @@ import {formatCurrency} from '@/utils/format-currency';
 
 import {useUpdateBankAccount} from '../api/use-bank-account-settings';
 import {useConnectBank} from '../api/use-connect-bank';
-import {accountFreshness, connectionProblem} from '../utils/account-freshness';
+import {accountFreshness} from '../utils/account-freshness';
 import {
   type AccountEntry,
   type Money,
@@ -28,7 +28,6 @@ import {
 } from '../utils/account-groups';
 import {accountSource, headlineFigure} from '../utils/account-labels';
 import {AccountTile, FreshnessLine} from './account-parts';
-import {RemoveConnectionDialog} from './remove-connection-dialog';
 
 function emptyDescription(bankSync: boolean, importable: boolean) {
   if (!bankSync) return 'Import a statement file from your bank to see its accounts here.';
@@ -89,8 +88,8 @@ export function AccountsOverview({
   if (isError)
     return <LoadErrorState title="Couldn't load accounts" error={error} onRetry={onRetry} />;
 
-  const {groups, total, unlinked, hidden} = groupAccounts(connections, now, bankSync);
-  if (groups.length === 0 && unlinked.length === 0 && hidden.length === 0)
+  const {groups, total, hidden} = groupAccounts(connections, now, bankSync);
+  if (groups.length === 0 && hidden.length === 0)
     return (
       <StateMessage
         icon={Landmark}
@@ -118,15 +117,6 @@ export function AccountsOverview({
 
   return (
     <div className='grid grid-cols-1 gap-3' data-testid='accounts-overview'>
-      {unlinked.length > 0 && (
-        <UnlinkedConnections
-          connections={unlinked}
-          bankLogos={bankLogos}
-          onReconnect={(connection) => void reconnect(connection)}
-          isStarting={isStarting}
-          now={now}
-        />
-      )}
       {total && groups.length > 0 && (
         <Card className='p-4' data-testid='accounts-total'>
           <p className='text-body-small text-muted-foreground'>Across all accounts</p>
@@ -339,80 +329,6 @@ function AccountRow({
         className='col-start-2 max-sm:col-span-2'
       />
     </div>
-  );
-}
-
-function UnlinkedConnections({
-  connections,
-  bankLogos,
-  onReconnect,
-  isStarting,
-  now,
-}: {
-  connections: BankConnection[];
-  bankLogos: BankLogos;
-  onReconnect: (connection: BankConnection) => void;
-  isStarting: boolean;
-  now: number;
-}) {
-  const [removing, setRemoving] = useState<{connection: BankConnection; open: boolean} | null>(
-    null,
-  );
-  const bankSync = useBankSync();
-  return (
-    <Card
-      role='region'
-      aria-labelledby='accounts-unlinked-heading'
-      data-testid='accounts-unlinked'
-      className='p-4 pb-2'
-    >
-      <h2 id='accounts-unlinked-heading' className='text-card-title'>
-        Banks without accounts
-      </h2>
-      <ul className='-mx-3 mt-2 grid grid-cols-1 divide-y divide-border/60'>
-        {connections.map((connection) => {
-          const problem = connectionProblem(connection, now, bankSync);
-          return (
-            <li
-              key={connection.id}
-              data-testid={`unlinked-connection-${connection.id}`}
-              className={cn(ROW, 'grid-cols-[auto_minmax(0,1fr)_auto]')}
-            >
-              <AccountTile
-                connection={connection}
-                artwork={bankLogos[bankLogoKey(connection.aspspName, connection.aspspCountry)]}
-              />
-              <span className='min-w-0'>
-                <span className='block truncate text-body'>{connection.aspspName}</span>
-                <FreshnessLine
-                  freshness={problem ?? {tone: 'quiet', label: 'No accounts shared', action: null}}
-                  onReconnect={() => onReconnect(connection)}
-                  names={{account: connection.aspspName, bank: connection.aspspName}}
-                  isStarting={isStarting}
-                />
-              </span>
-              <Button
-                variant='ghost'
-                size='icon'
-                aria-label={`Remove ${connection.aspspName}`}
-                onClick={() => setRemoving({connection, open: true})}
-                className='text-destructive hover:text-destructive'
-              >
-                <Trash2 aria-hidden='true' />
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
-      {removing && (
-        <RemoveConnectionDialog
-          connection={removing.connection}
-          open={removing.open}
-          onOpenChange={(open) => setRemoving((current) => current && {...current, open})}
-          onRemoved={() => setRemoving((current) => current && {...current, open: false})}
-        />
-      )}
-    </Card>
   );
 }
 

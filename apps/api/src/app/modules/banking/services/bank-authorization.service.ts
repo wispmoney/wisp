@@ -38,8 +38,10 @@ import {
 	releaseLockSafely,
 	safeErrorCode,
 } from './bank-connection.utils';
+import {BankDisconnectRetryService} from './bank-disconnect-retry.service';
 import {BankingAuthorizationStateService} from './banking-authorization-state.service';
 import {type BankingConnectionLock, BankingConnectionLockService} from './banking-connection-lock.service';
+import {BankingConsentRevocationService} from './banking-consent-revocation.service';
 import {BankingEncryptionService} from './banking-encryption.service';
 import {BankingSyncQueueService} from './banking-sync-queue.service';
 import {
@@ -72,6 +74,8 @@ export class BankAuthorizationService {
 		private readonly connectionLockService: BankingConnectionLockService,
 		private readonly bankingSyncQueueService: BankingSyncQueueService,
 		private readonly derivedDataRefresh: DerivedDataRefreshService,
+		private readonly consentRevocationService: BankingConsentRevocationService,
+		private readonly bankDisconnectRetryService: BankDisconnectRetryService,
 	) {}
 
 	async startAuthorization(
@@ -142,6 +146,7 @@ export class BankAuthorizationService {
 				await this.updatePendingAuthorization(
 					{
 						id: connection.id,
+						accountId: account.id,
 						status: BANK_CONNECTION_STATUSES.PENDING_AUTHORIZATION,
 						authorizationStateHash: this.hashAuthorizationState(state),
 					},
@@ -186,11 +191,12 @@ export class BankAuthorizationService {
 		const authorizationStateHash = this.hashAuthorizationState(query.state);
 		const pendingConnectionCriteria = {
 			id: state.connectionId,
+			accountId: state.accountId,
 			status: BANK_CONNECTION_STATUSES.PENDING_AUTHORIZATION,
 			authorizationStateHash,
 		};
 		const connection = await this.bankConnectionRepository.findOne({
-			where: {...pendingConnectionCriteria, account: {id: state.accountId}},
+			where: pendingConnectionCriteria,
 		});
 		if (!connection) return 'error';
 
@@ -210,6 +216,12 @@ export class BankAuthorizationService {
 		let session: EnableBankingSession | undefined;
 		try {
 			session = await this.enableBankingClient.createSession(query.code);
+			// The connection being re-authorized, if any, keeps its session and accounts.
+			if (!session.accounts.some((account) => account.uid)) {
+				await this.closeSession(session.sessionId);
+				await this.updatePendingAuthorization(pendingConnectionCriteria, BANK_CONNECTION_STATUSES.FAILED);
+				return 'no_accounts';
+			}
 			await this.persistAuthorizedSession(
 				state.accountId,
 				connection.id,
@@ -223,7 +235,7 @@ export class BankAuthorizationService {
 			await this.updatePendingAuthorization(pendingConnectionCriteria, BANK_CONNECTION_STATUSES.FAILED);
 			// Bank sync was switched off while the bank answered: close the consent the bank just gave.
 			if (session && error instanceof BankSyncNotEnabledException) {
-				await this.enableBankingClient.deleteSession(session.sessionId).catch(() => undefined);
+				await this.closeSession(session.sessionId);
 			}
 			return 'error';
 		}
@@ -453,8 +465,18 @@ export class BankAuthorizationService {
 		}
 	}
 
+	private async closeSession(sessionId: string): Promise<void> {
+		const unconfirmed = await this.consentRevocationService.revokeSessions([
+			{providerSessionId: this.encryptionService.encrypt(sessionId)},
+		]);
+		// Not awaited: the queue's Redis client waits out an outage, and the bank's redirect must not wait with it.
+		void this.bankDisconnectRetryService.retryLater(unconfirmed).catch((error: unknown) => {
+			this.logger.error(`Bank disconnect retry scheduling failed: ${safeErrorCode(error)}`);
+		});
+	}
+
 	private async updatePendingAuthorization(
-		criteria: {id: string; status: string; authorizationStateHash: string},
+		criteria: {id: string; accountId: string; status: string; authorizationStateHash: string},
 		status: string,
 	): Promise<boolean> {
 		const result = await this.bankConnectionRepository.update(criteria, {status, authorizationStateHash: null});
