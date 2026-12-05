@@ -8,9 +8,9 @@ import {SessionService} from '@core/session/session.service';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
-import {BankDisconnectRetryService} from '@modules/banking/services/bank-disconnect-retry.service';
 import {BankingAuthorizationStateService} from '@modules/banking/services/banking-authorization-state.service';
 import {BankingConsentRevocationService} from '@modules/banking/services/banking-consent-revocation.service';
+import {PendingProviderDeleteService} from '@modules/banking/services/pending-provider-delete.service';
 
 import {AccountDeletionService} from './account-deletion.service';
 import {AccountService} from './account.service';
@@ -42,7 +42,11 @@ function buildService() {
 	};
 	const dataSource = {
 		transaction: jest.fn(async (callback: (manager: unknown) => Promise<void>) =>
-			callback({delete: jest.fn().mockResolvedValue({affected: 1}), query: jest.fn().mockResolvedValue([])}),
+			callback({
+				delete: jest.fn().mockResolvedValue({affected: 1}),
+				query: jest.fn().mockResolvedValue([]),
+				getRepository: jest.fn(() => ({find: jest.fn().mockResolvedValue([])})),
+			}),
 		),
 	};
 	const emailService = {
@@ -75,7 +79,10 @@ function buildService() {
 		bankConnectionRepository as unknown as Repository<BankConnection>,
 		twoFactorService as unknown as TwoFactorService,
 		new Clock(),
-		{retryLater: jest.fn().mockResolvedValue(undefined)} as unknown as BankDisconnectRetryService,
+		{
+			record: jest.fn().mockResolvedValue(new Map()),
+			closeRecorded: jest.fn().mockResolvedValue(undefined),
+		} as unknown as PendingProviderDeleteService,
 	);
 
 	return {
