@@ -137,38 +137,35 @@ export function BankTransactionDetailsPanel({
   }
 
   const date = transaction?.transactionDate || transaction?.bookingDate;
-  const closeButton = (
+  const cornerButton = (
+    side: 'left' | 'right',
+    label: string,
+    onClick: () => void,
+    icon: ReactNode,
+  ) => (
     <Button
       variant='ghost'
       size='icon'
       className={cn(
         'absolute z-10 text-muted-foreground',
-        pinClose
-          ? 'top-3 right-3 size-9 rounded-full bg-muted hover:bg-accent'
-          : 'top-2 right-2 size-11',
+        pinClose ? 'top-3 size-9 rounded-full bg-muted hover:bg-accent' : 'top-2 size-11',
+        (pinClose ? {left: 'left-3', right: 'right-3'} : {left: 'left-2', right: 'right-2'})[side],
       )}
-      aria-label='Close transaction details'
-      onClick={onClose}
+      aria-label={label}
+      onClick={onClick}
     >
-      <X aria-hidden='true' />
+      {icon}
     </Button>
   );
-  const backButton = back && (
-    <Button
-      variant='ghost'
-      size='icon'
-      className={cn(
-        'absolute z-10 text-muted-foreground',
-        pinClose
-          ? 'top-3 left-3 size-9 rounded-full bg-muted hover:bg-accent'
-          : 'top-2 left-2 size-11',
-      )}
-      aria-label={`Back to ${back.label}`}
-      onClick={back.onBack}
-    >
-      <ArrowLeft aria-hidden='true' />
-    </Button>
+  const closeButton = cornerButton(
+    'right',
+    'Close transaction details',
+    onClose,
+    <X aria-hidden='true' />,
   );
+  const backButton =
+    back &&
+    cornerButton('left', `Back to ${back.label}`, back.onBack, <ArrowLeft aria-hidden='true' />);
   const detailsBody = () => {
     if (isLoading)
       return (

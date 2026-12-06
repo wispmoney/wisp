@@ -5,11 +5,13 @@ import {api} from '@/utils/api';
 
 import {type CachedTransactionList, listedPages} from './listed-transactions';
 import {bankQueryKeys} from './query-keys';
+import {recurringQueryKeys} from './recurring-query-keys';
 
 const findListedBankTransaction = (queryClient: QueryClient, id: BankTransaction['id']) => {
-  for (const [, list] of queryClient.getQueriesData<CachedTransactionList>({
-    queryKey: bankQueryKeys.transactionsRoot,
-  })) {
+  const lists = [bankQueryKeys.transactionsRoot, recurringQueryKeys.allPayments()].flatMap(
+    (queryKey) => queryClient.getQueriesData<CachedTransactionList>({queryKey}),
+  );
+  for (const [, list] of lists) {
     for (const page of listedPages(list)) {
       const transaction = page.transactions.find((listed) => listed.id === id);
       if (transaction) return transaction;

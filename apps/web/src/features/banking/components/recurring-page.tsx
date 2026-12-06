@@ -59,7 +59,6 @@ import {RecurringSeriesRow} from './recurring-series-row';
 type Open = (key: string) => void;
 
 /** A card as a section of its own; `Card` cannot take another element. */
-const CARD = 'rounded-lg border bg-card text-card-foreground';
 
 const day = (date: string) => format(parseCalendarDate(date), 'd MMM');
 
@@ -193,15 +192,17 @@ export function RecurringPage({
           onOpen={open}
         />
         {later.length > 0 && (
-          <section aria-label='Later' className={cn(CARD, 'overflow-hidden')}>
-            <h2 className='px-4 pt-3 pb-1 text-card-title'>Later</h2>
-            <SeriesList
-              series={later}
-              baseCurrency={baseCurrency}
-              asOf={asOf}
-              selectedKey={selectedKey}
-              onOpen={open}
-            />
+          <section aria-label='Later'>
+            <Card className='overflow-hidden'>
+              <h2 className='px-4 pt-3 pb-1 text-card-title'>Later</h2>
+              <SeriesList
+                series={later}
+                baseCurrency={baseCurrency}
+                asOf={asOf}
+                selectedKey={selectedKey}
+                onOpen={open}
+              />
+            </Card>
           </section>
         )}
         {(
@@ -345,6 +346,11 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
     list.series
       .flatMap(({thisMonth}) => thisMonth?.due ?? [])
       .reduce((sum, due) => sum + (due.late && due.amount !== null ? toCents(due.amount) : 0), 0);
+  const lateCount = (list: RecurringSeriesLists['expenses']) =>
+    list.series.reduce(
+      (count, {thisMonth}) => count + (thisMonth?.due.filter((due) => due.late).length ?? 0),
+      0,
+    );
   // A payment still due without a base-currency amount adds nothing to the totals, yet the month is not done.
   const dueCount = (list: RecurringSeriesLists['expenses']) =>
     list.series.reduce((count, {thisMonth}) => count + (thisMonth?.due.length ?? 0), 0);
@@ -357,6 +363,7 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
       paid: toCents(expenses.thisMonth.paid),
       remaining: toCents(expenses.thisMonth.remaining),
       late: lateCents(expenses),
+      lateCount: lateCount(expenses),
       due: dueCount(expenses),
       arrived: paidCount(expenses),
       // Income with nothing in yet reads as what is to come; bills always show what was paid of the total.
@@ -367,6 +374,7 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
       allDone: 'All paid',
       tone: 'text-foreground',
       figure: 'text-foreground',
+      lateFigure: 'text-warning',
       bar: 'chart',
     },
     {
@@ -375,6 +383,7 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
       paid: toCents(income.thisMonth.paid),
       remaining: toCents(income.thisMonth.remaining),
       late: lateCents(income),
+      lateCount: lateCount(income),
       due: dueCount(income),
       arrived: paidCount(income),
       shorthand: true,
@@ -384,6 +393,7 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
       allDone: 'All received',
       tone: 'text-success',
       figure: 'text-success',
+      lateFigure: 'text-success',
       bar: 'success',
     },
   ] as const;
@@ -398,9 +408,19 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
     <Card className='grid grid-cols-1 gap-4 p-4' data-testid='recurring-summary'>
       {shownRows.map((row) => {
         const total = row.paid + row.remaining;
-        const late = row.late > 0 && (
-          <Figure className='text-warning'>{money(row.late)} late</Figure>
-        );
+        // A late payment with no base-currency amount is counted, not summed.
+        const late =
+          row.late > 0 ? (
+            <>
+              <Figure className={row.lateFigure}>
+                {row.sign}
+                {money(row.late)}
+              </Figure>{' '}
+              <span className='text-warning'>late</span>
+            </>
+          ) : (
+            row.lateCount > 0 && <span className='text-warning'>{row.lateCount} late</span>
+          );
         return (
           <section key={row.id} aria-label={row.label} className='grid grid-cols-1 gap-2'>
             <h2 className='text-body-small text-muted-foreground'>{row.label}</h2>
@@ -449,7 +469,12 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
                 )}
                 <p className='text-body-small text-muted-foreground'>
                   {row.due === 0 && row.allDone}
-                  {row.due > 0 && row.remaining === 0 && `${row.due} still ${row.toCome}`}
+                  {row.due > 0 && row.remaining === 0 && (
+                    <>
+                      {row.due} still {row.toCome}
+                      {late && <> · {late}</>}
+                    </>
+                  )}
                   {row.remaining > 0 && (
                     <>
                       <Figure className={row.figure}>
@@ -515,51 +540,53 @@ function MonthGroupCard({
 }) {
   const {title, icon: Icon} = HEADINGS[group.id];
   return (
-    <section aria-label={title} className={cn(CARD, 'overflow-hidden')}>
-      <h2
-        className={cn(
-          'flex items-center justify-between gap-3 px-4 pt-3 pb-1 text-card-title',
-          group.id === 'late' && 'text-warning',
-        )}
-      >
-        <span className='inline-flex items-center gap-2'>
-          <Icon aria-hidden className='size-4' />
-          {title}
-        </span>
-        <span
+    <section aria-label={title}>
+      <Card className='overflow-hidden'>
+        <h2
           className={cn(
-            'numeric font-medium',
-            group.id === 'income' ? 'text-success' : 'text-muted-foreground',
+            'flex items-center justify-between gap-3 px-4 pt-3 pb-1 text-card-title',
+            group.id === 'late' && 'text-warning',
           )}
         >
-          {group.id === 'income' && '+'}
-          {formatMoney(group.cents / 100, baseCurrency)}
-        </span>
-      </h2>
-      <ul className='divide-y divide-border/60'>
-        {group.entries.map((entry) => (
-          <li key={entry.series.key} data-testid={`recurring-series-${entry.series.key}`}>
-            <RecurringSeriesRow
-              series={entry.series}
-              detail={entryDetail(entry, group.id)}
-              amount={entryAmount(entry.series, entry.cents, entry.kind !== 'paid', baseCurrency)}
-              hint={
-                entry.series.currency !== baseCurrency &&
-                entry.cents !== null &&
-                !entry.series.priceChange &&
-                !entry.series.amountRange
-                  ? formatAmount(entry.series)
-                  : seriesHint(entry.series, baseCurrency)
-              }
-              flags={seriesFlags(entry.series).filter(
-                (flag) => flag === 'pricier' || (group.id === 'income' && flag === 'late'),
-              )}
-              selected={entry.series.key === selectedKey}
-              onOpen={onOpen}
-            />
-          </li>
-        ))}
-      </ul>
+          <span className='inline-flex items-center gap-2'>
+            <Icon aria-hidden className='size-4' />
+            {title}
+          </span>
+          <span
+            className={cn(
+              'numeric font-medium',
+              group.id === 'income' ? 'text-success' : 'text-muted-foreground',
+            )}
+          >
+            {group.id === 'income' && '+'}
+            {formatMoney(group.cents / 100, baseCurrency)}
+          </span>
+        </h2>
+        <ul className='divide-y divide-border/60'>
+          {group.entries.map((entry) => (
+            <li key={entry.series.key} data-testid={`recurring-series-${entry.series.key}`}>
+              <RecurringSeriesRow
+                series={entry.series}
+                detail={entryDetail(entry, group.id)}
+                amount={entryAmount(entry.series, entry.cents, entry.kind !== 'paid', baseCurrency)}
+                hint={
+                  entry.series.currency !== baseCurrency &&
+                  entry.cents !== null &&
+                  !entry.series.priceChange &&
+                  !entry.series.amountRange
+                    ? formatAmount(entry.series)
+                    : seriesHint(entry.series, baseCurrency)
+                }
+                flags={seriesFlags(entry.series).filter(
+                  (flag) => flag === 'pricier' || (group.id === 'income' && flag === 'late'),
+                )}
+                selected={entry.series.key === selectedKey}
+                onOpen={onOpen}
+              />
+            </li>
+          ))}
+        </ul>
+      </Card>
     </section>
   );
 }
@@ -610,19 +637,21 @@ function Folded({
   onOpen: Open;
 }) {
   return (
-    <section aria-label={title} className={cn(CARD, 'overflow-hidden')}>
-      <details className='group'>
-        <summary className='flex min-h-13 cursor-pointer list-none items-center gap-2 px-4 py-3 text-body-small text-primary select-none hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden'>
-          <ChevronRight
-            aria-hidden
-            className='size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none'
-          />
-          {title} ({series.length})
-        </summary>
-        <div className='border-t'>
-          <SeriesList series={series} muted {...list} />
-        </div>
-      </details>
+    <section aria-label={title}>
+      <Card className='overflow-hidden'>
+        <details className='group'>
+          <summary className='flex min-h-13 cursor-pointer list-none items-center gap-2 px-4 py-3 text-body-small text-primary select-none hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden'>
+            <ChevronRight
+              aria-hidden
+              className='size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none'
+            />
+            {title} ({series.length})
+          </summary>
+          <div className='border-t'>
+            <SeriesList series={series} muted {...list} />
+          </div>
+        </details>
+      </Card>
     </section>
   );
 }

@@ -172,7 +172,6 @@ const ROUND_BUTTON =
   'absolute -top-3 z-10 size-9 rounded-full bg-muted text-muted-foreground hover:bg-accent max-sm:size-11';
 
 /** Back and Close in the corners where the transaction details keep their Close, so leaving moves nothing. */
-/** A details panel's round Back and Close, pinned to its top corners. */
 export function MerchantPanelButtons({
   onBack,
   backLabel,

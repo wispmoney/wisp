@@ -6,6 +6,7 @@ import {Fragment, useLayoutEffect, useRef, useState} from 'react';
 import {Bar, BarChart, Cell, XAxis, type XAxisTickContentProps} from 'recharts';
 
 import {LoadMore} from '@/components/shared/load-more';
+import {PendingLabel} from '@/components/shared/pending-label';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Badge} from '@/components/ui/badge';
@@ -15,6 +16,7 @@ import {Skeleton} from '@/components/ui/skeleton';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {formatMoney, formatWholeMoney} from '@/features/dashboard/utils/money';
 import {MerchantPanelButtons} from '@/features/merchants/components/merchant-detail';
+import {SettingsRowButton} from '@/features/settings/components/settings-group';
 import {cn} from '@/utils/cn';
 
 import {useGetRecurringPayments} from '../api/use-get-recurring-payments';
@@ -48,6 +50,9 @@ export function RecurringSeriesDetail({
   onOpenPayment: (transactionId: string) => void;
 }) {
   const {update, isPending: busy, saving} = useUpdateRecurringSeries();
+  const hideNote = series.hidden
+    ? 'Put it back in your bills and totals'
+    : 'Leave it out of your bills and totals';
   const {continuation} = series;
   const isIncome = series.direction === 'INCOME';
   const monthly = formatMonthlyEquivalent(series, baseCurrency);
@@ -105,7 +110,6 @@ export function RecurringSeriesDetail({
               : format(parseCalendarDate(series.nextExpectedDate), 'EEE d MMM')
           }
         />
-        {/* A varying series' range is a badge above, where it can wrap; a fact holds one amount. */}
         {/* Estimates are whole amounts, and their "about" sits in the label, so the largest still fits a phone. */}
         <Fact
           label={variable ? 'Usually about' : 'Price'}
@@ -116,7 +120,6 @@ export function RecurringSeriesDetail({
           }
           numeric
         />
-        {/* A yearly total is whole amounts too; they also keep large totals on one line. */}
         <Fact
           label={variable ? 'A year, about' : 'A year'}
           value={yearly === null ? '—' : formatWholeMoney(yearly, baseCurrency)}
@@ -130,8 +133,7 @@ export function RecurringSeriesDetail({
 
       <div className={GROUP}>
         {continuation && (
-          <button
-            type='button'
+          <SettingsRowButton
             // Stays focusable while saving, so focus is still here when the series changes.
             aria-disabled={busy}
             onClick={() =>
@@ -143,59 +145,54 @@ export function RecurringSeriesDetail({
                 previousName: continuation.previousName,
               })
             }
-            className={ACTION_ROW}
-          >
-            {continuation.linked ? (
-              <Link2Off aria-hidden className='size-5 shrink-0 text-muted-foreground' />
-            ) : (
-              <Link2 aria-hidden className='size-5 shrink-0 text-muted-foreground' />
-            )}
-            <span className='min-w-0 flex-1'>
-              <span className='block font-medium'>
-                {continuation.linked ? 'Unlink earlier payments' : 'Link earlier payments'}
-              </span>
-              <span className='mt-0.5 block text-body-small wrap-anywhere text-muted-foreground'>
-                {saving?.kind === 'linked' ? (
-                  'Saving…'
-                ) : (
-                  <>
-                    {continuation.linked ? 'Joined with ' : 'Kept apart from '}
-                    <span className='text-foreground'>{continuation.previousName}</span>,{' '}
-                    <span className='whitespace-nowrap'>
-                      {monthRange(continuation.previousFirstDate, continuation.previousLastDate)}
-                    </span>
-                  </>
-                )}
-              </span>
-            </span>
-          </button>
+            icon={
+              continuation.linked ? (
+                <Link2Off aria-hidden className={ACTION_ICON} />
+              ) : (
+                <Link2 aria-hidden className={ACTION_ICON} />
+              )
+            }
+            label={continuation.linked ? 'Unlink earlier payments' : 'Link earlier payments'}
+            value={
+              saving?.kind === 'linked' ? (
+                <span className='inline-flex items-center'>
+                  <PendingLabel>Saving…</PendingLabel>
+                </span>
+              ) : (
+                <>
+                  {continuation.linked ? 'Joined with ' : 'Kept apart from '}
+                  <span className='text-foreground'>{continuation.previousName}</span>,{' '}
+                  <span className='whitespace-nowrap'>
+                    {monthRange(continuation.previousFirstDate, continuation.previousLastDate)}
+                  </span>
+                </>
+              )
+            }
+          />
         )}
-        <button
-          type='button'
+        <SettingsRowButton
           aria-disabled={busy}
           onClick={() =>
             !busy && void update({kind: 'hidden', key: series.key, hidden: !series.hidden})
           }
-          className={ACTION_ROW}
-        >
-          {series.hidden ? (
-            <Repeat aria-hidden className='size-5 shrink-0 text-muted-foreground' />
-          ) : (
-            <RepeatOff aria-hidden className='size-5 shrink-0 text-muted-foreground' />
-          )}
-          <span className='min-w-0 flex-1'>
-            <span className='block font-medium'>
-              {series.hidden ? 'Count as recurring again' : 'Not recurring'}
-            </span>
-            <span className='mt-0.5 block text-body-small text-muted-foreground'>
-              {saving?.kind === 'hidden' && 'Saving…'}
-              {saving?.kind !== 'hidden' &&
-                (series.hidden
-                  ? 'Put it back in your bills and totals'
-                  : 'Leave it out of your bills and totals')}
-            </span>
-          </span>
-        </button>
+          icon={
+            series.hidden ? (
+              <Repeat aria-hidden className={ACTION_ICON} />
+            ) : (
+              <RepeatOff aria-hidden className={ACTION_ICON} />
+            )
+          }
+          label={series.hidden ? 'Count as recurring again' : 'Not recurring'}
+          value={
+            saving?.kind === 'hidden' ? (
+              <span className='inline-flex items-center'>
+                <PendingLabel>Saving…</PendingLabel>
+              </span>
+            ) : (
+              hideNote
+            )
+          }
+        />
       </div>
 
       <PaymentHistory series={series} asOf={asOf} onOpenPayment={onOpenPayment} />
@@ -204,8 +201,7 @@ export function RecurringSeriesDetail({
 }
 
 const GROUP = 'divide-y overflow-hidden rounded-lg border bg-card';
-const ACTION_ROW =
-  'flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-disabled:opacity-50';
+const ACTION_ICON = 'size-5 shrink-0 text-muted-foreground';
 
 /** "Apr–Aug 2026", or "Nov 2025–Feb 2026" across a new year. */
 function monthRange(first: string, last: string) {

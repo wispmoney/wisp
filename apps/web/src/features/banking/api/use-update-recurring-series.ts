@@ -34,6 +34,16 @@ function message(change: Change) {
     : `Unlinked from ${change.previousName}.`;
 }
 
+function failure(change: Change) {
+  if (change.kind === 'hidden')
+    return change.hidden
+      ? "Couldn't hide this recurring payment. Try again."
+      : "Couldn't count this as recurring again. Try again.";
+  return change.linked
+    ? `Couldn't link with ${change.previousName}. Try again.`
+    : `Couldn't unlink from ${change.previousName}. Try again.`;
+}
+
 /**
  * Hides a series or unlinks a joined history, and the reverse. Every change offers an undo, so a
  * wrong automatic result is one tap away from fixed. It never changes the transactions themselves.
@@ -57,7 +67,7 @@ export const useUpdateRecurringSeries = () => {
     try {
       await mutateAsync(change);
     } catch (error) {
-      if (!wasToasted(error)) toast.error('Could not save. Try again.');
+      if (!wasToasted(error)) toast.error(failure(change));
       return;
     }
     toast.success(

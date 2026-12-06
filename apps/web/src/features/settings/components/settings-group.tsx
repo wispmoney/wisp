@@ -63,20 +63,23 @@ type SettingsRowButtonProps = Omit<ComponentPropsWithoutRef<'button'>, 'value'> 
   label: ReactNode;
   value?: ReactNode;
   tone?: 'default' | 'destructive' | 'create';
+  /** Leads the row; an action row with one acts in place, so it has no chevron. */
+  icon?: ReactNode;
 };
 
 export const SettingsRowButton = forwardRef<HTMLButtonElement, SettingsRowButtonProps>(
-  ({label, value, tone = 'default', className, ...props}, ref) => (
+  ({label, value, tone = 'default', icon, className, ...props}, ref) => (
     <button
       ref={ref}
       type='button'
       className={cn(
-        'flex min-h-16 w-full touch-manipulation items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50',
+        'flex min-h-16 w-full touch-manipulation items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:opacity-50',
         className,
       )}
       {...props}
     >
-      <span className='min-w-0'>
+      {icon}
+      <span className={cn('min-w-0', icon && 'flex-1')}>
         <span
           className={cn(
             'block text-body font-medium',
@@ -92,7 +95,7 @@ export const SettingsRowButton = forwardRef<HTMLButtonElement, SettingsRowButton
           </span>
         )}
       </span>
-      {tone === 'default' && (
+      {tone === 'default' && !icon && (
         <ChevronRight aria-hidden='true' className='size-4 shrink-0 text-faint' />
       )}
     </button>

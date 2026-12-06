@@ -154,9 +154,8 @@ export function RecurringCalendar({
                       <SeriesTile
                         key={item.id}
                         series={item.series}
-                        iconClassName='size-3'
+                        size='day'
                         className={cn(
-                          'size-5',
                           item.kind === 'paid' && 'opacity-50',
                           item.kind === 'late' && 'ring-2 ring-warning',
                         )}
@@ -267,7 +266,7 @@ function CalendarChip({
       )}
     >
       <span className='flex min-w-0 items-center gap-1 font-medium'>
-        <SeriesTile series={series} className='size-4' iconClassName='size-2.5' />
+        <SeriesTile series={series} size='chip' />
         <span className='truncate'>{series.name}</span>
         <KindIcon kind={kind} />
       </span>

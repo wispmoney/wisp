@@ -3,7 +3,7 @@ import {addMonths, addWeeks, format} from 'date-fns';
 
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 
-import {dayInMonth, paidMonth} from './recurring-format';
+import {dayInMonth, paymentMonth} from './recurring-format';
 
 /** `before`: the period ended before the series' first payment. */
 export type PeriodState = 'paid' | 'late' | 'due' | 'none' | 'before';
@@ -43,14 +43,6 @@ function periodLabel(start: number, span: number) {
   return format(first, 'MMM');
 }
 
-/** Days a quarterly or yearly payment may be off its billing day and still pay that slot, as the API allows. */
-const TOLERANCE_DAYS: Partial<Record<RecurringSeries['cadence'], number>> = {
-  QUARTERLY: 12,
-  YEARLY: 20,
-};
-
-const monthIndex = (date: string) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
-
 /**
  * Expected dates from `from`, one rhythm apart, for about 14 months. A calendar rhythm keeps `from`'s day of the
  * month, as the API projects them.
@@ -66,28 +58,6 @@ function expectedDates(series: RecurringSeries, from: string) {
       start.getDate(),
     );
   }).map((date) => format(date, 'yyyy-MM-dd'));
-}
-
-/**
- * The month a quarterly or yearly payment pays: the nearest of its billing months next to the one it was made in, as
- * the API places it, so a payment made a few days early still pays its own quarter or year.
- */
-function billedMonth(series: RecurringSeries, date: string, span: number) {
-  const cycle = monthIndex(series.nextExpectedDate) % span;
-  const day = series.anchorDay ?? Number(series.nextExpectedDate.slice(8, 10));
-  const paid = monthIndex(date);
-  const distance = (index: number) =>
-    Math.abs(
-      dayInMonth(Math.floor(index / 12), index % 12, day).getTime() -
-        parseCalendarDate(date).getTime(),
-    );
-  const tolerance = (TOLERANCE_DAYS[series.cadence] ?? 0) * 86_400_000;
-  const slot = [paid - 1, paid, paid + 1]
-    .filter((index) => (((index - cycle) % span) + span) % span === 0)
-    .filter((index) => distance(index) <= tolerance)
-    .sort((a, b) => distance(a) - distance(b))[0];
-  const month = slot ?? paid;
-  return `${Math.floor(month / 12)}-${String((month % 12) + 1).padStart(2, '0')}`;
 }
 
 /**
@@ -108,16 +78,11 @@ export function paymentPeriods(
     .sort();
   const late = series.flags.includes('LATE');
   const expected = expectedDates(series, series.nextExpectedDate);
-  const began = periodOf(
-    span === 1 ? paidMonth(series.firstDate, series) : billedMonth(series, series.firstDate, span),
-    span,
-  );
+  const began = periodOf(paymentMonth(series.firstDate, series), span);
 
   return [now - span, now, now + span].map((start) => {
     const current = start === now;
-    const inPeriod = (date: string) =>
-      periodOf(span === 1 ? paidMonth(date, series) : billedMonth(series, date, span), span) ===
-      start;
+    const inPeriod = (date: string) => periodOf(paymentMonth(date, series), span) === start;
     let paid = paidDates.filter(inPeriod);
     let due: string[];
     let lateCount = 0;
