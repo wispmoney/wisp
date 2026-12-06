@@ -375,7 +375,7 @@ for (const viewport of [
     await expectFactsOnTwoLines(page);
     await expect(detail(page)).toContainText('Last payment €160.00, pricier than usual');
     await expect(detail(page).getByRole('list', {name: 'Payment status'})).toContainText(
-      'OctoberLateDue 5 Oct',
+      'OctLateDue 5 Oct',
     );
     await expectNoHorizontalOverflow(page);
     await closeDetails(page);
@@ -451,14 +451,16 @@ for (const viewport of [
       },
     });
     const apart = series({...current, continuation: {...joined.continuation!, linked: false}});
-    state.expenses = [joined];
+    // Another account's bill already kept apart from the same earlier history: unlinking still opens the new one.
+    const sibling = series({...apart, key: 'b9'.repeat(16), name: 'Example Motion Othertown'});
+    state.expenses = [sibling, joined];
     const writes: Array<{key: string; linked: boolean}> = [];
     await page.route('**/recurring-series/*/continuation', (route) => {
       const parts = route.request().url().split('/');
       const key = parts[parts.length - 2];
       const {linked} = route.request().postDataJSON() as {linked: boolean};
       writes.push({key, linked});
-      state.expenses = linked ? [joined] : [apart, previous];
+      state.expenses = linked ? [sibling, joined] : [sibling, apart, previous];
       return route.fulfill({status: 204});
     });
     await page.goto('/recurring');
@@ -516,8 +518,11 @@ test('says it is saving, then that hiding could not be saved', async ({page}) =>
   await openSeries(page, GYM_KEY);
   const hide = detail(page).getByRole('button', {name: 'Not recurring'});
   await hide.click();
-  await expect(hide).toContainText('Saving…');
-  answer();
+  try {
+    await expect(hide).toContainText('Saving…');
+  } finally {
+    answer();
+  }
   const failed = page.getByText('Could not save. Try again.');
   await expect(failed).toBeVisible();
   expect(await countAfterToasts(page, failed)).toBe(1);
@@ -546,13 +551,58 @@ test('keeps the month open while a bill still due has no converted amount', asyn
       thisMonth: {paid: [], due: [{date: '2026-10-27', amount: null, late: false}]},
     }),
   ];
-  state.income = [];
+  state.income = [
+    series({
+      key: SALARY_KEY,
+      name: 'Example Employer',
+      direction: 'INCOME',
+      currency: 'USD',
+      monthlyEquivalent: null,
+      thisMonth: {paid: [{date: '2026-10-01', amount: null}], due: []},
+    }),
+    series({
+      key: INSURANCE_KEY,
+      name: 'Example Rentals',
+      direction: 'INCOME',
+      typicalAmount: '100.00',
+      monthlyEquivalent: '100.00',
+      thisMonth: {paid: [], due: [{date: '2026-10-20', amount: '100.00', late: false}]},
+    }),
+  ];
   await page.goto('/recurring');
   const bills = summaryOf(page).getByRole('region', {name: 'Bills in October'});
   await expect(bills).toContainText('€30.00 paid of €30.00');
   await expect(bills).toContainText('1 still to pay');
   // Not converted yet, its own price is the amount, once.
-  await expect(row(group(page, 'Coming up'), APP_STORE_KEY)).toHaveText(/27 Oct\s*\$9\.99$/);
+  await expect(row(group(page, 'Coming up'), APP_STORE_KEY)).toHaveText(/27 Oct\s*\$9\.99\s*$/);
+  // Income that came in without a converted amount has still arrived; what is to come is income too.
+  const income = summaryOf(page).getByRole('region', {name: 'Income in October'});
+  await expect(income).toContainText('received of +€100.00');
+  await expect(income).toContainText('+€100.00 to come');
+
+  // Nothing paid yet: bills still show what was paid of the total; income with no amount yet counts payments.
+  state.expenses = [
+    series({
+      key: PHONE_KEY,
+      name: 'Example Phone',
+      typicalAmount: '40.00',
+      thisMonth: {paid: [], due: [{date: '2026-10-28', amount: '40.00', late: false}]},
+    }),
+  ];
+  state.income = [
+    series({
+      key: SALARY_KEY,
+      name: 'Example Employer',
+      direction: 'INCOME',
+      currency: 'USD',
+      monthlyEquivalent: null,
+      thisMonth: {paid: [], due: [{date: '2026-10-25', amount: null, late: false}]},
+    }),
+  ];
+  await page.reload();
+  await expect(bills).toContainText('€0.00 paid of €40.00');
+  await expect(bills).toContainText('€40.00 to pay');
+  await expect(income).toContainText('1 still to come');
 });
 
 // The API owns consolidation and eligibility; this only verifies consumption of its DTOs.
@@ -726,11 +776,11 @@ test('drills recurring series through to exactly their payments', async ({page})
   state.expenses = histories.map(({entry}) => entry);
   // Last, this and next month, quarter or year, from the payments made and the dates still expected.
   const statuses: Record<string, string[]> = {
-    [GYM_KEY]: ['SeptemberPaid4 Sep', 'OctoberTo pay1 of 2 paid', 'NovemberTo pay27 Nov'],
-    [gapsKey]: ['SeptemberPaid10 Sep', 'OctoberLateDue 10 Oct', 'NovemberTo pay10 Nov'],
+    [GYM_KEY]: ['SepPaid4 Sep', 'OctTo pay1 of 2 paid', 'NovTo pay27 Nov'],
+    [gapsKey]: ['SepPaid10 Sep', 'OctLateDue 10 Oct', 'NovTo pay10 Nov'],
     [yearlyKey]: ['2025Paid30 Dec', '2026Paid10 Jan', '2027To pay10 Jan'],
     // Due on the 31st, its next payment falls on the 28th, and later ones keep that day as the API projects them.
-    [cloudKey]: ['SeptemberNo payment', 'OctoberNo payment', 'NovemberTo pay28 Nov'],
+    [cloudKey]: ['SepNo payment', 'OctNo payment', 'NovTo pay28 Nov'],
   };
   const drillKeys: Array<string | null> = [];
   await page.route('**/bank-transactions?**', (route) => {
@@ -808,10 +858,18 @@ test('drills recurring series through to exactly their payments', async ({page})
       const oldest = list.getByRole('listitem').last().getByRole('link');
       await oldest.click();
       await expect(page).toHaveURL(new RegExp(`[?&]series=${entry.key}`));
+      await expect(page).toHaveURL(new RegExp(`[?&]payment=${payments[0].id}`));
+      await expect(page.getByTestId('bank-transaction-inspector-body')).toContainText('-€9.00');
+      await page.getByRole('button', {name: 'Back to recurring payment'}).click();
+      await expect(page).not.toHaveURL(/[?&]payment=/);
+      await expect(detail(page)).toBeVisible();
+      await expect(oldest).toBeFocused();
+      // The open payment is in the address, so a reload shows it again.
+      await oldest.click();
+      await page.reload();
       await expect(page.getByTestId('bank-transaction-inspector-body')).toContainText('-€9.00');
       await page.getByRole('button', {name: 'Back to recurring payment'}).click();
       await expect(detail(page)).toBeVisible();
-      await expect(oldest).toBeFocused();
     }
     await detail(page).getByRole('link', {name: 'Open in Transactions', exact: true}).click();
     await expect(page).toHaveURL(new RegExp(`recurringSeriesKey=${entry.key}`));
@@ -834,6 +892,8 @@ test('drills recurring series through to exactly their payments', async ({page})
   const payments = detail(page)
     .getByRole('list', {name: 'Payments to Example Insurance'})
     .getByRole('listitem');
+  // The reload earlier dropped the second page; the sheet loads it again.
+  await detail(page).getByRole('button', {name: 'Load more'}).click();
   await expect(payments).toHaveCount(25);
   const oldest = payments.last();
   await expect

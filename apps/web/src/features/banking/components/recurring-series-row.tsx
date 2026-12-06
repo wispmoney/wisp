@@ -51,7 +51,8 @@ export function RecurringSeriesRow({
               {' '}
               <Badge
                 variant={flag === 'ended' ? 'secondary' : 'warning'}
-                className='shrink-0 px-2 py-0'
+                size='sm'
+                className='shrink-0'
               >
                 {FLAG_LABELS[flag]}
               </Badge>

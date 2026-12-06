@@ -25,7 +25,7 @@ const offRows = (page: Page) =>
   page.evaluate(() =>
     Array.from(
       document.querySelectorAll<HTMLElement>(
-        'main [data-testid^="recurring-series-"] > button, main [data-testid^="recurring-calendar-item-"] > button',
+        'main [data-testid^="recurring-series-"] > button, main [data-testid^="recurring-calendar-item-"] > button, [aria-label="Recurring payment details"] [data-transaction-id] > a',
       ),
     )
       .filter((row) => row.offsetParent !== null)
@@ -34,8 +34,23 @@ const offRows = (page: Page) =>
         const box = tile?.getBoundingClientRect();
         return row.offsetHeight !== 60 || box?.width !== 36 || box.height !== 36;
       })
-      .map((row) => row.getAttribute('aria-label')),
+      .map((row) => row.getAttribute('aria-label') ?? row.textContent),
   );
+
+/** Status cells whose text is cut off or spills out of the cell. */
+const cutStatus = (page: Page) =>
+  page
+    .getByRole('list', {name: 'Payment status'})
+    .getByRole('listitem')
+    .evaluateAll((cells) =>
+      cells
+        .filter((cell) =>
+          [cell, ...cell.querySelectorAll<HTMLElement>('*')].some(
+            (element) => element.scrollWidth > element.clientWidth + 1,
+          ),
+        )
+        .map((cell) => cell.textContent),
+    );
 
 const brokenDays = (page: Page) =>
   page.evaluate(() => {
@@ -123,9 +138,25 @@ for (const [name, lists] of [
         boxOf(detail.getByRole('button', {name: 'Close details'})),
       ]);
       expect.soft(closeBox.x + closeBox.width).toBeLessThanOrEqual(frameBox.x + frameBox.width);
-      if (opened.thisMonth)
-        await expect(detail.getByRole('list', {name: 'Payment status'})).toBeVisible();
       await atLargeText(page, () => expectNoHorizontalOverflow(page));
+
+      // A counted series, with its status row and payments, also fits at the largest text.
+      const counted = [...data.expenses.series, ...data.income.series].find(
+        ({thisMonth}) => thisMonth !== null,
+      )!;
+      await page.setViewportSize({width, height: 1000});
+      if (width < 1024) await page.keyboard.press('Escape');
+      await page.getByTestId(`recurring-series-${counted.key}`).first().getByRole('button').click();
+      await expect(detail).toContainText(counted.name);
+      await expectLoaded(detail);
+      await expect(detail.getByRole('list', {name: 'Payment status'})).toBeVisible();
+      await animationsSettled(detail);
+      expect.soft(await offRows(page)).toEqual([]);
+      expect.soft(await cutStatus(page)).toEqual([]);
+      await atLargeText(page, async () => {
+        await expectNoHorizontalOverflow(page);
+        expect.soft(await cutStatus(page)).toEqual([]);
+      });
 
       expect(errors).toEqual([]);
     });

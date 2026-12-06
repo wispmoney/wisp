@@ -108,7 +108,7 @@ for (const viewport of [
     await expect(page.getByRole('dialog')).toHaveCount(wide ? 0 : 1);
     await expect(detail(page)).toContainText('Usually about€77');
     await expect(detail(page).getByRole('list', {name: 'Payment status'})).toContainText(
-      'OctoberLateDue 12 Oct',
+      'OctLateDue 12 Oct',
     );
     await page.reload();
     await expect(detail(page)).toContainText('Example Energy');

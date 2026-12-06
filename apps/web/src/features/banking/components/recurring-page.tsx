@@ -77,22 +77,32 @@ export function RecurringPage({
   const lists = query.data;
   const hasRail = useHasRail();
   const all = lists ? [...lists.expenses.series, ...lists.income.series] : [];
-  const [shown, setShown] = useState<{panel: string; series: RecurringSeries} | null>(null);
+  const [shown, setShown] = useState<{
+    panel: string;
+    series: RecurringSeries;
+    /** Keys listed when it was shown: the series it became is one that was not. */
+    known: Set<string>;
+  } | null>(null);
   const opened = all.find(({key}) => key === search.series);
   // Linking or unlinking gives the series a new key; the panel stays open on the series it became.
   const relinked =
     search.series && !opened && shown
-      ? (all.find(({key}) => key === shown.series.key) ?? relinkedSeries(shown.series, all))
+      ? (all.find(({key}) => key === shown.series.key) ??
+        relinkedSeries(shown.series, all, shown.known))
       : null;
   const selected = opened ?? relinked ?? undefined;
   if (selected && selected !== shown?.series) {
-    setShown({panel: relinked && shown ? shown.panel : selected.key, series: selected});
+    setShown({
+      panel: relinked && shown ? shown.panel : selected.key,
+      series: selected,
+      known: new Set(all.map(({key}) => key)),
+    });
   }
   // A list restored from storage or kept from before a change may not hold the series yet.
   const settled = !!lists && query.isFetchedAfterMount && query.fetchStatus === 'idle';
   useEffect(() => {
     if (settled && search.series && search.series !== selected?.key)
-      onChange({series: selected?.key});
+      onChange(selected ? {series: selected.key} : {series: undefined, payment: undefined});
   }, [settled, selected, search.series, onChange]);
 
   const accepted = useFiguresCurrencyAccepted();
@@ -122,8 +132,8 @@ export function RecurringPage({
     );
   }
 
-  const open: Open = (key) => onChange({series: key});
-  const close = () => onChange({series: undefined});
+  const open: Open = (key) => onChange({series: key, payment: undefined});
+  const close = () => onChange({series: undefined, payment: undefined});
   const selectedKey = selected?.key ?? null;
   const baseCurrency = lists.expenses.baseCurrency;
   const later = laterSeries(lists);
@@ -139,6 +149,8 @@ export function RecurringPage({
         asOf={asOf}
         onClose={close}
         pinClose={pinClose}
+        paymentId={search.payment ?? null}
+        onPayment={(payment) => onChange({payment: payment ?? undefined})}
       />
     );
 
@@ -336,6 +348,8 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
   // A payment still due without a base-currency amount adds nothing to the totals, yet the month is not done.
   const dueCount = (list: RecurringSeriesLists['expenses']) =>
     list.series.reduce((count, {thisMonth}) => count + (thisMonth?.due.length ?? 0), 0);
+  const paidCount = (list: RecurringSeriesLists['expenses']) =>
+    list.series.reduce((count, {thisMonth}) => count + (thisMonth?.paid.length ?? 0), 0);
   const rows = [
     {
       id: 'bills',
@@ -344,12 +358,16 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
       remaining: toCents(expenses.thisMonth.remaining),
       late: lateCents(expenses),
       due: dueCount(expenses),
+      arrived: paidCount(expenses),
+      // Income with nothing in yet reads as what is to come; bills always show what was paid of the total.
+      shorthand: false,
       sign: '',
       done: 'paid',
       toCome: 'to pay',
       allDone: 'All paid',
       tone: 'text-foreground',
-      bar: 'bg-chart-primary',
+      figure: 'text-foreground',
+      bar: 'chart',
     },
     {
       id: 'income',
@@ -358,20 +376,27 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
       remaining: toCents(income.thisMonth.remaining),
       late: lateCents(income),
       due: dueCount(income),
+      arrived: paidCount(income),
+      shorthand: true,
       sign: '+',
       done: 'received',
       toCome: 'to come',
       allDone: 'All received',
       tone: 'text-success',
-      bar: 'bg-success',
+      figure: 'text-success',
+      bar: 'success',
     },
-  ].filter(({paid, remaining, due}) => paid + remaining > 0 || due > 0);
+  ] as const;
+  const shownRows = rows.filter(
+    ({paid, remaining, due, arrived}) => paid + remaining > 0 || due + arrived > 0,
+  );
   const usual = toCents(expenses.monthlyTotal) > 0;
-  if (rows.length === 0 && !usual && expenses.unconvertedCount === 0) return null;
+  const unconverted = expenses.unconvertedCount + income.unconvertedCount;
+  if (shownRows.length === 0 && !usual && unconverted === 0) return null;
 
   return (
     <Card className='grid grid-cols-1 gap-4 p-4' data-testid='recurring-summary'>
-      {rows.map((row) => {
+      {shownRows.map((row) => {
         const total = row.paid + row.remaining;
         const late = row.late > 0 && (
           <Figure className='text-warning'>{money(row.late)} late</Figure>
@@ -379,16 +404,22 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
         return (
           <section key={row.id} aria-label={row.label} className='grid grid-cols-1 gap-2'>
             <h2 className='text-body-small text-muted-foreground'>{row.label}</h2>
-            {row.paid === 0 ? (
+            {row.shorthand && row.arrived === 0 ? (
               <>
                 <p className='text-body-small text-muted-foreground'>
-                  <Figure
-                    className={cn('text-xl font-semibold tracking-tight sm:text-2xl', row.tone)}
-                  >
-                    {row.sign}
-                    {money(total)}
-                  </Figure>{' '}
-                  {row.toCome}
+                  {total > 0 ? (
+                    <>
+                      <Figure
+                        className={cn('text-xl font-semibold tracking-tight sm:text-2xl', row.tone)}
+                      >
+                        {row.sign}
+                        {money(total)}
+                      </Figure>{' '}
+                      {row.toCome}
+                    </>
+                  ) : (
+                    `${row.due} still ${row.toCome}`
+                  )}
                 </p>
                 {late && <p className='text-body-small'>{late}</p>}
               </>
@@ -401,21 +432,30 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
                     {row.sign}
                     {money(row.paid)}
                   </Figure>{' '}
-                  {row.done} of <Figure className='text-foreground'>{money(total)}</Figure>
+                  {row.done} of{' '}
+                  <Figure className={row.figure}>
+                    {row.sign}
+                    {money(total)}
+                  </Figure>
                 </p>
-                <Progress
-                  value={row.paid}
-                  max={total}
-                  aria-label={`${Math.round((row.paid / total) * 100)}% ${row.done}`}
-                  className='h-1.5 bg-muted'
-                  indicatorClassName={row.bar}
-                />
+                {total > 0 && (
+                  <Progress
+                    value={row.paid}
+                    max={total}
+                    aria-label={`${Math.round((row.paid / total) * 100)}% ${row.done}`}
+                    size='sm'
+                    tone={row.bar}
+                  />
+                )}
                 <p className='text-body-small text-muted-foreground'>
                   {row.due === 0 && row.allDone}
                   {row.due > 0 && row.remaining === 0 && `${row.due} still ${row.toCome}`}
                   {row.remaining > 0 && (
                     <>
-                      <Figure className='text-foreground'>{money(row.remaining)}</Figure>{' '}
+                      <Figure className={row.figure}>
+                        {row.sign}
+                        {money(row.remaining)}
+                      </Figure>{' '}
                       {row.toCome}
                       {late && <> · {late}</>}
                     </>
@@ -434,10 +474,10 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
           a year
         </p>
       )}
-      {expenses.unconvertedCount > 0 && (
+      {unconverted > 0 && (
         <p className='text-body-small text-muted-foreground'>
-          {expenses.unconvertedCount} more {expenses.unconvertedCount === 1 ? 'is' : 'are'} left out
-          of the figures until their payments are converted.
+          {unconverted} more {unconverted === 1 ? 'is' : 'are'} left out of the figures until their
+          payments are converted.
         </p>
       )}
     </Card>
@@ -504,7 +544,6 @@ function MonthGroupCard({
               detail={entryDetail(entry, group.id)}
               amount={entryAmount(entry.series, entry.cents, entry.kind !== 'paid', baseCurrency)}
               hint={
-                // The amount is in the base currency so the group adds up; the bill's own price goes below.
                 entry.series.currency !== baseCurrency &&
                 entry.cents !== null &&
                 !entry.series.priceChange &&
@@ -667,20 +706,32 @@ function SeriesPanel({
   asOf,
   onClose,
   pinClose,
+  paymentId,
+  onPayment,
 }: {
   series: RecurringSeries;
   baseCurrency: string | null;
   asOf: string;
   onClose: () => void;
   pinClose: boolean;
+  paymentId: string | null;
+  onPayment: (transactionId: string | null) => void;
 }) {
-  const [paymentId, setPaymentId] = useState<string | null>(null);
-  const returnTo = useRef<string | null>(null);
+  const returnTo = useRef<{id: string; scrollTop: number} | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const viewport = () =>
+    listRef.current?.closest<HTMLElement>('[data-radix-scroll-area-viewport]') ?? null;
+  const openPayment = (id: string) => {
+    returnTo.current = {id, scrollTop: viewport()?.scrollTop ?? 0};
+    onPayment(id);
+  };
   useEffect(() => {
     if (paymentId || !returnTo.current) return;
+    // Safari resets a hidden scroll area to the top, so the list's place is put back before the row takes focus.
+    const area = viewport();
+    if (area) area.scrollTop = returnTo.current.scrollTop;
     listRef.current
-      ?.querySelector<HTMLElement>(`[data-transaction-id="${returnTo.current}"] a`)
+      ?.querySelector<HTMLElement>(`[data-transaction-id="${returnTo.current.id}"] a`)
       ?.focus({preventScroll: true});
     returnTo.current = null;
   }, [paymentId]);
@@ -702,7 +753,7 @@ function SeriesPanel({
             baseCurrency={baseCurrency}
             asOf={asOf}
             onClose={onClose}
-            onOpenPayment={setPaymentId}
+            onOpenPayment={openPayment}
           />
         </div>
       </ScrollArea>
@@ -714,10 +765,7 @@ function SeriesPanel({
           focusOnOpen
           back={{
             label: 'recurring payment',
-            onBack: () => {
-              returnTo.current = paymentId;
-              setPaymentId(null);
-            },
+            onBack: () => onPayment(null),
           }}
         />
       )}
@@ -740,7 +788,7 @@ function RecurringSkeleton() {
 }
 
 /** The series a link or unlink turned `series` into: the same earlier history, with `linked` flipped. */
-function relinkedSeries(series: RecurringSeries, all: RecurringSeries[]) {
+function relinkedSeries(series: RecurringSeries, all: RecurringSeries[], known: Set<string>) {
   const before = series.continuation;
   if (!before) return null;
   const matches = all.filter(
@@ -750,9 +798,9 @@ function relinkedSeries(series: RecurringSeries, all: RecurringSeries[]) {
       other.continuation.previousFirstDate === before.previousFirstDate &&
       other.continuation.previousLastDate === before.previousLastDate &&
       other.currency === series.currency &&
-      other.direction === series.direction &&
-      other.cadence === series.cadence,
+      other.direction === series.direction,
   );
-  // Two bills that could each be the one it became: closing beats opening the wrong one.
-  return matches.length === 1 ? matches[0] : null;
+  const fresh = matches.length > 1 ? matches.filter(({key}) => !known.has(key)) : matches;
+  // Still two bills that could each be the one it became: closing beats opening the wrong one.
+  return fresh.length === 1 ? fresh[0] : null;
 }

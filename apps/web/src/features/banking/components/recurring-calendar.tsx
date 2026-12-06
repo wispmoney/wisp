@@ -36,7 +36,9 @@ export function RecurringCalendar({
   onOpen: (key: string) => void;
 }) {
   const phone = useIsMobile();
-  const [openDay, setOpenDay] = useState<string | null>(phone ? asOf : null);
+  const [chosenDay, setOpenDay] = useState<string | null>(null);
+  // A phone always lists one day's payments: today's until another day is tapped.
+  const openDay = chosenDay ?? (phone ? asOf : null);
   const toggleDay = (date: string) => setOpenDay((current) => (current === date ? null : date));
   const month = asOf.slice(0, 7);
   const first = parseCalendarDate(`${month}-01`);

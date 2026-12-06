@@ -9,6 +9,7 @@ import {LoadMore} from '@/components/shared/load-more';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Badge} from '@/components/ui/badge';
+import {Card} from '@/components/ui/card';
 import {ChartContainer, ChartTooltip} from '@/components/ui/chart';
 import {Skeleton} from '@/components/ui/skeleton';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
@@ -227,7 +228,6 @@ function Badges({series}: {series: RecurringSeries}) {
     items.push(
       <Badge
         key='price'
-        // A rise is worth a look, as the list's Pricier flag says; a drop is just news.
         variant={Number(series.priceChange.amount) > 0 ? 'warning' : 'secondary'}
         className='numeric'
       >
@@ -465,7 +465,7 @@ function PaymentChart({
   return (
     <section aria-label='Payment history' className='grid grid-cols-1 gap-2'>
       <h3 className='px-1 text-card-title'>Last {points.length} payments</h3>
-      <div className='rounded-lg border bg-card px-2 pt-3 pb-2'>
+      <Card className='px-2 pt-3 pb-2'>
         <ChartContainer
           className='aspect-auto h-32 w-full'
           config={{amount: {color: 'var(--color-chart-primary)'}}}
@@ -522,7 +522,7 @@ function PaymentChart({
             </Bar>
           </BarChart>
         </ChartContainer>
-      </div>
+      </Card>
     </section>
   );
 }

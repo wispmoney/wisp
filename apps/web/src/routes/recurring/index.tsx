@@ -45,7 +45,6 @@ function Recurring() {
 
   return (
     <TooltipProvider delayDuration={300}>
-      {/* Narrows for the details panel instead of sitting under it. */}
       <div
         className={cn(
           'transition-[padding] duration-200 motion-reduce:transition-none',

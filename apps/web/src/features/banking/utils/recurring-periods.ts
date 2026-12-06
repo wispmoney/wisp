@@ -9,7 +9,7 @@ import {dayInMonth, paidMonth} from './recurring-format';
 export type PeriodState = 'paid' | 'late' | 'due' | 'none' | 'before';
 
 export type PaymentPeriod = {
-  /** "September", "Jul–Sep" or "2026". */
+  /** "Sep", "Jul–Sep" or "2026". */
   label: string;
   current: boolean;
   state: PeriodState;
@@ -40,8 +40,14 @@ function periodLabel(start: number, span: number) {
   const first = new Date(Math.floor(start / 12), start % 12, 1);
   if (span === 12) return format(first, 'yyyy');
   if (span === 3) return `${format(first, 'MMM')}–${format(addMonths(first, 2), 'MMM')}`;
-  return format(first, 'MMMM');
+  return format(first, 'MMM');
 }
+
+/** Days a quarterly or yearly payment may be off its billing day and still pay that slot, as the API allows. */
+const TOLERANCE_DAYS: Partial<Record<RecurringSeries['cadence'], number>> = {
+  QUARTERLY: 12,
+  YEARLY: 20,
+};
 
 const monthIndex = (date: string) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
 
@@ -63,10 +69,6 @@ function expectedDates(series: RecurringSeries, from: string) {
 }
 
 /**
- * The last, the current and the next period of a counted series: what was paid in each, what is still expected and
- * whether it is late. A late payment counts in the current period, where the series' month places it too.
- */
-/**
  * The month a quarterly or yearly payment pays: the nearest of its billing months next to the one it was made in, as
  * the API places it, so a payment made a few days early still pays its own quarter or year.
  */
@@ -79,13 +81,19 @@ function billedMonth(series: RecurringSeries, date: string, span: number) {
       dayInMonth(Math.floor(index / 12), index % 12, day).getTime() -
         parseCalendarDate(date).getTime(),
     );
+  const tolerance = (TOLERANCE_DAYS[series.cadence] ?? 0) * 86_400_000;
   const slot = [paid - 1, paid, paid + 1]
     .filter((index) => (((index - cycle) % span) + span) % span === 0)
+    .filter((index) => distance(index) <= tolerance)
     .sort((a, b) => distance(a) - distance(b))[0];
   const month = slot ?? paid;
   return `${Math.floor(month / 12)}-${String((month % 12) + 1).padStart(2, '0')}`;
 }
 
+/**
+ * The last, the current and the next period of a counted series: what was paid in each, what is still expected and
+ * whether it is late. A late payment counts in the current period, where the series' month places it too.
+ */
 export function paymentPeriods(
   series: RecurringSeries,
   payments: BankTransaction[],
