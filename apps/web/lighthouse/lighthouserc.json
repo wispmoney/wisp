@@ -7,7 +7,7 @@
         "http://localhost:5173/",
         "http://localhost:5173/transactions",
         "http://localhost:5173/insights?period=2026",
-        "http://localhost:5173/recurring?tab=all",
+        "http://localhost:5173/recurring",
         "http://localhost:5173/accounts",
         "http://localhost:5173/settings"
       ],
@@ -121,7 +121,7 @@
           }
         },
         {
-          "matchingUrlPattern": "/recurring\\?tab=all$",
+          "matchingUrlPattern": "/recurring$",
           "assertions": {
             "largest-contentful-paint": [
               "error",
