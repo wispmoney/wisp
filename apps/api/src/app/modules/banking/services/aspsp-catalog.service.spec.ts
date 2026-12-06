@@ -73,6 +73,14 @@ describe('AspspCatalogService', () => {
 		expect(warn).toHaveBeenCalledWith('Bank catalog request for XX failed: provider_failed HTTP 503');
 		await expect(service.getAspsps('X\n')).rejects.toThrow(BANKING_SUPPORTED_BANKS_UNAVAILABLE);
 		expect(warn).toHaveBeenLastCalledWith('Bank catalog request failed: provider_failed HTTP 503');
+
+		const rateLimited = createAspspCatalogService({
+			enableBankingClient: {
+				getAspsps: jest.fn().mockRejectedValue(new EnableBankingClientError('invalid_provider_response', 429)),
+			},
+		});
+		await expect(rateLimited.getAspsps('XX')).rejects.toThrow(BANKING_SUPPORTED_BANKS_UNAVAILABLE);
+		expect(warn).toHaveBeenLastCalledWith('Bank catalog request for XX failed: provider_rate_limited HTTP 429');
 		warn.mockRestore();
 	});
 

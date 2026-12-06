@@ -96,6 +96,8 @@ function describeFailure(error: unknown, signal?: AbortSignal): string {
 		error instanceof EnableBankingClientError && error.providerStatus ? ` HTTP ${error.providerStatus}` : '';
 	if (signal?.aborted) return `cancelled${status}`;
 	if (!(error instanceof EnableBankingClientError)) return safeErrorName(error);
-	const code = WISP_CLIENT_CODES.has(error.code) ? error.code : `provider_${classifyProviderFailure(error)}`;
+	const failureClass = classifyProviderFailure(error);
+	const code =
+		failureClass === 'failed' && WISP_CLIENT_CODES.has(error.code) ? error.code : `provider_${failureClass}`;
 	return `${code}${status}`;
 }
