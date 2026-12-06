@@ -96,7 +96,6 @@ export function MerchantDetail({
               received
             </p>
           )}
-          {merchant.variants.length > 1 && <p>{merchant.variants.length} names grouped by brand</p>}
         </div>
       </header>
 
@@ -132,11 +131,11 @@ export function MerchantDetail({
       {merchant.count >= 3 && <PeriodsCard merchant={merchant} hasIncome={hasIncome} />}
 
       {merchant.variants.length > 1 && (
-        <section className='grid grid-cols-1 gap-2' aria-label='Grouped names'>
+        <section className='grid grid-cols-1 gap-2' aria-label='Names on your statements'>
           <div className='px-1'>
-            <h2 className='text-card-title'>Grouped names</h2>
+            <h2 className='text-card-title'>Names on your statements</h2>
             <p className='mt-0.5 text-body-small text-muted-foreground'>
-              These appear under one brand, so their totals add up above.
+              Counted together as {merchant.name}.
             </p>
           </div>
           <ul className='divide-y overflow-hidden rounded-lg border bg-card'>
@@ -177,10 +176,12 @@ export function MerchantPanelButtons({
   onBack,
   backLabel,
   onClose,
+  closeLabel = 'Close merchant',
 }: {
   onBack?: () => void;
   backLabel: string;
   onClose: () => void;
+  closeLabel?: string;
 }) {
   return (
     <>
@@ -199,7 +200,7 @@ export function MerchantPanelButtons({
         variant='ghost'
         size='icon'
         onClick={onClose}
-        aria-label='Close merchant'
+        aria-label={closeLabel}
         className={cn(ROUND_BUTTON, '-right-1')}
       >
         <X aria-hidden />

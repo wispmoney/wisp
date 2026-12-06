@@ -8,10 +8,11 @@ import {useIsMobile} from '@/hooks/use-is-mobile';
 import {cn} from '@/utils/cn';
 
 import {type CalendarItem, MONTH_KIND_LABELS, type MonthGroupId} from '../utils/recurring-month';
+import {SeriesTile} from './recurring-series-tile';
 
 const DAY_CHIPS = 3;
-/** On phones a day is too narrow to tap a payment in it, so it shows names only and opens its list. */
-const PHONE_DAY_LABELS = 2;
+/** On phones a day is too narrow for names or to tap one payment, so it shows logos and opens its list. */
+const PHONE_DAY_TILES = 2;
 
 /**
  * This month as a calendar, weeks from Monday: each payment on the day it was paid or is expected. A payment still
@@ -35,7 +36,9 @@ export function RecurringCalendar({
   onOpen: (key: string) => void;
 }) {
   const phone = useIsMobile();
-  const [openDay, setOpenDay] = useState<string | null>(null);
+  const [chosenDay, setOpenDay] = useState<string | null>(null);
+  // A phone always lists one day's payments: today's until another day is tapped.
+  const openDay = chosenDay ?? (phone ? asOf : null);
   const toggleDay = (date: string) => setOpenDay((current) => (current === date ? null : date));
   const month = asOf.slice(0, 7);
   const first = parseCalendarDate(`${month}-01`);
@@ -69,7 +72,6 @@ export function RecurringCalendar({
 
   return (
     <Card className='grid grid-cols-1 gap-3 p-4 max-sm:px-2'>
-      <h2 className='text-card-title max-sm:px-2'>{format(first, 'MMMM')}</h2>
       {earlier.map(({label, list}) =>
         phone ? (
           <div key={label} className='grid grid-cols-1 gap-2'>
@@ -134,33 +136,37 @@ export function RecurringCalendar({
                 date === openDay && 'wash-selection',
               )}
             >
-              {phone && onDay.length > 0 ? (
+              {phone ? (
                 <button
                   type='button'
-                  onClick={() => toggleDay(date)}
-                  aria-expanded={date === openDay}
-                  aria-label={`${format(day, 'd MMMM')}, ${onDay.length} ${onDay.length === 1 ? 'payment' : 'payments'}`}
-                  className='flex h-full min-h-14 w-full min-w-0 flex-col gap-0.5 rounded-md p-0.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+                  onClick={() => setOpenDay(date)}
+                  aria-pressed={date === openDay}
+                  aria-label={`${format(day, 'd MMMM')}: ${
+                    onDay
+                      .map((item) => `${item.series.name}, ${MONTH_KIND_LABELS[item.kind]}`)
+                      .join('; ') || 'nothing due'
+                  }`}
+                  className='flex h-full min-h-14 w-full min-w-0 flex-col gap-1 rounded-md p-0.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
                 >
                   {number}
-                  {onDay.slice(0, PHONE_DAY_LABELS).map((item) => (
-                    <span
-                      key={item.id}
-                      className={cn(
-                        'flex min-w-0 items-center gap-0.5 rounded-sm bg-card px-0.5 text-caption leading-tight',
-                        item.kind === 'paid' && 'text-muted-foreground',
-                        item.kind === 'late' && 'bg-warning-muted text-warning',
-                      )}
-                    >
-                      <KindIcon kind={item.kind} />
-                      <span className='truncate'>{item.series.name}</span>
-                    </span>
-                  ))}
-                  {onDay.length > PHONE_DAY_LABELS && (
-                    <span className='px-0.5 text-caption text-muted-foreground'>
-                      +{onDay.length - PHONE_DAY_LABELS}
-                    </span>
-                  )}
+                  <span className='flex flex-wrap items-center gap-0.5 px-0.5'>
+                    {onDay.slice(0, PHONE_DAY_TILES).map((item) => (
+                      <SeriesTile
+                        key={item.id}
+                        series={item.series}
+                        size='day'
+                        className={cn(
+                          item.kind === 'paid' && 'opacity-50',
+                          item.kind === 'late' && 'ring-2 ring-warning',
+                        )}
+                      />
+                    ))}
+                    {onDay.length > PHONE_DAY_TILES && (
+                      <span className='text-caption text-muted-foreground'>
+                        +{onDay.length - PHONE_DAY_TILES}
+                      </span>
+                    )}
+                  </span>
                 </button>
               ) : (
                 <>
@@ -190,6 +196,11 @@ export function RecurringCalendar({
           );
         })}
       </ol>
+      {phone && openDay && dayItems.length === 0 && (
+        <p className='px-2 text-body-small text-muted-foreground'>
+          Nothing on {format(parseCalendarDate(openDay), 'EEEE d MMMM')}
+        </p>
+      )}
       {openDay && dayItems.length > 0 && (
         <section
           aria-label={`Payments on ${format(parseCalendarDate(openDay), 'd MMMM')}`}
@@ -203,11 +214,19 @@ export function RecurringCalendar({
       )}
       <p className='flex flex-wrap gap-x-4 gap-y-1 text-body-small text-muted-foreground max-sm:px-2'>
         <span className='inline-flex items-center gap-1'>
-          <Check aria-hidden className='size-3.5' />
+          {phone ? (
+            <span aria-hidden className='size-3 rounded-full bg-muted-foreground opacity-50' />
+          ) : (
+            <Check aria-hidden className='size-3.5' />
+          )}
           Paid
         </span>
         <span className='inline-flex items-center gap-1'>
-          <Clock aria-hidden className='size-3.5 text-warning' />
+          {phone ? (
+            <span aria-hidden className='size-3 rounded-full ring-2 ring-warning' />
+          ) : (
+            <Clock aria-hidden className='size-3.5 text-warning' />
+          )}
           Late
         </span>
       </p>
@@ -246,9 +265,10 @@ function CalendarChip({
         kind === 'late' && 'bg-warning-muted text-warning',
       )}
     >
-      <span className='flex min-w-0 items-center gap-0.5 font-medium'>
-        <KindIcon kind={kind} />
+      <span className='flex min-w-0 items-center gap-1 font-medium'>
+        <SeriesTile series={series} size='chip' />
         <span className='truncate'>{series.name}</span>
+        <KindIcon kind={kind} />
       </span>
       <span className={cn('truncate numeric', isIncome && kind !== 'late' && 'text-success')}>
         {isIncome && '+'}

@@ -18,7 +18,7 @@ import {
 } from '../types/bank-transaction';
 
 export function formatBankTransactionDate(value: string | null) {
-  return formatBankTransactionDateValue(value, 'MMM d, yyyy');
+  return formatBankTransactionDateValue(value, 'd MMM yyyy');
 }
 
 /** A readable quote from the provider's unit currency, without guessing a missing pair. */

@@ -1,5 +1,6 @@
 import {Link} from '@tanstack/react-router';
 import type {DataExport} from '@wisp/contracts';
+import {format} from 'date-fns';
 
 import {PendingLabel} from '@/components/shared/pending-label';
 import {LoadErrorState} from '@/components/shared/state-message';
@@ -10,14 +11,7 @@ import {useDownloadDataExport, useLatestDataExport} from '../../api/use-data-exp
 import {SettingsGroup, SettingsList, SettingsRowButton} from '../settings-group';
 import {DataExportDialog} from './data-export-dialog';
 
-const until = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+const until = (iso: string) => format(new Date(iso), 'EEE d MMM, HH:mm');
 
 function LatestExport({latest}: {latest: DataExport}) {
   const download = useDownloadDataExport();

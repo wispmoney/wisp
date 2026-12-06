@@ -210,13 +210,12 @@ Close when there is nothing to confirm; a stepped sheet's × leaves it, a step's
 Escape, clicking outside and swiping down close any overlay; every bottom overlay is a `Drawer`, so
 it drags. One by one fills a phone (a dialog from `lg`); outside taps close questions.
 
-Details rails from `lg`, at their address: Transactions a full-height panel narrowing the list
-(`Drawer` below), Recurring a `card` (`ResponsiveDialog` below).
+Details open at their address: a rail narrowing the page from `lg`, else a `Drawer` or
+`ResponsiveDialog`; corner Close and Back, centred header, bordered cards, payments opening inside.
 
 ### Badges
 
-`Badge` (`src/components/ui/badge.tsx`) sits beside a name: `secondary` for neutral facts (a price
-range), `outline` tinted with a status colour for attention (late).
+`Badge`: `secondary` for neutral facts, `warning` for attention (late, pricier).
 
 ### Alerts
 

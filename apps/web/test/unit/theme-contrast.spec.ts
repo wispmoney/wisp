@@ -110,6 +110,8 @@ const PAIRS: Pair[] = [
     job: 'chosen tile borders and the today outline on a selected wash',
   },
   {fg: 'chart-primary', on: ['card', 'background'], min: GRAPHIC, job: 'main chart series'},
+  {fg: 'chart-primary', on: ['muted'], min: GRAPHIC, job: 'progress bar on its track'},
+  {fg: 'success', on: ['muted'], min: GRAPHIC, job: 'income progress bar on its track'},
   {
     fg: 'chart-secondary-edge',
     on: ['card', 'background'],

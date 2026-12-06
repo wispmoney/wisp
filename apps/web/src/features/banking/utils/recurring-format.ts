@@ -33,18 +33,18 @@ export function formatRelativeDays(date: string, asOf: string) {
 }
 
 /** The `day` of the month `monthIndex` months after January `year`, or its last day when shorter. */
-function dayInMonth(year: number, monthIndex: number, day: number) {
+export function dayInMonth(year: number, monthIndex: number, day: number) {
   const first = new Date(year, monthIndex, 1);
   const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   return new Date(first.getFullYear(), first.getMonth(), Math.min(day, last));
 }
 
 /**
- * The month a payment pays, as "yyyy-MM". On a calendar rhythm it is the month of the due day nearest the
- * payment, so one taken a few days early or late across a month boundary still pays the month it was due in,
- * as the API counts it; a weekly or four-weekly payment pays the month it was made in.
+ * The month a payment's chart bar sits in, as "yyyy-MM". On a calendar rhythm it is the month of the due day nearest
+ * the payment however late, so a run of payments keeps one bar a month; a weekly or four-weekly payment sits in the
+ * month it was made in. Counting uses `paymentMonth`.
  */
-export function paidMonth(date: string, {anchorDay}: Pick<RecurringSeries, 'anchorDay'>): string {
+export function chartMonth(date: string, {anchorDay}: Pick<RecurringSeries, 'anchorDay'>): string {
   if (anchorDay === null) return date.slice(0, 7);
   const paid = parseCalendarDate(date);
   const nearest = [-1, 0, 1]
@@ -56,6 +56,42 @@ export function paidMonth(date: string, {anchorDay}: Pick<RecurringSeries, 'anch
         : best,
     );
   return format(nearest, 'yyyy-MM');
+}
+
+/** Months between a calendar rhythm's due days, and how many days off one a payment may be and still pay it. */
+const CALENDAR_RHYTHM: Partial<
+  Record<RecurringSeries['cadence'], {months: number; toleranceDays: number}>
+> = {
+  MONTHLY: {months: 1, toleranceDays: 6},
+  QUARTERLY: {months: 3, toleranceDays: 12},
+  YEARLY: {months: 12, toleranceDays: 20},
+};
+
+const monthIndex = (date: string) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
+
+/**
+ * The month a payment pays, as "yyyy-MM", by the API's rule: on a calendar rhythm, the nearest due day in the month
+ * before, of or after the payment within tolerance, so one taken a few days early or late across a month boundary
+ * pays the month it was due in. Any other payment pays the month it was made in.
+ */
+export function paymentMonth(
+  date: string,
+  series: Pick<RecurringSeries, 'cadence' | 'anchorDay' | 'nextExpectedDate'>,
+): string {
+  const rhythm = CALENDAR_RHYTHM[series.cadence];
+  if (series.anchorDay === null || !rhythm) return date.slice(0, 7);
+  const {anchorDay} = series;
+  const {months, toleranceDays} = rhythm;
+  const cycle = monthIndex(series.nextExpectedDate) % months;
+  const paid = parseCalendarDate(date);
+  const distance = (slot: Date) => Math.abs(differenceInCalendarDays(slot, paid));
+  const slot = [-1, 0, 1]
+    .map((offset) => monthIndex(date) + offset)
+    .filter((index) => (((index - cycle) % months) + months) % months === 0)
+    .map((index) => dayInMonth(Math.floor(index / 12), index % 12, anchorDay))
+    .filter((candidate) => distance(candidate) <= toleranceDays)
+    .sort((a, b) => distance(a) - distance(b))[0];
+  return slot ? format(slot, 'yyyy-MM') : date.slice(0, 7);
 }
 
 export const formatEstimate = (value: string | number, currency: string | null) =>

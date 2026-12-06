@@ -153,7 +153,7 @@ function AccountsIndex() {
                     <StateMessage
                       icon={FileUp}
                       title='No imports yet'
-                      description='Statement files you import are listed here. You can remove any import.'
+                      description='Files you import are listed here.'
                     >
                       <Button variant='outline' onClick={addData.openImport}>
                         <FileUp />

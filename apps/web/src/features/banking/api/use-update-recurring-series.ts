@@ -34,13 +34,23 @@ function message(change: Change) {
     : `Unlinked from ${change.previousName}.`;
 }
 
+function failure(change: Change) {
+  if (change.kind === 'hidden')
+    return change.hidden
+      ? "Couldn't hide this recurring payment. Try again."
+      : "Couldn't count this as recurring again. Try again.";
+  return change.linked
+    ? `Couldn't link with ${change.previousName}. Try again.`
+    : `Couldn't unlink from ${change.previousName}. Try again.`;
+}
+
 /**
  * Hides a series or unlinks a joined history, and the reverse. Every change offers an undo, so a
  * wrong automatic result is one tap away from fixed. It never changes the transactions themselves.
  */
 export const useUpdateRecurringSeries = () => {
   const queryClient = useQueryClient();
-  const {mutateAsync, isPending} = useMutation<void, HttpError, Change>({
+  const {mutateAsync, isPending, variables} = useMutation<void, HttpError, Change>({
     mutationFn: async (change) => {
       const {url, body} = request(change);
       await api.patch<void>(url, body);
@@ -57,7 +67,7 @@ export const useUpdateRecurringSeries = () => {
     try {
       await mutateAsync(change);
     } catch (error) {
-      if (!wasToasted(error)) toast.error('Could not save. Try again.');
+      if (!wasToasted(error)) toast.error(failure(change));
       return;
     }
     toast.success(
@@ -70,5 +80,7 @@ export const useUpdateRecurringSeries = () => {
     update: (change: Change) => save(change, true),
     // Each row has its own mutation, so pending is that row's change.
     isPending,
+    /** The change being saved, so its control can say so. */
+    saving: isPending ? (variables ?? null) : null,
   };
 };

@@ -33,7 +33,7 @@ export function OfflineStatus() {
           <span className='group-has-data-sub-page-bar/header:sr-only'>
             {' · '}
             <span className='max-sm:hidden'>updated </span>
-            {format(updatedAt, isToday(updatedAt) ? 'HH:mm' : 'MMM d, HH:mm')}
+            {format(updatedAt, isToday(updatedAt) ? 'HH:mm' : 'd MMM, HH:mm')}
           </span>
         )}
       </span>

@@ -10,6 +10,7 @@ import type {
 import {createAccount} from '../../data/account.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {homeRecurring, mockHistoryEndpoints} from '../../data/home-history.data';
+import {recurringLists, recurringSeries} from '../../data/recurring.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {
   SETTLED_REPORTING_CURRENCY,
@@ -566,15 +567,14 @@ test('merchant details show all-time totals, periods, grouped names and transact
 
   const details = panel(page);
   await expect(details.getByRole('heading', {name: 'Example Burger'})).toBeVisible();
-  await expect(details.getByText('2 names grouped by brand')).toBeVisible();
   await expect(details.getByTestId('merchant-total')).toHaveText('€310.40');
   await expect(details.getByText('Spent across 40 payments since Oct 2025')).toBeVisible();
   await expect(details.getByText('€320.40 paid, €10.00 refunded')).toBeVisible();
   await expect(details.getByTestId('merchant-fact')).toHaveText([
     'Average payment€8.01',
     'How oftenAbout weekly',
-    'First paymentOct 20, 2025',
-    'Latest paymentOct 14, 2026',
+    'First payment20 Oct 2025',
+    'Latest payment14 Oct 2026',
   ]);
   await expect(
     details.getByText('2 transactions without a converted amount are not counted.'),
@@ -592,7 +592,8 @@ test('merchant details show all-time totals, periods, grouped names and transact
     ),
   ).toBe(true);
 
-  const grouped = details.getByRole('region', {name: 'Grouped names'});
+  const grouped = details.getByRole('region', {name: 'Names on your statements'});
+  await expect(grouped).toContainText('Counted together as Example Burger.');
   await expect(grouped.getByRole('listitem')).toHaveCount(2);
   await expect(grouped.getByRole('listitem').first()).toContainText('25 transactions€200.40');
 
@@ -657,10 +658,10 @@ for (const scenario of [
     await expect(history).toBeVisible();
     const around = inspector.getByRole('list', {name: 'Payments around this one'});
     await expect(around.getByTestId('history-payment')).toHaveText([
-      /^Oct 14, 2026This payment-€8\.00$/,
-      /^Oct 12, 2026\+?€10\.00$/,
+      /^14 Oct 2026This payment-€8\.00$/,
+      /^12 Oct 2026\+?€10\.00$/,
     ]);
-    await expect(around.locator('[aria-current="true"]')).toContainText('Oct 14, 2026');
+    await expect(around.locator('[aria-current="true"]')).toContainText('14 Oct 2026');
     // Two payments have no converted amount, so no total is shown; payments in two months only draw no bars.
     await expect(inspector.getByTestId('history-figure')).toHaveText([
       'Payments41',
@@ -687,7 +688,7 @@ for (const scenario of [
     }
     await animationsSettled(inspector);
     const amount = inspector.getByTestId('bank-transaction-detail-amount');
-    const date = inspector.locator('header').getByText('Oct 14, 2026', {exact: true});
+    const date = inspector.locator('header').getByText('14 Oct 2026', {exact: true});
     const type = inspector.getByText('Card Payment', {exact: true});
     const [amountBox, dateBox, typeBox, historyBox, inspectorBox] = await Promise.all(
       [amount, date, type, history, inspector].map(boxOf),
@@ -867,6 +868,49 @@ test.describe('on a touch phone', () => {
       expect((await boxOf(sheet)).y).toBe(box.y);
     });
   }
+});
+
+test('a payment opened from Recurring opens payments from its payment history in place', async ({
+  page,
+}) => {
+  await mockSignedIn(page);
+  await mockMerchants(page);
+  const key = 'c3'.repeat(16);
+  await mockJson(
+    page,
+    `${API_URL}/recurring-series?**`,
+    recurringLists([recurringSeries({key, name: 'Example Burger NL'})]),
+  );
+  const transaction = burgerTransaction(4);
+  const address = `/recurring?series=${key}&payment=${transaction.id}`;
+  await page.goto(address);
+  await page.getByRole('button', {name: 'Payment history'}).click();
+  const merchant = page.getByRole('region', {name: 'Payment history'});
+  await merchant
+    .getByRole('region', {name: 'Transactions'})
+    .getByRole('link', {name: /This payment/})
+    .click();
+  await expect(merchant).toHaveCount(0);
+  await expect(page.getByRole('button', {name: 'Back to recurring payment'})).toBeVisible();
+  const url = new URL(page.url());
+  expect(url.pathname + url.search).toBe(address);
+
+  // Another payment opens in the same place, with Back to the series.
+  const refund = burgerTransaction(2, {amount: '10.00', category: 'REFUND'});
+  await mockJson(page, `${API_URL}/bank-transactions/${refund.id}`, refund);
+  await page.getByRole('button', {name: 'Payment history'}).click();
+  await merchant
+    .getByRole('region', {name: 'Transactions'})
+    .getByRole('link', {name: /Example Burger NL/})
+    .nth(1)
+    .click();
+  await expect(merchant).toHaveCount(0);
+  await expect(page).toHaveURL(
+    new RegExp(`^[^?]*/recurring\\?series=${key}&payment=${refund.id}$`),
+  );
+  await expect(page.getByTestId('bank-transaction-detail-amount')).toContainText('10.00');
+  await page.getByRole('button', {name: 'Back to recurring payment'}).click();
+  await expect(page).toHaveURL(new RegExp(`^[^?]*/recurring\\?series=${key}$`));
 });
 
 test('a merchant without transactions shows not found', async ({page}) => {

@@ -236,11 +236,11 @@ for (const viewport of [
       await animationsSettled(step);
       await expect(shoppingRows).toHaveAttribute('aria-expanded', 'true');
       const first = step.getByRole('checkbox', {
-        name: 'Example Shop, Sep 9, 2026, -€12.00',
+        name: 'Example Shop, 9 Sep 2026, -€12.00',
         exact: true,
       });
       const third = step.getByRole('checkbox', {
-        name: 'Example Shop, Sep 7, 2026, -€12.00',
+        name: 'Example Shop, 7 Sep 2026, -€12.00',
         exact: true,
       });
       await expect(first).toBeChecked();
@@ -436,7 +436,7 @@ for (const viewport of [
       const isCut = (element: HTMLElement) =>
         element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight;
       expect(await move.evaluate(isCut)).toBe(false);
-      expect(await step.getByText('Sep 28, 2025', {exact: true}).evaluate(isCut)).toBe(false);
+      expect(await step.getByText('28 Sep 2025', {exact: true}).evaluate(isCut)).toBe(false);
       await page.addStyleTag({content: 'html { font-size: 150%; }'});
       // At 320px large text wraps the primary label; the other actions grow with it.
       const actionHeights = () =>
@@ -448,7 +448,7 @@ for (const viewport of [
       await expect.poll(actionHeights).toEqual(phone ? [72, 72] : [48, 48]);
       await step
         .getByRole('checkbox', {
-          name: 'Example Regional Department Store Terminal 202, Sep 9, 2026, -€12.00',
+          name: 'Example Regional Department Store Terminal 202, 9 Sep 2026, -€12.00',
           exact: true,
         })
         .uncheck();
@@ -467,7 +467,7 @@ for (const viewport of [
       await page.addStyleTag({content: 'html { font-size: 100%; }'});
       await step
         .getByRole('checkbox', {
-          name: 'Example Regional Department Store Terminal 202, Sep 9, 2026, -€12.00',
+          name: 'Example Regional Department Store Terminal 202, 9 Sep 2026, -€12.00',
           exact: true,
         })
         .check();
