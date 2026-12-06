@@ -798,6 +798,7 @@ function SeriesPanel({
             label: 'recurring payment',
             onBack: () => onPayment(null),
           }}
+          onOpenTransaction={onPayment}
         />
       )}
     </>

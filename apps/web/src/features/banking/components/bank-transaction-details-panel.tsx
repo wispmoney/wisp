@@ -1,6 +1,6 @@
 import {BankTransaction} from '@wisp/contracts';
 import {ArrowLeft, FileQuestion, X} from 'lucide-react';
-import {type ReactNode, useEffect, useRef, useState} from 'react';
+import {type MouseEvent, type ReactNode, useEffect, useRef, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
@@ -47,7 +47,20 @@ type BankTransactionDetailsPanelProps = {
   pinClose?: boolean;
   /** A Back in the top-left corner, for details opened from another panel's list. */
   back?: {label: string; onBack: () => void};
+  /**
+   * Opens another transaction picked inside these details, for a page that keeps its own address for it. Without it,
+   * those links open it on Transactions.
+   */
+  onOpenTransaction?: (id: BankTransaction['id']) => void;
 };
+
+/** The transaction a plain left click on a link inside the details opens, if any. */
+function pickedTransaction(event: MouseEvent<HTMLElement>) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+    return null;
+  const link = event.target instanceof Element && event.target.closest('a');
+  return link ? new URL(link.href).searchParams.get('transactionId') : null;
+}
 
 export function BankTransactionDetailsPanel({
   transactionId,
@@ -56,6 +69,7 @@ export function BankTransactionDetailsPanel({
   focusOnOpen = false,
   pinClose = true,
   back,
+  onOpenTransaction,
 }: BankTransactionDetailsPanelProps) {
   const isOnline = useIsOnline();
   const {transaction, isPending, isFetching, isError, error, refetch} = useGetBankTransaction(
@@ -207,7 +221,15 @@ export function BankTransactionDetailsPanel({
 
   return (
     <CategoryDraftContext.Provider value={startDraft}>
-      <div className='relative flex min-h-0 flex-1 flex-col'>
+      <div
+        className='relative flex min-h-0 flex-1 flex-col'
+        onClickCapture={(event) => {
+          const picked = pickedTransaction(event);
+          if (!onOpenTransaction || !picked || picked === transactionId) return;
+          event.preventDefault();
+          onOpenTransaction(picked);
+        }}
+      >
         {pinClose && !historyMerchantId && closeButton}
         {pinClose && !historyMerchantId && backButton}
         <ScrollArea
@@ -267,15 +289,9 @@ export function BankTransactionDetailsPanel({
               // A payment picked from the history opens in these details. Picking the one already open closes the
               // history before its link navigates, so the page hosting these details stays.
               onClickCapture={(event) => {
-                const newTab =
-                  event.button !== 0 ||
-                  event.metaKey ||
-                  event.ctrlKey ||
-                  event.shiftKey ||
-                  event.altKey;
-                const link = event.target instanceof Element && event.target.closest('a');
-                if (newTab || !link) return;
-                if (new URL(link.href).searchParams.get('transactionId') === transactionId) {
+                const picked = pickedTransaction(event);
+                if (!picked) return;
+                if (picked === transactionId) {
                   event.preventDefault();
                   setHistoryMerchantId(null);
                 } else {

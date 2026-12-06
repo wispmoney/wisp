@@ -870,7 +870,7 @@ test.describe('on a touch phone', () => {
   }
 });
 
-test('a payment opened from Recurring stays open there when picked in its payment history', async ({
+test('a payment opened from Recurring opens payments from its payment history in place', async ({
   page,
 }) => {
   await mockSignedIn(page);
@@ -894,6 +894,23 @@ test('a payment opened from Recurring stays open there when picked in its paymen
   await expect(page.getByRole('button', {name: 'Back to recurring payment'})).toBeVisible();
   const url = new URL(page.url());
   expect(url.pathname + url.search).toBe(address);
+
+  // Another payment opens in the same place, with Back to the series.
+  const refund = burgerTransaction(2, {amount: '10.00', category: 'REFUND'});
+  await mockJson(page, `${API_URL}/bank-transactions/${refund.id}`, refund);
+  await page.getByRole('button', {name: 'Payment history'}).click();
+  await merchant
+    .getByRole('region', {name: 'Transactions'})
+    .getByRole('link', {name: /Example Burger NL/})
+    .nth(1)
+    .click();
+  await expect(merchant).toHaveCount(0);
+  await expect(page).toHaveURL(
+    new RegExp(`^[^?]*/recurring\\?series=${key}&payment=${refund.id}$`),
+  );
+  await expect(page.getByTestId('bank-transaction-detail-amount')).toContainText('10.00');
+  await page.getByRole('button', {name: 'Back to recurring payment'}).click();
+  await expect(page).toHaveURL(new RegExp(`^[^?]*/recurring\\?series=${key}$`));
 });
 
 test('a merchant without transactions shows not found', async ({page}) => {
