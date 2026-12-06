@@ -400,8 +400,9 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
     ({paid, remaining, due, arrived}) => paid + remaining > 0 || due + arrived > 0,
   );
   const usual = toCents(expenses.monthlyTotal) > 0;
+  const usualIncome = toCents(income.monthlyTotal) > 0;
   const unconverted = expenses.unconvertedCount + income.unconvertedCount;
-  if (shownRows.length === 0 && !usual && unconverted === 0) return null;
+  if (shownRows.length === 0 && !usual && !usualIncome && unconverted === 0) return null;
 
   return (
     <Card className='grid grid-cols-1 gap-4 p-4' data-testid='recurring-summary'>
@@ -494,12 +495,26 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
         );
       })}
       {/* A varying bill counts at what it cost this month, so the total is an estimate. */}
-      {usual && (
-        <p className='border-t pt-3 text-body-small text-muted-foreground'>
-          About <Figure>{formatWholeMoney(expenses.monthlyTotal, currency)}</Figure> a month in
-          bills · <Figure>{formatWholeMoney(Number(expenses.monthlyTotal) * 12, currency)}</Figure>{' '}
-          a year
-        </p>
+      {(usual || usualIncome) && (
+        <div className='grid gap-0.5 border-t pt-3 text-body-small text-muted-foreground'>
+          {usual && (
+            <p>
+              About <Figure>{formatWholeMoney(expenses.monthlyTotal, currency)}</Figure> a month in
+              bills ·{' '}
+              <Figure>{formatWholeMoney(Number(expenses.monthlyTotal) * 12, currency)}</Figure> a
+              year
+            </p>
+          )}
+          {usualIncome && (
+            <p>
+              About{' '}
+              <Figure className='text-success'>
+                +{formatWholeMoney(income.monthlyTotal, currency)}
+              </Figure>{' '}
+              a month in income
+            </p>
+          )}
+        </div>
       )}
       {unconverted > 0 && (
         <p className='text-body-small text-muted-foreground'>

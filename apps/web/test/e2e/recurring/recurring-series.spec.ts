@@ -334,6 +334,7 @@ for (const viewport of [
     expect(state.listReads).toHaveLength(1);
     await expect(bills).toContainText('€117.19 to pay · €78.50 late');
     await expect(summaryOf(page)).toContainText('About €151 a month in bills · €1,808 a year');
+    await expect(summaryOf(page)).toContainText('About +€2,500 a month in income');
 
     await expect(group(page, 'Late').getByRole('heading')).toHaveText('Late€78.50');
     await expect(row(group(page, 'Late'), ENERGY_KEY)).toContainText('about €79');
