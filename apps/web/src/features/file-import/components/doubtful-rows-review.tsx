@@ -29,7 +29,7 @@ import {useKnownAccounts} from './use-known-accounts';
  * One grid for the file row and every choice under it: a 36px lead (the file row's tile, or a choice's radio), the
  * text, and the amount. The amounts share one right-aligned column and nothing sits after them.
  */
-const ROW = 'grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 px-3';
+const ROW = 'grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4';
 
 const PAGE = 50;
 
@@ -174,13 +174,11 @@ export function DoubtfulRowsReview({
   return (
     <div className='grid grid-cols-1 gap-4'>
       <div className='grid grid-cols-1 gap-1 text-body-small text-muted-foreground'>
-        <p>Choose what each one is, then save. You can change a choice until you save it.</p>
-        {synced && (
-          <p>
-            These are almost always in Wisp already from your bank, so leaving them without an
-            answer loses nothing.
-          </p>
-        )}
+        <p>
+          Choose what each one is, then save.
+          {synced &&
+            " Your bank has usually sent these already, so you can skip any you're unsure of."}
+        </p>
         {doubled && (
           <p>
             Some are in Wisp twice, from the file and from your bank. Until you answer, both count
@@ -217,9 +215,7 @@ export function DoubtfulRowsReview({
       <div className='sticky bottom-0 -mx-4 -mb-[calc(--spacing(4)+env(safe-area-inset-bottom))] flex flex-col gap-2 border-t bg-background px-4 pt-4 pb-[calc(--spacing(4)+env(safe-area-inset-bottom))] md:-mx-6 md:-mb-6 md:flex-row md:items-center md:justify-end md:px-6 md:pb-4'>
         {unsaved.length > 0 && unanswered > 0 && (
           <p className='text-body-small text-muted-foreground md:mr-auto'>
-            {unanswered === 1
-              ? '1 without an answer stays open'
-              : `${formatCount(unanswered)} without an answer stay open`}
+            {formatCount(unanswered)} left for later
           </p>
         )}
         <Button disabled={saving || unsaved.length === 0} onClick={() => void save()}>
@@ -253,7 +249,8 @@ function DoubtfulRowBlock({
   const date = formatBankTransactionCompactDate(fileDate);
   const name = `bank-import-doubtful-${row.id}`;
   const newLabel = () => {
-    if (!inWisp) return "It's a new transaction";
+    if (!inWisp)
+      return row.candidates.length > 0 ? "No, it's a new transaction" : "It's a new transaction";
     if (row.candidates.length > 0) return 'Different payments, keep both';
     return 'Keep it';
   };
@@ -273,7 +270,7 @@ function DoubtfulRowBlock({
   const matchesLine = () => {
     if (row.candidates.length > 0) {
       if (inWisp) return 'Your bank also sent';
-      return 'Could be the same as';
+      return 'Same as one of these?';
     }
     if (inWisp) return 'Nothing from your bank matches it now';
     return 'Nothing already in Wisp matches it now';
@@ -281,7 +278,7 @@ function DoubtfulRowBlock({
 
   return (
     <li
-      className='grid grid-cols-1 overflow-hidden rounded-md border'
+      className='grid grid-cols-1 overflow-hidden rounded-lg border'
       data-testid='bank-import-doubtful-row'
     >
       <div className={cn(ROW, 'min-h-15 py-2')}>
@@ -295,13 +292,13 @@ function DoubtfulRowBlock({
         <Amount amount={fileRow.amount} currency={fileRow.currency} />
       </div>
       {saved ? (
-        <p role='status' className='border-t px-3 py-2 text-body-small text-muted-foreground'>
+        <p role='status' className='border-t px-4 py-2 text-body-small text-muted-foreground'>
           {savedLine()}
         </p>
       ) : (
         <fieldset className='min-w-0 border-t' disabled={disabled}>
           <legend className='sr-only'>What {title} is</legend>
-          <p aria-hidden='true' className='px-3 pt-2 text-body-small text-muted-foreground'>
+          <p aria-hidden='true' className='px-4 py-2 text-body-small text-muted-foreground'>
             {matchesLine()}
           </p>
           {row.candidates.map((candidate) => {
@@ -318,6 +315,7 @@ function DoubtfulRowBlock({
               >
                 <Title
                   title={candidateTitle(candidate)}
+                  clamp
                   detail={[dayLabel, dayGap(day, fileDate)].filter(Boolean).join(' · ')}
                 />
                 <Amount amount={candidate.amount} currency={candidate.currency} />
@@ -343,7 +341,7 @@ function DoubtfulRowBlock({
           {failed && (
             <p
               role='alert'
-              className='flex items-center gap-1.5 border-t px-3 py-2 text-body-small text-destructive'
+              className='flex items-center gap-1.5 border-t px-4 py-2 text-body-small text-destructive'
             >
               <CircleAlert aria-hidden='true' className='size-3.5 shrink-0' />
               Couldn&apos;t save this answer. Save to try again.
@@ -377,8 +375,8 @@ function Choice({
         ROW,
         // Relative: the hidden radio sits inside its row, so focusing it scrolls to the row.
         'relative min-h-14 cursor-pointer py-2 hover:wash-hover has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring has-disabled:cursor-default',
-        checked && 'selected-edge wash-selection hover:wash-selection-hover',
-        divided && 'border-t border-dashed',
+        checked && 'wash-selection hover:wash-selection-hover',
+        divided && 'border-t',
       )}
     >
       <input
@@ -403,10 +401,13 @@ function Choice({
   );
 }
 
-function Title({title, detail}: {title: string; detail: string}) {
+/** `clamp` keeps a long match to two lines; the file's own row always shows its name whole. */
+function Title({title, detail, clamp}: {title: string; detail: string; clamp?: boolean}) {
   return (
     <span className='min-w-0'>
-      <span className='block text-body wrap-anywhere'>{title}</span>
+      <span className={cn('text-body wrap-anywhere', clamp ? 'line-clamp-2' : 'block')}>
+        {title}
+      </span>
       <span className='block truncate text-body-small text-muted-foreground'>{detail}</span>
     </span>
   );

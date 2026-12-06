@@ -494,7 +494,7 @@ describe('Bank imports', () => {
 		return {amount, indicator: 'DBIT', bookingDate, info};
 	}
 
-	function undo(agent: TestAgent, importId: string) {
+	function removeImport(agent: TestAgent, importId: string) {
 		return agent.delete(`/bank-imports/${importId}`).set('Origin', ORIGIN).expect(204);
 	}
 
@@ -600,7 +600,6 @@ describe('Bank imports', () => {
 			accounts: [{id: account.id, name: 'NL91 ABNA 0417 1643 00', currency: 'EUR', created: true}],
 			accountsWithoutBalance: [],
 			statementGaps: [],
-			undoneAt: null,
 			createdAt: expect.any(String),
 		} satisfies BankImportSummary);
 
@@ -658,13 +657,7 @@ describe('Bank imports', () => {
 		expect(await listed(agent, 'entryReference')).toEqual(newestFirst);
 
 		const history = await agent.get('/bank-imports').expect(200);
-		expect((history.body as BankImportList).imports.map(({id, undoneAt}) => [id, Boolean(undoneAt)])).toEqual([
-			[unzipped.body.id, false],
-			[again.body.id, false],
-			[first.body.id, true],
-		]);
-		// The undone import's account is gone; the unzipped drop created a new one.
-		expect((history.body as BankImportList).imports[2].accounts).toEqual([]);
+		expect((history.body as BankImportList).imports.map(({id}) => id)).toEqual([unzipped.body.id, again.body.id]);
 
 		// MT940 lists rows oldest first, yet the list shows each day's newest row first: the statement's dates tell
 		// its order, and within statements of one day each, its running balances do.
@@ -678,7 +671,7 @@ describe('Bank imports', () => {
 		}
 	});
 
-	it('undoes exactly the rows one import inserted, keeping the rows and accounts of another', async () => {
+	it('removes exactly the rows one import inserted, keeping the rows and accounts of another', async () => {
 		const {owner, agent} = await createOwner();
 		const archive = await drop(agent, [ARCHIVE]).expect(201);
 		const extraEntry = Buffer.from(
@@ -713,7 +706,7 @@ describe('Bank imports', () => {
 		expect(rows.every(({importId}) => importId === archive.body.id)).toBe(true);
 		expect(await bankAccounts.findOneBy({id: otherAccount.id})).toBeNull();
 		expect(await bankAccounts.findOneBy({id: archiveAccount.id})).not.toBeNull();
-		expect(await imports.findOneByOrFail({id: overlapping.body.id})).toMatchObject({undoneAt: expect.any(Date)});
+		expect(await imports.findOneBy({id: overlapping.body.id})).toBeNull();
 
 		await agent.delete(`/bank-imports/${overlapping.body.id}`).set('Origin', ORIGIN).expect(404);
 	});
@@ -757,7 +750,7 @@ describe('Bank imports', () => {
 		expect(laterDays.slice(0, 4)).toEqual([...archiveDays.slice(0, 3), ['2026-03-05', '2545.61']]);
 		expect(laterDays.at(-1)).toEqual(['2026-03-31', '2545.61']);
 
-		await undo(agent, later.body.id);
+		await removeImport(agent, later.body.id);
 
 		expect(await balanceFields(accountId)).toEqual({
 			currentBalanceAmount: '2570.56000000',
@@ -766,7 +759,7 @@ describe('Bank imports', () => {
 		});
 		expect(await marchBalances(agent)).toEqual(archiveDays);
 
-		await undo(agent, first.body.id);
+		await removeImport(agent, first.body.id);
 
 		expect(await bankAccounts.findOneBy({id: accountId})).toBeNull();
 		expect(await accountReply(agent, accountId)).toBeUndefined();
@@ -904,7 +897,7 @@ describe('Bank imports', () => {
 		});
 	});
 
-	it("takes the closing balance a statement of any bank states when its rows' order is unknown, until its import is undone", async () => {
+	it("takes the closing balance a statement of any bank states when its rows' order is unknown, until its import is removed", async () => {
 		const {agent} = await createOwner();
 		// Two entries of a bank whose entry order Wisp does not know: no row gets a balance after.
 		const stated = statement(
@@ -943,7 +936,7 @@ describe('Bank imports', () => {
 			balanceUpdatedAt: new Date('2026-10-08T00:00:00.000Z'),
 		});
 
-		await undo(agent, first.body.id);
+		await removeImport(agent, first.body.id);
 
 		expect(await balanceFields(accountId)).toEqual({
 			currentBalanceAmount: null,
@@ -1285,7 +1278,7 @@ describe('Bank imports', () => {
 		expect(await transactions.countBy({bankAccountId: fileAccountId})).toBe(2);
 	});
 
-	it('refuses to undo an import whose account an authorization takes back to its bank while the undo waits for its locks, and removes nothing', async () => {
+	it('refuses to remove an import whose account an authorization takes back to its bank while the removal waits for its locks, and deletes nothing', async () => {
 		const {agent, synced, fileAccountId, importId, doubtfulId} = await keptAccountWithRemovedRow();
 		const takenBack = takeBackOnNextLease(fileAccountId, synced.id);
 		try {
@@ -1295,7 +1288,7 @@ describe('Bank imports', () => {
 		} finally {
 			takenBack.mockRestore();
 		}
-		expect(await imports.findOneByOrFail({id: importId})).toMatchObject({undoneAt: null});
+		expect(await imports.findOneBy({id: importId})).not.toBeNull();
 		expect(await transactions.countBy({importId})).toBe(1);
 		expect(await doubtfulRows.findOneByOrFail({id: doubtfulId})).toMatchObject({resolution: null});
 	});
@@ -1738,7 +1731,7 @@ describe('Bank imports', () => {
 		expect(await recordedBank(camtAfter.body as BankImportSummary)).toBe('name:abn amro');
 
 		// A second format that numbers the same payments in another scheme adds and asks nothing on an account its
-		// IBAN names. Each row records the numbering it came in, and the undo of that format's import removes nothing.
+		// IBAN names. Each row records the numbering it came in, and removing that format's import deletes nothing.
 		const otherNumbering = await createOwner();
 		const camtImport = await drop(otherNumbering.agent, [CROSS_NUMBERING_CAMT]).expect(201);
 		expect(camtImport.body).toMatchObject({rowsAdded: 10});
@@ -1971,7 +1964,7 @@ describe('Bank imports', () => {
 		expect(await bankAccounts.findOneByOrFail({id: account.id})).toMatchObject({bankIdentity: 'bic:EXMPDEFF'});
 	});
 
-	it('keeps the bank an account made from files first takes while it has rows, whatever later imports give or undo', async () => {
+	it('keeps the bank an account made from files first takes while it has rows, whatever later imports give or remove', async () => {
 		const {agent} = await createOwner();
 		const first = await drop(agent, [
 			localAccountStatement(null, [debit('1.00', '2026-09-01', 'Example Shop')]),
@@ -1982,7 +1975,7 @@ describe('Bank imports', () => {
 		]).expect(201);
 		expect(await bankAccounts.findOneByOrFail({id: account.id})).toMatchObject({bankIdentity: 'bic:EXMPNL2A'});
 
-		await undo(agent, mistaken.body.id);
+		await removeImport(agent, mistaken.body.id);
 
 		expect(await bankAccounts.findOneByOrFail({id: account.id})).toMatchObject({bankIdentity: 'bic:EXMPNL2A'});
 		const other = await drop(agent, [
@@ -2002,13 +1995,13 @@ describe('Bank imports', () => {
 		expect(await transactions.countBy({bankAccountId: account.id})).toBe(2);
 	});
 
-	it('forgets the bank of an account made from files with its account when an undo leaves it no rows', async () => {
+	it('forgets the bank of an account made from files with its account when removing an import leaves it no rows', async () => {
 		const {owner, agent} = await createOwner();
 		const mistaken = await drop(agent, [
 			localAccountStatement('EXMPNL2A', [debit('2.00', '2026-09-10', 'Example Shop')]),
 		]).expect(201);
 
-		await undo(agent, mistaken.body.id);
+		await removeImport(agent, mistaken.body.id);
 
 		expect(await bankAccounts.countBy({bankConnection: {accountId: owner.id}})).toBe(0);
 		const next = await drop(agent, [
@@ -2038,7 +2031,7 @@ describe('Bank imports', () => {
 			localAccountStatement(null, [debit('3.00', '2026-10-20', 'Example Shop')]),
 		]).expect(201);
 		expect(await bankAccounts.findOneByOrFail({id: local.id})).toMatchObject({bankIdentity: 'bic:EXMPDEFF'});
-		await undo(agent, unnamed.body.id);
+		await removeImport(agent, unnamed.body.id);
 
 		expect(await bankAccounts.findOneByOrFail({id: local.id})).toMatchObject({bankIdentity: 'bic:EXMPDEFF'});
 		const other = await drop(agent, [
@@ -2572,7 +2565,7 @@ describe('Bank imports', () => {
 
 		expect(mixed.body).toMatchObject({rowsAdded: 5});
 		expect(await imports.findOneByOrFail({id: mixed.body.id})).toMatchObject({bankConnectionId: connection.id});
-		// Removing the imported-files connection takes its own account; the record still undoes the synced rows.
+		// Removing the imported-files connection takes its own account; the record still removes the synced rows.
 		const files = (await fileConnection(owner))!;
 		await agent.delete(`/bank-connections/${files.id}`).send({confirmation: 'DELETE'}).expect(204);
 		expect(await transactions.countBy({bankAccountId: synced.id, importId: mixed.body.id})).toBe(3);
@@ -2582,7 +2575,7 @@ describe('Bank imports', () => {
 		await fixtures.createBankAccount(await fixtures.createConnection(owner), {iban: OTHER_EXAMPLE_IBAN});
 		const refused = await drop(agent, [STATEMENT_FILES[0], OTHER_STATEMENT]).expect(422);
 		expect(refused.body).toMatchObject({code: 'multiple_bank_connections', file: null});
-		expect(await imports.countBy({accountId: owner.id})).toBe(1);
+		expect(await imports.countBy({accountId: owner.id})).toBe(0);
 		expect(await transactions.countBy({bankAccountId: synced.id})).toBe(0);
 
 		// Removing the synced connection takes the record, and with it the balance its statements gave the
@@ -2618,7 +2611,7 @@ describe('Bank imports', () => {
 		});
 	});
 
-	it('runs the duplicate ladder against a synced account, holds doubtful rows, adds rows the bank never sent in the current reporting currency and to the balance of an account kept from its removed bank, and undoes only what it added', async () => {
+	it('runs the duplicate ladder against a synced account, holds doubtful rows, adds rows the bank never sent in the current reporting currency and to the balance of an account kept from its removed bank, and removing it deletes only what it added', async () => {
 		const {owner, agent} = await createOwner();
 		const connection = await fixtures.createConnection(owner, {nextSyncAt: new Date('2030-01-01T00:00:00.000Z')});
 		const account = await fixtures.createBankAccount(connection, {
@@ -3108,7 +3101,7 @@ describe('Bank imports', () => {
 		expect(await transactions.countBy({importId: final.body.id})).toBe(0);
 
 		// Sync reads again from a pending row until it books, so the days from it on are not final: there the drop
-		// adds what is new, as on any other day. Undo takes the never-sent rows with the rest.
+		// adds what is new, as on any other day. Removing the import takes the never-sent rows with the rest.
 		await synced({amount: '-3.00', bookingDate: '2026-04-12', transactionStatus: 'PDNG'});
 		const pending = await drop(agent, [aprilStatement((day) => `FILE-${day}`)]).expect(201);
 		expect(pending.body).toMatchObject({
@@ -3300,7 +3293,7 @@ describe('Bank imports', () => {
 		expect(await transactions.countBy({bankAccountId: othersAccount.id})).toBe(0);
 	});
 
-	it('waits for a running sync of the account and refuses an import or undo while it keeps running', async () => {
+	it('waits for a running sync of the account and refuses an import or its removal while it keeps running', async () => {
 		const {owner, agent} = await createOwner();
 		const connection = await fixtures.createConnection(owner);
 		await fixtures.createBankAccount(connection, {iban: EXAMPLE_IBAN});
@@ -3310,8 +3303,11 @@ describe('Bank imports', () => {
 		try {
 			const busyImport = await drop(agent, [STATEMENT_FILES[2]]).expect(409);
 			expect(busyImport.body).toMatchObject({code: 'account_busy'});
-			const busyUndo = await agent.delete(`/bank-imports/${imported.body.id}`).set('Origin', ORIGIN).expect(409);
-			expect(busyUndo.body).toMatchObject({code: 'account_busy'});
+			const busyRemoval = await agent
+				.delete(`/bank-imports/${imported.body.id}`)
+				.set('Origin', ORIGIN)
+				.expect(409);
+			expect(busyRemoval.body).toMatchObject({code: 'account_busy'});
 		} finally {
 			lock.stop();
 			await lock.release();
@@ -3321,7 +3317,7 @@ describe('Bank imports', () => {
 		expect(await transactions.countBy({importId: imported.body.id})).toBe(3);
 	});
 
-	it('lets a sync take over imported twins of rows it delivers, asks about the rest under their import outside its coverage, and undo leaves what sync took over', async () => {
+	it('lets a sync take over imported twins of rows it delivers, asks about the rest under their import outside its coverage, and removing the import leaves what sync took over', async () => {
 		const {owner, agent} = await createOwner();
 		const connection = await fixtures.createConnection(owner, {
 			providerSessionId: app.get(BankingEncryptionService).encrypt('file-import-adoption-session'),
@@ -4194,8 +4190,8 @@ describe('Bank imports', () => {
 		}
 
 		await agent.delete(`/bank-imports/${importId}`).set('Origin', ORIGIN).expect(204);
-		expect(await doubtfulRows.countBy({importId, resolution: IsNull()})).toBe(0);
-		expect(await imports.findOneByOrFail({id: importId})).toMatchObject({rowsRemovedBySync: 0});
+		expect(await imports.findOneBy({id: importId})).toBeNull();
+		expect(await doubtfulRows.countBy({importId})).toBe(0);
 		expect(await transactions.countBy({importId})).toBe(0);
 	});
 

@@ -8,6 +8,7 @@ const BANK_CONNECTION_REMOVAL_SERVICE_DEPENDENCIES = [
 	'authorizationStateService',
 	'connectionLockService',
 	'consentRevocationService',
+	'pendingProviderDeletes',
 	'fileAccountBalanceService',
 	'derivedDataRefresh',
 	'importedRowRecords',
@@ -15,7 +16,8 @@ const BANK_CONNECTION_REMOVAL_SERVICE_DEPENDENCIES = [
 
 const DEFAULT_DEPENDENCIES: Partial<Record<string, unknown>> = {
 	derivedDataRefresh: {refresh: jest.fn().mockResolvedValue(undefined)},
-	consentRevocationService: {revokeSessions: jest.fn().mockResolvedValue(undefined)},
+	consentRevocationService: {revokeSessions: jest.fn().mockResolvedValue([])},
+	pendingProviderDeletes: {record: jest.fn().mockResolvedValue(new Map())},
 	fileAccountBalanceService: {
 		findAnchoredByConnection: jest.fn().mockResolvedValue([]),
 		recomputeAll: jest.fn().mockResolvedValue(undefined),
@@ -126,6 +128,7 @@ describe('BankConnectionRemovalService', () => {
 		const consentRevocationService = {
 			revokeSessions: jest.fn().mockImplementation(async () => {
 				events.push('revoke');
+				return [];
 			}),
 		};
 		const dataSource = {

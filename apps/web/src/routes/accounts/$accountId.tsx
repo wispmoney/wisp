@@ -1,6 +1,7 @@
 import {createFileRoute} from '@tanstack/react-router';
 
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
+import {SubPageBackLink} from '@/components/shared/layout/sub-page-back-link';
 import {LoadingBar} from '@/components/shared/loading-bar';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {AccountNotFound, AccountPage} from '@/features/accounts/components/account-page';
@@ -65,9 +66,6 @@ function AccountRoute() {
               accountId={account.id}
               title='Imports for this account'
               onOpen={(summary, event) => addData.showImport({kind: 'summary', summary}, event)}
-              onReview={(summary, event) =>
-                addData.showImport({kind: 'review', summary, count: summary.rowsDoubtful}, event)
-              }
             />
           ) : undefined
         }
@@ -86,7 +84,12 @@ function AccountRoute() {
   return (
     <>
       <LoadingBar isPending={isPending} />
-      <AppBodyLayout>{accountBody()}</AppBodyLayout>
+      <AppBodyLayout>
+        <div className='mb-1'>
+          <SubPageBackLink back={{to: '/accounts', label: 'Accounts'}} />
+        </div>
+        {accountBody()}
+      </AppBodyLayout>
     </>
   );
 }

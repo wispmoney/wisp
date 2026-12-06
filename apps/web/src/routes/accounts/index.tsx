@@ -6,6 +6,7 @@ import {z} from 'zod';
 
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {LoadingBar} from '@/components/shared/loading-bar';
+import {StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {AccountsOverview} from '@/features/accounts/components/accounts-overview';
@@ -13,17 +14,15 @@ import {useAddData} from '@/features/add-data/use-add-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {ConnectBankButton} from '@/features/banking/components/connect-bank-steps';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
-import {AccountBalanceAction} from '@/features/file-import/components/account-balance';
 import {ImportsList} from '@/features/file-import/components/imports-list';
 import {ImportFileButton} from '@/features/file-import/components/page-file-drop';
-import {balanceActionOf} from '@/features/file-import/utils/balance-copy';
 import {ReportingCurrencySetup} from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useNow} from '@/hooks/use-now';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {pageHead} from '@/utils/page-title';
 import {savedDataStatus} from '@/utils/query-status';
 
-const bankConnectionResultSchema = z.enum(['connected', 'cancelled', 'error']);
+const bankConnectionResultSchema = z.enum(['connected', 'no_accounts', 'cancelled', 'error']);
 
 const searchSchema = z.object({
   result: bankConnectionResultSchema.optional(),
@@ -72,15 +71,7 @@ function AccountsIndex() {
       error={query.error}
       onRetry={() => query.refetch()}
       imports={imports.data}
-      onImport={importOn ? addData.openImport : undefined}
-      balanceAction={
-        importOn
-          ? (account) => {
-              const action = balanceActionOf(account);
-              return action && <AccountBalanceAction account={account} action={action} />;
-            }
-          : undefined
-      }
+      importable={importOn}
       // With import off, the header's Connect a bank is the page's only way in.
       emptyActions={
         !bankSync ? (
@@ -157,17 +148,21 @@ function AccountsIndex() {
                 <ImportsList
                   query={imports}
                   title='Import history'
-                  onOpen={(summary, event) => addData.showImport({kind: 'summary', summary}, event)}
-                  onReview={(summary, event) =>
-                    addData.showImport(
-                      {kind: 'review', summary, count: summary.rowsDoubtful},
-                      event,
-                    )
+                  size='page'
+                  empty={
+                    <StateMessage
+                      icon={FileUp}
+                      title='No imports yet'
+                      description='Statement files you import are listed here. You can remove any import.'
+                    >
+                      <Button variant='outline' onClick={addData.openImport}>
+                        <FileUp />
+                        Import a file
+                      </Button>
+                    </StateMessage>
                   }
+                  onOpen={(summary, event) => addData.showImport({kind: 'summary', summary}, event)}
                 />
-                {imports.data?.length === 0 && (
-                  <p className='text-body-small text-muted-foreground'>No imports yet</p>
-                )}
               </TabsContent>
             </Tabs>
           ) : (

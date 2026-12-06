@@ -3,7 +3,7 @@ import type {Locator} from '@playwright/test';
 import {expect, test} from '../../fixtures';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled} from '../../utils/layout';
-import {rowState, rowTint} from '../../utils/row-state';
+import {rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
 
 const readRows = (current: Locator) =>
@@ -13,7 +13,6 @@ const readRows = (current: Locator) =>
     return {
       height: box.height,
       gap: next.getBoundingClientRect().top - box.bottom,
-      corners: `${getComputedStyle(row).borderTopLeftRadius} ${getComputedStyle(row).borderBottomLeftRadius}`,
     };
   });
 
@@ -60,9 +59,9 @@ test.describe('Account Settings: Time zone', () => {
       await expect(current).toBeFocused();
       await expect(current).toBeInViewport();
       await animationsSettled(dialog);
-      expect(await readRows(current)).toEqual({height: 36, gap: 2, corners: '0px 0px'});
+      expect(await readRows(current)).toEqual({height: 36, gap: 2});
       const next = current.locator('xpath=ancestor::li/following-sibling::li[1]/button');
-      expect(await rowState(current)).toEqual({tint: 'selection', edge: true});
+      expect(await rowTint(current)).toBe('selection');
       expect(await rowTint(next)).toBe('none');
       await current.hover();
       await expect.poll(() => rowTint(current)).toBe('selection-hover');

@@ -35,7 +35,7 @@ import {
   IMPORT_FAILED_TITLE,
   type ImportStep,
 } from './use-file-import';
-import {useUndoImport} from './use-undo-import';
+import {useRemoveImport} from './use-remove-import';
 
 export function FileImportSteps({
   controller,
@@ -54,10 +54,16 @@ export function FileImportSteps({
     enabled: false,
     select: (list) => list.imports,
   });
-  const shown =
-    'summary' in step
-      ? (imports?.find((summary) => summary.id === step.summary.id) ?? step.summary)
-      : null;
+  const shownId = 'summary' in step ? step.summary.id : null;
+  const listedSummary = imports?.find((summary) => summary.id === shownId);
+  const shown = 'summary' in step ? (listedSummary ?? step.summary) : null;
+  // An import the list held and no longer does was removed elsewhere or went with its connection: its sheet closes.
+  const listed = listedSummary !== undefined;
+  const wasListed = useRef<string | null>(null);
+  useEffect(() => {
+    if (listed) wasListed.current = shownId;
+    else if (shownId !== null && wasListed.current === shownId) setOpen(false);
+  }, [listed, shownId, setOpen]);
 
   // Kept files stay until they are settled or the sheet closes. Without them the bank can change; with no bank picked
   // (a page drop), a fresh choice goes back to what the sheet offered first.
@@ -231,10 +237,10 @@ export function FileImportSteps({
       />
     );
   return (
-    <UndoStep
+    <RemoveStep
       summary={shown!}
       onCancel={() => setStep({kind: 'summary', summary: shown!})}
-      onUndone={() => setOpen(false)}
+      onRemoved={() => setOpen(false)}
     />
   );
 }
@@ -558,22 +564,27 @@ function SummaryStep({
   onStep: (step: ImportStep) => void;
   onClose: () => void;
 }) {
-  const review = summary.rowsDoubtful > 0 && !summary.undoneAt;
+  const review = summary.rowsDoubtful > 0;
   return (
     <Frame
       title={summaryTitle(summary)}
-      body={<ImportSummaryBody summary={summary} />}
+      body={
+        <ImportSummaryBody
+          key={summary.id}
+          summary={summary}
+          onImport={() => onStep({kind: 'choose', files: [], failure: null})}
+          onClose={onClose}
+        />
+      }
       footer={
         <>
-          {!summary.undoneAt && (
-            <Button
-              variant='ghost'
-              onClick={() => onStep({kind: 'undo', summary})}
-              className='order-3 md:order-1 md:mr-auto md:-ml-4'
-            >
-              Undo import
-            </Button>
-          )}
+          <Button
+            variant='destructiveGhost'
+            onClick={() => onStep({kind: 'remove', summary})}
+            className='order-3 md:order-1 md:mr-auto md:-ml-4'
+          >
+            Remove import
+          </Button>
           <Button
             variant={review ? 'outline' : 'default'}
             onClick={onClose}
@@ -595,19 +606,19 @@ function SummaryStep({
   );
 }
 
-function UndoStep({
+function RemoveStep({
   summary,
   onCancel,
-  onUndone,
+  onRemoved,
 }: {
   summary: BankImportSummary;
   onCancel: () => void;
-  onUndone: () => void;
+  onRemoved: () => void;
 }) {
-  const {undo, describe, isPending} = useUndoImport();
+  const {remove, describe, isPending} = useRemoveImport();
   return (
     <Frame
-      title='Undo this import?'
+      title='Remove this import?'
       description={describe(summary)}
       body={null}
       footer={
@@ -623,10 +634,10 @@ function UndoStep({
           <Button
             variant='destructive'
             disabled={isPending}
-            onClick={() => void undo(summary).then((undone) => undone && onUndone())}
+            onClick={() => void remove(summary).then((removed) => removed && onRemoved())}
             className='order-1 md:order-2'
           >
-            {isPending ? <PendingLabel>Undoing…</PendingLabel> : 'Undo import'}
+            {isPending ? <PendingLabel>Removing…</PendingLabel> : 'Remove import'}
           </Button>
         </>
       }

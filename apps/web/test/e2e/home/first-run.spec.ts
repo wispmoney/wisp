@@ -106,7 +106,7 @@ async function checkAndImport(sheet: Locator) {
   const name = found.getByRole('textbox', {name: 'Name of account 1'});
   await expect(name).toHaveValue('NL91 ABNA 0417 1643 00');
   await name.fill('Example current account');
-  await expect(sheet).toContainText('You can undo this import from Accounts.');
+  await expect(sheet).toContainText('You can remove this import from Accounts.');
   await sheet.getByRole('button', {name: 'Import 3 transactions'}).click();
 }
 

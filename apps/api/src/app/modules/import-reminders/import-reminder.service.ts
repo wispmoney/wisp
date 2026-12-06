@@ -133,7 +133,7 @@ export class ImportReminderService implements OnModuleInit {
 		const due = await this.dataSource.query<DueRow[]>(
 			`SELECT a."id", a."alias", a."details", a."name", a."maskedIdentifier", a."iban",
 				(SELECT max(i."createdAt") FROM "bank_imports" i
-					WHERE i."accountId" = o."id" AND i."undoneAt" IS NULL AND a."id" = ANY(i."bankAccountIds")) AS "lastImportedAt",
+					WHERE i."accountId" = o."id" AND a."id" = ANY(i."bankAccountIds")) AS "lastImportedAt",
 				a."importReminderDay" AS "day",
 				a."importReminderSentAt" AS "sentAt", a."importReminderToken" AS "token",
 				o."id" AS "accountId", o."email", o."timeZone"
@@ -181,7 +181,7 @@ export class ImportReminderService implements OnModuleInit {
 		return this.dataSource.query<ReminderRow[]>(
 			`SELECT a."id", a."importReminderDay" AS "day", a."importRemindersUnanswered" AS "unanswered",
 				(SELECT max(i."createdAt") FROM "bank_imports" i
-					WHERE i."accountId" = $1 AND i."undoneAt" IS NULL AND a."id" = ANY(i."bankAccountIds")) AS "lastImportedAt"
+					WHERE i."accountId" = $1 AND a."id" = ANY(i."bankAccountIds")) AS "lastImportedAt"
 			FROM "bank_accounts" a
 			JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
 			WHERE c."accountId" = $1 AND c."provider" = $2 AND NOT a."isHidden" AND ($3::uuid IS NULL OR a."id" = $3)

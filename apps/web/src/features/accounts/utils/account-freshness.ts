@@ -27,8 +27,8 @@ export type AccountFreshness = {
 
 /**
  * The freshness of one account of `connection`. A file account runs up to the newest end date of the imports that
- * wrote to it and are not undone; `imports` is undefined while the deployment has file import off or the list has
- * not answered. A synced account runs up to its connection's last successful sync.
+ * wrote to it; `imports` is undefined while the deployment has file import off or the list has not answered. A synced
+ * account runs up to its connection's last successful sync.
  */
 export function accountFreshness({
   connection,
@@ -121,7 +121,7 @@ function fileFreshness(
   if (!imports) return {tone: 'quiet', label: 'From imported files', action: null};
   let newest: BankImportSummary | null = null;
   for (const summary of imports) {
-    if (summary.undoneAt || !summary.dateTo) continue;
+    if (!summary.dateTo) continue;
     if (!summary.accounts.some((account) => account.id === accountId)) continue;
     if (!newest || summary.dateTo > newest.dateTo!) newest = summary;
   }

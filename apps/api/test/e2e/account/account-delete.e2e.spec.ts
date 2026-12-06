@@ -3,7 +3,7 @@ import {INestApplication} from '@nestjs/common';
 import Redis from 'ioredis';
 import {Server} from 'node:net';
 import request from 'supertest';
-import {DataSource, EntityManager} from 'typeorm';
+import {DataSource, EntityManager, IsNull} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {REDIS} from '@core/redis/redis.constants';
@@ -15,23 +15,25 @@ import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BankingSyncOwnershipLostError} from '@modules/banking/errors/banking-sync-ownership-lost.error';
+import {PendingProviderDelete} from '@modules/banking/pending-provider-delete.entity';
 import {AccountHistoryWriterService} from '@modules/banking/services/account-history-writer.service';
-import {
-	BANK_DISCONNECT_ATTEMPTS,
-	BANK_DISCONNECT_FAILED_SUBJECT,
-} from '@modules/banking/services/bank-disconnect-retry.service';
 import {BankingAuthorizationStateService} from '@modules/banking/services/banking-authorization-state.service';
+import {CONSENT_REVOCATION_TIMEOUT_MS} from '@modules/banking/services/banking-consent-revocation.service';
 import {BankingEncryptionService} from '@modules/banking/services/banking-encryption.service';
 import {BankingSyncService} from '@modules/banking/services/banking-sync.service';
 import {DerivedDataRefreshService} from '@modules/banking/services/derived-data-refresh.service';
 import {EnableBankingClient, EnableBankingClientError} from '@modules/banking/services/enable-banking.client';
+import {
+	BANK_DISCONNECT_ATTEMPTS,
+	BANK_DISCONNECT_FAILED_SUBJECT,
+} from '@modules/banking/services/pending-provider-delete.service';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {seedBankingData} from '../../../scripts/seed-data/seed-banking-data';
 import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
 import {OPERATOR_ALERT_E2E_EMAIL, enableOperatorAlertsE2e, getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
-import {fetchedTransactions} from '../../utils/banking-utils';
+import {fetchedTransactions, pendingProviderDeletes, sweepPendingProviderDeletes} from '../../utils/banking-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
 
@@ -176,18 +178,22 @@ describe('AccountController - DELETE /accounts/me', () => {
 
 		const deleteResponse = await agent.delete('/accounts/me').send({password}).expect(200);
 		expect(deleteResponse.body.message).toEqual(ACCOUNT_DELETED_MESSAGE);
-		// Every connection with a provider session was revoked while its row still existed, and the failed disconnect
-		// is tried again after the account is gone, until the provider confirms it.
 		expect(connectionsAtRevocation).toEqual([3, 3]);
-		await waitFor(
-			async () => deleteSession.mock.calls.map(([sessionId]) => sessionId).sort(),
-			(calls) => calls.length >= 3,
-		);
+		expect(deleteSession.mock.calls.map(([sessionId]) => sessionId).sort()).toEqual([
+			'account-delete-session-one',
+			'account-delete-session-two',
+		]);
+		expect(await pendingProviderDeletes(app, 'account-delete-session-one')).toEqual([]);
+		expect(await pendingProviderDeletes(app, 'account-delete-session-two')).toEqual([
+			expect.objectContaining({provider: 'enable-banking', kind: 'session', tries: 0, givenUpAt: null}),
+		]);
+		await sweepPendingProviderDeletes(app);
 		expect(deleteSession.mock.calls.map(([sessionId]) => sessionId).sort()).toEqual([
 			'account-delete-session-one',
 			'account-delete-session-two',
 			'account-delete-session-two',
 		]);
+		expect(await pendingProviderDeletes(app, 'account-delete-session-two')).toEqual([]);
 		expect(
 			await dataSource.query('SELECT id FROM personal_access_tokens WHERE "accountId" = $1', [accountId]),
 		).toEqual([]);
@@ -235,7 +241,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 		expect(await EmailUtils.findEmailsByRecipient(OPERATOR_ALERT_E2E_EMAIL, mailpitApiUrl)).toEqual([]);
 	}, 30_000);
 
-	it('keeps retrying a bank disconnect the provider refuses, then tells the operator it failed for good', async () => {
+	it('keeps retrying a bank disconnect the provider refuses, then gives it up, keeps it and tells the operator once', async () => {
 		const {
 			id: accountId,
 			credentials: {password},
@@ -245,10 +251,34 @@ describe('AccountController - DELETE /accounts/me', () => {
 			{id: accountId},
 			{providerSessionId: encryption.encrypt('account-delete-lasting-failure')},
 		);
-		deleteSession.mockRejectedValue(new EnableBankingClientError('ASPSP_ERROR', 503));
+		deleteSession.mockImplementation(async (sessionId) => {
+			if (sessionId === 'account-delete-lasting-failure') throw new EnableBankingClientError('ASPSP_ERROR', 503);
+		});
 
 		await agent.delete('/accounts/me').send({password}).expect(200);
 
+		const closes = () =>
+			deleteSession.mock.calls.filter(([sessionId]) => sessionId === 'account-delete-lasting-failure');
+		await sweepPendingProviderDeletes(app, 86_400_000);
+		expect(closes()).toHaveLength(2);
+		await sweepPendingProviderDeletes(app, 86_400_000 + 2_000);
+		expect(closes()).toHaveLength(2);
+		// One sweep a day is past every doubled wait; the sweep after the last retry finds nothing due.
+		for (let day = 2; day <= BANK_DISCONNECT_ATTEMPTS + 1; day++) {
+			const sweptAt = await sweepPendingProviderDeletes(app, day * 86_400_000);
+			if (day !== BANK_DISCONNECT_ATTEMPTS - 1) continue;
+			const [row] = await dataSource
+				.getRepository(PendingProviderDelete)
+				.find({where: {tries: BANK_DISCONNECT_ATTEMPTS - 1, givenUpAt: IsNull()}});
+			const wait = row.nextTryAt.getTime() - sweptAt.getTime();
+			expect(wait).toBeGreaterThanOrEqual(CONSENT_REVOCATION_TIMEOUT_MS + 1_024);
+			expect(wait).toBeLessThan(CONSENT_REVOCATION_TIMEOUT_MS + 1_024 + 5_000);
+		}
+
+		expect(closes()).toHaveLength(1 + BANK_DISCONNECT_ATTEMPTS);
+		expect(await pendingProviderDeletes(app, 'account-delete-lasting-failure')).toEqual([
+			expect.objectContaining({tries: BANK_DISCONNECT_ATTEMPTS, givenUpAt: expect.any(Date)}),
+		]);
 		const alert = await waitFor(
 			() =>
 				EmailUtils.findEmailByRecipient(
@@ -259,10 +289,109 @@ describe('AccountController - DELETE /accounts/me', () => {
 			(email) => email !== undefined && email !== null,
 			20_000,
 		);
+		expect(alert?.Text).toContain('pending_provider_deletes');
 		expect(alert?.Text).not.toContain('account-delete-lasting-failure');
-		// The try during the deletion, then each retry.
-		expect(deleteSession.mock.calls.length).toBe(1 + BANK_DISCONNECT_ATTEMPTS);
+		const alerts = await EmailUtils.findEmailsByRecipient(OPERATOR_ALERT_E2E_EMAIL, mailpitApiUrl);
+		expect(alerts.filter(({Subject}) => Subject === BANK_DISCONNECT_FAILED_SUBJECT)).toHaveLength(1);
 	}, 30_000);
+
+	it('keeps a refused bank consent close and closes the session a reconnection saved while the account was being deleted', async () => {
+		const {
+			id: accountId,
+			credentials: {password},
+			agent,
+		} = await createVerifiedAccount(httpServer, mailpitApiUrl);
+		const connection = await fixtures.createConnection(
+			{id: accountId},
+			{providerSessionId: encryption.encrypt('account-delete-closed-first')},
+		);
+		// A bank reconnection locks the owner's account row and replaces the session while the provider refuses the
+		// deletion's close; it commits only once the deletion waits on that lock.
+		const callback = dataSource.createQueryRunner();
+		deleteSession.mockImplementation(async (sessionId) => {
+			if (sessionId !== 'account-delete-closed-first') return;
+			await callback.connect();
+			await callback.startTransaction();
+			await callback.query('SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [accountId]);
+			await callback.manager
+				.getRepository(BankConnection)
+				.update(connection.id, {providerSessionId: encryption.encrypt('account-delete-saved-meanwhile')});
+			throw new EnableBankingClientError('ASPSP_ERROR', 503);
+		});
+
+		try {
+			const deletion = agent
+				.delete('/accounts/me')
+				.send({password})
+				.then((response) => response.status);
+			await waitFor(
+				() => lockWaits(dataSource),
+				(waiting) => waiting === 1,
+			);
+			await callback.commitTransaction();
+			expect(await deletion).toBe(200);
+		} finally {
+			if (callback.isTransactionActive) await callback.rollbackTransaction();
+			await callback.release();
+		}
+
+		expect(await connectionRepository.countBy({accountId})).toBe(0);
+		await waitFor(
+			() => pendingProviderDeletes(app, 'account-delete-saved-meanwhile'),
+			(rows) => rows.length === 0,
+		);
+		expect(deleteSession.mock.calls.map(([sessionId]) => sessionId)).toEqual([
+			'account-delete-closed-first',
+			'account-delete-saved-meanwhile',
+		]);
+		expect(await pendingProviderDeletes(app, 'account-delete-closed-first')).toEqual([
+			expect.objectContaining({tries: 0, givenUpAt: null}),
+		]);
+	});
+
+	it('gives up a row whose last retry never stored its outcome, without trying it again', async () => {
+		await dataSource.getRepository(PendingProviderDelete).insert({
+			provider: 'enable-banking',
+			kind: 'session',
+			reference: encryption.encrypt('account-delete-last-outcome-lost'),
+			tries: BANK_DISCONNECT_ATTEMPTS,
+			nextTryAt: new Date(Date.now() - 1_000),
+		});
+
+		await sweepPendingProviderDeletes(app);
+
+		expect(deleteSession).not.toHaveBeenCalledWith('account-delete-last-outcome-lost', expect.anything());
+		expect(await pendingProviderDeletes(app, 'account-delete-last-outcome-lost')).toEqual([
+			expect.objectContaining({tries: BANK_DISCONNECT_ATTEMPTS, givenUpAt: expect.any(Date)}),
+		]);
+	});
+
+	it('passes over a due row another sweep holds', async () => {
+		const {identifiers} = await dataSource.getRepository(PendingProviderDelete).insert({
+			provider: 'enable-banking',
+			kind: 'session',
+			reference: encryption.encrypt('account-delete-held-row'),
+			nextTryAt: new Date(Date.now() - 1_000),
+		});
+		const otherSweep = dataSource.createQueryRunner();
+		await otherSweep.connect();
+		try {
+			await otherSweep.startTransaction();
+			await otherSweep.query('SELECT "id" FROM "pending_provider_deletes" WHERE "id" = $1 FOR UPDATE', [
+				identifiers[0].id,
+			]);
+
+			await sweepPendingProviderDeletes(app);
+
+			expect(deleteSession.mock.calls.filter(([sessionId]) => sessionId === 'account-delete-held-row')).toEqual(
+				[],
+			);
+		} finally {
+			await otherSweep.rollbackTransaction();
+			await otherSweep.release();
+			await dataSource.getRepository(PendingProviderDelete).delete(identifiers[0].id);
+		}
+	});
 
 	it('deletes the account while a bank sync is running, and the sync writes nothing back', async () => {
 		const {

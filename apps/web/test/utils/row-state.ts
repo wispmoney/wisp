@@ -4,11 +4,10 @@ export type RowTint = 'none' | 'hover' | 'selection' | 'selection-hover' | 'othe
 
 const WASHES = ['hover', 'selection', 'selection-hover'] as const;
 
-export function rowState(element: Locator): Promise<{tint: RowTint; edge: boolean}> {
-  return element.evaluate((node, washes) => {
+export function rowTint(element: Locator): Promise<RowTint> {
+  return element.evaluate((node, washes): RowTint => {
     const style = getComputedStyle(node);
-    const edge = /inset/.test(style.boxShadow);
-    if (style.backgroundImage === 'none') return {tint: 'none' as RowTint, edge};
+    if (style.backgroundImage === 'none') return 'none';
     // A probe beside the element resolves each wash with the same inherited colours.
     const probe = document.createElement('span');
     node.parentElement!.append(probe);
@@ -17,8 +16,6 @@ export function rowState(element: Locator): Promise<{tint: RowTint; edge: boolea
       return getComputedStyle(probe).backgroundImage === style.backgroundImage;
     });
     probe.remove();
-    return {tint: (tint ?? 'other') as RowTint, edge};
+    return tint ?? 'other';
   }, WASHES);
 }
-
-export const rowTint = async (element: Locator) => (await rowState(element)).tint;

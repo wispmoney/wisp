@@ -1,13 +1,11 @@
 import type {BankAccount, BankConnection} from '@wisp/contracts';
 
-import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
-
 import {connectionProblem} from './account-freshness';
 
 export type AccountEntry = {account: BankAccount; connection: BankConnection};
 export type Money = {amount: number; currency: string};
 export type AccountGroup = {
-  type: 'cash' | 'credit';
+  type: 'cash' | 'cards';
   label: string;
   accounts: AccountEntry[];
   /** Null when no balance is known or the balances share no currency. */
@@ -16,14 +14,13 @@ export type AccountGroup = {
 
 const GROUPS = [
   {type: 'cash', label: 'Cash'},
-  {type: 'credit', label: 'Credit'},
+  {type: 'cards', label: 'Cards'},
 ] as const;
 
 /**
- * The owner's shown accounts by type (cards are credit, everything else cash), the groups that have accounts in that
+ * The owner's shown accounts by type (the bank's card accounts in Cards, everything else in Cash), the groups that have accounts in that
  * order. Within a group, accounts of a connection in trouble come first, the rest in the API's order. Hidden accounts
- * are in no group or total; they are `hidden`, in the API's order. A bank connection that holds no account is
- * `unlinked`, so it can still be reconnected or removed.
+ * are in no group or total; they are `hidden`, in the API's order.
  */
 export function groupAccounts(connections: BankConnection[], now: number, bankSync: boolean) {
   const all = connections.flatMap((connection) =>
@@ -47,14 +44,11 @@ export function groupAccounts(connections: BankConnection[], now: number, bankSy
     groups,
     total: totalOf(entries),
     hidden: all.filter(({account}) => account.isHidden),
-    unlinked: connections.filter(
-      (connection) => !isFileConnection(connection) && connection.bankAccounts.length === 0,
-    ),
   };
 }
 
 function typeOf(account: BankAccount): AccountGroup['type'] {
-  return account.cashAccountType?.toUpperCase() === 'CARD' ? 'credit' : 'cash';
+  return account.cashAccountType?.toUpperCase() === 'CARD' ? 'cards' : 'cash';
 }
 
 /** The account's balance: the current one, else the bank's primary (or first) reported balance. */

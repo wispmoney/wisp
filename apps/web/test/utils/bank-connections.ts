@@ -30,13 +30,17 @@ export const attentionLines = (scope: Page | Locator) =>
 export async function openAccount(page: Page, accountId: string) {
   await accountRow(page, accountId).getByRole('link').click();
   await expect(page).toHaveURL(new RegExp(`/accounts/${accountId}$`));
-  await expect(page.getByTestId('account-about')).toBeVisible();
-  return page.getByTestId('account-connection');
+  const about = page.getByTestId('account-about');
+  await expect(about).toBeVisible();
+  return about;
 }
 
 export async function openRemoval(page: Page, accountId: string) {
   await openAccount(page, accountId);
-  await page.getByRole('button', {name: 'Remove connection', exact: true}).click();
+  await page
+    .getByTestId('account-settings')
+    .getByRole('button', {name: /^Remove connection/})
+    .click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByTestId(/^remove-bank-confirm-/)).toBeVisible();
   return dialog;

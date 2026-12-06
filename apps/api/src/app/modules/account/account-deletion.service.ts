@@ -11,9 +11,10 @@ import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
-import {BankDisconnectRetryService} from '@modules/banking/services/bank-disconnect-retry.service';
 import {BankingAuthorizationStateService} from '@modules/banking/services/banking-authorization-state.service';
 import {BankingConsentRevocationService} from '@modules/banking/services/banking-consent-revocation.service';
+import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
+import {PendingProviderDeleteService} from '@modules/banking/services/pending-provider-delete.service';
 
 import {writeAccountTally} from './account-counts';
 import {AccountService} from './account.service';
@@ -41,7 +42,7 @@ export class AccountDeletionService {
 		private readonly bankConnectionRepository: Repository<BankConnection>,
 		private readonly twoFactorService: TwoFactorService,
 		private readonly clock: Clock,
-		private readonly bankDisconnectRetryService: BankDisconnectRetryService,
+		private readonly pendingProviderDeletes: PendingProviderDeleteService,
 	) {}
 
 	async deleteAccount(accountId: Account['id'], password: Account['password'], twoFactorCode: string | undefined) {
@@ -60,26 +61,39 @@ export class AccountDeletionService {
 		await this.sessionService.revokeAllCredentials(accountId, null);
 
 		// Close every bank consent at the provider first: once the rows are gone, Wisp can no longer name the sessions,
-		// so the ones the provider did not confirm are kept in retry jobs. This takes no sync lease. A sync still
-		// running finds its connection gone at its fenced write and rolls back.
-		const unconfirmed = await this.consentRevocationService.revokeSessions(
-			await this.bankConnectionRepository.find({
+		// so the ones the provider did not confirm are kept as pending provider deletes with the deletion. This takes no
+		// sync lease. A sync still running finds its connection gone at its fenced write and rolls back.
+		const withSession = await this.bankConnectionRepository.find({
+			select: {id: true, providerSessionId: true},
+			where: {accountId, providerSessionId: Not(IsNull())},
+		});
+		const unconfirmed = await this.consentRevocationService.revokeSessions(withSession);
+
+		const savedSince = await this.dataSource.transaction(async (manager) => {
+			// The owner's account row first, as an authorization callback takes it before saving a session: a session
+			// saved after the revocation above is read here, kept, and closed once the deletion commits.
+			await manager.query('SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [accountId]);
+			const tried = new Set(withSession.map(({providerSessionId}) => providerSessionId));
+			const current = await manager.getRepository(BankConnection).find({
 				select: {id: true, providerSessionId: true},
 				where: {accountId, providerSessionId: Not(IsNull())},
-			}),
-		);
-		try {
-			await this.bankDisconnectRetryService.retryLater(unconfirmed);
-		} catch {
-			this.logger.error(
-				`Failed to schedule ${unconfirmed.length} bank disconnect retries during account deletion.`,
-			);
-		}
-
-		await this.dataSource.transaction(async (manager) => {
+			});
+			const named = new Set(current.map(({providerSessionId}) => providerSessionId));
 			await writeAccountTally(manager, accountId, dateInAppTimeZone(this.clock.now()));
 			await manager.delete(Account, {id: accountId});
+			const provider = BANK_CONNECTION_PROVIDERS.ENABLE_BANKING;
+			// Every refused session, even one a removal or bank sync switch-off recorded meanwhile: a second row costs a
+			// retry that finds the session gone, while a reconnect may have replaced it on its row.
+			await this.pendingProviderDeletes.record(manager, provider, 'session', unconfirmed);
+			return this.pendingProviderDeletes.record(
+				manager,
+				provider,
+				'session',
+				[...named].flatMap((reference) => (reference && !tried.has(reference) ? [reference] : [])),
+			);
 		});
+		// Not awaited: the rows are kept already, and the deletion does not wait on the provider a second time.
+		void this.pendingProviderDeletes.closeRecorded(savedSince);
 		await this.removeOutstandingTokens(accountId);
 		try {
 			await this.sessionService.forgetGeneration(accountId);

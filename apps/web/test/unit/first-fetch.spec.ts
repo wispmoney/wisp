@@ -38,7 +38,7 @@ test('Home waits while a bank is on its first fetch and no transaction is in, an
   expect(awaitingFirstFetch([connected({})], undefined)).toBe(true);
 });
 
-test('imported files whose imports were all undone hold nothing, and Home is empty without a bank', () => {
+test('imported files whose imports were all removed hold nothing, and Home is empty without a bank', () => {
   expect(withData([importedFiles([])])).toEqual([]);
   expect(withData([importedFiles(MOCK_CONNECTION.bankAccounts)])).toHaveLength(1);
   expect(withData([connected({}), importedFiles([])])).toHaveLength(1);

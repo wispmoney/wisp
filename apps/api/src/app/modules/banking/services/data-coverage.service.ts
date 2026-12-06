@@ -15,8 +15,7 @@ type AccountCoverage = {bankAccountId: string; source: DataCoverageSource; range
 /**
  * Which days an owner's data covers, per shown account (a hidden one counts in no total, so it covers nothing here). An
  * account covers from its first transaction (or the earlier day its sync recorded covering) through its last covered
- * day: the newer of the day its transactions were last fetched completely and the newest end date of its imports that
- * are not undone. Only gaps something recorded are left out: between two imported statements whose balances do not
+ * day: the newer of the day its transactions were last fetched completely and the newest end date of its imports. Only gaps something recorded are left out: between two imported statements whose balances do not
  * follow on, and before a reconnect's sync coverage when an earlier sync left off sooner. No day after `asOf` counts.
  */
 @Injectable()

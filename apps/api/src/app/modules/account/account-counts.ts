@@ -24,7 +24,7 @@ export const COUNTED_ACCOUNTS_SQL = `
 		a."firstImportOn" IS NOT NULL AND (
 			EXISTS (
 				SELECT 1 FROM bank_imports later
-				WHERE later."accountId" = a."id" AND later."undoneAt" IS NULL AND later."rowsAdded" > 0
+				WHERE later."accountId" = a."id" AND later."rowsAdded" > 0
 					AND ${importDay('later')} BETWEEN a."firstImportOn" + ${RETURNING_AFTER_DAYS} AND $1::date
 			)
 			OR (
@@ -35,7 +35,7 @@ export const COUNTED_ACCOUNTS_SQL = `
 	FROM accounts a
 	WHERE a."isEmailVerified" AND NOT a."notCounted"`;
 
-/** Stores `today` as the account's first-import date unless it has one; undoing or removing imports keeps it. */
+/** Stores `today` as the account's first-import date unless it has one; removing imports keeps it. */
 export async function recordFirstImport(manager: EntityManager, accountId: string, today: string): Promise<void> {
 	await manager.query(`UPDATE accounts SET "firstImportOn" = $2::date WHERE "id" = $1 AND "firstImportOn" IS NULL`, [
 		accountId,

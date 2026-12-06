@@ -29,7 +29,6 @@ export function bankImport(
     accounts: [{id: accountId, name: null, currency: 'EUR', created: false}],
     accountsWithoutBalance: [],
     statementGaps: [],
-    undoneAt: null,
     createdAt: new Date().toISOString(),
     ...fields,
   };

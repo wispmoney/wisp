@@ -50,7 +50,7 @@ export async function buildDataExport(
 			),
 			one(
 				`SELECT "id", "format", "bankId", "layout", "filesCount", "rowsParsed", "rowsAdded", "dateFrom", "dateTo",
-					"bankAccountIds", "undoneAt", "createdAt"
+					"bankAccountIds", "createdAt"
 				FROM "bank_imports" WHERE "accountId" = $1 ORDER BY "createdAt"`,
 			),
 			one(`SELECT * FROM "push_preferences" WHERE "accountId" = $1`),

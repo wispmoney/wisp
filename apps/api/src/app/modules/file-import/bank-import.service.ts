@@ -228,7 +228,7 @@ export class BankImportService {
 					imports.create({
 						accountId: ownerId,
 						// Removing the synced connection takes the record along with the rows it tracks; removing the
-						// imported-files connection takes only its own accounts, and the record still undoes the rest.
+						// imported-files connection takes only its own accounts, and the record still removes the rest.
 						bankConnectionId: (syncedAccount?.connection ?? fileConnection!).id,
 						fileHash: hashDrop(files),
 						bankId,
@@ -495,10 +495,11 @@ export class BankImportService {
 	}
 
 	/**
-	 * Rows a sync took over are no longer the import's own. Pointers to deleted rows (own-transfer and exchange
-	 * counterparts) are cleared by their foreign keys and recomputed after.
+	 * Deletes the import's rows and then its record, whose questions go with it by their foreign key. Rows a sync took
+	 * over are no longer the import's own. Pointers to deleted rows (own-transfer and exchange counterparts) are cleared
+	 * by their foreign keys and recomputed after.
 	 */
-	async undo(ownerId: Account['id'], importId: BankImport['id']): Promise<void> {
+	async remove(ownerId: Account['id'], importId: BankImport['id']): Promise<void> {
 		const owned = await this.findOwnedImport(ownerId, importId);
 		const ownedAccounts = await this.findOwnedAccounts(ownerId, owned.bankAccountIds);
 		const fileConnectionId = ownedAccounts.find(
@@ -532,13 +533,7 @@ export class BankImportService {
 						AND connection."accountId" = $2`,
 					[record.id, ownerId],
 				);
-				await manager.getRepository(BankImportDoubtfulRow).delete({importId: record.id, resolution: IsNull()});
-				await manager
-					.getRepository(BankImport)
-					.update(
-						{id: record.id, accountId: ownerId},
-						{undoneAt: new Date(), rowsDoubtful: 0, rowsNotInBank: 0, rowsRemovedBySync: 0},
-					);
+				await manager.getRepository(BankImport).delete({id: record.id, accountId: ownerId});
 				if (fileConnection) {
 					await manager.query(
 						`DELETE FROM "bank_accounts" bank_account
@@ -1205,7 +1200,7 @@ export class BankImportService {
 				const account = await manager.getRepository(BankAccount).findOne({
 					where: {id: target.account.id, bankConnection: {id: fileConnection!.id, accountId: ownerId}},
 				});
-				// Only an undo or removal committing before the lock was taken gets here.
+				// Only an import or connection removal committing before the lock was taken gets here.
 				if (!account) throw new ConflictException(BANK_IMPORT_NOT_SAVED);
 				accounts.push({account, connection: fileConnection!, created: false});
 				continue;
@@ -1369,7 +1364,7 @@ export class BankImportService {
 	private async findOwnedImport(ownerId: Account['id'], importId: BankImport['id']): Promise<BankImport> {
 		const record = await this.dataSource
 			.getRepository(BankImport)
-			.findOne({where: {id: importId, accountId: ownerId, undoneAt: IsNull()}});
+			.findOne({where: {id: importId, accountId: ownerId}});
 		if (!record) throw new NotFoundException(BANK_IMPORT_NOT_FOUND);
 		return record;
 	}
@@ -1405,7 +1400,7 @@ export class BankImportService {
 			connection = fileConnection;
 		}
 		const record = await manager.getRepository(BankImport).findOne({
-			where: {id: owned.id, accountId: ownerId, undoneAt: IsNull()},
+			where: {id: owned.id, accountId: ownerId},
 			lock: {mode: 'pessimistic_write'},
 		});
 		if (!connection || !record) throw new NotFoundException(BANK_IMPORT_NOT_FOUND);
@@ -1681,21 +1676,18 @@ function toSummary(record: BankImport, accounts: readonly BankAccount[]): BankIm
 				},
 			];
 		}),
-		accountsWithoutBalance: record.undoneAt
-			? []
-			: accountIds.flatMap((id) => {
-					const account = accountsById.get(id);
-					if (
-						!account ||
-						account.bankConnection?.provider !== BANK_CONNECTION_PROVIDERS.FILE ||
-						account.currentBalanceAmount !== null
-					) {
-						return [];
-					}
-					return [{id, name: account.name, currency: account.currency}];
-				}),
+		accountsWithoutBalance: accountIds.flatMap((id) => {
+			const account = accountsById.get(id);
+			if (
+				!account ||
+				account.bankConnection?.provider !== BANK_CONNECTION_PROVIDERS.FILE ||
+				account.currentBalanceAmount !== null
+			) {
+				return [];
+			}
+			return [{id, name: account.name, currency: account.currency}];
+		}),
 		statementGaps: record.statementGaps,
-		undoneAt: record.undoneAt?.toISOString() ?? null,
 		createdAt: record.createdAt.toISOString(),
 	};
 }
@@ -1724,8 +1716,8 @@ function refuseBankConflicts(
 }
 
 /**
- * A bank once given stays while the account has rows; it goes with the account when an undo leaves it none. An account
- * kept from a bank connection (its bank's hash, not a file one) keeps its connection's bank.
+ * A bank once given stays while the account has rows; it goes with the account when removing an import leaves it
+ * none. An account kept from a bank connection (its bank's hash, not a file one) keeps its connection's bank.
  */
 async function recordBankIdentities(
 	manager: EntityManager,

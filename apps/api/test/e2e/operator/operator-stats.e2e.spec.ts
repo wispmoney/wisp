@@ -139,7 +139,7 @@ describe('Operator stats', () => {
 		await withCode.get('/operator/stats').expect(200);
 	});
 
-	it('activates an account on its first completed import and keeps that day after the import is undone and its account removed', async () => {
+	it('activates an account on its first completed import and keeps that day after the import and its account are removed', async () => {
 		const ref = `activation-${randomUUID().slice(0, 8)}`;
 		const {id, agent} = await signUp(ref);
 		const drop = (day: number, amount: string) => {
@@ -176,9 +176,6 @@ describe('Operator stats', () => {
 		const keptImportDay20 = await signUp(ref);
 		await activate(keptImportDay20.id, 0);
 		await recordImport(keptImportDay20.id, 20);
-		const undoneImport = await signUp(ref);
-		await activate(undoneImport.id, 0);
-		await recordImport(undoneImport.id, 25, {undoneAt: onDay(26)});
 		const nothingAdded = await signUp(ref);
 		await activate(nothingAdded.id, 0);
 		await recordImport(nothingAdded.id, 25, {rowsAdded: 0, rowsAlreadyPresent: 2});
@@ -189,8 +186,8 @@ describe('Operator stats', () => {
 		await activate(visitDay20.id, 0);
 		await visit(visitDay20.agent, 20);
 
-		expect(await countsFor(ref, 45)).toMatchObject({activated: 6, returning: 2});
-		expect(await countsFor(ref, 52)).toMatchObject({activated: 6, returning: 1});
+		expect(await countsFor(ref, 45)).toMatchObject({activated: 5, returning: 2});
+		expect(await countsFor(ref, 52)).toMatchObject({activated: 5, returning: 1});
 	});
 
 	it('leaves not-counted accounts out and keeps deleted accounts through the anonymous tally', async () => {

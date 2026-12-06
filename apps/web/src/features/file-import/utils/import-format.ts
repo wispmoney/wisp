@@ -64,60 +64,23 @@ export function nameEndsWithCurrency(name: string, currency: string) {
 }
 
 export const STATEMENT_GAPS_COPY = {
-  title: 'Some days are missing',
+  title: 'No statement for some days',
   description:
-    "These statements skip some days, so the transactions from those days aren't in Wisp. Everything else was imported. Import the statements for these days to add them.",
+    "Your statements don't cover these days, so their transactions aren't in Wisp. The balances before and after show what they add up to.",
+  action: 'Import a statement',
 };
 
 export function missingAmount(amount: string, currency: string) {
-  return `${formatCurrency(Number(amount), currency)} missing`;
+  return `${formatCurrency(Number(amount), currency)} not in Wisp`;
 }
 
-export function summaryTitle(summary: Pick<BankImportSummary, 'filesCount' | 'undoneAt'>) {
-  if (summary.undoneAt) return 'Import undone';
+export function summaryTitle(summary: Pick<BankImportSummary, 'filesCount'>) {
   return `Imported ${plural(summary.filesCount, 'file')}`;
 }
 
-export function isNothingNew(
-  summary: Pick<
-    BankImportSummary,
-    'rowsAdded' | 'rowsDoubtful' | 'rowsNotInBank' | 'rowsRemovedBySync'
-  >,
-) {
-  return (
-    summary.rowsAdded === 0 &&
-    summary.rowsDoubtful === 0 &&
-    summary.rowsNotInBank === 0 &&
-    summary.rowsRemovedBySync === 0
-  );
-}
-
-export function nothingNewCopy(
-  summary: Pick<BankImportSummary, 'filesCount' | 'rowsAlreadyPresent'>,
-) {
-  const files = summary.filesCount === 1 ? 'this file' : 'these files';
-  const count = summary.rowsAlreadyPresent;
-  return {
-    title: `Nothing new in ${files}`,
-    description: alreadyInWisp(count, files),
-  };
-}
-
-function alreadyInWisp(count: number, files: string) {
-  if (count === 0) return `There are no transactions in ${files}.`;
-  if (count === 1) return 'The only transaction is already in Wisp.';
-  return `All ${formatCount(count)} transactions are already in Wisp.`;
-}
-
-/**
- * An import's first line in the Imports list: `3 files · 212 new`, `1 file · nothing new`. An undone import shows only
- * its files (`1 file`), since the rows it added are gone.
- */
-export function importHeadline(
-  summary: Pick<BankImportSummary, 'filesCount' | 'rowsAdded' | 'undoneAt'>,
-) {
+/** An import's first line in the Imports list: `3 files · 212 new`, `1 file · nothing new`. */
+export function importHeadline(summary: Pick<BankImportSummary, 'filesCount' | 'rowsAdded'>) {
   const files = plural(summary.filesCount, 'file');
-  if (summary.undoneAt) return files;
   const added = summary.rowsAdded === 0 ? 'nothing new' : `${formatCount(summary.rowsAdded)} new`;
   return `${files} · ${added}`;
 }
@@ -127,10 +90,10 @@ export function needALook(count: number) {
 }
 
 /**
- * What undoing an import does, as the API does it: the rows it still owns go (rows bank sync has taken over are
+ * What removing an import does, as the API does it: the rows it still owns go (rows bank sync has taken over are
  * no longer its own), and an account it created goes once no other import's rows are in it.
  */
-export function undoDescription(
+export function removeDescription(
   summary: Pick<BankImportSummary, 'rowsAdded' | 'accounts'>,
   {intoSyncedAccount}: {intoSyncedAccount: boolean},
 ) {
@@ -152,29 +115,4 @@ function removedRows(added: number) {
   if (added === 0) return 'It added no transactions, so none are removed.';
   if (added === 1) return 'This removes the transaction it added.';
   return `This removes the ${plural(added, 'transaction')} it added.`;
-}
-
-export function undoneTitle(undoneAt: string) {
-  return `This import was undone ${undoneWhen(undoneAt)}`;
-}
-
-function undoneWhen(undoneAt: string) {
-  const date = parseISO(undoneAt);
-  if (isToday(date)) return 'today';
-  if (isYesterday(date)) return 'yesterday';
-  return `on ${formatShortDate(undoneAt)}`;
-}
-
-export function undoneDescription(
-  summary: Pick<BankImportSummary, 'rowsAdded'>,
-  {intoSyncedAccount}: {intoSyncedAccount: boolean},
-) {
-  if (summary.rowsAdded === 0) return "It hadn't added any transactions, so none were removed.";
-  const removed =
-    summary.rowsAdded === 1
-      ? 'The transaction it added was removed'
-      : 'The transactions it added were removed';
-  return intoSyncedAccount
-    ? `${removed}, except any that bank sync had picked up by then.`
-    : `${removed}.`;
 }

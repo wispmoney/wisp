@@ -66,7 +66,7 @@ export function FoundAccounts({
         })}
       </ul>
       <p className='text-body-small text-muted-foreground'>
-        You can undo this import from Accounts.
+        You can remove this import from Accounts.
       </p>
     </div>
   );

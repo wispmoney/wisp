@@ -491,6 +491,7 @@ function Transactions({
               <TransactionListRow
                 transaction={transaction}
                 current={transaction.id === currentTransactionId}
+                flush
                 link={
                   keepListView
                     ? {

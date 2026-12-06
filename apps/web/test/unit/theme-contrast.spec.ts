@@ -103,7 +103,12 @@ const PAIRS: Pair[] = [
     min: GRAPHIC,
     job: 'focus rings, inside a highlighted item too',
   },
-  {fg: 'primary', on: ROW_STATES, min: GRAPHIC, job: 'the open row edge'},
+  {
+    fg: 'primary',
+    on: ROW_STATES,
+    min: GRAPHIC,
+    job: 'chosen tile borders and the today outline on a selected wash',
+  },
   {fg: 'chart-primary', on: ['card', 'background'], min: GRAPHIC, job: 'main chart series'},
   {
     fg: 'chart-secondary-edge',

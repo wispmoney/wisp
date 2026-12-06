@@ -33,7 +33,7 @@ type DueRow = {
 
 /**
  * The accounts due a step today (`$1`, `YYYY-MM-DD`), or only account `$2` when given. An account is unused since the
- * latest of its last visit, its last import (kept or undone) and `inactivityCountsFrom`. A warning counts only when
+ * latest of its last visit, its last import and `inactivityCountsFrom`. A warning counts only when
  * sent after that day, so a visit or an import voids the warnings before it. The first warning goes out 23 months in
  * and names a deletion day at least a month away; the second goes out 15 days before that day and moves it to at least
  * 14 days away; the account is deleted on it.

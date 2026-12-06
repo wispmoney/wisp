@@ -13,7 +13,7 @@ import {
   expectNoHorizontalOverflow,
   expectSourceTile,
 } from '../../utils/layout';
-import {rowState, rowTint} from '../../utils/row-state';
+import {rowTint} from '../../utils/row-state';
 
 // Every response is synthetic: these checks never read or mutate a shared API stack.
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -119,7 +119,6 @@ test('year by year shows each year, newest first and open; a click anywhere on a
   const current = table.getByRole('row').nth(1);
   const balance = current.getByRole('cell').last();
   expect(await rowTint(current)).toBe('selection');
-  expect(await rowState(current.getByRole('cell').first())).toMatchObject({edge: true});
   await balance.hover();
   await expect.poll(() => rowTint(current)).toBe('selection-hover');
   await balance.click();

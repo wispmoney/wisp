@@ -6,8 +6,7 @@ import {isApiServerError} from '../../src/features/file-import/utils/import-avai
 import {
   formatDateRange,
   nameEndsWithCurrency,
-  nothingNewCopy,
-  undoDescription,
+  removeDescription,
 } from '../../src/features/file-import/utils/import-format';
 import {mappingInWords} from '../../src/features/file-import/utils/layout-mapping';
 import {
@@ -206,20 +205,6 @@ test("a server error shows the import route is there only when the API's own err
     expect(isApiServerError(status, body), `${status} ${JSON.stringify(body)}`).toBe(fromApi);
 });
 
-test('a drop that added nothing says what it found', () => {
-  expect(nothingNewCopy({filesCount: 2, rowsAlreadyPresent: 1313})).toEqual({
-    title: 'Nothing new in these files',
-    description: 'All 1,313 transactions are already in Wisp.',
-  });
-  expect(nothingNewCopy({filesCount: 1, rowsAlreadyPresent: 1}).description).toBe(
-    'The only transaction is already in Wisp.',
-  );
-  expect(nothingNewCopy({filesCount: 1, rowsAlreadyPresent: 0})).toEqual({
-    title: 'Nothing new in this file',
-    description: 'There are no transactions in this file.',
-  });
-});
-
 test('the date range names the year once when both dates share it', () => {
   expect(formatDateRange('2026-05-01', '2026-10-30')).toBe('1 May – 30 Oct 2026');
   expect(formatDateRange('2025-12-01', '2026-01-31')).toBe('1 Dec 2025 – 31 Jan 2026');
@@ -227,7 +212,7 @@ test('the date range names the year once when both dates share it', () => {
   expect(formatDateRange(null, null)).toBeNull();
 });
 
-test('undoing says what goes and what stays', () => {
+test('removing an import says what goes and what stays', () => {
   const account = (created: boolean) => ({
     id: '00000000-0000-4000-8000-000000000302',
     name: null,
@@ -235,17 +220,17 @@ test('undoing says what goes and what stays', () => {
     created,
   });
   expect(
-    undoDescription({rowsAdded: 212, accounts: [account(false)]}, {intoSyncedAccount: true}),
+    removeDescription({rowsAdded: 212, accounts: [account(false)]}, {intoSyncedAccount: true}),
   ).toBe(
     'This removes the 212 transactions it added. Any that bank sync has picked up since then are kept.',
   );
   expect(
-    undoDescription({rowsAdded: 1, accounts: [account(true)]}, {intoSyncedAccount: false}),
+    removeDescription({rowsAdded: 1, accounts: [account(true)]}, {intoSyncedAccount: false}),
   ).toBe(
     'This removes the transaction it added. The account it created is removed too, unless another import also added transactions to it.',
   );
   expect(
-    undoDescription(
+    removeDescription(
       {rowsAdded: 0, accounts: [account(true), account(true)]},
       {intoSyncedAccount: false},
     ),

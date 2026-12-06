@@ -138,7 +138,7 @@ export function BankExportSteps({bankId, onChange}: {bankId: string; onChange?: 
             ))}
           </ol>
           <p className='text-body text-pretty'>
-            <span className='font-medium'>The file to pick:</span> {bank.exportSteps.file}
+            <span className='font-medium'>The file to choose:</span> {bank.exportSteps.file}
           </p>
           {bank.status === 'unverified' && (
             <p className='text-body-small text-pretty text-muted-foreground'>{UNTESTED_NOTE}</p>

@@ -69,8 +69,8 @@ export class BankAccountSettingsService {
 		}
 
 		await this.historyWriter.write(ownerId, {fileConnection: 'existing'}, async ({manager, fileConnection}) => {
-			// Read again under the imported-files connection's lock: an undo or a removal may have taken it since, or an
-			// authorization taken it back to its bank.
+			// Read again under the imported-files connection's lock: an import or connection removal may have taken it
+			// since, or an authorization taken it back to its bank.
 			const locked: Array<{id: string}> =
 				fileConnection?.id === connectionId
 					? await manager.query(

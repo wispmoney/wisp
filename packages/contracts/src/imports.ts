@@ -206,7 +206,7 @@ export type BankImportSummary = {
 	accounts: BankImportAccount[];
 	/**
 	 * The imported-files accounts this import wrote to that have no balance: neither their rows state one nor has
-	 * the owner entered one. Empty for synced accounts and once the import is undone.
+	 * the owner entered one. Empty for synced accounts.
 	 */
 	accountsWithoutBalance: BankImportAccountWithoutBalance[];
 	/**
@@ -215,7 +215,6 @@ export type BankImportSummary = {
 	 * On a synced account only the days outside its bank sync coverage are listed, each uncovered stretch as one gap.
 	 */
 	statementGaps: BankImportStatementGap[];
-	undoneAt: string | null;
 	createdAt: string;
 };
 

@@ -5,11 +5,11 @@ Wisp shows people their spending and income across the bank accounts they connec
 ## Language
 
 **Account-history writer**:
-The one way a write to an owner's transaction history (a sync, an import, a doubtful or never-sent row, an undo) starts: it takes the write's locks in one fixed order before any row is touched. Inside it, recording a bank fetch for an account, or adding file rows to an account, runs that account's steps in one fixed order too.
+The one way a write to an owner's transaction history (a sync, an import, a doubtful or never-sent row, a removed import) starts: it takes the write's locks in one fixed order before any row is touched. Inside it, recording a bank fetch for an account, or adding file rows to an account, runs that account's steps in one fixed order too.
 _Avoid_: import transaction, sync transaction, lock helper
 
 **Activated account**:
-An account that has completed a file import. Its activation day is the day of that first import, stored on the account and kept when the import is undone or its account removed. The account counts measure returning from it.
+An account that has completed a file import. Its activation day is the day of that first import, stored on the account and kept when the import or the account is removed. The account counts measure returning from it.
 _Avoid_: active user, onboarded
 
 **AI categorization**:
@@ -53,7 +53,7 @@ The part of the monthly AI credit free accounts share, counted in the money thei
 _Avoid_: shared quota, free budget
 
 **Hidden account**:
-An account the owner hid: it leaves the account lists and the balance total, its transactions count in no total (as if each were left out of totals), and it shows under Hidden on Accounts, where it can be shown again. Its transactions stay in the list, marked, and its balance stays on the account. Removing an account deletes it instead, and only an imported-files account can be removed on its own.
+An account the owner hid: it leaves the account lists and the balance total, its transactions count in no total (as if each were left out of totals), and it shows under Hidden on Accounts; the Hide account switch on its page shows it again. Its transactions stay in the list, marked, and its balance stays on the account. Removing an account deletes it instead, and only an imported-files account can be removed on its own.
 _Avoid_: archived, closed, inactive
 
 **Imported files**:
@@ -65,7 +65,7 @@ An owner's monthly email for one of their imported-files accounts, off until the
 _Avoid_: statement reminder, nudge, digest
 
 **Inactive account**:
-An account with no visit and no import, kept or undone, for 24 months. Wisp emails its owner at 23 months and again 15 days before the deletion day, then deletes it the normal way, leaving its anonymous tally. The deletion day is always at least a month after the first email and 14 days after the second, and a visit or an import voids both emails. The operator and not-counted accounts are never deleted this way. Accounts made before the rule count their unused time from the day it began, since no visit was stored before.
+An account with no visit and no import for 24 months. Wisp emails its owner at 23 months and again 15 days before the deletion day, then deletes it the normal way, leaving its anonymous tally. The deletion day is always at least a month after the first email and 14 days after the second, and a visit or an import voids both emails. The operator and not-counted accounts are never deleted this way. Accounts made before the rule count their unused time from the day it began, since no visit was stored before.
 _Avoid_: dormant, abandoned, expired
 
 **Internal movement**:
@@ -95,6 +95,10 @@ _Avoid_: admin, superuser
 **Own transfer**:
 A transaction that moves money between two of an owner's own accounts. Wisp recognizes it or the owner marks it, and it counts in no spending or income total.
 _Avoid_: money movement, transfer between accounts
+
+**Pending provider delete**:
+A reference at a bank data provider (a session, a connection or a whole user) that Wisp has dropped and the provider has not yet confirmed deleted. Wisp keeps it, encrypted, and retries until the provider confirms it or reports it already gone. After the last retry it is given up but kept, so the operator can revoke it by hand.
+_Avoid_: disconnect retry, pending close, revocation job
 
 **Reconnect**:
 Giving Wisp a bank's access again after it ends or before it runs out, so that the bank connection can sync again.

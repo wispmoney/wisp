@@ -24,7 +24,7 @@ const NOW = Date.now();
 
 const ids = (accounts: {account: BankAccount}[]) => accounts.map(({account}) => account.id);
 
-test('accounts group by type, cash before credit, with each group and all of them totalled', () => {
+test('accounts group by type, cash before cards, with each group and all of them totalled', () => {
   const result = groupAccounts(
     [{...MOCK_CONNECTION, bankAccounts: [card, current]}, files],
     NOW,
@@ -33,7 +33,7 @@ test('accounts group by type, cash before credit, with each group and all of the
   // An account of no known type counts as cash.
   expect(result.groups.map(({type, label}) => [type, label])).toEqual([
     ['cash', 'Cash'],
-    ['credit', 'Credit'],
+    ['cards', 'Cards'],
   ]);
   expect(ids(result.groups[0].accounts)).toEqual([current.id, files.bankAccounts[0].id]);
   expect(ids(result.groups[1].accounts)).toEqual([card.id]);
@@ -42,7 +42,6 @@ test('accounts group by type, cash before credit, with each group and all of the
     {amount: -312.4, currency: 'EUR'},
   ]);
   expect(result.total).toEqual({amount: 1022.6, currency: 'EUR'});
-  expect(result.unlinked).toEqual([]);
 });
 
 test('accounts of a connection in trouble come first in their group; without bank sync none is in trouble', () => {
@@ -113,12 +112,4 @@ test('balances in one currency add up in it; mixed currencies only in the report
     ]),
   ).toEqual({amount: 10, currency: 'EUR'});
   expect(inCurrencies('EUR', [{currentBalanceAmount: null, latestBalances: []}])).toBeNull();
-});
-
-test('a bank connection without accounts is listed apart; an empty imported-files one is not', () => {
-  const empty: BankConnection = {...MOCK_CONNECTION, id: 'empty', bankAccounts: []};
-  const result = groupAccounts([empty, {...files, bankAccounts: []}], NOW, true);
-  expect(result.groups).toEqual([]);
-  expect(result.unlinked.map(({id}) => id)).toEqual(['empty']);
-  expect(result.total).toBeNull();
 });

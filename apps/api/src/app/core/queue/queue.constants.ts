@@ -51,8 +51,9 @@ export const WEB_VITALS_QUEUE = 'web-vitals';
 export const DELETE_OLD_WEB_VITALS_JOB = 'delete-old-web-vitals';
 export const WEB_VITALS_CLEANUP_SCHEDULER_ID = 'web-vitals-cleanup-scheduler';
 
-export const BANK_DISCONNECT_QUEUE = 'bank-disconnect';
-export const RETRY_BANK_DISCONNECT_JOB = 'retry-bank-disconnect';
+export const PENDING_PROVIDER_DELETE_QUEUE = 'pending-provider-deletes';
+export const RETRY_PENDING_PROVIDER_DELETES_JOB = 'retry-pending-provider-deletes';
+export const PENDING_PROVIDER_DELETE_SCHEDULER_ID = 'pending-provider-delete-sweeper';
 
 export const DATA_EXPORT_QUEUE = 'data-exports';
 export const BUILD_DATA_EXPORT_JOB = 'build-data-export';
