@@ -3,6 +3,7 @@ import type {Page} from '@playwright/test';
 import {demoRecurring, mockRecurringPage, worstCaseRecurring} from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
 import {
+  animationsSettled,
   atLargeText,
   boxOf,
   brokenAmounts,
@@ -24,7 +25,7 @@ const offRows = (page: Page) =>
   page.evaluate(() =>
     Array.from(
       document.querySelectorAll<HTMLElement>(
-        'main [data-testid^="recurring-series-"] > button, main [data-testid^="recurring-later-"] > button, main [data-testid^="recurring-calendar-item-"] > button',
+        'main [data-testid^="recurring-series-"] > button, main [data-testid^="recurring-calendar-item-"] > button',
       ),
     )
       .filter((row) => row.offsetParent !== null)
@@ -75,13 +76,6 @@ for (const [name, lists] of [
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await offRows(page)).toEqual([]);
-      const figures = page.getByTestId('recurring-summary').locator('dd');
-      if (name === 'demo' && width >= 390) {
-        const tops = await Promise.all(
-          (await figures.all()).map(async (dd) => (await boxOf(dd)).y),
-        );
-        expect.soft(new Set(tops).size).toBe(1);
-      }
 
       await page.getByRole('radio', {name: 'Calendar'}).click();
       await expect(page.getByTestId('recurring-day-2026-10-01')).toBeVisible();
@@ -98,20 +92,30 @@ for (const [name, lists] of [
         await expectNoHorizontalOverflow(page);
         expect.soft(await brokenAmounts(page)).toEqual([]);
       }
+      await atLargeText(page, () => expectNoHorizontalOverflow(page));
 
-      await page.getByRole('tab', {name: /^All recurring/}).click();
-      await expect(page.getByRole('region', {name: 'Bills', exact: true})).toBeVisible();
+      await page.getByRole('radio', {name: 'List'}).click();
+      for (const fold of await page.locator('main details > summary').all()) await fold.click();
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await offRows(page)).toEqual([]);
-      // The tab strip overflows at 320px with large text: WISP-269.
-      if (width > 320) await atLargeText(page, () => expectNoHorizontalOverflow(page));
+      await atLargeText(page, () => expectNoHorizontalOverflow(page));
 
-      const first = data.expenses.series[0];
-      await page.getByTestId(`recurring-series-${first.key}`).getByRole('button').click();
+      // A series opened far down the list leaves the list where it was.
+      const lastRow = page.locator('main [data-testid^="recurring-series-"]').last();
+      const lastKey = (await lastRow.getAttribute('data-testid'))!.replace('recurring-series-', '');
+      const opened = [...data.expenses.series, ...data.income.series].find(
+        ({key}) => key === lastKey,
+      )!;
+      await page.setViewportSize({width, height: 500});
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      await lastRow.getByRole('button').click();
       const detail = page.getByRole('region', {name: 'Recurring payment details'});
-      await expect(detail).toContainText(first.name);
+      await expect(detail).toContainText(opened.name);
+      await expect(lastRow).toBeInViewport();
       await expectLoaded(detail);
+      await animationsSettled(detail);
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
       const [frameBox, closeBox] = await Promise.all([
@@ -119,6 +123,9 @@ for (const [name, lists] of [
         boxOf(detail.getByRole('button', {name: 'Close details'})),
       ]);
       expect.soft(closeBox.x + closeBox.width).toBeLessThanOrEqual(frameBox.x + frameBox.width);
+      if (opened.thisMonth)
+        await expect(detail.getByRole('list', {name: 'Payment status'})).toBeVisible();
+      await atLargeText(page, () => expectNoHorizontalOverflow(page));
 
       expect(errors).toEqual([]);
     });

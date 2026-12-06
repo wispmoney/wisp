@@ -5,8 +5,8 @@ import {cn} from '@/utils/cn';
 
 const Progress = React.forwardRef<
   React.ElementRef<typeof ProgressPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof ProgressPrimitive.Root>
->(({className, value, max = 100, ...props}, ref) => (
+  React.ComponentPropsWithoutRef<typeof ProgressPrimitive.Root> & {indicatorClassName?: string}
+>(({className, indicatorClassName, value, max = 100, ...props}, ref) => (
   <ProgressPrimitive.Root
     ref={ref}
     className={cn('relative h-2 w-full overflow-hidden rounded-full bg-secondary', className)}
@@ -15,7 +15,10 @@ const Progress = React.forwardRef<
     {...props}
   >
     <ProgressPrimitive.Indicator
-      className='h-full w-full flex-1 bg-primary transition-transform motion-reduce:transition-none'
+      className={cn(
+        'h-full w-full flex-1 bg-primary transition-transform motion-reduce:transition-none',
+        indicatorClassName,
+      )}
       style={{transform: `translateX(-${100 - ((value ?? 0) / max) * 100}%)`}}
     />
   </ProgressPrimitive.Root>

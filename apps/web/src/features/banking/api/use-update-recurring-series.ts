@@ -40,7 +40,7 @@ function message(change: Change) {
  */
 export const useUpdateRecurringSeries = () => {
   const queryClient = useQueryClient();
-  const {mutateAsync, isPending} = useMutation<void, HttpError, Change>({
+  const {mutateAsync, isPending, variables} = useMutation<void, HttpError, Change>({
     mutationFn: async (change) => {
       const {url, body} = request(change);
       await api.patch<void>(url, body);
@@ -70,5 +70,7 @@ export const useUpdateRecurringSeries = () => {
     update: (change: Change) => save(change, true),
     // Each row has its own mutation, so pending is that row's change.
     isPending,
+    /** The change being saved, so its control can say so. */
+    saving: isPending ? (variables ?? null) : null,
   };
 };

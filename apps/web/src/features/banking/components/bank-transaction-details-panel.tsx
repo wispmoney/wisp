@@ -1,5 +1,5 @@
 import {BankTransaction} from '@wisp/contracts';
-import {FileQuestion, X} from 'lucide-react';
+import {ArrowLeft, FileQuestion, X} from 'lucide-react';
 import {type ReactNode, useEffect, useRef, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
@@ -45,6 +45,8 @@ type BankTransactionDetailsPanelProps = {
    * sheet, which also closes by swiping down, lets it scroll away with the summary instead.
    */
   pinClose?: boolean;
+  /** A Back in the top-left corner, for details opened from another panel's list. */
+  back?: {label: string; onBack: () => void};
 };
 
 export function BankTransactionDetailsPanel({
@@ -53,6 +55,7 @@ export function BankTransactionDetailsPanel({
   renderTitle = (title) => title,
   focusOnOpen = false,
   pinClose = true,
+  back,
 }: BankTransactionDetailsPanelProps) {
   const isOnline = useIsOnline();
   const {transaction, isPending, isFetching, isError, error, refetch} = useGetBankTransaction(
@@ -150,6 +153,22 @@ export function BankTransactionDetailsPanel({
       <X aria-hidden='true' />
     </Button>
   );
+  const backButton = back && (
+    <Button
+      variant='ghost'
+      size='icon'
+      className={cn(
+        'absolute z-10 text-muted-foreground',
+        pinClose
+          ? 'top-3 left-3 size-9 rounded-full bg-muted hover:bg-accent'
+          : 'top-2 left-2 size-11',
+      )}
+      aria-label={`Back to ${back.label}`}
+      onClick={back.onBack}
+    >
+      <ArrowLeft aria-hidden='true' />
+    </Button>
+  );
   const detailsBody = () => {
     if (isLoading)
       return (
@@ -193,6 +212,7 @@ export function BankTransactionDetailsPanel({
     <CategoryDraftContext.Provider value={startDraft}>
       <div className='relative flex min-h-0 flex-1 flex-col'>
         {pinClose && !historyMerchantId && closeButton}
+        {pinClose && !historyMerchantId && backButton}
         <ScrollArea
           // Another payment opened in the panel starts at its own top.
           key={transactionId}
@@ -204,6 +224,7 @@ export function BankTransactionDetailsPanel({
         >
           <div className='@container relative grid gap-5 px-4 pt-6 pb-6'>
             {!pinClose && closeButton}
+            {!pinClose && backButton}
             <header className='grid justify-items-center gap-2 px-10 text-center'>
               {transaction && <MerchantLogoTile transaction={transaction} className='size-14' />}
               {renderTitle(

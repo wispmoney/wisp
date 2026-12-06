@@ -33,7 +33,7 @@ export function formatRelativeDays(date: string, asOf: string) {
 }
 
 /** The `day` of the month `monthIndex` months after January `year`, or its last day when shorter. */
-function dayInMonth(year: number, monthIndex: number, day: number) {
+export function dayInMonth(year: number, monthIndex: number, day: number) {
   const first = new Date(year, monthIndex, 1);
   const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   return new Date(first.getFullYear(), first.getMonth(), Math.min(day, last));

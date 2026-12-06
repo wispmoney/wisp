@@ -6,9 +6,11 @@ import {MerchantLogoTile} from './merchant-logo-tile';
 export function SeriesTile({
   series,
   className,
+  iconClassName,
 }: {
   series: Pick<RecurringSeries, 'merchantLogoUrl' | 'category' | 'direction'>;
   className?: string;
+  iconClassName?: string;
 }) {
   return (
     <MerchantLogoTile
@@ -18,6 +20,7 @@ export function SeriesTile({
         cashFlowTreatment: series.direction,
       }}
       className={className}
+      iconClassName={iconClassName}
     />
   );
 }

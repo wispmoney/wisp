@@ -57,10 +57,12 @@ for (const viewport of [
     await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
     await page.goto('/recurring');
 
-    await expect(summaryOf(page)).toContainText('Bills in October€146.99');
-    await expect(summaryOf(page)).toContainText('Paid€29.99');
-    await expect(summaryOf(page)).toContainText('Still to pay€117.00');
-    await expect(summaryOf(page)).toContainText('Income +€2,500.00 · €2,500.00 still to come');
+    const bills = summaryOf(page).getByRole('region', {name: 'Bills in October'});
+    await expect(bills).toContainText('€29.99 paid of €146.99');
+    await expect(bills).toContainText('€117.00 to pay · €77.00 late');
+    await expect(summaryOf(page).getByRole('region', {name: 'Income in October'})).toHaveText(
+      'Income in October+€2,500.00 to come',
+    );
 
     await expect(group(page, 'Late').getByRole('heading')).toHaveText('Late€77.00');
     await expect(row(group(page, 'Late'), ENERGY)).toContainText('Monthly · expected 12 Oct');
@@ -77,10 +79,9 @@ for (const viewport of [
     await expect(group(page, 'Income').getByTestId(/^recurring-series-/)).toHaveText([
       /Example Employer.*Monthly · next 25 Oct.*\+€2,500\.00/,
     ]);
-    await expect(page.getByRole('region', {name: 'Not this month'})).toContainText(
-      'Example Insurer Quarterly · next 25 Nov 2026',
+    await expect(page.getByRole('region', {name: 'Later'})).toContainText(
+      'Example Insurer Quarterly · next 25 Nov',
     );
-    await expect(page.getByRole('region', {name: 'A year of bills'})).toContainText('€2,124');
     await expectNoHorizontalOverflow(page);
 
     await page.getByRole('radio', {name: 'Calendar'}).click();
@@ -106,7 +107,9 @@ for (const viewport of [
     await expect(detail(page)).toContainText('Example Energy');
     await expect(page.getByRole('dialog')).toHaveCount(wide ? 0 : 1);
     await expect(detail(page)).toContainText('Usually about€77');
-    await expect(detail(page)).toContainText('Expected 12 Oct, not paid yet');
+    await expect(detail(page).getByRole('list', {name: 'Payment status'})).toContainText(
+      'OctoberLateDue 12 Oct',
+    );
     await page.reload();
     await expect(detail(page)).toContainText('Example Energy');
 
@@ -114,10 +117,10 @@ for (const viewport of [
     await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
     await closeDetails(page);
     await page.getByRole('radio', {name: 'List'}).click();
-    await expect(summaryOf(page)).toContainText('Still to pay€40.00');
+    await expect(bills).toContainText('€40.00 to pay');
     await expect(group(page, 'Late')).toBeHidden();
     await page.getByRole('button', {name: 'Undo'}).click();
     await expect(row(group(page, 'Late'), ENERGY)).toBeVisible();
-    await expect(summaryOf(page)).toContainText('Still to pay€117.00');
+    await expect(bills).toContainText('€117.00 to pay · €77.00 late');
   });
 }

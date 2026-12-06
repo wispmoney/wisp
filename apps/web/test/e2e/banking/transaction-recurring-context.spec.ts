@@ -147,7 +147,7 @@ for (const width of [320, 390, 1440]) {
       const inspector = page.getByTestId('bank-transaction-inspector');
       const seriesRow = inspector.getByTestId('recurring-series');
       await expect(seriesRow.getByTestId('recurring-summary')).toHaveText(
-        'MonthlyNext expected Nov 29, 2026',
+        'MonthlyNext expected 29 Nov 2026',
       );
       await expect(seriesRow).toHaveAttribute('href', `/recurring?series=${series.key}`);
       const source = inspector.getByTestId('bank-transaction-category-status');
@@ -189,9 +189,9 @@ for (const width of [320, 390, 1440]) {
       const rows = fold.getByTestId('history-payment');
       // Newest first, each saying how far it moved from the one before it.
       await expect(rows).toHaveText([
-        'Oct 29, 2026This payment · €1.50 more than before-€12.99',
-        'Sep 29, 2026€1.50 less than before-€11.49',
-        'Aug 29, 2026-€12.99',
+        '29 Oct 2026This payment · €1.50 more than before-€12.99',
+        '29 Sep 2026€1.50 less than before-€11.49',
+        '29 Aug 2026-€12.99',
       ]);
       for (const row of await rows.all()) expect((await boxOf(row)).height).toBe(60);
       for (const edge of [
@@ -239,7 +239,7 @@ for (const width of [320, 390, 1440]) {
         ).toBeInViewport();
       }
       await expectNoHorizontalOverflow(page);
-      const older = fold.getByRole('link', {name: /Sep 29, 2026/});
+      const older = fold.getByRole('link', {name: /29 Sep 2026/});
       if (width >= 768) {
         expect(await rowTint(older)).toBe('none');
         await older.hover();
@@ -254,13 +254,13 @@ for (const width of [320, 390, 1440]) {
         .locator('[data-radix-scroll-area-viewport]');
       await expect.poll(() => bodyScroll.evaluate((el) => el.scrollTop)).toBe(0);
       await expect(amount).toBeInViewport();
-      await expect(rows.filter({hasText: 'This payment'})).toContainText('Sep 29, 2026');
+      await expect(rows.filter({hasText: 'This payment'})).toContainText('29 Sep 2026');
       await bodyScroll.hover();
       await page.mouse.wheel(0, 1600);
       await expect.poll(() => bodyScroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
       // In a short window the next payment is taller than the view even with its folds closed.
       await page.setViewportSize({width, height: 420});
-      await fold.getByRole('link', {name: /Oct 29, 2026/}).click();
+      await fold.getByRole('link', {name: /29 Oct 2026/}).click();
       await expect(page).toHaveURL(new RegExp(`transactionId=${ID}`));
       await expect(amount).toContainText('12.99');
       expect(await bodyScroll.evaluate((el) => el.scrollTop)).toBe(0);
@@ -287,7 +287,7 @@ for (const width of [320, 390, 1440]) {
         .getByTestId('history-payment');
       await expect(rows).toHaveCount(3);
       await expect(rows.first()).toContainText('This payment');
-      await expect(rows.nth(1)).toContainText('Sep 29, 2026');
+      await expect(rows.nth(1)).toContainText('29 Sep 2026');
     });
 
     test('retries unavailable recurring context while preserving payment details', async ({
@@ -384,15 +384,15 @@ test.describe('a series payment among one-off payments to the same payee', () =>
       .getByRole('list', {name: 'Payments around this one'})
       .getByTestId('history-payment');
     await expect(payments).toHaveText([
-      'Aug 29, 2026€2.00 more than before-€12.99',
-      'Jul 29, 2026This payment · €1.00 more than before-€10.99',
-      'Jun 29, 2026-€9.99',
+      '29 Aug 2026€2.00 more than before-€12.99',
+      '29 Jul 2026This payment · €1.00 more than before-€10.99',
+      '29 Jun 2026-€9.99',
     ]);
-    await payments.filter({hasText: 'Aug 29, 2026'}).click();
+    await payments.filter({hasText: '29 Aug 2026'}).click();
     await expect(payments).toHaveText([
-      'Sep 29, 2026€1.50 less than before-€11.49',
-      'Aug 29, 2026This payment · €2.00 more than before-€12.99',
-      'Jul 29, 2026€1.00 more than before-€10.99',
+      '29 Sep 2026€1.50 less than before-€11.49',
+      '29 Aug 2026This payment · €2.00 more than before-€12.99',
+      '29 Jul 2026€1.00 more than before-€10.99',
     ]);
   });
 });
