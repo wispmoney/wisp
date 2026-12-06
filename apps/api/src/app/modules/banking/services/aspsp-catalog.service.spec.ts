@@ -1,5 +1,11 @@
-import {BANKING_SERVICE_UNAVAILABLE} from '../api/constants/banking-messages.constants';
+import {Logger} from '@nestjs/common';
+
+import {
+	BANKING_SERVICE_UNAVAILABLE,
+	BANKING_SUPPORTED_BANKS_UNAVAILABLE,
+} from '../api/constants/banking-messages.constants';
 import {AspspCatalogService} from './aspsp-catalog.service';
+import {EnableBankingClientError} from './enable-banking.client';
 
 const CATALOG = [{name: 'Example Bank', country: 'XX', maximumConsentValiditySeconds: 86_400}];
 
@@ -51,5 +57,35 @@ describe('AspspCatalogService', () => {
 		});
 
 		await expect(service.getAspsps('XX')).resolves.toEqual(CATALOG);
+	});
+
+	it('answers a provider failure with the bank-list-unavailable error and logs its class and status, not provider text', async () => {
+		const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+		const service = createAspspCatalogService({
+			enableBankingClient: {
+				getAspsps: jest
+					.fn()
+					.mockRejectedValue(new EnableBankingClientError('Refused for user@example.com', 503)),
+			},
+		});
+
+		await expect(service.getAspsps('XX')).rejects.toThrow(BANKING_SUPPORTED_BANKS_UNAVAILABLE);
+		expect(warn).toHaveBeenCalledWith('Bank catalog request for XX failed: provider_failed HTTP 503');
+		warn.mockRestore();
+	});
+
+	it('logs a bank list request the caller cancelled as cancelled', async () => {
+		const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+		const controller = new AbortController();
+		controller.abort();
+		const service = createAspspCatalogService({
+			enableBankingClient: {
+				getAspsps: jest.fn().mockRejectedValue(new EnableBankingClientError('provider_unreachable')),
+			},
+		});
+
+		await expect(service.getAspsps('XX', controller.signal)).rejects.toThrow(BANKING_SUPPORTED_BANKS_UNAVAILABLE);
+		expect(warn).toHaveBeenCalledWith('Bank catalog request for XX failed: cancelled');
+		warn.mockRestore();
 	});
 });
