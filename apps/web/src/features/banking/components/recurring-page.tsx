@@ -58,8 +58,6 @@ import {RecurringSeriesRow} from './recurring-series-row';
 
 type Open = (key: string) => void;
 
-/** A card as a section of its own; `Card` cannot take another element. */
-
 const day = (date: string) => format(parseCalendarDate(date), 'd MMM');
 
 export function RecurringPage({
@@ -346,9 +344,11 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
     list.series
       .flatMap(({thisMonth}) => thisMonth?.due ?? [])
       .reduce((sum, due) => sum + (due.late && due.amount !== null ? toCents(due.amount) : 0), 0);
-  const lateCount = (list: RecurringSeriesLists['expenses']) =>
+  // A late payment without a base-currency amount is counted, not summed.
+  const lateUnconverted = (list: RecurringSeriesLists['expenses']) =>
     list.series.reduce(
-      (count, {thisMonth}) => count + (thisMonth?.due.filter((due) => due.late).length ?? 0),
+      (count, {thisMonth}) =>
+        count + (thisMonth?.due.filter((due) => due.late && due.amount === null).length ?? 0),
       0,
     );
   // A payment still due without a base-currency amount adds nothing to the totals, yet the month is not done.
@@ -363,10 +363,9 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
       paid: toCents(expenses.thisMonth.paid),
       remaining: toCents(expenses.thisMonth.remaining),
       late: lateCents(expenses),
-      lateCount: lateCount(expenses),
+      lateUnconverted: lateUnconverted(expenses),
       due: dueCount(expenses),
       arrived: paidCount(expenses),
-      // Income with nothing in yet reads as what is to come; bills always show what was paid of the total.
       shorthand: false,
       sign: '',
       done: 'paid',
@@ -383,7 +382,7 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
       paid: toCents(income.thisMonth.paid),
       remaining: toCents(income.thisMonth.remaining),
       late: lateCents(income),
-      lateCount: lateCount(income),
+      lateUnconverted: lateUnconverted(income),
       due: dueCount(income),
       arrived: paidCount(income),
       shorthand: true,
@@ -408,7 +407,6 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
     <Card className='grid grid-cols-1 gap-4 p-4' data-testid='recurring-summary'>
       {shownRows.map((row) => {
         const total = row.paid + row.remaining;
-        // A late payment with no base-currency amount is counted, not summed.
         const late =
           row.late > 0 ? (
             <>
@@ -416,10 +414,14 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
                 {row.sign}
                 {money(row.late)}
               </Figure>{' '}
-              <span className='text-warning'>late</span>
+              <span className='text-warning'>
+                {row.lateUnconverted > 0 && `and ${row.lateUnconverted} more `}late
+              </span>
             </>
           ) : (
-            row.lateCount > 0 && <span className='text-warning'>{row.lateCount} late</span>
+            row.lateUnconverted > 0 && (
+              <span className='text-warning'>{row.lateUnconverted} late</span>
+            )
           );
         return (
           <section key={row.id} aria-label={row.label} className='grid grid-cols-1 gap-2'>
@@ -829,7 +831,7 @@ function relinkedSeries(series: RecurringSeries, all: RecurringSeries[], known: 
       other.currency === series.currency &&
       other.direction === series.direction,
   );
-  const fresh = matches.length > 1 ? matches.filter(({key}) => !known.has(key)) : matches;
+  const fresh = matches.filter(({key}) => !known.has(key));
   // Still two bills that could each be the one it became: closing beats opening the wrong one.
   return fresh.length === 1 ? fresh[0] : null;
 }

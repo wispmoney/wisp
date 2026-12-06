@@ -497,6 +497,17 @@ for (const viewport of [
     await expect(page).toHaveURL(new RegExp(`[?&]series=${joinedKey}`));
     await expect(unlink).toBeFocused();
 
+    // An open bill that leaves the list for another reason closes its details, never opening a bill listed before.
+    await page.route('**/recurring-series/*/hidden', (route) => {
+      state.expenses = [sibling];
+      return route.fulfill({status: 204});
+    });
+    await detail(page)
+      .getByRole('button', {name: /^Not recurring/})
+      .click();
+    await expect(page).not.toHaveURL(/[?&]series=/);
+    await expect(detail(page)).toBeHidden();
+
     expect(writes).toEqual([
       {key: joinedKey, linked: false},
       {key: joinedKey, linked: true},
@@ -591,6 +602,40 @@ test('keeps the month open while a bill still due has no converted amount', asyn
   const income = summaryOf(page).getByRole('region', {name: 'Income in October'});
   await expect(income).toContainText('received of +€100.00');
   await expect(income).toContainText('+€100.00 to come');
+});
+
+test('counts a late bill with no converted amount beside the late amount', async ({page}) => {
+  await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
+  const state = await mockRecurring(page);
+  const late = {
+    nextExpectedDate: '2026-10-05',
+    anchorDay: 5,
+    flags: ['LATE' as const],
+  };
+  state.expenses = [
+    series({
+      ...late,
+      key: PHONE_KEY,
+      name: 'Example Phone',
+      typicalAmount: '10.00',
+      thisMonth: {paid: [], due: [{date: '2026-10-05', amount: '10.00', late: true}]},
+    }),
+    series({
+      ...late,
+      key: APP_STORE_KEY,
+      name: 'Example App Store',
+      currency: 'USD',
+      typicalAmount: '9.99',
+      latestAmount: '9.99',
+      monthlyEquivalent: null,
+      thisMonth: {paid: [], due: [{date: '2026-10-05', amount: null, late: true}]},
+    }),
+  ];
+  state.income = [];
+  await page.goto('/recurring');
+  await expect(summaryOf(page).getByRole('region', {name: 'Bills in October'})).toContainText(
+    '€10.00 to pay · €10.00 and 1 more late',
+  );
 });
 
 test('shows what is to pay and to come before anything arrives', async ({page}) => {

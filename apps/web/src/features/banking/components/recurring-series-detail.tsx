@@ -24,12 +24,12 @@ import {useUpdateRecurringSeries} from '../api/use-update-recurring-series';
 import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
 import {formatBankTransactionCompactDate} from '../utils/formatters';
 import {
+  chartMonth,
   formatAmount,
   formatMonthlyEquivalent,
   formatPriceChange,
   formatRelativeDays,
   isPast,
-  paidMonth,
 } from '../utils/recurring-format';
 import {type PaymentPeriod, paymentPeriods} from '../utils/recurring-periods';
 import {SeriesTile} from './recurring-series-tile';
@@ -155,9 +155,7 @@ export function RecurringSeriesDetail({
             label={continuation.linked ? 'Unlink earlier payments' : 'Link earlier payments'}
             value={
               saving?.kind === 'linked' ? (
-                <span className='inline-flex items-center'>
-                  <PendingLabel>Saving…</PendingLabel>
-                </span>
+                SAVING_LABEL
               ) : (
                 <>
                   {continuation.linked ? 'Joined with ' : 'Kept apart from '}
@@ -183,15 +181,7 @@ export function RecurringSeriesDetail({
             )
           }
           label={series.hidden ? 'Count as recurring again' : 'Not recurring'}
-          value={
-            saving?.kind === 'hidden' ? (
-              <span className='inline-flex items-center'>
-                <PendingLabel>Saving…</PendingLabel>
-              </span>
-            ) : (
-              hideNote
-            )
-          }
+          value={saving?.kind === 'hidden' ? SAVING_LABEL : hideNote}
         />
       </div>
 
@@ -202,6 +192,12 @@ export function RecurringSeriesDetail({
 
 const GROUP = 'divide-y overflow-hidden rounded-lg border bg-card';
 const ACTION_ICON = 'size-5 shrink-0 text-muted-foreground';
+
+const SAVING_LABEL = (
+  <span className='inline-flex items-center'>
+    <PendingLabel>Saving…</PendingLabel>
+  </span>
+);
 
 /** "Apr–Aug 2026", or "Nov 2025–Feb 2026" across a new year. */
 function monthRange(first: string, last: string) {
@@ -432,7 +428,7 @@ function PaymentChart({
     .flatMap((tx) => {
       const date = tx.bookingDate ?? tx.transactionDate;
       return date
-        ? [{date, month: paidMonth(date, series), amount: Math.abs(Number(tx.amount))}]
+        ? [{date, month: chartMonth(date, series), amount: Math.abs(Number(tx.amount))}]
         : [];
     })
     // The list comes in payment-date order; the bars run by the booking date detection reads.

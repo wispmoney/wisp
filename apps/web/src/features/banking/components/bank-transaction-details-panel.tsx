@@ -264,8 +264,9 @@ export function BankTransactionDetailsPanel({
             <div
               ref={historyRef}
               tabIndex={-1}
-              // A payment picked from the history opens in these details, even when it is the one already open.
-              onClick={(event) => {
+              // A payment picked from the history opens in these details. Picking the one already open closes the
+              // history before its link navigates, so the page hosting these details stays.
+              onClickCapture={(event) => {
                 const newTab =
                   event.button !== 0 ||
                   event.metaKey ||
@@ -275,6 +276,7 @@ export function BankTransactionDetailsPanel({
                 const link = event.target instanceof Element && event.target.closest('a');
                 if (newTab || !link) return;
                 if (new URL(link.href).searchParams.get('transactionId') === transactionId) {
+                  event.preventDefault();
                   setHistoryMerchantId(null);
                 } else {
                   returnFocusRef.current = null;

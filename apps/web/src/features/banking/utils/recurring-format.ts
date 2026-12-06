@@ -44,7 +44,7 @@ export function dayInMonth(year: number, monthIndex: number, day: number) {
  * the payment however late, so a run of payments keeps one bar a month; a weekly or four-weekly payment sits in the
  * month it was made in. Counting uses `paymentMonth`.
  */
-export function paidMonth(date: string, {anchorDay}: Pick<RecurringSeries, 'anchorDay'>): string {
+export function chartMonth(date: string, {anchorDay}: Pick<RecurringSeries, 'anchorDay'>): string {
   if (anchorDay === null) return date.slice(0, 7);
   const paid = parseCalendarDate(date);
   const nearest = [-1, 0, 1]

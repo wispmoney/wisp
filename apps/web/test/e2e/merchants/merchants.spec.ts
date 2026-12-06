@@ -10,6 +10,7 @@ import type {
 import {createAccount} from '../../data/account.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {homeRecurring, mockHistoryEndpoints} from '../../data/home-history.data';
+import {recurringLists, recurringSeries} from '../../data/recurring.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {
   SETTLED_REPORTING_CURRENCY,
@@ -867,6 +868,32 @@ test.describe('on a touch phone', () => {
       expect((await boxOf(sheet)).y).toBe(box.y);
     });
   }
+});
+
+test('a payment opened from Recurring stays open there when picked in its payment history', async ({
+  page,
+}) => {
+  await mockSignedIn(page);
+  await mockMerchants(page);
+  const key = 'c3'.repeat(16);
+  await mockJson(
+    page,
+    `${API_URL}/recurring-series?**`,
+    recurringLists([recurringSeries({key, name: 'Example Burger NL'})]),
+  );
+  const transaction = burgerTransaction(4);
+  const address = `/recurring?series=${key}&payment=${transaction.id}`;
+  await page.goto(address);
+  await page.getByRole('button', {name: 'Payment history'}).click();
+  const merchant = page.getByRole('region', {name: 'Payment history'});
+  await merchant
+    .getByRole('region', {name: 'Transactions'})
+    .getByRole('link', {name: /This payment/})
+    .click();
+  await expect(merchant).toHaveCount(0);
+  await expect(page.getByRole('button', {name: 'Back to recurring payment'})).toBeVisible();
+  const url = new URL(page.url());
+  expect(url.pathname + url.search).toBe(address);
 });
 
 test('a merchant without transactions shows not found', async ({page}) => {
