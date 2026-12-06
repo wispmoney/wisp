@@ -83,7 +83,7 @@ export class AspspCatalogService {
 		} catch (error) {
 			if (error instanceof BadGatewayException) throw error;
 			this.logger.warn(
-				`Bank catalog request${country ? ` for ${country}` : ''} failed: ${describeFailure(error, signal)}`,
+				`Bank catalog request${country && /^[A-Z]{2}$/.test(country) ? ` for ${country}` : ''} failed: ${describeFailure(error, signal)}`,
 			);
 			throw new BadGatewayException(BANKING_SUPPORTED_BANKS_UNAVAILABLE);
 		}
@@ -92,8 +92,10 @@ export class AspspCatalogService {
 
 /** Wisp's own codes, the provider failure class and HTTP status only: a provider's code field can hold free text. */
 function describeFailure(error: unknown, signal?: AbortSignal): string {
-	if (signal?.aborted) return 'cancelled';
+	const status =
+		error instanceof EnableBankingClientError && error.providerStatus ? ` HTTP ${error.providerStatus}` : '';
+	if (signal?.aborted) return `cancelled${status}`;
 	if (!(error instanceof EnableBankingClientError)) return safeErrorName(error);
 	const code = WISP_CLIENT_CODES.has(error.code) ? error.code : `provider_${classifyProviderFailure(error)}`;
-	return error.providerStatus ? `${code} HTTP ${error.providerStatus}` : code;
+	return `${code}${status}`;
 }
