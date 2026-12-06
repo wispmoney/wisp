@@ -210,14 +210,12 @@ Close when there is nothing to confirm; a stepped sheet's × leaves it, a step's
 Escape, clicking outside and swiping down close any overlay; every bottom overlay is a `Drawer`, so
 it drags. One by one fills a phone (a dialog from `lg`); outside taps close questions.
 
-Details rails from `lg`, at their address: a full-height panel narrowing the page (`Drawer` or
-`ResponsiveDialog` below). Details panels share one layout: round Close and Back in the top corners, centred
-header, bordered cards; a listed payment opens inside.
+Details open at their address: a rail narrowing the page from `lg`, else a `Drawer` or
+`ResponsiveDialog`; corner Close and Back, centred header, bordered cards, payments opening inside.
 
 ### Badges
 
-`Badge` (`src/components/ui/badge.tsx`) sits beside a name: `secondary` for neutral facts (a price
-drop), `warning` for something worth a look (late, pricier).
+`Badge`: `secondary` for neutral facts, `warning` for attention (late, pricier).
 
 ### Alerts
 
@@ -290,5 +288,3 @@ Wording follows `docs/product-ui-rules.md` and `docs/frontend-conventions.md`. E
 titles say what failed, in sentence case with no final period ("Couldn't load transactions");
 descriptions give the cause in plain words and never reassure about what obviously did not change. A
 filtered-empty state quotes the search and points at the filter chips.
-
-Dates put the day first: "25 Nov", or "25 Nov 2026".
