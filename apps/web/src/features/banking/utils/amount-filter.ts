@@ -1,15 +1,16 @@
+import {formatMoney, formatWholeMoney} from '@/features/dashboard/utils/money';
+
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
 
 export type AmountRange = NonNullable<BankTransactionFilterParams['amount']>;
 
 type Money = (value: number) => string;
 
-/** A bound as money in the reporting currency, without cents when it has none; a bare number before one is known. */
+/** A bound as money, without cents when it has none; a bare number before the currency is known. */
 export function formatAmountBound(value: number, currency: string | null | undefined) {
-  const digits = Number.isInteger(value) ? {minimumFractionDigits: 0} : {};
-  return currency
-    ? new Intl.NumberFormat(undefined, {style: 'currency', currency, ...digits}).format(value)
-    : new Intl.NumberFormat(undefined, {maximumFractionDigits: 2, ...digits}).format(value);
+  return Number.isInteger(value)
+    ? formatWholeMoney(value, currency ?? null)
+    : formatMoney(value, currency ?? null);
 }
 
 // Both ends of a range count, so the quick ranges stop a cent short of each other and no amount is in two.

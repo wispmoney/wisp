@@ -27,9 +27,13 @@ export const TRANSACTION_FILTERS = {
 
 export type TransactionFilterId = keyof typeof TRANSACTION_FILTERS;
 
+export const STATUS_FILTER_OPTIONS = [
+  {key: 'needsAttention', label: 'To check'},
+  {key: 'waiting', label: 'Waiting'},
+] as const;
+
 export const SORT_ICON = ArrowDownUp;
 
-/** What the phone sheet's closing button says: how many transactions the filters in force leave. */
 export function showTransactionsLabel(total: number | undefined) {
   if (total === undefined) return 'Show transactions';
   return `Show ${total.toLocaleString()} ${total === 1 ? 'transaction' : 'transactions'}`;

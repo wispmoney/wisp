@@ -1,7 +1,7 @@
 import {useNavigate} from '@tanstack/react-router';
 import {Check} from 'lucide-react';
 
-import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
+import {CHOICE_LIST, SHEET_CHOICE_ROW} from '@/components/ui/choice-list';
 import {cn} from '@/utils/cn';
 
 import type {BankTransactionSortParams} from '../types/bank-transaction';
@@ -23,7 +23,7 @@ export function BankTransactionSortPane({sort}: {sort: NonNullable<BankTransacti
               search: (prev) => ({...prev, sort: id === 'newest' ? undefined : SORTS[id].sort}),
             })
           }
-          className={cn(CHOICE_ROW, 'flex items-center justify-between')}
+          className={cn(SHEET_CHOICE_ROW, 'flex items-center justify-between')}
         >
           {SORTS[id].label}
           {id === current && <Check aria-hidden='true' className='size-4 text-primary' />}

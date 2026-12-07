@@ -10,7 +10,6 @@ import type {
 } from '../types/bank-transaction';
 import {showTransactionsLabel} from '../utils/transaction-filter-list';
 
-/** Transactions' one menu for its filters and its order. */
 export function BankTransactionFilterMenu({
   filters,
   sort,
@@ -26,7 +25,7 @@ export function BankTransactionFilterMenu({
 }) {
   const {filterItems, sortItem, labels} = useBankTransactionFilterItems(filters, sort, today);
   const [query, setQuery] = useState('');
-  const matches = useBankTransactionFilterMatches(filters, query);
+  const {matches, isSearching} = useBankTransactionFilterMatches(filters, query, today);
 
   return (
     <FilterMenu
@@ -36,7 +35,7 @@ export function BankTransactionFilterMenu({
         {title: 'Filter by', items: filterItems},
         {title: 'Sort by', items: [sortItem]},
       ]}
-      search={{query, onQueryChange: setQuery, matches}}
+      search={{query, onQueryChange: setQuery, matches, isSearching}}
       confirmLabel={showTransactionsLabel(total)}
       onOpenChange={(open) => {
         if (!open) setQuery('');

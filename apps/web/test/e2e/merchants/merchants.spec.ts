@@ -7,6 +7,7 @@ import type {
   MerchantRanking,
 } from '@wisp/contracts';
 
+import {BULK_CATEGORY_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {createAccount} from '../../data/account.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {homeRecurring, mockHistoryEndpoints} from '../../data/home-history.data';
@@ -630,8 +631,10 @@ test('merchant details lead with the total, then facts, periods, transactions an
 
   const grouped = details.getByRole('region', {name: 'Names on your statements'});
   await expect(grouped).toContainText('Counted together as Example Burger.');
-  await expect(grouped.getByRole('listitem')).toHaveCount(2);
-  await expect(grouped.getByRole('listitem').first()).toContainText('25 transactions€200.40');
+  await expect(grouped.getByTestId('merchant-statement-name')).toHaveCount(2);
+  await expect(grouped.getByTestId('merchant-statement-name').first()).toContainText(
+    '25 transactions€200.40',
+  );
 
   const transactions = details.getByRole('region', {name: 'Transactions'});
   await expect(transactions.getByRole('heading', {name: '2 transactions'})).toBeVisible();
@@ -799,8 +802,8 @@ for (const scenario of [
     });
     expect(spill).toEqual([]);
     const names = merchant.getByRole('region', {name: 'Names on your statements'});
-    await expect(names.getByRole('listitem')).toHaveCount(3);
-    for (const item of await names.getByRole('listitem').all())
+    await expect(names.getByTestId('merchant-statement-name')).toHaveCount(3);
+    for (const item of await names.getByTestId('merchant-statement-name').all())
       expect(await item.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
         true,
       );
@@ -1103,4 +1106,40 @@ test('a list answering in a currency changed elsewhere while the settings are be
   const reads = settings.api.reads;
   await page.waitForTimeout(1_500);
   expect(settings.api.reads).toBe(reads);
+});
+
+test.describe('with seeded transactions', () => {
+  test.use({storageState: BULK_CATEGORY_USER_AUTH_FILE});
+
+  // Synthetic rows seeded by the API's bulk-category seed (scripts/seed-data/seed-bulk-category-data.ts).
+  const OUTFITTER_REFUND_ID = '00000000-0000-4000-8000-000000000309';
+
+  test('a refund’s details open its merchant, whose total is what was paid less the refund', async ({
+    page,
+  }) => {
+    await page.goto(`/transactions?transactionId=${OUTFITTER_REFUND_ID}`);
+    const inspector = page.getByTestId('bank-transaction-inspector');
+    await expect(inspector.getByTestId('bank-transaction-detail-amount')).toHaveText('+€20.00');
+    await expect(inspector.getByRole('heading', {name: 'Example Outfitter'})).toBeVisible();
+    await inspector.getByRole('button', {name: 'Payment history'}).click();
+
+    const merchant = page.getByRole('region', {name: 'Payment history'});
+    await expect(merchant.getByRole('heading', {name: 'Example Outfitter'})).toBeVisible();
+    await expect(merchant.getByTestId('merchant-total')).toHaveText('€40.00');
+    await expect(merchant.getByTestId('merchant-fact')).toHaveText([
+      'Average€60.00',
+      'First payment10 Mar 2025',
+      'Latest payment14 Mar 2025',
+      'Refunded€20.00',
+    ]);
+    const transactions = merchant.getByRole('region', {name: 'Transactions'});
+    await expect(transactions.getByRole('heading', {name: '2 transactions'})).toBeVisible();
+    await expect(transactions.getByRole('link', {name: /Example Outfitter/})).toHaveText([
+      'Example Outfitter14 Mar 2025 · This payment+€20.00',
+      'Example Outfitter10 Mar 2025-€60.00',
+    ]);
+    expect(await merchant.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+      true,
+    );
+  });
 });

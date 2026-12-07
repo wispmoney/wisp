@@ -1,4 +1,5 @@
 import {
+  BANK_TRANSACTION_AMOUNT_FILTER_PATTERN,
   BANK_TRANSACTION_BASE_AMOUNT_FILTER_VALUES,
   BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES,
   BANK_TRANSACTION_CATEGORIZATION_SOURCES,
@@ -68,6 +69,13 @@ export const BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS = [
   'CURRENCY_EXCHANGE',
   'OWN_TRANSFER',
 ] as const;
+export type BankTransactionInternalMovementKind =
+  (typeof BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS)[number];
+
+export const isInternalMovementKind = (
+  value: string,
+): value is BankTransactionInternalMovementKind =>
+  (BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS as readonly string[]).includes(value);
 // `new Date('yyyy-MM-dd')` reads a bare date as UTC midnight, the day before west of UTC.
 const toDate = (value: unknown) => {
   if (typeof value !== 'string') return value;
@@ -84,14 +92,15 @@ export function isBankTransactionCategoryFilterValue(
   return (BANK_TRANSACTION_CATEGORY_FILTER_VALUES as readonly string[]).includes(value);
 }
 
-/** The largest bound the amount filter takes: twelve digits before the decimal point, as the API reads them. */
-export const BANK_TRANSACTION_AMOUNT_FILTER_MAX = 999_999_999_999.99;
+const AMOUNT_BOUND = new RegExp(BANK_TRANSACTION_AMOUNT_FILTER_PATTERN);
+
+/** Whether the text is a bound the amount filter's API reads. */
+export const isAmountBound = (text: string) => AMOUNT_BOUND.test(text);
 
 const amountBound = z
   .number()
-  .nonnegative()
-  .max(BANK_TRANSACTION_AMOUNT_FILTER_MAX)
-  .transform((value) => Math.round(value * 100) / 100);
+  .transform((value) => Math.round(value * 100) / 100)
+  .refine((value) => isAmountBound(String(value)));
 
 export const bankTransactionSearchParamsSchema = z.object({
   date: z
@@ -115,8 +124,7 @@ export const bankTransactionSearchParamsSchema = z.object({
         BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS.every((kind) => values.includes(kind));
       return BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES.filter((value) => {
         if (value === 'INTERNAL') return allInternal;
-        if ((BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS as readonly string[]).includes(value))
-          return !allInternal && values.includes(value);
+        if (isInternalMovementKind(value)) return !allInternal && values.includes(value);
         return values.includes(value);
       });
     })

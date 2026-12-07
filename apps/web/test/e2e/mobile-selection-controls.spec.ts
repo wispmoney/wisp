@@ -200,6 +200,19 @@ test('touch category filtering uses readable search text and finger-sized choice
   ]);
 });
 
+test('on a wide touch screen the filter menu opens with its search box unfocused, and a tap focuses it', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1024, height: 850});
+  await page.goto('/transactions');
+  await page.getByTestId('bank-transaction-filters-trigger').tap();
+  const search = page.getByTestId('bank-transaction-filters-search');
+  await expect(page.getByTestId('bank-transaction-filters-list')).toBeVisible();
+  await expect(search).not.toBeFocused();
+  await search.tap();
+  await expect(search).toBeFocused();
+});
+
 test('touch verification-code entry uses readable digits across the phone field', async ({
   page,
 }) => {

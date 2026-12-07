@@ -5,7 +5,6 @@ import {api} from '@/utils/api';
 
 import {merchantQueryKeys} from './merchant-query-keys';
 
-/** Asks nothing while there is no `id`. */
 export const useGetMerchant = (id: string | undefined) => {
   const {data, isPending, isError, error, refetch} = useQuery<MerchantGroup>({
     queryKey: merchantQueryKeys.detail(id ?? ''),

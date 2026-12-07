@@ -94,6 +94,12 @@ const PAIRS: Pair[] = [
     {fg: `${status}-foreground`, on: [status], min: TEXT, job: `label on a ${status} fill`},
   ]),
   {
+    fg: 'warning',
+    on: ROW_STATES,
+    min: GRAPHIC,
+    job: 'the To check icon on a hovered, open or picked row',
+  },
+  {
     fg: 'bank-logo-plate-foreground',
     on: ['bank-logo-plate'],
     min: TEXT,

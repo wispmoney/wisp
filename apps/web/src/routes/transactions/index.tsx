@@ -61,6 +61,7 @@ import {WAITING_MEANWHILE, formatWaitingTransactions} from '@/features/banking/u
 import {Bone, LoadingLabel, TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {dateLabel} from '@/hooks/use-bank-transaction-filter-labels';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
+import {useClearBankTransactionSearch} from '@/hooks/use-clear-bank-transaction-search';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {useIsMobile} from '@/hooks/use-is-mobile';
@@ -149,13 +150,17 @@ function TransactionsPage() {
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, []);
-  // What the picked rows add up to, skipping rows no total counts. Rows in one currency add up in it; rows in several
-  // add up in the reporting currency when each has an amount in it. Rows not loaded have no amount here, so every
-  // matching row shows none.
+  // What the picked rows add up to, skipping rows no total counts: left out, in a hidden account, or an own transfer
+  // or currency exchange. Rows in one currency add up in it; rows in several add up in the reporting currency when
+  // each has an amount in it. Rows not loaded have no amount here, so every matching row shows none.
   const selectedTotal = () => {
     if (selection.allMatching || picked === 0) return null;
     const rows = transactions.filter(
-      (row) => selection.isSelected(row.id) && !row.leftOutOfTotals && !row.bankAccountHidden,
+      (row) =>
+        selection.isSelected(row.id) &&
+        !row.leftOutOfTotals &&
+        !row.bankAccountHidden &&
+        row.cashFlowTreatment !== 'INTERNAL',
     );
     if (rows.length === 0) return null;
     const [currency, ...otherCurrencies] = new Set(rows.map((row) => row.currency));
@@ -260,13 +265,8 @@ function TransactionsPage() {
   );
   const panelOpen = hasRail && Boolean(transactionId);
 
-  const clearAll = () =>
-    void navigate({
-      search: (prev) => ({
-        ...prev,
-        ...Object.fromEntries(BANK_TRANSACTION_FILTER_KEYS.map((key) => [key, undefined])),
-      }),
-    });
+  const clearSearchKeys = useClearBankTransactionSearch();
+  const clearAll = () => clearSearchKeys(...BANK_TRANSACTION_FILTER_KEYS);
   const showWaiting = () =>
     void navigate({search: (prev) => ({...prev, needsAttention: undefined, waiting: true})});
 
@@ -342,9 +342,12 @@ function TransactionsPage() {
   useEffect(() => {
     if (searchOpen) toolbar.current?.querySelector('input')?.focus();
   }, [searchOpen]);
+  // Cancel starts the box over, so text typed inside its pause is dropped with the search in force.
+  const [searchRun, setSearchRun] = useState(0);
   const closeSearch = () => {
     setSearchOpen(false);
-    void navigate({search: (prev) => ({...prev, search: undefined})});
+    setSearchRun((run) => run + 1);
+    clearSearchKeys('search');
   };
   const selectionLine = !hasRail && picking;
 
@@ -380,13 +383,14 @@ function TransactionsPage() {
         >
           <h1
             className={cn(
-              'min-w-0 flex-1 truncate text-page-title max-[360px]:text-section-title max-[360px]:leading-6.5',
+              'min-w-0 flex-1 truncate text-page-title',
               searchOpen && '@max-xl:sr-only',
             )}
           >
             Transactions
           </h1>
           <LedgerSearch
+            key={searchRun}
             search={filters.search}
             wrapperClassName={cn('@xl:w-64', searchOpen ? '@max-xl:flex-1' : '@max-xl:hidden')}
           />
@@ -674,6 +678,7 @@ function DetailsRail({transactionId, onClose}: {transactionId: string; onClose: 
   );
 }
 
+/** Keeps what the keyboard focuses clear of the list's footer, the totals or the dock, which covers the last rows. */
 function useFooterClearance() {
   return useCallback((footer: HTMLElement | null) => {
     if (!footer) return;

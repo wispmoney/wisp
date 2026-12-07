@@ -220,6 +220,78 @@ test('filters set from a panel and from the search box narrow the real list, sho
   await page.getByRole('button', {name: 'Clear', exact: true}).click();
   await expect(chips).toHaveCount(0);
   await expect(page).not.toHaveURL(/cashFlows|amount/);
+
+  // The search box lists a filter by the start of its name, and picking it opens that filter's panel.
+  await page.getByTestId('bank-transaction-filters-trigger').click();
+  const filterSearch = menu.getByRole('searchbox', {name: 'Search filters'});
+  for (const [typed, filter] of [
+    ['dat', 'Date'],
+    ['merch', 'Merchant'],
+    ['amo', 'Amount'],
+  ]) {
+    await filterSearch.fill(typed);
+    await expect(found.first()).toHaveText(filter);
+  }
+  await found.first().click();
+  await expect(menu.getByRole('heading', {name: 'Amount', level: 2})).toBeVisible();
+  // A bound typed just before the menu closes still narrows the list.
+  const toFifty = listed({'filter[amount][max]': '50'});
+  await menu.getByRole('textbox', {name: 'At most'}).fill('50');
+  await page.keyboard.press('Escape');
+  expect((await toFifty).ok()).toBe(true);
+  await expect(menu).toBeHidden();
+  await expect(chips).toHaveText(['At most €50']);
+  // The field keeps what is typed in it while the list takes the amount it reads there.
+  await page.getByRole('button', {name: 'Change filter: At most €50', exact: true}).click();
+  const atMost = chipPanel.getByRole('textbox', {name: 'At most'});
+  await atMost.fill('25.50');
+  await expect(chips).toHaveText(['At most €25.50']);
+  await expect(atMost).toHaveValue('25.50');
+  await page.keyboard.press('Escape');
+  await expect(chipPanel).toBeHidden();
+
+  // A quick range of Amount or Date is a value the search box finds and sets.
+  await page.getByTestId('bank-transaction-filters-trigger').click();
+  await filterSearch.fill('under');
+  await expect(found).toHaveText(['Under €10Amount']);
+  const underTen = listed({'filter[amount][max]': '9.99'});
+  await found.click();
+  expect((await underTen).ok()).toBe(true);
+  await expect(found).toHaveAttribute('aria-pressed', 'true');
+  await filterSearch.fill('this mon');
+  await expect(found).toHaveText(['This monthDate']);
+  await found.click();
+  await expect(page).toHaveURL(/[?&]date=/);
+  await expect(found).toHaveAttribute('aria-pressed', 'true');
+
+  // A merchant is found by the server: the box says it is searching until the answer is in.
+  const merchants = (await (await page.request.get(`${API_URL}/merchants`)).json()) as {
+    merchants: {name: string}[];
+  };
+  let releaseMerchants!: () => void;
+  const merchantsHeld = new Promise<void>((resolve) => (releaseMerchants = resolve));
+  await page.route(/\/merchants\?search=/, async (route) => {
+    await merchantsHeld;
+    await route.continue();
+  });
+  const searchStatus = menu.getByRole('status');
+  try {
+    const asked = page.waitForRequest(/\/merchants\?search=zzqx/);
+    await filterSearch.fill('zzqx');
+    await expect(searchStatus).toHaveText('Searching…');
+    await asked;
+    await expect(searchStatus).toHaveText('Searching…');
+  } finally {
+    releaseMerchants();
+  }
+  await expect(searchStatus).toHaveText('No filters found');
+  await filterSearch.fill(merchants.merchants[0].name);
+  await expect(found.filter({hasText: merchants.merchants[0].name}).first()).toContainText(
+    'Merchant',
+  );
+  await filterSearch.fill('');
+  await closeTransactionFilters(page);
+  await expect(chips).toHaveText(['This month', 'Under €10']);
 });
 
 for (const mobile of [false, true]) {

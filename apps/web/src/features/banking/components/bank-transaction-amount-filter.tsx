@@ -1,84 +1,70 @@
-import {useNavigate} from '@tanstack/react-router';
 import {useEffect, useEffectEvent, useId, useState} from 'react';
 
 import {FilterPaneScroll} from '@/components/shared/filter-menu';
+import {FieldError} from '@/components/ui/field-error';
 import {Input} from '@/components/ui/input';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
-import {useDebouncedValue} from '@/hooks/use-debounced-value';
+import {useAmountFilter} from '@/hooks/use-amount-filter';
 
-import {
-  BANK_TRANSACTION_AMOUNT_FILTER_MAX,
-  type BankTransactionFilterParams,
-} from '../types/bank-transaction';
-import {
-  AMOUNT_FILTER_PRESETS,
-  type AmountRange,
-  amountPresetOf,
-  formatAmountBound,
-} from '../utils/amount-filter';
+import {type BankTransactionFilterParams, isAmountBound} from '../types/bank-transaction';
+import {AMOUNT_FILTER_PRESETS, type AmountRange, formatAmountBound} from '../utils/amount-filter';
 
 const BOUNDS = [
   {side: 'min', label: 'At least'},
   {side: 'max', label: 'At most'},
 ] as const;
 
-const toText = (value: number | undefined) => (value === undefined ? '' : String(value));
+const TYPING_PAUSE_MS = 300;
+
+const toText = ({min, max}: AmountRange) => ({
+  min: min === undefined ? '' : String(min),
+  max: max === undefined ? '' : String(max),
+});
 
 /** What a field holds as an amount: nothing typed is no bound, anything that is no amount is `null`. */
 function toBound(text: string) {
   const typed = text.trim().replace(',', '.');
   if (!typed) return undefined;
-  const value = Number(typed);
-  return /^\d+(\.\d{1,2})?$/.test(typed) && value <= BANK_TRANSACTION_AMOUNT_FILTER_MAX
-    ? value
-    : null;
+  return isAmountBound(typed) ? Number(typed) : null;
+}
+
+function readFields(text: {min: string; max: string}): AmountRange | string {
+  const min = toBound(text.min);
+  const max = toBound(text.max);
+  if (min === null || max === null) return 'Enter an amount, such as 25 or 25.50.';
+  if (min !== undefined && max !== undefined && min > max)
+    return 'The lowest amount is above the highest.';
+  return {min, max};
 }
 
 const sameRange = (a: AmountRange, b: AmountRange) => a.min === b.min && a.max === b.max;
 
-/**
- * The size of the amount in the reporting currency, whichever way the money went: quick ranges, or a lowest and a
- * highest amount, which apply after a pause in typing once both read as amounts in order.
- */
 export function BankTransactionAmountFilter({filters}: {filters: BankTransactionFilterParams}) {
-  const navigate = useNavigate({from: '/transactions/'});
+  const {range, preset: activePreset, apply} = useAmountFilter(filters);
   const currency = useReportingCurrency().data?.currency;
   const messageId = useId();
-  const range = filters.amount ?? {};
-  const [text, setText] = useState({min: toText(range.min), max: toText(range.max)});
-  // A range set elsewhere (a quick range, Reset, a chip removed, Back) replaces what is typed.
+  const [text, setText] = useState(() => toText(range));
+  const [typing, setTyping] = useState(false);
+  // A range set elsewhere (a quick range, Reset, a chip removed) replaces what the fields hold. While one has focus
+  // the range coming back is the one typed a moment ago, and what was typed since stays.
   const [shownRange, setShownRange] = useState(range);
   if (!sameRange(range, shownRange)) {
     setShownRange(range);
-    setText({min: toText(range.min), max: toText(range.max)});
+    if (!typing) setText(toText(range));
   }
 
-  const apply = (next: AmountRange) =>
-    void navigate({
-      search: (prev) => ({
-        ...prev,
-        amount: next.min === undefined && next.max === undefined ? undefined : next,
-      }),
-    });
-
-  const min = toBound(text.min);
-  const max = toBound(text.max);
-  const problem = () => {
-    if (min === null || max === null) return 'Enter an amount, such as 25 or 25.50.';
-    if (min !== undefined && max !== undefined && min > max)
-      return 'The lowest amount is above the highest.';
-    return null;
-  };
-  const message = problem();
-  const settledText = useDebouncedValue(text);
-  const applyTyped = useEffectEvent((typed: typeof text) => {
-    const next = {min: toBound(typed.min), max: toBound(typed.max)};
-    if (next.min === null || next.max === null) return;
-    if (next.min !== undefined && next.max !== undefined && next.min > next.max) return;
-    if (!sameRange(next as AmountRange, range)) apply(next as AmountRange);
+  const typed = readFields(text);
+  const message = typeof typed === 'string' ? typed : null;
+  const applyTyped = useEffectEvent(() => {
+    if (typeof typed !== 'string' && !sameRange(typed, range)) apply(typed);
   });
-  useEffect(() => applyTyped(settledText), [settledText]);
+  useEffect(() => {
+    const timeoutId = window.setTimeout(applyTyped, TYPING_PAUSE_MS);
+    return () => window.clearTimeout(timeoutId);
+  }, [text]);
+  // The panel closing inside the pause still applies what was typed.
+  useEffect(() => () => applyTyped(), []);
 
   const money = (value: number) => formatAmountBound(value, currency);
 
@@ -88,9 +74,9 @@ export function BankTransactionAmountFilter({filters}: {filters: BankTransaction
         <ToggleGroup
           type='single'
           variant='segment'
-          size='segment'
+          size='segmentFit'
           aria-label='Quick ranges'
-          value={amountPresetOf(range)?.id ?? ''}
+          value={activePreset?.id ?? ''}
           // Choosing the range already in force again keeps it.
           onValueChange={(id) => {
             const preset = AMOUNT_FILTER_PRESETS.find((candidate) => candidate.id === id);
@@ -99,12 +85,16 @@ export function BankTransactionAmountFilter({filters}: {filters: BankTransaction
           className='grid grid-cols-3 gap-1'
         >
           {AMOUNT_FILTER_PRESETS.map((preset) => (
-            <ToggleGroupItem key={preset.id} value={preset.id} className='px-1 whitespace-nowrap'>
+            <ToggleGroupItem key={preset.id} value={preset.id}>
               {preset.label(money)}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <div className='grid grid-cols-2 gap-2'>
+        <div
+          className='grid grid-cols-2 gap-2'
+          onFocus={() => setTyping(true)}
+          onBlur={() => setTyping(false)}
+        >
           {BOUNDS.map(({side, label}) => (
             <label key={side} className='grid gap-1 text-caption text-muted-foreground'>
               {label}
@@ -123,12 +113,12 @@ export function BankTransactionAmountFilter({filters}: {filters: BankTransaction
         <p className='text-caption text-muted-foreground'>
           {currency
             ? `Amounts in ${currency}, in or out.`
-            : 'Amounts in your reporting currency, in or out.'}
+            : 'Amounts in your main currency, in or out.'}
         </p>
         {message && (
-          <p id={messageId} role='alert' className='text-body font-medium text-destructive'>
+          <FieldError id={messageId} role='alert'>
             {message}
-          </p>
+          </FieldError>
         )}
       </div>
     </FilterPaneScroll>

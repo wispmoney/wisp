@@ -4,7 +4,8 @@ import {ArrowDown, Check, ChevronRight} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
-import {PropertyList, PropertyRow, PropertySwitchRow} from '@/components/shared/property-list';
+import {PropertyList, PropertyRow} from '@/components/shared/property-list';
+import {SwitchRow} from '@/components/shared/switch-row';
 import {TextAction} from '@/components/shared/text-action';
 import {formatCurrency} from '@/utils/format-currency';
 
@@ -79,10 +80,8 @@ export function BankTransactionDetails({
           <PropertyRow label='Type'>{movementLabel(transaction) ?? 'Unknown'}</PropertyRow>
         </PropertyList>
         <BankTransactionNoteAndTags transaction={transaction} />
-        <PropertyList>
-          <LeftOutSetting transaction={transaction} />
-          {!isExchange && <TransferSetting transaction={transaction} />}
-        </PropertyList>
+        <LeftOutSetting transaction={transaction} />
+        {!isExchange && <TransferSetting transaction={transaction} />}
       </div>
       {!isMovement && (
         <section
@@ -432,7 +431,8 @@ function LeftOutSetting({transaction}: {transaction: BankTransaction}) {
   const leftOut =
     isPending && pendingValue !== undefined ? pendingValue : transaction.leftOutOfTotals;
   return (
-    <PropertySwitchRow
+    <SwitchRow
+      flush
       data-testid='left-out-setting'
       label='Leave out of totals'
       // With the switch off, a hidden account or a move between the owner's accounts still keeps the row out of totals.
@@ -480,7 +480,8 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
       counterpartId: transaction.ownTransfer?.counterpart?.id,
     }).catch(() => undefined);
   return (
-    <PropertySwitchRow
+    <SwitchRow
+      flush
       data-testid='own-transfer-setting'
       label='Own transfer'
       status={isPending ? 'Saving…' : transferStatus(override, own, pairsElsewhere)}

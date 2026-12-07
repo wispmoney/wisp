@@ -1,4 +1,3 @@
-import {useNavigate} from '@tanstack/react-router';
 import type {ReactNode} from 'react';
 
 import type {FilterMenuItem} from '@/components/shared/filter-menu';
@@ -15,7 +14,6 @@ import {BankTransactionStatusFilter} from '@/features/banking/components/bank-tr
 import {BankTransactionTagFilter} from '@/features/banking/components/bank-transaction-tag-filter';
 import type {
   BankTransactionFilterParams,
-  BankTransactionSearchParams,
   BankTransactionSortParams,
 } from '@/features/banking/types/bank-transaction';
 import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transaction-sort';
@@ -27,26 +25,20 @@ import {
 } from '@/features/banking/utils/transaction-filter-list';
 
 import {useBankTransactionFilterLabels} from './use-bank-transaction-filter-labels';
+import {useClearBankTransactionSearch} from './use-clear-bank-transaction-search';
 
 const FILTER_IDS = Object.keys(TRANSACTION_FILTERS) as TransactionFilterId[];
 
-/** Every filter and the order as a menu row with its panel, for the menu and for the chips that edit one. */
 export function useBankTransactionFilterItems(
   filters: BankTransactionFilterParams,
   sort: NonNullable<BankTransactionSortParams>,
   today: string,
 ) {
-  const navigate = useNavigate({from: '/transactions/'});
+  const clear = useClearBankTransactionSearch();
   const labels = useBankTransactionFilterLabels(filters, today);
   const {showsAccountFilter} = useActiveBankAccounts();
   const summary = (...keys: (keyof BankTransactionFilterParams)[]) =>
     labels.find((label) => keys.includes(label.key))?.label;
-  const reset =
-    (...keys: (keyof BankTransactionSearchParams)[]) =>
-    () =>
-      void navigate({
-        search: (prev) => ({...prev, ...Object.fromEntries(keys.map((key) => [key, undefined]))}),
-      });
   const panes: Record<TransactionFilterId, ReactNode> = {
     date: <BankTransactionDateFilter filters={filters} today={today} />,
     amount: <BankTransactionAmountFilter filters={filters} />,
@@ -65,7 +57,7 @@ export function useBankTransactionFilterItems(
       ...TRANSACTION_FILTERS[id],
       summary: summary(...keys),
       isSet: keys.some((key) => isFilterSet(filters[key])),
-      onReset: reset(...keys),
+      onReset: () => clear(...keys),
       pane: panes[id],
       wide: id === 'date',
     };
@@ -76,7 +68,7 @@ export function useBankTransactionFilterItems(
     title: 'Sort by',
     icon: SORT_ICON,
     isSet: !isDefaultSort(sort),
-    onReset: reset('sort'),
+    onReset: () => clear('sort'),
     pane: <BankTransactionSortPane sort={sort} />,
   };
   return {

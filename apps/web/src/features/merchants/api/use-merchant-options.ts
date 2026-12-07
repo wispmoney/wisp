@@ -5,10 +5,7 @@ import {api} from '@/utils/api';
 
 import {merchantQueryKeys} from './merchant-query-keys';
 
-/**
- * The merchants to choose from, over every date: the most spent at first, or those whose name matches `search`.
- * `enabled: false` asks nothing, for a picker that is closed.
- */
+/** The server lists the merchants most spent at first, over every date, or those whose name matches `search`. */
 export const useMerchantOptions = (search: string, enabled = true) => {
   const query = search.trim();
   return useQuery({

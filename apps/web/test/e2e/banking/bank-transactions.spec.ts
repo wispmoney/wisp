@@ -81,9 +81,9 @@ test.describe('bank transactions', () => {
       'Type',
       'Note',
       'Tags',
-      'Leave out of totals',
-      'Own transfer',
     ]);
+    await expect(inspector.getByRole('switch', {name: 'Leave out of totals'})).toBeVisible();
+    await expect(inspector.getByRole('switch', {name: 'Own transfer'})).toBeVisible();
     await expect(inspector.getByTestId('transaction-account')).toContainText(
       /^Paid from.*Daily spending/,
     );

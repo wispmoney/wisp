@@ -1,13 +1,12 @@
 import {ArrowLeft, FileQuestion} from 'lucide-react';
 
-import {PropertyList, PropertyRow} from '@/components/shared/property-list';
+import {PropertyHeader, PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
 import {TextBone, TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {HttpError} from '@/utils/api';
-import {cn} from '@/utils/cn';
 
 import {useGetMerchant} from '../api/use-get-merchant';
 import {MerchantDetail, MerchantPanelButtons} from './merchant-detail';
@@ -51,20 +50,17 @@ export function MerchantPanel({
       <div className='@container relative grid grid-cols-1 gap-5'>
         <MerchantPanelButtons onBack={onBack} backLabel={backLabel} onClose={onClose} />
         <div role='img' aria-label='Loading merchant' className='grid grid-cols-1 gap-5'>
-          <div className={cn('grid gap-2', onBack ? 'pt-8' : 'pr-10')}>
-            <p className='text-3xl leading-tight'>
-              <TextBone className='w-[5em]' />
-            </p>
-            <div className='flex items-center gap-2.5'>
-              <Skeleton className='size-7 rounded-full' />
+          <PropertyHeader
+            underBack={Boolean(onBack)}
+            amount={<TextBone className='w-[5em]' />}
+            tile={<Skeleton className='size-7 rounded-full' />}
+            title={
               <p className='text-body'>
                 <TextBone className='w-[9em]' />
               </p>
-            </div>
-            <p className='text-body-small'>
-              <TextBone className='w-[14em]' />
-            </p>
-          </div>
+            }
+            caption={<TextBone className='w-[14em]' />}
+          />
           <PropertyList>
             {['Average', 'How often', 'First payment', 'Latest payment'].map((label) => (
               <PropertyRow key={label} label={label}>
@@ -77,7 +73,7 @@ export function MerchantPanel({
             <Skeleton className='h-56 rounded-lg' />
           </div>
           <div className='grid gap-1'>
-            <p className='text-label text-muted-foreground'>Transactions</p>
+            <p className='text-card-title text-muted-foreground'>Transactions</p>
             <ul className='-mx-3'>
               <TileRowsSkeleton count={3} />
             </ul>

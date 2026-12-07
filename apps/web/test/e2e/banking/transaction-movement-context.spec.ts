@@ -335,7 +335,7 @@ test.describe('the Own transfer switch', () => {
       await expect(setting.getByRole('switch', {name: 'Own transfer'})).toBeChecked({
         checked: state.ownTransfer !== null,
       });
-      await expect(setting.getByRole('term')).toHaveText(
+      await expect(setting).toHaveText(
         `Own transfer${state.status}${state.handBack ? 'Let Wisp decide' : ''}`,
       );
       await expect(inspector.getByTestId('left-out-setting')).toContainText(
@@ -422,8 +422,9 @@ for (const theme of ['light', 'dark'] as const) {
         '+$14,196,006.33',
       ]);
       await expect(inspector.getByTestId('transaction-properties').getByRole('term')).toContainText(
-        ['Date', 'Type', 'Note', 'Tags', 'Leave out of totals'],
+        ['Date', 'Type', 'Note', 'Tags'],
       );
+      await expect(inspector.getByRole('switch', {name: 'Leave out of totals'})).toBeVisible();
       await expect(
         inspector
           .getByTestId('transaction-properties')
@@ -437,7 +438,16 @@ for (const theme of ['light', 'dark'] as const) {
         return [...root.querySelectorAll('*')]
           .filter((node) => {
             const box = node.getBoundingClientRect();
-            return box.width > 0 && (box.left < left - 1 || box.right > right + 1);
+            // Past the sheet's edges, or text wider than a box that doesn't cut it short.
+            return (
+              box.width > 0 &&
+              (box.left < left - 1 ||
+                box.right > right + 1 ||
+                (node.childElementCount === 0 &&
+                  node.clientWidth > 0 &&
+                  getComputedStyle(node).overflowX === 'visible' &&
+                  node.scrollWidth > node.clientWidth + 1))
+            );
           })
           .map((node) => node.textContent?.slice(0, 40));
       });

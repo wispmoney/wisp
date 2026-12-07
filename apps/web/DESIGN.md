@@ -167,7 +167,7 @@ Outlines, not box-shadow rings, because they survive forced-colours mode.
 action, in Midnight (on Accounts, Import a file without bank sync); `outline` serves secondary,
 row and empty-state actions; `secondary` is a filled action beside a primary one; `ghost`
 serves toolbar and dismiss actions; `destructiveGhost` opens a confirmed removal; `row` is a Show
-more footer that spans a flush card; `link` is an action inside text; `destructive` confirms a destructive action, `default` a merge. An `icon` button has an `aria-label`.
+more footer that spans a flush card; `link` is an action inside text; `quiet` a ghost action in muted text; `destructive` confirms a destructive action, `default` a merge. An `icon` button has an `aria-label`.
 
 `TextAction` (`src/components/shared/text-action.tsx`) is the `sm` ghost button in `primary` text
 for "All", "Open in Transactions" and each row's Add under a group's outline Add. Pending states pair motion with text.
@@ -200,18 +200,19 @@ glyph (or brand colours on the `bank-logo-plate`). A tile is one recipe: its col
 30% as the border, at 10% as the fill. The colour is the category's, else grey (`transaction-tile`):
 transfers, exchanges, uncategorised rows, accounts, imports and empty states. Beside its name a
 category is its bare line icon (`BankTransactionCategoryIcon`), grey for a transfer, an exchange or
-no category; never a tile or a dot. The shared row's second line keeps the category whole while the account yields.
+no category, a `warning` alert icon on a row to check; always an icon, never a tile or a dot. The shared row's second line keeps the category whole while the account yields.
 Logo loading: `docs/frontend-conventions.md`. No per-merchant exceptions; logos are display only.
 
-Transactions is a flat list: hairline-divided rows edge to edge under day headings, on one line
-with Category and Account columns from 42rem. Its header is one line: title, a borderless search on
-`muted`, then ghost `icon` buttons ending in More; under 36rem the search is a button too.
+Transactions is a flat list: hairline-divided rows edge to edge under day headings. Two row
+forms: on a wide list one 44px line with a 24px tile and Category and Account columns; on phones
+and narrow lists two lines with a 36px tile. Its header is one line: title, a borderless search on
+`muted`, ghost `icon` buttons, More.
 
 **Selecting rows.** A row's checkbox takes its tile's place: on hover, on focus, and on every row
 of a touch screen while picking, which a held row starts. `SelectionDock`
-(`src/components/shared/selection-dock.tsx`) replaces the list's footer with ghost actions; under
-`lg` its `SelectionLine` replaces the header with the count, total and Done. An action's question
-opens over its button, or in a bottom sheet on phones. A total shows only when exact.
+(`src/components/shared/selection-dock.tsx`) replaces the list's footer with ghost actions; where
+narrow its `SelectionLine` replaces the header. An action's question opens over its button. A
+total shows only when exact.
 
 Bank artwork keeps its original colours on the `bank-logo-plate`, a light plate in both themes.
 
@@ -235,13 +236,13 @@ keep a centred header and bordered cards.
 
 ### Properties panel
 
-A transaction's details and a merchant's payment history lead, left-aligned, with the headline
-amount, then the tile and name; nothing below sits in a card. Facts are a `PropertyList`
-(`src/components/shared/property-list.tsx`): a muted label in a fixed column, its value beside it,
-a 60% hairline under each row. A field in a row is borderless on `muted`; a category still to check
-takes a `warning` edge with "To check" under it. A setting is a `PropertySwitchRow`: label, status
-line and switch, the whole row its target, a way back as a `TextAction`. Sections below are flat
-under `text-label` headings; a fold is a full-width row; a pinned Close sits on the panel's fill.
+A transaction's details and a merchant's payment history lead with a `PropertyHeader`
+(`src/components/shared/property-list.tsx`): the headline amount, then tile and name; nothing below
+sits in a card. Facts are a `PropertyList`: a muted label, its value beside it, a hairline under
+each row. A field in a row is borderless on `muted`; a category still to check takes a `warning`
+edge with "To check" under it. A setting is a `flush` `SwitchRow`
+(`src/components/shared/switch-row.tsx`), its way back a `TextAction`. Sections below are flat
+under `text-label` headings, lists and charts under `text-card-title`; a pinned Close sits on the panel's fill.
 
 ### Badges
 
@@ -308,7 +309,8 @@ Navigation is a quiet index without breadcrumbs; the title and active item say w
 
 ### Settings lists and forms
 
-Settings are grouped rows built from `src/features/settings/components/settings-group.tsx`, with
+Settings are grouped rows built from `src/features/settings/components/settings-group.tsx` and
+`SwitchRow`, with
 the screen rules in `docs/settings-screens.md`. Log out and Delete account are `destructive` rows,
 and account deletion is its own group.
 

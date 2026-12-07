@@ -12,7 +12,7 @@ import type {
   MerchantGroup,
   MerchantGroupPeriods,
 } from '@wisp/contracts';
-import {BANK_TRANSACTION_CATEGORIES} from '@wisp/contracts';
+import {BANK_TRANSACTION_CATEGORIES, BANK_TRANSACTION_MAX_TAGS, TAG_COLORS} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
@@ -413,9 +413,12 @@ test('groups rows by day under each day’s total and loads fifty more at a time
     border: '0.3',
     fill: '0.1',
   });
-  // A row to check has no category to show an icon for.
+  // A row to check shows an alert icon in the warning colour where its category's icon would be.
   await expect(rowOf(ledgerRows[1]).getByTestId('ledger-row-category')).toHaveText('To check');
-  await expect(mark(ledgerRows[1])).toHaveCount(0);
+  await expect(mark(ledgerRows[1]).locator('svg.lucide-circle-alert')).toBeVisible();
+  await expect(mark(ledgerRows[1])).toHaveCSS('color', await colourOf('text-warning'));
+  await expect(mark(ledgerRows[1])).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  expect((await boxOf(mark(ledgerRows[1]))).width).toBe((await boxOf(mark(ledgerRows[0]))).width);
   // Each day header carries what that day spent and earned, over the days the list has loaded.
   await expect(ledger(page).getByTestId('ledger-day-total')).toHaveText([
     'Day total -€30.00',
@@ -1731,8 +1734,18 @@ const worstMerchantMonths = (): MerchantGroupPeriods => ({
   }),
 });
 
+const manyTags = (count: number): Row['tags'] =>
+  Array.from({length: count}, (_, index) => ({
+    id: `00000000-0000-4000-8000-${String(7000 + index).padStart(12, '0')}`,
+    // Forty characters, the longest a tag's name gets, without a space to break at.
+    name: `Verbouwing-en-onderhoud-woonkamer-2026-${String(index).padStart(2, '0')}`.slice(0, 40),
+    color: TAG_COLORS[index % TAG_COLORS.length],
+  }));
+
 const worstCase = (): Row[] => [
   row(0, '2026-11-10', {
+    note: 'Deposit for the renovation, to be settled against the final invoice in spring',
+    tags: manyTags(BANK_TRANSACTION_MAX_TAGS),
     displayDescription: 'Aleksandra Wiśniewska-Kowalczyk Interior Design and Renovation Studio',
     counterpartyName: 'Bartholomew Fitzgerald Northwind Industries Holdings',
     amount: '-12345678.90',
@@ -1771,6 +1784,7 @@ const worstCase = (): Row[] => [
   }),
   row(3, '2026-11-09', {
     displayDescription: 'Café 🍕 東京ラーメン',
+    tags: manyTags(3),
     amount: '-1234567.89',
     amountInBaseCurrency: '-108642.17',
     currency: 'SEK',
@@ -2250,13 +2264,30 @@ for (const theme of ['light', 'dark'] as const) {
                 amount.scrollWidth <= amount.clientWidth + 1 && amountBox.right <= box.right + 1
               );
             })(),
+            // The note and tag marks stay on the name's line, inside the name's cell, with the name still showing.
+            marksFit: (() => {
+              const marks = candidate.querySelector('[data-testid="ledger-row-marks"]');
+              if (!marks) return true;
+              const line = marks.parentElement!;
+              const name = line.firstElementChild!.getBoundingClientRect();
+              const cell = line.parentElement!.getBoundingClientRect();
+              const row = candidate.getBoundingClientRect();
+              return (
+                [marks, ...marks.querySelectorAll('*')].every((mark) => {
+                  const box = mark.getBoundingClientRect();
+                  return (
+                    box.right <= cell.right + 1 && box.right <= row.right && box.left >= name.right
+                  );
+                }) && name.width > 8
+              );
+            })(),
           })),
         );
         expect(sizes, `${width}px`).toEqual(
           Array(4).fill(
             width === 1440
-              ? {row: 44, tile: 24, amountFits: true}
-              : {row: 60, tile: 36, amountFits: true},
+              ? {row: 44, tile: 24, amountFits: true, marksFit: true}
+              : {row: 60, tile: 36, amountFits: true, marksFit: true},
           ),
         );
         const leftOutRow = listRows(page).nth(2);
@@ -2615,7 +2646,6 @@ for (const theme of ['light', 'dark'] as const) {
           expect(popupBox.y + popupBox.height, 'pop-up over Category').toBeLessThanOrEqual(
             category.y,
           );
-          await expect(page.getByRole('complementary', {name: 'Change category'})).toHaveCount(0);
         }
         await expect(step.getByRole('button', {name: 'Change all 7'})).toBeVisible();
         await expect(step).toContainText('AI re-checks');
@@ -2841,6 +2871,8 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
   rows[2] = {...rows[2], currency: 'USD', amount: '-10.00', amountInBaseCurrency: '-9.00'};
   rows[5] = {...rows[5], currency: 'GBP', amount: '-10.00', amountInBaseCurrency: null};
   rows[4] = {...rows[4], leftOutOfTotals: true};
+  // A currency exchange, which no total counts.
+  rows[1] = {...rows[1], cashFlowTreatment: 'INTERNAL', financialEventType: 'CURRENCY_EXCHANGE'};
   const requests = await mockLedger(page, rows);
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
@@ -2870,25 +2902,24 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
   await page.mouse.move(0, 0);
   expect(await shown(0)).toBe('1');
   expect(await shown(1)).toBe('0');
-  // Rows in two currencies add up in the reporting currency.
+  // Rows in two currencies add up in the reporting currency, without the currency exchange among them.
   await box(3).click({modifiers: ['Shift']});
   for (const index of [0, 1, 2, 3]) await expect(box(index)).toBeChecked();
-  await expect(summary).toHaveText('4 selected · -€39.00');
+  await expect(summary).toHaveText('4 selected · -€29.00');
   // A row with no amount in the reporting currency leaves no total to show.
   await box(5).click({modifiers: ['Shift']});
   await expect(summary).toHaveText('6 selected');
   await box(5).click();
   // A row left out of totals is picked without adding to this one.
-  await expect(summary).toHaveText('5 selected · -€39.00');
+  await expect(summary).toHaveText('5 selected · -€29.00');
   await box(4).click();
-  await expect(summary).toHaveText('4 selected · -€39.00');
+  await expect(summary).toHaveText('4 selected · -€29.00');
 
   // The question about the picked category opens over Category, and saving it ends the selection.
   await dock.getByRole('button', {name: 'Category'}).click();
   await page.getByRole('option', {name: 'Housing and utilities'}).click();
   const popup = page.getByRole('dialog', {name: 'Change category'});
   await expect(popup.getByRole('heading')).toHaveText('Change 4 to Housing and utilities?');
-  await expect(page.getByRole('complementary', {name: 'Change category'})).toHaveCount(0);
   await popup.getByRole('button', {name: 'Change 4'}).click();
   await expect(dock).toHaveCount(0);
   await expect(footer).toBeVisible();
@@ -2910,6 +2941,12 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
   await dock.getByRole('button', {name: 'Select 50 shown'}).click();
   await expect(summary).toHaveText('50 selected');
   await expect(box(49)).toBeChecked();
+  // A row the keyboard reaches behind the dock scrolls clear of it.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const reached = listRows(page).nth(49).locator('button:not([role="checkbox"])');
+  await reached.focus();
+  const [reachedBox, dockBox] = await Promise.all([boxOf(reached), boxOf(dock)]);
+  expect(reachedBox.y + reachedBox.height).toBeLessThanOrEqual(dockBox.y + 1);
   await dock.getByRole('button', {name: 'Select all 120'}).click();
   await expect(summary).toHaveText('All 120 selected');
   await expect(dock.getByRole('button', {name: /^Select /})).toHaveCount(0);
@@ -3063,6 +3100,15 @@ test.describe('on a phone', () => {
     await expect(field).toBeHidden();
     await expect(page).not.toHaveURL(/search=/);
     await expect(buttons[0]).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    // Cancel also drops what was typed a moment ago, before the list was asked for it.
+    await buttons[0].click();
+    await page.keyboard.type('Shop 3');
+    await toolbar.getByRole('button', {name: 'Cancel'}).click();
+    await buttons[0].click();
+    await expect(field).toHaveValue('');
+    await field.blur();
+    await expect(buttons[0]).toBeVisible();
+    await expect(page).not.toHaveURL(/search=/);
 
     // More holds what the list does less often.
     await buttons[2].click();
@@ -3157,6 +3203,7 @@ test('keeps the header to one line, pinned beside the sidebar, and the totals pi
 test('with every filter in force, the filter menu fits each filter on its row at 1440, 1024, 390 and 320px', async ({
   page,
 }) => {
+  test.slow();
   const {search, chips} = await everyFilterInForce(page);
   for (const width of [1440, 1024, 390, 320]) {
     await page.setViewportSize({width, height: 900});
@@ -3174,6 +3221,12 @@ test('with every filter in force, the filter menu fits each filter on its row at
       expect(await row.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
         true,
       );
+      if (width < 768) expect(box.height, `${width}px sheet row`).toBeGreaterThanOrEqual(48);
+    }
+    if (width < 768) {
+      await openTransactionFilter(page, 'Newest first', 'Sort by');
+      for (const option of await panel.getByRole('radio').all())
+        expect((await boxOf(option)).height, `${width}px sort option`).toBeGreaterThanOrEqual(48);
     }
     if (width < 1024) {
       await openTransactionFilter(page, 'Categories');

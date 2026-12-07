@@ -3,10 +3,10 @@ import * as React from 'react';
 
 import {FilterCommand} from '@/components/shared/filter-menu';
 import {CommandGroup, CommandItem} from '@/components/ui/command';
-import {isInternalKind, useCashFlowFilter} from '@/hooks/use-bank-transaction-value-filters';
+import {useCashFlowFilter} from '@/hooks/use-cash-flow-filter';
 import {cn} from '@/utils/cn';
 
-import type {BankTransactionFilterParams} from '../types/bank-transaction';
+import {type BankTransactionFilterParams, isInternalMovementKind} from '../types/bank-transaction';
 import {CASH_FLOW_LABELS} from '../utils/drill-filters';
 import {FilterCheckIndicator} from './bank-transaction-multi-select-filter';
 
@@ -35,7 +35,7 @@ export function BankTransactionCashFlowFilter({filters}: {filters: BankTransacti
               onSelect={() => void handleSelect(eventType)}
               checked={isSelected}
               // Currency exchanges and own transfers narrow Internal movements, so they sit under it.
-              className={cn(isInternalKind(eventType) && 'pl-8')}
+              className={cn(isInternalMovementKind(eventType) && 'pl-8')}
             >
               <FilterCheckIndicator isSelected={isSelected} isMixed={selection === 'mixed'} />
               <span className='truncate'>{CASH_FLOW_LABELS[eventType]}</span>

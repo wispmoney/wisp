@@ -6,6 +6,7 @@ import {toast} from 'sonner';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
+import {FieldError} from '@/components/ui/field-error';
 import {Input} from '@/components/ui/input';
 import {
   ResponsiveDialog,
@@ -125,9 +126,9 @@ function BalanceForm({
       </div>
       {amountField}
       {invalid && (
-        <p id={`${id}-error`} role='alert' className='text-body-small text-destructive'>
+        <FieldError id={`${id}-error`} role='alert'>
           {INVALID_BALANCE.title}. {INVALID_BALANCE.description}
-        </p>
+        </FieldError>
       )}
     </div>
   );

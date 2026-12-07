@@ -6,7 +6,12 @@ import {useState} from 'react';
 import {Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis} from 'recharts';
 
 import {LoadMore} from '@/components/shared/load-more';
-import {PropertyList, PropertyRow} from '@/components/shared/property-list';
+import {
+  PropertyHeader,
+  PropertyList,
+  PropertyRow,
+  PropertyTitle,
+} from '@/components/shared/property-list';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
@@ -84,32 +89,28 @@ export function MerchantDetail({
       value: `${countLabel(excluded, 'transaction')} without a converted amount`,
     });
 
+  const total = incomeOnly
+    ? `+${formatMoney(merchant.received, currency)}`
+    : formatMoney(merchant.spent, currency);
+
   return (
     <div className='@container relative grid grid-cols-1 gap-5'>
       <MerchantPanelButtons onBack={onBack} backLabel={backLabel} onClose={onClose} />
-      <header className={cn('grid gap-2', onBack ? 'pt-8' : 'pr-10')}>
-        <p
-          data-testid='merchant-total'
-          className={cn(
-            'max-w-full numeric text-3xl leading-tight font-medium tracking-tight wrap-anywhere',
-            incomeOnly && 'text-success',
-          )}
-        >
-          {incomeOnly
-            ? `+${formatMoney(merchant.received, currency)}`
-            : formatMoney(merchant.spent, currency)}
-        </p>
-        <div className='flex min-w-0 items-center gap-2.5'>
-          <MerchantTile merchant={merchant} className='size-7' />
-          <h2 className='line-clamp-2 min-w-0 text-body font-medium wrap-anywhere'>
-            {merchant.name}
-          </h2>
-        </div>
-        <p className='text-body-small text-muted-foreground'>
-          {incomeOnly ? 'Received' : 'Spent'} across {countLabel(count, 'payment')}
-          {since}
-        </p>
-      </header>
+      <PropertyHeader
+        underBack={Boolean(onBack)}
+        amount={total}
+        longAmount={total.length > 12}
+        amountTestId='merchant-total'
+        amountClassName={cn(incomeOnly && 'text-success')}
+        tile={<MerchantTile merchant={merchant} className='size-7' />}
+        title={<PropertyTitle>{merchant.name}</PropertyTitle>}
+        caption={
+          <>
+            {incomeOnly ? 'Received' : 'Spent'} across {countLabel(count, 'payment')}
+            {since}
+          </>
+        }
+      />
 
       <PropertyList>
         {facts.map((fact) => (
@@ -130,28 +131,29 @@ export function MerchantDetail({
 
       {merchant.variants.length > 1 && (
         <section className='grid grid-cols-1 gap-1' aria-label='Names on your statements'>
-          <h3 className='text-label text-muted-foreground'>Names on your statements</h3>
+          <h3 className='text-card-title'>Names on your statements</h3>
           <p className='text-body-small text-muted-foreground'>
             Counted together as {merchant.name}.
           </p>
-          <ul>
+          <PropertyList>
             {merchant.variants.map((variant) => (
-              <li
+              <PropertyRow
                 key={variant.key}
-                className='grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border/60 py-2 text-body'
-              >
-                <span className='min-w-0'>
-                  <span className='block wrap-anywhere'>{variant.name}</span>
+                fill
+                label={variant.name}
+                status={
                   <span className='block text-body-small text-muted-foreground'>
                     {countLabel(variant.count, 'transaction')}
                   </span>
-                </span>
+                }
+                data-testid='merchant-statement-name'
+              >
                 <span className='numeric whitespace-nowrap'>
                   {formatMoney(variant.spent, currency)}
                 </span>
-              </li>
+              </PropertyRow>
             ))}
-          </ul>
+          </PropertyList>
         </section>
       )}
     </div>
@@ -479,7 +481,7 @@ function Transactions({
   return (
     <section className='grid grid-cols-1 gap-1' aria-label='Transactions'>
       <header className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
-        <h3 className='text-label text-muted-foreground'>{countLabel(total, 'transaction')}</h3>
+        <h3 className='text-card-title'>{countLabel(total, 'transaction')}</h3>
         <TextAction asChild className='-mr-2'>
           <Link to='/transactions' search={{merchantGroup: merchant.id}}>
             Open in Transactions

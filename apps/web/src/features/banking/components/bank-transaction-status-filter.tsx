@@ -2,9 +2,10 @@ import {Check} from 'lucide-react';
 
 import {FilterCommand} from '@/components/shared/filter-menu';
 import {CommandGroup, CommandItem} from '@/components/ui/command';
-import {STATUS_FILTER_OPTIONS, useStatusFilter} from '@/hooks/use-bank-transaction-value-filters';
+import {useStatusFilter} from '@/hooks/use-status-filter';
 
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
+import {STATUS_FILTER_OPTIONS} from '../utils/transaction-filter-list';
 
 export function BankTransactionStatusFilter({filters}: {filters: BankTransactionFilterParams}) {
   const {isOn, toggle} = useStatusFilter(filters);

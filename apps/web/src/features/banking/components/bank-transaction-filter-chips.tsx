@@ -1,8 +1,7 @@
-import {useNavigate} from '@tanstack/react-router';
-
 import {type FilterChip, FilterChips} from '@/components/shared/filter-chips';
 import {useBankTransactionFilterItems} from '@/hooks/use-bank-transaction-filter-items';
 import type {BankTransactionFilterKey} from '@/hooks/use-bank-transaction-filter-labels';
+import {useClearBankTransactionSearch} from '@/hooks/use-clear-bank-transaction-search';
 
 import {
   BANK_TRANSACTION_FILTER_KEYS,
@@ -29,10 +28,6 @@ const CHIP_SEARCH_KEYS = [
   'sort',
 ] as const;
 
-/**
- * Every filter in force as a chip, wherever it was set (the menu or a link from another page), and the order when it
- * is not newest first.
- */
 export function BankTransactionFilterChips({
   filters,
   sort,
@@ -48,12 +43,8 @@ export function BankTransactionFilterChips({
   /** Wrapped onto as many lines as they need, where the list never narrows under them. */
   wrap?: boolean;
 }) {
-  const navigate = useNavigate({from: '/transactions/'});
+  const remove = useClearBankTransactionSearch();
   const {item, sortItem, labels} = useBankTransactionFilterItems(filters, sort, today);
-  const remove = (...keys: readonly (BankTransactionFilterKey | 'sort')[]) =>
-    void navigate({
-      search: (prev) => ({...prev, ...Object.fromEntries(keys.map((key) => [key, undefined]))}),
-    });
 
   const chips: FilterChip[] = labels.map(({key, label, full}) => {
     const id = filterIdOf(key);

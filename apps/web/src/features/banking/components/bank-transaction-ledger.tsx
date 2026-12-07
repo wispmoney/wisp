@@ -41,7 +41,6 @@ type LedgerSelection = {
   picking: boolean;
 };
 
-/** A run of rows: lines divided by hairlines that reach the page's edges, with no card around them. */
 const LEDGER_LIST = 'divide-y divide-border/60';
 
 const dayOf = (transaction: BankTransaction) => transaction.date ?? '';
@@ -144,8 +143,18 @@ export function BankTransactionLedger({
 function NoteAndTagMarks({transaction}: {transaction: BankTransaction}) {
   const [first, ...more] = transaction.tags;
   if (!transaction.note && !first) return null;
+  // The least the marks need: the note icon, and a tag's dot with its "+19" when the name is cut to nothing.
+  const room = transaction.note
+    ? {few: 'min-w-10', many: 'min-w-17'}
+    : {few: 'min-w-5', many: 'min-w-12'};
   return (
-    <span className='flex min-w-0 shrink items-center gap-1' data-testid='ledger-row-marks'>
+    <span
+      className={cn(
+        'flex items-center gap-1',
+        first ? room[more.length > 0 ? 'many' : 'few'] : 'shrink-0',
+      )}
+      data-testid='ledger-row-marks'
+    >
       {transaction.note && (
         <StickyNote
           aria-hidden='true'
@@ -294,14 +303,11 @@ function LedgerRow({
   const hiddenAccount = transaction.bankAccountHidden && !transaction.leftOutOfTotals;
   const leftOut = transaction.leftOutOfTotals || transaction.bankAccountHidden;
   // Merchant logos fill most tiles, so the category keeps its own icon beside its name.
-  const categoryMark = toCheck ? (
-    <span aria-hidden='true' className='inline-flex size-4 shrink-0 items-center justify-center'>
-      <span className='size-2 rounded-full bg-warning' />
-    </span>
-  ) : (
+  const categoryMark = (
     <BankTransactionCategoryIcon
       category={toBankTransactionCategory(transaction.category)}
       activity={Boolean(activity)}
+      toCheck={toCheck}
       className='size-4'
       data-testid='ledger-row-category-mark'
     />
@@ -321,6 +327,9 @@ function LedgerRow({
         // must not select the row's text or open the phone's own menu.
         'group/row grid grid-cols-[auto_minmax(0,1fr)] items-stretch hover:wash-hover pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]',
         (picked || selected) && 'wash-selection hover:wash-selection-hover',
+        // The selection's dock covers the foot of the list, and on phones sits above the tab bar: what the keyboard
+        // focuses in a row stops above both.
+        picking && '[&_button]:scroll-mb-28',
       )}
     >
       <RowLead transaction={transaction} title={title} selection={selection} />
@@ -338,7 +347,9 @@ function LedgerRow({
         }}
         // Two lines while the list is narrow. From 42rem one line, with the category and the account in columns of
         // their own: one set of tracks for every row, so Category sits in the same place with or without accounts.
-        className='grid min-h-15 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2 pr-4 pl-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring @2xl:min-h-11 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_9rem] @2xl:py-1'
+        className={cn(
+          'grid min-h-15 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2 pr-4 pl-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring @2xl:min-h-11 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_9rem] @2xl:py-1',
+        )}
       >
         <div className='min-w-0'>
           <p

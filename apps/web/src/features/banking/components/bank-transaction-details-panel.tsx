@@ -3,6 +3,7 @@ import {ArrowLeft, FileQuestion, X} from 'lucide-react';
 import {type MouseEvent, type ReactNode, useEffect, useRef, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
+import {PropertyHeader, PropertyTitle} from '@/components/shared/property-list';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {ScrollArea} from '@/components/ui/scroll-area';
@@ -124,8 +125,6 @@ export function BankTransactionDetailsPanel({
     : 'Transaction details';
   const internal = transaction?.cashFlowTreatment === 'INTERNAL';
   const incoming = transaction?.direction === 'INCOME';
-  // Past twelve characters ("-€123,456.78") the amount steps down in a narrow rail or sheet, so it stays on one line.
-  // Text enlarged beyond that still wraps rather than spill out.
   const longAmount =
     transaction !== undefined &&
     formatCurrency(Number(transaction.amount), transaction.currency).length > 12;
@@ -233,35 +232,35 @@ export function BankTransactionDetailsPanel({
           <div className='@container relative grid gap-5 px-4 pt-6 pb-6'>
             {!pinClose && closeButton}
             {!pinClose && backButton}
-            <header className={cn('grid gap-2', back ? 'pt-8' : 'pr-10')}>
-              {transaction && (
-                <p
-                  data-testid='bank-transaction-detail-amount'
-                  className={cn(
-                    'max-w-full numeric text-3xl leading-tight font-medium tracking-tight wrap-anywhere [&>span]:whitespace-normal',
-                    longAmount && 'text-xl @[18rem]:text-2xl @[24rem]:text-3xl',
-                    incoming && !internal && 'text-success',
-                  )}
-                >
+            <PropertyHeader
+              underBack={Boolean(back)}
+              amount={
+                transaction && (
                   <CurrencyAmount
                     amount={Number(transaction.amount)}
                     currency={transaction.currency}
                   />
-                </p>
+                )
+              }
+              amountTestId='bank-transaction-detail-amount'
+              longAmount={longAmount}
+              amountClassName={cn(
+                '[&>span]:whitespace-normal',
+                incoming && !internal && 'text-success',
               )}
-              <div className='flex min-w-0 items-center gap-2.5'>
-                {transaction && <MerchantLogoTile transaction={transaction} className='size-7' />}
-                {renderTitle(
-                  <h2
-                    ref={headingRef}
-                    tabIndex={-1}
-                    className='line-clamp-2 min-w-0 text-body font-medium wrap-anywhere focus-visible:outline-none'
-                  >
-                    {title}
-                  </h2>,
-                )}
-              </div>
-            </header>
+              tile={
+                transaction && <MerchantLogoTile transaction={transaction} className='size-7' />
+              }
+              title={renderTitle(
+                <PropertyTitle
+                  ref={headingRef}
+                  tabIndex={-1}
+                  className='focus-visible:outline-none'
+                >
+                  {title}
+                </PropertyTitle>,
+              )}
+            />
             {detailsBody()}
           </div>
         </ScrollArea>

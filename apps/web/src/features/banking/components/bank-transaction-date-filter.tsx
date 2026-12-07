@@ -94,7 +94,7 @@ export function BankTransactionDateFilter({
         <ToggleGroup
           type='single'
           variant='segment'
-          size='segment'
+          size='segmentFit'
           aria-label='Quick ranges'
           orientation='horizontal'
           value={activePreset?.label ?? ''}

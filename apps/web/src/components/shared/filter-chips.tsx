@@ -72,11 +72,7 @@ export function FilterChips({
           >
             {panel ? (
               <FilterPanel item={panel} confirmLabel={confirmLabel} testId={panelTestId}>
-                <Button
-                  variant='ghost'
-                  className='min-w-0 gap-1.5 rounded-r-none pr-1.5 pl-2.5 font-normal'
-                  aria-label={`Change ${noun}: ${full}`}
-                >
+                <Button variant='ghost' size='chip' aria-label={`Change ${noun}: ${full}`}>
                   {value}
                 </Button>
               </FilterPanel>
@@ -86,9 +82,8 @@ export function FilterChips({
               </span>
             )}
             <Button
-              variant='ghost'
-              size='icon'
-              className='shrink-0 rounded-l-none text-muted-foreground sm:pointer-fine:w-6'
+              variant='quiet'
+              size='chipRemove'
               aria-label={`Remove ${noun}: ${full}`}
               onClick={onRemove}
             >
@@ -99,7 +94,7 @@ export function FilterChips({
       })}
       {chips.length > 1 && (
         <li className='shrink-0'>
-          <Button variant='ghost' className='font-normal text-muted-foreground' onClick={onClear}>
+          <Button variant='quiet' onClick={onClear}>
             Clear
           </Button>
         </li>

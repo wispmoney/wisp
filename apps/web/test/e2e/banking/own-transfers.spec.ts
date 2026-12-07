@@ -118,9 +118,9 @@ test.describe('own transfers', () => {
       'Type',
       'Note',
       'Tags',
-      'Leave out of totals',
-      'Own transfer',
     ]);
+    await expect(inspector.getByRole('switch', {name: 'Leave out of totals'})).toBeVisible();
+    await expect(inspector.getByRole('switch', {name: 'Own transfer'})).toBeVisible();
     await expect(toggle).not.toBeChecked();
     await expect(setting).toContainText('Turn on to keep it out of income and spending.');
     await expect(handBack).toHaveCount(0);
@@ -133,14 +133,9 @@ test.describe('own transfers', () => {
     await expect(await openBankDetails(page)).toContainText('Marked by you');
     await expect(movement).toContainText('Excluded from income and spending');
     await expect(category).toHaveCount(0);
-    await expect(properties.getByRole('term')).toContainText([
-      'Date',
-      'Type',
-      'Note',
-      'Tags',
-      'Leave out of totals',
-      'Own transfer',
-    ]);
+    await expect(properties.getByRole('term')).toContainText(['Date', 'Type', 'Note', 'Tags']);
+    await expect(inspector.getByRole('switch', {name: 'Leave out of totals'})).toBeVisible();
+    await expect(inspector.getByRole('switch', {name: 'Own transfer'})).toBeVisible();
     await expect(rowCategory).toHaveText('Own transfer');
 
     await handBack.click();
