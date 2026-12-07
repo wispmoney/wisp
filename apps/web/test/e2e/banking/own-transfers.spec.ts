@@ -51,7 +51,7 @@ test.describe('own transfers', () => {
     const ibanCategory = ibanRow.getByTestId('ledger-row-category');
     await expect(ibanCategory).toHaveText('Own transfer');
     const activityTile = ibanCategory.locator('svg.lucide-refresh-cw').locator('..');
-    expect(await boxOf(activityTile)).toMatchObject({width: 20, height: 20});
+    expect(await boxOf(activityTile)).toMatchObject({width: 16, height: 16});
     const coincidenceRow = page.getByTestId(`bank-transaction-row-${COINCIDENCE_OUTGOING_ID}`);
     await expect(coincidenceRow.getByTestId('ledger-row-category')).not.toContainText(
       'Own transfer',

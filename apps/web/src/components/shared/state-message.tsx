@@ -43,7 +43,7 @@ export function StateMessage({
           size === 'page' ? 'size-10 [&_svg]:size-5' : 'size-9 [&_svg]:size-4.5',
           tone === 'error'
             ? 'border-destructive/30 bg-destructive/10 text-destructive'
-            : 'border-transaction-tile-border bg-transaction-tile text-transaction-tile-foreground',
+            : 'transaction-tile',
         )}
       >
         <Icon strokeWidth={2} />

@@ -1,9 +1,5 @@
-import {
-  BANK_TRANSACTION_BULK_MAX_IDS,
-  type BankTransactionCategory,
-  type Tag as TagItem,
-} from '@wisp/contracts';
-import {CircleCheck, CircleSlash2, Shapes, Tag, X} from 'lucide-react';
+import type {BankTransactionCategory, Tag as TagItem} from '@wisp/contracts';
+import {CircleCheck, CircleSlash2, Shapes, Tag} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
 import {PendingLabel} from '@/components/shared/pending-label';
@@ -17,60 +13,8 @@ import {BankTransactionCategorySheet} from './bank-transaction-category-sheet';
 import {PickerSheetContent} from './picker-sheet-content';
 import {TagPicker} from './tag-picker';
 
-export function BankTransactionBulkBar({
-  count,
-  tooMany,
-  onClear,
-  children,
-}: {
-  count: number;
-  /** More rows are picked one by one than an action takes; every row matching the filters has no limit. */
-  tooMany: boolean;
-  onClear: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      role='toolbar'
-      aria-label='Selected transactions'
-      data-testid='bank-transaction-bulk-bar'
-      // Sticks above the phone tab bar (56px and its safe area) and clear of the page bottom on desktop.
-      // The page's colours swapped, so the bar stands apart from the rows in either theme. On phones it spans the list.
-      className='sticky bottom-4 z-10 mx-auto flex w-fit max-w-full min-w-0 items-center gap-1 rounded-lg bg-foreground p-1.5 text-background shadow-lg max-md:bottom-[calc(--spacing(17)+env(safe-area-inset-bottom))] max-md:w-full'
-    >
-      <Button
-        variant='ghost'
-        size='icon'
-        aria-label='Clear the selection'
-        onClick={onClear}
-        className={cn(BAR_BUTTON, 'shrink-0')}
-      >
-        <X aria-hidden='true' />
-      </Button>
-      <p className='min-w-0 pr-2 text-body-small font-medium' aria-live='polite'>
-        <span className='whitespace-nowrap'>
-          <span className='numeric'>{count}</span> selected
-        </span>
-        {/* On its own line, so a narrow bar keeps its actions in view. */}
-        {tooMany && (
-          <span className='block font-normal text-background/70'>
-            Up to {BANK_TRANSACTION_BULK_MAX_IDS} at once
-          </span>
-        )}
-      </p>
-      <span aria-hidden='true' className='h-5 w-px shrink-0 bg-background/25' />
-      <div className='flex min-w-0 items-center gap-1 max-md:flex-1 max-md:justify-end'>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-const BAR_BUTTON =
-  'text-background hover:bg-background/15 hover:text-background focus-visible:outline-background aria-expanded:bg-background/15 dark:hover:bg-background/15';
-
-/** An action's label, read out but not shown on the narrowest phones, so every action keeps its place in the bar. */
-function BarLabel({children}: {children: ReactNode}) {
+/** An action's label, read out but not shown on the narrowest phones, so every action keeps its place in the dock. */
+function ActionLabel({children}: {children: ReactNode}) {
   return <span className='max-[360px]:sr-only'>{children}</span>;
 }
 
@@ -91,13 +35,13 @@ export function BulkLeftOutAction({
       return (
         <>
           <CircleCheck aria-hidden='true' />
-          <BarLabel>Count in totals</BarLabel>
+          <ActionLabel>Count in totals</ActionLabel>
         </>
       );
     return (
       <>
         <CircleSlash2 aria-hidden='true' />
-        <BarLabel>Leave out</BarLabel>
+        <ActionLabel>Leave out</ActionLabel>
       </>
     );
   };
@@ -106,7 +50,7 @@ export function BulkLeftOutAction({
       variant='ghost'
       disabled={isSaving || tooMany}
       onClick={() => onApply(!allLeftOut)}
-      className={cn(BAR_BUTTON, 'shrink-0')}
+      className='shrink-0'
     >
       {buttonLabel()}
     </Button>
@@ -119,23 +63,28 @@ export function BulkCategoryAction({
   sheet,
   isChecking,
   onPick,
+  step,
+  onStepClose,
 }: {
   count: number;
   tooMany: boolean;
   sheet: boolean;
   isChecking: boolean;
   onPick: (category: BankTransactionCategory) => void;
+  /** The step that confirms the picked category, shown in this pop-up in place of the list; a sheet shows its own. */
+  step?: ReactNode;
+  onStepClose?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const disabled = isChecking || tooMany;
   const trigger = (
-    <Button variant='ghost' disabled={disabled} className={cn(BAR_BUTTON, 'shrink-0')}>
+    <Button variant='ghost' disabled={disabled} className='shrink-0'>
       {isChecking ? (
         <PendingLabel>Checking…</PendingLabel>
       ) : (
         <>
           <Shapes aria-hidden='true' />
-          <BarLabel>Category</BarLabel>
+          <ActionLabel>Category</ActionLabel>
         </>
       )}
     </Button>
@@ -164,10 +113,28 @@ export function BulkCategoryAction({
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open || Boolean(step)}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next && step) onStepClose?.();
+      }}
+    >
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent side='top' align='start' className='w-64 p-0'>
-        <BankTransactionCategoryCommand onPick={pick} />
+      <PopoverContent
+        side='top'
+        align='start'
+        aria-label={step ? 'Change category' : undefined}
+        // The step puts focus on its own question.
+        onOpenAutoFocus={step ? (event) => event.preventDefault() : undefined}
+        className={cn(
+          'p-0',
+          step
+            ? 'flex max-h-[min(--spacing(120),var(--radix-popover-content-available-height))] w-88 flex-col overflow-hidden'
+            : 'w-64',
+        )}
+      >
+        {step ?? <BankTransactionCategoryCommand onPick={pick} />}
       </PopoverContent>
     </Popover>
   );
@@ -195,14 +162,14 @@ export function BulkTagAction({
       variant='ghost'
       disabled={isSaving || tooMany}
       onClick={sheet ? () => setOpen(true) : undefined}
-      className={cn(BAR_BUTTON, 'shrink-0')}
+      className='shrink-0'
     >
       {isSaving ? (
         <PendingLabel>Saving…</PendingLabel>
       ) : (
         <>
           <Tag aria-hidden='true' />
-          <BarLabel>Tag</BarLabel>
+          <ActionLabel>Tag</ActionLabel>
         </>
       )}
     </Button>

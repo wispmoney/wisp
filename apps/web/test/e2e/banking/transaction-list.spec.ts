@@ -332,6 +332,12 @@ test('groups rows by day under each day’s total and loads fifty more at a time
   });
   // They take the place of two 1 October rows, so the first page still ends in December.
   const ledgerRows = history();
+  ledgerRows[2] = {
+    ...ledgerRows[2],
+    cashFlowTreatment: 'INTERNAL',
+    ownTransfer: {evidence: 'IBAN', counterpart: null},
+  };
+  ledgerRows[3] = {...ledgerRows[3], category: null};
   const rows = [
     ...ledgerRows.slice(0, 2),
     unbooked,
@@ -351,6 +357,55 @@ test('groups rows by day under each day’s total and loads fifty more at a time
     'Thursday 1 October',
     'Wednesday 31 December 2025',
   ]);
+  // A day's rows are lines under its heading, edge to edge, with no card around them.
+  const todayList = page.getByRole('region', {name: 'Today', exact: true}).getByRole('list');
+  await expect(todayList).toHaveCSS('border-top-width', '0px');
+  await expect(todayList).toHaveCSS('border-top-left-radius', '0px');
+  // A category is its line icon in its own colour beside its name, with no tile of its own.
+  const rowOf = (transaction: Row) => page.getByTestId(`bank-transaction-row-${transaction.id}`);
+  const mark = (transaction: Row) =>
+    rowOf(transaction).getByTestId('ledger-row-category').getByTestId('ledger-row-category-mark');
+  const colourOf = (className: string) =>
+    page.evaluate((name) => {
+      const probe = document.body.appendChild(document.createElement('span'));
+      probe.className = name;
+      const {color} = getComputedStyle(probe);
+      probe.remove();
+      return color;
+    }, className);
+  const grey = await colourOf('text-muted-foreground');
+  await expect(rowOf(ledgerRows[0]).getByTestId('ledger-row-category')).toHaveText('Shopping');
+  await expect(mark(ledgerRows[0]).locator('svg')).toBeVisible();
+  await expect(mark(ledgerRows[0])).toHaveCSS('color', await colourOf('text-category-shopping'));
+  await expect(mark(ledgerRows[0])).toHaveCSS('border-top-width', '0px');
+  await expect(mark(ledgerRows[0])).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  // Own transfers and rows without a category show a grey icon, on the tile every row without a logo gets:
+  // its colour as the icon, at 30% as the border and at 10% as the fill.
+  const tileOf = (transaction: Row) =>
+    rowOf(transaction)
+      .getByTestId('merchant-logo-tile')
+      .evaluate((tile) => {
+        const {color, borderTopColor, backgroundColor} = getComputedStyle(tile);
+        const alpha = (value: string) => value.match(/\/ ([\d.]+)\)$/)?.[1];
+        return {color, border: alpha(borderTopColor), fill: alpha(backgroundColor)};
+      });
+  for (const [transaction, label] of [
+    [ledgerRows[2], 'Own transfer'],
+    [ledgerRows[3], 'Not categorized'],
+  ] as const) {
+    await expect(rowOf(transaction).getByTestId('ledger-row-category')).toHaveText(label);
+    await expect(mark(transaction).locator('svg')).toBeVisible();
+    await expect(mark(transaction)).toHaveCSS('color', grey);
+    expect(await tileOf(transaction), label).toEqual({color: grey, border: '0.3', fill: '0.1'});
+  }
+  expect(await tileOf(ledgerRows[0])).toEqual({
+    color: await colourOf('text-category-shopping'),
+    border: '0.3',
+    fill: '0.1',
+  });
+  // A row to check has no category to show an icon for.
+  await expect(rowOf(ledgerRows[1]).getByTestId('ledger-row-category')).toHaveText('To check');
+  await expect(mark(ledgerRows[1])).toHaveCount(0);
   // Each day header carries what that day spent and earned, over the days the list has loaded.
   await expect(ledger(page).getByTestId('ledger-day-total')).toHaveText([
     'Day total -€30.00',
@@ -381,7 +436,7 @@ test('groups rows by day under each day’s total and loads fifty more at a time
   await expect(listRows(page)).toHaveCount(120);
   await expect(loadMore).toBeHidden();
   await expect.poll(() => last(requests.dayTotals)?.get('filter[date][from]')).toBe('2025-06-01');
-  // A day that runs across pages stays one card, under one total.
+  // A day that runs across pages stays one section, under one total.
   const june = page.getByRole('region', {name: 'Sunday 1 June 2025', exact: true});
   await expect(june).toHaveCount(1);
   await expect(june.getByTestId('ledger-day-total')).toHaveText('Day total -€700.00');
@@ -1078,7 +1133,6 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await page.setViewportSize({width: 390, height: 844});
   await expect(row(4).getByTestId('ledger-row-meta-category')).toHaveText('Waiting');
   await expectNoHorizontalOverflow(page);
-  await page.getByRole('button', {name: 'Select'}).click();
   await row(4).getByRole('checkbox').click();
   await page
     .getByRole('toolbar', {name: 'Selected transactions'})
@@ -1095,7 +1149,7 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await expect(waitingTab).toHaveCount(0);
 });
 
-test('+ Add filter lists the filters, then one filter’s options under a fixed search, as tall as they need up to its cap', async ({
+test('Add filter lists the filters, then one filter’s options under a fixed search, as tall as they need up to its cap', async ({
   page,
 }) => {
   await mockLedger(page, history(), {accounts: 'several'});
@@ -1927,7 +1981,7 @@ test.describe('on a touch tablet with a keyboard', () => {
     await expect.poll(() => rowTint(marked)).toBe('hover');
     await expect(marked).toHaveCSS('outline-style', 'solid');
   });
-  test('beside the rail on To check, with 99+ to check, the toolbar keeps one row and the search keeps 128px', async ({
+  test('beside the rail on To check, with 99+ to check, the header keeps one line with the search as a button', async ({
     page,
   }) => {
     const {toCheckSearch, toolbarLayout, openRail} = await everyFilterInForce(page);
@@ -1939,6 +1993,10 @@ test.describe('on a touch tablet with a keyboard', () => {
     await expect(page.getByRole('button', {name: 'One by one'})).toBeVisible();
     await openRail();
     expect(await toolbarLayout()).toMatchObject({height: 48, rows: 1, fits: true});
+    await expect(page.getByRole('searchbox', {name: 'Search transactions'})).toBeHidden();
+    await expect(
+      page.getByRole('button', {name: 'Search: Aleksandra Wiśniewska-Kowalczyk Interior Design'}),
+    ).toBeVisible();
   });
 });
 
@@ -2183,7 +2241,13 @@ for (const theme of ['light', 'dark'] as const) {
             })(),
           })),
         );
-        expect(sizes, `${width}px`).toEqual(Array(4).fill({row: 60, tile: 36, amountFits: true}));
+        expect(sizes, `${width}px`).toEqual(
+          Array(4).fill(
+            width === 1440
+              ? {row: 44, tile: 24, amountFits: true}
+              : {row: 60, tile: 36, amountFits: true},
+          ),
+        );
         const leftOutRow = listRows(page).nth(2);
         const [amountBox, markerBox] = await Promise.all([
           boxOf(leftOutRow.getByTestId('ledger-row-amount')),
@@ -2402,62 +2466,58 @@ for (const theme of ['light', 'dark'] as const) {
 
         expect(new Set(leftOutHeights.map(Math.round)).size, `${width}px left-out rows`).toBe(1);
 
+        const firstRow = listRows(page).first();
+        const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
+        const summary = page.getByTestId('selection-summary').filter({visible: true});
         if (width < 1440) {
-          const toggle = page.getByRole('button', {name: 'Select', exact: true});
-          const selectWidth = (await boxOf(toggle)).width;
-          await toggle.click();
-          expect((await boxOf(page.getByRole('button', {name: 'Done'}))).width).toBeCloseTo(
-            selectWidth,
-            0,
-          );
-          const firstRow = listRows(page).first();
-          const [all, box, tile] = await Promise.all([
-            boxOf(page.getByRole('checkbox', {name: 'Select all 4'})),
+          // More › Select puts each row's checkbox in its tile's place.
+          await page.getByRole('button', {name: 'More', exact: true}).click();
+          await page.getByRole('menuitem', {name: 'Select'}).click();
+          await expect(summary).toHaveText('Select transactions');
+          const [box, tile] = await Promise.all([
             boxOf(firstRow.getByRole('checkbox')),
             boxOf(firstRow.getByTestId('merchant-logo-tile')),
           ]);
-          expect(Math.round(box.x), `row box at ${width}px`).toBe(16);
-          expect(Math.round(all.x), `Select all box at ${width}px`).toBe(16);
-          expect(Math.round(tile.x - box.x - box.width), `box to logo at ${width}px`).toBe(8);
+          expect(Math.round(tile.x), `tile at ${width}px`).toBe(16);
+          expect(
+            Math.abs(box.x + box.width / 2 - tile.x - tile.width / 2),
+            `box on its tile at ${width}px`,
+          ).toBeLessThan(1);
+          await page.getByRole('button', {name: 'Select all', exact: true}).click();
+        } else {
+          await firstRow.hover();
+          await firstRow.getByRole('checkbox').click();
+          await bar.getByRole('button', {name: 'Select all 4'}).click();
         }
-        await page.getByRole('checkbox', {name: 'Select all 4'}).click();
-        const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
-        await expect(bar).toContainText('4 selected');
+        // The two euro rows; the left-out row and the hidden account's row count in no total.
+        await expect(summary).toHaveText('4 selected · €86,419,753.20');
         await animationsSettled(bar);
         const [barBox, mainBox] = await Promise.all([boxOf(bar), boxOf(page.locator('main'))]);
-        expect(barBox.x, `bar at ${width}px`).toBeGreaterThanOrEqual(mainBox.x);
+        expect(barBox.x, `dock at ${width}px`).toBeGreaterThanOrEqual(mainBox.x);
         expect(barBox.x + barBox.width).toBeLessThanOrEqual(mainBox.x + mainBox.width + 1);
-        // The page's colours swapped, so the bar stands apart from the rows in either theme.
-        const [barColor, pageText] = await Promise.all([
+        // The dock is part of the page, like the totals it stands in for.
+        const [barColor, pageColor] = await Promise.all([
           bar.evaluate((element) => getComputedStyle(element).backgroundColor),
-          page.locator('body').evaluate((element) => getComputedStyle(element).color),
+          page.locator('body').evaluate((element) => getComputedStyle(element).backgroundColor),
         ]);
-        expect(barColor, `bar colour in ${theme}`).toBe(pageText);
-        // Its first and last controls sit the same distance from its edges; on a phone it spans the list. Read in one go,
-        // since the list may still be widening after the rail closed.
-        const insets = await bar.evaluate((element) => {
+        expect(barColor, `dock colour in ${theme}`).toBe(pageColor);
+        // Every control sits inside it; on a phone it spans the screen and the line over the list holds the count,
+        // the next wider selection and Done on one line.
+        const fits = await bar.evaluate((element) => {
           const box = element.getBoundingClientRect();
-          const main = element.closest('main')!.getBoundingClientRect();
-          const buttons = [...element.querySelectorAll('button')].map((button) =>
-            button.getBoundingClientRect(),
-          );
-          return {
-            start: buttons[0].left - box.left,
-            end: box.right - buttons[buttons.length - 1].right,
-            left: box.left - main.left,
-            right: main.right - box.right,
-            gutter:
-              document.querySelector('input[placeholder="Search…"]')!.getBoundingClientRect().left -
-              main.left,
-          };
+          return [...element.querySelectorAll('button')]
+            .map((button) => button.getBoundingClientRect())
+            .every((button) => button.left >= box.left && button.right <= box.right);
         });
-        expect(Math.abs(insets.start - insets.end), `bar insets at ${width}px`).toBeLessThan(1);
+        expect(fits, `dock controls at ${width}px`).toBe(true);
         if (width < 1440) {
-          expect(Math.abs(insets.left - insets.right), `bar centred at ${width}px`).toBeLessThan(1);
-          expect(
-            Math.abs(insets.left - insets.gutter),
-            `bar spans the list at ${width}px`,
-          ).toBeLessThan(1);
+          expect(Math.round(barBox.width), `dock spans the screen at ${width}px`).toBe(width);
+          const [done, count] = await Promise.all([
+            boxOf(page.getByRole('button', {name: 'Done'})),
+            boxOf(summary),
+          ]);
+          expect(done.x + done.width, `Done at ${width}px`).toBeLessThanOrEqual(width);
+          expect(count.height, `count on one line at ${width}px`).toBeLessThan(28);
         }
         await expectNoHorizontalOverflow(page);
         await bar.getByRole('button', {name: 'Category'}).click();
@@ -2493,13 +2553,32 @@ for (const theme of ['light', 'dark'] as const) {
             stepBox.x + stepBox.width + 1,
           );
         }
+        if (width >= 1440) {
+          // The question takes the category list's place in the pop-up over Category, clear of the dock and the
+          // window's top.
+          const popup = page.getByRole('dialog', {name: 'Change category'});
+          await expect(popup).toContainText('Change 4 to Housing and utilities?');
+          const [popupBox, category] = await Promise.all([
+            boxOf(popup),
+            boxOf(bar.getByRole('button', {name: 'Category'})),
+          ]);
+          expect(popupBox.y, 'pop-up inside the window').toBeGreaterThanOrEqual(0);
+          expect(popupBox.y + popupBox.height, 'pop-up over Category').toBeLessThanOrEqual(
+            category.y,
+          );
+          await expect(page.getByRole('complementary', {name: 'Change category'})).toHaveCount(0);
+        }
         await expect(step.getByRole('button', {name: 'Change all 7'})).toBeVisible();
         await expect(step).toContainText('AI re-checks');
         expect(await brokenAmounts(step), `step amounts at ${width}px`).toEqual([]);
         await expectNoHorizontalOverflow(page);
         await step.getByRole('button', {name: 'Cancel'}).click();
         await expect(step).toBeHidden();
-        await bar.getByRole('button', {name: 'Clear the selection'}).click();
+        await (
+          width < 1440
+            ? page.getByRole('button', {name: 'Done'})
+            : bar.getByRole('button', {name: 'Clear the selection'})
+        ).click();
         await expect(bar).toBeHidden();
       } finally {
         releaseMonths();
@@ -2558,14 +2637,13 @@ async function everyFilterInForce(page: Page) {
             return Math.round(box.top + box.height / 2);
           }),
       ),
-      // Inside its padding, which overflow adds no scroll width for, and each label inside its button.
+      // Inside the header, whose icon buttons reach into its padding so their icons end where the amounts do, and each
+      // label inside its button.
       toolbar.evaluate((element) => {
         const shown = [...element.children].filter((child) => child.getClientRects().length > 0);
         return (
           shown[shown.length - 1].getBoundingClientRect().right <=
-            element.getBoundingClientRect().right -
-              parseFloat(getComputedStyle(element).paddingRight) +
-              0.5 &&
+            element.getBoundingClientRect().right + 0.5 &&
           [...element.querySelectorAll('button')].every(
             (button) => button.scrollWidth <= button.clientWidth,
           )
@@ -2591,15 +2669,13 @@ async function everyFilterInForce(page: Page) {
       .toBe(true);
     await animationsSettled(rail);
     await animationsSettled(ledger(page));
-    expect(
-      (await boxOf(page.getByRole('searchbox', {name: 'Search transactions'}))).width,
-    ).toBeGreaterThanOrEqual(128);
   };
   const expectPinned = async (above: number, below: number) => {
     await page.mouse.wheel(0, 1500);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
     await expect.poll(async () => Math.round((await boxOf(october)).y)).toBe(Math.round(above));
-    if (await toolbar.isVisible()) {
+    // The header pins where the sidebar leaves the phone header out.
+    if ((await toolbar.evaluate((element) => getComputedStyle(element).position)) === 'sticky') {
       expect((await boxOf(toolbar)).y).toBe(0);
       await expect(toolbar).toHaveAttribute('data-stuck', 'true');
     }
@@ -2708,52 +2784,248 @@ test('with a larger default font, an open transaction leaves the toolbar in reac
   );
 });
 
-test('on To check the toolbar keeps One by one on its one row beside the rail at 1440 and 1024px', async ({
+test('picks rows from their checkboxes, a range with Shift and every matching row from the dock, which shows their total and changes their category in a pop-up', async ({
   page,
 }) => {
-  const {toCheckSearch, footer, toolbarLayout, openRail} = await everyFilterInForce(page);
-  for (const width of [1440, 1024]) {
-    await page.setViewportSize({width, height: 900});
-    await page.goto(`/transactions?${toCheckSearch}`);
-    await expect(listRows(page)).toHaveCount(6);
-    await expect(page.getByRole('button', {name: 'One by one'})).toBeVisible();
-    await expect(footer).toHaveCount(0);
-    const toCheckLayout = await toolbarLayout();
-    expect(toCheckLayout, `${width}px To check toolbar`).toMatchObject({
-      height: 48,
-      rows: 1,
-      fits: true,
-    });
-    await openRail();
-    expect(await toolbarLayout(), `${width}px To check toolbar beside the rail`).toEqual(
-      toCheckLayout,
-    );
-  }
+  const rows = history();
+  // Dollars with an amount in euros, and pounds without one yet.
+  rows[2] = {...rows[2], currency: 'USD', amount: '-10.00', amountInBaseCurrency: '-9.00'};
+  rows[5] = {...rows[5], currency: 'GBP', amount: '-10.00', amountInBaseCurrency: null};
+  rows[4] = {...rows[4], leftOutOfTotals: true};
+  const requests = await mockLedger(page, rows);
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  await expect(listRows(page)).toHaveCount(50);
+  const footer = page.getByTestId('transactions-totals-footer');
+  const dock = page.getByRole('toolbar', {name: 'Selected transactions'});
+  const summary = dock.getByTestId('selection-summary');
+  const box = (index: number) => listRows(page).nth(index).getByRole('checkbox');
+  const shown = (index: number) =>
+    box(index).evaluate((element) => getComputedStyle(element.parentElement!).opacity);
+  const tile = (index: number) => listRows(page).nth(index).getByTestId('merchant-logo-tile');
+
+  // A row shows its tile until the pointer is over it; then its checkbox takes the tile's place.
+  await page.mouse.move(0, 0);
+  expect(await shown(0)).toBe('0');
+  await expect(tile(0)).toBeVisible();
+  await listRows(page).nth(0).hover();
+  expect(await shown(0)).toBe('1');
+  await expect(tile(0)).toBeHidden();
+  await expect(footer).toBeVisible();
+
+  await box(0).click();
+  await expect(box(0)).toBeChecked();
+  await expect(summary).toHaveText('1 selected · -€10.00');
+  await expect(footer).toHaveCount(0);
+  // Picked rows keep their box when the pointer leaves; the others show their tile again.
+  await page.mouse.move(0, 0);
+  expect(await shown(0)).toBe('1');
+  expect(await shown(1)).toBe('0');
+  // Rows in two currencies add up in the reporting currency.
+  await box(3).click({modifiers: ['Shift']});
+  for (const index of [0, 1, 2, 3]) await expect(box(index)).toBeChecked();
+  await expect(summary).toHaveText('4 selected · -€39.00');
+  // A row with no amount in the reporting currency leaves no total to show.
+  await box(5).click({modifiers: ['Shift']});
+  await expect(summary).toHaveText('6 selected');
+  await box(5).click();
+  // A row left out of totals is picked without adding to this one.
+  await expect(summary).toHaveText('5 selected · -€39.00');
+  await box(4).click();
+  await expect(summary).toHaveText('4 selected · -€39.00');
+
+  // The question about the picked category opens over Category, and saving it ends the selection.
+  await dock.getByRole('button', {name: 'Category'}).click();
+  await page.getByRole('option', {name: 'Housing and utilities'}).click();
+  const popup = page.getByRole('dialog', {name: 'Change category'});
+  await expect(popup.getByRole('heading')).toHaveText('Change 4 to Housing and utilities?');
+  await expect(page.getByRole('complementary', {name: 'Change category'})).toHaveCount(0);
+  await popup.getByRole('button', {name: 'Change 4'}).click();
+  await expect(dock).toHaveCount(0);
+  await expect(footer).toBeVisible();
+  expect(requests.bulkWrites).toEqual([
+    {
+      transactionIds: rows.slice(0, 4).map(({id}) => id),
+      category: 'HOUSING_AND_UTILITIES',
+      scope: 'SELECTED',
+    },
+  ]);
+  await expect(listRows(page).nth(0).getByTestId('ledger-row-category')).toHaveText(
+    'Housing and utilities',
+  );
+
+  // The dock offers the next wider selection: every row shown, then every matching row, whose amounts aren't all
+  // loaded, so no total shows.
+  await listRows(page).nth(1).hover();
+  await box(1).click();
+  await dock.getByRole('button', {name: 'Select 50 shown'}).click();
+  await expect(summary).toHaveText('50 selected');
+  await expect(box(49)).toBeChecked();
+  await dock.getByRole('button', {name: 'Select all 120'}).click();
+  await expect(summary).toHaveText('All 120 selected');
+  await expect(dock.getByRole('button', {name: /^Select /})).toHaveCount(0);
+  // Dropping one row goes back to the rows shown.
+  await box(0).click();
+  await expect(summary).toHaveText('49 selected');
+
+  // Escape closes an open menu first, then clears the selection.
+  await dock.getByRole('button', {name: 'Category'}).click();
+  await expect(page.locator('[data-radix-popper-content-wrapper]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-radix-popper-content-wrapper]')).toHaveCount(0);
+  await expect(summary).toHaveText('49 selected');
+  await page.keyboard.press('Escape');
+  await expect(dock).toHaveCount(0);
+  await expect(footer).toBeVisible();
+  await expect(page.getByRole('checkbox', {checked: true})).toHaveCount(0);
 });
 
-test('picking rows beside the rail puts the bulk bar in place of the totals, under Select all at the head of the list', async ({
-  page,
-}) => {
-  const {search, chips, chipList, toolbar, footer, openRail} = await everyFilterInForce(page);
-  for (const width of [1440, 1024]) {
-    await page.setViewportSize({width, height: 900});
-    await page.goto(`/transactions?${search}`);
-    await expect(chips).toHaveCount(10);
-    await openRail();
-    await page.getByRole('checkbox', {name: 'Select 50 shown'}).click();
-    await expect(page.getByRole('button', {name: 'Select all 114 matching'})).toBeVisible();
-    expect((await boxOf(page.getByTestId('ledger-selection-count'))).y).toBeGreaterThan(
-      (await boxOf(chipList)).y,
+test.describe('on a phone', () => {
+  test.use({viewport: {width: 390, height: 844}, hasTouch: true});
+
+  test('holding a row starts picking, a tap then picks or drops a row, and Done ends it', async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'A held finger is sent through Chromium CDP.');
+    await mockLedger(page, history());
+    await page.goto('/transactions');
+    await expect(listRows(page)).toHaveCount(50);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = async (
+      type: 'touchStart' | 'touchMove' | 'touchEnd',
+      at?: {x: number; y: number},
+    ) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: at ? [at] : []});
+    const middleOf = async (index: number) => {
+      const row = await boxOf(listRows(page).nth(index).getByRole('button'));
+      return {x: Math.round(row.x + row.width / 2), y: Math.round(row.y + row.height / 2)};
+    };
+    const tapRow = async (index: number) => {
+      const {x, y} = await middleOf(index);
+      await page.touchscreen.tap(x, y);
+    };
+    const box = (index: number) => listRows(page).nth(index).getByRole('checkbox');
+    const summary = page.getByTestId('selection-summary').filter({visible: true});
+    const dock = page.getByRole('toolbar', {name: 'Selected transactions'});
+    const title = page.getByRole('heading', {name: 'Transactions', level: 1});
+    const details = page.getByTestId('bank-transaction-inspector');
+
+    // A finger that moves on is a scroll, not a hold.
+    const first = await middleOf(0);
+    await touch('touchStart', first);
+    await touch('touchMove', {x: first.x, y: first.y - 40});
+    await page.waitForTimeout(600);
+    await touch('touchEnd');
+    await expect(summary).toHaveCount(0);
+    // Nor is one that slides sideways, where nothing scrolls.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await touch('touchStart', first);
+    await touch('touchMove', {x: first.x - 40, y: first.y});
+    await page.waitForTimeout(600);
+    await touch('touchEnd');
+    await expect(summary).toHaveCount(0);
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const held = await middleOf(1);
+    await touch('touchStart', held);
+    // The row is picked while the finger is still down, and lifting it neither opens nor drops the row.
+    await expect(box(1)).toBeChecked();
+    await touch('touchEnd');
+    await expect(summary).toHaveText('1 selected · -€10.00');
+    await expect(title).toBeHidden();
+    await expect(dock).toBeVisible();
+    await expect(details).toHaveCount(0);
+    await expect(box(1)).toBeChecked();
+    // Every row now shows its checkbox in its tile's place.
+    await expect(listRows(page).nth(4).getByTestId('merchant-logo-tile')).toBeHidden();
+
+    await tapRow(2);
+    await expect(summary).toHaveText('2 selected · -€20.00');
+    await tapRow(1);
+    await expect(box(1)).not.toBeChecked();
+    await expect(summary).toHaveText('1 selected · -€10.00');
+
+    // The rows shown add up, 49 payments of €10 and €25 of income; every matching row includes rows not loaded, so
+    // no total shows.
+    await page.getByRole('button', {name: 'Select all', exact: true}).tap();
+    await expect(summary).toHaveText('50 selected · -€465.00');
+    await page.getByRole('button', {name: 'All 120', exact: true}).tap();
+    await expect(summary).toHaveText('All 120 selected');
+
+    await page.getByRole('button', {name: 'Done'}).click();
+    await expect(dock).toHaveCount(0);
+    await expect(title).toBeVisible();
+    await expect(page.getByRole('checkbox', {checked: true})).toHaveCount(0);
+    // With nothing picked a tap opens the row again, and a tap on its tile picks it.
+    await tapRow(2);
+    await expect(details).toBeVisible();
+    await details.getByRole('button', {name: 'Close transaction details'}).tap();
+    await expect(details).toHaveCount(0);
+    await box(3).tap();
+    await expect(box(3)).toBeChecked();
+    await expect(summary).toHaveText('1 selected · -€10.00');
+    // Dropping the last row ends picking.
+    await box(3).tap();
+    await expect(dock).toHaveCount(0);
+    await expect(title).toBeVisible();
+  });
+
+  test('the header holds the search, Add filter, the order and More as buttons, and the search takes the line while it is used', async ({
+    page,
+  }) => {
+    const requests = await mockLedger(page, history());
+    await page.goto('/transactions');
+    await expect(listRows(page)).toHaveCount(50);
+    const toolbar = page.getByTestId('transactions-toolbar');
+    const title = page.getByRole('heading', {name: 'Transactions', level: 1});
+    const field = page.getByRole('searchbox', {name: 'Search transactions'});
+    const buttons = ['Search', 'Add filter', 'Order: Newest first', 'More'].map((name) =>
+      toolbar.getByRole('button', {name, exact: true}),
     );
-    await expect(page.getByRole('toolbar', {name: 'Selected transactions'})).toBeVisible();
-    await expect(footer).toHaveCount(0);
-    expect((await boxOf(toolbar)).y + 48, `${width}px toolbar above the chips`).toBeLessThan(
-      (await boxOf(chipList)).y,
+    const [titleBox, ...boxes] = await Promise.all([boxOf(title), ...buttons.map(boxOf)]);
+    for (const [index, button] of boxes.entries()) {
+      expect(button.width, 'a touch target').toBeGreaterThanOrEqual(44);
+      expect(button.height).toBeGreaterThanOrEqual(44);
+      expect(
+        Math.abs(button.y + button.height / 2 - titleBox.y - titleBox.height / 2),
+      ).toBeLessThan(1);
+      if (index > 0)
+        expect(button.x).toBeGreaterThanOrEqual(boxes[index - 1].x + boxes[index - 1].width);
+    }
+    await expect(field).toBeHidden();
+    expect(await title.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+      true,
     );
-  }
+
+    await buttons[0].click();
+    await expect(field).toBeFocused();
+    await expect(buttons[3]).toBeHidden();
+    await page.keyboard.type('Shop 12');
+    await expect.poll(() => last(requests.list)?.get('filter[search]')).toBe('Shop 12');
+    // Leaving the field keeps the search and brings the buttons back, the search one filled.
+    await field.blur();
+    await expect(field).toBeHidden();
+    const active = toolbar.getByRole('button', {name: 'Search: Shop 12'});
+    await expect(active).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(buttons[3]).toBeVisible();
+    await active.click();
+    await expect(field).toHaveValue('Shop 12');
+    await toolbar.getByRole('button', {name: 'Cancel'}).click();
+    await expect(field).toBeHidden();
+    await expect(page).not.toHaveURL(/search=/);
+    await expect(buttons[0]).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+
+    // More holds what the list does less often.
+    await buttons[3].click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Export this view', 'Select']);
+    await animationsSettled(page.getByRole('menu'));
+    for (const item of await page.getByRole('menuitem').all())
+      expect((await boxOf(item)).height).toBeGreaterThanOrEqual(44);
+    await expectNoHorizontalOverflow(page);
+  });
 });
 
-test('keeps the toolbar to one pinned row and the totals pinned under the list, with every filter in force and the rail at 1440, 1024, 390 and 320px', async ({
+test('keeps the header to one line, pinned beside the sidebar, and the totals pinned under the list, with every filter in force and the rail at 1440, 1024, 390 and 320px', async ({
   page,
 }) => {
   test.slow();
@@ -2766,7 +3038,6 @@ test('keeps the toolbar to one pinned row and the totals pinned under the list, 
     await expect.poll(() => textOf(summaryLine(page))).toMatch(/ 114 transactions /);
     if (width >= 1024) {
       await page.mouse.move(0, 0);
-      await expect(listRows(page).nth(1).getByRole('checkbox')).toHaveCSS('opacity', '1');
       const allLayout = await toolbarLayout();
       expect(allLayout, `${width}px toolbar`).toMatchObject({height: 48, rows: 1, fits: true});
       await expect(toolbar).not.toHaveAttribute('data-stuck');
@@ -2803,6 +3074,11 @@ test('keeps the toolbar to one pinned row and the totals pinned under the list, 
       ]);
       // Tucked under the tab bar's 1px top border, so no seam opens between them.
       await expectPinned(header.y + header.height, tabBar.y + 1);
+      expect(await toolbarLayout(), `${width}px header`).toMatchObject({
+        height: 48,
+        rows: 1,
+        fits: true,
+      });
     }
     const tops = await chips.evaluateAll((buttons) =>
       buttons.map((button) => Math.round(button.getBoundingClientRect().top)),
@@ -2829,7 +3105,7 @@ test('keeps the toolbar to one pinned row and the totals pinned under the list, 
   }
 });
 
-test('with every filter in force, + Add filter fits each filter on its row at 1440, 1024, 390 and 320px', async ({
+test('with every filter in force, Add filter fits each filter on its row at 1440, 1024, 390 and 320px', async ({
   page,
 }) => {
   const {search, chips} = await everyFilterInForce(page);

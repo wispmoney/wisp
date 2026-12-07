@@ -905,19 +905,27 @@ test.describe('bank transactions', () => {
       page.getByRole('heading', {name: 'Transactions', exact: true, level: 1}),
     ).toBeVisible();
     await expect(page.getByTestId('bank-transactions-summary-strip')).toBeVisible();
-    const search = page.getByTestId('bank-transactions-search');
+    // One header line: the title, then the search, Add filter, the order and More as touch-sized buttons; the tabs
+    // sit under it.
     const order = page.getByRole('button', {name: 'Order: Newest first'});
-    const filtersTrigger = page.getByTestId('bank-transaction-filters-trigger');
     const tabs = page.getByRole('tablist', {name: 'Transactions to show'});
-    const [searchBox, orderBox, filtersBox, tabsBox] = await Promise.all(
-      [search, order, filtersTrigger, tabs].map(boxOf),
+    const [titleBox, tabsBox, ...buttonBoxes] = await Promise.all(
+      [
+        page.getByRole('heading', {name: 'Transactions', exact: true, level: 1}),
+        tabs,
+        page.getByRole('button', {name: 'Search', exact: true}),
+        page.getByTestId('bank-transaction-filters-trigger'),
+        order,
+        page.getByRole('button', {name: 'More', exact: true}),
+      ].map(boxOf),
     );
-    expect(filtersBox.y + filtersBox.height / 2).toBeCloseTo(tabsBox.y + tabsBox.height / 2, 0);
-    expect(orderBox).toMatchObject({width: 48, height: 48});
-    expect(filtersBox.height).toBeGreaterThanOrEqual(44);
-    expect(searchBox.y).toBeCloseTo(orderBox.y, 0);
-    expect(filtersBox.y).toBeGreaterThan(searchBox.y + searchBox.height);
-    expect(filtersBox.x + filtersBox.width).toBeLessThanOrEqual(393 - 16);
+    for (const box of buttonBoxes) {
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.y + box.height / 2).toBeCloseTo(titleBox.y + titleBox.height / 2, 0);
+      expect(box.x + box.width).toBeLessThanOrEqual(393);
+    }
+    expect(tabsBox.y).toBeGreaterThanOrEqual(buttonBoxes[0].y + buttonBoxes[0].height);
 
     const meta = firstTransactionRow.getByTestId('ledger-row-meta');
     await expect(meta).toHaveText('Categorizing…');
@@ -1198,9 +1206,8 @@ test.describe('bank transactions', () => {
       rows.evaluateAll((elements) =>
         elements.flatMap((row) => {
           const amount = row.querySelector('[data-testid="ledger-row-amount"]');
-          const rowElement = row.firstElementChild;
-          if (!amount || !rowElement) return [];
-          const rowBox = rowElement.getBoundingClientRect();
+          if (!amount) return [];
+          const rowBox = row.getBoundingClientRect();
           const amountBox = amount.getBoundingClientRect();
           return amount.scrollWidth > amount.clientWidth + 1 ||
             amountBox.right > rowBox.right + 1 ||
@@ -1229,7 +1236,7 @@ test.describe('bank transactions', () => {
       expect(
         await rows.evaluateAll((elements) =>
           elements.flatMap((row) => {
-            const button = row.firstElementChild!.getBoundingClientRect();
+            const button = row.getBoundingClientRect();
             const list = row.closest('ul')!;
             const card = list.getBoundingClientRect();
             const style = getComputedStyle(list);
@@ -1347,7 +1354,7 @@ test.describe('bank transaction inspector on a fresh account', () => {
     const transactionName = 'Example Shop';
     const target = {
       name: 'Services',
-      className: /text-category-services/,
+      colour: /--color-category-services/,
       icon: 'svg.lucide-handshake',
     };
     let saved: BankTransaction = createBankTransaction({
@@ -1422,17 +1429,20 @@ test.describe('bank transaction inspector on a fresh account', () => {
     const targetOption = page.getByRole('option', {name: target.name, exact: true});
     await expect(
       targetOption.locator('span[aria-hidden="true"]', {has: page.locator('svg')}).first(),
-    ).toHaveClass(target.className);
+    ).toHaveAttribute('style', target.colour);
     await targetOption.click();
 
     await expect(categorySelect).toHaveText(target.name);
-    await expect(categorySelect.locator(target.icon).locator('..')).toHaveClass(target.className);
+    await expect(categorySelect.locator(target.icon).locator('..')).toHaveAttribute(
+      'style',
+      target.colour,
+    );
     await expect(inspector.getByTestId('bank-transaction-category-status')).toHaveText('Manual');
 
     await inspector.getByRole('button', {name: 'Close transaction details'}).click();
     await expect(inspector).toBeHidden();
     await expect(rowCategory).toHaveText(target.name);
-    await expect(rowCategory.locator('svg').locator('..')).toHaveClass(target.className);
+    await expect(rowCategory.locator('svg').locator('..')).toHaveAttribute('style', target.colour);
     await transactionRow.getByRole('button', {name: new RegExp(`^${transactionName} `)}).click();
     await expect(inspector).toBeVisible();
     await expect(categorySelect).toHaveText(target.name);

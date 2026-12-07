@@ -197,7 +197,7 @@ function ToDoItem({
     <li data-testid={`to-do-${kind}`} className='flex min-h-15 items-center gap-3 px-3 py-2'>
       <span
         aria-hidden='true'
-        className='grid size-9 shrink-0 place-items-center rounded-full border border-transaction-tile-border bg-transaction-tile text-transaction-tile-foreground'
+        className='grid size-9 shrink-0 place-items-center rounded-full border transaction-tile'
       >
         <Icon className='size-4' />
       </span>

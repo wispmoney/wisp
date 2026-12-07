@@ -60,7 +60,8 @@ test.describe('Your data', () => {
       expect(await pageScrollsSideways(page)).toBe(false);
 
       const download = page.waitForEvent('download');
-      await page.getByRole('button', {name: 'Export this view'}).click();
+      await page.getByRole('button', {name: 'More', exact: true}).click();
+      await page.getByRole('menuitem', {name: 'Export this view'}).click();
       const file = await download;
       expect(file.suggestedFilename()).toMatch(/^wisp-transactions-\d{4}-\d{2}-\d{2}\.csv$/);
       const lines = (await readFile(await file.path(), 'utf8')).trim().split(/\r\n/);

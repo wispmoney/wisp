@@ -25,13 +25,22 @@ export function Bone({className}: {className?: string}) {
   );
 }
 
-export function TileRowsSkeleton({count, tile = true}: {count: number; tile?: boolean}) {
+export function TileRowsSkeleton({
+  count,
+  tile = true,
+  className,
+}: {
+  count: number;
+  tile?: boolean;
+  className?: string;
+}) {
   return Array.from({length: count}, (_, index) => (
     <li
       key={index}
       aria-hidden='true'
       className={cn(
         'grid min-h-15 items-center gap-3 px-3 py-2',
+        className,
         tile ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]',
       )}
     >

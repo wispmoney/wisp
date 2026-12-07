@@ -22,7 +22,7 @@ export function DetailHeader({
       <div className='flex items-center gap-3'>
         <span
           aria-hidden='true'
-          className='flex size-10 shrink-0 items-center justify-center rounded-full border border-transaction-tile-border bg-transaction-tile text-transaction-tile-foreground [&>svg]:size-5'
+          className='flex size-10 shrink-0 items-center justify-center rounded-full border transaction-tile [&>svg]:size-5'
         >
           {icon}
         </span>

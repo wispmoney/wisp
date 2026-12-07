@@ -38,14 +38,7 @@ const sortIdOf = (sort: NonNullable<BankTransactionSortParams>): SortId =>
   SORT_IDS.find((id) => SORTS[id].sort.by === sort.by && SORTS[id].sort.order === sort.order) ??
   'newest';
 
-export function BankTransactionSortMenu({
-  sort,
-  compact = false,
-}: {
-  sort: NonNullable<BankTransactionSortParams>;
-  /** Only the arrows show, with the order as their name, while the nearest container is under 48rem. */
-  compact?: 'narrow' | false;
-}) {
+export function BankTransactionSortMenu({sort}: {sort: NonNullable<BankTransactionSortParams>}) {
   const navigate = useNavigate({from: '/transactions/'});
   const isMobile = useIsMobile();
   const [open, setOpen] = React.useState(false);
@@ -60,19 +53,12 @@ export function BankTransactionSortMenu({
 
   const trigger = (
     <Button
-      variant='outline'
-      size='sm'
-      className={cn(
-        'h-12 shrink-0 px-3 max-md:w-12 sm:h-8',
-        current === 'newest' && 'border-dashed',
-        compact === 'narrow' && '@max-3xl:w-8 @max-3xl:px-0',
-      )}
+      variant={current === 'newest' ? 'ghost' : 'secondary'}
+      size='icon'
+      className='shrink-0'
       aria-label={`Order: ${SORTS[current].label}`}
     >
       <ArrowDownUp aria-hidden='true' />
-      <span className={cn('max-md:sr-only', compact === 'narrow' && '@max-3xl:sr-only')}>
-        {SORTS[current].label}
-      </span>
     </Button>
   );
 

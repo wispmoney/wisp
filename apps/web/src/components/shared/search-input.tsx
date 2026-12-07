@@ -56,7 +56,7 @@ export function SearchInput({
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
         className={cn(
-          'pl-9 [&::-webkit-search-cancel-button]:appearance-none',
+          'border-transparent bg-muted pl-9 [&::-webkit-search-cancel-button]:appearance-none',
           value && 'pr-12 sm:pr-9 pointer-coarse:pr-12',
           className,
         )}

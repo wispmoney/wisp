@@ -180,8 +180,8 @@ segments (interval, view, date range, file type) are `segment`, `secondary` when
 ### Cards and grouped surfaces
 
 `Card` (`src/components/ui/card.tsx`) is a flat bordered surface; a table card aligns its header and
-first column with the card's padding. Grouped lists (settings, a day's transactions) are one bordered
-list of divided rows; one long feed (Transactions) runs them edge to edge on phones. A card is one
+first column with the card's padding. Grouped lists (settings) are one bordered
+list of divided rows; one long feed (Transactions) runs them edge to edge with no card. A card is one
 record; never nest cards or build statistic-tile collections.
 
 ### Inputs and fields
@@ -196,9 +196,22 @@ where the row opens the full view; dialog selection rows wrap, keeping similar n
 Navigating rows show keyboard focus.
 
 Every transaction and recurring row starts with a round tile: the merchant's logo, else the category
-glyph, in the category's colour (or brand colours on the `bank-logo-plate`). Transfers, exchanges,
-uncategorised rows, accounts, imports and empty states use the neutral `transaction-tile`. The shared row's second line keeps the category whole while the account yields.
+glyph (or brand colours on the `bank-logo-plate`). A tile is one recipe: its colour as the icon, at
+30% as the border, at 10% as the fill. The colour is the category's, else grey (`transaction-tile`):
+transfers, exchanges, uncategorised rows, accounts, imports and empty states. Beside its name a
+category is its bare line icon (`BankTransactionCategoryIcon`), grey for a transfer, an exchange or
+no category; never a tile or a dot. The shared row's second line keeps the category whole while the account yields.
 Logo loading: `docs/frontend-conventions.md`. No per-merchant exceptions; logos are display only.
+
+Transactions is a flat list: hairline-divided rows edge to edge under day headings, on one line
+with Category and Account columns from 42rem. Its header is one line: title, a borderless search on
+`muted`, then ghost `icon` buttons ending in More; under 36rem the search is a button too.
+
+**Selecting rows.** A row's checkbox takes its tile's place: on hover, on focus, and on every row
+of a touch screen while picking, which a held row starts. `SelectionDock`
+(`src/components/shared/selection-dock.tsx`) replaces the list's footer with ghost actions; under
+`lg` its `SelectionLine` replaces the header with the count, total and Done. An action's question
+opens over its button, or in a bottom sheet on phones. A total shows only when exact.
 
 Bank artwork keeps its original colours on the `bank-logo-plate`, a light plate in both themes.
 

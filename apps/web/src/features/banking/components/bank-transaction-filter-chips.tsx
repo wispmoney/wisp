@@ -9,38 +9,11 @@ import {
 } from '@/hooks/use-bank-transaction-filter-labels';
 
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
-import {BankTransactionAddFilter} from './bank-transaction-add-filter';
 
 /** The filters in force as chips: To check and Waiting are tabs and the search has its own box, so none is one. */
 function useChips(filters: BankTransactionFilterParams, today: string) {
   return useBankTransactionFilterLabels(filters, today).filter(
     (chip) => chip.key !== 'needsAttention' && chip.key !== 'waiting',
-  );
-}
-
-/**
- * "+ Add filter" and, with any filter in force and `onClear`, Clear. They sit in the toolbar; the chips get their own
- * row, so however many filters there are, the toolbar keeps its height.
- */
-export function BankTransactionFilterActions({
-  filters,
-  today,
-  onClear,
-  compact = false,
-}: {
-  filters: BankTransactionFilterParams;
-  /** The page's `useLocalDate()` day. */
-  today: string;
-  /** Where Clear sits here rather than after the chips. */
-  onClear?: () => void;
-  compact?: boolean | 'narrow';
-}) {
-  const hasChips = useChips(filters, today).length > 0;
-  return (
-    <div className='flex shrink-0 items-center gap-2'>
-      <BankTransactionAddFilter filters={filters} today={today} compact={compact} />
-      {hasChips && onClear && <ClearFilters onClear={onClear} />}
-    </div>
   );
 }
 
@@ -57,7 +30,7 @@ function ClearFilters({onClear}: {onClear: () => void}) {
 }
 
 /**
- * Every filter in force as one removable chip, wherever it was set ("+ Add filter" or a link from Home). Unless
+ * Every filter in force as one removable chip, wherever it was set (Add filter or a link from Home). Unless
  * `wrap`, they keep one line that scrolls sideways: ten filters never push the rows off a phone's screen, and a list
  * that narrows never rewraps them and moves the rows under them. A chip cut short shows its whole label on hover.
  */

@@ -14,14 +14,13 @@ type MerchantLogoTileProps = {
   iconClassName?: string;
 };
 
-const TILE_SHAPE = 'h-9 w-9 shrink-0 rounded-full';
-const NEUTRAL_TILE =
-  'border border-transaction-tile-border bg-transaction-tile text-transaction-tile-foreground';
-const PLATE_TILE = 'border border-bank-logo-plate-border bg-bank-logo-plate';
+const TILE_SHAPE = 'h-9 w-9 shrink-0 rounded-full border';
+const PLATE_TILE = 'border-bank-logo-plate-border bg-bank-logo-plate';
 
 /**
- * Logos and icons share the category's colour so they read as one set. Own transfers and currency exchanges
- * (internal movements) and uncategorised rows, including merchant groups, use the neutral tile.
+ * A tile without a logo is one recipe: its colour as the icon, at 30% as the border and at 10% as the fill. The
+ * colour is the category's; own transfers and currency exchanges (internal movements) and uncategorised rows,
+ * including merchant groups, use the neutral tile's grey. A logo takes the same tile and colour.
  */
 export function MerchantLogoTile({
   transaction,
@@ -38,6 +37,8 @@ export function MerchantLogoTile({
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const category = toBankTransactionCategory(transaction.category);
   const activity = transaction.cashFlowTreatment === 'INTERNAL';
+  const categoryMeta = !activity && category ? BANK_TRANSACTION_CATEGORY_META[category] : null;
+  const recipe = categoryMeta?.colorClassName ?? 'transaction-tile';
 
   if (!src || src === failedSrc) {
     return (
@@ -45,18 +46,12 @@ export function MerchantLogoTile({
         category={category}
         activity={activity}
         data-testid='merchant-logo-tile'
-        className={cn(TILE_SHAPE, (activity || !category) && NEUTRAL_TILE, className)}
+        className={cn(TILE_SHAPE, recipe, className)}
         iconClassName={iconClassName}
       />
     );
   }
 
-  const categoryMeta = !activity && category ? BANK_TRANSACTION_CATEGORY_META[category] : null;
-  const tileClassName = () => {
-    if (brand) return PLATE_TILE;
-    if (categoryMeta) return cn('border', categoryMeta.colorClassName);
-    return NEUTRAL_TILE;
-  };
   return (
     <span
       aria-hidden='true'
@@ -64,8 +59,7 @@ export function MerchantLogoTile({
       className={cn(
         'relative inline-flex overflow-hidden',
         TILE_SHAPE,
-        tileClassName(),
-
+        brand ? PLATE_TILE : recipe,
         className,
       )}
     >
