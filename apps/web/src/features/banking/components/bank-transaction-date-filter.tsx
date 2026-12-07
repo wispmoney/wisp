@@ -3,6 +3,7 @@ import {isSameDay, parseISO, startOfYear, subYears} from 'date-fns';
 import {type ChangeEvent, Children, type ReactElement, isValidElement, useState} from 'react';
 import {DateRange, type DropdownProps} from 'react-day-picker';
 
+import {FilterPaneScroll} from '@/components/shared/filter-menu';
 import {Calendar} from '@/components/ui/calendar';
 import {Select, SelectContent, SelectItem, SelectTrigger} from '@/components/ui/select';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
@@ -14,7 +15,6 @@ import {
   DATE_FILTER_PRESETS,
   DateFilterRange,
 } from '../utils/date-filter-presets';
-import {FilterPaneScroll} from './bank-transaction-filter-pane';
 
 /**
  * The calendar's month or year as the app's own select on a desktop; phones keep the system picker, which is easier

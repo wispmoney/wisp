@@ -57,7 +57,7 @@ export const useActiveBankAccounts = () => {
     return account.isActive ? ambiguousKeys.has(key) : activeKeys.has(key);
   };
 
-  // "+ Add filter" offers accounts unless the owner is known to have a single one.
+  // The filter menu offers accounts unless the owner is known to have a single one.
   const showsAccountFilter = isPending || isError || accounts.length > 1;
 
   return {

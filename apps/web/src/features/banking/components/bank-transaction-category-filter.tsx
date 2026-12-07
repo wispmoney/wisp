@@ -1,5 +1,6 @@
 import {BANK_TRANSACTION_CATEGORIES, BANK_TRANSACTION_UNCATEGORIZED} from '@wisp/contracts';
 
+import {FilterCommand} from '@/components/shared/filter-menu';
 import {CommandEmpty, CommandGroup, CommandItem} from '@/components/ui/command';
 import {useBankTransactionArrayFilter} from '@/hooks/use-bank-transaction-array-filter';
 
@@ -10,7 +11,6 @@ import {
 } from '../types/bank-transaction';
 import {groupCategories} from '../utils/bank-transaction-category-meta';
 import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
-import {FilterCommand} from './bank-transaction-filter-pane';
 import {FilterCheckIndicator} from './bank-transaction-multi-select-filter';
 
 export function BankTransactionCategoryFilter({filters}: {filters: BankTransactionFilterParams}) {

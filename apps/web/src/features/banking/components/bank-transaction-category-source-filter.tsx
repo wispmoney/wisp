@@ -3,12 +3,12 @@ import {
   BankTransactionCategorizationSource,
 } from '@wisp/contracts';
 
+import {FilterCommand} from '@/components/shared/filter-menu';
 import {CommandGroup, CommandItem} from '@/components/ui/command';
 import {useBankTransactionArrayFilter} from '@/hooks/use-bank-transaction-array-filter';
 
 import {BankTransactionFilterParams} from '../types/bank-transaction';
 import {formatBankTransactionCategorySource} from '../utils/formatters';
-import {FilterCommand} from './bank-transaction-filter-pane';
 import {FilterCheckIndicator} from './bank-transaction-multi-select-filter';
 
 function getSourceLabel(source: BankTransactionCategorizationSource) {

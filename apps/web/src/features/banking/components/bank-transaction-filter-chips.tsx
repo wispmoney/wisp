@@ -1,99 +1,90 @@
 import {useNavigate} from '@tanstack/react-router';
-import {X} from 'lucide-react';
 
-import {Button} from '@/components/ui/button';
-import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
+import {type FilterChip, FilterChips} from '@/components/shared/filter-chips';
+import {useBankTransactionFilterItems} from '@/hooks/use-bank-transaction-filter-items';
+import type {BankTransactionFilterKey} from '@/hooks/use-bank-transaction-filter-labels';
+
 import {
-  type BankTransactionFilterKey,
-  useBankTransactionFilterLabels,
-} from '@/hooks/use-bank-transaction-filter-labels';
+  BANK_TRANSACTION_FILTER_KEYS,
+  type BankTransactionFilterParams,
+  type BankTransactionSortParams,
+} from '../types/bank-transaction';
+import {sortLabel} from '../utils/bank-transaction-sort';
+import {
+  SORT_ICON,
+  TRANSACTION_FILTERS,
+  type TransactionFilterId,
+  showTransactionsLabel,
+} from '../utils/transaction-filter-list';
 
-import type {BankTransactionFilterParams} from '../types/bank-transaction';
+/** The menu filter that sets each filter key; a key only a link sets (a total's rows, one recurring payment) has none. */
+const filterIdOf = (key: BankTransactionFilterKey): TransactionFilterId | undefined => {
+  if (key === 'needsAttention' || key === 'waiting') return 'status';
+  return key in TRANSACTION_FILTERS ? (key as TransactionFilterId) : undefined;
+};
 
-/** The filters in force as chips: To check and Waiting are tabs and the search has its own box, so none is one. */
-function useChips(filters: BankTransactionFilterParams, today: string) {
-  return useBankTransactionFilterLabels(filters, today).filter(
-    (chip) => chip.key !== 'needsAttention' && chip.key !== 'waiting',
-  );
-}
-
-function ClearFilters({onClear}: {onClear: () => void}) {
-  return (
-    <Button
-      variant='ghost'
-      className='shrink-0 font-normal text-muted-foreground'
-      onClick={onClear}
-    >
-      Clear
-    </Button>
-  );
-}
+/** What a chip clears: every filter but the search, which has its own box, and the order. */
+const CHIP_SEARCH_KEYS = [
+  ...BANK_TRANSACTION_FILTER_KEYS.filter((key) => key !== 'search'),
+  'sort',
+] as const;
 
 /**
- * Every filter in force as one removable chip, wherever it was set (Add filter or a link from Home). Unless
- * `wrap`, they keep one line that scrolls sideways: ten filters never push the rows off a phone's screen, and a list
- * that narrows never rewraps them and moves the rows under them. A chip cut short shows its whole label on hover.
+ * Every filter in force as a chip, wherever it was set (the menu or a link from another page), and the order when it
+ * is not newest first.
  */
 export function BankTransactionFilterChips({
   filters,
+  sort,
   today,
-  onClear,
+  total,
   wrap = false,
 }: {
   filters: BankTransactionFilterParams;
+  sort: NonNullable<BankTransactionSortParams>;
   today: string;
-  /** Clear at the end of the line, when the toolbar has no room for it. */
-  onClear?: () => void;
+  /** How many transactions match now, for the button that closes a chip's panel on a phone. */
+  total: number | undefined;
   /** Wrapped onto as many lines as they need, where the list never narrows under them. */
   wrap?: boolean;
 }) {
   const navigate = useNavigate({from: '/transactions/'});
-  const chips = useChips(filters, today);
-  if (chips.length === 0) return null;
+  const {item, sortItem, labels} = useBankTransactionFilterItems(filters, sort, today);
+  const remove = (...keys: readonly (BankTransactionFilterKey | 'sort')[]) =>
+    void navigate({
+      search: (prev) => ({...prev, ...Object.fromEntries(keys.map((key) => [key, undefined]))}),
+    });
 
-  const remove = (key: BankTransactionFilterKey) =>
-    void navigate({search: (prev) => ({...prev, [key]: undefined})});
-
-  const list = (
-    <ul
-      aria-label='Filters in force'
-      className={
-        wrap
-          ? 'flex flex-wrap items-center gap-2'
-          : 'flex w-max items-center gap-2 px-1 pt-1 pr-8 pb-3'
-      }
-      data-testid='bank-transaction-filter-chips'
-    >
-      {chips.map(({key, label}) => (
-        <li key={key} className='flex max-w-full min-w-0 shrink-0'>
-          <Button
-            variant='secondary'
-            size='sm'
-            className='h-10 max-w-72 min-w-0 gap-1.5 font-normal sm:h-8'
-            aria-label={`Remove filter: ${label}`}
-            title={label}
-            onClick={() => remove(key)}
-          >
-            <span className='truncate'>{label}</span>
-            <X aria-hidden='true' />
-          </Button>
-        </li>
-      ))}
-    </ul>
-  );
+  const chips: FilterChip[] = labels.map(({key, label, full}) => {
+    const id = filterIdOf(key);
+    return {
+      key,
+      icon: id && TRANSACTION_FILTERS[id].icon,
+      label,
+      full,
+      panel: id && item(id),
+      onRemove: () => remove(key),
+    };
+  });
+  if (sortItem.isSet)
+    chips.push({
+      key: 'sort',
+      icon: SORT_ICON,
+      label: sortLabel(sort),
+      noun: 'order',
+      panel: sortItem,
+      onRemove: () => remove('sort'),
+    });
 
   return (
-    <div className='flex min-w-0 items-center gap-2'>
-      {wrap ? (
-        <div className='min-w-0 flex-1'>{list}</div>
-      ) : (
-        // The padding keeps focus outlines whole and the overlay scrollbar off the chips.
-        <ScrollArea className='-mx-1 -mt-1 -mb-3 min-w-0 flex-1 mask-r-from-[calc(100%-2rem)] has-focus-visible:mask-none [&>[data-radix-scroll-area-viewport]]:overscroll-x-contain'>
-          {list}
-          <ScrollBar orientation='horizontal' />
-        </ScrollArea>
-      )}
-      {onClear && <ClearFilters onClear={onClear} />}
-    </div>
+    <FilterChips
+      aria-label='Filters in force'
+      chips={chips}
+      onClear={() => remove(...CHIP_SEARCH_KEYS)}
+      confirmLabel={showTransactionsLabel(total)}
+      wrap={wrap}
+      testId='bank-transaction-filter-chips'
+      panelTestId='bank-transaction-filter-panel'
+    />
   );
 }

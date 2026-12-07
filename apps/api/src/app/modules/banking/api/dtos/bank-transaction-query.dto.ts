@@ -1,4 +1,5 @@
 import {
+	BANK_TRANSACTION_AMOUNT_FILTER_PATTERN,
 	BANK_TRANSACTION_BASE_AMOUNT_FILTER_VALUES,
 	BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES,
 	BANK_TRANSACTION_CATEGORIZATION_SOURCES,
@@ -34,7 +35,11 @@ import {
 	Matches,
 	MaxLength,
 	Min,
+	Validate,
 	ValidateNested,
+	type ValidationArguments,
+	ValidatorConstraint,
+	type ValidatorConstraintInterface,
 } from 'class-validator';
 
 import {DEFAULT_PAGE_INDEX, DEFAULT_PAGE_SIZE} from '@core/pagination/pagination.constants';
@@ -81,6 +86,29 @@ export class BankTransactionDateFilterDto implements NonNullable<BankTransaction
 	to?: string;
 }
 
+@ValidatorConstraint({name: 'notBelowMin'})
+class NotBelowMin implements ValidatorConstraintInterface {
+	validate(max: string, {object}: ValidationArguments): boolean {
+		const {min} = object as BankTransactionAmountFilterDto;
+		return min === undefined || Number(min) <= Number(max);
+	}
+
+	defaultMessage(): string {
+		return 'max must not be below min';
+	}
+}
+
+export class BankTransactionAmountFilterDto implements NonNullable<BankTransactionFilter['amount']> {
+	@IsOptional()
+	@Matches(new RegExp(BANK_TRANSACTION_AMOUNT_FILTER_PATTERN))
+	min?: string;
+
+	@IsOptional()
+	@Matches(new RegExp(BANK_TRANSACTION_AMOUNT_FILTER_PATTERN))
+	@Validate(NotBelowMin)
+	max?: string;
+}
+
 export class BankTransactionFilterQueryDto implements BankTransactionFilter {
 	@IsOptional()
 	@ValidateNested()
@@ -125,6 +153,11 @@ export class BankTransactionFilterQueryDto implements BankTransactionFilter {
 	@IsOptional()
 	@IsIn(BANK_TRANSACTION_BASE_AMOUNT_FILTER_VALUES)
 	baseAmount?: BankTransactionBaseAmountFilterValue;
+
+	@IsOptional()
+	@ValidateNested()
+	@Type(() => BankTransactionAmountFilterDto)
+	amount?: BankTransactionAmountFilterDto;
 
 	@IsOptional()
 	@IsArray()

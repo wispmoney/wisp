@@ -151,7 +151,7 @@ async function swipeFilterUp(page: Page) {
     'Touches are sent through Chromium CDP.',
   );
   const viewport = page
-    .getByTestId('bank-transaction-filters-scroll-area')
+    .getByTestId('filter-pane-scroll-area')
     .locator(':scope > [data-radix-scroll-area-viewport]');
   await expect
     .poll(() =>

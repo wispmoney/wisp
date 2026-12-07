@@ -7,6 +7,17 @@ const Popover = PopoverPrimitive.Root;
 
 const PopoverTrigger = PopoverPrimitive.Trigger;
 
+const SURFACE = 'rounded-md border bg-popover text-popover-foreground shadow-md';
+
+/**
+ * A popover's box on its own, for a `PopoverContent` that holds several side by side (its own border, fill, padding
+ * and shadow turned off).
+ */
+const PopoverSurface = React.forwardRef<HTMLDivElement, React.ComponentPropsWithoutRef<'div'>>(
+  ({className, ...props}, ref) => <div ref={ref} className={cn(SURFACE, className)} {...props} />,
+);
+PopoverSurface.displayName = 'PopoverSurface';
+
 const PopoverContent = React.forwardRef<
   React.ElementRef<typeof PopoverPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>
@@ -17,7 +28,8 @@ const PopoverContent = React.forwardRef<
       align={align}
       sideOffset={sideOffset}
       className={cn(
-        'overlay-motion z-50 max-h-(--radix-popover-content-available-height) w-72 max-w-[calc(100vw-(--spacing(8)))] origin-(--radix-popover-content-transform-origin) rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
+        SURFACE,
+        'overlay-motion z-50 max-h-(--radix-popover-content-available-height) w-72 max-w-[calc(100vw-(--spacing(8)))] origin-(--radix-popover-content-transform-origin) p-4 outline-hidden data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
         className,
       )}
       {...props}
@@ -26,4 +38,4 @@ const PopoverContent = React.forwardRef<
 ));
 PopoverContent.displayName = PopoverPrimitive.Content.displayName;
 
-export {Popover, PopoverTrigger, PopoverContent};
+export {Popover, PopoverTrigger, PopoverContent, PopoverSurface};

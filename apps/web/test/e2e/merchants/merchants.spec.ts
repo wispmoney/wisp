@@ -628,7 +628,7 @@ test('merchant details show all-time totals, periods, grouped names and transact
 
   await transactions.getByRole('link', {name: 'Open in Transactions'}).click();
   await expect(page).toHaveURL(new RegExp(`/transactions\\?merchantGroup=${BRAND}`));
-  await expect(page.getByRole('button', {name: 'Remove filter: One merchant'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Remove filter: Example Burger'})).toBeVisible();
 });
 
 for (const scenario of [
