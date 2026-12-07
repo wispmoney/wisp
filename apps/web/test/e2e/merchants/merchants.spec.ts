@@ -603,7 +603,7 @@ test('merchant details lead with the total, then facts, periods, transactions an
     'First payment20 Oct 2025',
     'Latest payment12 Oct 2026',
     'Refunded€10.00',
-    'Not counted2 transactions without a converted amount',
+    'Not in totals2 transactions without a converted amount',
   ]);
   await animationsSettled(details);
   const tops = await Promise.all(
@@ -786,7 +786,7 @@ for (const scenario of [
       'Latest payment12 Oct 2026',
       'Refunded€54,321.09',
       'Received+€98,765.43',
-      'Not counted2 transactions without a converted amount',
+      'Not in totals2 transactions without a converted amount',
     ]);
     await expectNoHorizontalOverflow(page);
     await animationsSettled(inspector);

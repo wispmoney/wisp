@@ -88,7 +88,7 @@ export function MerchantDetail({
     });
   if (excluded > 0)
     facts.push({
-      label: 'Not counted',
+      label: 'Not in totals',
       value: `${countLabel(excluded, 'transaction')} without a converted amount`,
     });
 
