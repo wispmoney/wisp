@@ -5,11 +5,11 @@ import {formatMoney, toCents} from '@/features/dashboard/utils/money';
 const DAY_MS = 86_400_000;
 
 export function formatFrequency(
-  merchant: Pick<MerchantGroup, 'paymentCount' | 'firstDate' | 'lastDate'>,
+  merchant: Pick<MerchantGroup, 'paymentCount' | 'firstPaymentDate' | 'lastPaymentDate'>,
 ) {
-  const {paymentCount, firstDate, lastDate} = merchant;
-  if (paymentCount < 2 || !firstDate || !lastDate) return null;
-  const days = (Date.parse(lastDate) - Date.parse(firstDate)) / DAY_MS;
+  const {paymentCount, firstPaymentDate, lastPaymentDate} = merchant;
+  if (paymentCount < 2 || !firstPaymentDate || !lastPaymentDate) return null;
+  const days = (Date.parse(lastPaymentDate) - Date.parse(firstPaymentDate)) / DAY_MS;
   const gap = days / (paymentCount - 1);
   if (gap <= 1.5) return 'About daily';
   const per = (length: number, unit: string, once: string) => {

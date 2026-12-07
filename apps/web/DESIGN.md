@@ -219,8 +219,8 @@ Bank artwork keeps its original colours on the `bank-logo-plate`, a light plate 
 ### Filters and sort
 
 A list has one `FilterMenu` (`src/components/shared/filter-menu.tsx`): each panel opens beside it;
-on phones it is a sheet closed by "Show N transactions". `FilterChips` show what is in force, a
-non-default order included: icon and value ("First +2"), the value edits, × removes, Clear from two.
+on phones a sheet closed by "Show N transactions". `FilterChips` show what is in force, a
+non-default order included: icon and value ("First +2"), a value with a panel edits, × removes, Clear from two.
 
 ### Overlays
 

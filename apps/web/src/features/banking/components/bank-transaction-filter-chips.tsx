@@ -10,6 +10,7 @@ import {
 } from '../types/bank-transaction';
 import {sortLabel} from '../utils/bank-transaction-sort';
 import {
+  LINK_FILTER_ICONS,
   SORT_ICON,
   TRANSACTION_FILTERS,
   type TransactionFilterId,
@@ -21,6 +22,25 @@ const filterIdOf = (key: BankTransactionFilterKey): TransactionFilterId | undefi
   if (key === 'needsAttention' || key === 'waiting') return 'status';
   return key in TRANSACTION_FILTERS ? (key as TransactionFilterId) : undefined;
 };
+
+type LinkFilterKey = keyof typeof LINK_FILTER_ICONS;
+
+/** The chips' places, one per filter, so a chip stays where it is while its value changes. */
+const CHIP_ORDER: (TransactionFilterId | LinkFilterKey)[] = [
+  'status',
+  'date',
+  'amount',
+  'categories',
+  'cashFlows',
+  'bankAccountIds',
+  'categorySources',
+  'baseAmount',
+  'categoryStatuses',
+  'recurringSeriesKey',
+  'merchantGroup',
+  'incomeSource',
+  'tagIds',
+];
 
 /** What a chip clears: every filter but the search, which has its own box, and the order. */
 const CHIP_SEARCH_KEYS = [
@@ -46,26 +66,38 @@ export function BankTransactionFilterChips({
   const remove = useClearBankTransactionSearch();
   const {item, sortItem, labels} = useBankTransactionFilterItems(filters, sort, today);
 
-  const chips: FilterChip[] = labels.map(({key, label, full}) => {
-    const id = filterIdOf(key);
+  const chips: FilterChip[] = CHIP_ORDER.map((place) => {
+    const set = labels.find(({key}) => (filterIdOf(key) ?? key) === place);
+    if (place in LINK_FILTER_ICONS) {
+      return {
+        key: place,
+        icon: LINK_FILTER_ICONS[place as LinkFilterKey],
+        label: set?.label ?? '',
+        full: set?.full,
+        inForce: set !== undefined,
+        onRemove: () => remove(place as LinkFilterKey),
+      };
+    }
+    const id = place as TransactionFilterId;
     return {
-      key,
-      icon: id && TRANSACTION_FILTERS[id].icon,
-      label,
-      full,
-      panel: id && item(id),
-      onRemove: () => remove(key),
+      key: id,
+      icon: TRANSACTION_FILTERS[id].icon,
+      label: set?.label ?? TRANSACTION_FILTERS[id].label,
+      full: set?.full,
+      panel: item(id),
+      inForce: set !== undefined,
+      onRemove: () => set && remove(set.key),
     };
   });
-  if (sortItem.isSet)
-    chips.push({
-      key: 'sort',
-      icon: SORT_ICON,
-      label: sortLabel(sort),
-      noun: 'order',
-      panel: sortItem,
-      onRemove: () => remove('sort'),
-    });
+  chips.push({
+    key: 'sort',
+    icon: SORT_ICON,
+    label: sortLabel(sort),
+    noun: 'order',
+    panel: sortItem,
+    inForce: sortItem.isSet,
+    onRemove: () => remove('sort'),
+  });
 
   return (
     <FilterChips

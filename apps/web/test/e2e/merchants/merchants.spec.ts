@@ -153,6 +153,8 @@ const burger: MerchantGroup = {
   paymentCount: 40,
   averagePayment: '8.01',
   firstDate: '2025-10-20',
+  firstPaymentDate: '2025-10-20',
+  lastPaymentDate: '2026-10-12',
   excluded: {missingBaseAmount: 2},
   variants: [
     {
@@ -599,7 +601,7 @@ test('merchant details lead with the total, then facts, periods, transactions an
     'Average€8.01',
     'How oftenAbout weekly',
     'First payment20 Oct 2025',
-    'Latest payment14 Oct 2026',
+    'Latest payment12 Oct 2026',
     'Refunded€10.00',
     'Not counted2 transactions without a converted amount',
   ]);
@@ -781,7 +783,7 @@ for (const scenario of [
       'Average€123,456.78',
       'How oftenAbout weekly',
       'First payment20 Oct 2025',
-      'Latest payment14 Oct 2026',
+      'Latest payment12 Oct 2026',
       'Refunded€54,321.09',
       'Received+€98,765.43',
       'Not counted2 transactions without a converted amount',
@@ -1128,8 +1130,7 @@ test.describe('with seeded transactions', () => {
     await expect(merchant.getByTestId('merchant-total')).toHaveText('€40.00');
     await expect(merchant.getByTestId('merchant-fact')).toHaveText([
       'Average€60.00',
-      'First payment10 Mar 2025',
-      'Latest payment14 Mar 2025',
+      'Paid on10 Mar 2025',
       'Refunded€20.00',
     ]);
     const transactions = merchant.getByRole('region', {name: 'Transactions'});

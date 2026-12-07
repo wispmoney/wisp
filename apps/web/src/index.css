@@ -232,7 +232,7 @@
      6–8 borders and focus, 9–10 solid fills, 11–12 text. Grey is an untinted neutral; it and Midnight
      come from Radix's custom-scale method anchored on the agreed Wisp values; green, amber, red and blue
      are Radix's published scales, with light step 11 of green, amber and blue darkened slightly so
-     status text clears 4.5:1 on the page. */
+     status text clears 4.5:1 on the page, and green and amber on every row state. */
   :root {
     --grey-1: #ffffff;
     --grey-2: #f5f5f6;
@@ -302,7 +302,7 @@
     --green-8: #5bb98b;
     --green-9: #30a46c;
     --green-10: #2b9a66;
-    --green-11: #18764f;
+    --green-11: #17714b;
     --green-12: #193b2d;
     --green-dark-1: #0e1512;
     --green-dark-2: #121b17;
@@ -327,7 +327,7 @@
     --amber-8: #e2a336;
     --amber-9: #ffc53d;
     --amber-10: #ffba18;
-    --amber-11: #985800;
+    --amber-11: #915400;
     --amber-12: #4f3422;
     --amber-dark-1: #16120c;
     --amber-dark-2: #1d180f;

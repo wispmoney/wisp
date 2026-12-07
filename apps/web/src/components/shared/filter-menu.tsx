@@ -410,11 +410,13 @@ export function FilterPanel({
   item,
   confirmLabel,
   testId = 'filter-menu',
+  onOpenChange,
   children,
 }: {
   item: FilterMenuItem;
   confirmLabel: string;
   testId?: string;
+  onOpenChange?: (open: boolean) => void;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = React.useState(false);
@@ -422,7 +424,10 @@ export function FilterPanel({
   return (
     <FilterOverlay
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        setOpen(next);
+        onOpenChange?.(next);
+      }}
       trigger={children}
       align='start'
       testId={testId}

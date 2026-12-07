@@ -68,12 +68,16 @@ export function MerchantDetail({
   if (merchant.averagePayment !== null)
     facts.push({label: 'Average', value: formatMoney(merchant.averagePayment, currency)});
   if (frequency) facts.push({label: 'How often', value: frequency});
-  if (merchant.firstDate && merchant.firstDate !== merchant.lastDate)
-    facts.push({label: 'First payment', value: formatBankTransactionDate(merchant.firstDate)});
-  if (merchant.lastDate)
+  // A payee that only pays the owner has no payments to it: its dates are those of what came in.
+  const [first, latest] = incomeOnly
+    ? [merchant.firstDate, merchant.lastDate]
+    : [merchant.firstPaymentDate, merchant.lastPaymentDate];
+  if (first && first !== latest)
+    facts.push({label: 'First payment', value: formatBankTransactionDate(first)});
+  if (latest)
     facts.push({
-      label: merchant.firstDate === merchant.lastDate ? 'Paid on' : 'Latest payment',
-      value: formatBankTransactionDate(merchant.lastDate),
+      label: first === latest ? 'Paid on' : 'Latest payment',
+      value: formatBankTransactionDate(latest),
     });
   if (toCents(merchant.refunded) > 0)
     facts.push({label: 'Refunded', value: formatMoney(merchant.refunded, currency)});

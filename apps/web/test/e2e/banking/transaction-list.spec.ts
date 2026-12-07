@@ -1322,6 +1322,16 @@ test('shows every filter in force as a removable chip, Home drills included, and
     'One merchant',
     'One income source',
   ]);
+  // Each chip leads with its filter's icon. A filter only a link sets has no panel, so only its × is a button.
+  for (const chip of await chips.all())
+    await expect(chip.locator('svg:not(.lucide-x)')).toHaveCount(1);
+  await expect(
+    chips.filter({has: page.getByRole('button', {name: /^Change filter: /})}),
+  ).toHaveText(['To check', '3 Oct 2026 – 20 Oct 2026', 'Groceries +2', 'One merchant']);
+  for (const chip of await chips
+    .filter({hasText: /^(Included|Not categorized|One (rec|inc))/})
+    .all())
+    await expect(chip.getByRole('button')).toHaveAccessibleName(/^Remove filter: /);
   await page.getByRole('button', {name: 'Remove filter: One merchant'}).click();
   await expect(page).not.toHaveURL(/merchantGroup/);
   await expect.poll(() => last(requests.list)?.has('filter[merchantGroup]')).toBe(false);
@@ -1687,6 +1697,8 @@ const worstMerchant = (id: string): MerchantGroup =>
         paymentCount: 0,
         averagePayment: null,
         firstDate: '2026-09-10',
+        firstPaymentDate: null,
+        lastPaymentDate: null,
         excluded: {missingBaseAmount: 0},
         variants: [],
       }
@@ -1707,6 +1719,8 @@ const worstMerchant = (id: string): MerchantGroup =>
         paymentCount: id === WORST_MERCHANT ? 3 : 0,
         averagePayment: '41152263.00',
         firstDate: '2026-09-10',
+        firstPaymentDate: '2026-09-10',
+        lastPaymentDate: '2026-11-10',
         excluded: {missingBaseAmount: id === WORST_MERCHANT ? 0 : 1},
         variants: [],
       };
@@ -1883,6 +1897,8 @@ test('a payee’s first payment says so in History, with no totals, months or pa
       paymentCount: 1,
       averagePayment: '123456789.01',
       firstDate: '2026-11-10',
+      firstPaymentDate: '2026-11-10',
+      lastPaymentDate: '2026-11-10',
     }),
   );
   await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, (route) =>
@@ -2162,6 +2178,12 @@ for (const theme of ['light', 'dark'] as const) {
           worstMerchant(new URL(route.request().url()).pathname.split('/').pop()!),
         ),
       );
+      let releaseList!: () => void;
+      const listHeld = new Promise<void>((resolve) => (releaseList = resolve));
+      await page.route('**/bank-transactions?**', async (route) => {
+        await listHeld;
+        await route.fallback();
+      });
       // A held request is let go even when an assertion fails first.
       try {
         const leftOutHeights: number[] = [];
@@ -2169,7 +2191,24 @@ for (const theme of ['light', 'dark'] as const) {
         await page.setViewportSize({width, height: 900});
         await page.goto('/transactions');
         await expect(page.locator('html')).toHaveClass(new RegExp(theme));
+        // While the list loads, each placeholder row is the size of the row that takes its place.
+        const placeholders = page.locator('[aria-busy="true"] li');
+        await expect(placeholders).toHaveCount(8);
+        const placeholder = await placeholders.first().evaluate((row) => ({
+          row: row.getBoundingClientRect().height,
+          tile: row.querySelector('.rounded-full')!.getBoundingClientRect().width,
+        }));
+        releaseList();
         await expect(listRows(page)).toHaveCount(4);
+        expect(placeholder, `${width}px placeholder row`).toEqual(
+          await listRows(page)
+            .first()
+            .evaluate((row) => ({
+              row: row.getBoundingClientRect().height,
+              tile: row.querySelector('[data-testid="merchant-logo-tile"]')!.getBoundingClientRect()
+                .width,
+            })),
+        );
         await expect(page.getByTestId('waiting-note')).toContainText(
           '52,840 transactions will be categorized from 28 Oct 2027. You can set categories yourself meanwhile.',
         );
@@ -2661,6 +2700,7 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(bar).toBeHidden();
       } finally {
         releaseMonths();
+        releaseList();
       }
     });
   }
@@ -2941,9 +2981,13 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
   await dock.getByRole('button', {name: 'Select 50 shown'}).click();
   await expect(summary).toHaveText('50 selected');
   await expect(box(49)).toBeChecked();
-  // A row the keyboard reaches behind the dock scrolls clear of it.
-  await page.evaluate(() => window.scrollTo(0, 0));
+  // A row lying behind the dock scrolls clear of it when the keyboard reaches it. A row out of view proves nothing:
+  // Chromium centres one it has to scroll to.
   const reached = listRows(page).nth(49).locator('button:not([role="checkbox"])');
+  await reached.evaluate((row) =>
+    window.scrollBy(0, row.getBoundingClientRect().bottom - window.innerHeight),
+  );
+  expect((await boxOf(reached)).y).toBeGreaterThanOrEqual((await boxOf(dock)).y);
   await reached.focus();
   const [reachedBox, dockBox] = await Promise.all([boxOf(reached), boxOf(dock)]);
   expect(reachedBox.y + reachedBox.height).toBeLessThanOrEqual(dockBox.y + 1);
@@ -2960,6 +3004,11 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-radix-popper-content-wrapper]')).toHaveCount(0);
   await expect(summary).toHaveText('49 selected');
+  // Pressed in the search field, it leaves the selection alone.
+  await page.getByRole('searchbox', {name: 'Search transactions'}).focus();
+  await page.keyboard.press('Escape');
+  await expect(summary).toHaveText('49 selected');
+  await listRows(page).nth(0).getByRole('checkbox').focus();
   await page.keyboard.press('Escape');
   await expect(dock).toHaveCount(0);
   await expect(footer).toBeVisible();
@@ -3029,6 +3078,13 @@ test.describe('on a phone', () => {
     await expect(summary).toHaveText('2 selected · -€20.00');
     await tapRow(1);
     await expect(box(1)).not.toBeChecked();
+    await expect(summary).toHaveText('1 selected · -€10.00');
+    // While picking, a held finger picks a row as a tap does.
+    await touch('touchStart', await middleOf(3));
+    await expect(box(3)).toBeChecked();
+    await touch('touchEnd');
+    await expect(summary).toHaveText('2 selected · -€20.00');
+    await tapRow(3);
     await expect(summary).toHaveText('1 selected · -€10.00');
 
     // The rows shown add up, 49 payments of €10 and €25 of income; every matching row includes rows not loaded, so
@@ -3109,6 +3165,29 @@ test.describe('on a phone', () => {
     await field.blur();
     await expect(buttons[0]).toBeVisible();
     await expect(page).not.toHaveURL(/search=/);
+    // Safari leaves focus in the field when a button is tapped, so the field blurs to nothing before the click lands:
+    // the field's × and Cancel act on that click.
+    const tapLeavingFocus = async (button: Locator) => {
+      await button.evaluate((element) => {
+        for (const type of ['pointerdown', 'pointerup'])
+          element.dispatchEvent(new PointerEvent(type, {bubbles: true, pointerType: 'touch'}));
+        (document.activeElement as HTMLElement).blur();
+      });
+      await expect(button).toBeVisible();
+      await button.dispatchEvent('click');
+    };
+    await buttons[0].click();
+    await page.keyboard.type('Shop 12');
+    await expect(page).toHaveURL(/search=Shop/);
+    await tapLeavingFocus(toolbar.getByRole('button', {name: 'Clear search'}));
+    await expect(field).toHaveValue('');
+    await expect(page).not.toHaveURL(/search=/);
+    await field.fill('Shop 12');
+    await expect(page).toHaveURL(/search=Shop/);
+    await tapLeavingFocus(toolbar.getByRole('button', {name: 'Cancel'}));
+    await expect(field).toBeHidden();
+    await expect(page).not.toHaveURL(/search=/);
+    await expect(buttons[0]).toHaveAccessibleName('Search');
 
     // More holds what the list does less often.
     await buttons[2].click();

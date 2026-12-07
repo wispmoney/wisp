@@ -3,10 +3,14 @@ import {
   ArrowLeftRight,
   Banknote,
   Calendar,
+  CircleDashed,
   CircleDot,
+  HandCoins,
   Landmark,
   type LucideIcon,
+  Repeat,
   Shapes,
+  Sigma,
   Sparkles,
   Store,
   Tag,
@@ -26,6 +30,14 @@ export const TRANSACTION_FILTERS = {
 } as const satisfies Record<string, {label: string; icon: LucideIcon}>;
 
 export type TransactionFilterId = keyof typeof TRANSACTION_FILTERS;
+
+/** The filters only a link sets (a total's rows, one recurring payment): the menu has no panel for them. */
+export const LINK_FILTER_ICONS = {
+  baseAmount: Sigma,
+  categoryStatuses: CircleDashed,
+  recurringSeriesKey: Repeat,
+  incomeSource: HandCoins,
+} as const satisfies Record<string, LucideIcon>;
 
 export const STATUS_FILTER_OPTIONS = [
   {key: 'needsAttention', label: 'To check'},

@@ -96,8 +96,14 @@ const PAIRS: Pair[] = [
   {
     fg: 'warning',
     on: ROW_STATES,
-    min: GRAPHIC,
-    job: 'the To check icon on a hovered, open or picked row',
+    min: TEXT,
+    job: '“To check” and its icon on a hovered, open or picked row',
+  },
+  {
+    fg: 'success',
+    on: ROW_STATES,
+    min: TEXT,
+    job: 'an income amount on a hovered, open or picked row',
   },
   {
     fg: 'bank-logo-plate-foreground',

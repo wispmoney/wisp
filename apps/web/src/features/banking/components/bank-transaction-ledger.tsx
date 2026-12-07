@@ -317,7 +317,7 @@ function LedgerRow({
   const picked = selection?.rows.isSelected(transaction.id) ?? false;
   const picking = selection?.picking ?? false;
   const longPress = useLongPress(() => {
-    if (selection && !picking) selection.rows.toggle(transaction.id);
+    selection?.rows.toggle(transaction.id);
   });
   return (
     <li

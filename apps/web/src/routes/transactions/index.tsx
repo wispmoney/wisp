@@ -143,6 +143,12 @@ function TransactionsPage() {
   const onEscape = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented || !picking) return;
     if (hasRail && transactionId) return;
+    // In a text field Escape belongs to the field.
+    if (
+      event.target instanceof Element &&
+      event.target.closest('input, textarea, [contenteditable]')
+    )
+      return;
     endSelection();
   });
   useEffect(() => {
@@ -339,6 +345,9 @@ function TransactionsPage() {
   );
   const [searchOpen, setSearchOpen] = useState(false);
   const toolbar = useRef<HTMLDivElement>(null);
+  // Safari keeps focus where it was when a button is tapped, so the field blurs to nothing just before Cancel or the
+  // field's × gets its click. A press that began in the toolbar is theirs to act on, not a reason to close the search.
+  const pressedInToolbar = useRef(false);
   useEffect(() => {
     if (searchOpen) toolbar.current?.querySelector('input')?.focus();
   }, [searchOpen]);
@@ -374,8 +383,20 @@ function TransactionsPage() {
         // One line, 48px tall whatever it holds, since the day labels pin that far down.
         <div
           ref={toolbar}
+          onPointerDown={() => {
+            pressedInToolbar.current = true;
+          }}
+          onPointerCancel={() => {
+            pressedInToolbar.current = false;
+          }}
+          onClick={() => {
+            pressedInToolbar.current = false;
+          }}
           onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false);
+            const pressed = pressedInToolbar.current;
+            pressedInToolbar.current = false;
+            if (!pressed && !event.currentTarget.contains(event.relatedTarget))
+              setSearchOpen(false);
           }}
           data-stuck={toolbarStuck || undefined}
           data-testid='transactions-toolbar'
@@ -753,7 +774,7 @@ function LedgerSearch({
 
 function LedgerSkeleton() {
   return (
-    <div className='-mx-4 grid gap-2' aria-busy='true'>
+    <div className='@container -mx-4 grid gap-2' aria-busy='true'>
       <LoadingLabel>Loading transactions</LoadingLabel>
       {[3, 5].map((count, index) => (
         <div key={index} aria-hidden='true'>
@@ -761,7 +782,7 @@ function LedgerSkeleton() {
             <Bone className='h-3 w-24 rounded-sm' />
           </div>
           <ul className='divide-y divide-border/60'>
-            <TileRowsSkeleton count={count} className='px-4' />
+            <TileRowsSkeleton count={count} ledger className='px-4' />
           </ul>
         </div>
       ))}

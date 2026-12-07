@@ -353,6 +353,8 @@ test.describe('a series payment among one-off payments to the same payee', () =>
       received: '0.00',
       count: 6,
       firstDate: '2026-06-29',
+      firstPaymentDate: '2026-06-29',
+      lastPaymentDate: '2026-10-29',
       lastDate: '2026-10-29',
       baseCurrency: 'EUR',
       paid: '112.45',

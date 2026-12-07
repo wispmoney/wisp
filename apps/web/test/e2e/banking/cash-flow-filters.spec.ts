@@ -211,6 +211,15 @@ test('filters set from a panel and from the search box narrow the real list, sho
   await expect(found).toHaveAttribute('aria-pressed', 'true');
   await closeTransactionFilters(page);
   await expect(chips).toHaveText(['To check', '€10 – €20', 'Spending']);
+  // Another value chosen in a chip's panel changes the chip under the panel, which stays open.
+  await page.getByRole('button', {name: 'Change filter: To check', exact: true}).click();
+  await chipPanel.getByRole('option', {name: 'Waiting', exact: true}).click();
+  await expect(chips).toHaveText(['Waiting', '€10 – €20', 'Spending']);
+  await expect(chipPanel).toBeVisible();
+  await chipPanel.getByRole('option', {name: 'To check', exact: true}).click();
+  await expect(chips).toHaveText(['To check', '€10 – €20', 'Spending']);
+  await page.keyboard.press('Escape');
+  await expect(chipPanel).toBeHidden();
 
   // A chip's × removes that filter alone; Clear removes the rest.
   await filterChip(page, 'To check').click();
@@ -247,8 +256,27 @@ test('filters set from a panel and from the search box narrow the real list, sho
   await atMost.fill('25.50');
   await expect(chips).toHaveText(['At most €25.50']);
   await expect(atMost).toHaveValue('25.50');
+  // A quick range chosen inside the typing pause, by a tap that leaves focus in the field as Safari's do, is the
+  // range that stays: the fields take it at once.
+  const atLeast = chipPanel.getByRole('textbox', {name: 'At least'});
+  await atMost.fill('40');
+  await chipPanel.getByRole('radio', {name: 'Over €100'}).dispatchEvent('click');
+  await expect(atMost).toHaveValue('');
+  await expect(atLeast).toHaveValue('100.01');
+  await expect(chips).toHaveText(['Over €100']);
+  // Emptied, the filter is gone, and its chip stays under the open panel, named for the filter, until the panel closes.
+  await atLeast.fill('');
+  await expect(page).not.toHaveURL(/amount/);
+  await expect(chips).toHaveText(['Amount']);
+  await expect(atLeast).toBeFocused();
+  await atMost.fill('30');
+  await expect(chips).toHaveText(['At most €30']);
+  await atMost.fill('');
+  await expect(page).not.toHaveURL(/amount/);
+  await expect(chipPanel).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(chipPanel).toBeHidden();
+  await expect(chips).toHaveCount(0);
 
   // A quick range of Amount or Date is a value the search box finds and sets.
   await page.getByTestId('bank-transaction-filters-trigger').click();

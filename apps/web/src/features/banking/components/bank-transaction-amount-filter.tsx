@@ -80,7 +80,10 @@ export function BankTransactionAmountFilter({filters}: {filters: BankTransaction
           // Choosing the range already in force again keeps it.
           onValueChange={(id) => {
             const preset = AMOUNT_FILTER_PRESETS.find((candidate) => candidate.id === id);
-            if (preset) apply(preset.range);
+            if (!preset) return;
+            // The fields take the range at once, so a bound typed a moment ago is not applied over it.
+            setText(toText(preset.range));
+            apply(preset.range);
           }}
           className='grid grid-cols-3 gap-1'
         >

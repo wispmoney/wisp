@@ -1,12 +1,14 @@
 import {type LucideIcon, X} from 'lucide-react';
+import {useState} from 'react';
 
-import {Button} from '@/components/ui/button';
+import {Button, buttonVariants} from '@/components/ui/button';
 import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
 
 import {FilterPanel} from './filter-menu';
 
 /** One filter in force, or an order other than the list's own. */
 export type FilterChip = {
+  /** One per filter, whatever its value: the chip keeps its place, and its open panel, while the value changes. */
   key: string;
   icon?: LucideIcon;
   /** What the chip shows: its value, or the first of several and how many more ("Groceries +2"). */
@@ -17,11 +19,17 @@ export type FilterChip = {
   noun?: string;
   /** The panel that edits it; a chip without one can only be removed. */
   panel?: Parameters<typeof FilterPanel>[0]['item'];
+  /**
+   * False for a filter with nothing set, whose chip shows only while its panel is open: a filter emptied from its
+   * chip keeps the panel under the hand, and the chip goes when the panel closes.
+   */
+  inForce?: boolean;
   onRemove: () => void;
 };
 
 /**
- * What narrows or orders a list, as chips: the value opens that filter's panel, the × removes it. Unless `wrap`, they
+ * What narrows or orders a list, as chips: the value opens that filter's panel, the × removes it. A chip without a
+ * panel shows its value as plain text. Unless `wrap`, they
  * keep one line that scrolls sideways: ten filters never push the rows off a phone's screen, and a list that narrows
  * never rewraps them and moves the rows under them. A chip cut short shows every value on hover.
  */
@@ -45,7 +53,9 @@ export function FilterChips({
   testId?: string;
   panelTestId?: string;
 }) {
-  if (chips.length === 0) return null;
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const shown = chips.filter(({key, inForce = true}) => inForce || key === openKey);
+  if (shown.length === 0) return null;
 
   const list = (
     <ul
@@ -57,42 +67,72 @@ export function FilterChips({
       }
       data-testid={testId}
     >
-      {chips.map(({key, icon: Icon, label, full = label, noun = 'filter', panel, onRemove}) => {
-        const value = (
-          <>
-            {Icon && <Icon aria-hidden='true' className='text-muted-foreground' />}
-            <span className='truncate'>{label}</span>
-          </>
-        );
-        return (
-          <li
-            key={key}
-            title={full}
-            className='flex max-w-72 min-w-0 shrink-0 items-center rounded-md bg-muted'
-          >
-            {panel ? (
-              <FilterPanel item={panel} confirmLabel={confirmLabel} testId={panelTestId}>
-                <Button variant='ghost' size='chip' aria-label={`Change ${noun}: ${full}`}>
-                  {value}
-                </Button>
-              </FilterPanel>
-            ) : (
-              <span className='flex min-w-0 items-center gap-1.5 pr-1.5 pl-2.5 text-body-small [&_svg]:size-4 [&_svg]:shrink-0'>
-                {value}
-              </span>
-            )}
-            <Button
-              variant='quiet'
-              size='chipRemove'
-              aria-label={`Remove ${noun}: ${full}`}
-              onClick={onRemove}
+      {shown.map(
+        ({
+          key,
+          icon: Icon,
+          label,
+          full = label,
+          noun = 'filter',
+          panel,
+          inForce = true,
+          onRemove,
+        }) => {
+          const value = (
+            <>
+              {Icon && <Icon aria-hidden='true' className='text-muted-foreground' />}
+              <span className='truncate'>{label}</span>
+            </>
+          );
+          return (
+            <li
+              key={key}
+              title={full}
+              className='flex max-w-72 min-w-0 shrink-0 items-center rounded-md bg-muted'
             >
-              <X aria-hidden='true' />
-            </Button>
-          </li>
-        );
-      })}
-      {chips.length > 1 && (
+              {panel ? (
+                <FilterPanel
+                  item={panel}
+                  confirmLabel={confirmLabel}
+                  testId={panelTestId}
+                  onOpenChange={(open) =>
+                    setOpenKey((current) => {
+                      if (open) return key;
+                      return current === key ? null : current;
+                    })
+                  }
+                >
+                  <Button variant='ghost' size='chip' aria-label={`Change ${noun}: ${full}`}>
+                    {value}
+                  </Button>
+                </FilterPanel>
+              ) : (
+                // The value button's box without its hover or press, so it doesn't pass for one.
+                <span
+                  className={buttonVariants({
+                    variant: 'ghost',
+                    size: 'chip',
+                    className: 'pointer-events-none',
+                  })}
+                >
+                  {value}
+                </span>
+              )}
+              {inForce && (
+                <Button
+                  variant='quiet'
+                  size='chipRemove'
+                  aria-label={`Remove ${noun}: ${full}`}
+                  onClick={onRemove}
+                >
+                  <X aria-hidden='true' />
+                </Button>
+              )}
+            </li>
+          );
+        },
+      )}
+      {shown.filter(({inForce = true}) => inForce).length > 1 && (
         <li className='shrink-0'>
           <Button variant='quiet' onClick={onClear}>
             Clear
