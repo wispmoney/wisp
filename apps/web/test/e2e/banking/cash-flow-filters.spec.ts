@@ -229,6 +229,24 @@ test('filters set from a panel and from the search box narrow the real list, sho
   await page.getByRole('button', {name: 'Clear', exact: true}).click();
   await expect(chips).toHaveCount(0);
   await expect(page).not.toHaveURL(/cashFlows|amount/);
+});
+
+test('the filter search box finds filters, quick ranges and merchants, and the Amount panel keeps what is typed while the list follows it', async ({
+  page,
+}) => {
+  await page.goto('/transactions');
+  const chips = page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
+  const chipPanel = page.getByTestId('bank-transaction-filter-panel');
+  const menu = page.getByTestId('bank-transaction-filters');
+  const found = menu.getByTestId('bank-transaction-filters-matches').getByRole('button');
+  const listed = (params: Record<string, string>) =>
+    page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname.endsWith('/bank-transactions') &&
+        Object.entries(params).every(([key, value]) => url.searchParams.getAll(key).includes(value))
+      );
+    });
 
   // The search box lists a filter by the start of its name, and picking it opens that filter's panel.
   await page.getByTestId('bank-transaction-filters-trigger').click();
