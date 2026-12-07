@@ -17,7 +17,7 @@ import {
   isFilterSet,
 } from '@/features/banking/utils/drill-filters';
 import {formatBankTransactionCategorySource} from '@/features/banking/utils/formatters';
-import {useMerchantName} from '@/features/merchants/api/use-get-merchant';
+import {useMerchantName} from '@/features/merchants/api/use-merchant-name';
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 
 export type BankTransactionFilterKey = (typeof BANK_TRANSACTION_FILTER_KEYS)[number];

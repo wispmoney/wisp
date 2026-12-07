@@ -84,7 +84,6 @@ export function BankTransactionAmountFilter({filters}: {filters: BankTransaction
   const applyTyped = useEffectEvent(() => applyText(text));
   useEffect(() => () => applyTyped(), []);
 
-  // A number on its way to an amount is no error until typing pauses on it or the field is left.
   const waiting = 'error' in typed && typed.halfTyped && typing && unsettled;
   const message = 'error' in typed && !waiting ? typed.error : null;
 

@@ -1,6 +1,5 @@
 import {useNavigate} from '@tanstack/react-router';
 import {parseISO, startOfYear, subYears} from 'date-fns';
-import {Check} from 'lucide-react';
 import {
   type ChangeEvent,
   Children,
@@ -13,11 +12,10 @@ import {
 import {DateRange, type DropdownProps} from 'react-day-picker';
 
 import {FilterPaneScroll} from '@/components/shared/filter-menu';
+import {PickOneList, type PickOneOption} from '@/components/shared/pick-one-list';
 import {Calendar} from '@/components/ui/calendar';
-import {CHOICE_LIST, SHEET_CHOICE_ROW} from '@/components/ui/choice-list';
 import {Select, SelectContent, SelectItem, SelectTrigger} from '@/components/ui/select';
 import {useIsMobile} from '@/hooks/use-is-mobile';
-import {cn} from '@/utils/cn';
 
 import {BankTransactionFilterParams} from '../types/bank-transaction';
 import {
@@ -88,37 +86,24 @@ export function BankTransactionDateFilter({
 
   const preset = customChosen ? undefined : findDateFilterPreset(filters.date, today);
   const isCustom = customChosen || (!preset && Boolean(filters.date?.from ?? filters.date?.to));
-  const options = [
+  const options: PickOneOption[] = [
     ...DATE_FILTER_PRESETS.map(({label, getRange}) => ({
+      key: label,
       label,
       isChosen: label === preset?.label,
-      choose: () => {
+      onChoose: () => {
         const range = getRange(today);
         setCustomChosen(false);
         setMonth(range.from);
         void handleSelect(range);
       },
     })),
-    {label: 'Custom', isChosen: isCustom, choose: () => setCustomChosen(true)},
+    {key: 'custom', label: 'Custom', isChosen: isCustom, onChoose: () => setCustomChosen(true)},
   ];
 
   return (
     <FilterPaneScroll>
-      <div role='radiogroup' aria-label='Date range' className={CHOICE_LIST}>
-        {options.map(({label, isChosen, choose}) => (
-          <button
-            key={label}
-            type='button'
-            role='radio'
-            aria-checked={isChosen}
-            onClick={choose}
-            className={cn(SHEET_CHOICE_ROW, 'flex items-center justify-between')}
-          >
-            {label}
-            {isChosen && <Check aria-hidden='true' className='size-4 text-primary' />}
-          </button>
-        ))}
-      </div>
+      <PickOneList label='Date range' options={options} />
       {isCustom && (
         <div
           ref={calendarRef}

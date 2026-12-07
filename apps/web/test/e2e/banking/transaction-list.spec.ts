@@ -1306,7 +1306,34 @@ test('the filter menu lists the filters and the order, and opens one filter’s 
   await expect(page).toHaveURL(/categories=%5B%22HOME_IMPROVEMENT%22/);
 });
 
-test('the menu and its panels share one search line, title inset, option spacing and round boxes, and a value of ordinary length shows whole', async ({
+test('a panel opened from one found filter shows every option, taller than the menu beside it', async ({
+  page,
+}) => {
+  await mockLedger(page, history());
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  await page.getByTestId('bank-transaction-filters-trigger').click();
+  await animationsSettled(page.getByTestId('bank-transaction-filters'));
+  const list = page.getByTestId('bank-transaction-filters-list');
+  const pane = page.getByTestId('bank-transaction-filters-pane');
+  await list.getByRole('searchbox', {name: 'Search filters'}).fill('sort');
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  const menu = await boxOf(list);
+  await list.getByRole('button', {name: /^Newest first/}).click();
+  const orders = pane.getByRole('radio');
+  await expect(orders).toHaveCount(4);
+  const paneBox = await boxOf(pane);
+  for (const order of await orders.all()) {
+    const box = await boxOf(order);
+    expect(box.y).toBeGreaterThanOrEqual(paneBox.y);
+    expect(box.y + box.height).toBeLessThanOrEqual(paneBox.y + paneBox.height);
+  }
+  expect(await boxOf(list)).toEqual(menu);
+  // The last one takes the pointer where it stands.
+  await orders.last().click({trial: true});
+});
+
+test('the menu’s layout holds as its panels open: one search line, title inset, option spacing, round boxes, and a value of ordinary length shown whole', async ({
   page,
 }) => {
   await mockLedger(page, history());
@@ -1343,7 +1370,7 @@ test('the menu and its panels share one search line, title inset, option spacing
   );
   expect(second.y - first.y).toBe(third.y - second.y);
   // A box for a choice among several is a circle.
-  expect(await isRound(options.first().locator('div').first())).toBe(true);
+  expect(await isRound(options.first().locator('[data-state]').first())).toBe(true);
 
   await openTransactionFilter(page, 'Category source');
   await pane.getByRole('option', {name: 'From your history', exact: true}).click();
@@ -1492,7 +1519,10 @@ test.describe('on a scaled display', () => {
       await openTransactionFilter(page, 'Date');
       await pane.getByRole('radio', {name: 'Custom', exact: true}).click();
       const day = pane.getByRole('gridcell', {name: '5', exact: true}).first();
-      await day.scrollIntoViewIfNeeded();
+      await pane.getByRole('radiogroup').hover();
+      await page.mouse.wheel(0, -2000);
+      await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(0);
+      await wheelIntoView(page, day);
       expect((await edges(pane)).bottom).toBeLessThanOrEqual(menu.bottom);
       expect(await edges(list)).toEqual(menu);
       const dayBox = await edges(day);
@@ -2917,6 +2947,21 @@ for (const theme of ['light', 'dark'] as const) {
         await expectNoHorizontalOverflow(page);
         await step.getByRole('button', {name: 'Cancel'}).click();
         await expect(step).toBeHidden();
+        if (width === 390 && theme === 'light') {
+          // Opened again, the sheet starts with an empty search box, whether a pick or Escape closed it.
+          const sheet = page.getByTestId('bulk-category-sheet');
+          const search = sheet.getByRole('searchbox', {name: 'Search categories'});
+          await bar.getByRole('button', {name: 'Category'}).click();
+          await expect(search).toHaveValue('');
+          await search.fill('hous');
+          await sheet.getByRole('button', {name: 'Housing and utilities'}).focus();
+          await page.keyboard.press('Escape');
+          await expect(sheet).toBeHidden();
+          await bar.getByRole('button', {name: 'Category'}).click();
+          await expect(search).toHaveValue('');
+          await page.keyboard.press('Escape');
+          await expect(sheet).toBeHidden();
+        }
         await (
           width < 1440
             ? page.getByRole('button', {name: 'Done'})

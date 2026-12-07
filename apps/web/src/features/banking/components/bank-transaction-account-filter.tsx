@@ -1,12 +1,12 @@
 import {FilterCommand, FilterPaneScroll} from '@/components/shared/filter-menu';
 import {LoadErrorState} from '@/components/shared/state-message';
+import {CheckboxMark} from '@/components/ui/checkbox';
 import {CommandEmpty, CommandGroup, CommandItem} from '@/components/ui/command';
 import {useBankTransactionArrayFilter} from '@/hooks/use-bank-transaction-array-filter';
 
 import {useActiveBankAccounts} from '../api/use-active-bank-accounts';
 import {BankTransactionFilterParams} from '../types/bank-transaction';
 import {BankAccountLabel} from './bank-account-label';
-import {FilterCheckIndicator} from './bank-transaction-multi-select-filter';
 
 /** A list this short is read at a glance; past it a search box heads the options. */
 const ACCOUNTS_WITHOUT_SEARCH = 8;
@@ -60,7 +60,7 @@ export function BankTransactionAccountFilter({filters}: {filters: BankTransactio
             onSelect={() => handleSelect(account.id)}
             checked={selectedValues.includes(account.id)}
           >
-            <FilterCheckIndicator isSelected={selectedValues.includes(account.id)} />
+            <CheckboxMark checked={selectedValues.includes(account.id)} className='mr-2' />
             <BankAccountLabel
               accountName={account.name}
               bankName={account.bankName}

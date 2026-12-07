@@ -2,13 +2,13 @@ import {BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES} from '@wisp/contracts';
 import * as React from 'react';
 
 import {FilterCommand} from '@/components/shared/filter-menu';
+import {CheckboxMark} from '@/components/ui/checkbox';
 import {CommandGroup, CommandItem} from '@/components/ui/command';
 import {useBankTransactionCashFlowFilter} from '@/hooks/use-bank-transaction-cash-flow-filter';
 import {cn} from '@/utils/cn';
 
 import {type BankTransactionFilterParams, isInternalMovementKind} from '../types/bank-transaction';
 import {CASH_FLOW_LABELS} from '../utils/drill-filters';
-import {FilterCheckIndicator} from './bank-transaction-multi-select-filter';
 
 const selectionLabel = (selection: boolean | 'mixed') => {
   if (selection === 'mixed') return 'Partially selected';
@@ -37,7 +37,10 @@ export function BankTransactionCashFlowFilter({filters}: {filters: BankTransacti
               // Currency exchanges and own transfers narrow Internal movements, so they sit under it.
               className={cn(isInternalMovementKind(eventType) && 'pl-8')}
             >
-              <FilterCheckIndicator isSelected={isSelected} isMixed={selection === 'mixed'} />
+              <CheckboxMark
+                checked={selection === 'mixed' ? 'indeterminate' : isSelected}
+                className='mr-2'
+              />
               <span className='truncate'>{CASH_FLOW_LABELS[eventType]}</span>
             </CommandItem>
           );

@@ -4,12 +4,12 @@ import {
 } from '@wisp/contracts';
 
 import {FilterCommand} from '@/components/shared/filter-menu';
+import {CheckboxMark} from '@/components/ui/checkbox';
 import {CommandGroup, CommandItem} from '@/components/ui/command';
 import {useBankTransactionArrayFilter} from '@/hooks/use-bank-transaction-array-filter';
 
 import {BankTransactionFilterParams} from '../types/bank-transaction';
 import {formatBankTransactionCategorySource} from '../utils/formatters';
-import {FilterCheckIndicator} from './bank-transaction-multi-select-filter';
 
 function getSourceLabel(source: BankTransactionCategorizationSource) {
   return formatBankTransactionCategorySource(source) ?? source;
@@ -37,7 +37,7 @@ export function BankTransactionCategorySourceFilter({
               onSelect={() => handleSelect(source)}
               checked={isSelected}
             >
-              <FilterCheckIndicator isSelected={isSelected} />
+              <CheckboxMark checked={isSelected} className='mr-2' />
               <span className='truncate'>{getSourceLabel(source)}</span>
             </CommandItem>
           );

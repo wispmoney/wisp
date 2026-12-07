@@ -15,6 +15,22 @@ type SearchInputProps = Omit<ComponentProps<'input'>, 'ref' | 'type' | 'value' |
   variant?: 'field' | 'panel';
 };
 
+function ClearButton({onClick, className}: {onClick: () => void; className: string}) {
+  return (
+    <button
+      type='button'
+      onClick={onClick}
+      aria-label='Clear search'
+      className={cn(
+        'flex w-9 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-sm:w-12 pointer-coarse:w-12',
+        className,
+      )}
+    >
+      <X aria-hidden='true' className='h-4 w-4' />
+    </button>
+  );
+}
+
 /**
  * A search field with a leading icon and a clear button that shows once there is text. Escape clears a filled field;
  * on an empty one it reaches whatever else handles it, such as a dialog closing.
@@ -67,16 +83,7 @@ export function SearchInput({
           )}
           {...props}
         />
-        {value && (
-          <button
-            type='button'
-            onClick={clear}
-            aria-label='Clear search'
-            className='-mr-3 flex h-11 w-9 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-sm:w-12 pointer-coarse:w-12'
-          >
-            <X aria-hidden='true' className='h-4 w-4' />
-          </button>
-        )}
+        {value && <ClearButton onClick={clear} className='-mr-3 h-11 shrink-0' />}
       </div>
     );
 
@@ -96,16 +103,7 @@ export function SearchInput({
         )}
         {...props}
       />
-      {value && (
-        <button
-          type='button'
-          onClick={clear}
-          aria-label='Clear search'
-          className='absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:w-9 pointer-coarse:w-12'
-        >
-          <X className='h-4 w-4' />
-        </button>
-      )}
+      {value && <ClearButton onClick={clear} className='absolute inset-y-0 right-0 rounded-r-md' />}
     </div>
   );
 }

@@ -173,7 +173,7 @@ for "All", "Open in Transactions" and each row's Add under a group's outline Add
 
 Pick-one buttons are a `ToggleGroup`; chosen preview tiles add a 2px `primary` edge. Separate
 segments (interval, view, amount range, file type) are `segment`, `secondary` when chosen, `segmentFit` sharing a row's width. A
-`Checkbox` is a circle, ticked or dashed when mixed; a pick-one list shows a bare tick instead.
+`Checkbox` is a circle, ticked or dashed when mixed; a pick-one list (`PickOneList`) shows a bare tick instead.
 
 ### Cards and grouped surfaces
 

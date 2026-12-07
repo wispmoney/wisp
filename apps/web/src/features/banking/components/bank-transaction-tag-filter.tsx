@@ -1,11 +1,11 @@
 import {FilterCommand, FilterPaneScroll} from '@/components/shared/filter-menu';
 import {LoadErrorState} from '@/components/shared/state-message';
+import {CheckboxMark} from '@/components/ui/checkbox';
 import {CommandEmpty, CommandGroup, CommandItem} from '@/components/ui/command';
 import {useBankTransactionArrayFilter} from '@/hooks/use-bank-transaction-array-filter';
 
 import {useGetTags} from '../api/use-notes-and-tags';
 import {BankTransactionFilterParams} from '../types/bank-transaction';
-import {FilterCheckIndicator} from './bank-transaction-multi-select-filter';
 import {TagLabel} from './tag-pill';
 
 /** The tag options for the filter menu: a row matches when it carries any picked tag. */
@@ -49,7 +49,7 @@ export function BankTransactionTagFilter({filters}: {filters: BankTransactionFil
             keywords={[tag.name]}
             onSelect={() => toggle(tag.id)}
           >
-            <FilterCheckIndicator isSelected={selectedValues.includes(tag.id)} />
+            <CheckboxMark checked={selectedValues.includes(tag.id)} className='mr-2' />
             <TagLabel tag={tag} />
             <span className='numeric text-body-small text-muted-foreground'>
               {tag.transactionCount.toLocaleString()}
