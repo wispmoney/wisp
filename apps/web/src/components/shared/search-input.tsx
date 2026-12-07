@@ -1,6 +1,7 @@
 import {Search, X} from 'lucide-react';
 import {type ComponentProps, useEffect, useEffectEvent, useRef} from 'react';
 
+import {COMMAND_INPUT_FIELD, COMMAND_INPUT_ICON, COMMAND_INPUT_ROW} from '@/components/ui/command';
 import {Input} from '@/components/ui/input';
 import {cn} from '@/utils/cn';
 
@@ -10,6 +11,8 @@ type SearchInputProps = Omit<ComponentProps<'input'>, 'ref' | 'type' | 'value' |
   /** Runs after the clear button or Escape empties the field, so a caller can drop its debounce. */
   onClear?: () => void;
   wrapperClassName?: string;
+  /** `field` stands on a page; `panel` heads a menu, panel or pop-up as `CommandInput` does. */
+  variant?: 'field' | 'panel';
 };
 
 /**
@@ -22,6 +25,7 @@ export function SearchInput({
   onClear,
   wrapperClassName,
   className,
+  variant = 'field',
   ...props
 }: SearchInputProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -46,6 +50,35 @@ export function SearchInput({
     window.addEventListener('keydown', onKeyDown, {capture: true});
     return () => window.removeEventListener('keydown', onKeyDown, {capture: true});
   }, []);
+
+  if (variant === 'panel')
+    return (
+      <div className={cn(COMMAND_INPUT_ROW, wrapperClassName)}>
+        <Search aria-hidden='true' className={COMMAND_INPUT_ICON} />
+        <input
+          ref={inputRef}
+          type='search'
+          value={value}
+          onChange={(event) => onValueChange(event.target.value)}
+          className={cn(
+            COMMAND_INPUT_FIELD,
+            '[&::-webkit-search-cancel-button]:appearance-none',
+            className,
+          )}
+          {...props}
+        />
+        {value && (
+          <button
+            type='button'
+            onClick={clear}
+            aria-label='Clear search'
+            className='-mr-3 flex h-11 w-9 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-sm:w-12 pointer-coarse:w-12'
+          >
+            <X aria-hidden='true' className='h-4 w-4' />
+          </button>
+        )}
+      </div>
+    );
 
   return (
     <div className={cn('relative min-w-0', wrapperClassName)}>

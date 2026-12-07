@@ -93,9 +93,8 @@ colours. A category's label, source and pending or failed status are always text
 
 ### Typography
 
-Inter is the product typeface, self-hosted as a variable font at weights 100–900. UI copy, headings
-and money use Inter; the system monospace stack is only for identifiers such as IP addresses and
-error codes.
+Inter is the product typeface, self-hosted as a variable font; the system monospace stack is only
+for identifiers such as IP addresses and error codes.
 
 The named styles, from `text-page-title` to `text-caption`, and `numeric` for amounts so digits
 line up, are utilities in `src/index.css`, so a change there reaches every use. Use them rather than
@@ -123,7 +122,7 @@ The financial record is the subject: no decorative headers, tile mosaics or hero
 ### Shape
 
 Corners are small: `rounded-lg` for surfaces, `rounded-md` for controls and small overlays,
-`rounded-sm` for parts inside them, `rounded-full` for badges, avatars and leading tiles. Borders
+`rounded-sm` for parts inside them, `rounded-full` for badges, avatars, checkboxes and leading tiles. Borders
 are 1px hairlines; a control's boundary uses `input`.
 
 ### Elevation
@@ -143,10 +142,8 @@ Lucide icons, 16px in controls. A meaningful icon has a text equivalent; a decor
 
 ### Enforcement
 
-- **Lint** (`eslint-rules/design.js`): raw colours, one-off sizes, focus rings, backdrop blur,
-  gradients and a text colour on a destructive fill are refused in component source; an exception
-  is a disable comment that gives its reason.
-- **Contrast, categories, tags:** the specs above.
+- **Lint** (`eslint-rules/design.js`) refuses raw colours, one-off sizes and focus rings in
+  component source; an exception is a disable comment that gives its reason.
 - **Layout:** the layout specs under `test/e2e`, 1440 to 320px, both themes, demo and
   worst-case data.
 
@@ -175,7 +172,8 @@ for "All", "Open in Transactions" and each row's Add under a group's outline Add
 ### Toggles and segmented controls
 
 Pick-one buttons are a `ToggleGroup`; chosen preview tiles add a 2px `primary` edge. Separate
-segments (interval, view, date range, file type) are `segment`, `secondary` when chosen.
+segments (interval, view, amount range, file type) are `segment`, `secondary` when chosen. A
+`Checkbox` is a circle, ticked or dashed when mixed; a pick-one list shows a bare tick instead.
 
 ### Cards and grouped surfaces
 
@@ -218,8 +216,9 @@ Bank artwork keeps its original colours on the `bank-logo-plate`, a light plate 
 
 ### Filters and sort
 
-A list has one `FilterMenu` (`src/components/shared/filter-menu.tsx`): each panel opens beside it;
-on phones a sheet closed by "Show N transactions". `FilterChips` show what is in force, a
+A list has one `FilterMenu` (`src/components/shared/filter-menu.tsx`): each panel opens beside it, no
+taller; on phones a sheet closed by "Show N transactions". A search box in a menu, panel or pop-up is
+`CommandInput`'s line (`SearchInput` `panel`), its caret the focus sign. `FilterChips` show what is in force, a
 non-default order included: icon and value ("First +2"), a value with a panel edits, × removes, Clear from two.
 
 ### Overlays
@@ -262,10 +261,10 @@ An inline message about the thing it sits in (a refused import, a failed save) i
   for a quiet update, none for a notice present from the start.
 - A message about one field stays on the field; a failed list or section load is a `StateMessage`.
 
-### Toasts and skeletons
+### Toasts
 
 Toasts are Sonner, following the in-app theme; status toasts take that status's `-muted` field and
-colour. A `Skeleton` is sized as what it stands in for (Patterns).
+colour.
 
 ## Patterns
 

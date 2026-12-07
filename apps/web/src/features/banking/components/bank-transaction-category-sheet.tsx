@@ -1,7 +1,8 @@
 import type {BankTransactionCategory} from '@wisp/contracts';
 import {Check} from 'lucide-react';
-import type {ReactNode} from 'react';
+import {type ReactNode, useState} from 'react';
 
+import {SearchInput} from '@/components/shared/search-input';
 import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
 import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
@@ -16,7 +17,10 @@ import {formatBankTransactionCategory} from '../utils/formatters';
 import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
 import {PickerSheetContent} from './picker-sheet-content';
 
-/** The category list as a sheet from the bottom, for screens where the transaction details are a sheet too. */
+/**
+ * The category list as a sheet from the bottom, for screens where the transaction details are a sheet too. Its search
+ * box narrows the list by any part of a category's name, and takes focus only when tapped.
+ */
 export function BankTransactionCategorySheet({
   trigger,
   open,
@@ -38,8 +42,21 @@ export function BankTransactionCategorySheet({
   'data-testid'?: string;
 }) {
   const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => onOpenChange(false));
+  const [query, setQuery] = useState('');
+  const needle = query.trim().toLowerCase();
+  const groups = groupCategories(
+    PICKABLE_CATEGORIES.filter((category) =>
+      formatBankTransactionCategory(category).toLowerCase().includes(needle),
+    ),
+  );
   return (
-    <Drawer open={open} onOpenChange={onOpenChange}>
+    <Drawer
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) setQuery('');
+        onOpenChange(next);
+      }}
+    >
       <DrawerTrigger asChild>{trigger}</DrawerTrigger>
       <PickerSheetContent
         ref={escapeRef}
@@ -57,10 +74,22 @@ export function BankTransactionCategorySheet({
         title={title}
         description={description}
       >
-        {/* A plain scroller: the drawer tells a scroll from a drag down by it. */}
-        <div className='min-h-0 overflow-y-auto overscroll-contain'>
+        <SearchInput
+          variant='panel'
+          value={query}
+          onValueChange={setQuery}
+          placeholder='Search categories…'
+          aria-label='Search categories'
+        />
+        {/* A plain scroller: the drawer tells a scroll from a drag down by it. Its height holds while the list narrows. */}
+        <div className='h-[78dvh] min-h-0 overflow-y-auto overscroll-contain'>
+          {groups.length === 0 && (
+            <p role='status' className='px-4 py-6 text-body-small text-muted-foreground'>
+              No categories found.
+            </p>
+          )}
           <div className='grid gap-2 p-2'>
-            {groupCategories(PICKABLE_CATEGORIES).map((group) => (
+            {groups.map((group) => (
               <div key={group.label ?? 'categories'}>
                 {group.label && (
                   <p aria-hidden='true' className={cn(CATEGORY_GROUP_LABEL, 'px-2 pt-2 pb-1')}>

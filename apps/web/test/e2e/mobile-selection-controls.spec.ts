@@ -71,13 +71,20 @@ async function openExpirationSelect(page: Page) {
   return select;
 }
 
-test('touch date selection offers finger-sized quick ranges and a full seven-column calendar on a narrow phone', async ({
+test('touch date selection offers finger-sized ranges and, under Custom, a full seven-column calendar on a narrow phone', async ({
   page,
 }) => {
   await page.goto('/transactions');
   const drawer = await openTransactionFilter(page, 'Date');
+  const ranges = drawer.getByRole('radiogroup', {name: 'Date range'});
+  await expect(ranges.getByRole('radio')).toHaveCount(9);
+  for (const range of await ranges.getByRole('radio').all()) {
+    expect((await boxOf(range)).height).toBeGreaterThanOrEqual(44);
+  }
   const calendar = drawer.getByTestId('bank-transaction-mobile-calendar');
-  await expect(calendar).toBeVisible();
+  await expect(calendar).toHaveCount(0);
+  await ranges.getByRole('radio', {name: 'Custom', exact: true}).tap();
+  await expect(calendar).toBeInViewport();
   await expect(drawer).toHaveCSS('overflow-y', 'hidden');
   await animationsSettled(drawer);
   const sheet = await boxOf(drawer);
@@ -113,14 +120,10 @@ test('touch date selection offers finger-sized quick ranges and a full seven-col
   expect(lastDay.x + lastDay.width).toBeLessThanOrEqual(bounds.x + bounds.width);
   await calendar.getByRole('gridcell', {name: '5', exact: true}).tap();
   await expect(page).toHaveURL(/[?&]date=/);
-  const quickRanges = calendar.getByRole('radiogroup', {name: 'Quick ranges'});
-  for (const range of await quickRanges.getByRole('radio').all()) {
-    expect((await boxOf(range)).height).toBeGreaterThanOrEqual(44);
-  }
-  const thisMonth = quickRanges.getByRole('radio', {name: 'This month'});
+  const thisMonth = ranges.getByRole('radio', {name: 'This month', exact: true});
   await thisMonth.tap();
   await expect(thisMonth).toBeChecked();
-  await expect(thisMonth).toHaveCSS('font-weight', '600');
+  await expect(calendar).toHaveCount(0);
 });
 
 for (const width of [320, 820]) {

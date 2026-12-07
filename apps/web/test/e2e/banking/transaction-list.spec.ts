@@ -31,6 +31,7 @@ import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
+  isRound,
   swipeDrawerDown,
 } from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
@@ -324,6 +325,33 @@ const summaryLine = (page: Page) => page.getByTestId('bank-transactions-summary-
 const last = <T>(items: T[]) => items[items.length - 1];
 const textOf = (locator: Locator) =>
   locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
+
+/** How a search box inside a menu, a panel or a pop-up is drawn: one borderless line over a hairline. */
+const searchLine = (input: Locator) =>
+  input.evaluate((element) => {
+    const field = getComputedStyle(element);
+    const row = getComputedStyle(element.parentElement!);
+    return {
+      height: field.height,
+      fill: field.backgroundColor,
+      border: field.borderTopWidth,
+      outline: field.outlineStyle,
+      hairline: row.borderBottomWidth,
+      inset: row.paddingLeft,
+      spansPanel:
+        element.parentElement!.getBoundingClientRect().width ===
+        element.parentElement!.parentElement!.clientWidth,
+    };
+  });
+const SEARCH_LINE = {
+  height: '44px',
+  fill: 'rgba(0, 0, 0, 0)',
+  border: '0px',
+  outline: 'none',
+  hairline: '1px',
+  inset: '12px',
+  spansPanel: true,
+};
 
 const ALL_TOTALS = 'All dates 120 transactions Spent €1,190.00 Income +€25.00 Net -€1,165.00';
 const SHOPPING_TOTALS = 'All dates 40 transactions Spent €400.00 Income €0.00 Net -€400.00';
@@ -1159,7 +1187,7 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await expect(page).not.toHaveURL(/waiting=/);
 });
 
-test('the filter menu lists the filters and the order, and opens one filter’s options beside it under a fixed search, as tall as they need up to its cap', async ({
+test('the filter menu lists the filters and the order, and opens one filter’s options beside it under a fixed search', async ({
   page,
 }) => {
   await mockLedger(page, history(), {accounts: 'several'});
@@ -1219,31 +1247,15 @@ test('the filter menu lists the filters and the order, and opens one filter’s 
   expect(dateBox.y).toBe(listBox.y);
   expect(await boxOf(list)).toEqual(listBox);
   await expect(filters.first()).toHaveAttribute('aria-expanded', 'true');
-  await expect(pane.getByRole('combobox', {name: 'Month', exact: true})).toBeVisible();
-  await expect(pane.locator('select')).toHaveCount(0);
-  const lastMonth = pane.getByRole('radio', {name: 'Last 30 days'});
-  const restingColour = await lastMonth.evaluate((element) => getComputedStyle(element).color);
-  await lastMonth.hover();
-  // Read once the hover's colour transition has run.
-  await animationsSettled(lastMonth);
-  expect(await lastMonth.evaluate((element) => getComputedStyle(element).color)).toBe(
-    restingColour,
-  );
+  // The ready-made ranges fit without scrolling.
   expect(await viewport.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(
     true,
   );
-  await pane.getByRole('combobox', {name: 'Month', exact: true}).click();
-  await page.getByRole('option', {name: 'May', exact: true}).click();
-  await expect(pane.getByRole('grid').getByRole('row')).toHaveCount(7);
-  await expect
-    .poll(() => viewport.evaluate((element) => element.scrollHeight <= element.clientHeight))
-    .toBe(true);
 
   await openTransactionFilter(page, 'Categories');
   await expect(filters.first()).toHaveAttribute('aria-expanded', 'false');
   await expect.poll(scrollers).toEqual({areas: 1, nested: 0});
   const fullHeight = (await boxOf(pane)).height;
-  expect(fullHeight).toBeGreaterThan(listBox.height);
   const search = pane.getByPlaceholder('Search categories…');
   const searchBefore = await boxOf(search);
   await viewport.hover();
@@ -1280,6 +1292,8 @@ test('the filter menu lists the filters and the order, and opens one filter’s 
   await expect.poll(scrollers).toEqual({areas: 1, nested: 0});
   const accounts = pane.getByRole('option');
   await expect(accounts).toHaveCount(3);
+  // A list this short has no search box.
+  await expect(pane.getByRole('combobox')).toHaveCount(0);
   await expect(accounts.first()).toHaveText(
     `${CURRENT_ACCOUNT.details}${MOCK_CONNECTION.aspspName}·EUR`,
   );
@@ -1290,6 +1304,204 @@ test('the filter menu lists the filters and the order, and opens one filter’s 
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(page).toHaveURL(/categories=%5B%22HOME_IMPROVEMENT%22/);
+});
+
+test('the menu and its panels share one search line, title inset, option spacing and round boxes, and a value of ordinary length shows whole', async ({
+  page,
+}) => {
+  await mockLedger(page, history());
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  await page.getByTestId('bank-transaction-filters-trigger').click();
+  const list = page.getByTestId('bank-transaction-filters-list');
+  const pane = page.getByTestId('bank-transaction-filters-pane');
+  await animationsSettled(page.getByTestId('bank-transaction-filters'));
+  // The menu opens with the caret in its search box, drawn as the search line of every panel and pop-up.
+  const filterSearch = list.getByRole('searchbox', {name: 'Search filters'});
+  await expect(filterSearch).toBeFocused();
+  expect(await searchLine(filterSearch)).toEqual(SEARCH_LINE);
+
+  await openTransactionFilter(page, 'Categories');
+  expect(await searchLine(pane.getByPlaceholder('Search categories…'))).toEqual(SEARCH_LINE);
+  // The title sits as far from its panel's top as from its side, at the inset of the menu's first heading.
+  const textLeft = (heading: Locator) =>
+    heading.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect().left;
+    });
+  const title = pane.getByRole('heading', {level: 2});
+  const [listBox, paneBox] = await Promise.all([boxOf(list), boxOf(pane)]);
+  const titleInset = (await textLeft(title)) - paneBox.x;
+  expect(titleInset).toBe((await textLeft(list.getByRole('heading').first())) - listBox.x);
+  expect(Math.abs((await boxOf(title)).y - paneBox.y - titleInset)).toBeLessThanOrEqual(2);
+  // One list: Not categorized is as close to the next category as any two categories are.
+  const options = pane.getByRole('option');
+  await expect(options.first()).toHaveText('Not categorized');
+  const [first, second, third] = await Promise.all(
+    [0, 1, 2].map((index) => boxOf(options.nth(index))),
+  );
+  expect(second.y - first.y).toBe(third.y - second.y);
+  // A box for a choice among several is a circle.
+  expect(await isRound(options.first().locator('div').first())).toBe(true);
+
+  await openTransactionFilter(page, 'Category source');
+  await pane.getByRole('option', {name: 'From your history', exact: true}).click();
+  const source = list.getByRole('button', {name: /^Category source/});
+  await expect(source).toHaveText('Category sourceFrom your history');
+  expect(
+    await source
+      .getByText('From your history')
+      .evaluate((element) => element.scrollWidth <= element.clientWidth),
+  ).toBe(true);
+
+  // Under Custom, the calendar's month and year are the app's own selects, and its weeks start on Monday.
+  await openTransactionFilter(page, 'Date');
+  await pane.getByRole('radio', {name: 'Custom', exact: true}).click();
+  await expect(pane.locator('select')).toHaveCount(0);
+  await pane.getByRole('combobox', {name: 'Month', exact: true}).click();
+  // A month of six weeks.
+  await page.getByRole('option', {name: 'August', exact: true}).click();
+  await expect(pane.getByRole('grid').getByRole('row')).toHaveCount(7);
+  await expect(pane.getByRole('columnheader').first()).toHaveText('Mo');
+});
+
+test('with more than eight bank accounts, their panel narrows them from a search box', async ({
+  page,
+}) => {
+  await mockLedger(page, history());
+  await mockBankConnections(page, [
+    {
+      ...connection('one'),
+      bankAccounts: Array.from({length: 9}, (_, index) => ({
+        ...CURRENT_ACCOUNT,
+        id: `00000000-0000-4000-8000-0000000007${String(index).padStart(2, '0')}`,
+        name: `Example account ${index + 1}`,
+        details: `Example account ${index + 1}`,
+      })),
+    },
+  ]);
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  const panel = await openTransactionFilter(page, 'Bank accounts');
+  await expect(panel.getByRole('option')).toHaveCount(9);
+  await panel.getByPlaceholder('Search bank accounts…').fill('account 7');
+  await expect(panel.getByRole('option')).toHaveText(['Example account 7Mock ASPSP·EUR']);
+});
+
+test('a merchant chosen in the menu is named on its row and its chip before its own lookup answers, and one set by a link once it has', async ({
+  page,
+}) => {
+  await mockLedger(page, history());
+  const merchant = (letter: string, name: string): MerchantGroup => ({
+    id: `k_${letter.repeat(32)}`,
+    name,
+    kind: 'MERCHANT',
+    logoUrl: null,
+    spent: '120.00',
+    received: '0.00',
+    count: 12,
+    lastDate: '2026-11-10',
+    baseCurrency: 'EUR',
+    paid: '120.00',
+    refunded: '0.00',
+    paymentCount: 12,
+    averagePayment: '10.00',
+    firstDate: '2026-01-10',
+    firstPaymentDate: '2026-01-10',
+    lastPaymentDate: '2026-11-10',
+    excluded: {missingBaseAmount: 0},
+    variants: [],
+  });
+  const merchants = [merchant('c', 'Example Bakery'), merchant('d', 'Example Bookshop')];
+  await page.route(/\/merchants\?/, (route) =>
+    fulfillJson(route, {baseCurrency: 'EUR', merchants, total: merchants.length}),
+  );
+  const lookups: Array<() => void> = [];
+  await page.route(/\/merchants\/k_[cd]{32}$/, async (route) => {
+    await new Promise<void>((resolve) => lookups.push(resolve));
+    await fulfillJson(
+      route,
+      merchants.find(({id}) => route.request().url().endsWith(id)),
+    );
+  });
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  const chips = page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
+  try {
+    const panel = await openTransactionFilter(page, 'Merchant');
+    await panel.getByRole('option', {name: 'Example Bakery', exact: true}).click();
+    await expect.poll(() => lookups.length).toBe(1);
+    await expect(chips).toHaveText(['Example Bakery']);
+    await expect(panel.getByRole('button', {name: /^Merchant/})).toHaveText(
+      'MerchantExample Bakery',
+    );
+    lookups.shift()!();
+    await page.keyboard.press('Escape');
+
+    // A link names only the merchant's id.
+    await page.goto(`/transactions?merchantGroup=${merchants[1].id}`);
+    await expect.poll(() => lookups.length).toBe(1);
+    await expect(chips).toHaveText(['One merchant']);
+    lookups.shift()!();
+    await expect(chips).toHaveText(['Example Bookshop']);
+  } finally {
+    for (const release of lookups) release();
+  }
+});
+
+test.describe('on a scaled display', () => {
+  // There a pop-up that is placed again lands a fraction of a pixel off.
+  test.use({deviceScaleFactor: 1.25});
+
+  for (const width of [1440, 768]) {
+    test(`at ${width}px a filter's panel opens beside the menu without moving it, no taller than the menu, its options scrolling inside`, async ({
+      page,
+    }) => {
+      await mockLedger(page, history(), {accounts: 'several'});
+      await page.setViewportSize({width, height: 900});
+      await page.goto('/transactions');
+      await page.getByTestId('bank-transaction-filters-trigger').click();
+      await animationsSettled(page.getByTestId('bank-transaction-filters'));
+      const list = page.getByTestId('bank-transaction-filters-list');
+      const pane = page.getByTestId('bank-transaction-filters-pane');
+      const viewport = pane.locator('[data-radix-scroll-area-viewport]');
+      const edges = (locator: Locator) =>
+        locator.evaluate((element) => {
+          const {left, right, top, bottom} = element.getBoundingClientRect();
+          return {left, right, top, bottom};
+        });
+      const menu = await edges(list);
+
+      for (const filter of ['Categories', 'Status', 'Date']) {
+        await openTransactionFilter(page, filter);
+        expect(await edges(list), `${filter}: the menu stays put`).toEqual(menu);
+        const box = await edges(pane);
+        expect(box.right, `${filter}: beside the menu`).toBeLessThan(menu.left);
+        expect(box.left, `${filter}: on screen`).toBeGreaterThanOrEqual(0);
+        expect(box.top).toBe(menu.top);
+        expect(box.bottom, `${filter}: no taller than the menu`).toBeLessThanOrEqual(menu.bottom);
+      }
+      // The categories outgrow the menu, so they scroll inside their panel.
+      await openTransactionFilter(page, 'Categories');
+      expect(
+        await viewport.evaluate((element) => element.scrollHeight > element.clientHeight),
+      ).toBe(true);
+
+      // With Custom chosen the calendar is reached by scrolling inside the panel, which keeps to the menu's height.
+      await openTransactionFilter(page, 'Date');
+      await pane.getByRole('radio', {name: 'Custom', exact: true}).click();
+      const day = pane.getByRole('gridcell', {name: '5', exact: true}).first();
+      await day.scrollIntoViewIfNeeded();
+      expect((await edges(pane)).bottom).toBeLessThanOrEqual(menu.bottom);
+      expect(await edges(list)).toEqual(menu);
+      const dayBox = await edges(day);
+      expect(dayBox.top).toBeGreaterThanOrEqual(menu.top);
+      expect(dayBox.bottom).toBeLessThanOrEqual(menu.bottom);
+      await day.click();
+      await expect(page).toHaveURL(/[?&]date=/);
+    });
+  }
 });
 
 test('shows every filter in force as a removable chip, Home drills included, and Clear removes them', async ({
@@ -2647,6 +2859,7 @@ for (const theme of ['light', 'dark'] as const) {
             .locator('[data-radix-scroll-area-viewport]');
           await animationsSettled(page.locator('[data-radix-popper-content-wrapper]'));
           const [searchBefore, listBox] = await Promise.all([boxOf(search), boxOf(list)]);
+          expect(await searchLine(search)).toEqual(SEARCH_LINE);
           expect(listBox.height).toBeLessThanOrEqual(288);
           await list.hover();
           await page.mouse.wheel(0, 2000);
@@ -2654,6 +2867,18 @@ for (const theme of ['light', 'dark'] as const) {
           expect((await boxOf(search)).y).toBe(searchBefore.y);
           await search.fill('hous');
           await expect(page.getByRole('option')).toHaveText(['Housing and utilities']);
+        }
+        if (width < 1440) {
+          // The sheet's search box waits for a tap, so no keyboard covers the list as it opens.
+          const sheet = page.getByTestId('bulk-category-sheet');
+          const search = sheet.getByRole('searchbox', {name: 'Search categories'});
+          await expect(search).not.toBeFocused();
+          expect(await searchLine(search)).toEqual({...SEARCH_LINE, outline: expect.any(String)});
+          await search.fill('hous');
+          await expect(sheet.getByRole('listitem')).toHaveText(['Housing and utilities']);
+          await search.fill('no such category');
+          await expect(sheet.getByRole('status')).toHaveText('No categories found.');
+          await search.fill('hous');
         }
         await (
           width < 1440
@@ -2932,6 +3157,7 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
   await listRows(page).nth(0).hover();
   expect(await shown(0)).toBe('1');
   await expect(tile(0)).toBeHidden();
+  expect(await isRound(box(0))).toBe(true);
   await expect(footer).toBeVisible();
 
   await box(0).click();

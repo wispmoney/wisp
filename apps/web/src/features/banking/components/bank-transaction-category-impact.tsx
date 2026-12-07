@@ -1,15 +1,15 @@
-import * as CheckboxPrimitive from '@radix-ui/react-checkbox';
 import {
   BankTransaction,
   BankTransactionCategory,
   BankTransactionCategoryImpact,
 } from '@wisp/contracts';
-import {ArrowRight, Check, ChevronRight, Minus, Sparkles} from 'lucide-react';
+import {ArrowRight, ChevronRight, Sparkles} from 'lucide-react';
 import {useEffect, useId, useMemo, useRef, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
+import {Checkbox} from '@/components/ui/checkbox';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
@@ -47,33 +47,6 @@ const tickState = (ticked: number, total: number): boolean | 'indeterminate' => 
 
 const rowDate = (row: ImpactRow) =>
   formatBankTransactionDate(row.transactionDate ?? row.bookingDate);
-
-function Checkbox({
-  checked,
-  onCheckedChange,
-  label,
-}: {
-  checked: boolean | 'indeterminate';
-  onCheckedChange: (checked: boolean) => void;
-  label: string;
-}) {
-  return (
-    <CheckboxPrimitive.Root
-      checked={checked}
-      onCheckedChange={(value) => onCheckedChange(value === true)}
-      aria-label={label}
-      className='peer h-4 w-4 shrink-0 rounded-sm border border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground'
-    >
-      <CheckboxPrimitive.Indicator className='flex items-center justify-center text-current'>
-        {checked === 'indeterminate' ? (
-          <Minus className='h-4 w-4' />
-        ) : (
-          <Check className='h-4 w-4' />
-        )}
-      </CheckboxPrimitive.Indicator>
-    </CheckboxPrimitive.Root>
-  );
-}
 
 function CategoryChip({category}: {category: string | null}) {
   return (
@@ -165,8 +138,8 @@ function SwapGroup({
       >
         <Checkbox
           checked={state}
-          onCheckedChange={(on) => onToggle(ids, on)}
-          label={`${fromLabel} to ${toLabel}`}
+          onCheckedChange={(on) => onToggle(ids, on === true)}
+          aria-label={`${fromLabel} to ${toLabel}`}
         />
         <Swap from={from} to={to} />
       </label>
@@ -208,8 +181,8 @@ function SwapGroup({
               >
                 <Checkbox
                   checked={selected.has(row.id)}
-                  onCheckedChange={(on) => onToggle([row.id], on)}
-                  label={`${row.displayDescription}, ${rowDate(row)}, ${formatCurrency(Number(row.amount), row.currency)}`}
+                  onCheckedChange={(on) => onToggle([row.id], on === true)}
+                  aria-label={`${row.displayDescription}, ${rowDate(row)}, ${formatCurrency(Number(row.amount), row.currency)}`}
                 />
                 <MerchantLogoTile
                   transaction={{

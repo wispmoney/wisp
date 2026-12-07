@@ -49,21 +49,23 @@ const CommandDialog = ({children, ...props}: DialogProps) => {
   );
 };
 
+/**
+ * The search line of a menu, panel or pop-up: one borderless row over a hairline, where the caret alone marks focus.
+ * `SearchInput`'s `panel` variant draws the same line.
+ */
+const COMMAND_INPUT_ROW = 'flex shrink-0 items-center border-b px-3';
+const COMMAND_INPUT_ICON = 'mr-2 h-4 w-4 shrink-0 opacity-50';
+const COMMAND_INPUT_FIELD =
+  'flex h-11 w-full min-w-0 rounded-md bg-transparent py-3 text-body outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 max-sm:text-base pointer-coarse:text-base';
+
 const CommandInput = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.Input>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.Input>
 >(({className, ...props}, ref) => (
   // eslint-disable-next-line react/no-unknown-property -- cmdk styles its input wrapper by this attribute
-  <div className='flex items-center border-b px-3' cmdk-input-wrapper=''>
-    <Search className='mr-2 h-4 w-4 shrink-0 opacity-50' />
-    <CommandPrimitive.Input
-      ref={ref}
-      className={cn(
-        'flex h-11 w-full rounded-md bg-transparent py-3 text-body outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 max-sm:text-base pointer-coarse:text-base',
-        className,
-      )}
-      {...props}
-    />
+  <div className={COMMAND_INPUT_ROW} cmdk-input-wrapper=''>
+    <Search className={COMMAND_INPUT_ICON} />
+    <CommandPrimitive.Input ref={ref} className={cn(COMMAND_INPUT_FIELD, className)} {...props} />
   </div>
 ));
 
@@ -169,6 +171,9 @@ const CommandShortcut = ({className, ...props}: React.HTMLAttributes<HTMLSpanEle
 CommandShortcut.displayName = 'CommandShortcut';
 
 export {
+  COMMAND_INPUT_FIELD,
+  COMMAND_INPUT_ICON,
+  COMMAND_INPUT_ROW,
   Command,
   CommandDialog,
   CommandInput,

@@ -8,6 +8,9 @@ import {BankTransactionFilterParams} from '../types/bank-transaction';
 import {BankAccountLabel} from './bank-account-label';
 import {FilterCheckIndicator} from './bank-transaction-multi-select-filter';
 
+/** A list this short is read at a glance; past it a search box heads the options. */
+const ACCOUNTS_WITHOUT_SEARCH = 8;
+
 /**
  * The account options for the filter menu. With one known account there is nothing to choose, so the filter menu leaves
  * the filter out (`showsAccountFilter`); while accounts load or fail, it says so instead.
@@ -43,7 +46,9 @@ export function BankTransactionAccountFilter({filters}: {filters: BankTransactio
   }
 
   return (
-    <FilterCommand search='Search bank accounts…'>
+    <FilterCommand
+      search={accounts.length > ACCOUNTS_WITHOUT_SEARCH ? 'Search bank accounts…' : undefined}
+    >
       <CommandEmpty>No bank accounts found.</CommandEmpty>
       <CommandGroup>
         {accounts.map((account) => (

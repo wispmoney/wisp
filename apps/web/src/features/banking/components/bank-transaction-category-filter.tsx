@@ -22,22 +22,22 @@ export function BankTransactionCategoryFilter({filters}: {filters: BankTransacti
   return (
     <FilterCommand search='Search categories…'>
       <CommandEmpty>No categories found.</CommandEmpty>
-      <CommandGroup>
-        <CommandItem
-          value={BANK_TRANSACTION_UNCATEGORIZED_LABEL}
-          onSelect={() => handleSelect(BANK_TRANSACTION_UNCATEGORIZED)}
-          checked={selectedValues.includes(BANK_TRANSACTION_UNCATEGORIZED)}
-        >
-          <FilterCheckIndicator
-            isSelected={selectedValues.includes(BANK_TRANSACTION_UNCATEGORIZED)}
-            className='mr-1'
-          />
-          <BankTransactionCategoryIcon category={null} className='h-5 w-5' />
-          <span className='truncate'>{BANK_TRANSACTION_UNCATEGORIZED_LABEL}</span>
-        </CommandItem>
-      </CommandGroup>
       {groupCategories(BANK_TRANSACTION_CATEGORIES).map((group) => (
         <CommandGroup key={group.label ?? 'categories'} heading={group.label ?? undefined}>
+          {group.label === null && (
+            <CommandItem
+              value={BANK_TRANSACTION_UNCATEGORIZED_LABEL}
+              onSelect={() => handleSelect(BANK_TRANSACTION_UNCATEGORIZED)}
+              checked={selectedValues.includes(BANK_TRANSACTION_UNCATEGORIZED)}
+            >
+              <FilterCheckIndicator
+                isSelected={selectedValues.includes(BANK_TRANSACTION_UNCATEGORIZED)}
+                className='mr-1'
+              />
+              <BankTransactionCategoryIcon category={null} className='h-5 w-5' />
+              <span className='truncate'>{BANK_TRANSACTION_UNCATEGORIZED_LABEL}</span>
+            </CommandItem>
+          )}
           {group.categories.map((category) => (
             <CommandItem
               key={category}

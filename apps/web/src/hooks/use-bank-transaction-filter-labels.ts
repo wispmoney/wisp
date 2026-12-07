@@ -10,14 +10,14 @@ import {
   type BankTransactionFilterParams,
 } from '@/features/banking/types/bank-transaction';
 import {amountFilterLabel} from '@/features/banking/utils/amount-filter';
-import {DATE_FILTER_PRESETS} from '@/features/banking/utils/date-filter-presets';
+import {findDateFilterPreset} from '@/features/banking/utils/date-filter-presets';
 import {
   CASH_FLOW_LABELS,
   CATEGORY_STATUS_LABELS,
   isFilterSet,
 } from '@/features/banking/utils/drill-filters';
 import {formatBankTransactionCategorySource} from '@/features/banking/utils/formatters';
-import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
+import {useMerchantName} from '@/features/merchants/api/use-get-merchant';
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 
 export type BankTransactionFilterKey = (typeof BANK_TRANSACTION_FILTER_KEYS)[number];
@@ -48,10 +48,7 @@ function several(
 }
 
 export function dateLabel(range: NonNullable<BankTransactionFilterParams['date']>, today: Date) {
-  const preset = DATE_FILTER_PRESETS.find(({getRange}) => {
-    const r = getRange(today);
-    return range.from && isSameDay(r.from, range.from) && range.to && isSameDay(r.to, range.to);
-  });
+  const preset = findDateFilterPreset(range, today);
   if (preset) return preset.label;
   const day = (date: Date) => format(date, 'd MMM yyyy');
   if (!range.from) return range.to ? `Until ${day(range.to)}` : 'Any date';
@@ -70,7 +67,7 @@ export function useBankTransactionFilterLabels(
   const reportingCurrency = useReportingCurrency().data?.currency;
   const currency = reportingCurrency ?? 'main currency';
   const {tags} = useGetTags();
-  const {merchant} = useGetMerchant(filters.merchantGroup);
+  const merchantName = useMerchantName(filters.merchantGroup);
   const chips: FilterLabel[] = [];
   if (filters.needsAttention) chips.push(one('needsAttention', 'To check'));
   if (filters.waiting) chips.push(one('waiting', 'Waiting'));
@@ -138,7 +135,7 @@ export function useBankTransactionFilterLabels(
       ),
     );
   if (filters.recurringSeriesKey) chips.push(one('recurringSeriesKey', 'One recurring payment'));
-  if (filters.merchantGroup) chips.push(one('merchantGroup', merchant?.name ?? 'One merchant'));
+  if (filters.merchantGroup) chips.push(one('merchantGroup', merchantName ?? 'One merchant'));
   if (filters.incomeSource) chips.push(one('incomeSource', 'One income source'));
   if (filters.tagIds?.length)
     chips.push(

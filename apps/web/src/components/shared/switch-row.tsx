@@ -7,7 +7,7 @@ type SwitchRowProps = {
   label: ReactNode;
   /** One line under the label saying what the switch's state means; announced when it changes. */
   status?: ReactNode;
-  /** A way out under the status, such as handing the choice back. */
+  /** A way out after the status, on its line where both fit, such as handing the choice back. */
   action?: ReactNode;
   checked: boolean;
   disabled?: boolean;
@@ -51,16 +51,21 @@ export function SwitchRow({
         >
           {label}
         </label>
-        {status && (
-          <span
-            id={statusId}
-            aria-live='polite'
-            className='mt-0.5 block text-body-small wrap-break-word text-muted-foreground'
-          >
-            {status}
-          </span>
+        {(status || action) && (
+          // The action's own padding is the gap after the status, and lines its text up with the label once wrapped.
+          <div className='mt-0.5 -ml-2 flex flex-wrap items-baseline'>
+            {status && (
+              <span
+                id={statusId}
+                aria-live='polite'
+                className='ml-2 block min-w-0 text-body-small wrap-break-word text-muted-foreground'
+              >
+                {status}
+              </span>
+            )}
+            {action && <span className='relative z-10 block w-fit'>{action}</span>}
+          </div>
         )}
-        {action && <span className='relative z-10 -ml-2 block w-fit'>{action}</span>}
       </div>
       <Switch
         id={id}

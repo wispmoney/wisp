@@ -5,7 +5,7 @@ import {
   BANK_TRANSACTION_CATEGORIZATION_SOURCES,
   BANK_TRANSACTION_UNCATEGORIZED,
 } from '@wisp/contracts';
-import {isSameDay, parseISO} from 'date-fns';
+import {parseISO} from 'date-fns';
 
 import type {FilterMenuMatch} from '@/components/shared/filter-menu';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
@@ -18,7 +18,10 @@ import {
   type BankTransactionFilterParams,
 } from '@/features/banking/types/bank-transaction';
 import {AMOUNT_FILTER_PRESETS, formatAmountBound} from '@/features/banking/utils/amount-filter';
-import {DATE_FILTER_PRESETS} from '@/features/banking/utils/date-filter-presets';
+import {
+  DATE_FILTER_PRESETS,
+  findDateFilterPreset,
+} from '@/features/banking/utils/date-filter-presets';
 import {CASH_FLOW_LABELS} from '@/features/banking/utils/drill-filters';
 import {formatBankTransactionCategorySource} from '@/features/banking/utils/formatters';
 import {
@@ -73,15 +76,11 @@ export function useBankTransactionFilterMatches(
   if (!needle) return {matches: [], isSearching: false};
 
   const day = parseISO(today);
-  const isDateRange = ({from, to}: {from: Date; to: Date}) =>
-    filters.date?.from !== undefined &&
-    filters.date.to !== undefined &&
-    isSameDay(filters.date.from, from) &&
-    isSameDay(filters.date.to, to);
+  const datePreset = findDateFilterPreset(filters.date, day);
   const local: Candidate[] = [
     ...DATE_FILTER_PRESETS.map((preset): Candidate => {
       const range = preset.getRange(day);
-      const isOn = isDateRange(range);
+      const isOn = preset.label === datePreset?.label;
       return {
         id: `date-${preset.label}`,
         filter: 'date',

@@ -58,16 +58,17 @@ export type FilterMenuSearch = {
   isSearching?: boolean;
 };
 
-// As tall as its step needs, up to 560px (a six-week month with its quick ranges) or the room on screen; past that
-// its options scroll.
-const PANEL =
-  'flex max-h-[min(--spacing(140),var(--radix-popover-content-available-height))] flex-col overflow-hidden';
+const PANEL = 'pointer-events-auto flex flex-col overflow-hidden';
+// As tall as its step needs, up to 560px or the room on screen; past that its options scroll.
+const PANEL_CAP = 'max-h-[min(--spacing(140),var(--radix-popover-content-available-height))]';
 const SHEET = 'max-h-[min(85dvh,--spacing(184))] overflow-hidden p-0';
 const SHEET_FOOTER =
   'mt-0 flex-row items-center gap-2 border-t px-4 py-3 pb-[calc(--spacing(3)+env(safe-area-inset-bottom))]';
 
 const SCROLL = 'flex min-h-0 flex-auto flex-col [&_[data-radix-scroll-area-viewport]>div]:block!';
-const paneWidth = (item: Pick<FilterMenuItem, 'wide'>) => (item.wide ? 'w-88' : 'w-72');
+const PANE_WIDTH = {wide: 'w-88', narrow: 'w-72'};
+const paneWidth = (item: Pick<FilterMenuItem, 'wide'>) =>
+  item.wide ? PANE_WIDTH.wide : PANE_WIDTH.narrow;
 
 /**
  * A panel's options: they alone scroll, in the app's own scrollbar, and the box grows with them up to the panel's
@@ -101,11 +102,7 @@ export function FilterCommand({
       shouldFilter={!onQueryChange}
       className='min-h-0 flex-auto rounded-none bg-transparent max-md:**:[[cmdk-item]]:min-h-12 max-md:**:[[cmdk-item]]:gap-3'
     >
-      {search && (
-        <div className='shrink-0 px-2 pt-2'>
-          <CommandInput placeholder={search} value={query} onValueChange={onQueryChange} />
-        </div>
-      )}
+      {search && <CommandInput placeholder={search} value={query} onValueChange={onQueryChange} />}
       <FilterPaneScroll>
         <CommandList className='max-h-none overflow-visible'>{children}</CommandList>
       </FilterPaneScroll>
@@ -126,14 +123,23 @@ function PaneReset({item, className}: {item: FilterMenuItem; className?: string}
   );
 }
 
-function PaneSurface({item, testId}: {item: FilterMenuItem; testId?: string}) {
+function PaneSurface({
+  item,
+  testId,
+  className,
+}: {
+  item: FilterMenuItem;
+  testId?: string;
+  className?: string;
+}) {
   return (
-    <PopoverSurface className={cn(PANEL, paneWidth(item))} data-testid={testId}>
-      <div className='flex h-9 shrink-0 items-end justify-between pr-2 pl-4'>
+    <PopoverSurface className={cn(PANEL, paneWidth(item), className)} data-testid={testId}>
+      <div className='flex shrink-0 items-start justify-between px-4 pt-3.5 pb-1'>
         <h2 className='text-caption font-medium text-muted-foreground'>
           {item.title ?? item.label}
         </h2>
-        <PaneReset item={item} className='-mb-1' />
+        {/* The button's box overhangs the header, so its text sits on the title's line, inset as the title is. */}
+        <PaneReset item={item} className='-my-2 -mr-2' />
       </div>
       <div className='flex min-h-0 flex-auto flex-col'>{item.pane}</div>
     </PopoverSurface>
@@ -172,7 +178,8 @@ function FilterOverlay({
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
         <PopoverContent
           align={align}
-          className='flex w-auto flex-row-reverse items-start gap-1.5 border-0 bg-transparent p-0 shadow-none'
+          // Only its panels take the pointer: a press on the room kept beside them lands on the page, and closes it.
+          className='pointer-events-none flex w-auto flex-row-reverse items-start gap-1.5 border-0 bg-transparent p-0 shadow-none'
           data-testid={testId}
           // A touch screen keeps its keyboard closed until a search box is tapped.
           onOpenAutoFocus={(event) => {
@@ -320,18 +327,17 @@ export function FilterMenu({
 
   const list = (
     <>
-      <div className='shrink-0 px-2 pt-2'>
-        <SearchInput
-          value={search.query}
-          onValueChange={(query) => {
-            search.onQueryChange(query);
-            setActive(null);
-          }}
-          placeholder='Search filters…'
-          aria-label='Search filters'
-          data-testid={`${testId}-search`}
-        />
-      </div>
+      <SearchInput
+        variant='panel'
+        value={search.query}
+        onValueChange={(query) => {
+          search.onQueryChange(query);
+          setActive(null);
+        }}
+        placeholder='Search filters…'
+        aria-label='Search filters'
+        data-testid={`${testId}-search`}
+      />
       <ScrollArea type='auto' className={SCROLL}>
         {needle
           ? found()
@@ -373,10 +379,23 @@ export function FilterMenu({
       }
       surfaces={
         <>
-          <PopoverSurface className={cn(PANEL, 'w-68')} data-testid={`${testId}-list`}>
+          <PopoverSurface className={cn(PANEL, PANEL_CAP, 'w-84')} data-testid={`${testId}-list`}>
             {list}
           </PopoverSurface>
-          {shown && <PaneSurface item={shown} testId={`${testId}-pane`} />}
+          {/*
+           * A panel's place, kept while none is open: the pop-up never changes size, so opening one cannot move the
+           * menu (a pop-up that grows is placed again, and lands a fraction of a pixel off on a scaled display). It
+           * takes the menu's height and adds none, so the panel in it is never taller than the menu.
+           */}
+          <div className={cn('relative shrink-0 self-stretch', PANE_WIDTH.wide)}>
+            {shown && (
+              <PaneSurface
+                item={shown}
+                testId={`${testId}-pane`}
+                className='absolute top-0 right-0 max-h-full'
+              />
+            )}
+          </div>
         </>
       }
       sheetHeader={
@@ -432,7 +451,7 @@ export function FilterPanel({
       align='start'
       testId={testId}
       confirmLabel={confirmLabel}
-      surfaces={<PaneSurface item={shown} />}
+      surfaces={<PaneSurface item={shown} className={PANEL_CAP} />}
       sheetHeader={<DrawerTitle className='px-2'>{shown.title ?? shown.label}</DrawerTitle>}
       sheetBody={<div className='flex min-h-0 flex-auto flex-col'>{shown.pane}</div>}
       sheetItem={shown}

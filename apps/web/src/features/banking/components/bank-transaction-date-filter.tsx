@@ -1,19 +1,29 @@
 import {useNavigate} from '@tanstack/react-router';
-import {isSameDay, parseISO, startOfYear, subYears} from 'date-fns';
-import {type ChangeEvent, Children, type ReactElement, isValidElement, useState} from 'react';
+import {parseISO, startOfYear, subYears} from 'date-fns';
+import {Check} from 'lucide-react';
+import {
+  type ChangeEvent,
+  Children,
+  type ReactElement,
+  isValidElement,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import {DateRange, type DropdownProps} from 'react-day-picker';
 
 import {FilterPaneScroll} from '@/components/shared/filter-menu';
 import {Calendar} from '@/components/ui/calendar';
+import {CHOICE_LIST, SHEET_CHOICE_ROW} from '@/components/ui/choice-list';
 import {Select, SelectContent, SelectItem, SelectTrigger} from '@/components/ui/select';
-import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {useIsMobile} from '@/hooks/use-is-mobile';
+import {cn} from '@/utils/cn';
 
 import {BankTransactionFilterParams} from '../types/bank-transaction';
 import {
   DATE_FILTER_HISTORY_YEARS,
   DATE_FILTER_PRESETS,
-  DateFilterRange,
+  findDateFilterPreset,
 } from '../utils/date-filter-presets';
 
 /**
@@ -62,6 +72,12 @@ export function BankTransactionDateFilter({
   const navigate = useNavigate({from: '/transactions/'});
   const today = parseISO(day);
   const [month, setMonth] = useState(() => filters.date?.from ?? today);
+  const [customChosen, setCustomChosen] = useState(false);
+  const calendarRef = useRef<HTMLDivElement>(null);
+  // The calendar opens under the last option, below what a short panel shows.
+  useEffect(() => {
+    if (customChosen) calendarRef.current?.scrollIntoView({block: 'nearest'});
+  }, [customChosen]);
 
   const handleSelect = async (range: DateRange | undefined) => {
     const date = range?.from ? {from: range.from, to: range.to} : undefined;
@@ -70,63 +86,63 @@ export function BankTransactionDateFilter({
     });
   };
 
-  const handlePresetSelect = async (range: DateFilterRange) => {
-    setMonth(range.from);
-    await handleSelect(range);
-  };
-
-  const activePreset = DATE_FILTER_PRESETS.find((preset) => {
-    const range = preset.getRange(today);
-    return (
-      filters.date?.from !== undefined &&
-      filters.date.to !== undefined &&
-      isSameDay(filters.date.from, range.from) &&
-      isSameDay(filters.date.to, range.to)
-    );
-  });
+  const preset = customChosen ? undefined : findDateFilterPreset(filters.date, today);
+  const isCustom = customChosen || (!preset && Boolean(filters.date?.from ?? filters.date?.to));
+  const options = [
+    ...DATE_FILTER_PRESETS.map(({label, getRange}) => ({
+      label,
+      isChosen: label === preset?.label,
+      choose: () => {
+        const range = getRange(today);
+        setCustomChosen(false);
+        setMonth(range.from);
+        void handleSelect(range);
+      },
+    })),
+    {label: 'Custom', isChosen: isCustom, choose: () => setCustomChosen(true)},
+  ];
 
   return (
     <FilterPaneScroll>
-      <div
-        className='overflow-hidden rounded-md border bg-background'
-        data-testid='bank-transaction-mobile-calendar'
-      >
-        <ToggleGroup
-          type='single'
-          variant='segment'
-          size='segmentFit'
-          aria-label='Quick ranges'
-          orientation='horizontal'
-          value={activePreset?.label ?? ''}
-          // Choosing the range already in force again keeps it.
-          onValueChange={(label) => {
-            const preset = DATE_FILTER_PRESETS.find((candidate) => candidate.label === label);
-            if (preset) void handlePresetSelect(preset.getRange(today));
-          }}
-          className='grid grid-cols-2 gap-1 border-b p-2 min-[360px]:grid-cols-3'
-        >
-          {DATE_FILTER_PRESETS.map((preset) => (
-            <ToggleGroupItem key={preset.label} value={preset.label}>
-              {preset.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        <Calendar
-          className='w-full'
-          fill
-          mode='range'
-          captionLayout='dropdown-buttons'
-          fromDate={startOfYear(subYears(today, DATE_FILTER_HISTORY_YEARS))}
-          toDate={today}
-          today={today}
-          month={month}
-          onMonthChange={setMonth}
-          selected={filters.date as DateRange | undefined}
-          onSelect={handleSelect}
-          disabled={{after: today}}
-          components={isMobile ? undefined : {Dropdown: CalendarSelect}}
-        />
+      <div role='radiogroup' aria-label='Date range' className={CHOICE_LIST}>
+        {options.map(({label, isChosen, choose}) => (
+          <button
+            key={label}
+            type='button'
+            role='radio'
+            aria-checked={isChosen}
+            onClick={choose}
+            className={cn(SHEET_CHOICE_ROW, 'flex items-center justify-between')}
+          >
+            {label}
+            {isChosen && <Check aria-hidden='true' className='size-4 text-primary' />}
+          </button>
+        ))}
       </div>
+      {isCustom && (
+        <div
+          ref={calendarRef}
+          className='mt-2 overflow-hidden rounded-md border bg-background'
+          data-testid='bank-transaction-mobile-calendar'
+        >
+          <Calendar
+            className='w-full'
+            fill
+            mode='range'
+            captionLayout='dropdown-buttons'
+            weekStartsOn={1}
+            fromDate={startOfYear(subYears(today, DATE_FILTER_HISTORY_YEARS))}
+            toDate={today}
+            today={today}
+            month={month}
+            onMonthChange={setMonth}
+            selected={filters.date as DateRange | undefined}
+            onSelect={handleSelect}
+            disabled={{after: today}}
+            components={isMobile ? undefined : {Dropdown: CalendarSelect}}
+          />
+        </div>
+      )}
     </FilterPaneScroll>
   );
 }

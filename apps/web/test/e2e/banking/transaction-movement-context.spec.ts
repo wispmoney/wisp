@@ -338,6 +338,18 @@ test.describe('the Own transfer switch', () => {
       await expect(setting).toHaveText(
         `Own transfer${state.status}${state.handBack ? 'Let Wisp decide' : ''}`,
       );
+      if (state.handBack) {
+        // The way back follows the status on its line, and drops under a status that leaves it no room.
+        const [status, handBack] = await Promise.all([
+          boxOf(setting.getByText(state.status, {exact: true})),
+          boxOf(setting.getByRole('button', {name: 'Let Wisp decide'})),
+        ]);
+        // Compared by their middles: the rail may still be sliding in, a fraction of a pixel between the two reads.
+        const sameLine =
+          Math.abs(handBack.y + handBack.height / 2 - status.y - status.height / 2) < 4 &&
+          handBack.x > status.x + status.width / 2;
+        expect(sameLine, state.status).toBe(state.status.length < 20);
+      }
       await expect(inspector.getByTestId('left-out-setting')).toContainText(
         state.ownTransfer ? 'Outside income and spending already.' : 'Counted in every total.',
       );

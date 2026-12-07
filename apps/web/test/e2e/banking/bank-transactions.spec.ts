@@ -601,6 +601,7 @@ test.describe('bank transactions', () => {
     await expect(page.getByTestId('bank-transaction-filters')).toBeHidden();
 
     await openTransactionFilter(page, 'Date');
+    await page.getByRole('radio', {name: 'Custom', exact: true}).click();
     for (let monthIndex = 0; monthIndex < 24; monthIndex += 1) {
       if (await page.getByText('August 2026', {exact: true}).isVisible()) break;
       await page.getByRole('button', {name: 'Go to previous month'}).click();
@@ -612,26 +613,43 @@ test.describe('bank transactions', () => {
     await expect(page.getByText('Provider purchase')).not.toBeVisible();
   });
 
-  test('picks booking dates from one-line quick ranges and the month and year dropdowns', async ({
+  test('picks a ready-made date range from the list, and days from the calendar under Custom', async ({
     page,
   }) => {
     await page.setViewportSize({width: 1280, height: 720});
     await page.goto('/transactions');
 
-    await openTransactionFilter(page, 'Date');
-    const quickRanges = page.getByRole('radiogroup', {name: 'Quick ranges'});
-    await quickRanges.getByRole('radio', {name: 'Last 30 days'}).click();
-    for (const range of await quickRanges.getByRole('radio').all()) {
-      expect(await range.evaluate((button) => button.scrollHeight <= button.clientHeight)).toBe(
-        true,
-      );
-    }
-    await quickRanges.getByRole('radio', {name: 'Last year'}).click();
+    const panel = await openTransactionFilter(page, 'Date');
+    const ranges = panel.getByRole('radiogroup', {name: 'Date range'});
+    const range = (name: string) => ranges.getByRole('radio', {name, exact: true});
+    const calendar = panel.getByRole('grid');
+    await expect(ranges.getByRole('radio')).toHaveText([
+      'This week',
+      'Last week',
+      'This month',
+      'Last month',
+      'Last 30 days',
+      'This year',
+      'Last year',
+      'Last 365 days',
+      'Custom',
+    ]);
+    await expect(ranges.getByRole('radio', {checked: true})).toHaveCount(0);
+    await expect(calendar).toHaveCount(0);
 
+    // A ready-made range applies at once and needs no calendar.
+    await range('Last year').click();
     const lastYear = new Date().getFullYear() - 1;
     await expect(page).toHaveURL(/[?&]date=/);
     await expect(page.getByRole('button', {name: 'Remove filter: Last year'})).toBeVisible();
-    await expect(quickRanges.getByRole('radio', {name: 'Last year'})).toBeChecked();
+    await expect(ranges.getByRole('radio', {checked: true})).toHaveText(['Last year']);
+    await expect(calendar).toHaveCount(0);
+
+    // Custom opens the calendar on the range in force, which stays until a day is picked.
+    await range('Custom').click();
+    await expect(ranges.getByRole('radio', {checked: true})).toHaveText(['Custom']);
+    await expect(calendar).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Remove filter: Last year'})).toBeVisible();
     const year = page.getByRole('combobox', {name: 'Year', exact: true});
     await expect(year).toHaveText(String(lastYear));
 
@@ -656,7 +674,15 @@ test.describe('bank transactions', () => {
         name: `Remove filter: 10 Mar ${targetYear} – 20 Mar ${targetYear}`,
       }),
     ).toBeVisible();
-    await expect(quickRanges.getByRole('radio', {name: 'Last year'})).not.toBeChecked();
+
+    // Opened again on days no ready-made range covers, the panel has Custom chosen and its calendar showing.
+    await page.keyboard.press('Escape');
+    await openTransactionFilter(page, 'Date');
+    await expect(ranges.getByRole('radio', {checked: true})).toHaveText(['Custom']);
+    await expect(calendar).toBeVisible();
+    await range('This month').click();
+    await expect(ranges.getByRole('radio', {checked: true})).toHaveText(['This month']);
+    await expect(calendar).toHaveCount(0);
   });
 
   test('filters transactions by one or multiple categories', async ({page}) => {
@@ -1004,6 +1030,7 @@ test.describe('bank transactions', () => {
     await page.goto('/transactions');
 
     const sheet = await openTransactionFilter(page, 'Date');
+    await sheet.getByRole('radio', {name: 'Custom', exact: true}).click();
     let dayButtons = sheet.locator('button[name="day"]:not([disabled]):not(.day-outside)');
     if ((await dayButtons.count()) < 2) {
       await sheet.getByRole('button', {name: 'Go to previous month'}).click();
