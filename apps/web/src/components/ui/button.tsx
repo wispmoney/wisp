@@ -24,6 +24,7 @@ const buttonVariants = cva(
         default: 'h-8 px-3',
         sm: 'h-7 px-2.5',
         icon: 'size-8',
+        corner: 'size-9',
         chip: 'h-8 min-w-0 gap-1.5 rounded-r-none pr-1.5 pl-2.5 font-normal',
         chipRemove: 'size-8 shrink-0 rounded-l-none sm:pointer-fine:w-6',
       },

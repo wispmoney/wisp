@@ -3,7 +3,7 @@ import * as React from 'react';
 
 import {FilterCommand} from '@/components/shared/filter-menu';
 import {CommandGroup, CommandItem} from '@/components/ui/command';
-import {useCashFlowFilter} from '@/hooks/use-cash-flow-filter';
+import {useBankTransactionCashFlowFilter} from '@/hooks/use-bank-transaction-cash-flow-filter';
 import {cn} from '@/utils/cn';
 
 import {type BankTransactionFilterParams, isInternalMovementKind} from '../types/bank-transaction';
@@ -17,7 +17,7 @@ const selectionLabel = (selection: boolean | 'mixed') => {
 };
 
 export function BankTransactionCashFlowFilter({filters}: {filters: BankTransactionFilterParams}) {
-  const {getSelection, toggle: handleSelect} = useCashFlowFilter(filters);
+  const {getSelection, toggle: handleSelect} = useBankTransactionCashFlowFilter(filters);
   const selectionDescriptionId = React.useId();
 
   return (

@@ -4,14 +4,14 @@ import {
   BANK_TRANSACTION_CATEGORIES,
   BANK_TRANSACTION_CATEGORIZATION_SOURCES,
   BANK_TRANSACTION_UNCATEGORIZED,
+  type BankTransactionCategory,
+  type Tag,
 } from '@wisp/contracts';
 import {parseISO} from 'date-fns';
 
 import type {FilterMenuMatch} from '@/components/shared/filter-menu';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
-import {BankTransactionCategoryIcon} from '@/features/banking/components/bank-transaction-category-icon';
-import {TagDot} from '@/features/banking/components/tag-pill';
 import {
   BANK_TRANSACTION_CATEGORY_LABELS,
   BANK_TRANSACTION_UNCATEGORIZED_LABEL,
@@ -32,20 +32,24 @@ import {
 import {useMerchantOptions} from '@/features/merchants/api/use-merchant-options';
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 
-import {useAmountFilter} from './use-amount-filter';
+import {useBankTransactionAmountFilter} from './use-bank-transaction-amount-filter';
 import {useBankTransactionArrayFilter} from './use-bank-transaction-array-filter';
-import {useCashFlowFilter} from './use-cash-flow-filter';
+import {useBankTransactionCashFlowFilter} from './use-bank-transaction-cash-flow-filter';
+import {useBankTransactionMerchantFilter} from './use-bank-transaction-merchant-filter';
+import {useBankTransactionStatusFilter} from './use-bank-transaction-status-filter';
 import {useDebouncedValue} from './use-debounced-value';
-import {useMerchantFilter} from './use-merchant-filter';
-import {useStatusFilter} from './use-status-filter';
 
 const MATCHES_SHOWN = 24;
 
-type Candidate = Omit<FilterMenuMatch, 'filter' | 'lead'> & {
+/** A found value before it is drawn: its filter by id, and what marks it when not the filter's icon. */
+export type BankTransactionFilterMatch = Omit<FilterMenuMatch, 'filter' | 'lead'> & {
   filter: TransactionFilterId;
+  mark?: {category: BankTransactionCategory | null} | {tagColor: Tag['color']};
+};
+
+type Candidate = BankTransactionFilterMatch & {
   /** More words a value is found by, such as an account's bank. */
   words?: string;
-  lead?: FilterMenuMatch['lead'];
 };
 
 /**
@@ -57,17 +61,17 @@ export function useBankTransactionFilterMatches(
   filters: BankTransactionFilterParams,
   query: string,
   today: string,
-): {matches: FilterMenuMatch[]; isSearching: boolean} {
+): {matches: BankTransactionFilterMatch[]; isSearching: boolean} {
   const needle = query.trim().toLowerCase();
   const navigate = useNavigate({from: '/transactions/'});
   const categories = useBankTransactionArrayFilter(filters, 'categories');
   const tagFilter = useBankTransactionArrayFilter(filters, 'tagIds');
   const accountFilter = useBankTransactionArrayFilter(filters, 'bankAccountIds');
   const sources = useBankTransactionArrayFilter(filters, 'categorySources');
-  const cashFlows = useCashFlowFilter(filters);
-  const status = useStatusFilter(filters);
-  const merchant = useMerchantFilter(filters);
-  const amount = useAmountFilter(filters);
+  const cashFlows = useBankTransactionCashFlowFilter(filters);
+  const status = useBankTransactionStatusFilter(filters);
+  const merchant = useBankTransactionMerchantFilter(filters);
+  const amount = useBankTransactionAmountFilter(filters);
   const currency = useReportingCurrency().data?.currency;
   const {accounts, showsAccountFilter} = useActiveBankAccounts();
   const {tags} = useGetTags();
@@ -108,12 +112,7 @@ export function useBankTransactionFilterMatches(
           category === BANK_TRANSACTION_UNCATEGORIZED
             ? BANK_TRANSACTION_UNCATEGORIZED_LABEL
             : BANK_TRANSACTION_CATEGORY_LABELS[category],
-        lead: (
-          <BankTransactionCategoryIcon
-            category={category === BANK_TRANSACTION_UNCATEGORIZED ? null : category}
-            className='size-4'
-          />
-        ),
+        mark: {category: category === BANK_TRANSACTION_UNCATEGORIZED ? null : category},
         isOn: categories.selectedValues.includes(category),
         onPick: () => void categories.toggle(category),
       }),
@@ -122,11 +121,7 @@ export function useBankTransactionFilterMatches(
       id: `tagIds-${tag.id}`,
       filter: 'tagIds',
       label: tag.name,
-      lead: (
-        <span className='inline-grid size-4 shrink-0 place-items-center'>
-          <TagDot color={tag.color} />
-        </span>
-      ),
+      mark: {tagColor: tag.color},
       isOn: tagFilter.selectedValues.includes(tag.id),
       onPick: () => void tagFilter.toggle(tag.id),
     })),
@@ -182,13 +177,6 @@ export function useBankTransactionFilterMatches(
   const matches = [...local, ...found]
     .sort((a, b) => startsWithNeedle(b) - startsWithNeedle(a))
     .slice(0, MATCHES_SHOWN)
-    .map(({filter, words: _words, lead, ...match}) => {
-      const {label, icon: Icon} = TRANSACTION_FILTERS[filter];
-      return {
-        ...match,
-        filter: label,
-        lead: lead ?? <Icon aria-hidden='true' className='size-4 shrink-0 text-muted-foreground' />,
-      };
-    });
+    .map(({words: _words, ...match}) => match);
   return {matches, isSearching};
 }

@@ -77,6 +77,7 @@ const PAIRS: Pair[] = [
   {fg: 'accent-foreground', on: ['accent'], min: TEXT, job: 'hovered row text'},
   {fg: 'secondary-foreground', on: ['secondary'], min: TEXT, job: 'secondary button label'},
   {fg: 'primary', on: PAGES, min: TEXT, job: 'links and accent text'},
+  {fg: 'primary', on: ROW_STATES, min: TEXT, job: "a filter's value on its open menu row"},
   {fg: 'primary-foreground', on: ['primary'], min: TEXT, job: 'primary button label'},
   ...STATUSES.flatMap((status): Pair[] => [
     {

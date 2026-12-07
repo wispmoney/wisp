@@ -86,10 +86,11 @@ export function SearchInput({
       <Input
         ref={inputRef}
         type='search'
+        variant='muted'
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
         className={cn(
-          'border-transparent bg-muted pl-9 [&::-webkit-search-cancel-button]:appearance-none',
+          'pl-9 [&::-webkit-search-cancel-button]:appearance-none',
           value && 'pr-12 sm:pr-9 pointer-coarse:pr-12',
           className,
         )}

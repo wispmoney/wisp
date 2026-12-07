@@ -6,15 +6,15 @@ import {FilterCommand, FilterPaneScroll} from '@/components/shared/filter-menu';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {CommandEmpty, CommandGroup, CommandItem} from '@/components/ui/command';
 import {useMerchantOptions} from '@/features/merchants/api/use-merchant-options';
+import {useBankTransactionMerchantFilter} from '@/hooks/use-bank-transaction-merchant-filter';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
-import {useMerchantFilter} from '@/hooks/use-merchant-filter';
 
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
 
 export function BankTransactionMerchantFilter({filters}: {filters: BankTransactionFilterParams}) {
   const [query, setQuery] = useState('');
   const merchants = useMerchantOptions(useDebouncedValue(query));
-  const {isOn, toggle} = useMerchantFilter(filters);
+  const {isOn, toggle} = useBankTransactionMerchantFilter(filters);
 
   if (merchants.isError && merchants.data === undefined) {
     return (

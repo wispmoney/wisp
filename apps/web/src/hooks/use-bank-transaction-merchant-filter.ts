@@ -2,8 +2,7 @@ import {useNavigate} from '@tanstack/react-router';
 
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
 
-/** One merchant at a time: choosing another replaces it, choosing it again drops it. */
-export function useMerchantFilter(filters: BankTransactionFilterParams) {
+export function useBankTransactionMerchantFilter(filters: BankTransactionFilterParams) {
   const navigate = useNavigate({from: '/transactions/'});
   const toggle = (id: string) =>
     void navigate({

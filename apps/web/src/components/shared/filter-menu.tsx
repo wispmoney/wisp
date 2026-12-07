@@ -59,7 +59,6 @@ export type FilterMenuSearch = {
 };
 
 const PANEL = 'pointer-events-auto flex flex-col overflow-hidden';
-// As tall as its step needs, up to 560px or the room on screen; past that its options scroll.
 const PANEL_CAP = 'max-h-[min(--spacing(140),var(--radix-popover-content-available-height))]';
 const SHEET = 'max-h-[min(85dvh,--spacing(184))] overflow-hidden p-0';
 const SHEET_FOOTER =
@@ -134,10 +133,8 @@ function PaneSurface({
 }) {
   return (
     <PopoverSurface className={cn(PANEL, paneWidth(item), className)} data-testid={testId}>
-      <div className='flex shrink-0 items-start justify-between px-4 pt-3.5 pb-1'>
-        <h2 className='text-caption font-medium text-muted-foreground'>
-          {item.title ?? item.label}
-        </h2>
+      <div className='flex shrink-0 items-start justify-between px-4 pt-3.5 pb-0.5'>
+        <h2 className='text-label text-muted-foreground'>{item.title ?? item.label}</h2>
         {/* The button's box overhangs the header, so its text sits on the title's line, inset as the title is. */}
         <PaneReset item={item} className='-my-2 -mr-2' />
       </div>
@@ -178,8 +175,9 @@ function FilterOverlay({
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
         <PopoverContent
           align={align}
+          variant='bare'
           // Only its panels take the pointer: a press on the room kept beside them lands on the page, and closes it.
-          className='pointer-events-none flex w-auto flex-row-reverse items-start gap-1.5 border-0 bg-transparent p-0 shadow-none'
+          className='pointer-events-none flex flex-row-reverse items-start gap-1.5'
           data-testid={testId}
           // A touch screen keeps its keyboard closed until a search box is tapped.
           onOpenAutoFocus={(event) => {
@@ -343,10 +341,10 @@ export function FilterMenu({
           ? found()
           : groups.map((group) => (
               <section key={group.title} className='border-b border-border/60 last:border-b-0'>
-                <h3 className='px-4 pt-3 text-caption font-medium text-muted-foreground'>
-                  {group.title}
-                </h3>
-                <ul className={cn(CHOICE_LIST, 'grid-cols-1 p-2 pt-1')}>{group.items.map(row)}</ul>
+                <h3 className='px-4 pt-2.5 text-label text-muted-foreground'>{group.title}</h3>
+                <ul className={cn(CHOICE_LIST, 'grid-cols-1 p-2 pt-0.5')}>
+                  {group.items.map(row)}
+                </ul>
               </section>
             ))}
       </ScrollArea>

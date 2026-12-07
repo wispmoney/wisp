@@ -6,10 +6,12 @@ import {toast} from 'sonner';
 import {PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {Button} from '@/components/ui/button';
 import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
+import {fieldVariants} from '@/components/ui/field';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {wasToasted} from '@/utils/api';
+import {cn} from '@/utils/cn';
 
 import {
   tagSaveFailure,
@@ -95,7 +97,10 @@ function Note({transaction}: {transaction: BankTransaction}) {
         onKeyDown={(event) => {
           if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void save();
         }}
-        className='block field-sizing-content min-h-8 w-full resize-none rounded-md bg-muted px-3 py-1.5 text-base wrap-anywhere placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-11 max-sm:py-2.5 md:text-body pointer-coarse:min-h-11 pointer-coarse:py-2.5'
+        className={cn(
+          fieldVariants({variant: 'muted'}),
+          'block field-sizing-content min-h-8 resize-none py-1.25 text-base wrap-anywhere placeholder:text-muted-foreground max-sm:py-2.25 md:text-body pointer-coarse:py-2.25',
+        )}
       />
     </PropertyRow>
   );

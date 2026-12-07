@@ -68,7 +68,7 @@ for actions, links and selected values only.
 the days between a chosen date range's Midnight ends sit on `wash-selection`, a shade deeper, and `wash-selection-hover`
 under the pointer. The wash alone marks the selection: a picked item adds its check, and ticked
 rows their checked box. These three are washes of the text colour laid over whatever is below, so
-one strength reads on a card, the page, a dialog or a filled control. Buttons and toggles keep
+one strength reads on any surface. Buttons and toggles keep
 `accent`, so they still read as controls.
 
 **Contrast.** Every pair the app renders clears WCAG AA in both themes; a new pair goes in
@@ -97,7 +97,7 @@ Inter is the product typeface, self-hosted as a variable font; the system monosp
 for identifiers such as IP addresses and error codes.
 
 The named styles, from `text-page-title` to `text-caption`, and `numeric` for amounts so digits
-line up, are utilities in `src/index.css`, so a change there reaches every use. Use them rather than
+line up, are utilities in `src/index.css`. Use them rather than
 size and weight classes, and add no sizes outside that scale. One `text-page-title` per page, error
 and auth pages too.
 
@@ -132,7 +132,7 @@ chart tips may lift. Modal backdrops use `scrim`. No glow, glass or nested shado
 
 ### Motion
 
-Motion is brief (about 150–300 ms), subtle and off under reduced motion; never animate financial
+Motion is brief, subtle and off under reduced motion; never animate financial
 values continuously. Overlays and presses share motion classes in `src/index.css`.
 
 ### Icons
@@ -164,7 +164,7 @@ Outlines, not box-shadow rings, because they survive forced-colours mode.
 action, in Midnight (on Accounts, Import a file without bank sync); `outline` serves secondary,
 row and empty-state actions; `secondary` is a filled action beside a primary one; `ghost`
 serves toolbar and dismiss actions; `destructiveGhost` opens a confirmed removal; `row` is a Show
-more footer that spans a flush card; `link` is an action inside text; `quiet` a ghost action in muted text; `destructive` confirms a destructive action, `default` a merge. An `icon` button has an `aria-label`.
+more footer that spans a flush card; `link` is an action inside text; `quiet` a ghost action in muted text; `destructive` confirms a destructive action, `default` a merge. An `icon` button has an `aria-label`. `chip` and `chipRemove` size a filter chip's halves.
 
 `TextAction` (`src/components/shared/text-action.tsx`) is the `sm` ghost button in `primary` text
 for "All", "Open in Transactions" and each row's Add under a group's outline Add. Pending states pair motion with text.
@@ -172,7 +172,7 @@ for "All", "Open in Transactions" and each row's Add under a group's outline Add
 ### Toggles and segmented controls
 
 Pick-one buttons are a `ToggleGroup`; chosen preview tiles add a 2px `primary` edge. Separate
-segments (interval, view, amount range, file type) are `segment`, `secondary` when chosen. A
+segments (interval, view, amount range, file type) are `segment`, `secondary` when chosen, `segmentFit` sharing a row's width. A
 `Checkbox` is a circle, ticked or dashed when mixed; a pick-one list shows a bare tick instead.
 
 ### Cards and grouped surfaces
@@ -184,8 +184,8 @@ record; never nest cards or build statistic-tile collections.
 
 ### Inputs and fields
 
-Inputs and select triggers match the control height. Errors are a plain-language destructive
-`FormMessage`.
+Inputs and select triggers match the control height. Errors are plain-language and destructive:
+`FormMessage` in a form, else `FieldError`.
 
 ### Tables and transaction rows
 
@@ -202,9 +202,8 @@ no category, a `warning` alert icon on a row to check; always an icon, never a t
 Logo loading: `docs/frontend-conventions.md`. No per-merchant exceptions; logos are display only.
 
 Transactions is a flat list: hairline-divided rows edge to edge under day headings. Two row
-forms: on a wide list one 44px line with a 24px tile and Category and Account columns; on phones
-and narrow lists two lines with a 36px tile. Its header is one line: title, a borderless search on
-`muted`, ghost `icon` buttons, More.
+forms: on a wide list one line with a small tile and Category and Account columns; on phones
+and narrow lists two lines. Its header is one line: title, a `muted` search, ghost `icon` buttons, More.
 
 **Selecting rows.** A row's checkbox takes its tile's place: on hover, on focus, and on every row
 of a touch screen while picking, which a held row starts. `SelectionDock`
@@ -230,7 +229,7 @@ Escape, clicking outside and swiping down close any overlay; every bottom overla
 it drags. One by one fills a phone (a dialog from `lg`); outside taps close questions.
 
 Details open at their address: a rail narrowing the page from `lg`, else a `Drawer` or
-`ResponsiveDialog`; plain ghost corner Close and Back, payments opening inside. Recurring's details
+`ResponsiveDialog`; plain ghost `corner` Close and Back (`PanelCornerButton`), payments opening inside. Recurring's details
 keep a centred header and bordered cards.
 
 ### Properties panel
@@ -238,7 +237,7 @@ keep a centred header and bordered cards.
 A transaction's details and a merchant's payment history lead with a `PropertyHeader`
 (`src/components/shared/property-list.tsx`): the headline amount, then tile and name; nothing below
 sits in a card. Facts are a `PropertyList`: a muted label, its value beside it, a hairline under
-each row. A field in a row is borderless on `muted`; a category still to check takes a `warning`
+each row. A field in a row is `muted` (`fieldVariants`), borderless on grey; a category still to check takes a `warning`
 edge with "To check" under it. A setting is a `flush` `SwitchRow`
 (`src/components/shared/switch-row.tsx`), its way back a `TextAction`. Sections below are flat
 under `text-label` headings, lists and charts under `text-card-title`; a pinned Close sits on the panel's fill.

@@ -1,27 +1,24 @@
 import {type FilterChip, FilterChips} from '@/components/shared/filter-chips';
-import {useBankTransactionFilterItems} from '@/hooks/use-bank-transaction-filter-items';
-import type {BankTransactionFilterKey} from '@/hooks/use-bank-transaction-filter-labels';
+import type {FilterMenuItem} from '@/components/shared/filter-menu';
+import type {
+  BankTransactionFilterItem,
+  BankTransactionFilterItems,
+} from '@/hooks/use-bank-transaction-filter-items';
 import {useClearBankTransactionSearch} from '@/hooks/use-clear-bank-transaction-search';
 
-import {
-  BANK_TRANSACTION_FILTER_KEYS,
-  type BankTransactionFilterParams,
-  type BankTransactionSortParams,
-} from '../types/bank-transaction';
-import {sortLabel} from '../utils/bank-transaction-sort';
+import {BANK_TRANSACTION_FILTER_KEYS} from '../types/bank-transaction';
 import {
   LINK_FILTER_ICONS,
   SORT_ICON,
   TRANSACTION_FILTERS,
   type TransactionFilterId,
+  filterIdOf,
   showTransactionsLabel,
 } from '../utils/transaction-filter-list';
-
-/** The menu filter that sets each filter key; a key only a link sets (a total's rows, one recurring payment) has none. */
-const filterIdOf = (key: BankTransactionFilterKey): TransactionFilterId | undefined => {
-  if (key === 'needsAttention' || key === 'waiting') return 'status';
-  return key in TRANSACTION_FILTERS ? (key as TransactionFilterId) : undefined;
-};
+import {
+  BankTransactionFilterPane,
+  type BankTransactionFilterPaneProps,
+} from './bank-transaction-filter-pane';
 
 type LinkFilterKey = keyof typeof LINK_FILTER_ICONS;
 
@@ -49,22 +46,23 @@ const CHIP_SEARCH_KEYS = [
 ] as const;
 
 export function BankTransactionFilterChips({
-  filters,
-  sort,
-  today,
+  items: {item, sortItem, labels},
   total,
   wrap = false,
-}: {
-  filters: BankTransactionFilterParams;
-  sort: NonNullable<BankTransactionSortParams>;
-  today: string;
+  ...pane
+}: BankTransactionFilterPaneProps & {
+  /** The page's `useBankTransactionFilterItems()`, which the menu shares. */
+  items: BankTransactionFilterItems;
   /** How many transactions match now, for the button that closes a chip's panel on a phone. */
   total: number | undefined;
   /** Wrapped onto as many lines as they need, where the list never narrows under them. */
   wrap?: boolean;
 }) {
   const remove = useClearBankTransactionSearch();
-  const {item, sortItem, labels} = useBankTransactionFilterItems(filters, sort, today);
+  const withPane = (entry: BankTransactionFilterItem): FilterMenuItem => ({
+    ...entry,
+    pane: <BankTransactionFilterPane id={entry.key} {...pane} />,
+  });
 
   const chips: FilterChip[] = CHIP_ORDER.map((place) => {
     const set = labels.find(({key}) => (filterIdOf(key) ?? key) === place);
@@ -84,7 +82,7 @@ export function BankTransactionFilterChips({
       icon: TRANSACTION_FILTERS[id].icon,
       label: set?.label ?? TRANSACTION_FILTERS[id].label,
       full: set?.full,
-      panel: item(id),
+      panel: withPane(item(id)),
       inForce: set !== undefined,
       onRemove: () => set && remove(set.key),
     };
@@ -92,9 +90,9 @@ export function BankTransactionFilterChips({
   chips.push({
     key: 'sort',
     icon: SORT_ICON,
-    label: sortLabel(sort),
+    label: sortItem.label,
     noun: 'order',
-    panel: sortItem,
+    panel: withPane(sortItem),
     inForce: sortItem.isSet,
     onRemove: () => remove('sort'),
   });

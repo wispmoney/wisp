@@ -5,6 +5,7 @@ import {toast} from 'sonner';
 
 import {rateLimitDescription} from '@/components/shared/load-failure';
 import {PropertyRow} from '@/components/shared/property-list';
+import {fieldVariants} from '@/components/ui/field';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {wasToasted} from '@/utils/api';
@@ -120,8 +121,9 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
         if (busy) event.preventDefault();
       }}
       className={cn(
-        'group flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md border bg-muted px-3 text-left text-body hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-50 data-[state=open]:border-ring max-sm:min-h-11 pointer-coarse:min-h-11',
-        toCheck ? 'border-warning' : 'border-transparent',
+        fieldVariants({variant: 'muted'}),
+        'group flex h-8 min-w-0 items-center justify-between gap-2 text-left text-body hover:bg-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-50 data-[state=open]:border-ring',
+        toCheck && 'border-warning',
       )}
     >
       {triggerValue()}

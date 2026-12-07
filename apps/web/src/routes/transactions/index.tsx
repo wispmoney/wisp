@@ -44,7 +44,10 @@ import {
 } from '@/features/banking/components/bank-transaction-empty-states';
 import {BankTransactionFilterChips} from '@/features/banking/components/bank-transaction-filter-chips';
 import {BankTransactionFilterMenu} from '@/features/banking/components/bank-transaction-filter-menu';
-import {BankTransactionLedger} from '@/features/banking/components/bank-transaction-ledger';
+import {
+  BankTransactionLedger,
+  BankTransactionLedgerSkeleton,
+} from '@/features/banking/components/bank-transaction-ledger';
 import {BankTransactionMoreMenu} from '@/features/banking/components/bank-transaction-more-menu';
 import {SummaryStrip} from '@/features/banking/components/bank-transaction-view-totals';
 import {ToCheckOneByOne} from '@/features/banking/components/to-check-one-by-one';
@@ -58,10 +61,11 @@ import {
 } from '@/features/banking/use-waiting-note-dismissed';
 import {isFilterSet} from '@/features/banking/utils/drill-filters';
 import {WAITING_MEANWHILE, formatWaitingTransactions} from '@/features/banking/utils/formatters';
-import {Bone, LoadingLabel, TileRowsSkeleton} from '@/features/dashboard/components/loading';
+import {useBankTransactionFilterItems} from '@/hooks/use-bank-transaction-filter-items';
 import {dateLabel} from '@/hooks/use-bank-transaction-filter-labels';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
 import {useClearBankTransactionSearch} from '@/hooks/use-clear-bank-transaction-search';
+import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {useIsMobile} from '@/hooks/use-is-mobile';
@@ -118,6 +122,7 @@ function TransactionsPage() {
     filters,
     sort,
   } = useBankTransactionLedger(searchParams);
+  const filterItems = useBankTransactionFilterItems(filters, sort, today);
   const {reviewCounts} = useGetBankTransactionReviewCounts();
   const toCheck = reviewCounts?.needsAttention ?? 0;
   const waitingClosed = useWaitingNoteDismissed(reviewCounts);
@@ -310,7 +315,7 @@ function TransactionsPage() {
     return <NoTransactionsYet />;
   };
   const list = isPending ? (
-    <LedgerSkeleton />
+    <BankTransactionLedgerSkeleton />
   ) : (
     <>
       <BankTransactionLedger
@@ -433,6 +438,7 @@ function TransactionsPage() {
               <Search aria-hidden='true' />
             </Button>
             <BankTransactionFilterMenu
+              items={filterItems}
               filters={filters}
               sort={sort}
               today={today}
@@ -447,6 +453,7 @@ function TransactionsPage() {
       )}
       <div className='mt-2 flex items-center gap-2 empty:hidden'>
         <BankTransactionFilterChips
+          items={filterItems}
           filters={filters}
           sort={sort}
           today={today}
@@ -749,15 +756,13 @@ function LedgerSearch({
     setShownSearch(search);
     setInput(search || '');
   }
+  const settled = useDebouncedValue(input);
   useEffect(() => {
-    const next = input.trim() || undefined;
-    if (next === search) return;
-    const timeoutId = window.setTimeout(
-      () => void navigate({search: (prev) => ({...prev, search: next})}),
-      300,
-    );
-    return () => window.clearTimeout(timeoutId);
-  }, [search, navigate, input]);
+    const next = settled.trim() || undefined;
+    // What is typed applies once it has stood still; a search changed elsewhere has already replaced it.
+    if (settled !== input || next === search) return;
+    void navigate({search: (prev) => ({...prev, search: next})});
+  }, [search, navigate, input, settled]);
 
   return (
     <SearchInput
@@ -771,23 +776,5 @@ function LedgerSearch({
       wrapperClassName={wrapperClassName}
       data-testid='bank-transactions-search'
     />
-  );
-}
-
-function LedgerSkeleton() {
-  return (
-    <div className='@container -mx-4 grid gap-2' aria-busy='true'>
-      <LoadingLabel>Loading transactions</LoadingLabel>
-      {[3, 5].map((count, index) => (
-        <div key={index} aria-hidden='true'>
-          <div className='border-b border-border/60 px-4 pt-2 pb-1 text-body-small'>
-            <Bone className='h-3 w-24 rounded-sm' />
-          </div>
-          <ul className='divide-y divide-border/60'>
-            <TileRowsSkeleton count={count} ledger className='px-4' />
-          </ul>
-        </div>
-      ))}
-    </div>
   );
 }

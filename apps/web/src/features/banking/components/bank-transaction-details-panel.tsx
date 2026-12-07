@@ -1,8 +1,9 @@
 import {BankTransaction} from '@wisp/contracts';
-import {ArrowLeft, FileQuestion, X} from 'lucide-react';
+import {FileQuestion} from 'lucide-react';
 import {type MouseEvent, type ReactNode, useEffect, useRef, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
+import {PanelCornerButton} from '@/components/shared/panel-corner-button';
 import {PropertyHeader, PropertyTitle} from '@/components/shared/property-list';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
@@ -139,35 +140,23 @@ export function BankTransactionDetailsPanel({
     );
   }
 
-  const cornerButton = (
-    side: 'left' | 'right',
-    label: string,
-    onClick: () => void,
-    icon: ReactNode,
-  ) => (
-    <Button
-      variant='ghost'
-      size='icon'
-      className={cn(
-        'absolute z-10 text-muted-foreground',
-        pinClose ? 'top-3 size-9 bg-card' : 'top-2 size-11',
-        (pinClose ? {left: 'left-3', right: 'right-3'} : {left: 'left-2', right: 'right-2'})[side],
-      )}
-      aria-label={label}
-      onClick={onClick}
-    >
-      {icon}
-    </Button>
+  const place = pinClose ? 'pinned' : 'sheet';
+  const closeButton = (
+    <PanelCornerButton
+      action='close'
+      place={place}
+      label='Close transaction details'
+      onClick={onClose}
+    />
   );
-  const closeButton = cornerButton(
-    'right',
-    'Close transaction details',
-    onClose,
-    <X aria-hidden='true' />,
+  const backButton = back && (
+    <PanelCornerButton
+      action='back'
+      place={place}
+      label={`Back to ${back.label}`}
+      onClick={back.onBack}
+    />
   );
-  const backButton =
-    back &&
-    cornerButton('left', `Back to ${back.label}`, back.onBack, <ArrowLeft aria-hidden='true' />);
   const detailsBody = () => {
     if (isLoading)
       return (

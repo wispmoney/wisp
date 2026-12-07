@@ -1,41 +1,67 @@
 import {useState} from 'react';
 
-import {FilterMenu} from '@/components/shared/filter-menu';
-import {useBankTransactionFilterItems} from '@/hooks/use-bank-transaction-filter-items';
-import {useBankTransactionFilterMatches} from '@/hooks/use-bank-transaction-filter-matches';
-
+import {FilterMenu, type FilterMenuItem} from '@/components/shared/filter-menu';
 import type {
-  BankTransactionFilterParams,
-  BankTransactionSortParams,
-} from '../types/bank-transaction';
-import {showTransactionsLabel} from '../utils/transaction-filter-list';
+  BankTransactionFilterItem,
+  BankTransactionFilterItems,
+} from '@/hooks/use-bank-transaction-filter-items';
+import {
+  type BankTransactionFilterMatch,
+  useBankTransactionFilterMatches,
+} from '@/hooks/use-bank-transaction-filter-matches';
+
+import {TRANSACTION_FILTERS, showTransactionsLabel} from '../utils/transaction-filter-list';
+import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
+import {
+  BankTransactionFilterPane,
+  type BankTransactionFilterPaneProps,
+} from './bank-transaction-filter-pane';
+import {TagDot} from './tag-pill';
+
+function MatchLead({filter, mark}: Pick<BankTransactionFilterMatch, 'filter' | 'mark'>) {
+  if (mark && 'category' in mark)
+    return <BankTransactionCategoryIcon category={mark.category} className='size-4' />;
+  if (mark)
+    return (
+      <span className='inline-grid size-4 shrink-0 place-items-center'>
+        <TagDot color={mark.tagColor} />
+      </span>
+    );
+  const Icon = TRANSACTION_FILTERS[filter].icon;
+  return <Icon aria-hidden='true' className='size-4 shrink-0 text-muted-foreground' />;
+}
 
 export function BankTransactionFilterMenu({
-  filters,
-  sort,
-  today,
+  items: {filterItems, sortItem, labels},
   total,
-}: {
-  filters: BankTransactionFilterParams;
-  sort: NonNullable<BankTransactionSortParams>;
-  /** The page's `useLocalDate()` day. */
-  today: string;
+  ...pane
+}: BankTransactionFilterPaneProps & {
+  /** The page's `useBankTransactionFilterItems()`, which the chips share. */
+  items: BankTransactionFilterItems;
   /** How many transactions match now; left out until the list has answered. */
   total: number | undefined;
 }) {
-  const {filterItems, sortItem, labels} = useBankTransactionFilterItems(filters, sort, today);
   const [query, setQuery] = useState('');
-  const {matches, isSearching} = useBankTransactionFilterMatches(filters, query, today);
+  const found = useBankTransactionFilterMatches(pane.filters, query, pane.today);
+  const withPane = (item: BankTransactionFilterItem): FilterMenuItem => ({
+    ...item,
+    pane: <BankTransactionFilterPane id={item.key} {...pane} />,
+  });
+  const matches = found.matches.map(({filter, mark, ...match}) => ({
+    ...match,
+    filter: TRANSACTION_FILTERS[filter].label,
+    lead: <MatchLead filter={filter} mark={mark} />,
+  }));
 
   return (
     <FilterMenu
       label='Filter and sort'
       count={labels.length + (sortItem.isSet ? 1 : 0)}
       groups={[
-        {title: 'Filter by', items: filterItems},
-        {title: 'Sort by', items: [sortItem]},
+        {title: 'Filter by', items: filterItems.map(withPane)},
+        {title: 'Sort by', items: [withPane(sortItem)]},
       ]}
-      search={{query, onQueryChange: setQuery, matches, isSearching}}
+      search={{query, onQueryChange: setQuery, matches, isSearching: found.isSearching}}
       confirmLabel={showTransactionsLabel(total)}
       onOpenChange={(open) => {
         if (!open) setQuery('');

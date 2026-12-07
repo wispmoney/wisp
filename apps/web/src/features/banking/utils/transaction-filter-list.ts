@@ -16,7 +16,7 @@ import {
   Tag,
 } from 'lucide-react';
 
-/** The filters the menu offers, in its order; `status` stands for To check and Waiting. */
+/** The filters the menu offers, in its order. */
 export const TRANSACTION_FILTERS = {
   date: {label: 'Date', icon: Calendar},
   amount: {label: 'Amount', icon: Banknote},
@@ -43,6 +43,22 @@ export const STATUS_FILTER_OPTIONS = [
   {key: 'needsAttention', label: 'To check'},
   {key: 'waiting', label: 'Waiting'},
 ] as const;
+
+export type StatusFilterKey = (typeof STATUS_FILTER_OPTIONS)[number]['key'];
+type OwnFilterKey = Exclude<TransactionFilterId, 'status'>;
+
+const STATUS_FILTER_KEYS = STATUS_FILTER_OPTIONS.map(({key}) => key);
+
+/** The search keys a menu filter sets: its own, except Status, which stands for its options' keys. */
+export const filterKeysOf = (
+  id: TransactionFilterId,
+): readonly (StatusFilterKey | OwnFilterKey)[] => (id === 'status' ? STATUS_FILTER_KEYS : [id]);
+
+/** The menu filter that sets a search key; a key only a link sets has none. */
+export const filterIdOf = (key: string): TransactionFilterId | undefined => {
+  if (STATUS_FILTER_KEYS.some((statusKey) => statusKey === key)) return 'status';
+  return key !== 'status' && key in TRANSACTION_FILTERS ? (key as TransactionFilterId) : undefined;
+};
 
 export const SORT_ICON = ArrowDownUp;
 

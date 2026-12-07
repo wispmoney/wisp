@@ -1,5 +1,6 @@
 import {type ComponentProps, type ReactNode, type Ref} from 'react';
 
+import {Label} from '@/components/ui/label';
 import {cn} from '@/utils/cn';
 
 const ROW = 'border-b border-border/60';
@@ -115,7 +116,13 @@ export function PropertyRow({
           align === 'start' && 'pt-1.5',
         )}
       >
-        {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : label}
+        {htmlFor ? (
+          <Label variant='inherit' htmlFor={htmlFor}>
+            {label}
+          </Label>
+        ) : (
+          label
+        )}
         {status}
       </dt>
       <dd className='min-w-0 text-body wrap-anywhere'>{children}</dd>

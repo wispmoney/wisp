@@ -3,9 +3,10 @@ import {useEffect, useEffectEvent, useId, useState} from 'react';
 import {FilterPaneScroll} from '@/components/shared/filter-menu';
 import {FieldError} from '@/components/ui/field-error';
 import {Input} from '@/components/ui/input';
+import {Label} from '@/components/ui/label';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
-import {useAmountFilter} from '@/hooks/use-amount-filter';
+import {useBankTransactionAmountFilter} from '@/hooks/use-bank-transaction-amount-filter';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
 
 import {type BankTransactionFilterParams, isAmountBound} from '../types/bank-transaction';
@@ -56,11 +57,11 @@ function readFields(text: Fields): Read {
 const sameRange = (a: AmountRange, b: AmountRange) => a.min === b.min && a.max === b.max;
 
 export function BankTransactionAmountFilter({filters}: {filters: BankTransactionFilterParams}) {
-  const {range, preset: activePreset, apply} = useAmountFilter(filters);
+  const {range, preset: activePreset, apply} = useBankTransactionAmountFilter(filters);
   const currency = useReportingCurrency().data?.currency;
-  const messageId = useId();
+  const fieldId = useId();
+  const messageId = `${fieldId}-message`;
   const [text, setText] = useState(() => toText(range));
-  // What is typed applies once typing pauses; until then it is unsettled.
   const settledText = useDebouncedValue(text);
   const unsettled = text !== settledText;
   const [typing, setTyping] = useState(false);
@@ -98,7 +99,6 @@ export function BankTransactionAmountFilter({filters}: {filters: BankTransaction
           size='segmentFit'
           aria-label='Quick ranges'
           value={activePreset?.id ?? ''}
-          // Choosing the range already in force again keeps it.
           onValueChange={(id) => {
             const preset = AMOUNT_FILTER_PRESETS.find((candidate) => candidate.id === id);
             if (!preset) return;
@@ -120,18 +120,20 @@ export function BankTransactionAmountFilter({filters}: {filters: BankTransaction
           onBlur={() => setTyping(false)}
         >
           {BOUNDS.map(({side, label}) => (
-            <label key={side} className='grid gap-1 text-caption text-muted-foreground'>
-              {label}
+            <div key={side} className='grid gap-1'>
+              <Label variant='field' htmlFor={`${fieldId}-${side}`}>
+                {label}
+              </Label>
               <Input
+                id={`${fieldId}-${side}`}
                 inputMode='decimal'
                 autoComplete='off'
                 value={text[side]}
                 onChange={(event) => setText({...text, [side]: event.target.value})}
                 aria-invalid={message !== null || undefined}
                 aria-describedby={message === null ? undefined : messageId}
-                className='text-foreground'
               />
-            </label>
+            </div>
           ))}
         </div>
         <p className='text-caption text-muted-foreground'>

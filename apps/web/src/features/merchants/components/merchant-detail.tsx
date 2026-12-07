@@ -1,11 +1,11 @@
 import {Link} from '@tanstack/react-router';
 import type {CashFlowInterval, MerchantGroup, MerchantGroupPeriod} from '@wisp/contracts';
 import {format} from 'date-fns';
-import {ArrowLeft, X} from 'lucide-react';
 import {useState} from 'react';
 import {Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis} from 'recharts';
 
 import {LoadMore} from '@/components/shared/load-more';
+import {PanelCornerButton} from '@/components/shared/panel-corner-button';
 import {
   PropertyHeader,
   PropertyList,
@@ -14,7 +14,6 @@ import {
 } from '@/components/shared/property-list';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
-import {Button} from '@/components/ui/button';
 import {ChartContainer, ChartTooltip} from '@/components/ui/chart';
 import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
 import {Skeleton} from '@/components/ui/skeleton';
@@ -164,8 +163,6 @@ export function MerchantDetail({
   );
 }
 
-const CORNER_BUTTON = 'absolute -top-3 z-10 size-9 text-muted-foreground max-sm:size-11';
-
 /** Back and Close in the corners where the transaction details keep their Close, so leaving moves nothing. */
 export function MerchantPanelButtons({
   onBack,
@@ -181,25 +178,14 @@ export function MerchantPanelButtons({
   return (
     <>
       {onBack && (
-        <Button
-          variant='ghost'
-          size='icon'
+        <PanelCornerButton
+          action='back'
+          place='inset'
+          label={`Back to ${backLabel.toLowerCase()}`}
           onClick={onBack}
-          aria-label={`Back to ${backLabel.toLowerCase()}`}
-          className={cn(CORNER_BUTTON, '-left-1')}
-        >
-          <ArrowLeft aria-hidden />
-        </Button>
+        />
       )}
-      <Button
-        variant='ghost'
-        size='icon'
-        onClick={onClose}
-        aria-label={closeLabel}
-        className={cn(CORNER_BUTTON, '-right-1')}
-      >
-        <X aria-hidden />
-      </Button>
+      <PanelCornerButton action='close' place='inset' label={closeLabel} onClick={onClose} />
     </>
   );
 }

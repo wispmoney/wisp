@@ -6,6 +6,7 @@ import type {ReactNode} from 'react';
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {Checkbox} from '@/components/ui/checkbox';
 import {Tooltip, TooltipContent, TooltipPortal, TooltipTrigger} from '@/components/ui/tooltip';
+import {Bone, LoadingLabel, TextBone} from '@/features/dashboard/components/loading';
 import {useLongPress} from '@/hooks/use-long-press';
 import type {RowSelection} from '@/hooks/use-row-selection';
 import {cn} from '@/utils/cn';
@@ -42,6 +43,11 @@ type LedgerSelection = {
 };
 
 const LEDGER_LIST = 'divide-y divide-border/60';
+const DAY_HEADING = 'border-b border-border/60 px-4 pt-2 pb-1 text-body-small';
+const ROW = 'grid grid-cols-[auto_minmax(0,1fr)]';
+const ROW_LEAD = 'grid place-items-center pl-4';
+const ROW_TILE = '@2xl:size-6';
+const ROW_BODY = 'grid min-h-15 min-w-0 items-center gap-3 py-2 pr-4 pl-3 @2xl:min-h-11 @2xl:py-1';
 
 const dayOf = (transaction: BankTransaction) => transaction.date ?? '';
 
@@ -125,7 +131,10 @@ export function BankTransactionLedger({
         return (
           <section key={day} aria-label={label}>
             <div
-              className='sticky top-(--pinned-top) z-5 flex items-baseline justify-between gap-3 border-b border-border/60 bg-background px-4 pt-2 pb-1 text-body-small text-muted-foreground [@media(max-height:30rem)]:static'
+              className={cn(
+                DAY_HEADING,
+                'sticky top-(--pinned-top) z-5 flex items-baseline justify-between gap-3 bg-background text-muted-foreground [@media(max-height:30rem)]:static',
+              )}
               data-testid='ledger-day-label'
             >
               <h2 className='min-w-0 truncate font-medium'>{label}</h2>
@@ -135,6 +144,44 @@ export function BankTransactionLedger({
           </section>
         );
       })}
+    </div>
+  );
+}
+
+/** The list while it loads: day headings and rows of the sizes the loaded ones take. */
+export function BankTransactionLedgerSkeleton() {
+  return (
+    <div className='@container -mx-4 grid gap-2' aria-busy='true'>
+      <LoadingLabel>Loading transactions</LoadingLabel>
+      {[3, 5].map((count, index) => (
+        <div key={index} aria-hidden='true'>
+          <div className={DAY_HEADING}>
+            <Bone className='h-3 w-24 rounded-sm' />
+          </div>
+          <ul className={LEDGER_LIST}>
+            {Array.from({length: count}, (_, row) => (
+              <li key={row} className={ROW}>
+                <span className={ROW_LEAD}>
+                  <Bone className={cn('size-9 rounded-full', ROW_TILE)} />
+                </span>
+                <span className={cn(ROW_BODY, 'grid-cols-[minmax(0,1fr)_auto]')}>
+                  <span className='min-w-0'>
+                    <span className='block text-body'>
+                      <TextBone className='w-[9em]' />
+                    </span>
+                    <span className='block text-body-small @2xl:hidden'>
+                      <TextBone className='w-[6em]' />
+                    </span>
+                  </span>
+                  <span className='text-body'>
+                    <TextBone className='w-[4em]' />
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </div>
   );
 }
@@ -213,14 +260,14 @@ function RowLead({
   const tile = (
     <MerchantLogoTile
       transaction={transaction}
-      className='@2xl:size-6'
+      className={ROW_TILE}
       iconClassName='size-4 @2xl:size-3'
     />
   );
-  if (!selection) return <span className='grid place-items-center pl-4'>{tile}</span>;
+  if (!selection) return <span className={ROW_LEAD}>{tile}</span>;
   const picked = selection.rows.isSelected(transaction.id);
   return (
-    <span className='relative grid place-items-center pl-4'>
+    <span className={cn(ROW_LEAD, 'relative')}>
       <span
         className={cn(
           'grid place-items-center',
@@ -234,7 +281,8 @@ function RowLead({
       </span>
       <span
         className={cn(
-          'absolute inset-0 grid place-items-center pl-4',
+          ROW_LEAD,
+          'absolute inset-0',
           !picked &&
             'opacity-0 group-has-[[role=checkbox]:focus-visible]/row:opacity-100 pointer-fine:group-hover/row:opacity-100',
           selection.picking && 'pointer-coarse:opacity-100',
@@ -325,7 +373,8 @@ function LedgerRow({
       className={cn(
         // The row with its tile takes the hover and open washes, edge to edge. A held finger picks the row, so it
         // must not select the row's text or open the phone's own menu.
-        'group/row grid grid-cols-[auto_minmax(0,1fr)] items-stretch hover:wash-hover pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]',
+        ROW,
+        'group/row items-stretch hover:wash-hover pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]',
         (picked || selected) && 'wash-selection hover:wash-selection-hover',
         // The selection's dock covers the foot of the list, and on phones sits above the tab bar: what the keyboard
         // focuses in a row stops above both.
@@ -345,10 +394,10 @@ function LedgerRow({
           if (selection && picking) selection.rows.toggle(transaction.id, {range: event.shiftKey});
           else onSelect(transaction.id, event.currentTarget);
         }}
-        // Two lines while the list is narrow. From 42rem one line, with the category and the account in columns of
-        // their own: one set of tracks for every row, so Category sits in the same place with or without accounts.
+        // One set of tracks for every row, so Category sits in the same place with or without accounts.
         className={cn(
-          'grid min-h-15 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2 pr-4 pl-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring @2xl:min-h-11 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_9rem] @2xl:py-1',
+          ROW_BODY,
+          'grid-cols-[minmax(0,1fr)_auto] text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_9rem]',
         )}
       >
         <div className='min-w-0'>
