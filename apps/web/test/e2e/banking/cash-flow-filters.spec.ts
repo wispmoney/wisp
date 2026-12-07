@@ -453,3 +453,61 @@ for (const mobile of [false, true]) {
     });
   }
 }
+
+test('a bound that Back drops from the address leaves its field, and stays dropped when the Amount panel closes', async ({
+  page,
+}) => {
+  await page.goto('/transactions');
+  const chips = page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
+  const panel = await openTransactionFilter(page, 'Amount');
+  const atLeast = panel.getByRole('textbox', {name: 'At least'});
+
+  // Back drops a bound from the address with the caret still in its field: the field follows, and closing the
+  // panel leaves it dropped.
+  await atLeast.fill('50');
+  await expect(chips).toHaveText(['At least €50']);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/amount/);
+  await expect(atLeast).toHaveValue('');
+  await closeTransactionFilters(page);
+  await expect(chips).toHaveCount(0);
+  await expect(page).not.toHaveURL(/amount/);
+});
+
+test('the Amount panel shows no error for a number on its way to an amount, one at once for text that can never be one', async ({
+  page,
+}) => {
+  await page.goto('/transactions');
+  const chips = page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
+  const panel = await openTransactionFilter(page, 'Amount');
+  const atLeast = panel.getByRole('textbox', {name: 'At least'});
+  const atMost = panel.getByRole('textbox', {name: 'At most'});
+  const error = panel.getByRole('alert');
+
+  // Typed key by key, a decimal and a highest amount pass through text that is no amount yet; no error shows on
+  // the way.
+  await panel.evaluate((root) => {
+    Reflect.set(window, 'amountErrors', 0);
+    new MutationObserver(() => {
+      if (root.querySelector('[role="alert"]'))
+        Reflect.set(window, 'amountErrors', (Reflect.get(window, 'amountErrors') as number) + 1);
+    }).observe(root, {childList: true, subtree: true});
+  });
+  await atLeast.pressSequentially('.5', {delay: 40});
+  await expect(chips).toHaveText(['At least €0.50']);
+  await atLeast.fill('25.');
+  await expect(chips).toHaveText(['At least €25']);
+  await atMost.pressSequentially('300', {delay: 40});
+  await expect(chips).toHaveText(['€25 – €300']);
+  expect(await page.evaluate(() => Reflect.get(window, 'amountErrors') as number)).toBe(0);
+
+  // Text that can never be an amount is an error at once; a number left half typed, once typing pauses.
+  await atMost.fill('300.123');
+  expect(await error.count()).toBe(1);
+  await expect(error).toHaveText('Enter an amount, such as 25 or 25.50.');
+  await atMost.fill('.');
+  await expect(error).toHaveText('Enter an amount, such as 25 or 25.50.');
+  await atMost.fill('3');
+  await expect(error).toHaveText('The lowest amount is above the highest.');
+  await expect(chips).toHaveText(['€25 – €300']);
+});

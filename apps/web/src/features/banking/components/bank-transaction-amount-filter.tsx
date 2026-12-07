@@ -6,6 +6,7 @@ import {Input} from '@/components/ui/input';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useAmountFilter} from '@/hooks/use-amount-filter';
+import {useDebouncedValue} from '@/hooks/use-debounced-value';
 
 import {type BankTransactionFilterParams, isAmountBound} from '../types/bank-transaction';
 import {AMOUNT_FILTER_PRESETS, type AmountRange, formatAmountBound} from '../utils/amount-filter';
@@ -15,27 +16,41 @@ const BOUNDS = [
   {side: 'max', label: 'At most'},
 ] as const;
 
-const TYPING_PAUSE_MS = 300;
-
 const toText = ({min, max}: AmountRange) => ({
   min: min === undefined ? '' : String(min),
   max: max === undefined ? '' : String(max),
 });
 
-/** What a field holds as an amount: nothing typed is no bound, anything that is no amount is `null`. */
+/**
+ * What a field holds as an amount: nothing typed is no bound, anything that is no amount is `null`. A decimal point
+ * may lead or end the number, as it does on the way to one: ".5" is 0.5 and "25." is 25.
+ */
 function toBound(text: string) {
   const typed = text.trim().replace(',', '.');
   if (!typed) return undefined;
-  return isAmountBound(typed) ? Number(typed) : null;
+  const number = typed.replace(/^\.(\d)/, '0.$1').replace(/^(\d+)\.$/, '$1');
+  return isAmountBound(number) ? Number(number) : null;
 }
 
-function readFields(text: {min: string; max: string}): AmountRange | string {
+/** Whether more typing can still make an amount of it, as "." can and "1.234" or a letter cannot. */
+const canBecomeBound = (text: string) =>
+  toBound(text) !== null || isAmountBound(`0${text.trim().replace(',', '.')}0`);
+
+type Fields = {min: string; max: string};
+type Read = {range: AmountRange} | {error: string; halfTyped: boolean};
+
+function readFields(text: Fields): Read {
   const min = toBound(text.min);
   const max = toBound(text.max);
-  if (min === null || max === null) return 'Enter an amount, such as 25 or 25.50.';
+  if (min === null || max === null)
+    return {
+      error: 'Enter an amount, such as 25 or 25.50.',
+      halfTyped: canBecomeBound(text.min) && canBecomeBound(text.max),
+    };
+  // The higher bound is often below the lower one on the way to its last digit.
   if (min !== undefined && max !== undefined && min > max)
-    return 'The lowest amount is above the highest.';
-  return {min, max};
+    return {error: 'The lowest amount is above the highest.', halfTyped: true};
+  return {range: {min, max}};
 }
 
 const sameRange = (a: AmountRange, b: AmountRange) => a.min === b.min && a.max === b.max;
@@ -45,26 +60,32 @@ export function BankTransactionAmountFilter({filters}: {filters: BankTransaction
   const currency = useReportingCurrency().data?.currency;
   const messageId = useId();
   const [text, setText] = useState(() => toText(range));
+  // What is typed applies once typing pauses; until then it is unsettled.
+  const settledText = useDebouncedValue(text);
+  const unsettled = text !== settledText;
   const [typing, setTyping] = useState(false);
-  // A range set elsewhere (a quick range, Reset, a chip removed) replaces what the fields hold. While one has focus
-  // the range coming back is the one typed a moment ago, and what was typed since stays.
+  const typed = readFields(text);
+  // A range set elsewhere (a quick range, Reset, a chip removed, Back) replaces what the fields hold. A field with
+  // focus keeps its text when the range is the one it reads ("25." for 25), and what was typed since the last pause.
   const [shownRange, setShownRange] = useState(range);
   if (!sameRange(range, shownRange)) {
     setShownRange(range);
-    if (!typing) setText(toText(range));
+    const readsRange = 'range' in typed && sameRange(typed.range, range);
+    if (!typing || (!unsettled && !readsRange)) setText(toText(range));
   }
 
-  const typed = readFields(text);
-  const message = typeof typed === 'string' ? typed : null;
-  const applyTyped = useEffectEvent(() => {
-    if (typeof typed !== 'string' && !sameRange(typed, range)) apply(typed);
+  const applyText = useEffectEvent((fields: Fields) => {
+    const read = readFields(fields);
+    if ('range' in read && !sameRange(read.range, range)) apply(read.range);
   });
-  useEffect(() => {
-    const timeoutId = window.setTimeout(applyTyped, TYPING_PAUSE_MS);
-    return () => window.clearTimeout(timeoutId);
-  }, [text]);
+  useEffect(() => applyText(settledText), [settledText]);
   // The panel closing inside the pause still applies what was typed.
+  const applyTyped = useEffectEvent(() => applyText(text));
   useEffect(() => () => applyTyped(), []);
+
+  // A number on its way to an amount is no error until typing pauses on it or the field is left.
+  const waiting = 'error' in typed && typed.halfTyped && typing && unsettled;
+  const message = 'error' in typed && !waiting ? typed.error : null;
 
   const money = (value: number) => formatAmountBound(value, currency);
 

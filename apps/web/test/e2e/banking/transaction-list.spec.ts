@@ -3338,6 +3338,44 @@ test.describe('on a phone', () => {
     await expect(title).toBeVisible();
   });
 
+  test('a row held while the search box is open starts picking, and Done brings the header back with the search in force', async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'A held finger is sent through Chromium CDP.');
+    const requests = await mockLedger(page, history());
+    await page.goto('/transactions');
+    await expect(listRows(page)).toHaveCount(50);
+    const toolbar = page.getByTestId('transactions-toolbar');
+    const field = page.getByRole('searchbox', {name: 'Search transactions'});
+    await toolbar.getByRole('button', {name: 'Search', exact: true}).click();
+    await page.keyboard.type('Shop');
+    await expect.poll(() => last(requests.list)?.get('filter[search]')).toBe('Shop');
+    await expect(field).toBeFocused();
+
+    const cdp = await page.context().newCDPSession(page);
+    const held = await boxOf(listRows(page).nth(1).getByRole('button'));
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [
+        {x: Math.round(held.x + held.width / 2), y: Math.round(held.y + held.height / 2)},
+      ],
+    });
+    await expect(listRows(page).nth(1).getByRole('checkbox')).toBeChecked();
+    await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+    await expect(page.getByTestId('selection-summary').filter({visible: true})).toHaveText(
+      '1 selected · -€10.00',
+    );
+
+    await page.getByRole('button', {name: 'Done'}).click();
+    // The header is as it was before the search box opened: the buttons show, the search one filled.
+    await expect(toolbar.getByRole('button', {name: 'Search: Shop'})).toBeVisible();
+    await expect(toolbar.getByRole('button', {name: 'More', exact: true})).toBeVisible();
+    await expect(field).toBeHidden();
+    await expect(page).toHaveURL(/search=Shop/);
+    expect(last(requests.list)?.get('filter[search]')).toBe('Shop');
+  });
+
   test('the header holds the search, Filter and sort, and More as buttons, and the search takes the line while it is used', async ({
     page,
   }) => {

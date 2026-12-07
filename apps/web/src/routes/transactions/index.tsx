@@ -359,6 +359,8 @@ function TransactionsPage() {
     clearSearchKeys('search');
   };
   const selectionLine = !hasRail && picking;
+  // The toolbar gives way to the selection line without a blur, so the search box it held open closes here.
+  if (selectionLine && searchOpen) setSearchOpen(false);
 
   const ledger = (
     <div
