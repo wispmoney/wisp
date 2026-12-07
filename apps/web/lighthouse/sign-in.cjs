@@ -11,8 +11,8 @@ const PAGES = {
   '/': {account: HOME, text: 'Example Bookshop'},
   '/transactions': {account: HOME, text: 'Example Bookshop'},
   '/insights': {account: HOME, text: 'Example Housing'},
-  // Its series ended in October, and All recurring lists ended series too.
-  '/recurring': {account: RECURRING, text: 'Example Gym'},
+  // Its series ended in October; ended series are folded under one card.
+  '/recurring': {account: RECURRING, text: 'Ended ('},
   '/accounts': {account: HOME, text: 'Example Bank'},
   // Lighthouse's phone screen shows the list of sections here, which reads no data.
   '/settings': {account: HOME, text: 'Profile'},

@@ -50,11 +50,9 @@ export function RecurringSeriesRow({
             <Fragment key={flag}>
               {' '}
               <Badge
-                variant={flag === 'ended' ? 'secondary' : 'outline'}
-                className={cn(
-                  'shrink-0 px-2 py-0',
-                  flag !== 'ended' && 'border-warning/60 text-warning',
-                )}
+                variant={flag === 'ended' ? 'secondary' : 'warning'}
+                size='sm'
+                className='shrink-0'
               >
                 {FLAG_LABELS[flag]}
               </Badge>

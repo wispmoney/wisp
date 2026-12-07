@@ -135,14 +135,10 @@ export function calendarItems(lists: RecurringSeriesLists): CalendarItem[] {
     .sort((a, b) => a.date.localeCompare(b.date) || a.series.name.localeCompare(b.series.name));
 }
 
-const SKIPS_MONTHS: ReadonlySet<RecurringSeries['cadence']> = new Set(['QUARTERLY', 'YEARLY']);
-
-export function notThisMonth(lists: RecurringSeriesLists): RecurringSeries[] {
+/** Counted series with nothing paid or due this month (a quarterly or yearly bill), soonest first. */
+export function laterSeries(lists: RecurringSeriesLists): RecurringSeries[] {
   return counted(lists)
-    .filter(
-      ({cadence, thisMonth}) =>
-        SKIPS_MONTHS.has(cadence) && thisMonth.paid.length === 0 && thisMonth.due.length === 0,
-    )
+    .filter(({thisMonth}) => thisMonth.paid.length === 0 && thisMonth.due.length === 0)
     .sort((a, b) => a.nextExpectedDate.localeCompare(b.nextExpectedDate));
 }
 

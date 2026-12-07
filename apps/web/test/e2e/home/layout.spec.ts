@@ -502,9 +502,7 @@ test('Home’s text actions and Load more buttons share one style with the month
   loadMores.push(await style(recurring.getByRole('button', {name: 'Load more'})));
   headings.push(
     await heading(
-      recurring
-        .getByRole('region', {name: 'Payments'})
-        .getByRole('heading', {name: 'All 45 payments'}),
+      recurring.getByRole('region', {name: 'Payments'}).getByRole('heading', {name: '45 payments'}),
     ),
   );
 

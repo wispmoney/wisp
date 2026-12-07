@@ -8,6 +8,7 @@ import type {
 
 import {fulfillJson, mockBankConnections, mockJson} from '../utils/api-mocks';
 import {createAccount} from './account.data';
+import {createBankTransaction} from './bank-transaction.data';
 
 export function recurringSeries(
   overrides: Partial<RecurringSeries> & Pick<RecurringSeries, 'key' | 'name'>,
@@ -298,10 +299,29 @@ export async function mockRecurringPage(page: Page, lists: RecurringSeriesLists)
     }),
   );
   await mockBankConnections(page, () => []);
-  await page.route('**/bank-transactions?**', (route) =>
-    ['fetch', 'xhr'].includes(route.request().resourceType())
-      ? fulfillJson(route, {transactions: [], total: 0})
-      : route.continue(),
-  );
+  // A series' payments: one a month up to its latest, so its chart, status row and list fill.
+  const all = [...lists.expenses.series, ...lists.income.series];
+  await page.route('**/bank-transactions?**', (route) => {
+    if (!['fetch', 'xhr'].includes(route.request().resourceType())) return route.continue();
+    const key = new URL(route.request().url()).searchParams.get('filter[recurringSeriesKey]');
+    const series = all.find((entry) => entry.key === key);
+    const last = series ? new Date(`${series.lastDate}T00:00:00Z`) : null;
+    const transactions = last
+      ? Array.from({length: Math.min(series!.transactionCount, 14)}, (_, back) =>
+          createBankTransaction({
+            id: `00000000-0000-4000-8000-${String(back).padStart(12, '0')}`,
+            bookingDate: new Date(
+              Date.UTC(last.getUTCFullYear(), last.getUTCMonth() - back, last.getUTCDate()),
+            )
+              .toISOString()
+              .slice(0, 10),
+            displayDescription: series!.name,
+            amount: `${series!.direction === 'INCOME' ? '' : '-'}${series!.typicalAmount}`,
+            currency: series!.currency,
+          }),
+        )
+      : [];
+    return fulfillJson(route, {transactions, total: transactions.length});
+  });
   await page.route('**/recurring-series?**', (route) => fulfillJson(route, lists));
 }
