@@ -21,7 +21,6 @@ import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
-import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {TooltipProvider} from '@/components/ui/tooltip';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
@@ -29,7 +28,6 @@ import {usePreviewBulkCategory} from '@/features/banking/api/use-bulk-category';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useUpdateBulkLeftOutOfTotals} from '@/features/banking/api/use-left-out-of-totals';
 import {tagSaveFailure, useBulkTag, useCreateTag} from '@/features/banking/api/use-notes-and-tags';
-import {BankTransactionAddFilter} from '@/features/banking/components/bank-transaction-add-filter';
 import {
   BulkCategoryAction,
   BulkLeftOutAction,
@@ -45,9 +43,9 @@ import {
   NoTransactionsYet,
 } from '@/features/banking/components/bank-transaction-empty-states';
 import {BankTransactionFilterChips} from '@/features/banking/components/bank-transaction-filter-chips';
+import {BankTransactionFilterMenu} from '@/features/banking/components/bank-transaction-filter-menu';
 import {BankTransactionLedger} from '@/features/banking/components/bank-transaction-ledger';
 import {BankTransactionMoreMenu} from '@/features/banking/components/bank-transaction-more-menu';
-import {BankTransactionSortMenu} from '@/features/banking/components/bank-transaction-sort-menu';
 import {SummaryStrip} from '@/features/banking/components/bank-transaction-view-totals';
 import {ToCheckOneByOne} from '@/features/banking/components/to-check-one-by-one';
 import {
@@ -58,6 +56,7 @@ import {
   dismissWaitingNote,
   useWaitingNoteDismissed,
 } from '@/features/banking/use-waiting-note-dismissed';
+import {isFilterSet} from '@/features/banking/utils/drill-filters';
 import {WAITING_MEANWHILE, formatWaitingTransactions} from '@/features/banking/utils/formatters';
 import {Bone, LoadingLabel, TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {dateLabel} from '@/hooks/use-bank-transaction-filter-labels';
@@ -94,10 +93,6 @@ export const Route = createFileRoute('/transactions/')({
   },
 });
 
-const CHIP_FILTER_KEYS = BANK_TRANSACTION_FILTER_KEYS.filter(
-  (key) => key !== 'needsAttention' && key !== 'waiting' && key !== 'search',
-);
-
 function TransactionsPage() {
   const searchParams = Route.useSearch();
   const navigate = useNavigate({from: '/transactions/'});
@@ -124,13 +119,6 @@ function TransactionsPage() {
   } = useBankTransactionLedger(searchParams);
   const {reviewCounts} = useGetBankTransactionReviewCounts();
   const toCheck = reviewCounts?.needsAttention ?? 0;
-  const currentTab = () => {
-    if (filters.needsAttention) return 'check';
-    if (filters.waiting) return 'waiting';
-    return 'all';
-  };
-  const tab = currentTab();
-  const showsWaitingTab = (reviewCounts?.waiting ?? 0) > 0 || tab === 'waiting';
   const waitingClosed = useWaitingNoteDismissed(reviewCounts);
 
   // Picked rows hold while the list shows the same filters and order; another view starts over.
@@ -279,21 +267,8 @@ function TransactionsPage() {
         ...Object.fromEntries(BANK_TRANSACTION_FILTER_KEYS.map((key) => [key, undefined])),
       }),
     });
-  const clearChips = () =>
-    void navigate({
-      search: (prev) => ({
-        ...prev,
-        ...Object.fromEntries(CHIP_FILTER_KEYS.map((key) => [key, undefined])),
-      }),
-    });
-  const showTab = (next: string) =>
-    void navigate({
-      search: (prev) => ({
-        ...prev,
-        needsAttention: next === 'check' ? true : undefined,
-        waiting: next === 'waiting' ? true : undefined,
-      }),
-    });
+  const showWaiting = () =>
+    void navigate({search: (prev) => ({...prev, needsAttention: undefined, waiting: true})});
 
   // Offline, a list never loaded reads as unavailable; a later page that fails keeps the rows (see LoadMore).
   const status = savedDataStatus(pages);
@@ -301,6 +276,7 @@ function TransactionsPage() {
   const isError = status.isError && pages.data === undefined;
   // Rows kept from the previous filters say nothing about whether the account has any.
   const isEmpty = !isPending && !isError && !pages.isPlaceholderData && total === 0 && !isFiltered;
+  const matching = pages.data === undefined ? undefined : total;
   const totalsProps = {
     totals,
     settled: !pages.isPlaceholderData && !totalsPlaceholder,
@@ -311,12 +287,12 @@ function TransactionsPage() {
         : 'All dates',
   };
   const listSettledEmpty = !isPending && !pages.isPlaceholderData && transactions.length === 0;
-  const showTotals = tab !== 'check' && !listSettledEmpty && !totalsFailed;
-  // Only the tab narrows the list: nothing left to check is done, not a filter that matches nothing.
-  const onlyTab = tab === 'check' && countOtherFilters(filters) === 0;
+  const showTotals = !filters.needsAttention && !listSettledEmpty && !totalsFailed;
+  // Only To check narrows the list: nothing left to check is done, not a filter that matches nothing.
+  const onlyToCheck = Boolean(filters.needsAttention) && countOtherFilters(filters) === 0;
 
   const emptyState = () => {
-    if (onlyTab)
+    if (onlyToCheck)
       return (
         <StateMessage
           icon={CircleCheck}
@@ -345,23 +321,9 @@ function TransactionsPage() {
     </>
   );
 
-  const tabs = (
-    <TabsList aria-label='Transactions to show'>
-      <TabsTrigger value='all'>All</TabsTrigger>
-      <TabsTrigger value='check'>
-        To check
-        {toCheck > 0 && (
-          <span className='grid h-4.5 min-w-4.5 place-items-center rounded-full bg-primary px-1 numeric text-caption font-semibold text-primary-foreground'>
-            {toCheck > 99 ? '99+' : toCheck}
-          </span>
-        )}
-      </TabsTrigger>
-      {showsWaitingTab && <TabsTrigger value='waiting'>Waiting</TabsTrigger>}
-    </TabsList>
-  );
   const [toolbarMarker, toolbarStuck] = useScrolledAbove();
   const footerClearance = useFooterClearance();
-  const oneByOne = tab === 'check' && toCheck > 0 && (
+  const oneByOne = filters.needsAttention && toCheck > 0 && (
     <Button
       className='shrink-0'
       onClick={() =>
@@ -387,9 +349,7 @@ function TransactionsPage() {
   const selectionLine = !hasRail && picking;
 
   const ledger = (
-    <Tabs
-      value={tab}
-      onValueChange={showTab}
+    <div
       data-pinned-list
       // How far down the day labels pin: under the phone header, the pinned header or the selection line, each 3rem
       // tall.
@@ -445,8 +405,12 @@ function TransactionsPage() {
             >
               <Search aria-hidden='true' />
             </Button>
-            <BankTransactionAddFilter filters={filters} today={today} />
-            <BankTransactionSortMenu sort={sort} />
+            <BankTransactionFilterMenu
+              filters={filters}
+              sort={sort}
+              today={today}
+              total={matching}
+            />
             <BankTransactionMoreMenu
               filters={filters}
               onSelect={hasRail ? undefined : () => setSelectMode(true)}
@@ -454,19 +418,17 @@ function TransactionsPage() {
           </div>
         </div>
       )}
-      <div className='mt-2 flex flex-wrap items-center gap-2'>
-        {tabs}
-        {oneByOne}
-      </div>
-      <div className='mt-2 empty:hidden'>
+      <div className='mt-2 flex items-center gap-2 empty:hidden'>
         <BankTransactionFilterChips
           filters={filters}
+          sort={sort}
           today={today}
-          onClear={clearChips}
+          total={matching}
           wrap={!hasRail && !isMobile}
         />
+        {oneByOne}
       </div>
-      <TabsContent value={tab} className='mt-2' tabIndex={-1}>
+      <div className='mt-2'>
         <div
           className={cn(
             'grid gap-2 transition-opacity duration-200',
@@ -475,7 +437,7 @@ function TransactionsPage() {
           )}
           aria-busy={pages.isPlaceholderData || undefined}
         >
-          {tab !== 'check' && reviewCounts?.waitingUntil && !waitingClosed && (
+          {!filters.needsAttention && reviewCounts?.waitingUntil && !waitingClosed && (
             <Alert data-testid='waiting-note'>
               <Clock aria-hidden='true' />
               <AlertTitle>
@@ -483,8 +445,8 @@ function TransactionsPage() {
               </AlertTitle>{' '}
               <AlertDescription>{WAITING_MEANWHILE}.</AlertDescription>
               <AlertAction>
-                {tab === 'all' && (
-                  <Button variant='outline' size='sm' onClick={() => showTab('waiting')}>
+                {!filters.waiting && (
+                  <Button variant='outline' size='sm' onClick={showWaiting}>
                     Show
                   </Button>
                 )}
@@ -504,7 +466,7 @@ function TransactionsPage() {
           )}
           {list}
         </div>
-      </TabsContent>
+      </div>
       {picked > 0 ? (
         <SelectionDock
           aria-label='Selected transactions'
@@ -551,7 +513,7 @@ function TransactionsPage() {
           </div>
         )
       )}
-    </Tabs>
+    </div>
   );
 
   const pageBody = () => {
@@ -684,10 +646,9 @@ function TitledNotice({children}: {children: React.ReactNode}) {
 
 function countOtherFilters(filters: ReturnType<typeof useBankTransactionLedger>['filters']) {
   return (
-    CHIP_FILTER_KEYS.filter((key) => {
-      const value = filters[key];
-      return Array.isArray(value) ? value.length > 0 : Boolean(value);
-    }).length + (filters.search?.trim() ? 1 : 0)
+    BANK_TRANSACTION_FILTER_KEYS.filter(
+      (key) => key !== 'needsAttention' && key !== 'search' && isFilterSet(filters[key]),
+    ).length + (filters.search?.trim() ? 1 : 0)
   );
 }
 

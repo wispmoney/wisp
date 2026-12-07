@@ -1,3 +1,4 @@
+import {FilterCommand, FilterPaneScroll} from '@/components/shared/filter-menu';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {CommandEmpty, CommandGroup, CommandItem} from '@/components/ui/command';
 import {useBankTransactionArrayFilter} from '@/hooks/use-bank-transaction-array-filter';
@@ -5,11 +6,10 @@ import {useBankTransactionArrayFilter} from '@/hooks/use-bank-transaction-array-
 import {useActiveBankAccounts} from '../api/use-active-bank-accounts';
 import {BankTransactionFilterParams} from '../types/bank-transaction';
 import {BankAccountLabel} from './bank-account-label';
-import {FilterCommand, FilterPaneScroll} from './bank-transaction-filter-pane';
 import {FilterCheckIndicator} from './bank-transaction-multi-select-filter';
 
 /**
- * The account options for "+ Add filter". With one known account there is nothing to choose, so "+ Add filter" leaves
+ * The account options for the filter menu. With one known account there is nothing to choose, so the filter menu leaves
  * the filter out (`showsAccountFilter`); while accounts load or fail, it says so instead.
  */
 export function BankTransactionAccountFilter({filters}: {filters: BankTransactionFilterParams}) {

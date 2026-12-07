@@ -23,7 +23,11 @@ import {
 } from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
-import {openTransactionFilter} from '../../utils/transaction-filters';
+import {
+  closeTransactionFilters,
+  filterChip,
+  openTransactionFilter,
+} from '../../utils/transaction-filters';
 
 const CLASSIFY_TRANSACTION_ID = '00000000-0000-4000-8000-000000000012';
 const DETAIL_TRANSACTION_ID = '00000000-0000-4000-8000-000000000011';
@@ -770,7 +774,9 @@ test.describe('bank transactions', () => {
     ).toBeVisible();
     await expect(page.getByText('Uncategorized purchase', {exact: true})).toBeVisible();
 
-    await expect(page.getByRole('button', {name: 'Remove filter: 4 categories'})).toBeVisible();
+    await expect(
+      filterChip(page, 'Eating out, Shopping, Needs review, Not categorized'),
+    ).toBeVisible();
     const resetCategories = filters.getByRole('button', {name: 'Reset Categories', exact: true});
     await expect(resetCategories).toBeInViewport();
     expect(
@@ -801,7 +807,9 @@ test.describe('bank transactions', () => {
     await expect(page.getByText('Coffee shop', {exact: true})).not.toBeVisible();
 
     await page.keyboard.press('Escape');
-    await page.getByRole('button', {name: 'Clear', exact: true}).click();
+    // One filter in force has no Clear: its chip's × removes it.
+    await expect(page.getByRole('button', {name: 'Clear', exact: true})).toHaveCount(0);
+    await filterChip(page, 'From your history').click();
     await expect(page).not.toHaveURL(/categorySources=/);
     const clearedUrl = new URL(page.url());
     expect(clearedUrl.searchParams.has('categories')).toBe(false);
@@ -818,17 +826,39 @@ test.describe('bank transactions', () => {
 
     await page.getByTestId('bank-transaction-filters-trigger').click();
     const sheet = page.getByTestId('bank-transaction-filters');
-    await expect(sheet.getByRole('heading', {name: 'Filters', exact: true})).toBeVisible();
+    await expect(sheet.getByRole('heading', {name: 'Filter and sort', exact: true})).toBeVisible();
     await animationsSettled(sheet);
-    const listHeight = (await boxOf(sheet)).height;
     const facets = sheet.getByRole('list').getByRole('button');
     await expect(facets).toHaveText([
-      /^DateAny/,
-      /^CategoriesAny/,
-      /^TagsAny/,
-      /^Cash flowAny/,
-      /^Category sourceAny/,
+      'Date',
+      'Amount',
+      'Categories',
+      'Merchant',
+      'Tags',
+      'Cash flow',
+      'Status',
+      'Category source',
+      'Newest first',
     ]);
+    // The sheet's one button says how many transactions it will show.
+    const show = sheet.getByRole('button', {name: /^Show \d+ transactions?$/});
+    const shown = async () => Number(/\d+/.exec((await show.textContent())!)![0]);
+    await expect(show).toBeVisible();
+    const everyTransaction = await shown();
+    await openTransactionFilter(page, 'Cash flow');
+    const income = page.waitForResponse(
+      (response) =>
+        response.url().includes('filter%5BcashFlows%5D%5B%5D=INCOME') &&
+        !response.url().includes('/totals'),
+    );
+    await sheet.getByRole('option', {name: 'Income', exact: true}).click();
+    const {total: incomeTotal} = (await (await income).json()) as {total: number};
+    expect(incomeTotal).toBeGreaterThan(0);
+    expect(incomeTotal).toBeLessThan(everyTransaction);
+    await expect.poll(shown).toBe(incomeTotal);
+    await sheet.getByRole('button', {name: 'Reset Cash flow', exact: true}).click();
+    await expect.poll(shown).toBe(everyTransaction);
+    await sheet.getByRole('button', {name: 'Back to filters'}).click();
     for (const facet of await facets.all()) {
       expect((await boxOf(facet)).height).toBeGreaterThanOrEqual(44);
     }
@@ -836,9 +866,7 @@ test.describe('bank transactions', () => {
     await facets.filter({hasText: 'Categories'}).click();
     await expect(sheet.getByRole('heading', {name: 'Categories', exact: true})).toBeVisible();
     await animationsSettled(sheet);
-    const stepHeight = (await boxOf(sheet)).height;
-    expect(stepHeight).toBeGreaterThan(listHeight);
-    expect(stepHeight).toBeLessThanOrEqual(852 * 0.85 + 1);
+    expect((await boxOf(sheet)).height).toBeLessThanOrEqual(852 * 0.85 + 1);
     const notCategorized = sheet.getByRole('option', {name: 'Not categorized', exact: true});
     expect((await boxOf(notCategorized)).height).toBeGreaterThanOrEqual(44);
     await notCategorized.click();
@@ -851,9 +879,7 @@ test.describe('bank transactions', () => {
       'NEEDS_REVIEW',
     ]);
     await sheet.getByRole('button', {name: 'Back to filters'}).click();
-    await expect(facets.filter({hasText: 'Categories'})).toContainText(
-      'Not categorized, Needs review',
-    );
+    await expect(facets.filter({hasText: 'Categories'})).toContainText('Not categorized +1');
 
     await expect(sheet.getByRole('button', {name: /^Reset /})).toHaveCount(0);
     await openTransactionFilter(page, 'Category source');
@@ -881,8 +907,7 @@ test.describe('bank transactions', () => {
     await sheet.getByRole('button', {name: 'Reset Date', exact: true}).click();
     await expect(page).not.toHaveURL(/[?&]date=/);
 
-    await sheet.getByRole('button', {name: 'Close', exact: true}).click();
-    await expect(sheet).toBeHidden();
+    await closeTransactionFilters(page);
     await expect(
       page
         .getByRole('list', {name: 'Filters in force'})
@@ -911,17 +936,12 @@ test.describe('bank transactions', () => {
       page.getByRole('heading', {name: 'Transactions', exact: true, level: 1}),
     ).toBeVisible();
     await expect(page.getByTestId('bank-transactions-summary-strip')).toBeVisible();
-    // One header line: the title, then the search, Add filter, the order and More as touch-sized buttons; the tabs
-    // sit under it.
-    const order = page.getByRole('button', {name: 'Order: Newest first'});
-    const tabs = page.getByRole('tablist', {name: 'Transactions to show'});
-    const [titleBox, tabsBox, ...buttonBoxes] = await Promise.all(
+    // One header line: the title, then the search, Filter and sort, and More as touch-sized buttons.
+    const [titleBox, ...buttonBoxes] = await Promise.all(
       [
         page.getByRole('heading', {name: 'Transactions', exact: true, level: 1}),
-        tabs,
         page.getByRole('button', {name: 'Search', exact: true}),
         page.getByTestId('bank-transaction-filters-trigger'),
-        order,
         page.getByRole('button', {name: 'More', exact: true}),
       ].map(boxOf),
     );
@@ -931,7 +951,6 @@ test.describe('bank transactions', () => {
       expect(box.y + box.height / 2).toBeCloseTo(titleBox.y + titleBox.height / 2, 0);
       expect(box.x + box.width).toBeLessThanOrEqual(393);
     }
-    expect(tabsBox.y).toBeGreaterThanOrEqual(buttonBoxes[0].y + buttonBoxes[0].height);
 
     const meta = firstTransactionRow.getByTestId('ledger-row-meta');
     await expect(meta).toHaveText('Categorizing…');
@@ -954,8 +973,7 @@ test.describe('bank transactions', () => {
     await expect(inspector).toBeHidden();
     await expect(descriptionTrigger).toBeFocused();
 
-    await order.click();
-    const orderSheet = page.getByTestId('bank-transaction-order');
+    const orderSheet = await openTransactionFilter(page, 'Newest first', 'Sort by');
     const largestOut = orderSheet.getByRole('radio', {name: 'Largest out first'});
     await animationsSettled(orderSheet);
     for (const option of await orderSheet.getByRole('radio').all()) {
@@ -966,12 +984,12 @@ test.describe('bank transactions', () => {
       'true',
     );
     await largestOut.click();
-    await expect(orderSheet).toBeHidden();
+    await closeTransactionFilters(page);
     expect(JSON.parse(new URL(page.url()).searchParams.get('sort')!)).toEqual({
       by: 'amount',
       order: 'ASC',
     });
-    await expect(page.getByRole('button', {name: 'Order: Largest out first'})).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Remove order: Largest out first'})).toBeVisible();
     await expect(page.getByRole('region', {name: /August/})).toHaveCount(0);
     await expect(meta).toHaveText(/^24 Aug ·Categorizing…$/);
 
@@ -1001,7 +1019,7 @@ test.describe('bank transactions', () => {
     }));
     expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth);
     await sheet.getByRole('button', {name: 'Back to filters'}).click();
-    await expect(sheet.getByRole('button', {name: /^Date/})).not.toContainText('Any');
+    await expect(sheet.getByRole('button', {name: /^Date/})).not.toHaveText('Date');
     await expectNoHorizontalOverflow(page);
   });
 
@@ -1012,7 +1030,6 @@ test.describe('bank transactions', () => {
     await expect(page.getByText('Coffee shop', {exact: true})).toBeVisible();
 
     const rows = page.getByTestId(/^bank-transaction-row-/);
-    const order = (current: string) => page.getByRole('button', {name: `Order: ${current}`});
     const choose = async (current: string, next: string, sort: {by: string; order: string}) => {
       const matches = (rawUrl: string) => {
         const url = new URL(rawUrl);
@@ -1023,11 +1040,11 @@ test.describe('bank transactions', () => {
         );
       };
       const responsePromise = page.waitForResponse((response) => matches(response.url()));
-      await order(current).click();
-      const picked = page.getByRole('menuitemradio', {name: current});
+      const menu = await openTransactionFilter(page, current, 'Sort by');
+      const picked = menu.getByRole('radio', {name: current});
       await expect(picked).toHaveAttribute('aria-checked', 'true');
       await expect.poll(() => rowTint(picked)).toBe('selection');
-      await page.getByRole('menuitemradio', {name: next}).click();
+      await menu.getByRole('radio', {name: next}).click();
       const response = await responsePromise;
       expect(response.ok()).toBe(true);
       const payload = (await response.json()) as {transactions: Array<{id: string}>};
@@ -1035,7 +1052,11 @@ test.describe('bank transactions', () => {
         'data-testid',
         `bank-transaction-row-${payload.transactions[0].id}`,
       );
-      await expect(order(next)).toBeVisible();
+      // The menu's row names the order in force.
+      await expect(
+        menu.getByRole('listitem').getByRole('button', {name: new RegExp(`^${next}`)}),
+      ).toBeVisible();
+      await closeTransactionFilters(page);
     };
 
     await choose('Newest first', 'Largest in first', {by: 'amount', order: 'DESC'});
@@ -1068,7 +1089,7 @@ test.describe('bank transactions', () => {
     await page.goto(
       `/transactions?sort=${encodeURIComponent(JSON.stringify({by: 'category', order: 'ASC'}))}`,
     );
-    await expect(order('Newest first')).toBeVisible();
+    await expect(page.getByRole('button', {name: /^Remove order/})).toHaveCount(0);
     await expect(dayHeadings.first()).toHaveText('Monday 24 August');
   });
 
@@ -1123,8 +1144,9 @@ test.describe('bank transactions', () => {
     });
 
     await page.goto('/transactions');
-    await page.getByRole('button', {name: 'Order: Newest first'}).click();
-    await page.getByRole('menuitemradio', {name: 'Largest in first'}).click();
+    await openTransactionFilter(page, 'Newest first', 'Sort by');
+    await page.getByRole('radio', {name: 'Largest in first'}).click();
+    await closeTransactionFilters(page);
 
     const rows = page.getByTestId(/^bank-transaction-row-/);
     await expect(rows).toHaveCount(2);

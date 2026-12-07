@@ -2,7 +2,11 @@ import {type BankTransaction} from '@wisp/contracts';
 
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {API_URL, expect, test} from '../../fixtures';
-import {openTransactionFilter} from '../../utils/transaction-filters';
+import {
+  closeTransactionFilters,
+  filterChip,
+  openTransactionFilter,
+} from '../../utils/transaction-filters';
 
 test.use({storageState: VERIFIED_USER_AUTH_FILE});
 
@@ -82,7 +86,7 @@ test('mobile pickers share combined drills, preserve category status and clear a
     .toEqual(['SPENDING', 'INCOME', 'INTERNAL']);
   expect(new URL(page.url()).searchParams.get('baseAmount')).toBe('MISSING');
   expect(JSON.parse(new URL(page.url()).searchParams.get('categoryStatuses')!)).toEqual(['FAILED']);
-  await drawer.getByRole('button', {name: 'Close', exact: true}).click();
+  await closeTransactionFilters(page);
   await page.getByRole('button', {name: 'Clear', exact: true}).click();
   await expect.poll(() => new URL(page.url()).searchParams.has('cashFlows')).toBe(false);
   expect(new URL(page.url()).searchParams.has('baseAmount')).toBe(false);
@@ -116,7 +120,9 @@ test('a link to the rows a total leaves out lists them under its other filters u
   expect(JSON.parse(new URL(page.url()).searchParams.get('cashFlows')!)).toEqual(['INCOME']);
 });
 
-test('cash flow picker applies the real spending predicate from the first page', async ({page}) => {
+test('filters set from a panel and from the search box narrow the real list, show as chips that edit and remove them, and Clear drops them all', async ({
+  page,
+}) => {
   // Older links carry page keys; the list loads more in place, so they are dropped. Unknown keys are ignored.
   const firstPage = page.waitForResponse((response) =>
     response.url().startsWith(`${API_URL}/bank-transactions?`),
@@ -150,6 +156,70 @@ test('cash flow picker applies the real spending predicate from the first page',
   );
   await page.getByRole('button', {name: 'Reset Cash flow', exact: true}).click();
   await expect(page).not.toHaveURL(/cashFlows/);
+  await page.getByRole('option', {name: 'Spending', exact: true}).click();
+  const chips = page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
+  await expect(chips).toHaveText(['Spending']);
+
+  type Listed = {total: number; transactions: BankTransaction[]};
+  const listed = (params: Record<string, string>) =>
+    page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname.endsWith('/bank-transactions') &&
+        Object.entries(params).every(([key, value]) => url.searchParams.getAll(key).includes(value))
+      );
+    });
+  const sizes = (list: Listed) =>
+    list.transactions.map((row) => Math.abs(Number(row.amountInBaseCurrency)));
+  const rows = page.getByTestId(/^bank-transaction-row-/);
+
+  // A lowest amount from its panel: the list holds only spending of that size or more.
+  const amountPanel = await openTransactionFilter(page, 'Amount');
+  const fromTen = listed({'filter[amount][min]': '10', 'filter[cashFlows][]': 'SPENDING'});
+  await amountPanel.getByRole('textbox', {name: 'At least'}).fill('10');
+  const atLeastTen = (await (await fromTen).json()) as Listed;
+  expect(atLeastTen.total).toBeGreaterThan(0);
+  expect(atLeastTen.total).toBeLessThan((list as Listed).total);
+  expect(sizes(atLeastTen).every((size) => size >= 10)).toBe(true);
+  await closeTransactionFilters(page);
+  await expect(chips).toHaveText(['At least €10', 'Spending']);
+  await expect(rows).toHaveCount(atLeastTen.total);
+
+  // The chip's value opens that filter's panel; a highest amount narrows the list again.
+  await page.getByRole('button', {name: 'Change filter: At least €10', exact: true}).click();
+  const chipPanel = page.getByTestId('bank-transaction-filter-panel');
+  const toTwenty = listed({'filter[amount][min]': '10', 'filter[amount][max]': '20'});
+  await chipPanel.getByRole('textbox', {name: 'At most'}).fill('20');
+  const tenToTwenty = (await (await toTwenty).json()) as Listed;
+  expect(tenToTwenty.total).toBeGreaterThan(0);
+  expect(tenToTwenty.total).toBeLessThan(atLeastTen.total);
+  expect(sizes(tenToTwenty).every((size) => size >= 10 && size <= 20)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(chipPanel).toBeHidden();
+  await expect(chips).toHaveText(['€10 – €20', 'Spending']);
+  await expect(rows).toHaveCount(tenToTwenty.total);
+
+  // A value found from the menu's search box is set without opening its panel.
+  await page.getByTestId('bank-transaction-filters-trigger').click();
+  const menu = page.getByTestId('bank-transaction-filters');
+  await menu.getByRole('searchbox', {name: 'Search filters'}).fill('to ch');
+  const found = menu.getByTestId('bank-transaction-filters-matches').getByRole('button');
+  await expect(found).toHaveText(['To checkStatus']);
+  const toCheck = listed({'filter[needsAttention]': 'true', 'filter[amount][max]': '20'});
+  await found.click();
+  expect((await toCheck).ok()).toBe(true);
+  await expect(found).toHaveAttribute('aria-pressed', 'true');
+  await closeTransactionFilters(page);
+  await expect(chips).toHaveText(['To check', '€10 – €20', 'Spending']);
+
+  // A chip's × removes that filter alone; Clear removes the rest.
+  await filterChip(page, 'To check').click();
+  await expect(page).not.toHaveURL(/needsAttention/);
+  await expect(chips).toHaveText(['€10 – €20', 'Spending']);
+  await expect(rows).toHaveCount(tenToTwenty.total);
+  await page.getByRole('button', {name: 'Clear', exact: true}).click();
+  await expect(chips).toHaveCount(0);
+  await expect(page).not.toHaveURL(/cashFlows|amount/);
 });
 
 for (const mobile of [false, true]) {

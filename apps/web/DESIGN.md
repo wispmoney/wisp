@@ -215,6 +215,12 @@ opens over its button, or in a bottom sheet on phones. A total shows only when e
 
 Bank artwork keeps its original colours on the `bank-logo-plate`, a light plate in both themes.
 
+### Filters and sort
+
+A list has one `FilterMenu` (`src/components/shared/filter-menu.tsx`): each panel opens beside it;
+on phones it is a sheet closed by "Show N transactions". `FilterChips` show what is in force, a
+non-default order included: icon and value ("First +2"), the value edits, × removes, Clear from two.
+
 ### Overlays
 
 `ResponsiveDialog` is a `Dialog` on desktop (`side`: right `Sheet`) and a bottom `Drawer` on phones.

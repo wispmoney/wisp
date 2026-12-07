@@ -4,6 +4,7 @@ import {BULK_CATEGORY_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {expectNoHorizontalOverflow, swipeDrawerDown} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
+import {transactionsToCheck} from '../../utils/transaction-filters';
 
 // Synthetic transactions seeded by the API's bulk category seed (scripts/seed-data/seed-bulk-category-data.ts).
 const CAFE_TO_CHECK = [
@@ -47,8 +48,7 @@ test.describe('bulk category', () => {
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions');
-    const toCheckTab = page.getByRole('tab', {name: /To check/});
-    await expect(toCheckTab).toHaveText('To check4');
+    await expect(transactionsToCheck(page, 4)).toBeVisible();
     const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
     await expect(bar).toHaveCount(0);
     await expect(
@@ -99,7 +99,7 @@ test.describe('bulk category', () => {
     await expect(page.getByText('Changed 3 to Eating out')).toBeVisible();
     await expect(step).toBeHidden();
     await expect(bar).toBeHidden();
-    await expect(toCheckTab).toHaveText('To check1');
+    await expect(transactionsToCheck(page, 1)).toBeVisible();
     for (const id of CAFE_TO_CHECK) {
       await expect(row(page, id).getByTestId('ledger-row-category')).toHaveText('Eating out');
     }
@@ -153,8 +153,7 @@ test.describe('bulk category', () => {
   }) => {
     await page.setViewportSize({width: 390, height: 844});
     await page.goto('/transactions');
-    const toCheckTab = page.getByRole('tab', {name: /To check/});
-    await expect(toCheckTab).toHaveText('To check4');
+    await expect(transactionsToCheck(page, 4)).toBeVisible();
 
     await page.getByRole('button', {name: 'More', exact: true}).click();
     await page.getByRole('menuitem', {name: 'Select'}).click();
@@ -186,7 +185,7 @@ test.describe('bulk category', () => {
     await step.getByRole('button', {name: 'Just these 3'}).click();
 
     await expect(page.getByText('Changed 3 to Eating out')).toBeVisible();
-    await expect(toCheckTab).toHaveText('To check1');
+    await expect(transactionsToCheck(page, 1)).toBeVisible();
     await expect(row(page, CAFE_TO_CHECK[1])).toContainText('Eating out');
     await expect(bar).toHaveCount(0);
     await expect(page.getByRole('heading', {name: 'Transactions', level: 1})).toBeVisible();

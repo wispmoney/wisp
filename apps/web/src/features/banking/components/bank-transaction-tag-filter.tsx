@@ -1,14 +1,14 @@
+import {FilterCommand, FilterPaneScroll} from '@/components/shared/filter-menu';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {CommandEmpty, CommandGroup, CommandItem} from '@/components/ui/command';
 import {useBankTransactionArrayFilter} from '@/hooks/use-bank-transaction-array-filter';
 
 import {useGetTags} from '../api/use-notes-and-tags';
 import {BankTransactionFilterParams} from '../types/bank-transaction';
-import {FilterCommand, FilterPaneScroll} from './bank-transaction-filter-pane';
 import {FilterCheckIndicator} from './bank-transaction-multi-select-filter';
 import {TagLabel} from './tag-pill';
 
-/** The tag options for "+ Add filter": a row matches when it carries any picked tag. */
+/** The tag options for the filter menu: a row matches when it carries any picked tag. */
 export function BankTransactionTagFilter({filters}: {filters: BankTransactionFilterParams}) {
   const {tags, isPending, isError, error, refetch} = useGetTags();
   const {selectedValues, toggle} = useBankTransactionArrayFilter(filters, 'tagIds');

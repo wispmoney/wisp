@@ -43,7 +43,7 @@
     },
     {
       "pattern": "apps/web/DESIGN.md",
-      "words": 2650
+      "words": 2700
     },
     {
       "pattern": "**/PRODUCT.md",
@@ -55,7 +55,7 @@
     },
     {
       "pattern": "apps/web/docs/product-ui-rules.md",
-      "words": 1640
+      "words": 1700
     },
     {
       "pattern": "apps/web/docs/file-import.md",

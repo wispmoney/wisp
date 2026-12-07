@@ -84,6 +84,15 @@ export function isBankTransactionCategoryFilterValue(
   return (BANK_TRANSACTION_CATEGORY_FILTER_VALUES as readonly string[]).includes(value);
 }
 
+/** The largest bound the amount filter takes: twelve digits before the decimal point, as the API reads them. */
+export const BANK_TRANSACTION_AMOUNT_FILTER_MAX = 999_999_999_999.99;
+
+const amountBound = z
+  .number()
+  .nonnegative()
+  .max(BANK_TRANSACTION_AMOUNT_FILTER_MAX)
+  .transform((value) => Math.round(value * 100) / 100);
+
 export const bankTransactionSearchParamsSchema = z.object({
   date: z
     .object({
@@ -113,6 +122,12 @@ export const bankTransactionSearchParamsSchema = z.object({
     })
     .optional(),
   baseAmount: z.enum(BANK_TRANSACTION_BASE_AMOUNT_FILTER_VALUES).optional(),
+  /** The size of the amount in the reporting currency, both ends included; a link with bounds the list can't read lists every amount. */
+  amount: z
+    .object({min: amountBound.optional(), max: amountBound.optional()})
+    .refine(({min, max}) => min === undefined || max === undefined || min <= max)
+    .optional()
+    .catch(undefined),
   categoryStatuses: z.array(z.enum(BANK_TRANSACTION_CATEGORY_STATUS_FILTER_VALUES)).optional(),
   search: z.string().max(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
   recurringSeriesKey: recurringSeriesKeySchema.optional(),
@@ -144,6 +159,7 @@ export const BANK_TRANSACTION_FILTER_KEYS = [
   'categorySources',
   'cashFlows',
   'baseAmount',
+  'amount',
   'categoryStatuses',
   'recurringSeriesKey',
   'merchantGroup',
