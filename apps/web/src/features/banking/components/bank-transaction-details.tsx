@@ -1,11 +1,11 @@
 import {Link} from '@tanstack/react-router';
 import {BankTransaction, BankTransactionCounterpart} from '@wisp/contracts';
-import {ArrowDown, Check, ChevronRight, CircleSlash2} from 'lucide-react';
+import {ArrowDown, Check, ChevronRight} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
-import {Button} from '@/components/ui/button';
-import {Switch} from '@/components/ui/switch';
+import {PropertyList, PropertyRow, PropertySwitchRow} from '@/components/shared/property-list';
+import {TextAction} from '@/components/shared/text-action';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {useActiveBankAccounts} from '../api/use-active-bank-accounts';
@@ -41,41 +41,63 @@ export function BankTransactionDetails({
     ? transaction.currencyExchangeCounterpart
     : transaction.ownTransfer?.counterpart;
 
+  const date = transaction.transactionDate || transaction.bookingDate;
+
   return (
-    <div data-testid='bank-transaction-details' className='@container grid min-w-0 gap-4'>
-      {isMovement ? (
-        <div className={GROUP}>
+    <div
+      data-testid='bank-transaction-details'
+      className='@container grid min-w-0 grid-cols-1 gap-5'
+    >
+      {isMovement && (
+        <div className='-mx-4'>
           <Movement transaction={transaction} counterpart={counterpart} />
         </div>
-      ) : (
-        <div className={GROUP}>
-          <section aria-label='Category' className='p-4'>
-            <dl>
-              <BankTransactionCategorySelect key={transaction.id} transaction={transaction} />
-            </dl>
-          </section>
-          <Account transaction={transaction} />
-        </div>
       )}
+      <div data-testid='transaction-properties'>
+        <PropertyList>
+          {!isMovement && (
+            <>
+              <BankTransactionCategorySelect key={transaction.id} transaction={transaction} />
+              <PropertyRow
+                label={transaction.direction === 'INCOME' ? 'Received into' : 'Paid from'}
+                data-testid='transaction-account'
+              >
+                <span className='flex min-w-0 gap-1.5'>
+                  <span className='truncate'>
+                    {resolveBankTransactionAccountLabel(transaction)}
+                  </span>
+                  <span className='max-w-1/2 shrink-0 truncate text-muted-foreground'>
+                    · {transaction.bankName}
+                  </span>
+                </span>
+              </PropertyRow>
+            </>
+          )}
+          <PropertyRow label='Date'>
+            {date ? formatBankTransactionDate(date) : 'Unavailable'}
+          </PropertyRow>
+          <PropertyRow label='Type'>{movementLabel(transaction) ?? 'Unknown'}</PropertyRow>
+        </PropertyList>
+        <BankTransactionNoteAndTags transaction={transaction} />
+        <PropertyList>
+          <LeftOutSetting transaction={transaction} />
+          {!isExchange && <TransferSetting transaction={transaction} />}
+        </PropertyList>
+      </div>
       {!isMovement && (
         <section
           aria-labelledby={`history-${transaction.id}`}
-          className='grid gap-2 has-[>div:empty]:hidden'
+          className='grid grid-cols-1 gap-1 has-[>div:empty]:hidden'
         >
-          <h3 id={`history-${transaction.id}`} className='px-1 text-card-title'>
+          <h3 id={`history-${transaction.id}`} className='text-label text-muted-foreground'>
             History
           </h3>
-          <div className={GROUP}>
+          <div className='-mx-4'>
             <BankTransactionHistory transaction={transaction} onPaymentHistory={onPaymentHistory} />
           </div>
         </section>
       )}
-      <BankTransactionNoteAndTags transaction={transaction} />
-      <div className={GROUP}>
-        <LeftOutSetting transaction={transaction} />
-        {!isExchange && <TransferSetting transaction={transaction} />}
-      </div>
-      <section className={GROUP} data-testid='bank-details-fold'>
+      <section className='-mx-4' data-testid='bank-details-fold'>
         <DisclosureButton
           expanded={bankDetailsOpen}
           controls={bankDetailsId}
@@ -84,7 +106,7 @@ export function BankTransactionDetails({
           Bank details
         </DisclosureButton>
         {bankDetailsOpen && (
-          <div id={bankDetailsId} className='space-y-5 border-t px-4 pt-4 pb-4'>
+          <div id={bankDetailsId} className='space-y-5 px-4 pt-2 pb-4'>
             <div>
               <p className='text-label text-muted-foreground'>Original description</p>
               <p className='mt-2 text-body leading-relaxed wrap-anywhere'>
@@ -172,7 +194,11 @@ export function BankTransactionDetails({
   );
 }
 
-const GROUP = 'divide-y overflow-hidden rounded-lg border bg-card';
+const movementLabel = (transaction: BankTransaction) => {
+  if (transaction.financialEventType === 'CURRENCY_EXCHANGE') return 'Currency exchange';
+  if (transaction.ownTransfer) return 'Own transfer';
+  return formatBankTransactionType(transaction.transactionType);
+};
 
 function DisclosureButton({
   expanded,
@@ -199,33 +225,6 @@ function DisclosureButton({
       />
       {children}
     </button>
-  );
-}
-
-function Account({transaction}: {transaction: BankTransaction}) {
-  const bankLogos = useBankLogos(true);
-  return (
-    <section aria-label='Account' className='flex min-h-14 items-center gap-3 px-4 py-3'>
-      <BankLogo
-        bank={{
-          name: transaction.bankName,
-          ...bankLogos[bankLogoKey(transaction.bankName, transaction.bankCountry)],
-        }}
-        className='size-8 shrink-0'
-      />
-      <div className='min-w-0 flex-1'>
-        <p className='text-label text-muted-foreground'>
-          {transaction.direction === 'INCOME' ? 'Received into' : 'Paid from'}
-        </p>
-        <p className='truncate font-medium'>{resolveBankTransactionAccountLabel(transaction)}</p>
-      </div>
-      <p
-        className='max-w-[40%] shrink-0 truncate text-right text-body-small text-muted-foreground'
-        title={transaction.bankName}
-      >
-        {transaction.bankName}
-      </p>
-    </section>
   );
 }
 
@@ -327,7 +326,7 @@ function Movement({
   );
   return (
     <section aria-label='Internal movement'>
-      <h2 className='px-4 pt-4 text-card-title'>
+      <h2 className='px-4 text-card-title'>
         {isExchange ? 'One currency to another' : 'Own transfer'}
       </h2>
       <div className='py-1'>
@@ -336,7 +335,7 @@ function Movement({
         <ArrowDown className='ml-7 size-4 text-muted-foreground' aria-hidden='true' />
         {incoming ? own : other}
       </div>
-      <div className='grid gap-1 border-t px-4 py-3 text-body-small text-muted-foreground'>
+      <div className='grid gap-1 px-4 pb-3 text-body-small text-muted-foreground'>
         {isExchange && (
           <p>{formatBankTransactionExchangeRate(transaction) ?? 'Exchange rate unavailable'}</p>
         )}
@@ -346,9 +345,9 @@ function Movement({
         </p>
       </div>
       {isExchange && transaction.categorySource === 'MANUAL' && (
-        <dl className='border-t p-4'>
+        <PropertyList className='px-4'>
           <BankTransactionCategorySelect transaction={transaction} />
-        </dl>
+        </PropertyList>
       )}
     </section>
   );
@@ -430,40 +429,18 @@ function MovementAccount({
 /** The switch that leaves the row out of every total, and counts it again; the row and balances keep it. */
 function LeftOutSetting({transaction}: {transaction: BankTransaction}) {
   const {updateLeftOutOfTotals, isPending, pendingValue} = useUpdateLeftOutOfTotals();
-  const id = `left-out-${transaction.id}`;
   const leftOut =
     isPending && pendingValue !== undefined ? pendingValue : transaction.leftOutOfTotals;
-  // Always one line under the label, so turning it on or off moves nothing.
-  // With the switch off, a hidden account or a move between the owner's accounts still keeps the row out of totals.
-  const status = leftOutStatus(transaction, leftOut, isPending);
   return (
-    // The whole row is the switch's label, so it is a large enough target on phones.
-    <label
-      htmlFor={id}
-      className='flex min-h-14 cursor-pointer items-center gap-3 px-4 py-3'
+    <PropertySwitchRow
       data-testid='left-out-setting'
-    >
-      <CircleSlash2 className='size-5 shrink-0 text-muted-foreground' aria-hidden='true' />
-      <span className='min-w-0 flex-1'>
-        <span className='block font-medium'>Leave out of totals</span>
-        <span
-          id={`${id}-status`}
-          aria-live='polite'
-          className='mt-0.5 block truncate text-body-small text-muted-foreground'
-        >
-          {status}
-        </span>
-      </span>
-      <Switch
-        id={id}
-        checked={leftOut}
-        disabled={isPending}
-        aria-describedby={`${id}-status`}
-        onCheckedChange={(next) =>
-          updateLeftOutOfTotals({id: transaction.id, leftOutOfTotals: next})
-        }
-      />
-    </label>
+      label='Leave out of totals'
+      // With the switch off, a hidden account or a move between the owner's accounts still keeps the row out of totals.
+      status={leftOutStatus(transaction, leftOut, isPending)}
+      checked={leftOut}
+      disabled={isPending}
+      onCheckedChange={(next) => updateLeftOutOfTotals({id: transaction.id, leftOutOfTotals: next})}
+    />
   );
 }
 
@@ -477,10 +454,8 @@ function leftOutStatus(transaction: BankTransaction, leftOut: boolean, isPending
 
 function TransferSetting({transaction}: {transaction: BankTransaction}) {
   const {updateBankTransactionOwnTransfer, isPending} = useUpdateBankTransactionOwnTransfer();
-  const [expanded, setExpanded] = useState(false);
   const own = Boolean(transaction.ownTransfer);
   const override = transaction.ownTransferOverride;
-  // Asked as soon as the owner has decided, so the answer is there before the section opens.
   const {data: recognition, isError: recognitionFailed} = useGetOwnTransferRecognition(
     transaction.id,
     {
@@ -498,84 +473,37 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
     (recognitionFailed ||
       (recognition !== undefined &&
         (recognition.automatic !== (override === 'MARKED') || pairsElsewhere)));
-  const markLabel = () => {
-    if (isPending) return 'Saving…';
-    if (own) return 'Not my own transfer';
-    return 'Mark as own transfer';
-  };
+  const save = (next: BankTransaction['ownTransferOverride']) =>
+    void updateBankTransactionOwnTransfer({
+      id: transaction.id,
+      override: next,
+      counterpartId: transaction.ownTransfer?.counterpart?.id,
+    }).catch(() => undefined);
   return (
-    <div>
-      <DisclosureButton
-        expanded={expanded}
-        controls={`transfer-settings-${transaction.id}`}
-        onClick={() => setExpanded(!expanded)}
-      >
-        Transfer settings
-      </DisclosureButton>
-      {expanded && (
-        <div
-          id={`transfer-settings-${transaction.id}`}
-          className='space-y-3 border-t px-4 pt-4 pb-4'
-        >
-          <p className='text-body-small text-muted-foreground' data-testid='transfer-decision'>
-            {transferDecision(override, own, recognition?.automatic, pairsElsewhere)}
-          </p>
-          <div className='flex flex-wrap gap-2'>
-            <Button
-              variant='outline'
-              disabled={isPending}
-              onClick={() =>
-                void updateBankTransactionOwnTransfer({
-                  id: transaction.id,
-                  override: own ? 'UNMARKED' : 'MARKED',
-                  counterpartId: transaction.ownTransfer?.counterpart?.id,
-                }).catch(() => undefined)
-              }
-            >
-              {markLabel()}
-            </Button>
-            {/* Only when handing it back would change it: otherwise it reads as a second undo. */}
-            {differs && (
-              <Button
-                variant='ghost'
-                disabled={isPending}
-                onClick={() =>
-                  void updateBankTransactionOwnTransfer({id: transaction.id, override: null}).catch(
-                    () => undefined,
-                  )
-                }
-              >
-                Let Wisp decide
-              </Button>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
+    <PropertySwitchRow
+      data-testid='own-transfer-setting'
+      label='Own transfer'
+      status={isPending ? 'Saving…' : transferStatus(override, own, pairsElsewhere)}
+      // Only when handing it back would change it: otherwise it reads as a second undo.
+      action={
+        differs && !isPending && <TextAction onClick={() => save(null)}>Let Wisp decide</TextAction>
+      }
+      checked={own}
+      disabled={isPending}
+      onCheckedChange={(next) => save(next ? 'MARKED' : 'UNMARKED')}
+    />
   );
 }
 
-function transferDecision(
+function transferStatus(
   override: BankTransaction['ownTransferOverride'],
   own: boolean,
-  automatic: boolean | undefined,
   pairsElsewhere: boolean,
 ): string {
-  if (override === 'MARKED') {
-    if (automatic === undefined) return 'You marked this as an own transfer.';
-    if (pairsElsewhere)
-      return 'You marked this as an own transfer. Wisp would pair it with another payment.';
-    return automatic
-      ? 'You marked this as an own transfer. Wisp recognizes it too.'
-      : "You marked this as an own transfer. Wisp wouldn't recognize it on its own.";
-  }
-  if (override === 'UNMARKED') {
-    if (automatic === undefined) return 'You marked this as not an own transfer.';
-    return automatic
-      ? 'You marked this as not an own transfer. Wisp would count it as one.'
-      : "You marked this as not an own transfer. Wisp wouldn't count it as one either.";
-  }
-  return own
-    ? 'Wisp recognized this as an own transfer.'
-    : "Wisp doesn't count this as an own transfer. Mark it to exclude it from income and spending.";
+  if (override === 'MARKED')
+    return pairsElsewhere
+      ? 'Marked by you. Wisp would pair it with another payment.'
+      : 'Marked by you.';
+  if (override === 'UNMARKED') return 'Unmarked by you.';
+  return own ? 'Recognized by Wisp.' : 'Turn on to keep it out of income and spending.';
 }

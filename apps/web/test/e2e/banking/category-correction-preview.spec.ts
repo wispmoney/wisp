@@ -358,15 +358,17 @@ for (const viewport of [
       await expect(categorySelect(page)).toHaveText('Travel');
       await expect(categorySelect(page)).toBeFocused();
       await expect(status).toHaveText('Manual');
-      const labelBox = await page.getByText('Transaction category', {exact: true}).boundingBox();
+      const control = page.getByTestId('bank-transaction-category-control');
+      const labelBox = await control.getByText('Category', {exact: true}).boundingBox();
+      const fieldBox = await categorySelect(page).boundingBox();
       const statusBox = await status.boundingBox();
-      const controlBox = await page.getByTestId('bank-transaction-category-control').boundingBox();
-      expect(
-        Math.abs(labelBox!.y + labelBox!.height / 2 - statusBox!.y - statusBox!.height / 2),
-      ).toBeLessThanOrEqual(1);
-      expect(
-        Math.abs(statusBox!.x + statusBox!.width - controlBox!.x - controlBox!.width),
-      ).toBeLessThanOrEqual(1);
+      expect(labelBox!.x + labelBox!.width, 'the label sits left of the field').toBeLessThanOrEqual(
+        fieldBox!.x,
+      );
+      expect(statusBox!.y, 'the status sits under the field').toBeGreaterThanOrEqual(
+        fieldBox!.y + fieldBox!.height,
+      );
+      expect(Math.abs(statusBox!.x - fieldBox!.x)).toBeLessThanOrEqual(1);
       expect(state.writes).toEqual([{category: 'TRAVEL', applyToTransactionIds: []}]);
     });
 

@@ -440,14 +440,14 @@ for (const width of [1440, 390]) {
         const inspector = page.getByTestId('bank-transaction-inspector');
         const inspectorTile = inspector.getByTestId('merchant-logo-tile');
         const category = inspector.getByTestId('bank-transaction-category-control');
-        await expect(category.locator('dt')).toContainText('Transaction category');
+        await expect(category.getByRole('term')).toHaveText('Category');
         await expect(category.getByTestId('bank-transaction-category-status')).toHaveText(
           'Suggested by AI',
         );
         await expectLogo(inspectorTile, theme);
         await animationsSettled(inspector);
         await expectTintedPixels(inspectorTile, theme);
-        expect(await boxOf(inspectorTile)).toMatchObject({width: 56, height: 56});
+        expect(await boxOf(inspectorTile)).toMatchObject({width: 28, height: 28});
         await test.info().attach(`inspector-${width}-${theme}`, {
           body: await page.screenshot({fullPage: true}),
           contentType: 'image/png',
@@ -456,8 +456,8 @@ for (const width of [1440, 390]) {
           boxOf(inspectorTile),
           boxOf(inspector.getByRole('heading', {name: 'Example Market', exact: true})),
         ]);
-        expect(tileBox.y + tileBox.height).toBeLessThanOrEqual(titleBox.y);
-        expect(tileBox.x + tileBox.width / 2).toBeCloseTo(titleBox.x + titleBox.width / 2, 0);
+        expect(tileBox.x + tileBox.width).toBeLessThanOrEqual(titleBox.x);
+        expect(tileBox.y + tileBox.height / 2).toBeCloseTo(titleBox.y + titleBox.height / 2, 0);
         await page.getByRole('button', {name: 'Close transaction details', exact: true}).click();
         await expect(inspector).toBeHidden();
         await expect(page).toHaveURL(listUrl);

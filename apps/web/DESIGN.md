@@ -224,7 +224,18 @@ Escape, clicking outside and swiping down close any overlay; every bottom overla
 it drags. One by one fills a phone (a dialog from `lg`); outside taps close questions.
 
 Details open at their address: a rail narrowing the page from `lg`, else a `Drawer` or
-`ResponsiveDialog`; corner Close and Back, centred header, bordered cards, payments opening inside.
+`ResponsiveDialog`; plain ghost corner Close and Back, payments opening inside. Recurring's details
+keep a centred header and bordered cards.
+
+### Properties panel
+
+A transaction's details and a merchant's payment history lead, left-aligned, with the headline
+amount, then the tile and name; nothing below sits in a card. Facts are a `PropertyList`
+(`src/components/shared/property-list.tsx`): a muted label in a fixed column, its value beside it,
+a 60% hairline under each row. A field in a row is borderless on `muted`; a category still to check
+takes a `warning` edge with "To check" under it. A setting is a `PropertySwitchRow`: label, status
+line and switch, the whole row its target, a way back as a `TextAction`. Sections below are flat
+under `text-label` headings; a fold is a full-width row; a pinned Close sits on the panel's fill.
 
 ### Badges
 

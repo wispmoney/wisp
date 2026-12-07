@@ -2291,6 +2291,35 @@ for (const theme of ['light', 'dark'] as const) {
           ]);
           expect(heading.x + heading.width).toBeLessThanOrEqual(panel.x + panel.width + 1);
           expect(await brokenAmounts(amount), `${figure} at ${width}px`).toEqual([]);
+          // The amount leads; the name under it keeps to two lines however long it is.
+          expect((await boxOf(amount)).y, `${figure} leads at ${width}px`).toBeLessThan(heading.y);
+          const lineHeight = await inspector
+            .getByRole('heading', {level: 2})
+            .first()
+            .evaluate((element) => parseFloat(getComputedStyle(element).lineHeight));
+          expect(heading.height).toBeLessThanOrEqual(lineHeight * 2 + 1);
+          // Only a row to check outlines its category field, in the colour of the words under it.
+          const field = inspector.getByRole('combobox', {name: 'Transaction category'});
+          const [edge, fill, warning] = await field.evaluate((element) => {
+            const probe = document.createElement('span');
+            probe.className = 'text-warning';
+            element.append(probe);
+            const colour = getComputedStyle(probe).color;
+            probe.remove();
+            const style = getComputedStyle(element);
+            return [style.borderTopColor, style.backgroundColor, colour];
+          });
+          if (index === 2) {
+            expect(edge, `to check outline at ${width}px`).toBe(warning);
+            await expect(inspector.getByTestId('bank-transaction-category-status')).toHaveText(
+              'To check',
+            );
+            await expect(inspector.getByTestId('bank-transaction-category-status')).toHaveCSS(
+              'color',
+              warning,
+            );
+          } else expect(edge, `${figure} field edge at ${width}px`).not.toBe(warning);
+          expect(fill).not.toBe('rgba(0, 0, 0, 0)');
           const summary = inspector.getByTestId('merchant-summary');
           if (index === 0) {
             await expect(summary.getByTestId('history-figure')).toHaveText([
@@ -2375,7 +2404,6 @@ for (const theme of ['light', 'dark'] as const) {
             ).toBeLessThanOrEqual(panel.x + panel.width + 1);
           }
           if (index === 1) {
-            const field = inspector.getByRole('combobox', {name: 'Transaction category'});
             await expect(field).toContainText('Not categorized');
             await expect(field.locator('svg:visible')).toHaveCount(2);
             // A desktop control's height; a phone's touch target.
@@ -2396,12 +2424,10 @@ for (const theme of ['light', 'dark'] as const) {
             );
             expect(figures).toBe(true);
           }
-          for (const part of ['Bank details', 'Transfer settings']) {
-            const disclosure = inspector.getByRole('button', {name: part, exact: true});
-            await wheelIntoView(page, disclosure);
-            await disclosure.click();
-            await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
-          }
+          const disclosure = inspector.getByRole('button', {name: 'Bank details', exact: true});
+          await wheelIntoView(page, disclosure);
+          await disclosure.click();
+          await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
           const spill = await inspector.evaluate((root) => {
             const edge = root.getBoundingClientRect().right;
             return [...root.querySelectorAll('*')]
@@ -2409,8 +2435,8 @@ for (const theme of ['light', 'dark'] as const) {
               .map((node) => node.textContent?.slice(0, 40));
           });
           expect(spill, `${figure} at ${width}px`).toEqual([]);
-          // Scrolled to the end: the rail's Close stays in its corner on a filled circle; the sheet's scrolled
-          // away with the summary, since the sheet also swipes closed.
+          // Scrolled to the end: the rail's Close stays in its corner, square on the panel's own fill; the sheet's
+          // scrolled away with the summary, since the sheet also swipes closed.
           if (index === 0) {
             const scrolled = inspector.getByTestId('bank-transaction-inspector-body');
             await scrolled.locator('[data-radix-scroll-area-viewport]').hover();
@@ -2426,17 +2452,28 @@ for (const theme of ['light', 'dark'] as const) {
             const [closeBox, body] = await Promise.all([boxOf(close), boxOf(scrolled)]);
             if (width >= 1024) {
               expect(closeBox.y - panel.y, `${width}px pinned Close`).toBeLessThanOrEqual(16);
-              await expect(close).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+              await expect(close).toHaveCSS(
+                'background-color',
+                await inspector.evaluate(
+                  (element) => getComputedStyle(element.closest('aside')!).backgroundColor,
+                ),
+              );
+              expect(
+                await close.evaluate((element) =>
+                  parseFloat(getComputedStyle(element).borderRadius),
+                ),
+              ).toBeLessThan(closeBox.width / 4);
             } else
               expect(closeBox.y + closeBox.height, `${width}px Close scrolled away`).toBeLessThan(
                 body.y,
               );
           }
-          const accountRow = inspector.getByRole('region', {name: 'Account'});
-          if (index === 0)
+          if (index === 0) {
+            const accountRow = inspector.getByTestId('transaction-account');
+            await expect(accountRow.getByRole('term')).toHaveText('Paid from');
             for (const text of [
               'Gezamenlijke rekening huishouden, vaste lasten en vakanties 2026',
-              'Coöperatieve Rabobank U.A. Zakelijk Betalingsverkeer Amsterdam Zuidoost',
+              '· Coöperatieve Rabobank U.A. Zakelijk Betalingsverkeer Amsterdam Zuidoost',
             ]) {
               const line = accountRow.getByText(text, {exact: true});
               expect(
@@ -2445,8 +2482,9 @@ for (const theme of ['light', 'dark'] as const) {
               ).toBe(true);
               expect((await boxOf(line)).height, `${text} on one line`).toBeLessThan(24);
             }
+          }
           if (index === 0) {
-            const full = inspector.locator('dd', {
+            const full = inspector.getByTestId('bank-details-fold').locator('dd', {
               hasText: 'Gezamenlijke rekening huishouden, vaste lasten en vakanties 2026',
             });
             await expect(full).toBeVisible();

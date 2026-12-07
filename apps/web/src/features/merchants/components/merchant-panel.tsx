@@ -1,11 +1,13 @@
 import {ArrowLeft, FileQuestion} from 'lucide-react';
 
+import {PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
 import {TextBone, TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {HttpError} from '@/utils/api';
+import {cn} from '@/utils/cn';
 
 import {useGetMerchant} from '../api/use-get-merchant';
 import {MerchantDetail, MerchantPanelButtons} from './merchant-detail';
@@ -49,29 +51,34 @@ export function MerchantPanel({
       <div className='@container relative grid grid-cols-1 gap-5'>
         <MerchantPanelButtons onBack={onBack} backLabel={backLabel} onClose={onClose} />
         <div role='img' aria-label='Loading merchant' className='grid grid-cols-1 gap-5'>
-          <div className='grid justify-items-center gap-2 px-10'>
-            <Skeleton className='size-14 rounded-full' />
-            <Skeleton className='mt-1 h-5 w-1/2' />
-            <Skeleton className='h-9 w-2/5' />
-            <Skeleton className='h-4 w-3/5' />
+          <div className={cn('grid gap-2', onBack ? 'pt-8' : 'pr-10')}>
+            <p className='text-3xl leading-tight'>
+              <TextBone className='w-[5em]' />
+            </p>
+            <div className='flex items-center gap-2.5'>
+              <Skeleton className='size-7 rounded-full' />
+              <p className='text-body'>
+                <TextBone className='w-[9em]' />
+              </p>
+            </div>
+            <p className='text-body-small'>
+              <TextBone className='w-[14em]' />
+            </p>
           </div>
-          <div className='grid grid-cols-1 overflow-hidden rounded-lg border bg-card @xs:grid-cols-2 [&>div+div]:border-t @xs:[&>div:nth-child(2)]:border-t-0 @xs:[&>div:nth-child(even)]:border-l'>
-            {['Average payment', 'How often', 'First payment', 'Latest payment'].map((label) => (
-              <div key={label} className='min-w-0 px-4 py-3'>
-                <p className='truncate text-label text-muted-foreground'>{label}</p>
-                <p className='mt-0.5 text-body'>
-                  <TextBone className='w-[5em]' />
-                </p>
-              </div>
+          <PropertyList>
+            {['Average', 'How often', 'First payment', 'Latest payment'].map((label) => (
+              <PropertyRow key={label} label={label}>
+                <TextBone className='w-[5em]' />
+              </PropertyRow>
             ))}
+          </PropertyList>
+          <div className='grid gap-3'>
+            <p className='text-card-title text-muted-foreground'>Over time</p>
+            <Skeleton className='h-56 rounded-lg' />
           </div>
-          <div className='grid gap-2'>
-            <p className='px-1 text-card-title text-muted-foreground'>Over time</p>
-            <Skeleton className='h-62 rounded-lg' />
-          </div>
-          <div className='grid gap-2'>
-            <p className='px-1 text-card-title text-muted-foreground'>Transactions</p>
-            <ul className='divide-y overflow-hidden rounded-lg border bg-card'>
+          <div className='grid gap-1'>
+            <p className='text-label text-muted-foreground'>Transactions</p>
+            <ul className='-mx-3'>
               <TileRowsSkeleton count={3} />
             </ul>
           </div>

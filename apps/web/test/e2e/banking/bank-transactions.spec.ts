@@ -70,8 +70,18 @@ test.describe('bank transactions', () => {
     await expect(inspector).toBeVisible();
     await expect(inspector.getByRole('heading', {name: 'Coffee shop', exact: true})).toBeVisible();
     await expect(inspector.getByTestId('bank-transaction-detail-amount')).toHaveText('-€4.50');
-    await expect(inspector.getByRole('region', {name: 'Account', exact: true})).toContainText(
-      'Daily spending',
+    await expect(inspector.getByTestId('transaction-properties').getByRole('term')).toContainText([
+      'Category',
+      'Paid from',
+      'Date',
+      'Type',
+      'Note',
+      'Tags',
+      'Leave out of totals',
+      'Own transfer',
+    ]);
+    await expect(inspector.getByTestId('transaction-account')).toContainText(
+      /^Paid from.*Daily spending/,
     );
     await expect(inspector.getByText('Card Payment', {exact: true})).toBeVisible();
     const bankDetails = inspector.getByRole('button', {name: 'Bank details', exact: true});
@@ -472,10 +482,8 @@ test.describe('bank transactions', () => {
       await expect(
         inspector.getByRole('heading', {name: 'Coffee shop', exact: true}),
       ).toBeVisible();
-      await expect(inspector.getByRole('region', {name: 'Category', exact: true})).toBeVisible();
-      await expect(inspector.getByRole('region', {name: 'Account', exact: true})).toContainText(
-        'Daily spending',
-      );
+      await expect(inspector.getByTestId('bank-transaction-category-control')).toBeVisible();
+      await expect(inspector.getByTestId('transaction-account')).toContainText('Daily spending');
       const bankDetails = inspector.getByRole('button', {name: 'Bank details', exact: true});
       await expect(bankDetails).toHaveAttribute('aria-expanded', 'false');
       await bankDetails.click();
@@ -516,9 +524,7 @@ test.describe('bank transactions', () => {
       if (viewport.width >= 1024)
         expect((await boxOf(close)).y).toBeCloseTo(closeBeforeScroll.y, 0);
       else expect((await boxOf(close)).y).toBeLessThan(closeBeforeScroll.y);
-      await expect(
-        inspector.getByRole('button', {name: 'Transfer settings', exact: true}),
-      ).toBeVisible();
+      await expect(inspector.getByRole('switch', {name: 'Own transfer'})).toBeVisible();
 
       if (viewport.width < 1024) await swipeDrawerDown(page, inspector);
       else await inspector.getByRole('button', {name: 'Close transaction details'}).click();

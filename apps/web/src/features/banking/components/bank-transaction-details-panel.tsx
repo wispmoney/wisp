@@ -14,11 +14,7 @@ import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {useGetBankTransaction} from '../api/use-get-bank-transaction';
-import {
-  formatBankTransactionDate,
-  formatBankTransactionType,
-  resolveBankTransactionDisplayTitle,
-} from '../utils/formatters';
+import {resolveBankTransactionDisplayTitle} from '../utils/formatters';
 import {type CategoryDraft, CategoryDraftContext} from './bank-transaction-category-draft';
 import {BankTransactionCategoryImpactStep} from './bank-transaction-category-impact';
 import {BankTransactionDetails} from './bank-transaction-details';
@@ -26,12 +22,6 @@ import {MerchantLogoTile} from './merchant-logo-tile';
 
 const SCROLL_AREA =
   'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] [&_[data-radix-scroll-area-viewport]>div]:block! [&>[data-radix-scroll-area-viewport]]:min-h-0 [&>[data-radix-scroll-area-viewport]]:overscroll-contain';
-
-const movementLabel = (transaction: BankTransaction) => {
-  if (transaction.financialEventType === 'CURRENCY_EXCHANGE') return 'Currency exchange';
-  if (transaction.ownTransfer) return 'Own transfer';
-  return formatBankTransactionType(transaction.transactionType);
-};
 
 type BankTransactionDetailsPanelProps = {
   transactionId: BankTransaction['id'];
@@ -41,7 +31,7 @@ type BankTransactionDetailsPanelProps = {
   /** Moves focus to the heading when the panel opens, so the keyboard continues inside it. */
   focusOnOpen?: boolean;
   /**
-   * Keeps Close in its corner while the details scroll, on a filled circle so it reads as on top of them. The phone
+   * Keeps Close in its corner while the details scroll, on the panel's own fill so it reads as on top of them. The phone
    * sheet, which also closes by swiping down, lets it scroll away with the summary instead.
    */
   pinClose?: boolean;
@@ -150,7 +140,6 @@ export function BankTransactionDetailsPanel({
     );
   }
 
-  const date = transaction?.transactionDate || transaction?.bookingDate;
   const cornerButton = (
     side: 'left' | 'right',
     label: string,
@@ -162,7 +151,7 @@ export function BankTransactionDetailsPanel({
       size='icon'
       className={cn(
         'absolute z-10 text-muted-foreground',
-        pinClose ? 'top-3 size-9 rounded-full bg-muted hover:bg-accent' : 'top-2 size-11',
+        pinClose ? 'top-3 size-9 bg-card' : 'top-2 size-11',
         (pinClose ? {left: 'left-3', right: 'right-3'} : {left: 'left-2', right: 'right-2'})[side],
       )}
       aria-label={label}
@@ -244,39 +233,34 @@ export function BankTransactionDetailsPanel({
           <div className='@container relative grid gap-5 px-4 pt-6 pb-6'>
             {!pinClose && closeButton}
             {!pinClose && backButton}
-            <header className='grid justify-items-center gap-2 px-10 text-center'>
-              {transaction && <MerchantLogoTile transaction={transaction} className='size-14' />}
-              {renderTitle(
-                <h2
-                  ref={headingRef}
-                  tabIndex={-1}
-                  className='mt-1 max-w-full text-section-title leading-snug wrap-anywhere focus-visible:outline-none'
-                >
-                  {title}
-                </h2>,
-              )}
+            <header className={cn('grid gap-2', back ? 'pt-8' : 'pr-10')}>
               {transaction && (
-                <>
-                  <p
-                    data-testid='bank-transaction-detail-amount'
-                    className={cn(
-                      'max-w-full numeric text-3xl leading-tight font-medium tracking-tight wrap-anywhere [&>span]:whitespace-normal',
-                      longAmount && 'text-xl @[18rem]:text-2xl @[24rem]:text-3xl',
-                      incoming && !internal && 'text-success',
-                    )}
-                  >
-                    <CurrencyAmount
-                      amount={Number(transaction.amount)}
-                      currency={transaction.currency}
-                    />
-                  </p>
-                  <p className='flex flex-wrap justify-center gap-x-1.5 text-body-small text-muted-foreground'>
-                    <span>{date ? formatBankTransactionDate(date) : 'Date unavailable'}</span>
-                    <span aria-hidden='true'>·</span>
-                    <span>{movementLabel(transaction)}</span>
-                  </p>
-                </>
+                <p
+                  data-testid='bank-transaction-detail-amount'
+                  className={cn(
+                    'max-w-full numeric text-3xl leading-tight font-medium tracking-tight wrap-anywhere [&>span]:whitespace-normal',
+                    longAmount && 'text-xl @[18rem]:text-2xl @[24rem]:text-3xl',
+                    incoming && !internal && 'text-success',
+                  )}
+                >
+                  <CurrencyAmount
+                    amount={Number(transaction.amount)}
+                    currency={transaction.currency}
+                  />
+                </p>
               )}
+              <div className='flex min-w-0 items-center gap-2.5'>
+                {transaction && <MerchantLogoTile transaction={transaction} className='size-7' />}
+                {renderTitle(
+                  <h2
+                    ref={headingRef}
+                    tabIndex={-1}
+                    className='line-clamp-2 min-w-0 text-body font-medium wrap-anywhere focus-visible:outline-none'
+                  >
+                    {title}
+                  </h2>,
+                )}
+              </div>
             </header>
             {detailsBody()}
           </div>

@@ -6,6 +6,7 @@ import {useState} from 'react';
 import {Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis} from 'recharts';
 
 import {LoadMore} from '@/components/shared/load-more';
+import {PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
@@ -58,14 +59,35 @@ export function MerchantDetail({
     ? ` since ${formatMonth(merchant.firstDate.slice(0, 7), 'MMM yyyy')}`
     : '';
 
+  const facts: {label: string; value: string; className?: string}[] = [];
+  if (merchant.averagePayment !== null)
+    facts.push({label: 'Average', value: formatMoney(merchant.averagePayment, currency)});
+  if (frequency) facts.push({label: 'How often', value: frequency});
+  if (merchant.firstDate && merchant.firstDate !== merchant.lastDate)
+    facts.push({label: 'First payment', value: formatBankTransactionDate(merchant.firstDate)});
+  if (merchant.lastDate)
+    facts.push({
+      label: merchant.firstDate === merchant.lastDate ? 'Paid on' : 'Latest payment',
+      value: formatBankTransactionDate(merchant.lastDate),
+    });
+  if (toCents(merchant.refunded) > 0)
+    facts.push({label: 'Refunded', value: formatMoney(merchant.refunded, currency)});
+  if (hasIncome && !incomeOnly)
+    facts.push({
+      label: 'Received',
+      value: `+${formatMoney(merchant.received, currency)}`,
+      className: 'text-success',
+    });
+  if (excluded > 0)
+    facts.push({
+      label: 'Not counted',
+      value: `${countLabel(excluded, 'transaction')} without a converted amount`,
+    });
+
   return (
     <div className='@container relative grid grid-cols-1 gap-5'>
       <MerchantPanelButtons onBack={onBack} backLabel={backLabel} onClose={onClose} />
-      <header className='grid justify-items-center gap-2 text-center'>
-        <MerchantTile merchant={merchant} className='size-14' />
-        <h2 className='mt-1 max-w-full px-10 text-section-title leading-snug wrap-anywhere'>
-          {merchant.name}
-        </h2>
+      <header className={cn('grid gap-2', onBack ? 'pt-8' : 'pr-10')}>
         <p
           data-testid='merchant-total'
           className={cn(
@@ -77,72 +99,46 @@ export function MerchantDetail({
             ? `+${formatMoney(merchant.received, currency)}`
             : formatMoney(merchant.spent, currency)}
         </p>
-        <div className='grid gap-0.5 text-body-small text-muted-foreground'>
-          <p>
-            {incomeOnly ? 'Received' : 'Spent'} across {countLabel(count, 'payment')}
-            {since}
-          </p>
-          {toCents(merchant.refunded) > 0 && (
-            <p>
-              <span className='numeric'>{formatMoney(merchant.paid, currency)}</span> paid,{' '}
-              <span className='numeric'>{formatMoney(merchant.refunded, currency)}</span> refunded
-            </p>
-          )}
-          {hasIncome && !incomeOnly && (
-            <p>
-              <span className='numeric text-success'>
-                +{formatMoney(merchant.received, currency)}
-              </span>{' '}
-              received
-            </p>
-          )}
+        <div className='flex min-w-0 items-center gap-2.5'>
+          <MerchantTile merchant={merchant} className='size-7' />
+          <h2 className='line-clamp-2 min-w-0 text-body font-medium wrap-anywhere'>
+            {merchant.name}
+          </h2>
         </div>
+        <p className='text-body-small text-muted-foreground'>
+          {incomeOnly ? 'Received' : 'Spent'} across {countLabel(count, 'payment')}
+          {since}
+        </p>
       </header>
 
-      <section aria-label='All-time totals' className='grid grid-cols-1 gap-2'>
-        <dl className='grid grid-cols-1 overflow-hidden rounded-lg border bg-card @xs:grid-cols-2 [&>div+div]:border-t @xs:[&>div:nth-child(2)]:border-t-0 @xs:[&>div:nth-child(even)]:border-l'>
-          {merchant.averagePayment !== null && (
-            <Fact
-              label='Average payment'
-              value={formatMoney(merchant.averagePayment, currency)}
-              numeric
-            />
-          )}
-          {frequency && <Fact label='How often' value={frequency} />}
-          {merchant.firstDate && merchant.firstDate !== merchant.lastDate && (
-            <Fact label='First payment' value={formatBankTransactionDate(merchant.firstDate)} />
-          )}
-          {merchant.lastDate && (
-            <Fact
-              label={merchant.firstDate === merchant.lastDate ? 'Paid on' : 'Latest payment'}
-              value={formatBankTransactionDate(merchant.lastDate)}
-            />
-          )}
-        </dl>
-        {excluded > 0 && (
-          <p className='px-1 text-body-small text-muted-foreground'>
-            {countLabel(excluded, 'transaction')} without a converted amount{' '}
-            {excluded === 1 ? 'is' : 'are'} not counted.
-          </p>
-        )}
-      </section>
+      <PropertyList>
+        {facts.map((fact) => (
+          <PropertyRow key={fact.label} label={fact.label} data-testid='merchant-fact'>
+            <span className={fact.className}>{fact.value}</span>
+          </PropertyRow>
+        ))}
+      </PropertyList>
 
       {/* A chart of one or two payments says nothing their list doesn't. */}
       {merchant.count >= 3 && <PeriodsCard merchant={merchant} hasIncome={hasIncome} />}
 
+      <Transactions
+        merchant={merchant}
+        keepListView={keepListView}
+        currentTransactionId={currentTransactionId}
+      />
+
       {merchant.variants.length > 1 && (
-        <section className='grid grid-cols-1 gap-2' aria-label='Names on your statements'>
-          <div className='px-1'>
-            <h2 className='text-card-title'>Names on your statements</h2>
-            <p className='mt-0.5 text-body-small text-muted-foreground'>
-              Counted together as {merchant.name}.
-            </p>
-          </div>
-          <ul className='divide-y overflow-hidden rounded-lg border bg-card'>
+        <section className='grid grid-cols-1 gap-1' aria-label='Names on your statements'>
+          <h3 className='text-label text-muted-foreground'>Names on your statements</h3>
+          <p className='text-body-small text-muted-foreground'>
+            Counted together as {merchant.name}.
+          </p>
+          <ul>
             {merchant.variants.map((variant) => (
               <li
                 key={variant.key}
-                className='grid min-h-15 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 text-body'
+                className='grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border/60 py-2 text-body'
               >
                 <span className='min-w-0'>
                   <span className='block wrap-anywhere'>{variant.name}</span>
@@ -158,18 +154,11 @@ export function MerchantDetail({
           </ul>
         </section>
       )}
-
-      <Transactions
-        merchant={merchant}
-        keepListView={keepListView}
-        currentTransactionId={currentTransactionId}
-      />
     </div>
   );
 }
 
-const ROUND_BUTTON =
-  'absolute -top-3 z-10 size-9 rounded-full bg-muted text-muted-foreground hover:bg-accent max-sm:size-11';
+const CORNER_BUTTON = 'absolute -top-3 z-10 size-9 text-muted-foreground max-sm:size-11';
 
 /** Back and Close in the corners where the transaction details keep their Close, so leaving moves nothing. */
 export function MerchantPanelButtons({
@@ -191,7 +180,7 @@ export function MerchantPanelButtons({
           size='icon'
           onClick={onBack}
           aria-label={`Back to ${backLabel.toLowerCase()}`}
-          className={cn(ROUND_BUTTON, '-left-1')}
+          className={cn(CORNER_BUTTON, '-left-1')}
         >
           <ArrowLeft aria-hidden />
         </Button>
@@ -201,27 +190,11 @@ export function MerchantPanelButtons({
         size='icon'
         onClick={onClose}
         aria-label={closeLabel}
-        className={cn(ROUND_BUTTON, '-right-1')}
+        className={cn(CORNER_BUTTON, '-right-1')}
       >
         <X aria-hidden />
       </Button>
     </>
-  );
-}
-
-function Fact({label, value, numeric = false}: {label: string; value: string; numeric?: boolean}) {
-  return (
-    <div data-testid='merchant-fact' className='min-w-0 px-4 py-3'>
-      <dt className='truncate text-label text-muted-foreground'>{label}</dt>
-      <dd
-        className={cn(
-          'mt-0.5 text-body font-medium',
-          numeric ? 'numeric whitespace-nowrap' : 'wrap-anywhere',
-        )}
-      >
-        {value}
-      </dd>
-    </div>
   );
 }
 
@@ -255,18 +228,18 @@ function PeriodsCard({merchant, hasIncome}: {merchant: MerchantGroup; hasIncome:
     }
     if (isPending || !loaded) {
       return (
-        <Skeleton className='h-62 rounded-lg' role='img' aria-label='Loading spending over time' />
+        <Skeleton className='h-56 rounded-lg' role='img' aria-label='Loading spending over time' />
       );
     }
     if (!hasActivity) {
       return (
-        <p className='px-1 text-body-small text-muted-foreground'>
+        <p className='text-body-small text-muted-foreground'>
           Nothing in the last {shown.length} {interval}s.
         </p>
       );
     }
     return (
-      <div className='rounded-lg border bg-card px-2 pt-3 pb-2'>
+      <div className='-mx-2'>
         <PeriodsChart
           periods={shown}
           interval={interval}
@@ -277,15 +250,13 @@ function PeriodsCard({merchant, hasIncome}: {merchant: MerchantGroup; hasIncome:
     );
   };
   return (
-    <section className='grid min-w-0 grid-cols-1 gap-2' aria-label='Spending over time'>
-      <div className='px-1'>
-        <ChartCardHeader
-          title='Over time'
-          interval={interval}
-          onIntervalChange={setInterval}
-          toggleLabel='Group spending by'
-        />
-      </div>
+    <section className='grid min-w-0 grid-cols-1 gap-3' aria-label='Spending over time'>
+      <ChartCardHeader
+        title='Over time'
+        interval={interval}
+        onIntervalChange={setInterval}
+        toggleLabel='Group spending by'
+      />
       {spendingChart()}
     </section>
   );
@@ -462,11 +433,7 @@ function Transactions({
   const transactionList = () => {
     if (isPending) {
       return (
-        <ul
-          role='status'
-          aria-label='Loading transactions'
-          className='divide-y overflow-hidden rounded-lg border bg-card'
-        >
+        <ul role='status' aria-label='Loading transactions' className='-mx-3'>
           <TileRowsSkeleton count={3} />
         </ul>
       );
@@ -483,16 +450,12 @@ function Transactions({
     }
     return (
       <>
-        <ul
-          aria-label={`Transactions with ${merchant.name}`}
-          className='divide-y overflow-hidden rounded-lg border bg-card'
-        >
+        <ul aria-label={`Transactions with ${merchant.name}`} className='-mx-3'>
           {transactions.map((transaction) => (
             <li key={transaction.id}>
               <TransactionListRow
                 transaction={transaction}
                 current={transaction.id === currentTransactionId}
-                flush
                 link={
                   keepListView
                     ? {
@@ -514,9 +477,9 @@ function Transactions({
     );
   };
   return (
-    <section className='grid grid-cols-1 gap-2' aria-label='Transactions'>
-      <header className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pl-1'>
-        <h2 className='text-card-title'>{countLabel(total, 'transaction')}</h2>
+    <section className='grid grid-cols-1 gap-1' aria-label='Transactions'>
+      <header className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
+        <h3 className='text-label text-muted-foreground'>{countLabel(total, 'transaction')}</h3>
         <TextAction asChild className='-mr-2'>
           <Link to='/transactions' search={{merchantGroup: merchant.id}}>
             Open in Transactions

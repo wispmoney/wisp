@@ -3,6 +3,7 @@ import {Plus, X} from 'lucide-react';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
+import {PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {Button} from '@/components/ui/button';
 import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
@@ -23,13 +24,10 @@ import {TagPill} from './tag-pill';
 /** The owner's note and tags on one transaction, in its details. */
 export function BankTransactionNoteAndTags({transaction}: {transaction: BankTransaction}) {
   return (
-    <section
-      aria-label='Note and tags'
-      className='divide-y overflow-hidden rounded-lg border bg-card'
-    >
+    <PropertyList>
       <Note key={transaction.id} transaction={transaction} />
       <Tags transaction={transaction} />
-    </section>
+    </PropertyList>
   );
 }
 
@@ -71,24 +69,20 @@ function Note({transaction}: {transaction: BankTransaction}) {
   };
 
   return (
-    <div className='grid gap-2 p-4'>
-      <div className='flex items-center justify-between gap-3'>
-        <label htmlFor={id} className='text-body-small font-medium text-muted-foreground'>
-          Note
-        </label>
-        <span
-          id={`${id}-status`}
-          role='status'
-          aria-live='polite'
-          className='text-body-small text-muted-foreground'
-        >
+    <PropertyRow
+      label='Note'
+      htmlFor={id}
+      align='start'
+      status={
+        <span id={`${id}-status`} role='status' aria-live='polite' className='block text-label'>
           {saveStatus()}
         </span>
-      </div>
+      }
+    >
       <textarea
         id={id}
         value={draft}
-        rows={2}
+        rows={1}
         maxLength={BANK_TRANSACTION_NOTE_MAX_LENGTH}
         placeholder='Add a note'
         aria-describedby={`${id}-status`}
@@ -101,9 +95,9 @@ function Note({transaction}: {transaction: BankTransaction}) {
         onKeyDown={(event) => {
           if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void save();
         }}
-        className='field-sizing-content min-h-16 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-base wrap-anywhere placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:text-body'
+        className='block field-sizing-content min-h-8 w-full resize-none rounded-md bg-muted px-3 py-1.5 text-base wrap-anywhere placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-11 max-sm:py-2.5 md:text-body pointer-coarse:min-h-11 pointer-coarse:py-2.5'
       />
-    </div>
+    </PropertyRow>
   );
 }
 
@@ -153,9 +147,9 @@ function Tags({transaction}: {transaction: BankTransaction}) {
 
   const trigger = (
     <Button
-      variant='outline'
+      variant='secondary'
       size='sm'
-      className='h-8 rounded-full border-dashed font-normal max-sm:h-11 pointer-coarse:h-11'
+      className='h-8 rounded-full font-normal max-sm:h-11 pointer-coarse:h-11'
     >
       <Plus aria-hidden='true' />
       Add tag
@@ -171,14 +165,8 @@ function Tags({transaction}: {transaction: BankTransaction}) {
   );
 
   return (
-    <div className='grid gap-2 p-4' data-testid='transaction-tags'>
-      <p
-        id={`tags-${transaction.id}`}
-        className='text-body-small font-medium text-muted-foreground'
-      >
-        Tags
-      </p>
-      <ul aria-labelledby={`tags-${transaction.id}`} className='flex flex-wrap gap-2'>
+    <PropertyRow label='Tags' align='start' data-testid='transaction-tags'>
+      <ul aria-label='Tags' className='flex flex-wrap gap-2'>
         {transaction.tags.map((tag) => (
           <li key={tag.id} className='min-w-0'>
             <TagPill tag={tag} size='field'>
@@ -230,6 +218,6 @@ function Tags({transaction}: {transaction: BankTransaction}) {
           )}
         </li>
       </ul>
-    </div>
+    </PropertyRow>
   );
 }

@@ -4,9 +4,11 @@ import {useState} from 'react';
 import {toast} from 'sonner';
 
 import {rateLimitDescription} from '@/components/shared/load-failure';
+import {PropertyRow} from '@/components/shared/property-list';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {wasToasted} from '@/utils/api';
+import {cn} from '@/utils/cn';
 
 import {usePreviewBankTransactionCategory} from '../api/use-preview-bank-transaction-category';
 import {useUpdateBankTransactionCategory} from '../api/use-update-bank-transaction-category';
@@ -117,7 +119,10 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
       onClick={(event) => {
         if (busy) event.preventDefault();
       }}
-      className='group flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left text-body hover:wash-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-50 data-[state=open]:border-ring max-sm:min-h-11 pointer-coarse:min-h-11'
+      className={cn(
+        'group flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md border bg-muted px-3 text-left text-body hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-50 data-[state=open]:border-ring max-sm:min-h-11 pointer-coarse:min-h-11',
+        toCheck ? 'border-warning' : 'border-transparent',
+      )}
     >
       {triggerValue()}
 
@@ -129,22 +134,13 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
   );
 
   return (
-    <div className='col-span-2 min-w-0' data-testid='bank-transaction-category-control'>
-      <dt className='flex items-center justify-between gap-3 text-body-small font-medium text-muted-foreground'>
-        <label htmlFor={selectId} className='shrink-0'>
-          Transaction category
-        </label>
-        <span
-          id={statusId}
-          role='status'
-          aria-live='polite'
-          data-testid='bank-transaction-category-status'
-          className='text-right font-normal'
-        >
-          {statusText()}
-        </span>
-      </dt>
-      <dd className='mt-2'>
+    <PropertyRow
+      label='Category'
+      htmlFor={selectId}
+      align='start'
+      data-testid='bank-transaction-category-control'
+    >
+      <>
         {sheet ? (
           <BankTransactionCategorySheet
             trigger={trigger}
@@ -171,7 +167,19 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
             </PopoverContent>
           </Popover>
         )}
-      </dd>
-    </div>
+        <span
+          id={statusId}
+          role='status'
+          aria-live='polite'
+          data-testid='bank-transaction-category-status'
+          className={cn(
+            'mt-1 block px-3 text-label',
+            toCheck && !busy ? 'font-medium text-warning' : 'text-muted-foreground',
+          )}
+        >
+          {statusText()}
+        </span>
+      </>
+    </PropertyRow>
   );
 }
