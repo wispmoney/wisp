@@ -383,14 +383,15 @@ export function FilterMenu({
           {/*
            * A panel's place, kept while none is open: the pop-up never changes size, so opening one cannot move the
            * menu (a pop-up that grows is placed again, and lands a fraction of a pixel off on a scaled display). It
-           * takes the menu's height and adds none, so the panel in it is never taller than the menu.
+           * takes the menu's height and adds none, so the panel in it is never taller than the menu's full list. Beside
+           * a short list of found filters the panel keeps its own height instead, and overhangs its place.
            */}
           <div className={cn('relative shrink-0 self-stretch', PANE_WIDTH.wide)}>
             {shown && (
               <PaneSurface
                 item={shown}
                 testId={`${testId}-pane`}
-                className='absolute top-0 right-0 max-h-full'
+                className={cn('absolute top-0 right-0', needle ? PANEL_CAP : 'max-h-full')}
               />
             )}
           </div>

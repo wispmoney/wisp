@@ -43,6 +43,12 @@ export function BankTransactionCategorySheet({
 }) {
   const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => onOpenChange(false));
   const [query, setQuery] = useState('');
+  // Whatever closes the sheet (a pick, Escape, a swipe, the caller), the next opening starts with every category.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (!open) setQuery('');
+  }
   const needle = query.trim().toLowerCase();
   const groups = groupCategories(
     PICKABLE_CATEGORIES.filter((category) =>
@@ -50,13 +56,7 @@ export function BankTransactionCategorySheet({
     ),
   );
   return (
-    <Drawer
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) setQuery('');
-        onOpenChange(next);
-      }}
-    >
+    <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerTrigger asChild>{trigger}</DrawerTrigger>
       <PickerSheetContent
         ref={escapeRef}

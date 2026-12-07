@@ -1,4 +1,5 @@
 import {MERCHANT_SEARCH_MAX_LENGTH, type MerchantGroupListItem} from '@wisp/contracts';
+import {useState} from 'react';
 
 import {LoadMore} from '@/components/shared/load-more';
 import {SearchInput} from '@/components/shared/search-input';
@@ -27,8 +28,8 @@ export function MerchantsOverview({
 }) {
   const typed = searchInput.trim();
   const settled = useDebouncedValue(typed);
-  // An emptied box applies at once instead of after the typing pause.
-  const search = typed ? settled : '';
+  const [search, setSearch] = useState(typed);
+  if (search !== typed && (typed === '' || settled === typed)) setSearch(typed);
 
   return (
     <div className='grid grid-cols-1 gap-4'>

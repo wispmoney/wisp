@@ -526,6 +526,13 @@ test('every merchant of the period is listed, searchable, and opens in the rail'
   await expect(panel(page).getByRole('region', {name: 'All merchants'})).toBeVisible();
   await search.fill('burger');
   await expect(results).toContainText('1 match');
+  // Emptied and typed into again inside the typing pause, the box never stands over the old search's results.
+  await search.fill('');
+  await search.pressSequentially('nobody');
+  expect(await results.getByText('Example Burger').count()).toBe(0);
+  await expect(results).toContainText('No merchant or person matches that name.');
+  await search.fill('burger');
+  await expect(results).toContainText('1 match');
   await search.press('Escape');
   await expect(search).toHaveValue('');
   await expect(panel(page).getByRole('region', {name: 'All merchants'})).toBeVisible();
