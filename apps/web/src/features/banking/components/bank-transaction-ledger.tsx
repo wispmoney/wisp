@@ -270,10 +270,13 @@ function RowLead({
   transaction,
   title,
   selection,
+  endsLongPress,
 }: {
   transaction: BankTransaction;
   title: string;
   selection?: LedgerSelection;
+  /** Whether the click on the box ends a long press on it, which already picked the row. */
+  endsLongPress: () => boolean;
 }) {
   const tile = (
     <MerchantLogoTile
@@ -312,6 +315,7 @@ function RowLead({
           // A click carries Shift for a range; the box's own toggle would drop it.
           onClick={(event) => {
             event.preventDefault();
+            if (endsLongPress()) return;
             selection.rows.toggle(transaction.id, {range: event.shiftKey});
           }}
           className='relative border-input after:absolute after:-inset-y-3.5 after:-right-2.5 after:-left-4.5 @2xl:after:-right-1'
@@ -388,6 +392,7 @@ function LedgerRow({
   return (
     <li
       data-testid={`bank-transaction-row-${transaction.id}`}
+      {...longPress.handlers}
       className={cn(
         // The row with its tile takes the hover and open washes, edge to edge. A held finger picks the row, so it
         // must not select the row's text or open the phone's own menu.
@@ -399,14 +404,18 @@ function LedgerRow({
         picking && '[&_button]:scroll-mb-28',
       )}
     >
-      <RowLead transaction={transaction} title={title} selection={selection} />
+      <RowLead
+        transaction={transaction}
+        title={title}
+        selection={selection}
+        endsLongPress={longPress.endsLongPress}
+      />
       {/* The row's visible text is its name, so speech input can say what it shows (WCAG 2.5.3); what the marks stand
           for is added after it. */}
       <button
         type='button'
         aria-current={selected || undefined}
         aria-pressed={picking ? picked : undefined}
-        {...longPress.handlers}
         onClick={(event) => {
           if (longPress.endsLongPress()) return;
           if (selection && picking) selection.rows.toggle(transaction.id, {range: event.shiftKey});

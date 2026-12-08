@@ -3381,8 +3381,12 @@ test.describe('on a phone', () => {
     await expect(summary).toHaveCount(0);
 
     await page.evaluate(() => window.scrollTo(0, 0));
-    const held = await middleOf(1);
-    await touch('touchStart', held);
+    // A finger held on the row's tile counts as one held anywhere else on the row.
+    const tile = await boxOf(listRows(page).nth(1).getByTestId('merchant-logo-tile'));
+    await touch('touchStart', {
+      x: Math.round(tile.x + tile.width / 2),
+      y: Math.round(tile.y + tile.height / 2),
+    });
     // The row is picked while the finger is still down, and lifting it neither opens nor drops the row.
     await expect(box(1)).toBeChecked();
     await touch('touchEnd');
