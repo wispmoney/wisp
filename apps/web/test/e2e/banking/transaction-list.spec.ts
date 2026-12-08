@@ -3498,7 +3498,16 @@ test.describe('on a phone', () => {
       // The keyboard loses a row, as when its suggestions close.
       await keyboard(250);
       await expect.poll(() => inView(search), `sheet ${index} over a shorter keyboard`).toBe(true);
+      // The keyboard closes after the box has lost focus, as when a button in the sheet is tapped: the sheet comes
+      // back down to the bottom of the screen.
+      await search.blur();
       await keyboard(0);
+      await expect
+        .poll(async () => {
+          const {y, height} = await boxOf(sheet);
+          return y + height;
+        }, `sheet ${index} with the keyboard closed`)
+        .toBe(page.viewportSize()!.height);
       // A browser bar or a rounded pixel also shortens the visual viewport; the sheet keeps its own height limit then.
       const limit = () => sheet.evaluate((element) => getComputedStyle(element).maxHeight);
       const ownLimit = await limit();

@@ -5,8 +5,10 @@ import {Drawer as DrawerPrimitive} from 'vaul';
 import {Button} from '@/components/ui/button';
 import {cn} from '@/utils/cn';
 
+// vaul's own lift over the on-screen keyboard counts keyboard height changes to tell open from closed; a keyboard that
+// changes height once makes it miss the close and leave the sheet up. `DrawerContent` places the sheet instead.
 const Drawer = (props: React.ComponentProps<typeof DrawerPrimitive.Root>) => (
-  <DrawerPrimitive.Root {...props} />
+  <DrawerPrimitive.Root repositionInputs={false} {...props} />
 );
 Drawer.displayName = 'Drawer';
 
@@ -77,18 +79,18 @@ const DrawerContent = React.forwardRef<
       <DrawerOverlay />
       <DrawerPrimitive.Content
         ref={ref}
-        // vaul lifts the sheet over the keyboard by its `bottom`, and also writes a height worked out from where the
-        // sheet stood and whether it believes the keyboard is open. A sheet still sliding in, or a keyboard that changes
-        // height, makes that height wrong: the sheet's top leaves the screen or the sheet stays short. So the height
-        // stays the content's, capped by what the keyboard leaves in view.
         className={cn(
-          'overlay-motion fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto! max-h-[calc(100dvh-(--spacing(4)))] flex-col overflow-y-auto overscroll-contain rounded-t-lg border bg-background after:hidden',
+          'overlay-motion fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto max-h-[calc(100dvh-(--spacing(4)))] flex-col overflow-y-auto overscroll-contain rounded-t-lg border bg-background after:hidden',
           className,
         )}
         style={
           aboveKeyboard === null
             ? style
-            : {...style, maxHeight: `calc(${aboveKeyboard}px - (var(--spacing) * 4))`}
+            : {
+                ...style,
+                bottom: `${window.innerHeight - aboveKeyboard}px`,
+                maxHeight: `calc(${aboveKeyboard}px - (var(--spacing) * 4))`,
+              }
         }
         {...props}
       >
