@@ -2521,46 +2521,38 @@ for (const theme of ['light', 'dark'] as const) {
             width === 1440 ? 'Spent €25,688,888.96' : '4 transactions Net +€73,076,543.14',
           );
         if (width < 1440) {
-          // On a phone a row's category stays whole unless it alone is wider than the line; its account gives way, and
-          // leaves the line rather than show a stub.
+          // On a phone a row's second line is its category, with several accounts too.
+          await expect(listRows(page).getByTestId('ledger-row-meta')).toHaveText([
+            'Groceries · Waiting',
+            'Categorizing…',
+            'To check',
+            'Housing and utilities',
+          ]);
+          // The category stays whole unless it alone is wider than the line.
           const metas = await listRows(page)
             .getByTestId('ledger-row-meta')
             .evaluateAll((lines) =>
               lines.map((line) => {
                 const category = line.querySelector('[data-testid="ledger-row-meta-category"]')!;
-                const account = line.querySelector('[data-testid="ledger-row-meta-account"]');
                 const lineBox = line.getBoundingClientRect();
-                const accountBox = account?.getBoundingClientRect();
                 // A category alone wider than the line fills it and is cut short; any other cut is a fault.
                 const categoryBox = category.getBoundingClientRect();
                 const fillsLine = Math.abs(categoryBox.right - lineBox.right) < 1;
                 // The line clips what passes its edges, so text taller than the line loses its descenders.
                 const overflowsLine =
                   categoryBox.top < lineBox.top - 0.5 || categoryBox.bottom > lineBox.bottom + 0.5;
-                const accountPlacement = () => {
-                  if (!accountBox) return 'none';
-                  if (accountBox.top >= lineBox.bottom - 1) return 'off the line';
-                  if (accountBox.width >= 64) return 'shown';
-                  return 'stub';
-                };
-                return {
-                  categoryCut:
-                    (Array.from(category.children).some(
-                      (part) => part.scrollWidth > part.clientWidth,
-                    ) &&
-                      !fillsLine) ||
-                    overflowsLine,
-                  account: accountPlacement(),
-                };
+                return (
+                  (Array.from(category.children).some(
+                    (part) => part.scrollWidth > part.clientWidth,
+                  ) &&
+                    !fillsLine) ||
+                  overflowsLine
+                );
               }),
             );
           expect(
-            metas.filter(({categoryCut}) => categoryCut),
+            metas.filter((categoryCut) => categoryCut),
             `${width}px categories cut`,
-          ).toEqual([]);
-          expect(
-            metas.filter(({account}) => account === 'stub'),
-            `${width}px account stubs`,
           ).toEqual([]);
           // Sorted by amount, each row's date leads its second line; the category stays on that line, cut short when
           // the date leaves too little room, rather than drop off it.

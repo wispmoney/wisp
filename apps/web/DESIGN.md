@@ -198,7 +198,7 @@ glyph (or brand colours on the `bank-logo-plate`). A tile is one recipe: its col
 30% as the border, at 10% as the fill. The colour is the category's, else grey (`transaction-tile`):
 transfers, exchanges, uncategorised rows, accounts, imports and empty states. Beside its name a
 category is its bare line icon (`BankTransactionCategoryIcon`), grey for a transfer, an exchange or
-no category, a `warning` alert icon on a row to check; always an icon, never a tile or a dot. The shared row's second line keeps the category whole while the account yields.
+no category, a `warning` alert icon on a row to check; always an icon, never a tile or a dot. A phone row's second line holds the category, not the account.
 Logo loading: `docs/frontend-conventions.md`. No per-merchant exceptions; logos are display only.
 
 Transactions is a flat list: hairline-divided rows edge to edge under day headings. Two row

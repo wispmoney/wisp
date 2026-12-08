@@ -433,32 +433,18 @@ function LedgerRow({
             <NoteAndTagMarks transaction={transaction} />
           </p>
           <p
-            // One line: anything that wraps past it is clipped, which is how an account with no room leaves the line.
-            className='flex h-5 min-w-0 flex-wrap items-center gap-x-1 overflow-hidden text-body-small text-muted-foreground @2xl:hidden'
+            className='flex h-5 min-w-0 items-center gap-x-1 text-body-small text-muted-foreground @2xl:hidden'
             data-testid='ledger-row-meta'
           >
-            {/* The date, status and category never wrap: together they stay on the line, and the category is cut short
-                only when they alone are wider than it. The account after them gives way first, and leaves the line when
-                under 4rem would be left for it. */}
-            <span className='flex max-w-full min-w-0 items-center gap-x-1'>
-              {showDate && <span className='shrink-0'>{date} ·</span>}
-              {pending && <span className='shrink-0'>Pending ·</span>}
-              {categoryMark}
-              <span
-                className={cn('flex min-w-0 whitespace-pre', toCheck && 'text-warning')}
-                data-testid='ledger-row-meta-category'
-              >
-                {categoryText}
-              </span>
+            {showDate && <span className='shrink-0'>{date} ·</span>}
+            {pending && <span className='shrink-0'>Pending ·</span>}
+            {categoryMark}
+            <span
+              className={cn('flex min-w-0 whitespace-pre', toCheck && 'text-warning')}
+              data-testid='ledger-row-meta-category'
+            >
+              {categoryText}
             </span>
-            {account && (
-              <span
-                className='min-w-16 flex-1 basis-0 truncate'
-                data-testid='ledger-row-meta-account'
-              >
-                · {account}
-              </span>
-            )}
           </p>
         </div>
         <p
