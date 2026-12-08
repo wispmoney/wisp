@@ -1212,12 +1212,12 @@ test('the filter menu lists the filters and the order, and opens one filter’s 
   const filters = list.getByRole('listitem').getByRole('button');
   await expect(filters).toHaveText([
     'Date',
-    'Amount',
     'Categories',
     'Merchant',
-    'Tags',
-    'Cash flow',
     'Bank accounts',
+    'Amount',
+    'Cash flow',
+    'Tags',
     'Status',
     'Category source',
     'Newest first',
@@ -1277,14 +1277,14 @@ test('the filter menu lists the filters and the order, and opens one filter’s 
     await pane.getByRole('option', {name, exact: true}).click();
   await expect(filterChip(page, 'Home improvement, Taxes and government')).toBeVisible();
   // The row names the first value and counts the rest, inside the menu's width.
-  await expect(filters.nth(2)).toHaveText('CategoriesHome improvement +1');
-  const row = await boxOf(filters.nth(2));
+  await expect(filters.nth(1)).toHaveText('CategoriesHome improvement +1');
+  const row = await boxOf(filters.nth(1));
   expect(row.x + row.width).toBeLessThanOrEqual(listBox.x + listBox.width);
   expect(
-    await filters.nth(2).evaluate((element) => element.scrollWidth <= element.clientWidth),
+    await filters.nth(1).evaluate((element) => element.scrollWidth <= element.clientWidth),
   ).toBe(true);
   await pane.getByRole('button', {name: 'Reset Categories', exact: true}).click();
-  await expect(filters.nth(2)).toHaveText('Categories');
+  await expect(filters.nth(1)).toHaveText('Categories');
   await expect(page).not.toHaveURL(/categories=/);
   await pane.getByRole('option', {name: 'Home improvement', exact: true}).click();
 

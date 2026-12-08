@@ -862,11 +862,11 @@ test.describe('bank transactions', () => {
     const facets = sheet.getByRole('list').getByRole('button');
     await expect(facets).toHaveText([
       'Date',
-      'Amount',
       'Categories',
       'Merchant',
-      'Tags',
+      'Amount',
       'Cash flow',
+      'Tags',
       'Status',
       'Category source',
       'Newest first',

@@ -19,12 +19,12 @@ import {
 /** The filters the menu offers, in its order. */
 export const TRANSACTION_FILTERS = {
   date: {label: 'Date', icon: Calendar},
-  amount: {label: 'Amount', icon: Banknote},
   categories: {label: 'Categories', icon: Shapes},
   merchantGroup: {label: 'Merchant', icon: Store},
-  tagIds: {label: 'Tags', icon: Tag},
-  cashFlows: {label: 'Cash flow', icon: ArrowLeftRight},
   bankAccountIds: {label: 'Bank accounts', icon: Landmark},
+  amount: {label: 'Amount', icon: Banknote},
+  cashFlows: {label: 'Cash flow', icon: ArrowLeftRight},
+  tagIds: {label: 'Tags', icon: Tag},
   status: {label: 'Status', icon: CircleDot},
   categorySources: {label: 'Category source', icon: Sparkles},
 } as const satisfies Record<string, {label: string; icon: LucideIcon}>;
