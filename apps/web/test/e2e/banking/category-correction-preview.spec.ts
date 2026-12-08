@@ -405,6 +405,7 @@ for (const viewport of [
         await expect(step.getByRole('heading')).toHaveText([one.title]);
         const other = step.getByTestId('category-impact-other');
         await expect(other).toHaveText(one.facts);
+        await animationsSettled(step);
         const tile = await other.getByTestId('merchant-logo-tile').boundingBox();
         expect([tile!.width, tile!.height]).toEqual([36, 36]);
         expect((await other.boundingBox())!.width).toBe((await step.boundingBox())!.width);

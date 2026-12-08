@@ -5,10 +5,8 @@ import {Drawer as DrawerPrimitive} from 'vaul';
 import {Button} from '@/components/ui/button';
 import {cn} from '@/utils/cn';
 
-// vaul's own lift over the on-screen keyboard counts keyboard height changes to tell open from closed; a keyboard that
-// changes height once makes it miss the close and leave the sheet up. `DrawerContent` places the sheet instead.
 const Drawer = (props: React.ComponentProps<typeof DrawerPrimitive.Root>) => (
-  <DrawerPrimitive.Root repositionInputs={false} {...props} />
+  <DrawerPrimitive.Root {...props} />
 );
 Drawer.displayName = 'Drawer';
 
@@ -74,14 +72,30 @@ const DrawerContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content>
 >(({className, children, style, ...props}, ref) => {
   const aboveKeyboard = useHeightAboveKeyboard();
+  const content = React.useRef<HTMLDivElement | null>(null);
+  const setContent = (node: HTMLDivElement | null) => {
+    content.current = node;
+    if (typeof ref === 'function') ref(node);
+    else if (ref) ref.current = node;
+  };
+  // vaul writes a `bottom` and a height on the sheet for the on-screen keyboard, and counts keyboard height changes to
+  // tell open from closed: a keyboard that changes height once makes it miss the close and leave both in place. Its
+  // `repositionInputs` stays on, as that also holds iOS Safari's page still under a focused field. So this places the
+  // sheet while the keyboard is open, and clears what vaul wrote once it has closed.
+  React.useEffect(() => {
+    if (aboveKeyboard !== null) return;
+    content.current?.style.removeProperty('bottom');
+    content.current?.style.removeProperty('height');
+  }, [aboveKeyboard]);
   return (
     <DrawerPortal>
       <DrawerOverlay />
       <DrawerPrimitive.Content
-        ref={ref}
+        ref={setContent}
         className={cn(
           'overlay-motion fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto max-h-[calc(100dvh-(--spacing(4)))] flex-col overflow-y-auto overscroll-contain rounded-t-lg border bg-background after:hidden',
           className,
+          aboveKeyboard !== null && 'h-auto!',
         )}
         style={
           aboveKeyboard === null

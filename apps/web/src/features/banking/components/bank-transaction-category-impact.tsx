@@ -113,11 +113,11 @@ function Swap({from, to}: {from: string | null; to: BankTransactionCategory | nu
 function RowFacts({
   row,
   logoUrl,
-  category = false,
+  showCategory = false,
 }: {
   row: ImpactRow;
   logoUrl: string | null;
-  category?: boolean;
+  showCategory?: boolean;
 }) {
   return (
     <>
@@ -140,7 +140,7 @@ function RowFacts({
         </span>
         <span className='flex flex-wrap items-center gap-x-2 gap-y-1 text-body-small text-muted-foreground'>
           <span className='whitespace-nowrap'>{rowDate(row)}</span>
-          {category && <CategoryChip category={row.category} quiet />}
+          {showCategory && <CategoryChip category={row.category} quiet />}
         </span>
       </span>
     </>
@@ -389,7 +389,7 @@ export function BankTransactionCategoryImpactStep({
             <RowFacts
               row={only}
               logoUrl={transaction.merchantLogoUrl}
-              category={only.category !== from}
+              showCategory={only.category !== from}
             />
           </div>
         ) : (
