@@ -216,7 +216,7 @@ Bank artwork keeps its original colours on the `bank-logo-plate`, a light plate 
 ### Filters and sort
 
 A list has one `FilterMenu` (`src/components/shared/filter-menu.tsx`): each panel opens beside it, no
-taller; on phones a sheet closed by "Show N transactions". A search box in a menu, panel or pop-up is
+taller than the full menu; on phones a sheet closed by "Show N transactions". A search box in a menu, panel or pop-up is
 `CommandInput`'s line (`SearchInput` `panel`), its caret the focus sign. `FilterChips` show what is in force, a
 non-default order included: icon and value ("First +2"), a value with a panel edits, × removes, Clear from two.
 

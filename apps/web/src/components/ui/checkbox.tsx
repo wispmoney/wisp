@@ -7,7 +7,7 @@ import {cn} from '@/utils/cn';
 const BOX =
   'h-4 w-4 shrink-0 rounded-full border border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground';
 
-function Mark({mixed}: {mixed: boolean}) {
+function Tick({mixed}: {mixed: boolean}) {
   const Icon = mixed ? Minus : Check;
   return <Icon className='size-3' strokeWidth={3} />;
 }
@@ -30,7 +30,7 @@ const Checkbox = React.forwardRef<
     {...props}
   >
     <CheckboxPrimitive.Indicator className='flex items-center justify-center text-current'>
-      <Mark mixed={props.checked === 'indeterminate'} />
+      <Tick mixed={props.checked === 'indeterminate'} />
     </CheckboxPrimitive.Indicator>
   </CheckboxPrimitive.Root>
 ));
@@ -57,7 +57,7 @@ function CheckboxMark({
         className,
       )}
     >
-      {checked !== false && <Mark mixed={checked === 'indeterminate'} />}
+      {checked !== false && <Tick mixed={checked === 'indeterminate'} />}
     </span>
   );
 }

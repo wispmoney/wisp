@@ -680,6 +680,11 @@ test.describe('bank transactions', () => {
     await openTransactionFilter(page, 'Date');
     await expect(ranges.getByRole('radio', {checked: true})).toHaveText(['Custom']);
     await expect(calendar).toBeVisible();
+    // Days picked there keep the calendar open, whatever range they make.
+    await page.getByRole('gridcell', {name: '10', exact: true}).click();
+    await expect(page).not.toHaveURL(/date=/);
+    await expect(calendar).toBeVisible();
+    await expect(ranges.getByRole('radio', {checked: true})).toHaveText(['Custom']);
     await range('This month').click();
     await expect(ranges.getByRole('radio', {checked: true})).toHaveText(['This month']);
     await expect(calendar).toHaveCount(0);

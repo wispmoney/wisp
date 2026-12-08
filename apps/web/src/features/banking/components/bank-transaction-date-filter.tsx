@@ -70,7 +70,10 @@ export function BankTransactionDateFilter({
   const navigate = useNavigate({from: '/transactions/'});
   const today = parseISO(day);
   const [month, setMonth] = useState(() => filters.date?.from ?? today);
-  const [customChosen, setCustomChosen] = useState(false);
+  const [customChosen, setCustomChosen] = useState(
+    () =>
+      Boolean(filters.date?.from ?? filters.date?.to) && !findDateFilterPreset(filters.date, today),
+  );
   const calendarRef = useRef<HTMLDivElement>(null);
   // The calendar opens under the last option, below what a short panel shows.
   useEffect(() => {

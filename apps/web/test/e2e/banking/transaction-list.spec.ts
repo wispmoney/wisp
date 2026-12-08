@@ -1306,7 +1306,7 @@ test('the filter menu lists the filters and the order, and opens one filter’s 
   await expect(page).toHaveURL(/categories=%5B%22HOME_IMPROVEMENT%22/);
 });
 
-test('a panel opened from one found filter shows every option, taller than the menu beside it', async ({
+test('a panel opened from one found filter shows every option beside a menu that stays put', async ({
   page,
 }) => {
   await mockLedger(page, history());

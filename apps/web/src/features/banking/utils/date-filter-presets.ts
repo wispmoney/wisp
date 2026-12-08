@@ -57,13 +57,18 @@ export function findDateFilterPreset(
   range: {from?: Date; to?: Date} | undefined,
   today: Date,
 ): DateFilterPreset | undefined {
-  if (!range?.from || !range.to) return undefined;
-  const from = startOfDay(range.from).getTime();
-  const to = startOfDay(range.to).getTime();
-  return DATE_FILTER_PRESETS.find((preset) => {
-    const candidate = preset.getRange(today);
-    return candidate.from.getTime() === from && candidate.to.getTime() === to;
-  });
+  return DATE_FILTER_PRESETS.find((preset) => coversSameDays(range, preset.getRange(today)));
+}
+
+export function coversSameDays(
+  range: {from?: Date; to?: Date} | undefined,
+  candidate: DateFilterRange,
+): boolean {
+  if (!range?.from || !range.to) return false;
+  return (
+    startOfDay(range.from).getTime() === candidate.from.getTime() &&
+    startOfDay(range.to).getTime() === candidate.to.getTime()
+  );
 }
 
 export const DATE_FILTER_HISTORY_YEARS = 10;

@@ -43,7 +43,6 @@ export function BankTransactionCategorySheet({
 }) {
   const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => onOpenChange(false));
   const [query, setQuery] = useState('');
-  // Whatever closes the sheet (a pick, Escape, a swipe, the caller), the next opening starts with every category.
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);

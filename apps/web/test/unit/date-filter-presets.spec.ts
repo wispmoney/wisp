@@ -4,6 +4,7 @@ import {format} from 'date-fns';
 
 import {
   DATE_FILTER_PRESETS,
+  coversSameDays,
   findDateFilterPreset,
 } from '../../src/features/banking/utils/date-filter-presets';
 
@@ -61,6 +62,12 @@ test('a range is named by the first ready-made range covering exactly its days, 
   expect(named(new Date(2026, 9, 2), new Date(2026, 9, 31))).toBeUndefined();
   expect(findDateFilterPreset({from: new Date(2026, 9, 1)}, today)).toBeUndefined();
   expect(findDateFilterPreset(undefined, today)).toBeUndefined();
+  // On the last day of a 30-day month two ranges cover the same days, and both count as in force.
+  const april = new Date(2026, 3, 30);
+  const sameDays = DATE_FILTER_PRESETS.filter((preset) =>
+    coversSameDays({from: new Date(2026, 3, 1), to: april}, preset.getRange(april)),
+  ).map((preset) => preset.label);
+  expect(sameDays).toEqual(['This month', 'Last 30 days']);
   // Monday the 1st: the week and the month so far are the same day.
   const mondayTheFirst = new Date(2026, 5, 1);
   expect(named(mondayTheFirst, mondayTheFirst, mondayTheFirst)).toBe('This week');
