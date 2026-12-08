@@ -15,7 +15,8 @@ type StateMessageProps = {
   detail?: React.ReactNode;
   /** The title's heading level; a page's only state is its `h1`. */
   titleAs?: 'h1' | 'h2' | 'h3';
-  previewRows?: boolean;
+  /** Shown under the state, as a hint of what the page will hold. */
+  preview?: React.ReactNode;
   className?: string;
   children?: React.ReactNode;
 };
@@ -28,7 +29,7 @@ export function StateMessage({
   description,
   detail,
   titleAs,
-  previewRows = false,
+  preview,
   className,
   children,
 }: StateMessageProps) {
@@ -69,30 +70,9 @@ export function StateMessage({
 
   if (size === 'section') return <div className={cn('py-2', className)}>{body}</div>;
   return (
-    <div className={cn('py-4', previewRows && 'pb-0', className)}>
+    <div className={cn('py-4', preview && 'pb-0', className)}>
       {body}
-      {previewRows ? <PreviewRows /> : null}
-    </div>
-  );
-}
-
-/** Three still rows in the 60px transaction-row shape, fading out; they never pulse, so they don't read as loading. */
-function PreviewRows() {
-  return (
-    <div
-      aria-hidden='true'
-      className='-mx-4 mt-6 border-t [mask-image:linear-gradient(to_bottom,black_30%,transparent)]'
-    >
-      {[62, 48, 55].map((width) => (
-        <div key={width} className='flex h-15 items-center gap-3 border-b px-4 last:border-b-0'>
-          <span className='size-9 shrink-0 rounded-full border border-dashed border-muted-foreground/40' />
-          <span className='grid flex-1 gap-1.5'>
-            <span className='h-2.5 rounded-full bg-muted' style={{width: `${width * 0.6}%`}} />
-            <span className='h-2 rounded-full bg-muted/70' style={{width: `${width * 0.3}%`}} />
-          </span>
-          <span className='h-2.5 w-14 rounded-full bg-muted' />
-        </div>
-      ))}
+      {preview ? <div className='mt-6'>{preview}</div> : null}
     </div>
   );
 }

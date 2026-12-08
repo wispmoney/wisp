@@ -153,6 +153,49 @@ export function BankTransactionLedger({
   );
 }
 
+function SkeletonDay({rows, showAccount}: {rows: number; showAccount: boolean}) {
+  return (
+    <div aria-hidden='true'>
+      <div className={DAY_HEADING}>
+        <span>
+          <TextBone className='w-[8em]' />
+        </span>
+        <span>
+          <TextBone className='w-[5em]' />
+        </span>
+      </div>
+      <ul className={LEDGER_LIST}>
+        {Array.from({length: rows}, (_, row) => (
+          <li key={row} className={ROW}>
+            <span className={ROW_LEAD}>
+              <Bone className={cn('size-9 rounded-full', ROW_TILE)} />
+            </span>
+            <span className={ROW_BODY}>
+              <span className='min-w-0'>
+                <span className='block text-body'>
+                  <TextBone className='w-[9em]' />
+                </span>
+                <span className='block text-body-small @2xl:hidden'>
+                  <TextBone className='w-[6em]' />
+                </span>
+              </span>
+              <span className='hidden text-body-small @2xl:block'>
+                <TextBone className='w-[8em]' />
+              </span>
+              <span className='hidden text-body-small @2xl:block'>
+                {showAccount && <TextBone className='w-[7em]' />}
+              </span>
+              <span className='text-right text-body'>
+                <TextBone className='w-[4em]' />
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** The list while it loads: day headings and rows of the sizes and columns the loaded ones take. */
 export function BankTransactionLedgerSkeleton() {
   const {accounts} = useActiveBankAccounts();
@@ -160,46 +203,18 @@ export function BankTransactionLedgerSkeleton() {
   return (
     <div className='@container -mx-4 grid gap-2' aria-busy='true'>
       <LoadingLabel>Loading transactions</LoadingLabel>
-      {SKELETON_DAYS.map((count, index) => (
-        <div key={index} aria-hidden='true'>
-          <div className={DAY_HEADING}>
-            <span>
-              <TextBone className='w-[8em]' />
-            </span>
-            <span>
-              <TextBone className='w-[5em]' />
-            </span>
-          </div>
-          <ul className={LEDGER_LIST}>
-            {Array.from({length: count}, (_, row) => (
-              <li key={row} className={ROW}>
-                <span className={ROW_LEAD}>
-                  <Bone className={cn('size-9 rounded-full', ROW_TILE)} />
-                </span>
-                <span className={ROW_BODY}>
-                  <span className='min-w-0'>
-                    <span className='block text-body'>
-                      <TextBone className='w-[9em]' />
-                    </span>
-                    <span className='block text-body-small @2xl:hidden'>
-                      <TextBone className='w-[6em]' />
-                    </span>
-                  </span>
-                  <span className='hidden text-body-small @2xl:block'>
-                    <TextBone className='w-[8em]' />
-                  </span>
-                  <span className='hidden text-body-small @2xl:block'>
-                    {showAccount && <TextBone className='w-[7em]' />}
-                  </span>
-                  <span className='text-right text-body'>
-                    <TextBone className='w-[4em]' />
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+      {SKELETON_DAYS.map((rows, index) => (
+        <SkeletonDay key={index} rows={rows} showAccount={showAccount} />
       ))}
+    </div>
+  );
+}
+
+/** One day of the list's shape for an empty page, fading out. It never pulses, so it doesn't read as loading. */
+export function BankTransactionLedgerPreview() {
+  return (
+    <div className='@container -mx-4 [mask-image:linear-gradient(to_bottom,black_30%,transparent)] [&_.animate-pulse]:animate-none'>
+      <SkeletonDay rows={3} showAccount={false} />
     </div>
   );
 }

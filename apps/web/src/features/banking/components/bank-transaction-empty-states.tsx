@@ -9,6 +9,7 @@ import {useGetAllBankConnections} from '../api/use-get-all-bank-connections';
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
 import {isConnectedBank} from '../utils/bank-sync-status';
 import {countActiveFilters} from '../utils/drill-filters';
+import {BankTransactionLedgerPreview} from './bank-transaction-ledger';
 
 const SEARCH_SHOWN = 40;
 
@@ -18,7 +19,7 @@ export function NoTransactionsYet() {
   if (!bankSync)
     return (
       <StateMessage
-        previewRows
+        preview={<BankTransactionLedgerPreview />}
         icon={ReceiptText}
         title='No transactions yet'
         description='Import a statement file from your bank and its transactions appear here.'
@@ -34,7 +35,7 @@ export function NoTransactionsYet() {
   const needsBank = bankConnections?.filter(isConnectedBank).length === 0;
   return (
     <StateMessage
-      previewRows
+      preview={<BankTransactionLedgerPreview />}
       icon={ReceiptText}
       title='No transactions yet'
       description={
