@@ -43,6 +43,7 @@ async function answer(request: MessageCreateParamsNonStreaming) {
 		category: 'SHOPPING',
 		confidence: 0.9,
 		evidenceType: input.merchantSearch ? 'PURCHASE_CONTEXT' : 'MCC',
+		suggestions: [],
 	}));
 	return {
 		stop_reason: 'tool_use',

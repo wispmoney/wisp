@@ -648,7 +648,9 @@ describe('Bank transaction categorization integration', () => {
 					name: 'StructuredOutput',
 					input: {
 						lookUpMerchant,
-						classifications: [{correlationId: '0', category, confidence: 0.9, evidenceType}],
+						classifications: [
+							{correlationId: '0', category, confidence: 0.9, evidenceType, suggestions: []},
+						],
 					},
 				},
 			],
