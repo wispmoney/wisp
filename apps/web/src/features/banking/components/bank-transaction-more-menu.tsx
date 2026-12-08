@@ -46,6 +46,12 @@ export function BankTransactionMoreMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='w-52'>
+        {onSelect && (
+          <DropdownMenuItem onSelect={onSelect}>
+            <ListChecks aria-hidden='true' />
+            Select
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           disabled={exportView.isPending}
           onSelect={() => exportView.mutate(filters)}
@@ -54,12 +60,6 @@ export function BankTransactionMoreMenu({
           <Download aria-hidden='true' />
           Export this view
         </DropdownMenuItem>
-        {onSelect && (
-          <DropdownMenuItem onSelect={onSelect}>
-            <ListChecks aria-hidden='true' />
-            Select
-          </DropdownMenuItem>
-        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

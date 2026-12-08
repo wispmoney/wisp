@@ -3553,7 +3553,7 @@ test.describe('on a phone', () => {
 
     // More holds what the list does less often.
     await buttons[2].click();
-    await expect(page.getByRole('menuitem')).toHaveText(['Export this view', 'Select']);
+    await expect(page.getByRole('menuitem')).toHaveText(['Select', 'Export this view']);
     await animationsSettled(page.getByRole('menu'));
     for (const item of await page.getByRole('menuitem').all())
       expect((await boxOf(item)).height).toBeGreaterThanOrEqual(44);
