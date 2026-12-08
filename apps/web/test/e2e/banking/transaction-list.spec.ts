@@ -2398,7 +2398,12 @@ for (const theme of ['light', 'dark'] as const) {
     }) => {
       test.slow();
       await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
-      await mockLedger(page, worstCase(), {accounts: 'several', bulkOthers: worstCaseOthers()});
+      // The first load has more rows than the window shows, as the list while it loads has.
+      const rows = [
+        ...worstCase(),
+        ...Array.from({length: 30}, (_, index) => row(20 + index, '2026-11-09')),
+      ];
+      await mockLedger(page, rows, {accounts: 'several', bulkOthers: worstCaseOthers()});
       await mockJson(page, '**/bank-transactions/review-counts', {
         ...EMPTY_REVIEW_COUNTS,
         needsReview: 1,
@@ -2430,27 +2435,79 @@ for (const theme of ['light', 'dark'] as const) {
       try {
         const leftOutHeights: number[] = [];
         let outflowBar = '';
-        await page.setViewportSize({width, height: 900});
+        // The placeholder rows fill a window taller than any one list page of them needs.
+        await page.setViewportSize({width, height: 2160});
         await page.goto('/transactions');
         await expect(page.locator('html')).toHaveClass(new RegExp(theme));
-        // While the list loads, each placeholder row is the size of the row that takes its place.
         const placeholders = page.locator('[aria-busy="true"] li');
-        await expect(placeholders).toHaveCount(8);
-        const placeholder = await placeholders.first().evaluate((row) => ({
-          row: row.getBoundingClientRect().height,
-          tile: row.querySelector('.rounded-full')!.getBoundingClientRect().width,
-        }));
+        await expect(placeholders.first()).toBeVisible();
+        await expect(page.getByRole('heading', {name: 'No transactions yet'})).toHaveCount(0);
+        // The first row, its columns, the first day's heading and the summary line, as the window places them.
+        const layoutOf = (list: Locator) =>
+          list.evaluate((root, wide) => {
+            const left = (element: Element) => Math.round(element.getBoundingClientRect().left);
+            const first = root.querySelector('li')!;
+            const [, category, account, amount] = Array.from(first.lastElementChild!.children);
+            const heading = root.querySelector('ul')!.previousElementSibling!;
+            const headingBox = heading.getBoundingClientRect();
+            const footer = document
+              .querySelector('[data-testid="transactions-totals-footer"]')!
+              .getBoundingClientRect();
+            return {
+              row: first.getBoundingClientRect().height,
+              tile: first
+                .querySelector('[data-testid="merchant-logo-tile"], .rounded-full')!
+                .getBoundingClientRect().width,
+              columns: wide ? [left(category), left(account), left(amount)] : null,
+              heading: headingBox.height,
+              dayTotalFromRight: Math.round(
+                headingBox.right - heading.children[1].getBoundingClientRect().right,
+              ),
+              summary: {top: Math.round(footer.top), height: Math.round(footer.height)},
+            };
+          }, width === 1440);
+        const skeleton = page.locator('[aria-busy="true"]');
+        expect(
+          await skeleton.evaluate((root) => ({
+            rowsReachSummary:
+              Math.max(
+                ...Array.from(root.querySelectorAll('li'), (item) =>
+                  Math.round(item.getBoundingClientRect().bottom),
+                ),
+              ) >=
+              Math.round(
+                document
+                  .querySelector('[data-testid="transactions-totals-footer"]')!
+                  .getBoundingClientRect().top,
+              ),
+            pageScrolls: document.documentElement.scrollHeight > window.innerHeight,
+          })),
+          `${width}px placeholder in a tall window`,
+        ).toEqual({rowsReachSummary: true, pageScrolls: false});
+        await page.setViewportSize({width, height: 900});
+        if (width === 1440)
+          // Each column of the wide row holds a bar, the account's once the accounts are known to be several.
+          await expect
+            .poll(() =>
+              placeholders
+                .first()
+                .evaluate((item) =>
+                  Array.from(item.lastElementChild!.children, (cell) =>
+                    Boolean(cell.firstElementChild?.getBoundingClientRect().width),
+                  ),
+                ),
+            )
+            .toEqual([true, true, true, true]);
+        const placeholder = await layoutOf(skeleton);
         releaseList();
+        await expect(listRows(page)).toHaveCount(34);
+        await expect(ledger(page).getByTestId('ledger-day-total')).toHaveCount(2);
+        await expect(summaryLine(page)).toBeVisible();
+        // While the list loads, each part of the placeholder is where the loaded part takes its place.
+        expect(placeholder, `${width}px placeholder`).toEqual(await layoutOf(ledger(page)));
+        rows.length = 4;
+        await page.goto('/transactions');
         await expect(listRows(page)).toHaveCount(4);
-        expect(placeholder, `${width}px placeholder row`).toEqual(
-          await listRows(page)
-            .first()
-            .evaluate((row) => ({
-              row: row.getBoundingClientRect().height,
-              tile: row.querySelector('[data-testid="merchant-logo-tile"]')!.getBoundingClientRect()
-                .width,
-            })),
-        );
         await expect(page.getByTestId('waiting-note')).toContainText(
           '52,840 transactions will be categorized from 28 Oct 2027. You can set categories yourself meanwhile.',
         );

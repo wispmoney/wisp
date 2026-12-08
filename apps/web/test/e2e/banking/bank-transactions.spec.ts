@@ -1373,9 +1373,33 @@ test.describe('bank transactions without synced data', () => {
     page,
     freshAccount,
   }) => {
-    await page.goto('/transactions');
-    await expect(page.getByTestId('current-account-email')).toHaveText(freshAccount.email);
+    // With no bank account there is nothing to list, so the page does not wait for the list to say so.
+    let releaseList!: () => void;
+    const listHeld = new Promise<void>((resolve) => (releaseList = resolve));
+    await page.route('**/bank-transactions?**', async (route) => {
+      await listHeld;
+      await route.fallback();
+    });
+    try {
+      await page.goto('/transactions');
+      await expect(page.getByTestId('current-account-email')).toHaveText(freshAccount.email);
 
+      await expect(page.getByRole('heading', {name: 'No transactions yet'})).toBeVisible();
+      await expect(page.getByText('Loading transactions')).toHaveCount(0);
+      // A search could match nothing for other reasons, so a searched list waits for its answer.
+      const connections = page.waitForResponse(/\/bank-connections$/);
+      await page.goto('/transactions?search=bakery');
+      await (await connections).finished();
+      // The page has drawn what the connections told it once two frames have passed.
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+      await expect(page.getByText('Loading transactions')).toBeAttached();
+      await expect(page.getByRole('heading', {name: 'No transactions yet'})).toHaveCount(0);
+      await page.goto('/transactions');
+    } finally {
+      releaseList();
+    }
     await expect(page.getByRole('heading', {name: 'No transactions yet'})).toBeVisible();
     await expect(
       page.getByText('Connect a bank and its transactions appear here after the first sync.'),

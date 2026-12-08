@@ -26,6 +26,7 @@ import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-f
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
 import {usePreviewBulkCategory} from '@/features/banking/api/use-bulk-category';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
+import {useHasNoBankAccounts} from '@/features/banking/api/use-has-no-bank-accounts';
 import {useUpdateBulkLeftOutOfTotals} from '@/features/banking/api/use-left-out-of-totals';
 import {tagSaveFailure, useBulkTag, useCreateTag} from '@/features/banking/api/use-notes-and-tags';
 import {
@@ -285,8 +286,12 @@ function TransactionsPage() {
   const status = savedDataStatus(pages);
   const isPending = status.isPending;
   const isError = status.isError && pages.data === undefined;
+  // Every transaction sits in a bank account, so without one the unfiltered list is empty before it answers.
+  const knownEmpty = useHasNoBankAccounts() && isPending && !isFiltered;
   // Rows kept from the previous filters say nothing about whether the account has any.
-  const isEmpty = !isPending && !isError && !pages.isPlaceholderData && total === 0 && !isFiltered;
+  const isEmpty =
+    knownEmpty ||
+    (!isPending && !isError && !pages.isPlaceholderData && total === 0 && !isFiltered);
   const matching = pages.data === undefined ? undefined : total;
   const totalsProps = {
     totals,
@@ -375,6 +380,7 @@ function TransactionsPage() {
       className={cn(
         '[--pinned-top:3rem]',
         !hasRail && (selectionLine ? 'max-md:[--pinned-top:6rem]' : 'md:[--pinned-top:0px]'),
+        isPending && LOADING_COLUMN,
       )}
     >
       {/* The 48px header stands 11px over the title's 26px line (1px of padding answers its hairline), so this pulls
@@ -462,7 +468,7 @@ function TransactionsPage() {
         />
         {oneByOne}
       </div>
-      <div className='mt-2'>
+      <div className={cn('mt-2', isPending && 'min-h-0 grow basis-0 overflow-y-clip')}>
         <div
           className={cn(
             'grid gap-2 transition-opacity duration-200',
@@ -656,6 +662,14 @@ function TransactionsPage() {
  */
 const LIST_FOOTER =
   'sticky bottom-0 z-20 -mx-4 mt-4 -mb-8 max-md:bottom-[calc(--spacing(14)+env(safe-area-inset-bottom))] max-md:-mb-[calc(--spacing(6)+1px)] [@media(max-height:30rem)]:static';
+
+/**
+ * The list's column while it loads, as tall as the window leaves it, so the placeholder rows fill it and the totals
+ * sit where LIST_FOOTER pins them under a long list. What the window loses is AppBodyLayout's margins, and on phones
+ * the 3rem header and the tab bar's row that the shell reserves.
+ */
+const LOADING_COLUMN =
+  'flex min-h-[calc(100svh-(--spacing(16)))] flex-col max-md:min-h-[calc(100svh-(--spacing(38))-1px-env(safe-area-inset-bottom))]';
 
 function summaryLabel(allMatching: boolean, picked: number) {
   if (picked === 0) return 'Select transactions';
