@@ -729,7 +729,6 @@ describe('Bank transaction categorization integration', () => {
 		expect(categorizeSpy).toHaveBeenCalledTimes(1);
 
 		searchUnavailable = false;
-		searchUnavailable = false;
 		await categorizationService.reconcilePendingTransactions({includeFailed: false});
 		const recovered = await waitFor(
 			() => bankTransactionRepository.findOneByOrFail({id: CATEGORIZATION_E2E_WEB_TRANSACTION_ID}),
@@ -776,8 +775,12 @@ describe('Bank transaction categorization integration', () => {
 			).length;
 		try {
 			await categorizationService.enqueueForTransactions([CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID]);
+			// A sweep's batch can hold the row too; only the job queued above is this row's alone.
 			const [retry] = await waitFor(
-				() => rowJobs(['delayed']),
+				async () =>
+					(await rowJobs(['delayed'])).filter(
+						(job) => (job.data as {transactionIds: string[]}).transactionIds.length === 1,
+					),
 				(jobs) => jobs.length === 1,
 			);
 			expect(retry.delay).toBe(60_000);
