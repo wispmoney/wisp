@@ -182,6 +182,16 @@ describe('Bank transaction categorization integration', () => {
 		categorizeSpy.mockClear();
 	});
 
+	// A sweep queues every pending row, so a test can end while a batch it started still runs; the next test's model
+	// stand-in would then answer that batch.
+	afterEach(async () => {
+		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
+		await waitFor(
+			() => queue.getJobs(['waiting', 'active', 'prioritized']),
+			(jobs) => jobs.length === 0,
+		);
+	});
+
 	afterAll(() => {
 		shouldFail = false;
 		realProvider = false;
@@ -718,6 +728,7 @@ describe('Bank transaction categorization integration', () => {
 		});
 		expect(categorizeSpy).toHaveBeenCalledTimes(1);
 
+		searchUnavailable = false;
 		searchUnavailable = false;
 		await categorizationService.reconcilePendingTransactions({includeFailed: false});
 		const recovered = await waitFor(
