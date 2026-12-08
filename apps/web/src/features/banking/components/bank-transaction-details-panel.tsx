@@ -135,7 +135,8 @@ export function BankTransactionDetailsPanel({
       <BankTransactionCategoryImpactStep
         transaction={transaction}
         draft={draft}
-        onDone={() => setDraft(null)}
+        onSaved={() => setDraft(null)}
+        onCancel={() => setDraft(null)}
       />
     );
   }

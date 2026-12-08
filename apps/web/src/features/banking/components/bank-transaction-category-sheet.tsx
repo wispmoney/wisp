@@ -1,20 +1,10 @@
 import type {BankTransactionCategory} from '@wisp/contracts';
-import {Check} from 'lucide-react';
-import {type ReactNode, useState} from 'react';
+import type {ReactNode} from 'react';
 
-import {SearchInput} from '@/components/shared/search-input';
-import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
 import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
-import {cn} from '@/utils/cn';
 
-import {
-  CATEGORY_GROUP_LABEL,
-  PICKABLE_CATEGORIES,
-  groupCategories,
-} from '../utils/bank-transaction-category-meta';
-import {formatBankTransactionCategory} from '../utils/formatters';
-import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
+import {BankTransactionCategoryChoices} from './bank-transaction-category-choices';
 import {PickerSheetContent} from './picker-sheet-content';
 
 /**
@@ -42,18 +32,6 @@ export function BankTransactionCategorySheet({
   'data-testid'?: string;
 }) {
   const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => onOpenChange(false));
-  const [query, setQuery] = useState('');
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (!open) setQuery('');
-  }
-  const needle = query.trim().toLowerCase();
-  const groups = groupCategories(
-    PICKABLE_CATEGORIES.filter((category) =>
-      formatBankTransactionCategory(category).toLowerCase().includes(needle),
-    ),
-  );
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerTrigger asChild>{trigger}</DrawerTrigger>
@@ -73,56 +51,13 @@ export function BankTransactionCategorySheet({
         title={title}
         description={description}
       >
-        <SearchInput
-          variant='panel'
-          value={query}
-          onValueChange={setQuery}
-          placeholder='Search categories…'
-          aria-label='Search categories'
-        />
         {/* A plain scroller: the drawer tells a scroll from a drag down by it. Its height holds while the list narrows. */}
-        <div className='h-[78dvh] min-h-0 overflow-y-auto overscroll-contain'>
-          {groups.length === 0 && (
-            <p role='status' className='px-4 py-6 text-body-small text-muted-foreground'>
-              No categories found.
-            </p>
-          )}
-          <div className='grid gap-2 p-2'>
-            {groups.map((group) => (
-              <div key={group.label ?? 'categories'}>
-                {group.label && (
-                  <p aria-hidden='true' className={cn(CATEGORY_GROUP_LABEL, 'px-2 pt-2 pb-1')}>
-                    {group.label}
-                  </p>
-                )}
-                <ul aria-label={group.label ?? 'Categories'} className={CHOICE_LIST}>
-                  {group.categories.map((category) => (
-                    <li key={category}>
-                      <button
-                        type='button'
-                        aria-current={selected === category ? 'true' : undefined}
-                        onClick={() => onPick(category)}
-                        className={cn(CHOICE_ROW, 'flex items-center gap-3')}
-                      >
-                        <BankTransactionCategoryIcon
-                          category={category}
-                          className='size-8 shrink-0'
-                          iconClassName='size-4'
-                        />
-                        <span className='min-w-0 wrap-anywhere'>
-                          {formatBankTransactionCategory(category)}
-                        </span>
-                        {selected === category && (
-                          <Check aria-hidden='true' className='ml-auto size-4 shrink-0' />
-                        )}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </div>
+        <BankTransactionCategoryChoices
+          selected={selected}
+          onPick={onPick}
+          scroller='native'
+          className='h-[78dvh] min-h-0'
+        />
       </PickerSheetContent>
     </Drawer>
   );

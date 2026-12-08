@@ -29,7 +29,9 @@ type ImpactRow = BankTransactionCategoryImpact['transactions'][number];
 type BankTransactionCategoryImpactStepProps = {
   transaction: Pick<BankTransaction, 'id' | 'displayDescription' | 'category' | 'merchantLogoUrl'>;
   draft: CategoryDraft;
-  onDone: () => void;
+  /** The save went through, with the other transactions it took along. */
+  onSaved: (applyToTransactionIds: string[]) => void;
+  onCancel: () => void;
 };
 
 // A row's checkbox draws its own focus outline, so the row only takes the hover wash.
@@ -260,7 +262,8 @@ function SwapGroup({
 export function BankTransactionCategoryImpactStep({
   transaction,
   draft: {category, impact},
-  onDone,
+  onSaved,
+  onCancel,
 }: BankTransactionCategoryImpactStepProps) {
   const {updateBankTransactionCategory, isPending} = useUpdateBankTransactionCategory();
   const titleId = useId();
@@ -268,12 +271,11 @@ export function BankTransactionCategoryImpactStep({
   const onConfirm = async (applyToTransactionIds: string[]) => {
     try {
       await updateBankTransactionCategory({id: transaction.id, category, applyToTransactionIds});
-      onDone();
+      onSaved(applyToTransactionIds);
     } catch {
       // The mutation toast reports the error; keep the step and its selection so the owner can retry.
     }
   };
-  const onCancel = onDone;
   useEffect(() => headingRef.current?.focus({preventScroll: true}), []);
   // Captured on the window, ahead of the sheet's own Escape, so Escape leaves this step and keeps the panel open; while
   // the save runs it does neither.

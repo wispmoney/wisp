@@ -171,6 +171,11 @@ export type BankTransaction = {
 	/** The owner's tags on the row, by name. */
 	tags: Tag[];
 	categoryConfidence: string | null;
+	/**
+	 * For a row the AI left in Needs review: the categories it most likely belongs to, most likely first, at most
+	 * three. Empty for every other row.
+	 */
+	categorySuggestions: BankTransactionCategory[];
 	providerTransactionDescription: string | null;
 	merchantCategoryCode: string | null;
 	remittanceInformation: string | null;

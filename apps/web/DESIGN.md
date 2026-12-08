@@ -226,7 +226,7 @@ non-default order included: icon and value ("First +2"), a value with a panel ed
 One control closes it (`dismiss`): Cancel beside the confirm button, or only a corner × labelled
 Close when there is nothing to confirm; a stepped sheet's × leaves it, a step's Cancel goes back.
 Escape, clicking outside and swiping down close any overlay; every bottom overlay is a `Drawer`, so
-it drags. One by one fills a phone (a dialog from `lg`); outside taps close questions.
+it drags. One by one fills a phone (a dialog from `lg`); its other-payments step replaces categories.
 
 Details open at their address: a rail narrowing the page from `lg`, else a `Drawer` or
 `ResponsiveDialog`; plain ghost `corner` Close and Back (`PanelCornerButton`), payments opening inside. Recurring's details

@@ -35,6 +35,7 @@ export function createBankTransaction(overrides: Partial<BankTransaction> = {}):
     note: null,
     tags: [],
     categoryConfidence: null,
+    categorySuggestions: [],
     providerTransactionDescription: null,
     merchantCategoryCode: null,
     remittanceInformation: null,

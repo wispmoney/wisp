@@ -50,6 +50,7 @@ export function createBankTransaction(overrides: Partial<BankTransaction> = {}):
 		categoryUpdatedAt: null,
 		categoryLastError: null,
 		categorySearchTrace: null,
+		categorySuggestions: null,
 		categoryWaitingUntil: null,
 		categoryRerunAt: null,
 		financialEventType: null,

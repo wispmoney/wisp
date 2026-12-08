@@ -6,7 +6,12 @@ import {cn} from '@/utils/cn';
 
 const progressVariants = cva('relative w-full overflow-hidden rounded-full', {
   variants: {
-    size: {default: 'h-2 bg-secondary', sm: 'h-1.5 bg-muted'},
+    size: {
+      default: 'h-2 bg-secondary',
+      sm: 'h-1.5 bg-muted',
+      /** A hairline along the edge of a header: how far a walkthrough has come. */
+      edge: 'h-0.5 rounded-none bg-border/60',
+    },
   },
   defaultVariants: {size: 'default'},
 });

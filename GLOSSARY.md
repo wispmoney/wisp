@@ -129,7 +129,7 @@ A label an owner makes and puts on any of their transactions, across categories,
 _Avoid_: label, group, project
 
 **To check**:
-An owner's transactions that wait for them to pick a category: those the AI could not place (Needs review), those whose categorization failed, and those imported while the owner had AI categorization off. A transaction leaves To check when the owner picks its category; Wisp keeps no guess for it, so there is nothing to confirm.
+An owner's transactions that wait for them to pick a category: those the AI could not place (Needs review), those whose categorization failed, and those imported while the owner had AI categorization off. A transaction leaves To check when the owner picks its category; the categories the AI suggests for a row it could not place are options to pick from, never a guess to confirm.
 _Avoid_: to review, needs attention, uncategorized
 
 **Two-factor authentication**:

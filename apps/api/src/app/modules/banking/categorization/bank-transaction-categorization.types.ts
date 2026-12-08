@@ -41,6 +41,8 @@ export type BankTransactionCategorizationResult = {
 	provider: string;
 	model: string;
 	searchTrace?: BankTransactionCategorizationSearchTrace;
+	/** For a row left in review: the categories it most likely belongs to, most likely first. */
+	suggestions?: BankTransactionCategory[];
 };
 
 export const MERCHANT_KINDS = ['BUSINESS', 'PERSON', 'PAYMENT_SERVICE', 'UNCLEAR'] as const;
