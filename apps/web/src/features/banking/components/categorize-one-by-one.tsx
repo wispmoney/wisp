@@ -146,7 +146,14 @@ export function CategorizeOneByOne({list, onClose}: {list: CategorizeList; onClo
   };
   const body = (
     <>
-      <header className='grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 px-2 py-1.5'>
+      <header className='grid shrink-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1 py-1.5 pr-2 pl-4'>
+        <Title className='text-body font-medium'>Categorize</Title>
+        <span
+          className='pr-1 numeric text-body-small text-muted-foreground'
+          data-testid='one-by-one-progress'
+        >
+          {current && `${position + 1} of ${total}`}
+        </span>
         <Button
           variant='quiet'
           size={desktop ? 'corner' : 'cornerSheet'}
@@ -155,13 +162,6 @@ export function CategorizeOneByOne({list, onClose}: {list: CategorizeList; onClo
         >
           <X aria-hidden='true' />
         </Button>
-        <Title className='text-body font-medium'>Categorize</Title>
-        <span
-          className='pr-2 numeric text-body-small text-muted-foreground'
-          data-testid='one-by-one-progress'
-        >
-          {current && `${position + 1} of ${total}`}
-        </span>
       </header>
       <Description className='sr-only'>
         Choose a category for each transaction, or skip it.

@@ -508,7 +508,7 @@ function TransactionsPage() {
               <AlertDescription>{WAITING_MEANWHILE}.</AlertDescription>
               <AlertAction>
                 {!filters.waiting && (
-                  <Button variant='outline' size='sm' onClick={showWaiting}>
+                  <Button variant='outline' onClick={showWaiting}>
                     Show
                   </Button>
                 )}
@@ -516,7 +516,6 @@ function TransactionsPage() {
                   variant='ghost'
                   size='icon'
                   aria-label='Close'
-                  className='size-8'
                   onClick={() =>
                     dismissWaitingNote(reviewCounts.waitingLast ?? reviewCounts.waitingUntil!)
                   }
