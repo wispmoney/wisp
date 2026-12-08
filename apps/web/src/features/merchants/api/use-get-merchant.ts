@@ -5,10 +5,11 @@ import {api} from '@/utils/api';
 
 import {merchantQueryKeys} from './merchant-query-keys';
 
-export const useGetMerchant = (id: string) => {
+export const useGetMerchant = (id: string | undefined) => {
   const {data, isPending, isError, error, refetch} = useQuery<MerchantGroup>({
-    queryKey: merchantQueryKeys.detail(id),
-    queryFn: () => api.get<MerchantGroup>(`/merchants/${encodeURIComponent(id)}`),
+    queryKey: merchantQueryKeys.detail(id ?? ''),
+    queryFn: () => api.get<MerchantGroup>(`/merchants/${encodeURIComponent(id!)}`),
+    enabled: id !== undefined,
     // A merchant with no rows left answers 404; retrying would only delay saying so.
     retry: false,
     refetchOnReconnect: 'always',

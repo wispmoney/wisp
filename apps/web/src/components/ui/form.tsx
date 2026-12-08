@@ -13,6 +13,7 @@ import {
 
 import {cn} from '@/utils/cn';
 
+import {FieldError} from './field-error';
 import {Label} from './label';
 
 const Form = FormProvider;
@@ -149,14 +150,9 @@ const FormMessage = React.forwardRef<
   }
 
   return (
-    <p
-      ref={ref}
-      id={formMessageId}
-      className={cn('text-body font-medium text-destructive', className)}
-      {...props}
-    >
+    <FieldError ref={ref} id={formMessageId} className={className} {...props}>
       {body}
-    </p>
+    </FieldError>
   );
 });
 FormMessage.displayName = 'FormMessage';

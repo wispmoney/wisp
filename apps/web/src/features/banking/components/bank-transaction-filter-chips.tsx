@@ -1,126 +1,111 @@
-import {useNavigate} from '@tanstack/react-router';
-import {X} from 'lucide-react';
+import {type FilterChip, FilterChips} from '@/components/shared/filter-chips';
+import type {FilterMenuItem} from '@/components/shared/filter-menu';
+import type {
+  BankTransactionFilterItem,
+  BankTransactionFilterItems,
+} from '@/hooks/use-bank-transaction-filter-items';
+import {useClearBankTransactionSearch} from '@/hooks/use-clear-bank-transaction-search';
 
-import {Button} from '@/components/ui/button';
-import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
+import {BANK_TRANSACTION_FILTER_KEYS} from '../types/bank-transaction';
 import {
-  type BankTransactionFilterKey,
-  useBankTransactionFilterLabels,
-} from '@/hooks/use-bank-transaction-filter-labels';
+  LINK_FILTER_ICONS,
+  SORT_ICON,
+  TRANSACTION_FILTERS,
+  type TransactionFilterId,
+  filterIdOf,
+  showTransactionsLabel,
+} from '../utils/transaction-filter-list';
+import {
+  BankTransactionFilterPane,
+  type BankTransactionFilterPaneProps,
+} from './bank-transaction-filter-pane';
 
-import type {BankTransactionFilterParams} from '../types/bank-transaction';
-import {BankTransactionAddFilter} from './bank-transaction-add-filter';
+type LinkFilterKey = keyof typeof LINK_FILTER_ICONS;
 
-/** The filters in force as chips: To check and Waiting are tabs and the search has its own box, so none is one. */
-function useChips(filters: BankTransactionFilterParams, today: string) {
-  return useBankTransactionFilterLabels(filters, today).filter(
-    (chip) => chip.key !== 'needsAttention' && chip.key !== 'waiting',
-  );
-}
+/** The chips' places, one per filter, so a chip stays where it is while its value changes. */
+const CHIP_ORDER: (TransactionFilterId | LinkFilterKey)[] = [
+  'status',
+  'date',
+  'amount',
+  'categories',
+  'cashFlows',
+  'bankAccountIds',
+  'categorySources',
+  'baseAmount',
+  'categoryStatuses',
+  'recurringSeriesKey',
+  'merchantGroup',
+  'incomeSource',
+  'tagIds',
+];
 
-/**
- * "+ Add filter" and, with any filter in force and `onClear`, Clear. They sit in the toolbar; the chips get their own
- * row, so however many filters there are, the toolbar keeps its height.
- */
-export function BankTransactionFilterActions({
-  filters,
-  today,
-  onClear,
-  compact = false,
-}: {
-  filters: BankTransactionFilterParams;
-  /** The page's `useLocalDate()` day. */
-  today: string;
-  /** Where Clear sits here rather than after the chips. */
-  onClear?: () => void;
-  compact?: boolean | 'narrow';
-}) {
-  const hasChips = useChips(filters, today).length > 0;
-  return (
-    <div className='flex shrink-0 items-center gap-2'>
-      <BankTransactionAddFilter filters={filters} today={today} compact={compact} />
-      {hasChips && onClear && <ClearFilters onClear={onClear} />}
-    </div>
-  );
-}
+/** What a chip clears: every filter but the search, which has its own box, and the order. */
+const CHIP_SEARCH_KEYS = [
+  ...BANK_TRANSACTION_FILTER_KEYS.filter((key) => key !== 'search'),
+  'sort',
+] as const;
 
-function ClearFilters({onClear}: {onClear: () => void}) {
-  return (
-    <Button
-      variant='ghost'
-      className='shrink-0 font-normal text-muted-foreground'
-      onClick={onClear}
-    >
-      Clear
-    </Button>
-  );
-}
-
-/**
- * Every filter in force as one removable chip, wherever it was set ("+ Add filter" or a link from Home). Unless
- * `wrap`, they keep one line that scrolls sideways: ten filters never push the rows off a phone's screen, and a list
- * that narrows never rewraps them and moves the rows under them. A chip cut short shows its whole label on hover.
- */
 export function BankTransactionFilterChips({
-  filters,
-  today,
-  onClear,
+  items: {item, sortItem, labels},
+  total,
   wrap = false,
-}: {
-  filters: BankTransactionFilterParams;
-  today: string;
-  /** Clear at the end of the line, when the toolbar has no room for it. */
-  onClear?: () => void;
+  ...pane
+}: BankTransactionFilterPaneProps & {
+  /** The page's `useBankTransactionFilterItems()`, which the menu shares. */
+  items: BankTransactionFilterItems;
+  /** How many transactions match now, for the button that closes a chip's panel on a phone. */
+  total: number | undefined;
   /** Wrapped onto as many lines as they need, where the list never narrows under them. */
   wrap?: boolean;
 }) {
-  const navigate = useNavigate({from: '/transactions/'});
-  const chips = useChips(filters, today);
-  if (chips.length === 0) return null;
+  const remove = useClearBankTransactionSearch();
+  const withPane = (entry: BankTransactionFilterItem): FilterMenuItem => ({
+    ...entry,
+    pane: <BankTransactionFilterPane id={entry.key} {...pane} />,
+  });
 
-  const remove = (key: BankTransactionFilterKey) =>
-    void navigate({search: (prev) => ({...prev, [key]: undefined})});
-
-  const list = (
-    <ul
-      aria-label='Filters in force'
-      className={
-        wrap
-          ? 'flex flex-wrap items-center gap-2'
-          : 'flex w-max items-center gap-2 px-1 pt-1 pr-8 pb-3'
-      }
-      data-testid='bank-transaction-filter-chips'
-    >
-      {chips.map(({key, label}) => (
-        <li key={key} className='flex max-w-full min-w-0 shrink-0'>
-          <Button
-            variant='secondary'
-            size='sm'
-            className='h-10 max-w-72 min-w-0 gap-1.5 font-normal sm:h-8'
-            aria-label={`Remove filter: ${label}`}
-            title={label}
-            onClick={() => remove(key)}
-          >
-            <span className='truncate'>{label}</span>
-            <X aria-hidden='true' />
-          </Button>
-        </li>
-      ))}
-    </ul>
-  );
+  const chips: FilterChip[] = CHIP_ORDER.map((place) => {
+    const set = labels.find(({key}) => (filterIdOf(key) ?? key) === place);
+    if (place in LINK_FILTER_ICONS) {
+      return {
+        key: place,
+        icon: LINK_FILTER_ICONS[place as LinkFilterKey],
+        label: set?.label ?? '',
+        full: set?.full,
+        inForce: set !== undefined,
+        onRemove: () => remove(place as LinkFilterKey),
+      };
+    }
+    const id = place as TransactionFilterId;
+    return {
+      key: id,
+      icon: TRANSACTION_FILTERS[id].icon,
+      label: set?.label ?? TRANSACTION_FILTERS[id].label,
+      full: set?.full,
+      panel: withPane(item(id)),
+      inForce: set !== undefined,
+      onRemove: () => set && remove(set.key),
+    };
+  });
+  chips.push({
+    key: 'sort',
+    icon: SORT_ICON,
+    label: sortItem.label,
+    noun: 'order',
+    panel: withPane(sortItem),
+    inForce: sortItem.isSet,
+    onRemove: () => remove('sort'),
+  });
 
   return (
-    <div className='flex min-w-0 items-center gap-2'>
-      {wrap ? (
-        <div className='min-w-0 flex-1'>{list}</div>
-      ) : (
-        // The padding keeps focus outlines whole and the overlay scrollbar off the chips.
-        <ScrollArea className='-mx-1 -mt-1 -mb-3 min-w-0 flex-1 mask-r-from-[calc(100%-2rem)] has-focus-visible:mask-none [&>[data-radix-scroll-area-viewport]]:overscroll-x-contain'>
-          {list}
-          <ScrollBar orientation='horizontal' />
-        </ScrollArea>
-      )}
-      {onClear && <ClearFilters onClear={onClear} />}
-    </div>
+    <FilterChips
+      aria-label='Filters in force'
+      chips={chips}
+      onClear={() => remove(...CHIP_SEARCH_KEYS)}
+      confirmLabel={showTransactionsLabel(total)}
+      wrap={wrap}
+      testId='bank-transaction-filter-chips'
+      panelTestId='bank-transaction-filter-panel'
+    />
   );
 }

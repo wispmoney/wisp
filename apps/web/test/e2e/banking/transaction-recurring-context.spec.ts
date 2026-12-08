@@ -157,33 +157,25 @@ for (const width of [320, 390, 1440]) {
       await animationsSettled(page.locator('body'));
       const before = await boxOf(category);
       const bank = inspector.getByRole('button', {name: 'Bank details', exact: true});
-      const settings = inspector.getByRole('button', {name: 'Transfer settings', exact: true});
-      const [first, field] = await Promise.all([boxOf(bank), boxOf(category)]);
-      for (const disclosure of [bank, settings]) {
-        const [box, chevron] = await Promise.all([
-          boxOf(disclosure),
-          boxOf(disclosure.locator('svg').first()),
-        ]);
-        expect({x: box.x, width: box.width}).toEqual({x: first.x, width: first.width});
-        expect(chevron.x).toBeCloseTo(field.x, 0);
-      }
+      const [bankBox, chevron, field, panel] = await Promise.all([
+        boxOf(bank),
+        boxOf(bank.locator('svg').first()),
+        boxOf(category),
+        boxOf(inspector.getByTestId('bank-transaction-inspector-body')),
+      ]);
+      // The fold runs to both edges of the panel, with its chevron on the fields' left edge.
+      expect({x: bankBox.x, width: bankBox.width}).toEqual({x: panel.x, width: panel.width});
+      expect(chevron.x).toBeCloseTo(field.x, 0);
       if (width >= 768) {
         await bank.hover();
         await expect.poll(() => rowTint(bank)).toBe('hover');
-        await settings.hover();
-        await expect.poll(() => rowTint(settings)).toBe('hover');
       }
-      for (const disclosure of [bank, settings]) {
-        const box = await boxOf(disclosure);
-        await disclosure.click({position: {x: box.width - 8, y: box.height / 2}});
-        await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
-      }
-      await expect(
-        inspector.getByText(
-          "Wisp doesn't count this as an own transfer. Mark it to exclude it from income and spending.",
-          {exact: true},
-        ),
-      ).toBeVisible();
+      await bank.click({position: {x: bankBox.width - 24, y: bankBox.height / 2}});
+      await expect(bank).toHaveAttribute('aria-expanded', 'true');
+      const ownTransfer = inspector.getByTestId('own-transfer-setting');
+      await expect(ownTransfer.getByRole('switch', {name: 'Own transfer'})).not.toBeChecked();
+      await expect(ownTransfer).toContainText('Turn on to keep it out of income and spending.');
+      const lastBankDetail = inspector.getByTestId('bank-details-fold').locator('dl > div').last();
       const fold = inspector.getByRole('list', {name: 'Payments around this one'});
       const contentLeft = (await boxOf(category)).x;
       const rows = fold.getByTestId('history-payment');
@@ -211,9 +203,7 @@ for (const width of [320, 390, 1440]) {
       await viewport.hover();
       await page.mouse.wheel(0, 1600);
       await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-      await expect(
-        inspector.getByRole('button', {name: 'Mark as own transfer', exact: true}),
-      ).toBeInViewport();
+      await expect(lastBankDetail).toBeInViewport();
       if (browserName === 'chromium' && width < 768) {
         await viewport.evaluate((el) => {
           el.scrollTop = 0;
@@ -234,9 +224,7 @@ for (const width of [320, 390, 1440]) {
           }
           await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
         }
-        await expect(
-          inspector.getByRole('button', {name: 'Mark as own transfer', exact: true}),
-        ).toBeInViewport();
+        await expect(lastBankDetail).toBeInViewport();
       }
       await expectNoHorizontalOverflow(page);
       const older = fold.getByRole('link', {name: /29 Sep 2026/});
@@ -365,6 +353,8 @@ test.describe('a series payment among one-off payments to the same payee', () =>
       received: '0.00',
       count: 6,
       firstDate: '2026-06-29',
+      firstPaymentDate: '2026-06-29',
+      lastPaymentDate: '2026-10-29',
       lastDate: '2026-10-29',
       baseCurrency: 'EUR',
       paid: '112.45',

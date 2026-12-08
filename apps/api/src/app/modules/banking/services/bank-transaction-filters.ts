@@ -177,6 +177,13 @@ export function applyBankTransactionFilters(
 				: SQL_MISSING_BASE_AMOUNT,
 		);
 	}
+	// A row not yet converted has no size to compare, so neither bound matches it.
+	if (filter?.amount?.min !== undefined) {
+		query.andWhere(`ABS(${SQL_BASE_AMOUNT}) >= :amountMin::numeric`, {amountMin: filter.amount.min});
+	}
+	if (filter?.amount?.max !== undefined) {
+		query.andWhere(`ABS(${SQL_BASE_AMOUNT}) <= :amountMax::numeric`, {amountMax: filter.amount.max});
+	}
 	if (filter?.categoryStatuses && filter.categoryStatuses.length > 0) {
 		query.andWhere(anyOf(filter.categoryStatuses.map((status) => CATEGORY_STATUS_SQL[status])));
 	}

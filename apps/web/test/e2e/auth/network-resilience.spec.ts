@@ -283,7 +283,7 @@ test.describe('saved app', () => {
       await expect(page.getByText('Coffee shop')).toBeVisible();
       await expect(savedStatus(page)).toBeVisible();
       const filters = await openTransactionFilter(page, 'Bank accounts');
-      const pane = filters.getByTestId('bank-transaction-filters-scroll-area');
+      const pane = filters.getByTestId('filter-pane-scroll-area');
       await expect(pane.getByRole('alert').getByRole('heading')).toHaveText(
         "Couldn't load bank accounts",
       );
@@ -305,7 +305,7 @@ test.describe('saved app', () => {
       });
       await page.goto('/transactions');
       const filters = await openTransactionFilter(page, 'Bank accounts');
-      const pane = filters.getByTestId('bank-transaction-filters-scroll-area');
+      const pane = filters.getByTestId('filter-pane-scroll-area');
       await expect(pane.getByRole('option', {name: /Secondary spending/})).toBeVisible();
 
       failing = true;

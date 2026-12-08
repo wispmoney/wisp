@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {HOME_REVIEW_COUNTS} from '../../data/home-history.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {mockJson} from '../../utils/api-mocks';
+import {filterChip} from '../../utils/transaction-filters';
 
 const PAYMENTS = [
   {name: 'Example Bakery', amount: '12.40', day: '2026-10-05'},
@@ -60,7 +61,8 @@ test.describe('Your data', () => {
       expect(await pageScrollsSideways(page)).toBe(false);
 
       const download = page.waitForEvent('download');
-      await page.getByRole('button', {name: 'Export this view'}).click();
+      await page.getByRole('button', {name: 'More', exact: true}).click();
+      await page.getByRole('menuitem', {name: 'Export this view'}).click();
       const file = await download;
       expect(file.suggestedFilename()).toMatch(/^wisp-transactions-\d{4}-\d{2}-\d{2}\.csv$/);
       const lines = (await readFile(await file.path(), 'utf8')).trim().split(/\r\n/);
@@ -129,7 +131,7 @@ test.describe('Your data', () => {
     await expect(left).toHaveAttribute('aria-valuemax', '20000');
     await allowance.getByRole('link', {name: '2,000 waiting'}).click();
     await expect(page).toHaveURL(/\/transactions\?waiting=true/);
-    await expect(page.getByRole('tab', {name: 'Waiting'})).toHaveAttribute('aria-selected', 'true');
+    await expect(filterChip(page, 'Waiting')).toBeVisible();
     await page.goBack();
 
     await aiSwitch.click();

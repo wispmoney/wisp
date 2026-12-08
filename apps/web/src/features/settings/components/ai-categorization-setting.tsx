@@ -1,8 +1,9 @@
+import {SwitchRow} from '@/components/shared/switch-row';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 
 import {useUpdateAiCategorization} from '../api/use-patch-account';
 import {AiAllowanceRow} from './ai-allowance-row';
-import {SettingsGroup, SettingsList, SettingsSwitchRow} from './settings-group';
+import {SettingsGroup, SettingsList} from './settings-group';
 
 export function AiCategorizationSetting() {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
@@ -16,9 +17,9 @@ export function AiCategorizationSetting() {
       description='How new transactions get their category.'
     >
       <SettingsList>
-        <SettingsSwitchRow
+        <SwitchRow
           label='Categorize with AI'
-          value={
+          status={
             on
               ? 'Wisp sends new transactions to the AI to choose their category.'
               : "Off. You choose each new transaction's category in To check."
@@ -26,7 +27,7 @@ export function AiCategorizationSetting() {
           checked={on}
           disabled={isPending}
           onCheckedChange={updateAiCategorization}
-          data-testid='ai-categorization-switch'
+          switchTestId='ai-categorization-switch'
         />
         {on && <AiAllowanceRow />}
       </SettingsList>

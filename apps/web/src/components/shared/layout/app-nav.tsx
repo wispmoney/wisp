@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 
 import Logo from '@/assets/logo';
+import {CountBadge} from '@/components/shared/count-badge';
 import {OfflineStatus} from '@/components/shared/offline-status';
 import {
   Sidebar,
@@ -94,15 +95,7 @@ function Badge({badge, className}: {badge: NavBadge; className?: string}) {
   return badge.count === null ? (
     <i aria-hidden='true' className={cn('size-2 shrink-0 rounded-full bg-warning', className)} />
   ) : (
-    <span
-      aria-hidden='true'
-      className={cn(
-        'grid h-4.5 min-w-4.5 shrink-0 place-items-center rounded-full bg-primary px-1 numeric text-caption font-semibold text-primary-foreground',
-        className,
-      )}
-    >
-      {badge.count > 99 ? '99+' : badge.count}
-    </span>
+    <CountBadge count={badge.count} className={className} />
   );
 }
 

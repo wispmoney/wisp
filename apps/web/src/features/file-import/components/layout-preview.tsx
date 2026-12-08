@@ -10,6 +10,7 @@ import {useId} from 'react';
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Alert, AlertDescription} from '@/components/ui/alert';
+import {FieldError} from '@/components/ui/field-error';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
 import {
@@ -136,9 +137,9 @@ export function LayoutPreview({
               </>
             )}
             {bankError ? (
-              <p id={bankHint} role='alert' className='text-body-small text-destructive'>
+              <FieldError id={bankHint} role='alert'>
                 {bankError}
-              </p>
+              </FieldError>
             ) : (
               <p id={bankHint} className='text-body-small text-muted-foreground'>
                 Files of this layout are listed under this name.

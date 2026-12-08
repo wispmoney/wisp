@@ -2,7 +2,11 @@ import {type BankTransaction} from '@wisp/contracts';
 
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {API_URL, expect, test} from '../../fixtures';
-import {openTransactionFilter} from '../../utils/transaction-filters';
+import {
+  closeTransactionFilters,
+  filterChip,
+  openTransactionFilter,
+} from '../../utils/transaction-filters';
 
 test.use({storageState: VERIFIED_USER_AUTH_FILE});
 
@@ -82,7 +86,7 @@ test('mobile pickers share combined drills, preserve category status and clear a
     .toEqual(['SPENDING', 'INCOME', 'INTERNAL']);
   expect(new URL(page.url()).searchParams.get('baseAmount')).toBe('MISSING');
   expect(JSON.parse(new URL(page.url()).searchParams.get('categoryStatuses')!)).toEqual(['FAILED']);
-  await drawer.getByRole('button', {name: 'Close', exact: true}).click();
+  await closeTransactionFilters(page);
   await page.getByRole('button', {name: 'Clear', exact: true}).click();
   await expect.poll(() => new URL(page.url()).searchParams.has('cashFlows')).toBe(false);
   expect(new URL(page.url()).searchParams.has('baseAmount')).toBe(false);
@@ -116,7 +120,9 @@ test('a link to the rows a total leaves out lists them under its other filters u
   expect(JSON.parse(new URL(page.url()).searchParams.get('cashFlows')!)).toEqual(['INCOME']);
 });
 
-test('cash flow picker applies the real spending predicate from the first page', async ({page}) => {
+test('filters set from a panel and from the search box narrow the real list, show as chips that edit and remove them, and Clear drops them all', async ({
+  page,
+}) => {
   // Older links carry page keys; the list loads more in place, so they are dropped. Unknown keys are ignored.
   const firstPage = page.waitForResponse((response) =>
     response.url().startsWith(`${API_URL}/bank-transactions?`),
@@ -150,6 +156,188 @@ test('cash flow picker applies the real spending predicate from the first page',
   );
   await page.getByRole('button', {name: 'Reset Cash flow', exact: true}).click();
   await expect(page).not.toHaveURL(/cashFlows/);
+  await page.getByRole('option', {name: 'Spending', exact: true}).click();
+  const chips = page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
+  await expect(chips).toHaveText(['Spending']);
+
+  type Listed = {total: number; transactions: BankTransaction[]};
+  const listed = (params: Record<string, string>) =>
+    page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname.endsWith('/bank-transactions') &&
+        Object.entries(params).every(([key, value]) => url.searchParams.getAll(key).includes(value))
+      );
+    });
+  const sizes = (list: Listed) =>
+    list.transactions.map((row) => Math.abs(Number(row.amountInBaseCurrency)));
+  const rows = page.getByTestId(/^bank-transaction-row-/);
+
+  // A lowest amount from its panel: the list holds only spending of that size or more.
+  const amountPanel = await openTransactionFilter(page, 'Amount');
+  const fromTen = listed({'filter[amount][min]': '10', 'filter[cashFlows][]': 'SPENDING'});
+  await amountPanel.getByRole('textbox', {name: 'At least'}).fill('10');
+  const atLeastTen = (await (await fromTen).json()) as Listed;
+  expect(atLeastTen.total).toBeGreaterThan(0);
+  expect(atLeastTen.total).toBeLessThan((list as Listed).total);
+  expect(sizes(atLeastTen).every((size) => size >= 10)).toBe(true);
+  await closeTransactionFilters(page);
+  await expect(chips).toHaveText(['At least €10', 'Spending']);
+  await expect(rows).toHaveCount(atLeastTen.total);
+
+  // The chip's value opens that filter's panel; a highest amount narrows the list again.
+  await page.getByRole('button', {name: 'Change filter: At least €10', exact: true}).click();
+  const chipPanel = page.getByTestId('bank-transaction-filter-panel');
+  const toTwenty = listed({'filter[amount][min]': '10', 'filter[amount][max]': '20'});
+  await chipPanel.getByRole('textbox', {name: 'At most'}).fill('20');
+  const tenToTwenty = (await (await toTwenty).json()) as Listed;
+  expect(tenToTwenty.total).toBeGreaterThan(0);
+  expect(tenToTwenty.total).toBeLessThan(atLeastTen.total);
+  expect(sizes(tenToTwenty).every((size) => size >= 10 && size <= 20)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(chipPanel).toBeHidden();
+  await expect(chips).toHaveText(['€10 – €20', 'Spending']);
+  await expect(rows).toHaveCount(tenToTwenty.total);
+
+  // A value found from the menu's search box is set without opening its panel.
+  await page.getByTestId('bank-transaction-filters-trigger').click();
+  const menu = page.getByTestId('bank-transaction-filters');
+  await menu.getByRole('searchbox', {name: 'Search filters'}).fill('to ch');
+  const found = menu.getByTestId('bank-transaction-filters-matches').getByRole('button');
+  await expect(found).toHaveText(['To checkStatus']);
+  const toCheck = listed({'filter[needsAttention]': 'true', 'filter[amount][max]': '20'});
+  await found.click();
+  expect((await toCheck).ok()).toBe(true);
+  await expect(found).toHaveAttribute('aria-pressed', 'true');
+  await closeTransactionFilters(page);
+  await expect(chips).toHaveText(['To check', '€10 – €20', 'Spending']);
+  // Another value chosen in a chip's panel changes the chip under the panel, which stays open.
+  await page.getByRole('button', {name: 'Change filter: To check', exact: true}).click();
+  await chipPanel.getByRole('option', {name: 'Waiting', exact: true}).click();
+  await expect(chips).toHaveText(['Waiting', '€10 – €20', 'Spending']);
+  await expect(chipPanel).toBeVisible();
+  await chipPanel.getByRole('option', {name: 'To check', exact: true}).click();
+  await expect(chips).toHaveText(['To check', '€10 – €20', 'Spending']);
+  await page.keyboard.press('Escape');
+  await expect(chipPanel).toBeHidden();
+
+  // A chip's × removes that filter alone; Clear removes the rest.
+  await filterChip(page, 'To check').click();
+  await expect(page).not.toHaveURL(/needsAttention/);
+  await expect(chips).toHaveText(['€10 – €20', 'Spending']);
+  await expect(rows).toHaveCount(tenToTwenty.total);
+  await page.getByRole('button', {name: 'Clear', exact: true}).click();
+  await expect(chips).toHaveCount(0);
+  await expect(page).not.toHaveURL(/cashFlows|amount/);
+});
+
+test('the filter search box finds filters, quick ranges and merchants, and the Amount panel keeps what is typed while the list follows it', async ({
+  page,
+}) => {
+  await page.goto('/transactions');
+  const chips = page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
+  const chipPanel = page.getByTestId('bank-transaction-filter-panel');
+  const menu = page.getByTestId('bank-transaction-filters');
+  const found = menu.getByTestId('bank-transaction-filters-matches').getByRole('button');
+  const listed = (params: Record<string, string>) =>
+    page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname.endsWith('/bank-transactions') &&
+        Object.entries(params).every(([key, value]) => url.searchParams.getAll(key).includes(value))
+      );
+    });
+
+  // The search box lists a filter by the start of its name, and picking it opens that filter's panel.
+  await page.getByTestId('bank-transaction-filters-trigger').click();
+  const filterSearch = menu.getByRole('searchbox', {name: 'Search filters'});
+  for (const [typed, filter] of [
+    ['dat', 'Date'],
+    ['merch', 'Merchant'],
+    ['amo', 'Amount'],
+  ]) {
+    await filterSearch.fill(typed);
+    await expect(found.first()).toHaveText(filter);
+  }
+  await found.first().click();
+  await expect(menu.getByRole('heading', {name: 'Amount', level: 2})).toBeVisible();
+  // A bound typed just before the menu closes still narrows the list.
+  const toFifty = listed({'filter[amount][max]': '50'});
+  await menu.getByRole('textbox', {name: 'At most'}).fill('50');
+  await page.keyboard.press('Escape');
+  expect((await toFifty).ok()).toBe(true);
+  await expect(menu).toBeHidden();
+  await expect(chips).toHaveText(['At most €50']);
+  // The field keeps what is typed in it while the list takes the amount it reads there.
+  await page.getByRole('button', {name: 'Change filter: At most €50', exact: true}).click();
+  const atMost = chipPanel.getByRole('textbox', {name: 'At most'});
+  await atMost.fill('25.50');
+  await expect(chips).toHaveText(['At most €25.50']);
+  await expect(atMost).toHaveValue('25.50');
+  // A quick range chosen inside the typing pause, by a tap that leaves focus in the field as Safari's do, is the
+  // range that stays: the fields take it at once.
+  const atLeast = chipPanel.getByRole('textbox', {name: 'At least'});
+  await atMost.fill('40');
+  await chipPanel.getByRole('radio', {name: 'Over €100'}).dispatchEvent('click');
+  await expect(atMost).toHaveValue('');
+  await expect(atLeast).toHaveValue('100.01');
+  await expect(chips).toHaveText(['Over €100']);
+  // Emptied, the filter is gone, and its chip stays under the open panel, named for the filter, until the panel closes.
+  await atLeast.fill('');
+  await expect(page).not.toHaveURL(/amount/);
+  await expect(chips).toHaveText(['Amount']);
+  await expect(atLeast).toBeFocused();
+  await atMost.fill('30');
+  await expect(chips).toHaveText(['At most €30']);
+  await atMost.fill('');
+  await expect(page).not.toHaveURL(/amount/);
+  await expect(chipPanel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(chipPanel).toBeHidden();
+  await expect(chips).toHaveCount(0);
+
+  // A quick range of Amount or Date is a value the search box finds and sets.
+  await page.getByTestId('bank-transaction-filters-trigger').click();
+  await filterSearch.fill('under');
+  await expect(found).toHaveText(['Under €10Amount']);
+  const underTen = listed({'filter[amount][max]': '9.99'});
+  await found.click();
+  expect((await underTen).ok()).toBe(true);
+  await expect(found).toHaveAttribute('aria-pressed', 'true');
+  await filterSearch.fill('this mon');
+  await expect(found).toHaveText(['This monthDate']);
+  await found.click();
+  await expect(page).toHaveURL(/[?&]date=/);
+  await expect(found).toHaveAttribute('aria-pressed', 'true');
+
+  // A merchant is found by the server: the box says it is searching until the answer is in.
+  const merchants = (await (await page.request.get(`${API_URL}/merchants`)).json()) as {
+    merchants: {name: string}[];
+  };
+  let releaseMerchants!: () => void;
+  const merchantsHeld = new Promise<void>((resolve) => (releaseMerchants = resolve));
+  await page.route(/\/merchants\?search=/, async (route) => {
+    await merchantsHeld;
+    await route.continue();
+  });
+  const searchStatus = menu.getByRole('status');
+  try {
+    const asked = page.waitForRequest(/\/merchants\?search=zzqx/);
+    await filterSearch.fill('zzqx');
+    await expect(searchStatus).toHaveText('Searching…');
+    await asked;
+    await expect(searchStatus).toHaveText('Searching…');
+  } finally {
+    releaseMerchants();
+  }
+  await expect(searchStatus).toHaveText('No filters found');
+  await filterSearch.fill(merchants.merchants[0].name);
+  await expect(found.filter({hasText: merchants.merchants[0].name}).first()).toContainText(
+    'Merchant',
+  );
+  await filterSearch.fill('');
+  await closeTransactionFilters(page);
+  await expect(chips).toHaveText(['This month', 'Under €10']);
 });
 
 for (const mobile of [false, true]) {
@@ -265,3 +453,61 @@ for (const mobile of [false, true]) {
     });
   }
 }
+
+test('a bound that Back drops from the address leaves its field, and stays dropped when the Amount panel closes', async ({
+  page,
+}) => {
+  await page.goto('/transactions');
+  const chips = page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
+  const panel = await openTransactionFilter(page, 'Amount');
+  const atLeast = panel.getByRole('textbox', {name: 'At least'});
+
+  // Back drops a bound from the address with the caret still in its field: the field follows, and closing the
+  // panel leaves it dropped.
+  await atLeast.fill('50');
+  await expect(chips).toHaveText(['At least €50']);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/amount/);
+  await expect(atLeast).toHaveValue('');
+  await closeTransactionFilters(page);
+  await expect(chips).toHaveCount(0);
+  await expect(page).not.toHaveURL(/amount/);
+});
+
+test('the Amount panel shows no error for a number on its way to an amount, one at once for text that can never be one', async ({
+  page,
+}) => {
+  await page.goto('/transactions');
+  const chips = page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
+  const panel = await openTransactionFilter(page, 'Amount');
+  const atLeast = panel.getByRole('textbox', {name: 'At least'});
+  const atMost = panel.getByRole('textbox', {name: 'At most'});
+  const error = panel.getByRole('alert');
+
+  // Typed key by key, a decimal and a highest amount pass through text that is no amount yet; no error shows on
+  // the way.
+  await panel.evaluate((root) => {
+    Reflect.set(window, 'amountErrors', 0);
+    new MutationObserver(() => {
+      if (root.querySelector('[role="alert"]'))
+        Reflect.set(window, 'amountErrors', (Reflect.get(window, 'amountErrors') as number) + 1);
+    }).observe(root, {childList: true, subtree: true});
+  });
+  await atLeast.pressSequentially('.5', {delay: 40});
+  await expect(chips).toHaveText(['At least €0.50']);
+  await atLeast.fill('25.');
+  await expect(chips).toHaveText(['At least €25']);
+  await atMost.pressSequentially('300', {delay: 40});
+  await expect(chips).toHaveText(['€25 – €300']);
+  expect(await page.evaluate(() => Reflect.get(window, 'amountErrors') as number)).toBe(0);
+
+  // Text that can never be an amount is an error at once; a number left half typed, once typing pauses.
+  await atMost.fill('300.123');
+  expect(await error.count()).toBe(1);
+  await expect(error).toHaveText('Enter an amount, such as 25 or 25.50.');
+  await atMost.fill('.');
+  await expect(error).toHaveText('Enter an amount, such as 25 or 25.50.');
+  await atMost.fill('3');
+  await expect(error).toHaveText('The lowest amount is above the highest.');
+  await expect(chips).toHaveText(['€25 – €300']);
+});

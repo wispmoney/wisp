@@ -155,7 +155,7 @@ function SeriesRow({series}: {series: BankTransactionRecurring}) {
     >
       <span
         aria-hidden='true'
-        className='grid size-8 shrink-0 place-items-center rounded-full border border-transaction-tile-border bg-transaction-tile text-transaction-tile-foreground'
+        className='grid size-8 shrink-0 place-items-center rounded-full border transaction-tile'
       >
         <Repeat className='size-4' />
       </span>

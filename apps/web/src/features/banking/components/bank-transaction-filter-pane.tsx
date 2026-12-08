@@ -1,36 +1,54 @@
-import type {ReactNode} from 'react';
+import type {BankTransactionFilterItem} from '@/hooks/use-bank-transaction-filter-items';
 
-import {Command, CommandInput, CommandList} from '@/components/ui/command';
-import {ScrollArea} from '@/components/ui/scroll-area';
+import type {
+  BankTransactionFilterParams,
+  BankTransactionSortParams,
+} from '../types/bank-transaction';
+import {BankTransactionAccountFilter} from './bank-transaction-account-filter';
+import {BankTransactionAmountFilter} from './bank-transaction-amount-filter';
+import {BankTransactionCashFlowFilter} from './bank-transaction-cash-flow-filter';
+import {BankTransactionCategoryFilter} from './bank-transaction-category-filter';
+import {BankTransactionCategorySourceFilter} from './bank-transaction-category-source-filter';
+import {BankTransactionDateFilter} from './bank-transaction-date-filter';
+import {BankTransactionMerchantFilter} from './bank-transaction-merchant-filter';
+import {BankTransactionSortPane} from './bank-transaction-sort-pane';
+import {BankTransactionStatusFilter} from './bank-transaction-status-filter';
+import {BankTransactionTagFilter} from './bank-transaction-tag-filter';
 
-/**
- * A filter's options inside "+ Add filter": they alone scroll, in the app's own scrollbar, and the box grows with them
- * up to the control's height. Rows keep the box's width, so a long value is cut short rather than pushing it wider.
- */
-export function FilterPaneScroll({children}: {children: ReactNode}) {
-  return (
-    <ScrollArea
-      type='auto'
-      className='flex min-h-0 flex-auto flex-col [&_[data-radix-scroll-area-viewport]>div]:block!'
-      data-testid='bank-transaction-filters-scroll-area'
-    >
-      <div className='p-2'>{children}</div>
-    </ScrollArea>
-  );
-}
+export type BankTransactionFilterPaneProps = {
+  filters: BankTransactionFilterParams;
+  sort: NonNullable<BankTransactionSortParams>;
+  /** The page's `useLocalDate()` day. */
+  today: string;
+};
 
-export function FilterCommand({search, children}: {search?: string; children: ReactNode}) {
-  return (
-    // On a phone each option is a 48px row, a thumb's reach apart, with a box big enough to see at a glance.
-    <Command className='min-h-0 flex-auto rounded-none bg-transparent max-md:**:[[cmdk-item]]:min-h-12 max-md:**:[[cmdk-item]]:gap-3'>
-      {search && (
-        <div className='shrink-0 px-2 pt-2'>
-          <CommandInput placeholder={search} />
-        </div>
-      )}
-      <FilterPaneScroll>
-        <CommandList className='max-h-none overflow-visible'>{children}</CommandList>
-      </FilterPaneScroll>
-    </Command>
-  );
+/** The panel that sets one menu filter, or the order. */
+export function BankTransactionFilterPane({
+  id,
+  filters,
+  sort,
+  today,
+}: BankTransactionFilterPaneProps & {id: BankTransactionFilterItem['key']}) {
+  switch (id) {
+    case 'date':
+      return <BankTransactionDateFilter filters={filters} today={today} />;
+    case 'amount':
+      return <BankTransactionAmountFilter filters={filters} />;
+    case 'categories':
+      return <BankTransactionCategoryFilter filters={filters} />;
+    case 'merchantGroup':
+      return <BankTransactionMerchantFilter filters={filters} />;
+    case 'tagIds':
+      return <BankTransactionTagFilter filters={filters} />;
+    case 'cashFlows':
+      return <BankTransactionCashFlowFilter filters={filters} />;
+    case 'bankAccountIds':
+      return <BankTransactionAccountFilter filters={filters} />;
+    case 'status':
+      return <BankTransactionStatusFilter filters={filters} />;
+    case 'categorySources':
+      return <BankTransactionCategorySourceFilter filters={filters} />;
+    case 'sort':
+      return <BankTransactionSortPane sort={sort} />;
+  }
 }

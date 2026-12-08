@@ -1,15 +1,15 @@
-import * as CheckboxPrimitive from '@radix-ui/react-checkbox';
 import {
   BankTransaction,
   BankTransactionCategory,
   BankTransactionCategoryImpact,
 } from '@wisp/contracts';
-import {ArrowRight, Check, ChevronRight, Minus, Sparkles} from 'lucide-react';
+import {ArrowRight, ChevronRight, Sparkles} from 'lucide-react';
 import {useEffect, useId, useMemo, useRef, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
+import {Checkbox} from '@/components/ui/checkbox';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
@@ -34,7 +34,9 @@ type BankTransactionCategoryImpactStepProps = {
 
 // A row's checkbox draws its own focus outline, so the row only takes the hover wash.
 const ROW_INTERACTION = 'hover:wash-hover';
-const TICKED_ROW = 'wash-selection hover:wash-selection-hover';
+const HAIRLINE = 'border-border/60';
+const ROWS = cn('divide-y divide-border/60 border-t', HAIRLINE);
+const ROW_TRACKS = 'grid min-h-15 items-center gap-3 px-5 py-2';
 
 // A long target ("Move newest 100 to Taxes and government") wraps; the footer's equal rows keep the three actions one height.
 const FOOTER_BUTTON = 'h-full min-h-8 py-1 text-center whitespace-normal';
@@ -48,36 +50,14 @@ const tickState = (ticked: number, total: number): boolean | 'indeterminate' => 
 const rowDate = (row: ImpactRow) =>
   formatBankTransactionDate(row.transactionDate ?? row.bookingDate);
 
-function Checkbox({
-  checked,
-  onCheckedChange,
-  label,
-}: {
-  checked: boolean | 'indeterminate';
-  onCheckedChange: (checked: boolean) => void;
-  label: string;
-}) {
+function CategoryChip({category, quiet = false}: {category: string | null; quiet?: boolean}) {
   return (
-    <CheckboxPrimitive.Root
-      checked={checked}
-      onCheckedChange={(value) => onCheckedChange(value === true)}
-      aria-label={label}
-      className='peer h-4 w-4 shrink-0 rounded-sm border border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground'
+    <span
+      className={cn(
+        'inline-flex min-w-0 items-center gap-1.5',
+        quiet ? 'text-body-small' : 'text-body font-medium text-foreground',
+      )}
     >
-      <CheckboxPrimitive.Indicator className='flex items-center justify-center text-current'>
-        {checked === 'indeterminate' ? (
-          <Minus className='h-4 w-4' />
-        ) : (
-          <Check className='h-4 w-4' />
-        )}
-      </CheckboxPrimitive.Indicator>
-    </CheckboxPrimitive.Root>
-  );
-}
-
-function CategoryChip({category}: {category: string | null}) {
-  return (
-    <span className='inline-flex min-w-0 items-center gap-1.5 text-body font-medium text-foreground'>
       <BankTransactionCategoryIcon
         category={toBankTransactionCategory(category)}
         className='size-5'
@@ -129,6 +109,75 @@ function Swap({from, to}: {from: string | null; to: BankTransactionCategory | nu
   );
 }
 
+/** The tile, name, amount and date of one other transaction; `category` adds where it sits now. */
+function RowFacts({
+  row,
+  logoUrl,
+  showCategory = false,
+}: {
+  row: ImpactRow;
+  logoUrl: string | null;
+  showCategory?: boolean;
+}) {
+  return (
+    <>
+      <MerchantLogoTile
+        transaction={{
+          merchantLogoUrl: logoUrl,
+          category: row.category,
+          cashFlowTreatment: 'EXPENSE',
+        }}
+      />
+      {/* The amount shares the name's line, so the date below always has the full width. */}
+      <span className='min-w-0'>
+        <span className='flex flex-wrap items-baseline justify-between gap-x-3 text-body'>
+          {/* Wraps in full: these rows don't open, and a name's end can be what tells two apart. */}
+          <span className='min-w-0 wrap-anywhere'>{row.displayDescription}</span>
+          {/* An amount wider than the row breaks rather than running past its edge. */}
+          <span className='max-w-full min-w-0 [&>span]:wrap-anywhere [&>span]:whitespace-normal'>
+            <CurrencyAmount amount={Number(row.amount)} currency={row.currency} />
+          </span>
+        </span>
+        <span className='flex flex-wrap items-center gap-x-2 gap-y-1 text-body-small text-muted-foreground'>
+          <span className='whitespace-nowrap'>{rowDate(row)}</span>
+          {showCategory && <CategoryChip category={row.category} quiet />}
+        </span>
+      </span>
+    </>
+  );
+}
+
+function TickRow({
+  row,
+  ticked,
+  logoUrl,
+  onToggle,
+}: {
+  row: ImpactRow;
+  ticked: boolean;
+  logoUrl: string | null;
+  onToggle: (ids: string[], selected: boolean) => void;
+}) {
+  return (
+    <li>
+      <label
+        className={cn(
+          ROW_TRACKS,
+          'cursor-pointer grid-cols-[auto_2.25rem_minmax(0,1fr)]',
+          ROW_INTERACTION,
+        )}
+      >
+        <Checkbox
+          checked={ticked}
+          onCheckedChange={(on) => onToggle([row.id], on === true)}
+          aria-label={`${row.displayDescription}, ${rowDate(row)}, ${formatCurrency(Number(row.amount), row.currency)}`}
+        />
+        <RowFacts row={row} logoUrl={logoUrl} />
+      </label>
+    </li>
+  );
+}
+
 function SwapGroup({
   from,
   to,
@@ -155,18 +204,14 @@ function SwapGroup({
   const ids = rows.map(({id}) => id);
 
   return (
-    <li className='overflow-hidden rounded-md border'>
+    <li>
       <label
-        className={cn(
-          'grid min-h-15 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 px-3 py-2',
-          ROW_INTERACTION,
-          state === true && TICKED_ROW,
-        )}
+        className={cn(ROW_TRACKS, 'cursor-pointer grid-cols-[auto_minmax(0,1fr)]', ROW_INTERACTION)}
       >
         <Checkbox
           checked={state}
-          onCheckedChange={(on) => onToggle(ids, on)}
-          label={`${fromLabel} to ${toLabel}`}
+          onCheckedChange={(on) => onToggle(ids, on === true)}
+          aria-label={`${fromLabel} to ${toLabel}`}
         />
         <Swap from={from} to={to} />
       </label>
@@ -177,7 +222,7 @@ function SwapGroup({
         aria-label={`${rows.length} ${fromLabel} ${noun(rows.length)}`}
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          'flex min-h-11 w-full items-center gap-3 border-t px-3 text-left text-body-small text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50',
+          'flex min-h-11 w-full items-center gap-3 px-5 text-left text-body-small text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50',
           ROW_INTERACTION,
         )}
       >
@@ -196,44 +241,15 @@ function SwapGroup({
         </span>
       </button>
       {open && (
-        <ul id={listId} className='divide-y border-t'>
+        <ul id={listId} className={ROWS}>
           {rows.map((row) => (
-            <li key={row.id}>
-              <label
-                className={cn(
-                  'grid min-h-15 cursor-pointer grid-cols-[auto_2.25rem_minmax(0,1fr)] items-center gap-3 px-3 py-2',
-                  ROW_INTERACTION,
-                  selected.has(row.id) && TICKED_ROW,
-                )}
-              >
-                <Checkbox
-                  checked={selected.has(row.id)}
-                  onCheckedChange={(on) => onToggle([row.id], on)}
-                  label={`${row.displayDescription}, ${rowDate(row)}, ${formatCurrency(Number(row.amount), row.currency)}`}
-                />
-                <MerchantLogoTile
-                  transaction={{
-                    merchantLogoUrl: logoUrl,
-                    category: row.category,
-                    cashFlowTreatment: 'EXPENSE',
-                  }}
-                />
-                {/* The amount shares the name's line, so the date below always has the full width. */}
-                <span className='min-w-0'>
-                  <span className='flex flex-wrap items-baseline justify-between gap-x-3 text-body'>
-                    {/* Wraps in full: these rows don't open, and a name's end can be what tells two apart. */}
-                    <span className='min-w-0 wrap-anywhere'>{row.displayDescription}</span>
-                    {/* An amount wider than the row breaks rather than running past its edge. */}
-                    <span className='max-w-full min-w-0 [&>span]:wrap-anywhere [&>span]:whitespace-normal'>
-                      <CurrencyAmount amount={Number(row.amount)} currency={row.currency} />
-                    </span>
-                  </span>
-                  <span className='block text-body-small whitespace-nowrap text-muted-foreground'>
-                    {rowDate(row)}
-                  </span>
-                </span>
-              </label>
-            </li>
+            <TickRow
+              key={row.id}
+              row={row}
+              ticked={selected.has(row.id)}
+              logoUrl={logoUrl}
+              onToggle={onToggle}
+            />
           ))}
         </ul>
       )}
@@ -305,8 +321,26 @@ export function BankTransactionCategoryImpactStep({
   const count = selected.size;
   const all = count === shown;
   const scope = capped ? 'newest' : 'all';
+  const [only] = rows;
+  const single = shown === 1 && !capped;
+  // One source category moving exactly as the header's line says: the rows stand alone, without their group's line.
+  const ungrouped =
+    !recheck && applied === category && groups.length === 1 && groups[0][0] === from;
+  const named = sameName ? `${name} ` : '';
+  const title = () => {
+    if (recheck && single) return `Let AI re-check the other ${named}${word}?`;
+    if (recheck) return `Let AI re-check ${others} other ${named}${noun(shown)}?`;
+    if (single) return `Move the other ${name} ${word} to ${target} too?`;
+    return `Move other ${name} ${noun(2)} to ${target} too?`;
+  };
+  const singleLabel = () => {
+    if (recheck) return 'Re-check the other one';
+    if (applied === category) return `Move both to ${target}`;
+    return `Move the other one to ${target}`;
+  };
   const confirmLabel = () => {
     if (isPending) return <PendingLabel>Saving…</PendingLabel>;
+    if (single) return singleLabel();
     if (recheck && all) return `Re-check ${scope} ${count}`;
     if (recheck) return `Re-check ${count}`;
     if (all) return `Move ${scope} ${count} to ${target}`;
@@ -324,57 +358,98 @@ export function BankTransactionCategoryImpactStep({
         nothing: past that the whole step scrolls.
       */}
       <div className='flex min-h-0 flex-col overflow-y-auto overscroll-contain'>
-        <header className='grid shrink-0 gap-2 border-b p-5'>
+        <header className='grid shrink-0 gap-2 p-5'>
           <h2
             id={titleId}
             ref={headingRef}
             tabIndex={-1}
             className='text-section-title wrap-anywhere focus-visible:outline-none'
           >
-            {recheck
-              ? `Let AI re-check ${others} other ${sameName ? `${name} ` : ''}${noun(shown)}?`
-              : `Move other ${name} ${noun(2)} to ${target} too?`}
+            {title()}
           </h2>
           <p className='flex flex-wrap items-center gap-x-2 gap-y-1 text-body-small text-muted-foreground'>
             <span>This {noun(1)} moves</span>
             <Swap from={from} to={category} />
           </p>
+          {recheck && single && (
+            <p className='text-body-small text-muted-foreground'>
+              It can end up in a different category.
+            </p>
+          )}
         </header>
-        <p className='shrink-0 px-5 pt-5 pb-3 text-body-small wrap-anywhere text-muted-foreground'>
-          {recheck
-            ? 'Each can end up in a different category.'
-            : `${others.charAt(0).toUpperCase()}${others.slice(1)} other ${sameName ? `${name} ` : ''}${noun(shown)} can follow:`}
-        </p>
-        <ScrollArea
-          type='auto'
-          data-testid='category-impact-body'
-          className='grid min-h-28 grid-rows-[minmax(0,1fr)] [&_[data-radix-scroll-area-viewport]>div]:block!'
-        >
-          <div className='@container px-5 pb-5'>
-            <fieldset disabled={isPending} className='min-w-0'>
-              <legend className='sr-only'>Other {noun(2)} to change</legend>
-              <ul className='space-y-2'>
-                {groups.map(([from, groupRows]) => (
-                  <SwapGroup
-                    key={from ?? 'none'}
-                    from={from}
-                    to={recheck ? null : applied}
-                    rows={groupRows}
-                    selected={selected}
-                    noun={noun}
-                    logoUrl={transaction.merchantLogoUrl}
-                    onToggle={toggle}
-                  />
-                ))}
-              </ul>
-            </fieldset>
-            {capped && (
-              <p className='mt-3 text-body-small text-muted-foreground'>
-                The {impact.total - shown} older {noun(impact.total - shown)} stay as they are.
-              </p>
+        {single ? (
+          <div
+            data-testid='category-impact-other'
+            className={cn(
+              ROW_TRACKS,
+              'shrink-0 grid-cols-[2.25rem_minmax(0,1fr)] border-t',
+              HAIRLINE,
             )}
+          >
+            <RowFacts
+              row={only}
+              logoUrl={transaction.merchantLogoUrl}
+              showCategory={only.category !== from}
+            />
           </div>
-        </ScrollArea>
+        ) : (
+          <>
+            {recheck ? (
+              <p className='shrink-0 px-5 pb-3 text-body-small text-muted-foreground'>
+                Each can end up in a different category.
+              </p>
+            ) : (
+              <h3 className='shrink-0 px-5 pb-3 text-card-title wrap-anywhere'>
+                {`${others.charAt(0).toUpperCase()}${others.slice(1)} other ${named}${noun(shown)} can follow:`}
+              </h3>
+            )}
+            <ScrollArea
+              type='auto'
+              data-testid='category-impact-body'
+              className='grid min-h-28 grid-rows-[minmax(0,1fr)] [&_[data-radix-scroll-area-viewport]>div]:block!'
+            >
+              <div className='@container pb-5'>
+                <fieldset disabled={isPending} className='min-w-0'>
+                  <legend className='sr-only'>Other {noun(2)} to change</legend>
+                  <ul className={ROWS}>
+                    {ungrouped
+                      ? rows.map((row) => (
+                          <TickRow
+                            key={row.id}
+                            row={row}
+                            ticked={selected.has(row.id)}
+                            logoUrl={transaction.merchantLogoUrl}
+                            onToggle={toggle}
+                          />
+                        ))
+                      : groups.map(([from, groupRows]) => (
+                          <SwapGroup
+                            key={from ?? 'none'}
+                            from={from}
+                            to={recheck ? null : applied}
+                            rows={groupRows}
+                            selected={selected}
+                            noun={noun}
+                            logoUrl={transaction.merchantLogoUrl}
+                            onToggle={toggle}
+                          />
+                        ))}
+                  </ul>
+                </fieldset>
+                {capped && (
+                  <p
+                    className={cn(
+                      'border-t px-5 pt-3 text-body-small text-muted-foreground',
+                      HAIRLINE,
+                    )}
+                  >
+                    The {impact.total - shown} older {noun(impact.total - shown)} stay as they are.
+                  </p>
+                )}
+              </div>
+            </ScrollArea>
+          </>
+        )}
       </div>
       {/* Stacked: the rail and the sheet are narrow, so the primary action comes first and takes the width. */}
       <footer className='grid shrink-0 auto-rows-[1fr] gap-2 border-t p-5'>

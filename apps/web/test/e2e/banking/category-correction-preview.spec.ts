@@ -221,7 +221,9 @@ for (const viewport of [
       await expect(step).toBeVisible();
       expect(state.writes).toEqual([]);
       await expect(step).toContainText('This payment moves');
-      await expect(step).toContainText('3 other Example Shop payments can follow:');
+      await expect(
+        step.getByRole('heading', {name: '3 other Example Shop payments can follow:', exact: true}),
+      ).toBeVisible();
       const shopping = step.getByRole('checkbox', {name: 'Shopping to Travel', exact: true});
       const food = step.getByRole('checkbox', {name: 'Eating out to Travel', exact: true});
       await expect(shopping).toBeChecked();
@@ -269,6 +271,8 @@ for (const viewport of [
       await expect(shopping).toBeChecked();
       const firstRow = await first.locator('xpath=ancestor::label[1]').boundingBox();
       expect(firstRow!.height).toBe(60);
+      // Rows run edge to edge, as the Transactions list's do.
+      expect(firstRow!.width).toBe((await step.boundingBox())!.width);
       const tile = await step.getByTestId('merchant-logo-tile').first().boundingBox();
       expect([tile!.width, tile!.height]).toEqual([36, 36]);
       await expectNoHorizontalOverflow(page);
@@ -326,6 +330,101 @@ for (const viewport of [
       });
     }
 
+    test("other payments in the corrected payment's own category are listed by themselves and only the ticked ones move", async ({
+      page,
+    }) => {
+      const state = await mockCorrection(
+        page,
+        {
+          ...impact,
+          transactions: impact.transactions.map((row) => ({...row, category: 'SHOPPING'})),
+        },
+        {category: 'SHOPPING', categoryStatus: 'COMPLETED', categorySource: 'AI'},
+      );
+      await pickTransactionCategory(page, 'Travel');
+      const step = impactStep(page);
+      await expect(step).toContainText('This payment moves');
+      await expect(step.getByText('Shopping', {exact: true})).toHaveCount(1);
+      const rows = step.getByRole('checkbox');
+      await expect(rows).toHaveCount(3);
+      for (const day of [9, 8, 7])
+        await expect(
+          step.getByRole('checkbox', {name: `Example Shop, ${day} Sep 2026, -€12.00`, exact: true}),
+        ).toBeChecked();
+      await expect(
+        step.getByRole('button', {name: 'Move all 3 to Travel', exact: true}),
+      ).toBeVisible();
+      await step.getByText('8 Sep 2026', {exact: true}).click();
+      await step.getByRole('button', {name: 'Move 2 to Travel', exact: true}).click();
+      await expect(step).toBeHidden();
+      expect(state.writes).toEqual([
+        {category: 'TRAVEL', applyToTransactionIds: [FIRST_ID, THIRD_ID]},
+      ]);
+    });
+
+    for (const one of [
+      {
+        kind: 'a payment under another name and category',
+        row: {
+          displayDescription: 'ExampleRegionalDepartmentStoreTerminal202AtTheStationHall',
+          amount: '-98765432.10',
+        },
+        preview: {},
+        corrected: {},
+        title: 'Move the other matching payment to Travel too?',
+        facts:
+          'ExampleRegionalDepartmentStoreTerminal202AtTheStationHall-€98,765,432.109 Sep 2026Shopping',
+        confirm: 'Move both to Travel',
+      },
+      {
+        kind: 'a payment AI re-checks from the same category',
+        row: {},
+        preview: {action: 'RECHECK', category: null},
+        corrected: {category: 'SHOPPING', categoryStatus: 'COMPLETED', categorySource: 'AI'},
+        title: 'Let AI re-check the other Example Shop payment?',
+        facts: 'Example Shop-€12.009 Sep 2026',
+        confirm: 'Re-check the other one',
+      },
+    ] as const) {
+      test(`one other payment, ${one.kind}, shows as a plain row and follows on the first action`, async ({
+        page,
+      }) => {
+        if (page.viewportSize()!.width < 768) await page.setViewportSize({width: 320, height: 640});
+        const state = await mockCorrection(
+          page,
+          {
+            ...impact,
+            ...one.preview,
+            total: 1,
+            transactions: [{...impact.transactions[0], ...one.row}],
+          },
+          one.corrected,
+        );
+        await pickTransactionCategory(page, 'Travel');
+        const step = page.getByRole('region', {name: one.title, exact: true});
+        await expect(step.getByRole('heading')).toHaveText([one.title]);
+        const other = step.getByTestId('category-impact-other');
+        await expect(other).toHaveText(one.facts);
+        await animationsSettled(step);
+        const tile = await other.getByTestId('merchant-logo-tile').boundingBox();
+        expect([tile!.width, tile!.height]).toEqual([36, 36]);
+        expect((await other.boundingBox())!.width).toBe((await step.boundingBox())!.width);
+        await expect(step.getByRole('checkbox')).toHaveCount(0);
+        await expect(step.getByRole('button')).toHaveText([one.confirm, 'Just this one', 'Cancel']);
+        await expect(step).toContainText(
+          one.preview.action === 'RECHECK'
+            ? 'It can end up in a different category.'
+            : 'This payment moves',
+        );
+        await page.addStyleTag({content: 'html { font-size: 150%; }'});
+        await expectNoHorizontalOverflow(page);
+        await page.addStyleTag({content: 'html { font-size: 100%; }'});
+        await step.getByRole('button', {name: one.confirm, exact: true}).click();
+        await expect(step).toBeHidden();
+        expect(state.writes).toEqual([{category: 'TRAVEL', applyToTransactionIds: [FIRST_ID]}]);
+      });
+    }
+
     test('Just this one sends an empty selection', async ({page}) => {
       const state = await mockCorrection(page);
       await pickTransactionCategory(page, 'Travel');
@@ -358,15 +457,17 @@ for (const viewport of [
       await expect(categorySelect(page)).toHaveText('Travel');
       await expect(categorySelect(page)).toBeFocused();
       await expect(status).toHaveText('Manual');
-      const labelBox = await page.getByText('Transaction category', {exact: true}).boundingBox();
+      const control = page.getByTestId('bank-transaction-category-control');
+      const labelBox = await control.getByText('Category', {exact: true}).boundingBox();
+      const fieldBox = await categorySelect(page).boundingBox();
       const statusBox = await status.boundingBox();
-      const controlBox = await page.getByTestId('bank-transaction-category-control').boundingBox();
-      expect(
-        Math.abs(labelBox!.y + labelBox!.height / 2 - statusBox!.y - statusBox!.height / 2),
-      ).toBeLessThanOrEqual(1);
-      expect(
-        Math.abs(statusBox!.x + statusBox!.width - controlBox!.x - controlBox!.width),
-      ).toBeLessThanOrEqual(1);
+      expect(labelBox!.x + labelBox!.width, 'the label sits left of the field').toBeLessThanOrEqual(
+        fieldBox!.x,
+      );
+      expect(statusBox!.y, 'the status sits under the field').toBeGreaterThanOrEqual(
+        fieldBox!.y + fieldBox!.height,
+      );
+      expect(Math.abs(statusBox!.x - fieldBox!.x)).toBeLessThanOrEqual(1);
       expect(state.writes).toEqual([{category: 'TRAVEL', applyToTransactionIds: []}]);
     });
 
@@ -423,7 +524,12 @@ for (const viewport of [
       const step = page.getByRole('region', {
         name: 'Move other matching payments to Taxes and government too?',
       });
-      await expect(step).toContainText('The newest 100 of 600 other payments can follow:');
+      await expect(
+        step.getByRole('heading', {
+          name: 'The newest 100 of 600 other payments can follow:',
+          exact: true,
+        }),
+      ).toBeVisible();
       await expect(
         step.getByRole('checkbox', {name: 'Shopping to Taxes and government', exact: true}),
       ).toBeChecked();
@@ -478,7 +584,7 @@ for (const viewport of [
       expect(await longName.evaluate(isCut)).toBe(false);
       await expectNoHorizontalOverflow(page);
 
-      const headingTop = (await step.getByRole('heading').boundingBox())!.y;
+      const headingTop = (await step.getByRole('heading', {level: 2}).boundingBox())!.y;
       const viewport = step.locator('[data-radix-scroll-area-viewport]');
       const body = await viewport.boundingBox();
       const x = body!.x + body!.width / 2;
@@ -508,7 +614,7 @@ for (const viewport of [
         .poll(() => viewport.evaluate((element) => element.scrollTop))
         .toBeGreaterThan(100);
       // Only the list scrolls: the question stays put above it.
-      expect((await step.getByRole('heading').boundingBox())!.y).toBe(headingTop);
+      expect((await step.getByRole('heading', {level: 2}).boundingBox())!.y).toBe(headingTop);
 
       if (phone) await page.setViewportSize({width: 667, height: 300});
       for (const name of ['Cancel', 'Just this one']) {

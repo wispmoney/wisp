@@ -17,12 +17,15 @@ export const SEEDED_BULK_CATEGORY_IDS = {
 	marketGroceries: '00000000-0000-4000-8000-000000000305',
 	cafeShoppingNewer: '00000000-0000-4000-8000-000000000306',
 	cafeShoppingOlder: '00000000-0000-4000-8000-000000000307',
+	outfitterPayment: '00000000-0000-4000-8000-000000000308',
+	outfitterRefund: '00000000-0000-4000-8000-000000000309',
 } as const;
 
 /** More Example Bookshop rows than the Transactions list loads at once, all older than the rows above. */
 export const SEEDED_BULK_CATEGORY_BOOKSHOP_COUNT = 55;
 
 const EXAMPLE_CAFE = {description: 'Example Cafe', counterpartyName: 'Example Cafe'};
+const EXAMPLE_OUTFITTER = {description: 'Example Outfitter', counterpartyName: 'Example Outfitter'};
 const TO_CHECK = {category: 'NEEDS_REVIEW'};
 
 /** A row the model has categorized, with the input hash sync stores. */
@@ -33,12 +36,13 @@ function row(id: string, bookingDate: string, amount: string, overrides: DeepPar
 /**
  * Seeds an owner for the bulk category flow: three Example Cafe rows to check on the newest days, two more Example
  * Cafe rows in Shopping, one Example Bakery row to check, one Example Market row in Groceries, and older Example
- * Bookshop rows in Shopping, more than the list's first page holds.
+ * Bookshop rows in Shopping, more than the list's first page holds. Older than all of them, an Example Outfitter payment
+ * and the refund of part of it, for a merchant's details. Totals are in EUR.
  */
 export async function seedBulkCategoryData(app: INestApplicationContext) {
-	const account = await app
-		.get<Repository<Account>>(getRepositoryToken(Account))
-		.findOneByOrFail({email: BULK_CATEGORY_ACCOUNT_EMAIL});
+	const accounts = app.get<Repository<Account>>(getRepositoryToken(Account));
+	const account = await accounts.findOneByOrFail({email: BULK_CATEGORY_ACCOUNT_EMAIL});
+	await accounts.update(account.id, {baseCurrency: 'EUR', baseCurrencyState: 'CONFIRMED'});
 	const fixtures = new BankingFixtures(app);
 	const connection = await fixtures.createConnection(account, {
 		providerSessionId: 'seed-bulk-category-session',
@@ -73,5 +77,7 @@ export async function seedBulkCategoryData(app: INestApplicationContext) {
 				{description: 'Example Bookshop', counterpartyName: 'Example Bookshop', category: 'SHOPPING'},
 			),
 		),
+		row(ids.outfitterPayment, '2025-03-10', '-60.00', {...EXAMPLE_OUTFITTER, category: 'TRAVEL'}),
+		row(ids.outfitterRefund, '2025-03-14', '20.00', {...EXAMPLE_OUTFITTER, category: 'REFUND'}),
 	]);
 }

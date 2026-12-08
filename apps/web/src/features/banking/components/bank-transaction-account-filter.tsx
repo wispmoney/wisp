@@ -1,15 +1,18 @@
+import {FilterCommand, FilterPaneScroll} from '@/components/shared/filter-menu';
 import {LoadErrorState} from '@/components/shared/state-message';
+import {CheckboxMark} from '@/components/ui/checkbox';
 import {CommandEmpty, CommandGroup, CommandItem} from '@/components/ui/command';
 import {useBankTransactionArrayFilter} from '@/hooks/use-bank-transaction-array-filter';
 
 import {useActiveBankAccounts} from '../api/use-active-bank-accounts';
 import {BankTransactionFilterParams} from '../types/bank-transaction';
 import {BankAccountLabel} from './bank-account-label';
-import {FilterCommand, FilterPaneScroll} from './bank-transaction-filter-pane';
-import {FilterCheckIndicator} from './bank-transaction-multi-select-filter';
+
+/** A list this short is read at a glance; past it a search box heads the options. */
+const ACCOUNTS_WITHOUT_SEARCH = 8;
 
 /**
- * The account options for "+ Add filter". With one known account there is nothing to choose, so "+ Add filter" leaves
+ * The account options for the filter menu. With one known account there is nothing to choose, so the filter menu leaves
  * the filter out (`showsAccountFilter`); while accounts load or fail, it says so instead.
  */
 export function BankTransactionAccountFilter({filters}: {filters: BankTransactionFilterParams}) {
@@ -43,7 +46,9 @@ export function BankTransactionAccountFilter({filters}: {filters: BankTransactio
   }
 
   return (
-    <FilterCommand search='Search bank accounts…'>
+    <FilterCommand
+      search={accounts.length > ACCOUNTS_WITHOUT_SEARCH ? 'Search bank accounts…' : undefined}
+    >
       <CommandEmpty>No bank accounts found.</CommandEmpty>
       <CommandGroup>
         {accounts.map((account) => (
@@ -55,7 +60,7 @@ export function BankTransactionAccountFilter({filters}: {filters: BankTransactio
             onSelect={() => handleSelect(account.id)}
             checked={selectedValues.includes(account.id)}
           >
-            <FilterCheckIndicator isSelected={selectedValues.includes(account.id)} />
+            <CheckboxMark checked={selectedValues.includes(account.id)} className='mr-2' />
             <BankAccountLabel
               accountName={account.name}
               bankName={account.bankName}

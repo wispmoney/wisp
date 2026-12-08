@@ -88,6 +88,9 @@ export type MerchantGroup = MerchantGroupListItem & {
 	/** `paid` over `paymentCount`, null without payments. */
 	averagePayment: string | null;
 	firstDate: string | null;
+	/** The first and latest day money went out to the merchant; refunds and money received never move them. */
+	firstPaymentDate: string | null;
+	lastPaymentDate: string | null;
 	excluded: {missingBaseAmount: number};
 	/** Most spent first. */
 	variants: MerchantGroupVariant[];

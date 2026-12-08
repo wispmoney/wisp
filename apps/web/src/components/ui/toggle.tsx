@@ -20,6 +20,7 @@ const toggleVariants = cva(
         sm: 'h-7 min-w-7 px-2.5',
         segment:
           'h-7 min-w-7 px-2 max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+        segmentFit: 'h-7 min-w-0 px-1 whitespace-nowrap max-sm:min-h-11 pointer-coarse:min-h-11',
       },
     },
     defaultVariants: {

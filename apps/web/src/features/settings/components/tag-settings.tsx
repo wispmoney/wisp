@@ -9,6 +9,7 @@ import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {StepFrame} from '@/components/shared/step-frame';
 import {Alert, AlertAction, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
+import {FieldError} from '@/components/ui/field-error';
 import {Input} from '@/components/ui/input';
 import {
   ResponsiveDialog,
@@ -245,13 +246,9 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
                   }}
                 />
                 {nameProblem && (
-                  <p
-                    id={`${inputId}-problem`}
-                    role='alert'
-                    className='text-body-small text-destructive'
-                  >
+                  <FieldError id={`${inputId}-problem`} role='alert'>
                     {nameProblem}
-                  </p>
+                  </FieldError>
                 )}
               </div>
               <ColorChoice value={color} disabled={busy} onChange={setColor} />

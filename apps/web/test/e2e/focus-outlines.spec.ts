@@ -55,6 +55,7 @@ for (const width of [1440, 390]) {
         await page.goto('/transactions');
         await expect(page.locator('html')).toContainClass(colorScheme);
         const filter = await openTransactionFilter(page, 'Date');
+        await filter.getByRole('radio', {name: 'Custom', exact: true}).click();
         // Reached by keyboard, so the browser shows focus.
         await filter.getByRole('combobox', {name: /^Year/}).focus();
         await page.keyboard.press('Shift+Tab');

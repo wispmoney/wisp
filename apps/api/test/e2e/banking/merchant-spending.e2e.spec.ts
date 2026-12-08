@@ -267,6 +267,8 @@ describe('Merchant spending', () => {
 			averagePayment: '10.33',
 			firstDate: '2026-09-10',
 			lastDate: '2026-10-14',
+			firstPaymentDate: '2026-09-10',
+			lastPaymentDate: '2026-10-12',
 			excluded: {missingBaseAmount: 0},
 			variants: [
 				{
@@ -296,6 +298,14 @@ describe('Merchant spending', () => {
 
 		const corner = await ownerAgent.get(`/merchants/${CORNER}`).expect(200);
 		expect(corner.body).toMatchObject({spent: '10.00', count: 3, excluded: {missingBaseAmount: 1}});
+		// Money received from a payee is not a payment to them.
+		const friend = await ownerAgent.get(`/merchants/${FRIEND}`).expect(200);
+		expect(friend.body).toMatchObject({
+			firstDate: '2026-10-05',
+			lastDate: '2026-10-06',
+			firstPaymentDate: '2026-10-05',
+			lastPaymentDate: '2026-10-05',
+		});
 
 		const list = await ownerAgent
 			.get('/bank-transactions')

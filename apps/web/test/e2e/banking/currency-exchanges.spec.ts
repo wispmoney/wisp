@@ -15,12 +15,17 @@ test.describe('currency exchanges', () => {
     await page.goto(`/transactions?transactionId=${EXCHANGE_OUTGOING_ID}`);
     const inspector = page.getByTestId('bank-transaction-inspector');
     const exchange = inspector.getByRole('region', {name: 'Internal movement'});
-    await expect(inspector.getByText('Currency exchange', {exact: true})).toBeVisible();
+    await expect(inspector.getByTestId('bank-transaction-detail-amount')).toHaveText('-€80.00');
+    const properties = inspector.getByTestId('transaction-properties');
+    await expect(properties.getByRole('term')).toContainText(['Date', 'Type', 'Note', 'Tags']);
+    await expect(properties.getByRole('definition')).toContainText([
+      '16 Aug 2026',
+      'Currency exchange',
+    ]);
     await expect(exchange.getByRole('heading', {name: 'One currency to another'})).toBeVisible();
     await expect(exchange).toContainText('Excluded from income and spending');
-    await expect(
-      inspector.getByRole('button', {name: 'Transfer settings', exact: true}),
-    ).toHaveCount(0);
+    await expect(inspector.getByTestId('left-out-setting')).toBeVisible();
+    await expect(inspector.getByRole('switch', {name: 'Own transfer'})).toHaveCount(0);
 
     const counterpartCard = exchange.getByTestId('movement-counterpart');
     await expect(counterpartCard.getByTestId('movement-account')).toHaveText('Revolut');

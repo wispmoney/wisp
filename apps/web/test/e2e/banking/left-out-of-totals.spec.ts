@@ -117,22 +117,27 @@ test.describe('leave out every matching row', () => {
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions?search=Example%20Bookshop');
-    const count = page.getByTestId('ledger-selection-count');
     const markers = page.getByTestId('ledger-row-left-out').filter({visible: true});
-    await expect(count).toHaveText('Select 50 shown');
+    const first = page.getByTestId(/^bank-transaction-row-/).first();
+    await expect(first).toBeVisible();
     await expect(markers).toHaveCount(0);
-
-    await page.getByRole('checkbox', {name: 'Select 50 shown'}).click();
-    await page.getByRole('button', {name: `Select all ${BOOKSHOP_COUNT} matching`}).click();
     const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
-    await expect(bar).toContainText(`${BOOKSHOP_COUNT} selected`);
+    const selectAll = async () => {
+      await first.getByRole('checkbox').click();
+      await bar.getByRole('button', {name: 'Select 50 shown'}).click();
+      await bar.getByRole('button', {name: `Select all ${BOOKSHOP_COUNT}`}).click();
+      await expect(bar.getByTestId('selection-summary')).toHaveText(
+        `All ${BOOKSHOP_COUNT} selected`,
+      );
+    };
+
+    await selectAll();
     await bar.getByRole('button', {name: 'Leave out'}).click();
     await expect(page.getByText(`${BOOKSHOP_COUNT} left out of totals`)).toBeVisible();
     await expect(bar).toBeHidden();
     await expect(markers).toHaveCount(50);
 
-    await page.getByRole('checkbox', {name: 'Select 50 shown'}).click();
-    await page.getByRole('button', {name: `Select all ${BOOKSHOP_COUNT} matching`}).click();
+    await selectAll();
     await bar.getByRole('button', {name: 'Count in totals'}).click();
     await expect(page.getByText(`${BOOKSHOP_COUNT} counted in totals again`)).toBeVisible();
     await expect(markers).toHaveCount(0);

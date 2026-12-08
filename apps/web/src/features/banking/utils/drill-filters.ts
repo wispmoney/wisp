@@ -23,7 +23,12 @@ export const CATEGORY_STATUS_LABELS: Record<BankTransactionCategoryStatusFilterV
   CATEGORIZING: 'Categorizing',
 };
 
-const isFilterSet = (value: unknown) => (Array.isArray(value) ? value.length > 0 : Boolean(value));
+export const isFilterSet = (value: unknown) => {
+  if (Array.isArray(value)) return value.length > 0;
+  if (value && typeof value === 'object')
+    return Object.values(value).some((end) => end !== undefined);
+  return Boolean(value);
+};
 
 export function countActiveFilters(filters: BankTransactionFilterParams) {
   return BANK_TRANSACTION_FILTER_KEYS.filter((key) => key !== 'search' && isFilterSet(filters[key]))

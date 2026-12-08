@@ -4,9 +4,10 @@ import {CircleSlash2, EyeOff, StickyNote} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
-import {Button} from '@/components/ui/button';
 import {Checkbox} from '@/components/ui/checkbox';
 import {Tooltip, TooltipContent, TooltipPortal, TooltipTrigger} from '@/components/ui/tooltip';
+import {Bone, LoadingLabel, TextBone} from '@/features/dashboard/components/loading';
+import {useLongPress} from '@/hooks/use-long-press';
 import type {RowSelection} from '@/hooks/use-row-selection';
 import {cn} from '@/utils/cn';
 
@@ -37,17 +38,21 @@ type LedgerProps = {
 
 type LedgerSelection = {
   rows: RowSelection;
+  /** While rows are picked, or a phone is in Select mode, a press picks a row instead of opening it. */
   picking: boolean;
-  matching: number;
-  filtered: boolean;
 };
 
-/**
- * A run of rows: a card on wider screens; on a phone it runs edge to edge, without side borders or corners, so the rows
- * keep the page's 16px inset and their names get the width the card's own border and padding took.
- */
-const LEDGER_LIST =
-  'divide-y divide-border/60 overflow-hidden rounded-lg border bg-card max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0';
+const LEDGER_LIST = 'divide-y divide-border/60';
+const DAY_HEADING =
+  'flex items-baseline justify-between gap-3 border-b border-border/60 px-4 pt-2 pb-1 text-body-small';
+const ROW = 'grid grid-cols-[auto_minmax(0,1fr)]';
+const ROW_LEAD = 'grid place-items-center pl-4';
+const ROW_TILE = '@2xl:size-6';
+// One set of tracks for every row, so Category sits in the same place with or without accounts.
+const ROW_BODY =
+  'grid min-h-15 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2 pr-4 pl-3 @2xl:min-h-11 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_9rem] @2xl:py-1';
+/** More rows than the tallest screen shows; the page clips them to the room the list has. */
+const SKELETON_DAYS = [3, 5, 4, 6, 2, 5, 4, 3, 6, 4, 5, 3];
 
 const dayOf = (transaction: BankTransaction) => transaction.date ?? '';
 
@@ -95,31 +100,21 @@ export function BankTransactionLedger({
       : transaction.bankName;
   };
   const row = (transaction: BankTransaction) => (
-    <li key={transaction.id} data-testid={`bank-transaction-row-${transaction.id}`}>
-      <LedgerRow
-        transaction={transaction}
-        showDate={!groupByDay}
-        account={accountLabel(transaction)}
-        selected={transaction.id === selectedId}
-        onSelect={onTransactionSelect}
-        selection={selection}
-      />
-    </li>
-  );
-  const header = selection && (
-    <SelectAllRow
-      selection={selection.rows}
-      count={transactions.length}
-      matching={selection.matching}
-      filtered={selection.filtered}
+    <LedgerRow
+      key={transaction.id}
+      transaction={transaction}
+      showDate={!groupByDay}
+      account={accountLabel(transaction)}
+      selected={transaction.id === selectedId}
+      onSelect={onTransactionSelect}
+      selection={selection}
     />
   );
 
   if (!groupByDay) {
     return (
-      <div className='@container grid gap-1.5' data-testid='bank-transaction-ledger'>
-        {header}
-        <ul aria-label='Transactions' className={LEDGER_LIST}>
+      <div className='@container -mx-4' data-testid='bank-transaction-ledger'>
+        <ul aria-label='Transactions' className={cn(LEDGER_LIST, 'border-t border-border/60')}>
           {transactions.map(row)}
         </ul>
       </div>
@@ -134,16 +129,17 @@ export function BankTransactionLedger({
 
   return (
     // The rows lay out by the list's own width, which the rail beside it narrows.
-    <div className='@container grid gap-5' data-testid='bank-transaction-ledger'>
-      {header}
+    <div className='@container -mx-4 grid gap-2' data-testid='bank-transaction-ledger'>
       {[...days].map(([day, rows]) => {
         const label = formatLedgerDay(day);
         const totals = dayTotals?.get(day);
         return (
-          <section key={day} aria-label={label} className='grid gap-1.5'>
-            {/* Its margins cancel the padding that covers the rows scrolling under it. */}
+          <section key={day} aria-label={label}>
             <div
-              className='sticky top-(--pinned-top) z-5 -mx-1 -my-1.5 flex items-baseline justify-between gap-3 bg-background px-2 py-1.5 text-body-small text-muted-foreground max-sm:-mx-4 max-sm:px-4 [@media(max-height:30rem)]:static'
+              className={cn(
+                DAY_HEADING,
+                'sticky top-(--pinned-top) z-5 bg-background text-muted-foreground [@media(max-height:30rem)]:static',
+              )}
               data-testid='ledger-day-label'
             >
               <h2 className='min-w-0 truncate font-medium'>{label}</h2>
@@ -157,54 +153,68 @@ export function BankTransactionLedger({
   );
 }
 
-function SelectAllRow({
-  selection,
-  count,
-  matching,
-  filtered,
-}: {
-  selection: RowSelection;
-  count: number;
-  matching: number;
-  filtered: boolean;
-}) {
-  const picked = selection.selectedIds.length;
-  const pickLabel = matching > count ? `Select ${count} shown` : `Select all ${count}`;
-  const selectionLabel = () => {
-    if (selection.allMatching) return `All ${matching} selected`;
-    if (picked > 0) return `${picked} of ${count} selected`;
-    return pickLabel;
-  };
-  const checkedState = (): boolean | 'indeterminate' => {
-    if (selection.allSelected) return true;
-    if (picked > 0) return 'indeterminate';
-    return false;
-  };
+function SkeletonDay({rows, showAccount}: {rows: number; showAccount: boolean}) {
   return (
-    <div className='flex flex-wrap items-center gap-x-4 px-3 text-body-small text-muted-foreground max-sm:px-0'>
-      <label className='flex min-h-8 cursor-pointer items-center gap-3 max-sm:min-h-11 pointer-coarse:min-h-11'>
-        <Checkbox
-          checked={checkedState()}
-          onCheckedChange={() => selection.toggleAll()}
-          aria-label={selection.allSelected ? 'Clear the selection' : pickLabel}
-          className='border-input'
-        />
-        <span className='numeric' data-testid='ledger-selection-count'>
-          {selectionLabel()}
+    <div aria-hidden='true'>
+      <div className={DAY_HEADING}>
+        <span>
+          <TextBone className='w-[8em]' />
         </span>
-      </label>
-      {selection.allSelected && !selection.allMatching && matching > count && (
-        <Button
-          variant='link'
-          onClick={selection.selectAllMatching}
-          className='h-auto min-h-8 p-0 text-body-small text-foreground max-sm:min-h-11'
-        >
-          <span>
-            Select all <span className='numeric'>{matching.toLocaleString()}</span>{' '}
-            {filtered ? 'matching' : 'transactions'}
-          </span>
-        </Button>
-      )}
+        <span>
+          <TextBone className='w-[5em]' />
+        </span>
+      </div>
+      <ul className={LEDGER_LIST}>
+        {Array.from({length: rows}, (_, row) => (
+          <li key={row} className={ROW}>
+            <span className={ROW_LEAD}>
+              <Bone className={cn('size-9 rounded-full', ROW_TILE)} />
+            </span>
+            <span className={ROW_BODY}>
+              <span className='min-w-0'>
+                <span className='block text-body'>
+                  <TextBone className='w-[9em]' />
+                </span>
+                <span className='block text-body-small @2xl:hidden'>
+                  <TextBone className='w-[6em]' />
+                </span>
+              </span>
+              <span className='hidden text-body-small @2xl:block'>
+                <TextBone className='w-[8em]' />
+              </span>
+              <span className='hidden text-body-small @2xl:block'>
+                {showAccount && <TextBone className='w-[7em]' />}
+              </span>
+              <span className='text-right text-body'>
+                <TextBone className='w-[4em]' />
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The list while it loads: day headings and rows of the sizes and columns the loaded ones take. */
+export function BankTransactionLedgerSkeleton() {
+  const {accounts} = useActiveBankAccounts();
+  const showAccount = accounts.length > 1;
+  return (
+    <div className='@container -mx-4 grid gap-2' aria-busy='true'>
+      <LoadingLabel>Loading transactions</LoadingLabel>
+      {SKELETON_DAYS.map((rows, index) => (
+        <SkeletonDay key={index} rows={rows} showAccount={showAccount} />
+      ))}
+    </div>
+  );
+}
+
+/** One day of the list's shape for an empty page, fading out. It never pulses, so it doesn't read as loading. */
+export function BankTransactionLedgerPreview() {
+  return (
+    <div className='@container -mx-4 [mask-image:linear-gradient(to_bottom,black_30%,transparent)] [&_.animate-pulse]:animate-none'>
+      <SkeletonDay rows={3} showAccount={false} />
     </div>
   );
 }
@@ -213,8 +223,18 @@ function SelectAllRow({
 function NoteAndTagMarks({transaction}: {transaction: BankTransaction}) {
   const [first, ...more] = transaction.tags;
   if (!transaction.note && !first) return null;
+  // The least the marks need: the note icon, and a tag's dot with its "+19" when the name is cut to nothing.
+  const room = transaction.note
+    ? {few: 'min-w-10', many: 'min-w-17'}
+    : {few: 'min-w-5', many: 'min-w-12'};
   return (
-    <span className='flex min-w-0 shrink items-center gap-1' data-testid='ledger-row-marks'>
+    <span
+      className={cn(
+        'flex items-center gap-1',
+        first ? room[more.length > 0 ? 'many' : 'few'] : 'shrink-0',
+      )}
+      data-testid='ledger-row-marks'
+    >
       {transaction.note && (
         <StickyNote
           aria-hidden='true'
@@ -252,6 +272,70 @@ function LeftOutTag({hiddenAccount}: {hiddenAccount: boolean}) {
     >
       <Icon aria-hidden='true' className='size-3 shrink-0' />
       {hiddenAccount ? 'Hidden account' : 'Left out'}
+    </span>
+  );
+}
+
+/**
+ * The row's tile, with its checkbox over it. The box shows in the tile's place on a picked row, under the pointer,
+ * with keyboard focus on it and, on a touch screen, on every row while rows are being picked. A tap on the tile
+ * always reaches the box, so it picks the row.
+ */
+function RowLead({
+  transaction,
+  title,
+  selection,
+  endsLongPress,
+}: {
+  transaction: BankTransaction;
+  title: string;
+  selection?: LedgerSelection;
+  /** Whether the click on the box ends a long press on it, which already picked the row. */
+  endsLongPress: () => boolean;
+}) {
+  const tile = (
+    <MerchantLogoTile
+      transaction={transaction}
+      className={ROW_TILE}
+      iconClassName='size-4 @2xl:size-3'
+    />
+  );
+  if (!selection) return <span className={ROW_LEAD}>{tile}</span>;
+  const picked = selection.rows.isSelected(transaction.id);
+  return (
+    <span className={cn(ROW_LEAD, 'relative')}>
+      <span
+        className={cn(
+          'grid place-items-center',
+          picked
+            ? 'invisible'
+            : 'group-has-[[role=checkbox]:focus-visible]/row:invisible pointer-fine:group-hover/row:invisible',
+          selection.picking && 'pointer-coarse:invisible',
+        )}
+      >
+        {tile}
+      </span>
+      <span
+        className={cn(
+          ROW_LEAD,
+          'absolute inset-0',
+          !picked &&
+            'opacity-0 group-has-[[role=checkbox]:focus-visible]/row:opacity-100 pointer-fine:group-hover/row:opacity-100',
+          selection.picking && 'pointer-coarse:opacity-100',
+        )}
+      >
+        <Checkbox
+          checked={picked}
+          aria-label={`Select ${title}`}
+          // A click carries Shift for a range; the box's own toggle would drop it.
+          onClick={(event) => {
+            event.preventDefault();
+            if (endsLongPress()) return;
+            selection.rows.toggle(transaction.id, {range: event.shiftKey});
+          }}
+          className='relative border-input after:absolute after:-inset-y-3.5 after:-right-2.5 after:-left-4.5 @2xl:after:-right-1'
+        />
+      </span>
     </span>
   );
 }
@@ -304,163 +388,131 @@ function LedgerRow({
   const hiddenAccount = transaction.bankAccountHidden && !transaction.leftOutOfTotals;
   const leftOut = transaction.leftOutOfTotals || transaction.bankAccountHidden;
   // Merchant logos fill most tiles, so the category keeps its own icon beside its name.
-  const categoryIcon = (className: string, iconClassName: string) =>
-    toCheck ? (
-      <span
-        aria-hidden='true'
-        className={cn('inline-flex shrink-0 items-center justify-center', className)}
-      >
-        <span className='size-2 rounded-full bg-warning' />
-      </span>
-    ) : (
-      <BankTransactionCategoryIcon
-        category={toBankTransactionCategory(transaction.category)}
-        activity={Boolean(activity)}
-        className={cn('shrink-0', className)}
-        iconClassName={iconClassName}
-      />
-    );
-  const counterparty = transaction.counterpartyName?.replace(/\s+/g, ' ').trim();
-  const desktopSubline = [
-    showDate ? date : null,
-    pending ? 'Pending' : null,
-    counterparty && counterparty !== title ? counterparty : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const categoryMark = (
+    <BankTransactionCategoryIcon
+      category={toBankTransactionCategory(transaction.category)}
+      activity={Boolean(activity)}
+      toCheck={toCheck}
+      className='size-4'
+      data-testid='ledger-row-category-mark'
+    />
+  );
+  const lineLead = [showDate ? date : null, pending ? 'Pending' : null].filter(Boolean).join(' · ');
 
   const picked = selection?.rows.isSelected(transaction.id) ?? false;
-  const row = (
-    // The row's visible text is its name, so speech input can say what it shows (WCAG 2.5.3); what the marks stand for
-    // is added after it.
-    <button
-      type='button'
-      aria-current={selected || undefined}
-      aria-pressed={selection?.picking ? picked : undefined}
-      onClick={(event) => {
-        if (selection?.picking) selection.rows.toggle(transaction.id, {range: event.shiftKey});
-        else onSelect(transaction.id, event.currentTarget);
-      }}
+  const picking = selection?.picking ?? false;
+  const longPress = useLongPress(() => {
+    selection?.rows.toggle(transaction.id);
+  });
+  return (
+    <li
+      data-testid={`bank-transaction-row-${transaction.id}`}
+      {...longPress.handlers}
       className={cn(
-        // The row fills its card edge to edge, so hover and the click target do too; the card clips the corners and
-        // the focus ring sits inside the row. One set of tracks for every list, so Category sits in the same place with or without accounts.
-        'grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-sm:px-4 @3xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_9rem]',
-        // The box sits in its own cell before the row, and the row with the box takes the hover and open washes.
-        selection
-          ? 'pl-0 max-sm:pl-0'
-          : 'hover:wash-hover aria-current:wash-selection aria-current:hover:wash-selection-hover',
+        // The row with its tile takes the hover and open washes, edge to edge. A held finger picks the row, so it
+        // must not select the row's text or open the phone's own menu.
+        ROW,
+        'group/row items-stretch hover:wash-hover pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]',
+        (picked || selected) && 'wash-selection hover:wash-selection-hover',
+        // The selection's dock covers the foot of the list, and on phones sits above the tab bar: what the keyboard
+        // focuses in a row stops above both.
+        picking && '[&_button]:scroll-mb-28',
       )}
     >
-      <MerchantLogoTile transaction={transaction} />
-      <div className='min-w-0'>
-        <p
-          className={cn(
-            'flex min-w-0 items-center gap-1.5 text-body',
-            leftOut && 'text-muted-foreground',
-          )}
-        >
-          <span className='truncate'>{title}</span>
-          <NoteAndTagMarks transaction={transaction} />
-        </p>
-        <p
-          // One line: anything that wraps past it is clipped, which is how an account with no room leaves the line.
-          className='flex h-5 min-w-0 flex-wrap items-center gap-x-1 overflow-hidden text-body-small text-muted-foreground @3xl:hidden'
-          data-testid='ledger-row-meta'
-        >
-          {/* The date, status and category never wrap: together they stay on the line, and the category is cut short
-              only when they alone are wider than it. The account after them gives way first, and leaves the line when
-              under 4rem would be left for it. */}
-          <span className='flex max-w-full min-w-0 items-center gap-x-1'>
+      <RowLead
+        transaction={transaction}
+        title={title}
+        selection={selection}
+        endsLongPress={longPress.endsLongPress}
+      />
+      {/* The row's visible text is its name, so speech input can say what it shows (WCAG 2.5.3); what the marks stand
+          for is added after it. */}
+      <button
+        type='button'
+        aria-current={selected || undefined}
+        aria-pressed={picking ? picked : undefined}
+        onClick={(event) => {
+          if (longPress.endsLongPress()) return;
+          if (selection && picking) selection.rows.toggle(transaction.id, {range: event.shiftKey});
+          else onSelect(transaction.id, event.currentTarget);
+        }}
+        className={cn(
+          ROW_BODY,
+          'text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+        )}
+      >
+        <div className='min-w-0'>
+          <p
+            className={cn(
+              'flex min-w-0 items-center gap-1.5 text-body',
+              leftOut && 'text-muted-foreground',
+            )}
+          >
+            <span className='truncate'>{title}</span>
+            {lineLead && (
+              <span className='hidden shrink-0 text-body-small text-muted-foreground @2xl:inline'>
+                {lineLead}
+              </span>
+            )}
+            <NoteAndTagMarks transaction={transaction} />
+          </p>
+          <p
+            className='flex h-5 min-w-0 items-center gap-x-1 text-body-small text-muted-foreground @2xl:hidden'
+            data-testid='ledger-row-meta'
+          >
             {showDate && <span className='shrink-0'>{date} ·</span>}
             {pending && <span className='shrink-0'>Pending ·</span>}
-            {categoryIcon('h-4 w-4', 'h-2.5 w-2.5')}
+            {categoryMark}
             <span
               className={cn('flex min-w-0 whitespace-pre', toCheck && 'text-warning')}
               data-testid='ledger-row-meta-category'
             >
               {categoryText}
             </span>
-          </span>
-          {account && (
-            <span
-              className='min-w-16 flex-1 basis-0 truncate'
-              data-testid='ledger-row-meta-account'
-            >
-              · {account}
-            </span>
-          )}
-        </p>
-        {desktopSubline && (
-          <p className='hidden h-5 min-w-0 items-center text-body-small text-muted-foreground @3xl:flex'>
-            <span className='truncate'>{desktopSubline}</span>
           </p>
-        )}
-      </div>
-      <p
-        className={cn(
-          'hidden min-w-0 items-center gap-2 text-body-small text-muted-foreground @3xl:flex',
-          toCheck && 'text-warning',
-        )}
-        data-testid='ledger-row-category'
-      >
-        {categoryIcon('h-5 w-5', 'h-3 w-3')}
-        <span className='flex min-w-0 whitespace-pre'>{categoryText}</span>
-      </p>
-      {account ? (
+        </div>
         <p
-          className='hidden truncate text-body-small text-muted-foreground @3xl:block'
-          data-testid='ledger-row-account'
-        >
-          {account}
-        </p>
-      ) : (
-        <span aria-hidden='true' className='hidden @3xl:block' />
-      )}
-      <span className='grid'>
-        <span
           className={cn(
-            'text-right text-body whitespace-nowrap',
-            // Counted in no total: struck through and quiet, income too.
-            leftOut && 'line-through *:text-muted-foreground',
+            'hidden min-w-0 items-center gap-2 text-body-small text-muted-foreground @2xl:flex',
+            toCheck && 'text-warning',
           )}
-          data-testid='ledger-row-amount'
+          data-testid='ledger-row-category'
         >
-          <CurrencyAmount amount={Number(transaction.amount)} currency={transaction.currency} />
+          {categoryMark}
+          <span className='flex min-w-0 whitespace-pre'>{categoryText}</span>
+        </p>
+        {account ? (
+          <p
+            className='hidden truncate text-body-small text-muted-foreground @2xl:block'
+            data-testid='ledger-row-account'
+          >
+            {account}
+          </p>
+        ) : (
+          <span aria-hidden='true' className='hidden @2xl:block' />
+        )}
+        <span className='grid'>
+          <span
+            className={cn(
+              'text-right text-body whitespace-nowrap',
+              // Counted in no total: struck through and quiet, income too.
+              leftOut && 'line-through *:text-muted-foreground',
+            )}
+            data-testid='ledger-row-amount'
+          >
+            <CurrencyAmount amount={Number(transaction.amount)} currency={transaction.currency} />
+          </span>
+          {leftOut && <LeftOutTag hiddenAccount={hiddenAccount} />}
         </span>
-        {leftOut && <LeftOutTag hiddenAccount={hiddenAccount} />}
-      </span>
-      {(transaction.note || transaction.tags.length > 0) && (
-        <span className='sr-only'>
-          {transaction.note ? ', with a note' : ''}
-          {transaction.tags.length > 0
-            ? `, tagged ${transaction.tags.map(({name}) => name).join(', ')}`
-            : ''}
-        </span>
-      )}
-    </button>
-  );
-  if (!selection) return row;
-
-  return (
-    <div
-      className={cn(
-        'group/row grid grid-cols-[auto_minmax(0,1fr)] items-stretch hover:wash-hover',
-        (picked || selected) && 'wash-selection hover:wash-selection-hover',
-      )}
-    >
-      <span className='flex items-center pr-3 pl-3 max-sm:pr-2 max-sm:pl-4'>
-        <Checkbox
-          checked={picked}
-          aria-label={`Select ${title}`}
-          // A click carries Shift for a range; the box's own toggle would drop it.
-          onClick={(event) => {
-            event.preventDefault();
-            selection.rows.toggle(transaction.id, {range: event.shiftKey});
-          }}
-          className='relative border-input after:absolute after:-inset-3.5'
-        />
-      </span>
-      {row}
-    </div>
+        {(transaction.note || transaction.tags.length > 0) && (
+          <span className='sr-only'>
+            {transaction.note ? ', with a note' : ''}
+            {transaction.tags.length > 0
+              ? `, tagged ${transaction.tags.map(({name}) => name).join(', ')}`
+              : ''}
+          </span>
+        )}
+      </button>
+    </li>
   );
 }

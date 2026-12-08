@@ -162,7 +162,7 @@ export function formatBankTransactionCategory(value: string | null | undefined) 
 
 /**
  * To check: rows the AI could not place (Needs review), rows whose categorization failed and rows skipped with AI
- * categorization off, as the tab counts them.
+ * categorization off, as the navigation counts them.
  */
 export function isToCheck(transaction: Pick<BankTransaction, 'category' | 'categoryStatus'>) {
   return (
