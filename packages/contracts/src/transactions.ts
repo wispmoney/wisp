@@ -240,7 +240,9 @@ export type BankTransactionFilter = {
 	merchantGroup?: string;
 	/** Only the rows of one income source, by its breakdown part's `key`. */
 	incomeSource?: string;
-	/** Only the rows review counts count as `needsAttention`: to review or failed to categorize. */
+	/** Only the rows review counts count as `uncategorized`. */
+	uncategorized?: true;
+	/** Older links' name for `uncategorized`. */
 	needsAttention?: true;
 	/** Only the rows review counts count as `waiting`. */
 	waiting?: true;

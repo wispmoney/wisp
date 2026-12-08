@@ -12,7 +12,6 @@ import {BankTransactionCategorySourceFilter} from './bank-transaction-category-s
 import {BankTransactionDateFilter} from './bank-transaction-date-filter';
 import {BankTransactionMerchantFilter} from './bank-transaction-merchant-filter';
 import {BankTransactionSortPane} from './bank-transaction-sort-pane';
-import {BankTransactionStatusFilter} from './bank-transaction-status-filter';
 import {BankTransactionTagFilter} from './bank-transaction-tag-filter';
 
 export type BankTransactionFilterPaneProps = {
@@ -44,8 +43,6 @@ export function BankTransactionFilterPane({
       return <BankTransactionCashFlowFilter filters={filters} />;
     case 'bankAccountIds':
       return <BankTransactionAccountFilter filters={filters} />;
-    case 'status':
-      return <BankTransactionStatusFilter filters={filters} />;
     case 'categorySources':
       return <BankTransactionCategorySourceFilter filters={filters} />;
     case 'sort':

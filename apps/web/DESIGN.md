@@ -198,12 +198,12 @@ glyph (or brand colours on the `bank-logo-plate`). A tile is one recipe: its col
 30% as the border, at 10% as the fill. The colour is the category's, else grey (`transaction-tile`):
 transfers, exchanges, uncategorised rows, accounts, imports and empty states. Beside its name a
 category is its bare line icon (`BankTransactionCategoryIcon`), grey for a transfer, an exchange or
-no category, a `warning` alert icon on a row to check; always an icon, never a tile or a dot. A phone row's second line holds the category, not the account.
+no category, a `warning` alert icon on an uncategorized row; always an icon, never a tile or a dot. A phone row's second line holds the category, not the account.
 Logo loading: `docs/frontend-conventions.md`. No per-merchant exceptions; logos are display only.
 
 Transactions is a flat list: hairline-divided rows edge to edge under day headings. Two row
 forms: on a wide list one line with a small tile and Category and Account columns; on phones
-and narrow lists two lines. Its header is one line: title, a `muted` search, ghost `icon` buttons, More.
+and narrow lists two lines. Its header is one line: title, an `outline` uncategorized count (phones: below), a `muted` search, ghost `icon` buttons, More.
 
 **Selecting rows.** A row's checkbox takes its tile's place: on hover, on focus, and on every row
 of a touch screen while picking, which a held row starts. `SelectionDock`
@@ -226,7 +226,7 @@ non-default order included: icon and value ("First +2"), a value with a panel ed
 One control closes it (`dismiss`): Cancel beside the confirm button, or only a corner × labelled
 Close when there is nothing to confirm; a stepped sheet's × leaves it, a step's Cancel goes back.
 Escape, clicking outside and swiping down close any overlay; every bottom overlay is a `Drawer`, so
-it drags. One by one fills a phone (a dialog from `lg`); its other-payments step replaces categories.
+it drags. Categorize fills a phone (a dialog from `lg`); its other-payments step replaces categories.
 
 Details open at their address: a rail narrowing the page from `lg`, else a `Drawer` or
 `ResponsiveDialog`; plain ghost `corner` Close and Back (`PanelCornerButton`), payments opening inside. Recurring's details
@@ -237,8 +237,8 @@ keep a centred header and bordered cards.
 A transaction's details and a merchant's payment history lead with a `PropertyHeader`
 (`src/components/shared/property-list.tsx`): the headline amount, then tile and name; nothing below
 sits in a card. Facts are a `PropertyList`: a muted label, its value beside it, a hairline under
-each row. A field in a row is `muted` (`fieldVariants`), borderless on grey; a category still to check takes a `warning`
-edge with "To check" under it. A setting is a `flush` `SwitchRow`
+each row. A field in a row is `muted` (`fieldVariants`), borderless on grey; an uncategorized row's category takes a `warning`
+edge with "Uncategorized" under it. A setting is a `flush` `SwitchRow`
 (`src/components/shared/switch-row.tsx`), its way back a `TextAction`. Sections below are flat
 under `text-label` headings, lists and charts under `text-card-title`; a pinned Close sits on the panel's fill.
 
@@ -302,7 +302,7 @@ Navigation is a quiet index without breadcrumbs; the title and active item say w
 - **Pages to read:** Help, the privacy notice and Terms use
   `src/features/support/components/document-layout.tsx`, not the app shell; links from the app
   open them in a new tab.
-- **Badges:** the count to check on Transactions, a `warning` dot on Accounts for a bank that needs
+- **Badges:** the uncategorized count on Transactions, a `warning` dot on Accounts for a bank that needs
   attention; the link's name says what each means.
 
 ### Settings lists and forms

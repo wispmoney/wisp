@@ -82,7 +82,7 @@ async function holdImports(page: Page) {
     const counts = (await response.json()) as BankTransactionReviewCounts;
     await route.fulfill({
       response,
-      json: imports.length > 0 ? {...counts, needsReview: 3, needsAttention: 3} : counts,
+      json: imports.length > 0 ? {...counts, needsReview: 3, uncategorized: 3} : counts,
     });
   });
   return {imports, release};
@@ -113,7 +113,7 @@ async function checkAndImport(sheet: Locator) {
 async function expectFilledHome(page: Page) {
   await expect(page.getByText('Imported 1 file')).toBeVisible();
   const toDo = page.getByRole('main').getByRole('region', {name: 'To do', exact: true});
-  await expect(toDo.getByRole('listitem').first()).toContainText(/^Check 3 transactions/);
+  await expect(toDo.getByRole('listitem').first()).toContainText(/^3 uncategorized/);
   await expect(
     page.getByRole('main').getByRole('region', {name: 'Accounts', exact: true}),
   ).toContainText('Example current account');
@@ -141,7 +141,7 @@ test.describe('First run', () => {
     );
     await expect(
       page.getByRole('region', {name: 'Getting started'}).getByRole('listitem'),
-    ).toHaveText(['Import a statement', 'Check your categories', 'Set an import reminder']);
+    ).toHaveText(['Import a statement', 'Categorize transactions', 'Set an import reminder']);
     await expect(page.getByRole('button', {name: 'Customize'})).toHaveCount(0);
     await expectAccessible(page);
 
@@ -242,7 +242,7 @@ test.describe('First run without bank sync', () => {
     await expect(page.getByRole('button', {name: /Connect/})).toHaveCount(0);
     await expect(
       page.getByRole('region', {name: 'Getting started'}).getByRole('listitem'),
-    ).toHaveText(['Import a statement', 'Check your categories', 'Set an import reminder']);
+    ).toHaveText(['Import a statement', 'Categorize transactions', 'Set an import reminder']);
     await expectNoHorizontalOverflow(page);
 
     await page.getByRole('link', {name: 'Set an import reminder'}).click();

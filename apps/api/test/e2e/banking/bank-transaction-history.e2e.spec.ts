@@ -263,6 +263,8 @@ describe('Bank transaction history', () => {
 				named('2026-01-15', '-40.00', 'Example Store', {category: 'SHOPPING', amountInBaseCurrency: null}),
 				named('2026-02-01', '-500.00', 'Own Savings', {category: 'TRANSFER_OUT', ownTransferEvidence: 'IBAN'}),
 				named('2026-02-02', '-12.00', 'Unknown Place', {category: null}),
+				// A row the AI could not place counts with the rows that have no category.
+				named('2026-02-04', '-8.00', 'Unclear Place', {category: 'NEEDS_REVIEW'}),
 				// A currency exchange takes no category, so no row of the list holds it either.
 				named('2026-02-03', '-100.00', 'Exchange', {
 					category: null,
@@ -284,12 +286,12 @@ describe('Bank transaction history', () => {
 						start: '2026-01-01',
 						end: ASOF,
 						complete: false,
-						total: '1988.00',
+						total: '1980.00',
 						parts: [
 							part('INCOME', '2500.00', 1),
 							part('ENTERTAINMENT', '0.00', 2),
 							part('SHOPPING', '0.00', 1),
-							part('UNCATEGORIZED', '-12.00', 1),
+							part('UNCATEGORIZED', '-20.00', 2),
 							part('TRANSFER_OUT', '-500.00', 1),
 						],
 					},

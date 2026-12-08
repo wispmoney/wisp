@@ -10,7 +10,6 @@ import {
   SORT_ICON,
   TRANSACTION_FILTERS,
   type TransactionFilterId,
-  filterKeysOf,
 } from '@/features/banking/utils/transaction-filter-list';
 
 import {useBankTransactionFilterLabels} from './use-bank-transaction-filter-labels';
@@ -33,19 +32,14 @@ export function useBankTransactionFilterItems(
   const clear = useClearBankTransactionSearch();
   const labels = useBankTransactionFilterLabels(filters, today);
   const {showsAccountFilter} = useActiveBankAccounts();
-  const summary = (...keys: (keyof BankTransactionFilterParams)[]) =>
-    labels.find((label) => keys.includes(label.key))?.label;
-  const item = (id: TransactionFilterId): BankTransactionFilterItem => {
-    const keys = filterKeysOf(id);
-    return {
-      key: id,
-      ...TRANSACTION_FILTERS[id],
-      summary: summary(...keys),
-      isSet: keys.some((key) => isFilterSet(filters[key])),
-      onReset: () => clear(...keys),
-      wide: id === 'date',
-    };
-  };
+  const item = (id: TransactionFilterId): BankTransactionFilterItem => ({
+    key: id,
+    ...TRANSACTION_FILTERS[id],
+    summary: labels.find((label) => label.key === id)?.label,
+    isSet: isFilterSet(filters[id]),
+    onReset: () => clear(id),
+    wide: id === 'date',
+  });
   const sortItem: BankTransactionFilterItem = {
     key: 'sort',
     label: sortLabel(sort),

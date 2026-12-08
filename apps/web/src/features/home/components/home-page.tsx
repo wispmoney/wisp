@@ -221,7 +221,7 @@ function HomeCards({
     reviewCounts && hasData !== undefined && reminderRows
       ? toDoRows({
           hasData,
-          toCheck: reviewCounts.needsAttention,
+          uncategorized: reviewCounts.uncategorized,
           waiting: waitingClosed
             ? undefined
             : {

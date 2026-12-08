@@ -30,7 +30,10 @@ export function isBankTransactionCategory(value: string): value is BankTransacti
 	return (BANK_TRANSACTION_CATEGORIES as readonly string[]).includes(value);
 }
 
-/** Filters for transactions without a category. */
+/**
+ * Filters for transactions without a usable category: none, or `NEEDS_REVIEW`. Breakdowns key those rows by it, so a
+ * part's key lists that part's rows.
+ */
 export const BANK_TRANSACTION_UNCATEGORIZED = 'UNCATEGORIZED' as const;
 export const BANK_TRANSACTION_CATEGORY_FILTER_VALUES = [
 	...BANK_TRANSACTION_CATEGORIES,
@@ -185,9 +188,20 @@ export const BANK_TRANSACTION_CATEGORY_DEFINITIONS: readonly BankTransactionCate
 	},
 ];
 
+/**
+ * The categories as owners read them (exports, AI clients). The model reads `NEEDS_REVIEW` under its own name and
+ * description; owners know those rows as uncategorized.
+ */
+export const BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS: readonly BankTransactionCategoryDefinition[] =
+	BANK_TRANSACTION_CATEGORY_DEFINITIONS.map((definition) =>
+		definition.value === 'NEEDS_REVIEW'
+			? {...definition, label: 'Uncategorized', description: 'Transactions the AI could not place in a category.'}
+			: definition,
+	);
+
 /** The filter-only `UNCATEGORIZED` value, as category lists the API serves describe it. */
 export const BANK_TRANSACTION_UNCATEGORIZED_DEFINITION = {
 	value: BANK_TRANSACTION_UNCATEGORIZED,
-	label: 'Not categorized',
-	description: 'Filter transactions without a category.',
+	label: 'Uncategorized',
+	description: 'Filter transactions without a category, or that the AI could not place in one.',
 } as const;

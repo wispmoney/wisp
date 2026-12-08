@@ -2,7 +2,7 @@ import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import type {CallToolResult} from '@modelcontextprotocol/sdk/types.js';
 import {Logger} from '@nestjs/common';
 import {
-	BANK_TRANSACTION_CATEGORY_DEFINITIONS,
+	BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS,
 	BANK_TRANSACTION_UNCATEGORIZED_DEFINITION,
 	BREAKDOWN_DIMENSIONS,
 	BREAKDOWN_INTERVALS,
@@ -182,7 +182,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 				{
 					type: 'text',
 					text: JSON.stringify([
-						...BANK_TRANSACTION_CATEGORY_DEFINITIONS,
+						...BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS,
 						BANK_TRANSACTION_UNCATEGORIZED_DEFINITION,
 					]),
 				},

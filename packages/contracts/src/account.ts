@@ -18,7 +18,7 @@ export type Account = {
 	isOperator: boolean;
 	/**
 	 * Whether new transactions go to the AI provider to be categorized. Off, they get only the own-transfer and
-	 * exchange rules and the owner's own picks, and land in To check.
+	 * exchange rules and the owner's own picks, and stay uncategorized.
 	 */
 	aiCategorizationEnabled: boolean;
 	/**

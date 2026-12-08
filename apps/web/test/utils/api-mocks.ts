@@ -141,7 +141,7 @@ export const EMPTY_REVIEW_COUNTS: BankTransactionReviewCounts = {
   categorizationFailed: 0,
   categorizing: 0,
   missingBaseAmount: 0,
-  needsAttention: 0,
+  uncategorized: 0,
   waiting: 0,
   waitingUntil: null,
   waitingLast: null,

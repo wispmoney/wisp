@@ -9,7 +9,7 @@ import {toast} from 'sonner';
 import {HttpError, api, wasToasted} from '@/utils/api';
 
 import {BankTransactionFilterParams} from '../types/bank-transaction';
-import {isToCheck} from '../utils/formatters';
+import {isUncategorized} from '../utils/formatters';
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
 import {replaceListedTransaction} from './listed-transactions';
 import {bankQueryKeys} from './query-keys';
@@ -64,8 +64,8 @@ function matchesBankTransactionFilters(
   transaction: BankTransaction,
   filters: BankTransactionFilterParams | undefined,
 ) {
-  // A row picked a category for leaves To check at once.
-  if (filters?.needsAttention && !isToCheck(transaction)) return false;
+  // A row picked a category for leaves the uncategorized list at once.
+  if (filters?.uncategorized && !isUncategorized(transaction)) return false;
   const categories = filters?.categories;
   if (
     categories &&

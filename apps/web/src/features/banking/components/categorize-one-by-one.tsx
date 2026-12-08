@@ -40,15 +40,15 @@ type Batch = {rows: BankTransaction[]; remaining: number; sortedBefore: number};
 type Walked = {sorted: string[]; skipped: string[]};
 
 /**
- * The next rows to check that the walk has not reached. Sorted rows leave To check and skipped ones stay, newest
+ * The next rows of the list that the walk has not reached. Sorted rows leave the list and skipped ones stay, newest
  * first, so they start after the skipped ones; a page holding only rows already reached moves on to the next.
  */
-async function loadBatch({sorted, skipped}: Walked): Promise<Batch> {
+async function loadBatch(list: CategorizeList, {sorted, skipped}: Walked): Promise<Batch> {
   const reached = new Set([...sorted, ...skipped]);
   for (let pageIndex = Math.floor(skipped.length / QUEUE_SIZE); ; pageIndex++) {
     const page = await api.get<BankTransactionsResponse>(
       `/bank-transactions?${new URLSearchParams({
-        'filter[needsAttention]': 'true',
+        [`filter[${list}]`]: 'true',
         'pagination[pageIndex]': String(pageIndex),
         'pagination[pageSize]': String(QUEUE_SIZE),
       })}`,
@@ -59,9 +59,12 @@ async function loadBatch({sorted, skipped}: Walked): Promise<Batch> {
   }
 }
 
+/** The rows the walk goes through: the uncategorized ones, or the ones waiting for the AI. */
+export type CategorizeList = 'uncategorized' | 'waiting';
+
 type Trail = {ids: string[]; doneBefore: number[]; at: number | null};
 
-export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
+export function CategorizeOneByOne({list, onClose}: {list: CategorizeList; onClose: () => void}) {
   const [sorted, setSorted] = useState<string[]>([]);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [trail, setTrail] = useState<Trail>({ids: [], doneBefore: [], at: null});
@@ -71,8 +74,8 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
   // eslint-disable-next-line @tanstack/query/exhaustive-deps -- the rows reached so far shape only the next batch, not which query this is
   const queue = useInfiniteQuery({
     // Outside the transaction lists' keys, so a saved category doesn't reshuffle the rows mid-walk.
-    queryKey: ['to-check-one-by-one'],
-    queryFn: () => loadBatch(walkedRef.current),
+    queryKey: ['categorize-one-by-one', list],
+    queryFn: () => loadBatch(list, walkedRef.current),
     initialPageParam: 0,
     // A batch with no rows means none is left that the walk has not reached.
     getNextPageParam: (last, batches) => (last.rows.length > 0 ? batches.length : undefined),
@@ -121,22 +124,19 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
       return (
         <LoadErrorState
           size='section'
-          title="Couldn't load transactions to check"
+          title="Couldn't load the transactions to categorize"
           error={queue.error}
           onRetry={() => void (isFetchNextPageError ? fetchNextPage() : queue.refetch())}
         />
       );
     if (hasNextPage) return <WalkSkeleton />;
     return (
-      <section
-        aria-label='All checked'
-        className='grid justify-items-center gap-3 pt-12 text-center'
-      >
+      <section aria-label='All done' className='grid justify-items-center gap-3 pt-12 text-center'>
         <CircleCheck aria-hidden='true' className='size-10 text-success' />
-        <h2 className='text-section-title'>All checked</h2>
+        <h2 className='text-section-title'>All done</h2>
         <p className='text-body text-muted-foreground'>
           {sorted.length.toLocaleString()} sorted
-          {skipped.length > 0 && ` · ${skipped.length.toLocaleString()} skipped, still in To check`}
+          {skipped.length > 0 && ` · ${skipped.length.toLocaleString()} skipped, still ${list}`}
         </p>
         <Button className='mt-3' onClick={onClose}>
           Back to Transactions
@@ -150,12 +150,12 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
         <Button
           variant='quiet'
           size={desktop ? 'corner' : 'cornerSheet'}
-          aria-label='Close one by one'
+          aria-label='Close Categorize'
           onClick={onClose}
         >
           <X aria-hidden='true' />
         </Button>
-        <Title className='text-body font-medium'>To check</Title>
+        <Title className='text-body font-medium'>Categorize</Title>
         <span
           className='pr-2 numeric text-body-small text-muted-foreground'
           data-testid='one-by-one-progress'
@@ -164,7 +164,7 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
         </span>
       </header>
       <Description className='sr-only'>
-        Choose a category for each transaction to check, or skip it.
+        Choose a category for each transaction, or skip it.
       </Description>
       <Progress
         aria-hidden='true'
@@ -212,7 +212,7 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
   return desktop ? (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        data-testid='to-check-one-by-one'
+        data-testid='categorize-one-by-one'
         closeButton={false}
         ownScroll
         // The walk takes the focus itself, not Close: ← and → would otherwise light Close's focus ring.
@@ -229,7 +229,7 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side='bottom'
-        data-testid='to-check-one-by-one'
+        data-testid='categorize-one-by-one'
         closeButton={false}
         className='inset-y-0 flex h-dvh max-h-dvh flex-col gap-0 rounded-none border-0 p-0 pb-[env(safe-area-inset-bottom)]'
       >
@@ -242,7 +242,7 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
 /** The row and the categories' shape while rows load, so the first one lands without the page moving. */
 function WalkSkeleton() {
   return (
-    <div role='status' aria-label='Loading transactions to check' className='grid gap-4'>
+    <div role='status' aria-label='Loading transactions to categorize' className='grid gap-4'>
       <Skeleton className='h-12 w-full rounded-md' />
       <div className='grid gap-1'>
         {Array.from({length: 10}, (_, index) => (

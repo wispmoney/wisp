@@ -44,7 +44,7 @@ test.describe('Home', () => {
     await page.clock.setFixedTime(new Date('2026-10-20T12:00:00.000Z'));
   });
 
-  test('shows the month against the usual pace up to the last synced day, how far the data runs, and what to check', async ({
+  test('shows the month against the usual pace up to the last synced day, how far the data runs, and what to categorize', async ({
     page,
     homePage,
   }) => {
@@ -73,10 +73,10 @@ test.describe('Home', () => {
     await expect(homePage.accountsTotal).toHaveText('€7,584.60');
 
     const toDo = homePage.card('To do');
-    await expect(toDo).toContainText('Check 2 transactions');
+    await expect(toDo).toContainText('2 uncategorized');
     await expectAccessible(page);
-    await toDo.getByRole('link', {name: 'Check'}).click();
-    await expect(page).toHaveURL(/\/transactions\?needsAttention=true$/);
+    await toDo.getByRole('link', {name: 'Categorize'}).click();
+    await expect(page).toHaveURL(/\/transactions\?uncategorized=true$/);
   });
 
   test('keeps hidden and reordered cards on this device', async ({page, homePage}) => {
@@ -170,8 +170,8 @@ test.describe('Home navigation badges', () => {
     await page.goto('/');
 
     const primary = page.getByRole('navigation', {name: 'Primary'}).first();
-    // Two to check and one failed; the five still categorizing are not counted.
-    const transactions = primary.getByRole('link', {name: 'Transactions, 3 to check'});
+    // Two the AI could not place and one failed; the five still categorizing are not counted.
+    const transactions = primary.getByRole('link', {name: 'Transactions, 3 uncategorized'});
     await expect(transactions.getByText('3', {exact: true})).toBeVisible();
     await expect(
       primary.getByRole('link', {name: 'Accounts, a bank needs attention'}),
@@ -198,7 +198,7 @@ test.describe('Home navigation badges', () => {
     await page.goto('/');
 
     const primary = page.getByRole('navigation', {name: 'Primary'}).first();
-    await expect(primary.getByRole('link', {name: 'Transactions, 3 to check'})).toBeVisible();
+    await expect(primary.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
     await expect(primary.getByRole('link', {name: /attention|reconnecting/})).toHaveCount(0);
     const accounts = page.getByRole('main').getByRole('region', {name: 'Accounts', exact: true});
     await expect(accounts).toContainText('Up to 14 Oct 2025');
@@ -296,7 +296,7 @@ test.describe('Home navigation badges', () => {
     });
   }
 
-  test('without anything to check or reconnect, the tabs carry no badge and To do steps aside', async ({
+  test('without anything to categorize or reconnect, the tabs carry no badge and To do steps aside', async ({
     page,
     homePage,
   }) => {
@@ -306,7 +306,7 @@ test.describe('Home navigation badges', () => {
         categorizationFailed: 0,
         categorizing: 4,
         missingBaseAmount: 2,
-        needsAttention: 0,
+        uncategorized: 0,
         waiting: 0,
         waitingUntil: null,
         waitingLast: null,
@@ -330,7 +330,7 @@ test.describe('Home navigation badges', () => {
     });
     await page.goto('/');
     const tabs = page.getByRole('navigation', {name: 'Primary'}).last();
-    await expect(tabs.getByRole('link', {name: 'Transactions, 3 to check'})).toBeVisible();
+    await expect(tabs.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
     await expect(tabs.getByRole('link', {name: 'Accounts, a bank needs attention'})).toBeVisible();
   });
 });

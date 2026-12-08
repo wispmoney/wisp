@@ -1,9 +1,7 @@
 import {useNavigate} from '@tanstack/react-router';
 import {
   BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES,
-  BANK_TRANSACTION_CATEGORIES,
   BANK_TRANSACTION_CATEGORIZATION_SOURCES,
-  BANK_TRANSACTION_UNCATEGORIZED,
   type BankTransactionCategory,
   type Tag,
 } from '@wisp/contracts';
@@ -14,15 +12,14 @@ import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-acco
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
 import {
   BANK_TRANSACTION_CATEGORY_LABELS,
-  BANK_TRANSACTION_UNCATEGORIZED_LABEL,
   type BankTransactionFilterParams,
 } from '@/features/banking/types/bank-transaction';
 import {AMOUNT_FILTER_PRESETS, formatAmountBound} from '@/features/banking/utils/amount-filter';
+import {PICKABLE_CATEGORIES} from '@/features/banking/utils/bank-transaction-category-meta';
 import {DATE_FILTER_PRESETS, coversSameDays} from '@/features/banking/utils/date-filter-presets';
 import {CASH_FLOW_LABELS} from '@/features/banking/utils/drill-filters';
 import {formatBankTransactionCategorySource} from '@/features/banking/utils/formatters';
 import {
-  STATUS_FILTER_OPTIONS,
   TRANSACTION_FILTERS,
   type TransactionFilterId,
 } from '@/features/banking/utils/transaction-filter-list';
@@ -33,7 +30,6 @@ import {useBankTransactionAmountFilter} from './use-bank-transaction-amount-filt
 import {useBankTransactionArrayFilter} from './use-bank-transaction-array-filter';
 import {useBankTransactionCashFlowFilter} from './use-bank-transaction-cash-flow-filter';
 import {useBankTransactionMerchantFilter} from './use-bank-transaction-merchant-filter';
-import {useBankTransactionStatusFilter} from './use-bank-transaction-status-filter';
 import {useDebouncedValue} from './use-debounced-value';
 
 const MATCHES_SHOWN = 24;
@@ -66,7 +62,6 @@ export function useBankTransactionFilterMatches(
   const accountFilter = useBankTransactionArrayFilter(filters, 'bankAccountIds');
   const sources = useBankTransactionArrayFilter(filters, 'categorySources');
   const cashFlows = useBankTransactionCashFlowFilter(filters);
-  const status = useBankTransactionStatusFilter(filters);
   const merchant = useBankTransactionMerchantFilter(filters);
   const amount = useBankTransactionAmountFilter(filters);
   const currency = useReportingCurrency().data?.currency;
@@ -100,19 +95,14 @@ export function useBankTransactionFilterMatches(
         onPick: () => amount.apply(isOn ? {} : preset.range),
       };
     }),
-    ...[BANK_TRANSACTION_UNCATEGORIZED, ...BANK_TRANSACTION_CATEGORIES].map(
-      (category): Candidate => ({
-        id: `categories-${category}`,
-        filter: 'categories',
-        label:
-          category === BANK_TRANSACTION_UNCATEGORIZED
-            ? BANK_TRANSACTION_UNCATEGORIZED_LABEL
-            : BANK_TRANSACTION_CATEGORY_LABELS[category],
-        mark: {category: category === BANK_TRANSACTION_UNCATEGORIZED ? null : category},
-        isOn: categories.selectedValues.includes(category),
-        onPick: () => void categories.toggle(category),
-      }),
-    ),
+    ...PICKABLE_CATEGORIES.map((category): Candidate => ({
+      id: `categories-${category}`,
+      filter: 'categories',
+      label: BANK_TRANSACTION_CATEGORY_LABELS[category],
+      mark: {category},
+      isOn: categories.selectedValues.includes(category),
+      onPick: () => void categories.toggle(category),
+    })),
     ...(tags ?? []).map((tag): Candidate => ({
       id: `tagIds-${tag.id}`,
       filter: 'tagIds',
@@ -135,13 +125,6 @@ export function useBankTransactionFilterMatches(
       words: `${account.name} ${account.bankName} ${account.currency}`,
       isOn: accountFilter.selectedValues.includes(account.id),
       onPick: () => void accountFilter.toggle(account.id),
-    })),
-    ...STATUS_FILTER_OPTIONS.map(({key, label}): Candidate => ({
-      id: `status-${key}`,
-      filter: 'status',
-      label,
-      isOn: status.isOn(key),
-      onPick: () => status.toggle(key),
     })),
     ...BANK_TRANSACTION_CATEGORIZATION_SOURCES.map((source): Candidate => ({
       id: `categorySources-${source}`,

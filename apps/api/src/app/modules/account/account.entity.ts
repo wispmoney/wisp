@@ -58,8 +58,8 @@ export class Account {
 	bankSyncEnabled: boolean;
 
 	/**
-	 * Whether new transactions go to the AI provider to be categorized (`CategorizationScheduler`). Off, they land in
-	 * To check; categories already given stay. The column mapper and merchant logos do not read it.
+	 * Whether new transactions go to the AI provider to be categorized (`CategorizationScheduler`). Off, they stay
+	 * uncategorized; categories already given stay. The column mapper and merchant logos do not read it.
 	 */
 	@Column({type: 'boolean', default: true})
 	aiCategorizationEnabled: boolean;

@@ -26,7 +26,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await page.goto('/');
 
     const rows = toDoRows(page);
-    await expect(rows.first()).toContainText('Check 3 transactions');
+    await expect(rows.first()).toContainText('3 uncategorized');
     const card = rows.nth(1);
     await expect(card).toContainText('Add Wisp to your Home Screen');
     await card.getByRole('button', {name: 'Add'}).click();
@@ -44,7 +44,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await card.getByRole('button', {name: "Don't show again"}).click();
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
     await page.reload();
-    await expect(rows.first()).toContainText('Check 3 transactions');
+    await expect(rows.first()).toContainText('3 uncategorized');
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
 
     await page.goto('/settings/notifications');
@@ -63,7 +63,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(page).toHaveURL(/\/settings$/);
     await page.evaluate(() => localStorage.setItem('wisp-install-card-dismissed', '1'));
     await page.getByTestId('app-tab-bar').getByRole('link', {name: 'Home'}).click();
-    await expect(toDoRows(page).first()).toContainText('Check 3 transactions');
+    await expect(toDoRows(page).first()).toContainText('3 uncategorized');
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
     await page.evaluate(() => localStorage.removeItem('wisp-install-card-dismissed'));
     await page.reload();
@@ -87,7 +87,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     });
     await mockSyntheticHome(page);
     await page.goto('/');
-    await expect(toDoRows(page).first()).toContainText('Check 3 transactions');
+    await expect(toDoRows(page).first()).toContainText('3 uncategorized');
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
 
     await page.goto('/settings/notifications');

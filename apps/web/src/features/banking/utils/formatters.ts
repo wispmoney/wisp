@@ -161,10 +161,10 @@ export function formatBankTransactionCategory(value: string | null | undefined) 
 }
 
 /**
- * To check: rows the AI could not place (Needs review), rows whose categorization failed and rows skipped with AI
- * categorization off, as the navigation counts them.
+ * Uncategorized: rows the AI could not place (`NEEDS_REVIEW`), rows whose categorization failed and rows skipped with
+ * AI categorization off, as the navigation counts them.
  */
-export function isToCheck(transaction: Pick<BankTransaction, 'category' | 'categoryStatus'>) {
+export function isUncategorized(transaction: Pick<BankTransaction, 'category' | 'categoryStatus'>) {
   return (
     transaction.category === 'NEEDS_REVIEW' ||
     ((transaction.categoryStatus === 'FAILED' || transaction.categoryStatus === 'SKIPPED') &&
