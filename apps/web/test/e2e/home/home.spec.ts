@@ -155,7 +155,7 @@ test.describe('Home on reopen', () => {
 test.describe('Home navigation badges', () => {
   test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
-  test('Transactions counts what needs review and Accounts flags a bank to reconnect', async ({
+  test('Transactions counts what is uncategorized and Accounts flags a bank to reconnect', async ({
     page,
     homePage,
   }) => {

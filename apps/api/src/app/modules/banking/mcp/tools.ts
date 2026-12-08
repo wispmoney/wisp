@@ -235,7 +235,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'review_counts',
 		{
-			description: `Read counts of transactions needing review or categorization. ${BANK_DATA_NOTICE}`,
+			description: `Read counts of uncategorized transactions and of those still waiting for a category. ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({}),
 			annotations,
 		},

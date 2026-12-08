@@ -172,7 +172,7 @@ export type BankTransaction = {
 	tags: Tag[];
 	categoryConfidence: string | null;
 	/**
-	 * For a row the AI left in Needs review: the categories it most likely belongs to, most likely first, at most
+	 * For a row the AI could not place (`NEEDS_REVIEW`): the categories it most likely belongs to, most likely first, at most
 	 * three. Empty for every other row.
 	 */
 	categorySuggestions: BankTransactionCategory[];
