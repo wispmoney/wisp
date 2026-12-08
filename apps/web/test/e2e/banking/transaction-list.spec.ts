@@ -3436,6 +3436,80 @@ test.describe('on a phone', () => {
     await expect(title).toBeVisible();
   });
 
+  test('a sheet keeps its search box in view while the on-screen keyboard opens over it and changes height', async ({
+    page,
+  }) => {
+    await mockLedger(page, history());
+    await page.goto('/transactions');
+    await expect(listRows(page)).toHaveCount(50);
+    // No test browser shows a keyboard: this stands in for one by shrinking the visual viewport from below, which is
+    // how a phone reports it.
+    const keyboard = (height: number) =>
+      page.evaluate((shown) => {
+        const viewport = window.visualViewport!;
+        Object.defineProperty(viewport, 'height', {
+          configurable: true,
+          get: () => window.innerHeight - shown,
+        });
+        viewport.dispatchEvent(new Event('resize'));
+      }, height);
+    const inView = (field: Locator) =>
+      field.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= window.visualViewport!.height;
+      });
+    const dock = page.getByRole('toolbar', {name: 'Selected transactions'});
+    const sheets = [
+      {
+        open: () => page.getByRole('button', {name: 'Filter and sort'}).click(),
+        search: page.getByRole('searchbox', {name: 'Search filters'}),
+      },
+      {
+        open: async () => {
+          await listRows(page).nth(0).getByRole('checkbox').tap();
+          await dock.getByRole('button', {name: 'Tag'}).click();
+        },
+        search: page.getByTestId('bulk-tag-sheet').getByRole('combobox'),
+      },
+      {
+        open: () => dock.getByRole('button', {name: 'Category'}).click(),
+        search: page.getByRole('searchbox', {name: 'Search categories'}),
+      },
+    ];
+    for (const [index, {open, search}] of sheets.entries()) {
+      await open();
+      // The box is tapped while the sheet is a quarter of the way up.
+      const sheet = page.getByRole('dialog');
+      await sheet.evaluate((element) => {
+        for (const animation of element.getAnimations()) {
+          animation.pause();
+          animation.currentTime = Number(animation.effect!.getComputedTiming().duration) / 4;
+        }
+      });
+      await search.focus();
+      await keyboard(320);
+      await sheet.evaluate((element) => {
+        for (const animation of element.getAnimations()) animation.finish();
+      });
+      await animationsSettled(sheet);
+      await expect.poll(() => inView(search), `sheet ${index} over the keyboard`).toBe(true);
+      // Each of these sheets is taller than the room left, so it takes all of it under the 16px it keeps clear.
+      expect((await boxOf(sheet)).y, `sheet ${index} over the keyboard`).toBe(16);
+      // The keyboard loses a row, as when its suggestions close.
+      await keyboard(250);
+      await expect.poll(() => inView(search), `sheet ${index} over a shorter keyboard`).toBe(true);
+      await keyboard(0);
+      // A browser bar or a rounded pixel also shortens the visual viewport; the sheet keeps its own height limit then.
+      const limit = () => sheet.evaluate((element) => getComputedStyle(element).maxHeight);
+      const ownLimit = await limit();
+      await keyboard(40);
+      expect(await limit(), `sheet ${index} with no keyboard`).toBe(ownLimit);
+      await keyboard(0);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+  });
+
   test('a row held while the search box is open starts picking, and Done brings the header back with the search in force', async ({
     page,
     browserName,
