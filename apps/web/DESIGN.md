@@ -64,11 +64,11 @@ on the Wisp look as installed. Inline styles and SVG attributes read
 for actions, links and selected values only.
 
 **Row states.** Rows, list items and the items of menus, selects and searchable lists take
-`wash-hover` under the pointer or keyboard highlight. The open row, ticked rows, a picked item and
+`wash-hover` under the pointer or keyboard highlight. The open row, picked rows, a picked item and
 the days between a chosen date range's Midnight ends sit on `wash-selection`, a shade deeper, and `wash-selection-hover`
-under the pointer. The wash alone marks the selection: a picked item adds its check, and ticked
+under the pointer. The wash alone marks the selection: a picked item adds its check, and picked
 rows their checked box. These three are washes of the text colour laid over whatever is below, so
-one strength reads on a card, the page, a dialog or a filled control. Buttons and toggles keep
+one strength reads on any surface. Buttons and toggles keep
 `accent`, so they still read as controls.
 
 **Contrast.** Every pair the app renders clears WCAG AA in both themes; a new pair goes in
@@ -93,12 +93,11 @@ colours. A category's label, source and pending or failed status are always text
 
 ### Typography
 
-Inter is the product typeface, self-hosted as a variable font at weights 100–900. UI copy, headings
-and money use Inter; the system monospace stack is only for identifiers such as IP addresses and
-error codes.
+Inter is the product typeface, self-hosted as a variable font; the system monospace stack is only
+for identifiers such as IP addresses and error codes.
 
 The named styles, from `text-page-title` to `text-caption`, and `numeric` for amounts so digits
-line up, are utilities in `src/index.css`, so a change there reaches every use. Use them rather than
+line up, are utilities in `src/index.css`. Use them rather than
 size and weight classes, and add no sizes outside that scale. One `text-page-title` per page, error
 and auth pages too.
 
@@ -123,7 +122,7 @@ The financial record is the subject: no decorative headers, tile mosaics or hero
 ### Shape
 
 Corners are small: `rounded-lg` for surfaces, `rounded-md` for controls and small overlays,
-`rounded-sm` for parts inside them, `rounded-full` for badges, avatars and leading tiles. Borders
+`rounded-sm` for parts inside them, `rounded-full` for badges, avatars, checkboxes and leading tiles. Borders
 are 1px hairlines; a control's boundary uses `input`.
 
 ### Elevation
@@ -133,7 +132,7 @@ chart tips may lift. Modal backdrops use `scrim`. No glow, glass or nested shado
 
 ### Motion
 
-Motion is brief (about 150–300 ms), subtle and off under reduced motion; never animate financial
+Motion is brief, subtle and off under reduced motion; never animate financial
 values continuously. Overlays and presses share motion classes in `src/index.css`.
 
 ### Icons
@@ -143,10 +142,8 @@ Lucide icons, 16px in controls. A meaningful icon has a text equivalent; a decor
 
 ### Enforcement
 
-- **Lint** (`eslint-rules/design.js`): raw colours, one-off sizes, focus rings, backdrop blur,
-  gradients and a text colour on a destructive fill are refused in component source; an exception
-  is a disable comment that gives its reason.
-- **Contrast, categories, tags:** the specs above.
+- **Lint** (`eslint-rules/design.js`) refuses raw colours, one-off sizes and focus rings in
+  component source; an exception is a disable comment that gives its reason.
 - **Layout:** the layout specs under `test/e2e`, 1440 to 320px, both themes, demo and
   worst-case data.
 
@@ -167,7 +164,7 @@ Outlines, not box-shadow rings, because they survive forced-colours mode.
 action, in Midnight (on Accounts, Import a file without bank sync); `outline` serves secondary,
 row and empty-state actions; `secondary` is a filled action beside a primary one; `ghost`
 serves toolbar and dismiss actions; `destructiveGhost` opens a confirmed removal; `row` is a Show
-more footer that spans a flush card; `link` is an action inside text; `destructive` confirms a destructive action, `default` a merge. An `icon` button has an `aria-label`.
+more footer that spans a flush card; `link` is an action inside text; `quiet` a ghost action in muted text; `destructive` confirms a destructive action, `default` a merge. An `icon` button has an `aria-label`. `chip` and `chipRemove` size a filter chip's halves.
 
 `TextAction` (`src/components/shared/text-action.tsx`) is the `sm` ghost button in `primary` text
 for "All", "Open in Transactions" and each row's Add under a group's outline Add. Pending states pair motion with text.
@@ -175,19 +172,20 @@ for "All", "Open in Transactions" and each row's Add under a group's outline Add
 ### Toggles and segmented controls
 
 Pick-one buttons are a `ToggleGroup`; chosen preview tiles add a 2px `primary` edge. Separate
-segments (interval, view, date range, file type) are `segment`, `secondary` when chosen.
+segments (interval, view, amount range, file type) are `segment`, `secondary` when chosen, `segmentFit` sharing a row's width. A
+`Checkbox` is a circle, ticked or dashed when mixed; a pick-one list (`PickOneList`) shows a bare tick instead.
 
 ### Cards and grouped surfaces
 
 `Card` (`src/components/ui/card.tsx`) is a flat bordered surface; a table card aligns its header and
-first column with the card's padding. Grouped lists (settings, a day's transactions) are one bordered
-list of divided rows; one long feed (Transactions) runs them edge to edge on phones. A card is one
+first column with the card's padding. Grouped lists (settings) are one bordered
+list of divided rows; one long feed (Transactions) runs them edge to edge with no card. A card is one
 record; never nest cards or build statistic-tile collections.
 
 ### Inputs and fields
 
-Inputs and select triggers match the control height. Errors are a plain-language destructive
-`FormMessage`.
+Inputs and select triggers match the control height. Errors are plain-language and destructive:
+`FormMessage` in a form, else `FieldError`.
 
 ### Tables and transaction rows
 
@@ -196,11 +194,31 @@ where the row opens the full view; dialog selection rows wrap, keeping similar n
 Navigating rows show keyboard focus.
 
 Every transaction and recurring row starts with a round tile: the merchant's logo, else the category
-glyph, in the category's colour (or brand colours on the `bank-logo-plate`). Transfers, exchanges,
-uncategorised rows, accounts, imports and empty states use the neutral `transaction-tile`. The shared row's second line keeps the category whole while the account yields.
+glyph (or brand colours on the `bank-logo-plate`). A tile is one recipe: its colour as the icon, at
+30% as the border, at 10% as the fill. The colour is the category's, else grey (`transaction-tile`):
+transfers, exchanges, uncategorised rows, accounts, imports and empty states. Beside its name a
+category is its bare line icon (`BankTransactionCategoryIcon`), grey for a transfer, an exchange or
+no category, a `warning` alert icon on a row to check; always an icon, never a tile or a dot. A phone row's second line holds the category, not the account.
 Logo loading: `docs/frontend-conventions.md`. No per-merchant exceptions; logos are display only.
 
+Transactions is a flat list: hairline-divided rows edge to edge under day headings. Two row
+forms: on a wide list one line with a small tile and Category and Account columns; on phones
+and narrow lists two lines. Its header is one line: title, a `muted` search, ghost `icon` buttons, More.
+
+**Selecting rows.** A row's checkbox takes its tile's place: on hover, on focus, and on every row
+of a touch screen while picking, which a held row starts. `SelectionDock`
+(`src/components/shared/selection-dock.tsx`) replaces the list's footer with ghost actions; where
+narrow its `SelectionLine` replaces the header. An action's question opens over its button. A
+total shows only when exact.
+
 Bank artwork keeps its original colours on the `bank-logo-plate`, a light plate in both themes.
+
+### Filters and sort
+
+A list has one `FilterMenu` (`src/components/shared/filter-menu.tsx`): each panel opens beside it, no
+taller than the full menu; on phones a sheet closed by "Show N transactions". A search box in a menu, panel or pop-up is
+`CommandInput`'s line (`SearchInput` `panel`), its caret the focus sign. `FilterChips` show what is in force, a
+non-default order included: icon and value ("First +2"), a value with a panel edits, × removes, Clear from two.
 
 ### Overlays
 
@@ -211,7 +229,18 @@ Escape, clicking outside and swiping down close any overlay; every bottom overla
 it drags. One by one fills a phone (a dialog from `lg`); outside taps close questions.
 
 Details open at their address: a rail narrowing the page from `lg`, else a `Drawer` or
-`ResponsiveDialog`; corner Close and Back, centred header, bordered cards, payments opening inside.
+`ResponsiveDialog`; plain ghost `corner` Close and Back (`PanelCornerButton`), payments opening inside. Recurring's details
+keep a centred header and bordered cards.
+
+### Properties panel
+
+A transaction's details and a merchant's payment history lead with a `PropertyHeader`
+(`src/components/shared/property-list.tsx`): the headline amount, then tile and name; nothing below
+sits in a card. Facts are a `PropertyList`: a muted label, its value beside it, a hairline under
+each row. A field in a row is `muted` (`fieldVariants`), borderless on grey; a category still to check takes a `warning`
+edge with "To check" under it. A setting is a `flush` `SwitchRow`
+(`src/components/shared/switch-row.tsx`), its way back a `TextAction`. Sections below are flat
+under `text-label` headings, lists and charts under `text-card-title`; a pinned Close sits on the panel's fill.
 
 ### Badges
 
@@ -222,19 +251,19 @@ Details open at their address: a rail narrowing the page from `lg`, else a `Draw
 An inline message about the thing it sits in (a refused import, a failed save) is an `Alert`
 (`src/components/ui/alert.tsx`), never a hand-styled box or bare red text.
 
-- **Variants.** `default` explains or offers a next step; `warning` is attention that is not a
-  failure; `destructive` is a refusal or a failed operation. Text stays foreground and muted; the
-  glyph and the edge carry the tone.
+- **Variants.** `default` explains or offers a next step; `plain` is `default` unboxed, above a
+  flat list; `warning` is attention, not failure; `destructive` a refusal or failed operation. Text
+  stays foreground and muted; the glyph and edge carry the tone.
 - **Glyph.** Names the subject (`FileX` a refused file, `Clock` consent ending, `CloudOff` a failed
   load), not the tone alone.
-- **Announcing.** `role='alert'` for a message that appears in answer to the user, `role='status'`
-  for a quiet update, none for a notice present from the start.
+- **Announcing.** `role='alert'` for a message answering the user, `role='status'` for a quiet
+  update, none for a notice present from the start.
 - A message about one field stays on the field; a failed list or section load is a `StateMessage`.
 
-### Toasts and skeletons
+### Toasts
 
 Toasts are Sonner, following the in-app theme; status toasts take that status's `-muted` field and
-colour. A `Skeleton` is sized as what it stands in for (Patterns).
+colour.
 
 ## Patterns
 
@@ -248,8 +277,8 @@ gets an alert, a toast or neither: `docs/frontend-conventions.md`.
 ### Empty and error states
 
 Empty, not-found and failed loads use `src/components/shared/state-message.tsx`. The state
-is left-aligned like the record it stands in for: a round tile, a title, a muted description and
-the next action. Never centre the state or float a large icon on its own.
+is left-aligned like the record it stands in for, with no card: a round tile, a title, a muted
+description and the next action. Never centre the state or float a large icon on its own.
 
 - **Tile.** Empty and not-found states use the leading transaction tile, as in the ledger rows; a
   failed load uses `destructive`. The glyph names the state (`CloudOff` for a server failure,
@@ -278,7 +307,8 @@ Navigation is a quiet index without breadcrumbs; the title and active item say w
 
 ### Settings lists and forms
 
-Settings are grouped rows built from `src/features/settings/components/settings-group.tsx`, with
+Settings are grouped rows built from `src/features/settings/components/settings-group.tsx` and
+`SwitchRow`, with
 the screen rules in `docs/settings-screens.md`. Log out and Delete account are `destructive` rows,
 and account deletion is its own group.
 

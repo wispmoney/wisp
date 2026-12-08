@@ -996,6 +996,59 @@ describe('BankTransactionController', () => {
 		}
 	});
 
+	it('filters the list, its totals and its day totals by the amount in the reporting currency', async () => {
+		const may = (day: number) => `2026-05-${String(day).padStart(2, '0')}`;
+		const rows = await fixtures.createTransactions(fixtureBankAccount, [
+			bookedRow(may(1), '-5.00', {valueDate: null}),
+			bookedRow(may(2), '-10.00', {valueDate: null}),
+			bookedRow(may(3), '-50.00', {valueDate: null}),
+			bookedRow(may(4), '100.00', {valueDate: null, category: 'INCOME'}),
+			bookedRow(may(5), '-200.00', {valueDate: null}),
+			// Matched by its converted amount, not by the amount in its own currency.
+			bookedRow(may(6), '-80.00', {valueDate: null, currency: 'USD', amountInBaseCurrency: '-70.00'}),
+			bookedRow(may(7), '-60.00', {valueDate: null, amountInBaseCurrency: null}),
+		]);
+		const [five, ten, fifty, hundredIn, twoHundred, converted] = rows.map(({id}) => id);
+		const inMay = (amount: Record<string, string>) => ({
+			'filter[date][from]': may(1),
+			'filter[date][to]': may(31),
+			'pagination[pageSize]': '100',
+			...amount,
+		});
+		const idsFor = async (amount: Record<string, string>) => {
+			const response = await verifiedAgent.get('/bank-transactions').query(inMay(amount)).expect(200);
+			return response.body.transactions.map(({id}: {id: string}) => id).sort();
+		};
+		const sorted = (...ids: string[]) => [...ids].sort();
+
+		try {
+			expect(await idsFor({'filter[amount][min]': '50'})).toEqual(
+				sorted(fifty, hundredIn, twoHundred, converted),
+			);
+			expect(await idsFor({'filter[amount][max]': '10.00'})).toEqual(sorted(five, ten));
+			const between = {'filter[amount][min]': '10', 'filter[amount][max]': '70'};
+			expect(await idsFor(between)).toEqual(sorted(ten, fifty, converted));
+
+			const totals = await verifiedAgent.get('/bank-transactions/totals').query(inMay(between)).expect(200);
+			expect(totals.body).toMatchObject({
+				count: 3,
+				spending: '130.00',
+				income: '0.00',
+				excluded: {missingBaseAmount: 0},
+			});
+			const days = await verifiedAgent
+				.get('/bank-transactions/day-totals')
+				.query(inMay({'filter[amount][min]': '100'}))
+				.expect(200);
+			expect(days.body.days).toEqual([
+				{date: may(5), spending: '200.00', income: '0.00', net: '-200.00'},
+				{date: may(4), spending: '0.00', income: '100.00', net: '100.00'},
+			]);
+		} finally {
+			await bankTransactionRepository.delete(rows.map(({id}) => id));
+		}
+	});
+
 	it.each([
 		['a positive page index', 'pagination[pageIndex]', '1', 200],
 		['the dashboard page size', 'pagination[pageSize]', '5', 200],
@@ -1024,6 +1077,9 @@ describe('BankTransactionController', () => {
 		['an unsupported cash flow', {'filter[cashFlows][]': 'EXPENSE'}],
 		['an unsupported base amount state', {'filter[baseAmount]': 'ANY'}],
 		['an unsupported categorization status', {'filter[categoryStatuses][]': 'PENDING'}],
+		['a negative amount', {'filter[amount][min]': '-1'}],
+		['an amount that is not a number', {'filter[amount][max]': 'ten'}],
+		['a lowest amount above the highest', {'filter[amount][min]': '100', 'filter[amount][max]': '10'}],
 	])('rejects %s', async (_case, query) => {
 		await verifiedAgent.get('/bank-transactions').query(query).expect(400);
 	});

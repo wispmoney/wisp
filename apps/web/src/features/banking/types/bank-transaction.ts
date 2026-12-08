@@ -1,4 +1,5 @@
 import {
+  BANK_TRANSACTION_AMOUNT_FILTER_PATTERN,
   BANK_TRANSACTION_BASE_AMOUNT_FILTER_VALUES,
   BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES,
   BANK_TRANSACTION_CATEGORIZATION_SOURCES,
@@ -68,6 +69,13 @@ export const BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS = [
   'CURRENCY_EXCHANGE',
   'OWN_TRANSFER',
 ] as const;
+export type BankTransactionInternalMovementKind =
+  (typeof BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS)[number];
+
+export const isInternalMovementKind = (
+  value: string,
+): value is BankTransactionInternalMovementKind =>
+  (BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS as readonly string[]).includes(value);
 // `new Date('yyyy-MM-dd')` reads a bare date as UTC midnight, the day before west of UTC.
 const toDate = (value: unknown) => {
   if (typeof value !== 'string') return value;
@@ -83,6 +91,16 @@ export function isBankTransactionCategoryFilterValue(
 ): value is BankTransactionCategoryFilterValue {
   return (BANK_TRANSACTION_CATEGORY_FILTER_VALUES as readonly string[]).includes(value);
 }
+
+const AMOUNT_BOUND = new RegExp(BANK_TRANSACTION_AMOUNT_FILTER_PATTERN);
+
+/** Whether the text is a bound the amount filter's API reads. */
+export const isAmountBound = (text: string) => AMOUNT_BOUND.test(text);
+
+const amountBound = z
+  .number()
+  .transform((value) => Math.round(value * 100) / 100)
+  .refine((value) => isAmountBound(String(value)));
 
 export const bankTransactionSearchParamsSchema = z.object({
   date: z
@@ -106,13 +124,18 @@ export const bankTransactionSearchParamsSchema = z.object({
         BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS.every((kind) => values.includes(kind));
       return BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES.filter((value) => {
         if (value === 'INTERNAL') return allInternal;
-        if ((BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS as readonly string[]).includes(value))
-          return !allInternal && values.includes(value);
+        if (isInternalMovementKind(value)) return !allInternal && values.includes(value);
         return values.includes(value);
       });
     })
     .optional(),
   baseAmount: z.enum(BANK_TRANSACTION_BASE_AMOUNT_FILTER_VALUES).optional(),
+  /** The size of the amount in the reporting currency, both ends included; a link with bounds the list can't read lists every amount. */
+  amount: z
+    .object({min: amountBound.optional(), max: amountBound.optional()})
+    .refine(({min, max}) => min === undefined || max === undefined || min <= max)
+    .optional()
+    .catch(undefined),
   categoryStatuses: z.array(z.enum(BANK_TRANSACTION_CATEGORY_STATUS_FILTER_VALUES)).optional(),
   search: z.string().max(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
   recurringSeriesKey: recurringSeriesKeySchema.optional(),
@@ -144,6 +167,7 @@ export const BANK_TRANSACTION_FILTER_KEYS = [
   'categorySources',
   'cashFlows',
   'baseAmount',
+  'amount',
   'categoryStatuses',
   'recurringSeriesKey',
   'merchantGroup',

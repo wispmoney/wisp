@@ -1,6 +1,7 @@
 import {type ReactNode, useState} from 'react';
 
 import {LoadErrorState} from '@/components/shared/state-message';
+import {SwitchRow} from '@/components/shared/switch-row';
 import {Skeleton} from '@/components/ui/skeleton';
 import {InstallButton} from '@/features/install/components/install-button';
 import {useInstallWay} from '@/features/install/use-install';
@@ -9,7 +10,6 @@ import {
   SettingsList,
   SettingsRow,
   SettingsRowButton,
-  SettingsSwitchRow,
 } from '@/features/settings/components/settings-group';
 import {useBankSync} from '@/hooks/use-current-account';
 
@@ -89,9 +89,9 @@ function ThisDevice({publicKey}: {publicKey: string | null}) {
   const on = Boolean(device.data);
   const pending = allow.isPending || turnOff.isPending;
   return (
-    <SettingsSwitchRow
+    <SwitchRow
       label='Notifications'
-      value={<Status>{on ? 'On for this device' : 'Off for this device'}</Status>}
+      status={<Status>{on ? 'On for this device' : 'Off for this device'}</Status>}
       checked={on}
       disabled={pending}
       onCheckedChange={(checked) => {
@@ -104,7 +104,7 @@ function ThisDevice({publicKey}: {publicKey: string | null}) {
           },
         });
       }}
-      data-testid='device-notifications-switch'
+      switchTestId='device-notifications-switch'
     />
   );
 }
@@ -170,16 +170,16 @@ export function NotificationSettings() {
           description="Only what needs you and can't wait, on every device you turned on."
         >
           <SettingsList>
-            <SettingsSwitchRow
+            <SwitchRow
               label='Bank connections'
               // The switch moves at once; the line says the choice is still on its way until it is saved.
-              value={
+              status={
                 update.isPending ? 'Saving…' : 'When a bank needs reconnecting or stops syncing'
               }
               checked={preferences.bankConnections}
               disabled={update.isPending}
               onCheckedChange={(checked) => update.mutate({bankConnections: checked})}
-              data-testid='bank-alerts-switch'
+              switchTestId='bank-alerts-switch'
             />
           </SettingsList>
         </SettingsGroup>

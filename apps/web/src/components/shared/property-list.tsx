@@ -1,0 +1,131 @@
+import {type ComponentProps, type ReactNode, type Ref} from 'react';
+
+import {Label} from '@/components/ui/label';
+import {cn} from '@/utils/cn';
+
+const ROW = 'border-b border-border/60';
+
+type PropertyHeaderProps = {
+  /** The headline amount; nothing while there is none to show. */
+  amount?: ReactNode;
+  amountClassName?: string;
+  /** Past twelve characters ("-€123,456.78") the amount steps down in a narrow panel, so it stays on one line. */
+  longAmount?: boolean;
+  amountTestId?: string;
+  tile: ReactNode;
+  /** The panel's name, a `PropertyTitle`. */
+  title: ReactNode;
+  /** One muted line under the name. */
+  caption?: ReactNode;
+  /** A corner Back sits over the panel, so the header starts under it; else it only keeps clear of the corner Close. */
+  underBack?: boolean;
+};
+
+export function PropertyHeader({
+  amount,
+  amountClassName,
+  longAmount = false,
+  amountTestId,
+  tile,
+  title,
+  caption,
+  underBack = false,
+}: PropertyHeaderProps) {
+  return (
+    <header className={cn('grid gap-2', underBack ? 'pt-8' : 'pr-10')}>
+      {amount !== undefined && (
+        <p
+          data-testid={amountTestId}
+          className={cn(
+            'max-w-full numeric text-3xl leading-tight font-medium tracking-tight wrap-anywhere',
+            longAmount && 'text-xl @[18rem]:text-2xl @[24rem]:text-3xl',
+            amountClassName,
+          )}
+        >
+          {amount}
+        </p>
+      )}
+      <div className='flex min-w-0 items-center gap-2.5'>
+        {tile}
+        {title}
+      </div>
+      {caption !== undefined && <p className='text-body-small text-muted-foreground'>{caption}</p>}
+    </header>
+  );
+}
+
+export function PropertyTitle({
+  className,
+  ref,
+  ...props
+}: ComponentProps<'h2'> & {ref?: Ref<HTMLHeadingElement>}) {
+  return (
+    <h2
+      ref={ref}
+      className={cn('line-clamp-2 min-w-0 text-body font-medium wrap-anywhere', className)}
+      {...props}
+    />
+  );
+}
+
+/** A panel's facts as label–value rows under hairlines: `PropertyRow` inside. */
+export function PropertyList({className, ...props}: ComponentProps<'dl'>) {
+  return <dl className={cn('min-w-0', className)} {...props} />;
+}
+
+type PropertyRowProps = {
+  label: ReactNode;
+  /** The field the label names, when the value is a control. */
+  htmlFor?: string;
+  /** Under the label: a field's saving state. */
+  status?: ReactNode;
+  /** `start` keeps the label on the first line of a value that grows, such as a text box. */
+  align?: 'center' | 'start';
+  /** The label is the fact itself, a name beside its amount: it takes the room, and the value its own width. */
+  fill?: boolean;
+  children: ReactNode;
+  className?: string;
+  'data-testid'?: string;
+};
+
+export function PropertyRow({
+  label,
+  htmlFor,
+  status,
+  align = 'center',
+  fill = false,
+  children,
+  className,
+  'data-testid': testId,
+}: PropertyRowProps) {
+  return (
+    <div
+      data-testid={testId}
+      className={cn(
+        ROW,
+        'grid min-h-11 gap-x-3 py-1.5',
+        fill ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-[--spacing(26)_minmax(0,1fr)]',
+        align === 'center' ? 'items-center' : 'items-start',
+        className,
+      )}
+    >
+      <dt
+        className={cn(
+          'min-w-0 wrap-anywhere',
+          fill ? 'text-body' : 'text-body-small text-muted-foreground',
+          align === 'start' && 'pt-1.5',
+        )}
+      >
+        {htmlFor ? (
+          <Label variant='inherit' htmlFor={htmlFor}>
+            {label}
+          </Label>
+        ) : (
+          label
+        )}
+        {status}
+      </dt>
+      <dd className='min-w-0 text-body wrap-anywhere'>{children}</dd>
+    </div>
+  );
+}

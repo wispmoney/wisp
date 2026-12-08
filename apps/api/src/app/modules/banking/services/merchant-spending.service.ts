@@ -71,6 +71,8 @@ type VariantRow = {
 	missingBaseAmount: number;
 	firstDate: string | null;
 	lastDate: string | null;
+	firstPaymentDate: string | null;
+	lastPaymentDate: string | null;
 };
 
 type Group = Omit<MerchantGroup, 'baseCurrency'> & {spentCents: bigint};
@@ -295,6 +297,14 @@ export class MerchantSpendingService {
 			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_MISSING_BASE_AMOUNT})::int`, 'missingBaseAmount')
 			.addSelect(`to_char(MIN("transaction"."date"), 'YYYY-MM-DD')`, 'firstDate')
 			.addSelect(`to_char(MAX("transaction"."date"), 'YYYY-MM-DD')`, 'lastDate')
+			.addSelect(
+				`to_char(MIN("transaction"."date") FILTER (WHERE ${SQL_SPENDING} AND ${DEBIT}), 'YYYY-MM-DD')`,
+				'firstPaymentDate',
+			)
+			.addSelect(
+				`to_char(MAX("transaction"."date") FILTER (WHERE ${SQL_SPENDING} AND ${DEBIT}), 'YYYY-MM-DD')`,
+				'lastPaymentDate',
+			)
 			.andWhere(`"transaction"."merchantKey" IS NOT NULL AND NOT ${SQL_INTERNAL}`)
 			.groupBy('1');
 		applyBankTransactionFilters(variants, {date: range, categories: category ? [category] : undefined});
@@ -396,6 +406,8 @@ function toGroup(id: string, rows: VariantRow[], brandName: string | undefined):
 			.sort();
 	const firstDates = dates((row) => row.firstDate);
 	const lastDates = dates((row) => row.lastDate);
+	const firstPaymentDates = dates((row) => row.firstPaymentDate);
+	const lastPaymentDates = dates((row) => row.lastPaymentDate);
 	const kind: MerchantGroupKind = id.startsWith('b_') ? 'BRAND' : 'MERCHANT';
 	// The latest-used key names a group without a brand; a brand group is named by its brand.
 	const latest = [...variants].sort((left, right) => (right.lastDate ?? '').localeCompare(left.lastDate ?? ''))[0];
@@ -414,6 +426,8 @@ function toGroup(id: string, rows: VariantRow[], brandName: string | undefined):
 		paymentCount,
 		averagePayment: paymentCount > 0 ? formatCents(divideRounded(paid, BigInt(paymentCount))) : null,
 		firstDate: firstDates[0] ?? null,
+		firstPaymentDate: firstPaymentDates[0] ?? null,
+		lastPaymentDate: lastPaymentDates.at(-1) ?? null,
 		excluded: {
 			missingBaseAmount: count((row) => row.missingBaseAmount),
 		},

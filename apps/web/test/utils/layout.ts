@@ -226,3 +226,12 @@ export async function recordAuthPageEntrances(page: Page) {
       () => (window as unknown as {authPageEntrances: AuthPageEntrance[]}).authPageEntrances,
     );
 }
+
+/** Whether a box is drawn as a circle: as wide as tall, with corners rounded by at least half its side. */
+export const isRound = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const {width, height} = element.getBoundingClientRect();
+    return (
+      width === height && parseFloat(getComputedStyle(element).borderTopLeftRadius) >= width / 2
+    );
+  });

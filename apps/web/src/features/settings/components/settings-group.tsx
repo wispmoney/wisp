@@ -1,7 +1,6 @@
 import {ChevronRight} from 'lucide-react';
 import {ComponentPropsWithoutRef, ReactNode, forwardRef} from 'react';
 
-import {Switch} from '@/components/ui/switch';
 import {cn} from '@/utils/cn';
 
 type SettingsGroupProps = {
@@ -102,45 +101,3 @@ export const SettingsRowButton = forwardRef<HTMLButtonElement, SettingsRowButton
   ),
 );
 SettingsRowButton.displayName = 'SettingsRowButton';
-
-type SettingsSwitchRowProps = {
-  label: ReactNode;
-  value?: ReactNode;
-  checked: boolean;
-  disabled?: boolean;
-  onCheckedChange: (checked: boolean) => void;
-  'data-testid'?: string;
-};
-
-export function SettingsSwitchRow({
-  label,
-  value,
-  checked,
-  disabled,
-  onCheckedChange,
-  'data-testid': testId,
-}: SettingsSwitchRowProps) {
-  return (
-    <label
-      className={cn(
-        'flex min-h-16 touch-manipulation items-center justify-between gap-4 px-4 py-3 transition-colors',
-        disabled ? 'cursor-default' : 'cursor-pointer hover:wash-hover',
-      )}
-    >
-      <span className='min-w-0'>
-        <span className='block text-body font-medium'>{label}</span>
-        {value && (
-          <span className='mt-0.5 block text-body-small wrap-break-word text-muted-foreground'>
-            {value}
-          </span>
-        )}
-      </span>
-      <Switch
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onCheckedChange}
-        data-testid={testId}
-      />
-    </label>
-  );
-}

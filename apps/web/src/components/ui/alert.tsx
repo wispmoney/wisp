@@ -10,6 +10,7 @@ const alertVariants = cva(
     variants: {
       variant: {
         default: 'bg-card text-card-foreground [&>svg]:text-muted-foreground',
+        plain: 'rounded-none border-0 px-0 [&>svg]:text-muted-foreground',
         warning: 'border-warning/40 bg-warning/5 [&>svg]:text-warning',
         destructive: 'border-destructive/40 bg-destructive/5 [&>svg]:text-destructive',
       },
@@ -21,9 +22,10 @@ const alertVariants = cva(
 type AlertProps = React.ComponentProps<'div'> & VariantProps<typeof alertVariants>;
 
 /**
- * An inline callout: a bordered block with an optional leading icon, a title, a description and an action. It has
- * no live-region role of its own: pass `role='alert'` for a message that appears in answer to something the owner
- * did, `role='status'` for a quieter update, and nothing for a notice that is there from the start.
+ * An inline callout: a bordered block (`plain` has no box) with an optional leading icon, a title, a description
+ * and an action. It has no live-region role of its own: pass `role='alert'` for a message that appears in answer to
+ * something the owner did, `role='status'` for a quieter update, and nothing for a notice that is there from the
+ * start.
  */
 function Alert({className, variant, ...props}: AlertProps) {
   return <div data-slot='alert' className={cn(alertVariants({variant}), className)} {...props} />;

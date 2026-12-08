@@ -4,6 +4,7 @@ import {BULK_CATEGORY_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {expectNoHorizontalOverflow, swipeDrawerDown} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
+import {transactionsToCheck} from '../../utils/transaction-filters';
 
 // Synthetic transactions seeded by the API's bulk category seed (scripts/seed-data/seed-bulk-category-data.ts).
 const CAFE_TO_CHECK = [
@@ -47,31 +48,33 @@ test.describe('bulk category', () => {
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions');
-    const toCheckTab = page.getByRole('tab', {name: /To check/});
-    await expect(toCheckTab).toHaveText('To check4');
-    await expect(page.getByTestId('ledger-selection-count')).toHaveText('Select 50 shown');
-    await page.getByRole('checkbox', {name: 'Select 50 shown'}).click();
-    await expect(
-      page.getByRole('button', {name: /^Select all [\d,]+ transactions$/}),
-    ).toBeVisible();
-    await page.getByRole('checkbox', {name: 'Clear the selection'}).click();
-    await expect(page.getByTestId('ledger-selection-count')).toHaveText('Select 50 shown');
+    await expect(transactionsToCheck(page, 4)).toBeVisible();
+    const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
+    await expect(bar).toHaveCount(0);
     await expect(
       row(page, CAFE_TO_CHECK[0]).getByRole('button', {
         name: /^Example Cafe /,
       }),
     ).toBeVisible();
 
+    await row(page, CAFE_TO_CHECK[0]).hover();
     await row(page, CAFE_TO_CHECK[0]).getByRole('checkbox', {name: 'Select Example Cafe'}).click();
     await row(page, CAFE_TO_CHECK[2])
       .getByRole('checkbox', {name: 'Select Example Cafe'})
       .click({modifiers: ['Shift']});
-    await expect(page.getByTestId('ledger-selection-count')).toHaveText('3 of 50 selected');
     for (const id of CAFE_TO_CHECK) {
       await expect(row(page, id).getByRole('checkbox')).toBeChecked();
     }
-
-    const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
+    await expect(bar.getByTestId('selection-summary')).toHaveText(/^3 selected · -€[\d.]+$/);
+    await bar.getByRole('button', {name: 'Select 50 shown'}).click();
+    await expect(bar.getByTestId('selection-summary')).toContainText('50 selected');
+    await expect(bar.getByRole('button', {name: /^Select all [\d,]+$/})).toBeVisible();
+    await bar.getByRole('button', {name: 'Clear the selection'}).click();
+    await expect(bar).toHaveCount(0);
+    await row(page, CAFE_TO_CHECK[0]).getByRole('checkbox', {name: 'Select Example Cafe'}).click();
+    await row(page, CAFE_TO_CHECK[2])
+      .getByRole('checkbox', {name: 'Select Example Cafe'})
+      .click({modifiers: ['Shift']});
     await expect(bar).toContainText('3 selected');
     await bar.getByRole('button', {name: 'Category'}).click();
     await page.getByRole('option', {name: 'Eating out'}).click();
@@ -83,8 +86,8 @@ test.describe('bulk category', () => {
     await bar.getByRole('button', {name: 'Category'}).click();
     await page.getByRole('option', {name: 'Eating out'}).click();
 
-    const rail = page.getByRole('complementary', {name: 'Change category'});
-    const step = rail.getByTestId('bulk-category-step');
+    const popup = page.getByRole('dialog', {name: 'Change category'});
+    const step = popup.getByTestId('bulk-category-step');
     await expect(step.getByRole('heading')).toHaveText('Change 3 to Eating out?');
     await expect(step).toContainText('2 more from Example Cafe can change too:');
     const others = step.getByRole('list', {name: 'Other transactions from these payees'});
@@ -96,14 +99,14 @@ test.describe('bulk category', () => {
     await expect(page.getByText('Changed 3 to Eating out')).toBeVisible();
     await expect(step).toBeHidden();
     await expect(bar).toBeHidden();
-    await expect(toCheckTab).toHaveText('To check1');
+    await expect(transactionsToCheck(page, 1)).toBeVisible();
     for (const id of CAFE_TO_CHECK) {
       await expect(row(page, id).getByTestId('ledger-row-category')).toHaveText('Eating out');
     }
     for (const id of CAFE_SHOPPING) {
       await expect(row(page, id).getByTestId('ledger-row-category')).toHaveText('Shopping');
     }
-    await expect(page.getByTestId('ledger-selection-count')).toHaveText('Select 50 shown');
+    await expect(page.getByRole('checkbox', {checked: true})).toHaveCount(0);
   });
 
   test('selects every row the filters match, past the loaded ones, and changes them in one write', async ({
@@ -111,16 +114,17 @@ test.describe('bulk category', () => {
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions?search=Example%20Bookshop');
-    const count = page.getByTestId('ledger-selection-count');
-    await expect(count).toHaveText('Select 50 shown');
-    await expect(page.getByRole('button', {name: /matching/})).toHaveCount(0);
-
-    await page.getByRole('checkbox', {name: 'Select 50 shown'}).click();
-    await expect(count).toHaveText('50 of 50 selected');
-    await page.getByRole('button', {name: `Select all ${BOOKSHOP_COUNT} matching`}).click();
-    await expect(count).toHaveText(`All ${BOOKSHOP_COUNT} selected`);
     const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
-    await expect(bar).toContainText(`${BOOKSHOP_COUNT} selected`);
+    const count = bar.getByTestId('selection-summary');
+    const first = page.getByTestId(/^bank-transaction-row-/).first();
+    await first.hover();
+    await first.getByRole('checkbox').click();
+    await expect(count).toHaveText(/^1 selected · /);
+    await bar.getByRole('button', {name: 'Select 50 shown'}).click();
+    await expect(count).toHaveText(/^50 selected · /);
+    await bar.getByRole('button', {name: `Select all ${BOOKSHOP_COUNT}`}).click();
+    // Rows past the loaded ones have no amount here, so every matching row shows no total.
+    await expect(count).toHaveText(`All ${BOOKSHOP_COUNT} selected`);
     await page.getByRole('button', {name: 'Load more'}).click();
     const checkboxes = page.getByRole('checkbox', {name: 'Select Example Bookshop'});
     await expect(checkboxes).toHaveCount(BOOKSHOP_COUNT);
@@ -129,7 +133,7 @@ test.describe('bulk category', () => {
     await bar.getByRole('button', {name: 'Category'}).click();
     await page.getByRole('option', {name: 'Entertainment'}).click();
     const step = page
-      .getByRole('complementary', {name: 'Change category'})
+      .getByRole('dialog', {name: 'Change category'})
       .getByTestId('bulk-category-step');
     await expect(step.getByRole('heading')).toHaveText(
       `Change ${BOOKSHOP_COUNT} to Entertainment?`,
@@ -144,31 +148,32 @@ test.describe('bulk category', () => {
     );
   });
 
-  test('on a phone, Select mode picks rows and the category comes from a drawer', async ({
+  test('on a phone, Select picks rows by a tap and the category comes from a drawer', async ({
     page,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
     await page.goto('/transactions');
-    const toCheckTab = page.getByRole('tab', {name: /To check/});
-    await expect(toCheckTab).toHaveText('To check4');
-    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    await expect(transactionsToCheck(page, 4)).toBeVisible();
 
-    await page.getByRole('button', {name: 'Select'}).click();
+    await page.getByRole('button', {name: 'More', exact: true}).click();
+    await page.getByRole('menuitem', {name: 'Select'}).click();
+    const count = page.getByTestId('selection-summary').filter({visible: true});
+    await expect(count).toHaveText('Select transactions');
     for (const id of CAFE_TO_CHECK) {
       await row(page, id)
         .getByRole('button', {name: /^Example Cafe /})
         .click();
     }
-    await expect(page.getByTestId('ledger-selection-count')).toHaveText('3 of 50 selected');
+    await expect(count).toHaveText(/^3 selected · -€[\d.]+$/);
     const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
-    await expect(bar).toContainText('3 selected');
+    await expect(bar.getByRole('button', {name: 'Category'})).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
     await bar.getByRole('button', {name: 'Category'}).click();
     const sheet = page.getByTestId('bulk-category-sheet');
     await swipeDrawerDown(page, sheet);
     await expect(sheet).toBeHidden();
-    await expect(bar).toContainText('3 selected');
+    await expect(count).toContainText('3 selected');
     await bar.getByRole('button', {name: 'Category'}).click();
     await expect(sheet.getByRole('heading')).toHaveText('Category for 3');
     await sheet.getByRole('button', {name: 'Eating out'}).click();
@@ -180,9 +185,10 @@ test.describe('bulk category', () => {
     await step.getByRole('button', {name: 'Just these 3'}).click();
 
     await expect(page.getByText('Changed 3 to Eating out')).toBeVisible();
-    await expect(toCheckTab).toHaveText('To check1');
+    await expect(transactionsToCheck(page, 1)).toBeVisible();
     await expect(row(page, CAFE_TO_CHECK[1])).toContainText('Eating out');
-    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    await expect(bar).toHaveCount(0);
+    await expect(page.getByRole('heading', {name: 'Transactions', level: 1})).toBeVisible();
   });
 
   test('on a phone, a bulk change that fails after its drawer was swiped away toasts once', async ({
@@ -200,7 +206,8 @@ test.describe('bulk category', () => {
     });
     await page.setViewportSize({width: 390, height: 844});
     await page.goto('/transactions');
-    await page.getByRole('button', {name: 'Select'}).click();
+    await page.getByRole('button', {name: 'More', exact: true}).click();
+    await page.getByRole('menuitem', {name: 'Select'}).click();
     await row(page, CAFE_TO_CHECK[0])
       .getByRole('button', {name: /^Example Cafe /})
       .click();

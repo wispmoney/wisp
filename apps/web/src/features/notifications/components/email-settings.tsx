@@ -6,6 +6,7 @@ import {
 import {useId} from 'react';
 
 import {LoadErrorState} from '@/components/shared/state-message';
+import {SwitchRow} from '@/components/shared/switch-row';
 import {
   Select,
   SelectContent,
@@ -21,7 +22,6 @@ import {
   SettingsGroup,
   SettingsList,
   SettingsRow,
-  SettingsSwitchRow,
 } from '@/features/settings/components/settings-group';
 
 import {useImportReminders, useUpdateImportReminder} from '../api/use-import-reminders';
@@ -122,15 +122,15 @@ function ImportReminderRow({
   const status = reminderStatus(update.isPending, day, paused);
   return (
     <div data-testid='import-reminder-row'>
-      <SettingsSwitchRow
+      <SwitchRow
         label={name}
-        value={status}
+        status={status}
         checked={day !== null}
         disabled={update.isPending}
         onCheckedChange={(checked) =>
           update.mutate({bankAccountId, day: checked ? IMPORT_REMINDER_FIRST_DAY : null})
         }
-        data-testid='import-reminder-switch'
+        switchTestId='import-reminder-switch'
       />
       {day !== null && (
         <div className='flex min-h-14 items-center justify-between gap-4 px-4 pb-3'>

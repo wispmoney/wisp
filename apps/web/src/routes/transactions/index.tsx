@@ -8,32 +8,32 @@ import {
   type Tag,
 } from '@wisp/contracts';
 import {parseISO} from 'date-fns';
-import {Check, CircleCheck, Clock, Layers, ListChecks, X} from 'lucide-react';
-import {useCallback, useEffect, useState} from 'react';
+import {CircleCheck, Clock, Layers, Search, X} from 'lucide-react';
+import {useCallback, useEffect, useEffectEvent, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {LoadMore} from '@/components/shared/load-more';
 import {LoadingBar} from '@/components/shared/loading-bar';
 import {SearchInput} from '@/components/shared/search-input';
+import {SelectionDock, SelectionLine} from '@/components/shared/selection-dock';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
-import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {TooltipProvider} from '@/components/ui/tooltip';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
 import {usePreviewBulkCategory} from '@/features/banking/api/use-bulk-category';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
+import {useHasNoBankAccounts} from '@/features/banking/api/use-has-no-bank-accounts';
 import {useUpdateBulkLeftOutOfTotals} from '@/features/banking/api/use-left-out-of-totals';
 import {tagSaveFailure, useBulkTag, useCreateTag} from '@/features/banking/api/use-notes-and-tags';
 import {
-  BankTransactionBulkBar,
   BulkCategoryAction,
   BulkLeftOutAction,
   BulkTagAction,
-} from '@/features/banking/components/bank-transaction-bulk-bar';
+} from '@/features/banking/components/bank-transaction-bulk-actions';
 import {
   type BulkCategoryDraft,
   BulkCategoryStep,
@@ -43,14 +43,14 @@ import {
   NoMatchingTransactions,
   NoTransactionsYet,
 } from '@/features/banking/components/bank-transaction-empty-states';
+import {BankTransactionFilterChips} from '@/features/banking/components/bank-transaction-filter-chips';
+import {BankTransactionFilterMenu} from '@/features/banking/components/bank-transaction-filter-menu';
 import {
-  BankTransactionFilterActions,
-  BankTransactionFilterChips,
-} from '@/features/banking/components/bank-transaction-filter-chips';
-import {BankTransactionLedger} from '@/features/banking/components/bank-transaction-ledger';
-import {BankTransactionSortMenu} from '@/features/banking/components/bank-transaction-sort-menu';
+  BankTransactionLedger,
+  BankTransactionLedgerSkeleton,
+} from '@/features/banking/components/bank-transaction-ledger';
+import {BankTransactionMoreMenu} from '@/features/banking/components/bank-transaction-more-menu';
 import {SummaryStrip} from '@/features/banking/components/bank-transaction-view-totals';
-import {ExportViewButton} from '@/features/banking/components/export-view-button';
 import {ToCheckOneByOne} from '@/features/banking/components/to-check-one-by-one';
 import {
   BANK_TRANSACTION_FILTER_KEYS,
@@ -60,10 +60,13 @@ import {
   dismissWaitingNote,
   useWaitingNoteDismissed,
 } from '@/features/banking/use-waiting-note-dismissed';
+import {isFilterSet} from '@/features/banking/utils/drill-filters';
 import {WAITING_MEANWHILE, formatWaitingTransactions} from '@/features/banking/utils/formatters';
-import {Bone, LoadingLabel, TileRowsSkeleton} from '@/features/dashboard/components/loading';
+import {useBankTransactionFilterItems} from '@/hooks/use-bank-transaction-filter-items';
 import {dateLabel} from '@/hooks/use-bank-transaction-filter-labels';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
+import {useClearBankTransactionSearch} from '@/hooks/use-clear-bank-transaction-search';
+import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {useIsMobile} from '@/hooks/use-is-mobile';
@@ -71,6 +74,7 @@ import {useLocalDate} from '@/hooks/use-local-date';
 import {useRowSelection} from '@/hooks/use-row-selection';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {formatCurrency} from '@/utils/format-currency';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {pageHead} from '@/utils/page-title';
 import {savedDataStatus} from '@/utils/query-status';
@@ -94,10 +98,6 @@ export const Route = createFileRoute('/transactions/')({
     handleAuthenticatedRedirect(context, location);
   },
 });
-
-const CHIP_FILTER_KEYS = BANK_TRANSACTION_FILTER_KEYS.filter(
-  (key) => key !== 'needsAttention' && key !== 'waiting' && key !== 'search',
-);
 
 function TransactionsPage() {
   const searchParams = Route.useSearch();
@@ -123,15 +123,9 @@ function TransactionsPage() {
     filters,
     sort,
   } = useBankTransactionLedger(searchParams);
+  const filterItems = useBankTransactionFilterItems(filters, sort, today);
   const {reviewCounts} = useGetBankTransactionReviewCounts();
   const toCheck = reviewCounts?.needsAttention ?? 0;
-  const currentTab = () => {
-    if (filters.needsAttention) return 'check';
-    if (filters.waiting) return 'waiting';
-    return 'all';
-  };
-  const tab = currentTab();
-  const showsWaitingTab = (reviewCounts?.waiting ?? 0) > 0 || tab === 'waiting';
   const waitingClosed = useWaitingNoteDismissed(reviewCounts);
 
   // Picked rows hold while the list shows the same filters and order; another view starts over.
@@ -142,13 +136,70 @@ function TransactionsPage() {
   const picked = selection.allMatching ? total : selection.selectedIds.length;
   const tooMany = !selection.allMatching && picked > BANK_TRANSACTION_BULK_MAX_IDS;
   const [selectMode, setSelectMode] = useState(false);
-  const showCheckboxes = hasRail || selectMode;
+  const picking = selectMode || picked > 0;
   const [bulkDraft, setBulkDraft] = useState<BulkCategoryDraft | null>(null);
   const {previewBulkCategory, isPending: isCheckingBulk} = usePreviewBulkCategory();
   const endSelection = () => {
     selection.clear();
     setSelectMode(false);
     setBulkDraft(null);
+  };
+  // Escape reaches the selection last: a menu, pop-up or sheet that closes on it has already taken it, and the
+  // details beside the list close first.
+  const onEscape = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || !picking) return;
+    if (hasRail && transactionId) return;
+    // In a text field Escape belongs to the field.
+    if (
+      event.target instanceof Element &&
+      event.target.closest('input, textarea, [contenteditable]')
+    )
+      return;
+    endSelection();
+  });
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => onEscape(event);
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+  // What the picked rows add up to, skipping rows no total counts: left out, in a hidden account, or an own transfer
+  // or currency exchange. Rows in one currency add up in it; rows in several add up in the reporting currency when
+  // each has an amount in it. Rows not loaded have no amount here, so every matching row shows none.
+  const selectedTotal = () => {
+    if (selection.allMatching || picked === 0) return null;
+    const rows = transactions.filter(
+      (row) =>
+        selection.isSelected(row.id) &&
+        !row.leftOutOfTotals &&
+        !row.bankAccountHidden &&
+        row.cashFlowTreatment !== 'INTERNAL',
+    );
+    if (rows.length === 0) return null;
+    const [currency, ...otherCurrencies] = new Set(rows.map((row) => row.currency));
+    if (otherCurrencies.length === 0) {
+      return formatCurrency(sumAmounts(rows.map((row) => row.amount)), currency);
+    }
+    const baseAmounts = rows.map((row) => row.amountInBaseCurrency);
+    if (!totals?.baseCurrency || baseAmounts.some((amount) => amount === null)) return null;
+    return formatCurrency(sumAmounts(baseAmounts as string[]), totals.baseCurrency);
+  };
+  const selectMore = () => {
+    if (selection.allMatching) return null;
+    if (!selection.allSelected) {
+      const shown = transactions.length;
+      const label = total > shown ? `Select ${shown} shown` : `Select all ${shown}`;
+      return {label: hasRail ? label : 'Select all', onSelect: selection.toggleAll};
+    }
+    if (total <= transactions.length) return null;
+    return {
+      label: hasRail ? `Select all ${total}` : `All ${total}`,
+      onSelect: selection.selectAllMatching,
+    };
+  };
+  const selectionSummary = {
+    label: summaryLabel(selection.allMatching, picked),
+    detail: tooMany ? `Up to ${BANK_TRANSACTION_BULK_MAX_IDS} at once` : selectedTotal(),
+    selectMore: selectMore(),
   };
   // Every matching row goes as the list's filters, which the server matches again when it writes.
   const bulkSelection = (): BankTransactionBulkSelection =>
@@ -224,37 +275,24 @@ function TransactionsPage() {
       onCancel={() => setBulkDraft(null)}
     />
   );
-  const panelOpen = hasRail && Boolean(bulkStep || transactionId);
+  const panelOpen = hasRail && Boolean(transactionId);
 
-  const clearAll = () =>
-    void navigate({
-      search: (prev) => ({
-        ...prev,
-        ...Object.fromEntries(BANK_TRANSACTION_FILTER_KEYS.map((key) => [key, undefined])),
-      }),
-    });
-  const clearChips = () =>
-    void navigate({
-      search: (prev) => ({
-        ...prev,
-        ...Object.fromEntries(CHIP_FILTER_KEYS.map((key) => [key, undefined])),
-      }),
-    });
-  const showTab = (next: string) =>
-    void navigate({
-      search: (prev) => ({
-        ...prev,
-        needsAttention: next === 'check' ? true : undefined,
-        waiting: next === 'waiting' ? true : undefined,
-      }),
-    });
+  const clearSearchKeys = useClearBankTransactionSearch();
+  const clearAll = () => clearSearchKeys(...BANK_TRANSACTION_FILTER_KEYS);
+  const showWaiting = () =>
+    void navigate({search: (prev) => ({...prev, needsAttention: undefined, waiting: true})});
 
   // Offline, a list never loaded reads as unavailable; a later page that fails keeps the rows (see LoadMore).
   const status = savedDataStatus(pages);
   const isPending = status.isPending;
   const isError = status.isError && pages.data === undefined;
+  // Every transaction sits in a bank account, so without one the unfiltered list is empty before it answers.
+  const knownEmpty = useHasNoBankAccounts() && isPending && !isFiltered;
   // Rows kept from the previous filters say nothing about whether the account has any.
-  const isEmpty = !isPending && !isError && !pages.isPlaceholderData && total === 0 && !isFiltered;
+  const isEmpty =
+    knownEmpty ||
+    (!isPending && !isError && !pages.isPlaceholderData && total === 0 && !isFiltered);
+  const matching = pages.data === undefined ? undefined : total;
   const totalsProps = {
     totals,
     settled: !pages.isPlaceholderData && !totalsPlaceholder,
@@ -265,12 +303,12 @@ function TransactionsPage() {
         : 'All dates',
   };
   const listSettledEmpty = !isPending && !pages.isPlaceholderData && transactions.length === 0;
-  const showTotals = tab !== 'check' && !listSettledEmpty && !totalsFailed;
-  // Only the tab narrows the list: nothing left to check is done, not a filter that matches nothing.
-  const onlyTab = tab === 'check' && countOtherFilters(filters) === 0;
+  const showTotals = !filters.needsAttention && !listSettledEmpty && !totalsFailed;
+  // Only To check narrows the list: nothing left to check is done, not a filter that matches nothing.
+  const onlyToCheck = Boolean(filters.needsAttention) && countOtherFilters(filters) === 0;
 
   const emptyState = () => {
-    if (onlyTab)
+    if (onlyToCheck)
       return (
         <StateMessage
           icon={CircleCheck}
@@ -282,7 +320,7 @@ function TransactionsPage() {
     return <NoTransactionsYet />;
   };
   const list = isPending ? (
-    <LedgerSkeleton />
+    <BankTransactionLedgerSkeleton />
   ) : (
     <>
       <BankTransactionLedger
@@ -290,68 +328,20 @@ function TransactionsPage() {
         groupByDay={sort.by === 'date'}
         selectedId={transactionId}
         dayTotals={dayTotals}
-        selection={
-          showCheckboxes
-            ? {
-                rows: selection,
-                picking: selectMode || picked > 0,
-                matching: total,
-                filtered: isFiltered,
-              }
-            : undefined
-        }
+        selection={{rows: selection, picking}}
         empty={emptyState()}
         onTransactionSelect={openTransaction}
       />
       {/* Rows kept from the previous filters can't be continued. */}
       {!pages.isPlaceholderData && <LoadMore query={pages} />}
-      {picked > 0 && (
-        <BankTransactionBulkBar count={picked} tooMany={tooMany} onClear={endSelection}>
-          <BulkCategoryAction
-            count={picked}
-            tooMany={tooMany}
-            sheet={!hasRail}
-            isChecking={isCheckingBulk}
-            onPick={pickBulkCategory}
-          />
-          <BulkLeftOutAction
-            tooMany={tooMany}
-            allLeftOut={allLeftOut}
-            isSaving={isSavingLeftOut}
-            onApply={(leftOutOfTotals) => void applyLeftOut(leftOutOfTotals)}
-          />
-          <BulkTagAction
-            count={picked}
-            tooMany={tooMany}
-            sheet={!hasRail}
-            isSaving={isTagging || isCreatingTag}
-            onPick={(tag) => void applyTag(tag)}
-            onCreate={(name) => void createAndApplyTag(name)}
-          />
-        </BankTransactionBulkBar>
-      )}
     </>
   );
 
-  const tabs = (
-    <TabsList aria-label='Transactions to show'>
-      <TabsTrigger value='all'>All</TabsTrigger>
-      <TabsTrigger value='check'>
-        To check
-        {toCheck > 0 && (
-          <span className='grid h-4.5 min-w-4.5 place-items-center rounded-full bg-primary px-1 numeric text-caption font-semibold text-primary-foreground'>
-            {toCheck > 99 ? '99+' : toCheck}
-          </span>
-        )}
-      </TabsTrigger>
-      {showsWaitingTab && <TabsTrigger value='waiting'>Waiting</TabsTrigger>}
-    </TabsList>
-  );
   const [toolbarMarker, toolbarStuck] = useScrolledAbove();
   const footerClearance = useFooterClearance();
-  const oneByOne = tab === 'check' && toCheck > 0 && (
+  const oneByOne = filters.needsAttention && toCheck > 0 && (
     <Button
-      className={cn(hasRail && 'shrink-0 @max-3xl:w-8 @max-3xl:px-0')}
+      className='shrink-0'
       onClick={() =>
         void navigate({
           search: (prev) => ({...prev, oneByOne: true}),
@@ -360,92 +350,132 @@ function TransactionsPage() {
       }
     >
       <Layers aria-hidden='true' />
-      <span className={cn(hasRail && '@max-3xl:sr-only')}>One by one</span>
+      One by one
     </Button>
   );
+  const [searchOpen, setSearchOpen] = useState(false);
+  const toolbar = useRef<HTMLDivElement>(null);
+  // Safari keeps focus where it was when a button is tapped, so the field blurs to nothing just before Close search or
+  // the field's × gets its click. A press that began in the toolbar is theirs to act on, not a reason to close the
+  // search.
+  const pressedInToolbar = useRef(false);
+  useEffect(() => {
+    if (searchOpen) toolbar.current?.querySelector('input')?.focus();
+  }, [searchOpen]);
+  // Close search starts the box over, so text typed inside its pause is dropped with the search in force.
+  const [searchRun, setSearchRun] = useState(0);
+  const closeSearch = () => {
+    setSearchOpen(false);
+    setSearchRun((run) => run + 1);
+    clearSearchKeys('search');
+  };
+  const selectionLine = !hasRail && picking;
+  // The toolbar gives way to the selection line without a blur, so the search box it held open closes here.
+  if (selectionLine && searchOpen) setSearchOpen(false);
 
   const ledger = (
-    <Tabs
-      value={tab}
-      onValueChange={showTab}
+    <div
       data-pinned-list
-      // How far down the day labels pin: under the phone header or the pinned toolbar, both 3rem tall.
-      className={hasRail ? '[--pinned-top:3rem]' : '[--pinned-top:3rem] md:[--pinned-top:0px]'}
+      // How far down the day labels pin: under the phone header, the pinned header or the selection line, each 3rem
+      // tall.
+      className={cn(
+        '[--pinned-top:3rem]',
+        !hasRail && (selectionLine ? 'max-md:[--pinned-top:6rem]' : 'md:[--pinned-top:0px]'),
+        isPending && LOADING_COLUMN,
+      )}
     >
-      {hasRail ? (
-        <>
-          <h1 className='mb-2 text-page-title'>Transactions</h1>
-          <div ref={toolbarMarker} aria-hidden='true' />
-          {/* 48px tall whatever it holds, since the day labels pin that far down. Under 28rem, beside the rail with touch-sized
-                buttons, tighter tabs and gaps leave the search 128px; they're set on the children, since a
-                container query styles only what is inside the container. */}
-          <div
-            data-stuck={toolbarStuck || undefined}
-            data-testid='transactions-toolbar'
-            className='@container sticky top-0 z-20 -mx-4 flex h-12 items-center gap-2 border-b border-transparent bg-background px-4 transition-colors duration-200 data-stuck:border-border motion-reduce:transition-none @max-md:[&_[role=tab]]:px-2 @max-md:[&>*+*]:-ml-1 [@media(max-height:30rem)]:static'
-          >
-            {tabs}
-            {oneByOne}
-            <LedgerSearch
-              search={filters.search}
-              wrapperClassName='ml-auto max-w-80 min-w-16 flex-1'
-            />
-            <BankTransactionFilterActions filters={filters} today={today} compact='narrow' />
-            <BankTransactionSortMenu sort={sort} compact='narrow' />
-            {/* Under 28rem the search would drop below 128px; closing the open transaction brings Export back. */}
-            <ExportViewButton filters={filters} className='@max-md:hidden' />
-          </div>
-          <div className='mt-2 empty:hidden'>
-            <BankTransactionFilterChips filters={filters} today={today} onClear={clearChips} />
-          </div>
-        </>
+      {/* The 48px header stands 11px over the title's 26px line (1px of padding answers its hairline), so this pulls
+          it up for the title to start where other pages' do. */}
+      <div ref={toolbarMarker} aria-hidden='true' className='-mt-2.75' />
+      {selectionLine ? (
+        <SelectionLine
+          summary={selectionSummary}
+          onDone={endSelection}
+          className='sticky top-12 z-20 -mx-4 h-12 border-b bg-background px-4 md:top-0 [@media(max-height:30rem)]:static'
+        />
       ) : (
-        <div className='grid gap-4'>
-          {/* Select overhangs the title's 26px row (44px tall on phones and touch screens, 32px otherwise), so the
-                title starts where other pages' do; the padding keeps the next row clear of it. */}
-          <div className='flex items-center justify-between gap-3 max-md:pb-2.25 md:pb-0.75 md:pointer-coarse:pb-2.25'>
-            <h1 className='text-page-title'>Transactions</h1>
+        // One line, 48px tall whatever it holds, since the day labels pin that far down.
+        <div
+          ref={toolbar}
+          onPointerDown={() => {
+            pressedInToolbar.current = true;
+          }}
+          onPointerCancel={() => {
+            pressedInToolbar.current = false;
+          }}
+          onClick={() => {
+            pressedInToolbar.current = false;
+          }}
+          onBlur={(event) => {
+            const pressed = pressedInToolbar.current;
+            pressedInToolbar.current = false;
+            if (!pressed && !event.currentTarget.contains(event.relatedTarget))
+              setSearchOpen(false);
+          }}
+          data-stuck={toolbarStuck || undefined}
+          data-testid='transactions-toolbar'
+          className='@container -mx-4 flex h-12 items-center gap-2 border-b border-transparent bg-background px-4 pt-px transition-colors duration-200 motion-reduce:transition-none lg:sticky lg:top-0 lg:z-20 lg:data-stuck:border-border [@media(max-height:30rem)]:static'
+        >
+          <h1
+            className={cn(
+              'min-w-0 flex-1 truncate text-page-title',
+              searchOpen && '@max-xl:sr-only',
+            )}
+          >
+            Transactions
+          </h1>
+          <LedgerSearch
+            key={searchRun}
+            search={filters.search}
+            wrapperClassName={cn('@xl:w-64', searchOpen ? '@max-xl:flex-1' : '@max-xl:hidden')}
+          />
+          {searchOpen && (
             <Button
-              variant={selectMode ? 'default' : 'outline'}
-              aria-pressed={selectMode}
-              onClick={() => (selectMode ? endSelection() : setSelectMode(true))}
-              className={cn(
-                '-my-2.25 shrink-0 max-sm:h-11 md:-my-1 md:pointer-coarse:-my-2.25',
-                selectMode && 'border border-transparent',
-              )}
+              variant='ghost'
+              size='icon'
+              className='-mr-2 shrink-0 @xl:hidden'
+              aria-label='Close search'
+              onClick={closeSearch}
             >
-              {selectMode ? <Check aria-hidden='true' /> : <ListChecks aria-hidden='true' />}
-              {/* Both labels share one cell, so the button keeps the wider one's width in either state. */}
-              <span className='grid'>
-                <span className={cn('col-start-1 row-start-1', selectMode && 'invisible')}>
-                  Select
-                </span>
-                <span className={cn('col-start-1 row-start-1', !selectMode && 'invisible')}>
-                  Done
-                </span>
-              </span>
+              <X aria-hidden='true' />
             </Button>
-          </div>
-          <div className='flex min-w-0 items-center gap-2'>
-            <LedgerSearch search={filters.search} />
-            <BankTransactionSortMenu sort={sort} />
-            <ExportViewButton filters={filters} />
-          </div>
-          <div className='flex flex-wrap items-center gap-2'>
-            {tabs}
-            {oneByOne}
-            {/* Beside One by one, the filter button keeps to its + so the row holds on one line. */}
-            <BankTransactionFilterActions
+          )}
+          <div className={cn('-mr-2 flex shrink-0 items-center', searchOpen && '@max-xl:hidden')}>
+            <Button
+              variant={filters.search ? 'secondary' : 'ghost'}
+              size='icon'
+              className='shrink-0 @xl:hidden'
+              aria-label={filters.search ? `Search: ${filters.search}` : 'Search'}
+              onClick={() => setSearchOpen(true)}
+            >
+              <Search aria-hidden='true' />
+            </Button>
+            <BankTransactionFilterMenu
+              items={filterItems}
               filters={filters}
+              sort={sort}
               today={today}
-              onClear={clearChips}
-              compact={Boolean(oneByOne)}
+              total={matching}
+            />
+            <BankTransactionMoreMenu
+              filters={filters}
+              onSelect={hasRail ? undefined : () => setSelectMode(true)}
             />
           </div>
-          <BankTransactionFilterChips filters={filters} today={today} wrap={!isMobile} />
         </div>
       )}
-      <TabsContent value={tab} className='mt-6 max-lg:mt-5' tabIndex={-1}>
+      <div className='mt-2 flex items-center gap-2 empty:hidden'>
+        <BankTransactionFilterChips
+          items={filterItems}
+          filters={filters}
+          sort={sort}
+          today={today}
+          total={matching}
+          wrap={!hasRail && !isMobile}
+        />
+        {oneByOne}
+      </div>
+      <div className={cn('mt-2', isPending && 'min-h-0 grow basis-0 overflow-y-clip')}>
         <div
           className={cn(
             'grid gap-2 transition-opacity duration-200',
@@ -454,16 +484,16 @@ function TransactionsPage() {
           )}
           aria-busy={pages.isPlaceholderData || undefined}
         >
-          {tab !== 'check' && reviewCounts?.waitingUntil && !waitingClosed && (
-            <Alert data-testid='waiting-note'>
+          {!filters.needsAttention && reviewCounts?.waitingUntil && !waitingClosed && (
+            <Alert variant='plain' data-testid='waiting-note'>
               <Clock aria-hidden='true' />
               <AlertTitle>
                 {formatWaitingTransactions(reviewCounts.waiting, reviewCounts.waitingUntil)}.
               </AlertTitle>{' '}
               <AlertDescription>{WAITING_MEANWHILE}.</AlertDescription>
               <AlertAction>
-                {tab === 'all' && (
-                  <Button variant='outline' size='sm' onClick={() => showTab('waiting')}>
+                {!filters.waiting && (
+                  <Button variant='outline' size='sm' onClick={showWaiting}>
                     Show
                   </Button>
                 )}
@@ -483,21 +513,54 @@ function TransactionsPage() {
           )}
           {list}
         </div>
-      </TabsContent>
-      {/* In the flow after the rows, so scrolled to the end the last one sits above it; the negative margin
-            reaches over AppBodyLayout's bottom margin, so it stays on the window's edge there too. On phones it
-            tucks under the tab bar's 1px top border: edge to edge, subpixel rounding at fractional device
-            pixel ratios leaves a hairline the rows show through. */}
-      {showTotals && picked === 0 && (
-        <div
-          ref={footerClearance}
-          className='@container sticky bottom-0 z-20 -mx-4 mt-4 -mb-8 flex min-h-11 items-center border-t bg-background px-4 py-2.5 max-md:bottom-[calc(--spacing(14)+env(safe-area-inset-bottom))] max-md:-mb-[calc(--spacing(6)+1px)] [@media(max-height:30rem)]:static'
-          data-testid='transactions-totals-footer'
+      </div>
+      {picked > 0 ? (
+        <SelectionDock
+          aria-label='Selected transactions'
+          summary={selectionSummary}
+          onClear={endSelection}
+          className={LIST_FOOTER}
+          data-testid='bank-transaction-bulk-bar'
         >
-          <SummaryStrip {...totalsProps} />
-        </div>
+          <BulkCategoryAction
+            count={picked}
+            tooMany={tooMany}
+            sheet={!hasRail}
+            isChecking={isCheckingBulk}
+            onPick={pickBulkCategory}
+            step={hasRail ? bulkStep : undefined}
+            onStepClose={() => setBulkDraft(null)}
+          />
+          <BulkLeftOutAction
+            tooMany={tooMany}
+            allLeftOut={allLeftOut}
+            isSaving={isSavingLeftOut}
+            onApply={(leftOutOfTotals) => void applyLeftOut(leftOutOfTotals)}
+          />
+          <BulkTagAction
+            count={picked}
+            tooMany={tooMany}
+            sheet={!hasRail}
+            isSaving={isTagging || isCreatingTag}
+            onPick={(tag) => void applyTag(tag)}
+            onCreate={(name) => void createAndApplyTag(name)}
+          />
+        </SelectionDock>
+      ) : (
+        showTotals && (
+          <div
+            ref={footerClearance}
+            className={cn(
+              LIST_FOOTER,
+              '@container flex min-h-11 items-center border-t bg-background px-4 py-2.5',
+            )}
+            data-testid='transactions-totals-footer'
+          >
+            <SummaryStrip {...totalsProps} />
+          </div>
+        )
       )}
-    </Tabs>
+    </div>
   );
 
   const pageBody = () => {
@@ -543,15 +606,11 @@ function TransactionsPage() {
       {/* Beside the list, which narrows for it, from the top of the window to the bottom; a link to one row opens it whatever the list holds. */}
       {panelOpen && (
         <aside
-          aria-label={bulkStep ? 'Change category' : 'Transaction details'}
+          aria-label='Transaction details'
           className='fixed inset-y-0 right-0 z-40 flex w-80 animate-in flex-col border-l bg-card duration-200 slide-in-from-right motion-reduce:animate-none xl:w-104'
         >
-          {bulkStep ? (
-            <div className='flex min-h-0 flex-1 flex-col overflow-hidden'>{bulkStep}</div>
-          ) : (
-            transactionId && (
-              <DetailsRail transactionId={transactionId} onClose={() => closeTransaction(false)} />
-            )
+          {transactionId && (
+            <DetailsRail transactionId={transactionId} onClose={() => closeTransaction(false)} />
           )}
         </aside>
       )}
@@ -602,6 +661,32 @@ function TransactionsPage() {
   );
 }
 
+/**
+ * Where the list's footer sits, the totals or the dock for picked rows: in the flow after the rows, so scrolled to the
+ * end the last one sits above it. The negative margin reaches over AppBodyLayout's bottom margin, so it stays on the
+ * window's edge there too. On phones it tucks under the tab bar's 1px top border: edge to edge, subpixel rounding at
+ * fractional device pixel ratios leaves a hairline the rows show through.
+ */
+const LIST_FOOTER =
+  'sticky bottom-0 z-20 -mx-4 mt-4 -mb-8 max-md:bottom-[calc(--spacing(14)+env(safe-area-inset-bottom))] max-md:-mb-[calc(--spacing(6)+1px)] [@media(max-height:30rem)]:static';
+
+/**
+ * The list's column while it loads, as tall as the window leaves it, so the placeholder rows fill it and the totals
+ * sit where LIST_FOOTER pins them under a long list. What the window loses is AppBodyLayout's margins, and on phones
+ * the 3rem header and the tab bar's row that the shell reserves.
+ */
+const LOADING_COLUMN =
+  'flex min-h-[calc(100svh-(--spacing(16)))] flex-col max-md:min-h-[calc(100svh-(--spacing(38))-1px-env(safe-area-inset-bottom))]';
+
+function summaryLabel(allMatching: boolean, picked: number) {
+  if (picked === 0) return 'Select transactions';
+  return allMatching ? `All ${picked} selected` : `${picked} selected`;
+}
+
+/** Adds amounts in cents, so a long selection adds up to the cent. */
+const sumAmounts = (amounts: string[]) =>
+  amounts.reduce((cents, amount) => cents + Math.round(Number(amount) * 100), 0) / 100;
+
 function TitledNotice({children}: {children: React.ReactNode}) {
   return (
     <>
@@ -616,10 +701,9 @@ function TitledNotice({children}: {children: React.ReactNode}) {
 
 function countOtherFilters(filters: ReturnType<typeof useBankTransactionLedger>['filters']) {
   return (
-    CHIP_FILTER_KEYS.filter((key) => {
-      const value = filters[key];
-      return Array.isArray(value) ? value.length > 0 : Boolean(value);
-    }).length + (filters.search?.trim() ? 1 : 0)
+    BANK_TRANSACTION_FILTER_KEYS.filter(
+      (key) => key !== 'needsAttention' && key !== 'search' && isFilterSet(filters[key]),
+    ).length + (filters.search?.trim() ? 1 : 0)
   );
 }
 
@@ -645,6 +729,7 @@ function DetailsRail({transactionId, onClose}: {transactionId: string; onClose: 
   );
 }
 
+/** Keeps what the keyboard focuses clear of the list's footer, the totals or the dock, which covers the last rows. */
 function useFooterClearance() {
   return useCallback((footer: HTMLElement | null) => {
     if (!footer) return;
@@ -692,15 +777,13 @@ function LedgerSearch({
     setShownSearch(search);
     setInput(search || '');
   }
+  const settled = useDebouncedValue(input);
   useEffect(() => {
-    const next = input.trim() || undefined;
-    if (next === search) return;
-    const timeoutId = window.setTimeout(
-      () => void navigate({search: (prev) => ({...prev, search: next})}),
-      300,
-    );
-    return () => window.clearTimeout(timeoutId);
-  }, [search, navigate, input]);
+    const next = settled.trim() || undefined;
+    // What is typed applies once it has stood still; a search changed elsewhere has already replaced it.
+    if (settled !== input || next === search) return;
+    void navigate({search: (prev) => ({...prev, search: next})});
+  }, [search, navigate, input, settled]);
 
   return (
     <SearchInput
@@ -712,24 +795,7 @@ function LedgerSearch({
       placeholder='Search…'
       aria-label='Search transactions'
       wrapperClassName={wrapperClassName}
-      className='h-12 sm:h-8'
       data-testid='bank-transactions-search'
     />
-  );
-}
-
-function LedgerSkeleton() {
-  return (
-    <div className='grid gap-5' aria-busy='true'>
-      <LoadingLabel>Loading transactions</LoadingLabel>
-      {[3, 5].map((count, index) => (
-        <div key={index} className='grid gap-1.5' aria-hidden='true'>
-          <Bone className='mx-1 h-3 w-24 rounded-sm' />
-          <ul className='divide-y divide-border/60 overflow-hidden rounded-lg border bg-card'>
-            <TileRowsSkeleton count={count} />
-          </ul>
-        </div>
-      ))}
-    </div>
   );
 }

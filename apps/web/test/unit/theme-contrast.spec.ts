@@ -27,8 +27,8 @@ const TEXT = 4.5;
 const GRAPHIC = 3;
 const PAGES = ['background', 'card', 'popover'];
 const STATUSES = ['destructive', 'success', 'warning', 'info'];
-/** Category tiles are their colour at 10% (`bg-category-x/10`) on a card or the page. */
-const CATEGORY_TILE_ALPHA = 0.1;
+/** A leading tile is its colour at 10% (`bg-category-x/10`, `transaction-tile`) on a card or the page. */
+const TILE_ALPHA = 0.1;
 /** Row states (`wash-hover`, `wash-selection`, `wash-selection-hover`) wash the text colour over any surface. */
 const ROW_STATES = [
   ...css.matchAll(
@@ -51,6 +51,14 @@ test('row states are washes of the text colour', () => {
   );
 });
 
+test('the grey tile is the category tiles’ recipe: 30% as its border, 10% as its fill', () => {
+  const [, border, fill] =
+    css.match(
+      /@utility transaction-tile \{\s*border-color: color-mix\(in oklab, var\(--color-transaction-tile-foreground\) (\d+)%, transparent\);\s*background-color: color-mix\(in oklab, var\(--color-transaction-tile-foreground\) (\d+)%, transparent\);/,
+    ) ?? [];
+  expect([Number(border), Number(fill)]).toEqual([30, TILE_ALPHA * 100]);
+});
+
 const PAIRS: Pair[] = [
   {
     fg: 'foreground',
@@ -69,6 +77,7 @@ const PAIRS: Pair[] = [
   {fg: 'accent-foreground', on: ['accent'], min: TEXT, job: 'hovered row text'},
   {fg: 'secondary-foreground', on: ['secondary'], min: TEXT, job: 'secondary button label'},
   {fg: 'primary', on: PAGES, min: TEXT, job: 'links and accent text'},
+  {fg: 'primary', on: ROW_STATES, min: TEXT, job: "a filter's value on its open menu row"},
   {fg: 'primary-foreground', on: ['primary'], min: TEXT, job: 'primary button label'},
   ...STATUSES.flatMap((status): Pair[] => [
     {
@@ -85,6 +94,18 @@ const PAIRS: Pair[] = [
     },
     {fg: `${status}-foreground`, on: [status], min: TEXT, job: `label on a ${status} fill`},
   ]),
+  {
+    fg: 'warning',
+    on: ROW_STATES,
+    min: TEXT,
+    job: '“To check” and its icon on a hovered, open or picked row',
+  },
+  {
+    fg: 'success',
+    on: ROW_STATES,
+    min: TEXT,
+    job: 'an income amount on a hovered, open or picked row',
+  },
   {
     fg: 'bank-logo-plate-foreground',
     on: ['bank-logo-plate'],
@@ -125,21 +146,23 @@ const PAIRS: Pair[] = [
     job: 'amount on the strongest heat-table cell',
   },
   {fg: 'faint', on: ['card'], min: GRAPHIC, job: 'decorative icons beside text'},
-  {
-    fg: 'transaction-tile-foreground',
-    on: ['transaction-tile'],
-    min: GRAPHIC,
-    job: 'icon on a leading tile',
-  },
+  ...['transaction-tile-foreground', ...CATEGORIES.map((category) => `category-${category}`)].map(
+    (colour): Pair => ({
+      fg: colour,
+      on: ['card', 'background', ...ROW_STATES].map((below) => ({
+        color: colour,
+        alpha: TILE_ALPHA,
+        over: below,
+      })),
+      min: GRAPHIC,
+      job: 'icon on its leading tile, a picked row included',
+    }),
+  ),
   ...CATEGORIES.map((category): Pair => ({
     fg: `category-${category}`,
-    on: ['card', 'background', ...ROW_STATES].map((below) => ({
-      color: `category-${category}`,
-      alpha: CATEGORY_TILE_ALPHA,
-      over: below,
-    })),
+    on: [...PAGES, ...ROW_STATES],
     min: GRAPHIC,
-    job: 'category icon on its tile, a picked row included',
+    job: 'category icon beside its name',
   })),
 ];
 

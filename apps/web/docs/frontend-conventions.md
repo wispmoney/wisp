@@ -21,7 +21,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 
 ## Merchant logo tiles
 
-- Use `MerchantLogoTile` for leading transaction and recurring tiles, including category and activity fallbacks (which tile takes which colour: `DESIGN.md`, Tables and transaction rows). Do not recolor the ordinary `BankTransactionCategoryIcon` globally.
+- Use `MerchantLogoTile` for leading transaction and recurring tiles, including category and activity fallbacks (which tile takes which colour: `DESIGN.md`, Tables and transaction rows).
 - The tile loads `/mask-v3` as an ordinary `img` without `crossOrigin` (CSS masks would drop the API cookies) and tints it with an SVG `SourceAlpha` filter whose `floodColor` references a theme variable (the category's colour or `--color-transaction-tile-foreground`); inherited `currentColor` leaves WebKit's tint stale after a theme change. Keep SVG definitions zero-sized and out of layout.
 - With Brand colours chosen in Appearance (`src/hooks/use-merchant-logo-style.ts`, kept per device like the theme), the tile loads the original instead, unfiltered on the `bank-logo-plate`. Every tile reads the choice, so a change shows at once.
 - Missing or failed images show the fallback glyph. Failure state is keyed to the full source URL so a new version can recover. Never fall back from a mask to the original or add merchant-specific artwork rules.
@@ -39,7 +39,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 
 - Use the shared `ScrollArea` for scrollable content; its overlay scrollbar must not add a gutter. Native scrollers stay for the page (iOS status-bar tap and Back restoration need it; styled in `src/index.css`), a full-screen phone sheet standing in for it (To check one by one), and a list in a vaul drawer, which tells scroll from swipe only on a native scroller. Don't add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent. Chrome on Linux still draws small arrow buttons on it; that is expected.
 - A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify real wheel and touch scrolling and that the final action is reachable, not only programmatic scrolling.
-- Secondary folds are a ghost Button with a leading chevron; inside a grouped card, such as a transaction's details, a fold is a full-width row of the group instead.
+- Secondary folds are a ghost Button with a leading chevron; in a details panel a fold is a full-width row instead.
 - A paged list ends in `LoadMore` (`src/components/shared/load-more.tsx`), which also reports a failed later page; a failed first page shows the list's own error state.
 - Hoverable list rows run to their card's edges: the card has no padding (`overflow-hidden p-0`) and its heading and rows pad 16px (`px-4`), so the hover fills the row.
 
@@ -97,3 +97,4 @@ Settings lists, secrets shown once and the AI tool setup: `docs/settings-screens
 
 - Radix `ScrollArea` wraps its content in a `display: table` box with `min-width: 100%`. Inside a grid track with the default `min-width: auto`, wide content then widens the whole sheet; give the grid `grid-cols-1`, or make that box a block (`[&_[data-radix-scroll-area-viewport]>div]:block!`) where the content should keep the scroller's width, and measure the ancestors, not only the scrolled element. A table that scrolls sideways keeps the table box.
 - Changing a part in `src/components/ui`: verify focus return, portals, DOM selectors and animation state attributes.
+- `DrawerContent` places a sheet over the on-screen keyboard and clears vaul's stale placement; `repositionInputs` stays on.

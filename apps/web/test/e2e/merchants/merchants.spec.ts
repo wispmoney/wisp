@@ -7,6 +7,7 @@ import type {
   MerchantRanking,
 } from '@wisp/contracts';
 
+import {BULK_CATEGORY_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {createAccount} from '../../data/account.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {homeRecurring, mockHistoryEndpoints} from '../../data/home-history.data';
@@ -152,6 +153,8 @@ const burger: MerchantGroup = {
   paymentCount: 40,
   averagePayment: '8.01',
   firstDate: '2025-10-20',
+  firstPaymentDate: '2025-10-20',
+  lastPaymentDate: '2026-10-12',
   excluded: {missingBaseAmount: 2},
   variants: [
     {
@@ -169,6 +172,28 @@ const burger: MerchantGroup = {
       received: '0.00',
       count: 16,
       lastDate: '2026-10-12',
+    },
+  ],
+};
+
+/** The same merchant at its worst: an unbreakable name, refunds, money received and statement names that don't break. */
+const worstBurger: MerchantGroup = {
+  ...burger,
+  name: UNBROKEN_NAME,
+  spent: '1234567.89',
+  paid: '1288888.98',
+  refunded: '54321.09',
+  received: '98765.43',
+  averagePayment: '123456.78',
+  variants: [
+    ...burger.variants,
+    {
+      key: 'examplestatementnamewithoutanyspaces',
+      name: 'EXAMPLESTATEMENTNAMEWITHOUTANYSPACES/REF/2026-000123456789/EXAMPLECITY',
+      spent: '1234257.49',
+      received: '98765.43',
+      count: 1284,
+      lastDate: '2026-10-14',
     },
   ],
 };
@@ -501,6 +526,13 @@ test('every merchant of the period is listed, searchable, and opens in the rail'
   await expect(panel(page).getByRole('region', {name: 'All merchants'})).toBeVisible();
   await search.fill('burger');
   await expect(results).toContainText('1 match');
+  // Emptied and typed into again inside the typing pause, the box never stands over the old search's results.
+  await search.fill('');
+  await search.pressSequentially('nobody');
+  expect(await results.getByText('Example Burger').count()).toBe(0);
+  await expect(results).toContainText('No merchant or person matches that name.');
+  await search.fill('burger');
+  await expect(results).toContainText('1 match');
   await search.press('Escape');
   await expect(search).toHaveValue('');
   await expect(panel(page).getByRole('region', {name: 'All merchants'})).toBeVisible();
@@ -557,7 +589,7 @@ test('a later page of merchants or of a merchant’s transactions that fails kee
   });
 });
 
-test('merchant details show all-time totals, periods, grouped names and transactions', async ({
+test('merchant details lead with the total, then facts, periods, transactions and grouped names', async ({
   page,
 }) => {
   await page.setViewportSize({width: 375, height: 812});
@@ -566,19 +598,33 @@ test('merchant details show all-time totals, periods, grouped names and transact
   await page.goto(`/insights?merchant=${BRAND}`);
 
   const details = panel(page);
-  await expect(details.getByRole('heading', {name: 'Example Burger'})).toBeVisible();
-  await expect(details.getByTestId('merchant-total')).toHaveText('€310.40');
-  await expect(details.getByText('Spent across 40 payments since Oct 2025')).toBeVisible();
-  await expect(details.getByText('€320.40 paid, €10.00 refunded')).toBeVisible();
+  const name = details.getByRole('heading', {name: 'Example Burger'});
+  await expect(name).toBeVisible();
+  const total = details.getByTestId('merchant-total');
+  await expect(total).toHaveText('€310.40');
+  const caption = details.getByText('Spent across 40 payments since Oct 2025');
+  await expect(caption).toBeVisible();
   await expect(details.getByTestId('merchant-fact')).toHaveText([
-    'Average payment€8.01',
+    'Average€8.01',
     'How oftenAbout weekly',
     'First payment20 Oct 2025',
-    'Latest payment14 Oct 2026',
+    'Latest payment12 Oct 2026',
+    'Refunded€10.00',
+    'Not in totals2 transactions without a converted amount',
   ]);
-  await expect(
-    details.getByText('2 transactions without a converted amount are not counted.'),
-  ).toBeVisible();
+  await animationsSettled(details);
+  const tops = await Promise.all(
+    [
+      total,
+      name,
+      caption,
+      details.getByTestId('merchant-fact').first(),
+      details.getByRole('region', {name: 'Spending over time'}),
+      details.getByRole('region', {name: 'Transactions'}),
+      details.getByRole('region', {name: 'Names on your statements'}),
+    ].map(async (part) => (await boxOf(part)).y),
+  );
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
 
   const overTime = details.getByRole('region', {name: 'Spending over time'});
   await expect(
@@ -594,8 +640,10 @@ test('merchant details show all-time totals, periods, grouped names and transact
 
   const grouped = details.getByRole('region', {name: 'Names on your statements'});
   await expect(grouped).toContainText('Counted together as Example Burger.');
-  await expect(grouped.getByRole('listitem')).toHaveCount(2);
-  await expect(grouped.getByRole('listitem').first()).toContainText('25 transactions€200.40');
+  await expect(grouped.getByTestId('merchant-statement-name')).toHaveCount(2);
+  await expect(grouped.getByTestId('merchant-statement-name').first()).toContainText(
+    '25 transactions€200.40',
+  );
 
   const transactions = details.getByRole('region', {name: 'Transactions'});
   await expect(transactions.getByRole('heading', {name: '2 transactions'})).toBeVisible();
@@ -628,7 +676,7 @@ test('merchant details show all-time totals, periods, grouped names and transact
 
   await transactions.getByRole('link', {name: 'Open in Transactions'}).click();
   await expect(page).toHaveURL(new RegExp(`/transactions\\?merchantGroup=${BRAND}`));
-  await expect(page.getByRole('button', {name: 'Remove filter: One merchant'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Remove filter: Example Burger'})).toBeVisible();
 });
 
 for (const scenario of [
@@ -644,6 +692,7 @@ for (const scenario of [
   }) => {
     await mockSignedIn(page);
     await mockMerchants(page);
+    await mockJson(page, `${API_URL}/merchants/${BRAND}`, worstBurger);
     const transaction = burgerTransaction(4, {
       amount: scenario.amount ?? '-8.00',
       currency: scenario.currency ?? 'EUR',
@@ -688,13 +737,14 @@ for (const scenario of [
     }
     await animationsSettled(inspector);
     const amount = inspector.getByTestId('bank-transaction-detail-amount');
-    const date = inspector.locator('header').getByText('14 Oct 2026', {exact: true});
-    const type = inspector.getByText('Card Payment', {exact: true});
+    const properties = inspector.getByTestId('transaction-properties');
+    const date = properties.getByRole('definition').filter({hasText: /^14 Oct 2026$/});
+    const type = properties.getByRole('definition').filter({hasText: /^Card Payment$/});
     const [amountBox, dateBox, typeBox, historyBox, inspectorBox] = await Promise.all(
       [amount, date, type, history, inspector].map(boxOf),
     );
     expect(dateBox.y).toBeGreaterThanOrEqual(amountBox.y + amountBox.height);
-    if (scenario.scale === 1) expect(Math.abs(dateBox.y - typeBox.y)).toBeLessThan(1);
+    expect(typeBox.y).toBeGreaterThanOrEqual(dateBox.y + dateBox.height);
     expect(historyBox.y).toBeGreaterThanOrEqual(
       Math.max(dateBox.y + dateBox.height, typeBox.y + typeBox.height),
     );
@@ -731,11 +781,48 @@ for (const scenario of [
       await history.click();
     }
     const merchant = inspector.getByRole('region', {name: 'Payment history'});
-    await expect(merchant.getByRole('heading', {name: 'Example Burger'})).toBeVisible();
+    await expect(merchant.getByRole('heading', {name: UNBROKEN_NAME})).toBeVisible();
     await expect(merchant).toBeFocused();
     expect(new URL(page.url()).search).toBe(listView);
     await expect(amount).toBeHidden();
+    await expect(merchant.getByTestId('merchant-total')).toHaveText('€1,234,567.89');
+    await expect(merchant.getByTestId('merchant-fact')).toHaveText([
+      'Average€123,456.78',
+      'How oftenAbout weekly',
+      'First payment20 Oct 2025',
+      'Latest payment12 Oct 2026',
+      'Refunded€54,321.09',
+      'Received+€98,765.43',
+      'Not in totals2 transactions without a converted amount',
+    ]);
     await expectNoHorizontalOverflow(page);
+    await animationsSettled(inspector);
+    // Nothing reaches past the panel: the name wraps to two lines at most and the statement names wrap whole.
+    const spill = await merchant.evaluate((root) => {
+      const {left, right} = root.getBoundingClientRect();
+      // The chart's drawing and the table that says it in words lay themselves out.
+      return [...root.querySelectorAll('*')]
+        .filter((node) => !node.closest('svg, .sr-only'))
+        .filter((node) => {
+          const box = node.getBoundingClientRect();
+          return box.width > 0 && (box.left < left - 1 || box.right > right + 1);
+        })
+        .map((node) => `${node.tagName} ${node.className} ${node.textContent?.slice(0, 40)}`);
+    });
+    expect(spill).toEqual([]);
+    const names = merchant.getByRole('region', {name: 'Names on your statements'});
+    await expect(names.getByTestId('merchant-statement-name')).toHaveCount(3);
+    for (const item of await names.getByTestId('merchant-statement-name').all())
+      expect(await item.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+        true,
+      );
+    if (scenario.scale === 1) {
+      const heading = merchant.getByRole('heading', {name: UNBROKEN_NAME});
+      const lineHeight = await heading.evaluate((element) =>
+        parseFloat(getComputedStyle(element).lineHeight),
+      );
+      expect((await boxOf(heading)).height).toBeLessThanOrEqual(lineHeight * 2 + 1);
+    }
     const rows = merchant
       .getByRole('region', {name: 'Transactions'})
       .getByRole('link', {name: /Example Burger NL/});
@@ -1028,4 +1115,39 @@ test('a list answering in a currency changed elsewhere while the settings are be
   const reads = settings.api.reads;
   await page.waitForTimeout(1_500);
   expect(settings.api.reads).toBe(reads);
+});
+
+test.describe('with seeded transactions', () => {
+  test.use({storageState: BULK_CATEGORY_USER_AUTH_FILE});
+
+  // Synthetic rows seeded by the API's bulk-category seed (scripts/seed-data/seed-bulk-category-data.ts).
+  const OUTFITTER_REFUND_ID = '00000000-0000-4000-8000-000000000309';
+
+  test('a refund’s details open its merchant, whose total is what was paid less the refund', async ({
+    page,
+  }) => {
+    await page.goto(`/transactions?transactionId=${OUTFITTER_REFUND_ID}`);
+    const inspector = page.getByTestId('bank-transaction-inspector');
+    await expect(inspector.getByTestId('bank-transaction-detail-amount')).toHaveText('+€20.00');
+    await expect(inspector.getByRole('heading', {name: 'Example Outfitter'})).toBeVisible();
+    await inspector.getByRole('button', {name: 'Payment history'}).click();
+
+    const merchant = page.getByRole('region', {name: 'Payment history'});
+    await expect(merchant.getByRole('heading', {name: 'Example Outfitter'})).toBeVisible();
+    await expect(merchant.getByTestId('merchant-total')).toHaveText('€40.00');
+    await expect(merchant.getByTestId('merchant-fact')).toHaveText([
+      'Average€60.00',
+      'Paid on10 Mar 2025',
+      'Refunded€20.00',
+    ]);
+    const transactions = merchant.getByRole('region', {name: 'Transactions'});
+    await expect(transactions.getByRole('heading', {name: '2 transactions'})).toBeVisible();
+    await expect(transactions.getByRole('link', {name: /Example Outfitter/})).toHaveText([
+      'Example Outfitter14 Mar 2025 · This payment+€20.00',
+      'Example Outfitter10 Mar 2025-€60.00',
+    ]);
+    expect(await merchant.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+      true,
+    );
+  });
 });

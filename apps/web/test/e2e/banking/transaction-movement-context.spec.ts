@@ -212,9 +212,9 @@ for (const width of [1440, 768, 390, 320]) {
   }
 }
 
-test.describe('own transfer settings', () => {
+test.describe('the Own transfer switch', () => {
   test.use({storageState: {cookies: [], origins: []}, viewport: {width: 1440, height: 900}});
-  test('say who decided, and offer Let Wisp decide only when Wisp would decide or pair otherwise', async ({
+  test('says who decided, offers Let Wisp decide only when Wisp would decide or pair otherwise, and saves a tap anywhere on its row', async ({
     page,
   }) => {
     // One load of the details per decision.
@@ -235,11 +235,25 @@ test.describe('own transfer settings', () => {
       automatic: false,
       counterpartId: null,
     };
-    await page.route(`**/bank-transactions/${OUT}/own-transfer`, (route) =>
-      recognition
+    const saves: unknown[] = [];
+    await page.route(`**/bank-transactions/${OUT}/own-transfer`, (route) => {
+      if (route.request().method() === 'PATCH') {
+        const body = route.request().postDataJSON() as {
+          override: BankTransaction['ownTransferOverride'];
+        };
+        saves.push(body);
+        transaction = {
+          ...transaction,
+          ownTransferOverride: body.override,
+          ownTransfer: body.override === 'MARKED' ? marked : null,
+          cashFlowTreatment: body.override === 'MARKED' ? 'INTERNAL' : 'EXPENSE',
+        };
+        return route.fulfill({json: transaction});
+      }
+      return recognition
         ? route.fulfill({json: recognition})
-        : route.fulfill({status: 503, json: {statusCode: 503, message: 'Service Unavailable'}}),
-    );
+        : route.fulfill({status: 503, json: {statusCode: 503, message: 'Service Unavailable'}});
+    });
     await page.route(`**/bank-transactions/${OUT}`, (route) => route.fulfill({json: transaction}));
     await page.route(`${API_URL}/bank-transactions?**`, (route) =>
       route.fulfill({json: {transactions: [transaction], total: 1}}),
@@ -255,50 +269,56 @@ test.describe('own transfer settings', () => {
         override: 'MARKED',
         ownTransfer: marked,
         recognition: {automatic: false, counterpartId: null},
-        decision: "You marked this as an own transfer. Wisp wouldn't recognize it on its own.",
+        status: 'Marked by you.',
         handBack: true,
       },
       {
         override: 'MARKED',
         ownTransfer: marked,
         recognition: null,
-        decision: 'You marked this as an own transfer.',
+        status: 'Marked by you.',
         handBack: true,
       },
       {
         override: 'MARKED',
         ownTransfer: pairedWithIn,
         recognition: {automatic: true, counterpartId: IN},
-        decision: 'You marked this as an own transfer. Wisp recognizes it too.',
+        status: 'Marked by you.',
         handBack: false,
       },
       {
         override: 'MARKED',
         ownTransfer: pairedWithIn,
         recognition: {automatic: true, counterpartId: ELSEWHERE},
-        decision: 'You marked this as an own transfer. Wisp would pair it with another payment.',
+        status: 'Marked by you. Wisp would pair it with another payment.',
         handBack: true,
       },
       {
         override: 'UNMARKED',
         ownTransfer: null,
         recognition: {automatic: true, counterpartId: IN},
-        decision: 'You marked this as not an own transfer. Wisp would count it as one.',
+        status: 'Unmarked by you.',
         handBack: true,
       },
       {
         override: 'UNMARKED',
         ownTransfer: null,
         recognition: {automatic: false, counterpartId: null},
-        decision: "You marked this as not an own transfer. Wisp wouldn't count it as one either.",
+        status: 'Unmarked by you.',
+        handBack: false,
+      },
+      {
+        override: null,
+        ownTransfer: {...pairedWithIn, evidence: 'IBAN'},
+        recognition: {automatic: true, counterpartId: IN},
+        status: 'Recognized by Wisp.',
         handBack: false,
       },
       {
         override: null,
         ownTransfer: null,
         recognition: {automatic: false, counterpartId: null},
-        decision:
-          "Wisp doesn't count this as an own transfer. Mark it to exclude it from income and spending.",
+        status: 'Turn on to keep it out of income and spending.',
         handBack: false,
       },
     ] as const) {
@@ -311,17 +331,147 @@ test.describe('own transfer settings', () => {
       recognition = state.recognition;
       await page.goto(`/transactions?transactionId=${OUT}`);
       const inspector = page.getByTestId('bank-transaction-inspector');
-      await inspector.getByRole('button', {name: 'Transfer settings', exact: true}).click();
-      await expect(inspector.getByTestId('transfer-decision')).toHaveText(state.decision);
-      await expect(inspector.getByRole('button', {name: 'Let Wisp decide'})).toHaveCount(
-        state.handBack ? 1 : 0,
+      const setting = inspector.getByTestId('own-transfer-setting');
+      await expect(setting.getByRole('switch', {name: 'Own transfer'})).toBeChecked({
+        checked: state.ownTransfer !== null,
+      });
+      await expect(setting).toHaveText(
+        `Own transfer${state.status}${state.handBack ? 'Let Wisp decide' : ''}`,
       );
+      if (state.handBack) {
+        // The way back follows the status on its line, and drops under a status that leaves it no room.
+        const [status, handBack] = await Promise.all([
+          boxOf(setting.getByText(state.status, {exact: true})),
+          boxOf(setting.getByRole('button', {name: 'Let Wisp decide'})),
+        ]);
+        // Compared by their middles: the rail may still be sliding in, a fraction of a pixel between the two reads.
+        const sameLine =
+          Math.abs(handBack.y + handBack.height / 2 - status.y - status.height / 2) < 4 &&
+          handBack.x > status.x + status.width / 2;
+        expect(sameLine, state.status).toBe(state.status.length < 20);
+      }
       await expect(inspector.getByTestId('left-out-setting')).toContainText(
         state.ownTransfer ? 'Outside income and spending already.' : 'Counted in every total.',
       );
     }
+
+    // The last state: Wisp doesn't count it, and neither has the owner said so.
+    const inspector = page.getByTestId('bank-transaction-inspector');
+    const setting = inspector.getByTestId('own-transfer-setting');
+    const toggle = setting.getByRole('switch', {name: 'Own transfer'});
+    await setting.click({position: {x: 8, y: 8}});
+    await expect(toggle).toBeChecked();
+    await expect(setting).toContainText('Marked by you.');
+    expect(saves).toEqual([{override: 'MARKED'}]);
+    await expect(inspector.getByRole('region', {name: 'Internal movement'})).toBeVisible();
+    await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toHaveCount(0);
+
+    await setting.getByRole('button', {name: 'Let Wisp decide'}).click();
+    await expect(toggle).not.toBeChecked();
+    await expect(setting.getByRole('button', {name: 'Let Wisp decide'})).toHaveCount(0);
+    expect(saves).toEqual([{override: 'MARKED'}, {override: null}]);
+    await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toBeVisible();
   });
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(`a currency exchange at its worst on a 320px phone in ${theme}`, () => {
+    test.use({storageState: {cookies: [], origins: []}, viewport: {width: 320, height: 800}});
+    test('keeps unbreakable account names, large amounts and its properties inside the sheet', async ({
+      page,
+    }) => {
+      await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+      await mockJson(
+        page,
+        '**/accounts/me',
+        createAccount({
+          id: '00000000-0000-4000-8000-000000000900',
+          name: 'Example Owner',
+          email: 'movement@example.com',
+        }),
+      );
+      await mockBankRefresh(page);
+      const rate = {
+        financialEventType: 'CURRENCY_EXCHANGE',
+        exchangeRate: '1.149876543210000000',
+        exchangeRateUnitCurrency: 'EUR',
+        exchangeRateType: 'SPOT',
+      } as const;
+      const source: BankTransaction = {
+        ...outgoing,
+        ...rate,
+        displayDescription:
+          'EXAMPLEEXCHANGE/REF/2026-000123456789/EXAMPLECURRENCYCONVERSIONSERVICE',
+        amount: '-12345678.90',
+        bankName: 'ExampleInternationalCooperativeBankNameWithoutAnySpaces',
+        bankAccountAlias: 'ExampleUnbreakableTravelAccountNameWithoutAnySpacesAtAll',
+        note: 'ExampleUnbreakableNoteWithoutAnySpacesAtAllThatGoesOnAndOnAndOnAndOn',
+      };
+      const destination: BankTransaction = {
+        ...source,
+        id: IN,
+        bankName: 'ExampleSecondInternationalBankNameWithoutAnySpacesAtAll',
+        bankAccountAlias: null,
+        amount: '14196006.33',
+        currency: 'USD',
+        direction: 'INCOME',
+        creditDebitIndicator: 'CRDT',
+      };
+      source.currencyExchangeCounterpart = counterpart(destination);
+      await mockJson(page, `**/bank-transactions/${OUT}`, source);
+      await mockJson(page, `${API_URL}/bank-transactions?**`, {transactions: [source], total: 1});
+      await page.goto(`/transactions?transactionId=${OUT}`);
+      await expect(page.locator('html')).toHaveClass(new RegExp(theme));
+
+      const inspector = page.getByTestId('bank-transaction-inspector');
+      const movement = inspector.getByRole('region', {name: 'Internal movement'});
+      await expect(movement.getByRole('heading', {name: 'One currency to another'})).toBeVisible();
+      await expect(inspector.getByTestId('bank-transaction-detail-amount')).toHaveText(
+        '-€12,345,678.90',
+      );
+      await expect(movement.getByTestId('movement-amount')).toHaveText([
+        '-€12,345,678.90',
+        '+$14,196,006.33',
+      ]);
+      await expect(inspector.getByTestId('transaction-properties').getByRole('term')).toContainText(
+        ['Date', 'Type', 'Note', 'Tags'],
+      );
+      await expect(inspector.getByRole('switch', {name: 'Leave out of totals'})).toBeVisible();
+      await expect(
+        inspector
+          .getByTestId('transaction-properties')
+          .getByRole('definition')
+          .filter({hasText: /^Currency exchange$/}),
+      ).toBeVisible();
+      await inspector.getByRole('button', {name: 'Bank details', exact: true}).click();
+      await animationsSettled(inspector);
+      const spill = await inspector.evaluate((root) => {
+        const {left, right} = root.getBoundingClientRect();
+        return [...root.querySelectorAll('*')]
+          .filter((node) => {
+            const box = node.getBoundingClientRect();
+            // Past the sheet's edges, or text wider than a box that doesn't cut it short.
+            return (
+              box.width > 0 &&
+              (box.left < left - 1 ||
+                box.right > right + 1 ||
+                (node.childElementCount === 0 &&
+                  node.clientWidth > 0 &&
+                  getComputedStyle(node).overflowX === 'visible' &&
+                  node.scrollWidth > node.clientWidth + 1))
+            );
+          })
+          .map((node) => node.textContent?.slice(0, 40));
+      });
+      expect(spill).toEqual([]);
+      for (const amount of await movement.getByTestId('movement-amount').all())
+        expect(await amount.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+          true,
+        );
+      await expectNoHorizontalOverflow(page);
+    });
+  });
+}
 
 for (const {name, rate, unit, currency, instructed, expected} of [
   {

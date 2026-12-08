@@ -45,25 +45,75 @@ const DrawerOverlay = React.forwardRef<
 ));
 DrawerOverlay.displayName = DrawerPrimitive.Overlay.displayName;
 
+// Browser bars and rounding also shorten the visual viewport, by less than any on-screen keyboard does.
+const KEYBOARD_MIN_HEIGHT = 100;
+
+function subscribeToVisualViewport(onChange: () => void) {
+  window.visualViewport?.addEventListener('resize', onChange);
+  return () => window.visualViewport?.removeEventListener('resize', onChange);
+}
+
+/** The height the on-screen keyboard leaves in view, or null while none is open. */
+function useHeightAboveKeyboard() {
+  return React.useSyncExternalStore(
+    subscribeToVisualViewport,
+    () => {
+      const viewport = window.visualViewport;
+      // A pinch-zoomed page also has a short visual viewport; its height times the zoom is the room in layout pixels.
+      const height = viewport ? viewport.height * viewport.scale : window.innerHeight;
+      return window.innerHeight - height > KEYBOARD_MIN_HEIGHT ? Math.round(height) : null;
+    },
+    () => null,
+  );
+}
+
 const DrawerContent = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content>
->(({className, children, ...props}, ref) => (
-  <DrawerPortal>
-    <DrawerOverlay />
-    <DrawerPrimitive.Content
-      ref={ref}
-      className={cn(
-        'overlay-motion fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto max-h-[calc(100dvh-(--spacing(4)))] flex-col overflow-y-auto overscroll-contain rounded-t-lg border bg-background after:hidden',
-        className,
-      )}
-      {...props}
-    >
-      <div className='mx-auto mt-4 h-2 w-25 shrink-0 rounded-full bg-muted' />
-      {children}
-    </DrawerPrimitive.Content>
-  </DrawerPortal>
-));
+>(({className, children, style, ...props}, ref) => {
+  const aboveKeyboard = useHeightAboveKeyboard();
+  const content = React.useRef<HTMLDivElement | null>(null);
+  const setContent = (node: HTMLDivElement | null) => {
+    content.current = node;
+    if (typeof ref === 'function') ref(node);
+    else if (ref) ref.current = node;
+  };
+  // vaul writes a `bottom` and a height on the sheet for the on-screen keyboard, and counts keyboard height changes to
+  // tell open from closed: a keyboard that changes height once makes it miss the close and leave both in place. Its
+  // `repositionInputs` stays on, as that also holds iOS Safari's page still under a focused field. So this places the
+  // sheet while the keyboard is open, and clears what vaul wrote once it has closed.
+  React.useEffect(() => {
+    if (aboveKeyboard !== null) return;
+    content.current?.style.removeProperty('bottom');
+    content.current?.style.removeProperty('height');
+  }, [aboveKeyboard]);
+  return (
+    <DrawerPortal>
+      <DrawerOverlay />
+      <DrawerPrimitive.Content
+        ref={setContent}
+        className={cn(
+          'overlay-motion fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto max-h-[calc(100dvh-(--spacing(4)))] flex-col overflow-y-auto overscroll-contain rounded-t-lg border bg-background after:hidden',
+          className,
+          aboveKeyboard !== null && 'h-auto!',
+        )}
+        style={
+          aboveKeyboard === null
+            ? style
+            : {
+                ...style,
+                bottom: `${window.innerHeight - aboveKeyboard}px`,
+                maxHeight: `calc(${aboveKeyboard}px - (var(--spacing) * 4))`,
+              }
+        }
+        {...props}
+      >
+        <div className='mx-auto mt-4 h-2 w-25 shrink-0 rounded-full bg-muted' />
+        {children}
+      </DrawerPrimitive.Content>
+    </DrawerPortal>
+  );
+});
 DrawerContent.displayName = 'DrawerContent';
 
 const DrawerHeader = ({className, ...props}: React.HTMLAttributes<HTMLDivElement>) => (

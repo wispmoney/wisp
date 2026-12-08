@@ -1,5 +1,5 @@
 import {MERCHANT_SEARCH_MAX_LENGTH, type MerchantGroupListItem} from '@wisp/contracts';
-import {useEffect, useState} from 'react';
+import {useState} from 'react';
 
 import {LoadMore} from '@/components/shared/load-more';
 import {SearchInput} from '@/components/shared/search-input';
@@ -8,6 +8,7 @@ import {Skeleton} from '@/components/ui/skeleton';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {formatMoney, toCents} from '@/features/dashboard/utils/money';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useDebouncedValue} from '@/hooks/use-debounced-value';
 
 import {useGetMerchants} from '../api/use-get-merchants';
 import {countLabel} from '../utils/merchant-format';
@@ -25,21 +26,16 @@ export function MerchantsOverview({
   searchInput: string;
   onSearchInputChange: (value: string) => void;
 }) {
-  const [search, setSearch] = useState(searchInput.trim());
-
-  useEffect(() => {
-    const next = searchInput.trim();
-    if (next === search) return;
-    const timeoutId = window.setTimeout(() => setSearch(next), 300);
-    return () => window.clearTimeout(timeoutId);
-  }, [search, searchInput]);
+  const typed = searchInput.trim();
+  const settled = useDebouncedValue(typed);
+  const [search, setSearch] = useState(typed);
+  if (search !== typed && (typed === '' || settled === typed)) setSearch(typed);
 
   return (
     <div className='grid grid-cols-1 gap-4'>
       <SearchInput
         value={searchInput}
         onValueChange={onSearchInputChange}
-        onClear={() => setSearch('')}
         maxLength={MERCHANT_SEARCH_MAX_LENGTH}
         placeholder='Search merchants and people'
         aria-label='Search merchants and people'

@@ -33,6 +33,14 @@
   background-image: linear-gradient(var(--wash), var(--wash));
 }
 
+/* The neutral leading tile: the category tiles' recipe in grey, on an element that sets its own 1px border.
+   test/unit/theme-contrast.spec.ts reads the strengths. */
+@utility transaction-tile {
+  border-color: color-mix(in oklab, var(--color-transaction-tile-foreground) 30%, transparent);
+  background-color: color-mix(in oklab, var(--color-transaction-tile-foreground) 10%, transparent);
+  color: var(--color-transaction-tile-foreground);
+}
+
 /* A tag's pill: the tag's colour, which the pill sets as --tag, washed into the card. Opaque, so its text reads the
    same on a hovered or picked row and in a tooltip. test/unit/theme-contrast.spec.ts reads the strengths. */
 @utility tag-wash {
@@ -123,9 +131,7 @@
   --color-chart-secondary-edge: var(--chart-secondary-edge);
   --color-chart-heat: var(--chart-heat);
 
-  --color-transaction-tile: var(--transaction-tile);
   --color-transaction-tile-foreground: var(--transaction-tile-foreground);
-  --color-transaction-tile-border: var(--transaction-tile-border);
   --color-bank-logo-plate: var(--bank-logo-plate);
   --color-bank-logo-plate-foreground: var(--bank-logo-plate-foreground);
   --color-bank-logo-plate-border: var(--bank-logo-plate-border);
@@ -226,7 +232,7 @@
      6–8 borders and focus, 9–10 solid fills, 11–12 text. Grey is an untinted neutral; it and Midnight
      come from Radix's custom-scale method anchored on the agreed Wisp values; green, amber, red and blue
      are Radix's published scales, with light step 11 of green, amber and blue darkened slightly so
-     status text clears 4.5:1 on the page. */
+     status text clears 4.5:1 on the page, and green and amber on every row state. */
   :root {
     --grey-1: #ffffff;
     --grey-2: #f5f5f6;
@@ -296,7 +302,7 @@
     --green-8: #5bb98b;
     --green-9: #30a46c;
     --green-10: #2b9a66;
-    --green-11: #18764f;
+    --green-11: #17714b;
     --green-12: #193b2d;
     --green-dark-1: #0e1512;
     --green-dark-2: #121b17;
@@ -321,7 +327,7 @@
     --amber-8: #e2a336;
     --amber-9: #ffc53d;
     --amber-10: #ffba18;
-    --amber-11: #985800;
+    --amber-11: #915400;
     --amber-12: #4f3422;
     --amber-dark-1: #16120c;
     --amber-dark-2: #1d180f;
@@ -665,9 +671,7 @@
     /* Heat-table cells: this colour at 5–45% behind the cell's amount. */
     --chart-heat: var(--data-heat);
 
-    --transaction-tile: var(--bgColor-sunk);
     --transaction-tile-foreground: var(--fgColor-muted);
-    --transaction-tile-border: var(--borderColor-default);
     --bank-logo-plate: var(--bgColor-plate);
     --bank-logo-plate-foreground: var(--fgColor-onPlate);
     --bank-logo-plate-border: var(--borderColor-plate);

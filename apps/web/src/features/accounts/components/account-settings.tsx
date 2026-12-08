@@ -10,6 +10,7 @@ import {useId, useState} from 'react';
 import {toast} from 'sonner';
 
 import {PendingLabel} from '@/components/shared/pending-label';
+import {SwitchRow} from '@/components/shared/switch-row';
 import {Alert, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Card} from '@/components/ui/card';
@@ -25,7 +26,7 @@ import {
 } from '@/components/ui/responsive-dialog';
 import {accountName} from '@/features/banking/utils/bank-account-name';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
-import {SettingsRowButton, SettingsSwitchRow} from '@/features/settings/components/settings-group';
+import {SettingsRowButton} from '@/features/settings/components/settings-group';
 import {wasToasted} from '@/utils/api';
 
 import {
@@ -98,13 +99,13 @@ export function AccountSettingsCard({
       </h2>
       <div className='divide-y'>
         <SettingsRowButton label='Rename' value={name} onClick={() => setRenaming(true)} />
-        <SettingsSwitchRow
+        <SwitchRow
           label='Hide account'
-          value={hideStatus()}
+          status={hideStatus()}
           checked={hidden}
           disabled={hiding}
           onCheckedChange={(checked) => void toggleHidden(checked)}
-          data-testid='account-hidden-switch'
+          switchTestId='account-hidden-switch'
         />
         {isFileConnection(connection) && (
           <SettingsRowButton

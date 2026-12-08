@@ -205,6 +205,9 @@ export type BankTransactionsResponse = {
 	total: number;
 };
 
+/** A bound of the list's amount filter: a non-negative decimal with at most two places. */
+export const BANK_TRANSACTION_AMOUNT_FILTER_PATTERN = '^\\d{1,12}(\\.\\d{1,2})?$';
+
 /** The list's filters, sent as `filter[...]` query parameters. */
 export type BankTransactionFilter = {
 	/** By `date`, both ends included. */
@@ -219,6 +222,12 @@ export type BankTransactionFilter = {
 	financialEventTypes?: BankTransactionFinancialEventFilterValue[];
 	cashFlows?: BankTransactionCashFlowFilterValue[];
 	baseAmount?: BankTransactionBaseAmountFilterValue;
+	/**
+	 * By the size of the amount in the owner's reporting currency, whichever way the money went, both ends included.
+	 * Decimal strings with at most two places (`BANK_TRANSACTION_AMOUNT_FILTER_PATTERN`). A row with no amount in that
+	 * currency never matches.
+	 */
+	amount?: {min?: string; max?: string};
 	categoryStatuses?: BankTransactionCategoryStatusFilterValue[];
 	/** Only the payments of one detected recurring series. */
 	recurringSeriesKey?: string;

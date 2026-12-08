@@ -3,6 +3,7 @@ import {Plus} from 'lucide-react';
 import {useState} from 'react';
 
 import {LoadErrorState} from '@/components/shared/state-message';
+import {CheckboxMark} from '@/components/ui/checkbox';
 import {
   Command,
   CommandEmpty,
@@ -15,7 +16,6 @@ import {ScrollArea} from '@/components/ui/scroll-area';
 import {cn} from '@/utils/cn';
 
 import {useGetTags} from '../api/use-notes-and-tags';
-import {FilterCheckIndicator} from './bank-transaction-multi-select-filter';
 import {TagDot} from './tag-pill';
 
 /**
@@ -99,7 +99,7 @@ export function TagPicker({
                 onSelect={() => onPick(tag)}
                 className='gap-3'
               >
-                {selectedIds && <FilterCheckIndicator isSelected={!!on} className='' />}
+                {selectedIds && <CheckboxMark checked={!!on} />}
                 <TagDot color={tag.color} className='size-2.5' />
                 <span className='min-w-0 flex-1 wrap-anywhere'>{tag.name}</span>
                 {/* Out of the option's name, which is the tag's name alone. */}

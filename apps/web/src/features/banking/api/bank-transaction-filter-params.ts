@@ -11,6 +11,7 @@ export function toBankTransactionFilter(
   const from = formatDay(filters.date?.from);
   const to = formatDay(filters.date?.to);
   const search = filters.search?.trim();
+  const {min, max} = filters.amount ?? {};
   return {
     ...((from || to) && {date: {...(from && {from}), ...(to && {to})}}),
     ...(filters.bankAccountIds?.length && {bankAccountIds: filters.bankAccountIds}),
@@ -18,6 +19,12 @@ export function toBankTransactionFilter(
     ...(filters.categorySources?.length && {categorySources: filters.categorySources}),
     ...(filters.cashFlows?.length && {cashFlows: filters.cashFlows}),
     ...(filters.baseAmount && {baseAmount: filters.baseAmount}),
+    ...((min !== undefined || max !== undefined) && {
+      amount: {
+        ...(min !== undefined && {min: String(min)}),
+        ...(max !== undefined && {max: String(max)}),
+      },
+    }),
     ...(filters.categoryStatuses?.length && {categoryStatuses: filters.categoryStatuses}),
     ...(filters.recurringSeriesKey && {recurringSeriesKey: filters.recurringSeriesKey}),
     ...(filters.merchantGroup && {merchantGroup: filters.merchantGroup}),

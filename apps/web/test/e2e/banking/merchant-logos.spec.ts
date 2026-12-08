@@ -38,12 +38,10 @@ const PNG = Buffer.from(
 
 const PALETTES = {
   light: {
-    field: [239, 239, 241],
     ink: [82, 82, 91],
-    edge: [224, 224, 228],
     category: [1, 120, 74],
   },
-  dark: {field: [21, 21, 23], ink: [169, 169, 177], edge: [46, 46, 51], category: [101, 198, 146]},
+  dark: {ink: [169, 169, 177], category: [101, 198, 146]},
 };
 type Theme = keyof typeof PALETTES;
 
@@ -253,13 +251,6 @@ async function mockMerchantLogos(page: Page) {
   return state;
 }
 
-async function expectPalette(tile: Locator, theme: Theme) {
-  const {field, ink, edge} = PALETTES[theme];
-  await expect(tile).toHaveCSS('background-color', `rgb(${field.join(', ')})`);
-  await expect(tile).toHaveCSS('color', `rgb(${ink.join(', ')})`);
-  await expect(tile).toHaveCSS('border-color', `rgb(${edge.join(', ')})`);
-}
-
 async function expectLogo(tile: Locator, theme: Theme, src = LOGO) {
   const image = tile.locator('img');
   await expect(image).toHaveAttribute('src', `${API_URL}${src}/mask-v3`);
@@ -309,9 +300,13 @@ async function expectTintedPixels(tile: Locator, theme: Theme) {
   });
 }
 
-/** The category's tile: its colour on the same colour at 10%, with a 30% edge (Chromium reports the mixes in oklab). */
-async function expectCategoryTint(tile: Locator, theme: Theme) {
-  await expect(tile).toHaveCSS('color', `rgb(${PALETTES[theme].category.join(', ')})`);
+/** A tile: its colour (the category's, or the neutral grey) on the same colour at 10%, with a 30% edge (Chromium reports the mixes in oklab). */
+async function expectCategoryTint(
+  tile: Locator,
+  theme: Theme,
+  colour: 'category' | 'ink' = 'category',
+) {
+  await expect(tile).toHaveCSS('color', `rgb(${PALETTES[theme][colour].join(', ')})`);
   await expect(tile).toHaveCSS('background-color', /[/,] 0\.1\)$/);
   await expect(tile).toHaveCSS('border-color', /[/,] 0\.3\)$/);
 }
@@ -329,18 +324,21 @@ async function expectRowTiles(tileOf: (row: BankTransaction) => Locator, theme: 
   await expectIcon(tileOf(brokenLogo));
   await expectIcon(tileOf(ownTransfer));
   await expectCategoryTint(tileOf(brokenLogo), theme);
-  await expectPalette(tileOf(ownTransfer), theme);
+  await expectCategoryTint(tileOf(ownTransfer), theme, 'ink');
   await expect(tileOf(ownTransfer).locator('svg')).toHaveCSS(
     'color',
     `rgb(${PALETTES[theme].ink.join(', ')})`,
   );
 }
 
-async function expectTransactionRowSize(row: Locator, tile: Locator) {
+async function expectTransactionRowSize(row: Locator, tile: Locator, size = {row: 60, tile: 36}) {
   const [rowBox, tileBox] = await Promise.all([boxOf(row), boxOf(tile)]);
-  expect({width: tileBox.width, height: tileBox.height}).toEqual({width: 36, height: 36});
-  expect(rowBox.height).toBeGreaterThanOrEqual(60);
-  expect(rowBox.height).toBeLessThanOrEqual(61);
+  expect({width: tileBox.width, height: tileBox.height}).toEqual({
+    width: size.tile,
+    height: size.tile,
+  });
+  expect(rowBox.height).toBeGreaterThanOrEqual(size.row);
+  expect(rowBox.height).toBeLessThanOrEqual(size.row + 1);
 }
 
 async function expectTileBeforeTitle(tile: Locator, title: Locator) {
@@ -415,12 +413,14 @@ for (const width of [1440, 390]) {
           tableTile(withLogo),
           tableRow(withLogo).getByText('Example Market', {exact: true}),
         );
-        await expectTransactionRowSize(tableRow(withLogo), tableTile(withLogo));
-        await expectTransactionRowSize(tableRow(ownTransfer), tableTile(ownTransfer));
+        // The list is on one line where it is wide enough for its Category column.
+        const listSize = width < 1024 ? {row: 60, tile: 36} : {row: 44, tile: 24};
+        await expectTransactionRowSize(tableRow(withLogo), tableTile(withLogo), listSize);
+        await expectTransactionRowSize(tableRow(ownTransfer), tableTile(ownTransfer), listSize);
         const rowHeights = await page
           .getByTestId(/^bank-transaction-row-/)
           .evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)));
-        expect([...new Set(rowHeights)]).toEqual([60]);
+        expect([...new Set(rowHeights)]).toEqual([listSize.row]);
         if (width < 1024) {
           const meta = tableRow(withLogo).getByTestId('ledger-row-meta');
           await expect(meta).toContainText('Groceries');
@@ -440,14 +440,14 @@ for (const width of [1440, 390]) {
         const inspector = page.getByTestId('bank-transaction-inspector');
         const inspectorTile = inspector.getByTestId('merchant-logo-tile');
         const category = inspector.getByTestId('bank-transaction-category-control');
-        await expect(category.locator('dt')).toContainText('Transaction category');
+        await expect(category.getByRole('term')).toHaveText('Category');
         await expect(category.getByTestId('bank-transaction-category-status')).toHaveText(
           'Suggested by AI',
         );
         await expectLogo(inspectorTile, theme);
         await animationsSettled(inspector);
         await expectTintedPixels(inspectorTile, theme);
-        expect(await boxOf(inspectorTile)).toMatchObject({width: 56, height: 56});
+        expect(await boxOf(inspectorTile)).toMatchObject({width: 28, height: 28});
         await test.info().attach(`inspector-${width}-${theme}`, {
           body: await page.screenshot({fullPage: true}),
           contentType: 'image/png',
@@ -456,8 +456,8 @@ for (const width of [1440, 390]) {
           boxOf(inspectorTile),
           boxOf(inspector.getByRole('heading', {name: 'Example Market', exact: true})),
         ]);
-        expect(tileBox.y + tileBox.height).toBeLessThanOrEqual(titleBox.y);
-        expect(tileBox.x + tileBox.width / 2).toBeCloseTo(titleBox.x + titleBox.width / 2, 0);
+        expect(tileBox.x + tileBox.width).toBeLessThanOrEqual(titleBox.x);
+        expect(tileBox.y + tileBox.height / 2).toBeCloseTo(titleBox.y + titleBox.height / 2, 0);
         await page.getByRole('button', {name: 'Close transaction details', exact: true}).click();
         await expect(inspector).toBeHidden();
         await expect(page).toHaveURL(listUrl);

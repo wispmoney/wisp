@@ -7,6 +7,7 @@ import {PendingLabel} from '@/components/shared/pending-label';
 import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
+import {FieldError} from '@/components/ui/field-error';
 import {Form, FormField} from '@/components/ui/form';
 import {PasswordInputField} from '@/components/ui/password-input-field';
 import {
@@ -144,11 +145,7 @@ export function PasswordReauthForm({
     content = (
       <>
         {fields}
-        {rootError && (
-          <p role='alert' className='text-body-small text-destructive'>
-            {rootError}
-          </p>
-        )}
+        {rootError && <FieldError role='alert'>{rootError}</FieldError>}
         <div className='mt-2 flex flex-col justify-end gap-4 pb-4 md:flex-row md:pb-0'>
           {submitButton('order-1 md:order-2')}
           <ResponsiveDialogClose asChild className='order-2 md:order-1'>
