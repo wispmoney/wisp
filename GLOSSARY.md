@@ -145,5 +145,5 @@ A bank whose real export a built-in reader (a built-in CSV or XLSX layout, or th
 _Avoid_: supported bank, working bank
 
 **Waiting**:
-A transaction past its owner's AI allowance or the free pool, uncategorized until the date the allowance or the pool's new month reaches it, newest first. The owner sees the date, never the reason, lists these transactions from the waiting note's Show button, and can set a category meanwhile, there or one at a time with Categorize, which ends the wait. Settings shows the owner's AI allowance and how many transactions wait. A categorized transaction whose re-check waits keeps its category and is not Waiting.
+A transaction past its owner's AI allowance or the free pool, uncategorized until the date the allowance or the pool's new month reaches it, newest first. The waiting note tells the owner they are over the AI limit, gives the date and links to the AI allowance in Settings; the owner lists these transactions from its Show button, and can set a category meanwhile, there or one at a time with Categorize, which ends the wait. Settings shows the owner's AI allowance and how many transactions wait. A categorized transaction whose re-check waits keeps its category and is not Waiting.
 _Avoid_: queued, throttled, rate-limited

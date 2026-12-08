@@ -203,7 +203,7 @@ Logo loading: `docs/frontend-conventions.md`. No per-merchant exceptions; logos 
 
 Transactions is a flat list: hairline-divided rows edge to edge under day headings. Two row
 forms: on a wide list one line with a small tile and Category and Account columns; on phones
-and narrow lists two lines. Its header is one line: title, an `outline` uncategorized count (phones: below), a `muted` search, ghost `icon` buttons, More.
+and narrow lists two lines. Its header is one line: title, a `quiet` uncategorized count (phones: below), a `muted` search, ghost `icon` buttons, More.
 
 **Selecting rows.** A row's checkbox takes its tile's place: on hover, on focus, and on every row
 of a touch screen while picking, which a held row starts. `SelectionDock`

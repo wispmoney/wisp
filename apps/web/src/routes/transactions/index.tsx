@@ -1,4 +1,10 @@
-import {createFileRoute, stripSearchParams, useNavigate, useRouter} from '@tanstack/react-router';
+import {
+  Link,
+  createFileRoute,
+  stripSearchParams,
+  useNavigate,
+  useRouter,
+} from '@tanstack/react-router';
 import {zodValidator} from '@tanstack/zod-adapter';
 import {
   BANK_TRANSACTION_BULK_MAX_IDS,
@@ -61,7 +67,7 @@ import {
   useWaitingNoteDismissed,
 } from '@/features/banking/use-waiting-note-dismissed';
 import {isFilterSet} from '@/features/banking/utils/drill-filters';
-import {WAITING_MEANWHILE, formatWaitingTransactions} from '@/features/banking/utils/formatters';
+import {WAITING_MEANWHILE, formatWaitingNote} from '@/features/banking/utils/formatters';
 import {useBankTransactionFilterItems} from '@/hooks/use-bank-transaction-filter-items';
 import {dateLabel} from '@/hooks/use-bank-transaction-filter-labels';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
@@ -361,7 +367,7 @@ function TransactionsPage() {
   );
   // A phone's header has no room beside the title and its three buttons, so there the count leads the line under it.
   const uncategorizedChip = uncategorized > 0 && !filters.uncategorized && (
-    <Button variant='outline' className='shrink-0' onClick={showUncategorized}>
+    <Button variant='quiet' className='shrink-0' onClick={showUncategorized}>
       <CircleAlert aria-hidden='true' className='text-warning' />
       <span>
         {uncategorized.toLocaleString()}
@@ -503,9 +509,14 @@ function TransactionsPage() {
             <Alert variant='plain' data-testid='waiting-note'>
               <Clock aria-hidden='true' />
               <AlertTitle>
-                {formatWaitingTransactions(reviewCounts.waiting, reviewCounts.waitingUntil)}.
+                {formatWaitingNote(reviewCounts.waiting, reviewCounts.waitingUntil)}.
               </AlertTitle>{' '}
-              <AlertDescription>{WAITING_MEANWHILE}.</AlertDescription>
+              <AlertDescription>
+                {WAITING_MEANWHILE}.{' '}
+                <Button variant='link' asChild className='h-auto p-0'>
+                  <Link to='/settings/categories'>AI allowance</Link>
+                </Button>
+              </AlertDescription>
               <AlertAction>
                 {!filters.waiting && (
                   <Button variant='outline' onClick={showWaiting}>

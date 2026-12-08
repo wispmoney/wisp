@@ -181,6 +181,12 @@ export function formatWaitingTransactions(count: number, until: string) {
   return `${count.toLocaleString()} ${rows} will be categorized from ${formatBankTransactionCompactDate(until).replace(/ /g, '\u00a0')}`;
 }
 
+/** The waiting note's title, which also says why they wait: "8 transactions are over the AI limit and will be…". */
+export function formatWaitingNote(count: number, until: string) {
+  const rows = count === 1 ? 'transaction is' : 'transactions are';
+  return `${count.toLocaleString()} ${rows} over the AI limit and will be categorized from ${formatBankTransactionCompactDate(until).replace(/ /g, '\u00a0')}`;
+}
+
 export const WAITING_MEANWHILE = 'You can set categories yourself meanwhile';
 
 export function formatBankTransactionCategoryStatus(
