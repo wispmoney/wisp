@@ -355,13 +355,14 @@ function TransactionsPage() {
   );
   const [searchOpen, setSearchOpen] = useState(false);
   const toolbar = useRef<HTMLDivElement>(null);
-  // Safari keeps focus where it was when a button is tapped, so the field blurs to nothing just before Cancel or the
-  // field's × gets its click. A press that began in the toolbar is theirs to act on, not a reason to close the search.
+  // Safari keeps focus where it was when a button is tapped, so the field blurs to nothing just before Close search or
+  // the field's × gets its click. A press that began in the toolbar is theirs to act on, not a reason to close the
+  // search.
   const pressedInToolbar = useRef(false);
   useEffect(() => {
     if (searchOpen) toolbar.current?.querySelector('input')?.focus();
   }, [searchOpen]);
-  // Cancel starts the box over, so text typed inside its pause is dropped with the search in force.
+  // Close search starts the box over, so text typed inside its pause is dropped with the search in force.
   const [searchRun, setSearchRun] = useState(0);
   const closeSearch = () => {
     setSearchOpen(false);
@@ -429,8 +430,14 @@ function TransactionsPage() {
             wrapperClassName={cn('@xl:w-64', searchOpen ? '@max-xl:flex-1' : '@max-xl:hidden')}
           />
           {searchOpen && (
-            <Button variant='ghost' className='-mr-3 shrink-0 @xl:hidden' onClick={closeSearch}>
-              Cancel
+            <Button
+              variant='ghost'
+              size='icon'
+              className='-mr-2 shrink-0 @xl:hidden'
+              aria-label='Close search'
+              onClick={closeSearch}
+            >
+              <X aria-hidden='true' />
             </Button>
           )}
           <div className={cn('-mr-2 flex shrink-0 items-center', searchOpen && '@max-xl:hidden')}>

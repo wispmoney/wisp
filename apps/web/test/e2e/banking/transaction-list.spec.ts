@@ -3514,21 +3514,21 @@ test.describe('on a phone', () => {
     await expect(buttons[2]).toBeVisible();
     await active.click();
     await expect(field).toHaveValue('Shop 12');
-    await toolbar.getByRole('button', {name: 'Cancel'}).click();
+    await toolbar.getByRole('button', {name: 'Close search'}).click();
     await expect(field).toBeHidden();
     await expect(page).not.toHaveURL(/search=/);
     await expect(buttons[0]).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    // Cancel also drops what was typed a moment ago, before the list was asked for it.
+    // Closing also drops what was typed a moment ago, before the list was asked for it.
     await buttons[0].click();
     await page.keyboard.type('Shop 3');
-    await toolbar.getByRole('button', {name: 'Cancel'}).click();
+    await toolbar.getByRole('button', {name: 'Close search'}).click();
     await buttons[0].click();
     await expect(field).toHaveValue('');
     await field.blur();
     await expect(buttons[0]).toBeVisible();
     await expect(page).not.toHaveURL(/search=/);
     // Safari leaves focus in the field when a button is tapped, so the field blurs to nothing before the click lands:
-    // the field's × and Cancel act on that click.
+    // the field's × and the search's × act on that click.
     const tapLeavingFocus = async (button: Locator) => {
       await button.evaluate((element) => {
         for (const type of ['pointerdown', 'pointerup'])
@@ -3546,7 +3546,7 @@ test.describe('on a phone', () => {
     await expect(page).not.toHaveURL(/search=/);
     await field.fill('Shop 12');
     await expect(page).toHaveURL(/search=Shop/);
-    await tapLeavingFocus(toolbar.getByRole('button', {name: 'Cancel'}));
+    await tapLeavingFocus(toolbar.getByRole('button', {name: 'Close search'}));
     await expect(field).toBeHidden();
     await expect(page).not.toHaveURL(/search=/);
     await expect(buttons[0]).toHaveAccessibleName('Search');
