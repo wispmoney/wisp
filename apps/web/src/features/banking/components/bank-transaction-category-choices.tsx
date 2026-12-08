@@ -38,14 +38,12 @@ export function BankTransactionCategoryChoices({
   suggested?: readonly BankTransactionCategory[];
   /** The 1, 2 and 3 keys pick the suggestion at that place while the suggestions show. */
   suggestionKeys?: boolean;
-  /** Lists the income categories before the everyday ones. */
   incomeFirst?: boolean;
   /** The row whose pick is being worked on: it shows the wait in its icon's place. */
   pending?: BankTransactionCategory | null;
   disabled?: boolean;
   /** `native` inside a drawer or a full-screen phone sheet, which need the browser's own scroller. */
   scroller: 'native' | 'area';
-  /** Sizes the scrolling list. */
   className?: string;
 }) {
   const [query, setQuery] = useState('');

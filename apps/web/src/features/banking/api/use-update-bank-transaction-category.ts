@@ -45,16 +45,12 @@ export const useUpdateBankTransactionCategory = () => {
     },
   });
 
-  /** `inline`: the caller shows the failure on the surface it stays open on, so it is not toasted here. */
-  const updateBankTransactionCategory = async (
-    input: UpdateBankTransactionCategoryInput,
-    {inline = false}: {inline?: boolean} = {},
-  ) => {
+  const updateBankTransactionCategory = async (input: UpdateBankTransactionCategoryInput) => {
     // The select and its status line show progress and the saved category; only failures toast.
     try {
       return await mutateAsync(input);
     } catch (error) {
-      if (!inline && !wasToasted(error)) {
+      if (!wasToasted(error)) {
         toast.error("Couldn't save the transaction category. Try again.");
       }
       throw error;

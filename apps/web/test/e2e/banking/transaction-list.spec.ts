@@ -906,12 +906,12 @@ test('on a desktop, One by one is a narrow dialog: suggestions first, picked by 
   await expect(progress).toHaveText('1 of 3');
   const walkCard = walk.getByTestId('one-by-one-card');
   await animationsSettled(walk);
-  const tiles = walk.getByRole('group', {name: 'Categories'});
-  await expect(tiles.getByRole('list', {name: 'Suggested'}).getByRole('button')).toHaveText([
+  const categories = walk.getByRole('group', {name: 'Categories'});
+  await expect(categories.getByRole('list', {name: 'Suggested'}).getByRole('button')).toHaveText([
     'Groceries',
     'Eating out',
   ]);
-  const everyday = tiles.getByRole('list', {name: 'Categories'}).getByRole('button');
+  const everyday = categories.getByRole('list', {name: 'Categories'}).getByRole('button');
   const [walkBox, cardBox, descriptionBox, first, second] = await Promise.all([
     boxOf(walk),
     boxOf(walkCard),
@@ -924,7 +924,7 @@ test('on a desktop, One by one is a narrow dialog: suggestions first, picked by 
   expect(descriptionBox.height).toBeLessThanOrEqual(44);
   expect(second.x).toBe(first.x);
   expect(second.y).toBeGreaterThan(first.y);
-  const categoriesBox = tiles.locator('[data-radix-scroll-area-viewport]');
+  const categoriesBox = categories.locator('[data-radix-scroll-area-viewport]');
   await categoriesBox.hover();
   await page.mouse.wheel(0, 200);
   await expect.poll(() => categoriesBox.evaluate((box) => box.scrollTop)).toBeGreaterThan(0);
@@ -937,11 +937,11 @@ test('on a desktop, One by one is a narrow dialog: suggestions first, picked by 
   // While a search hides the suggestions, their keys pick nothing.
   const search = walk.getByRole('searchbox', {name: 'Search categories'});
   await search.fill('tax');
-  await expect(tiles.getByRole('list', {name: 'Suggested'})).toHaveCount(0);
-  await tiles.getByRole('button', {name: 'Taxes and government'}).focus();
+  await expect(categories.getByRole('list', {name: 'Suggested'})).toHaveCount(0);
+  await categories.getByRole('button', {name: 'Taxes and government'}).focus();
   await page.keyboard.press('2');
   await search.fill('');
-  await expect(tiles.getByRole('list', {name: 'Suggested'})).toBeVisible();
+  await expect(categories.getByRole('list', {name: 'Suggested'})).toBeVisible();
   expect(requests.writes).toEqual([]);
   await walk.getByTestId('one-by-one-card').click();
   // 2 picks the second suggestion. The other payments are ticked one by one; Escape leaves only that step.
@@ -1654,16 +1654,18 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   const card = walk.getByTestId('one-by-one-card');
   await expect(card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
   // Every category is a row, a payment's everyday ones first; never the AI's own Needs review.
-  const tiles = walk.getByRole('group', {name: 'Categories'});
-  await expect(tiles.getByRole('listitem')).toHaveCount(BANK_TRANSACTION_CATEGORIES.length - 1);
-  await expect(tiles.getByRole('listitem').first()).toHaveText('Housing and utilities');
-  await expect(tiles.getByRole('button', {name: 'Needs review'})).toHaveCount(0);
+  const categories = walk.getByRole('group', {name: 'Categories'});
+  await expect(categories.getByRole('listitem')).toHaveCount(
+    BANK_TRANSACTION_CATEGORIES.length - 1,
+  );
+  await expect(categories.getByRole('listitem').first()).toHaveText('Housing and utilities');
+  await expect(categories.getByRole('button', {name: 'Needs review'})).toHaveCount(0);
   // The AI suggested nothing for this row, so no group stands above the categories.
-  await expect(tiles.getByRole('list', {name: 'Suggested'})).toHaveCount(0);
+  await expect(categories.getByRole('list', {name: 'Suggested'})).toHaveCount(0);
   const search = walk.getByRole('searchbox', {name: 'Search categories'});
   await expect(search).not.toBeFocused();
   await search.fill('tax');
-  await expect(tiles.getByRole('listitem')).toHaveText(['Taxes and government']);
+  await expect(categories.getByRole('listitem')).toHaveText(['Taxes and government']);
   await search.fill('');
   await expect(walk.getByRole('button', {name: 'Previous'})).toBeDisabled();
   // Skipped for now; sorting its payee's other row below settles it too.
@@ -1671,7 +1673,7 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   await expect(progress).toHaveText('2 of 3');
   await expect(card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
 
-  const groceries = tiles.getByRole('button', {name: 'Groceries'});
+  const groceries = categories.getByRole('button', {name: 'Groceries'});
   const question = (category: string) =>
     walk.getByRole('region', {
       name: `Move the other Example Shop 2 payment to ${category} too?`,
@@ -1680,11 +1682,11 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   await expect(question('Groceries')).toBeVisible();
   // The step shows in place of the categories, under the transaction; Cancel and Escape go back with nothing saved.
   await expect(card).toBeVisible();
-  await expect(tiles).toHaveCount(0);
+  await expect(categories).toHaveCount(0);
   await question('Groceries').getByRole('button', {name: 'Cancel'}).click();
   await expect(question('Groceries')).toHaveCount(0);
   await expect(groceries).not.toHaveAttribute('aria-current', 'true');
-  await tiles.getByRole('button', {name: 'Eating out'}).click();
+  await categories.getByRole('button', {name: 'Eating out'}).click();
   await expect(question('Eating out')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(question('Eating out')).toHaveCount(0);
@@ -1709,7 +1711,7 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   expect(requests.writes).toHaveLength(1);
 
   await expect(card.getByRole('heading', {name: 'Example Shop 6'})).toBeVisible();
-  await expect(tiles.getByRole('listitem').first()).toHaveText('Income');
+  await expect(categories.getByRole('listitem').first()).toHaveText('Income');
   await walk.getByRole('button', {name: 'Skip for now'}).click();
 
   await expect(walk.getByRole('heading', {name: 'All checked'})).toBeVisible();
