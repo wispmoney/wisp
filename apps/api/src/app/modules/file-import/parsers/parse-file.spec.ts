@@ -124,6 +124,21 @@ describe('parseFile', () => {
 			file: () => Buffer.from('Date,Amount\n2026-03-02,1.00\n'),
 			code: 'layout_unknown',
 		},
+		{
+			name: 'a table whose first rows sit on the lines a headerless built-in layout of its width skips',
+			file: () =>
+				Buffer.from(
+					[
+						'Fecha Operacion;Fecha Valor;Concepto;Importe EUR;Saldo',
+						'05/11/2026;05/11/2026;Example Shop;-10,00;990,00',
+						'06/11/2026;06/11/2026;Example Salary;1.000,00;1.990,00',
+						'07/11/2026;07/11/2026;Example Rent;-500,00;1.490,00',
+						'08/11/2026;08/11/2026;Example Cafe;-4,50;1.485,50',
+						'',
+					].join('\n'),
+				),
+			code: 'layout_unknown',
+		},
 		{name: 'plain text', file: () => Buffer.from('Example notes\nmore notes\n'), code: 'unsupported_format'},
 		{
 			name: 'XML that is not a statement',
