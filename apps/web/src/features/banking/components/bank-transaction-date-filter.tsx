@@ -110,7 +110,7 @@ export function BankTransactionDateFilter({
       {isCustom && (
         <div
           ref={calendarRef}
-          className='mt-2 overflow-hidden rounded-md border bg-background'
+          className='mt-2 overflow-hidden'
           data-testid='bank-transaction-mobile-calendar'
         >
           <Calendar

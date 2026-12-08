@@ -4,7 +4,6 @@ import * as React from 'react';
 import {FailedAt, describeFailure, failureKey} from '@/components/shared/load-failure';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
-import {Card} from '@/components/ui/card';
 import {cn} from '@/utils/cn';
 
 type StateMessageProps = {
@@ -70,10 +69,10 @@ export function StateMessage({
 
   if (size === 'section') return <div className={cn('py-2', className)}>{body}</div>;
   return (
-    <Card className={cn('overflow-hidden p-4', previewRows && 'pb-0', className)}>
+    <div className={cn('py-4', previewRows && 'pb-0', className)}>
       {body}
       {previewRows ? <PreviewRows /> : null}
-    </Card>
+    </div>
   );
 }
 

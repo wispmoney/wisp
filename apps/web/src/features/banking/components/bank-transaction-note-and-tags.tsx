@@ -152,7 +152,7 @@ function Tags({transaction}: {transaction: BankTransaction}) {
 
   const trigger = (
     <Button
-      variant='secondary'
+      variant='outline'
       size='sm'
       className='h-8 rounded-full font-normal max-sm:h-11 pointer-coarse:h-11'
     >
