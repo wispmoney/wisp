@@ -167,9 +167,9 @@ function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayou
 	// A workbook does not store the empty cells at a row's end, so its first row may be narrower.
 	const width = rowWidth(first, workbook);
 	if (workbook ? width > recognize.columnCount : width !== recognize.columnCount) return null;
-	if (options.owned && skipped(records, skipBefore)) return {skipsRows: true};
+	// A built-in layout without a header claims only a file it reads whole; an owned one reads the owner's own files.
+	if (skipped(records, skipBefore)) return options.owned ? {skipsRows: true} : null;
 	const read = readTable(records, skipBefore, layout, options);
-	// A built-in layout without a header claims only a file it reads; an owned one reads the owner's own files.
 	if (read === 'severalAccounts') return options.owned ? {severalAccounts: true} : null;
 	return read ? {read} : null;
 }
