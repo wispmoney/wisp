@@ -64,9 +64,9 @@ on the Wisp look as installed. Inline styles and SVG attributes read
 for actions, links and selected values only.
 
 **Row states.** Rows, list items and the items of menus, selects and searchable lists take
-`wash-hover` under the pointer or keyboard highlight. The open row, ticked rows, a picked item and
+`wash-hover` under the pointer or keyboard highlight. The open row, picked rows, a picked item and
 the days between a chosen date range's Midnight ends sit on `wash-selection`, a shade deeper, and `wash-selection-hover`
-under the pointer. The wash alone marks the selection: a picked item adds its check, and ticked
+under the pointer. The wash alone marks the selection: a picked item adds its check, and picked
 rows their checked box. These three are washes of the text colour laid over whatever is below, so
 one strength reads on any surface. Buttons and toggles keep
 `accent`, so they still read as controls.

@@ -830,9 +830,8 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
   await expect(page.getByRole('option')).toHaveText(['Groceries']);
   await page.getByRole('option', {name: 'Groceries', exact: true}).click();
   const step = rail.getByRole('region', {
-    name: 'Move other Example Shop 2 payments to Groceries too?',
+    name: 'Move the other Example Shop 2 payment to Groceries too?',
   });
-  await expect(step).toContainText('1 other Example Shop 2 payment can follow:');
   // The corrected row leaves To check at once, before the list's refresh answers.
   let releaseRefresh!: () => void;
   const refreshHeld = new Promise<void>((resolve) => (releaseRefresh = resolve));
@@ -840,7 +839,7 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
     if (requests.writes.length > 0) await refreshHeld;
     await route.fallback();
   });
-  await step.getByRole('button', {name: 'Move all 1 to Groceries', exact: true}).click();
+  await step.getByRole('button', {name: 'Move both to Groceries', exact: true}).click();
   try {
     await expect.poll(() => requests.writes.length).toBe(1);
     await expect(page.getByTestId(`bank-transaction-row-${rows[1].id}`)).toHaveCount(0);
