@@ -107,7 +107,14 @@ function setup(overrides: Record<string, unknown> = {}) {
 }
 
 function classification(overrides: Record<string, unknown> = {}) {
-	return {correlationId: '0', category: 'EATING_OUT', confidence: 0.9, evidenceType: 'MCC', ...overrides};
+	return {
+		correlationId: '0',
+		category: 'EATING_OUT',
+		confidence: 0.9,
+		evidenceType: 'MCC',
+		suggestions: [],
+		...overrides,
+	};
 }
 
 /** The categorizing call's reply: the answer as the input of its one StructuredOutput tool call. */
@@ -310,6 +317,9 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 		const item = contract.schema.properties.classifications.items.properties;
 		expect(item.category.enum).toEqual(BANK_TRANSACTION_CATEGORIES);
 		expect(item.evidenceType.enum).toEqual(BANK_TRANSACTION_CATEGORIZATION_SEARCH_EVIDENCE_TYPES);
+		expect(item.suggestions.items.enum).toEqual(
+			BANK_TRANSACTION_CATEGORIES.filter((category) => category !== 'NEEDS_REVIEW'),
+		);
 		expect(merchantContract.schema.properties.merchants.items.properties.kind.enum).toEqual(MERCHANT_KINDS);
 	});
 
@@ -416,9 +426,34 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			.digest('hex')
 			.slice(0, 16);
 		expect({version: BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION, promptHash}).toEqual({
-			version: 'bank-transaction-categorization-v23',
-			promptHash: '942f9a27221d414e',
+			version: 'bank-transaction-categorization-v24',
+			promptHash: '618573c703731fcb',
 		});
+	});
+
+	it('returns up to three categories the model lists for a row it leaves in review, most likely first', async () => {
+		const {provider, create} = setup();
+		create.mockResolvedValue(
+			response([
+				classification({
+					category: 'NEEDS_REVIEW',
+					evidenceType: 'INSUFFICIENT',
+					suggestions: ['SHOPPING', 'NEEDS_REVIEW', 'SHOPPING', 'GIFTS_AND_DONATIONS', 'SERVICES', 'TRAVEL'],
+				}),
+			]),
+		);
+		const [result] = await categorizeOn(provider, 'plain');
+		expect(result).toMatchObject({
+			category: 'NEEDS_REVIEW',
+			suggestions: ['SHOPPING', 'GIFTS_AND_DONATIONS', 'SERVICES'],
+		});
+	});
+
+	it('returns no suggestions for a row the model categorizes', async () => {
+		const {provider, create} = setup();
+		create.mockResolvedValue(response([classification({category: 'EATING_OUT', suggestions: ['GROCERIES']})]));
+		const [result] = await categorizeOn(provider, 'plain');
+		expect(result).not.toHaveProperty('suggestions');
 	});
 
 	it('looks up the merchant when the first answer leaves an outgoing card payment in review without asking for a lookup', async () => {
@@ -532,6 +567,8 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			['missing ID', []],
 			['unknown ID', [classification({correlationId: '1'})]],
 			['extra field', [classification({reason: 'unexpected'})]],
+			['missing suggestions', [classification({suggestions: undefined})]],
+			['unknown suggestion', [classification({suggestions: ['UNKNOWN']})]],
 		])('fails %s without inventing a category', async (_name, classifications) => {
 			const {provider, create} = setup();
 			create.mockResolvedValue(response(classifications));

@@ -24,6 +24,7 @@ export type CategoryFieldsUpdate = {
 	categoryModel?: string | null;
 	categoryPromptVersion?: string | null;
 	categorySearchTrace?: BankTransactionCategorizationSearchTrace | null;
+	categorySuggestions?: BankTransactionCategory[] | null;
 	categoryUpdatedAt?: Date;
 	categoryLastError?: string | null;
 	categoryWaitingUntil?: string | null;
@@ -96,6 +97,7 @@ const CLEARED_CATEGORY_FIELDS = {
 	categoryModel: null,
 	categoryPromptVersion: null,
 	categorySearchTrace: null,
+	categorySuggestions: null,
 	categoryLastError: null,
 	categoryWaitingUntil: null,
 	categoryRerunAt: null,
@@ -158,7 +160,7 @@ export function ruleCategorySql({
 }): string {
 	return `"category" = ${category}, "categoryStatus" = 'COMPLETED', "categorySource" = NULL,
 		"categoryConfidence" = '1', "categoryProvider" = ${provider}, "categoryModel" = NULL,
-		"categoryPromptVersion" = ${ruleVersion}, "categorySearchTrace" = NULL, "categoryLastError" = NULL,
+		"categoryPromptVersion" = ${ruleVersion}, "categorySearchTrace" = NULL, "categorySuggestions" = NULL, "categoryLastError" = NULL,
 		"categoryAppliedInputHash" = "categoryInputHash", "categoryWaitingUntil" = NULL, "categoryRerunAt" = NULL,
 		"categoryUpdatedAt" = now()`;
 }
@@ -190,6 +192,7 @@ export function modelCompletionValues(
 		| 'categoryModel'
 		| 'categoryPromptVersion'
 		| 'categorySearchTrace'
+		| 'categorySuggestions'
 	>,
 	source: BankTransactionCategorizationSource | null,
 	inputHash: string,

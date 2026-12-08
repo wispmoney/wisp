@@ -6,7 +6,11 @@ import type {
 	Tool,
 } from '@anthropic-ai/sdk/resources/messages';
 import {Injectable, Logger, Optional} from '@nestjs/common';
-import {BANK_TRANSACTION_CATEGORIES, type BankTransactionCategoryDefinition} from '@wisp/contracts';
+import {
+	BANK_TRANSACTION_CATEGORIES,
+	type BankTransactionCategory,
+	type BankTransactionCategoryDefinition,
+} from '@wisp/contracts';
 import {z} from 'zod';
 
 import {AiUsageCall, AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.service';
@@ -51,11 +55,27 @@ const categorizationResponseSchema = z
 					category: z.enum(BANK_TRANSACTION_CATEGORIES),
 					confidence: z.number().min(0).max(1),
 					evidenceType: z.enum(BANK_TRANSACTION_CATEGORIZATION_SEARCH_EVIDENCE_TYPES),
+					suggestions: z.array(z.enum(BANK_TRANSACTION_CATEGORIES)),
 				})
 				.strict(),
 		),
 	})
 	.strict();
+const MAX_SUGGESTIONS = 3;
+
+/** Only a row left in review carries suggestions: its likely categories, each once, most likely first. */
+function suggestionsOf({
+	category,
+	suggestions,
+}: {
+	category: BankTransactionCategory;
+	suggestions: BankTransactionCategory[];
+}): {suggestions?: BankTransactionCategory[]} {
+	if (category !== 'NEEDS_REVIEW') return {};
+	const likely = [...new Set(suggestions)].filter((suggestion) => suggestion !== 'NEEDS_REVIEW');
+	return likely.length ? {suggestions: likely.slice(0, MAX_SUGGESTIONS)} : {};
+}
+
 const searchTraceSchema = z.object({
 	queries: z
 		.array(
@@ -468,6 +488,7 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 			confidence: item.confidence,
 			provider: CLAUDE_API,
 			model: this.model,
+			...suggestionsOf(item),
 			...(searchTrace
 				? {searchTrace: this.parseSearchTrace({...searchTrace, evidenceType: item.evidenceType})}
 				: {}),

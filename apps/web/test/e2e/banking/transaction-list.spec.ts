@@ -29,10 +29,10 @@ import {
 } from '../../utils/api-mocks';
 import {
   animationsSettled,
+  atLargeText,
   boxOf,
   expectNoHorizontalOverflow,
   isRound,
-  swipeDrawerDown,
 } from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
@@ -880,69 +880,89 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
   await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
 });
 
-test('on a desktop, One by one opens as a dialog whose categories scroll under its fixed card, stepped with the arrow keys', async ({
+test('on a desktop, One by one is a narrow dialog: suggestions first, picked by number, and the other payments picked one by one', async ({
   page,
 }) => {
-  // The failed row has the same payee as one the AI could not place, so checking one offers the other.
+  // Two more rows have the payee of the first row to check, which the AI left with two suggestions.
   // Each row carries a bank description of about 580 characters over ten lines.
   const longDescription = Array.from(
     {length: 10},
     (_, line) => `SEPA Overboeking ${line + 1} Example Shop Omschrijving: order 0000${line}`,
   ).join('\n');
   const rows = history().map((candidate) => ({...candidate, description: longDescription}));
+  rows[1] = {...rows[1], categorySuggestions: ['GROCERIES', 'EATING_OUT']};
   rows[4] = {...rows[4], displayDescription: rows[1].displayDescription};
-  await mockLedger(page, rows);
+  rows[7] = {...rows[7], displayDescription: rows[1].displayDescription};
+  const requests = await mockLedger(page, rows);
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions?needsAttention=true');
   await expect(listRows(page)).toHaveCount(3);
-  // On a desktop, One by one is a dialog over the list: categories in rows of three that line up with the card and
-  // scroll under it while the card stays put, and ← and → to step through without lighting Close.
+  // On a desktop, One by one is a dialog over the list: the transaction stays put over one category per row, and
+  // ← and → step through without lighting Close.
   await page.getByRole('button', {name: 'One by one'}).click();
   const walk = page.getByTestId('to-check-one-by-one');
   await expect(walk).toHaveRole('dialog');
-  await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
+  const progress = walk.getByTestId('one-by-one-progress');
+  await expect(progress).toHaveText('1 of 3');
   const walkCard = walk.getByTestId('one-by-one-card');
   await animationsSettled(walk);
-  const description = walk.getByTestId('one-by-one-description');
-  expect((await boxOf(description)).height).toBeLessThanOrEqual(112);
-  const descriptionScroll = description.locator('[data-radix-scroll-area-viewport]');
-  await descriptionScroll.hover();
-  await page.mouse.wheel(0, 100);
-  await expect.poll(() => descriptionScroll.evaluate((box) => box.scrollTop)).toBeGreaterThan(0);
-  const [walkBox, cardBox, tileBoxes] = await Promise.all([
+  const categories = walk.getByRole('group', {name: 'Categories'});
+  await expect(categories.getByRole('list', {name: 'Suggested'}).getByRole('button')).toHaveText([
+    'Groceries',
+    'Eating out',
+  ]);
+  const everyday = categories.getByRole('list', {name: 'Categories'}).getByRole('button');
+  const [walkBox, cardBox, descriptionBox, first, second] = await Promise.all([
     boxOf(walk),
     boxOf(walkCard),
-    walk.locator('[data-category-tile]').evaluateAll((tiles) =>
-      tiles.slice(0, 4).map((tile) => {
-        const {left, right, top} = tile.getBoundingClientRect();
-        return {left: Math.round(left), right: Math.round(right), top};
-      }),
-    ),
+    boxOf(walk.getByTestId('one-by-one-description')),
+    boxOf(everyday.nth(0)),
+    boxOf(everyday.nth(1)),
   ]);
-  expect(walkBox.width).toBeLessThan(900);
-  expect(new Set(tileBoxes.slice(0, 3).map(({top}) => top)).size).toBe(1);
-  expect(tileBoxes[3].top).toBeGreaterThan(tileBoxes[0].top);
-  expect(tileBoxes[0].left).toBe(Math.round(cardBox.x));
-  expect(tileBoxes[2].right).toBe(Math.round(cardBox.x + cardBox.width));
-  const categoriesBox = walk
-    .locator('[data-radix-scroll-area-viewport]')
-    .filter({has: page.getByRole('group', {name: 'Categories'})});
+  expect(walkBox.width).toBeLessThan(500);
+  // The bank's text keeps to two lines.
+  expect(descriptionBox.height).toBeLessThanOrEqual(44);
+  expect(second.x).toBe(first.x);
+  expect(second.y).toBeGreaterThan(first.y);
+  const categoriesBox = categories.locator('[data-radix-scroll-area-viewport]');
   await categoriesBox.hover();
   await page.mouse.wheel(0, 200);
   await expect.poll(() => categoriesBox.evaluate((box) => box.scrollTop)).toBeGreaterThan(0);
   expect((await boxOf(walkCard)).y).toBe(cardBox.y);
   await page.keyboard.press('ArrowRight');
-  await expect(walk.getByTestId('one-by-one-progress')).toHaveText('2 of 3');
+  await expect(progress).toHaveText('2 of 3');
   await page.keyboard.press('ArrowLeft');
-  await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
+  await expect(progress).toHaveText('1 of 3');
   await expect(walk.getByRole('button', {name: 'Close one by one'})).not.toBeFocused();
-  await walk.locator('[data-category-tile]').first().click();
-  const asking = walk.getByRole('dialog', {name: /^Also put 1 other /});
-  await animationsSettled(asking);
-  const [askingBox, categoriesArea] = await Promise.all([boxOf(asking), boxOf(categoriesBox)]);
-  expect(Math.round(askingBox.y)).toBe(Math.round(categoriesArea.y + categoriesArea.height));
+  // While a search hides the suggestions, their keys pick nothing.
+  const search = walk.getByRole('searchbox', {name: 'Search categories'});
+  await search.fill('tax');
+  await expect(categories.getByRole('list', {name: 'Suggested'})).toHaveCount(0);
+  await categories.getByRole('button', {name: 'Taxes and government'}).focus();
+  await page.keyboard.press('2');
+  await search.fill('');
+  await expect(categories.getByRole('list', {name: 'Suggested'})).toBeVisible();
+  expect(requests.writes).toEqual([]);
+  await walk.getByTestId('one-by-one-card').click();
+  // 2 picks the second suggestion. The other payments are ticked one by one; Escape leaves only that step.
+  await page.keyboard.press('2');
+  const asking = walk.getByRole('region', {
+    name: 'Move other Example Shop 2 payments to Eating out too?',
+  });
+  await expect(asking).toBeVisible();
+  await expect(walkCard).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(asking).toHaveCount(0);
+  await expect(walk).toBeVisible();
+  expect(requests.writes).toEqual([]);
+  await page.keyboard.press('2');
+  await expect(asking.getByRole('button', {name: 'Move all 2 to Eating out'})).toBeVisible();
+  await asking.getByRole('checkbox', {name: 'Groceries to Eating out'}).click();
+  await asking.getByRole('button', {name: 'Move 1 to Eating out'}).click();
+  await expect(progress).toHaveText('3 of 3');
+  expect(requests.writes).toEqual([
+    {id: rows[1].id, category: 'EATING_OUT', applyToTransactionIds: [rows[4].id]},
+  ]);
   // Skipped to its end in a short window, the walk's last page scrolls with the app's own thin bar.
   const done = walk.getByRole('region', {name: 'All checked'});
   for (let step = 0; step < 3 && !(await done.isVisible()); step++)
@@ -964,7 +984,7 @@ test('on a desktop, One by one opens as a dialog whose categories scroll under i
   await page.setViewportSize({width: 1440, height: 900});
   await page.keyboard.press('Escape');
   await expect(walk).toHaveCount(0);
-  await expect(listRows(page)).toHaveCount(3);
+  await expect(listRows(page)).toHaveCount(1);
   // Close stepped back to the list, so Back leaves the page rather than open One by one again.
   await page.goBack();
   await expect(page).not.toHaveURL(/\/transactions/);
@@ -1633,42 +1653,47 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   await expect(progress).toHaveText('1 of 3');
   const card = walk.getByTestId('one-by-one-card');
   await expect(card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
-  // Every category is a tile, a payment's everyday ones first; never the AI's own Needs review.
-  const tiles = walk.getByRole('group', {name: 'Categories'});
-  await expect(tiles.getByRole('button')).toHaveCount(BANK_TRANSACTION_CATEGORIES.length - 1);
-  await expect(tiles.getByRole('button').first()).toHaveText('Housing and utilities');
-  await expect(tiles.getByRole('button', {name: 'Needs review'})).toHaveCount(0);
+  // Every category is a row, a payment's everyday ones first; never the AI's own Needs review.
+  const categories = walk.getByRole('group', {name: 'Categories'});
+  await expect(categories.getByRole('listitem')).toHaveCount(
+    BANK_TRANSACTION_CATEGORIES.length - 1,
+  );
+  await expect(categories.getByRole('listitem').first()).toHaveText('Housing and utilities');
+  await expect(categories.getByRole('button', {name: 'Needs review'})).toHaveCount(0);
+  // The AI suggested nothing for this row, so no group stands above the categories.
+  await expect(categories.getByRole('list', {name: 'Suggested'})).toHaveCount(0);
+  const search = walk.getByRole('searchbox', {name: 'Search categories'});
+  await expect(search).not.toBeFocused();
+  await search.fill('tax');
+  await expect(categories.getByRole('listitem')).toHaveText(['Taxes and government']);
+  await search.fill('');
   await expect(walk.getByRole('button', {name: 'Previous'})).toBeDisabled();
   // Skipped for now; sorting its payee's other row below settles it too.
   await walk.getByRole('button', {name: 'Skip for now'}).click();
   await expect(progress).toHaveText('2 of 3');
   await expect(card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
 
-  const groceries = tiles.getByRole('button', {name: 'Groceries'});
+  const groceries = categories.getByRole('button', {name: 'Groceries'});
   const question = (category: string) =>
-    page.getByRole('dialog', {name: `Also put 1 other Example Shop 2 payment in ${category}?`});
+    walk.getByRole('region', {
+      name: `Move the other Example Shop 2 payment to ${category} too?`,
+    });
   await groceries.click();
   await expect(question('Groceries')).toBeVisible();
-  await tiles.getByRole('button', {name: 'Eating out'}).click();
+  // The step shows in place of the categories, under the transaction; Cancel and Escape go back with nothing saved.
+  await expect(card).toBeVisible();
+  await expect(categories).toHaveCount(0);
+  await question('Groceries').getByRole('button', {name: 'Cancel'}).click();
+  await expect(question('Groceries')).toHaveCount(0);
+  await expect(groceries).not.toHaveAttribute('aria-current', 'true');
+  await categories.getByRole('button', {name: 'Eating out'}).click();
   await expect(question('Eating out')).toBeVisible();
-  await expect(question('Groceries')).toHaveCount(0);
-  await tiles.getByRole('button', {name: 'Eating out'}).click();
-  await expect(question('Eating out')).toHaveCount(0);
-  await groceries.click();
-  await expect(question('Groceries')).toBeVisible();
-  await card.getByRole('heading', {name: 'Example Shop 2'}).click();
-  await expect(question('Groceries')).toHaveCount(0);
-  await groceries.click();
-  await expect(question('Groceries')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(question('Groceries')).toHaveCount(0);
+  await expect(question('Eating out')).toHaveCount(0);
   await expect(walk).toBeVisible();
-  await groceries.click();
-  await swipeDrawerDown(page, question('Groceries'));
-  await expect(groceries).toHaveAttribute('aria-pressed', 'false');
   expect(requests.writes).toEqual([]);
   await groceries.click();
-  await question('Groceries').getByRole('button', {name: 'All 2'}).click();
+  await question('Groceries').getByRole('button', {name: 'Move both to Groceries'}).click();
   await expect(progress).toHaveText('3 of 3');
   expect(requests.writes).toEqual([
     {id: rows[4].id, category: 'GROCERIES', applyToTransactionIds: [rows[1].id]},
@@ -1678,7 +1703,7 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
     await walk.getByRole('button', {name: 'Previous'}).click();
     await expect(progress).toHaveText(position);
     await expect(card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
-    await expect(groceries).toHaveAttribute('aria-pressed', 'true');
+    await expect(groceries).toHaveAttribute('aria-current', 'true');
   }
   await walk.getByRole('button', {name: 'Next', exact: true}).click();
   await walk.getByRole('button', {name: 'Next', exact: true}).click();
@@ -1686,7 +1711,7 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   expect(requests.writes).toHaveLength(1);
 
   await expect(card.getByRole('heading', {name: 'Example Shop 6'})).toBeVisible();
-  await expect(tiles.getByRole('button').first()).toHaveText('Income');
+  await expect(categories.getByRole('listitem').first()).toHaveText('Income');
   await walk.getByRole('button', {name: 'Skip for now'}).click();
 
   await expect(walk.getByRole('heading', {name: 'All checked'})).toBeVisible();
@@ -1745,9 +1770,9 @@ test('on a phone, one by one leaves a row it sent back for an AI re-check unsort
   await walk.getByRole('button', {name: 'Skip for now'}).click();
   await expect(progress).toHaveText('2 of 3');
   await groceries.click();
-  await page
-    .getByRole('dialog', {name: 'Let AI re-check 1 other Example Shop 2 payment?'})
-    .getByRole('button', {name: 'Re-check 1'})
+  await walk
+    .getByRole('region', {name: 'Let AI re-check the other Example Shop 2 payment?'})
+    .getByRole('button', {name: 'Re-check the other one'})
     .click();
   await expect(progress).toHaveText('3 of 3');
   expect(requests.writes).toEqual([
@@ -1755,10 +1780,10 @@ test('on a phone, one by one leaves a row it sent back for an AI re-check unsort
   ]);
   await walk.getByRole('button', {name: 'Previous'}).click();
   await expect(progress).toHaveText('2 of 3');
-  await expect(groceries).toHaveAttribute('aria-pressed', 'true');
+  await expect(groceries).toHaveAttribute('aria-current', 'true');
   await walk.getByRole('button', {name: 'Previous'}).click();
   await expect(progress).toHaveText('1 of 3');
-  await expect(groceries).toHaveAttribute('aria-pressed', 'false');
+  await expect(groceries).not.toHaveAttribute('aria-current', 'true');
 });
 
 test('in One by one, a rate-limited category preview is toasted once with the wait, and the row stays', async ({
@@ -1787,7 +1812,7 @@ test('in One by one, a rate-limited category preview is toasted once with the wa
   await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
 });
 
-test('on a phone, a failed save from the payee question shows in the question, which stays to try again', async ({
+test('on a phone, a failed save from the other-payments step is toasted once, and the step stays to try again', async ({
   page,
 }) => {
   const rows = history();
@@ -1810,17 +1835,17 @@ test('on a phone, a failed save from the payee question shows in the question, w
     .getByRole('group', {name: 'Categories'})
     .getByRole('button', {name: 'Groceries'})
     .click();
-  const question = page.getByRole('dialog', {
-    name: 'Also put 1 other Example Shop 2 payment in Groceries?',
+  const question = walk.getByRole('region', {
+    name: 'Move the other Example Shop 2 payment to Groceries too?',
   });
-  await question.getByRole('button', {name: 'All 2'}).click();
-  const failure = "Couldn't save the category. Try again.";
-  await expect(question.getByRole('alert')).toHaveText(failure);
+  await question.getByRole('button', {name: 'Move both to Groceries'}).click();
+  const failure = "Couldn't save the transaction category. Try again.";
+  await expect(page.getByText(failure).first()).toBeVisible();
   expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
-  await expect(page.getByText("Couldn't save the transaction category. Try again.")).toHaveCount(0);
+  await expect(question).toBeVisible();
   await expect(progress).toHaveText('1 of 3');
 
-  await question.getByRole('button', {name: 'All 2'}).click();
+  await question.getByRole('button', {name: 'Move both to Groceries'}).click();
   await expect(progress).toHaveText('3 of 3');
   expect(requests.writes).toEqual([
     {id: rows[1].id, category: 'GROCERIES', applyToTransactionIds: [rows[4].id]},
@@ -1852,7 +1877,7 @@ test('one by one goes on past the first hundred rows to check until To check is 
   await expect(progress).toHaveText('1 of 150');
 
   await walk.getByRole('button', {name: 'Groceries'}).click();
-  await page.getByRole('button', {name: 'All 99'}).click();
+  await walk.getByRole('button', {name: 'Move all 98 to Groceries'}).click();
   await expect(progress).toHaveText('100 of 150');
   await expect(card.getByRole('heading', {name: 'Example Single'})).toBeVisible();
   // The rows after the first hundred load once the walk reaches them; a failed load waits for Try again.
@@ -1873,7 +1898,7 @@ test('one by one goes on past the first hundred rows to check until To check is 
   await expect(progress).toHaveText('101 of 150');
   await expect(card.getByRole('heading', {name: 'Example Later'})).toBeVisible();
   await walk.getByRole('button', {name: 'Groceries'}).click();
-  await page.getByRole('button', {name: 'All 50'}).click();
+  await walk.getByRole('button', {name: 'Move all 49 to Groceries'}).click();
   await expect(walk.getByRole('heading', {name: 'All checked'})).toBeVisible();
   await expect(walk).toContainText('149 sorted · 1 skipped, still in To check');
 });
@@ -1890,6 +1915,105 @@ test('a later page that fails keeps the loaded rows and tries that page again', 
     after: 100,
   });
 });
+
+for (const viewport of [
+  {width: 320, height: 568},
+  {width: 1440, height: 900},
+]) {
+  test(`One by one keeps a worst-case transaction, its suggestions and its other payments in reach at ${viewport.width}px, at 150% text too`, async ({
+    page,
+  }) => {
+    // Long and unbreakable names, an eight-digit amount, a long account name and bank text, the three longest
+    // category names as suggestions, and five other payments of the same payee.
+    const rows: Row[] = worstCase().map((candidate, index) => ({
+      ...candidate,
+      category: index < 2 ? ('NEEDS_REVIEW' as const) : candidate.category,
+      categoryStatus: 'COMPLETED' as const,
+      categoryWaitingUntil: null,
+      categorySuggestions:
+        index < 2
+          ? (
+              ['TAXES_AND_GOVERNMENT', 'HOUSING_AND_UTILITIES', 'GIFTS_AND_DONATIONS'] as const
+            ).slice()
+          : [],
+    }));
+    for (let other = 0; other < 5; other++)
+      rows.push(
+        row(200 + other, '2026-10-01', {
+          displayDescription: rows[0].displayDescription,
+          amount: '-12345678.90',
+          amountInBaseCurrency: '-12345678.90',
+          category: other < 3 ? 'SHOPPING' : 'TAXES_AND_GOVERNMENT',
+        }),
+      );
+    await mockLedger(page, rows, {accounts: 'several'});
+    await page.setViewportSize(viewport);
+    await page.goto('/transactions?needsAttention=true&oneByOne=true');
+    const walk = page.getByTestId('to-check-one-by-one');
+    const card = walk.getByTestId('one-by-one-card');
+    await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
+    await animationsSettled(walk);
+    const within = async (inner: Locator, outer: Locator) => {
+      const [box, bounds] = await Promise.all([boxOf(inner), boxOf(outer)]);
+      expect(box.x).toBeGreaterThanOrEqual(bounds.x - 0.5);
+      expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width + 0.5);
+      expect(box.y + box.height).toBeLessThanOrEqual(bounds.y + bounds.height + 0.5);
+    };
+    // Nothing the walk shows runs past its own edges.
+    const runsPast = () =>
+      walk.evaluate((root) => {
+        const bounds = root.getBoundingClientRect();
+        return (
+          Array.from(root.querySelectorAll<HTMLElement>('*'))
+            // The progress bar slides its fill in from outside its own clipped track.
+            .filter(
+              (element) =>
+                element.offsetParent !== null && !element.closest('.sr-only, [role=progressbar]'),
+            )
+            .filter((element) => {
+              const box = element.getBoundingClientRect();
+              return box.left < bounds.left - 1 || box.right > bounds.right + 1;
+            })
+            .map((element) => element.textContent.slice(0, 40))
+        );
+      });
+    const walking = async () => {
+      expect(await runsPast()).toEqual([]);
+      expect(await brokenAmounts(walk)).toEqual([]);
+      const title = card.getByRole('heading');
+      const amount = card.locator('.numeric').first();
+      await within(card, walk);
+      await within(amount, card);
+      const [titleBox, amountBox] = await Promise.all([boxOf(title), boxOf(amount)]);
+      expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(amountBox.x);
+      const suggested = walk.getByRole('list', {name: 'Suggested'}).getByRole('button');
+      await expect(suggested).toHaveText([
+        'Taxes and government',
+        'Housing and utilities',
+        'Gifts and donations',
+      ]);
+      await within(walk.getByRole('button', {name: 'Previous'}), walk);
+      await within(walk.getByRole('button', {name: 'Skip for now'}), walk);
+    };
+    await walking();
+    await atLargeText(page, walking);
+
+    await walk
+      .getByRole('list', {name: 'Suggested'})
+      .getByRole('button', {name: 'Gifts and donations'})
+      .click();
+    const others = walk.getByTestId('category-impact');
+    await expect(others.getByRole('heading', {level: 2})).toBeVisible();
+    const asking = async () => {
+      expect(await runsPast()).toEqual([]);
+      expect(await brokenAmounts(walk)).toEqual([]);
+      for (const action of await others.locator('footer').getByRole('button').all())
+        await within(action, walk);
+    };
+    await asking();
+    await atLargeText(page, asking);
+  });
+}
 
 const WORST_MERCHANT = 'b_00000000000000000000000000000001';
 const UNCONVERTED_MERCHANT = 'b_00000000000000000000000000000002';

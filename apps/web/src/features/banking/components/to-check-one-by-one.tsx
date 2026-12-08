@@ -2,41 +2,34 @@ import {useInfiniteQuery} from '@tanstack/react-query';
 import type {
   BankTransaction,
   BankTransactionCategory,
-  BankTransactionCategoryImpact,
   BankTransactionsResponse,
 } from '@wisp/contracts';
-import {ChevronLeft, ChevronRight, CircleAlert, CircleCheck, LoaderCircle, X} from 'lucide-react';
-import {type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {ChevronLeft, ChevronRight, CircleCheck, X} from 'lucide-react';
+import {type ReactNode, useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {rateLimitDescription} from '@/components/shared/load-failure';
-import {PendingLabel} from '@/components/shared/pending-label';
 import {LoadErrorState} from '@/components/shared/state-message';
-import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from '@/components/ui/dialog';
+import {Progress} from '@/components/ui/progress';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {Sheet, SheetContent, SheetDescription, SheetTitle} from '@/components/ui/sheet';
 import {Skeleton} from '@/components/ui/skeleton';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {api, wasToasted} from '@/utils/api';
-import {cn} from '@/utils/cn';
 
 import {usePreviewBankTransactionCategory} from '../api/use-preview-bank-transaction-category';
 import {useUpdateBankTransactionCategory} from '../api/use-update-bank-transaction-category';
-import {
-  BANK_TRANSACTION_CATEGORY_META,
-  CATEGORY_GROUP_LABEL,
-  PICKABLE_CATEGORIES,
-  groupCategories,
-} from '../utils/bank-transaction-category-meta';
 import {
   formatBankTransactionCompactDate,
   resolveBankTransactionAccountLabel,
   resolveBankTransactionDisplayTitle,
 } from '../utils/formatters';
-import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
+import {BankTransactionCategoryChoices} from './bank-transaction-category-choices';
+import type {CategoryDraft} from './bank-transaction-category-draft';
+import {BankTransactionCategoryImpactStep} from './bank-transaction-category-impact';
 import {MerchantLogoTile} from './merchant-logo-tile';
 
 /** Rows loaded at a time; the next ones load when the walk reaches the end of these. */
@@ -64,14 +57,6 @@ async function loadBatch({sorted, skipped}: Walked): Promise<Batch> {
     if (rows.length > 0 || (pageIndex + 1) * QUEUE_SIZE >= page.total)
       return {rows, remaining: page.total, sortedBefore: sorted.length};
   }
-}
-
-type Asked = {category: BankTransactionCategory; impact: BankTransactionCategoryImpact};
-
-function categoryGroups(direction: BankTransaction['direction']) {
-  const groups = groupCategories(PICKABLE_CATEGORIES);
-  if (direction !== 'INCOME') return groups;
-  return [...groups.filter((group) => group.label), ...groups.filter((group) => !group.label)];
 }
 
 type Trail = {ids: string[]; doneBefore: number[]; at: number | null};
@@ -161,29 +146,33 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
   };
   const body = (
     <>
-      <header className='grid shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center border-b px-2 py-1'>
+      <header className='grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 px-2 py-1.5'>
         <Button
-          variant='ghost'
-          size='icon'
-          className='size-11'
+          variant='quiet'
+          size={desktop ? 'corner' : 'cornerSheet'}
           aria-label='Close one by one'
           onClick={onClose}
         >
           <X aria-hidden='true' />
         </Button>
-        <Title className='text-center text-body font-medium' data-testid='one-by-one-progress'>
-          {current ? `${position + 1} of ${total}` : 'To check'}
-        </Title>
+        <Title className='text-body font-medium'>To check</Title>
+        <span
+          className='pr-2 numeric text-body-small text-muted-foreground'
+          data-testid='one-by-one-progress'
+        >
+          {current && `${position + 1} of ${total}`}
+        </span>
       </header>
       <Description className='sr-only'>
         Choose a category for each transaction to check, or skip it.
       </Description>
-      <div className='h-1 shrink-0 bg-muted' aria-hidden='true'>
-        <div
-          className='h-full bg-primary transition-[width] duration-200 motion-reduce:transition-none'
-          style={{width: `${total > 0 ? Math.min(position / total, 1) * 100 : 0}%`}}
-        />
-      </div>
+      <Progress
+        aria-hidden='true'
+        value={Math.min(position, total)}
+        max={Math.max(total, 1)}
+        size='edge'
+        className='shrink-0'
+      />
       {current ? (
         <CheckCard
           key={current.id}
@@ -231,7 +220,7 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
           event.preventDefault();
           (event.currentTarget as HTMLElement).focus();
         }}
-        className='flex h-184 max-w-3xl flex-col gap-0 overflow-hidden p-0 outline-none'
+        className='flex h-184 max-w-md flex-col gap-0 overflow-hidden p-0 outline-none'
       >
         {body}
       </DialogContent>
@@ -250,14 +239,14 @@ export function ToCheckOneByOne({onClose}: {onClose: () => void}) {
   );
 }
 
-/** The card and the tiles' shape while rows load, so the first card lands without the page moving. */
+/** The row and the categories' shape while rows load, so the first one lands without the page moving. */
 function WalkSkeleton() {
   return (
     <div role='status' aria-label='Loading transactions to check' className='grid gap-4'>
-      <Skeleton className='h-18 w-full rounded-lg' />
-      <div className='grid grid-cols-2 gap-2'>
-        {Array.from({length: 12}, (_, index) => (
-          <Skeleton key={index} className='h-12 rounded-md' />
+      <Skeleton className='h-12 w-full rounded-md' />
+      <div className='grid gap-1'>
+        {Array.from({length: 10}, (_, index) => (
+          <Skeleton key={index} className='h-9 rounded-md max-md:h-11' />
         ))}
       </div>
     </div>
@@ -283,20 +272,54 @@ function CheckCard({
     usePreviewBankTransactionCategory();
   const {updateBankTransactionCategory, isPending: isSaving} = useUpdateBankTransactionCategory();
   const [picked, setPicked] = useState<BankTransactionCategory | null>(given ?? null);
-  const [asked, setAsked] = useState<Asked | null>(null);
-  // A save answered from the question that failed: the question stays open with the failure, to try again.
-  const [failed, setFailed] = useState(false);
-  const pickedRef = useRef<HTMLButtonElement | null>(null);
-  const listRef = useRef<HTMLDivElement | null>(null);
-  const [footerHeight, setFooterHeight] = useState(0);
-  // The question's drawer covers the foot of the screen; the list makes room under it while it shows.
-  const [drawerHeight, setDrawerHeight] = useState(0);
+  const [asked, setAsked] = useState<CategoryDraft | null>(null);
   const title = resolveBankTransactionDisplayTitle(transaction);
   const busy = isChecking || isSaving;
   const canBack = !busy && !!onBack && !asked;
   const canNext = !busy && !asked;
+  // The AI's suggestions are for a row nobody has sorted yet.
+  const suggested = given ? [] : transaction.categorySuggestions;
 
-  // ← and → step back and on, unless a menu, field or the payee question has the keys.
+  const saveAlone = async (category: BankTransactionCategory) => {
+    try {
+      await updateBankTransactionCategory({
+        id: transaction.id,
+        category,
+        applyToTransactionIds: [],
+      });
+      onSorted([transaction.id], category, []);
+    } catch {
+      // The mutation toast reports the error; the row stays so the owner can try again.
+      setPicked(given ?? null);
+    }
+  };
+
+  const pick = (category: BankTransactionCategory) => {
+    if (category === given) {
+      onNext();
+      return;
+    }
+    setPicked(category);
+    previewBankTransactionCategory(
+      {id: transaction.id, category},
+      {
+        onSuccess: (impact) => {
+          if (impact.transactions.length > 0) setAsked({category, impact});
+          else void saveAlone(category);
+        },
+        onError: (error) => {
+          setPicked(given ?? null);
+          if (!wasToasted(error)) {
+            toast.error("Couldn't preview the category changes. Nothing was saved. Try again.", {
+              description: rateLimitDescription(error),
+            });
+          }
+        },
+      },
+    );
+  };
+
+  // ← and → step back and on, unless a field or a menu has the keys.
   useEffect(() => {
     if (!desktop) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -313,392 +336,100 @@ function CheckCard({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [desktop, canBack, canNext, onBack, onNext]);
+  });
 
-  // The tile the question asks about stays in sight above the question; the list moves only when it would be covered.
-  // In the dialog the categories' own box makes room for the question, so the tile only has to stay inside it.
-  useEffect(() => {
-    const tile = pickedRef.current;
-    if (!asked || drawerHeight === 0 || !tile) return;
-    if (desktop) {
-      tile.scrollIntoView({block: 'nearest'});
-      return;
-    }
-    const covered = tile.getBoundingClientRect().bottom - (window.innerHeight - drawerHeight - 8);
-    if (covered > 0) listRef.current?.scrollBy({top: covered});
-  }, [asked, drawerHeight, desktop]);
-
-  const dismiss = () => {
-    setAsked(null);
-    setFailed(false);
-    setPicked(given ?? null);
-  };
-
-  const save = async (
-    category: BankTransactionCategory,
-    applyToTransactionIds: string[],
-    recheck = false,
-  ) => {
-    // Answered from the open question, a failure shows there; a tile saved straight away toasts it.
-    const fromQuestion = asked !== null;
-    setFailed(false);
-    try {
-      await updateBankTransactionCategory(
-        {id: transaction.id, category, applyToTransactionIds},
-        {inline: fromQuestion},
-      );
-      if (recheck) onSorted([transaction.id], category, applyToTransactionIds);
-      else onSorted([transaction.id, ...applyToTransactionIds], category, []);
-    } catch (error) {
-      // The row stays so the owner can try again.
-      if (fromQuestion && !wasToasted(error)) setFailed(true);
-    }
-  };
-
-  const pick = (category: BankTransactionCategory) => {
-    // The question's own tile again takes the question back; the category it already had moves on.
-    if (asked && category === picked) {
-      dismiss();
-      return;
-    }
-    if (!asked && category === given) {
-      onNext();
-      return;
-    }
-    setPicked(category);
-    setAsked(null);
-    setFailed(false);
-    previewBankTransactionCategory(
-      {id: transaction.id, category},
-      {
-        onSuccess: (impact) => {
-          if (impact.transactions.length > 0) setAsked({category, impact});
-          else void save(category, []);
-        },
-        onError: (error) => {
-          setPicked(given ?? null);
-          if (!wasToasted(error)) {
-            toast.error("Couldn't preview the category changes. Nothing was saved. Try again.", {
-              description: rateLimitDescription(error),
-            });
-          }
-        },
-      },
-    );
-  };
-
-  const option = (category: BankTransactionCategory) => {
-    const pressed = picked === category;
-    return (
-      <button
-        key={category}
-        ref={pressed ? pickedRef : undefined}
-        type='button'
-        data-category-tile=''
-        disabled={busy}
-        aria-pressed={pressed}
-        onClick={() => pick(category)}
-        className='grid min-h-12 min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-md border bg-background px-3 py-1.5 text-left text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring enabled:hover:wash-hover disabled:opacity-60 aria-pressed:border-primary aria-pressed:wash-selection aria-pressed:opacity-100 aria-pressed:hover:wash-selection-hover max-[360px]:grid-cols-1 max-[360px]:content-start max-[360px]:gap-1 max-[360px]:py-2'
-      >
-        {/* The tile shows the wait in its icon's place, so nothing else on the screen moves. Below 360px the icon sits
-            over the label, so a long name keeps its whole words. */}
-        {pressed && busy && !asked ? (
-          <span className='grid size-6 place-items-center'>
-            <LoaderCircle
-              aria-hidden='true'
-              className='size-4 animate-spin text-muted-foreground'
-            />
-          </span>
-        ) : (
-          <BankTransactionCategoryIcon category={category} className='size-6' />
-        )}
-        <span className='min-w-0 leading-tight'>
-          {BANK_TRANSACTION_CATEGORY_META[category].label}
-        </span>
-      </button>
-    );
-  };
-
-  const others = asked?.impact.transactions.length ?? 0;
-  const pickedLabel = picked ? BANK_TRANSACTION_CATEGORY_META[picked].label : '';
-  const word = transaction.direction === 'INCOME' ? 'transaction' : 'payment';
-  const noun = `${word}${others === 1 ? '' : 's'}`;
-  const sameName = asked?.impact.transactions.every(
-    (row) => row.displayDescription === transaction.displayDescription,
-  );
-  const applyAllLabel = () => {
-    if (isSaving) return <PendingLabel>Saving…</PendingLabel>;
-    if (asked?.impact.action === 'RECHECK') return `Re-check ${others}`;
-    return `All ${others + 1}`;
-  };
-
-  const card = (
-    <section
-      aria-labelledby='one-by-one-title'
-      className='grid gap-3 rounded-lg border bg-card p-4'
-      data-testid='one-by-one-card'
-    >
-      <div className='grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3'>
-        <MerchantLogoTile transaction={transaction} />
-        <div className='min-w-0'>
-          <h2 id='one-by-one-title' className='truncate text-body font-medium'>
-            {title}
-          </h2>
-          <p className='truncate text-body-small text-muted-foreground'>
-            {formatBankTransactionCompactDate(transaction.date)} ·{' '}
-            {resolveBankTransactionAccountLabel(transaction)}
-          </p>
-        </div>
-        <span className='text-body'>
-          <CurrencyAmount amount={Number(transaction.amount)} currency={transaction.currency} />
-        </span>
-      </div>
-      {transaction.description &&
-        (desktop ? (
-          // Above the categories in the dialog, a long description scrolls in its own box so they keep their room.
-          <ScrollArea
-            type='auto'
-            data-testid='one-by-one-description'
-            className='grid grid-cols-1 rounded-md bg-muted [&_[data-radix-scroll-area-viewport]>div]:block! [&>[data-radix-scroll-area-viewport]]:max-h-28'
-          >
-            <p className='px-3 py-2 font-mono text-label wrap-anywhere text-muted-foreground'>
-              {transaction.description}
-            </p>
-          </ScrollArea>
-        ) : (
-          <p className='rounded-md bg-muted px-3 py-2 font-mono text-label wrap-anywhere text-muted-foreground'>
-            {transaction.description}
-          </p>
-        ))}
-    </section>
-  );
   const statusText = () => {
     if (isChecking) return 'Checking other transactions…';
     if (isSaving) return 'Saving…';
     return '';
   };
-  const categories = (
-    <>
-      <div role='group' aria-label='Categories' className='grid gap-3'>
-        {categoryGroups(transaction.direction).map((group) => (
-          <div key={group.label ?? 'categories'} className='grid gap-2'>
-            {group.label && (
-              <p aria-hidden='true' className={CATEGORY_GROUP_LABEL}>
-                {group.label}
-              </p>
-            )}
-            <div className={cn('grid gap-2', desktop ? 'grid-cols-3' : 'grid-cols-2')}>
-              {group.categories.map(option)}
-            </div>
-          </div>
-        ))}
-      </div>
-      <p role='status' className='sr-only'>
-        {statusText()}
-      </p>
-    </>
-  );
 
   return (
     <>
-      <div
-        ref={listRef}
-        className={
-          desktop
-            ? 'flex min-h-0 flex-1 flex-col'
-            : 'min-h-0 flex-1 overflow-y-auto overscroll-contain p-4'
-        }
-        // In the dialog the question also covers the foot under the categories, so they give up only the rest.
-        style={
-          asked
-            ? {
-                paddingBottom: desktop ? Math.max(0, drawerHeight - footerHeight) : drawerHeight,
-              }
-            : undefined
-        }
-        // A tap anywhere but a tile takes the question back; a tile asks again or takes it back itself.
-        onPointerDownCapture={(event) => {
-          if (asked && !(event.target as Element).closest('[data-category-tile]')) dismiss();
-        }}
+      <section
+        aria-labelledby='one-by-one-title'
+        className='shrink-0 border-b border-border/60 px-4 py-3'
+        data-testid='one-by-one-card'
       >
-        {desktop ? (
-          <>
-            <div className='shrink-0 px-4 pt-4'>{card}</div>
-            <ScrollArea type='auto' className='min-h-0 flex-1'>
-              <div className='grid gap-4 p-4'>{categories}</div>
-            </ScrollArea>
-          </>
-        ) : (
-          <div className='grid gap-4'>
-            {card}
-            {categories}
+        <div className='grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3'>
+          <MerchantLogoTile transaction={transaction} />
+          <div className='min-w-0'>
+            <h2 id='one-by-one-title' className='truncate text-body font-medium'>
+              {title}
+            </h2>
+            <p className='truncate text-body-small text-muted-foreground'>
+              {formatBankTransactionCompactDate(transaction.date)} ·{' '}
+              {resolveBankTransactionAccountLabel(transaction)}
+            </p>
           </div>
-        )}
-      </div>
-      <footer
-        ref={(node) => setFooterHeight(node?.offsetHeight ?? 0)}
-        className='shrink-0 border-t bg-background p-3'
-      >
-        <div className='grid grid-cols-2 gap-2'>
-          <Button
-            variant='ghost'
-            disabled={!canBack}
-            onClick={onBack}
-            aria-keyshortcuts={desktop ? 'ArrowLeft' : undefined}
-          >
-            <ChevronLeft aria-hidden='true' />
-            Previous
-          </Button>
-          <Button
-            variant='ghost'
-            disabled={!canNext}
-            onClick={onNext}
-            aria-keyshortcuts={desktop ? 'ArrowRight' : undefined}
-          >
-            {given ? 'Next' : 'Skip for now'}
-            <ChevronRight aria-hidden='true' />
-          </Button>
+          <span className='text-body'>
+            <CurrencyAmount amount={Number(transaction.amount)} currency={transaction.currency} />
+          </span>
         </div>
-      </footer>
-      {asked && picked && (
-        <QuestionPanel
-          question={
-            asked.impact.action === 'RECHECK'
-              ? `Let AI re-check ${others} other ${sameName ? `${title} ` : ''}${noun}?`
-              : `Also put ${others} other ${sameName ? `${title} ` : ''}${noun} in ${pickedLabel}?`
-          }
-          // The preview lists the newest matches only; the rail's step says the same.
-          note={
-            asked.impact.total > others
-              ? `The ${(asked.impact.total - others).toLocaleString()} older ones stay as they are.`
-              : undefined
-          }
-          onHeight={setDrawerHeight}
-          onDismiss={isSaving ? undefined : dismiss}
-          desktop={desktop}
-        >
-          {failed && (
-            <Alert variant='destructive' role='alert' className='mb-3'>
-              <CircleAlert aria-hidden='true' />
-              <AlertDescription>Couldn&apos;t save the category. Try again.</AlertDescription>
-            </Alert>
-          )}
-          <div className='grid grid-cols-2 gap-2'>
-            <Button
-              variant='outline'
-              disabled={isSaving}
-              onClick={() => void save(asked.category, [])}
-            >
-              Just this one
-            </Button>
-            <Button
-              disabled={isSaving}
-              onClick={() =>
-                void save(
-                  asked.category,
-                  asked.impact.transactions.map(({id}) => id),
-                  asked.impact.action === 'RECHECK',
-                )
-              }
-            >
-              {applyAllLabel()}
-            </Button>
+        {transaction.description && (
+          <p
+            data-testid='one-by-one-description'
+            className='mt-2 line-clamp-2 text-body-small wrap-anywhere text-muted-foreground'
+          >
+            {transaction.description}
+          </p>
+        )}
+      </section>
+      {asked ? (
+        <BankTransactionCategoryImpactStep
+          transaction={{...transaction, category: given ?? transaction.category}}
+          draft={asked}
+          onSaved={(applied) => {
+            if (asked.impact.action === 'RECHECK')
+              onSorted([transaction.id], asked.category, applied);
+            else onSorted([transaction.id, ...applied], asked.category, []);
+          }}
+          onCancel={() => {
+            setAsked(null);
+            setPicked(given ?? null);
+          }}
+        />
+      ) : (
+        <>
+          <div role='group' aria-label='Categories' className='flex min-h-0 flex-1 flex-col'>
+            <BankTransactionCategoryChoices
+              selected={picked}
+              onPick={pick}
+              suggested={suggested}
+              suggestionKeys={desktop}
+              incomeFirst={transaction.direction === 'INCOME'}
+              pending={busy ? picked : null}
+              disabled={busy}
+              scroller={desktop ? 'area' : 'native'}
+              className='min-h-0 flex-1'
+            />
           </div>
-        </QuestionPanel>
+          <p role='status' className='sr-only'>
+            {statusText()}
+          </p>
+          <footer className='grid shrink-0 grid-cols-2 gap-2 border-t border-border/60 p-3'>
+            <Button
+              variant='ghost'
+              disabled={!canBack}
+              onClick={onBack}
+              aria-keyshortcuts={desktop ? 'ArrowLeft' : undefined}
+            >
+              <ChevronLeft aria-hidden='true' />
+              Previous
+            </Button>
+            <Button
+              variant='ghost'
+              disabled={!canNext}
+              onClick={onNext}
+              aria-keyshortcuts={desktop ? 'ArrowRight' : undefined}
+            >
+              {given ? 'Next' : 'Skip for now'}
+              <ChevronRight aria-hidden='true' />
+            </Button>
+          </footer>
+        </>
       )}
     </>
-  );
-}
-
-const SWIPE_TO_CLOSE_PX = 72;
-
-/**
- * The payee question, drawn like a drawer over the foot of the walk. It is not modal: the tiles above stay live, so
- * another category asks again. A tap outside it, a swipe down from anywhere but its buttons, and Escape close it;
- * Escape closes only it, not the walk.
- */
-function QuestionPanel({
-  question,
-  note,
-  onHeight,
-  onDismiss,
-  desktop,
-  children,
-}: {
-  question: string;
-  note?: string;
-  onHeight: (height: number) => void;
-  onDismiss?: () => void;
-  desktop: boolean;
-  children: React.ReactNode;
-}) {
-  const [drag, setDrag] = useState<{startY: number; dy: number} | null>(null);
-  const dismissRef = useRef(onDismiss);
-  useEffect(() => {
-    dismissRef.current = onDismiss;
-  });
-  const measure = useCallback(
-    (node: HTMLElement | null) => {
-      if (!node) return onHeight(0);
-      // The question takes focus, so a screen reader reads it as it opens.
-      node.focus({preventScroll: true});
-      const observer = new ResizeObserver(() => onHeight(node.offsetHeight));
-      observer.observe(node);
-      return () => observer.disconnect();
-    },
-    [onHeight],
-  );
-  // Before the walk's own Escape, which would close the whole walk. Registered before the question paints, so an
-  // Escape pressed as soon as it shows already reaches it.
-  useLayoutEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !dismissRef.current) return;
-      event.stopPropagation();
-      dismissRef.current();
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, []);
-
-  return (
-    <section
-      ref={measure}
-      role='dialog'
-      aria-modal='false'
-      aria-label={question}
-      tabIndex={-1}
-      data-testid='one-by-one-others'
-      className={cn(
-        'absolute inset-x-0 bottom-0 z-10 grid touch-none gap-3 rounded-t-lg border-t bg-background px-4 pb-[calc(--spacing(4)+env(safe-area-inset-bottom))] shadow-lg outline-none',
-        !drag &&
-          'animate-in transition-transform duration-200 slide-in-from-bottom motion-reduce:animate-none motion-reduce:transition-none',
-      )}
-      style={drag ? {transform: `translateY(${drag.dy}px)`} : undefined}
-      onPointerDown={(event) => {
-        if (!onDismiss || (event.target as Element).closest('button')) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
-        setDrag({startY: event.clientY, dy: 0});
-      }}
-      onPointerMove={(event) =>
-        drag && setDrag({...drag, dy: Math.max(0, event.clientY - drag.startY)})
-      }
-      onPointerUp={() => {
-        if (drag && drag.dy > SWIPE_TO_CLOSE_PX) onDismiss?.();
-        setDrag(null);
-      }}
-      onPointerCancel={() => setDrag(null)}
-    >
-      {desktop ? (
-        <div aria-hidden='true' className='h-1' />
-      ) : (
-        <div aria-hidden='true' className='mx-auto mt-4 h-2 w-25 rounded-full bg-muted' />
-      )}
-      <div className='grid gap-0.5'>
-        <h2 className='text-body font-medium'>{question}</h2>
-        {note && <p className='text-body-small text-muted-foreground'>{note}</p>}
-      </div>
-      {children}
-    </section>
   );
 }
 

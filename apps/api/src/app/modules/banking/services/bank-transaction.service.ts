@@ -439,6 +439,7 @@ export class BankTransactionService {
 				transaction.ownTransferEvidence,
 			),
 			categoryConfidence: transaction.categoryConfidence,
+			categorySuggestions: transaction.categorySuggestions ?? [],
 			merchantCategoryCode: transaction.merchantCategoryCode,
 			remittanceInformation: transaction.remittanceInformation,
 		};

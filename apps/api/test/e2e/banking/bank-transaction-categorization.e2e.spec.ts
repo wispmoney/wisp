@@ -1,7 +1,7 @@
 import {getQueueToken} from '@nestjs/bullmq';
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import {BANK_TRANSACTION_CATEGORY_DEFINITIONS} from '@wisp/contracts';
+import {BANK_TRANSACTION_CATEGORY_DEFINITIONS, type BankTransactionCategory} from '@wisp/contracts';
 import {JobType, Queue} from 'bullmq';
 import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
@@ -74,6 +74,8 @@ let searchUnavailable = false;
 let unavailable = false;
 /** Sends calls through the real provider, whose transport each test stubs with {@link useClaudeTransport}. */
 let realProvider = false;
+/** When set, the model leaves every row in review with these suggestions. */
+let reviewSuggestions: BankTransactionCategory[] | undefined;
 
 const realCategorize = ClaudeBankTransactionCategorizationProvider.prototype.categorize;
 
@@ -96,6 +98,16 @@ const categorizeSpy = jest
 		}
 		const searched = options?.searchQuery === WEB_SEARCH_TRACE.queries[0];
 		if (searched && searchUnavailable) throw new BankTransactionCategorizationUnavailableError();
+		if (reviewSuggestions) {
+			return transactions.map(({correlationId}) => ({
+				correlationId,
+				category: 'NEEDS_REVIEW',
+				confidence: 0.4,
+				provider: 'claude-api',
+				model: 'test-model',
+				suggestions: reviewSuggestions,
+			}));
+		}
 		return transactions.map(({correlationId}) => ({
 			correlationId,
 			category: searched ? WEB_CATEGORY : AI_CATEGORY,
@@ -166,6 +178,7 @@ describe('Bank transaction categorization integration', () => {
 		searchUnavailable = false;
 		unavailable = false;
 		realProvider = false;
+		reviewSuggestions = undefined;
 		categorizeSpy.mockClear();
 	});
 
@@ -635,7 +648,9 @@ describe('Bank transaction categorization integration', () => {
 					name: 'StructuredOutput',
 					input: {
 						lookUpMerchant,
-						classifications: [{correlationId: '0', category, confidence: 0.9, evidenceType}],
+						classifications: [
+							{correlationId: '0', category, confidence: 0.9, evidenceType, suggestions: []},
+						],
 					},
 				},
 			],
@@ -945,5 +960,41 @@ describe('Bank transaction categorization integration', () => {
 		} finally {
 			shouldFail = false;
 		}
+	});
+
+	it('returns the categories the model suggests for a row it leaves in review, until the owner picks one', async () => {
+		reviewSuggestions = ['SHOPPING', 'GIFTS_AND_DONATIONS'];
+		await resetFailureFixture();
+		await app.get(CategorizationScheduler).enqueueForTransactions([CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID]);
+
+		const inReview = await waitFor(
+			() => verifiedAgent.get(`/bank-transactions/${CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID}`),
+			(value) => value.status === 200 && value.body.categoryStatus === 'COMPLETED',
+		);
+		expect(inReview.body).toMatchObject({
+			category: 'NEEDS_REVIEW',
+			categorySource: 'AI',
+			categorySuggestions: ['SHOPPING', 'GIFTS_AND_DONATIONS'],
+		});
+		const listed = await verifiedAgent
+			.get('/bank-transactions')
+			.query({filter: {search: 'Synthetic provider failure'}})
+			.expect(200);
+		expect(listed.body.transactions).toEqual([
+			expect.objectContaining({
+				id: CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID,
+				categorySuggestions: ['SHOPPING', 'GIFTS_AND_DONATIONS'],
+			}),
+		]);
+
+		const picked = await verifiedAgent
+			.patch(`/bank-transactions/${CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID}/category`)
+			.send({category: 'GIFTS_AND_DONATIONS'})
+			.expect(200);
+		expect(picked.body).toMatchObject({
+			category: 'GIFTS_AND_DONATIONS',
+			categorySource: 'MANUAL',
+			categorySuggestions: [],
+		});
 	});
 });
