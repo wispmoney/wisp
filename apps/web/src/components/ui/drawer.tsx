@@ -58,7 +58,9 @@ function useHeightAboveKeyboard() {
   return React.useSyncExternalStore(
     subscribeToVisualViewport,
     () => {
-      const height = window.visualViewport?.height ?? window.innerHeight;
+      const viewport = window.visualViewport;
+      // A pinch-zoomed page also has a short visual viewport; its height times the zoom is the room in layout pixels.
+      const height = viewport ? viewport.height * viewport.scale : window.innerHeight;
       return window.innerHeight - height > KEYBOARD_MIN_HEIGHT ? Math.round(height) : null;
     },
     () => null,
