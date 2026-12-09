@@ -1756,6 +1756,7 @@ test.describe('mocked Enable Banking bank connection', () => {
 
     test(`with many imported accounts to ask about, keeps the question and its answer in view and scrolls the list, at ${width}px`, async ({
       page,
+      browserName,
     }) => {
       await page.setViewportSize({width, height: width > 640 ? 768 : 844});
       const [checking] = MOCK_CONNECTION.bankAccounts;
@@ -1795,7 +1796,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       const box = await boxOf(list);
       const x = box.x + box.width / 2;
       const y = box.y + box.height / 2;
-      if (width > 640) {
+      if (width > 640 || browserName !== 'chromium') {
         await page.mouse.move(x, y);
         await page.mouse.wheel(0, 2000);
       } else {

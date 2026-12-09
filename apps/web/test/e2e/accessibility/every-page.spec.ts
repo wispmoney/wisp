@@ -79,9 +79,7 @@ const PAGES: PageScan[] = [
     visitor: 'seeded owner',
     open: firstAccountPage,
     ready: (page) =>
-      page
-        .getByTestId('account-panel')
-        .getByRole('table', {name: /^Total balance at each month end/}),
+      page.getByTestId('account-panel').getByRole('table', {name: /^Balance at each month end/}),
   },
   {route: '/help', visitor: 'seeded owner'},
   {

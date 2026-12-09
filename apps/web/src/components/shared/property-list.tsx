@@ -129,7 +129,10 @@ export function PropertyRow({
         {status}
       </dt>
       <dd
-        className={cn('grid min-w-0 content-center text-body wrap-anywhere', PROPERTY_VALUE_HEIGHT)}
+        className={cn(
+          'grid min-w-0 grid-cols-[minmax(0,1fr)] content-center text-body wrap-anywhere',
+          PROPERTY_VALUE_HEIGHT,
+        )}
       >
         {children}
       </dd>
