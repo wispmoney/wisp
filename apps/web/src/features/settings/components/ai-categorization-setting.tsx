@@ -22,7 +22,7 @@ export function AiCategorizationSetting() {
           status={
             on
               ? 'Wisp sends new transactions to the AI to choose their category.'
-              : "Off. You choose each new transaction's category in To check."
+              : 'Off. New transactions stay uncategorized until you choose their category.'
           }
           checked={on}
           disabled={isPending}

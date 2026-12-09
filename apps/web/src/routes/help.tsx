@@ -55,14 +55,15 @@ const ANSWERS: Answer[] = [
     link: {label: 'Open Transactions', to: '/transactions'},
   },
   {
-    question: 'What is To check?',
+    question: 'What are uncategorized transactions?',
     answer: (
       <>
-        <Name>To check</Name> lists the transactions the AI couldn&apos;t place in a category. Each
-        one leaves the list when you choose its category.
+        A transaction is uncategorized when the AI couldn&apos;t place it in a category, or when you
+        import it with AI categorization off. <Name>Transactions</Name> shows how many there are,
+        and each one leaves the list when you choose its category.
       </>
     ),
-    link: {label: 'Open To check', to: '/transactions', search: {needsAttention: true}},
+    link: {label: 'Show uncategorized', to: '/transactions', search: {uncategorized: true}},
   },
   {
     question: 'I forgot my password',
@@ -106,8 +107,8 @@ const ANSWERS: Answer[] = [
     answer: (
       <>
         In <Name>Categories</Name>, turn off <Name>Categorize with AI</Name>. Transactions you
-        import afterwards go to <Name>To check</Name> instead, and the categories you already have
-        stay.
+        import afterwards stay uncategorized until you choose their category, and the categories you
+        already have stay.
       </>
     ),
     link: {label: 'Open Categories', to: '/settings/categories'},

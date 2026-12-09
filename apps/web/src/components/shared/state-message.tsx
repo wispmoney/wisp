@@ -70,8 +70,8 @@ export function StateMessage({
 
   if (size === 'section') return <div className={cn('py-2', className)}>{body}</div>;
   return (
-    <div className={cn('py-4', preview && 'pb-0', className)}>
-      {body}
+    <div className={className}>
+      <div className='rounded-lg bg-sunk p-4'>{body}</div>
       {preview ? <div className='mt-6'>{preview}</div> : null}
     </div>
   );

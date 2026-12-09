@@ -12,7 +12,6 @@ import {
   SORT_ICON,
   TRANSACTION_FILTERS,
   type TransactionFilterId,
-  filterIdOf,
   showTransactionsLabel,
 } from '../utils/transaction-filter-list';
 import {
@@ -24,7 +23,8 @@ type LinkFilterKey = keyof typeof LINK_FILTER_ICONS;
 
 /** The chips' places, one per filter, so a chip stays where it is while its value changes. */
 const CHIP_ORDER: (TransactionFilterId | LinkFilterKey)[] = [
-  'status',
+  'uncategorized',
+  'waiting',
   'date',
   'amount',
   'categories',
@@ -65,7 +65,7 @@ export function BankTransactionFilterChips({
   });
 
   const chips: FilterChip[] = CHIP_ORDER.map((place) => {
-    const set = labels.find(({key}) => (filterIdOf(key) ?? key) === place);
+    const set = labels.find(({key}) => key === place);
     if (place in LINK_FILTER_ICONS) {
       return {
         key: place,
@@ -73,7 +73,7 @@ export function BankTransactionFilterChips({
         label: set?.label ?? '',
         full: set?.full,
         inForce: set !== undefined,
-        onRemove: () => remove(place as LinkFilterKey),
+        onRemove: () => remove(place),
       };
     }
     const id = place as TransactionFilterId;

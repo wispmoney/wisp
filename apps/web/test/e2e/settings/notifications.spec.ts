@@ -649,7 +649,7 @@ test.describe('Notification settings', () => {
       ...EMPTY_REVIEW_COUNTS,
       needsReview: 2,
       categorizationFailed: 1,
-      needsAttention: 2,
+      uncategorized: 2,
     });
     const requests = await recordSubscriptionRequests(page);
     let loggedOut = false;

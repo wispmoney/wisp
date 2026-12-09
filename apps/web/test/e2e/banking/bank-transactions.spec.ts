@@ -753,7 +753,7 @@ test.describe('bank transactions', () => {
     await page.goto('/transactions');
 
     const filters = await openTransactionFilter(page, 'Categories');
-    await expect(filters.getByRole('option')).toHaveCount(24);
+    await expect(filters.getByRole('option')).toHaveCount(22);
     await page.getByRole('option', {name: 'Eating out', exact: true}).click();
 
     const singleCategoryParam = new URL(page.url()).searchParams.get('categories');
@@ -778,36 +778,7 @@ test.describe('bank transactions', () => {
       page.getByTestId(/^bank-transaction-row-/).filter({hasText: 'Salary'}),
     ).toBeVisible();
 
-    await page.getByRole('option', {name: 'Needs review', exact: true}).click();
-    const categoryWithNeedsReviewParam = new URL(page.url()).searchParams.get('categories');
-    expect(categoryWithNeedsReviewParam).not.toBeNull();
-    expect(JSON.parse(categoryWithNeedsReviewParam!)).toEqual([
-      'EATING_OUT',
-      'SHOPPING',
-      'NEEDS_REVIEW',
-    ]);
-    const reviewRow = page
-      .getByTestId(/^bank-transaction-row-/)
-      .filter({hasText: 'Provider purchase'});
-    await expect(reviewRow).toContainText('To check');
-
-    await page.getByRole('option', {name: 'Not categorized', exact: true}).click();
-    const categoryWithUncategorizedParam = new URL(page.url()).searchParams.get('categories');
-    expect(categoryWithUncategorizedParam).not.toBeNull();
-    expect(JSON.parse(categoryWithUncategorizedParam!)).toEqual([
-      'EATING_OUT',
-      'SHOPPING',
-      'NEEDS_REVIEW',
-      'UNCATEGORIZED',
-    ]);
-    await expect(
-      page.getByTestId(/^bank-transaction-row-/).filter({hasText: 'Salary'}),
-    ).toBeVisible();
-    await expect(page.getByText('Uncategorized purchase', {exact: true})).toBeVisible();
-
-    await expect(
-      filterChip(page, 'Eating out, Shopping, Needs review, Not categorized'),
-    ).toBeVisible();
+    await expect(filterChip(page, 'Eating out, Shopping')).toBeVisible();
     const resetCategories = filters.getByRole('button', {name: 'Reset Categories', exact: true});
     await expect(resetCategories).toBeInViewport();
     expect(
@@ -867,7 +838,6 @@ test.describe('bank transactions', () => {
       'Amount',
       'Cash flow',
       'Tags',
-      'Status',
       'Category source',
       'Newest first',
     ]);
@@ -898,19 +868,17 @@ test.describe('bank transactions', () => {
     await expect(sheet.getByRole('heading', {name: 'Categories', exact: true})).toBeVisible();
     await animationsSettled(sheet);
     expect((await boxOf(sheet)).height).toBeLessThanOrEqual(852 * 0.85 + 1);
-    const notCategorized = sheet.getByRole('option', {name: 'Not categorized', exact: true});
-    expect((await boxOf(notCategorized)).height).toBeGreaterThanOrEqual(44);
-    await notCategorized.click();
+    const groceries = sheet.getByRole('option', {name: 'Groceries', exact: true});
+    expect((await boxOf(groceries)).height).toBeGreaterThanOrEqual(44);
+    await groceries.click();
+    expect(JSON.parse(new URL(page.url()).searchParams.get('categories')!)).toEqual(['GROCERIES']);
+    await sheet.getByRole('option', {name: 'Shopping', exact: true}).click();
     expect(JSON.parse(new URL(page.url()).searchParams.get('categories')!)).toEqual([
-      'UNCATEGORIZED',
-    ]);
-    await sheet.getByRole('option', {name: 'Needs review', exact: true}).click();
-    expect(JSON.parse(new URL(page.url()).searchParams.get('categories')!)).toEqual([
-      'UNCATEGORIZED',
-      'NEEDS_REVIEW',
+      'GROCERIES',
+      'SHOPPING',
     ]);
     await sheet.getByRole('button', {name: 'Back to filters'}).click();
-    await expect(facets.filter({hasText: 'Categories'})).toContainText('Not categorized +1');
+    await expect(facets.filter({hasText: 'Categories'})).toContainText('Groceries +1');
 
     await expect(sheet.getByRole('button', {name: /^Reset /})).toHaveCount(0);
     await openTransactionFilter(page, 'Category source');

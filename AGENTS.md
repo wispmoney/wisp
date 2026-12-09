@@ -30,7 +30,7 @@ Comment only (1) a constraint from outside Wisp the code can't show: a bank file
 
 ## Docs
 
-- Living docs (`README.md`, `AGENTS.md`, `docs/`, `ops/README.md`, each app's docs) state current durable facts: no dates, decision history or rename narration. Edit Markdown by hand.
+- Living docs (`README.md`, `AGENTS.md`, `docs/`, `ops/README.md`, each app's docs) state current durable facts: no dates, decision history or rename narration. Format Markdown from the repo root with `apps/web/node_modules/.bin/prettier --write --no-config --embedded-language-formatting=off <files>`; `Docs check` checks it.
 - Docs hold what the code can't show: why a rule exists, outside constraints, runbooks and traps. Don't copy tables, lists, values or step-by-step flows the code already states; name the file instead.
 - After any doc edit run `node .github/scripts/check-docs.mjs` (`git add` a new doc first); what it checks is in `docs/ci-and-images.md`.
 

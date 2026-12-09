@@ -265,7 +265,7 @@ for (const [name, history, connections] of [
           name === 'worst-case'
             ? {
                 ...HOME_REVIEW_COUNTS,
-                needsAttention: 1284,
+                uncategorized: 1284,
                 waiting: 52840,
                 waitingUntil: '2027-10-28',
                 waitingLast: '2027-11-30',
@@ -304,7 +304,7 @@ for (const [name, history, connections] of [
       expect.soft(line.y).toBeGreaterThanOrEqual(chart.y);
       expect.soft(line.y + line.height).toBeLessThanOrEqual(chart.y + chart.height);
       if (name === 'worst-case') {
-        await expect(homePage.card('To do')).toContainText('Check 1,284 transactions');
+        await expect(homePage.card('To do')).toContainText('1,284 uncategorized');
         await expect(
           homePage.card('To do').getByTestId('to-do-waiting').getByTestId('to-do-title'),
         ).toHaveText('52,840 transactions will be categorized from 28 Oct 2027');
@@ -354,7 +354,7 @@ for (const width of [320, 1440]) {
       connections: worstConnections(),
       reviewCounts: {
         ...HOME_REVIEW_COUNTS,
-        needsAttention: 1284,
+        uncategorized: 1284,
         waiting: 52840,
         waitingUntil: '2027-10-28',
         waitingLast: '2027-11-30',
@@ -517,7 +517,7 @@ test('Home’s text actions and Load more buttons share one style with the month
 const shellData = {
   demo: {
     account: createAccount({email: 'owner@example.com'}),
-    needsAttention: 3,
+    uncategorized: 3,
     connections: [HOME_CONNECTION],
     bankProblem: false,
   },
@@ -526,7 +526,7 @@ const shellData = {
       name: 'Aleksandra Wiśniewska-Kowalczyk von Hohenberg-Ostrowska',
       email: 'bartholomew.fitzgerald@northwind-industries-holdings.example.com',
     }),
-    needsAttention: 1284,
+    uncategorized: 1284,
     bankProblem: true,
     connections: [
       {...HOME_CONNECTION, status: 'EXPIRED' as const, syncStatus: 'EXPIRED' as const},
@@ -566,7 +566,7 @@ for (const [name, data] of Object.entries(shellData)) {
       await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
       await mockSyntheticHome(page, {
         connections: data.connections,
-        reviewCounts: {...HOME_REVIEW_COUNTS, needsAttention: data.needsAttention},
+        reviewCounts: {...HOME_REVIEW_COUNTS, uncategorized: data.uncategorized},
       });
       await mockJson(page, '**/accounts/me', data.account);
       await page.goto('/insights');
@@ -578,7 +578,7 @@ for (const [name, data] of Object.entries(shellData)) {
           path: join(process.env.HOME_POLISH_CAPTURE_DIR, `shell-${name}-${theme}-${width}.png`),
         });
       }
-      const badgeText = data.needsAttention > 99 ? '99+' : String(data.needsAttention);
+      const badgeText = data.uncategorized > 99 ? '99+' : String(data.uncategorized);
       await expect(page.getByText(badgeText, {exact: true}).locator('visible=true')).toBeVisible();
       await expectNoHorizontalOverflow(page);
       const title = await boxOf(page.getByRole('heading', {level: 1}));

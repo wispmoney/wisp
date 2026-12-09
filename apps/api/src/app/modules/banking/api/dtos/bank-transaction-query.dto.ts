@@ -177,7 +177,13 @@ export class BankTransactionFilterQueryDto implements BankTransactionFilter {
 	@MaxLength(BANK_TRANSACTION_SEARCH_MAX_LENGTH)
 	incomeSource?: string;
 
-	/** Only the rows the review counts count as needing attention; sent as `true`. */
+	/** Only the rows the review counts count as uncategorized; sent as `true`. */
+	@IsOptional()
+	@Transform(({value}: {value: unknown}) => (value === 'true' ? true : value))
+	@IsIn([true])
+	uncategorized?: true;
+
+	/** Older links' name for `uncategorized`. */
 	@IsOptional()
 	@Transform(({value}: {value: unknown}) => (value === 'true' ? true : value))
 	@IsIn([true])

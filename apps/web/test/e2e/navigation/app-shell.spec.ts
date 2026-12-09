@@ -9,7 +9,7 @@ test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterda
 
 /** Every page the shell reaches answers from mocks, so nothing reaches a shared API. */
 async function mockPages(page: Page) {
-  await mockSyntheticHome(page, {reviewCounts: {...HOME_REVIEW_COUNTS, needsAttention: 3}});
+  await mockSyntheticHome(page, {reviewCounts: {...HOME_REVIEW_COUNTS, uncategorized: 3}});
   await mockEmptyRecurringLists(page);
   await mockJson(page, '**/bank-connections/aspsps', []);
   await mockJson(page, '**/notifications', {publicKey: null, preferences: {bankConnections: true}});
@@ -47,7 +47,7 @@ test('the desktop sidebar reaches every page under its own tab title, collapses 
   await expect(sidebar.getByRole('link', {name: /Plan/})).toHaveCount(0);
   await expect(sidebar.getByText('Example Owner')).toBeVisible();
   await expect(sidebar.getByText('owner@example.com')).toBeVisible();
-  await expect(sidebar.getByRole('link', {name: 'Transactions, 3 to check'})).toBeVisible();
+  await expect(sidebar.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
 
   for (const {label, url, heading, title} of desktopPages) {
     const link = nav.getByRole('link', {name: new RegExp(`^${label}`)});
@@ -96,7 +96,7 @@ test('the phone tabs reach every page, with Settings and Add data in the header'
   await expect(tabs).toHaveCount(4);
   for (const [index, name] of [
     'Home',
-    'Transactions, 3 to check',
+    'Transactions, 3 uncategorized',
     'Insights',
     'Accounts',
   ].entries())

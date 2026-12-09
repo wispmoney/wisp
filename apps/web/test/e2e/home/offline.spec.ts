@@ -33,7 +33,7 @@ const offlineStatus = (page: Page) => page.getByRole('status').filter({hasText: 
 const paceFigure = (page: Page) =>
   page.getByRole('region', {name: 'Spending pace', exact: true}).getByTestId('pace-figure');
 const reviewBadge = (page: Page, count: number) =>
-  page.getByRole('link', {name: `Transactions, ${count} to check`}).first();
+  page.getByRole('link', {name: `Transactions, ${count} uncategorized`}).first();
 const monthRows = (page: Page, title: string) =>
   page
     .getByRole('article', {name: title})
@@ -77,7 +77,7 @@ async function mockHome(page: Page, padding = 0) {
     fulfillJson(route, {
       ...HOME_REVIEW_COUNTS,
       needsReview: state.refreshed ? 3 : 2,
-      needsAttention: state.refreshed ? 4 : 3,
+      uncategorized: state.refreshed ? 4 : 3,
     }),
   );
   await page.route(`${API_URL}/bank-transactions?**`, (route) => {

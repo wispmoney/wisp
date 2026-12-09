@@ -1,9 +1,10 @@
-import {BANK_TRANSACTION_CATEGORIES, BANK_TRANSACTION_UNCATEGORIZED} from '@wisp/contracts';
+import {BANK_TRANSACTION_UNCATEGORIZED} from '@wisp/contracts';
 
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Skeleton} from '@/components/ui/skeleton';
 import {
   CATEGORY_GROUP_LABEL,
+  PICKABLE_CATEGORIES,
   groupCategories,
 } from '@/features/banking/utils/bank-transaction-category-meta';
 import {useGetBankTransactionBreakdown} from '@/features/dashboard/api/use-get-bank-transaction-breakdown';
@@ -31,11 +32,11 @@ function useCategoryCounts() {
 
 export function CategoryCounts() {
   const {counts, isError, error, refetch} = useCategoryCounts();
-  const groups: {label: string | null; keys: string[]}[] = groupCategories(
-    BANK_TRANSACTION_CATEGORIES,
-  ).map((group) => ({label: group.label, keys: group.categories}));
+  const groups: {label: string | null; keys: string[]}[] = groupCategories(PICKABLE_CATEGORIES).map(
+    (group) => ({label: group.label, keys: group.categories}),
+  );
   if (counts?.get(BANK_TRANSACTION_UNCATEGORIZED))
-    groups[groups.length - 1].keys.push(BANK_TRANSACTION_UNCATEGORIZED);
+    groups.push({label: 'Other', keys: [BANK_TRANSACTION_UNCATEGORIZED]});
 
   return (
     <SettingsGroup

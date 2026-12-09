@@ -299,7 +299,7 @@ for (const viewport of [
         await page.keyboard.press('Escape');
         await expect(step.getByRole('button', {name: 'Saving…'})).toBeVisible();
         await expect.poll(() => state.writes.length).toBe(1);
-        await expect(step.getByText('Not categorized', {exact: true})).toBeVisible();
+        await expect(step.getByText('Uncategorized', {exact: true})).toBeVisible();
       } finally {
         releaseRefresh();
       }
@@ -321,7 +321,7 @@ for (const viewport of [
         else await page.keyboard.press('Escape');
         await expect(step).toBeHidden();
         await expect(page.getByTestId('bank-transaction-inspector')).toBeVisible();
-        await expect(categorySelect(page)).toHaveText('Not categorized');
+        await expect(categorySelect(page)).toHaveText('Uncategorized');
         expect(state.writes).toEqual([]);
         await pickTransactionCategory(page, 'Travel');
         await expect(
@@ -641,7 +641,7 @@ for (const viewport of [
         `${PREVIEW_FAILED}Too many requests for now. Try again in a moment.`,
       );
       expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
-      await expect(categorySelect(page)).toHaveText('Not categorized');
+      await expect(categorySelect(page)).toHaveText('Uncategorized');
       expect(state.writes).toEqual([]);
     });
 

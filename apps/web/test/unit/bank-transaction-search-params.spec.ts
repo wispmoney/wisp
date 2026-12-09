@@ -31,3 +31,13 @@ for (const [name, amount] of [
     expect(bankTransactionSearchParamsSchema.parse({amount}).amount).toBeUndefined();
   });
 }
+
+test("an older link's name for the uncategorized rows opens the same list", () => {
+  const filters = bankTransactionSearchParamsSchema.parse({needsAttention: true, search: 'bakery'});
+  expect(filters).toEqual({uncategorized: true, search: 'bakery'});
+  expect(
+    decodeURIComponent(
+      appendBankTransactionFilterParams(new URLSearchParams(), filters).toString(),
+    ),
+  ).toBe('filter[uncategorized]=true&filter[search]=bakery');
+});

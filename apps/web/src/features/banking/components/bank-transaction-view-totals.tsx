@@ -1,6 +1,5 @@
 import {Link} from '@tanstack/react-router';
 import type {BankTransactionTotals} from '@wisp/contracts';
-import {CircleAlert} from 'lucide-react';
 import {useState} from 'react';
 
 import {TextBone} from '@/features/dashboard/components/loading';
@@ -146,12 +145,11 @@ function MissingAmountsLink({
       to='/transactions'
       search={(prev) => ({...prev, baseAmount: 'MISSING' as const})}
       className={cn(
-        'inline-flex items-center gap-1.5 text-body-small text-warning underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-11 pointer-coarse:min-h-11',
+        'inline-flex items-center text-body-small text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-11 pointer-coarse:min-h-11',
         className,
       )}
       data-testid='missing-base-amounts-link'
     >
-      <CircleAlert aria-hidden='true' className='size-3.5 shrink-0' />
       {missingAmountsLabel(count, currency)}
     </Link>
   );

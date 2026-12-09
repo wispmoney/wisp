@@ -195,7 +195,7 @@ function AuthenticatorStep({
             {enable.isError && !isInvalidCode(enable.error) && !wasToasted(enable.error) && (
               <Alert role='alert' variant='destructive'>
                 <CircleAlert aria-hidden='true' />
-                <AlertDescription className='text-foreground'>
+                <AlertDescription>
                   {enable.error.status === 400
                     ? enable.error.message
                     : "Couldn't turn on two-factor authentication. Try again."}

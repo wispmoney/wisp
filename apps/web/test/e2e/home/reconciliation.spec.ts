@@ -26,7 +26,7 @@ test('a real category total in a month reconciles with its transaction drill', a
   const row = page
     .getByRole('article', {name: 'August 2026'})
     .getByRole('region', {name: 'Where it went'})
-    .getByRole('link', {name: /Not categorized/});
+    .getByRole('link', {name: /Uncategorized/});
   await expect(row).toContainText(
     new Intl.NumberFormat(undefined, {
       style: 'currency',

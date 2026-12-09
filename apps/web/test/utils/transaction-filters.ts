@@ -24,17 +24,18 @@ export async function closeTransactionFilters(page: Page) {
   await expect(panel).toBeHidden();
 }
 
-/** Sets a Status value from the menu, or drops the one in force, then closes the menu. */
-export async function toggleTransactionStatus(page: Page, status: 'To check' | 'Waiting') {
-  const panel = await openTransactionFilter(page, 'Status');
-  await panel.getByRole('option', {name: status, exact: true}).click();
-  await closeTransactionFilters(page);
+/** The count beside the Transactions title, which lists the uncategorized transactions. */
+export const uncategorizedChip = (page: Page) =>
+  page.getByRole('button', {name: /^[\d,]+ uncategorized$/});
+
+export async function showUncategorized(page: Page) {
+  await uncategorizedChip(page).click();
 }
 
 /** The × of the chip for a filter in force, named by every value it holds. */
 export const filterChip = (page: Page, value: string) =>
   page.getByRole('button', {name: `Remove filter: ${value}`, exact: true});
 
-/** The Transactions link of the navigation, which carries how many transactions are to check. */
-export const transactionsToCheck = (page: Page, count: number) =>
-  page.getByRole('link', {name: `Transactions, ${count} to check`, exact: true}).first();
+/** The Transactions link of the navigation, which carries how many transactions are uncategorized. */
+export const transactionsUncategorized = (page: Page, count: number) =>
+  page.getByRole('link', {name: `Transactions, ${count} uncategorized`, exact: true}).first();

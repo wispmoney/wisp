@@ -69,12 +69,14 @@ test('Home refreshes its figures and the review badge when a polled sync complet
     return fulfillJson(route, {
       ...HOME_REVIEW_COUNTS,
       needsReview: completed ? 3 : 2,
-      needsAttention: completed ? 4 : 3,
+      uncategorized: completed ? 4 : 3,
     });
   });
   await page.goto('/');
   await expect(homePage.paceFigure).toHaveText('€1,200');
-  await expect(page.getByRole('link', {name: 'Transactions, 3 to check'}).first()).toBeVisible();
+  await expect(
+    page.getByRole('link', {name: 'Transactions, 3 uncategorized'}).first(),
+  ).toBeVisible();
   expect(reads).toEqual({pace: 1, review: 1});
 
   // Let timers continue while responses and derived-data invalidation finish. A request count
@@ -87,7 +89,9 @@ test('Home refreshes its figures and the review badge when a polled sync complet
   current = {...current, syncStatus: 'SUCCEEDED', lastSyncedAt: '2026-11-05T12:00:30.000Z'};
   await expect.poll(() => connectionReads, {timeout: 15_000}).toBe(3);
   await expect(homePage.paceFigure).toHaveText('€1,600');
-  await expect(page.getByRole('link', {name: 'Transactions, 4 to check'}).first()).toBeVisible();
+  await expect(
+    page.getByRole('link', {name: 'Transactions, 4 uncategorized'}).first(),
+  ).toBeVisible();
   await expect(page).toHaveURL('/');
 });
 

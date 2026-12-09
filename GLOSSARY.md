@@ -13,7 +13,7 @@ An account that has completed a file import. Its activation day is the day of th
 _Avoid_: active user, onboarded
 
 **AI categorization**:
-The owner's switch in Settings › Categories, on by default. Off, new transactions are never sent to the AI to be categorized and land in To check; the own-transfer and exchange rules still run, and categories already given stay. Reading a new file's columns and finding merchant logos still use the AI.
+The owner's switch in Settings › Categories, on by default. Off, new transactions are never sent to the AI to be categorized and stay uncategorized; the own-transfer and exchange rules still run, and categories already given stay. Reading a new file's columns and finding merchant logos still use the AI.
 _Avoid_: AI switch, smart categories
 
 **AI allowance**:
@@ -100,6 +100,10 @@ _Avoid_: money movement, transfer between accounts
 A reference at a bank data provider (a session, a connection or a whole user) that Wisp has dropped and the provider has not yet confirmed deleted. Wisp keeps it, encrypted, and retries until the provider confirms it or reports it already gone. After the last retry it is given up but kept, so the operator can revoke it by hand.
 _Avoid_: disconnect retry, pending close, revocation job
 
+**Possible duplicates**:
+Rows of an imported file that may already be in Wisp, which the owner answers one by one: the same transaction as one already there, or a new one. A saved answer is final. In code and the API they are doubtful rows.
+_Avoid_: to check, need a look, rows to check
+
 **Reconnect**:
 Giving Wisp a bank's access again after it ends or before it runs out, so that the bank connection can sync again.
 _Avoid_: re-authorize, renew consent
@@ -128,13 +132,13 @@ _Avoid_: synchronization, refresh, update
 A label an owner makes and puts on any of their transactions, across categories, to group them (a trip, a renovation). A transaction can carry several; filtering by a tag lists its transactions with their total. Each tag has one of eight tag colours, kept apart from the category colours; a new tag takes the colour the owner's tags use least, the earlier one in the palette on a tie. Merging a tag into another gives its transactions the kept tag (once, if they had both), including imported rows sync removed when they are added back, and deletes it. Deleting a tag takes it off every transaction and leaves the transactions. Not the same as a source tag.
 _Avoid_: label, group, project
 
-**To check**:
-An owner's transactions that wait for them to pick a category: those the AI could not place (Needs review), those whose categorization failed, and those imported while the owner had AI categorization off. A transaction leaves To check when the owner picks its category; Wisp keeps no guess for it, so there is nothing to confirm.
-_Avoid_: to review, needs attention, uncategorized
-
 **Two-factor authentication**:
 An owner's choice that login asks, after the password, for a code from an authenticator app or one of 10 backup codes, each code working once. The same code is asked again with the password before a risky action (the re-ask).
 _Avoid_: two-step login, MFA, and 2FA outside its one mention in Help
+
+**Uncategorized**:
+An owner's transactions that wait for them to pick a category: those the AI could not place, those whose categorization failed, and those imported while the owner had AI categorization off. The count beside the Transactions title lists them, and Categorize walks through them one at a time. A transaction stops being uncategorized when the owner picks its category; the categories the AI suggests for a row it could not place are options to pick from, never a guess to confirm. Waiting transactions and those still being categorized are not counted. A breakdown's Uncategorized line is wider: every transaction of its period without a usable category, waiting ones included.
+_Avoid_: to check, to review, needs review, needs attention, not categorized
 
 **Usual pace**:
 How much an owner usually has spent by each day of a month: the average, day by day, of their newest six complete months before this one, shown once two complete months exist. A month is complete when their data covers every day of it, from the 1st to the last. This month's spending is compared with it up to the last covered day.
@@ -145,5 +149,5 @@ A bank whose real export a built-in reader (a built-in CSV or XLSX layout, or th
 _Avoid_: supported bank, working bank
 
 **Waiting**:
-A transaction past its owner's AI allowance or the free pool, uncategorized until the date the allowance or the pool's new month reaches it, newest first. The owner sees the date, never the reason, lists these transactions with Transactions' Waiting status filter, and can set a category meanwhile, which ends the wait. Settings shows the owner's AI allowance and how many transactions wait. A categorized transaction whose re-check waits keeps its category and is not Waiting.
+A transaction past its owner's AI allowance or the free pool, uncategorized until the date the allowance or the pool's new month reaches it, newest first. The waiting note tells the owner they are over the AI limit, gives the date and links to the AI allowance in Settings; the owner lists these transactions from its Show button, and can set a category meanwhile, there or one at a time with Categorize, which ends the wait. Settings shows the owner's AI allowance and how many transactions wait. A categorized transaction whose re-check waits keeps its category and is not Waiting.
 _Avoid_: queued, throttled, rate-limited

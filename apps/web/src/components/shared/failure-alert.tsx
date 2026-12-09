@@ -6,7 +6,7 @@ export function FailureAlert({children, className}: {children: string; className
   return (
     <Alert role='alert' variant='destructive' className={className}>
       <CloudOff aria-hidden='true' />
-      <AlertDescription className='text-foreground'>{children}</AlertDescription>
+      <AlertDescription>{children}</AlertDescription>
     </Alert>
   );
 }

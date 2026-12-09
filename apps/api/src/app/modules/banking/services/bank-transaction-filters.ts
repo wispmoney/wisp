@@ -69,8 +69,13 @@ const CASH_FLOW_SQL: Record<BankTransactionCashFlowFilterValue, string> = {
 };
 
 export const SQL_CATEGORIZATION_FAILED = `("transaction"."categoryStatus" = '${FAILED}' AND "transaction"."category" IS NULL)`;
-/** A row the list's category filter lists as uncategorized: no category, and not a financial event, which takes none. */
-export const SQL_UNCATEGORIZED = `("transaction"."category" IS NULL AND "transaction"."financialEventType" IS NULL)`;
+/**
+ * A row the list's category filter lists under `UNCATEGORIZED`: one the AI could not place, or one with no category
+ * that is not a financial event, which takes none.
+ */
+export const SQL_NO_USABLE_CATEGORY = `("transaction"."category" = 'NEEDS_REVIEW' OR ("transaction"."category" IS NULL AND "transaction"."financialEventType" IS NULL))`;
+/** The key breakdowns group a row's category by, so each part's key lists that part's rows in the category filter. */
+export const SQL_CATEGORY_KEY = `COALESCE(NULLIF("transaction"."category", 'NEEDS_REVIEW'), '${BANK_TRANSACTION_UNCATEGORIZED}')`;
 export const SQL_CATEGORIZING = `("transaction"."categoryStatus" IN ('${PENDING}', '${PROCESSING}') AND "transaction"."category" IS NULL AND "transaction"."financialEventType" IS NULL)`;
 
 /**
@@ -88,8 +93,8 @@ const anyOf = (conditions: string[]) => `(${conditions.join(' OR ')})`;
 
 export const SQL_INCOME_SOURCE = `COALESCE(NULLIF("transaction"."merchantKey", ''), "transaction"."displayDescription")`;
 const SQL_CATEGORIZATION_SKIPPED = `("transaction"."categoryStatus" = '${SKIPPED}' AND "transaction"."category" IS NULL)`;
-/** To check: what the owner still has to settle, each row once. */
-export const SQL_NEEDS_ATTENTION = `("transaction"."category" = 'NEEDS_REVIEW' OR ${SQL_CATEGORIZATION_FAILED} OR ${SQL_CATEGORIZATION_SKIPPED})`;
+/** Uncategorized: the rows that wait for the owner to pick a category, each once. */
+export const SQL_UNCATEGORIZED = `("transaction"."category" = 'NEEDS_REVIEW' OR ${SQL_CATEGORIZATION_FAILED} OR ${SQL_CATEGORIZATION_SKIPPED})`;
 
 /** Owner-scoped ledger query; transaction and bankAccount aliases are shared with the filters below. */
 export function createOwnerScopedQuery(repository: Repository<BankTransaction>, accountId: string) {
@@ -139,10 +144,10 @@ export function applyBankTransactionFilters(
 					});
 				}
 				if (includesUncategorized) {
-					// The summary keys spending rows with a null category as UNCATEGORIZED. They match this condition
-					// because every financial event type is internal, so spending rows never carry one.
-					if (categorizedCategories.length > 0) categoryQuery.orWhere(SQL_UNCATEGORIZED);
-					else categoryQuery.where(SQL_UNCATEGORIZED);
+					// The summary keys spending rows without a usable category as UNCATEGORIZED. They match this
+					// condition because every financial event type is internal, so spending rows never carry one.
+					if (categorizedCategories.length > 0) categoryQuery.orWhere(SQL_NO_USABLE_CATEGORY);
+					else categoryQuery.where(SQL_NO_USABLE_CATEGORY);
 				}
 			}),
 		);
@@ -193,8 +198,8 @@ export function applyBankTransactionFilters(
 	if (filter?.incomeSource) {
 		query.andWhere(`${SQL_INCOME_SOURCE} = :incomeSource`, {incomeSource: filter.incomeSource});
 	}
-	if (filter?.needsAttention) {
-		query.andWhere(SQL_NEEDS_ATTENTION);
+	if (filter?.uncategorized || filter?.needsAttention) {
+		query.andWhere(SQL_UNCATEGORIZED);
 	}
 	if (filter?.waiting) {
 		query.andWhere(SQL_WAITING);

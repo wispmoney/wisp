@@ -171,6 +171,11 @@ export type BankTransaction = {
 	/** The owner's tags on the row, by name. */
 	tags: Tag[];
 	categoryConfidence: string | null;
+	/**
+	 * For a row the AI could not place (`NEEDS_REVIEW`): the categories it most likely belongs to, most likely first, at most
+	 * three. Empty for every other row.
+	 */
+	categorySuggestions: BankTransactionCategory[];
 	providerTransactionDescription: string | null;
 	merchantCategoryCode: string | null;
 	remittanceInformation: string | null;
@@ -235,7 +240,9 @@ export type BankTransactionFilter = {
 	merchantGroup?: string;
 	/** Only the rows of one income source, by its breakdown part's `key`. */
 	incomeSource?: string;
-	/** Only the rows review counts count as `needsAttention`: to review or failed to categorize. */
+	/** Only the rows review counts count as `uncategorized`. */
+	uncategorized?: true;
+	/** Older links' name for `uncategorized`. */
 	needsAttention?: true;
 	/** Only the rows review counts count as `waiting`. */
 	waiting?: true;

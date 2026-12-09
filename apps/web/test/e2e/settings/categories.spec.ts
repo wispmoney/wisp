@@ -57,15 +57,15 @@ test('Categories lists every category under its group with the transactions the 
   await expect(count('Income')).toHaveText(/13$/);
   await expect(count('Shopping')).toHaveText(/2$/);
   await expect(count('Education')).toHaveText(/0$/);
-  await expect(list.getByRole('listitem').last()).toHaveText(/^Not categorized\s*1$/);
-  await expect(list.getByRole('listitem')).toHaveCount(BANK_TRANSACTION_CATEGORIES.length + 1);
+  await expect(list.getByRole('listitem').last()).toHaveText(/^Uncategorized\s*1$/);
+  await expect(list.getByRole('listitem')).toHaveCount(BANK_TRANSACTION_CATEGORIES.length);
   await expect(list.getByRole('list')).toHaveCount(4);
   const group = (name: string) => list.getByRole('list', {name, exact: true}).getByRole('listitem');
   await expect(group('Categories').first()).toHaveText(/^Housing and utilities/);
   await expect(group('Categories').last()).toHaveText(/^Cash withdrawal/);
   await expect(group('Money in')).toHaveText([/^Income/, /^Refund/]);
   await expect(group('Transfers')).toHaveText([/^Transfer in/, /^Transfer out/]);
-  await expect(group('Other')).toHaveText([/^Needs review/, /^Not categorized/]);
+  await expect(group('Other')).toHaveText([/^Uncategorized/]);
   expect(
     await list
       .getByRole('list')

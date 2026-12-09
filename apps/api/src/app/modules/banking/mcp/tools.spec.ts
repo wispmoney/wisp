@@ -2,7 +2,7 @@ import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
 import type {CallToolResult} from '@modelcontextprotocol/sdk/types.js';
 import {Logger} from '@nestjs/common';
-import {BANK_TRANSACTION_CATEGORY_DEFINITIONS} from '@wisp/contracts';
+import {BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS} from '@wisp/contracts';
 
 import {ToolReadError} from './errors';
 import {filtersSchema} from './inputs';
@@ -271,9 +271,19 @@ describe('MCP tool registration', () => {
 		const {content} = await call('list_categories');
 		expect(content).toHaveLength(1);
 		if (content[0].type !== 'text') throw new Error('expected text content');
-		expect(JSON.parse(content[0].text)).toEqual([
-			...BANK_TRANSACTION_CATEGORY_DEFINITIONS,
-			{value: 'UNCATEGORIZED', label: 'Not categorized', description: 'Filter transactions without a category.'},
+		const categories = JSON.parse(content[0].text);
+		expect(categories).toContainEqual({
+			value: 'NEEDS_REVIEW',
+			label: 'Uncategorized',
+			description: 'Transactions the AI could not place in a category.',
+		});
+		expect(categories).toEqual([
+			...BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS,
+			{
+				value: 'UNCATEGORIZED',
+				label: 'Uncategorized',
+				description: 'Filter transactions without a category, or that the AI could not place in one.',
+			},
 		]);
 		expect(calls).toEqual([]);
 	});

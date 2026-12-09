@@ -15,7 +15,7 @@ import {
 import {BANK_TRANSACTION_CATEGORY_META} from '../../src/features/banking/utils/bank-transaction-category-meta';
 import {resolve} from '../utils/theme-css';
 
-/** To check is a state, not a category: it stays muted, so it has no colour of its own. */
+/** Uncategorized is a state, not a category: it stays muted, so it has no colour of its own. */
 const CATEGORIES = BANK_TRANSACTION_CATEGORIES.filter((category) => category !== 'NEEDS_REVIEW');
 
 function colourOf(category: (typeof CATEGORIES)[number], theme: 'light' | 'dark') {

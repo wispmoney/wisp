@@ -128,7 +128,7 @@ for (const width of [1440, 390]) {
     await expect(homePage.paceFigure).toHaveText('€1,200');
     await expect(homePage.card('Coming up')).toContainText('Example Landlord');
     await expect(homePage.card('Top categories this month')).toContainText('Housing');
-    await expect(homePage.card('To do')).toContainText('Check 3 transactions');
+    await expect(homePage.card('To do')).toContainText('3 uncategorized');
 
     const {shifts, total} = await settledShifts(page);
     expect(total, JSON.stringify(shifts)).toBeLessThanOrEqual(0.02);
@@ -243,7 +243,7 @@ for (const {read, url, card, failed, loaded} of [
     url: '**/bank-transactions/review-counts',
     card: 'To do',
     failed: "Couldn't load what needs you",
-    loaded: 'Check 3 transactions',
+    loaded: '3 uncategorized',
   },
 ])
   test(`when ${read} fails, the other cards stay and Try again fills its card in`, async ({

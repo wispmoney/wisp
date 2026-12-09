@@ -1,4 +1,4 @@
-import type {BankTransactionBaseAmountMethod} from '@wisp/contracts';
+import type {BankTransactionBaseAmountMethod, BankTransactionCategory} from '@wisp/contracts';
 import {
 	Check,
 	Column,
@@ -212,6 +212,10 @@ export class BankTransaction {
 
 	@Column({type: 'jsonb', nullable: true})
 	categorySearchTrace: BankTransactionCategorizationSearchTrace | null;
+
+	/** The categories the model named as likely for a row it left in review, most likely first; null when none. */
+	@Column({type: 'jsonb', nullable: true})
+	categorySuggestions: BankTransactionCategory[] | null;
 
 	/** The day (Amsterdam time) a row past its owner's AI allowance fits it; null when the row is not waiting. */
 	@Column({type: 'date', nullable: true})

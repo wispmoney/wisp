@@ -15,13 +15,13 @@ import {setAppBadge} from '../utils/push-device';
  * allowed is subscribed again once Wisp has confirmed the session and answered with the alert settings.
  */
 export function DeviceAlerts() {
-  const needsAttention = useGetBankTransactionReviewCounts().reviewCounts?.needsAttention;
+  const uncategorized = useGetBankTransactionReviewCounts().reviewCounts?.uncategorized;
   const {currentAccount, isConfirmed} = useCurrentAccount({skipFetch: true});
   const confirmedAccountId = isConfirmed ? currentAccount?.id : undefined;
 
   useEffect(() => {
-    if (needsAttention !== undefined) setAppBadge(needsAttention);
-  }, [needsAttention]);
+    if (uncategorized !== undefined) setAppBadge(uncategorized);
+  }, [uncategorized]);
   // Mounted only in the signed-in layout.
   useEffect(() => () => setAppBadge(0), []);
 

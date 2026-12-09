@@ -1,4 +1,10 @@
-import {createFileRoute, stripSearchParams, useNavigate, useRouter} from '@tanstack/react-router';
+import {
+  Link,
+  createFileRoute,
+  stripSearchParams,
+  useNavigate,
+  useRouter,
+} from '@tanstack/react-router';
 import {zodValidator} from '@tanstack/zod-adapter';
 import {
   BANK_TRANSACTION_BULK_MAX_IDS,
@@ -8,7 +14,7 @@ import {
   type Tag,
 } from '@wisp/contracts';
 import {parseISO} from 'date-fns';
-import {CircleCheck, Clock, Layers, Search, X} from 'lucide-react';
+import {CircleAlert, CircleCheck, Clock, Layers, Search, X} from 'lucide-react';
 import {useCallback, useEffect, useEffectEvent, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
@@ -18,7 +24,13 @@ import {LoadingBar} from '@/components/shared/loading-bar';
 import {SearchInput} from '@/components/shared/search-input';
 import {SelectionDock, SelectionLine} from '@/components/shared/selection-dock';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
-import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/alert';
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertDismiss,
+  AlertTitle,
+} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
 import {TooltipProvider} from '@/components/ui/tooltip';
@@ -51,7 +63,7 @@ import {
 } from '@/features/banking/components/bank-transaction-ledger';
 import {BankTransactionMoreMenu} from '@/features/banking/components/bank-transaction-more-menu';
 import {SummaryStrip} from '@/features/banking/components/bank-transaction-view-totals';
-import {ToCheckOneByOne} from '@/features/banking/components/to-check-one-by-one';
+import {CategorizeOneByOne} from '@/features/banking/components/categorize-one-by-one';
 import {
   BANK_TRANSACTION_FILTER_KEYS,
   bankTransactionSearchParamsSchema,
@@ -61,7 +73,8 @@ import {
   useWaitingNoteDismissed,
 } from '@/features/banking/use-waiting-note-dismissed';
 import {isFilterSet} from '@/features/banking/utils/drill-filters';
-import {WAITING_MEANWHILE, formatWaitingTransactions} from '@/features/banking/utils/formatters';
+import {WAITING_MEANWHILE, formatWaitingNote} from '@/features/banking/utils/formatters';
+import {TEXT_LINK} from '@/features/support/constants';
 import {useBankTransactionFilterItems} from '@/hooks/use-bank-transaction-filter-items';
 import {dateLabel} from '@/hooks/use-bank-transaction-filter-labels';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
@@ -73,6 +86,7 @@ import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useRowSelection} from '@/hooks/use-row-selection';
 import {wasToasted} from '@/utils/api';
+import {badgeCount} from '@/utils/badge-count';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
@@ -81,7 +95,7 @@ import {savedDataStatus} from '@/utils/query-status';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
-    /** The entry One by one opened in from the list, which its Close steps back past. */
+    /** The entry Categorize opened in from the list, which its Close steps back past. */
     oneByOneOpened?: boolean;
   }
 }
@@ -90,9 +104,10 @@ export const Route = createFileRoute('/transactions/')({
   head: pageHead('Transactions'),
   component: TransactionsPage,
   validateSearch: zodValidator(bankTransactionSearchParamsSchema),
-  // The list loads more in place, so page keys from older links are dropped.
+  // The list loads more in place, so page keys from older links are dropped; so is the older name the schema reads as
+  // `uncategorized`, or it would turn that filter back on after every change.
   search: {
-    middlewares: [stripSearchParams(['pageIndex', 'pageSize'] as never)],
+    middlewares: [stripSearchParams(['pageIndex', 'pageSize', 'needsAttention'] as never)],
   },
   beforeLoad: ({context, location}) => {
     handleAuthenticatedRedirect(context, location);
@@ -125,7 +140,7 @@ function TransactionsPage() {
   } = useBankTransactionLedger(searchParams);
   const filterItems = useBankTransactionFilterItems(filters, sort, today);
   const {reviewCounts} = useGetBankTransactionReviewCounts();
-  const toCheck = reviewCounts?.needsAttention ?? 0;
+  const uncategorized = reviewCounts?.uncategorized ?? 0;
   const waitingClosed = useWaitingNoteDismissed(reviewCounts);
 
   // Picked rows hold while the list shows the same filters and order; another view starts over.
@@ -279,8 +294,11 @@ function TransactionsPage() {
 
   const clearSearchKeys = useClearBankTransactionSearch();
   const clearAll = () => clearSearchKeys(...BANK_TRANSACTION_FILTER_KEYS);
+  // A row is uncategorized or waiting, never both, so showing one list leaves the other.
   const showWaiting = () =>
-    void navigate({search: (prev) => ({...prev, needsAttention: undefined, waiting: true})});
+    void navigate({search: (prev) => ({...prev, uncategorized: undefined, waiting: true})});
+  const showUncategorized = () =>
+    void navigate({search: (prev) => ({...prev, waiting: undefined, uncategorized: true})});
 
   // Offline, a list never loaded reads as unavailable; a later page that fails keeps the rows (see LoadMore).
   const status = savedDataStatus(pages);
@@ -303,16 +321,16 @@ function TransactionsPage() {
         : 'All dates',
   };
   const listSettledEmpty = !isPending && !pages.isPlaceholderData && transactions.length === 0;
-  const showTotals = !filters.needsAttention && !listSettledEmpty && !totalsFailed;
-  // Only To check narrows the list: nothing left to check is done, not a filter that matches nothing.
-  const onlyToCheck = Boolean(filters.needsAttention) && countOtherFilters(filters) === 0;
+  const showTotals = !filters.uncategorized && !listSettledEmpty && !totalsFailed;
+  // Only Uncategorized narrows the list: none left is done, not a filter that matches nothing.
+  const onlyUncategorized = Boolean(filters.uncategorized) && countOtherFilters(filters) === 0;
 
   const emptyState = () => {
-    if (onlyToCheck)
+    if (onlyUncategorized)
       return (
         <StateMessage
           icon={CircleCheck}
-          title='All checked'
+          title='All categorized'
           description='Every transaction has a category.'
         />
       );
@@ -339,7 +357,9 @@ function TransactionsPage() {
 
   const [toolbarMarker, toolbarStuck] = useScrolledAbove();
   const footerClearance = useFooterClearance();
-  const oneByOne = filters.needsAttention && toCheck > 0 && (
+  const categorizeList = filters.waiting ? 'waiting' : 'uncategorized';
+  const toCategorize = filters.waiting ? (reviewCounts?.waiting ?? 0) : uncategorized;
+  const categorize = (filters.uncategorized || filters.waiting) && toCategorize > 0 && (
     <Button
       className='shrink-0'
       onClick={() =>
@@ -350,9 +370,30 @@ function TransactionsPage() {
       }
     >
       <Layers aria-hidden='true' />
-      One by one
+      Categorize
     </Button>
   );
+  // A phone under 360px has no room beside the title and its three buttons, so there the count leads the line under it.
+  const uncategorizedChip = (placement: 'header' | 'below') =>
+    uncategorized > 0 &&
+    !filters.uncategorized && (
+      <Button
+        variant='quiet'
+        aria-label={`${uncategorized.toLocaleString()} uncategorized`}
+        data-narrow-only={placement === 'below' || undefined}
+        className={cn(
+          'shrink-0 max-sm:gap-1.5 max-sm:px-1.5',
+          placement === 'header' ? 'max-[22.5rem]:hidden' : 'min-[22.5rem]:hidden',
+        )}
+        onClick={showUncategorized}
+      >
+        <CircleAlert aria-hidden='true' className='text-warning' />
+        <span aria-hidden='true'>
+          {isMobile ? badgeCount(uncategorized) : uncategorized.toLocaleString()}
+          <span className='@max-xl:hidden'> uncategorized</span>
+        </span>
+      </Button>
+    );
   const [searchOpen, setSearchOpen] = useState(false);
   const toolbar = useRef<HTMLDivElement>(null);
   // Safari keeps focus where it was when a button is tapped, so the field blurs to nothing just before Close search or
@@ -414,16 +455,14 @@ function TransactionsPage() {
           }}
           data-stuck={toolbarStuck || undefined}
           data-testid='transactions-toolbar'
-          className='@container -mx-4 flex h-12 items-center gap-2 border-b border-transparent bg-background px-4 pt-px transition-colors duration-200 motion-reduce:transition-none lg:sticky lg:top-0 lg:z-20 lg:data-stuck:border-border [@media(max-height:30rem)]:static'
+          className='@container -mx-4 flex h-12 items-center gap-2 border-b border-transparent bg-background px-4 pt-px transition-colors duration-200 motion-reduce:transition-none max-sm:gap-1 lg:sticky lg:top-0 lg:z-20 lg:data-stuck:border-border [@media(max-height:30rem)]:static'
         >
-          <h1
-            className={cn(
-              'min-w-0 flex-1 truncate text-page-title',
-              searchOpen && '@max-xl:sr-only',
-            )}
-          >
+          <h1 className={cn('min-w-0 truncate text-page-title', searchOpen && '@max-xl:sr-only')}>
             Transactions
           </h1>
+          <div className={cn('flex flex-1', searchOpen && '@max-xl:hidden')}>
+            {uncategorizedChip('header')}
+          </div>
           <LedgerSearch
             key={searchRun}
             search={filters.search}
@@ -464,7 +503,8 @@ function TransactionsPage() {
           </div>
         </div>
       )}
-      <div className='mt-2 flex items-center gap-2 empty:hidden'>
+      <div className='mt-2 flex items-center gap-2 empty:hidden min-[22.5rem]:[&:not(:has(>:not([data-narrow-only])))]:hidden'>
+        {isMobile && uncategorizedChip('below')}
         <BankTransactionFilterChips
           items={filterItems}
           filters={filters}
@@ -473,7 +513,7 @@ function TransactionsPage() {
           total={matching}
           wrap={!hasRail && !isMobile}
         />
-        {oneByOne}
+        {categorize}
       </div>
       <div className={cn('mt-2', isPending && 'min-h-0 grow basis-0 overflow-y-clip')}>
         <div
@@ -484,31 +524,30 @@ function TransactionsPage() {
           )}
           aria-busy={pages.isPlaceholderData || undefined}
         >
-          {!filters.needsAttention && reviewCounts?.waitingUntil && !waitingClosed && (
-            <Alert variant='plain' data-testid='waiting-note'>
+          {!filters.uncategorized && reviewCounts?.waitingUntil && !waitingClosed && (
+            <Alert data-testid='waiting-note'>
               <Clock aria-hidden='true' />
               <AlertTitle>
-                {formatWaitingTransactions(reviewCounts.waiting, reviewCounts.waitingUntil)}.
+                {formatWaitingNote(reviewCounts.waiting, reviewCounts.waitingUntil)}.
               </AlertTitle>{' '}
-              <AlertDescription>{WAITING_MEANWHILE}.</AlertDescription>
-              <AlertAction>
-                {!filters.waiting && (
-                  <Button variant='outline' size='sm' onClick={showWaiting}>
+              <AlertDescription>
+                {WAITING_MEANWHILE}.{' '}
+                <Link to='/settings/categories' className={TEXT_LINK}>
+                  AI allowance
+                </Link>
+              </AlertDescription>
+              {!filters.waiting && (
+                <AlertAction>
+                  <Button variant='outline' onClick={showWaiting}>
                     Show
                   </Button>
-                )}
-                <Button
-                  variant='ghost'
-                  size='icon'
-                  aria-label='Close'
-                  className='size-8'
-                  onClick={() =>
-                    dismissWaitingNote(reviewCounts.waitingLast ?? reviewCounts.waitingUntil!)
-                  }
-                >
-                  <X aria-hidden='true' />
-                </Button>
-              </AlertAction>
+                </AlertAction>
+              )}
+              <AlertDismiss
+                onClick={() =>
+                  dismissWaitingNote(reviewCounts.waitingLast ?? reviewCounts.waitingUntil!)
+                }
+              />
             </Alert>
           )}
           {list}
@@ -648,7 +687,8 @@ function TransactionsPage() {
         </Drawer>
       )}
       {searchParams.oneByOne && (
-        <ToCheckOneByOne
+        <CategorizeOneByOne
+          list={categorizeList}
           // Close steps back to the list it opened from; opened from a link, it replaces its own entry.
           onClose={() =>
             router.history.location.state.oneByOneOpened
@@ -702,7 +742,7 @@ function TitledNotice({children}: {children: React.ReactNode}) {
 function countOtherFilters(filters: ReturnType<typeof useBankTransactionLedger>['filters']) {
   return (
     BANK_TRANSACTION_FILTER_KEYS.filter(
-      (key) => key !== 'needsAttention' && key !== 'search' && isFilterSet(filters[key]),
+      (key) => key !== 'uncategorized' && key !== 'search' && isFilterSet(filters[key]),
     ).length + (filters.search?.trim() ? 1 : 0)
   );
 }

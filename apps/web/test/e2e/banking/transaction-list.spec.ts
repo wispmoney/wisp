@@ -29,10 +29,10 @@ import {
 } from '../../utils/api-mocks';
 import {
   animationsSettled,
+  atLargeText,
   boxOf,
   expectNoHorizontalOverflow,
   isRound,
-  swipeDrawerDown,
 } from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
@@ -40,8 +40,9 @@ import {
   closeTransactionFilters,
   filterChip,
   openTransactionFilter,
-  toggleTransactionStatus,
-  transactionsToCheck,
+  showUncategorized,
+  transactionsUncategorized,
+  uncategorizedChip,
 } from '../../utils/transaction-filters';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -75,7 +76,7 @@ const row = (index: number, bookingDate: string, overrides: Partial<Row> = {}): 
   ...overrides,
 });
 
-const toCheck = (candidate: Row) =>
+const uncategorized = (candidate: Row) =>
   candidate.category === 'NEEDS_REVIEW' ||
   (['FAILED', 'SKIPPED'].includes(candidate.categoryStatus) && candidate.category === null);
 
@@ -151,14 +152,14 @@ async function mockLedger(
     fulfillJson(route, {message: 'Merchant not found'}, 404),
   );
   await page.route('**/bank-transactions/review-counts', (route) => {
-    const count = rows.filter(toCheck).length;
+    const count = rows.filter(uncategorized).length;
     const waiting = rows
       .flatMap(({category, categoryWaitingUntil}) => (category ? [] : (categoryWaitingUntil ?? [])))
       .sort();
     return fulfillJson(route, {
       ...EMPTY_REVIEW_COUNTS,
       needsReview: count,
-      needsAttention: count,
+      uncategorized: count,
       waiting: waiting.length,
       waitingUntil: waiting[0] ?? null,
       waitingLast: waiting[waiting.length - 1] ?? null,
@@ -171,7 +172,7 @@ async function mockLedger(
     const to = params.get('filter[date][to]');
     return rows.filter(
       (candidate) =>
-        (params.get('filter[needsAttention]') !== 'true' || toCheck(candidate)) &&
+        (params.get('filter[uncategorized]') !== 'true' || uncategorized(candidate)) &&
         (params.get('filter[waiting]') !== 'true' ||
           (candidate.category === null && candidate.categoryWaitingUntil !== null)) &&
         (categories.length === 0 || categories.includes(String(candidate.category))) &&
@@ -429,7 +430,7 @@ test('groups rows by day under each day’s total and loads fifty more at a time
       });
   for (const [transaction, label] of [
     [ledgerRows[2], 'Own transfer'],
-    [ledgerRows[3], 'Not categorized'],
+    [ledgerRows[3], 'Uncategorized'],
   ] as const) {
     await expect(rowOf(transaction).getByTestId('ledger-row-category')).toHaveText(label);
     await expect(mark(transaction).locator('svg')).toBeVisible();
@@ -441,8 +442,8 @@ test('groups rows by day under each day’s total and loads fifty more at a time
     border: '0.3',
     fill: '0.1',
   });
-  // A row to check shows an alert icon in the warning colour where its category's icon would be.
-  await expect(rowOf(ledgerRows[1]).getByTestId('ledger-row-category')).toHaveText('To check');
+  // An uncategorized row shows an alert icon in the warning colour where its category's icon would be.
+  await expect(rowOf(ledgerRows[1]).getByTestId('ledger-row-category')).toHaveText('Uncategorized');
   await expect(mark(ledgerRows[1]).locator('svg.lucide-circle-alert')).toBeVisible();
   await expect(mark(ledgerRows[1])).toHaveCSS('color', await colourOf('text-warning'));
   await expect(mark(ledgerRows[1])).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -756,15 +757,15 @@ test('names the rows a total leaves out without an amount in the reporting curre
   expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-10');
   expect(last(requests.totals)?.getAll('filter[categories][]')).toEqual(['SHOPPING']);
   await expect(page.getByTestId('missing-base-amounts-link')).toHaveCount(0);
-  await page.getByRole('button', {name: 'Remove filter: Missing EUR amount'}).click();
+  await page.getByRole('button', {name: 'Remove filter: Not in EUR totals'}).click();
   await expect(page).not.toHaveURL(/baseAmount/);
   await expect(totals.getByRole('definition').first()).toHaveText('2 transactions');
 });
 
-test('opens a row in the rail beside the list, checks To check rows by picking a category, and keeps chips in the address', async ({
+test('opens a row in the rail beside the list, lists the uncategorized rows from the count by the title and settles them by picking a category, and keeps chips in the address', async ({
   page,
 }) => {
-  // The failed row has the same payee as one the AI could not place, so checking one offers the other.
+  // The failed row has the same payee as one the AI could not place, so categorizing one offers the other.
   const rows = history();
   rows[4] = {...rows[4], displayDescription: rows[1].displayDescription};
   const requests = await mockLedger(page, rows);
@@ -806,33 +807,46 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
   await expect(rail).toHaveCount(0);
   await expect.poll(async () => (await boxOf(ledger(page))).width).toBe(fullList.width);
 
-  await expect(transactionsToCheck(page, 3)).toBeVisible();
-  await toggleTransactionStatus(page, 'To check');
-  await expect(page).toHaveURL(/needsAttention=true/);
-  await expect(filterChip(page, 'To check')).toBeVisible();
+  await expect(transactionsUncategorized(page, 3)).toBeVisible();
+  // The count by the title is the way in; once its list shows, the filter chip stands for it.
+  await expect(uncategorizedChip(page)).toHaveText('3 uncategorized');
+  await expect(page.getByTestId('transactions-toolbar').getByRole('button')).toContainText([
+    '3 uncategorized',
+  ]);
+  // An older link's name for the list opens it, and its chip takes the filter off again.
+  await page.goto('/transactions?needsAttention=true');
+  await expect(page).toHaveURL(/[?&]uncategorized=true/);
+  await expect(page).not.toHaveURL(/needsAttention/);
   await expect(listRows(page)).toHaveCount(3);
-  expect(last(requests.list)?.get('filter[needsAttention]')).toBe('true');
+  await filterChip(page, 'Uncategorized').click();
+  await expect(page).not.toHaveURL(/uncategorized/);
+  await showUncategorized(page);
+  await expect(page).toHaveURL(/uncategorized=true/);
+  await expect(filterChip(page, 'Uncategorized')).toBeVisible();
+  await expect(uncategorizedChip(page)).toHaveCount(0);
+  await expect(listRows(page)).toHaveCount(3);
+  expect(last(requests.list)?.get('filter[uncategorized]')).toBe('true');
   await expect(summaryLine(page)).toHaveCount(0);
   for (const index of [1, 4, 5])
     await expect(
       page.getByTestId(`bank-transaction-row-${rows[index].id}`).getByTestId('ledger-row-category'),
-    ).toHaveText('To check');
+    ).toHaveText('Uncategorized');
 
   await page.getByTestId(`bank-transaction-row-${rows[1].id}`).getByRole('button').click();
   const category = rail.getByRole('combobox', {name: 'Transaction category'});
   await expect(category).toHaveText('Choose a category');
-  await expect(rail.getByTestId('bank-transaction-category-status')).toHaveText('To check');
+  await expect(rail.getByTestId('bank-transaction-category-status')).toHaveText('Uncategorized');
   await expect(page.getByRole('button', {name: /Looks right|Mark checked/})).toHaveCount(0);
   await category.click();
   await expect(category).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('option', {name: 'Needs review'})).toHaveCount(0);
+  await expect(page.getByRole('option', {name: 'Uncategorized'})).toHaveCount(0);
   await page.getByPlaceholder('Search categories…').fill('groc');
   await expect(page.getByRole('option')).toHaveText(['Groceries']);
   await page.getByRole('option', {name: 'Groceries', exact: true}).click();
   const step = rail.getByRole('region', {
     name: 'Move the other Example Shop 2 payment to Groceries too?',
   });
-  // The corrected row leaves To check at once, before the list's refresh answers.
+  // The corrected row leaves the list at once, before the list's refresh answers.
   let releaseRefresh!: () => void;
   const refreshHeld = new Promise<void>((resolve) => (releaseRefresh = resolve));
   await page.route('**/bank-transactions?**', async (route) => {
@@ -852,22 +866,25 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
     {id: rows[1].id, category: 'GROCERIES', applyToTransactionIds: [rows[4].id]},
   ]);
   await expect(listRows(page)).toHaveCount(1);
-  await expect(transactionsToCheck(page, 1)).toBeVisible();
+  await expect(transactionsUncategorized(page, 1)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page).not.toHaveURL(/transactionId/);
 
   await page.getByTestId(`bank-transaction-row-${rows[5].id}`).getByRole('button').click();
   await expect(rail.getByRole('heading', {name: 'Example Shop 6'})).toBeVisible();
-  await filterChip(page, 'To check').click();
-  await expect(page).not.toHaveURL(/needsAttention/);
+  await filterChip(page, 'Uncategorized').click();
+  await expect(page).not.toHaveURL(/uncategorized/);
   await expect(listRows(page)).toHaveCount(50);
   await expect(rail.getByRole('heading', {name: 'Example Shop 6'})).toBeVisible();
   await rail.getByRole('button', {name: 'Close transaction details'}).click();
   await expect(page).not.toHaveURL(/transactionId/);
-  await expect(filterChip(page, 'To check')).toHaveCount(0);
+  await expect(filterChip(page, 'Uncategorized')).toHaveCount(0);
+  await expect(uncategorizedChip(page)).toHaveText('1 uncategorized');
   await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
 
-  await openTransactionFilter(page, 'Categories');
+  // Rows without a category are no category to filter by.
+  const menu = await openTransactionFilter(page, 'Categories');
+  await expect(menu.getByRole('option', {name: 'Uncategorized'})).toHaveCount(0);
   await page.getByRole('option', {name: 'Shopping', exact: true}).click();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/categories=%5B%22SHOPPING%22%5D/);
@@ -880,71 +897,91 @@ test('opens a row in the rail beside the list, checks To check rows by picking a
   await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
 });
 
-test('on a desktop, One by one opens as a dialog whose categories scroll under its fixed card, stepped with the arrow keys', async ({
+test('on a desktop, Categorize is a narrow dialog: suggestions first, picked by number, and the other payments picked one by one', async ({
   page,
 }) => {
-  // The failed row has the same payee as one the AI could not place, so checking one offers the other.
+  // Two more rows have the payee of the first row to check, which the AI left with two suggestions.
   // Each row carries a bank description of about 580 characters over ten lines.
   const longDescription = Array.from(
     {length: 10},
     (_, line) => `SEPA Overboeking ${line + 1} Example Shop Omschrijving: order 0000${line}`,
   ).join('\n');
   const rows = history().map((candidate) => ({...candidate, description: longDescription}));
+  rows[1] = {...rows[1], categorySuggestions: ['GROCERIES', 'EATING_OUT']};
   rows[4] = {...rows[4], displayDescription: rows[1].displayDescription};
-  await mockLedger(page, rows);
+  rows[7] = {...rows[7], displayDescription: rows[1].displayDescription};
+  const requests = await mockLedger(page, rows);
   await page.setViewportSize({width: 1440, height: 900});
-  await page.goto('/transactions?needsAttention=true');
+  await page.goto('/transactions?uncategorized=true');
   await expect(listRows(page)).toHaveCount(3);
-  // On a desktop, One by one is a dialog over the list: categories in rows of three that line up with the card and
-  // scroll under it while the card stays put, and ← and → to step through without lighting Close.
-  await page.getByRole('button', {name: 'One by one'}).click();
-  const walk = page.getByTestId('to-check-one-by-one');
+  // On a desktop, Categorize is a dialog over the list: the transaction stays put over one category per row, and
+  // ← and → step through without lighting Close.
+  await page.getByRole('button', {name: 'Categorize', exact: true}).click();
+  const walk = page.getByTestId('categorize-one-by-one');
   await expect(walk).toHaveRole('dialog');
-  await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
+  const progress = walk.getByTestId('one-by-one-progress');
+  await expect(progress).toHaveText('1 of 3');
   const walkCard = walk.getByTestId('one-by-one-card');
   await animationsSettled(walk);
-  const description = walk.getByTestId('one-by-one-description');
-  expect((await boxOf(description)).height).toBeLessThanOrEqual(112);
-  const descriptionScroll = description.locator('[data-radix-scroll-area-viewport]');
-  await descriptionScroll.hover();
-  await page.mouse.wheel(0, 100);
-  await expect.poll(() => descriptionScroll.evaluate((box) => box.scrollTop)).toBeGreaterThan(0);
-  const [walkBox, cardBox, tileBoxes] = await Promise.all([
+  const categories = walk.getByRole('group', {name: 'Categories'});
+  await expect(categories.getByRole('list', {name: 'Suggested'}).getByRole('button')).toHaveText([
+    'Groceries',
+    'Eating out',
+  ]);
+  const everyday = categories.getByRole('list', {name: 'Categories'}).getByRole('button');
+  const [walkBox, cardBox, descriptionBox, first, second] = await Promise.all([
     boxOf(walk),
     boxOf(walkCard),
-    walk.locator('[data-category-tile]').evaluateAll((tiles) =>
-      tiles.slice(0, 4).map((tile) => {
-        const {left, right, top} = tile.getBoundingClientRect();
-        return {left: Math.round(left), right: Math.round(right), top};
-      }),
-    ),
+    boxOf(walk.getByTestId('one-by-one-description')),
+    boxOf(everyday.nth(0)),
+    boxOf(everyday.nth(1)),
   ]);
-  expect(walkBox.width).toBeLessThan(900);
-  expect(new Set(tileBoxes.slice(0, 3).map(({top}) => top)).size).toBe(1);
-  expect(tileBoxes[3].top).toBeGreaterThan(tileBoxes[0].top);
-  expect(tileBoxes[0].left).toBe(Math.round(cardBox.x));
-  expect(tileBoxes[2].right).toBe(Math.round(cardBox.x + cardBox.width));
-  const categoriesBox = walk
-    .locator('[data-radix-scroll-area-viewport]')
-    .filter({has: page.getByRole('group', {name: 'Categories'})});
+  expect(walkBox.width).toBeLessThan(500);
+  // The bank's text keeps to two lines.
+  expect(descriptionBox.height).toBeLessThanOrEqual(44);
+  expect(second.x).toBe(first.x);
+  expect(second.y).toBeGreaterThan(first.y);
+  const categoriesBox = categories.locator('[data-radix-scroll-area-viewport]');
   await categoriesBox.hover();
   await page.mouse.wheel(0, 200);
   await expect.poll(() => categoriesBox.evaluate((box) => box.scrollTop)).toBeGreaterThan(0);
   expect((await boxOf(walkCard)).y).toBe(cardBox.y);
   await page.keyboard.press('ArrowRight');
-  await expect(walk.getByTestId('one-by-one-progress')).toHaveText('2 of 3');
+  await expect(progress).toHaveText('2 of 3');
   await page.keyboard.press('ArrowLeft');
-  await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
-  await expect(walk.getByRole('button', {name: 'Close one by one'})).not.toBeFocused();
-  await walk.locator('[data-category-tile]').first().click();
-  const asking = walk.getByRole('dialog', {name: /^Also put 1 other /});
-  await animationsSettled(asking);
-  const [askingBox, categoriesArea] = await Promise.all([boxOf(asking), boxOf(categoriesBox)]);
-  expect(Math.round(askingBox.y)).toBe(Math.round(categoriesArea.y + categoriesArea.height));
+  await expect(progress).toHaveText('1 of 3');
+  await expect(walk.getByRole('button', {name: 'Close Categorize'})).not.toBeFocused();
+  // While a search hides the suggestions, their keys pick nothing.
+  const search = walk.getByRole('searchbox', {name: 'Search categories'});
+  await search.fill('tax');
+  await expect(categories.getByRole('list', {name: 'Suggested'})).toHaveCount(0);
+  await categories.getByRole('button', {name: 'Taxes and government'}).focus();
+  await page.keyboard.press('2');
+  await search.fill('');
+  await expect(categories.getByRole('list', {name: 'Suggested'})).toBeVisible();
+  expect(requests.writes).toEqual([]);
+  await walk.getByTestId('one-by-one-card').click();
+  // 2 picks the second suggestion. The other payments are ticked one by one; Escape leaves only that step.
+  await page.keyboard.press('2');
+  const asking = walk.getByRole('region', {
+    name: 'Move other Example Shop 2 payments to Eating out too?',
+  });
+  await expect(asking).toBeVisible();
+  await expect(walkCard).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(asking).toHaveCount(0);
+  await expect(walk).toBeVisible();
+  expect(requests.writes).toEqual([]);
+  await page.keyboard.press('2');
+  await expect(asking.getByRole('button', {name: 'Move all 2 to Eating out'})).toBeVisible();
+  await asking.getByRole('checkbox', {name: 'Groceries to Eating out'}).click();
+  await asking.getByRole('button', {name: 'Move 1 to Eating out'}).click();
+  await expect(progress).toHaveText('3 of 3');
+  expect(requests.writes).toEqual([
+    {id: rows[1].id, category: 'EATING_OUT', applyToTransactionIds: [rows[4].id]},
+  ]);
   // Skipped to its end in a short window, the walk's last page scrolls with the app's own thin bar.
-  const done = walk.getByRole('region', {name: 'All checked'});
+  const done = walk.getByRole('region', {name: 'All done'});
   for (let step = 0; step < 3 && !(await done.isVisible()); step++)
     await page.keyboard.press('ArrowRight');
   await expect(done).toBeVisible();
@@ -964,8 +1001,8 @@ test('on a desktop, One by one opens as a dialog whose categories scroll under i
   await page.setViewportSize({width: 1440, height: 900});
   await page.keyboard.press('Escape');
   await expect(walk).toHaveCount(0);
-  await expect(listRows(page)).toHaveCount(3);
-  // Close stepped back to the list, so Back leaves the page rather than open One by one again.
+  await expect(listRows(page)).toHaveCount(1);
+  // Close stepped back to the list, so Back leaves the page rather than open Categorize again.
   await page.goBack();
   await expect(page).not.toHaveURL(/\/transactions/);
 });
@@ -1013,32 +1050,34 @@ test('one Close leaves the rail and keeps a list changed beside it, after a link
 
   await page.goto(`/transactions?transactionId=${rows[2].id}`);
   await expect(rail.getByRole('heading', {name: 'Example Shop 3'})).toBeVisible();
-  await toggleTransactionStatus(page, 'To check');
+  await showUncategorized(page);
   await expect(listRows(page)).toHaveCount(3);
   await page.reload();
   await expect(rail.getByRole('heading', {name: 'Example Shop 3'})).toBeVisible();
   await close.click();
   await expect(page).not.toHaveURL(/transactionId/);
-  await expect(page).toHaveURL(/needsAttention=true/);
+  await expect(page).toHaveURL(/uncategorized=true/);
   await expect(summaryLine(page)).toHaveCount(0);
 
-  await filterChip(page, 'To check').click();
+  await filterChip(page, 'Uncategorized').click();
   await page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button').click();
   await expect(rail.getByRole('heading', {name: 'Example Shop 3'})).toBeVisible();
-  await toggleTransactionStatus(page, 'To check');
+  await showUncategorized(page);
   await expect(listRows(page)).toHaveCount(3);
   await rail.getByTestId('movement-counterpart').click();
   await expect(rail.getByRole('heading', {name: 'Example Shop 4'})).toBeVisible();
   await close.click();
   await expect(page).not.toHaveURL(/transactionId/);
-  await expect(filterChip(page, 'To check')).toBeVisible();
+  await expect(filterChip(page, 'Uncategorized')).toBeVisible();
 });
 
-test('To check says all checked and shows no count while nothing waits', async ({page}) => {
+test('with every transaction categorized, the title shows no count and a link to the uncategorized rows says all categorized', async ({
+  page,
+}) => {
   await mockLedger(
     page,
     history().map((candidate) =>
-      toCheck(candidate)
+      uncategorized(candidate)
         ? {...candidate, category: 'GROCERIES', categoryStatus: 'COMPLETED'}
         : candidate,
     ),
@@ -1047,12 +1086,14 @@ test('To check says all checked and shows no count while nothing waits', async (
   await page.goto('/transactions');
   await expect(listRows(page)).toHaveCount(50);
   await expect(page.getByRole('link', {name: 'Transactions', exact: true}).first()).toBeVisible();
-  await toggleTransactionStatus(page, 'To check');
-  await expect(page.getByRole('heading', {name: 'All checked'})).toBeVisible();
+  await expect(uncategorizedChip(page)).toHaveCount(0);
+  await page.goto('/transactions?uncategorized=true');
+  await expect(page.getByRole('heading', {name: 'All categorized'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Categorize', exact: true})).toHaveCount(0);
   await expect(listRows(page)).toHaveCount(0);
 });
 
-test('a row that keeps its category says when its re-check failed; a row skipped with AI categorization off shows its source, or To check without a category', async ({
+test('a row that keeps its category says when its re-check failed; a row skipped with AI categorization off shows its source, or Uncategorized without a category', async ({
   page,
 }) => {
   const rows = history();
@@ -1079,11 +1120,11 @@ test('a row that keeps its category says when its re-check failed; a row skipped
   await expect(skipped).not.toContainText('Categorization failed');
   await skipped.getByRole('button').click();
   await expect(rail.getByRole('heading', {name: 'Example Shop 7'})).toBeVisible();
-  await expect(status).toHaveText('To check');
+  await expect(status).toHaveText('Uncategorized');
   await expect(rail).not.toContainText('Categorization failed');
 });
 
-test('rows past the AI allowance say Waiting under a note with their count and date, which can be closed, and list under the Waiting status until each gets a category', async ({
+test('rows past the AI allowance say Waiting under a note with their count and date, which can be closed, list from its Show button, and can be categorized one at a time until each gets a category', async ({
   page,
 }) => {
   const rows = history();
@@ -1106,12 +1147,16 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
   await expect(note).toContainText(
-    '2 transactions will be categorized from 3 Dec. You can set categories yourself meanwhile.',
+    '2 transactions are over the AI limit and will be categorized from 3 Dec. You can set categories yourself meanwhile. AI allowance',
+  );
+  await expect(note.getByRole('link', {name: 'AI allowance'})).toHaveAttribute(
+    'href',
+    '/settings/categories',
   );
   await expect(row(2).getByTestId('ledger-row-category')).toHaveText('Waiting');
   await expect(row(3).getByTestId('ledger-row-category')).toHaveText('Waiting');
   await expect(row(6).getByTestId('ledger-row-category')).toHaveText('Categorizing…');
-  await expect(transactionsToCheck(page, 3)).toBeVisible();
+  await expect(transactionsUncategorized(page, 3)).toBeVisible();
 
   await note.getByRole('button', {name: 'Show'}).click();
   await expect(page).toHaveURL(/waiting=true/);
@@ -1120,6 +1165,22 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await expect(listed).toHaveCount(2);
   expect(requests.list.some((params) => params.get('filter[waiting]') === 'true')).toBe(true);
   await expect(note).toBeVisible();
+
+  // Categorize walks the waiting rows too; skipped ones keep waiting.
+  await page.getByRole('button', {name: 'Categorize', exact: true}).click();
+  const walk = page.getByTestId('categorize-one-by-one');
+  await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 2');
+  expect(last(requests.list)?.get('filter[waiting]')).toBe('true');
+  expect(last(requests.list)?.has('filter[uncategorized]')).toBe(false);
+  await expect(
+    walk.getByRole('group', {name: 'Categories'}).getByRole('list', {name: 'Suggested'}),
+  ).toHaveCount(0);
+  await walk.getByRole('button', {name: 'Skip for now'}).click();
+  await walk.getByRole('button', {name: 'Skip for now'}).click();
+  await expect(walk).toContainText('0 sorted · 2 skipped, still waiting');
+  await walk.getByRole('button', {name: 'Back to Transactions'}).click();
+  await expect(walk).toBeHidden();
+  await expect(listed).toHaveCount(2);
 
   await row(2).getByRole('button').click();
   const rail = page.getByRole('complementary', {name: 'Transaction details'});
@@ -1130,7 +1191,7 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await page.getByRole('option', {name: 'Groceries', exact: true}).click();
   await expect(listed).toHaveCount(1);
   await expect(note).toContainText(
-    '1 transaction will be categorized from 15 Jan 2027. You can set categories yourself meanwhile.',
+    '1 transaction is over the AI limit and will be categorized from 15 Jan 2027. You can set categories yourself meanwhile. AI allowance',
   );
   await rail.getByRole('button', {name: 'Close transaction details'}).click();
 
@@ -1164,7 +1225,7 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   waiting(4, '2027-03-01');
   await page.reload();
   await expect(note).toContainText(
-    '1 transaction will be categorized from 1 Mar 2027. You can set categories yourself meanwhile.',
+    '1 transaction is over the AI limit and will be categorized from 1 Mar 2027. You can set categories yourself meanwhile. AI allowance',
   );
 
   await page.setViewportSize({width: 390, height: 844});
@@ -1217,7 +1278,6 @@ test('the filter menu lists the filters and the order, and opens one filter’s 
     'Amount',
     'Cash flow',
     'Tags',
-    'Status',
     'Category source',
     'Newest first',
   ]);
@@ -1262,16 +1322,6 @@ test('the filter menu lists the filters and the order, and opens one filter’s 
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   expect((await boxOf(search)).y).toBeCloseTo(searchBefore.y, 0);
   await page.mouse.wheel(0, -2000);
-  const icon = (name: string) =>
-    pane
-      .getByRole('option', {name, exact: true})
-      .locator('span[aria-hidden="true"]')
-      .evaluate((element) => {
-        const {width, height} = element.getBoundingClientRect();
-        return {width, height, border: getComputedStyle(element).borderTopWidth};
-      });
-  expect(await icon('Not categorized')).toEqual(await icon('Groceries'));
-
   for (const name of ['Home improvement', 'Taxes and government'])
     await pane.getByRole('option', {name, exact: true}).click();
   await expect(filterChip(page, 'Home improvement, Taxes and government')).toBeVisible();
@@ -1361,9 +1411,7 @@ test('the menu’s layout holds as its panels open: one search line, title inset
   const titleInset = (await textLeft(title)) - paneBox.x;
   expect(titleInset).toBe((await textLeft(list.getByRole('heading').first())) - listBox.x);
   expect(Math.abs((await boxOf(title)).y - paneBox.y - titleInset)).toBeLessThanOrEqual(2);
-  // One list: Not categorized is as close to the next category as any two categories are.
   const options = pane.getByRole('option');
-  await expect(options.first()).toHaveText('Not categorized');
   const [first, second, third] = await Promise.all(
     [0, 1, 2].map((index) => boxOf(options.nth(index))),
   );
@@ -1499,7 +1547,7 @@ test.describe('on a scaled display', () => {
         });
       const menu = await edges(list);
 
-      for (const filter of ['Categories', 'Status', 'Date']) {
+      for (const filter of ['Categories', 'Cash flow', 'Date']) {
         await openTransactionFilter(page, filter);
         expect(await edges(list), `${filter}: the menu stays put`).toEqual(menu);
         const box = await edges(pane);
@@ -1546,7 +1594,7 @@ test('shows every filter in force as a removable chip, Home drills included, and
     date: JSON.stringify({from: '2026-10-03', to: '2026-10-20'}),
     baseAmount: 'PRESENT',
     search: 'Example',
-    needsAttention: 'true',
+    uncategorized: 'true',
   });
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto(`/transactions?${params}`);
@@ -1554,11 +1602,11 @@ test('shows every filter in force as a removable chip, Home drills included, and
   const chips = page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
   // The search has its own box, so it is no chip.
   await expect(chips).toHaveText([
-    'To check',
+    'Uncategorized',
     '3 Oct 2026 – 20 Oct 2026',
     'Groceries +2',
     'Included in EUR totals',
-    'Not categorized',
+    'Categorization failed',
     'One recurring payment',
     'One merchant',
     'One income source',
@@ -1568,9 +1616,9 @@ test('shows every filter in force as a removable chip, Home drills included, and
     await expect(chip.locator('svg:not(.lucide-x)')).toHaveCount(1);
   await expect(
     chips.filter({has: page.getByRole('button', {name: /^Change filter: /})}),
-  ).toHaveText(['To check', '3 Oct 2026 – 20 Oct 2026', 'Groceries +2', 'One merchant']);
+  ).toHaveText(['3 Oct 2026 – 20 Oct 2026', 'Groceries +2', 'One merchant']);
   for (const chip of await chips
-    .filter({hasText: /^(Included|Not categorized|One (rec|inc))/})
+    .filter({hasText: /^(Uncategorized|Included|Categorization failed|One (rec|inc))/})
     .all())
     await expect(chip.getByRole('button')).toHaveAccessibleName(/^Remove filter: /);
   await page.getByRole('button', {name: 'Remove filter: One merchant'}).click();
@@ -1585,11 +1633,11 @@ test('shows every filter in force as a removable chip, Home drills included, and
   await page.getByRole('button', {name: 'Clear', exact: true}).click();
   await expect(chips).toHaveCount(0);
   await expect(page).toHaveURL(/search=Example/);
-  await expect(page).not.toHaveURL(/[?&](date|categories|baseAmount|incomeSource|needsAttention)=/);
+  await expect(page).not.toHaveURL(/[?&](date|categories|baseAmount|incomeSource|uncategorized)=/);
   await expect(page.getByRole('button', {name: 'Clear', exact: true})).toHaveCount(0);
 });
 
-test('on a phone, a row opens in a drawer a reload keeps, and To check is checked one by one with a way back', async ({
+test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized rows are categorized one by one with a way back', async ({
   page,
 }) => {
   // The failed row has the same payee as the first one the AI could not place.
@@ -1612,63 +1660,68 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   await expect(sheet).toBeHidden();
   await expect(page).not.toHaveURL(/transactionId/);
 
-  const toCheckChip = filterChip(page, 'To check');
-  await toggleTransactionStatus(page, 'To check');
+  const uncategorizedFilter = filterChip(page, 'Uncategorized');
+  await showUncategorized(page);
   await expect(listRows(page)).toHaveCount(3);
   await expect(strip).toHaveCount(0);
 
-  await page.getByRole('button', {name: 'One by one'}).click();
-  const walk = page.getByTestId('to-check-one-by-one');
+  await page.getByRole('button', {name: 'Categorize', exact: true}).click();
+  const walk = page.getByTestId('categorize-one-by-one');
   const progress = walk.getByTestId('one-by-one-progress');
   await expect(progress).toHaveText('1 of 3');
-  await walk.getByRole('button', {name: 'Close one by one'}).click();
+  await walk.getByRole('button', {name: 'Close Categorize'}).click();
   await expect(walk).toBeHidden();
   await page.goBack();
-  await expect(toCheckChip).toHaveCount(0);
+  await expect(uncategorizedFilter).toHaveCount(0);
   await expect(walk).toBeHidden();
   await page.goForward();
-  await expect(toCheckChip).toBeVisible();
+  await expect(uncategorizedFilter).toBeVisible();
   await expect(walk).toBeHidden();
-  await page.getByRole('button', {name: 'One by one'}).click();
+  await page.getByRole('button', {name: 'Categorize', exact: true}).click();
   await expect(progress).toHaveText('1 of 3');
   const card = walk.getByTestId('one-by-one-card');
   await expect(card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
-  // Every category is a tile, a payment's everyday ones first; never the AI's own Needs review.
-  const tiles = walk.getByRole('group', {name: 'Categories'});
-  await expect(tiles.getByRole('button')).toHaveCount(BANK_TRANSACTION_CATEGORIES.length - 1);
-  await expect(tiles.getByRole('button').first()).toHaveText('Housing and utilities');
-  await expect(tiles.getByRole('button', {name: 'Needs review'})).toHaveCount(0);
+  // Every category is a row, a payment's everyday ones first; never the AI's own answer for a row it could not place.
+  const categories = walk.getByRole('group', {name: 'Categories'});
+  await expect(categories.getByRole('listitem')).toHaveCount(
+    BANK_TRANSACTION_CATEGORIES.length - 1,
+  );
+  await expect(categories.getByRole('listitem').first()).toHaveText('Housing and utilities');
+  await expect(categories.getByRole('button', {name: 'Uncategorized'})).toHaveCount(0);
+  // The AI suggested nothing for this row, so no group stands above the categories.
+  await expect(categories.getByRole('list', {name: 'Suggested'})).toHaveCount(0);
+  const search = walk.getByRole('searchbox', {name: 'Search categories'});
+  await expect(search).not.toBeFocused();
+  await search.fill('tax');
+  await expect(categories.getByRole('listitem')).toHaveText(['Taxes and government']);
+  await search.fill('');
   await expect(walk.getByRole('button', {name: 'Previous'})).toBeDisabled();
   // Skipped for now; sorting its payee's other row below settles it too.
   await walk.getByRole('button', {name: 'Skip for now'}).click();
   await expect(progress).toHaveText('2 of 3');
   await expect(card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
 
-  const groceries = tiles.getByRole('button', {name: 'Groceries'});
+  const groceries = categories.getByRole('button', {name: 'Groceries'});
   const question = (category: string) =>
-    page.getByRole('dialog', {name: `Also put 1 other Example Shop 2 payment in ${category}?`});
+    walk.getByRole('region', {
+      name: `Move the other Example Shop 2 payment to ${category} too?`,
+    });
   await groceries.click();
   await expect(question('Groceries')).toBeVisible();
-  await tiles.getByRole('button', {name: 'Eating out'}).click();
+  // The step shows in place of the categories, under the transaction; Cancel and Escape go back with nothing saved.
+  await expect(card).toBeVisible();
+  await expect(categories).toHaveCount(0);
+  await question('Groceries').getByRole('button', {name: 'Cancel'}).click();
+  await expect(question('Groceries')).toHaveCount(0);
+  await expect(groceries).not.toHaveAttribute('aria-current', 'true');
+  await categories.getByRole('button', {name: 'Eating out'}).click();
   await expect(question('Eating out')).toBeVisible();
-  await expect(question('Groceries')).toHaveCount(0);
-  await tiles.getByRole('button', {name: 'Eating out'}).click();
-  await expect(question('Eating out')).toHaveCount(0);
-  await groceries.click();
-  await expect(question('Groceries')).toBeVisible();
-  await card.getByRole('heading', {name: 'Example Shop 2'}).click();
-  await expect(question('Groceries')).toHaveCount(0);
-  await groceries.click();
-  await expect(question('Groceries')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(question('Groceries')).toHaveCount(0);
+  await expect(question('Eating out')).toHaveCount(0);
   await expect(walk).toBeVisible();
-  await groceries.click();
-  await swipeDrawerDown(page, question('Groceries'));
-  await expect(groceries).toHaveAttribute('aria-pressed', 'false');
   expect(requests.writes).toEqual([]);
   await groceries.click();
-  await question('Groceries').getByRole('button', {name: 'All 2'}).click();
+  await question('Groceries').getByRole('button', {name: 'Move both to Groceries'}).click();
   await expect(progress).toHaveText('3 of 3');
   expect(requests.writes).toEqual([
     {id: rows[4].id, category: 'GROCERIES', applyToTransactionIds: [rows[1].id]},
@@ -1678,7 +1731,7 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
     await walk.getByRole('button', {name: 'Previous'}).click();
     await expect(progress).toHaveText(position);
     await expect(card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
-    await expect(groceries).toHaveAttribute('aria-pressed', 'true');
+    await expect(groceries).toHaveAttribute('aria-current', 'true');
   }
   await walk.getByRole('button', {name: 'Next', exact: true}).click();
   await walk.getByRole('button', {name: 'Next', exact: true}).click();
@@ -1686,47 +1739,47 @@ test('on a phone, a row opens in a drawer a reload keeps, and To check is checke
   expect(requests.writes).toHaveLength(1);
 
   await expect(card.getByRole('heading', {name: 'Example Shop 6'})).toBeVisible();
-  await expect(tiles.getByRole('button').first()).toHaveText('Income');
+  await expect(categories.getByRole('listitem').first()).toHaveText('Income');
   await walk.getByRole('button', {name: 'Skip for now'}).click();
 
-  await expect(walk.getByRole('heading', {name: 'All checked'})).toBeVisible();
-  await expect(walk).toContainText('2 sorted · 1 skipped, still in To check');
+  await expect(walk.getByRole('heading', {name: 'All done'})).toBeVisible();
+  await expect(walk).toContainText('2 sorted · 1 skipped, still uncategorized');
   await walk.getByRole('button', {name: 'Back to Transactions'}).click();
   await expect(walk).toBeHidden();
-  await expect(transactionsToCheck(page, 1)).toBeVisible();
+  await expect(transactionsUncategorized(page, 1)).toBeVisible();
   await expect(listRows(page)).toHaveCount(1);
   await expect(page.getByTestId(`bank-transaction-row-${rows[5].id}`)).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await page.goBack();
-  await expect(toCheckChip).toHaveCount(0);
+  await expect(uncategorizedFilter).toHaveCount(0);
   await expect(walk).toBeHidden();
   await expect(page).not.toHaveURL(/oneByOne/);
 });
 
-test('a link straight to One by one closes to To check, leaving no entry Back would reopen', async ({
+test('a link straight to Categorize closes to the uncategorized rows, leaving no entry Back would reopen', async ({
   page,
 }) => {
   await mockLedger(page, history());
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/transactions');
   await expect(listRows(page)).toHaveCount(50);
-  await page.goto('/transactions?needsAttention=true&oneByOne=true');
-  const walk = page.getByTestId('to-check-one-by-one');
+  await page.goto('/transactions?uncategorized=true&oneByOne=true');
+  const walk = page.getByTestId('categorize-one-by-one');
   await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
 
-  await walk.getByRole('button', {name: 'Close one by one'}).click();
+  await walk.getByRole('button', {name: 'Close Categorize'}).click();
   await expect(walk).toBeHidden();
   await expect(page).not.toHaveURL(/oneByOne/);
-  await expect(filterChip(page, 'To check')).toBeVisible();
+  await expect(filterChip(page, 'Uncategorized')).toBeVisible();
   await expect(listRows(page)).toHaveCount(3);
 
   await page.goBack();
-  await expect(page).not.toHaveURL(/needsAttention|oneByOne/);
+  await expect(page).not.toHaveURL(/uncategorized|oneByOne/);
   await expect(walk).toBeHidden();
   await expect(listRows(page)).toHaveCount(50);
 });
 
-test('on a phone, one by one leaves a row it sent back for an AI re-check unsorted when Previous returns to it', async ({
+test('on a phone, Categorize leaves a row it sent back for an AI re-check unsorted when Previous returns to it', async ({
   page,
 }) => {
   const rows = history();
@@ -1734,10 +1787,10 @@ test('on a phone, one by one leaves a row it sent back for an AI re-check unsort
   const requests = await mockLedger(page, rows, {recheck: true});
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/transactions');
-  await toggleTransactionStatus(page, 'To check');
+  await showUncategorized(page);
   await expect(listRows(page)).toHaveCount(3);
-  await page.getByRole('button', {name: 'One by one'}).click();
-  const walk = page.getByTestId('to-check-one-by-one');
+  await page.getByRole('button', {name: 'Categorize', exact: true}).click();
+  const walk = page.getByTestId('categorize-one-by-one');
   const progress = walk.getByTestId('one-by-one-progress');
   const groceries = walk
     .getByRole('group', {name: 'Categories'})
@@ -1745,9 +1798,9 @@ test('on a phone, one by one leaves a row it sent back for an AI re-check unsort
   await walk.getByRole('button', {name: 'Skip for now'}).click();
   await expect(progress).toHaveText('2 of 3');
   await groceries.click();
-  await page
-    .getByRole('dialog', {name: 'Let AI re-check 1 other Example Shop 2 payment?'})
-    .getByRole('button', {name: 'Re-check 1'})
+  await walk
+    .getByRole('region', {name: 'Let AI re-check the other Example Shop 2 payment?'})
+    .getByRole('button', {name: 'Re-check the other one'})
     .click();
   await expect(progress).toHaveText('3 of 3');
   expect(requests.writes).toEqual([
@@ -1755,13 +1808,13 @@ test('on a phone, one by one leaves a row it sent back for an AI re-check unsort
   ]);
   await walk.getByRole('button', {name: 'Previous'}).click();
   await expect(progress).toHaveText('2 of 3');
-  await expect(groceries).toHaveAttribute('aria-pressed', 'true');
+  await expect(groceries).toHaveAttribute('aria-current', 'true');
   await walk.getByRole('button', {name: 'Previous'}).click();
   await expect(progress).toHaveText('1 of 3');
-  await expect(groceries).toHaveAttribute('aria-pressed', 'false');
+  await expect(groceries).not.toHaveAttribute('aria-current', 'true');
 });
 
-test('in One by one, a rate-limited category preview is toasted once with the wait, and the row stays', async ({
+test('in Categorize, a rate-limited category preview is toasted once with the wait, and the row stays', async ({
   page,
 }) => {
   await mockLedger(page, history());
@@ -1770,10 +1823,10 @@ test('in One by one, a rate-limited category preview is toasted once with the wa
   );
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/transactions');
-  await toggleTransactionStatus(page, 'To check');
+  await showUncategorized(page);
   await expect(listRows(page)).toHaveCount(3);
-  await page.getByRole('button', {name: 'One by one'}).click();
-  const walk = page.getByTestId('to-check-one-by-one');
+  await page.getByRole('button', {name: 'Categorize', exact: true}).click();
+  const walk = page.getByTestId('categorize-one-by-one');
   await walk
     .getByRole('group', {name: 'Categories'})
     .getByRole('button', {name: 'Groceries'})
@@ -1787,7 +1840,7 @@ test('in One by one, a rate-limited category preview is toasted once with the wa
   await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
 });
 
-test('on a phone, a failed save from the payee question shows in the question, which stays to try again', async ({
+test('on a phone, a failed save from the other-payments step is toasted once, and the step stays to try again', async ({
   page,
 }) => {
   const rows = history();
@@ -1801,33 +1854,33 @@ test('on a phone, a failed save from the payee question shows in the question, w
   });
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/transactions');
-  await toggleTransactionStatus(page, 'To check');
+  await showUncategorized(page);
   await expect(listRows(page)).toHaveCount(3);
-  await page.getByRole('button', {name: 'One by one'}).click();
-  const walk = page.getByTestId('to-check-one-by-one');
+  await page.getByRole('button', {name: 'Categorize', exact: true}).click();
+  const walk = page.getByTestId('categorize-one-by-one');
   const progress = walk.getByTestId('one-by-one-progress');
   await walk
     .getByRole('group', {name: 'Categories'})
     .getByRole('button', {name: 'Groceries'})
     .click();
-  const question = page.getByRole('dialog', {
-    name: 'Also put 1 other Example Shop 2 payment in Groceries?',
+  const question = walk.getByRole('region', {
+    name: 'Move the other Example Shop 2 payment to Groceries too?',
   });
-  await question.getByRole('button', {name: 'All 2'}).click();
-  const failure = "Couldn't save the category. Try again.";
-  await expect(question.getByRole('alert')).toHaveText(failure);
+  await question.getByRole('button', {name: 'Move both to Groceries'}).click();
+  const failure = "Couldn't save the transaction category. Try again.";
+  await expect(page.getByText(failure).first()).toBeVisible();
   expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
-  await expect(page.getByText("Couldn't save the transaction category. Try again.")).toHaveCount(0);
+  await expect(question).toBeVisible();
   await expect(progress).toHaveText('1 of 3');
 
-  await question.getByRole('button', {name: 'All 2'}).click();
+  await question.getByRole('button', {name: 'Move both to Groceries'}).click();
   await expect(progress).toHaveText('3 of 3');
   expect(requests.writes).toEqual([
     {id: rows[1].id, category: 'GROCERIES', applyToTransactionIds: [rows[4].id]},
   ]);
 });
 
-test('one by one goes on past the first hundred rows to check until To check is empty', async ({
+test('Categorize goes on past the first hundred uncategorized rows until none is left', async ({
   page,
 }) => {
   // 150 rows to check: 99 from one payee, then a payee of its own, then 50 from another payee.
@@ -1844,27 +1897,27 @@ test('one by one goes on past the first hundred rows to check until To check is 
   );
   await mockLedger(page, rows);
   await page.setViewportSize({width: 390, height: 844});
-  await page.goto('/transactions?needsAttention=true');
-  await page.getByRole('button', {name: 'One by one'}).click();
-  const walk = page.getByTestId('to-check-one-by-one');
+  await page.goto('/transactions?uncategorized=true');
+  await page.getByRole('button', {name: 'Categorize', exact: true}).click();
+  const walk = page.getByTestId('categorize-one-by-one');
   const progress = walk.getByTestId('one-by-one-progress');
   const card = walk.getByTestId('one-by-one-card');
   await expect(progress).toHaveText('1 of 150');
 
   await walk.getByRole('button', {name: 'Groceries'}).click();
-  await page.getByRole('button', {name: 'All 99'}).click();
+  await walk.getByRole('button', {name: 'Move all 98 to Groceries'}).click();
   await expect(progress).toHaveText('100 of 150');
   await expect(card.getByRole('heading', {name: 'Example Single'})).toBeVisible();
   // The rows after the first hundred load once the walk reaches them; a failed load waits for Try again.
   const failed = {count: 0, failing: true};
   await page.route('**/bank-transactions?**', (route) => {
-    if (!failed.failing || !route.request().url().includes('needsAttention'))
+    if (!failed.failing || !route.request().url().includes('uncategorized'))
       return route.fallback();
     failed.count++;
     return fulfillJson(route, {message: 'Synthetic rate limit'}, 429);
   });
   await walk.getByRole('button', {name: 'Skip for now'}).click();
-  await expect(walk.getByText("Couldn't load transactions to check")).toBeVisible();
+  await expect(walk.getByText("Couldn't load the transactions to categorize")).toBeVisible();
   await expect(walk.getByRole('button', {name: 'Try again'})).toBeVisible();
   expect(failed.count).toBe(1);
   failed.failing = false;
@@ -1873,9 +1926,9 @@ test('one by one goes on past the first hundred rows to check until To check is 
   await expect(progress).toHaveText('101 of 150');
   await expect(card.getByRole('heading', {name: 'Example Later'})).toBeVisible();
   await walk.getByRole('button', {name: 'Groceries'}).click();
-  await page.getByRole('button', {name: 'All 50'}).click();
-  await expect(walk.getByRole('heading', {name: 'All checked'})).toBeVisible();
-  await expect(walk).toContainText('149 sorted · 1 skipped, still in To check');
+  await walk.getByRole('button', {name: 'Move all 49 to Groceries'}).click();
+  await expect(walk.getByRole('heading', {name: 'All done'})).toBeVisible();
+  await expect(walk).toContainText('149 sorted · 1 skipped, still uncategorized');
 });
 
 test('a later page that fails keeps the loaded rows and tries that page again', async ({page}) => {
@@ -1890,6 +1943,105 @@ test('a later page that fails keeps the loaded rows and tries that page again', 
     after: 100,
   });
 });
+
+for (const viewport of [
+  {width: 320, height: 568},
+  {width: 1440, height: 900},
+]) {
+  test(`Categorize keeps a worst-case transaction, its suggestions and its other payments in reach at ${viewport.width}px, at 150% text too`, async ({
+    page,
+  }) => {
+    // Long and unbreakable names, an eight-digit amount, a long account name and bank text, the three longest
+    // category names as suggestions, and five other payments of the same payee.
+    const rows: Row[] = worstCase().map((candidate, index) => ({
+      ...candidate,
+      category: index < 2 ? ('NEEDS_REVIEW' as const) : candidate.category,
+      categoryStatus: 'COMPLETED' as const,
+      categoryWaitingUntil: null,
+      categorySuggestions:
+        index < 2
+          ? (
+              ['TAXES_AND_GOVERNMENT', 'HOUSING_AND_UTILITIES', 'GIFTS_AND_DONATIONS'] as const
+            ).slice()
+          : [],
+    }));
+    for (let other = 0; other < 5; other++)
+      rows.push(
+        row(200 + other, '2026-10-01', {
+          displayDescription: rows[0].displayDescription,
+          amount: '-12345678.90',
+          amountInBaseCurrency: '-12345678.90',
+          category: other < 3 ? 'SHOPPING' : 'TAXES_AND_GOVERNMENT',
+        }),
+      );
+    await mockLedger(page, rows, {accounts: 'several'});
+    await page.setViewportSize(viewport);
+    await page.goto('/transactions?uncategorized=true&oneByOne=true');
+    const walk = page.getByTestId('categorize-one-by-one');
+    const card = walk.getByTestId('one-by-one-card');
+    await expect(walk.getByTestId('one-by-one-progress')).toHaveText('1 of 3');
+    await animationsSettled(walk);
+    const within = async (inner: Locator, outer: Locator) => {
+      const [box, bounds] = await Promise.all([boxOf(inner), boxOf(outer)]);
+      expect(box.x).toBeGreaterThanOrEqual(bounds.x - 0.5);
+      expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width + 0.5);
+      expect(box.y + box.height).toBeLessThanOrEqual(bounds.y + bounds.height + 0.5);
+    };
+    // Nothing the walk shows runs past its own edges.
+    const runsPast = () =>
+      walk.evaluate((root) => {
+        const bounds = root.getBoundingClientRect();
+        return (
+          Array.from(root.querySelectorAll<HTMLElement>('*'))
+            // The progress bar slides its fill in from outside its own clipped track.
+            .filter(
+              (element) =>
+                element.offsetParent !== null && !element.closest('.sr-only, [role=progressbar]'),
+            )
+            .filter((element) => {
+              const box = element.getBoundingClientRect();
+              return box.left < bounds.left - 1 || box.right > bounds.right + 1;
+            })
+            .map((element) => element.textContent.slice(0, 40))
+        );
+      });
+    const walking = async () => {
+      expect(await runsPast()).toEqual([]);
+      expect(await brokenAmounts(walk)).toEqual([]);
+      const title = card.getByRole('heading');
+      const amount = card.locator('.numeric').first();
+      await within(card, walk);
+      await within(amount, card);
+      const [titleBox, amountBox] = await Promise.all([boxOf(title), boxOf(amount)]);
+      expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(amountBox.x);
+      const suggested = walk.getByRole('list', {name: 'Suggested'}).getByRole('button');
+      await expect(suggested).toHaveText([
+        'Taxes and government',
+        'Housing and utilities',
+        'Gifts and donations',
+      ]);
+      await within(walk.getByRole('button', {name: 'Previous'}), walk);
+      await within(walk.getByRole('button', {name: 'Skip for now'}), walk);
+    };
+    await walking();
+    await atLargeText(page, walking);
+
+    await walk
+      .getByRole('list', {name: 'Suggested'})
+      .getByRole('button', {name: 'Gifts and donations'})
+      .click();
+    const others = walk.getByTestId('category-impact');
+    await expect(others.getByRole('heading', {level: 2})).toBeVisible();
+    const asking = async () => {
+      expect(await runsPast()).toEqual([]);
+      expect(await brokenAmounts(walk)).toEqual([]);
+      for (const action of await others.locator('footer').getByRole('button').all())
+        await within(action, walk);
+    };
+    await asking();
+    await atLargeText(page, asking);
+  });
+}
 
 const WORST_MERCHANT = 'b_00000000000000000000000000000001';
 const UNCONVERTED_MERCHANT = 'b_00000000000000000000000000000002';
@@ -2263,16 +2415,16 @@ test.describe('on a touch tablet with a keyboard', () => {
     await expect.poll(() => rowTint(marked)).toBe('hover');
     await expect(marked).toHaveCSS('outline-style', 'solid');
   });
-  test('beside the rail on To check, with 99+ to check, the header keeps one line with the search as a button', async ({
+  test('beside the rail on the uncategorized rows, with 99+ of them, the header keeps one line with the search as a button', async ({
     page,
   }) => {
-    const {toCheckSearch, toolbarLayout, openRail} = await everyFilterInForce(page);
+    const {uncategorizedSearch, toolbarLayout, openRail} = await everyFilterInForce(page);
     await page.route('**/bank-transactions/review-counts', (route) =>
-      fulfillJson(route, {...EMPTY_REVIEW_COUNTS, needsReview: 120, needsAttention: 120}),
+      fulfillJson(route, {...EMPTY_REVIEW_COUNTS, needsReview: 120, uncategorized: 120}),
     );
-    await page.goto(`/transactions?${toCheckSearch}`);
-    await expect(transactionsToCheck(page, 120)).toContainText('99+');
-    await expect(page.getByRole('button', {name: 'One by one'})).toBeVisible();
+    await page.goto(`/transactions?${uncategorizedSearch}`);
+    await expect(transactionsUncategorized(page, 120)).toContainText('99+');
+    await expect(page.getByRole('button', {name: 'Categorize', exact: true})).toBeVisible();
     await openRail();
     expect(await toolbarLayout()).toMatchObject({height: 48, rows: 1, fits: true});
     await expect(page.getByRole('searchbox', {name: 'Search transactions'})).toBeHidden();
@@ -2280,6 +2432,55 @@ test.describe('on a touch tablet with a keyboard', () => {
       page.getByRole('button', {name: 'Search: Aleksandra Wiśniewska-Kowalczyk Interior Design'}),
     ).toBeVisible();
   });
+  test('beside the rail, a six-figure uncategorized count stays whole by the title on one line', async ({
+    page,
+  }) => {
+    const {search, toolbar, toolbarLayout, openRail} = await everyFilterInForce(page);
+    await page.route('**/bank-transactions/review-counts', (route) =>
+      fulfillJson(route, {...EMPTY_REVIEW_COUNTS, uncategorized: 128400}),
+    );
+    await page.goto(`/transactions?${search}`);
+    await expect(toolbar.getByRole('button', {name: '128,400 uncategorized'})).toBeVisible();
+    await openRail();
+    expect(await toolbarLayout()).toMatchObject({height: 48, rows: 1, fits: true});
+    expect(
+      await toolbar
+        .getByRole('heading', {level: 1})
+        .evaluate((element) => element.scrollWidth <= element.clientWidth),
+    ).toBe(true);
+  });
+});
+
+test('on a phone, a six-figure uncategorized count reads 99+ by the whole title, and leads the line under the header at 320px', async ({
+  page,
+}) => {
+  await mockLedger(page, history());
+  await page.route('**/bank-transactions/review-counts', (route) =>
+    fulfillJson(route, {...EMPTY_REVIEW_COUNTS, uncategorized: 128400}),
+  );
+  await page.setViewportSize({width: 360, height: 700});
+  await page.goto('/transactions');
+  const toolbar = page.getByTestId('transactions-toolbar');
+  await expect(toolbar.getByRole('button', {name: '128,400 uncategorized'})).toHaveText('99+', {
+    useInnerText: true,
+  });
+  expect(
+    await toolbar
+      .getByRole('heading', {level: 1})
+      .evaluate((element) => element.scrollWidth <= element.clientWidth),
+  ).toBe(true);
+  await expectNoHorizontalOverflow(page);
+
+  await page.setViewportSize({width: 320, height: 700});
+  await expect(toolbar.getByRole('button', {name: '128,400 uncategorized'})).toBeHidden();
+  const chip = page.getByRole('button', {name: '128,400 uncategorized'}).locator('visible=true');
+  const [chipBox, header] = await Promise.all([
+    boxOf(chip),
+    boxOf(page.getByTestId('transactions-toolbar')),
+  ]);
+  expect(chipBox.y).toBeGreaterThanOrEqual(header.y + header.height);
+  expect(await chip.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await expectNoHorizontalOverflow(page);
 });
 
 for (const width of [320, 1440]) {
@@ -2312,7 +2513,7 @@ for (const width of [320, 1440]) {
     await animationsSettled(page.locator('body'));
     const note = page.getByTestId('waiting-note');
     await expect(note).toContainText(
-      '52,840 transactions will be categorized from 28 Oct 2027. You can set categories yourself meanwhile.',
+      '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027. You can set categories yourself meanwhile. AI allowance',
     );
     const line = listRows(page)
       .nth(3)
@@ -2346,6 +2547,30 @@ for (const width of [320, 1440]) {
       ).toBe(0);
     expect(noteBox.x + noteBox.width).toBeLessThanOrEqual(main.x + main.width + 1);
     expect(await note.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    const allowance = note.getByRole('link', {name: 'AI allowance'});
+    const [close, show, linkLines] = await Promise.all([
+      boxOf(note.getByRole('button', {name: 'Close'})),
+      boxOf(note.getByRole('button', {name: 'Show'})),
+      allowance.evaluate((element) => {
+        const lineHeight = parseFloat(getComputedStyle(element.parentElement!).lineHeight);
+        return [...element.getClientRects()].map((line) => line.height - lineHeight);
+      }),
+    ]);
+    for (const over of linkLines)
+      expect(over, 'The link keeps its sentence’s line height').toBeLessThanOrEqual(1);
+    expect(close.x + close.width, 'Close at the right end').toBeGreaterThanOrEqual(
+      noteBox.x + noteBox.width - 16,
+    );
+    if (width === 1440)
+      expect(
+        Math.abs(close.y + close.height / 2 - (show.y + show.height / 2)),
+        'Close beside Show',
+      ).toBeLessThanOrEqual(1);
+    else expect(close.y - noteBox.y, 'Close in the top corner').toBeLessThanOrEqual(4);
+    await expect(note, 'The note is a filled card').not.toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)',
+    );
     if (width === 1440) await expectNoHorizontalOverflow(page);
   });
 }
@@ -2406,7 +2631,7 @@ for (const theme of ['light', 'dark'] as const) {
       await mockJson(page, '**/bank-transactions/review-counts', {
         ...EMPTY_REVIEW_COUNTS,
         needsReview: 1,
-        needsAttention: 1,
+        uncategorized: 1,
         waiting: 52840,
         waitingUntil: '2027-10-28',
       });
@@ -2508,7 +2733,7 @@ for (const theme of ['light', 'dark'] as const) {
         await page.goto('/transactions');
         await expect(listRows(page)).toHaveCount(4);
         await expect(page.getByTestId('waiting-note')).toContainText(
-          '52,840 transactions will be categorized from 28 Oct 2027. You can set categories yourself meanwhile.',
+          '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027. You can set categories yourself meanwhile. AI allowance',
         );
         await expect(ledger(page).getByTestId('ledger-day-total')).toHaveText([
           'Day total -€12,345,678.90 · +€98,765,432.10',
@@ -2524,7 +2749,7 @@ for (const theme of ['light', 'dark'] as const) {
           await expect(listRows(page).getByTestId('ledger-row-meta')).toHaveText([
             'Groceries · Waiting',
             'Categorizing…',
-            'To check',
+            'Uncategorized',
             'Housing and utilities',
           ]);
           // The category stays whole unless it alone is wider than the line.
@@ -2641,7 +2866,7 @@ for (const theme of ['light', 'dark'] as const) {
         }
         await expect(listRows(page).first()).toContainText('-€12,345,678.90');
         await expect(listRows(page).nth(2)).toContainText('-CHF 12,345,678.90');
-        await expect(listRows(page).nth(2).getByText('To check').first()).toBeAttached();
+        await expect(listRows(page).nth(2).getByText('Uncategorized').first()).toBeAttached();
         expect(await brokenAmounts(page.locator('main'))).toEqual([]);
         await expectNoHorizontalOverflow(page);
 
@@ -2669,7 +2894,7 @@ for (const theme of ['light', 'dark'] as const) {
             .first()
             .evaluate((element) => parseFloat(getComputedStyle(element).lineHeight));
           expect(heading.height).toBeLessThanOrEqual(lineHeight * 2 + 1);
-          // Only a row to check outlines its category field, in the colour of the words under it.
+          // Only an uncategorized row outlines its category field, in the colour of the words under it.
           const field = inspector.getByRole('combobox', {name: 'Transaction category'});
           const [edge, fill, warning] = await field.evaluate((element) => {
             const probe = document.createElement('span');
@@ -2681,9 +2906,9 @@ for (const theme of ['light', 'dark'] as const) {
             return [style.borderTopColor, style.backgroundColor, colour];
           });
           if (index === 2) {
-            expect(edge, `to check outline at ${width}px`).toBe(warning);
+            expect(edge, `uncategorized outline at ${width}px`).toBe(warning);
             await expect(inspector.getByTestId('bank-transaction-category-status')).toHaveText(
-              'To check',
+              'Uncategorized',
             );
             await expect(inspector.getByTestId('bank-transaction-category-status')).toHaveCSS(
               'color',
@@ -2775,7 +3000,7 @@ for (const theme of ['light', 'dark'] as const) {
             ).toBeLessThanOrEqual(panel.x + panel.width + 1);
           }
           if (index === 1) {
-            await expect(field).toContainText('Not categorized');
+            await expect(field).toContainText('Uncategorized');
             await expect(field.locator('svg:visible')).toHaveCount(2);
             // A desktop control's height; a phone's touch target.
             expect((await boxOf(field)).height, `category field at ${width}px`).toBe(
@@ -3048,10 +3273,10 @@ async function everyFilterInForce(page: Page) {
     incomeSource: 'Bartholomew Fitzgerald Northwind Industries Holdings',
     search: 'Aleksandra Wiśniewska-Kowalczyk Interior Design',
   });
-  // The mock's date, category and amount filters would leave To check empty.
-  const toCheckSearch = new URLSearchParams(search);
-  for (const key of ['date', 'categories', 'baseAmount']) toCheckSearch.delete(key);
-  toCheckSearch.set('needsAttention', 'true');
+  // The mock's date, category and amount filters would leave no uncategorized row.
+  const uncategorizedSearch = new URLSearchParams(search);
+  for (const key of ['date', 'categories', 'baseAmount']) uncategorizedSearch.delete(key);
+  uncategorizedSearch.set('uncategorized', 'true');
   const chipList = page.getByRole('list', {name: 'Filters in force'});
   const chips = chipList.locator('li[title]');
   const toolbar = page.getByTestId('transactions-toolbar');
@@ -3135,7 +3360,7 @@ async function everyFilterInForce(page: Page) {
   };
   return {
     search,
-    toCheckSearch,
+    uncategorizedSearch,
     chipList,
     chips,
     toolbar,
@@ -3205,10 +3430,10 @@ test('with a larger default font, an open transaction leaves the toolbar in reac
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'The default font size is set through Chromium CDP.');
-  const {toCheckSearch} = await everyFilterInForce(page);
+  const {uncategorizedSearch} = await everyFilterInForce(page);
   await useDefaultFontSize(page, 24);
   await page.setViewportSize({width: 1200, height: 1000});
-  await page.goto(`/transactions?${toCheckSearch}`);
+  await page.goto(`/transactions?${uncategorizedSearch}`);
   await expect(listRows(page)).toHaveCount(6);
   await listRows(page).first().getByRole('button').first().click();
   const details = page.getByTestId('bank-transaction-inspector');
@@ -3582,6 +3807,12 @@ test.describe('on a phone', () => {
     expect(await title.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
       true,
     );
+    // The uncategorized count sits on the title's line, between the title and the buttons.
+    const chip = await boxOf(uncategorizedChip(page));
+    expect(Math.abs(chip.y + chip.height / 2 - titleBox.y - titleBox.height / 2)).toBeLessThan(1);
+    expect(chip.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
+    expect(chip.x + chip.width).toBeLessThanOrEqual(boxes[0].x);
+    expect(chip.height).toBeGreaterThanOrEqual(44);
 
     await buttons[0].click();
     await expect(field).toBeFocused();

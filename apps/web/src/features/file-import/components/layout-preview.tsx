@@ -73,7 +73,7 @@ export function LayoutPreview({
       {dateCheck && (
         <Alert variant='warning' data-testid='bank-import-date-check'>
           <CalendarCheck aria-hidden='true' />
-          <AlertDescription className='text-foreground'>
+          <AlertDescription>
             {dateCheckCopy(dateCheck)}. Check this matches your bank&apos;s statement before you
             continue.
           </AlertDescription>

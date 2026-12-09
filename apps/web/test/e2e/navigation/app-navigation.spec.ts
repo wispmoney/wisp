@@ -12,18 +12,18 @@ import {boxOf} from '../../utils/layout';
 test.describe('the Transactions badge away from Home', () => {
   test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
-  for (const {needsAttention, text} of [
-    {needsAttention: 3, text: '3'},
-    {needsAttention: 120, text: '99+'},
+  for (const {uncategorized, text} of [
+    {uncategorized: 3, text: '3'},
+    {uncategorized: 120, text: '99+'},
   ]) {
-    test(`shows ${text} to check in a round badge`, async ({page}) => {
-      await mockSyntheticHome(page, {reviewCounts: {...HOME_REVIEW_COUNTS, needsAttention}});
+    test(`shows ${text} uncategorized in a round badge`, async ({page}) => {
+      await mockSyntheticHome(page, {reviewCounts: {...HOME_REVIEW_COUNTS, uncategorized}});
       await mockJson(page, '**/bank-connections/aspsps', []);
       await page.goto('/accounts');
       const badge = page
         .getByRole('navigation', {name: 'Primary'})
         .first()
-        .getByRole('link', {name: `Transactions, ${needsAttention} to check`})
+        .getByRole('link', {name: `Transactions, ${uncategorized} uncategorized`})
         .getByText(text, {exact: true});
       const box = await boxOf(badge);
       expect(
@@ -47,7 +47,7 @@ test.describe('the Transactions badge away from Home', () => {
       return fulfillJson(
         route,
         reviewed
-          ? {...HOME_REVIEW_COUNTS, categorizationFailed: 0, needsAttention: 2}
+          ? {...HOME_REVIEW_COUNTS, categorizationFailed: 0, uncategorized: 2}
           : HOME_REVIEW_COUNTS,
       );
     });
@@ -67,7 +67,7 @@ test.describe('the Transactions badge away from Home', () => {
 
     await page.goto('/accounts');
     const nav = page.getByRole('navigation', {name: 'Primary'}).first();
-    await expect(nav.getByRole('link', {name: 'Transactions, 3 to check'})).toBeVisible();
+    await expect(nav.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
     await expect.poll(() => reads).toBe(1);
     await page.clock.runFor(4 * 60_000);
     expect(reads).toBe(1);
@@ -79,7 +79,7 @@ test.describe('the Transactions badge away from Home', () => {
     await page.getByRole('option', {name: 'Travel', exact: true}).click();
     await expect(page.getByRole('combobox', {name: 'Transaction category'})).toHaveText('Travel');
     await page.keyboard.press('Escape');
-    await expect(nav.getByRole('link', {name: 'Transactions, 2 to check'})).toBeVisible();
+    await expect(nav.getByRole('link', {name: 'Transactions, 2 uncategorized'})).toBeVisible();
   });
 });
 

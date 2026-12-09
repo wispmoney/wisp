@@ -85,8 +85,8 @@ export function importHeadline(summary: Pick<BankImportSummary, 'filesCount' | '
   return `${files} · ${added}`;
 }
 
-export function needALook(count: number) {
-  return `${formatCount(count)} ${count === 1 ? 'needs' : 'need'} a look`;
+export function possibleDuplicates(count: number) {
+  return plural(count, 'possible duplicate');
 }
 
 /**

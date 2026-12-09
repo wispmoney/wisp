@@ -166,6 +166,7 @@ export class CategorizationPipeline {
 						categoryModel: result.model,
 						categoryPromptVersion: BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION,
 						categorySearchTrace: result.searchTrace ?? null,
+						categorySuggestions: result.suggestions?.length ? result.suggestions : null,
 					});
 					if (done) applied.add(claimed.transaction.id);
 				}),
