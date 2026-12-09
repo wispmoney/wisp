@@ -93,6 +93,9 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+  --color-tonal: var(--tonal);
+  --color-tonal-hover: var(--tonal-hover);
+  --color-tonal-foreground: var(--tonal-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
@@ -478,6 +481,8 @@
     --bgColor-sunk: var(--grey-3);
     --bgColor-neutral-muted: var(--grey-4);
     --bgColor-accent-emphasis: var(--midnight-9);
+    --bgColor-accent-muted: var(--midnight-4);
+    --bgColor-accent-muted-hover: var(--midnight-5);
     /* Radix's step 9 is too light for white text at body size, so light emphasis fills use step 11. */
     --bgColor-success-muted: var(--green-3);
     --bgColor-success-emphasis: var(--green-11);
@@ -559,6 +564,8 @@
     --bgColor-sunk: var(--grey-dark-2);
     --bgColor-neutral-muted: var(--grey-dark-4);
     --bgColor-accent-emphasis: var(--midnight-dark-9);
+    --bgColor-accent-muted: var(--midnight-dark-3);
+    --bgColor-accent-muted-hover: var(--midnight-dark-4);
     --bgColor-success-muted: var(--green-dark-3);
     --bgColor-success-emphasis: var(--green-dark-11);
     --bgColor-warning-muted: var(--amber-dark-3);
@@ -631,6 +638,9 @@
     --primary-foreground: var(--fgColor-onEmphasis);
     --secondary: var(--bgColor-neutral-muted);
     --secondary-foreground: var(--fgColor-default);
+    --tonal: var(--bgColor-accent-muted);
+    --tonal-hover: var(--bgColor-accent-muted-hover);
+    --tonal-foreground: var(--fgColor-accent);
     --muted: var(--bgColor-neutral-muted);
     --muted-foreground: var(--fgColor-muted);
     --accent: var(--bgColor-neutral-muted);

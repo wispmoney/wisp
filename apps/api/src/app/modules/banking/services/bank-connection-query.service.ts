@@ -1,11 +1,12 @@
 import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
-import type {
-	BankAccountBalanceSource,
-	BankAccount as BankAccountResponse,
-	BankConnection as BankConnectionResponse,
-	BankConnectionStatus,
-	BankSyncStatus,
+import {
+	type BankAccountBalanceSource,
+	type BankAccount as BankAccountResponse,
+	type BankConnection as BankConnectionResponse,
+	type BankConnectionStatus,
+	type BankSyncStatus,
+	bankNameSpelling,
 } from '@wisp/contracts';
 import {DataSource, Repository} from 'typeorm';
 
@@ -14,6 +15,7 @@ import {Account} from '@modules/account/account.entity';
 import {BankAccountBalance} from '../bank-account-balance.entity';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
+import {identityBankName} from '../bank-identity';
 import {bankLogoReference} from '../bank-logos/bank-logo-reference';
 import {BankSyncRun} from '../bank-sync-run.entity';
 import {selectPreferredBalance} from '../banking.utils';
@@ -112,6 +114,7 @@ export class BankConnectionQueryService {
 			bankAccounts: (bankAccountsByConnectionId.get(connection.id) ?? []).map((bankAccount) =>
 				this.toBankAccountResponse(
 					bankAccount,
+					connection,
 					latestBalancesByAccountId.get(bankAccount.id) ?? [],
 					convertedBalances.get(bankAccount.id),
 					balanceSources.get(bankAccount.id) ?? null,
@@ -219,9 +222,10 @@ export class BankConnectionQueryService {
 
 	private toBankAccountResponse(
 		account: BankAccount,
+		connection: Pick<BankConnection, 'provider' | 'aspspName'>,
 		latestBalances: BankAccountBalance[],
 		convertedBalance: ConvertedBalance | undefined,
-		balanceSource: BankAccountBalanceSource | null,
+		balanceSource: {source: BankAccountBalanceSource; date: string | null} | null,
 	): BankAccountResponse {
 		const primaryBalance = selectPreferredBalance(latestBalances);
 
@@ -239,9 +243,11 @@ export class BankConnectionQueryService {
 			currentBalanceInBaseCurrency: convertedBalance?.amount ?? null,
 			baseCurrencyRateDate: convertedBalance?.rateDate ?? null,
 			balanceUpdatedAt: account.balanceUpdatedAt?.toISOString() ?? null,
-			balanceSource,
+			balanceSource: balanceSource?.source ?? null,
+			balanceSourceDate: balanceSource?.date ?? null,
 			isActive: account.isActive,
 			isHidden: account.isHidden,
+			bankName: bankNameOf(account, connection),
 			latestBalances: latestBalances.map((balance) => ({
 				name: balance.name,
 				balanceType: balance.balanceType,
@@ -254,4 +260,13 @@ export class BankConnectionQueryService {
 			})),
 		};
 	}
+}
+
+/** A synced account's bank is its connection's; an imported-files account's is the one its bank identity names. */
+function bankNameOf(
+	account: Pick<BankAccount, 'bankIdentity' | 'bankName'>,
+	connection: Pick<BankConnection, 'provider' | 'aspspName'>,
+): string | null {
+	if (connection.provider !== BANK_CONNECTION_PROVIDERS.FILE) return bankNameSpelling(connection.aspspName);
+	return identityBankName(account.bankIdentity) === null ? null : account.bankName;
 }

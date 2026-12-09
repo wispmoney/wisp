@@ -1,4 +1,5 @@
-import type {BankConnection, BankImportSummary} from '@wisp/contracts';
+import type {Page} from '@playwright/test';
+import type {BankAccountJoinCandidate, BankConnection, BankImportSummary} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {bankImport, importedFiles} from '../../data/bank-import.data';
@@ -20,6 +21,7 @@ function demo() {
     id: '00000000-0000-4000-8000-0000000000f1',
     details: 'Travel wallet',
     balanceSource: 'file' as const,
+    bankName: 'Example Bank',
   };
   return {
     connections: [
@@ -27,6 +29,8 @@ function demo() {
       importedFiles([fileAccount]),
     ],
     imports: [bankImport(fileAccount.id, {dateTo: dateAgo(3)})],
+    coveredThrough: {[fileAccount.id]: dateAgo(3)},
+    joinCandidates: [] as BankAccountJoinCandidate[],
     open: account.id,
   };
 }
@@ -112,6 +116,7 @@ function worstCase() {
         currentBalanceAmount: null,
         balanceSource: null,
         latestBalances: [],
+        bankName: null,
       },
       {
         ...account,
@@ -120,6 +125,16 @@ function worstCase() {
         cashAccountType: 'SVGS',
         currentBalanceAmount: '1.00',
         balanceSource: 'stated',
+        balanceSourceDate: dateAgo(60),
+        bankName: 'Raiffeisenlandesbank Niederösterreich-Wien Aktiengesellschaft Filiale',
+      },
+      {
+        ...account,
+        id: '00000000-0000-4000-8000-0000000000f4',
+        details: 'Gedeelde rekening',
+        currentBalanceAmount: '12.00',
+        balanceSource: 'file',
+        bankName: 'Coöperatieve Voorbeeldbank Noord-Holland Zuid en Omstreken Particulieren',
       },
     ]),
   ];
@@ -139,14 +154,33 @@ function worstCase() {
       rowsAlreadyPresent: 1_234_567,
       rowsDoubtful: 1,
       accounts: [
-        {id: '00000000-0000-4000-8000-0000000000b1', name: null, currency: 'EUR', created: false},
-        {id: '00000000-0000-4000-8000-0000000000b3', name: null, currency: 'EUR', created: false},
-        {id: '00000000-0000-4000-8000-0000000000f2', name: null, currency: 'EUR', created: false},
+        {
+          id: '00000000-0000-4000-8000-0000000000b1',
+          name: null,
+          currency: 'EUR',
+          created: false,
+          removedWithImport: false,
+        },
+        {
+          id: '00000000-0000-4000-8000-0000000000b3',
+          name: null,
+          currency: 'EUR',
+          created: false,
+          removedWithImport: false,
+        },
+        {
+          id: '00000000-0000-4000-8000-0000000000f2',
+          name: null,
+          currency: 'EUR',
+          created: false,
+          removedWithImport: false,
+        },
         {
           id: '00000000-0000-4000-8000-0000000000f9',
           name: 'Removed since: Rekening courant voor de vereniging van eigenaars Noord',
           currency: 'GBP',
           created: true,
+          removedWithImport: false,
         },
       ],
       statementGaps: [
@@ -167,7 +201,29 @@ function worstCase() {
       ],
     }),
   ];
-  return {connections, imports, open: '00000000-0000-4000-8000-0000000000b1'};
+  const candidate = (importedAccountId: string, syncedAccountId: string) => ({
+    importedAccountId,
+    syncedAccountId,
+    syncedConnectionId: '00000000-0000-4000-8000-0000000000a1',
+    match: 'bank' as const,
+    importedTransactionCount: 12_345,
+    importedFrom: '2019-01-01',
+    importedThrough: dateAgo(30),
+  });
+  return {
+    connections,
+    imports,
+    coveredThrough: {
+      '00000000-0000-4000-8000-0000000000f2': dateAgo(400),
+      '00000000-0000-4000-8000-0000000000f3': dateAgo(60),
+      '00000000-0000-4000-8000-0000000000f4': dateAgo(2),
+    },
+    joinCandidates: [
+      candidate('00000000-0000-4000-8000-0000000000f4', '00000000-0000-4000-8000-0000000000b1'),
+      candidate('00000000-0000-4000-8000-0000000000f4', '00000000-0000-4000-8000-0000000000b3'),
+    ],
+    open: '00000000-0000-4000-8000-0000000000b1',
+  };
 }
 
 test.describe('accounts layout', () => {
@@ -181,7 +237,7 @@ test.describe('accounts layout', () => {
     {width: 320, theme: 'light'},
     {width: 320, theme: 'dark'},
   ]) {
-    test(`Accounts and an account page keep rows, figures and actions whole at ${width}px in ${theme}, with demo and worst-case data`, async ({
+    test(`Accounts, an account's panel and Settings › Data imports keep rows, figures and actions whole at ${width}px in ${theme}, with demo and worst-case data`, async ({
       page,
       baseURL,
     }, testInfo) => {
@@ -219,80 +275,123 @@ test.describe('accounts layout', () => {
         const accounts = data.connections.flatMap((connection) => connection.bankAccounts);
         await expect(rows).toHaveCount(accounts.length);
         await expect(page.getByTestId('account-freshness').first()).toBeVisible();
+        if (name === 'worst case') {
+          await expect(page.getByTestId('join-review-line')).toBeVisible();
+          await expect(page.getByRole('region', {name: 'Unknown bank'})).toBeVisible();
+          await expect(
+            page.getByTestId('bank-problem').filter({hasText: 'Imported · up to'}),
+          ).toHaveCount(2);
+        }
 
+        for (const region of await page.getByRole('region').filter({has: rows}).all()) {
+          const box = await boxOf(region);
+          expect(box.x + box.width, name).toBeLessThanOrEqual(width);
+          for (const button of await region.getByRole('button').all()) {
+            const buttonBox = await boxOf(button);
+            expect(buttonBox.x + buttonBox.width, name).toBeLessThanOrEqual(width);
+          }
+        }
+        // Beside a long bank name, the name gives way: the source label stays whole.
+        for (const label of await page.getByTestId('account-freshness').all()) {
+          const box = await boxOf(label);
+          expect(box.x + box.width, name).toBeLessThanOrEqual(width);
+          expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth), name).toBe(true);
+        }
         for (const row of await rows.all()) {
-          const [rowBox, tileBox, linkBox] = await Promise.all([
-            boxOf(row),
-            boxOf(row.getByTestId('account-bank-logo')),
-            boxOf(row.getByRole('link')),
-          ]);
-          expect(rowBox.height, name).toBeGreaterThanOrEqual(60);
-          expect(tileBox, name).toMatchObject({width: 36, height: 36});
+          const rowBox = await boxOf(row);
+          expect(rowBox.height, name).toBeGreaterThanOrEqual(width >= 1024 ? 48 : 60);
           expect(rowBox.x + rowBox.width, name).toBeLessThanOrEqual(width);
-          expect(linkBox.x + linkBox.width, name).toBeLessThanOrEqual(rowBox.x + rowBox.width);
           for (const amount of await row.locator('.numeric').all())
             expect(await amount.evaluate((el) => el.scrollWidth <= el.clientWidth), name).toBe(
               true,
             );
         }
-        const total = page.getByTestId('accounts-total');
+        const figure = page.getByTestId('accounts-total-figure');
         if (name === 'demo') {
-          await expect(total).toContainText('€');
-          const figure = total.locator('.numeric').first();
-          expect(await figure.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+          await expect(figure).toContainText('€');
+          await expectTotalHeader(page, width, {besideFigure: width >= 390});
         }
-        if (name === 'worst case') await expect(total).toHaveCount(0);
+        if (name === 'worst case') await expect(figure).toHaveCount(0);
         await expectNoHorizontalOverflow(page);
         await page.screenshot({
           path: testInfo.outputPath(`accounts-${name}-${width}-${theme}.png`),
           fullPage: width > 640,
         });
 
-        await page.goto(`/accounts/${data.open}`);
-        const heading = page.getByRole('heading', {level: 1});
+        await page.goto(`/accounts?accountId=${data.open}`);
+        const panel = page.getByTestId('account-panel');
+        const heading = panel.getByRole('heading', {level: 2});
         await expect(heading).toBeVisible();
-        const balance = page.getByTestId('account-balance');
-        await expect(balance.locator('.recharts-surface')).toBeVisible();
-        for (const figure of await balance.locator('.numeric').all())
-          expect(await figure.evaluate((el) => el.scrollWidth <= el.clientWidth), name).toBe(true);
-        const transactions = page.getByRole('region', {name: 'Transactions'});
+        await expect(panel.locator('.recharts-surface')).toBeVisible();
+        const transactions = panel.getByRole('region', {name: 'Transactions'});
         await expect(transactions.getByRole('listitem').first()).toBeVisible();
-        const accountImports = page.getByRole('region', {name: /^Imports/});
-        if (name === 'worst case') await expect(accountImports).toBeVisible();
-        for (const card of [
-          balance,
-          transactions,
-          ...(name === 'worst case' ? [accountImports] : []),
-          page.getByTestId('account-about'),
-          page.getByTestId('account-settings'),
-        ]) {
-          const box = await boxOf(card);
-          expect(box.x + box.width, name).toBeLessThanOrEqual(width);
+        const panelBox = await boxOf(panel);
+        expect(panelBox.x + panelBox.width, name).toBeLessThanOrEqual(width);
+        // The rail sits beside the list on wide screens; phones open the account in a sheet.
+        let across = width;
+        if (width >= 1280) across = 416;
+        else if (width >= 1024) across = 320;
+        // Less its border.
+        expect(across - panelBox.width, name).toBeGreaterThanOrEqual(0);
+        expect(across - panelBox.width, name).toBeLessThanOrEqual(2);
+        for (const part of await panel.locator('dl > div, section, .numeric').all()) {
+          const box = await boxOf(part);
+          const what = `${name}: ${await part.evaluate((el) => el.textContent?.slice(0, 40))}`;
+          expect(box.x + box.width, what).toBeLessThanOrEqual(panelBox.x + panelBox.width + 1);
         }
-        expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth), name).toBe(true);
-        const [balanceBox, aboutBox] = await Promise.all([
-          boxOf(balance),
-          boxOf(page.getByTestId('account-about')),
-        ]);
-        expect(aboutBox.x > balanceBox.x, name).toBe(width >= 1024);
+        for (const figure of await panel.locator('.numeric').all())
+          expect(await figure.evaluate((el) => el.scrollWidth <= el.clientWidth), name).toBe(true);
+        if (name === 'demo') {
+          // The range picker sits at the right of the line above the chart.
+          const rangeBox = await boxOf(panel.getByRole('radiogroup', {name: 'Balance range'}));
+          const noteBox = await boxOf(panel.getByTestId('balance-change'));
+          expect(rangeBox.x, 'picker right of the note').toBeGreaterThanOrEqual(
+            noteBox.x + noteBox.width,
+          );
+          expect(rangeBox.y, 'picker on the note row').toBeLessThanOrEqual(
+            noteBox.y + noteBox.height,
+          );
+          expect(rangeBox.y + rangeBox.height, 'picker on the note row').toBeGreaterThanOrEqual(
+            noteBox.y,
+          );
+          // Every fact row is as tall as a row with a field, and its label sits level with its value.
+          const rows = [
+            ...(await panel.locator('dl > div').all()),
+            panel.getByTestId('account-hidden-setting'),
+            panel.getByRole('button', {name: /^Remove /}).locator('..'),
+          ];
+          const heights = await Promise.all(rows.map(async (row) => (await boxOf(row)).height));
+          for (const height of heights)
+            expect(Math.abs(height - Math.max(...heights)), `${width}px row height`).toBeLessThan(
+              1,
+            );
+          for (const row of await panel.locator('dl > div').all()) {
+            const label = await boxOf(row.locator('dt'));
+            const value = await boxOf(row.locator('dd'));
+            expect(
+              Math.abs(label.y + label.height / 2 - (value.y + value.height / 2)),
+              `${await row.locator('dt').textContent()} centred`,
+            ).toBeLessThan(1);
+          }
+        }
         await expectNoHorizontalOverflow(page);
         await page.screenshot({
           path: testInfo.outputPath(`account-${name}-${width}-${theme}.png`),
           fullPage: width > 640,
         });
 
-        await page.goto('/accounts?tab=imports');
+        await page.goto('/settings/data');
         const importRows = page.getByTestId('bank-import-row');
         await expect(importRows).toHaveCount(data.imports.length);
         for (const row of await importRows.all()) {
           const rowBox = await boxOf(row);
-          expect(rowBox.height, name).toBeGreaterThanOrEqual(60);
+          expect(rowBox.height, name).toBeGreaterThanOrEqual(56);
           expect(rowBox.x + rowBox.width, name).toBeLessThanOrEqual(width);
           for (const line of await row.locator('.truncate').all())
             expect(await line.evaluate((el) => el.clientWidth > 0), name).toBe(true);
         }
         await expectNoHorizontalOverflow(page);
-        await importRows.first().getByRole('button').click();
+        await importRows.first().click();
         const summary = page.getByRole('dialog').getByTestId('bank-import-summary');
         await expect(summary).toBeVisible();
         const summaryBox = await boxOf(summary);
@@ -304,6 +403,153 @@ test.describe('accounts layout', () => {
         await expectNoHorizontalOverflow(page);
         await page.screenshot({path: testInfo.outputPath(`import-${name}-${width}-${theme}.png`)});
       }
+
+      // The longest total a figure can hold keeps its size and one line, the range picker giving way below it.
+      data = {
+        ...demo(),
+        connections: [
+          {
+            ...MOCK_CONNECTION,
+            bankAccounts: MOCK_CONNECTION.bankAccounts.map((bankAccount) => ({
+              ...bankAccount,
+              currentBalanceAmount: '987654321.98',
+              currentBalanceInBaseCurrency: '987654321.98',
+            })),
+          },
+        ],
+      };
+      await page.goto('/accounts');
+      await expect(page.getByTestId('accounts-total-figure')).toHaveText('€1,975,308,643.96');
+      await expectTotalHeader(page, width, {besideFigure: width >= 1024});
+      await expectNoHorizontalOverflow(page);
     });
   }
 });
+
+test.describe('accounts balance line', () => {
+  test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
+
+  for (const width of [375, 1280]) {
+    test(`labels its x axis without overlap and inside the chart over every range at ${width}px`, async ({
+      page,
+      baseURL,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      await routeMockedBankApp(page, baseURL);
+      const iso = (date: Date) =>
+        `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      const now = new Date();
+      const monthsBack = (months: number) =>
+        iso(new Date(now.getFullYear(), now.getMonth() - months, 1));
+      // Over three years of history, so All is labelled by year.
+      let historyStart = monthsBack(40);
+      await mockAccountsApi(page, () => ({connections: [MOCK_CONNECTION], imports: []}));
+      await page.route('**/bank-transactions/balance-trend?**', (route) => {
+        const url = new URL(route.request().url());
+        const interval = url.searchParams.get('interval')!;
+        const from = url.searchParams.get('from')!;
+        const to = url.searchParams.get('to')!;
+        const ends: string[] = [];
+        const start = new Date(`${from > historyStart ? from : historyStart}T00:00:00`);
+        for (let day = start; iso(day) <= to;) {
+          const end = interval === 'day' ? day : new Date(day.getFullYear(), day.getMonth() + 1, 0);
+          ends.push(iso(end) < to ? iso(end) : to);
+          day = new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1);
+        }
+        return route.fulfill({
+          json: {
+            baseCurrency: 'EUR',
+            interval,
+            periods: ends.map((end, index) => ({
+              start: end,
+              end,
+              complete: end < to,
+              total: (12_000 + 37 * index).toFixed(2),
+              accounts: [],
+            })),
+          },
+        });
+      });
+      await page.goto('/accounts');
+      const total = page.getByTestId('accounts-total');
+      const chart = total.locator('[data-slot="chart"]');
+      const ranges = total.getByRole('radiogroup', {name: 'Balance range'});
+      const latestMonth = `${now.toLocaleString('en-US', {month: 'short'})} ${String(now.getFullYear()).slice(2)}`;
+      for (const [range, label, rows, latest] of [
+        ['3 months', /^[A-Z][a-z]{2}$/, 90, undefined],
+        ['1 year', /^[A-Z][a-z]{2}$/, 13, undefined],
+        ['All time', /^\d{4}$/, 42, undefined],
+        // Fourteen months, labelled with their year: the latest one is wide enough to overhang the right edge.
+        ['All time', /^[A-Z][a-z]{2} \d{2}$/, 15, latestMonth],
+      ] as const) {
+        if (latest) {
+          historyStart = monthsBack(13);
+          await page.reload();
+        } else await ranges.getByRole('radio', {name: range}).click();
+        const labels = chart.locator('.recharts-xAxis-tick-labels text');
+        await expect(labels.first()).toHaveText(label);
+        // The range's points are in: a header row and one per point (3 months of days, 89 to 92).
+        await expect
+          .poll(() => total.getByRole('table').getByRole('row').count(), range)
+          .toBeGreaterThanOrEqual(rows);
+        if (rows < 90) await expect(total.getByRole('table').getByRole('row')).toHaveCount(rows);
+        const texts = await labels.allTextContents();
+        expect(texts.length, range).toBeGreaterThan(1);
+        for (const text of texts) expect(text, range).toMatch(label);
+        if (latest) expect(texts[texts.length - 1], 'the latest month is labelled').toBe(latest);
+        const chartBox = await boxOf(chart);
+        const boxes = await Promise.all((await labels.all()).map((tick) => boxOf(tick)));
+        boxes.sort((a, b) => a.x - b.x);
+        boxes.forEach((box, at) => {
+          expect(box.x, `${range} label inside`).toBeGreaterThanOrEqual(chartBox.x);
+          expect(box.x + box.width, `${range} label inside`).toBeLessThanOrEqual(
+            chartBox.x + chartBox.width,
+          );
+          if (at > 0)
+            expect(
+              box.x - (boxes[at - 1].x + boxes[at - 1].width),
+              `${range} apart`,
+            ).toBeGreaterThanOrEqual(7.5);
+        });
+      }
+    });
+  }
+});
+
+/**
+ * The total's figure stays on one line, unclipped, and the range picker sits whole on the figure's row at its right
+ * or, where the two don't fit, under the figure; on phones each range is a 44px target.
+ */
+async function expectTotalHeader(
+  page: Page,
+  width: number,
+  {besideFigure}: {besideFigure: boolean},
+) {
+  const figure = page.getByTestId('accounts-total-figure');
+  const label = page.getByTestId('accounts-total').getByText('Across all accounts');
+  const picker = page.getByRole('radiogroup', {name: 'Balance range'});
+  expect(await figure.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const fontSize = await figure.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const figureBox = await boxOf(figure);
+  expect(figureBox.height, 'one line').toBeLessThan(fontSize * 1.6);
+  const pickerBox = await boxOf(picker);
+  expect(pickerBox.x + pickerBox.width, 'picker inside the page').toBeLessThanOrEqual(width);
+  if (besideFigure) {
+    expect(Math.abs(pickerBox.y - (await boxOf(label)).y), 'picker on the figure row').toBeLessThan(
+      1,
+    );
+    expect(pickerBox.x, 'picker right of the figure').toBeGreaterThan(
+      figureBox.x + figureBox.width,
+    );
+  } else {
+    expect(pickerBox.y, 'picker under the figure').toBeGreaterThanOrEqual(
+      figureBox.y + figureBox.height,
+    );
+  }
+  if (width < 640)
+    for (const range of await picker.getByRole('radio').all()) {
+      const box = await boxOf(range);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+}

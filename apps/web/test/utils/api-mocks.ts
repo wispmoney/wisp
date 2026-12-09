@@ -116,10 +116,12 @@ export function routeBankConnectionsApi(page: Page, handler: (route: Route) => P
   });
 }
 
-export function mockBankConnections(
+export async function mockBankConnections(
   page: Page,
   connections: BankConnection[] | (() => BankConnection[]),
 ) {
+  // Accounts asks which imported accounts may be one of these banks' accounts: none, unless a spec says so.
+  await page.route('**/bank-connections/join-candidates', (route) => fulfillJson(route, []));
   return routeBankConnectionsApi(page, (route) =>
     fulfillJson(route, typeof connections === 'function' ? connections() : connections),
   );

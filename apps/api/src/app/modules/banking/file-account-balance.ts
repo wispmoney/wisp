@@ -58,3 +58,11 @@ function formatUnits(units: bigint): string {
 	const digits = (negative ? -units : units).toString().padStart(SCALE + 1, '0');
 	return `${negative ? '-' : ''}${digits.slice(0, -SCALE)}.${digits.slice(-SCALE)}`;
 }
+
+export type BalanceAnchor = FileAnchor & {source: 'file' | 'stated'};
+
+/** Of a balance the files state and one the owner entered, the one for the later day; the entered one on a tie. */
+export function newerBalanceAnchor(file: FileAnchor | null, stated: FileAnchor | null): BalanceAnchor | null {
+	if (file && (!stated || file.date > stated.date)) return {...file, source: 'file'};
+	return stated && {...stated, source: 'stated'};
+}

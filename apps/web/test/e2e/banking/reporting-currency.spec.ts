@@ -106,7 +106,7 @@ test.describe('fully mocked', () => {
     const setup = page.getByRole('region', {name: QUESTION});
     await expect(setup).toContainText('Your accounts are in EUR and GBP.');
     const title = await boxOf(page.getByRole('heading', {name: 'Accounts', level: 1}));
-    const bank = await boxOf(page.getByTestId('accounts-overview'));
+    const bank = await boxOf(page.locator('[data-testid^="bank-group-"]').first());
     const box = await boxOf(setup);
     expect(box.y).toBeGreaterThan(title.y + title.height);
     expect(box.y + box.height).toBeLessThan(bank.y);

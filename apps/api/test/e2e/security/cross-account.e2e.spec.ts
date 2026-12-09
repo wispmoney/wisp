@@ -64,6 +64,7 @@ const OWNED_ROWS: Record<string, string> = {
 	bank_imports: 't."accountId" = $1',
 	bank_import_doubtful_rows: 't."importId" IN (SELECT id FROM bank_imports WHERE "accountId" = $1)',
 	bank_import_layouts: 't."accountId" = $1',
+	bank_account_kept_apart: 't."accountId" = $1',
 	bank_import_layout_proposals: 't."accountId" = $1',
 	bank_import_layout_misses: 't."accountId" = $1',
 	bank_requests: 't."accountId" = $1',
@@ -239,6 +240,12 @@ describe('Cross-account access', () => {
 		).body;
 		const fileBankAccountId: string = imported.accounts[0].id;
 		await agent.put(`/import-reminders/${fileBankAccountId}`).send({day: 5}).expect(200);
+		await app
+			.get(DataSource)
+			.query(
+				`INSERT INTO "bank_account_kept_apart" ("accountId", "importedBankAccountId", "syncedBankAccountId") VALUES ($1, $2, $3)`,
+				[account.id, fileBankAccountId, bankAccount.id],
+			);
 		const fileConnectionId = (await fixtures.bankAccounts.findOneOrFail({
 			where: {id: fileBankAccountId},
 			relations: {bankConnection: true},

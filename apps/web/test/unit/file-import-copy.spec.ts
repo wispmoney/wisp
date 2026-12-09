@@ -212,30 +212,69 @@ test('the date range names the year once when both dates share it', () => {
   expect(formatDateRange(null, null)).toBeNull();
 });
 
-test('removing an import says what goes and what stays', () => {
-  const account = (created: boolean) => ({
-    id: '00000000-0000-4000-8000-000000000302',
-    name: null,
+test('removing an import says what goes and names each account that goes with it', () => {
+  const account = (name: string, removedWithImport: boolean) => ({
+    id: `id-${name}`,
+    name,
     currency: 'EUR',
-    created,
+    created: removedWithImport,
+    removedWithImport,
   });
+  const nameOf = ({name}: {name: string | null}) => name!;
   expect(
-    removeDescription({rowsAdded: 212, accounts: [account(false)]}, {intoSyncedAccount: true}),
+    removeDescription(
+      {rowsAdded: 212, accounts: [account('Example Current', false)]},
+      {intoSyncedAccount: true, nameOf},
+    ),
   ).toBe(
     'This removes the 212 transactions it added. Any that bank sync has picked up since then are kept.',
   );
   expect(
-    removeDescription({rowsAdded: 1, accounts: [account(true)]}, {intoSyncedAccount: false}),
+    removeDescription(
+      {rowsAdded: 1, accounts: [account('Example Card', true), account('Example Current', false)]},
+      {intoSyncedAccount: false, nameOf},
+    ),
+  ).toBe('This removes the transaction it added. Example Card is removed with it.');
+  expect(
+    removeDescription(
+      {
+        rowsAdded: 0,
+        accounts: [
+          account('Example Card', true),
+          account('Example Savings', true),
+          account('Example Loan', true),
+        ],
+      },
+      {intoSyncedAccount: false, nameOf},
+    ),
   ).toBe(
-    'This removes the transaction it added. The account it created is removed too, unless another import also added transactions to it.',
+    'It added no transactions, so none are removed. Example Card, Example Savings and Example Loan are removed with it.',
+  );
+  // An account's import reminder goes with it.
+  const reminded = ({name}: {name: string | null}) => name !== 'Example Loan';
+  expect(
+    removeDescription(
+      {rowsAdded: 1, accounts: [account('Example Card', true), account('Example Loan', false)]},
+      {intoSyncedAccount: false, nameOf, remindedOf: reminded},
+    ),
+  ).toBe(
+    'This removes the transaction it added. Example Card and its monthly import reminder are removed with it.',
   );
   expect(
     removeDescription(
-      {rowsAdded: 0, accounts: [account(true), account(true)]},
-      {intoSyncedAccount: false},
+      {
+        rowsAdded: 0,
+        accounts: [
+          account('Example Card', true),
+          account('Example Savings', true),
+          account('Example Loan', true),
+        ],
+      },
+      {intoSyncedAccount: false, nameOf, remindedOf: reminded},
     ),
   ).toBe(
-    'It added no transactions, so none are removed. The accounts it created are removed too, unless another import also added transactions to them.',
+    'It added no transactions, so none are removed. Example Card, Example Savings and Example Loan are removed with it. ' +
+      'The monthly import reminders for Example Card and Example Savings stop too.',
   );
 });
 

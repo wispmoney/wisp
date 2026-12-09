@@ -1,41 +1,10 @@
 import {FileUp} from 'lucide-react';
-import {type MouseEvent, type Ref, useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
-
-import {Button} from '@/components/ui/button';
-import {cn} from '@/utils/cn';
 
 import {droppedFiles, folderNotRead} from '../utils/dropped-files';
 import {IMPORT_TILE} from '../utils/import-tile';
 import {dragHasFiles, useCanDropFiles} from './drop-files';
-
-export function ImportFileButton({
-  ref,
-  onClick,
-  primary = false,
-  className,
-}: {
-  ref?: Ref<HTMLButtonElement>;
-  onClick: (event: MouseEvent<HTMLElement>) => void;
-  primary?: boolean;
-  className?: string;
-}) {
-  return (
-    <Button
-      ref={ref}
-      variant={primary ? 'default' : 'outline'}
-      onClick={onClick}
-      data-testid='import-file-button'
-      className={cn(
-        'max-md:h-auto max-md:min-h-11 max-md:max-w-full max-md:whitespace-normal',
-        className,
-      )}
-    >
-      <FileUp />
-      Import a file
-    </Button>
-  );
-}
 
 /**
  * Files dragged anywhere over the page: while `enabled` (a fine pointer, the import dialog closed) an overlay

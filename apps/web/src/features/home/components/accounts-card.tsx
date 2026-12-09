@@ -1,9 +1,14 @@
 import {Link} from '@tanstack/react-router';
-import type {BankConnection, BankImportSummary} from '@wisp/contracts';
+import type {BankConnection, DataCoverage} from '@wisp/contracts';
 import type {ReactNode} from 'react';
 
-import {accountFreshness} from '@/features/accounts/utils/account-freshness';
-import {type Money, accountBalance, groupAccounts} from '@/features/accounts/utils/account-groups';
+import {accountFreshness, coveredThroughOf} from '@/features/accounts/utils/account-freshness';
+import {
+  type Money,
+  accountBalance,
+  groupAccounts,
+  importedBesideSync,
+} from '@/features/accounts/utils/account-groups';
 import {accountName} from '@/features/banking/utils/bank-account-name';
 import {LoadingLabel, TextBone, TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {useBankSync} from '@/hooks/use-current-account';
@@ -17,12 +22,12 @@ const money = (value: Money) => formatCurrency(value.amount, value.currency);
 
 export function AccountsCard({
   connections,
-  imports,
+  coverage,
   now,
   editing,
 }: {
   connections: BankConnection[] | undefined;
-  imports?: BankImportSummary[];
+  coverage?: DataCoverage;
   now: number;
   editing?: CardEditing;
 }) {
@@ -66,16 +71,16 @@ export function AccountsCard({
           const balance = accountBalance(account);
           const freshness = accountFreshness({
             connection,
-            accountId: account.id,
-            imports,
+            coveredThrough: coveredThroughOf(coverage, account.id),
             now,
             bankSync,
+            besideSync: importedBesideSync(account, connections),
           });
           return (
             <li key={account.id}>
               <Link
-                to='/accounts/$accountId'
-                params={{accountId: account.id}}
+                to='/accounts'
+                search={{accountId: account.id}}
                 className='grid min-h-15 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
               >
                 <span className='min-w-0'>

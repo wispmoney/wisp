@@ -64,7 +64,7 @@ export class BankAccount {
 
 	/**
 	 * A balance the owner entered for an imported-files account, and the day (in their time zone) they entered it.
-	 * It anchors the account's balance only while no imported row states one (`FileAccountBalanceService`).
+	 * It anchors the account's balance until a statement states one for a later day (`FileAccountBalanceService`).
 	 */
 	@Column({type: 'numeric', precision: 20, scale: 8, nullable: true})
 	statedBalanceAmount: string | null;
@@ -74,11 +74,15 @@ export class BankAccount {
 
 	/**
 	 * The bank that holds the account (`bank-identity.ts`): its connection's institution, or for an imported-files
-	 * account the best evidence its statements gave; null when nothing says. Exchange legs on the imported-files
-	 * connection pair only within one.
+	 * account the bank the owner set, else the evidence of the first import that gave any (a name over a BIC within
+	 * that drop); null when nothing says. Exchange legs on the imported-files connection pair only within one.
 	 */
 	@Column({type: 'varchar', nullable: true})
 	bankIdentity: BankIdentity | null;
+
+	/** How the bank a name `bankIdentity` names is spelled for display; null for a BIC or no identity. */
+	@Column({type: 'varchar', length: 255, nullable: true})
+	bankName: string | null;
 
 	@Column({type: 'boolean', default: true})
 	isActive: boolean;

@@ -8,8 +8,8 @@ nothing of it (Add data then opens Connect a bank alone). Add data opens the she
 **Import a statement file** and **Connect a bank**; the first step of each goes back to them. An
 account without bank sync has the import alone, so Add data opens it directly, and a bank's answer
 to a connection started before bank sync was taken away opens nothing.
-Accounts' **Import a file**, its empty page and an account page's **Import a newer file** open the
-sheet at the import's first step. No copy calls import a fallback or assumes a bank is connected.
+On Accounts, **Import a file** and **Import a newer file** (empty page, stale bank, account panel)
+open the sheet at the import's first step. No copy calls import a fallback or assumes a bank is connected.
 
 - **Bank picker.** Import a file starts at "Which bank is the file from?", built from Connect a
   bank's picker parts over the shared bank list (`BANK_LIST` in `@wisp/contracts`). The country
@@ -52,12 +52,13 @@ sheet at the import's first step. No copy calls import a fallback or assumes a b
 - **Possible duplicates** (`src/features/file-import/components/doubtful-rows-review.tsx`). Nothing is
   preselected, and a saved answer is final. When every row is on a synced account, a line says
   the bank has usually sent them already, so any can be skipped.
-- **Imports list.** On Accounts' Imports tab, and on an account page for the imports that wrote to
-  it. Removing an import, or a connection it wrote to, deletes the import, so it leaves the
-  list.
+- **Imports list.** In Settings › Data (five, then Show all), and in an account's panel for the
+  imports that wrote to it. Removing an import, or a connection it wrote to, deletes the import, so
+  it leaves the list. Its confirmation names the imported accounts going with it.
 - **Column preview.** The bank a layout is saved under is a `Select` of the owner's own banks, then
   **Other** with a "Bank name" input. A failed load of that list is a section `LoadErrorState` and
   no toast (`quiet`), and Looks right stays disabled until it loads. With no guess from Wisp nothing is picked.
-- **Imported files.** An imported-files account names no bank (its About card says Data from:
-  Imported files), and its freshness line runs up to its newest import's last day. It never shows consent, sync or
-  reconnecting.
+- **Imported files.** An imported account sits under its bank on Accounts (Unknown bank when its
+  statements named none; the panel's Bank picker changes it) and runs to its own last covered day.
+  After 35 days a bank of only imported accounts turns amber and asks for a newer file; beside sync
+  the date stays muted.

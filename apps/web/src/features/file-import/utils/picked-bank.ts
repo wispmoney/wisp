@@ -17,6 +17,14 @@ export function bankShortName(bank: Pick<Bank, 'name'>) {
   return bank.name.replace(/\s*\(.*\)$/, '');
 }
 
+/** The listed bank an imported account's bank name names, by its name or its name without the note in brackets. */
+export function listedBankNamed(name: string): Bank | undefined {
+  const key = bankNameKey(name);
+  return BANK_LIST.find(
+    (bank) => bankNameKey(bank.name) === key || bankNameKey(bankShortName(bank)) === key,
+  );
+}
+
 export function bankWhere(bank: Pick<Bank, 'country'>) {
   return bank.country ? countryName(bank.country) : 'Several countries';
 }

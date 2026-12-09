@@ -204,6 +204,14 @@ async function seedAccount(dataSource: DataSource, label: string): Promise<strin
 		`INSERT INTO "bank_account_balances" ("bankAccountId", "bankSyncRunId", "balanceType", "amount", "currency") VALUES ($1, $2, 'CLBD', 10, 'EUR')`,
 		[bankAccountId, syncRunId],
 	);
+	const importedBankAccountId = await one(
+		`INSERT INTO "bank_accounts" ("bankConnectionId", "providerAccountId", "identificationHash", "currency") VALUES ($1, $2, $3, 'EUR') RETURNING "id"`,
+		[connectionId, `${label}-imported-account`, `${label}-imported-identification`],
+	);
+	await dataSource.query(
+		`INSERT INTO "bank_account_kept_apart" ("accountId", "importedBankAccountId", "syncedBankAccountId") VALUES ($1, $2, $3)`,
+		[accountId, importedBankAccountId, bankAccountId],
+	);
 	const importId = await one(
 		`INSERT INTO "bank_imports" ("accountId", "bankConnectionId", "fileHash", "format", "filesCount", "rowsParsed", "rowsAdded", "rowsAlreadyPresent", "bankAccountIds", "createdBankAccountIds")
 		VALUES ($1, $2, $3, 'csv', 1, 1, 1, 0, ARRAY[$4::uuid], '{}') RETURNING "id"`,

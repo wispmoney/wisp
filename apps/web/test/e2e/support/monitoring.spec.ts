@@ -8,7 +8,7 @@ import {mockApi} from '../../utils/api-mocks';
 test.use({storageState: {cookies: [], origins: []}, viewport: {width: 1280, height: 900}});
 
 const ACCOUNT_ID = '0b6f3c1e-8d2a-4f5b-9c7e-1a2b3c4d5e6f';
-const ACCOUNT_PAGE = `/accounts/${ACCOUNT_ID}?search=Example%20Shop`;
+const ACCOUNT_PAGE = `/accounts?accountId=${ACCOUNT_ID}&search=Example%20Shop`;
 const TRACKER = 'https://errors.example.test';
 const MARKER = 'Example failure thrown by the monitoring spec';
 
@@ -66,7 +66,7 @@ test('an error goes to the tracker named by the server, with route templates and
   await page.goto(ACCOUNT_PAGE);
   // Error tracking loads after the page, so the first error shows it has started.
   const first = await throwUntilSent(`${MARKER} on the account page`);
-  expect(first.event).toMatchObject({transaction: '/accounts/$accountId'});
+  expect(first.event).toMatchObject({transaction: '/accounts'});
   await page
     .getByRole('navigation', {name: 'Primary'})
     .getByRole('link', {name: 'Recurring'})
@@ -82,7 +82,7 @@ test('an error goes to the tracker named by the server, with route templates and
     breadcrumbs: [
       expect.objectContaining({
         category: 'navigation',
-        data: {from: '/accounts/$accountId', to: '/recurring'},
+        data: {from: '/accounts', to: '/recurring'},
       }),
     ],
   });
@@ -129,7 +129,7 @@ test("a signed-in page load's speed samples go to the API under the route it ope
     })
     .toEqual(expect.arrayContaining(['TTFB', 'LCP']));
 
-  expect(reports.map(({route}) => route)).toEqual(reports.map(() => '/accounts/$accountId'));
+  expect(reports.map(({route}) => route)).toEqual(reports.map(() => '/accounts'));
   expect(new Set(metrics()).size).toBe(metrics().length);
   for (const {value} of reports.flatMap(({samples}) => samples))
     expect(value).toBeGreaterThanOrEqual(0);

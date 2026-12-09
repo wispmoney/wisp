@@ -247,6 +247,35 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 404,
 	},
 	{
+		route: 'get /bank-connections/join-candidates',
+		request: () => ({path: '/bank-connections/join-candidates'}),
+		status: 200,
+	},
+	{
+		route: 'post /bank-connections/join',
+		request: (a) => ({
+			path: '/bank-connections/join',
+			body: {join: [{importedAccountId: a.fileBankAccountId, syncedAccountId: a.bankAccountId}], keepApart: []},
+		}),
+		status: 404,
+	},
+	{
+		route: 'post /bank-connections/join',
+		request: (a, b) => ({
+			path: '/bank-connections/join',
+			body: {join: [], keepApart: [{importedAccountId: b.fileBankAccountId, syncedAccountId: a.bankAccountId}]},
+		}),
+		status: 404,
+	},
+	{
+		route: 'post /bank-connections/join',
+		request: (a, b) => ({
+			path: '/bank-connections/join',
+			body: {join: [{importedAccountId: a.fileBankAccountId, syncedAccountId: b.bankAccountId}], keepApart: []},
+		}),
+		status: 404,
+	},
+	{
 		route: 'delete /bank-connections/:connectionId/accounts/:accountId',
 		request: (a) => ({
 			path: `/bank-connections/${a.fileConnectionId}/accounts/${a.fileBankAccountId}`,

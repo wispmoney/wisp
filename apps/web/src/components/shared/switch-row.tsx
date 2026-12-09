@@ -1,5 +1,6 @@
 import {type ReactNode, useId} from 'react';
 
+import {PROPERTY_VALUE_HEIGHT} from '@/components/shared/property-list';
 import {Switch} from '@/components/ui/switch';
 import {cn} from '@/utils/cn';
 
@@ -12,7 +13,7 @@ type SwitchRowProps = {
   checked: boolean;
   disabled?: boolean;
   onCheckedChange: (checked: boolean) => void;
-  /** In a properties panel, which pads its rows itself: no side padding, a hairline under the row. */
+  /** In a properties panel, which pads its rows itself: no side padding, its rows' height, a hairline under the row. */
   flush?: boolean;
   'data-testid'?: string;
   switchTestId?: string;
@@ -36,12 +37,12 @@ export function SwitchRow({
     <div
       data-testid={testId}
       className={cn(
-        'relative flex min-h-16 touch-manipulation items-center justify-between gap-4 py-3 transition-colors',
-        flush ? 'border-b border-border/60' : 'px-4',
+        'relative flex touch-manipulation items-center justify-between gap-4 transition-colors',
+        flush ? 'border-b border-border/60 py-1.5' : 'min-h-16 px-4 py-3',
         !flush && !disabled && 'hover:wash-hover',
       )}
     >
-      <div className='min-w-0'>
+      <div className={cn('min-w-0', flush && cn('grid content-center', PROPERTY_VALUE_HEIGHT))}>
         <label
           htmlFor={id}
           className={cn(

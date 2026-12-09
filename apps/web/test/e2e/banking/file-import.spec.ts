@@ -32,6 +32,7 @@ import {
   openImport,
   openImportFromAddData,
   refused,
+  reopenImport,
   sentForm,
   statement,
 } from '../../utils/file-import';
@@ -126,17 +127,16 @@ test.describe('statement file import on Accounts', () => {
     });
 
     await page.goto('/accounts');
-    const connect = page.getByRole('button', {name: 'Connect a bank'});
-    await expect(page.getByRole('region', {name: 'Cash'})).toBeVisible();
-    const before = await boxOf(connect);
-    await expect(page.getByRole('button', {name: 'Import a file'})).toHaveCount(0);
+    const bank = page.getByRole('region', {name: 'Mock ASPSP'});
+    await expect(bank).toBeVisible();
+    const before = await boxOf(bank);
+    await expect(page.getByRole('button', {name: /Import/})).toHaveCount(0);
 
     release();
     await expect.poll(() => probes).toBe(1);
     await page.waitForTimeout(300);
-    expect(await boxOf(connect)).toEqual(before);
-    await expect(page.getByRole('button', {name: 'Import a file'})).toHaveCount(0);
-    await expect(page.getByRole('tab', {name: 'Imports'})).toHaveCount(0);
+    expect(await boxOf(bank)).toEqual(before);
+    await expect(page.getByRole('button', {name: /Import/})).toHaveCount(0);
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
     // A 404 is the answer, so it is not asked again.
     expect(probes).toBe(1);
@@ -165,12 +165,12 @@ test.describe('statement file import on Accounts', () => {
       fulfillJson(route, {statusCode: 500, message: 'Internal server error'}, 500),
     );
 
-    await page.goto('/accounts');
+    await page.goto('/settings/data');
     await waitOutRetries();
 
-    await expect(page.getByRole('button', {name: 'Import a file'})).toBeVisible();
-    await page.getByRole('tab', {name: 'Imports'}).click();
-    await expect(page.getByText("Couldn't load your imports")).toBeVisible();
+    await expect(
+      page.getByRole('region', {name: 'Imports'}).getByText("Couldn't load your imports"),
+    ).toBeVisible();
   });
 
   test('shows nothing of file import while a proxy answers its route', async ({page}) => {
@@ -179,17 +179,16 @@ test.describe('statement file import on Accounts', () => {
       route.fulfill({status: 502, contentType: 'text/html', body: '<h1>502 Bad Gateway</h1>'}),
     );
 
-    await page.goto('/accounts');
+    await page.goto('/settings/data');
     const answered = await waitOutRetries();
     // Nothing on screen marks a failure that leaves import unknown, so, as in the import-off test, the page gets a
-    // moment after the last answer to show anything: a status-only check shows the button within that moment.
+    // moment after the last answer to show anything: a status-only check shows the group within that moment.
     await page.clock.resume();
     await page.waitForTimeout(300);
 
     expect(answered).toBe(4);
-    await expect(page.getByRole('region', {name: 'Cash'})).toBeVisible();
-    expect(await page.getByRole('button', {name: 'Import a file'}).count()).toBe(0);
-    expect(await page.getByRole('tab', {name: 'Imports'}).count()).toBe(0);
+    await expect(page.getByRole('heading', {name: 'Data', level: 2})).toBeVisible();
+    expect(await page.getByRole('region', {name: 'Imports'}).count()).toBe(0);
   });
 
   test('reads chosen files, lists the account they go to for renaming, then imports them and shows what they added, where they went and when', async ({
@@ -222,13 +221,7 @@ test.describe('statement file import on Accounts', () => {
     });
 
     await page.goto('/accounts');
-    const connect = page.getByRole('button', {name: 'Connect a bank'});
-    const importButton = page.getByRole('button', {name: 'Import a file'});
-    await expect(importButton).toBeVisible();
-    await expect(connect).toHaveCSS('background-color', await bgOf(page, 'bg-primary'));
-    const [importBox, connectBox] = await Promise.all([boxOf(importButton), boxOf(connect)]);
-    expect(importBox.x + importBox.width).toBeLessThan(connectBox.x);
-
+    const addData = page.getByTestId('app-sidebar').getByRole('button', {name: 'Add data'});
     const dialog = await openImport(page);
     await expect(dialog.getByText('Drop statement files here')).toBeVisible();
     await expect(
@@ -313,8 +306,8 @@ test.describe('statement file import on Accounts', () => {
 
     await dialog.getByRole('button', {name: 'Done'}).click();
     await expect(dialog).toBeHidden();
-    await expect(importButton).toBeFocused();
-    await page.getByRole('tab', {name: 'Imports'}).click();
+    await expect(addData).toBeFocused();
+    await page.goto('/settings/data');
     const row = page.getByTestId('bank-import-row').first();
     await expect(row).toContainText('3 files · 212 new');
     await expect(row).toContainText('Today · Example everyday account · 3 possible duplicates');
@@ -363,8 +356,20 @@ test.describe('statement file import on Accounts', () => {
           importSummary({
             rowsDoubtful: 0,
             accounts: [
-              {id: CHECKING.id, name: 'Holder Name', currency: 'EUR', created: false},
-              {id: FILE_ACCOUNT_ID, name: 'Example Card · EUR', currency: 'EUR', created: false},
+              {
+                id: CHECKING.id,
+                name: 'Holder Name',
+                currency: 'EUR',
+                created: false,
+                removedWithImport: false,
+              },
+              {
+                id: FILE_ACCOUNT_ID,
+                name: 'Example Card · EUR',
+                currency: 'EUR',
+                created: false,
+                removedWithImport: false,
+              },
             ],
             statementGaps: [
               {...gap, bankAccountId: CHECKING.id, amount: '-1200.00'},
@@ -723,12 +728,12 @@ test.describe('statement file import on Accounts', () => {
     ];
     const summary = importSummary({rowsAdded: 209, rowsDoubtful: 0, rowsRemovedBySync: 3});
     const api = await mockFileImport(page, {imports: [summary], neverSentRows: rows});
-    await page.goto('/accounts?tab=imports');
+    await page.goto('/settings/data');
 
     const listRow = page.getByTestId('bank-import-row');
     await expect(listRow).toContainText('3 files · 209 new');
     await expect(listRow).not.toContainText(/removed|never sent/i);
-    await listRow.getByRole('button', {name: '3 files · 209 new'}).click();
+    await listRow.click();
     const dialog = page.getByRole('dialog');
     const summaryBody = dialog.getByTestId('bank-import-summary');
     await expect(summaryBody.getByText('Possible duplicates')).toHaveCount(0);
@@ -799,11 +804,8 @@ test.describe('statement file import on Accounts', () => {
     ];
     const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 1, rowsRemovedBySync: 2});
     const api = await mockFileImport(page, {imports: [summary], neverSentRows: rows});
-    await page.goto('/accounts?tab=imports');
-    await page
-      .getByTestId('bank-import-row')
-      .getByRole('button', {name: '3 files · 212 new'})
-      .click();
+    await page.goto('/settings/data');
+    await page.getByTestId('bank-import-row').filter({hasText: '3 files · 212 new'}).click();
     const summaryBody = page.getByRole('dialog').getByTestId('bank-import-summary');
     await summaryBody.getByRole('button', {name: '1 row not added'}).click();
     const removedLine = summaryBody.getByRole('button', {
@@ -1264,8 +1266,7 @@ test.describe('statement file import on Accounts', () => {
     await expect(dialog.getByRole('status').getByText('Working out the columns…')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await page.getByRole('button', {name: 'Import a file'}).first().click();
-    dialog = page.getByRole('dialog');
+    dialog = await reopenImport(page);
     await expect(
       dialog.getByRole('alert').getByText("Wisp doesn't know this file's layout yet"),
     ).toBeVisible();
@@ -1505,7 +1506,7 @@ test.describe('statement file import on Accounts', () => {
     await expect(radios.nth(1)).toHaveAccessibleName(
       /^Rainy day\s*Savings · ••1234 · Example Bank$/,
     );
-    await expect(radios.nth(2)).toHaveAccessibleName(/^Example Bank EUR\s*Imported files$/);
+    await expect(radios.nth(2)).toHaveAccessibleName(/^Example Bank EUR\s*Imported$/);
     const tiles = question.getByTestId('bank-import-account-tile');
     await expect(tiles).toHaveCount(3);
     for (const index of [0, 1])
@@ -1727,11 +1728,8 @@ test.describe('statement file import on Accounts', () => {
       ),
     ];
     const api = await mockFileImport(page, {imports: [summary], doubtfulRows: rows});
-    await page.goto('/accounts?tab=imports');
-    await page
-      .getByTestId('bank-import-row')
-      .getByRole('button', {name: '3 files · 212 new'})
-      .click();
+    await page.goto('/settings/data');
+    await page.getByTestId('bank-import-row').filter({hasText: '3 files · 212 new'}).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', {name: 'Review 3 possible duplicates'}).click();
 
@@ -1806,7 +1804,15 @@ test.describe('statement file import on Accounts', () => {
   }) => {
     const summary = importSummary({
       rowsDoubtful: 4,
-      accounts: [{id: FILE_ACCOUNT_ID, name: null, currency: 'EUR', created: false}],
+      accounts: [
+        {
+          id: FILE_ACCOUNT_ID,
+          name: null,
+          currency: 'EUR',
+          created: false,
+          removedWithImport: false,
+        },
+      ],
     });
     const rows: BankImportDoubtfulRow[] = [
       doubtfulRow('00000000-0000-4000-8000-000000000611', 'Example Grocer', '-23.40', [
@@ -1831,11 +1837,8 @@ test.describe('statement file import on Accounts', () => {
         return fulfillJson(route, {statusCode: status, message: 'Synthetic failure'}, status);
       },
     );
-    await page.goto('/accounts?tab=imports');
-    await page
-      .getByTestId('bank-import-row')
-      .getByRole('button', {name: '3 files · 212 new'})
-      .click();
+    await page.goto('/settings/data');
+    await page.getByTestId('bank-import-row').filter({hasText: '3 files · 212 new'}).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', {name: 'Review 4 possible duplicates'}).click();
     const blocks = dialog.getByTestId('bank-import-doubtful-row');
@@ -1904,11 +1907,8 @@ test.describe('statement file import on Accounts', () => {
       ),
     );
     const api = await mockFileImport(page, {imports: [summary], doubtfulRows: rows});
-    await page.goto('/accounts?tab=imports');
-    await page
-      .getByTestId('bank-import-row')
-      .getByRole('button', {name: '3 files · 212 new'})
-      .click();
+    await page.goto('/settings/data');
+    await page.getByTestId('bank-import-row').filter({hasText: '3 files · 212 new'}).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', {name: 'Review 120 possible duplicates'}).click();
 
@@ -1986,7 +1986,13 @@ test.describe('statement file import on Accounts', () => {
       filesCount: 1,
       rowsDoubtful: 0,
       accounts: [
-        {id: FILE_ACCOUNT_ID, name: 'NL91 ABNA 0417 1643 00', currency: 'EUR', created: true},
+        {
+          id: FILE_ACCOUNT_ID,
+          name: 'NL91 ABNA 0417 1643 00',
+          currency: 'EUR',
+          created: true,
+          removedWithImport: false,
+        },
       ],
       accountsWithoutBalance: [
         {id: FILE_ACCOUNT_ID, name: 'NL91 ABNA 0417 1643 00', currency: 'EUR'},
@@ -2051,11 +2057,12 @@ test.describe('statement file import on Accounts', () => {
     await dialog.getByRole('button', {name: 'Done'}).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByTestId(`account-row-${FILE_ACCOUNT_ID}`)).toContainText('€1,250.40');
-    await openAccount(page, FILE_ACCOUNT_ID);
-    const balance = page.getByTestId('account-balance');
-    await expect(balance).toContainText('€1,250.40');
+    const panel = await openAccount(page, FILE_ACCOUNT_ID);
+    await expect(panel.getByTestId('account-balance')).toContainText('€1,250.40');
     await expect(
-      balance.getByRole('button', {name: 'Edit balance of Example Card · EUR'}),
+      panel
+        .getByTestId('account-balance-source')
+        .getByRole('button', {name: 'Edit balance of Example Card · EUR'}),
     ).toBeVisible();
   });
 
@@ -2072,7 +2079,15 @@ test.describe('statement file import on Accounts', () => {
     const summary = importSummary({
       filesCount: 1,
       rowsDoubtful: 0,
-      accounts: [{id: FILE_ACCOUNT_ID, name: null, currency: 'EUR', created: false}],
+      accounts: [
+        {
+          id: FILE_ACCOUNT_ID,
+          name: null,
+          currency: 'EUR',
+          created: false,
+          removedWithImport: false,
+        },
+      ],
       accountsWithoutBalance: [{id: FILE_ACCOUNT_ID, name: null, currency: 'EUR'}],
     });
     await mockFileImport(page, {imports: [summary], uploads: [created(summary)]});
@@ -2106,9 +2121,10 @@ test.describe('statement file import on Accounts', () => {
     await expect(
       page.getByText('Connect a bank to keep its accounts up to date, or import statement files.'),
     ).toBeVisible();
-    // The header's pair and the empty page's pair.
-    await expect(page.getByRole('button', {name: 'Connect a bank'})).toHaveCount(2);
-    await expect(page.getByRole('button', {name: 'Import a file'})).toHaveCount(2);
+    // The empty page is the only place on Accounts with both ways in.
+    const main = page.getByTestId('accounts-page');
+    await expect(main.getByRole('button', {name: 'Connect a bank'})).toHaveCount(1);
+    await expect(main.getByRole('button', {name: 'Import a file'})).toHaveCount(1);
 
     const transfer = await page.evaluateHandle(() => {
       const data = new DataTransfer();
@@ -2184,7 +2200,9 @@ test.describe('statement file import on Accounts', () => {
     await expect(dialog.getByRole('button', {name: 'Importing…'})).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole('button', {name: 'Import a file'})).toBeFocused();
+    await expect(
+      page.getByTestId('app-sidebar').getByRole('button', {name: 'Add data'}),
+    ).toBeFocused();
 
     release();
     const toast = page.locator('[data-sonner-toast]').filter({hasText: 'Imported 3 files'});
@@ -2231,7 +2249,7 @@ test.describe('statement file import on Accounts', () => {
     expect(api.previews).toHaveLength(1);
     expect(api.uploads).toHaveLength(1);
 
-    await page.getByRole('button', {name: 'Import a file'}).click();
+    await reopenImport(page);
     await expect(dialog.getByRole('button', {name: 'Importing…'})).toBeVisible();
     await expect(
       dialog.getByRole('list', {name: 'Chosen files'}).getByRole('listitem'),
@@ -2326,7 +2344,7 @@ test.describe('statement file import on Accounts', () => {
     const failed = page.getByText("Couldn't import these files");
     await expect(failed).toBeVisible();
     expect(await countAfterToasts(page, failed)).toBe(1);
-    await page.getByRole('button', {name: 'Import a file'}).first().click();
+    await reopenImport(page);
     const alert = dialog.getByRole('alert');
     await expect(alert.getByText("Couldn't import these files")).toBeVisible();
     await expect(alert).toContainText('The server had an error.');
@@ -2492,9 +2510,7 @@ test.describe('statement file import on Accounts', () => {
       `${'example-bank-statement-current-account-'.repeat(3)}v3`.slice(0, 86) + '.xml';
     const LONG_ACCOUNT = 'Household shared everyday spending account with a long alias';
 
-    test('keeps both header actions on one row and every state inside 390px and 320px', async ({
-      page,
-    }) => {
+    test('keeps Accounts and every state of the import inside 390px and 320px', async ({page}) => {
       test.setTimeout(40_000);
       expect(LONG_NAME).toHaveLength(90);
       expect(LONG_ACCOUNT).toHaveLength(60);
@@ -2506,8 +2522,14 @@ test.describe('statement file import on Accounts', () => {
         rowsDoubtful: 40,
         rowsNotInBank: 1_234,
         accounts: [
-          {id: CHECKING.id, name: null, currency: 'EUR', created: false},
-          {id: FILE_ACCOUNT_ID, name: null, currency: 'EUR', created: true},
+          {id: CHECKING.id, name: null, currency: 'EUR', created: false, removedWithImport: false},
+          {
+            id: FILE_ACCOUNT_ID,
+            name: null,
+            currency: 'EUR',
+            created: true,
+            removedWithImport: false,
+          },
         ],
         accountsWithoutBalance: [{id: FILE_ACCOUNT_ID, name: null, currency: 'EUR'}],
       });
@@ -2567,20 +2589,7 @@ test.describe('statement file import on Accounts', () => {
         ],
       });
       await page.goto('/accounts');
-
-      const connect = page.getByRole('button', {name: 'Connect a bank'});
-      const importButton = page.getByRole('button', {name: 'Import a file'});
-      await expect(importButton).toBeVisible();
-      const [title, importBox, connectBox] = await Promise.all([
-        boxOf(page.getByRole('heading', {name: 'Accounts', level: 1})),
-        boxOf(importButton),
-        boxOf(connect),
-      ]);
-      expect(importBox.y).toBeGreaterThan(title.y + title.height - 1);
-      expect(importBox.y).toBe(connectBox.y);
-      expect(Math.abs(importBox.width - connectBox.width)).toBeLessThanOrEqual(1);
-      expect(importBox.height).toBeGreaterThanOrEqual(44);
-      expect(connectBox.height).toBeGreaterThanOrEqual(44);
+      await expect(page.getByTestId(/^account-row-/)).toHaveCount(2);
 
       for (const width of [390, 320]) {
         await page.setViewportSize({width, height: 700});

@@ -25,7 +25,7 @@ import {BankConnectionCallbackDto} from '../api/dtos/bank-connection-callback.dt
 import {BankAccount} from '../bank-account.entity';
 import {BankConnectionCallbackResult} from '../bank-connection-callback-result';
 import {BankConnection} from '../bank-connection.entity';
-import {BankIdentity, nameBankIdentity} from '../bank-identity';
+import {namedBank} from '../bank-identity';
 import {normalizeBankCode, truncate} from '../banking.utils';
 import {EnableBankingAccount, EnableBankingSession} from '../enable-banking.types';
 import {BankSyncNotEnabledException} from '../errors/bank-sync-not-enabled.exception';
@@ -350,7 +350,7 @@ export class BankAuthorizationService {
 					accountId,
 					targetConnection.id,
 					fileConnection,
-					nameBankIdentity(session.aspsp.name),
+					namedBank(session.aspsp.name),
 					session.accounts,
 				);
 
@@ -388,7 +388,7 @@ export class BankAuthorizationService {
 		connectionId: BankConnection['id'],
 		/** The owner's imported-files connection, locked by the caller's transaction; null when it has none. */
 		fileConnection: BankConnection | null,
-		bankIdentity: BankIdentity,
+		bank: ReturnType<typeof namedBank>,
 		accounts: EnableBankingAccount[],
 	): Promise<void> {
 		const bankAccountRepository = manager.getRepository(BankAccount);
@@ -397,7 +397,7 @@ export class BankAuthorizationService {
 			if (!account.uid) continue;
 
 			let takenBack = false;
-			const values = {...this.toBankAccountValues(account), bankIdentity};
+			const values = {...this.toBankAccountValues(account), ...bank};
 			let bankAccount = await bankAccountRepository.findOne({
 				where: {bankConnection: {id: connectionId, accountId: ownerId}, providerAccountId: account.uid},
 			});

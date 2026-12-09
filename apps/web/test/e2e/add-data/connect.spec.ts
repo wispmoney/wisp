@@ -5,7 +5,7 @@ import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {mockAccountsApi} from '../../utils/accounts';
 import {fulfillJson, fulfillRedirect, mockJson} from '../../utils/api-mocks';
-import {accountRow, routeMockedBankApp} from '../../utils/bank-connections';
+import {routeMockedBankApp} from '../../utils/bank-connections';
 import {countAfterToasts} from '../../utils/toasts';
 
 const BANK = {name: 'Example Bank', country: 'NL', logoUrl: null};
@@ -65,9 +65,11 @@ test.describe('Connect a bank from Add data', () => {
     expect(authorizations).toEqual([{aspspName: 'Example Bank', aspspCountry: 'NL'}]);
     await expect(page.getByText('Bank connection added')).toBeVisible();
     await expect(page.getByTestId('add-data-sheet')).toHaveCount(0);
-    const row = accountRow(page, MOCK_CONNECTION.bankAccounts[0].id);
-    await expect(row).toContainText('Example Bank');
-    await expect(row.getByTestId('account-freshness')).toHaveText('Synced just now');
+    const bank = page.getByRole('region', {name: 'Example Bank'});
+    await expect(
+      bank.getByTestId(`account-row-${MOCK_CONNECTION.bankAccounts[0].id}`),
+    ).toBeVisible();
+    await expect(bank.getByTestId('account-freshness')).toHaveText('Synced just now');
   });
 
   test('back from the bank unfinished or without accounts, the sheet says nothing was connected and tries the same bank again, through a failed start', async ({

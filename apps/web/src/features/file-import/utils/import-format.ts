@@ -1,4 +1,4 @@
-import type {BankImportSummary} from '@wisp/contracts';
+import type {BankImportAccount, BankImportSummary} from '@wisp/contracts';
 import {format, isThisYear, isToday, isYesterday, parseISO} from 'date-fns';
 
 import {formatCurrency} from '@/utils/format-currency';
@@ -95,20 +95,42 @@ export function possibleDuplicates(count: number) {
  */
 export function removeDescription(
   summary: Pick<BankImportSummary, 'rowsAdded' | 'accounts'>,
-  {intoSyncedAccount}: {intoSyncedAccount: boolean},
+  {
+    intoSyncedAccount,
+    nameOf,
+    remindedOf = () => false,
+  }: {
+    intoSyncedAccount: boolean;
+    nameOf: (account: BankImportAccount) => string;
+    /** The account's import reminder is on, so it goes with the account. */
+    remindedOf?: (account: BankImportAccount) => boolean;
+  },
 ) {
   const added = summary.rowsAdded;
-  const created = summary.accounts.filter((account) => account.created).length;
+  const accounts = summary.accounts.filter((account) => account.removedWithImport);
+  const removed = accounts.map(nameOf);
+  const reminded = accounts.filter(remindedOf).map(nameOf);
   return [
     removedRows(added),
     intoSyncedAccount && added > 0 && 'Any that bank sync has picked up since then are kept.',
-    created === 1 &&
-      'The account it created is removed too, unless another import also added transactions to it.',
-    created > 1 &&
-      'The accounts it created are removed too, unless another import also added transactions to them.',
+    removed.length === 1 &&
+      (reminded.length === 1
+        ? `${removed[0]} and its monthly import reminder are removed with it.`
+        : `${removed[0]} is removed with it.`),
+    removed.length > 1 && `${listNames(removed)} are removed with it.`,
+    removed.length > 1 &&
+      reminded.length === 1 &&
+      `The monthly import reminder for ${reminded[0]} stops too.`,
+    removed.length > 1 &&
+      reminded.length > 1 &&
+      `The monthly import reminders for ${listNames(reminded)} stop too.`,
   ]
     .filter(Boolean)
     .join(' ');
+}
+
+function listNames(names: string[]) {
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
 function removedRows(added: number) {

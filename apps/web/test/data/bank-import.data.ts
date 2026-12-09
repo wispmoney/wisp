@@ -26,7 +26,9 @@ export function bankImport(
     rowsRemovedBySync: 0,
     dateFrom: '2026-10-01',
     dateTo: '2026-11-20',
-    accounts: [{id: accountId, name: null, currency: 'EUR', created: false}],
+    accounts: [
+      {id: accountId, name: null, currency: 'EUR', created: false, removedWithImport: false},
+    ],
     accountsWithoutBalance: [],
     statementGaps: [],
     createdAt: new Date().toISOString(),

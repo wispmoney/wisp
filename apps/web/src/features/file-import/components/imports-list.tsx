@@ -1,157 +1,124 @@
 import type {BankImportSummary} from '@wisp/contracts';
-import {ChevronRight, FileUp} from 'lucide-react';
-import {type MouseEvent, type ReactNode, useState} from 'react';
+import {FileUp} from 'lucide-react';
+import {type MouseEvent, useState} from 'react';
 
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
-import {Card} from '@/components/ui/card';
 import {Bone, TextBone} from '@/features/dashboard/components/loading';
+import {SettingsList} from '@/features/settings/components/settings-group';
+import {cn} from '@/utils/cn';
 
 import type {useBankImports} from '../api/use-bank-imports';
 import {formatImportedDay, importHeadline, possibleDuplicates} from '../utils/import-format';
 import {IMPORT_TILE} from '../utils/import-tile';
 import {importAccountName, useKnownAccounts} from './use-known-accounts';
 
-/** How many imports show before Show all: more where the list is the whole view. */
-const SHOWN = {page: 20, section: 10} as const;
-const ROW =
-  'grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 max-sm:grid-cols-[auto_minmax(0,1fr)]';
+const SHOWN = 5;
+const ROW = 'grid min-h-15 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-4 py-2';
 
+/** Every import, newest first: five, then Show all. Opening one shows its summary, where it can be undone. */
 export function ImportsList({
   query,
   onOpen,
-  accountId,
-  title = 'Imports',
-  size = 'section',
-  empty = null,
 }: {
   query: ReturnType<typeof useBankImports>;
   /** `event` is the click, whose button focus returns to. */
   onOpen: (summary: BankImportSummary, event: MouseEvent<HTMLElement>) => void;
-  accountId?: string;
-  title?: string;
-  /** `page` when the list is all its view shows: a failure then takes the page's own error card. */
-  size?: 'page' | 'section';
-  /** Shown in place of the list when there are no imports. */
-  empty?: ReactNode;
 }) {
-  const {data: all, error, isError, isFetching, refetch} = query;
+  const {data: imports, error, isError, isFetching, refetch} = query;
   const [showAll, setShowAll] = useState(false);
-  const imports =
-    accountId && all
-      ? all.filter((summary) => summary.accounts.some(({id}) => id === accountId))
-      : all;
 
   if (!imports) {
-    // Import is on but the list failed: the cards above stay; this section says so and retries.
-    if (!isError && !isFetching) return null;
-    const loading = (
-      <ul role='status' aria-label='Loading imports' className='divide-y'>
-        <ImportRowSkeleton />
-        <ImportRowSkeleton />
-      </ul>
-    );
-    // As the whole view, it loads and fails like other pages: no title until there is a list to name.
-    if (size === 'page')
-      return isFetching ? (
-        <Card className='overflow-hidden p-0'>{loading}</Card>
-      ) : (
-        <LoadErrorState title="Couldn't load your imports" error={error} onRetry={refetch} />
+    if (isFetching)
+      return (
+        <SettingsList>
+          <ul role='status' aria-label='Loading imports' className='divide-y'>
+            <ImportRowSkeleton />
+            <ImportRowSkeleton />
+          </ul>
+        </SettingsList>
       );
+    if (!isError) return null;
     return (
-      <ImportsSection title={title}>
-        {isFetching ? (
-          loading
-        ) : (
-          <LoadErrorState
-            size='section'
-            className='px-4 pb-4'
-            title="Couldn't load your imports"
-            error={error}
-            onRetry={refetch}
-          />
-        )}
-      </ImportsSection>
+      <LoadErrorState
+        size='section'
+        title="Couldn't load your imports"
+        error={error}
+        onRetry={refetch}
+      />
     );
   }
-  if (imports.length === 0) return empty;
-  const shown = showAll ? imports : imports.slice(0, SHOWN[size]);
+  if (imports.length === 0)
+    return <p className='text-body-small text-muted-foreground'>No imports yet</p>;
+  const shown = showAll ? imports : imports.slice(0, SHOWN);
 
   return (
-    <ImportsSection title={title}>
+    <SettingsList>
       <ul className='divide-y' data-testid='bank-imports-list'>
         {shown.map((summary) => (
-          <ImportRow
-            key={summary.id}
-            summary={summary}
-            onOpen={(event) => onOpen(summary, event)}
-          />
+          <li key={summary.id}>
+            <ImportRow summary={summary} onOpen={(event) => onOpen(summary, event)} />
+          </li>
         ))}
       </ul>
-      {!showAll && imports.length > SHOWN[size] && (
+      {!showAll && imports.length > SHOWN && (
         <Button variant='row' onClick={() => setShowAll(true)}>
-          Show all
+          Show all {imports.length.toLocaleString()}
         </Button>
       )}
-    </ImportsSection>
+    </SettingsList>
   );
 }
 
-function ImportsSection({title, children}: {title: string; children: React.ReactNode}) {
-  return (
-    <Card
-      role='region'
-      aria-labelledby='bank-imports-heading'
-      className='grid grid-cols-1 overflow-hidden p-0'
-    >
-      <h2 id='bank-imports-heading' className='px-4 pt-4 pb-2 text-card-title'>
-        {title}
-      </h2>
-      {children}
-    </Card>
-  );
-}
-
-function ImportRow({
+/**
+ * One import in the transaction row's shape: what it added, then when, the accounts it went to and anything to look at.
+ * Under an account (`except`), the line names only the other accounts it also went to.
+ */
+export function ImportRow({
   summary,
+  except,
   onOpen,
 }: {
   summary: BankImportSummary;
+  except?: string;
   onOpen: (event: MouseEvent<HTMLElement>) => void;
 }) {
   const known = useKnownAccounts();
+  const others = summary.accounts
+    .filter(({id}) => id !== except)
+    .map((account) => importAccountName(account, known))
+    .join(', ');
   const details = [
     formatImportedDay(summary.createdAt),
-    summary.accounts.map((account) => importAccountName(account, known)).join(', '),
+    others && (except ? `also ${others}` : others),
   ].filter(Boolean);
 
   return (
-    <li className='relative hover:wash-hover' data-testid='bank-import-row'>
-      <div className={ROW}>
-        <span aria-hidden='true' className={IMPORT_TILE}>
-          <FileUp strokeWidth={2} />
+    <button
+      type='button'
+      onClick={onOpen}
+      data-testid='bank-import-row'
+      className={cn(
+        ROW,
+        'w-full text-left hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+      )}
+    >
+      <span aria-hidden='true' className={IMPORT_TILE}>
+        <FileUp strokeWidth={2} />
+      </span>
+      <span className='min-w-0'>
+        <span className='block truncate text-body'>{importHeadline(summary)}</span>
+        <span className='block truncate text-body-small text-muted-foreground'>
+          {details.join(' · ')}
+          {summary.rowsDoubtful > 0 && (
+            <>
+              {' · '}
+              <span className='text-warning'>{possibleDuplicates(summary.rowsDoubtful)}</span>
+            </>
+          )}
         </span>
-        <span className='min-w-0'>
-          <button
-            type='button'
-            onClick={onOpen}
-            className='block w-full truncate text-left text-body after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring'
-          >
-            {importHeadline(summary)}
-          </button>
-          <span className='block truncate text-body-small text-muted-foreground'>
-            {details.join(' · ')}
-            {summary.rowsDoubtful > 0 && (
-              <>
-                {' · '}
-                <span className='text-warning'>{possibleDuplicates(summary.rowsDoubtful)}</span>
-              </>
-            )}
-          </span>
-        </span>
-        <ChevronRight aria-hidden='true' className='size-4 text-faint max-sm:hidden' />
-      </div>
-    </li>
+      </span>
+    </button>
   );
 }
 

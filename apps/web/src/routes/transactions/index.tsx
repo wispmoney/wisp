@@ -18,6 +18,7 @@ import {CircleAlert, CircleCheck, Clock, Layers, Search, X} from 'lucide-react';
 import {useCallback, useEffect, useEffectEvent, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
+import {DetailsRail} from '@/components/shared/details-rail';
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {LoadMore} from '@/components/shared/load-more';
 import {LoadingBar} from '@/components/shared/loading-bar';
@@ -643,15 +644,19 @@ function TransactionsPage() {
         </AppBodyLayout>
       </div>
       {/* Beside the list, which narrows for it, from the top of the window to the bottom; a link to one row opens it whatever the list holds. */}
-      {panelOpen && (
-        <aside
-          aria-label='Transaction details'
-          className='fixed inset-y-0 right-0 z-40 flex w-80 animate-in flex-col border-l bg-card duration-200 slide-in-from-right motion-reduce:animate-none xl:w-104'
-        >
-          {transactionId && (
-            <DetailsRail transactionId={transactionId} onClose={() => closeTransaction(false)} />
-          )}
-        </aside>
+      {panelOpen && transactionId && (
+        <DetailsRail label='Transaction details' onClose={() => closeTransaction(false)}>
+          <div
+            data-testid='bank-transaction-inspector'
+            className='flex min-h-0 flex-1 flex-col overflow-hidden'
+          >
+            <BankTransactionDetailsPanel
+              transactionId={transactionId}
+              onClose={() => closeTransaction(false)}
+              focusOnOpen
+            />
+          </div>
+        </DetailsRail>
       )}
       {!hasRail && (
         <Drawer open={Boolean(transactionId)} onOpenChange={closeTransaction}>
@@ -744,28 +749,6 @@ function countOtherFilters(filters: ReturnType<typeof useBankTransactionLedger>[
     BANK_TRANSACTION_FILTER_KEYS.filter(
       (key) => key !== 'uncategorized' && key !== 'search' && isFilterSet(filters[key]),
     ).length + (filters.search?.trim() ? 1 : 0)
-  );
-}
-
-/**
- * The open row's details beside the list. They never cover it; Escape closes them unless something inside handled
- * it first (an open menu, or the "update other transactions" step).
- */
-function DetailsRail({transactionId, onClose}: {transactionId: string; onClose: () => void}) {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
-  return (
-    <div
-      data-testid='bank-transaction-inspector'
-      className='flex min-h-0 flex-1 flex-col overflow-hidden'
-    >
-      <BankTransactionDetailsPanel transactionId={transactionId} onClose={onClose} focusOnOpen />
-    </div>
   );
 }
 

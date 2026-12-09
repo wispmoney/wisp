@@ -53,7 +53,15 @@ export function importSummary(fields: Partial<BankImportSummary> = {}): BankImpo
     rowsRemovedBySync: 0,
     dateFrom: '2026-05-01',
     dateTo: '2026-10-30',
-    accounts: [{id: CHECKING.id, name: 'Holder Name', currency: 'EUR', created: false}],
+    accounts: [
+      {
+        id: CHECKING.id,
+        name: 'Holder Name',
+        currency: 'EUR',
+        created: false,
+        removedWithImport: false,
+      },
+    ],
     accountsWithoutBalance: [],
     statementGaps: [],
     createdAt: '2026-11-12T09:30:00.000Z',
@@ -82,6 +90,9 @@ export const IMPORTED_FILES: BankConnection = {
       maskedIdentifier: null,
       currentBalanceAmount: '-42.10',
       balanceSource: 'file',
+      balanceSourceDate: '2026-10-30',
+      // Its statements named no bank.
+      bankName: null,
     },
   ],
 };
@@ -326,6 +337,7 @@ export async function mockSetBalance(
       currentBalanceAmount: `${amount}000000`,
       balanceUpdatedAt: '2026-11-12T00:00:00.000Z',
       balanceSource: 'stated' as const,
+      balanceSourceDate: '2026-11-12',
     };
     onSaved(account);
     await fulfillJson(route, account);
@@ -395,11 +407,22 @@ export async function openImportFromAddData(page: Page) {
   return sheet;
 }
 
+const addDataButton = (page: Page) =>
+  page.getByRole('button', {name: 'Add data'}).filter({visible: true}).first();
+
+/** Opens the statement import from Add data, the way in every page shares, at any width. */
 export async function openImport(page: Page) {
-  await page.getByRole('button', {name: 'Import a file'}).first().click();
-  const dialog = page.getByRole('dialog');
-  await pickAnotherBank(dialog);
-  return dialog;
+  await addDataButton(page).click();
+  const sheet = page.getByTestId('add-data-sheet');
+  await sheet.getByRole('button', {name: /^Import a statement file/}).click();
+  await pickAnotherBank(sheet);
+  return sheet;
+}
+
+/** Add data again: an import left unfinished opens where it was. */
+export async function reopenImport(page: Page) {
+  await addDataButton(page).click();
+  return page.getByTestId('add-data-sheet');
 }
 
 /** Polled: a phone sheet slides in, so its controls settle into place after it opens. */

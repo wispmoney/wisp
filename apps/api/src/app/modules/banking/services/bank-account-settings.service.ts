@@ -1,15 +1,17 @@
 import {ConflictException, Injectable, NotFoundException} from '@nestjs/common';
 import type {UpdateBankAccountRequest} from '@wisp/contracts';
-import {DataSource} from 'typeorm';
+import {DataSource, EntityManager} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
 import {
+	BANKING_ACCOUNT_BANK_FROM_CONNECTION,
 	BANKING_ACCOUNT_NOT_FOUND,
 	BANKING_ACCOUNT_REMOVED_WITH_CONNECTION,
 } from '../api/constants/banking-messages.constants';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
+import {namedBank} from '../bank-identity';
 import {AccountHistoryWriterService} from './account-history-writer.service';
 import {BANK_CONNECTION_PROVIDERS} from './banking-sync.constants';
 import {DerivedDataRefreshService} from './derived-data-refresh.service';
@@ -24,29 +26,42 @@ export class BankAccountSettingsService {
 		private readonly importedRowRecords: ImportedRowRecordsRegistry,
 	) {}
 
-	/** A null or blank name goes back to the bank's name; a field left out stays. */
+	/**
+	 * A null or blank name goes back to the bank's name; a field left out stays. A bank given for an imported-files
+	 * account becomes its bank identity, which import checks, exchange and own-transfer pairing read, so derived data
+	 * is decided again after. A synced account is refused one (409): its bank is its connection's.
+	 */
 	async update(
 		ownerId: Account['id'],
 		connectionId: BankConnection['id'],
 		bankAccountId: BankAccount['id'],
-		{alias, isHidden}: UpdateBankAccountRequest,
+		{alias, isHidden, bankName}: UpdateBankAccountRequest,
 	): Promise<void> {
-		const values: Partial<Pick<BankAccount, 'alias' | 'isHidden'>> = {};
+		const values: AccountSettings = {};
 		if (alias !== undefined) values.alias = alias?.trim() || null;
 		if (isHidden !== undefined) values.isHidden = isHidden;
-		const entries = Object.entries(values);
-		const owned: Array<{id: string}> = await this.dataSource
-			.query(
-				`UPDATE "bank_accounts" bank_account
-			SET ${entries.map(([column], index) => `"${column}" = $${index + 4}, `).join('')}"updatedAt" = CURRENT_TIMESTAMP
-			FROM "bank_connections" connection
-			WHERE bank_account."id" = $1 AND connection."id" = bank_account."bankConnectionId"
-				AND connection."id" = $2 AND connection."accountId" = $3
-			RETURNING bank_account."id"`,
-				[bankAccountId, connectionId, ownerId, ...entries.map(([, value]) => value)],
-			)
-			.then(([rows]: [Array<{id: string}>, number]) => rows);
-		if (owned.length === 0) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
+		if (bankName === undefined) {
+			await updateOwned(this.dataSource.manager, ownerId, connectionId, bankAccountId, values);
+			return;
+		}
+
+		// Checked before any lock, so a synced account is refused at once.
+		const owned = await this.dataSource.getRepository(BankAccount).findOne({
+			where: {id: bankAccountId, bankConnection: {id: connectionId, accountId: ownerId}},
+			relations: {bankConnection: true},
+		});
+		if (!owned) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
+		if (owned.bankConnection.provider !== BANK_CONNECTION_PROVIDERS.FILE) {
+			throw new ConflictException(BANKING_ACCOUNT_BANK_FROM_CONNECTION);
+		}
+		Object.assign(values, namedBank(bankName));
+		// Under the imported-files connection's lock, as imports read the account's bank under it.
+		await this.historyWriter.write(ownerId, {fileConnection: 'existing'}, async ({manager, fileConnection}) => {
+			// An authorization may have taken the account back to its bank since.
+			if (fileConnection?.id !== connectionId) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
+			await updateOwned(manager, ownerId, connectionId, bankAccountId, values);
+		});
+		await this.derivedDataRefresh.refresh(ownerId, {kind: 'authorization'});
 	}
 
 	/**
@@ -94,4 +109,28 @@ export class BankAccountSettingsService {
 
 		await this.derivedDataRefresh.refresh(ownerId, {kind: 'removal'});
 	}
+}
+
+type AccountSettings = Partial<Pick<BankAccount, 'alias' | 'isHidden' | 'bankIdentity' | 'bankName'>>;
+
+async function updateOwned(
+	manager: EntityManager,
+	ownerId: Account['id'],
+	connectionId: BankConnection['id'],
+	bankAccountId: BankAccount['id'],
+	values: AccountSettings,
+): Promise<void> {
+	const entries = Object.entries(values);
+	const owned: Array<{id: string}> = await manager
+		.query(
+			`UPDATE "bank_accounts" bank_account
+			SET ${entries.map(([column], index) => `"${column}" = $${index + 4}, `).join('')}"updatedAt" = CURRENT_TIMESTAMP
+			FROM "bank_connections" connection
+			WHERE bank_account."id" = $1 AND connection."id" = bank_account."bankConnectionId"
+				AND connection."id" = $2 AND connection."accountId" = $3
+			RETURNING bank_account."id"`,
+			[bankAccountId, connectionId, ownerId, ...entries.map(([, value]) => value)],
+		)
+		.then(([rows]: [Array<{id: string}>, number]) => rows);
+	if (owned.length === 0) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
 }

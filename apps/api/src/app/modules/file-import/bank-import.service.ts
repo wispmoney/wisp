@@ -26,7 +26,8 @@ import {
 	BankIdentity,
 	bicBankIdentity,
 	differentBanks,
-	nameBankIdentity,
+	identityBankName,
+	namedBank,
 	strongerBankIdentity,
 } from '@modules/banking/bank-identity';
 import {
@@ -120,8 +121,8 @@ export type AccountRows = {
 	 * layout did. Its IBAN then came from a column or line the model chose, so it must be confirmed like a bank.
 	 */
 	learnedBank: string | null;
-	/** Never part of the account key. */
-	bankEvidence: Array<{identity: BankIdentity; file: number}>;
+	/** Never part of the account key. `name`: how a name identity's bank is spelled; null for a BIC. */
+	bankEvidence: Array<{identity: BankIdentity; name: string | null; file: number}>;
 	currency: string;
 	byFormat: {
 		format: StatementFormat;
@@ -251,6 +252,11 @@ export class BankImportService {
 								created,
 								fromFiles: connection.provider === BANK_CONNECTION_PROVIDERS.FILE,
 								closingBalance: accountRows[index].closingBalance,
+								lastDay:
+									accountRows[index].byFormat
+										.flatMap((part) => part.rows.flatMap(({bookingDate}) => bookingDate ?? []))
+										.sort()
+										.at(-1) ?? null,
 							})),
 						),
 						// On a synced account only the days its bank sync does not cover can be missing from Wisp.
@@ -373,6 +379,7 @@ export class BankImportService {
 		return toSummary(
 			result.record,
 			result.accounts.map(({account, connection}) => ({...account, bankConnection: connection})),
+			await findRemovedWithImports(this.dataSource.manager, ownerId, [result.record.id]),
 		);
 	}
 
@@ -491,7 +498,12 @@ export class BankImportService {
 			ownerId,
 			records.flatMap(({bankAccountIds}) => bankAccountIds),
 		);
-		return records.map((record) => toSummary(record, accounts));
+		const removedWith = await findRemovedWithImports(
+			this.dataSource.manager,
+			ownerId,
+			records.map(({id}) => id),
+		);
+		return records.map((record) => toSummary(record, accounts, removedWith));
 	}
 
 	/**
@@ -712,7 +724,11 @@ export class BankImportService {
 			kind: 'file-write',
 			writtenIds: resolved.insertedTransactionIds,
 		});
-		return toSummary(resolved.record, await this.findOwnedAccounts(ownerId, resolved.record.bankAccountIds));
+		return toSummary(
+			resolved.record,
+			await this.findOwnedAccounts(ownerId, resolved.record.bankAccountIds),
+			await findRemovedWithImports(this.dataSource.manager, ownerId, [resolved.record.id]),
+		);
 	}
 
 	async findNeverSentRows(ownerId: Account['id'], importId: BankImport['id']): Promise<BankImportNeverSentRow[]> {
@@ -841,7 +857,11 @@ export class BankImportService {
 		);
 
 		await this.derivedDataRefresh.refresh(ownerId, {kind: 'file-write', writtenIds: added.insertedTransactionIds});
-		return toSummary(added.record, await this.findOwnedAccounts(ownerId, added.record.bankAccountIds));
+		return toSummary(
+			added.record,
+			await this.findOwnedAccounts(ownerId, added.record.bankAccountIds),
+			await findRemovedWithImports(this.dataSource.manager, ownerId, [added.record.id]),
+		);
 	}
 
 	private async parseDrop(
@@ -1537,9 +1557,9 @@ export function groupByAccount(
 			currency: statement.accountCurrency,
 			parts: [],
 		};
-		const identity = statementBankIdentity(statement, learnedBanks);
-		if (identity && !group.bankEvidence.some((known) => known.identity === identity)) {
-			group.bankEvidence.push({identity, file: evidenceFiles.get(statement)!});
+		const evidence = statementBankEvidence(statement, learnedBanks);
+		if (evidence && !group.bankEvidence.some((known) => known.identity === evidence.identity)) {
+			group.bankEvidence.push({...evidence, file: evidenceFiles.get(statement)!});
 		}
 		const learnedBank = (statement.layout && learnedBanks.get(statement.layout)) ?? null;
 		if (statement.accountIban) group.learnedBank ??= learnedBank;
@@ -1643,7 +1663,43 @@ function hashDrop(files: readonly Buffer[]): string {
 	return createHash('sha256').update(hashes.sort().join('\n')).digest('hex');
 }
 
-function toSummary(record: BankImport, accounts: readonly BankAccount[]): BankImportSummary {
+/**
+ * Of these imports, the imported-files accounts each would leave empty, as `<import id>:<account id>`: removing it
+ * removes them too (`remove`), since every row they hold, and every open question about one, is that import's.
+ */
+async function findRemovedWithImports(
+	manager: EntityManager,
+	ownerId: Account['id'],
+	importIds: readonly BankImport['id'][],
+): Promise<Set<string>> {
+	if (importIds.length === 0) return new Set();
+	const rows: Array<{importId: string; bankAccountId: string}> = await manager.query(
+		`SELECT DISTINCT bank_import."id" AS "importId", bank_account."id" AS "bankAccountId"
+		FROM "bank_imports" bank_import
+		CROSS JOIN LATERAL unnest(bank_import."bankAccountIds") named("id")
+		JOIN "bank_accounts" bank_account ON bank_account."id" = named."id"
+		JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
+			AND connection."accountId" = $1 AND connection."provider" = $3
+		WHERE bank_import."accountId" = $1 AND bank_import."id" = ANY($2::uuid[])
+			AND NOT EXISTS (
+				SELECT 1 FROM "bank_transactions" row
+				WHERE row."bankAccountId" = bank_account."id" AND row."importId" IS DISTINCT FROM bank_import."id"
+			)
+			AND NOT EXISTS (
+				SELECT 1 FROM "bank_import_doubtful_rows" doubtful
+				WHERE doubtful."bankAccountId" = bank_account."id" AND doubtful."resolution" IS NULL
+					AND doubtful."importId" <> bank_import."id"
+			)`,
+		[ownerId, importIds, BANK_CONNECTION_PROVIDERS.FILE],
+	);
+	return new Set(rows.map(({importId, bankAccountId}) => `${importId}:${bankAccountId}`));
+}
+
+function toSummary(
+	record: BankImport,
+	accounts: readonly BankAccount[],
+	removedWith: ReadonlySet<string>,
+): BankImportSummary {
 	const accountsById = new Map(accounts.map((account) => [account.id, account]));
 	// Imports recorded before an account was recorded once per drop can name it twice.
 	const accountIds = [...new Set(record.bankAccountIds)];
@@ -1673,6 +1729,7 @@ function toSummary(record: BankImport, accounts: readonly BankAccount[]): BankIm
 					name: account.name,
 					currency: account.currency,
 					created: record.createdBankAccountIds.includes(id),
+					removedWithImport: removedWith.has(`${record.id}:${id}`),
 				},
 			];
 		}),
@@ -1725,23 +1782,26 @@ async function recordBankIdentities(
 	statementsByAccount: readonly AccountStatements[],
 ): Promise<void> {
 	const evidence = new Map<BankAccount['id'], BankIdentity>();
+	const names = new Map<BankIdentity, string | null>();
 	for (const {account, rows} of statementsByAccount) {
 		if (account.bankIdentity || !account.identificationHash.startsWith(FILE_IDENTIFICATION_PREFIX)) continue;
-		for (const {identity} of rows.bankEvidence) {
+		for (const {identity, name} of rows.bankEvidence) {
 			evidence.set(account.id, strongerBankIdentity(evidence.get(account.id) ?? null, identity)!);
+			if (!names.has(identity)) names.set(identity, name);
 		}
 	}
 	for (const [accountId, identity] of evidence) {
 		await manager.query(
-			`UPDATE "bank_accounts" SET "bankIdentity" = $3
+			`UPDATE "bank_accounts" SET "bankIdentity" = $3, "bankName" = $5
 			WHERE "id" = $1
 				AND "bankConnectionId" IN (SELECT "id" FROM "bank_connections" WHERE "accountId" = $2 AND "provider" = $4)`,
-			[accountId, ownerId, identity, BANK_CONNECTION_PROVIDERS.FILE],
+			[accountId, ownerId, identity, BANK_CONNECTION_PROVIDERS.FILE, names.get(identity) ?? null],
 		);
 	}
 	// Two statement groups of the drop can hold two copies of one account.
 	for (const {account} of statementsByAccount) {
 		account.bankIdentity = evidence.get(account.id) ?? account.bankIdentity;
+		account.bankName = evidence.has(account.id) ? (names.get(evidence.get(account.id)!) ?? null) : account.bankName;
 	}
 }
 
@@ -1752,6 +1812,13 @@ class FileAccounts {
 
 	private constructor(accounts: readonly BankAccount[]) {
 		for (const account of accounts) this.add(account);
+		// An account without an IBAN whose bank is known (set by the owner, or named by its statements) is that bank's
+		// account of its currency too, after one made for the bank's files.
+		for (const account of accounts) {
+			const bank = account.iban ? null : identityBankName(account.bankIdentity);
+			const ofBank = bank === null ? null : bankKey(account.currency, bank);
+			if (ofBank && !this.byBank.has(ofBank)) this.byBank.set(ofBank, account);
+		}
 	}
 
 	static async load(
@@ -1800,13 +1867,16 @@ function bankKey(currency: string, bank: string): string {
 	return `${currency}:${bankNameKey(bank)}`;
 }
 
-function statementBankIdentity(
+function statementBankEvidence(
 	{format, layout, servicerBic}: NormalizedStatement,
 	learnedBanks: ReadonlyMap<string, string>,
-): BankIdentity | null {
+): {identity: BankIdentity; name: string | null} | null {
 	const bank = formatBank(format, layout, learnedBanks);
-	if (bank) return nameBankIdentity(bank);
-	return servicerBic ? bicBankIdentity(servicerBic) : null;
+	if (bank) {
+		const {bankIdentity, bankName} = namedBank(bank);
+		return {identity: bankIdentity, name: bankName};
+	}
+	return servicerBic ? {identity: bicBankIdentity(servicerBic), name: null} : null;
 }
 
 function formatBank(
