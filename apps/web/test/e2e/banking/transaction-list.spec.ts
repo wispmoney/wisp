@@ -756,7 +756,7 @@ test('names the rows a total leaves out without an amount in the reporting curre
   expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-10');
   expect(last(requests.totals)?.getAll('filter[categories][]')).toEqual(['SHOPPING']);
   await expect(page.getByTestId('missing-base-amounts-link')).toHaveCount(0);
-  await page.getByRole('button', {name: 'Remove filter: Missing EUR amount'}).click();
+  await page.getByRole('button', {name: 'Remove filter: Not in EUR totals'}).click();
   await expect(page).not.toHaveURL(/baseAmount/);
   await expect(totals.getByRole('definition').first()).toHaveText('2 transactions');
 });

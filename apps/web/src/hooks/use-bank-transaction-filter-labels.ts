@@ -123,7 +123,7 @@ export function useBankTransactionFilterLabels(
         'baseAmount',
         // Only links from a total set it: to list the rows the total leaves out, or exactly the ones it adds up.
         filters.baseAmount === 'MISSING'
-          ? `Missing ${currency} amount`
+          ? `Not in ${currency} totals`
           : `Included in ${currency} totals`,
       ),
     );
