@@ -485,7 +485,7 @@ function TransactionsPage() {
           aria-busy={pages.isPlaceholderData || undefined}
         >
           {!filters.needsAttention && reviewCounts?.waitingUntil && !waitingClosed && (
-            <Alert variant='plain' data-testid='waiting-note'>
+            <Alert data-testid='waiting-note'>
               <Clock aria-hidden='true' />
               <AlertTitle>
                 {formatWaitingTransactions(reviewCounts.waiting, reviewCounts.waitingUntil)}.
