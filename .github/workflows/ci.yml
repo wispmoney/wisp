@@ -114,13 +114,13 @@ jobs:
             - name: Check living docs
               run: node .github/scripts/check-docs.mjs
 
-            - name: Install Prettier
+            - name: Install the web app's packages for Prettier
               working-directory: apps/web
               run: npm ci --ignore-scripts
 
-            # Markdown takes Prettier's defaults; the API config's `*.md` override keeps local runs in step.
+            # Markdown takes Prettier's defaults with code blocks left alone; both apps' `*.md` overrides match it.
             - name: Check Markdown formatting
-              run: git ls-files -z '*.md' | xargs -0 apps/web/node_modules/.bin/prettier --check --no-config
+              run: git ls-files -z '*.md' | xargs -0 apps/web/node_modules/.bin/prettier --check --no-config --embedded-language-formatting=off
 
             - name: Test the copy check
               run: node --test .github/scripts/copy-lint.test.mjs

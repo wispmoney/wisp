@@ -16,5 +16,6 @@
   ],
   "importOrderSeparation": true,
   "importOrderSortSpecifiers": true,
-  "tailwindStylesheet": "./src/index.css"
+  "tailwindStylesheet": "./src/index.css",
+  "overrides": [{"files": "*.md", "options": {"embeddedLanguageFormatting": "off"}}]
 }

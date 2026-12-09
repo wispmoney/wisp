@@ -12,5 +12,5 @@
 	"importOrder": ["<THIRD_PARTY_MODULES>", "^@(core|modules)", "^[./]"],
 	"importOrderSeparation": true,
 	"importOrderSortSpecifiers": true,
-	"overrides": [{"files": "*.md", "options": {"useTabs": false, "tabWidth": 2}}]
+	"overrides": [{"files": "*.md", "options": {"useTabs": false, "tabWidth": 2, "embeddedLanguageFormatting": "off"}}]
 }
