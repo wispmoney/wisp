@@ -24,7 +24,13 @@ import {LoadingBar} from '@/components/shared/loading-bar';
 import {SearchInput} from '@/components/shared/search-input';
 import {SelectionDock, SelectionLine} from '@/components/shared/selection-dock';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
-import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/alert';
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertDismiss,
+  AlertTitle,
+} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
 import {TooltipProvider} from '@/components/ui/tooltip';
@@ -365,16 +371,28 @@ function TransactionsPage() {
       Categorize
     </Button>
   );
-  // A phone's header has no room beside the title and its three buttons, so there the count leads the line under it.
-  const uncategorizedChip = uncategorized > 0 && !filters.uncategorized && (
-    <Button variant='quiet' className='shrink-0' onClick={showUncategorized}>
-      <CircleAlert aria-hidden='true' className='text-warning' />
-      <span>
-        {uncategorized.toLocaleString()}
-        <span className={cn(!isMobile && '@max-xl:sr-only')}> uncategorized</span>
-      </span>
-    </Button>
-  );
+  // Beside the title: a narrow header keeps the icon and the number, capped like the tab badge on phones. A phone under
+  // 360px has no room beside the title and its three buttons, so there the count leads the line under it.
+  const uncategorizedChip = (placement: 'header' | 'below') =>
+    uncategorized > 0 &&
+    !filters.uncategorized && (
+      <Button
+        variant='quiet'
+        aria-label={`${uncategorized.toLocaleString()} uncategorized`}
+        data-narrow-only={placement === 'below' || undefined}
+        className={cn(
+          'shrink-0 max-sm:gap-1.5 max-sm:px-1.5',
+          placement === 'header' ? 'max-[22.5rem]:hidden' : 'min-[22.5rem]:hidden',
+        )}
+        onClick={showUncategorized}
+      >
+        <CircleAlert aria-hidden='true' className='text-warning' />
+        <span aria-hidden='true'>
+          {isMobile && uncategorized > 99 ? '99+' : uncategorized.toLocaleString()}
+          <span className='@max-xl:hidden'> uncategorized</span>
+        </span>
+      </Button>
+    );
   const [searchOpen, setSearchOpen] = useState(false);
   const toolbar = useRef<HTMLDivElement>(null);
   // Safari keeps focus where it was when a button is tapped, so the field blurs to nothing just before Close search or
@@ -436,13 +454,13 @@ function TransactionsPage() {
           }}
           data-stuck={toolbarStuck || undefined}
           data-testid='transactions-toolbar'
-          className='@container -mx-4 flex h-12 items-center gap-2 border-b border-transparent bg-background px-4 pt-px transition-colors duration-200 motion-reduce:transition-none lg:sticky lg:top-0 lg:z-20 lg:data-stuck:border-border [@media(max-height:30rem)]:static'
+          className='@container -mx-4 flex h-12 items-center gap-2 border-b border-transparent bg-background px-4 pt-px transition-colors duration-200 motion-reduce:transition-none max-sm:gap-1 lg:sticky lg:top-0 lg:z-20 lg:data-stuck:border-border [@media(max-height:30rem)]:static'
         >
           <h1 className={cn('min-w-0 truncate text-page-title', searchOpen && '@max-xl:sr-only')}>
             Transactions
           </h1>
           <div className={cn('flex flex-1', searchOpen && '@max-xl:hidden')}>
-            {!isMobile && uncategorizedChip}
+            {uncategorizedChip('header')}
           </div>
           <LedgerSearch
             key={searchRun}
@@ -484,8 +502,8 @@ function TransactionsPage() {
           </div>
         </div>
       )}
-      <div className='mt-2 flex items-center gap-2 empty:hidden'>
-        {isMobile && uncategorizedChip}
+      <div className='mt-2 flex items-center gap-2 empty:hidden min-[22.5rem]:[&:not(:has(>:not([data-narrow-only])))]:hidden'>
+        {isMobile && uncategorizedChip('below')}
         <BankTransactionFilterChips
           items={filterItems}
           filters={filters}
@@ -513,27 +531,25 @@ function TransactionsPage() {
               </AlertTitle>{' '}
               <AlertDescription>
                 {WAITING_MEANWHILE}.{' '}
-                <Button variant='link' asChild className='h-auto p-0'>
-                  <Link to='/settings/categories'>AI allowance</Link>
-                </Button>
+                <Link
+                  to='/settings/categories'
+                  className='font-medium text-foreground underline decoration-muted underline-offset-4 hover:decoration-foreground'
+                >
+                  AI allowance
+                </Link>
               </AlertDescription>
-              <AlertAction>
-                {!filters.waiting && (
+              {!filters.waiting && (
+                <AlertAction>
                   <Button variant='outline' onClick={showWaiting}>
                     Show
                   </Button>
-                )}
-                <Button
-                  variant='ghost'
-                  size='icon'
-                  aria-label='Close'
-                  onClick={() =>
-                    dismissWaitingNote(reviewCounts.waitingLast ?? reviewCounts.waitingUntil!)
-                  }
-                >
-                  <X aria-hidden='true' />
-                </Button>
-              </AlertAction>
+                </AlertAction>
+              )}
+              <AlertDismiss
+                onClick={() =>
+                  dismissWaitingNote(reviewCounts.waitingLast ?? reviewCounts.waitingUntil!)
+                }
+              />
             </Alert>
           )}
           {list}

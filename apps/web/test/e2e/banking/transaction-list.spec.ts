@@ -2451,16 +2451,29 @@ test.describe('on a touch tablet with a keyboard', () => {
   });
 });
 
-test('at 320px, a six-figure uncategorized count leads the line under the header without widening the page', async ({
+test('on a phone, a six-figure uncategorized count reads 99+ by the whole title, and leads the line under the header at 320px', async ({
   page,
 }) => {
   await mockLedger(page, history());
   await page.route('**/bank-transactions/review-counts', (route) =>
     fulfillJson(route, {...EMPTY_REVIEW_COUNTS, uncategorized: 128400}),
   );
-  await page.setViewportSize({width: 320, height: 700});
+  await page.setViewportSize({width: 360, height: 700});
   await page.goto('/transactions');
-  const chip = page.getByRole('button', {name: '128,400 uncategorized'});
+  const toolbar = page.getByTestId('transactions-toolbar');
+  await expect(toolbar.getByRole('button', {name: '128,400 uncategorized'})).toHaveText('99+', {
+    useInnerText: true,
+  });
+  expect(
+    await toolbar
+      .getByRole('heading', {level: 1})
+      .evaluate((element) => element.scrollWidth <= element.clientWidth),
+  ).toBe(true);
+  await expectNoHorizontalOverflow(page);
+
+  await page.setViewportSize({width: 320, height: 700});
+  await expect(toolbar.getByRole('button', {name: '128,400 uncategorized'})).toBeHidden();
+  const chip = page.getByRole('button', {name: '128,400 uncategorized'}).locator('visible=true');
   const [chipBox, header] = await Promise.all([
     boxOf(chip),
     boxOf(page.getByTestId('transactions-toolbar')),
@@ -2534,6 +2547,26 @@ for (const width of [320, 1440]) {
       ).toBe(0);
     expect(noteBox.x + noteBox.width).toBeLessThanOrEqual(main.x + main.width + 1);
     expect(await note.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    const allowance = note.getByRole('link', {name: 'AI allowance'});
+    const [close, show, linkLines] = await Promise.all([
+      boxOf(note.getByRole('button', {name: 'Close'})),
+      boxOf(note.getByRole('button', {name: 'Show'})),
+      allowance.evaluate((element) => {
+        const lineHeight = parseFloat(getComputedStyle(element.parentElement!).lineHeight);
+        return [...element.getClientRects()].map((line) => line.height - lineHeight);
+      }),
+    ]);
+    for (const over of linkLines)
+      expect(over, 'The link keeps its sentence’s line height').toBeLessThanOrEqual(1);
+    expect(close.x + close.width, 'Close at the right end').toBeGreaterThanOrEqual(
+      noteBox.x + noteBox.width - 16,
+    );
+    if (width === 1440)
+      expect(
+        Math.abs(close.y + close.height / 2 - (show.y + show.height / 2)),
+        'Close beside Show',
+      ).toBeLessThanOrEqual(1);
+    else expect(close.y - noteBox.y, 'Close in the top corner').toBeLessThanOrEqual(4);
     await expect(note, 'The note is a filled card').not.toHaveCSS(
       'background-color',
       'rgba(0, 0, 0, 0)',
@@ -3774,10 +3807,11 @@ test.describe('on a phone', () => {
     expect(await title.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
       true,
     );
-    // The header has no room for the uncategorized count, which leads the line under it.
+    // The uncategorized count sits on the title's line, between the title and the buttons.
     const chip = await boxOf(uncategorizedChip(page));
-    const header = await boxOf(toolbar);
-    expect(chip.y).toBeGreaterThanOrEqual(header.y + header.height);
+    expect(Math.abs(chip.y + chip.height / 2 - titleBox.y - titleBox.height / 2)).toBeLessThan(1);
+    expect(chip.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
+    expect(chip.x + chip.width).toBeLessThanOrEqual(boxes[0].x);
     expect(chip.height).toBeGreaterThanOrEqual(44);
 
     await buttons[0].click();
