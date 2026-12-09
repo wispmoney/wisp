@@ -6,13 +6,13 @@ How the build, the E2E stack and the API image fit together, and the traps at ea
 
 `vite-env.d.ts` declares the values the app and tests read:
 
-| Variable | Read by | Notes |
-| --- | --- | --- |
-| `VITE_API_URL` | `src/utils/api.ts` | `Dockerfile.production` builds with `/api`; Nginx proxies `/api/` to the API. |
-| `VITE_APP_URL` | `playwright.config.ts` (`webServer.url`, `baseURL`), `index.html` | The app's own origin. `index.html` builds the link-preview image's absolute address from it; `Dockerfile.production` defaults it to `https://app.wispmoney.com`. Empty means `page.goto('/login')` fails with "Cannot navigate to invalid URL". |
-| `VITE_EMAIL_UI_URL` | `test/utils/email-utils.ts` | Mailpit UI. |
-| `VITE_RELEASE` | `src/utils/error-tracking.ts` | The commit error events name; `Dockerfile.production` sets it from `IMAGE_REVISION`. Empty sends events without a release. |
-| `VITE_BASE_PATH` | `vite.config.ts` | Optional, default `/`. Sets Vite `base`, the generated manifest and the offline shell. See `docs/pwa.md`. |
+| Variable            | Read by                                                           | Notes                                                                                                                                                                                                                                           |
+| ------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_API_URL`      | `src/utils/api.ts`                                                | `Dockerfile.production` builds with `/api`; Nginx proxies `/api/` to the API.                                                                                                                                                                   |
+| `VITE_APP_URL`      | `playwright.config.ts` (`webServer.url`, `baseURL`), `index.html` | The app's own origin. `index.html` builds the link-preview image's absolute address from it; `Dockerfile.production` defaults it to `https://app.wispmoney.com`. Empty means `page.goto('/login')` fails with "Cannot navigate to invalid URL". |
+| `VITE_EMAIL_UI_URL` | `test/utils/email-utils.ts`                                       | Mailpit UI.                                                                                                                                                                                                                                     |
+| `VITE_RELEASE`      | `src/utils/error-tracking.ts`                                     | The commit error events name; `Dockerfile.production` sets it from `IMAGE_REVISION`. Empty sends events without a release.                                                                                                                      |
+| `VITE_BASE_PATH`    | `vite.config.ts`                                                  | Optional, default `/`. Sets Vite `base`, the generated manifest and the offline shell. See `docs/pwa.md`.                                                                                                                                       |
 
 `npm run dev` and `npm run build` read these from `.env.*` files or the process environment; `.env.*` is ignored by Git, so a fresh clone or worktree has none. For Playwright runs, `playwright.config.ts` sets the three URLs on the process from the E2E stack's configuration as Compose resolves it ("E2E stack" below), unless the process already has a value, so the specs never see a development env file's `VITE_*` values. A checkout without its own stack file or `WISP_E2E_*` settings gets the default stack's addresses without Docker.
 

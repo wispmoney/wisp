@@ -35,7 +35,7 @@ Own transfers and currency exchanges never reach the model, and `MANUAL` rows ar
 2. **One call per row group** (`CategorizationPipeline.groupRows`). A group never mixes accounts, even in a sweep's batch, so every call's usage record has one account.
 3. **Merchant lookup.** For a business the model cannot identify with certainty, code may send the group's search query to the Brave Search API and give a second call the top results (gate and fallbacks in `src/app/modules/banking/categorization/providers/claude-bank-transaction-categorization.provider.ts`). A person's name never goes to the search API, so a group with a `TRANSFER_IN` or `TRANSFER_OUT` row is never searched. Monthly search budgets: "AI limits" below.
 
-    `categorySearchTrace` records the query and result hostnames when results reached the second call. Snippets are never stored and nothing is cached across batches: Brave's Search plan grants no storage rights. A result that names only a payment processor, terminal provider or acquirer is not evidence of what was bought.
+   `categorySearchTrace` records the query and result hostnames when results reached the second call. Snippets are never stored and nothing is cached across batches: Brave's Search plan grants no storage rights. A result that names only a payment processor, terminal provider or acquirer is not evidence of what was bought.
 
 Outgoing payments to a person follow a fixed order in the contract instructions (purpose in the text, then the owner's consistent picks for that payee, then repeated same-amount payments, else `TRANSFER_OUT`). The amount matching happens in code (`sameAmountPayments`); the model only receives the matches. Money received from a person stays `TRANSFER_IN`.
 
