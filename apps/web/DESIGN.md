@@ -164,7 +164,7 @@ Outlines, not box-shadow rings, because they survive forced-colours mode.
 action, in Midnight (on Accounts, Import a file without bank sync); `outline` serves secondary,
 row and empty-state actions; `secondary` is a filled action beside a primary one; `ghost`
 serves toolbar and dismiss actions; `destructiveGhost` opens a confirmed removal; `row` is a Show
-more footer that spans a flush card; `link` is an action inside text; `quiet` a ghost action in muted text; `destructive` confirms a destructive action, `default` a merge. An `icon` button has an `aria-label`. `chip` and `chipRemove` size a filter chip's halves.
+more footer that spans a flush card; `link` is an action inside text (wrapping sentences: `TEXT_LINK`); `quiet` a ghost action in muted text; `destructive` confirms a destructive action, `default` a merge. An `icon` button has an `aria-label`. `chip` and `chipRemove` size a filter chip's halves.
 
 `TextAction` (`src/components/shared/text-action.tsx`) is the `sm` ghost button in `primary` text
 for "All", "Open in Transactions" and each row's Add under a group's outline Add. Pending states pair motion with text.
@@ -193,17 +193,16 @@ Quiet `text-label` headers, dividers, right-aligned `numeric` amounts. Long desc
 where the row opens the full view; dialog selection rows wrap, keeping similar names distinct.
 Navigating rows show keyboard focus.
 
-Every transaction and recurring row starts with a round tile: the merchant's logo, else the category
+Transaction and recurring rows start with a round tile: the merchant's logo, else the category
 glyph (or brand colours on the `bank-logo-plate`). A tile is one recipe: its colour as the icon, at
-30% as the border, at 10% as the fill. The colour is the category's, else grey (`transaction-tile`):
-transfers, exchanges, uncategorised rows, accounts, imports and empty states. Beside its name a
+30% as the border, at 10% as the fill. The colour is the category's, else grey (`transaction-tile`). Beside its name a
 category is its bare line icon (`BankTransactionCategoryIcon`), grey for a transfer, an exchange or
-no category, a `warning` alert icon on an uncategorized row; always an icon, never a tile or a dot. A phone row's second line holds the category, not the account.
-Logo loading: `docs/frontend-conventions.md`. No per-merchant exceptions; logos are display only.
+no category, a `warning` alert icon when uncategorized; never a tile or a dot. A phone row's second line holds the category, not the account.
+Logo loading: `docs/frontend-conventions.md`. Logos are display only.
 
 Transactions is a flat list: hairline-divided rows edge to edge under day headings. Two row
 forms: on a wide list one line with a small tile and Category and Account columns; on phones
-and narrow lists two lines. Its header is one line: title, a `quiet` uncategorized count (phones: below), a `muted` search, ghost `icon` buttons, More.
+and narrow lists two lines. Its header is one line: title, a `quiet` uncategorized count (phones: icon and number; below under 360px), a `muted` search, ghost `icon` buttons, More.
 
 **Selecting rows.** A row's checkbox takes its tile's place: on hover, on focus, and on every row
 of a touch screen while picking, which a held row starts. `SelectionDock`
@@ -255,7 +254,8 @@ An inline message about the thing it sits in (a refused import, a failed save) i
   next steps; `warning` is attention, not failure; `destructive` a refusal or failure.
 - **Glyph.** Carries the tone and names the subject (`FileX` a refused file, `Clock` consent
   ending, `CloudOff` a failed load).
-- **Text.** Foreground; muted under a title.
+- **Text.** Foreground; muted under a title; links `TEXT_LINK`.
+- **Closing.** `AlertDismiss`: top right on phones.
 - **Announcing.** `role='alert'` for a message answering the user, `role='status'` for a quiet
   update, none for a notice present from the start.
 - A message about one field stays on the field; a failed list or section load is a `StateMessage`.

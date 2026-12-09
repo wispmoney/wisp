@@ -1,3 +1,4 @@
+import {badgeCount} from '@/utils/badge-count';
 import {cn} from '@/utils/cn';
 
 /** A count on the control it belongs to. Hidden from assistive technology: the control's name says the count. */
@@ -10,7 +11,7 @@ export function CountBadge({count, className}: {count: number; className?: strin
         className,
       )}
     >
-      {count > 99 ? '99+' : count}
+      {badgeCount(count)}
     </span>
   );
 }
