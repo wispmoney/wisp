@@ -826,6 +826,155 @@ export class BankTransactionPersistenceService {
 		return {removedCount: removed.length, recomputeIds: [...new Set([...formerCounterpartIds, ...recomputeIds])]};
 	}
 
+	/**
+	 * Moves an imported-files account's rows into a synced account that holds the same real account (a join). The
+	 * synced account's booked rows run the takeover's ladder against them, roles as a sync's: a pair keeps the bank's
+	 * row, which receives the imported row's edits where it has none of its own (`applyOwnerEdits`), and its recurring
+	 * hides, and the imported row goes. The rest move over with identity keys of the synced account. Outside
+	 * `syncCoverage` an imported look-alike the ladder cannot pair is asked about, as a sync asks; inside it the caller's
+	 * sweep settles it. The caller locks both accounts and their import records first.
+	 */
+	async joinImportedRows(
+		repository: Repository<BankTransaction>,
+		ownerId: Account['id'],
+		imported: BankAccount,
+		synced: BankAccount,
+		aspspName: string,
+		syncCoverage: SyncCoverage | null,
+	): Promise<{replacedCount: number; movedCount: number}> {
+		const rows = await repository.find({
+			// The owner's accounts by subquery: a relation filter's outer join cannot be locked.
+			where: {
+				bankAccountId: Raw((column) => `${column} = :bankAccountId AND ${OWNED_BANK_ACCOUNT_SQL}`, {
+					bankAccountId: imported.id,
+					ownerId,
+				}),
+			},
+			order: {bookingDate: 'ASC', id: 'ASC'},
+			lock: {mode: 'pessimistic_write'},
+		});
+		if (rows.length === 0) return {replacedCount: 0, movedCount: 0};
+		const days = rows.flatMap((row) => matchDay(row) ?? []).sort();
+		const bankRows = days.length
+			? await repository.find({
+					select: {...BANK_TRANSACTION_IDENTITY_SELECT, balanceAfterAmount: true, createdAt: true},
+					where: {
+						bankAccountId: Raw((column) => `${column} = :bankAccountId AND ${OWNED_BANK_ACCOUNT_SQL}`, {
+							bankAccountId: synced.id,
+							ownerId,
+						}),
+						importId: IsNull(),
+						transactionStatus: Raw((column) => `UPPER(BTRIM(COALESCE(${column}, ''))) <> 'PDNG'`),
+						bookingDate: Raw(
+							(column) =>
+								`COALESCE(${column}, "valueDate") BETWEEN (:from)::date - ${MATCH_WINDOW_DAYS} AND (:to)::date + ${MATCH_WINDOW_DAYS}`,
+							{from: days[0], to: days.at(-1)},
+						),
+					},
+				})
+			: [];
+		const {outcomes} = matchWithReferenceFallback(
+			bankRows.map(toMatchRow),
+			rows.map((row) => ({...toMatchRow(row), id: row.id, createdAt: row.createdAt, source: row.importId})),
+			{uniqueCandidatesOnly: true, pairLookAlikeGroups: true},
+		);
+
+		const tagIds = await findTagIds(
+			repository.manager,
+			rows.map(({id}) => id),
+		);
+		const replaced = new Map<string, string>();
+		for (const [index, outcome] of outcomes.entries()) {
+			if (outcome.kind !== 'matched') continue;
+			const row = rows.find(({id}) => id === outcome.existingId)!;
+			const edits: OwnerEdits = {
+				category: isManualCategorySource(row.categorySource) ? row.category : null,
+				ownTransferOverride: row.ownTransferOverride,
+				leftOutOfTotals: row.leftOutOfTotals,
+				note: row.note,
+				tagIds: tagIds.get(row.id) ?? [],
+			};
+			if (hasOwnerEdits(edits))
+				await this.applyOwnerEdits(repository, ownerId, bankRows[index].id, edits, aspspName);
+			replaced.set(row.id, bankRows[index].id);
+		}
+		if (replaced.size > 0) {
+			await replaceHiddenSeriesPayments(repository.manager, ownerId, imported.id, replaced);
+			await this.importedRowRecords.records.recordTakenOver(repository.manager, ownerId, imported.id, [
+				...replaced.keys(),
+			]);
+			for (const chunk of chunkArray([...replaced.keys()], BATCH_WRITE_CHUNK_SIZE)) {
+				await repository.query(
+					`DELETE FROM "bank_transactions" row
+					USING "bank_accounts" bank_account, "bank_connections" connection
+					WHERE row."id" = ANY($1::uuid[]) AND bank_account."id" = row."bankAccountId"
+						AND connection."id" = bank_account."bankConnectionId" AND connection."accountId" = $2`,
+					[chunk, ownerId],
+				);
+			}
+		}
+
+		const moving = rows.filter(({id}) => !replaced.has(id));
+		const grouped = moving.map((row) => ({
+			row,
+			groupKey: createBankTransactionStableIdentityGroupKey({...row, bankAccountId: synced.id}),
+		}));
+		const counts = new Map<string, number>();
+		for (const {groupKey} of grouped) counts.set(groupKey, (counts.get(groupKey) ?? 0) + 1);
+		const used = await this.findOccupiedTransactionIdentityKeys(
+			repository,
+			ownerId,
+			synced.id,
+			[...counts].map(([groupKey, newRows]) => ({groupKey, newRows, storedRows: 0})),
+		);
+		const next = new Map<string, number>();
+		const moved = grouped.map(({row, groupKey}) => {
+			const {stableIdentityKey, nextOccurrence} = allocateNextBankTransactionStableIdentityKey(
+				groupKey,
+				used,
+				next.get(groupKey) ?? 1,
+			);
+			used.add(stableIdentityKey);
+			next.set(groupKey, nextOccurrence);
+			return {id: row.id, groupKey, stableIdentityKey};
+		});
+		for (const chunk of chunkArray(moved, BATCH_WRITE_CHUNK_SIZE)) {
+			await repository.query(
+				`UPDATE "bank_transactions" row
+				SET "bankAccountId" = $1, "stableIdentityGroupKey" = moved."groupKey", "stableIdentityKey" = moved."key",
+					"updatedAt" = CURRENT_TIMESTAMP
+				FROM unnest($2::uuid[], $3::varchar[], $4::varchar[]) AS moved("id", "groupKey", "key"),
+					"bank_accounts" bank_account, "bank_connections" connection
+				WHERE row."id" = moved."id" AND row."bankAccountId" = $5 AND bank_account."id" = row."bankAccountId"
+					AND connection."id" = bank_account."bankConnectionId" AND connection."accountId" = $6`,
+				[
+					synced.id,
+					chunk.map(({id}) => id),
+					chunk.map(({groupKey}) => groupKey),
+					chunk.map(({stableIdentityKey}) => stableIdentityKey),
+					imported.id,
+					ownerId,
+				],
+			);
+		}
+
+		const asking = outcomes.flatMap((outcome, index) => {
+			if (outcome.kind !== 'doubtful') return [];
+			return outcome.candidateIds.flatMap((id) => {
+				const row = moving.find((candidate) => candidate.id === id);
+				const day = row && matchDay(row);
+				// Inside coverage the row waits for its day to become final instead.
+				if (!row?.importId || (syncCoverage && day && day >= syncCoverage.from && day <= syncCoverage.through))
+					return [];
+				return [{imported: {...row, bankAccountId: synced.id}, candidateIds: [bankRows[index].id]}];
+			});
+		});
+		if (asking.length > 0) {
+			await this.importedRowRecords.records.askAbout(repository.manager, ownerId, synced.id, asking);
+		}
+		return {replacedCount: replaced.size, movedCount: moved.length};
+	}
+
 	/** Each edit lands only where the row has none of its own at the moment of the write, so a choice saved meanwhile is kept. */
 	async applyOwnerEdits(
 		repository: Repository<BankTransaction>,

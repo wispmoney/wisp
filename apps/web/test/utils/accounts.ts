@@ -1,5 +1,6 @@
 import type {Page} from '@playwright/test';
 import type {
+  BankAccountJoinCandidate,
   BankBalanceTrend,
   BankConnection,
   BankImportSummary,
@@ -16,6 +17,9 @@ export async function mockAccountsApi(
     imports?: BankImportSummary[];
     transactions?: BankTransaction[];
     trend?: BankBalanceTrend;
+    /** Each account's last covered day, by account id. */
+    coveredThrough?: Record<string, string | null>;
+    joinCandidates?: BankAccountJoinCandidate[];
   },
 ) {
   await mockBankConnections(page, () => data().connections);
@@ -40,6 +44,33 @@ export async function mockAccountsApi(
     },
   );
   await page.route(
+    (url) => url.origin === API_URL && url.pathname === '/bank-connections/coverage',
+    (route) => {
+      const asOf = new URL(route.request().url()).searchParams.get('asOf');
+      const covered = Object.entries(data().coveredThrough ?? {});
+      return fulfillJson(route, {
+        from: asOf,
+        to: asOf,
+        lastCoveredDay:
+          covered
+            .map(([, day]) => day)
+            .filter(Boolean)
+            .sort()
+            .pop() ?? null,
+        accounts: covered.map(([bankAccountId, coveredThrough]) => ({
+          bankAccountId,
+          source: 'file',
+          coveredThrough,
+          ranges: [],
+        })),
+      });
+    },
+  );
+  await page.route(
+    (url) => url.origin === API_URL && url.pathname === '/bank-connections/join-candidates',
+    (route) => fulfillJson(route, data().joinCandidates ?? []),
+  );
+  await page.route(
     (url) => url.origin === API_URL && url.pathname === '/bank-transactions/balance-trend',
     (route) =>
       fulfillJson(route, data().trend ?? {baseCurrency: 'EUR', interval: 'month', periods: []}),
@@ -47,7 +78,8 @@ export async function mockAccountsApi(
 }
 
 export function balanceTrend(
-  accounts: {id: string; start: number; step: number}[],
+  /** `rate`: the reporting-currency amount of one unit of the account's own currency; 1 when absent. */
+  accounts: {id: string; start: number; step: number; rate?: number}[],
   months = 12,
 ): BankBalanceTrend {
   const today = new Date();
@@ -61,9 +93,10 @@ export function balanceTrend(
       end: date,
       complete: !last,
       total: null,
-      accounts: accounts.map(({id, start, step}) => ({
+      accounts: accounts.map(({id, start, step, rate = 1}) => ({
         id,
-        balance: (start + step * index).toFixed(2),
+        balance: ((start + step * index) * rate).toFixed(2),
+        ownBalance: (start + step * index).toFixed(2),
       })),
     };
   });

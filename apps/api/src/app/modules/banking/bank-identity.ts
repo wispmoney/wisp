@@ -1,4 +1,4 @@
-import {bankNameKey} from '@wisp/contracts';
+import {bankNameKey, bankNameSpelling} from '@wisp/contracts';
 import {FindOperator, Like} from 'typeorm';
 
 /**
@@ -18,6 +18,11 @@ const BIC_PREFIX = 'bic:';
  */
 export function nameBankIdentity(name: string): BankIdentity {
 	return `${NAME_PREFIX}${bankNameKey(name)}` as BankIdentity;
+}
+
+/** The columns an account records for a bank a name names: its identity and the spelling shown. */
+export function namedBank(name: string): {bankIdentity: BankIdentity; bankName: string} {
+	return {bankIdentity: nameBankIdentity(name), bankName: bankNameSpelling(name)};
 }
 
 /** An institution BIC: institution, country and location, without the branch. */

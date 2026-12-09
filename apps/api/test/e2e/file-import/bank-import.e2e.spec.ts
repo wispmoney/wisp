@@ -597,7 +597,15 @@ describe('Bank imports', () => {
 			rowsRemovedBySync: 0,
 			dateFrom: '2026-03-02',
 			dateTo: '2026-03-04',
-			accounts: [{id: account.id, name: 'NL91 ABNA 0417 1643 00', currency: 'EUR', created: true}],
+			accounts: [
+				{
+					id: account.id,
+					name: 'NL91 ABNA 0417 1643 00',
+					currency: 'EUR',
+					created: true,
+					removedWithImport: true,
+				},
+			],
 			accountsWithoutBalance: [],
 			statementGaps: [],
 			createdAt: expect.any(String),
@@ -671,7 +679,7 @@ describe('Bank imports', () => {
 		}
 	});
 
-	it('removes exactly the rows one import inserted, keeping the rows and accounts of another', async () => {
+	it('says which accounts removing an import leaves empty, then removes exactly the rows it inserted and those accounts, keeping the rows and accounts of another', async () => {
 		const {owner, agent} = await createOwner();
 		const archive = await drop(agent, [ARCHIVE]).expect(201);
 		const extraEntry = Buffer.from(
@@ -696,6 +704,17 @@ describe('Bank imports', () => {
 		const archiveAccount = touched.find(({created}) => !created)!;
 		const otherAccount = touched.find(({created}) => created)!;
 		expect(archiveAccount.id).toBe(archive.body.accounts[0].id);
+		// Before the undo, the import list says which accounts it would leave empty and remove: the one it created.
+		const listedImports = ((await agent.get('/bank-imports').expect(200)).body as BankImportList).imports;
+		expect(listedImports.find(({id}) => id === overlapping.body.id)!.accounts).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({id: archiveAccount.id, removedWithImport: false}),
+				expect.objectContaining({id: otherAccount.id, name: otherAccount.name, removedWithImport: true}),
+			]),
+		);
+		expect(listedImports.find(({id}) => id === archive.body.id)!.accounts).toEqual([
+			expect.objectContaining({id: archiveAccount.id, removedWithImport: false}),
+		]);
 
 		await agent.delete(`/bank-imports/${overlapping.body.id}`).set('Origin', ORIGIN).expect(204);
 
@@ -707,6 +726,9 @@ describe('Bank imports', () => {
 		expect(await bankAccounts.findOneBy({id: otherAccount.id})).toBeNull();
 		expect(await bankAccounts.findOneBy({id: archiveAccount.id})).not.toBeNull();
 		expect(await imports.findOneBy({id: overlapping.body.id})).toBeNull();
+		// Now the account's only import: undoing it would remove the account too.
+		const [left] = ((await agent.get('/bank-imports').expect(200)).body as BankImportList).imports;
+		expect(left.accounts).toEqual([expect.objectContaining({id: archiveAccount.id, removedWithImport: true})]);
 
 		await agent.delete(`/bank-imports/${overlapping.body.id}`).set('Origin', ORIGIN).expect(404);
 	});
@@ -825,7 +847,7 @@ describe('Bank imports', () => {
 		});
 	});
 
-	it('moves an entered balance by exactly the rows booked after the day it was entered, until a statement states one', async () => {
+	it('moves an entered balance by exactly the rows booked after the day it was entered, until a statement dated after it states one', async () => {
 		const {owner, agent} = await createOwner();
 		const first = await drop(agent, [
 			statement([{amount: '-1.00', bookingDate: '2026-03-02', reference: 'R-1'}]),
@@ -863,7 +885,10 @@ describe('Bank imports', () => {
 			currentBalanceAmount: '63.00000000',
 			balanceUpdatedAt: new Date('2026-03-16T00:00:00.000Z'),
 		});
-		expect(await accountReply(agent, accountId)).toMatchObject({balanceSource: 'stated'});
+		expect(await accountReply(agent, accountId)).toMatchObject({
+			balanceSource: 'stated',
+			balanceSourceDate: '2026-03-10',
+		});
 
 		// Two rows of the same amount lie within three days of this one: the owner decides.
 		const doubtful = await drop(agent, [statement([{amount: '-11.00', bookingDate: '2026-03-15'}])]).expect(201);
@@ -877,23 +902,45 @@ describe('Bank imports', () => {
 			.expect(200);
 		expect(await balanceFields(accountId)).toMatchObject({currentBalanceAmount: '52.00000000'});
 
-		// A statement's own balance wins over the entered one, whatever their dates: 990.00 after 8 March, plus the
-		// 48.00 of rows booked since.
+		// A statement dated before the entered balance leaves it: 52.00, less the 10.00 booked on 8 March, which is
+		// before the day it was entered.
 		await drop(agent, [
 			statement([{amount: '-10.00', bookingDate: '2026-03-08', reference: 'R-5'}], {
 				opening: '1000.00',
 				closing: '990.00',
 			}),
 		]).expect(201);
+		expect(await balanceFields(accountId)).toMatchObject({currentBalanceAmount: '52.00000000'});
+		expect(await accountReply(agent, accountId)).toMatchObject({
+			balanceSource: 'stated',
+			balanceSourceDate: '2026-03-10',
+		});
+
+		// One dated after it wins: 900.00 after 17 March, plus nothing booked since.
+		await drop(agent, [
+			statement([{amount: '-30.00', bookingDate: '2026-03-17', reference: 'R-6'}], {
+				opening: '930.00',
+				closing: '900.00',
+			}),
+		]).expect(201);
 
 		expect(await balanceFields(accountId)).toEqual({
-			currentBalanceAmount: '942.00000000',
+			currentBalanceAmount: '900.00000000',
 			currentBalanceType: 'CLBD',
-			balanceUpdatedAt: new Date('2026-03-16T00:00:00.000Z'),
+			balanceUpdatedAt: new Date('2026-03-17T00:00:00.000Z'),
 		});
 		expect(await accountReply(agent, accountId)).toMatchObject({
-			currentBalanceAmount: '942.00000000',
+			currentBalanceAmount: '900.00000000',
 			balanceSource: 'file',
+			balanceSourceDate: '2026-03-17',
+		});
+
+		// Entering a balance again, today, takes over from the statement.
+		await setBalance(agent, connectionId, accountId, '75.00').expect(200);
+		expect(await accountReply(agent, accountId)).toMatchObject({
+			currentBalanceAmount: '75.00000000',
+			balanceSource: 'stated',
+			balanceSourceDate: (await bankAccounts.findOneByOrFail({id: accountId})).statedBalanceDate,
 		});
 	});
 
@@ -1561,7 +1608,9 @@ describe('Bank imports', () => {
 			rowsAlreadyPresent: 25,
 			rowsMatchedByDate: 25,
 			rowsDoubtful: 0,
-			accounts: [{id: frAccount.id, name: 'Main account', currency: 'EUR', created: false}],
+			accounts: [
+				{id: frAccount.id, name: 'Main account', currency: 'EUR', created: false, removedWithImport: false},
+			],
 		} satisfies Partial<BankImportSummary>);
 		expect(await fileConnection(owner)).toBeNull();
 
@@ -2123,6 +2172,62 @@ describe('Bank imports', () => {
 			financialEventType: BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE,
 			currencyExchangeCounterpartId: debit.id,
 		});
+	});
+
+	it("names each account's bank, takes the bank an owner sets for an imported account wherever its bank counts, and refuses one for a synced account", async () => {
+		const {owner, agent} = await createOwner();
+		const connection = await fixtures.createConnection(owner, {aspspName: ' Example  Bank ', aspspCountry: 'NL'});
+		const syncedAccount = await fixtures.createBankAccount(connection, {iban: OTHER_EXAMPLE_IBAN});
+		const revolut = await fixtures.createConnection(owner, {aspspName: 'Revolut', aspspCountry: 'LT'});
+		const usd = await fixtures.createBankAccount(revolut, {currency: 'USD'});
+		const credit = await fixtures.createTransaction(usd, {
+			amount: '8.00',
+			currency: 'USD',
+			creditDebitIndicator: 'CRDT',
+			bookingDate: '2026-10-27',
+			description: 'Exchanged to USD',
+		});
+		await agent.delete(`/bank-connections/${revolut.id}`).send({keepAccounts: true}).expect(204);
+		// A statement that names no bank, with the other leg of the exchange.
+		const unnamed = await drop(agent, [
+			localAccountStatement(null, [debit('7.00', '2026-10-27', 'Exchanged to USD')]),
+		]).expect(201);
+		const [eur] = (unnamed.body as BankImportSummary).accounts;
+		const named = await drop(agent, [revolutStatement([['2026-10-20', '-3.00', 'GBP']])]).expect(201);
+		const [gbp] = (named.body as BankImportSummary).accounts;
+
+		expect(await accountReply(agent, syncedAccount.id)).toMatchObject({bankName: 'Example Bank'});
+		expect(await accountReply(agent, usd.id)).toMatchObject({bankName: 'Revolut'});
+		expect(await accountReply(agent, gbp.id)).toMatchObject({bankName: 'Revolut'});
+		expect(await accountReply(agent, eur.id)).toMatchObject({bankName: null});
+		const leg = await transactions.findOneByOrFail({bankAccountId: eur.id});
+		expect(leg).toMatchObject({financialEventType: null});
+
+		const files = (await fileConnection(owner))!;
+		const setBank = (bankAccountId: string, bankName: unknown, connectionId = files.id) =>
+			agent
+				.patch(`/bank-connections/${connectionId}/accounts/${bankAccountId}`)
+				.set('Origin', ORIGIN)
+				.send({bankName});
+		const reply = await setBank(eur.id, '  revolut ').expect(200);
+
+		expect(reply.body).toMatchObject({id: eur.id, bankName: 'revolut'});
+		expect(await bankAccounts.findOneByOrFail({id: eur.id})).toMatchObject({bankIdentity: 'name:revolut'});
+		// Exchange legs pair within the bank the owner set.
+		expect(await transactions.findOneByOrFail({id: leg.id})).toMatchObject({
+			financialEventType: BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE,
+			currencyExchangeCounterpartId: credit.id,
+		});
+		// A later statement that names only the bank goes to the account set to it.
+		const later = await drop(agent, [revolutStatement([['2026-10-29', '-2.00', 'EUR']])]).expect(201);
+		expect(later.body).toMatchObject({rowsAdded: 1, accounts: [{id: eur.id, created: false}]});
+
+		await setBank(eur.id, '   ').expect(400);
+		await setBank(eur.id, 'x'.repeat(101)).expect(400);
+		const refused = await setBank(syncedAccount.id, 'Revolut', connection.id).expect(409);
+		expect(refused.body).toMatchObject({message: "A synced account's bank comes from its connection."});
+		expect(await accountReply(agent, eur.id)).toMatchObject({bankName: 'revolut'});
+		expect(await accountReply(agent, syncedAccount.id)).toMatchObject({bankName: 'Example Bank'});
 	});
 
 	it('lists a Revolut day whose two rows cancel out newest first, as Revolut lists its rows oldest first', async () => {
@@ -2710,7 +2815,9 @@ describe('Bank imports', () => {
 			rowsMatchedByBalance: 1,
 			rowsMatchedByDate: 2,
 			rowsDoubtful: 3,
-			accounts: [{id: account.id, name: 'Main account', currency: 'EUR', created: false}],
+			accounts: [
+				{id: account.id, name: 'Main account', currency: 'EUR', created: false, removedWithImport: false},
+			],
 			accountsWithoutBalance: [],
 		} satisfies Partial<BankImportSummary>);
 		const added = await transactions.find({where: {importId: imported.body.id}, order: {entryReference: 'ASC'}});

@@ -123,6 +123,8 @@ const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
 	['put', `/bank-connections/${RESOURCE_ID}/accounts/${RESOURCE_ID}/balance`],
 	['patch', `/bank-connections/${RESOURCE_ID}/accounts/${RESOURCE_ID}`],
 	['delete', `/bank-connections/${RESOURCE_ID}/accounts/${RESOURCE_ID}`],
+	['get', '/bank-connections/join-candidates'],
+	['post', '/bank-connections/join'],
 	['post', '/bank-imports'],
 	['post', '/bank-imports/preview'],
 	['get', '/bank-imports'],

@@ -103,8 +103,11 @@ export type BankBalanceTrendPeriod = {
 	 * accounts have history by then. Hidden accounts count in no total.
 	 */
 	total: string | null;
-	/** Every connected account, hidden ones too; `balance` is null before its history starts or without a rate. */
-	accounts: Array<{id: string; balance: string | null}>;
+	/**
+	 * Every connected account, hidden ones too. `balance` is in the reporting currency, null before the account's history
+	 * starts or without a rate. `ownBalance` is in the account's own `currency`, null only before its history starts.
+	 */
+	accounts: Array<{id: string; balance: string | null; ownBalance: string | null}>;
 };
 
 /** `GET /bank-transactions/balance-trend`: combined balance at the end of each period, oldest first. */

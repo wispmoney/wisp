@@ -96,7 +96,7 @@ test.describe('offline retention', () => {
 
     await expect.poll(() => savedSearches(page)).toEqual(['Coffee', 'Extra', 'Provider']);
     await page.getByRole('link', {name: 'Accounts'}).click();
-    await expect(page.getByTestId('accounts-overview').getByRole('region').first()).toBeVisible();
+    await expect(page.locator('[data-testid^="bank-group-"]').first()).toBeVisible();
     await expect.poll(() => savedSearches(page)).toEqual(['Coffee', 'Extra']);
   });
 

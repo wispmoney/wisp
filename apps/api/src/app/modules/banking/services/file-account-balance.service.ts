@@ -9,7 +9,14 @@ import {BANKING_ACCOUNT_NOT_FOUND} from '../api/constants/banking-messages.const
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {BalanceFromBankException} from '../errors/balance-from-bank.exception';
-import {FILE_ANCHOR_MAX_DAYS, FileAnchor, StatedBalanceRow, findFileAnchor} from '../file-account-balance';
+import {
+	BalanceAnchor,
+	FILE_ANCHOR_MAX_DAYS,
+	FileAnchor,
+	StatedBalanceRow,
+	findFileAnchor,
+	newerBalanceAnchor,
+} from '../file-account-balance';
 import {BANK_CONNECTION_PROVIDERS} from './banking-sync.constants';
 import {ImportedRowRecordsRegistry} from './imported-row-records';
 
@@ -21,10 +28,10 @@ export type FileAccountBalance = Pick<BankAccount, 'currentBalanceAmount' | 'cur
 /**
  * The balance of an account that exists only from imported files. It is the anchor amount plus every row booked
  * after the anchor's day, reported as of midnight UTC of the later of that day and the newest booking day, so the
- * balance trend rebuilds history from it like a synced account's. The anchor is the newest balance the account's
- * files state: an unambiguous end-of-day balance of its stored rows (`findFileAnchor`) or a statement's closing
- * balance an import recorded for it, the rows' on the same day. Without one it is the balance the
- * owner stated, dated the day they stated it.
+ * balance trend rebuilds history from it like a synced account's. The anchor is the newer (`newerBalanceAnchor`) of
+ * the newest balance the account's files state (an unambiguous end-of-day balance of its stored rows,
+ * `findFileAnchor`, or a statement's closing balance an import recorded for it, the rows' on the same day) and the
+ * balance the owner stated, dated the day they stated it.
  */
 @Injectable()
 export class FileAccountBalanceService {
@@ -79,12 +86,7 @@ export class FileAccountBalanceService {
 			where: {id: bankAccountId, bankConnection: {accountId: ownerId, provider: BANK_CONNECTION_PROVIDERS.FILE}},
 		});
 		if (!account) return null;
-		const fileAnchor = await this.findFileAnchor(manager, ownerId, account.id);
-		const anchor: FileAnchor | null =
-			fileAnchor ??
-			(account.statedBalanceAmount !== null && account.statedBalanceDate !== null
-				? {date: account.statedBalanceDate, amount: account.statedBalanceAmount}
-				: null);
+		const anchor = await this.findAnchor(manager, ownerId, account);
 		const fields: FileAccountBalance = anchor
 			? await this.balanceFrom(manager, account.id, anchor)
 			: {currentBalanceAmount: null, currentBalanceType: null, balanceUpdatedAt: null};
@@ -120,7 +122,7 @@ export class FileAccountBalanceService {
 		for (const id of bankAccountIds) await this.recompute(manager, ownerId, id);
 	}
 
-	/** Where each account's balance comes from, for accounts the caller already scoped to their owner. */
+	/** Where each account's balance comes from and the day it was stated, for accounts already scoped to their owner. */
 	async findBalanceSources(
 		manager: EntityManager,
 		ownerId: Account['id'],
@@ -128,19 +130,31 @@ export class FileAccountBalanceService {
 			BankAccount,
 			'id' | 'currentBalanceAmount' | 'statedBalanceAmount' | 'statedBalanceDate'
 		> & {provider: string})[],
-	): Promise<Map<BankAccount['id'], BankAccountBalanceSource | null>> {
-		const sources = new Map<BankAccount['id'], BankAccountBalanceSource | null>();
+	): Promise<Map<BankAccount['id'], {source: BankAccountBalanceSource; date: string | null} | null>> {
+		const sources = new Map<BankAccount['id'], {source: BankAccountBalanceSource; date: string | null} | null>();
 		for (const account of accounts) {
 			if (account.currentBalanceAmount === null) sources.set(account.id, null);
-			else if (account.provider !== BANK_CONNECTION_PROVIDERS.FILE) sources.set(account.id, 'bank');
-			else if (account.statedBalanceAmount === null || account.statedBalanceDate === null) {
-				sources.set(account.id, 'file');
-			} else {
-				// A file anchor wins over a stated balance, so only an account with both needs its rows read.
-				sources.set(account.id, (await this.findFileAnchor(manager, ownerId, account.id)) ? 'file' : 'stated');
+			else if (account.provider !== BANK_CONNECTION_PROVIDERS.FILE)
+				sources.set(account.id, {source: 'bank', date: null});
+			else {
+				const anchor = await this.findAnchor(manager, ownerId, account);
+				sources.set(account.id, anchor && {source: anchor.source, date: anchor.date});
 			}
 		}
 		return sources;
+	}
+
+	private async findAnchor(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		account: Pick<BankAccount, 'id' | 'statedBalanceAmount' | 'statedBalanceDate'>,
+	): Promise<BalanceAnchor | null> {
+		return newerBalanceAnchor(
+			await this.findFileAnchor(manager, ownerId, account.id),
+			account.statedBalanceAmount !== null && account.statedBalanceDate !== null
+				? {date: account.statedBalanceDate, amount: account.statedBalanceAmount}
+				: null,
+		);
 	}
 
 	/**

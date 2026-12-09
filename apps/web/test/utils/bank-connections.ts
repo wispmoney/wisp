@@ -24,24 +24,28 @@ export async function expectBankConnectionLine(scope: Locator) {
 export const accountRow = (page: Page, accountId: string) =>
   page.getByTestId(`account-row-${accountId}`);
 
-export const attentionLines = (scope: Page | Locator) =>
-  scope.locator('[data-testid="account-freshness"][data-tone="warning"]');
+/** The line under a bank's heading that says what needs the owner: a sync problem or a stale import. */
+export const attentionLines = (scope: Page | Locator) => scope.getByTestId('bank-problem');
 
+/** Opens the account's panel: the rail beside the list, or the sheet on a phone. */
 export async function openAccount(page: Page, accountId: string) {
-  await accountRow(page, accountId).getByRole('link').click();
-  await expect(page).toHaveURL(new RegExp(`/accounts/${accountId}$`));
-  const about = page.getByTestId('account-about');
-  await expect(about).toBeVisible();
-  return about;
+  await accountRow(page, accountId).click();
+  await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${accountId}$`));
+  const panel = page.getByTestId('account-panel');
+  await expect(panel).toBeVisible();
+  return panel;
 }
 
+/** A labelled row of the open account's panel, by the start of its label. */
+export const panelRow = (panel: Locator, label: string) =>
+  panel
+    .locator('dl > div')
+    .filter({has: panel.page().locator('dt', {hasText: new RegExp(`^${label}`)})});
+
 export async function openRemoval(page: Page, accountId: string) {
-  await openAccount(page, accountId);
-  await page
-    .getByTestId('account-settings')
-    .getByRole('button', {name: /^Remove connection/})
-    .click();
-  const dialog = page.getByRole('dialog');
+  const panel = await openAccount(page, accountId);
+  await panel.getByRole('button', {name: /^Remove /}).click();
+  const dialog = page.getByRole('dialog').filter({has: page.getByTestId(/^remove-bank-confirm-/)});
   await expect(dialog.getByTestId(/^remove-bank-confirm-/)).toBeVisible();
   return dialog;
 }
@@ -61,6 +65,19 @@ export async function routeMockedBankApp(page: Page, baseURL: string | undefined
     }
     if (url.origin === API_URL && url.pathname === '/bank-connections/aspsps')
       return fulfillJson(route, []);
+    // Accounts asks which imported accounts may be a synced one, and how far each account's data runs.
+    if (url.origin === API_URL && url.pathname === '/bank-connections/join-candidates')
+      return fulfillJson(route, []);
+    // Accounts draws the total's line over the last twelve months.
+    if (url.origin === API_URL && url.pathname === '/bank-transactions/balance-trend')
+      return fulfillJson(route, {baseCurrency: 'EUR', interval: 'month', periods: []});
+    if (url.origin === API_URL && url.pathname === '/bank-connections/coverage')
+      return fulfillJson(route, {
+        from: url.searchParams.get('asOf'),
+        to: url.searchParams.get('asOf'),
+        lastCoveredDay: null,
+        accounts: [],
+      });
     if (url.origin === API_URL && url.pathname === '/health') return fulfillJson(route, {});
     // Connections asks whether file import is on: off unless a spec routes it.
     if (url.origin === API_URL && url.pathname === '/bank-imports')
@@ -88,6 +105,12 @@ export async function routeMockedBankApp(page: Page, baseURL: string | undefined
     // A signed-in page sends its speed samples as it is hidden, as on a reload.
     if (url.origin === API_URL && url.pathname === '/web-vitals')
       return route.fulfill({status: 204});
+    // Settings › Data offers the owner's latest data export beside their imports.
+    if (url.origin === API_URL && url.pathname === '/data-exports/latest')
+      return fulfillJson(route, {export: null});
+    // Removing an import says whether an account's import reminder goes with it.
+    if (url.origin === API_URL && url.pathname === '/import-reminders')
+      return fulfillJson(route, {reminders: []});
     // Log out sits in Settings › Security, beside the session list.
     if (url.origin === API_URL && url.pathname === '/auth/sessions') return fulfillJson(route, []);
     await route.abort('blockedbyclient');

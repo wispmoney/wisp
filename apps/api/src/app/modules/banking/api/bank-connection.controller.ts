@@ -19,6 +19,7 @@ import {
 import {Throttle, minutes} from '@nestjs/throttler';
 import type {
 	BankAccount,
+	BankAccountJoinCandidate,
 	BankConnection,
 	BankConnectionAspsp,
 	BankConnectionAuthorizationResponse,
@@ -37,6 +38,7 @@ import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 
 import {BankingSyncCooldownError} from '../errors/banking-sync-cooldown.error';
 import {AspspCatalogService} from '../services/aspsp-catalog.service';
+import {BankAccountJoinService} from '../services/bank-account-join.service';
 import {BankAccountSettingsService} from '../services/bank-account-settings.service';
 import {BankAuthorizationService} from '../services/bank-authorization.service';
 import {BankConnectionQueryService} from '../services/bank-connection-query.service';
@@ -48,6 +50,7 @@ import {FileAccountBalanceService} from '../services/file-account-balance.servic
 import {BankSyncGuard} from './bank-sync.guard';
 import {BANKING_ACCOUNT_NOT_FOUND} from './constants/banking-messages.constants';
 import {BROWSING_THROTTLE} from './constants/throttle.constants';
+import {BankAccountJoinDto} from './dtos/bank-account-join.dto';
 import {BankConnectionAuthorizeDto} from './dtos/bank-connection-authorize.dto';
 import {BankConnectionCallbackDto} from './dtos/bank-connection-callback.dto';
 import {BankConnectionRemoveDto} from './dtos/bank-connection-remove.dto';
@@ -62,6 +65,7 @@ import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
 export class BankConnectionController {
 	constructor(
 		private readonly aspspCatalogService: AspspCatalogService,
+		private readonly bankAccountJoinService: BankAccountJoinService,
 		private readonly bankAccountSettingsService: BankAccountSettingsService,
 		private readonly bankAuthorizationService: BankAuthorizationService,
 		private readonly bankConnectionQueryService: BankConnectionQueryService,
@@ -101,6 +105,17 @@ export class BankConnectionController {
 	@Throttle(BROWSING_THROTTLE)
 	getCoverage(@CurrentAccount() account: Account, @Query() query: HomeReadQueryDto): Promise<DataCoverage> {
 		return this.dataCoverageService.getCoverage(account, query.asOf);
+	}
+
+	@Get('join-candidates')
+	getJoinCandidates(@CurrentAccount() account: Account): Promise<BankAccountJoinCandidate[]> {
+		return this.bankAccountJoinService.findCandidates(account.id);
+	}
+
+	@Post('join')
+	@HttpCode(204)
+	async joinAccounts(@Body() dto: BankAccountJoinDto, @CurrentAccount() account: Account): Promise<void> {
+		await this.bankAccountJoinService.join(account.id, dto);
 	}
 
 	@Post(':connectionId/refresh')

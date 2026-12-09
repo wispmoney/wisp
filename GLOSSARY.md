@@ -29,7 +29,7 @@ The row a deleted account leaves for the account counts: its source tag, sign-up
 _Avoid_: deleted-account log, archive
 
 **Bank identity**:
-The bank an account is held at, as Wisp records it: the institution name of its connection, of the bank a statement format belongs to or of the bank an owner named for a layout, or a BIC a statement states. A name never equals a BIC. A currency exchange happens inside one bank, so exchanges among imported files pair only within one bank identity. It never names an account: a statement giving an id that is no IBAN another bank than its account records is refused. An account made from files takes its bank from the first drop giving one (the strongest evidence of that drop) and keeps it while it has rows; it goes only with the account.
+The bank an account is held at, as Wisp records it: the institution name of its connection, of the bank a statement format belongs to or of the bank an owner named for a layout, or a BIC a statement states. A name never equals a BIC. A currency exchange happens inside one bank, so exchanges among imported files pair only within one bank identity. It never names an account: a statement giving an id that is no IBAN another bank than its account records is refused. An account made from files takes its bank from the first drop giving one (the strongest evidence of that drop) and keeps it while it has rows, unless the owner sets its bank; it goes only with the account. The owner can set the bank of an imported account, never of a synced one, and their choice counts as the bank identity everywhere. Accounts shows each name identity in the spelling it came with; an account with only a BIC, or none, shows under Unknown bank.
 _Avoid_: institution key, bank code
 
 **Bank sync**:
@@ -53,12 +53,16 @@ The part of the monthly AI credit free accounts share, counted in the money thei
 _Avoid_: shared quota, free budget
 
 **Hidden account**:
-An account the owner hid: it leaves the account lists and the balance total, its transactions count in no total (as if each were left out of totals), and it shows under Hidden on Accounts; the Hide account switch on its page shows it again. Its transactions stay in the list, marked, and its balance stays on the account. Removing an account deletes it instead, and only an imported-files account can be removed on its own.
+An account the owner hid: it leaves the account lists and the balance total, its transactions count in no total (as if each were left out of totals), and Accounts lists it only after Show hidden. The Hide from lists and totals switch in its panel shows it again. Its transactions stay in the list, marked, and its balance stays on the account. Removing an account deletes it instead, and only an imported account can be removed on its own.
 _Avoid_: archived, closed, inactive
 
+**Imported account**:
+An account whose data comes from statement files the owner imports, labelled Imported on Accounts ("Imported · up to 9 Dec"), beside synced accounts under its bank. It sits on Imported files.
+_Avoid_: manual account, offline account, unlinked account
+
 **Imported files**:
-The connection that holds an owner's accounts made from bank files they import, beside their live bank connections. Its accounts change only when the owner imports or removes files.
-_Avoid_: statement files, file connection
+The connection that holds an owner's imported accounts, beside their live bank connections. Its accounts change when the owner imports or removes files, when removing a bank keeps that bank's accounts here, when reconnecting that bank takes them back, and when a join moves one into a synced account. Code and the API use the name; Accounts groups these accounts by their bank instead.
+_Avoid_: file connection; naming this connection "statement files" (the files themselves are statement files)
 
 **Import reminder**:
 An owner's monthly email for one of their imported-files accounts, off until they turn it on in Settings › Notifications, on a day of the month they choose from 1 to 28. A reminder day within 14 days after an import into that account sends nothing and counts for nothing. It stops after two in a row with no import into that account, and that account's next import starts it again; the link in each email turns it off without logging in. Only accounts made after import reminders existed get the Getting started step that sets one. Separately, Home lists an imported-files account whose newest import is more than 35 days old as a statement to import.
@@ -71,6 +75,10 @@ _Avoid_: dormant, abandoned, expired
 **Internal movement**:
 An own transfer or a currency exchange: money that moves between an owner's own accounts or currencies, which counts in no spending or income total.
 _Avoid_: own transfer (for the pair), money movement
+
+**Join**:
+Moving an imported account into the synced account it is the same as, after the owner connects that bank. Wisp asks once, when it finds a pair with the same IBAN and currency (offered ticked) or the same bank and currency with no IBAN (offered unticked). Joining keeps the imported history; on days both have, the bank's transactions stay, with the owner's category, note and tags from the imported ones they replace. A join cannot be undone. A pair the owner leaves unticked is kept apart and not offered again.
+_Avoid_: link, merge, combine
 
 **Leave out of totals**:
 An owner's choice that one of their transactions counts in no total (spending, income, merchants, recurring payments, the AI assistant's reads), as own transfers and currency exchanges never do; the transaction stays in their list, marked as left out, and in their balances, because the money did move. Putting it back counts it again.
@@ -127,6 +135,10 @@ _Avoid_: announcement, status message, incident notice
 **Sync**:
 Wisp fetching a live bank connection's new transactions and balances from the bank.
 _Avoid_: synchronization, refresh, update
+
+**Synced account**:
+An account on a live bank connection, labelled Synced on Accounts ("Synced 2h ago"). Its bank is its connection's; the owner cannot change it.
+_Avoid_: linked account, connected account
 
 **Tag**:
 A label an owner makes and puts on any of their transactions, across categories, to group them (a trip, a renovation). A transaction can carry several; filtering by a tag lists its transactions with their total. Each tag has one of eight tag colours, kept apart from the category colours; a new tag takes the colour the owner's tags use least, the earlier one in the palette on a tie. Merging a tag into another gives its transactions the kept tag (once, if they had both), including imported rows sync removed when they are added back, and deletes it. Deleting a tag takes it off every transaction and leaves the transactions. Not the same as a source tag.

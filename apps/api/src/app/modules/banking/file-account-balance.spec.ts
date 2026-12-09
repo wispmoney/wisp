@@ -1,4 +1,4 @@
-import {FILE_ANCHOR_MAX_DAYS, StatedBalanceRow, findFileAnchor} from './file-account-balance';
+import {FILE_ANCHOR_MAX_DAYS, StatedBalanceRow, findFileAnchor, newerBalanceAnchor} from './file-account-balance';
 
 const row = (bookingDate: string, amount: string, balanceAfter: string): StatedBalanceRow => ({
 	bookingDate,
@@ -69,5 +69,32 @@ describe('findFileAnchor', () => {
 			amount: '100.00000000',
 		});
 		expect(findFileAnchor([])).toBeNull();
+	});
+});
+
+describe('newerBalanceAnchor', () => {
+	const statement = {date: '2026-11-30', amount: '100.00'};
+	const entered = (date: string) => ({date, amount: '80.00'});
+
+	it.each([
+		['a statement dated after the entered balance', entered('2026-11-29'), {...statement, source: 'file'}],
+		[
+			'an entered balance dated after the statement',
+			entered('2026-12-05'),
+			{...entered('2026-12-05'), source: 'stated'},
+		],
+		[
+			'an entered balance on the statement’s day',
+			entered('2026-11-30'),
+			{...entered('2026-11-30'), source: 'stated'},
+		],
+		['the statement alone', null, {...statement, source: 'file'}],
+	])('takes %s', (_case, stated, expected) => {
+		expect(newerBalanceAnchor(statement, stated)).toEqual(expected);
+	});
+
+	it('takes the entered balance without a statement, and nothing without either', () => {
+		expect(newerBalanceAnchor(null, entered('2026-12-05'))).toEqual({...entered('2026-12-05'), source: 'stated'});
+		expect(newerBalanceAnchor(null, null)).toBeNull();
 	});
 });

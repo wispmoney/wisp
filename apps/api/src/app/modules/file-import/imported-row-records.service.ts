@@ -1,11 +1,12 @@
 import {Injectable, NotFoundException} from '@nestjs/common';
-import type {EntityManager} from 'typeorm';
+import {type EntityManager, Raw} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BATCH_WRITE_CHUNK_SIZE, chunkArray} from '@modules/banking/banking.utils';
+import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
 import {
 	AccountImportCoverage,
 	ImportedRowQuestion,
@@ -15,6 +16,7 @@ import {
 	StatementClosingBalance,
 } from '@modules/banking/services/imported-row-records';
 
+import {BankImport} from './bank-import.entity';
 import {BANK_IMPORT_NOT_FOUND} from './bank-import.service';
 import type {NormalizedRow} from './parsers/parse-result';
 
@@ -201,7 +203,11 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 	async findImportCoverage(manager: EntityManager, ownerId: Account['id']): Promise<AccountImportCoverage[]> {
 		// Joined through each account's own connection, so only the owner's accounts that still exist count.
 		return manager.query(
-			`SELECT bank_account."id" AS "bankAccountId", to_char(MAX(bank_import."dateTo"), 'YYYY-MM-DD') AS "through",
+			`SELECT bank_account."id" AS "bankAccountId",
+				to_char(
+					MAX(CASE WHEN bank_import."accountLastDays" = '[]'::jsonb THEN bank_import."dateTo" ELSE last_day."date"::date END),
+					'YYYY-MM-DD'
+				) AS "through",
 				COALESCE(
 					jsonb_agg(jsonb_build_object('from', gap->>'from', 'to', gap->>'to')) FILTER (WHERE gap IS NOT NULL),
 					'[]'::jsonb
@@ -213,6 +219,12 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 				AND connection."accountId" = $1
 			LEFT JOIN LATERAL jsonb_array_elements(bank_import."statementGaps") gap
 				ON gap->>'bankAccountId' = written."id"::text
+			-- An import recorded before last days were kept takes its own last day for each account; one that kept them
+			-- gives an account without a dated row none.
+			LEFT JOIN LATERAL (
+				SELECT day->>'date' AS "date" FROM jsonb_array_elements(bank_import."accountLastDays") day
+				WHERE day->>'bankAccountId' = written."id"::text
+			) last_day ON TRUE
 			WHERE bank_import."accountId" = $1
 			GROUP BY bank_account."id"`,
 			[ownerId],
@@ -304,6 +316,76 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		);
 	}
 
+	async findImportsOfAccount(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		bankAccountId: BankAccount['id'],
+	): Promise<string[]> {
+		const rows: Array<{id: string}> = await manager.query(
+			`SELECT bank_import."id" FROM "bank_imports" bank_import
+			WHERE bank_import."accountId" = $2 AND (
+				$1 = ANY(bank_import."bankAccountIds")
+				OR EXISTS (
+					SELECT 1 FROM "bank_transactions" row
+					WHERE row."importId" = bank_import."id" AND row."bankAccountId" = $1
+				)
+			)
+			ORDER BY bank_import."id"`,
+			[bankAccountId, ownerId],
+		);
+		return rows.map(({id}) => id);
+	}
+
+	async moveAccount(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		from: BankAccount['id'],
+		to: {bankAccountId: BankAccount['id']; connectionId: BankConnection['id']},
+	): Promise<void> {
+		await manager.query(
+			`UPDATE "bank_import_doubtful_rows" doubtful SET "bankAccountId" = $2
+			FROM "bank_imports" bank_import
+			WHERE doubtful."bankAccountId" = $1 AND bank_import."id" = doubtful."importId" AND bank_import."accountId" = $3`,
+			[from, to.bankAccountId, ownerId],
+		);
+		const records = await manager.getRepository(BankImport).find({
+			where: {accountId: ownerId, bankAccountIds: Raw((column) => `:from = ANY(${column})`, {from})},
+			relations: {bankConnection: true},
+		});
+		const renamed = (id: string) => (id === from ? to.bankAccountId : id);
+		const stillFiled = await findImportsWithOtherFileAccounts(
+			manager,
+			ownerId,
+			records.map(({id}) => id),
+			from,
+		);
+		for (const record of records) {
+			const lastDays = new Map<string, string>();
+			for (const {bankAccountId, date} of record.accountLastDays) {
+				const id = renamed(bankAccountId);
+				if (!lastDays.has(id) || date > lastDays.get(id)!) lastDays.set(id, date);
+			}
+			await manager.getRepository(BankImport).update(
+				{id: record.id, accountId: ownerId},
+				{
+					bankAccountIds: [...new Set(record.bankAccountIds.map(renamed))],
+					createdBankAccountIds: record.createdBankAccountIds.filter((id) => id !== from),
+					closingBalances: record.closingBalances.filter(({bankAccountId}) => bankAccountId !== from),
+					statementGaps: record.statementGaps.map((gap) => ({
+						...gap,
+						bankAccountId: renamed(gap.bankAccountId),
+					})),
+					accountLastDays: [...lastDays].map(([bankAccountId, date]) => ({bankAccountId, date})),
+					// Filed under the synced connection, whose removal would take it along, only once it holds no other
+					// imported-files account's rows: those keep their undo, closing balance and covered days.
+					...(record.bankConnection?.provider === BANK_CONNECTION_PROVIDERS.FILE && !stillFiled.has(record.id)
+						? {bankConnectionId: to.connectionId}
+						: {}),
+				},
+			);
+		}
+	}
+
 	async replaceSavedTag(manager: EntityManager, ownerId: Account['id'], from: string, into: string): Promise<void> {
 		await manager.query(
 			`UPDATE "bank_import_doubtful_rows" saved
@@ -351,4 +433,32 @@ function toImportedRowSnapshot(transaction: BankTransaction): NormalizedRow {
 		bankTransactionSubCode: transaction.bankTransactionSubCode,
 		referenceNumber: transaction.referenceNumber,
 	};
+}
+
+/** Of these imports, the ones naming, or holding rows of, an imported-files account other than `except`. */
+async function findImportsWithOtherFileAccounts(
+	manager: EntityManager,
+	ownerId: Account['id'],
+	importIds: readonly string[],
+	except: BankAccount['id'],
+): Promise<Set<string>> {
+	if (importIds.length === 0) return new Set();
+	const rows: Array<{id: string}> = await manager.query(
+		`SELECT bank_import."id" FROM "bank_imports" bank_import
+		WHERE bank_import."id" = ANY($1::uuid[]) AND bank_import."accountId" = $2
+			AND EXISTS (
+				SELECT 1 FROM "bank_accounts" bank_account
+				JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
+				WHERE connection."accountId" = $2 AND connection."provider" = $4 AND bank_account."id" <> $3
+					AND (
+						bank_account."id" = ANY(bank_import."bankAccountIds")
+						OR EXISTS (
+							SELECT 1 FROM "bank_transactions" row
+							WHERE row."importId" = bank_import."id" AND row."bankAccountId" = bank_account."id"
+						)
+					)
+			)`,
+		[importIds, ownerId, except, BANK_CONNECTION_PROVIDERS.FILE],
+	);
+	return new Set(rows.map(({id}) => id));
 }

@@ -54,6 +54,8 @@ export const HOME_CONNECTION: BankConnection = {
       currentBalanceType: null,
       balanceUpdatedAt: '2026-11-05T11:00:00.000Z',
       balanceSource: 'bank',
+      balanceSourceDate: null,
+      bankName: null,
       isActive: true,
       isHidden: false,
       latestBalances: [],
@@ -86,6 +88,8 @@ export async function mockSyntheticHome(
   await mockBankConnections(page, connections);
   await mockJson(page, '**/bank-transactions/review-counts', reviewCounts);
   await mockJson(page, '**/tags', [] satisfies TagWithCount[]);
+  // Accounts, a link away, asks which imported accounts may be a synced one.
+  await mockJson(page, '**/bank-connections/join-candidates', []);
   await mockHomeHistory(page, history, {transactionsPerMonth});
 }
 
@@ -184,7 +188,13 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
       end: monthEnd(month),
       complete: month !== RUNNING,
       total: money(balances[index]),
-      accounts: [{id: '00000000-0000-4000-8000-0000000000a1', balance: money(balances[index])}],
+      accounts: [
+        {
+          id: '00000000-0000-4000-8000-0000000000a1',
+          balance: money(balances[index]),
+          ownBalance: money(balances[index]),
+        },
+      ],
     })),
   };
   const flow: BankTransactionCashFlow = {
@@ -299,7 +309,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
         end: day,
         complete: day < asOf,
         total,
-        accounts: [{id: '00000000-0000-4000-8000-0000000000a1', balance: total}],
+        accounts: [{id: '00000000-0000-4000-8000-0000000000a1', balance: total, ownBalance: total}],
       };
     }),
   });

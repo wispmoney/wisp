@@ -11,6 +11,7 @@ import {
   routeBankConnectionsApi,
 } from '../../utils/api-mocks';
 import {expectBankConnectionLine} from '../../utils/bank-connections';
+import {addDataButton, openConnect} from '../../utils/bank-picker';
 import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -118,6 +119,19 @@ async function mockPickerPage(
   await page.route('**/example-bank-light.svg', (route) =>
     route.fulfill({status: 200, contentType: 'image/svg+xml', body: NARROW_LOGO}),
   );
+  // Accounts draws its total's line and asks how far each account runs and which may be joined.
+  await mockJson(page, '**/bank-transactions/balance-trend?**', {
+    baseCurrency: 'EUR',
+    interval: 'month',
+    periods: [],
+  });
+  await mockJson(page, '**/bank-connections/coverage?**', {
+    from: '2026-11-10',
+    to: '2026-12-09',
+    lastCoveredDay: null,
+    accounts: [],
+  });
+  await mockJson(page, '**/bank-connections/join-candidates', []);
   const authorizations: unknown[] = [];
   await page.route('**/bank-connections/authorize', async (route) => {
     authorizations.push(route.request().postDataJSON());
@@ -207,12 +221,8 @@ test.describe('Connect a bank', () => {
       });
 
       await page.goto('/accounts');
-      const trigger = page.getByTestId('connect-bank-button');
-      await trigger.hover();
+      const picker = await openConnect(page);
       await expect.poll(() => bankRequests).toBe(1);
-      await trigger.click();
-      const picker = page.getByTestId('add-data-sheet');
-      await expect(picker.getByRole('heading', {name: 'Connect a bank'})).toBeVisible();
       const loading = picker.getByRole('status');
       expect(await loading.ariaSnapshot()).toBe('- status: Loading banks…');
       const skeleton = picker.getByTestId('bank-step-skeleton');
@@ -383,8 +393,7 @@ test.describe('Connect a bank', () => {
       test(`starts with ${name}`, async ({page}) => {
         await mockPickerPage(page, {connections});
         await page.goto('/accounts');
-        await page.getByTestId('connect-bank-button').click();
-        const picker = page.getByTestId('add-data-sheet');
+        const picker = await openConnect(page);
         await expect(picker.getByTestId('bank-connection-country')).toHaveText(`${expected}Change`);
         await expect(picker.getByRole('searchbox')).toHaveAttribute('placeholder', placeholder);
       });
@@ -405,8 +414,7 @@ test.describe('Connect a bank', () => {
         await route.fallback();
       });
       await page.goto('/accounts');
-      await page.getByTestId('connect-bank-button').click();
-      const picker = page.getByTestId('add-data-sheet');
+      const picker = await openConnect(page);
       const country = picker.getByTestId('bank-connection-country');
       // Without connected banks yet, the browser's region is the guess.
       await expect(country).toHaveText('NetherlandsChange');
@@ -429,9 +437,8 @@ test.describe('Connect a bank', () => {
   }) => {
     const authorizations = await mockPickerPage(page);
     await page.goto('/accounts');
-    const trigger = page.getByTestId('connect-bank-button');
-    await trigger.click();
-    const picker = page.getByTestId('add-data-sheet');
+    const trigger = addDataButton(page);
+    const picker = await openConnect(page);
     await picker.getByTestId('bank-connection-country').click();
     await picker.getByRole('button', {name: /^Finland/}).click();
     await picker.getByRole('button', {name: 'Demo Pankki', exact: true}).click();
@@ -452,9 +459,8 @@ test.describe('Connect a bank', () => {
     await expect(picker).toBeHidden();
     await expect(trigger).toBeFocused();
 
-    await trigger.click();
-    await expect(picker).toBeVisible();
-    // Read once, straight away: the sheet opens on the bank list, not on the step it was closed on.
+    await openConnect(page);
+    // Read once, straight away: the bank list opens, not the step it was closed on.
     expect(await picker.getByRole('heading').first().textContent()).toBe('Connect a bank');
     await expect(picker.getByTestId('bank-connection-country')).toHaveText('FinlandChange');
     expect(authorizations).toEqual([]);
@@ -468,8 +474,7 @@ test.describe('Connect a bank', () => {
       await fulfillJson(route, {retryAfterSeconds: 30}, 429);
     });
     await page.goto('/accounts');
-    await page.getByTestId('connect-bank-button').click();
-    const picker = page.getByTestId('add-data-sheet');
+    const picker = await openConnect(page);
     const alert = picker.getByRole('alert');
     await expect(alert.getByRole('heading')).toHaveText("Couldn't load banks");
     await expect(alert).toContainText('Too many requests for now. Try again in about 30 seconds.');
@@ -486,8 +491,7 @@ test.describe('Connect a bank', () => {
   test('counts one country in the singular', async ({page}) => {
     await mockPickerPage(page, {banks: [{name: 'Beispielbank', country: 'DE'}]});
     await page.goto('/accounts');
-    await page.getByTestId('connect-bank-button').click();
-    const picker = page.getByTestId('add-data-sheet');
+    const picker = await openConnect(page);
     await picker.getByTestId('bank-connection-country').click();
     await expect(picker.getByRole('searchbox', {name: 'Search countries'})).toHaveAttribute(
       'placeholder',
@@ -498,8 +502,7 @@ test.describe('Connect a bank', () => {
   test('says so when the provider offers no banks', async ({page}) => {
     await mockPickerPage(page, {banks: []});
     await page.goto('/accounts');
-    await page.getByTestId('connect-bank-button').click();
-    const picker = page.getByTestId('add-data-sheet');
+    const picker = await openConnect(page);
     await expect(picker.getByText('No banks are available to connect right now.')).toBeVisible();
     await expect(picker.getByRole('status')).toHaveCount(0);
   });
@@ -514,8 +517,7 @@ test.describe('Connect a bank', () => {
       test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
       await mockPickerPage(page, {banks: WORST_CASE_BANKS, connections: []});
       await page.goto('/accounts');
-      await page.getByTestId('connect-bank-button').click();
-      const picker = page.getByTestId('add-data-sheet');
+      const picker = await openConnect(page);
       await expect(picker.getByTestId('bank-connection-country')).toHaveText('GermanyChange');
       const viewport = picker.locator('[data-radix-scroll-area-viewport]');
       const [list, sheet] = await Promise.all([boxOf(viewport), boxOf(picker)]);
@@ -558,8 +560,7 @@ test.describe('Connect a bank', () => {
       await page.route(BROKEN_LOGO_URL, (route) => route.fulfill({status: 404, body: ''}));
       await page.route('**/assets/nl-*.svg', (route) => route.fulfill({status: 404, body: ''}));
       await page.goto('/accounts');
-      await page.getByTestId('connect-bank-button').click();
-      const picker = page.getByTestId('add-data-sheet');
+      const picker = await openConnect(page);
       const country = picker.getByTestId('bank-connection-country');
       await expect(country).toHaveText('GermanyChange');
       const height = await sheetHeight(picker);

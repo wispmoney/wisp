@@ -19,6 +19,7 @@ import {
 } from '../../utils/api-mocks';
 import {
   accountRow,
+  attentionLines,
   chooseDeleteEverything,
   openAccount,
   openRemoval,
@@ -161,8 +162,8 @@ test.describe('mocked Enable Banking bank connection', () => {
     // The failed removal's toast can sit over the row, so the keyboard opens it.
     const reopenRemoval = async () => {
       await page
-        .getByTestId('account-settings')
-        .getByRole('button', {name: /^Remove connection/})
+        .getByTestId('account-panel')
+        .getByRole('button', {name: `Remove ${MOCK_CONNECTION.aspspName}`})
         .focus();
       await page.keyboard.press('Enter');
       return page.getByRole('dialog');
@@ -218,7 +219,7 @@ test.describe('mocked Enable Banking bank connection', () => {
             requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
           ),
       );
-      await expect(page).toHaveURL(new RegExp(`/accounts/${FIRST_ACCOUNT_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${FIRST_ACCOUNT_ID}$`));
       // A settled refresh re-reads the saved connections.
       readsBeforeSettle = reads;
     } finally {
@@ -226,7 +227,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       releaseRefresh();
     }
     await expect.poll(() => reads).toBeGreaterThan(readsBeforeSettle);
-    await expect(page.getByTestId('account-about')).toContainText(first.aspspName);
+    await expect(page.getByTestId('account-panel')).toContainText(first.aspspName);
     await page.evaluate(
       () =>
         new Promise<void>((resolve) =>
@@ -460,12 +461,10 @@ test.describe('mocked Enable Banking bank connection', () => {
             });
       });
       await page.goto('/accounts');
-      await expect(accountRow(page, CHECKING.id).getByTestId('account-freshness')).toContainText(
-        'Access expired',
-      );
+      await expect(attentionLines(page)).toContainText('Access expired');
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
-      const about = await openAccount(page, CHECKING.id);
-      await expect(about.getByRole('button', {name: 'Reconnect'})).toBeVisible();
+      const panel = await openAccount(page, CHECKING.id);
+      await expect(panel.getByRole('button', {name: 'Reconnect'})).toBeVisible();
     });
   }
 

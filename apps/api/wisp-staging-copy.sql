@@ -49,6 +49,7 @@ BEGIN
             'EXISTS (SELECT 1 FROM bank_connections c WHERE c."id" = t."bankConnectionId" AND c."accountId" = $1)'),
         ('bank_accounts', 'owned',
             'EXISTS (SELECT 1 FROM bank_connections c WHERE c."id" = t."bankConnectionId" AND c."accountId" = $1)'),
+        ('bank_account_kept_apart', 'owned', 't."accountId" = $1'),
         ('bank_account_balances', 'owned',
             'EXISTS (SELECT 1 FROM bank_accounts a JOIN bank_connections c ON c."id" = a."bankConnectionId"
                 WHERE a."id" = t."bankAccountId" AND c."accountId" = $1)'),

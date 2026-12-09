@@ -25,6 +25,7 @@ import {RecurringSeriesController} from './api/recurring-series.controller';
 import {ReportingCurrencyController} from './api/reporting-currency.controller';
 import {TagController} from './api/tag.controller';
 import {BankAccountBalance} from './bank-account-balance.entity';
+import {BankAccountKeptApart} from './bank-account-kept-apart.entity';
 import {BankAccount} from './bank-account.entity';
 import {BankConnection} from './bank-connection.entity';
 import {BankLogoController} from './bank-logos/bank-logo.controller';
@@ -40,6 +41,7 @@ import {RecurringSeriesService} from './recurring/recurring-series.service';
 import {RecurringSnapshot} from './recurring/recurring-snapshot.entity';
 import {AccountHistoryWriterService} from './services/account-history-writer.service';
 import {AspspCatalogService} from './services/aspsp-catalog.service';
+import {BankAccountJoinService} from './services/bank-account-join.service';
 import {BankAccountSettingsService} from './services/bank-account-settings.service';
 import {BankAuthorizationService} from './services/bank-authorization.service';
 import {BankConnectionQueryService} from './services/bank-connection-query.service';
@@ -78,6 +80,7 @@ import {TagService} from './tags/tag.service';
 			Account,
 			BankConnection,
 			BankAccount,
+			BankAccountKeptApart,
 			BankSyncRun,
 			BankAccountBalance,
 			BankTransaction,
@@ -104,6 +107,7 @@ import {TagService} from './tags/tag.service';
 	providers: [
 		AccountHistoryWriterService,
 		AspspCatalogService,
+		BankAccountJoinService,
 		BankAccountSettingsService,
 		BankAuthorizationService,
 		BankConnectionQueryService,

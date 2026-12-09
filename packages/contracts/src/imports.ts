@@ -137,6 +137,8 @@ export type BankImportAccount = {
 	name: string | null;
 	currency: string;
 	created: boolean;
+	/** Removing the import removes this imported-files account too: every row it holds came from this import. */
+	removedWithImport: boolean;
 };
 
 /**

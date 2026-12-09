@@ -16,7 +16,7 @@ export type RemovedImportedRow = {row: BankTransaction; ownerEdits: OwnerEdits |
 export type StatementClosingBalance = {date: string; amount: string};
 
 /**
- * What an owner's imports say about one account they wrote to: the newest import end date, and
+ * What an owner's imports say about one account they wrote to: the newest booking day an import gave it, and
  * the stretches between two of its statements whose balances do not follow on (`YYYY-MM-DD`, the earlier statement's
  * closing day and the later one's opening day).
  */
@@ -97,6 +97,27 @@ export interface ImportedRowRecords {
 		ownerId: Account['id'],
 		from: BankConnection['id'],
 		to: BankConnection['id'],
+	): Promise<void>;
+	/**
+	 * The owner's imports of these ids, in id order, as `lockImports` locks them: the ones naming the account, or
+	 * holding its rows.
+	 */
+	findImportsOfAccount(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		bankAccountId: BankAccount['id'],
+	): Promise<string[]>;
+	/**
+	 * An imported-files account's rows were joined into a synced account (`to`): its imports and their questions name
+	 * that account instead, an import filed under the imported-files connection is filed under `to`'s connection unless
+	 * it still names or holds another imported-files account, and its closing balances go, as a synced account's
+	 * balance comes from its bank. Its import records are locked.
+	 */
+	moveAccount(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		from: BankAccount['id'],
+		to: {bankAccountId: BankAccount['id']; connectionId: BankConnection['id']},
 	): Promise<void>;
 	/** Tag `from` was merged into `into`: rows sync removed get `into` back in its place when the owner adds them. */
 	replaceSavedTag(manager: EntityManager, ownerId: Account['id'], from: string, into: string): Promise<void>;

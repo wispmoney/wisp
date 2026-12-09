@@ -20,9 +20,15 @@ export type DerivedDataChange =
 	/** A sync write that threw: its rows may have committed even so, and which ones is unknown. */
 	| {kind: 'failed-sync-write'}
 	| {kind: 'file-write'; writtenIds: readonly string[]}
-	/** A bank authorization that committed a connection: account IBANs and currencies may have changed. */
+	/**
+	 * A bank authorization that committed a connection, or the owner setting an imported-files account's bank: account
+	 * IBANs, currencies or banks may have changed.
+	 */
 	| {kind: 'authorization'}
-	/** A committed connection removal: accounts may be gone, or moved onto the imported-files connection. */
+	/**
+	 * A committed connection or account removal, or a join: accounts may be gone, moved onto the imported-files
+	 * connection, or their rows moved into another account.
+	 */
 	| {kind: 'removal'}
 	| {kind: 'converted-amounts'; amountsConverted: boolean; reportingCurrencyChanged: boolean};
 

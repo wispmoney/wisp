@@ -5,6 +5,7 @@ import {useState} from 'react';
 
 import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
+import {UNKNOWN_BANK} from '@/features/accounts/utils/account-labels';
 import {type BankLogos, bankLogoKey, useBankLogos} from '@/features/banking/api/use-bank-logos';
 import {
   ACCOUNT_TILE,
@@ -182,7 +183,10 @@ function ImportAccounts({
           account.created && 'New account',
           subline,
           !nameEndsWithCurrency(name, account.currency) && account.currency,
-          match && (match.synced ? match.connection.aspspName : 'Imported files'),
+          match &&
+            (match.synced
+              ? match.connection.aspspName
+              : match.account.bankName?.trim() || UNKNOWN_BANK),
         ]
           .filter(Boolean)
           .join(' · ');
@@ -196,8 +200,8 @@ function ImportAccounts({
               {/* An account removed since the import has no page to open. */}
               {match ? (
                 <Link
-                  to='/accounts/$accountId'
-                  params={{accountId: account.id}}
+                  to='/accounts'
+                  search={{accountId: account.id}}
                   onClick={onOpen}
                   className='block text-body wrap-anywhere outline-none after:absolute after:inset-0'
                 >

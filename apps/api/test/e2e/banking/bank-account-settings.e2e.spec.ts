@@ -236,7 +236,7 @@ describe('Bank account settings', () => {
 		expect(august(before.balanceTrend)).toMatchObject({total: '1700.00'});
 		expect(august(after.balanceTrend)).toMatchObject({
 			total: '1500.00',
-			accounts: expect.arrayContaining([{id: card.id, balance: '200.00'}]),
+			accounts: expect.arrayContaining([{id: card.id, balance: '200.00', ownBalance: '200.00'}]),
 		});
 		// Before the main account's history, only the hidden account has a balance: no total, but its own history.
 		const march = (body: unknown) => (body as BankBalanceTrend).periods[0];
@@ -244,7 +244,7 @@ describe('Bank account settings', () => {
 		expect(march(after.balanceTrend)).toMatchObject({
 			start: '2026-03-01',
 			total: null,
-			accounts: expect.arrayContaining([{id: card.id, balance: '500.00'}]),
+			accounts: expect.arrayContaining([{id: card.id, balance: '500.00', ownBalance: '500.00'}]),
 		});
 
 		// The AI assistant reads the same totals.

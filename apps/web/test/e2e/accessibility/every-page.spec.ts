@@ -71,13 +71,17 @@ const PAGES: PageScan[] = [
   {
     route: '/accounts/',
     visitor: 'seeded owner',
-    ready: (page) => page.getByRole('link', {name: 'Daily spending'}),
+    ready: (page) => page.getByRole('button', {name: /^Daily spending/}),
   },
   {
+    // An account's link opens it in the panel beside Accounts.
     route: '/accounts/$accountId',
     visitor: 'seeded owner',
     open: firstAccountPage,
-    ready: (page) => page.getByRole('table', {name: /^Total balance at each month end/}),
+    ready: (page) =>
+      page
+        .getByTestId('account-panel')
+        .getByRole('table', {name: /^Total balance at each month end/}),
   },
   {route: '/help', visitor: 'seeded owner'},
   {

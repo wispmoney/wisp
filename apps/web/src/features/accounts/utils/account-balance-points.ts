@@ -2,13 +2,10 @@ import type {BankBalanceTrend} from '@wisp/contracts';
 
 import type {BalancePoint} from '@/features/dashboard/utils/overview';
 
-/**
- * One account's balance at each period end of `trend`, in the trend's reporting currency and in cents, from its
- * first known balance on. A later period without one (no exchange rate that day) stays as a gap.
- */
+/** One account's balance at each period end of `trend`, in its own currency and in cents, from its first one on. */
 export function accountBalancePoints(trend: BankBalanceTrend, accountId: string): BalancePoint[] {
   const points = trend.periods.map((period) => {
-    const balance = period.accounts.find(({id}) => id === accountId)?.balance ?? null;
+    const balance = period.accounts.find(({id}) => id === accountId)?.ownBalance ?? null;
     return {
       month: period.end.slice(0, 7),
       end: period.end,

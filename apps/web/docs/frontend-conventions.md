@@ -53,11 +53,11 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 
 Use `ChartContainer` and `ChartTooltip` for the shared pointer behavior: touch inspection begins
 with a brief hold or a horizontal drag, so vertical gestures still scroll the page and pinch zoom
-stays available. A short tap keeps the chart's click action; releasing an inspection must not
-navigate. Safari has no Vibration API, so the haptic on a period change is optional. Keep exact
-values and actions available through the chart's accessible table as well.
+stays available. A tap runs the click action (a balance line pins the point offering it);
+releasing inspection never navigates. Safari has no Vibration API, so period-change haptics are
+optional. Keep exact values and actions available through the chart's accessible table.
 
-Value axes take their ticks from `axisTicks` (`src/features/dashboard/utils/chart-axis.ts`),
+Value axes take their ticks from `axisTicks` (`src/features/dashboard/utils/chart-axis.ts`; balance lines `fittedTicks`),
 passed as explicit `ticks` rather than `tickCount`. A Recharts `Bar` has no default fill: a `Cell`
 without `fill` takes the bar's, and with neither the bar renders black.
 

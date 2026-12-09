@@ -16,14 +16,11 @@ type BalanceCopy = {title: string; description: string};
 export type BalanceAction = 'add' | 'edit' | null;
 
 /**
- * What an imported-files account's card offers for its balance: Add balance without one, Edit for one the owner
- * entered, nothing for one its statements state.
+ * What an imported-files account's panel offers for its balance: Add balance without one, else Edit. An entered
+ * balance holds until a statement dated after it states one, so a statement's balance can be corrected too.
  */
-export function balanceActionOf(
-  account: Pick<BankAccount, 'currentBalanceAmount' | 'balanceSource'>,
-): BalanceAction {
-  if (account.currentBalanceAmount === null) return 'add';
-  return account.balanceSource === 'stated' ? 'edit' : null;
+export function balanceActionOf(account: Pick<BankAccount, 'currentBalanceAmount'>): BalanceAction {
+  return account.currentBalanceAmount === null ? 'add' : 'edit';
 }
 
 export const INVALID_BALANCE: BalanceCopy = {

@@ -91,6 +91,7 @@ export type BankAccountBalance = {
 /**
  * Where an account's current balance comes from: the bank sync reported it (`bank`), the imported statements state
  * it (`file`), or the owner entered it for an imported-files account (`stated`), with later imported rows added.
+ * Between a statement's balance and an entered one, the one stated for the later day wins, the entered one on a tie.
  */
 export const BANK_ACCOUNT_BALANCE_SOURCES = ['bank', 'file', 'stated'] as const;
 export type BankAccountBalanceSource = (typeof BANK_ACCOUNT_BALANCE_SOURCES)[number];
@@ -114,9 +115,19 @@ export type BankAccount = {
 	balanceUpdatedAt: string | null;
 	/** Null when `currentBalanceAmount` is. */
 	balanceSource: BankAccountBalanceSource | null;
+	/**
+	 * For `file` and `stated`: the day the balance was stated, by the statement or by the owner (`YYYY-MM-DD`); the
+	 * newer of the two wins. Null otherwise.
+	 */
+	balanceSourceDate: string | null;
 	isActive: boolean;
 	/** The owner hid the account: it leaves the account lists and the balance total, and its rows count in no total. */
 	isHidden: boolean;
+	/**
+	 * The bank the account is held at, as shown: its connection's bank for a synced account; for an imported-files account
+	 * the bank its statements named or the owner chose; null when nothing names one (none, or only a BIC).
+	 */
+	bankName: string | null;
 	/** The bank's latest reported balances; always empty for an imported-files account. */
 	latestBalances: BankAccountBalance[];
 };
@@ -132,9 +143,47 @@ export const BANK_ACCOUNT_ALIAS_MAX_LENGTH = 100;
 
 /**
  * `PATCH /bank-connections/:connectionId/accounts/:accountId`: the owner's name for the account (null or blank goes back
- * to the bank's name) and whether it is hidden, answered with the account. Each field left out stays as it is.
+ * to the bank's name), whether it is hidden, and for an imported-files account its bank (409 for a synced account,
+ * whose bank is its connection's), answered with the account. Each field left out stays as it is.
  */
-export type UpdateBankAccountRequest = {alias?: string | null; isHidden?: boolean};
+export type UpdateBankAccountRequest = {alias?: string | null; isHidden?: boolean; bankName?: string};
+
+/** The longest bank name an owner can give an imported-files account. */
+export const BANK_ACCOUNT_BANK_NAME_MAX_LENGTH = 100;
+
+/** Why an imported-files account may be the same account as a synced one. */
+export const BANK_ACCOUNT_JOIN_MATCHES = ['iban', 'bank'] as const;
+export type BankAccountJoinMatch = (typeof BANK_ACCOUNT_JOIN_MATCHES)[number];
+
+/**
+ * `GET /bank-connections/join-candidates`: an imported-files account that may be the same account as a synced one, which
+ * the owner has neither joined nor kept apart. `iban`: same IBAN and currency. `bank`: same bank and currency, the
+ * imported account has no IBAN, both have the same cash account type when both have one, and no `iban` candidate
+ * holds the synced account.
+ */
+export type BankAccountJoinCandidate = {
+	importedAccountId: string;
+	syncedAccountId: string;
+	syncedConnectionId: string;
+	match: BankAccountJoinMatch;
+	importedTransactionCount: number;
+	/** The imported account's first and last booking dates; null without rows. */
+	importedFrom: string | null;
+	importedThrough: string | null;
+};
+
+export type BankAccountJoinPair = {importedAccountId: string; syncedAccountId: string};
+
+/**
+ * `POST /bank-connections/join`: joins each pair in `join` (the imported account's rows move into the synced account, the
+ * bank's rows win on days both have, the owner's category, note and tags carry over, and the imported account goes) and
+ * records each pair in `keepApart` so it is not offered again. Answered with 204. Joining cannot be undone.
+ *
+ * An imported account can be in `join` once (400 for twice, or for a pair in both lists) and in any number of
+ * `keepApart` pairs. A `keepApart` pair of an account that `join` joins is accepted and not recorded: the account is
+ * gone. Pairs in `keepApart` are recorded after every join succeeded; a 409 on the way can leave earlier joins done.
+ */
+export type BankAccountJoinRequest = {join: BankAccountJoinPair[]; keepApart: BankAccountJoinPair[]};
 
 /**
  * `DELETE /bank-connections/:connectionId/accounts/:accountId` body: deletes an imported-files account with its rows and
