@@ -251,11 +251,10 @@ under `text-label` headings, lists and charts under `text-card-title`; a pinned 
 An inline message about the thing it sits in (a refused import, a failed save) is an `Alert`
 (`src/components/ui/alert.tsx`), never a hand-styled box or bare red text.
 
-- **Variants.** Borderless cards of soft fill. `default` (`sunk`) explains or offers a next step;
-  `warning` is attention, not failure; `destructive` a refusal or failed operation. The fill and
-  glyph carry the tone.
-- **Glyph.** Names the subject (`FileX` a refused file, `Clock` consent ending, `CloudOff` a failed
-  load), not the tone alone.
+- **Variants.** Borderless fills, not `Card`s, so they fit in one. `default` explains or offers
+  next steps; `warning` is attention, not failure; `destructive` a refusal or failure.
+- **Glyph.** Carries the tone and names the subject (`FileX` a refused file, `Clock` consent
+  ending, `CloudOff` a failed load), not the tone alone.
 - **Announcing.** `role='alert'` for a message answering the user, `role='status'` for a quiet
   update, none for a notice present from the start.
 - A message about one field stays on the field; a failed list or section load is a `StateMessage`.
