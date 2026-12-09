@@ -19,16 +19,17 @@ import {
   AccountsHeader,
   AccountsList,
 } from '@/features/accounts/components/accounts-list';
-import type {BalanceRange} from '@/features/accounts/components/use-balance-view';
 import {attentionCount, coveredThroughOf} from '@/features/accounts/utils/account-freshness';
 import {importedBesideSync} from '@/features/accounts/utils/account-groups';
 import {ownerBanks} from '@/features/accounts/utils/account-labels';
+import type {BalanceRange} from '@/features/accounts/utils/balance-range';
 import {useAddData} from '@/features/add-data/use-add-data';
 import {
   bankConnectionsQueryOptions,
   useGetAllBankConnections,
 } from '@/features/banking/api/use-get-all-bank-connections';
 import {ConnectBankButton} from '@/features/banking/components/connect-bank-steps';
+import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {dataCoverageQueryOptions} from '@/features/home/api/use-home-reads';
 import {ReportingCurrencySetup} from '@/features/reporting-currency/components/reporting-currency-setup';
@@ -87,8 +88,8 @@ function AccountsIndex() {
     // Only a connection started before bank sync was taken away comes back without it, and has nothing to show.
     if (bankSync) {
       // After a bank's approval, the accounts it may already hold as imported ones are asked about once, for the bank
-      // just connected: the newest connection with open pairs. That question confirms the connection in place of the
-      // toast. A failed read leaves the Review line to ask later.
+      // just connected: the newest synced connection, as each approval adds one. That question confirms the
+      // connection in place of the toast. A failed read leaves the Review line to ask later.
       if (result === 'connected')
         void Promise.all([
           queryClient.fetchQuery({...joinCandidatesQueryOptions, staleTime: 0}),
@@ -96,9 +97,10 @@ function AccountsIndex() {
         ])
           .then(([open, latest]) => {
             const newest = latest
-              .filter(({id}) => open.some(({syncedConnectionId}) => syncedConnectionId === id))
+              .filter((connection) => !isFileConnection(connection))
               .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-            if (newest) setJoinFor(newest.id);
+            if (newest && open.some(({syncedConnectionId}) => syncedConnectionId === newest.id))
+              setJoinFor(newest.id);
             else connectReturned(result);
           })
           .catch(() => connectReturned(result));

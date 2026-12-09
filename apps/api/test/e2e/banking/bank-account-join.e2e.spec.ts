@@ -14,6 +14,7 @@ import {In, Repository} from 'typeorm';
 import {Account} from '@modules/account/account.entity';
 import {BankAccountKeptApart} from '@modules/banking/bank-account-kept-apart.entity';
 import {AccountHistoryWriterService} from '@modules/banking/services/account-history-writer.service';
+import {DerivedDataRefreshService} from '@modules/banking/services/derived-data-refresh.service';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
@@ -381,7 +382,7 @@ describe('Joining imported accounts into synced ones', () => {
 		expect(await candidatesOf(agent)).toEqual([]);
 	});
 
-	it('keeps the joins before a pair a concurrent change made unavailable, refuses with 409, and stores no pair kept apart', async () => {
+	it('keeps the joins before a pair a concurrent change made unavailable, refuses with 409 even when the refresh after them fails, and stores no pair kept apart', async () => {
 		const {owner, agent} = await createOwner();
 		const revolutImported = (await drop(agent, revolutStatement([['2026-03-05', '-5.00']])))
 			.body as BankImportSummary;
@@ -433,6 +434,10 @@ describe('Joining imported accounts into synced ones', () => {
 			}
 			return write(...args);
 		});
+		// The refresh after the first join fails too: the refusal is still the answer.
+		const refresh = jest
+			.spyOn(app.get(DerivedDataRefreshService), 'refresh')
+			.mockRejectedValue(new Error('refresh failed'));
 
 		try {
 			const refused = await agent
@@ -443,8 +448,10 @@ describe('Joining imported accounts into synced ones', () => {
 			expect(refused.body).toMatchObject({
 				message: 'These accounts can no longer be joined. Reload and try again.',
 			});
+			expect(refresh).toHaveBeenCalledWith(owner.id, {kind: 'removal'});
 		} finally {
 			spy.mockRestore();
+			refresh.mockRestore();
 		}
 
 		expect(await fixtures.bankAccounts.findOneBy({id: first.importedAccountId})).toBeNull();

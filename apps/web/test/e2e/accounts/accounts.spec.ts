@@ -1546,7 +1546,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     await expectAccessible(page);
   });
 
-  test('asks to reconnect every bank when all their access has ended, and counts the banks that need attention', async ({
+  test('asks to reconnect every bank when all their access has ended, even one, and counts and shows each bank that needs attention', async ({
     page,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
@@ -1557,22 +1557,41 @@ test.describe('mocked Enable Banking bank connection', () => {
       status: 'EXPIRED' as const,
       bankAccounts: [{...CHECKING, id: '00000000-0000-4000-8000-000000000198'}],
     };
-    await mockAccountsApi(page, () => ({
-      connections: [{...MOCK_CONNECTION, status: 'EXPIRED'}, second],
-    }));
+    // Every account of this one is hidden: the bank still shows, to be reconnected.
+    const allHidden = {
+      ...MOCK_CONNECTION,
+      id: '00000000-0000-4000-8000-000000000099',
+      aspspName: 'Example Savings Bank',
+      status: 'EXPIRED' as const,
+      bankAccounts: [{...CHECKING, id: '00000000-0000-4000-8000-000000000199', isHidden: true}],
+    };
+    let connections = [{...MOCK_CONNECTION, status: 'EXPIRED' as const}, second, allHidden];
+    await mockAccountsApi(page, () => ({connections}));
     await page.goto('/accounts');
     await expect(page.getByTestId('accounts-reconnect-all')).toHaveText(
       'Reconnect your banks to sync them again.',
     );
     const count = page.getByTestId('accounts-attention-count');
     // Phones keep only the number beside the title.
-    await expect(count).toHaveAccessibleName('2 banks need attention');
-    await expect(count).toHaveText('2 banks need attention');
+    await expect(count).toHaveAccessibleName('3 banks need attention');
+    await expect(count).toHaveText('3 banks need attention');
     expect((await boxOf(count)).width).toBeLessThan(80);
-    await expect(attentionLines(page)).toHaveCount(2);
+    await expect(attentionLines(page)).toHaveCount(3);
     for (const line of await attentionLines(page).all())
       await expect(line.getByRole('button', {name: 'Reconnect'})).toBeVisible();
+    await expect(
+      page
+        .getByRole('region', {name: 'Example Savings Bank'})
+        .getByRole('button', {name: 'Reconnect'}),
+    ).toBeVisible();
     await expectNoHorizontalOverflow(page);
+
+    connections = [{...MOCK_CONNECTION, status: 'EXPIRED' as const}];
+    await page.reload();
+    await expect(count).toHaveText('1 bank needs attention');
+    await expect(page.getByTestId('accounts-reconnect-all')).toHaveText(
+      'Reconnect your bank to sync it again.',
+    );
   });
 
   for (const width of [1440, 390]) {
@@ -1603,6 +1622,14 @@ test.describe('mocked Enable Banking bank connection', () => {
       const files = importedFiles([card, wallet, pot]);
       let joined = false;
       let failJoin = true;
+      const later = {
+        ...MOCK_CONNECTION,
+        id: '00000000-0000-4000-8000-000000000095',
+        aspspName: 'Example Bank',
+        createdAt: '2026-02-01T00:00:00.000Z',
+        bankAccounts: [{...CHECKING, id: '00000000-0000-4000-8000-000000000195'}],
+      };
+      let approvedLater = false;
       const answers: unknown[] = [];
       const candidate = (
         importedAccountId: string,
@@ -1628,7 +1655,7 @@ test.describe('mocked Enable Banking bank connection', () => {
         candidate(pot.id, checking.id, 'bank', 38, '2025-01-02', '2025-10-31'),
       ];
       await mockAccountsApi(page, () => ({
-        connections: joined ? [bank] : [bank, files],
+        connections: [...(joined ? [bank] : [bank, files]), ...(approvedLater ? [later] : [])],
         imports: [],
         coveredThrough: {[card.id]: '2025-10-31'},
         joinCandidates: joined ? [] : candidates,
@@ -1677,6 +1704,13 @@ test.describe('mocked Enable Banking bank connection', () => {
       await dialog.getByRole('button', {name: 'Not now'}).click();
       await expect(dialog).toBeHidden();
       expect(answers).toEqual([]);
+
+      // Another bank approved later, with nothing to join, is confirmed by the toast.
+      approvedLater = true;
+      await page.goto('/accounts?result=connected');
+      await expect(page.getByText('Bank connection added')).toBeVisible();
+      await expect(page.getByRole('region', {name: 'Example Bank'})).toBeVisible();
+      await expect(dialog).toHaveCount(0);
 
       const review = page.getByTestId('join-review-line');
       await expect(review).toHaveText('You may already import 3 of these accountsReview');

@@ -1,4 +1,4 @@
-import {BadRequestException, ConflictException, Injectable, NotFoundException} from '@nestjs/common';
+import {BadRequestException, ConflictException, Injectable, Logger, NotFoundException} from '@nestjs/common';
 import type {
 	BankAccountJoinCandidate,
 	BankAccountJoinMatch,
@@ -18,6 +18,7 @@ import {BankAccountKeptApart} from '../bank-account-kept-apart.entity';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {nameBankIdentity} from '../bank-identity';
+import {safeErrorName} from '../banking.utils';
 import {normalizeIban} from '../own-transfer/iban';
 import {AccountHistoryWriterService} from './account-history-writer.service';
 import {BANK_CONNECTION_PROVIDERS, DESTRUCTIVE_CONNECTION_STATUSES} from './banking-sync.constants';
@@ -31,6 +32,8 @@ type JoinablePair = Omit<BankAccountJoinCandidate, 'importedTransactionCount' | 
  */
 @Injectable()
 export class BankAccountJoinService {
+	private readonly logger = new Logger(BankAccountJoinService.name);
+
 	constructor(
 		private readonly dataSource: DataSource,
 		private readonly historyWriter: AccountHistoryWriterService,
@@ -134,10 +137,20 @@ export class BankAccountJoinService {
 					.orIgnore()
 					.execute();
 			}
-		} finally {
-			// Joins committed before a refusal need their derived data decided again too.
-			if (joined > 0) await this.derivedDataRefresh.refresh(ownerId, {kind: 'removal'});
+		} catch (error) {
+			// Joins committed before a refusal need their derived data decided again too; the refusal stays the answer.
+			if (joined > 0) {
+				await this.derivedDataRefresh
+					.refresh(ownerId, {kind: 'removal'})
+					.catch((refreshError: unknown) =>
+						this.logger.warn(
+							`Derived data refresh after a refused join failed: ${safeErrorName(refreshError)}`,
+						),
+					);
+			}
+			throw error;
 		}
+		if (joined > 0) await this.derivedDataRefresh.refresh(ownerId, {kind: 'removal'});
 	}
 }
 

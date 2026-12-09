@@ -22,8 +22,8 @@ export type BankGroup = {
 /**
  * The owner's accounts by bank. Each synced connection is a bank, in the API's order, and the imported accounts of a
  * bank it holds sit under it; other imported accounts group by their bank's name, then those that name none. Banks
- * whose connection is in trouble come first. Hidden accounts are in no group or total unless `showHidden`; they are
- * listed in `hidden` either way.
+ * whose connection is in trouble come first, and stay with no account shown, so their Reconnect stays in reach. Hidden
+ * accounts are in no group or total unless `showHidden`; they are listed in `hidden` either way.
  */
 export function groupAccounts(
   connections: BankConnection[],
@@ -65,7 +65,7 @@ export function groupAccounts(
   const troubled = (group: BankGroup) =>
     !!group.connection && !!connectionProblem(group.connection, now, bankSync);
   const groups = [...banks, unknown]
-    .filter((group) => group.accounts.length > 0)
+    .filter((group) => group.accounts.length > 0 || troubled(group))
     .sort((a, b) => Number(troubled(b)) - Number(troubled(a)))
     .map((group) => ({...group, total: oneCurrencyTotal(group.accounts)}));
   const shown = all.filter(({account}) => !account.isHidden);

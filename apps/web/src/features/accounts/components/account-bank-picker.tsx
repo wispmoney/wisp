@@ -29,7 +29,7 @@ import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
 import {useUpdateBankAccount} from '../api/use-bank-account-settings';
-import {type BankArtwork, useBankArtwork} from '../api/use-bank-artwork';
+import {type BankArtworkLookup, useBankArtwork} from '../api/use-bank-artwork';
 
 const APPLIES_TO_IMPORTS = 'Files you import into this account later need to come from this bank.';
 
@@ -154,7 +154,7 @@ function BankChoices({
 }: {
   banks: string[];
   selected: string | null;
-  artwork: BankArtwork;
+  artwork: BankArtworkLookup;
   onPick: (name: string) => void;
   sheet: boolean;
 }) {
@@ -230,7 +230,7 @@ function BankChoiceLogo({
   className,
 }: {
   name: string;
-  artwork: BankArtwork;
+  artwork: BankArtworkLookup;
   className: string;
 }) {
   return (

@@ -3,7 +3,8 @@ import {formatCurrency} from '@/utils/format-currency';
 
 import type {Money} from '../utils/account-groups';
 import {headlineFigure} from '../utils/account-labels';
-import {type BalanceRange, NOTE, longest, useBalanceView} from './use-balance-view';
+import {type BalanceRange, NOTE, longest} from '../utils/balance-range';
+import {useBalanceView} from './use-balance-view';
 
 export function TotalSection({
   total,

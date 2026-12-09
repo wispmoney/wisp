@@ -42,10 +42,11 @@ import {useConnectBank} from '../api/use-connect-bank';
 import {type AccountFreshness, accountFreshness, shortDate} from '../utils/account-freshness';
 import {type AccountEntry, accountBalance} from '../utils/account-groups';
 import {UNKNOWN_BANK, accountBankName, accountDetail} from '../utils/account-labels';
+import type {BalanceRange} from '../utils/balance-range';
 import {AccountBankPicker} from './account-bank-picker';
 import {RemoveAccountDialog} from './remove-account-dialog';
 import {RemoveConnectionDialog} from './remove-connection-dialog';
-import {type BalanceRange, useAccountChart} from './use-balance-view';
+import {useAccountChart} from './use-account-chart';
 
 const RECENT = 5;
 const IMPORTS_SHOWN = 5;
@@ -391,7 +392,6 @@ function RemoveLine({
       ? null
       : {
           transactions: transactionCount,
-          // The imports that go with it: those that wrote to no other account still there.
           imports:
             imports?.filter(
               (summary) =>

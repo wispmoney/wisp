@@ -7,7 +7,7 @@ import {useGetSupportedBanks} from '@/features/banking/api/use-get-supported-ban
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {catalogMatch, listedBankNamed} from '@/features/file-import/utils/picked-bank';
 
-export type BankArtwork = (
+export type BankArtworkLookup = (
   name: string | null,
   connection?: BankConnection | null,
 ) => Pick<BankConnectionAspsp, 'logo' | 'logoUrl'> | undefined;
@@ -26,7 +26,7 @@ export function useBankArtwork(names: readonly (string | null)[]) {
   const needsCatalog = names.some((name) => name && !syncedNamed(name) && listedBankNamed(name));
   const {supportedBanks} = useGetSupportedBanks(needsCatalog);
 
-  const artwork: BankArtwork = (name, given) => {
+  const artwork: BankArtworkLookup = (name, given) => {
     if (!name) return undefined;
     const connection = given && !isFileConnection(given) ? given : syncedNamed(name);
     if (connection) return logos[bankLogoKey(connection.aspspName, connection.aspspCountry)];

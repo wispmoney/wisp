@@ -18,7 +18,7 @@ import {Bone, TextBone, TileRowsSkeleton} from '@/features/dashboard/components/
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
-import {type BankArtwork, useBankArtwork} from '../api/use-bank-artwork';
+import {type BankArtworkLookup, useBankArtwork} from '../api/use-bank-artwork';
 import {useConnectBank} from '../api/use-connect-bank';
 import {
   type AccountFreshness,
@@ -33,10 +33,10 @@ import {
   groupAccounts,
 } from '../utils/account-groups';
 import {UNKNOWN_BANK, accountDetail} from '../utils/account-labels';
+import type {BalanceRange} from '../utils/balance-range';
 import {TotalSection} from './account-charts';
 import {JoinReviewLine} from './account-join-dialog';
 import {BankLine, BankLineButton} from './bank-line';
-import type {BalanceRange} from './use-balance-view';
 
 const money = (value: Money) => formatCurrency(value.amount, value.currency);
 const ATTENTION_ID = 'accounts-attention';
@@ -126,7 +126,7 @@ export function AccountsList({
   // Bank sync given back after it was taken away: every bank's access ended with it.
   const allEnded =
     bankSync &&
-    synced.length > 1 &&
+    synced.length > 0 &&
     synced.every(
       (connection) => isReauthorizationRequired(connection) || !isConnectedBank(connection),
     );
@@ -140,7 +140,11 @@ export function AccountsList({
       {allEnded && (
         <Alert className='mt-6' data-testid='accounts-reconnect-all'>
           <Clock aria-hidden='true' />
-          <AlertTitle>Reconnect your banks to sync them again.</AlertTitle>
+          <AlertTitle>
+            {synced.length === 1
+              ? 'Reconnect your bank to sync it again.'
+              : 'Reconnect your banks to sync them again.'}
+          </AlertTitle>
         </Alert>
       )}
       <div className='-mx-4 mt-8 grid grid-cols-1 gap-6 max-sm:mt-6'>
@@ -196,7 +200,7 @@ function BankSection({
 }: {
   group: BankGroup;
   id?: string;
-  artwork: BankArtwork;
+  artwork: BankArtworkLookup;
   coveredThrough: (accountId: string) => string | null | undefined;
   bankSync: boolean;
   now: number;
@@ -231,7 +235,6 @@ function BankSection({
   };
   const headingFreshness = bankFreshness();
   const problem = connection && connectionProblem(connection, now, bankSync);
-  // A bank of imported accounts asks for a newer file once any of them is due, for the one furthest behind.
   const stalest = connection
     ? undefined
     : imported
@@ -299,23 +302,25 @@ function BankSection({
           onReview={() => onReview(connection.id)}
         />
       )}
-      <ul className='divide-y divide-border/60 border-b border-border/60'>
-        {group.accounts.map((entry) => (
-          <li key={entry.account.id}>
-            <AccountRow
-              entry={entry}
-              label={rowLabel(entry)}
-              open={openId === entry.account.id}
-              onOpen={onOpen}
-            />
-          </li>
-        ))}
-      </ul>
+      {group.accounts.length > 0 && (
+        <ul className='divide-y divide-border/60 border-b border-border/60'>
+          {group.accounts.map((entry) => (
+            <li key={entry.account.id}>
+              <AccountRow
+                entry={entry}
+                label={rowLabel(entry)}
+                open={openId === entry.account.id}
+                onOpen={onOpen}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
 
-function BankMark({group, artwork}: {group: BankGroup; artwork: BankArtwork}) {
+function BankMark({group, artwork}: {group: BankGroup; artwork: BankArtworkLookup}) {
   if (!group.name)
     return (
       <span aria-hidden='true' className={cn(ACCOUNT_TILE, 'size-7 rounded-md [&_svg]:size-4')}>

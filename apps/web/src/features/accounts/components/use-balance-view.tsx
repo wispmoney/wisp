@@ -1,7 +1,7 @@
 import {useNavigate} from '@tanstack/react-router';
 import {MAX_RANGE_PERIODS} from '@wisp/contracts';
 import {addDays, addMonths, endOfMonth, format, parseISO} from 'date-fns';
-import {type ReactNode, useState} from 'react';
+import {useState} from 'react';
 
 import {TextAction} from '@/components/shared/text-action';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
@@ -17,12 +17,10 @@ import {formatCurrency} from '@/utils/format-currency';
 
 import {accountBalancePoints} from '../utils/account-balance-points';
 import {shortDate} from '../utils/account-freshness';
+import {BALANCE_RANGES, type BalanceRange} from '../utils/balance-range';
 
 /** An account's line runs in its own currency. */
-type ChartAccount = {id: string; currency: string};
-
-export const BALANCE_RANGES = ['3m', '1y', 'all'] as const;
-export type BalanceRange = (typeof BALANCE_RANGES)[number];
+export type ChartAccount = {id: string; currency: string};
 
 const RANGE_LABELS: Record<BalanceRange, {label: string; name: string}> = {
   '3m': {label: '3M', name: '3 months'},
@@ -39,7 +37,10 @@ function trendWindow(range: BalanceRange, today: string) {
   return {interval: 'month' as const, from: format(addMonths(date, 1 - months), 'yyyy-MM-01')};
 }
 
-/** The range's balances, of every shown account or of one, in the reporting currency, from the first known one. */
+/**
+ * The range's balances from the first known one: of every shown account in the reporting currency, or of one account in
+ * its own currency.
+ */
 function useBalanceLine(range: BalanceRange, account?: ChartAccount) {
   const today = useLocalDate();
   const {interval, from} = trendWindow(range, today);
@@ -206,39 +207,6 @@ export function useBalanceView({
     line,
     picker,
   };
-}
-
-export const NOTE =
-  'flex min-h-6 flex-wrap items-center gap-x-1 text-body-small text-muted-foreground';
-export const longest = (texts: string[]) =>
-  texts.reduce((widest, text) => (text.length > widest.length ? text : widest), '');
-
-/** The account panel's balance line, with the headline it takes over while a point is shown. */
-export function useAccountChart({
-  account,
-  coveredThrough,
-  range,
-  onRange,
-}: {
-  account: ChartAccount;
-  coveredThrough?: string | null;
-  range: BalanceRange;
-  onRange: (range: BalanceRange) => void;
-}) {
-  const view = useBalanceView({range, onRange, account, coveredThrough});
-  const chart: ReactNode = (
-    <div>
-      {/* The line under the note wraps rather than pushing the range picker off its row. */}
-      <div className='flex items-start justify-between gap-3'>
-        <p className={cn(NOTE, 'min-w-0 flex-1 self-center')} data-testid='balance-change'>
-          {view.note}
-        </p>
-        {view.picker}
-      </div>
-      {view.line}
-    </div>
-  );
-  return {figure: view.shownFigure, longest: longest(view.figures), chart};
 }
 
 const HEIGHT = 'min-h-36 sm:min-h-44';
