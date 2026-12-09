@@ -5,7 +5,7 @@ import type * as React from 'react';
 import {cn} from '@/utils/cn';
 
 const alertVariants = cva(
-  'grid w-full grid-cols-[0_minmax(0,1fr)] items-start gap-y-0.5 rounded-lg px-3.5 py-3 text-body has-[>svg]:grid-cols-[1rem_minmax(0,1fr)] has-[>svg]:gap-x-3 sm:has-data-[slot=alert-action]:grid-cols-[0_minmax(0,1fr)_auto] sm:has-data-[slot=alert-action]:has-[>svg]:grid-cols-[1rem_minmax(0,1fr)_auto] [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0',
+  'grid w-full grid-cols-[0_minmax(0,1fr)] items-start gap-y-0.5 rounded-lg px-3.5 py-3 text-body has-[>svg]:grid-cols-[1rem_minmax(0,1fr)] has-[>svg]:gap-x-3 sm:has-data-[slot=alert-action]:grid-cols-[0_minmax(0,1fr)_auto] sm:has-data-[slot=alert-action]:has-[>svg]:grid-cols-[1rem_minmax(0,1fr)_auto] [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0 [&:not(:has(>[data-slot=alert-title]))>[data-slot=alert-description]]:text-foreground',
   {
     variants: {
       variant: {
@@ -21,10 +21,10 @@ const alertVariants = cva(
 type AlertProps = React.ComponentProps<'div'> & VariantProps<typeof alertVariants>;
 
 /**
- * An inline callout: a bordered block (`plain` has no box) with an optional leading icon, a title, a description
- * and an action. It has no live-region role of its own: pass `role='alert'` for a message that appears in answer to
- * something the owner did, `role='status'` for a quieter update, and nothing for a notice that is there from the
- * start.
+ * An inline callout: a card of soft fill, tinted by its tone, with an optional leading icon, a title, a description
+ * (muted under a title, full contrast on its own) and an action. It has no live-region role of its own: pass
+ * `role='alert'` for a message that appears in answer to something the owner did, `role='status'` for a quieter
+ * update, and nothing for a notice that is there from the start.
  */
 function Alert({className, variant, ...props}: AlertProps) {
   return <div data-slot='alert' className={cn(alertVariants({variant}), className)} {...props} />;

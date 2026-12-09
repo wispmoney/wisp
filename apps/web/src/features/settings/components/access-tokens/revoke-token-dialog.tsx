@@ -63,9 +63,7 @@ export function RevokeTokenDialog({token}: {token: PersonalAccessToken}) {
           <ResponsiveDialogBody>
             <Alert role='alert' variant='destructive'>
               <CircleAlert aria-hidden='true' />
-              <AlertDescription className='text-foreground'>
-                Couldn&apos;t revoke the token. Try again.
-              </AlertDescription>
+              <AlertDescription>Couldn&apos;t revoke the token. Try again.</AlertDescription>
             </Alert>
           </ResponsiveDialogBody>
         )}

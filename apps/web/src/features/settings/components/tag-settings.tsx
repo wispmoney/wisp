@@ -312,7 +312,7 @@ function TagDialog({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
                 {overlap.error && !wasToasted(overlap.error) && (
                   <Alert role='alert' variant='destructive'>
                     <CloudOff aria-hidden='true' />
-                    <AlertDescription className='text-foreground'>
+                    <AlertDescription>
                       Couldn&apos;t count the transactions that have both tags. You can still merge.
                     </AlertDescription>
                     <AlertAction>

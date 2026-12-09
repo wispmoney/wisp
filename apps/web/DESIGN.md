@@ -254,7 +254,8 @@ An inline message about the thing it sits in (a refused import, a failed save) i
 - **Variants.** Borderless fills, not `Card`s, so they fit in one. `default` explains or offers
   next steps; `warning` is attention, not failure; `destructive` a refusal or failure.
 - **Glyph.** Carries the tone and names the subject (`FileX` a refused file, `Clock` consent
-  ending, `CloudOff` a failed load), not the tone alone.
+  ending, `CloudOff` a failed load).
+- **Text.** Foreground; muted under a title.
 - **Announcing.** `role='alert'` for a message answering the user, `role='status'` for a quiet
   update, none for a notice present from the start.
 - A message about one field stays on the field; a failed list or section load is a `StateMessage`.

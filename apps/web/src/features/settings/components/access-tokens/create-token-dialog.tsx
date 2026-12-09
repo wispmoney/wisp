@@ -202,9 +202,7 @@ export function CreateTokenDialog({
                 {create.isError && !wasToasted(create.error) && !reauthRefused && (
                   <Alert role='alert' variant='destructive'>
                     <CircleAlert aria-hidden='true' />
-                    <AlertDescription className='text-foreground'>
-                      Couldn&apos;t create your token. Try again.
-                    </AlertDescription>
+                    <AlertDescription>Couldn&apos;t create your token. Try again.</AlertDescription>
                   </Alert>
                 )}
               </ResponsiveDialogBody>
