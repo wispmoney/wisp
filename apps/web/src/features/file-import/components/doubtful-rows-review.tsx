@@ -97,7 +97,7 @@ export function DoubtfulRowsReview({
 
   if (isPending)
     return (
-      <ul role='status' aria-label='Loading transactions to check' className='grid grid-cols-1'>
+      <ul role='status' aria-label='Loading possible duplicates' className='grid grid-cols-1'>
         <TileRowsSkeleton count={Math.min(summary.rowsDoubtful, 4) || 1} />
       </ul>
     );
@@ -105,7 +105,7 @@ export function DoubtfulRowsReview({
     return (
       <LoadErrorState
         size='section'
-        title="Couldn't load the transactions to check"
+        title="Couldn't load the possible duplicates"
         error={error}
         onRetry={refetch}
       />
@@ -116,7 +116,7 @@ export function DoubtfulRowsReview({
       <StateMessage
         size='section'
         icon={CheckCheck}
-        title='Nothing left to check'
+        title='No possible duplicates left'
         description='Every transaction in this import has an answer.'
       />
     );

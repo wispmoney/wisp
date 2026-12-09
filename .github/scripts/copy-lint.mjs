@@ -27,6 +27,7 @@ const TERMS = [
   {avoid: /\b(?:disconnect retr(?:y|ies)|pending close|revocation jobs?)\b/i, use: 'pending provider delete'},
   {avoid: /\bpick\b/i, use: 'choose'},
   {avoid: /\bnot categori[sz]ed\b/i, use: 'uncategorized'},
+  {avoid: /\bneeds? a look\b/i, use: 'possible duplicates'},
 ];
 
 // JSX attributes whose value is an id, a key or a class, never text a person reads.
