@@ -55,7 +55,7 @@ async function mockDerivedData(page: Page) {
             ...HOME_REVIEW_COUNTS,
             needsReview: 0,
             categorizationFailed: 0,
-            needsAttention: 0,
+            uncategorized: 0,
           }
         : HOME_REVIEW_COUNTS,
     );
@@ -70,7 +70,9 @@ test('Home refreshes its figures and the review badge every 30 seconds while vis
   const state = await mockDerivedData(page);
   await page.goto('/');
   await expect(homePage.paceFigure).toHaveText('€1,200');
-  await expect(page.getByRole('link', {name: 'Transactions, 3 to check'}).first()).toBeVisible();
+  await expect(
+    page.getByRole('link', {name: 'Transactions, 3 uncategorized'}).first(),
+  ).toBeVisible();
   await expect.poll(() => state.reads).toEqual({pace: 1, categories: 1, review: 1});
 
   state.enriched = true;

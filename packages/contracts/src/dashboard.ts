@@ -137,7 +137,7 @@ export type BankTransactionBreakdownQuery = {
 };
 
 export type BankTransactionBreakdownPart = {
-	/** The category (or `UNCATEGORIZED`), or for income the merchant key, falling back to the display name. */
+	/** The category (`UNCATEGORIZED` for a row with none or one the AI could not place), or for income the merchant key, falling back to the display name. */
 	key: string;
 	/** The category again, or the source's most common display name. */
 	label: string;
@@ -181,8 +181,11 @@ export type BankTransactionReviewCounts = {
 	categorizationFailed: number;
 	categorizing: number;
 	missingBaseAmount: number;
-	/** Rows to review or whose categorization failed, each counted once: the groups above can overlap. */
-	needsAttention: number;
+	/**
+	 * Uncategorized rows, each counted once: those the AI could not place, those whose categorization failed and those
+	 * skipped with AI categorization off. Waiting and categorizing rows are not among them.
+	 */
+	uncategorized: number;
 	/** Rows with no category yet that are past the AI allowance and wait to be categorized. */
 	waiting: number;
 	/** `YYYY-MM-DD`: the day the first waiting rows are categorized; null when none wait. */

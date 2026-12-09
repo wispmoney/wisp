@@ -195,13 +195,13 @@ export const BANK_TRANSACTION_CATEGORY_META: Record<
   ),
 };
 
-/** Every category an owner can pick: Needs review is the AI's answer, never the owner's. */
+/** Every category an owner can pick: `NEEDS_REVIEW` is the AI's answer, never the owner's. */
 export const PICKABLE_CATEGORIES = BANK_TRANSACTION_CATEGORIES.filter(
   (category) => category !== 'NEEDS_REVIEW',
 );
 
 /**
- * Money in, money moved between accounts, and the AI's own answer. The rest are left unlabelled: a payment's direction,
+ * Money in and money moved between accounts. The rest are left unlabelled: a payment's direction,
  * not its category, says whether money came in or went out, so they are not all spending.
  */
 const CATEGORY_GROUP_OF: Partial<Record<BankTransactionCategory, string>> = {
@@ -209,7 +209,6 @@ const CATEGORY_GROUP_OF: Partial<Record<BankTransactionCategory, string>> = {
   REFUND: 'Money in',
   TRANSFER_IN: 'Transfers',
   TRANSFER_OUT: 'Transfers',
-  NEEDS_REVIEW: 'Other',
 };
 
 export const CATEGORY_GROUP_LABEL = 'text-body-small font-medium text-muted-foreground';

@@ -19,7 +19,7 @@ import {
   formatBankTransactionCategoryStatus,
   formatBankTransactionCompactDate,
   isBankTransactionCategory,
-  isToCheck,
+  isUncategorized,
   toBankTransactionCategory,
 } from '../utils/formatters';
 import {
@@ -39,11 +39,13 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
   const {previewBankTransactionCategory, isPending: isChecking} =
     usePreviewBankTransactionCategory();
   const startDraft = useStartCategoryDraft();
-  // A row to check has no category to show: the owner checks it by picking one.
-  const toCheck = isToCheck(transaction);
+  // An uncategorized row has no category to show: the owner settles it by picking one.
+  const uncategorized = isUncategorized(transaction);
   const selectId = `transaction-${transaction.id}-category`;
   const statusId = `transaction-${transaction.id}-category-status`;
-  const selectedCategory = toCheck ? '' : (toBankTransactionCategory(transaction.category) ?? '');
+  const selectedCategory = uncategorized
+    ? ''
+    : (toBankTransactionCategory(transaction.category) ?? '');
   const statusLabel = formatBankTransactionCategoryStatus(transaction.categoryStatus);
   const sourceLabel = formatBankTransactionCategorySource(transaction.categorySource);
   const [open, setOpen] = useState(false);
@@ -51,7 +53,7 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
   const statusText = () => {
     if (isChecking) return 'Checking other transactions…';
     if (isPending) return 'Saving…';
-    if (toCheck) return 'To check';
+    if (uncategorized) return 'Uncategorized';
     if (transaction.categoryWaitingUntil)
       return `Waiting until ${formatBankTransactionCompactDate(transaction.categoryWaitingUntil)}`;
     if (transaction.categoryStatus === 'COMPLETED' || transaction.categoryStatus === 'SKIPPED')
@@ -99,7 +101,8 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
   const triggerValue = () => {
     if (selectedCategory)
       return <BankTransactionCategoryOption category={selectedCategory} tileClassName='size-5' />;
-    if (toCheck) return <span className='truncate text-muted-foreground'>Choose a category</span>;
+    if (uncategorized)
+      return <span className='truncate text-muted-foreground'>Choose a category</span>;
     return (
       <span className='inline-flex min-w-0 items-center gap-2 text-muted-foreground'>
         <BankTransactionCategoryIcon category={null} className='size-5' />
@@ -123,7 +126,7 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
       className={cn(
         fieldVariants({variant: 'muted'}),
         'group flex h-8 min-w-0 items-center justify-between gap-2 text-left text-body hover:bg-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-50 data-[state=open]:border-ring',
-        toCheck && 'border-warning',
+        uncategorized && 'border-warning',
       )}
     >
       {triggerValue()}
@@ -176,7 +179,7 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
           data-testid='bank-transaction-category-status'
           className={cn(
             'mt-1 block px-3 text-label',
-            toCheck && !busy ? 'font-medium text-warning' : 'text-muted-foreground',
+            uncategorized && !busy ? 'font-medium text-warning' : 'text-muted-foreground',
           )}
         >
           {statusText()}

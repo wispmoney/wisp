@@ -101,7 +101,7 @@ function GettingStarted() {
   const reminderStep = useImportReminderStep();
   const steps = setupSteps({
     hasData: false,
-    toCheck: 0,
+    uncategorized: 0,
     reminderSet: importOn && reminderStep ? false : undefined,
   }).filter(({label}) => importOn || label !== IMPORT_STEP);
   return (

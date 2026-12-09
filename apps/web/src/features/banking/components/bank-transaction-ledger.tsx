@@ -17,7 +17,7 @@ import {
   formatBankTransactionCategory,
   formatBankTransactionCompactDate,
   isPendingBankTransaction,
-  isToCheck,
+  isUncategorized,
   resolveBankTransactionAccountLabel,
   resolveBankTransactionDisplayTitle,
   toBankTransactionCategory,
@@ -360,10 +360,10 @@ function LedgerRow({
   const isCategorizing =
     !transaction.category && ['PENDING', 'PROCESSING'].includes(transaction.categoryStatus);
   const waiting = transaction.categoryWaitingUntil !== null;
-  // A row to check shows no category: there is no guess to show, and the owner picks one.
-  const toCheck = !activity && isToCheck(transaction);
+  // An uncategorized row shows no category: there is no guess to show, and the owner picks one.
+  const uncategorized = !activity && isUncategorized(transaction);
   const categoryLabel = () => {
-    if (toCheck) return 'To check';
+    if (uncategorized) return 'Uncategorized';
     if (activity) return activity;
     if (isCategorizing) {
       if (waiting) return null;
@@ -392,7 +392,7 @@ function LedgerRow({
     <BankTransactionCategoryIcon
       category={toBankTransactionCategory(transaction.category)}
       activity={Boolean(activity)}
-      toCheck={toCheck}
+      uncategorized={uncategorized}
       className='size-4'
       data-testid='ledger-row-category-mark'
     />
@@ -464,7 +464,7 @@ function LedgerRow({
             {pending && <span className='shrink-0'>Pending ·</span>}
             {categoryMark}
             <span
-              className={cn('flex min-w-0 whitespace-pre', toCheck && 'text-warning')}
+              className={cn('flex min-w-0 whitespace-pre', uncategorized && 'text-warning')}
               data-testid='ledger-row-meta-category'
             >
               {categoryText}
@@ -474,7 +474,7 @@ function LedgerRow({
         <p
           className={cn(
             'hidden min-w-0 items-center gap-2 text-body-small text-muted-foreground @2xl:flex',
-            toCheck && 'text-warning',
+            uncategorized && 'text-warning',
           )}
           data-testid='ledger-row-category'
         >

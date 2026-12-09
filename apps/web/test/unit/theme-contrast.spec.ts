@@ -98,7 +98,7 @@ const PAIRS: Pair[] = [
     fg: 'warning',
     on: ROW_STATES,
     min: TEXT,
-    job: '“To check” and its icon on a hovered, open or picked row',
+    job: '“Uncategorized” and its icon on a hovered, open or picked row',
   },
   {
     fg: 'success',

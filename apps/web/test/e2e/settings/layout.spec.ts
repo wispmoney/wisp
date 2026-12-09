@@ -45,7 +45,6 @@ const data = {
       GIFTS_AND_DONATIONS: 75,
       LOANS_AND_DEBT: 60,
       CASH_WITHDRAWAL: 40,
-      NEEDS_REVIEW: 3000,
       UNCATEGORIZED: 4999,
       ...(year === 0 ? {EDUCATION: 1} : {}),
     })),
@@ -202,7 +201,7 @@ for (const [name, {account, years, allowance, waiting}] of Object.entries(data))
         await expect(list.getByRole('listitem').filter({hasText: 'Groceries'})).toHaveText(
           /128,590$/,
         );
-        await expect(list.getByRole('listitem').last()).toHaveText(/^Not categorized\s*99,980$/);
+        await expect(list.getByRole('listitem').last()).toHaveText(/^Uncategorized\s*99,980$/);
       }
       expect(errors).toEqual([]);
     });

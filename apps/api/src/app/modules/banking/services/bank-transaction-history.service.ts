@@ -1,7 +1,6 @@
 import {BadRequestException, Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {
-	BANK_TRANSACTION_UNCATEGORIZED,
 	type BankTransactionBreakdown,
 	type BankTransactionBreakdownPart,
 	type BankTransactionBreakdownPeriod,
@@ -19,15 +18,13 @@ import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {formatCents, parseCents, periodStarts, periodWindows} from '../summary/bank-transaction-summary';
 import {
 	SQL_BASE_AMOUNT,
+	SQL_CATEGORY_KEY,
 	SQL_INCOME_SOURCE,
 	SQL_PERIOD_START,
-	SQL_UNCATEGORIZED,
 	applyBankTransactionFilters,
 	createOwnerScopedQuery,
 	findFirstTransactionDate,
 } from './bank-transaction-filters';
-
-const CATEGORY_KEY = `COALESCE("transaction"."category", '${BANK_TRANSACTION_UNCATEGORIZED}')`;
 
 type PartRow = {start: string; key: string; amount: string; count: number};
 type SourceRow = {key: string; label: string; latestId: string};
@@ -54,13 +51,13 @@ export class BankTransactionHistoryService {
 		const baseCurrency = totalsCurrency(owner);
 		const starts = periodStarts(interval, from, to, asOf);
 		if (!starts) throw new BadRequestException(BANKING_TRANSACTION_BREAKDOWN_RANGE);
-		const key = by === 'source' ? SQL_INCOME_SOURCE : CATEGORY_KEY;
+		const key = by === 'source' ? SQL_INCOME_SOURCE : SQL_CATEGORY_KEY;
 		const flowQuery = () => {
 			const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId);
 			if (by === 'allCategories') {
 				// Every row the list's category filter matches: a category, else uncategorized unless a financial event.
 				applyBankTransactionFilters(query, {date: {from: starts[0], to}});
-				query.andWhere(`("transaction"."category" IS NOT NULL OR ${SQL_UNCATEGORIZED})`);
+				query.andWhere(`("transaction"."category" IS NOT NULL OR "transaction"."financialEventType" IS NULL)`);
 			} else
 				applyBankTransactionFilters(query, {
 					date: {from: starts[0], to},

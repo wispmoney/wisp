@@ -8,8 +8,8 @@ import {BANK_TRANSACTION_CATEGORY_META} from '../utils/bank-transaction-category
 type BankTransactionCategoryIconProps = {
   category: BankTransactionCategory | null;
   activity?: boolean;
-  /** A row still to check has no category to show; `category` and `activity` are ignored. */
-  toCheck?: boolean;
+  /** An uncategorized row has no category to show; `category` and `activity` are ignored. */
+  uncategorized?: boolean;
   className?: string;
   iconClassName?: string;
   'data-testid'?: string;
@@ -18,14 +18,15 @@ type BankTransactionCategoryIconProps = {
 export function BankTransactionCategoryIcon({
   category,
   activity = false,
-  toCheck = false,
+  uncategorized = false,
   className,
   iconClassName,
   'data-testid': testId,
 }: BankTransactionCategoryIconProps) {
-  const meta = !toCheck && !activity && category ? BANK_TRANSACTION_CATEGORY_META[category] : null;
+  const meta =
+    !uncategorized && !activity && category ? BANK_TRANSACTION_CATEGORY_META[category] : null;
   const neutralIcon = activity ? RefreshCw : Tags;
-  const Icon = toCheck ? CircleAlert : (meta?.icon ?? neutralIcon);
+  const Icon = uncategorized ? CircleAlert : (meta?.icon ?? neutralIcon);
 
   return (
     <span
@@ -33,8 +34,8 @@ export function BankTransactionCategoryIcon({
       data-testid={testId}
       className={cn(
         'inline-flex h-6 w-6 shrink-0 items-center justify-center',
-        toCheck && 'text-warning',
-        !meta && !toCheck && 'text-muted-foreground',
+        uncategorized && 'text-warning',
+        !meta && !uncategorized && 'text-muted-foreground',
         className,
       )}
       style={meta ? {color: meta.color} : undefined}

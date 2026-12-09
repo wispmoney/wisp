@@ -51,13 +51,13 @@ describe('AI categorization switch', () => {
 
 	afterAll(() => categorizeSpy.mockRestore());
 
-	it('with AI categorization off, skips waiting and imported rows into To check without a model call, and sends only that owner’s skipped rows once it is turned back on', async () => {
+	it('with AI categorization off, leaves waiting and imported rows uncategorized without a model call, and sends only that owner’s skipped rows once it is turned back on', async () => {
 		const {agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 		const account = await agent.get('/accounts/me').expect(200);
 		expect(account.body.aiCategorizationEnabled).toBe(true);
 		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
 		const rowsToCheck = async () =>
-			(await agent.get('/bank-transactions?filter[needsAttention]=true').expect(200)).body
+			(await agent.get('/bank-transactions?filter[uncategorized]=true').expect(200)).body
 				.transactions as BankTransactionResponse[];
 
 		// Imported with AI on while the model is unavailable: the job waits a minute to retry.
@@ -87,7 +87,7 @@ describe('AI categorization switch', () => {
 		await retry.promote();
 		await waitFor(
 			() => agent.get('/bank-transactions/review-counts'),
-			(response) => response.status === 200 && response.body.needsAttention === 2,
+			(response) => response.status === 200 && response.body.uncategorized === 2,
 		);
 
 		await importStatement(agent, EXAMPLE_IBAN, [
@@ -95,9 +95,9 @@ describe('AI categorization switch', () => {
 		]);
 		const counts = await waitFor(
 			() => agent.get('/bank-transactions/review-counts'),
-			(response) => response.status === 200 && response.body.needsAttention === 3,
+			(response) => response.status === 200 && response.body.uncategorized === 3,
 		);
-		expect(counts.body).toMatchObject({categorizing: 0, needsAttention: 3});
+		expect(counts.body).toMatchObject({categorizing: 0, uncategorized: 3});
 		expect((await rowsToCheck()).map(({category, categoryStatus}) => ({category, categoryStatus}))).toEqual(
 			Array(3).fill({category: null, categoryStatus: 'SKIPPED'}),
 		);
@@ -163,7 +163,7 @@ describe('AI categorization switch', () => {
 		]);
 		await waitFor(
 			() => owner.agent.get('/bank-transactions/review-counts'),
-			(response) => response.status === 200 && response.body.needsAttention === 1,
+			(response) => response.status === 200 && response.body.uncategorized === 1,
 		);
 		return owner;
 	}

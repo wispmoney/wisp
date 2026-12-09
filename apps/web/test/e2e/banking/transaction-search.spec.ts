@@ -44,7 +44,7 @@ test('searches with a long description and restores it from the URL', async ({pa
   await expect(page.getByRole('heading', {name: 'No transactions yet'})).toBeVisible();
   expect(new URL(page.url()).searchParams.has('search')).toBe(false);
 
-  await page.goto('/transactions?needsAttention=true&search=bakery');
+  await page.goto('/transactions?uncategorized=true&search=bakery');
   const clear = page.getByRole('button', {name: 'Clear search'});
   await clear.click();
   await expect(search).toHaveValue('');

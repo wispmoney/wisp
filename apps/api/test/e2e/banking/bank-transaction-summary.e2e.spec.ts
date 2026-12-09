@@ -214,7 +214,7 @@ describe('BankTransactionSummary', () => {
 			{'filter[bankAccountIds][]': otherBankAccount.id},
 			{'filter[cashFlows][]': 'INTERNAL'},
 			{'filter[baseAmount]': 'MISSING'},
-			{'filter[needsAttention]': 'true'},
+			{'filter[uncategorized]': 'true'},
 		]) {
 			const {body: totals} = await ownerAgent.get('/bank-transactions/totals').query(filter).expect(200);
 			const rows: Array<{
@@ -333,7 +333,7 @@ describe('BankTransactionSummary', () => {
 		await ownerAgent.get('/bank-transactions/day-totals').query({'filter[date][from]': '2026-02-30'}).expect(400);
 	});
 
-	it('keys review, refund debits and canonical indicators like the list on the first of a month', async () => {
+	it('keys rows the AI could not place, refund debits and canonical indicators like the list on the first of a month', async () => {
 		const extra = await fixtures.createTransactions(ownerBankAccount, [
 			bookedRow('2026-11-01', '-4.00', {category: 'NEEDS_REVIEW'}),
 			bookedRow('2026-11-01', '-2.00', {category: 'REFUND'}),
@@ -355,7 +355,7 @@ describe('BankTransactionSummary', () => {
 			});
 			expect(summary.daily).toEqual([{day: 1, spending: '7.50', cumulative: '7.50'}]);
 			expect(summary.categories).toEqual([
-				{category: 'NEEDS_REVIEW', spending: '4.00', count: 1, baselineAverage: null},
+				{category: 'UNCATEGORIZED', spending: '4.00', count: 1, baselineAverage: null},
 				{category: 'SHOPPING', spending: '1.50', count: 1, baselineAverage: '0.00'},
 				{category: 'REFUND', spending: '2.00', count: 1, baselineAverage: null},
 			]);
@@ -459,7 +459,7 @@ describe('BankTransactionSummary', () => {
 		expect(body.message).toBe(BANKING_TRANSACTION_SUMMARY_FUTURE_MONTH);
 	});
 
-	it('counts transactions that need attention across all months', async () => {
+	it('counts uncategorized transactions across all months, each count opening a list of that many rows', async () => {
 		const extra = await fixtures.createTransactions(ownerBankAccount, [
 			bookedRow('2026-07-15', '-5.00', {category: 'NEEDS_REVIEW'}),
 			bookedRow(null, '-6.00', {category: null, categoryStatus: 'FAILED', amountInBaseCurrency: null}),
@@ -477,7 +477,7 @@ describe('BankTransactionSummary', () => {
 				categorizationFailed: 1,
 				categorizing: 1,
 				missingBaseAmount: 2,
-				needsAttention: 2,
+				uncategorized: 2,
 				waiting: 0,
 				waitingUntil: null,
 				waitingLast: null,
@@ -488,7 +488,7 @@ describe('BankTransactionSummary', () => {
 			const listTotal = async (filter: Record<string, string | string[]>, agent = ownerAgent) =>
 				(await agent.get('/bank-transactions').query(filter).expect(200)).body.total;
 			expect({
-				needsAttention: await listTotal({'filter[needsAttention]': 'true'}),
+				uncategorized: await listTotal({'filter[uncategorized]': 'true'}),
 				waiting: await listTotal({'filter[waiting]': 'true'}),
 				needsReview: await listTotal({'filter[categories][]': 'NEEDS_REVIEW'}),
 				categorizationFailed: await listTotal({'filter[categoryStatuses][]': 'FAILED'}),
@@ -500,14 +500,16 @@ describe('BankTransactionSummary', () => {
 			} satisfies Omit<BankTransactionReviewCounts, 'waitingUntil' | 'waitingLast'>).toEqual(listedCounts);
 			const {body: totals} = await ownerAgent
 				.get('/bank-transactions/totals')
-				.query({'filter[needsAttention]': 'true'})
+				.query({'filter[uncategorized]': 'true'})
 				.expect(200);
-			expect(totals.count).toBe(body.needsAttention);
+			expect(totals.count).toBe(body.uncategorized);
+			// An older link's name for the same rows.
+			expect(await listTotal({'filter[needsAttention]': 'true'})).toBe(2);
 			// Another owner's list holds only their own row.
 			const {body: otherCounts} = await otherAgent.get('/bank-transactions/review-counts').expect(200);
-			expect(otherCounts.needsAttention).toBe(1);
-			expect(await listTotal({'filter[needsAttention]': 'true'}, otherAgent)).toBe(1);
-			await ownerAgent.get('/bank-transactions').query({'filter[needsAttention]': 'false'}).expect(400);
+			expect(otherCounts.uncategorized).toBe(1);
+			expect(await listTotal({'filter[uncategorized]': 'true'}, otherAgent)).toBe(1);
+			await ownerAgent.get('/bank-transactions').query({'filter[uncategorized]': 'false'}).expect(400);
 		} finally {
 			await fixtures.transactions.delete([...extra.map(({id}) => id), otherExtra.id]);
 		}

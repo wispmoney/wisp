@@ -51,12 +51,13 @@ import {
 	SQL_BASE_AMOUNT,
 	SQL_CATEGORIZATION_FAILED,
 	SQL_CATEGORIZING,
+	SQL_CATEGORY_KEY,
 	SQL_INCOME,
 	SQL_MISSING_BASE_AMOUNT,
-	SQL_NEEDS_ATTENTION,
 	SQL_OWN_TRANSFER_DEBIT,
 	SQL_PERIOD_START,
 	SQL_SPENDING,
+	SQL_UNCATEGORIZED,
 	SQL_WAITING,
 	applyBankTransactionFilters,
 	createOwnerScopedQuery,
@@ -67,11 +68,7 @@ import {type CoverageOwner, DataCoverageService} from './data-coverage.service';
 
 const BASELINE_MONTHS = 3;
 /** Keys whose month-to-month average says nothing useful. */
-const NO_BASELINE_CATEGORIES = new Set<BankTransactionCategoryFilterValue>([
-	'REFUND',
-	'NEEDS_REVIEW',
-	BANK_TRANSACTION_UNCATEGORIZED,
-]);
+const NO_BASELINE_CATEGORIES = new Set<BankTransactionCategoryFilterValue>(['REFUND', BANK_TRANSACTION_UNCATEGORIZED]);
 
 type FlowRow = {
 	month: string;
@@ -433,7 +430,7 @@ export class BankTransactionSummaryService {
 			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_CATEGORIZATION_FAILED})::int`, 'categorizationFailed')
 			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_CATEGORIZING})::int`, 'categorizing')
 			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_MISSING_BASE_AMOUNT})::int`, 'missingBaseAmount')
-			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_NEEDS_ATTENTION})::int`, 'needsAttention')
+			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_UNCATEGORIZED})::int`, 'uncategorized')
 			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_WAITING})::int`, 'waiting')
 			.addSelect(
 				`to_char(MIN("transaction"."categoryWaitingUntil") FILTER (WHERE ${SQL_WAITING}), 'YYYY-MM-DD')`,
@@ -463,7 +460,7 @@ export class BankTransactionSummaryService {
 			.select(`to_char("transaction"."date", 'YYYY-MM')`, 'month')
 			.addSelect('EXTRACT(DAY FROM "transaction"."date")::int', 'day')
 			.addSelect(`CASE WHEN ${SQL_SPENDING} THEN 'SPENDING' ELSE 'INCOME' END`, 'flow')
-			.addSelect(`COALESCE("transaction"."category", '${BANK_TRANSACTION_UNCATEGORIZED}')`, 'category')
+			.addSelect(SQL_CATEGORY_KEY, 'category')
 			.addSelect(`ROUND(SUM(${SQL_BASE_AMOUNT}), 2)::text`, 'amount')
 			.addSelect('COUNT(*)::int', 'count')
 			.groupBy('1')

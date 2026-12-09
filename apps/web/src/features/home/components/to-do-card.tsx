@@ -28,12 +28,12 @@ type RowView = {icon: LucideIcon; title: string; detail: string; action?: ReactN
 const VIEWS: {[K in ToDoRow['kind']]: (row: Extract<ToDoRow, {kind: K}>) => RowView} = {
   check: ({count}) => ({
     icon: ListChecks,
-    title: `Check ${count.toLocaleString()} ${count === 1 ? 'transaction' : 'transactions'}`,
+    title: `${count.toLocaleString()} uncategorized`,
     detail: 'Choose their categories',
     action: (
       <Button asChild size='sm'>
-        <Link to='/transactions' search={{needsAttention: true}}>
-          Check
+        <Link to='/transactions' search={{uncategorized: true}}>
+          Categorize
         </Link>
       </Button>
     ),
@@ -106,7 +106,7 @@ function ToDoBody({
   if (!rows) {
     return (
       <div aria-busy='true'>
-        {/* Shown with data, the card holds what to check and the setup still left: two rows. */}
+        {/* Shown with data, the card holds what to categorize and the setup still left: two rows. */}
         <ul className='-mx-3 grid'>
           <TileRowsSkeleton count={2} />
         </ul>

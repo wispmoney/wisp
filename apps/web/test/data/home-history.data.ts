@@ -566,7 +566,7 @@ export const HOME_REVIEW_COUNTS: BankTransactionReviewCounts = {
   categorizationFailed: 1,
   categorizing: 5,
   missingBaseAmount: 3,
-  needsAttention: 3,
+  uncategorized: 3,
   waiting: 0,
   waitingUntil: null,
   waitingLast: null,

@@ -68,14 +68,14 @@ function endingSoonLabel(endingSoon: number) {
 }
 
 /**
- * What needs the owner sits on the page that settles it: transactions to check as a count on Transactions, a bank
+ * What needs the owner sits on the page that settles it: uncategorized transactions as a count on Transactions, a bank
  * whose automatic sync needs attention, or whose consent ends within a week, as a dot on Accounts.
  */
 function useNavBadges() {
   const {reviewCounts} = useGetBankTransactionReviewCounts();
   const {bankConnections} = useGetAllBankConnections();
   // One row can be in several review groups, so the badge counts what needs the owner once per row.
-  const review = reviewCounts?.needsAttention ?? 0;
+  const review = reviewCounts?.uncategorized ?? 0;
   // Without bank sync, a bank left from before has no access to end or sync to fail.
   const connections = useBankSync() ? (bankConnections ?? []) : [];
   const problems = connections.filter(getAutomaticSyncProblemForConnection).length;
@@ -85,7 +85,7 @@ function useNavBadges() {
     .join(' and ');
   return (item: NavItem): NavBadge | null => {
     if (item.to === '/transactions' && review > 0)
-      return {count: review, label: `${review} to check`};
+      return {count: review, label: `${review} uncategorized`};
     if (item.to === '/accounts' && banksLabel) return {count: null, label: banksLabel};
     return null;
   };

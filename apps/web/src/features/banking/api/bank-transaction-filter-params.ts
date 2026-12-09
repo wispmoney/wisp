@@ -31,7 +31,7 @@ export function toBankTransactionFilter(
     ...(filters.incomeSource && {incomeSource: filters.incomeSource}),
     ...(filters.tagIds?.length && {tagIds: filters.tagIds}),
     // The rows the nav badge counts.
-    ...(filters.needsAttention && {needsAttention: true}),
+    ...(filters.uncategorized && {uncategorized: true}),
     ...(filters.waiting && {waiting: true}),
     ...(search && {search}),
   };

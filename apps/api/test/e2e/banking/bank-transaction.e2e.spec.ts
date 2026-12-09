@@ -550,12 +550,9 @@ describe('BankTransactionController', () => {
 				.query({'filter[categories][]': 'UNCATEGORIZED'})
 				.expect(200);
 
-			expect(uncategorizedResponse.body.total).toBe(1);
 			expect(
-				uncategorizedResponse.body.transactions.every(
-					({category}: {category: string | null}) => category === null,
-				),
-			).toBe(true);
+				uncategorizedResponse.body.transactions.map(({category}: {category: string | null}) => category).sort(),
+			).toEqual(['NEEDS_REVIEW', null]);
 
 			const needsReviewResponse = await verifiedAgent
 				.get('/bank-transactions')
@@ -576,10 +573,12 @@ describe('BankTransactionController', () => {
 				.query({'filter[categories][]': ['GROCERIES', 'UNCATEGORIZED']})
 				.expect(200);
 
-			expect(mixedCategoryResponse.body.total).toBe(2);
+			expect(mixedCategoryResponse.body.total).toBe(3);
 			expect(
-				mixedCategoryResponse.body.transactions.map(({description}: {description: string}) => description),
-			).toEqual(['Coffee shop', 'Transfer']);
+				mixedCategoryResponse.body.transactions
+					.map(({description}: {description: string}) => description)
+					.sort(),
+			).toEqual(['Coffee shop', 'Salary', 'Transfer']);
 
 			const manualResponse = await verifiedAgent
 				.get('/bank-transactions')
