@@ -95,9 +95,7 @@ export function SignUpForm() {
           </Button>
           {paused && (
             <Alert role='alert' variant='warning'>
-              <AlertDescription className='text-foreground'>
-                {SIGN_UP_REFUSAL_MESSAGES.sign_up_paused}
-              </AlertDescription>
+              <AlertDescription>{SIGN_UP_REFUSAL_MESSAGES.sign_up_paused}</AlertDescription>
             </Alert>
           )}
         </div>

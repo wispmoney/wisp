@@ -122,7 +122,7 @@ export function PasswordReauthForm({
           {rootError && (
             <Alert role='alert' variant='destructive'>
               <CircleAlert aria-hidden='true' />
-              <AlertDescription className='text-foreground'>{rootError}</AlertDescription>
+              <AlertDescription>{rootError}</AlertDescription>
             </Alert>
           )}
         </ResponsiveDialogBody>

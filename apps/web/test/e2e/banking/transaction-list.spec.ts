@@ -2534,6 +2534,10 @@ for (const width of [320, 1440]) {
       ).toBe(0);
     expect(noteBox.x + noteBox.width).toBeLessThanOrEqual(main.x + main.width + 1);
     expect(await note.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await expect(note, 'The note is a filled card').not.toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)',
+    );
     if (width === 1440) await expectNoHorizontalOverflow(page);
   });
 }

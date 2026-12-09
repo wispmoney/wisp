@@ -251,11 +251,11 @@ under `text-label` headings, lists and charts under `text-card-title`; a pinned 
 An inline message about the thing it sits in (a refused import, a failed save) is an `Alert`
 (`src/components/ui/alert.tsx`), never a hand-styled box or bare red text.
 
-- **Variants.** `default` explains or offers a next step; `plain` is `default` unboxed, above a
-  flat list; `warning` is attention, not failure; `destructive` a refusal or failed operation. Text
-  stays foreground and muted; the glyph and edge carry the tone.
-- **Glyph.** Names the subject (`FileX` a refused file, `Clock` consent ending, `CloudOff` a failed
-  load), not the tone alone.
+- **Variants.** Borderless fills, not `Card`s, so they fit in one. `default` explains or offers
+  next steps; `warning` is attention, not failure; `destructive` a refusal or failure.
+- **Glyph.** Carries the tone and names the subject (`FileX` a refused file, `Clock` consent
+  ending, `CloudOff` a failed load).
+- **Text.** Foreground; muted under a title.
 - **Announcing.** `role='alert'` for a message answering the user, `role='status'` for a quiet
   update, none for a notice present from the start.
 - A message about one field stays on the field; a failed list or section load is a `StateMessage`.
@@ -277,8 +277,9 @@ gets an alert, a toast or neither: `docs/frontend-conventions.md`.
 ### Empty and error states
 
 Empty, not-found and failed loads use `src/components/shared/state-message.tsx`. The state
-is left-aligned like the record it stands in for, with no card: a round tile, a title, a muted
-description and the next action. Never centre the state or float a large icon on its own.
+is left-aligned in a `sunk` card: a round tile, a title, a muted description and the next action.
+A `section` state, already inside a card or panel, gets no card. Never centre the state or float
+a large icon on its own.
 
 - **Tile.** Empty and not-found states use the leading transaction tile, as in the ledger rows; a
   failed load uses `destructive`. The glyph names the state (`CloudOff` for a server failure,

@@ -83,7 +83,7 @@ export function ConfirmActionDialog({
           <ResponsiveDialogBody>
             <Alert role='alert' variant='destructive'>
               <CircleAlert aria-hidden='true' />
-              <AlertDescription className='text-foreground'>{failureMessage}</AlertDescription>
+              <AlertDescription>{failureMessage}</AlertDescription>
             </Alert>
           </ResponsiveDialogBody>
         )}
