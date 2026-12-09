@@ -39,8 +39,8 @@ const SUGGESTION_SQL = `
  * - Once accounts hold several and a sync or import has finished, the owner is asked once (`SETUP_PENDING`) and
  *   nothing is guessed: an automatic currency stays meanwhile, and without one, the currency most recent transactions
  *   are in is only suggested.
- * - A chosen currency (`CONFIRMED`) never changes by itself. Once Wisp can no longer convert into the current
- *   currency (it left {@link REPORTING_CURRENCIES}), the owner is asked again.
+ * - A chosen currency (`CONFIRMED`) never changes by itself. Once Wisp can't convert into the current currency (it
+ *   isn't in {@link REPORTING_CURRENCIES}) and an account holds another one, the owner is asked again.
  *
  * Changing it clears every converted amount in the same transaction and lets the conversion job convert them again.
  */
@@ -58,7 +58,11 @@ export class ReportingCurrencyService {
 		const account = await manager.getRepository(Account).findOneByOrFail({id: ownerId});
 		const connectedCurrencies = await findConnectedCurrencies(manager, ownerId);
 		const state = account.baseCurrencyState;
-		const currencyUnavailable = account.baseCurrency !== null && !SUPPORTED.has(account.baseCurrency);
+		// Amounts already in the currency are copied, not converted, so it only matters once an account holds another one.
+		const currencyUnavailable =
+			account.baseCurrency !== null &&
+			!SUPPORTED.has(account.baseCurrency) &&
+			connectedCurrencies.some((currency) => currency !== account.baseCurrency);
 		const setupRequired = state === 'SETUP_PENDING' || currencyUnavailable;
 		const suggestion =
 			setupRequired && (account.baseCurrency === null || currencyUnavailable)
