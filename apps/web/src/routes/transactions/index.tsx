@@ -74,6 +74,7 @@ import {
 } from '@/features/banking/use-waiting-note-dismissed';
 import {isFilterSet} from '@/features/banking/utils/drill-filters';
 import {WAITING_MEANWHILE, formatWaitingNote} from '@/features/banking/utils/formatters';
+import {TEXT_LINK} from '@/features/support/constants';
 import {useBankTransactionFilterItems} from '@/hooks/use-bank-transaction-filter-items';
 import {dateLabel} from '@/hooks/use-bank-transaction-filter-labels';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
@@ -85,6 +86,7 @@ import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useRowSelection} from '@/hooks/use-row-selection';
 import {wasToasted} from '@/utils/api';
+import {badgeCount} from '@/utils/badge-count';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
@@ -371,8 +373,7 @@ function TransactionsPage() {
       Categorize
     </Button>
   );
-  // Beside the title: a narrow header keeps the icon and the number, capped like the tab badge on phones. A phone under
-  // 360px has no room beside the title and its three buttons, so there the count leads the line under it.
+  // A phone under 360px has no room beside the title and its three buttons, so there the count leads the line under it.
   const uncategorizedChip = (placement: 'header' | 'below') =>
     uncategorized > 0 &&
     !filters.uncategorized && (
@@ -388,7 +389,7 @@ function TransactionsPage() {
       >
         <CircleAlert aria-hidden='true' className='text-warning' />
         <span aria-hidden='true'>
-          {isMobile && uncategorized > 99 ? '99+' : uncategorized.toLocaleString()}
+          {isMobile ? badgeCount(uncategorized) : uncategorized.toLocaleString()}
           <span className='@max-xl:hidden'> uncategorized</span>
         </span>
       </Button>
@@ -531,10 +532,7 @@ function TransactionsPage() {
               </AlertTitle>{' '}
               <AlertDescription>
                 {WAITING_MEANWHILE}.{' '}
-                <Link
-                  to='/settings/categories'
-                  className='font-medium text-foreground underline decoration-muted underline-offset-4 hover:decoration-foreground'
-                >
+                <Link to='/settings/categories' className={TEXT_LINK}>
                   AI allowance
                 </Link>
               </AlertDescription>

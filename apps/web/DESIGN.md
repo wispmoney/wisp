@@ -164,7 +164,7 @@ Outlines, not box-shadow rings, because they survive forced-colours mode.
 action, in Midnight (on Accounts, Import a file without bank sync); `outline` serves secondary,
 row and empty-state actions; `secondary` is a filled action beside a primary one; `ghost`
 serves toolbar and dismiss actions; `destructiveGhost` opens a confirmed removal; `row` is a Show
-more footer that spans a flush card; `link` is an action inside text; `quiet` a ghost action in muted text; `destructive` confirms a destructive action, `default` a merge. An `icon` button has an `aria-label`. `chip` and `chipRemove` size a filter chip's halves.
+more footer that spans a flush card; `link` is an action inside text (wrapping sentences: `TEXT_LINK`); `quiet` a ghost action in muted text; `destructive` confirms a destructive action, `default` a merge. An `icon` button has an `aria-label`. `chip` and `chipRemove` size a filter chip's halves.
 
 `TextAction` (`src/components/shared/text-action.tsx`) is the `sm` ghost button in `primary` text
 for "All", "Open in Transactions" and each row's Add under a group's outline Add. Pending states pair motion with text.
@@ -254,7 +254,7 @@ An inline message about the thing it sits in (a refused import, a failed save) i
   next steps; `warning` is attention, not failure; `destructive` a refusal or failure.
 - **Glyph.** Carries the tone and names the subject (`FileX` a refused file, `Clock` consent
   ending, `CloudOff` a failed load).
-- **Text.** Foreground; muted under a title; links underlined text, not `link` buttons.
+- **Text.** Foreground; muted under a title; links `TEXT_LINK`.
 - **Closing.** `AlertDismiss`: top right on phones.
 - **Announcing.** `role='alert'` for a message answering the user, `role='status'` for a quiet
   update, none for a notice present from the start.
