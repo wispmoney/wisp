@@ -116,7 +116,7 @@ test('a link to the rows a total leaves out lists them under its other filters u
     page.getByRole('button', {name: 'Remove filter: Income', exact: true}),
   ).toBeVisible();
 
-  await page.getByRole('button', {name: 'Remove filter: Missing EUR amount', exact: true}).click();
+  await page.getByRole('button', {name: 'Remove filter: Not in EUR totals', exact: true}).click();
 
   await expect.poll(() => new URL(page.url()).searchParams.has('baseAmount')).toBe(false);
   expect(JSON.parse(new URL(page.url()).searchParams.get('cashFlows')!)).toEqual(['INCOME']);
