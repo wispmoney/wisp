@@ -158,6 +158,32 @@ describe('Reporting currency', () => {
 		expect(await fixtures.transactions.findOneByOrFail({id: row.id})).toMatchObject(converted);
 	});
 
+	it('uses a currency the ECB does not publish while every account is in it, and asks once an account in another one appears', async () => {
+		const {owner, agent, connection} = await ownerWithAccounts('AED');
+		const [account] = await fixtures.bankAccounts.find({where: {bankConnection: {id: connection.id}}});
+		const [row] = await fixtures.createTransactions(account, booked(1, 1, {currency: 'AED', amount: '-4.20'}));
+
+		await service.reconcileSafely(owner.id, {historySettled: true});
+		expect(await read(agent)).toMatchObject({
+			currency: 'AED',
+			confirmed: false,
+			setupRequired: false,
+			currencyUnavailable: false,
+			suggestion: null,
+			connectedCurrencies: ['AED'],
+		});
+		expect(await fixtures.transactions.findOneByOrFail({id: row.id})).toMatchObject({
+			amountInBaseCurrency: '-4.20',
+			baseAmountMethod: 'SAME',
+		});
+
+		await fixtures.createBankAccount(connection, {currency: 'EUR'});
+		await service.reconcileSafely(owner.id, {historySettled: true});
+		const asked = await read(agent);
+		expect(asked).toMatchObject({currency: 'AED', setupRequired: true, currencyUnavailable: true});
+		expect(asked.options).not.toContain('AED');
+	});
+
 	it('stops asking once accounts in one currency are left, and follows that currency until the owner chooses', async () => {
 		const {owner, agent, bankAccounts} = await ownerWithAccounts('EUR', 'GBP');
 		const [eurAccount, gbpAccount] = bankAccounts;

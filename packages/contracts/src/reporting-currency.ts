@@ -24,8 +24,8 @@ export type ReportingCurrency = {
 	 */
 	setupRequired: boolean;
 	/**
-	 * Wisp can no longer convert amounts into `currency`: it left {@link REPORTING_CURRENCIES}. Totals stay in
-	 * it until the owner chooses another; it is left out of `options`.
+	 * Wisp can't convert amounts into `currency` (it isn't in {@link REPORTING_CURRENCIES}) and an account holds
+	 * another currency. Totals stay in it until the owner chooses another; it is left out of `options`.
 	 */
 	currencyUnavailable: boolean;
 	/**
