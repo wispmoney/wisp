@@ -284,7 +284,7 @@ test.describe('statement file import on Accounts', () => {
     for (const [label, value] of [
       ['New transactions', '212'],
       ['Already in Wisp', '98'],
-      ['To check', '3'],
+      ['Possible duplicates', '3'],
     ]) {
       await expect(summaryBody.getByText(label, {exact: true}).locator('..')).toContainText(value);
     }
@@ -297,7 +297,7 @@ test.describe('statement file import on Accounts', () => {
     await expect(wentTo).toContainText('Example everyday account');
     await expect(wentTo).toContainText('Current account · ••1234 · EUR · Mock ASPSP');
     await expect(wentTo.getByTestId('bank-logo')).toBeVisible();
-    await expect(dialog.getByRole('button', {name: 'Check 3 transactions'})).toBeVisible();
+    await expect(dialog.getByRole('button', {name: 'Review 3 possible duplicates'})).toBeVisible();
     await expect(dialog.getByRole('button', {name: 'Remove import'})).toBeVisible();
     // A synced account keeps the balance its bank reports: nothing to ask.
     await expect(dialog.getByTestId('bank-import-balances')).toHaveCount(0);
@@ -317,7 +317,7 @@ test.describe('statement file import on Accounts', () => {
     await page.getByRole('tab', {name: 'Imports'}).click();
     const row = page.getByTestId('bank-import-row').first();
     await expect(row).toContainText('3 files · 212 new');
-    await expect(row).toContainText('Today · Example everyday account · 3 need a look');
+    await expect(row).toContainText('Today · Example everyday account · 3 possible duplicates');
 
     const next = await openImport(page);
     await expect(next.getByText('Drop statement files here')).toBeVisible();
@@ -346,7 +346,7 @@ test.describe('statement file import on Accounts', () => {
       ['Already in Wisp', '313'],
     ])
       await expect(summaryBody.getByText(label, {exact: true}).locator('..')).toContainText(value);
-    await expect(dialog.getByRole('button', {name: /^Check \d/})).toHaveCount(0);
+    await expect(dialog.getByRole('button', {name: /possible duplicate/})).toHaveCount(0);
     await expect(dialog.getByRole('button', {name: 'Done'})).toHaveCSS(
       'background-color',
       await bgOf(page, 'bg-primary'),
@@ -453,8 +453,8 @@ test.describe('statement file import on Accounts', () => {
     await expect(
       summaryBody.getByText('New transactions', {exact: true}).locator('..'),
     ).toContainText('None');
-    await expect(summaryBody.getByText('To check')).toHaveCount(0);
-    await expect(dialog.getByRole('button', {name: /^Check \d/})).toHaveCount(0);
+    await expect(summaryBody.getByText('Possible duplicates')).toHaveCount(0);
+    await expect(dialog.getByRole('button', {name: /possible duplicate/})).toHaveCount(0);
     const line = summaryBody.getByRole('button', {
       name: '4 rows not added',
     });
@@ -731,7 +731,7 @@ test.describe('statement file import on Accounts', () => {
     await listRow.getByRole('button', {name: '3 files · 209 new'}).click();
     const dialog = page.getByRole('dialog');
     const summaryBody = dialog.getByTestId('bank-import-summary');
-    await expect(summaryBody.getByText('To check')).toHaveCount(0);
+    await expect(summaryBody.getByText('Possible duplicates')).toHaveCount(0);
     await expect(summaryBody.getByRole('button', {name: /^Not added/})).toHaveCount(0);
     const line = summaryBody.getByRole('button', {
       name: '3 transactions removed',
@@ -1733,9 +1733,9 @@ test.describe('statement file import on Accounts', () => {
       .getByRole('button', {name: '3 files · 212 new'})
       .click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', {name: 'Check 3 transactions'}).click();
+    await dialog.getByRole('button', {name: 'Review 3 possible duplicates'}).click();
 
-    await expect(dialog.getByRole('heading', {name: 'Check 3 transactions'})).toBeVisible();
+    await expect(dialog.getByRole('heading', {name: 'Review 3 possible duplicates'})).toBeVisible();
     const blocks = dialog.getByTestId('bank-import-doubtful-row');
     await expect(blocks).toHaveCount(3);
     const [first, second, third] = [blocks.nth(0), blocks.nth(1), blocks.nth(2)];
@@ -1790,7 +1790,7 @@ test.describe('statement file import on Accounts', () => {
 
     await save.click();
     await expect(dialog.getByRole('heading', {name: 'Imported 3 files'})).toBeVisible();
-    await expect(dialog.getByText('To check')).toHaveCount(0);
+    await expect(dialog.getByText('Possible duplicates')).toHaveCount(0);
     await expect(dialog.getByText('New transactions', {exact: true}).locator('..')).toContainText(
       '213',
     );
@@ -1837,7 +1837,7 @@ test.describe('statement file import on Accounts', () => {
       .getByRole('button', {name: '3 files · 212 new'})
       .click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', {name: 'Check 4 transactions'}).click();
+    await dialog.getByRole('button', {name: 'Review 4 possible duplicates'}).click();
     const blocks = dialog.getByTestId('bank-import-doubtful-row');
     const [grocer, refund, bakery, florist] = [0, 1, 2, 3].map((index) => blocks.nth(index));
     await expect(blocks).toHaveCount(4);
@@ -1870,7 +1870,7 @@ test.describe('statement file import on Accounts', () => {
     await expect(refund.getByRole('radio', {name: "It's a new transaction"})).toBeChecked();
     for (const choice of await florist.getByRole('radio').all())
       await expect(choice).not.toBeChecked();
-    await expect(dialog.getByRole('heading', {name: 'Check 4 transactions'})).toBeVisible();
+    await expect(dialog.getByRole('heading', {name: 'Review 4 possible duplicates'})).toBeVisible();
 
     await dialog.getByRole('button', {name: 'Save answer'}).click();
     await expect(refund.getByRole('status')).toHaveText('Kept as new');
@@ -1910,9 +1910,11 @@ test.describe('statement file import on Accounts', () => {
       .getByRole('button', {name: '3 files · 212 new'})
       .click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', {name: 'Check 120 transactions'}).click();
+    await dialog.getByRole('button', {name: 'Review 120 possible duplicates'}).click();
 
-    await expect(dialog.getByRole('heading', {name: 'Check 120 transactions'})).toBeVisible();
+    await expect(
+      dialog.getByRole('heading', {name: 'Review 120 possible duplicates'}),
+    ).toBeVisible();
     // Held rows on a synced account are almost always stored by sync already.
     await expect(dialog.getByText(SYNCED_LINE)).toBeVisible();
     const blocks = dialog.getByTestId('bank-import-doubtful-row');
@@ -1956,7 +1958,9 @@ test.describe('statement file import on Accounts', () => {
     );
     await expect(blocks).toHaveCount(120);
     await expect(blocks.nth(1).getByRole('radio')).toHaveCount(2);
-    await expect(dialog.getByRole('heading', {name: 'Check 120 transactions'})).toBeVisible();
+    await expect(
+      dialog.getByRole('heading', {name: 'Review 120 possible duplicates'}),
+    ).toBeVisible();
     expect(api.resolves).toEqual([
       {decision: 'new'},
       {decision: 'duplicate', transactionId: '00000000-0000-4000-8000-000000002049'},
@@ -2657,10 +2661,12 @@ test.describe('statement file import on Accounts', () => {
       await dialog.getByRole('button', {name: 'Show 6 more'}).click();
       await expect(groups).toHaveCount(56);
       await expectNothingWiderThan(dialog);
-      const review = dialog.getByRole('button', {name: 'Check 40 transactions'});
+      const review = dialog.getByRole('button', {name: 'Review 40 possible duplicates'});
       await expectInsideViewport(page, review);
       await review.click();
-      await expect(dialog.getByRole('heading', {name: 'Check 40 transactions'})).toBeVisible();
+      await expect(
+        dialog.getByRole('heading', {name: 'Review 40 possible duplicates'}),
+      ).toBeVisible();
       await expect(dialog.getByTestId('bank-import-doubtful-row')).toHaveCount(40);
       const block = dialog.getByTestId('bank-import-doubtful-row').first();
       await expectWrappedInFull(block.getByText(`${LONG_ACCOUNT} payment 0`, {exact: true}));

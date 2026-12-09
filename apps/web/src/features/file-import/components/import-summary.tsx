@@ -40,7 +40,7 @@ function summaryFacts(summary: BankImportSummary): Fact[] {
       ? [{label: 'Already in Wisp', value: formatCount(summary.rowsAlreadyPresent)}]
       : []),
     ...(summary.rowsDoubtful > 0
-      ? [{label: 'To check', value: formatCount(summary.rowsDoubtful), attention: true}]
+      ? [{label: 'Possible duplicates', value: formatCount(summary.rowsDoubtful), attention: true}]
       : []),
   ];
   return range ? [...facts, {label: 'Period', value: range}] : facts;

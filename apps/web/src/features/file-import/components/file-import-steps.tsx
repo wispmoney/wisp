@@ -15,7 +15,7 @@ import {HttpError, NetworkError, wasToasted} from '@/utils/api';
 
 import {useBankImportBanks} from '../api/use-bank-import-banks';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
-import {plural, summaryTitle} from '../utils/import-format';
+import {plural, possibleDuplicates, summaryTitle} from '../utils/import-format';
 import {OTHER_BANK, guessedBankChoice} from '../utils/layout-mapping';
 import {PICKER_COUNTRY_OPTIONS, type PickedBankId} from '../utils/picked-bank';
 import {type ImportFailure, accountQuestionKey} from '../utils/refusal-copy';
@@ -225,7 +225,7 @@ export function FileImportSteps({
   if (step.kind === 'review')
     return (
       <Frame
-        title={`Check ${plural(step.count, 'transaction')}`}
+        title={`Review ${possibleDuplicates(step.count)}`}
         onBack={() => setStep({kind: 'summary', summary: shown!})}
         body={
           <DoubtfulRowsReview
@@ -597,7 +597,7 @@ function SummaryStep({
               onClick={() => onStep({kind: 'review', summary, count: summary.rowsDoubtful})}
               className='order-1 md:order-3'
             >
-              Check {plural(summary.rowsDoubtful, 'transaction')}
+              Review {possibleDuplicates(summary.rowsDoubtful)}
             </Button>
           )}
         </>

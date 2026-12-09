@@ -8,7 +8,7 @@ import {Card} from '@/components/ui/card';
 import {Bone, TextBone} from '@/features/dashboard/components/loading';
 
 import type {useBankImports} from '../api/use-bank-imports';
-import {formatImportedDay, importHeadline, needALook} from '../utils/import-format';
+import {formatImportedDay, importHeadline, possibleDuplicates} from '../utils/import-format';
 import {IMPORT_TILE} from '../utils/import-tile';
 import {importAccountName, useKnownAccounts} from './use-known-accounts';
 
@@ -144,7 +144,7 @@ function ImportRow({
             {summary.rowsDoubtful > 0 && (
               <>
                 {' · '}
-                <span className='text-warning'>{needALook(summary.rowsDoubtful)}</span>
+                <span className='text-warning'>{possibleDuplicates(summary.rowsDoubtful)}</span>
               </>
             )}
           </span>

@@ -123,15 +123,18 @@ test.describe('imports on Accounts', () => {
     await expect(fileFreshness).toContainText('No statement file yet');
   });
 
-  test("an import's summary opens the rows it still has to check", async ({page}) => {
+  test("an import's summary opens its possible duplicates", async ({page}) => {
     await mockBankConnections(page, [MOCK_CONNECTION]);
     await mockFileImport(page, {imports: [importSummary({rowsDoubtful: 3})]});
     await page.goto('/accounts?tab=imports');
 
     await page.getByTestId('bank-import-row').getByRole('button').click();
-    await page.getByRole('dialog').getByRole('button', {name: 'Check 3 transactions'}).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', {name: 'Review 3 possible duplicates'})
+      .click();
     await expect(
-      page.getByRole('dialog').getByRole('heading', {name: 'Check 3 transactions'}),
+      page.getByRole('dialog').getByRole('heading', {name: 'Review 3 possible duplicates'}),
     ).toBeVisible();
   });
 

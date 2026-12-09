@@ -45,11 +45,11 @@ sheet at the import's first step. No copy calls import a fallback or assumes a b
   `src/features/file-import/utils/refusal-copy.ts`) is refused the same way before anything is
   uploaded.
 - **Summary.** Rows on days bank sync is final for that the bank never sent sit under the counts as
-  one fold, never in the attention tone and never counted as a look: nothing waits for the user.
+  one fold, never in the attention tone and never counted as a possible duplicate: nothing waits for the user.
   It adds per row or per group, never every row at once. Only the summary shows rows a later sync removed; the list of imports
   does not.
 - **Account question.** Native radio rows, so arrow keys move between them.
-- **Rows to check** (`src/features/file-import/components/doubtful-rows-review.tsx`). Nothing is
+- **Possible duplicates** (`src/features/file-import/components/doubtful-rows-review.tsx`). Nothing is
   preselected, and a saved answer is final. When every row is on a synced account, a line says
   the bank has usually sent them already, so any can be skipped.
 - **Imports list.** On Accounts' Imports tab, and on an account page for the imports that wrote to

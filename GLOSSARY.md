@@ -100,6 +100,10 @@ _Avoid_: money movement, transfer between accounts
 A reference at a bank data provider (a session, a connection or a whole user) that Wisp has dropped and the provider has not yet confirmed deleted. Wisp keeps it, encrypted, and retries until the provider confirms it or reports it already gone. After the last retry it is given up but kept, so the operator can revoke it by hand.
 _Avoid_: disconnect retry, pending close, revocation job
 
+**Possible duplicates**:
+Rows of an imported file that may already be in Wisp, which the owner answers one by one: the same transaction as one already there, or a new one. A saved answer is final. In code and the API they are doubtful rows.
+_Avoid_: to check, need a look, rows to check
+
 **Reconnect**:
 Giving Wisp a bank's access again after it ends or before it runs out, so that the bank connection can sync again.
 _Avoid_: re-authorize, renew consent
