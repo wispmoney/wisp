@@ -11,5 +11,6 @@
 	"plugins": ["@trivago/prettier-plugin-sort-imports"],
 	"importOrder": ["<THIRD_PARTY_MODULES>", "^@(core|modules)", "^[./]"],
 	"importOrderSeparation": true,
-	"importOrderSortSpecifiers": true
+	"importOrderSortSpecifiers": true,
+	"overrides": [{"files": "*.md", "options": {"useTabs": false, "tabWidth": 2}}]
 }

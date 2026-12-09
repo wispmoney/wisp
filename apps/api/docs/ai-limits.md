@@ -11,12 +11,12 @@ Each account may have a limited number of rows categorized by the model: an allo
 - **Merchant logos** follow: a merchant whose every row waits is not identified until one of them leaves the wait, and a free account's merchants are not identified while the free pool is at `AI_FREE_POOL_USD`.
 - **Operator re-runs over history take no units.** Re-running the model over rows already categorized is a manual write that marks the rows, and the hourly sweep sends them:
 
-    ```sql
-    UPDATE bank_transactions SET "categoryStatus" = 'PENDING', "categoryRerunAt" = now()
-    WHERE <the rows to re-run> AND "categoryStatus" = 'COMPLETED' AND "categorySource" = 'AI';
-    ```
+  ```sql
+  UPDATE bank_transactions SET "categoryStatus" = 'PENDING', "categoryRerunAt" = now()
+  WHERE <the rows to re-run> AND "categoryStatus" = 'COMPLETED' AND "categorySource" = 'AI';
+  ```
 
-    Marked rows skip the allowance; their calls still cost money and write usage records. The mark clears when a result lands (or any category write), so a failed call's retry stays free. Without the mark, the rows count like any re-check.
+  Marked rows skip the allowance; their calls still cost money and write usage records. The mark clears when a result lands (or any category write), so a failed call's retry stays free. Without the mark, the rows count like any re-check.
 
 ## Free pool
 
