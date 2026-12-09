@@ -69,7 +69,7 @@ export function useBankTransactionFilterLabels(
   const {tags} = useGetTags();
   const merchantName = useMerchantName(filters.merchantGroup);
   const chips: FilterLabel[] = [];
-  if (filters.needsAttention) chips.push(one('needsAttention', 'To check'));
+  if (filters.uncategorized) chips.push(one('uncategorized', 'Uncategorized'));
   if (filters.waiting) chips.push(one('waiting', 'Waiting'));
   if (filters.date?.from || filters.date?.to)
     chips.push(one('date', dateLabel(filters.date, parseISO(today))));
@@ -123,7 +123,7 @@ export function useBankTransactionFilterLabels(
         'baseAmount',
         // Only links from a total set it: to list the rows the total leaves out, or exactly the ones it adds up.
         filters.baseAmount === 'MISSING'
-          ? `Missing ${currency} amount`
+          ? `Not in ${currency} totals`
           : `Included in ${currency} totals`,
       ),
     );

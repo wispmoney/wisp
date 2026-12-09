@@ -14,7 +14,7 @@ export class BankTransactionBulkCategoryPreviewDto
 	extends BankTransactionBulkSelectionDto
 	implements BankTransactionBulkCategoryPreviewRequest
 {
-	/** A category the owner can pick for a row; Needs review is not one. */
+	/** A category the owner can pick for a row; `NEEDS_REVIEW` is not one. */
 	@IsIn(REUSABLE_MANUAL_CATEGORIES)
 	category: BankTransactionCategory;
 }

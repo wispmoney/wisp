@@ -3,9 +3,11 @@ import type {BankTransaction, DataExport} from '@wisp/contracts';
 import {Server} from 'node:net';
 import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
+import {DataSource} from 'typeorm';
 
 import {Clock} from '@core/time/clock';
 import {INVALID_PASSWORD} from '@modules/auth/api/constants/api-messages.constants';
+import {BankTransaction as BankTransactionRow} from '@modules/banking/bank-transaction.entity';
 import {DATA_EXPORT_READY_SUBJECT, DataExportService} from '@modules/data-export/data-export.service';
 import {readZipEntries} from '@modules/file-import/parsers/zip-reader';
 
@@ -214,6 +216,12 @@ describe('Export all data', () => {
 			),
 		);
 
+		// A row the AI could not place goes by the name the owner knows it by.
+		await app
+			.get(DataSource)
+			.getRepository(BankTransactionRow)
+			.update({bookingDate: '2026-10-08'}, {category: 'NEEDS_REVIEW'});
+
 		const response = await agent
 			.get('/bank-transactions/export?filter[search]=Bakery')
 			.expect(200)
@@ -238,9 +246,9 @@ describe('Export all data', () => {
 			'Note',
 			'Tags',
 		]);
-		expect(rows.map((row) => [row.split(',')[0], row.split(',')[6]])).toEqual([
-			['2026-10-05', '-12.40'],
-			['2026-10-08', '-8.10'],
+		expect(rows.map((row) => [row.split(',')[0], row.split(',')[6], row.split(',')[11]])).toEqual([
+			['2026-10-05', '-12.40', ''],
+			['2026-10-08', '-8.10', '"Uncategorized"'],
 		]);
 	});
 });

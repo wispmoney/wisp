@@ -1,6 +1,6 @@
 import {Link, useNavigate} from '@tanstack/react-router';
 import type {BankTransactionBreakdownPeriod} from '@wisp/contracts';
-import {ChevronLeft, ChevronRight, CircleAlert} from 'lucide-react';
+import {ChevronLeft, ChevronRight} from 'lucide-react';
 import {type ReactNode, useCallback, useEffect} from 'react';
 
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
@@ -406,10 +406,9 @@ function MissingAmounts({from, to}: {from: string; to: string}) {
     <Link
       to='/transactions'
       search={{...periodDrill(from, to), baseAmount: 'MISSING'}}
-      className='inline-flex items-center gap-1.5 justify-self-start text-body text-warning underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+      className='inline-flex items-center justify-self-start text-body text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
       data-testid='month-missing-base-amounts-link'
     >
-      <CircleAlert aria-hidden='true' className='size-3.5 shrink-0' />
       {missingAmountsLabel(totals.excluded.missingBaseAmount, totals.baseCurrency)}
     </Link>
   );
@@ -516,7 +515,7 @@ function WhereItWent({
         <h2 className='text-card-title'>Where it went</h2>
         {hasUsual && (
           // The bars and their ticks are hidden on a phone, where each row reads "on usual" instead.
-          <span className='inline-flex items-center gap-1.5 text-body-small text-muted-foreground max-sm:hidden'>
+          <span className='inline-flex items-center text-body-small text-muted-foreground max-sm:hidden'>
             <i aria-hidden='true' className='h-5 w-0.5 bg-foreground' /> {usualLabel}
           </span>
         )}

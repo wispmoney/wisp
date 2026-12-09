@@ -397,7 +397,7 @@ describe('Hosted MCP', () => {
 					categorizationFailed: 1,
 					categorizing: 0,
 					missingBaseAmount: 1,
-					needsAttention: 1,
+					uncategorized: 1,
 					waiting: 0,
 					waitingUntil: null,
 					waitingLast: null,

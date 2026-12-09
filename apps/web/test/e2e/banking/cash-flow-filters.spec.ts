@@ -72,7 +72,9 @@ test('mobile pickers share combined drills, preserve category status and clear a
     categoryStatuses: JSON.stringify(['FAILED']),
   });
   await page.goto(`/transactions?${params}`);
-  await expect(page.getByRole('button', {name: 'Remove filter: Not categorized'})).toBeVisible();
+  await expect(
+    page.getByRole('button', {name: 'Remove filter: Categorization failed'}),
+  ).toBeVisible();
   const drawer = await openTransactionFilter(page, 'Cash flow');
   for (const label of ['Spending', 'Income']) {
     await expect(drawer.getByRole('option', {name: label, exact: true})).toHaveAttribute(
@@ -114,7 +116,7 @@ test('a link to the rows a total leaves out lists them under its other filters u
     page.getByRole('button', {name: 'Remove filter: Income', exact: true}),
   ).toBeVisible();
 
-  await page.getByRole('button', {name: 'Remove filter: Missing EUR amount', exact: true}).click();
+  await page.getByRole('button', {name: 'Remove filter: Not in EUR totals', exact: true}).click();
 
   await expect.poll(() => new URL(page.url()).searchParams.has('baseAmount')).toBe(false);
   expect(JSON.parse(new URL(page.url()).searchParams.get('cashFlows')!)).toEqual(['INCOME']);
@@ -202,28 +204,28 @@ test('filters set from a panel and from the search box narrow the real list, sho
   // A value found from the menu's search box is set without opening its panel.
   await page.getByTestId('bank-transaction-filters-trigger').click();
   const menu = page.getByTestId('bank-transaction-filters');
-  await menu.getByRole('searchbox', {name: 'Search filters'}).fill('to ch');
+  await menu.getByRole('searchbox', {name: 'Search filters'}).fill('manu');
   const found = menu.getByTestId('bank-transaction-filters-matches').getByRole('button');
-  await expect(found).toHaveText(['To checkStatus']);
-  const toCheck = listed({'filter[needsAttention]': 'true', 'filter[amount][max]': '20'});
+  await expect(found).toHaveText(['ManualCategory source']);
+  const manual = listed({'filter[categorySources][]': 'MANUAL', 'filter[amount][max]': '20'});
   await found.click();
-  expect((await toCheck).ok()).toBe(true);
+  expect((await manual).ok()).toBe(true);
   await expect(found).toHaveAttribute('aria-pressed', 'true');
   await closeTransactionFilters(page);
-  await expect(chips).toHaveText(['To check', '€10 – €20', 'Spending']);
+  await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Manual']);
   // Another value chosen in a chip's panel changes the chip under the panel, which stays open.
-  await page.getByRole('button', {name: 'Change filter: To check', exact: true}).click();
-  await chipPanel.getByRole('option', {name: 'Waiting', exact: true}).click();
-  await expect(chips).toHaveText(['Waiting', '€10 – €20', 'Spending']);
+  await page.getByRole('button', {name: 'Change filter: Manual', exact: true}).click();
+  await chipPanel.getByRole('option', {name: 'From your history', exact: true}).click();
+  await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Manual +1']);
   await expect(chipPanel).toBeVisible();
-  await chipPanel.getByRole('option', {name: 'To check', exact: true}).click();
-  await expect(chips).toHaveText(['To check', '€10 – €20', 'Spending']);
+  await chipPanel.getByRole('option', {name: 'From your history', exact: true}).click();
+  await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Manual']);
   await page.keyboard.press('Escape');
   await expect(chipPanel).toBeHidden();
 
   // A chip's × removes that filter alone; Clear removes the rest.
-  await filterChip(page, 'To check').click();
-  await expect(page).not.toHaveURL(/needsAttention/);
+  await filterChip(page, 'Manual').click();
+  await expect(page).not.toHaveURL(/categorySources/);
   await expect(chips).toHaveText(['€10 – €20', 'Spending']);
   await expect(rows).toHaveCount(tenToTwenty.total);
   await page.getByRole('button', {name: 'Clear', exact: true}).click();

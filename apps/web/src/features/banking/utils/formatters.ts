@@ -161,10 +161,10 @@ export function formatBankTransactionCategory(value: string | null | undefined) 
 }
 
 /**
- * To check: rows the AI could not place (Needs review), rows whose categorization failed and rows skipped with AI
- * categorization off, as the navigation counts them.
+ * Uncategorized: rows the AI could not place (`NEEDS_REVIEW`), rows whose categorization failed and rows skipped with
+ * AI categorization off, as the navigation counts them.
  */
-export function isToCheck(transaction: Pick<BankTransaction, 'category' | 'categoryStatus'>) {
+export function isUncategorized(transaction: Pick<BankTransaction, 'category' | 'categoryStatus'>) {
   return (
     transaction.category === 'NEEDS_REVIEW' ||
     ((transaction.categoryStatus === 'FAILED' || transaction.categoryStatus === 'SKIPPED') &&
@@ -179,6 +179,12 @@ export function isToCheck(transaction: Pick<BankTransaction, 'category' | 'categ
 export function formatWaitingTransactions(count: number, until: string) {
   const rows = count === 1 ? 'transaction' : 'transactions';
   return `${count.toLocaleString()} ${rows} will be categorized from ${formatBankTransactionCompactDate(until).replace(/ /g, '\u00a0')}`;
+}
+
+/** The waiting note's title, which also says why they wait: "8 transactions are over the AI limit and will be…". */
+export function formatWaitingNote(count: number, until: string) {
+  const rows = count === 1 ? 'transaction is' : 'transactions are';
+  return `${count.toLocaleString()} ${rows} over the AI limit and will be categorized from ${formatBankTransactionCompactDate(until).replace(/ /g, '\u00a0')}`;
 }
 
 export const WAITING_MEANWHILE = 'You can set categories yourself meanwhile';

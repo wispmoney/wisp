@@ -137,7 +137,7 @@ test.describe('Your data', () => {
     await aiSwitch.click();
     await expect(aiSwitch).not.toBeChecked();
     await expect(
-      page.getByText("Off. You choose each new transaction's category in To check."),
+      page.getByText('Off. New transactions stay uncategorized until you choose their category.'),
     ).toBeVisible();
     await expect(allowance).toBeHidden();
     expect(await pageScrollsSideways(page)).toBe(false);

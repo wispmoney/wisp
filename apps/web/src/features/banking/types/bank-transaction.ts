@@ -60,10 +60,10 @@ export const BANK_TRANSACTION_CATEGORY_LABELS: Record<BankTransactionCategory, s
   REFUND: 'Refund',
   TRANSFER_IN: 'Transfer in',
   TRANSFER_OUT: 'Transfer out',
-  NEEDS_REVIEW: 'Needs review',
+  NEEDS_REVIEW: 'Uncategorized',
 };
 
-export const BANK_TRANSACTION_UNCATEGORIZED_LABEL = 'Not categorized';
+export const BANK_TRANSACTION_UNCATEGORIZED_LABEL = 'Uncategorized';
 
 export const BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS = [
   'CURRENCY_EXCHANGE',
@@ -102,61 +102,68 @@ const amountBound = z
   .transform((value) => Math.round(value * 100) / 100)
   .refine((value) => isAmountBound(String(value)));
 
-export const bankTransactionSearchParamsSchema = z.object({
-  date: z
-    .object({
-      from: z.preprocess(toDate, z.date()).optional(),
-      to: z.preprocess(toDate, z.date()).optional(),
-    })
-    .optional(),
-  bankAccountIds: z.array(z.string().uuid()).optional(),
-  // A saved link may name a category the list no longer has; that filter is dropped, not the whole link.
-  categories: z
-    .array(z.string())
-    .transform((values) => values.filter(isBankTransactionCategoryFilterValue))
-    .optional(),
-  categorySources: z.array(z.enum(BANK_TRANSACTION_CATEGORIZATION_SOURCES)).optional(),
-  cashFlows: z
-    .array(z.enum(BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES))
-    .transform((values) => {
-      const allInternal =
-        values.includes('INTERNAL') ||
-        BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS.every((kind) => values.includes(kind));
-      return BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES.filter((value) => {
-        if (value === 'INTERNAL') return allInternal;
-        if (isInternalMovementKind(value)) return !allInternal && values.includes(value);
-        return values.includes(value);
-      });
-    })
-    .optional(),
-  baseAmount: z.enum(BANK_TRANSACTION_BASE_AMOUNT_FILTER_VALUES).optional(),
-  /** The size of the amount in the reporting currency, both ends included; a link with bounds the list can't read lists every amount. */
-  amount: z
-    .object({min: amountBound.optional(), max: amountBound.optional()})
-    .refine(({min, max}) => min === undefined || max === undefined || min <= max)
-    .optional()
-    .catch(undefined),
-  categoryStatuses: z.array(z.enum(BANK_TRANSACTION_CATEGORY_STATUS_FILTER_VALUES)).optional(),
-  search: z.string().max(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
-  recurringSeriesKey: recurringSeriesKeySchema.optional(),
-  merchantGroup: z.string().regex(new RegExp(MERCHANT_GROUP_ID_PATTERN)).optional(),
-  incomeSource: z.string().max(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
-  /** Only the rows the nav badge counts: to review or failed to categorize. */
-  needsAttention: z.literal(true).optional(),
-  /** Only the rows past the AI allowance that have no category yet. */
-  waiting: z.literal(true).optional(),
-  tagIds: z.array(z.string().uuid()).optional(),
-  transactionId: z.string().optional(),
-  oneByOne: z.literal(true).optional(),
-  /** The orders the page offers; an older link's category or source order falls back to newest first. */
-  sort: z
-    .object({
-      by: z.enum(['date', 'amount'] as const satisfies readonly BankTransactionSortField[]),
-      order: z.enum(SORT_ORDERS),
-    })
-    .optional()
-    .catch(undefined),
-});
+export const bankTransactionSearchParamsSchema = z
+  .object({
+    date: z
+      .object({
+        from: z.preprocess(toDate, z.date()).optional(),
+        to: z.preprocess(toDate, z.date()).optional(),
+      })
+      .optional(),
+    bankAccountIds: z.array(z.string().uuid()).optional(),
+    // A saved link may name a category the list no longer has; that filter is dropped, not the whole link.
+    categories: z
+      .array(z.string())
+      .transform((values) => values.filter(isBankTransactionCategoryFilterValue))
+      .optional(),
+    categorySources: z.array(z.enum(BANK_TRANSACTION_CATEGORIZATION_SOURCES)).optional(),
+    cashFlows: z
+      .array(z.enum(BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES))
+      .transform((values) => {
+        const allInternal =
+          values.includes('INTERNAL') ||
+          BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS.every((kind) => values.includes(kind));
+        return BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES.filter((value) => {
+          if (value === 'INTERNAL') return allInternal;
+          if (isInternalMovementKind(value)) return !allInternal && values.includes(value);
+          return values.includes(value);
+        });
+      })
+      .optional(),
+    baseAmount: z.enum(BANK_TRANSACTION_BASE_AMOUNT_FILTER_VALUES).optional(),
+    /** The size of the amount in the reporting currency, both ends included; a link with bounds the list can't read lists every amount. */
+    amount: z
+      .object({min: amountBound.optional(), max: amountBound.optional()})
+      .refine(({min, max}) => min === undefined || max === undefined || min <= max)
+      .optional()
+      .catch(undefined),
+    categoryStatuses: z.array(z.enum(BANK_TRANSACTION_CATEGORY_STATUS_FILTER_VALUES)).optional(),
+    search: z.string().max(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
+    recurringSeriesKey: recurringSeriesKeySchema.optional(),
+    merchantGroup: z.string().regex(new RegExp(MERCHANT_GROUP_ID_PATTERN)).optional(),
+    incomeSource: z.string().max(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
+    /** Only the rows the nav badge counts: the ones that wait for the owner to pick a category. */
+    uncategorized: z.literal(true).optional(),
+    /** Only the rows past the AI allowance that have no category yet. */
+    waiting: z.literal(true).optional(),
+    tagIds: z.array(z.string().uuid()).optional(),
+    transactionId: z.string().optional(),
+    oneByOne: z.literal(true).optional(),
+    /** The orders the page offers; an older link's category or source order falls back to newest first. */
+    sort: z
+      .object({
+        by: z.enum(['date', 'amount'] as const satisfies readonly BankTransactionSortField[]),
+        order: z.enum(SORT_ORDERS),
+      })
+      .optional()
+      .catch(undefined),
+    /** An older link's name for `uncategorized`. */
+    needsAttention: z.literal(true).optional(),
+  })
+  .transform(({needsAttention, ...search}) => ({
+    ...search,
+    ...(needsAttention && {uncategorized: true as const}),
+  }));
 
 export type BankTransactionSearchParams = z.infer<typeof bankTransactionSearchParamsSchema>;
 
@@ -173,7 +180,7 @@ export const BANK_TRANSACTION_FILTER_KEYS = [
   'merchantGroup',
   'incomeSource',
   'tagIds',
-  'needsAttention',
+  'uncategorized',
   'waiting',
   'search',
 ] as const satisfies readonly (keyof BankTransactionSearchParams)[];

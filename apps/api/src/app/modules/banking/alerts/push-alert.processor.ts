@@ -47,13 +47,13 @@ export class PushAlertProcessor extends WorkerHost {
 			now,
 		);
 		if (!stillDue) return 0;
-		const {needsAttention} = await this.summaryService.getReviewCounts(accountId);
+		const {uncategorized} = await this.summaryService.getReviewCounts(accountId);
 		return this.pushNotificationService.deliver(accountId, {
 			title: TITLE,
 			body: BODIES[alert.alert],
 			url: createWebUrl('/accounts', this.configurationService.get('WEB_BASE_URL')),
 			tag: 'bank-connections',
-			badge: needsAttention,
+			badge: uncategorized,
 		});
 	}
 }

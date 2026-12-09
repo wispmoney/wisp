@@ -2,7 +2,7 @@ import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import type {CallToolResult} from '@modelcontextprotocol/sdk/types.js';
 import {Logger} from '@nestjs/common';
 import {
-	BANK_TRANSACTION_CATEGORY_DEFINITIONS,
+	BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS,
 	BANK_TRANSACTION_UNCATEGORIZED_DEFINITION,
 	BREAKDOWN_DIMENSIONS,
 	BREAKDOWN_INTERVALS,
@@ -182,7 +182,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 				{
 					type: 'text',
 					text: JSON.stringify([
-						...BANK_TRANSACTION_CATEGORY_DEFINITIONS,
+						...BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS,
 						BANK_TRANSACTION_UNCATEGORIZED_DEFINITION,
 					]),
 				},
@@ -235,7 +235,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'review_counts',
 		{
-			description: `Read counts of transactions needing review or categorization. ${BANK_DATA_NOTICE}`,
+			description: `Read counts of uncategorized transactions and of those still waiting for a category. ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({}),
 			annotations,
 		},

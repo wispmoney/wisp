@@ -101,7 +101,7 @@ export class CategorizationRowStore {
 	}
 
 	/**
-	 * Hands back the held rows of an owner who has AI categorization off, unsent and in To check, as the scheduler does
+	 * Hands back the held rows of an owner who has AI categorization off, unsent and uncategorized, as the scheduler does
 	 * for rows it has not queued yet. Resolves the rows it handed back.
 	 */
 	async leaveForOwner(batch: readonly ClaimedTransaction[], accountId: string): Promise<Set<string>> {

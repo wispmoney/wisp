@@ -161,7 +161,7 @@ test.describe('Import reminders', () => {
     await page.goto('/');
     await expect(
       page.getByRole('region', {name: 'Getting started'}).getByRole('listitem'),
-    ).toHaveText(['Import a statement', 'Check your categories']);
+    ).toHaveText(['Import a statement', 'Categorize transactions']);
   });
 
   test('the link in a reminder email turns it off without logging in, and says so when the link no longer works', async ({

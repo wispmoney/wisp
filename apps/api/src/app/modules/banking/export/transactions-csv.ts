@@ -1,4 +1,4 @@
-import {BANK_TRANSACTION_CATEGORY_DEFINITIONS} from '@wisp/contracts';
+import {BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS} from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
@@ -122,7 +122,7 @@ export async function findExportedTransactions(
 }
 
 const CATEGORY_LABELS = new Map<string, string>(
-	BANK_TRANSACTION_CATEGORY_DEFINITIONS.map(({value, label}) => [value, label]),
+	BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS.map(({value, label}) => [value, label]),
 );
 
 /**

@@ -16,16 +16,16 @@ const REMINDER_STEP = 'Set an import reminder';
  */
 export function setupSteps({
   hasData,
-  toCheck,
+  uncategorized,
   reminderSet,
 }: {
   hasData: boolean;
-  toCheck: number;
+  uncategorized: number;
   reminderSet?: boolean;
 }): SetupStep[] {
   return [
     {label: IMPORT_STEP, done: hasData},
-    {label: 'Check your categories', done: hasData && toCheck === 0},
+    {label: 'Categorize transactions', done: hasData && uncategorized === 0},
     ...(reminderSet === undefined
       ? []
       : [{label: REMINDER_STEP, done: reminderSet, to: '/settings/notifications' as const}]),
@@ -34,14 +34,14 @@ export function setupSteps({
 
 export function toDoRows({
   hasData,
-  toCheck,
+  uncategorized,
   install = false,
   outOfDate = [],
   waiting,
   reminderSet,
 }: {
   hasData: boolean;
-  toCheck: number;
+  uncategorized: number;
   /** Rows past the AI allowance and the day the first of them are categorized. */
   waiting?: {count: number; until: string | null; last: string | null};
   install?: boolean;
@@ -50,7 +50,7 @@ export function toDoRows({
   reminderSet?: boolean;
 }): ToDoRow[] {
   const rows: ToDoRow[] = [];
-  if (toCheck > 0) rows.push({kind: 'check', count: toCheck});
+  if (uncategorized > 0) rows.push({kind: 'check', count: uncategorized});
   if (waiting?.until)
     rows.push({
       kind: 'waiting',
@@ -60,7 +60,7 @@ export function toDoRows({
     });
   for (const account of outOfDate) rows.push({kind: 'import', ...account});
   if (install && hasData) rows.push({kind: 'install'});
-  const steps = setupSteps({hasData, toCheck, reminderSet});
+  const steps = setupSteps({hasData, uncategorized, reminderSet});
   const next = steps.find((step) => !step.done);
   if (next)
     rows.push({
