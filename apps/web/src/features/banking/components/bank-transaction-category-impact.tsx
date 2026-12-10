@@ -11,9 +11,9 @@ import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
 import {Checkbox} from '@/components/ui/checkbox';
 import {ScrollArea} from '@/components/ui/scroll-area';
+import {useNativeScroll} from '@/hooks/use-native-scroll';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
-import {useNativeScroll} from '@/utils/native-scroll';
 
 import {useUpdateBankTransactionCategory} from '../api/use-update-bank-transaction-category';
 import {
@@ -260,7 +260,6 @@ function SwapGroup({
   );
 }
 
-/** The whole step's scroller: native in a sheet that keeps native scrolling, the app's bar elsewhere. */
 function StepScroller({children}: {children: ReactNode}) {
   const native = useNativeScroll();
   if (native)
@@ -277,6 +276,29 @@ function StepScroller({children}: {children: ReactNode}) {
       type='auto'
       data-testid='category-impact-step'
       className='grid min-h-0 grid-rows-[minmax(0,1fr)] [&>[data-radix-scroll-area-viewport]]:min-h-0 [&>[data-radix-scroll-area-viewport]]:overscroll-contain [&>[data-radix-scroll-area-viewport]>div]:flex! [&>[data-radix-scroll-area-viewport]>div]:h-full [&>[data-radix-scroll-area-viewport]>div]:flex-col'
+    >
+      {children}
+    </ScrollArea>
+  );
+}
+
+function ListScroller({children}: {children: ReactNode}) {
+  const native = useNativeScroll();
+  if (native)
+    return (
+      <div
+        data-testid='category-impact-body'
+        className='min-h-28 overflow-y-auto overscroll-contain'
+      >
+        {children}
+      </div>
+    );
+  return (
+    <ScrollArea
+      type='auto'
+      nested
+      data-testid='category-impact-body'
+      className='grid min-h-28 grid-rows-[minmax(0,1fr)] [&_[data-radix-scroll-area-viewport]>div]:block!'
     >
       {children}
     </ScrollArea>
@@ -429,12 +451,7 @@ export function BankTransactionCategoryImpactStep({
                 {`${others.charAt(0).toUpperCase()}${others.slice(1)} other ${named}${noun(shown)} can follow:`}
               </h3>
             )}
-            <ScrollArea
-              type='auto'
-              nested
-              data-testid='category-impact-body'
-              className='grid min-h-28 grid-rows-[minmax(0,1fr)] [&_[data-radix-scroll-area-viewport]>div]:block!'
-            >
+            <ListScroller>
               <div className='@container pb-5'>
                 <fieldset disabled={isPending} className='min-w-0'>
                   <legend className='sr-only'>Other {noun(2)} to change</legend>
@@ -474,7 +491,7 @@ export function BankTransactionCategoryImpactStep({
                   </p>
                 )}
               </div>
-            </ScrollArea>
+            </ListScroller>
           </>
         )}
       </StepScroller>

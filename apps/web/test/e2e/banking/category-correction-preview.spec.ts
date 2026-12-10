@@ -585,9 +585,9 @@ for (const viewport of [
       await expectNoHorizontalOverflow(page);
 
       const headingTop = (await step.getByRole('heading', {level: 2}).boundingBox())!.y;
-      const viewport = step
-        .getByTestId('category-impact-body')
-        .locator('> [data-radix-scroll-area-viewport]');
+      const viewport = phone
+        ? step.getByTestId('category-impact-body')
+        : step.getByTestId('category-impact-body').locator('> [data-radix-scroll-area-viewport]');
       const body = await viewport.boundingBox();
       const x = body!.x + body!.width / 2;
       // Touch gestures are sent with Chromium DevTools; WebKit scrolls with the wheel.
@@ -619,14 +619,19 @@ for (const viewport of [
       expect((await step.getByRole('heading', {level: 2}).boundingBox())!.y).toBe(headingTop);
 
       if (phone) {
-        const stepScroll = () =>
-          step.getByTestId('category-impact-step').evaluate((element) => ({
-            overflowY: getComputedStyle(element).overflowY,
-            appBar: !!element.querySelector(':scope > [data-orientation="vertical"]'),
-          }));
-        expect(await stepScroll()).toEqual({overflowY: 'auto', appBar: false});
+        const scrollers = () =>
+          Promise.all(
+            ['category-impact-step', 'category-impact-body'].map((id) =>
+              step.getByTestId(id).evaluate((element) => ({
+                overflowY: getComputedStyle(element).overflowY,
+                appBar: !!element.querySelector(':scope > [data-orientation="vertical"]'),
+              })),
+            ),
+          );
+        const native = {overflowY: 'auto', appBar: false};
+        expect(await scrollers()).toEqual([native, native]);
         await page.setViewportSize({width: 900, height: 640});
-        expect(await stepScroll()).toEqual({overflowY: 'auto', appBar: false});
+        expect(await scrollers()).toEqual([native, native]);
         await page.setViewportSize({width: 667, height: 300});
       } else {
         await page.setViewportSize({width: 1440, height: 320});
