@@ -1,7 +1,5 @@
 import {Locator, Page, expect} from '@playwright/test';
 
-import {settingsDialog} from '../utils/settings';
-
 export class HomePage {
   readonly page: Page;
   /** The signed-in account's name and email, as Settings' Profile shows them (`openProfile`). */
@@ -83,7 +81,8 @@ export class HomePage {
 
   /** Logs out from Settings, opening it first unless it is already open. */
   async logOut() {
-    if (!(await settingsDialog(this.page).isVisible())) await this.settingsLink.click();
+    if (!(await this.page.getByTestId('settings-dialog').isVisible()))
+      await this.settingsLink.click();
     await this.logOutButton.click();
   }
 }

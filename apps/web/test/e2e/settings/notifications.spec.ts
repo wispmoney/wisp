@@ -4,6 +4,7 @@ import type {NotificationSettings} from '@wisp/contracts';
 import {createAccount} from '../../data/account.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {EMPTY_REVIEW_COUNTS, mockJson} from '../../utils/api-mocks';
+import {settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
 // A throwaway VAPID public key; the browser's push service is replaced below.
@@ -368,8 +369,7 @@ test.describe('Notification settings', () => {
         : route.abort('internetdisconnected'),
     );
     await context.setOffline(true);
-    // The app's offline label, in the shell under Settings.
-    await expect(page.locator('[role="status"]', {hasText: /^Offline/})).toBeVisible();
+    await expect(page.locator('[role="status"]:visible', {hasText: /^Offline/})).toBeVisible();
     await page.evaluate(() => (window as unknown as {__release: () => void}).__release());
     await expect.poll(async () => (await pushState(page)).subscribeKeyLength).toBe(65);
     await expect.poll(async () => (await pushState(page)).subscribed).toBe(false);
@@ -405,6 +405,10 @@ test.describe('Notification settings', () => {
         try {
           await page.goto('/settings/notifications');
           await expect.poll(() => held.length).toBe(1);
+          // Settings reads the same request, so the restore attempt starts only once that read is answered.
+          await expect(
+            settingsDialog(page).getByRole('heading', {name: 'Notifications'}),
+          ).toBeVisible();
           await page.evaluate((hold) => {
             (window as unknown as {__push: PushStub}).__push[hold] = true;
           }, hold);
@@ -711,7 +715,7 @@ test.describe('Notification settings', () => {
     const toasts = await recordToasts(page);
     await page.reload();
 
-    await expect(page.locator('[role="status"]', {hasText: /^Offline/})).toBeVisible();
+    await expect(page.locator('[role="status"]:visible', {hasText: /^Offline/})).toBeVisible();
     // The subscription check that would register this device has had time to run.
     await expect.poll(async () => (await pushState(page)).permission).toBe('granted');
     await page.waitForTimeout(1000);
@@ -787,12 +791,12 @@ test.describe('Notification settings', () => {
       await setPushOnLoad(page, {subscribed: false});
       reads.count = 0;
       await page.reload();
-      await expect(page.locator('[role="status"]', {hasText: /^Offline/})).toBeVisible();
+      await expect(page.locator('[role="status"]:visible', {hasText: /^Offline/})).toBeVisible();
 
       // Reconnecting probes Wisp, then asks it to confirm the session, which is held here.
       unreachable = false;
       await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-      await expect(page.locator('[role="status"]', {hasText: /^Offline/})).toBeHidden();
+      await expect(page.locator('[role="status"]:visible', {hasText: /^Offline/})).toBeHidden();
       await page.waitForTimeout(1000);
       expect(reads.count).toBe(0);
 

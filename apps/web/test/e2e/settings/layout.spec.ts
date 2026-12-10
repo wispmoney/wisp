@@ -197,6 +197,7 @@ for (const [name, {account, years, allowance, waiting}] of Object.entries(data))
       await page.goto('/settings/profile');
       await expect(page.getByTestId('edit-name-button')).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
+      await animationsSettled(settings);
       await capture(page, `profile-${name}-${theme}-${width}`);
       await expectNoHorizontalOverflow(page);
       const actions = [];

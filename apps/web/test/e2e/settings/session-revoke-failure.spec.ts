@@ -1,6 +1,6 @@
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
-import {overSettings} from '../../utils/settings';
+import {overSettings, settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
 const account = createAccount({
@@ -96,8 +96,9 @@ test('a session logout that fails after leaving Security toasts once', async ({p
     await held;
     await route.fulfill({status: 500, json: {message: 'Synthetic failure'}});
   });
-  await page.goto('/settings/appearance');
-  await page.getByRole('link', {name: 'Security'}).first().click();
+  await page.goto('/help');
+  await page.getByRole('link', {name: 'Settings', exact: true}).click();
+  await settingsDialog(page).getByRole('link', {name: 'Security'}).click();
   await expect(page).toHaveURL(/\/settings\/security$/);
   await page
     .getByTestId('session-card')
@@ -105,8 +106,9 @@ test('a session logout that fails after leaving Security toasts once', async ({p
     .click();
   await overSettings(page).getByTestId('revoke-session-button').click();
   try {
-    await page.getByRole('link', {name: 'Appearance'}).click();
-    await expect(page).toHaveURL(/\/settings\/appearance$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/help$/);
+    await expect(settingsDialog(page)).toHaveCount(0);
   } finally {
     release();
   }
