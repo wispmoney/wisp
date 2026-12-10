@@ -152,12 +152,13 @@ const Sidebar = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'>>(
 );
 Sidebar.displayName = 'Sidebar';
 
+/** Collapses the open sidebar, at the right of its header row. */
 const SidebarTrigger = React.forwardRef<
   React.ElementRef<typeof Button>,
   React.ComponentProps<typeof Button>
 >(({className, onClick, ...props}, ref) => {
   const {toggleSidebar, open, wide} = useSidebar();
-  if (!wide) return null;
+  if (!wide || !open) return null;
 
   return (
     <Button
@@ -165,9 +166,9 @@ const SidebarTrigger = React.forwardRef<
       data-sidebar='trigger'
       variant='ghost'
       size='icon'
-      aria-expanded={open}
-      aria-label={open ? 'Collapse sidebar' : 'Expand sidebar'}
-      className={cn('text-muted-foreground group-data-[collapsible=icon]:size-9', className)}
+      aria-expanded
+      aria-label='Collapse sidebar'
+      className={cn('text-muted-foreground', className)}
       onClick={(event) => {
         onClick?.(event);
         toggleSidebar();
@@ -180,7 +181,33 @@ const SidebarTrigger = React.forwardRef<
 });
 SidebarTrigger.displayName = 'SidebarTrigger';
 
-/** A labelled button in the sidebar's header; collapsed, it shrinks to its icon, centred in the column. */
+/**
+ * Collapsed, the header's mark is what expands the sidebar: it shows its children, and the expand icon in their place
+ * while hovered or focused.
+ */
+function SidebarExpand({children}: {children: React.ReactNode}) {
+  const {toggleSidebar} = useSidebar();
+  return (
+    <button
+      type='button'
+      data-sidebar='expand'
+      aria-expanded={false}
+      aria-label='Expand sidebar'
+      onClick={toggleSidebar}
+      className='group/expand grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:size-11'
+    >
+      <span className='contents group-hover/expand:hidden group-focus-visible/expand:hidden'>
+        {children}
+      </span>
+      <PanelLeft
+        aria-hidden='true'
+        className='hidden size-4 group-hover/expand:block group-focus-visible/expand:block'
+      />
+    </button>
+  );
+}
+
+/** A labelled button in the sidebar's header, its icon in line with the items' icons, open or collapsed. */
 const SidebarAction = React.forwardRef<
   React.ElementRef<typeof Button>,
   React.ComponentProps<typeof Button>
@@ -189,7 +216,7 @@ const SidebarAction = React.forwardRef<
     ref={ref}
     data-sidebar='action'
     className={cn(
-      'group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:self-center group-data-[collapsible=icon]:px-0 pointer-coarse:group-data-[collapsible=icon]:size-11',
+      'justify-start px-2.5 pointer-coarse:group-data-[collapsible=icon]:px-3.5',
       className,
     )}
     {...props}
@@ -240,8 +267,8 @@ const SidebarInset = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'
 SidebarInset.displayName = 'SidebarInset';
 
 /**
- * Collapsed, the icons sit in a 36px column with 10px either side. A touch screen's 44px targets take 6px of that
- * margin, so their centres, and the icons, stay where a mouse has them.
+ * Collapsed, the controls sit in a 36px column with 10px either side, each icon where it is open. A touch screen's
+ * 44px targets take 6px of that margin, so their icons stay where they are open.
  */
 const COARSE_ICON_INSET = 'pointer-coarse:group-data-[collapsible=icon]:px-1.5';
 
@@ -317,7 +344,7 @@ const SidebarMenuItem = React.forwardRef<HTMLLIElement, React.ComponentProps<'li
 SidebarMenuItem.displayName = 'SidebarMenuItem';
 
 const SIDEBAR_MENU_BUTTON =
-  'peer/menu-button flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-md border border-transparent px-2.25 text-left text-body-small font-medium text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-disabled:pointer-events-none data-[active=true]:border-sidebar-border data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground motion-reduce:transition-none group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 pointer-coarse:min-h-11 pointer-coarse:group-data-[collapsible=icon]:size-11 [&>svg]:size-4 [&>svg]:shrink-0';
+  'peer/menu-button flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-md border border-transparent px-2.25 text-left text-body-small font-medium text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-disabled:pointer-events-none data-[active=true]:border-sidebar-border data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:group-data-[collapsible=icon]:justify-center pointer-coarse:group-data-[collapsible=icon]:px-0 [&>svg]:size-4 [&>svg]:shrink-0';
 
 const SidebarMenuButton = React.forwardRef<
   HTMLButtonElement,
@@ -367,6 +394,7 @@ export {
   Sidebar,
   SidebarAction,
   SidebarContent,
+  SidebarExpand,
   SidebarFooter,
   SidebarHeader,
   SidebarInset,

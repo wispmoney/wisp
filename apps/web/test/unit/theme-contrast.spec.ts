@@ -120,7 +120,12 @@ const PAIRS: Pair[] = [
     min: GRAPHIC,
     job: 'control borders, the open row included',
   },
-  {fg: 'input', on: PAGES, min: GRAPHIC, job: 'scrollbar thumbs on every surface that scrolls'},
+  {
+    fg: 'scrollbar-thumb',
+    on: PAGES,
+    min: GRAPHIC,
+    job: 'scrollbar thumbs at rest on every surface that scrolls',
+  },
   {
     fg: 'foreground',
     on: [{color: 'foreground', alpha: 0.08, over: 'content', oklab: true}],

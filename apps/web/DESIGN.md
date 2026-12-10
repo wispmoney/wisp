@@ -109,7 +109,7 @@ Spacing is Tailwind's 4px scale: card padding `p-4`, cards `gap-3` apart, column
 
 The shell puts one content column beside the sidebar, or under a phone header above a tab bar;
 Settings uses a narrower one. From `md` content scrolls in a `content` card 8px inside the
-window (`SidebarInset`), 24px in; phones have none. Scrollbars follow the input
+window (`SidebarInset`), 24px in; phones have none. Scrollbars rest at 3:1
 (`ScrollArea`).
 Responsive behaviour is structural: tables scroll or become rows; nothing needs hover.
 

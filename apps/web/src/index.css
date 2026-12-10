@@ -106,6 +106,7 @@
   --color-destructive-muted: var(--destructive-muted);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-scrollbar-thumb: var(--scrollbar-thumb);
   --color-ring: var(--ring);
 
   --color-sunk: var(--sunk);
@@ -260,6 +261,7 @@
     --grey-dark-6: #3a3a40;
     --grey-dark-7: #46464d;
     --grey-dark-8: #5e5e66;
+    --grey-dark-8-5: #65656d; /* between 8 and 9: the lightest grey at 3:1 on every dark surface */
     --grey-dark-9: #77777f;
     --grey-dark-10: #7c7c85;
     --grey-dark-11: #a9a9b1;
@@ -504,6 +506,8 @@
     --borderColor-muted: var(--grey-4);
     /* Control boundaries (inputs, checkboxes, outlines) and chart outlines: 3:1 on every background. */
     --borderColor-emphasis: var(--grey-10);
+    /* A scrollbar thumb at rest: 3:1 on every background, darkening to the control colour while in use. */
+    --borderColor-thumb: var(--grey-9);
     --borderColor-accent: var(--midnight-9);
     --focus-outlineColor: var(--midnight-9);
 
@@ -587,6 +591,7 @@
     --borderColor-default: var(--grey-dark-5);
     --borderColor-muted: var(--grey-dark-4);
     --borderColor-emphasis: var(--grey-dark-10);
+    --borderColor-thumb: var(--grey-dark-8-5);
     --borderColor-accent: var(--midnight-dark-9);
     --focus-outlineColor: var(--midnight-dark-9);
 
@@ -654,6 +659,7 @@
     --destructive-muted: var(--bgColor-danger-muted);
     --border: var(--borderColor-default);
     --input: var(--borderColor-emphasis);
+    --scrollbar-thumb: var(--borderColor-thumb);
     --ring: var(--focus-outlineColor);
 
     --sunk: var(--bgColor-sunk);
@@ -947,7 +953,7 @@
      permanent. */
   @media (width >= --theme(--breakpoint-md)) {
     html {
-      scrollbar-color: var(--color-input) transparent;
+      scrollbar-color: var(--color-scrollbar-thumb) transparent;
     }
   }
   /* 5rem: the 3rem toolbar or phone header plus the 2rem day label pinned under it. The window scrolls on phones,

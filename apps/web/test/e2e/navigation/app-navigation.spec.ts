@@ -114,7 +114,7 @@ test.describe('the Wisp mark', () => {
     await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(?:\?|$)/);
   });
 
-  test('the sidebar shows the logo lockup in a 36px home link, and the symbol alone in the same place when collapsed', async ({
+  test('the sidebar shows the logo lockup in a 36px home link, and the symbol alone in the same place when collapsed, where it expands the sidebar', async ({
     page,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
@@ -128,7 +128,7 @@ test.describe('the Wisp mark', () => {
       boxOf(link.locator('svg').nth(1)),
     ]);
     expect(target.height).toBe(36);
-    expect(symbol).toMatchObject({width: 30, height: 30});
+    expect(symbol).toMatchObject({width: 24, height: 24});
     // The master lockup in its units: the symbol 918.74 wide, then a 290.66 gap and the 1915-wide wordmark, its
     // box level with the symbol's.
     const unit = symbol.width / 918.74;
@@ -139,10 +139,11 @@ test.describe('the Wisp mark', () => {
     expect({y: wordmark.y, height: wordmark.height}).toEqual({y: symbol.y, height: symbol.height});
 
     await sidebar.getByRole('button', {name: 'Collapse sidebar'}).click();
-    await expect(link.locator('svg').nth(1)).toBeHidden();
-    await expect.poll(async () => await boxOf(link)).toMatchObject({width: 36, height: 36});
-    expect(await boxOf(link.locator('svg').first())).toMatchObject({width: 30, height: 30});
+    const expand = sidebar.getByRole('button', {name: 'Expand sidebar'});
+    await expect.poll(async () => await boxOf(expand)).toMatchObject({width: 36, height: 36});
+    expect(await boxOf(expand.locator('svg').first())).toEqual(symbol);
 
+    await expand.click();
     await link.click();
     await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(?:\?|$)/);
   });
