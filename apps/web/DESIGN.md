@@ -49,7 +49,7 @@ is built in three layers in `src/index.css`.
 **1. Scales.** Raw 12-step colours that components never use. Grey (untinted neutrals) and Midnight
 follow Radix's custom-palette method with the Wisp anchors at their nearest steps; green, amber, red
 and blue are Radix's published scales, light step 11 darkened slightly so status text clears 4.5:1
-on any row state and used for light status fills. Light adds in-between steps.
+on the page and a hovered or open row, and used for light status fills. Light adds in-between steps.
 
 **2. Roles**, named by job in Primer's style; only this layer reads the scales.
 
@@ -65,8 +65,7 @@ popovers), each lighter, in smaller steps in light. Controls sit on `muted`; `su
 `wash-hover` under the pointer or keyboard highlight. The open row, picked rows, a picked item and
 the days between a chosen date range's Midnight ends sit on `wash-selection`, a shade deeper, and `wash-selection-hover`
 under the pointer. The wash alone marks the selection: a picked item adds its check, and picked
-rows their checked box. All three wash the text colour over whatever is below, at
-one strength per theme. Buttons and toggles keep
+rows their checked box. All three wash the text colour over whatever is below. Buttons and toggles keep
 `accent`, so they still read as controls.
 
 **Contrast.** Every pair the app renders clears WCAG AA in both themes; a new pair goes in

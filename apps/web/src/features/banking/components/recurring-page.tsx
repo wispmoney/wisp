@@ -398,7 +398,7 @@ function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
       tone: 'text-success',
       figure: 'text-success',
       lateFigure: 'text-success',
-      bar: 'in',
+      bar: 'chartIn',
     },
   ] as const;
   const shownRows = rows.filter(

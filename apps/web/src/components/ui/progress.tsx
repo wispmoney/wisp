@@ -20,7 +20,7 @@ const indicatorVariants = cva(
   'h-full w-full flex-1 transition-transform motion-reduce:transition-none',
   {
     variants: {
-      tone: {default: 'bg-primary', chart: 'bg-chart-primary', in: 'bg-chart-in'},
+      tone: {default: 'bg-primary', chart: 'bg-chart-primary', chartIn: 'bg-chart-in'},
     },
     defaultVariants: {tone: 'default'},
   },

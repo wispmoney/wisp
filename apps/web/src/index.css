@@ -260,6 +260,7 @@
     --grey-11: #52525b;
     --grey-12: #18181b;
 
+    --black: #000000;
     --grey-dark-0: #08080a; /* one step below 1: the dark theme's modal backdrop */
     --grey-dark-1: #111113;
     --grey-dark-2: #151517;
@@ -490,11 +491,10 @@
     --fgColor-danger: var(--red-11);
     --fgColor-info: var(--blue-11);
 
-    /* Light layers as dark does: page, then the content card, then white cards, panels and popovers. */
     --bgColor-default: var(--grey-2b);
     --bgColor-content: var(--grey-1a);
     --bgColor-surface: var(--grey-1);
-    /* Soft fills (notes, page states, calendar days) darken whatever they sit on. */
+    /* Translucent, so a soft fill darkens whatever it sits on. */
     --bgColor-sunk: color-mix(in srgb, var(--grey-12) 3.5%, transparent);
     --bgColor-neutral-muted: var(--grey-2a);
     --bgColor-accent-emphasis: var(--midnight-9);
@@ -559,7 +559,6 @@
     --tagColor-amber: var(--hue-tag-amber);
     --tagColor-sky: var(--hue-tag-sky);
     --tagColor-wash-strength: 14%;
-    /* Row states step down less far on light's white surfaces. */
     --wash-hover-strength: 3%;
     --wash-selection-strength: 5%;
     --wash-selection-hover-strength: 7%;
@@ -584,7 +583,7 @@
     --bgColor-default: var(--grey-dark-1);
     --bgColor-content: var(--grey-dark-2);
     --bgColor-surface: var(--grey-dark-3);
-    --bgColor-sunk: color-mix(in srgb, var(--grey-dark-0) 22%, transparent);
+    --bgColor-sunk: color-mix(in srgb, var(--black) 22%, transparent);
     --bgColor-neutral-muted: var(--grey-dark-4);
     --bgColor-accent-emphasis: var(--midnight-dark-9);
     --bgColor-accent-muted: var(--midnight-dark-3);
