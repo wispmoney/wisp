@@ -48,32 +48,23 @@ test.describe('Theme Switcher', () => {
       );
     await page.setViewportSize({width: 1280, height: 800});
     await expect.poll(previewShapes).toEqual(['landscape', 'landscape', 'landscape']);
-    // The desktop preview draws the shell's layers: its content card sits a step lighter than its page.
-    const layerBrightness = () =>
-      page.getByRole('radio', {name: 'Light'}).evaluate((option) => {
+    const brightness = (name: string, layer: 'page' | 'content') =>
+      page.getByRole('radio', {name}).evaluate((option, layer) => {
         const miniature = option.querySelector('[aria-hidden="true"] > span')!;
-        const content = miniature.querySelector(':scope > span > span:nth-child(2)')!;
-        return [miniature, content].map((layer) => {
-          const [r, g, b] = getComputedStyle(layer)
-            .backgroundColor.match(/[\d.]+/g)!
-            .map(Number);
-          return (r + g + b) / 3;
-        });
-      });
-    const [lightPage, lightContent] = await layerBrightness();
-    expect(lightContent).toBeGreaterThan(lightPage);
-    await page.setViewportSize({width: 390, height: 844});
-    await expect.poll(previewShapes).toEqual(['portrait', 'portrait', 'portrait']);
-    const pageBrightness = (name: string) =>
-      page.getByRole('radio', {name}).evaluate((option) => {
-        const miniature = option.querySelector('[aria-hidden="true"] > span')!;
-        const [r, g, b] = getComputedStyle(miniature)
+        const element =
+          layer === 'page'
+            ? miniature
+            : miniature.querySelector(':scope > span > span:nth-child(2)')!;
+        const [r, g, b] = getComputedStyle(element)
           .backgroundColor.match(/[\d.]+/g)!
           .map(Number);
         return (r + g + b) / 3;
-      });
-    expect(await pageBrightness('Light')).toBeGreaterThan(200);
-    expect(await pageBrightness('Dark')).toBeLessThan(60);
+      }, layer);
+    expect(await brightness('Light', 'content')).toBeGreaterThan(await brightness('Light', 'page'));
+    await page.setViewportSize({width: 390, height: 844});
+    await expect.poll(previewShapes).toEqual(['portrait', 'portrait', 'portrait']);
+    expect(await brightness('Light', 'page')).toBeGreaterThan(200);
+    expect(await brightness('Dark', 'page')).toBeLessThan(60);
   });
 
   test('should switch to light theme', async ({appearanceSettingsPage}) => {

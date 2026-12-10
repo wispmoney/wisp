@@ -276,7 +276,6 @@
     --grey-dark-12: #ededef;
 
     --graphite: #4a4f60;
-    /* Light's main chart series: a neutral mid grey, at mark strength rather than text strength. */
     --grey-10a: #636368;
     --graphite-dark: #c3c7d3;
 
@@ -319,7 +318,6 @@
     --green-9: #30a46c;
     --green-10: #2b9a66;
     --green-11: #17714b;
-    /* Money in as a chart mark in light: clearer than income text, still 3:1 on every surface. */
     --green-chart: #219761;
     --green-12: #193b2d;
     --green-dark-1: #0e1512;
