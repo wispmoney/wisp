@@ -201,6 +201,8 @@ export const brokenAmounts = (page: Page) =>
     Array.from(document.querySelectorAll<HTMLElement>('main .numeric, [role="dialog"] .numeric'))
       .filter((element) => element.offsetParent !== null && element.children.length === 0)
       .filter((element) => !element.closest('svg'))
+      // A field's value scrolls inside it rather than wrapping.
+      .filter((element) => !(element instanceof HTMLInputElement))
       .filter((element) => {
         const range = document.createRange();
         range.selectNodeContents(element);

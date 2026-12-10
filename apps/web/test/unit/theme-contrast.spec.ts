@@ -122,6 +122,12 @@ const PAIRS: Pair[] = [
   },
   {fg: 'input', on: PAGES, min: GRAPHIC, job: 'scrollbar thumbs on every surface that scrolls'},
   {
+    fg: 'foreground',
+    on: [{color: 'foreground', alpha: 0.08, over: 'content', oklab: true}],
+    min: GRAPHIC,
+    job: "the open phone tab's icon on its pill (`bg-foreground/8`)",
+  },
+  {
     fg: 'ring',
     on: [...PAGES, 'sunk', 'accent', ...ROW_STATES],
     min: GRAPHIC,

@@ -16,7 +16,8 @@ test.describe('Account Settings: Sessions', () => {
     const homePage2 = new HomePage(page2);
     await loginPage2.login(freshAccount.email, freshAccount.password);
     await homePage2.expectToBeOnPage();
-    await homePage2.expectUserLoggedIn();
+    await homePage2.openProfile();
+    await expect(homePage2.accountEmail).toHaveText(freshAccount.email);
 
     await securitySettingsPage.navigate();
     await expect(homePage.sidebar).toBeVisible();

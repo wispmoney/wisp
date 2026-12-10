@@ -4,6 +4,7 @@ import type {Account, BankConnection} from '@wisp/contracts';
 import {createAccount} from '../../data/account.data';
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {API_URL, expect, mockDefaultApi, test} from '../../fixtures';
+import {HomePage} from '../../pages/home.page';
 import {
   fulfillJson,
   mockBankConnections,
@@ -161,6 +162,10 @@ test('Back to Wisp as another account never shows the data saved for the account
   await expect(page.getByText(firstBankAccount)).toHaveCount(0);
   expect(afterLeaving[0]).toBe('document /accounts');
   await expectRestoredHiddenByChrome(page);
+  // Settings' Profile names the account now signed in.
+  await new HomePage(page).openProfile();
+  await expect(page.getByTestId('edit-name-button')).toContainText(secondAccount.name);
+  await expect(page.getByTestId('current-account-email')).toHaveText(secondAccount.email);
 });
 
 test('Back to Wisp after its session ended opens login', async ({context, page}) => {

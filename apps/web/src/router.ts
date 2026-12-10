@@ -14,6 +14,7 @@ export const router = createRouter({
   },
   notFoundMode: 'root',
   defaultNotFoundComponent: NotFound,
+  scrollRestoration: true,
   scrollToTopSelectors: [PAGE_SCROLLER],
 });
 

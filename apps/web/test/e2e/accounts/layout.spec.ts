@@ -10,7 +10,9 @@ import {mockBankRefresh} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
   animationsSettled,
+  atLargeText,
   boxOf,
+  brokenAmounts,
   expectNoHorizontalOverflow,
   expectPanelBesideCard,
 } from '../../utils/layout';
@@ -319,6 +321,12 @@ test.describe('accounts layout', () => {
         }
         if (name === 'worst case') await expect(figure).toHaveCount(0);
         await expectNoHorizontalOverflow(page);
+        // At 150% text the worst-case rows keep their figures whole and the page its width.
+        if (name === 'worst case' && (width === 320 || width === 1440))
+          await atLargeText(page, async () => {
+            expect.soft(await brokenAmounts(page), '150% text').toEqual([]);
+            await expectNoHorizontalOverflow(page);
+          });
         await page.screenshot({
           path: testInfo.outputPath(`accounts-${name}-${width}-${theme}.png`),
           fullPage: width > 640,

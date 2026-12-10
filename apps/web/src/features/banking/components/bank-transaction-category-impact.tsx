@@ -359,7 +359,11 @@ export function BankTransactionCategoryImpactStep({
         The list keeps about two rows (one closed group), so a short window or large text never squeezes it to
         nothing: past that the whole step scrolls.
       */}
-      <div className='flex min-h-0 flex-col overflow-y-auto overscroll-contain'>
+      <ScrollArea
+        type='auto'
+        data-testid='category-impact-step'
+        className='grid min-h-0 grid-rows-[minmax(0,1fr)] [&>[data-radix-scroll-area-viewport]]:min-h-0 [&>[data-radix-scroll-area-viewport]]:overscroll-contain [&>[data-radix-scroll-area-viewport]>div]:flex! [&>[data-radix-scroll-area-viewport]>div]:h-full [&>[data-radix-scroll-area-viewport]>div]:flex-col'
+      >
         <header className='grid shrink-0 gap-2 p-5'>
           <h2
             id={titleId}
@@ -452,7 +456,7 @@ export function BankTransactionCategoryImpactStep({
             </ScrollArea>
           </>
         )}
-      </div>
+      </ScrollArea>
       {/* Stacked: the rail and the sheet are narrow, so the primary action comes first and takes the width. */}
       <footer className='grid shrink-0 auto-rows-[1fr] gap-2 border-t p-5'>
         <Button

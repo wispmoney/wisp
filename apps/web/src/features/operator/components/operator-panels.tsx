@@ -10,7 +10,14 @@ import type {ReactNode} from 'react';
 
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '@/components/ui/card';
-import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
+import {
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Table as UiTable,
+} from '@/components/ui/table';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import type {HttpError} from '@/utils/api';
 import {cn} from '@/utils/cn';
@@ -29,8 +36,8 @@ const KIND_LABELS: Record<AiCallKind, string> = {
   COLUMN_MAPPER: "Reading a file's columns",
 };
 
-const TABLE =
-  'w-full text-right text-body [&_td]:px-2 [&_td]:py-1.5 [&_td+td]:numeric [&_th]:px-2 [&_th]:py-2 [&_th]:font-medium [&_th]:whitespace-nowrap';
+const HEAD = 'px-2 whitespace-nowrap';
+const CELL = 'px-2 py-1.5';
 const NAME_CELL = 'max-w-48 text-left wrap-anywhere';
 
 const usd = (amount: number) => formatCurrency(amount, 'USD');
@@ -97,39 +104,33 @@ export function Table({
   wide?: boolean;
   firstCellClassName?: string;
 }) {
-  const table = (
-    <table className={cn(TABLE, wide && 'min-w-120')} aria-label={label}>
-      <thead className='text-body-small text-muted-foreground'>
-        <tr>
+  return (
+    <UiTable className={cn('[&_td+td]:numeric', wide && 'min-w-120')} aria-label={label}>
+      <TableHeader>
+        <TableRow>
           {head.map((name, index) => (
-            <th key={name} className={index === 0 ? 'text-left' : undefined}>
+            <TableHead key={name} className={cn(HEAD, index > 0 && 'text-right')}>
               {name}
-            </th>
+            </TableHead>
           ))}
-        </tr>
-      </thead>
-      <tbody className='divide-y'>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {rows.map((row) => (
-          <tr key={row.key}>
+          <TableRow key={row.key}>
             {row.cells.map((cell, index) => (
-              <td
+              <TableCell
                 key={index}
-                className={index === 0 ? firstCellClassName : undefined}
+                className={cn(CELL, index === 0 ? firstCellClassName : 'text-right')}
                 title={index === 0 ? row.title : undefined}
               >
                 {cell}
-              </td>
+              </TableCell>
             ))}
-          </tr>
+          </TableRow>
         ))}
-      </tbody>
-    </table>
-  );
-  return (
-    <ScrollArea type='auto'>
-      {table}
-      <ScrollBar orientation='horizontal' />
-    </ScrollArea>
+      </TableBody>
+    </UiTable>
   );
 }
 

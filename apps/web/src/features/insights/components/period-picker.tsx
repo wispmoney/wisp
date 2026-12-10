@@ -22,7 +22,6 @@ export function PeriodPicker({
       ?.scrollIntoView({block: 'nearest', inline: 'nearest'});
   }, [value, options.length]);
   return (
-    // The bar takes its own row under the periods while they overflow.
     <ScrollArea
       ref={ref}
       type='auto'
