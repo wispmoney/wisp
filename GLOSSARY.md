@@ -88,6 +88,10 @@ _Avoid_: exclude, hide, ignore
 The one currency an owner's totals are shown in; amounts in other currencies are converted into it.
 _Avoid_: reporting currency (in the UI), base currency, currency for totals
 
+**Merchant**:
+Anyone an owner pays or is paid by, income included. The names it goes by on statements make one merchant. Its panel shows what went to and came from it and lists every payment; Insights opens it, and so does a transaction's "All payments to <name>" ("from" for income). Code and the API call it a merchant group.
+_Avoid_: payment history, payee, counterparty
+
 **Not counted**:
 An account the account counts leave out, such as the owner's own and test accounts. Deleting it leaves no anonymous tally.
 _Avoid_: excluded, internal account
@@ -115,6 +119,10 @@ _Avoid_: to check, need a look, rows to check
 **Reconnect**:
 Giving Wisp a bank's access again after it ends or before it runs out, so that the bank connection can sync again.
 _Avoid_: re-authorize, renew consent
+
+**Recurring payment**:
+A series of payments to or from one merchant that Wisp finds repeating on a rhythm, such as monthly or yearly, listed on Recurring with when the next one is due. The owner can hide one with "Hide from recurring bills and totals", which folds it away on Recurring and takes it out of Recurring's totals only; its transactions still count everywhere else. One that stopped is ended. Code and the API call it a recurring series.
+_Avoid_: subscription, standing order
 
 **Returning account**:
 An activated account that, at least 21 days after its activation day, added rows with an import it kept, or opened the app within the last 30 days.

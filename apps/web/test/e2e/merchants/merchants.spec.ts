@@ -421,6 +421,7 @@ for (const viewport of [
     await rows.nth(1).getByRole('button').click();
     await expect(page).toHaveURL(`/insights?merchant=${BRAND}`);
     await expect(panel(page).getByRole('heading', {name: 'Example Burger'})).toBeVisible();
+    await expect(panel(page).locator('header').getByText('Merchant', {exact: true})).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL('/insights/months/2026-10');
     await expect(card).toBeVisible();
@@ -687,9 +688,7 @@ for (const scenario of [
   {name: 'large amounts', width: 320, scale: 1, amount: '-12345678.90', currency: 'CHF'},
   {name: 'large text', width: 320, scale: 2},
 ]) {
-  test(`transaction details open the payment history of their merchant in place on ${scenario.name}`, async ({
-    page,
-  }) => {
+  test(`transaction details open their merchant in place on ${scenario.name}`, async ({page}) => {
     await mockSignedIn(page);
     await mockMerchants(page);
     await mockJson(page, `${API_URL}/merchants/${BRAND}`, worstBurger);
@@ -703,8 +702,9 @@ for (const scenario of [
     await page.goto(`/transactions?search=Burger&sort=${sort}`);
     await page.getByTestId(`bank-transaction-row-${transaction.id}`).getByRole('button').click();
     const inspector = page.getByTestId('bank-transaction-inspector');
-    const history = inspector.getByRole('button', {name: 'Payment history'});
+    const history = inspector.getByRole('button', {name: `All payments to ${UNBROKEN_NAME}`});
     await expect(history).toBeVisible();
+    const kind = inspector.locator('header').getByText('Transaction', {exact: true});
     const around = inspector.getByRole('list', {name: 'Payments around this one'});
     await expect(around.getByTestId('history-payment')).toHaveText([
       /^14 Oct 2026This payment-€8\.00$/,
@@ -753,7 +753,7 @@ for (const scenario of [
     const body = inspector
       .getByTestId('bank-transaction-inspector-body')
       .locator('[data-radix-scroll-area-viewport]');
-    for (const locator of [amount, date, type, history]) {
+    for (const locator of [kind, amount, date, type, history]) {
       await body.hover();
       await expect(async () => {
         if (!(await locator.evaluate(isInView))) await page.mouse.wheel(0, 120);
@@ -780,8 +780,9 @@ for (const scenario of [
     } else {
       await history.click();
     }
-    const merchant = inspector.getByRole('region', {name: 'Payment history'});
+    const merchant = inspector.getByRole('region', {name: 'Merchant', exact: true});
     await expect(merchant.getByRole('heading', {name: UNBROKEN_NAME})).toBeVisible();
+    await expect(merchant.locator('header').getByText('Merchant', {exact: true})).toBeVisible();
     await expect(merchant).toBeFocused();
     expect(new URL(page.url()).search).toBe(listView);
     await expect(amount).toBeHidden();
@@ -880,7 +881,7 @@ for (const scenario of [
   });
 }
 
-test('payment history that fails to load says so once and goes back to the transaction', async ({
+test('a merchant that fails to load says so once and goes back to the transaction', async ({
   page,
 }) => {
   await mockSignedIn(page);
@@ -892,8 +893,8 @@ test('payment history that fails to load says so once and goes back to the trans
   await page.setViewportSize({width: 390, height: 844});
   await page.goto(`/transactions?transactionId=${transaction.id}`);
   const inspector = page.getByTestId('bank-transaction-inspector');
-  await inspector.getByRole('button', {name: 'Payment history'}).click();
-  const merchant = inspector.getByRole('region', {name: 'Payment history'});
+  await inspector.getByRole('button', {name: 'All payments', exact: true}).click();
+  const merchant = inspector.getByRole('region', {name: 'Merchant', exact: true});
   await expect(merchant.getByText("Couldn't load this merchant")).toHaveCount(1);
   await expect(page.getByText("Couldn't load this merchant")).toHaveCount(1);
   await merchant.getByRole('button', {name: 'Transaction'}).click();
@@ -905,10 +906,7 @@ test.describe('on a touch phone', () => {
   test.use({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
 
   for (const entry of ['Insights', 'transaction details'] as const) {
-    test(`a finger scrolls a merchant's payment history opened from ${entry}`, async ({
-      page,
-      browserName,
-    }) => {
+    test(`a finger scrolls a merchant opened from ${entry}`, async ({page, browserName}) => {
       test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
       await mockSignedIn(page);
       await mockMerchants(page);
@@ -920,7 +918,7 @@ test.describe('on a touch phone', () => {
         const transaction = burgerTransaction(4);
         await mockJson(page, `${API_URL}/bank-transactions/${transaction.id}`, transaction);
         await page.goto(`/transactions?transactionId=${transaction.id}`);
-        await sheet.getByRole('button', {name: 'Payment history'}).click();
+        await sheet.getByRole('button', {name: /^All payments to /}).click();
       }
       const transactions = sheet.getByRole('region', {name: 'Transactions'});
       await expect(transactions.getByRole('heading', {name: '2 transactions'})).toBeAttached();
@@ -957,7 +955,7 @@ test.describe('on a touch phone', () => {
   }
 });
 
-test('a payment opened from Recurring opens payments from its payment history in place', async ({
+test('a payment opened from Recurring opens payments from its merchant in place', async ({
   page,
 }) => {
   await mockSignedIn(page);
@@ -971,8 +969,8 @@ test('a payment opened from Recurring opens payments from its payment history in
   const transaction = burgerTransaction(4);
   const address = `/recurring?series=${key}&payment=${transaction.id}`;
   await page.goto(address);
-  await page.getByRole('button', {name: 'Payment history'}).click();
-  const merchant = page.getByRole('region', {name: 'Payment history'});
+  await page.getByRole('button', {name: /^All payments to /}).click();
+  const merchant = page.getByRole('region', {name: 'Merchant', exact: true});
   await merchant
     .getByRole('region', {name: 'Transactions'})
     .getByRole('link', {name: /This payment/})
@@ -985,7 +983,7 @@ test('a payment opened from Recurring opens payments from its payment history in
   // Another payment opens in the same place, with Back to the series.
   const refund = burgerTransaction(2, {amount: '10.00', category: 'REFUND'});
   await mockJson(page, `${API_URL}/bank-transactions/${refund.id}`, refund);
-  await page.getByRole('button', {name: 'Payment history'}).click();
+  await page.getByRole('button', {name: /^All payments to /}).click();
   await merchant
     .getByRole('region', {name: 'Transactions'})
     .getByRole('link', {name: /Example Burger NL/})
@@ -1130,9 +1128,11 @@ test.describe('with seeded transactions', () => {
     const inspector = page.getByTestId('bank-transaction-inspector');
     await expect(inspector.getByTestId('bank-transaction-detail-amount')).toHaveText('+€20.00');
     await expect(inspector.getByRole('heading', {name: 'Example Outfitter'})).toBeVisible();
-    await inspector.getByRole('button', {name: 'Payment history'}).click();
+    await inspector
+      .getByRole('button', {name: 'All payments from Example Outfitter', exact: true})
+      .click();
 
-    const merchant = page.getByRole('region', {name: 'Payment history'});
+    const merchant = page.getByRole('region', {name: 'Merchant', exact: true});
     await expect(merchant.getByRole('heading', {name: 'Example Outfitter'})).toBeVisible();
     await expect(merchant.getByTestId('merchant-total')).toHaveText('€40.00');
     await expect(merchant.getByTestId('merchant-fact')).toHaveText([

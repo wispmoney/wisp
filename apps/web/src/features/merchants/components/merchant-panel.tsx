@@ -1,4 +1,4 @@
-import {ArrowLeft, FileQuestion} from 'lucide-react';
+import {ArrowLeft, FileQuestion, Store} from 'lucide-react';
 
 import {PropertyHeader, PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
@@ -51,6 +51,7 @@ export function MerchantPanel({
         <MerchantPanelButtons onBack={onBack} backLabel={backLabel} onClose={onClose} />
         <div role='img' aria-label='Loading merchant' className='grid grid-cols-1 gap-5'>
           <PropertyHeader
+            kind={{icon: Store, label: 'Merchant'}}
             underBack={Boolean(onBack)}
             amount={<TextBone className='w-[5em]' />}
             tile={<Skeleton className='size-7 rounded-full' />}

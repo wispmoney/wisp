@@ -1,6 +1,7 @@
 import {Link} from '@tanstack/react-router';
 import type {CashFlowInterval, MerchantGroup, MerchantGroupPeriod} from '@wisp/contracts';
 import {format} from 'date-fns';
+import {Store} from 'lucide-react';
 import {useState} from 'react';
 import {Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis} from 'recharts';
 
@@ -100,6 +101,7 @@ export function MerchantDetail({
     <div className='@container relative grid grid-cols-1 gap-5'>
       <MerchantPanelButtons onBack={onBack} backLabel={backLabel} onClose={onClose} />
       <PropertyHeader
+        kind={{icon: Store, label: 'Merchant'}}
         underBack={Boolean(onBack)}
         amount={total}
         longAmount={total.length > 12}

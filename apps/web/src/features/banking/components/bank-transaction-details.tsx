@@ -436,7 +436,7 @@ function LeftOutSetting({transaction}: {transaction: BankTransaction}) {
       data-testid='left-out-setting'
       label='Leave out of totals'
       // With the switch off, a hidden account or a move between the owner's accounts still keeps the row out of totals.
-      status={leftOutStatus(transaction, leftOut, isPending)}
+      status={leftOut ? undefined : leftOutAnyway(transaction)}
       checked={leftOut}
       disabled={isPending}
       onCheckedChange={(next) => updateLeftOutOfTotals({id: transaction.id, leftOutOfTotals: next})}
@@ -444,12 +444,10 @@ function LeftOutSetting({transaction}: {transaction: BankTransaction}) {
   );
 }
 
-function leftOutStatus(transaction: BankTransaction, leftOut: boolean, isPending: boolean) {
-  if (isPending) return 'Saving…';
-  if (leftOut) return 'Balances still include it.';
+function leftOutAnyway(transaction: BankTransaction) {
   if (transaction.bankAccountHidden) return 'Its account is hidden from totals.';
   if (transaction.cashFlowTreatment === 'INTERNAL') return 'Outside income and spending already.';
-  return 'Counted in every total.';
+  return undefined;
 }
 
 function TransferSetting({transaction}: {transaction: BankTransaction}) {
