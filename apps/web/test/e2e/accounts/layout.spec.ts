@@ -8,7 +8,12 @@ import {expect, test} from '../../fixtures';
 import {balanceTrend, mockAccountsApi} from '../../utils/accounts';
 import {mockBankRefresh} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
-import {boxOf, expectNoHorizontalOverflow, expectPanelBesideCard} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  expectPanelBesideCard,
+} from '../../utils/layout';
 
 const DAY = 24 * 60 * 60 * 1000;
 const account = MOCK_CONNECTION.bankAccounts[0];
@@ -326,6 +331,7 @@ test.describe('accounts layout', () => {
         await expect(panel.locator('.recharts-surface')).toBeVisible();
         const transactions = panel.getByRole('region', {name: 'Transactions'});
         await expect(transactions.getByRole('listitem').first()).toBeVisible();
+        await animationsSettled(panel);
         if (width >= 1024)
           await expectPanelBesideCard(
             page,

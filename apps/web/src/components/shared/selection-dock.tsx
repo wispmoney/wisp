@@ -1,5 +1,5 @@
 import {X} from 'lucide-react';
-import {type ReactNode} from 'react';
+import {type ReactNode, type Ref} from 'react';
 
 import {Button} from '@/components/ui/button';
 import {cn} from '@/utils/cn';
@@ -33,6 +33,7 @@ export function SelectionDock({
   onClear: () => void;
   className?: string;
   children: ReactNode;
+  ref?: Ref<HTMLDivElement>;
   'data-testid'?: string;
 }) {
   return (

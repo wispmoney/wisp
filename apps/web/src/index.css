@@ -972,17 +972,17 @@
       --color-background: var(--color-content);
     }
   }
-  /* From md up the content card scrolls instead of the window (SidebarInset). Native scrollbars look like
-     ScrollArea's: a thin border-coloured thumb. The colour inherits, so every native scroller matches. Standard
-     properties only: ::-webkit-scrollbar would make macOS Safari's overlay bar permanent. */
+  /* Native scrollbars that remain look like ScrollArea's: a thin border-coloured thumb. The colour inherits, so every
+     native scroller matches. Standard properties only: ::-webkit-scrollbar would make macOS Safari's overlay bar
+     permanent. */
   @media (width >= --theme(--breakpoint-md)) {
     html {
       scrollbar-color: var(--color-border) transparent;
     }
   }
   /* 5rem: the 3rem toolbar or phone header plus the 2rem day label pinned under it. The window scrolls on phones,
-     the content card from md up. */
-  :is(html, [data-sidebar='inset']):has([data-pinned-list]) {
+     the content card's viewport from md up. */
+  :is(html, [data-page-scroller]):has([data-pinned-list]) {
     scroll-padding-top: 5rem;
   }
   body {

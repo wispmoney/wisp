@@ -1,6 +1,6 @@
-export const PAGE_SCROLLER = "[data-sidebar='inset']";
+export const PAGE_SCROLLER = '[data-page-scroller]';
 
 export function pageScroller(): HTMLElement | null {
-  const card = document.querySelector<HTMLElement>(PAGE_SCROLLER);
-  return card && getComputedStyle(card).overflowY !== 'visible' ? card : null;
+  const viewport = document.querySelector<HTMLElement>(PAGE_SCROLLER);
+  return viewport && getComputedStyle(viewport).overflowY !== 'visible' ? viewport : null;
 }

@@ -70,7 +70,7 @@ for (const width of [1440, 1280]) {
     expect(await scrolls(page)).toBe(false);
     expect(await column(page)).toEqual(home);
     const connections = await title(page);
-    expect(connections).toMatchObject({x: home.contentX + 16, y: home.top});
+    expect(connections).toMatchObject({x: home.contentX + 24, y: home.top});
 
     await addDataButton(page).click();
     await expect(page.getByRole('dialog')).toBeVisible();

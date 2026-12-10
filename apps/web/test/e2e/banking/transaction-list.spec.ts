@@ -31,6 +31,7 @@ import {
   animationsSettled,
   atLargeText,
   boxOf,
+  contentCard,
   expectNoHorizontalOverflow,
   isRound,
   pageScroller,
@@ -1360,6 +1361,10 @@ test('a panel opened from one found filter shows every option beside a menu that
   page,
 }) => {
   await mockLedger(page, history());
+  // The search also looks for merchants; an unmocked request reaches the API and signs out.
+  await page.route(/\/merchants\?/, (route) =>
+    fulfillJson(route, {baseCurrency: 'EUR', merchants: [], total: 0}),
+  );
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
   await page.getByTestId('bank-transaction-filters-trigger').click();
@@ -2705,7 +2710,7 @@ for (const theme of ['light', 'dark'] as const) {
                   .querySelector('[data-testid="transactions-totals-footer"]')!
                   .getBoundingClientRect().top,
               ),
-            pageScrolls: [document.documentElement, root.closest('[data-sidebar="inset"]')!].some(
+            pageScrolls: [document.documentElement, root.closest('[data-page-scroller]')!].some(
               (scroller) => scroller.scrollHeight > scroller.clientHeight,
             ),
           })),
@@ -3135,7 +3140,7 @@ for (const theme of ['light', 'dark'] as const) {
         // The dock is part of the page's content, like the totals it stands in for.
         const [barColor, pageColor] = await Promise.all([
           bar.evaluate((element) => getComputedStyle(element).backgroundColor),
-          pageScroller(page).evaluate((element) => getComputedStyle(element).backgroundColor),
+          contentCard(page).evaluate((element) => getComputedStyle(element).backgroundColor),
         ]);
         expect(barColor, `dock colour in ${theme}`).toBe(pageColor);
         // Every control sits inside it; on a phone it spans the screen and the line over the list holds the count,

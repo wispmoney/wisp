@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
+import {SCROLL_END_INSET} from '@/components/ui/scroll-area';
 import {TooltipProvider} from '@/components/ui/tooltip';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
@@ -434,7 +435,7 @@ function TransactionsPage() {
         <SelectionLine
           summary={selectionSummary}
           onDone={endSelection}
-          className='sticky top-12 z-20 -mx-4 h-12 border-b bg-background px-4 md:top-0 [@media(max-height:30rem)]:static'
+          className='sticky top-12 z-20 -mx-(--page-inset) h-12 border-b bg-background px-(--page-inset) md:top-0 [@media(max-height:30rem)]:static'
         />
       ) : (
         // One line, 48px tall whatever it holds, since the day labels pin that far down.
@@ -457,7 +458,7 @@ function TransactionsPage() {
           }}
           data-stuck={toolbarStuck || undefined}
           data-testid='transactions-toolbar'
-          className='@container -mx-4 flex h-12 items-center gap-2 border-b border-transparent bg-background px-4 pt-px transition-colors duration-200 motion-reduce:transition-none max-sm:gap-1 lg:sticky lg:top-0 lg:z-20 lg:data-stuck:border-border [@media(max-height:30rem)]:static'
+          className='@container -mx-(--page-inset) flex h-12 items-center gap-2 border-b border-transparent bg-background px-(--page-inset) pt-px transition-colors duration-200 motion-reduce:transition-none max-sm:gap-1 lg:sticky lg:top-0 lg:z-20 lg:data-stuck:border-border [@media(max-height:30rem)]:static'
         >
           <h1 className={cn('min-w-0 truncate text-page-title', searchOpen && '@max-xl:sr-only')}>
             Transactions
@@ -560,6 +561,7 @@ function TransactionsPage() {
           aria-label='Selected transactions'
           summary={selectionSummary}
           onClear={endSelection}
+          ref={footerClearance}
           className={LIST_FOOTER}
           data-testid='bank-transaction-bulk-bar'
         >
@@ -593,7 +595,7 @@ function TransactionsPage() {
             ref={footerClearance}
             className={cn(
               LIST_FOOTER,
-              '@container flex min-h-11 items-center border-t bg-background px-4 py-2.5',
+              '@container flex min-h-11 items-center border-t bg-background px-(--page-inset) py-2.5',
             )}
             data-testid='transactions-totals-footer'
           >
@@ -707,7 +709,7 @@ function TransactionsPage() {
  * fractional device pixel ratios leaves a hairline the rows show through.
  */
 const LIST_FOOTER =
-  'sticky bottom-0 z-20 -mx-4 mt-4 -mb-8 max-md:bottom-[calc(--spacing(14)+env(safe-area-inset-bottom))] max-md:-mb-[calc(--spacing(6)+1px)] [@media(max-height:30rem)]:static';
+  'sticky bottom-0 z-20 -mx-(--page-inset) mt-4 -mb-6 max-md:bottom-[calc(--spacing(14)+env(safe-area-inset-bottom))] max-md:-mb-[calc(--spacing(6)+1px)] [@media(max-height:30rem)]:static';
 
 /**
  * The list's column while it loads, as tall as the page's scroller leaves it, so the placeholder rows fill it and the
@@ -716,7 +718,7 @@ const LIST_FOOTER =
  * reserves.
  */
 const LOADING_COLUMN =
-  'flex min-h-[calc(100svh-(--spacing(20))-1px-1px)] flex-col max-md:min-h-[calc(100svh-(--spacing(38))-1px-env(safe-area-inset-bottom))]';
+  'flex min-h-[calc(100svh-(--spacing(16))-1px-1px)] flex-col max-md:min-h-[calc(100svh-(--spacing(38))-1px-env(safe-area-inset-bottom))]';
 
 function summaryLabel(allMatching: boolean, picked: number) {
   if (picked === 0) return 'Select transactions';
@@ -752,10 +754,17 @@ function useFooterClearance() {
   return useCallback((footer: HTMLElement | null) => {
     if (!footer) return;
     let root = pageScroller() ?? document.documentElement;
-    const update = () => {
+    const clear = () => {
       root.style.scrollPaddingBottom = '';
+      root.parentElement?.style.removeProperty(SCROLL_END_INSET);
+    };
+    const update = () => {
+      clear();
       root = pageScroller() ?? document.documentElement;
-      root.style.scrollPaddingBottom = `${footer.offsetHeight + (parseFloat(getComputedStyle(footer).bottom) || 0)}px`;
+      const covered = footer.offsetHeight + (parseFloat(getComputedStyle(footer).bottom) || 0);
+      root.style.scrollPaddingBottom = `${covered}px`;
+      if (root !== document.documentElement)
+        root.parentElement?.style.setProperty(SCROLL_END_INSET, `${covered}px`);
     };
     const observer = new ResizeObserver(update);
     observer.observe(footer);
@@ -763,7 +772,7 @@ function useFooterClearance() {
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', update);
-      root.style.scrollPaddingBottom = '';
+      clear();
     };
   }, []);
 }

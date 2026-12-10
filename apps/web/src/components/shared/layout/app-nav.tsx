@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import {useState} from 'react';
 
-import Logo from '@/assets/logo';
+import Logo, {Wordmark} from '@/assets/logo';
 import {CountBadge} from '@/components/shared/count-badge';
 import {OfflineStatus} from '@/components/shared/offline-status';
 import {
@@ -22,6 +22,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarTooltip,
   SidebarTrigger,
 } from '@/components/ui/sidebar';
 import {useAddData} from '@/features/add-data/use-add-data';
@@ -120,11 +121,12 @@ function useIsActive() {
 function HomeLink({
   className,
   logoClassName = 'size-7',
-  name,
+  wordmark,
 }: {
   className: string;
   logoClassName?: string;
-  name?: string;
+  /** Beside the symbol, the wordmark for the size it is drawn at, making the horizontal lockup. */
+  wordmark?: {symbolSize: number; className: string};
 }) {
   return (
     <Link
@@ -136,11 +138,7 @@ function HomeLink({
       )}
     >
       <Logo className={cn('shrink-0', logoClassName)} />
-      {name && (
-        <span aria-hidden='true' className='group-data-[collapsible=icon]:hidden'>
-          {name}
-        </span>
-      )}
+      {wordmark && <Wordmark symbolSize={wordmark.symbolSize} className={wordmark.className} />}
     </Link>
   );
 }
@@ -159,22 +157,25 @@ export function AppSidebar() {
   return (
     <Sidebar data-testid='app-sidebar'>
       <SidebarHeader className='gap-3 px-2.5 pt-3'>
-        <div className='flex h-8 items-center justify-between gap-1 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-2'>
+        {/* The symbol keeps one 36px box, open or collapsed, so it stays put while the wordmark comes and goes. */}
+        <div className='flex h-9 items-center justify-between gap-1 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-start group-data-[collapsible=icon]:gap-2'>
           <HomeLink
-            name='Wisp'
-            logoClassName='size-5.5'
-            className='h-8 min-w-0 justify-start gap-2 px-1.5 text-body font-semibold tracking-tight group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0'
+            logoClassName='size-7.5'
+            wordmark={{symbolSize: 30, className: 'group-data-[collapsible=icon]:hidden'}}
+            className='h-9 min-w-9 justify-start px-0.75'
           />
           <SidebarTrigger className='size-8 group-data-[collapsible=icon]:size-9' />
         </div>
-        <button
-          type='button'
-          onClick={addData}
-          className='flex h-8 items-center justify-center gap-1.5 rounded-md bg-primary px-2.5 text-body-small font-medium text-primary-foreground transition-colors group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:self-center group-data-[collapsible=icon]:px-0 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0'
-        >
-          <Plus aria-hidden='true' />
-          <span className={LABEL}>Add data</span>
-        </button>
+        <SidebarTooltip label='Add data'>
+          <button
+            type='button'
+            onClick={addData}
+            className='flex h-8 items-center justify-center gap-1.5 rounded-md bg-primary px-2.5 text-body-small font-medium text-primary-foreground transition-colors group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:self-center group-data-[collapsible=icon]:px-0 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0'
+          >
+            <Plus aria-hidden='true' />
+            <span className={LABEL}>Add data</span>
+          </button>
+        </SidebarTooltip>
       </SidebarHeader>
       <SidebarContent className='px-2.5 pt-1'>
         <nav aria-label='Primary'>

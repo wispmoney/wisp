@@ -17,7 +17,7 @@ export function BankLine({
 }) {
   return (
     <div
-      className='flex min-h-11 items-center gap-2 border-b border-border/60 px-4 py-1.5 text-body-small'
+      className='flex min-h-11 items-center gap-2 border-b border-border/60 px-[var(--page-inset,--spacing(4))] py-1.5 text-body-small'
       data-testid={testId}
     >
       {icon}

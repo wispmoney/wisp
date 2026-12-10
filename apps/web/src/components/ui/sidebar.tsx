@@ -5,7 +5,13 @@ import * as React from 'react';
 
 import {Button} from '@/components/ui/button';
 import {ScrollArea} from '@/components/ui/scroll-area';
-import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from '@/components/ui/tooltip';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipPortal,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import {cn} from '@/utils/cn';
 
 const SIDEBAR_STORAGE_KEY = 'wisp-sidebar-collapsed';
@@ -175,20 +181,34 @@ SidebarTrigger.displayName = 'SidebarTrigger';
 
 // `--color-background` is overridden rather than `--background`: custom properties resolve where they are declared
 // (`:root`), so only the Tailwind colour name reaches the utilities inside the card.
+// Phones have no card: below md the scroll area lets its content overflow and the window scrolls. The viewport is
+// relative so what is placed in it moves with the page. Radix wraps the page in a display:table div that grows to its
+// widest line; `block` keeps it at the card's width.
 const SidebarInset = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'>>(
-  ({className, ...props}, ref) => {
+  ({className, children, ...props}, ref) => {
     return (
       <div
         ref={ref}
         data-sidebar='inset'
         className={cn(
           'relative flex w-full min-w-0 flex-1 flex-col bg-background',
-          'md:my-2 md:mr-2 md:h-[calc(100svh-(--spacing(4)))] md:[scrollbar-width:thin] md:[scrollbar-gutter:stable] md:overflow-y-auto md:overscroll-contain md:rounded-lg md:border md:[--color-background:var(--color-content)]',
+          'md:my-2 md:mr-2 md:h-[calc(100svh-(--spacing(4)))] md:overflow-hidden md:rounded-lg md:border md:[--color-background:var(--color-content)]',
           'transition-[margin] duration-200 ease-out motion-reduce:transition-none md:has-data-details-rail:mr-84 xl:has-data-details-rail:mr-108',
           className,
         )}
         {...props}
-      />
+      >
+        <ScrollArea
+          type='auto'
+          className='flex-1 max-md:overflow-visible md:min-h-0 [&>[data-radix-scroll-area-viewport]>div]:block!'
+          viewportProps={{
+            'data-page-scroller': '',
+            className: 'relative overscroll-contain max-md:h-auto max-md:overflow-visible!',
+          }}
+        >
+          {children}
+        </ScrollArea>
+      </div>
     );
   },
 );
@@ -266,7 +286,7 @@ const SidebarMenuItem = React.forwardRef<HTMLLIElement, React.ComponentProps<'li
 SidebarMenuItem.displayName = 'SidebarMenuItem';
 
 const SIDEBAR_MENU_BUTTON =
-  'peer/menu-button flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-md border border-transparent px-2.5 text-left text-body-small font-medium text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-disabled:pointer-events-none data-[active=true]:border-sidebar-border data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground motion-reduce:transition-none group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0';
+  'peer/menu-button flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-md border border-transparent px-2.25 text-left text-body-small font-medium text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-disabled:pointer-events-none data-[active=true]:border-sidebar-border data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground motion-reduce:transition-none group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0';
 
 const SidebarMenuButton = React.forwardRef<
   HTMLButtonElement,
@@ -277,7 +297,6 @@ const SidebarMenuButton = React.forwardRef<
   }
 >(({asChild = false, isActive = false, tooltip, className, ...props}, ref) => {
   const Comp = asChild ? Slot : 'button';
-  const {state} = useSidebar();
 
   const button = (
     <Comp
@@ -293,16 +312,25 @@ const SidebarMenuButton = React.forwardRef<
     return button;
   }
 
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent side='right' align='center' hidden={state !== 'collapsed'}>
-        {tooltip}
-      </TooltipContent>
-    </Tooltip>
-  );
+  return <SidebarTooltip label={tooltip}>{button}</SidebarTooltip>;
 });
 SidebarMenuButton.displayName = 'SidebarMenuButton';
+
+/** Names a sidebar control beside it while the sidebar is collapsed to icons. */
+function SidebarTooltip({label, children}: {label: string; children: React.ReactElement}) {
+  const {state} = useSidebar();
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      {/* Out of the sidebar's z-10 layer, so it shows over the content card's sticky bars. */}
+      <TooltipPortal>
+        <TooltipContent side='right' align='center' hidden={state !== 'collapsed'}>
+          {label}
+        </TooltipContent>
+      </TooltipPortal>
+    </Tooltip>
+  );
+}
 
 export {
   Sidebar,
@@ -314,6 +342,7 @@ export {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
+  SidebarTooltip,
   SidebarTrigger,
   useSidebar,
 };
