@@ -3,7 +3,7 @@ import type {Locator, Page} from '@playwright/test';
 import {HOME_REVIEW_COUNTS, mockSyntheticHome} from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {mockEmptyRecurringLists, mockJson} from '../../utils/api-mocks';
-import {boxOf, effectiveOpacity, expectNoHorizontalOverflow} from '../../utils/layout';
+import {boxOf, contentCard, effectiveOpacity, expectNoHorizontalOverflow} from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
@@ -30,8 +30,8 @@ const desktopPages = [
 ];
 
 /** The content card's box and colour, and whether its viewport or the window scrolls. */
-const contentCard = (page: Page) =>
-  page.locator('[data-sidebar="inset"]').evaluate((card) => {
+const cardState = (page: Page) =>
+  contentCard(page).evaluate((card) => {
     const {x, y, width, height} = card.getBoundingClientRect();
     const viewport = card.querySelector('[data-page-scroller]')!;
     return {
@@ -76,7 +76,7 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   // Home is longer than the window: the content scrolls inside its card, 8px from the window's edges, and the window
   // stays put.
   const wide = (await boxOf(page.getByTestId('app-sidebar'))).width;
-  const card = await contentCard(page);
+  const card = await cardState(page);
   expect(card).toMatchObject({
     box: {x: wide, y: 8, width: 1440 - wide - 8, height: 900 - 16},
     border: '1px',
@@ -89,6 +89,19 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
     'none',
   );
   await expect(cardScrollbar(page)).toBeVisible();
+  // Its thumb is drawn in the colour of operable controls.
+  expect(
+    await cardScrollbar(page)
+      .locator('div')
+      .evaluate((thumb) => {
+        const probe = document.createElement('div');
+        probe.style.backgroundColor = 'var(--color-input)';
+        thumb.append(probe);
+        const input = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return getComputedStyle(thumb).backgroundColor === input;
+      }),
+  ).toBe(true);
   await viewport.hover();
   await page.mouse.wheel(0, 300);
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
@@ -149,34 +162,11 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
     .poll(async () => {
       const [narrow, {box}] = await Promise.all([
         boxOf(page.getByTestId('app-sidebar')),
-        contentCard(page),
+        cardState(page),
       ]);
       return {...box, x: box.x - narrow.width, width: box.width + narrow.width};
     })
     .toEqual({x: 0, y: 8, width: 1440 - 8, height: 900 - 16});
-  // Collapsed items are named beside them, over everything in the card, the Transactions totals included. The card's
-  // bar stops where those totals start.
-  await nav.getByRole('link', {name: /^Transactions/}).click();
-  const totals = page.getByTestId('transactions-totals-footer');
-  await expect(totals).toBeVisible();
-  for (const [control, name] of [
-    [footer.getByRole('link', {name: 'Settings'}), 'Settings'],
-    [sidebar.getByRole('button', {name: 'Add data'}), 'Add data'],
-  ] as const) {
-    await control.hover();
-    const tip = page.locator('[data-radix-popper-content-wrapper]').filter({hasText: name});
-    await expect(tip).toBeVisible();
-    expect(await topmost(tip), name).toBe(true);
-    await page.keyboard.press('Escape');
-    await expect(tip).toBeHidden();
-    await page.mouse.move(700, 400);
-  }
-  await expect
-    .poll(async () => {
-      const [track, bar] = await Promise.all([boxOf(cardScrollbar(page)), boxOf(totals)]);
-      return Math.abs(track.y + track.height - bar.y) <= 0.5;
-    })
-    .toBe(true);
   await page.reload();
   await expect(sidebar.getByRole('button', {name: 'Expand sidebar'})).toBeVisible();
   await nav.getByRole('link', {name: 'Insights'}).click();
@@ -191,6 +181,81 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   await sidebar.getByRole('button', {name: 'Expand sidebar'}).click();
   await page.reload();
   await expect(sidebar.getByRole('button', {name: 'Collapse sidebar'})).toBeVisible();
+});
+
+test('collapsed, the sidebar names its items beside them, over everything in the card, the Transactions totals included', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.addInitScript(() => localStorage.setItem('wisp-sidebar-collapsed', 'true'));
+  await mockPages(page);
+  await page.goto('/transactions');
+  const sidebar = page.getByTestId('app-sidebar');
+  const footer = sidebar.locator('[data-sidebar="footer"]');
+  await expect(sidebar.getByRole('button', {name: 'Expand sidebar'})).toBeVisible();
+  const totals = page.getByTestId('transactions-totals-footer');
+  await expect(totals).toBeVisible();
+  for (const [control, name] of [
+    [footer.getByRole('link', {name: 'Settings'}), 'Settings'],
+    [sidebar.getByRole('button', {name: 'Add data'}), 'Add data'],
+  ] as const) {
+    await control.hover();
+    const tip = page.locator('[data-radix-popper-content-wrapper]').filter({hasText: name});
+    await expect(tip).toBeVisible();
+    expect(await topmost(tip), name).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(tip).toBeHidden();
+    await page.mouse.move(700, 400);
+  }
+});
+
+test("with a mouse, the content card's bar stays clear of the Transactions bars pinned over it", async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await mockPages(page);
+  await page.goto('/transactions');
+  const viewport = page.locator('[data-page-scroller]');
+  const totals = page.getByTestId('transactions-totals-footer');
+  await expect(totals).toBeVisible();
+  // The track stops where the pinned totals start.
+  await expect
+    .poll(async () => {
+      const [track, bar] = await Promise.all([boxOf(cardScrollbar(page)), boxOf(totals)]);
+      return Math.abs(track.y + track.height - bar.y) <= 0.5;
+    })
+    .toBe(true);
+  // On a window too short for the totals to stay pinned they scroll with the list, and the track runs to the card's end.
+  const trackEnd = async () => {
+    const [track, shown] = await Promise.all([boxOf(cardScrollbar(page)), boxOf(viewport)]);
+    return Math.round(shown.y + shown.height - (track.y + track.height));
+  };
+  await page.setViewportSize({width: 1440, height: 440});
+  await expect.poll(trackEnd).toBe(0);
+  // Once the toolbar is pinned at the card's top, the bar still shows above it, along the toolbar too, as does its thumb.
+  await page.setViewportSize({width: 1024, height: 600});
+  await viewport.hover();
+  await page.mouse.wheel(0, 120);
+  const toolbar = page.getByTestId('transactions-toolbar');
+  await expect(toolbar).toHaveAttribute('data-stuck', 'true');
+  const pinned = await boxOf(toolbar);
+  expect(
+    await cardScrollbar(page).evaluate(
+      (bar, y) => {
+        const thumb = bar.firstElementChild!.getBoundingClientRect();
+        const x = thumb.x + thumb.width / 2;
+        const at = (top: number, within: Element) => {
+          const hit = document.elementFromPoint(x, top);
+          return !!hit && within.contains(hit);
+        };
+        return {
+          alongToolbar: at(y, bar),
+          thumb: at(thumb.y + thumb.height / 2, bar.firstElementChild!),
+        };
+      },
+      pinned.y + pinned.height / 2,
+    ),
+  ).toEqual({alongToolbar: true, thumb: true});
 });
 
 /** Where each sidebar item's icon starts across: the pages and Settings. */
@@ -278,82 +343,123 @@ test.describe('on a tablet', () => {
     await viewport.evaluate((element) => element.scrollBy(0, 300));
     await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+    // Collapsed, every item is a 44px target for a finger, and the symbol and the item icons stay where they were.
+    const sidebar = page.getByTestId('app-sidebar');
+    const symbol = sidebar.getByRole('link', {name: 'Wisp home'}).locator('svg').first();
+    const [symbolOpen, iconsOpen] = await Promise.all([boxOf(symbol), sidebarIconsX(sidebar)]);
+    await sidebar.getByRole('button', {name: 'Collapse sidebar'}).click();
+    await expect(sidebar.getByRole('button', {name: 'Expand sidebar'})).toBeVisible();
+    const targets = [
+      sidebar.getByRole('link', {name: 'Wisp home'}),
+      sidebar.getByRole('button', {name: 'Add data'}),
+      sidebar.getByRole('button', {name: 'Expand sidebar'}),
+      ...(await sidebar.locator('[data-sidebar="menu-button"][href]').all()),
+    ];
+    await expect
+      .poll(async () => {
+        const boxes = await Promise.all(targets.map(boxOf));
+        return boxes.filter((box) => box.width < 44 || box.height < 44).length;
+      })
+      .toBe(0);
+    await expect
+      .poll(async () => {
+        const box = await boxOf(symbol);
+        return [box.x - symbolOpen.x, box.y - symbolOpen.y].every(
+          (change) => Math.abs(change) <= 0.5,
+        );
+      })
+      .toBe(true);
+    expect(await sidebarIconsX(sidebar)).toEqual(iconsOpen);
   });
 });
 
-test('the phone tabs reach every page, marking the open one, with Settings and Add data in the header', async ({
-  page,
-}) => {
-  await page.setViewportSize({width: 390, height: 844});
-  await mockPages(page);
-  await recordTabMotion(page);
-  await page.goto('/');
+test.describe('on a touch phone', () => {
+  test.use({hasTouch: true, isMobile: true});
 
-  const tabBar = page.getByTestId('app-tab-bar');
-  await expect(page.getByTestId('app-sidebar')).toBeHidden();
-  const tabs = tabBar.getByRole('link');
-  await expect(tabs).toHaveCount(4);
-  for (const [index, name] of [
-    'Home',
-    'Transactions, 3 uncategorized',
-    'Insights',
-    'Accounts',
-  ].entries())
-    await expect(tabs.nth(index)).toHaveAccessibleName(name);
+  test('the phone tabs reach every page, marking the open one, with Settings and Add data in the header', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await mockPages(page);
+    await recordTabMotion(page);
+    await page.goto('/');
 
-  // The open tab has a soft pill behind its icon and a semibold label in the text colour. The tab the app opened on
-  // shows it without motion.
-  const homeTab = tabBar.getByRole('link', {name: 'Home'});
-  const insightsTab = tabBar.getByRole('link', {name: 'Insights'});
-  const open = await tabLook(homeTab, 'Home');
-  expect(open).toMatchObject({weight: '600', pill: {width: 56, height: 28, centred: true}});
-  const other = await tabLook(insightsTab, 'Insights');
-  expect(other).toMatchObject({weight: '500', pill: null});
-  expect(other.colour).not.toBe(open.colour);
-  expect(await tabMotion(page)).toEqual([]);
+    const tabBar = page.getByTestId('app-tab-bar');
+    await expect(page.getByTestId('app-sidebar')).toBeHidden();
+    const tabs = tabBar.getByRole('link');
+    await expect(tabs).toHaveCount(4);
+    for (const [index, name] of [
+      'Home',
+      'Transactions, 3 uncategorized',
+      'Insights',
+      'Accounts',
+    ].entries())
+      await expect(tabs.nth(index)).toHaveAccessibleName(name);
 
-  for (const {label, url} of [
-    {label: 'Transactions', url: /\/transactions(?:\?|$)/},
-    {label: 'Insights', url: /\/insights(?:\?|$)/},
-    {label: 'Accounts', url: /\/accounts(?:\?|$)/},
-    {label: 'Home', url: HOME},
-  ]) {
-    const tab = tabBar.getByRole('link', {name: new RegExp(`^${label}`)});
-    await tab.click();
-    await expect(page).toHaveURL(url);
-    await expect(tab).toHaveAttribute('aria-current', 'page');
-    expect((await boxOf(tab)).height).toBeGreaterThanOrEqual(44);
-    expect(await tabLook(tab, label)).toMatchObject({weight: '600', pill: {centred: true}});
-  }
-  // A tab the owner moves to acts out its icon while its pill grows, every part done by 0.3s.
-  const motion = await tabMotion(page);
-  expect(motion.map(({name}) => name)).toEqual(
-    expect.arrayContaining([
-      'tab-pill-grow',
-      'tab-line-print',
-      'tab-bar-grow',
-      'tab-column-rise',
-      'tab-house-land',
-    ]),
-  );
-  expect(motion.filter(({end}) => end > 300)).toEqual([]);
+    // The open tab has a soft pill behind its icon and a semibold label in the text colour. The tab the app opened on
+    // shows it without motion.
+    const homeTab = tabBar.getByRole('link', {name: 'Home'});
+    const insightsTab = tabBar.getByRole('link', {name: 'Insights'});
+    const open = await tabLook(homeTab, 'Home');
+    expect(open).toMatchObject({weight: '600', pill: {width: 56, height: 28, centred: true}});
+    const other = await tabLook(insightsTab, 'Insights');
+    expect(other).toMatchObject({weight: '500', pill: null});
+    expect(other.colour).not.toBe(open.colour);
+    expect(await tabMotion(page)).toEqual([]);
+    // A pressed tab's icon shrinks a little under the finger.
+    await homeTab.hover();
+    await page.mouse.down();
+    await expect
+      .poll(() =>
+        homeTab.locator('[data-tab-icon]').evaluate((icon) => getComputedStyle(icon).transform),
+      )
+      .toBe('matrix(0.92, 0, 0, 0.92, 0, 0)');
+    await page.mouse.up();
 
-  const header = page.getByTestId('app-phone-header');
-  await header.getByRole('button', {name: 'Add data'}).click();
-  const sheet = page.getByTestId('add-data-sheet');
-  await expect(sheet.getByRole('heading', {name: 'Connect a bank'})).toBeVisible();
-  await expect(page).toHaveURL(HOME);
-  await page.keyboard.press('Escape');
-  await expect(sheet).toBeHidden();
-  await header.getByRole('link', {name: 'Settings'}).click();
-  await expect(page).toHaveURL(/\/settings$/);
-  await expect(tabBar.locator('[aria-current="page"]')).toHaveCount(0);
+    for (const {label, url} of [
+      {label: 'Transactions', url: /\/transactions(?:\?|$)/},
+      {label: 'Insights', url: /\/insights(?:\?|$)/},
+      {label: 'Accounts', url: /\/accounts(?:\?|$)/},
+      {label: 'Home', url: HOME},
+    ]) {
+      const tab = tabBar.getByRole('link', {name: new RegExp(`^${label}`)});
+      await tab.click();
+      await expect(page).toHaveURL(url);
+      await expect(tab).toHaveAttribute('aria-current', 'page');
+      expect((await boxOf(tab)).height).toBeGreaterThanOrEqual(44);
+      expect(await tabLook(tab, label)).toMatchObject({weight: '600', pill: {centred: true}});
+    }
+    // A tab the owner moves to acts out its icon while its pill grows, every part done by 0.3s.
+    const motion = await tabMotion(page);
+    expect(motion.map(({name}) => name)).toEqual(
+      expect.arrayContaining([
+        'tab-pill-grow',
+        'tab-line-print',
+        'tab-bar-grow',
+        'tab-column-rise',
+        'tab-house-land',
+      ]),
+    );
+    expect(motion.filter(({end}) => end >= 300)).toEqual([]);
 
-  const mainPadding = await page
-    .locator('main')
-    .evaluate((main) => parseFloat(getComputedStyle(main).paddingBottom));
-  expect(mainPadding).toBeGreaterThanOrEqual((await boxOf(tabBar)).height);
-  await expectNoHorizontalOverflow(page);
+    const header = page.getByTestId('app-phone-header');
+    await header.getByRole('button', {name: 'Add data'}).click();
+    const sheet = page.getByTestId('add-data-sheet');
+    await expect(sheet.getByRole('heading', {name: 'Connect a bank'})).toBeVisible();
+    await expect(page).toHaveURL(HOME);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await header.getByRole('link', {name: 'Settings'}).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(tabBar.locator('[aria-current="page"]')).toHaveCount(0);
+
+    const mainPadding = await page
+      .locator('main')
+      .evaluate((main) => parseFloat(getComputedStyle(main).paddingBottom));
+    expect(mainPadding).toBeGreaterThanOrEqual((await boxOf(tabBar)).height);
+    await expectNoHorizontalOverflow(page);
+  });
 });
 
 test('with reduced motion, a phone tab marks the open page without moving', async ({page}) => {

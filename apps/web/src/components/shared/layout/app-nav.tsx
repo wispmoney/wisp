@@ -14,6 +14,7 @@ import {useState} from 'react';
 import Logo, {Wordmark} from '@/assets/logo';
 import {CountBadge} from '@/components/shared/count-badge';
 import {OfflineStatus} from '@/components/shared/offline-status';
+import {Button} from '@/components/ui/button';
 import {
   Sidebar,
   SidebarContent,
@@ -39,6 +40,8 @@ import {cn} from '@/utils/cn';
 import {usePhoneSubPageSlotRef} from './phone-sub-page-slot';
 
 type NavItem = {
+  /** Names the item's icon motion on the phone tab bar (`data-tab-icon`). */
+  id: 'home' | 'transactions' | 'insights' | 'recurring' | 'accounts';
   label: string;
   to: '/' | '/transactions' | '/insights' | '/recurring' | '/accounts';
   icon: typeof House;
@@ -47,11 +50,11 @@ type NavItem = {
 };
 
 const navItems: NavItem[] = [
-  {label: 'Home', to: '/', icon: House, tab: true},
-  {label: 'Transactions', to: '/transactions', icon: ReceiptText, tab: true},
-  {label: 'Insights', to: '/insights', icon: ChartColumn, tab: true},
-  {label: 'Recurring', to: '/recurring', icon: Repeat, tab: false},
-  {label: 'Accounts', to: '/accounts', icon: Landmark, tab: true},
+  {id: 'home', label: 'Home', to: '/', icon: House, tab: true},
+  {id: 'transactions', label: 'Transactions', to: '/transactions', icon: ReceiptText, tab: true},
+  {id: 'insights', label: 'Insights', to: '/insights', icon: ChartColumn, tab: true},
+  {id: 'recurring', label: 'Recurring', to: '/recurring', icon: Repeat, tab: false},
+  {id: 'accounts', label: 'Accounts', to: '/accounts', icon: Landmark, tab: true},
 ];
 
 const SETTINGS = '/settings';
@@ -156,28 +159,28 @@ export function AppSidebar() {
 
   return (
     <Sidebar data-testid='app-sidebar'>
-      <SidebarHeader className='gap-3 px-2.5 pt-3'>
-        {/* The symbol keeps one 36px box, open or collapsed, so it stays put while the wordmark comes and goes. */}
-        <div className='flex h-9 items-center justify-between gap-1 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-start group-data-[collapsible=icon]:gap-2'>
+      <SidebarHeader>
+        {/* The symbol keeps one box, open or collapsed, so it stays put while the wordmark comes and goes: 36px for a
+            mouse, 44px on a touch screen, where the symbol sits centred in the collapsed column. */}
+        <div className='flex items-center justify-between gap-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-start group-data-[collapsible=icon]:gap-2'>
           <HomeLink
             logoClassName='size-7.5'
             wordmark={{symbolSize: 30, className: 'group-data-[collapsible=icon]:hidden'}}
-            className='h-9 min-w-9 justify-start px-0.75'
+            className='h-9 min-w-9 justify-start px-0.75 pointer-coarse:h-11 pointer-coarse:group-data-[collapsible=icon]:w-11 pointer-coarse:group-data-[collapsible=icon]:justify-center pointer-coarse:group-data-[collapsible=icon]:px-0'
           />
-          <SidebarTrigger className='size-8 group-data-[collapsible=icon]:size-9' />
+          <SidebarTrigger />
         </div>
         <SidebarTooltip label='Add data'>
-          <button
-            type='button'
+          <Button
             onClick={addData}
-            className='flex h-8 items-center justify-center gap-1.5 rounded-md bg-primary px-2.5 text-body-small font-medium text-primary-foreground transition-colors group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:self-center group-data-[collapsible=icon]:px-0 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0'
+            className='group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:self-center group-data-[collapsible=icon]:px-0 pointer-coarse:group-data-[collapsible=icon]:size-11'
           >
             <Plus aria-hidden='true' />
             <span className={LABEL}>Add data</span>
-          </button>
+          </Button>
         </SidebarTooltip>
       </SidebarHeader>
-      <SidebarContent className='px-2.5 pt-1'>
+      <SidebarContent>
         <nav aria-label='Primary'>
           <SidebarMenu>
             {navItems.map((item) => {
@@ -223,7 +226,6 @@ export function AppSidebar() {
               );
             })}
             <SidebarMenuItem>
-              {/* Plan is announced, not built: shown as coming soon and not reachable. */}
               <SidebarMenuButton asChild aria-disabled='true'>
                 <span>
                   <Target className='size-4 opacity-60' aria-hidden='true' />
@@ -237,7 +239,7 @@ export function AppSidebar() {
           </SidebarMenu>
         </nav>
       </SidebarContent>
-      <SidebarFooter className='px-2.5 pb-3'>
+      <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild isActive={settingsActive} tooltip='Settings'>
@@ -327,7 +329,7 @@ export function AppTabBar() {
                     />
                   )}
                   <item.icon
-                    data-tab-icon={item.label.toLowerCase()}
+                    data-tab-icon={item.id}
                     className='relative size-5.5'
                     aria-hidden
                     strokeWidth={active ? 2.1 : 1.6}

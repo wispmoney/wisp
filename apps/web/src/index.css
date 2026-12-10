@@ -824,12 +824,9 @@
   }
 }
 
-/* Phone tab bar (AppTabBar). On touch screens a pressed tab's icon shrinks a little. The tab the owner has just moved to
-   (data-arrived: never the tab the app opened on) acts out its icon once, every part done by 0.3s, while its pill grows from the
-   centre; reduced motion keeps the colour change only. Icon parts are addressed in the order lucide 1.77 draws its
-   paths, so an icon update that reorders them breaks this motion: house = door, walls; receipt-text = bottom line,
-   top line, middle line, paper; chart-column = axis, right bar, tallest bar, left bar; landmark = column, roof,
-   column, column, base, column. */
+/* Tab icon parts are addressed in the order lucide 1.77 draws their paths, so an icon update that reorders them breaks
+   this motion: house = door, walls; receipt-text = bottom line, top line, middle line, paper; chart-column = axis,
+   right bar, tallest bar, left bar; landmark = column, roof, column, column, base, column. */
 [data-tab-icon] path {
   transform-box: fill-box;
 }
@@ -848,7 +845,6 @@
     animation: tab-pill-grow 200ms var(--ease-out);
   }
 
-  /* Home: the house settles onto the ground, then its door swings shut. */
   [data-arrived] [data-tab-icon='home'] {
     transform-origin: 50% 100%;
     animation: tab-house-land 260ms var(--ease-out);
@@ -858,7 +854,6 @@
     animation: tab-door-close 200ms 60ms var(--ease-out) backwards;
   }
 
-  /* Transactions: the receipt feeds up and its lines print one after another. */
   [data-arrived] [data-tab-icon='transactions'] path:nth-child(4) {
     animation: tab-receipt-feed 240ms var(--ease-out);
   }
@@ -877,7 +872,6 @@
     animation-delay: 100ms;
   }
 
-  /* Insights: the bars grow from the axis, left to right. */
   [data-arrived] [data-tab-icon='insights'] path:not(:first-child) {
     transform-origin: 50% 100%;
     animation: tab-bar-grow 220ms var(--ease-out) backwards;
@@ -889,12 +883,11 @@
     animation-delay: 70ms;
   }
 
-  /* Accounts: the columns rise from the base and the roof comes down onto them. */
   [data-arrived]
     [data-tab-icon='accounts']
     path:is(:nth-child(1), :nth-child(3), :nth-child(4), :nth-child(6)) {
     transform-origin: 50% 100%;
-    animation: tab-column-rise 210ms var(--ease-out) backwards;
+    animation: tab-column-rise 200ms var(--ease-out) backwards;
   }
   [data-arrived] [data-tab-icon='accounts'] path:nth-child(1) {
     animation-delay: 30ms;
@@ -966,18 +959,18 @@
   html {
     @apply bg-background;
   }
-  /* Phones have no content card: the page itself takes the card's colour. */
+  /* Phones have no content card: the signed-in app's page itself takes the card's colour. */
   @media (width < --theme(--breakpoint-md)) {
-    html {
+    html:has([data-sidebar='inset']) {
       --color-background: var(--color-content);
     }
   }
-  /* Native scrollbars that remain look like ScrollArea's: a thin border-coloured thumb. The colour inherits, so every
-     native scroller matches. Standard properties only: ::-webkit-scrollbar would make macOS Safari's overlay bar
+  /* Native scrollbars that remain look like ScrollArea's: a thin thumb in the control colour. The colour inherits, so
+     every native scroller matches. Standard properties only: ::-webkit-scrollbar would make macOS Safari's overlay bar
      permanent. */
   @media (width >= --theme(--breakpoint-md)) {
     html {
-      scrollbar-color: var(--color-border) transparent;
+      scrollbar-color: var(--color-input) transparent;
     }
   }
   /* 5rem: the 3rem toolbar or phone header plus the 2rem day label pinned under it. The window scrolls on phones,

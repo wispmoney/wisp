@@ -138,6 +138,7 @@ const pairs = (theme: Theme): Pair[] => {
       min: GRAPHIC,
       job: 'control borders, the open row included',
     },
+    {fg: 'input', on: PAGES, min: GRAPHIC, job: 'scrollbar thumbs on every surface that scrolls'},
     {
       fg: 'ring',
       on: [...PAGES, ...SUNK, 'accent', ...ROW_STATES],

@@ -164,7 +164,8 @@ export const contentCard = (page: Page) => page.locator('[data-sidebar="inset"]'
 
 /**
  * An open details panel from `lg` up is a card of its own, 8px from the window's edges and from the content card, which
- * narrows for it, so the card's right edge, where its scrollbar runs, stays the card's.
+ * narrows for it, so the card's right edge stays the card's: with a mouse, on a page that scrolls, the card's own
+ * scrollbar is what shows and takes the pointer there.
  */
 export async function expectPanelBesideCard(page: Page, panel: Locator, what: string) {
   const {width, height} = page.viewportSize()!;
@@ -173,8 +174,14 @@ export async function expectPanelBesideCard(page: Page, panel: Locator, what: st
   const cardEdge = () =>
     contentCard(page).evaluate((element) => {
       const box = element.getBoundingClientRect();
+      const viewport = element.querySelector<HTMLElement>('[data-page-scroller]')!;
+      const bar = element.querySelector(':scope > div > [data-orientation="vertical"]');
       const edge = document.elementFromPoint(box.right - 2, box.y + box.height / 2);
-      return {right: box.right, inCard: !!edge && element.contains(edge)};
+      const own =
+        matchMedia('(pointer: fine)').matches && viewport.scrollHeight > viewport.clientHeight
+          ? bar
+          : element;
+      return {right: box.right, inCard: !!edge && !!own?.contains(edge)};
     });
   const panelBox = await boxOf(panel);
   expect(

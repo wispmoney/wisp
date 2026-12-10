@@ -13,6 +13,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import {cn} from '@/utils/cn';
+import {PAGE_END_INSET} from '@/utils/page-scroller';
 
 const SIDEBAR_STORAGE_KEY = 'wisp-sidebar-collapsed';
 const SIDEBAR_WIDTH = '13.5rem';
@@ -166,7 +167,7 @@ const SidebarTrigger = React.forwardRef<
       size='icon'
       aria-expanded={open}
       aria-label={open ? 'Collapse sidebar' : 'Expand sidebar'}
-      className={cn('text-muted-foreground', className)}
+      className={cn('text-muted-foreground group-data-[collapsible=icon]:size-9', className)}
       onClick={(event) => {
         onClick?.(event);
         toggleSidebar();
@@ -205,6 +206,13 @@ const SidebarInset = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'
             'data-page-scroller': '',
             className: 'relative overscroll-contain max-md:h-auto max-md:overflow-visible!',
           }}
+          // Above the page's sticky bars, so they never cover the bar or its thumb.
+          scrollbarProps={{
+            className: 'z-30',
+            style: {
+              bottom: `calc(var(--radix-scroll-area-corner-height) + var(${PAGE_END_INSET}, 0px))`,
+            },
+          }}
         >
           {children}
         </ScrollArea>
@@ -214,13 +222,19 @@ const SidebarInset = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'
 );
 SidebarInset.displayName = 'SidebarInset';
 
+/**
+ * Collapsed, the icons sit in a 36px column with 10px either side. A touch screen's 44px targets take 6px of that
+ * margin, so their centres, and the icons, stay where a mouse has them.
+ */
+const COARSE_ICON_INSET = 'pointer-coarse:group-data-[collapsible=icon]:px-1.5';
+
 const SidebarHeader = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'>>(
   ({className, ...props}, ref) => {
     return (
       <div
         ref={ref}
         data-sidebar='header'
-        className={cn('flex flex-col gap-2 p-2', className)}
+        className={cn('flex flex-col gap-3 px-2.5 pt-3 pb-2', COARSE_ICON_INSET, className)}
         {...props}
       />
     );
@@ -234,7 +248,7 @@ const SidebarFooter = React.forwardRef<HTMLDivElement, React.ComponentProps<'div
       <div
         ref={ref}
         data-sidebar='footer'
-        className={cn('flex flex-col gap-2 p-2', className)}
+        className={cn('flex flex-col gap-2 px-2.5 pt-2 pb-3', COARSE_ICON_INSET, className)}
         {...props}
       />
     );
@@ -252,7 +266,7 @@ const SidebarContent = React.forwardRef<HTMLDivElement, React.ComponentProps<'di
         <div
           ref={ref}
           data-sidebar='content'
-          className={cn('flex flex-col gap-2 px-2', className)}
+          className={cn('flex flex-col gap-2 px-2.5 pt-1', COARSE_ICON_INSET, className)}
           {...props}
         />
       </ScrollArea>
@@ -286,7 +300,7 @@ const SidebarMenuItem = React.forwardRef<HTMLLIElement, React.ComponentProps<'li
 SidebarMenuItem.displayName = 'SidebarMenuItem';
 
 const SIDEBAR_MENU_BUTTON =
-  'peer/menu-button flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-md border border-transparent px-2.25 text-left text-body-small font-medium text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-disabled:pointer-events-none data-[active=true]:border-sidebar-border data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground motion-reduce:transition-none group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0';
+  'peer/menu-button flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-md border border-transparent px-2.25 text-left text-body-small font-medium text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-disabled:pointer-events-none data-[active=true]:border-sidebar-border data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground motion-reduce:transition-none group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 pointer-coarse:min-h-11 pointer-coarse:group-data-[collapsible=icon]:size-11 [&>svg]:size-4 [&>svg]:shrink-0';
 
 const SidebarMenuButton = React.forwardRef<
   HTMLButtonElement,

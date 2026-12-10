@@ -92,6 +92,12 @@ async function saveTransactions(page: Page) {
     .toBe(true);
 }
 
+/** Opens Settings' Profile in the tab and checks it is signed in to the account. */
+async function expectSignedInAs(home: HomePage, account: {name: string}) {
+  await home.openProfile();
+  await expect(home.accountName).toHaveText(account.name);
+}
+
 test('does not send an unreachable session check to login', async ({page}) => {
   await page.route('**/accounts/me', (route) => route.abort('failed'));
   await page.goto('/transactions');
@@ -468,7 +474,7 @@ test('a signed-out tab does not sign out a tab that logs in', async ({
   await otherLogin.navigate();
   await expect(otherLogin.submitButton).toBeVisible();
   await new LoginPage(page).login(freshAccount.email, freshAccount.password);
-  await expect(homePage.sidebar).toBeVisible();
+  await expectSignedInAs(homePage, freshAccount);
   await expect.poll(() => readCache(page)).not.toBe(null);
 
   // Any activity in the signed-out tab, such as a failed sign-in, saves its own (empty) state.
@@ -478,7 +484,7 @@ test('a signed-out tab does not sign out a tab that logs in', async ({
   await expect(otherLogin.invalidCredentialsError).toBeVisible();
   await flushPersistence(other);
   expect(await readCache(page)).not.toBe(null);
-  await expect(homePage.sidebar).toBeVisible();
+  await expect(homePage.accountName).toHaveText(freshAccount.name);
 });
 
 test('a logout that could not reach Wisp is completed once it is reachable again', async ({
@@ -547,16 +553,16 @@ test('logout clears private data even when its pending marker cannot be stored',
 test('two reconnecting tabs finish a pending logout only once', async ({
   page,
   context,
-  freshAccount: _account,
+  freshAccount,
   homePage,
 }) => {
   test.setTimeout(30000);
   await page.goto('/');
-  await expect(homePage.sidebar).toBeVisible();
+  await expectSignedInAs(homePage, freshAccount);
   const other = await context.newPage();
   const otherHome = new HomePage(other);
   await other.goto('/');
-  await expect(otherHome.sidebar).toBeVisible();
+  await expectSignedInAs(otherHome, freshAccount);
   await waitForOfflineShell(page);
   await waitForOfflineShell(other);
   await context.setOffline(true);
@@ -674,16 +680,16 @@ test('a save finishing after logout and a new login does not sign out the new ac
 test('logout clears saved data in other open tabs too', async ({
   page,
   context,
-  freshAccount: _account,
+  freshAccount,
   homePage,
 }) => {
   await page.goto('/');
-  await expect(homePage.sidebar).toBeVisible();
+  await expectSignedInAs(homePage, freshAccount);
   await expect.poll(() => readCache(page)).not.toBe(null);
   const other = await context.newPage();
   const otherHome = new HomePage(other);
   await other.goto('/');
-  await expect(otherHome.sidebar).toBeVisible();
+  await expectSignedInAs(otherHome, freshAccount);
   await homePage.logOut();
   await expect(page).toHaveURL(/\/login$/);
   await expect(otherHome.sidebar).toBeHidden();
@@ -699,13 +705,13 @@ test('a signed-out tab that finds a new session signs out again when that sessio
 }) => {
   await context.clearCookies();
   await new LoginPage(page).login(freshAccount.email, freshAccount.password);
-  await expect(homePage.sidebar).toBeVisible();
+  await expectSignedInAs(homePage, freshAccount);
   await homePage.logOut();
   await expect(page).toHaveURL(/\/login$/);
 
   const other = await context.newPage();
   await new LoginPage(other).login(freshAccount.email, freshAccount.password);
-  await expect(new HomePage(other).sidebar).toBeVisible();
+  await expectSignedInAs(new HomePage(other), freshAccount);
   const sessionFound = page.waitForResponse(
     (response) => new URL(response.url()).pathname.endsWith('/accounts/me') && response.ok(),
   );
@@ -713,7 +719,7 @@ test('a signed-out tab that finds a new session signs out again when that sessio
   await context.setOffline(false);
   await sessionFound;
   await page.getByRole('link', {name: 'Wisp home'}).click();
-  await expect(homePage.sidebar).toBeVisible();
+  await expectSignedInAs(homePage, freshAccount);
 
   await logOutOnServer(page);
   await refocus(page);
@@ -731,7 +737,7 @@ test('a logout in another tab leaves a signed-out tab where it is', async ({
   await other.navigate();
   await other.emailInput.fill('person@example.com');
   await new LoginPage(page).login(freshAccount.email, freshAccount.password);
-  await expect(homePage.sidebar).toBeVisible();
+  await expectSignedInAs(homePage, freshAccount);
   await expect.poll(() => readCache(page)).not.toBe(null);
   // Registered after the app's own listener, so it fires once the app has handled the logout.
   await other.page.evaluate((key) => {

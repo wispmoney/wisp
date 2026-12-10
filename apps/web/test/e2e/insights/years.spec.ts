@@ -36,15 +36,24 @@ const textEdges = (row: Locator) =>
     }),
   );
 
-/** Scrolls `region` into view and waits for its scroll event, which would close a tip opened before it. */
+/**
+ * Scrolls `region` into view and waits for the page's scroll event, which would close a tip opened before it. The page
+ * scrolls in the content card from `md` up, else the document.
+ */
 const scrollIntoView = (region: Locator) =>
   region.evaluate(
     (element) =>
       new Promise((resolve) => {
-        const before = window.scrollY;
+        const card = element.closest<HTMLElement>('[data-page-scroller]');
+        const scroller =
+          card && getComputedStyle(card).overflowY !== 'visible'
+            ? card
+            : document.scrollingElement!;
+        const before = scroller.scrollTop;
         element.scrollIntoView({block: 'center'});
-        if (window.scrollY === before) resolve(null);
-        else window.addEventListener('scroll', () => resolve(null), {once: true});
+        if (scroller.scrollTop === before) resolve(null);
+        // Capturing, since an element's scroll event doesn't bubble to the window.
+        else window.addEventListener('scroll', () => resolve(null), {once: true, capture: true});
       }),
   );
 

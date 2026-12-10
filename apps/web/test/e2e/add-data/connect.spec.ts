@@ -6,6 +6,7 @@ import {API_URL, expect, test} from '../../fixtures';
 import {mockAccountsApi} from '../../utils/accounts';
 import {fulfillJson, fulfillRedirect, mockJson} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
+import {boxOf} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
 const BANK = {name: 'Example Bank', country: 'NL', logoUrl: null};
@@ -174,6 +175,27 @@ test.describe('Connect a bank from Add data', () => {
     expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
     expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
     await expect(sheet.getByRole('heading', {name: 'Connect Example Bank'})).toBeVisible();
+
+    // On a short window the step scrolls, and the wheel brings Continue and the line under it into view.
+    await page.setViewportSize({width: 1440, height: 320});
+    const step = sheet.getByTestId('bank-connection-confirm-scroll-area');
+    const viewport = step.locator('[data-radix-scroll-area-viewport]');
+    await expect
+      .poll(() => viewport.evaluate((element) => element.scrollHeight > element.clientHeight))
+      .toBe(true);
+    await step.hover();
+    await page.mouse.wheel(0, 1000);
+    await expect
+      .poll(() =>
+        viewport.evaluate(
+          (element) => element.scrollTop + element.clientHeight >= element.scrollHeight - 1,
+        ),
+      )
+      .toBe(true);
+    const [shown, action] = await Promise.all([boxOf(viewport), boxOf(continueButton)]);
+    expect(action.y).toBeGreaterThanOrEqual(shown.y);
+    expect(action.y + action.height).toBeLessThanOrEqual(shown.y + shown.height);
+    await page.setViewportSize({width: 1440, height: 900});
 
     hold = new Promise<void>((resolve) => (release = resolve));
     try {

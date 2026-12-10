@@ -34,7 +34,6 @@ import {
 } from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
-import {SCROLL_END_INSET} from '@/components/ui/scroll-area';
 import {TooltipProvider} from '@/components/ui/tooltip';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
@@ -92,7 +91,7 @@ import {badgeCount} from '@/utils/badge-count';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
-import {pageScroller} from '@/utils/page-scroller';
+import {PAGE_END_INSET, pageScroller} from '@/utils/page-scroller';
 import {pageHead} from '@/utils/page-title';
 import {savedDataStatus} from '@/utils/query-status';
 
@@ -360,6 +359,7 @@ function TransactionsPage() {
 
   const [toolbarMarker, toolbarStuck] = useScrolledAbove();
   const footerClearance = useFooterClearance();
+  const dockClearance = useFooterClearance({cardOnly: true});
   const categorizeList = filters.waiting ? 'waiting' : 'uncategorized';
   const toCategorize = filters.waiting ? (reviewCounts?.waiting ?? 0) : uncategorized;
   const categorize = (filters.uncategorized || filters.waiting) && toCategorize > 0 && (
@@ -561,7 +561,7 @@ function TransactionsPage() {
           aria-label='Selected transactions'
           summary={selectionSummary}
           onClear={endSelection}
-          ref={footerClearance}
+          ref={dockClearance}
           className={LIST_FOOTER}
           data-testid='bank-transaction-bulk-bar'
         >
@@ -749,32 +749,43 @@ function countOtherFilters(filters: ReturnType<typeof useBankTransactionLedger>[
   );
 }
 
-/** Keeps what the keyboard focuses clear of the list's footer, the totals or the dock, which covers the last rows. */
-function useFooterClearance() {
-  return useCallback((footer: HTMLElement | null) => {
-    if (!footer) return;
-    let root = pageScroller() ?? document.documentElement;
-    const clear = () => {
-      root.style.scrollPaddingBottom = '';
-      root.parentElement?.style.removeProperty(SCROLL_END_INSET);
-    };
-    const update = () => {
-      clear();
-      root = pageScroller() ?? document.documentElement;
-      const covered = footer.offsetHeight + (parseFloat(getComputedStyle(footer).bottom) || 0);
-      root.style.scrollPaddingBottom = `${covered}px`;
-      if (root !== document.documentElement)
-        root.parentElement?.style.setProperty(SCROLL_END_INSET, `${covered}px`);
-    };
-    const observer = new ResizeObserver(update);
-    observer.observe(footer);
-    window.addEventListener('resize', update);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', update);
-      clear();
-    };
-  }, []);
+/**
+ * Keeps what the keyboard focuses clear of the list's footer, the totals or the dock, which covers the last rows. With
+ * `cardOnly`, only inside the content card: vaul won't drag a drawer down while the document behind it is scrolled, so
+ * on a phone the dock opening its drawers mustn't scroll the document further.
+ */
+function useFooterClearance({cardOnly = false}: {cardOnly?: boolean} = {}) {
+  return useCallback(
+    (footer: HTMLElement | null) => {
+      if (!footer) return;
+      let root = pageScroller() ?? document.documentElement;
+      const clear = () => {
+        root.style.scrollPaddingBottom = '';
+        root.parentElement?.style.removeProperty(PAGE_END_INSET);
+      };
+      const update = () => {
+        clear();
+        root = pageScroller() ?? document.documentElement;
+        const style = getComputedStyle(footer);
+        if (cardOnly && root === document.documentElement) return;
+        // On short windows the footer scrolls with the list and covers nothing.
+        if (style.position !== 'sticky') return;
+        const covered = footer.offsetHeight + (parseFloat(style.bottom) || 0);
+        root.style.scrollPaddingBottom = `${covered}px`;
+        if (root !== document.documentElement)
+          root.parentElement?.style.setProperty(PAGE_END_INSET, `${covered}px`);
+      };
+      const observer = new ResizeObserver(update);
+      observer.observe(footer);
+      window.addEventListener('resize', update);
+      return () => {
+        observer.disconnect();
+        window.removeEventListener('resize', update);
+        clear();
+      };
+    },
+    [cardOnly],
+  );
 }
 
 function useScrolledAbove() {

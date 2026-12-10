@@ -50,7 +50,7 @@ is built in three layers in `src/index.css`.
 **1. Scales.** Raw 12-step colours that components never use. Grey (untinted neutrals) and Midnight
 follow Radix's custom-palette method with the Wisp anchors at their nearest steps; green, amber, red
 and blue are Radix's published scales, light step 11 darkened slightly so status text clears 4.5:1
-on the page and a hovered or open row, and used for light status fills. Light adds in-between steps.
+on the page and a hovered or open row, and used for light status fills.
 
 **2. Roles**, named by job in Primer's style; only this layer reads the scales.
 
@@ -105,12 +105,11 @@ Headline figures (a balance, a transaction's amount) are `numeric` display sizes
 ### Spacing and layout
 
 Spacing is Tailwind's 4px scale: card padding `p-4`, cards `gap-3` apart, columns inside a card
-`gap-4` apart. Every heading has its description just under, content below and a side action
-overhanging.
+`gap-4` apart. A heading has its description just under, content below, a side action overhanging.
 
 The shell puts one content column beside the sidebar, or under a phone header above a tab bar;
-Settings uses a narrower one. From `md` the content scrolls in a `content` card 8px inside the
-window (`SidebarInset`), content 24px in; phones have none. Scrollbars follow the input
+Settings uses a narrower one. From `md` content scrolls in a `content` card 8px inside the
+window (`SidebarInset`), 24px in; phones have none. Scrollbars follow the input
 (`ScrollArea`).
 Responsive behaviour is structural: tables scroll or become rows; nothing needs hover.
 
@@ -132,12 +131,12 @@ chart tips may lift. Modal backdrops use `scrim`. No glow, glass or nested shado
 ### Motion
 
 Motion is brief, subtle and off under reduced motion; never animate financial
-values continuously. Overlays and presses share motion classes in `src/index.css`.
+values continuously. Overlays and presses share motion classes (`src/index.css`).
 
 ### Icons
 
-Lucide icons, 16px in controls. A meaningful icon has a text equivalent; a decorative one is
-`aria-hidden`.
+Lucide, 16px in controls; the phone tab bar's are 22px. A meaningful icon has a text
+equivalent; a decorative one is `aria-hidden`.
 
 ### Enforcement
 
