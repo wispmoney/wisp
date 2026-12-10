@@ -1,9 +1,11 @@
 import type {Locator, Page} from '@playwright/test';
 import type {
   BankAccountJoinCandidate,
+  BankBalanceTrend,
   BankConnection,
   UpdateBankAccountRequest,
 } from '@wisp/contracts';
+import {addDays, addMonths, format, parseISO} from 'date-fns';
 
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {SEEDED_TRANSACTION_YEAR_NOW} from '../../constants/seed.constants';
@@ -1067,20 +1069,12 @@ test.describe('mocked Enable Banking bank connection', () => {
         const url = new URL(route.request().url());
         const to = url.searchParams.get('to')!;
         dayRequests.push({from: url.searchParams.get('from')!, to});
-        const periods = [1, 0].map((daysBack, index) => {
-          const day = new Date(`${to}T00:00:00`);
-          day.setDate(day.getDate() - daysBack);
-          const end = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
-          const own = (2500 + 50 * index).toFixed(2);
-          return {
-            start: end,
-            end,
-            complete: daysBack > 0,
-            total: null,
-            accounts: [{id: pounds.id, balance: (Number(own) * 1.17).toFixed(2), ownBalance: own}],
-          };
+        const trend = balanceTrend([{id: pounds.id, start: 2500, step: 50, rate: 1.17}], 2);
+        const periods = trend.periods.map((period, index) => {
+          const end = format(addDays(parseISO(to), index - 1), 'yyyy-MM-dd');
+          return {...period, start: end, end};
         });
-        return fulfillJson(route, {baseCurrency: 'EUR', interval: 'day', periods});
+        return fulfillJson(route, {...trend, interval: 'day', periods} satisfies BankBalanceTrend);
       },
     );
     await page.goto(`/accounts?accountId=${pounds.id}`);
@@ -1113,10 +1107,13 @@ test.describe('mocked Enable Banking bank connection', () => {
       .getByRole('radiogroup', {name: 'Balance range'})
       .getByRole('radio', {name: '3 months'});
     await panelThreeMonths.click();
-    await expect(chart).toHaveAccessibleName('Balance at each day end, from £2,500 to £2,550.');
-    expect(dayRequests).toHaveLength(1);
+    await expect(panelThreeMonths).toBeChecked();
     await expect(totalRange.getByRole('radio', {name: '1 year'})).toBeChecked();
     await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${pounds.id}$`));
+    await expect(chart).toHaveAccessibleName('Balance at each day end, from £2,500 to £2,550.');
+    expect(dayRequests).toHaveLength(1);
+    const {from, to} = dayRequests[0];
+    expect(from).toBe(format(addDays(addMonths(parseISO(to), -3), 1), 'yyyy-MM-dd'));
   });
 
   test.describe('on a touch phone', () => {
