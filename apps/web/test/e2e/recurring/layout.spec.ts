@@ -9,6 +9,7 @@ import {
 import {expect, test} from '../../fixtures';
 import {
   animationsSettled,
+  atLargeDefaultFont,
   atLargeText,
   boxOf,
   brokenAmounts,
@@ -87,7 +88,7 @@ for (const [name, lists] of [
   ['empty-month', emptyMonthRecurring],
 ] as const) {
   for (const {width, theme} of layouts) {
-    test(`Recurring fits ${name} data at ${width}px in ${theme}`, async ({page}) => {
+    test(`Recurring fits ${name} data at ${width}px in ${theme}`, async ({page, browserName}) => {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.setViewportSize({width, height: 1000});
@@ -112,9 +113,26 @@ for (const [name, lists] of [
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await offRows(page)).toEqual([]);
+      const chart = page.getByTestId('recurring-chart');
+      const readout = chart.getByTestId('chart-readout');
+      const brokenChartAmounts = async () => {
+        const shown = `${await page.getByTestId('recurring-figure').textContent()}${await chart.textContent()}`;
+        return (await brokenAmounts(page)).filter((amount) => shown.includes(amount ?? ''));
+      };
       await atLargeText(page, async () => {
         await expectNoHorizontalOverflow(page);
         expect.soft(await brokenStrip(page)).toEqual([]);
+        const day = chart.locator('[data-testid="recurring-day-strip"] [data-kind]').first();
+        if (await day.count()) {
+          await chart.scrollIntoViewIfNeeded();
+          const before = await boxOf(chart);
+          await day.hover();
+          await expect(readout).not.toHaveText('');
+          expect.soft(await boxOf(chart)).toEqual(before);
+          await expectNoHorizontalOverflow(page);
+          expect.soft(await brokenChartAmounts()).toEqual([]);
+          await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
+        }
       });
 
       await page.getByRole('radio', {name: 'All', exact: true}).click();
@@ -124,7 +142,24 @@ for (const [name, lists] of [
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await offRows(page)).toEqual([]);
-      await atLargeText(page, () => expectNoHorizontalOverflow(page));
+      await atLargeText(page, async () => {
+        await expectNoHorizontalOverflow(page);
+        await chart.scrollIntoViewIfNeeded();
+        const before = await boxOf(chart);
+        const plot = await boxOf(panelChart(chart));
+        await page.mouse.move(plot.x + plot.width / 2, plot.y + plot.height / 2);
+        await expect(readout).not.toHaveText('');
+        expect.soft(await boxOf(chart)).toEqual(before);
+        await expectNoHorizontalOverflow(page);
+        expect.soft(await brokenChartAmounts()).toEqual([]);
+        await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
+      });
+      // With details open beside the list, larger text closes the rail as the default font setting does; html's font
+      // size alone would leave it open beside a list too narrow for any page.
+      const withDetailsAtLargeText = async (check: () => Promise<void>) => {
+        if (width < 1024) return atLargeText(page, check);
+        if (browserName === 'chromium') return atLargeDefaultFont(page, check);
+      };
 
       // A series opened far down the list leaves the list where it was.
       const lastRow = page.locator('main [data-testid^="recurring-series-"]').last();
@@ -151,7 +186,7 @@ for (const [name, lists] of [
         boxOf(detail.getByRole('button', {name: 'Close details'})),
       ]);
       expect.soft(closeBox.x + closeBox.width).toBeLessThanOrEqual(frameBox.x + frameBox.width);
-      await atLargeText(page, () => expectNoHorizontalOverflow(page));
+      await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
 
       // A counted series, with its properties and payments, also fits at the largest text.
       const counted = [...data.expenses.series, ...data.income.series].find(
@@ -180,7 +215,7 @@ for (const [name, lists] of [
         await detail.getByRole('heading', {level: 2}).hover();
         await expect(headline).toHaveText(/about/);
       }
-      await atLargeText(page, () => expectNoHorizontalOverflow(page));
+      await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
 
       expect(errors).toEqual([]);
     });

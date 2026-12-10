@@ -370,7 +370,6 @@ test.describe('a series payment among one-off payments to the same payee', () =>
       periods: [],
     });
     await page.goto(`/transactions?transactionId=${JULY_ID}`);
-    // Under the transaction's own settings, one row to each panel it belongs to, merchant first, then History.
     const inspector = page.getByTestId('bank-transaction-inspector');
     const links = inspector.getByTestId('transaction-links');
     await expect(links.locator('> *')).toHaveText([
@@ -389,6 +388,9 @@ test.describe('a series payment among one-off payments to the same payee', () =>
       boxOf(links.getByTestId('recurring-series')),
     ]);
     expect(seriesRow.height).toBe(merchantRow.height);
+    await expect(
+      links.getByTestId('recurring-series').getByTestId('merchant-logo-tile'),
+    ).toBeVisible();
     await expect(links.getByTestId('recurring-series')).toHaveAttribute(
       'href',
       `/recurring?series=${series.key}`,

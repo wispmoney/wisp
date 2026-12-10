@@ -254,6 +254,21 @@ export async function atLargeText(page: Page, check: () => Promise<void>) {
   await page.addStyleTag({content: 'html { font-size: 100%; }'});
 }
 
+/**
+ * Runs `check` with a 24px default font, as the browser's font-size setting gives it. Unlike `atLargeText`, rem media
+ * queries move too, so a rail that needs 64rem closes as it does for someone with that setting. Chromium only, through
+ * DevTools.
+ */
+export async function atLargeDefaultFont(page: Page, check: () => Promise<void>) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.setFontSizes', {fontSizes: {standard: 24}});
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  await check();
+  await cdp.send('Page.setFontSizes', {fontSizes: {standard: 16}});
+}
+
 type AuthPageEntrance = {element: string; shownAtOnce: boolean};
 
 /**

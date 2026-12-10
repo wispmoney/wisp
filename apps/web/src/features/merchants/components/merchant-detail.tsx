@@ -21,7 +21,6 @@ import {formatBankTransactionDate} from '@/features/banking/utils/formatters';
 import {IntervalToggle} from '@/features/dashboard/components/interval-toggle';
 import {TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {
-  PANEL_CHART_HEIGHT,
   PanelBarChart,
   type PanelChartNote,
   PanelChartTitle,
@@ -29,6 +28,7 @@ import {
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
 import {formatMonth} from '@/features/dashboard/utils/month';
+import {PANEL_CHART_HEIGHTS} from '@/features/dashboard/utils/panel-chart-heights';
 import {latestWindow} from '@/features/dashboard/utils/period-window';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useIsMobile} from '@/hooks/use-is-mobile';
@@ -255,7 +255,7 @@ function usePeriodsChart(merchant: MerchantGroup, hasIncome: boolean, enabled: b
     if (isPending || !loaded) {
       return (
         <Skeleton
-          className={cn(PANEL_CHART_HEIGHT, 'rounded-lg')}
+          className={cn(PANEL_CHART_HEIGHTS.panel, 'rounded-lg')}
           role='img'
           aria-label='Loading spending over time'
         />

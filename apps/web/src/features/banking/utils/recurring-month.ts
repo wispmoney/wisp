@@ -1,6 +1,9 @@
 import type {RecurringDuePayment, RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
 
-import {toCents} from '@/features/dashboard/utils/money';
+import {formatMoney, toCents} from '@/features/dashboard/utils/money';
+import {countLabel} from '@/features/merchants/utils/merchant-format';
+
+import {formatAmount, formatEstimate, signed} from './recurring-format';
 
 export type MonthItemKind = 'late' | 'coming' | 'paid';
 
@@ -83,3 +86,21 @@ export function itemTotals(items: readonly MonthItem[]) {
       .reduce((total, item) => total + (item.cents ?? 0), 0);
   return {out: sum('EXPENSE'), in: sum('INCOME')};
 }
+
+/**
+ * A payment's amount in the base currency where the API gave one, otherwise the series' own. A varying amount not yet
+ * paid is an estimate: "about €63".
+ */
+export function itemAmount({series, cents, kind}: MonthItem, baseCurrency: string | null) {
+  if (cents === null) return signed(series, formatAmount(series));
+  return signed(
+    series,
+    kind !== 'paid' && series.amountKind === 'VARIABLE'
+      ? formatEstimate(cents / 100, baseCurrency)
+      : formatMoney(cents / 100, baseCurrency),
+  );
+}
+
+/** Said beside a figure that leaves out payments whose amount has no base-currency value yet. */
+export const unconvertedNote = (count: number) =>
+  `${countLabel(count, 'amount')} not converted yet`;

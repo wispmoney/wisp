@@ -458,8 +458,6 @@ for (const viewport of [
     ]);
     expect(await barFills(detail(page))).toEqual([await themeColour(page, 'chart-primary')]);
     await expect(panelChart(detail(page)).locator('.recharts-reference-line line')).toHaveCount(1);
-    // Inspecting a bar puts its amount in the headline and its date at the right of the chart's title line, and the
-    // chart stays put; leaving the chart puts the series back.
     const note = detail(page).getByTestId('chart-readout');
     const chartTitle = detail(page).getByRole('heading', {name: 'Last 6 payments'});
     await expect(note).toHaveText('');
@@ -787,8 +785,23 @@ test('shows a payment with no converted amount at its own price and leaves it ou
   await expect(row(section(page, 'Tuesday 27 October'), APP_STORE_KEY)).toContainText('$9.99');
   await expect(row(section(page, 'Tuesday 27 October'), APP_STORE_KEY)).not.toContainText('€');
   await expect(row(section(page, 'Late'), {name: 'Example Hosting'})).toContainText('$5.00');
-  // Nothing goes out on its day, so its bar stays flat while it can still be tapped.
-  await expect(page.getByTestId('recurring-day-2026-10-27')).toHaveAttribute('data-kind', 'coming');
+  const appStoreDay = page.getByTestId('recurring-day-2026-10-27');
+  await expect(appStoreDay).toHaveAttribute('data-kind', 'coming');
+  await expect(appStoreDay.locator('[data-part="coming"]')).toBeVisible();
+  await appStoreDay.hover();
+  await expect(figureOf(page)).toHaveText(
+    'Due that day$9.99Example App Store · 1 amount not converted yet',
+  );
+  await showView(page, 'All');
+  const chart = page.getByTestId('recurring-chart');
+  await expect(chart.getByRole('row').nth(1).getByRole('cell')).toHaveText([
+    '4 bills',
+    '€60.00, 2 amounts not converted yet',
+  ]);
+  await inspectBar(page, chartBars(chart).first());
+  await expect(figureOf(page)).toHaveText(
+    'Bills that month€604 bills · 2 amounts not converted yet',
+  );
 });
 
 // The API owns consolidation and eligibility; this only verifies consumption of its DTOs.
@@ -1254,9 +1267,16 @@ for (const width of [1280, 390]) {
     // Last month's payments sit on the 1st, so the bars add up to the figures.
     const first = page.getByTestId('recurring-day-2026-10-01');
     await expect(first).toHaveAttribute('data-kind', 'late');
-    await expect(first).toHaveAccessibleName(
-      'Thu 1 Oct · Example Phone, Example Rentals · €680.00',
-    );
+    const parts = await first
+      .locator('[data-part]')
+      .evaluateAll((spans) =>
+        spans.map((span) => [span.dataset.part, span.getBoundingClientRect().height]),
+      );
+    expect(parts.map(([part]) => part)).toEqual(['paid', 'late']);
+    expect(parts[0][1]).toBeGreaterThan(Number(parts[1][1]) * 5);
+    await expect(
+      page.getByRole('row', {name: /^Thursday 1 October, late, paid/}).getByRole('cell'),
+    ).toHaveText(['Late, paid', 'Example Phone, Example Rentals', '€680.00']);
     await first.click();
     await expect(section(page, 'Late')).toBeInViewport();
     await page.getByRole('button', {name: /^Paid in October/}).click();
