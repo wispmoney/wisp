@@ -23,6 +23,7 @@ const format = (auditId, value) =>
 
 const runsByPath = new Map();
 const errors = [];
+let warned = false;
 for (const file of readdirSync(dir).filter((name) => /^lhr-.*\.json$/.test(name))) {
   const lhr = JSON.parse(readFileSync(join(dir, file), 'utf8'));
   const path = new URL(lhr.requestedUrl).pathname;
@@ -48,8 +49,10 @@ const rows = [...runsByPath].map(([path, lhrs]) => {
   }
   const cells = METRICS.map(([auditId]) => {
     const value = median(lhrs.map((lhr) => lhr.audits[auditId].numericValue));
-    const budget = assertions[auditId][1].maxNumericValue;
-    return `${format(auditId, value)} ${value > budget ? '❌' : '✅'} / ${format(auditId, budget)}`;
+    const [level, {maxNumericValue: budget}] = assertions[auditId];
+    if (value <= budget) return `${format(auditId, value)} ✅ / ${format(auditId, budget)}`;
+    if (level === 'warn') warned = true;
+    return `${format(auditId, value)} ${level === 'warn' ? '⚠️' : '❌'} / ${format(auditId, budget)}`;
   });
   return `| ${path} | ${lhrs.length} | ${cells.join(' | ')} |`;
 });
@@ -59,6 +62,12 @@ const summary = [
   `| Page | Runs | ${METRICS.map(([, name]) => name).join(' | ')} |`,
   `| --- | --- | ${METRICS.map(() => '---').join(' | ')} |`,
   ...rows,
+  ...(warned
+    ? [
+        '',
+        '⚠️ Over a budget that only warns: blocking time varies too much between CI runners to fail on.',
+      ]
+    : []),
   ...errors.map((error) => `\n**Failed:** ${error}`),
 ];
 
