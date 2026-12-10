@@ -63,26 +63,28 @@ const date = (value: string) => parseCalendarDate(value);
 const day = (value: string) => format(date(value), 'd MMM');
 /**
  * Opening details beside the list narrows it, and its rows can change from one line to two a frame or more later: the
- * opened row stays where it was through that reflow, unless the owner scrolls first.
+ * opened row stays where it was through that reflow, for a second or until the owner scrolls or clicks.
  */
+let stopKeeping: (() => void) | null = null;
+
 function keepInPlace(row: HTMLElement) {
+  stopKeeping?.();
   const top = row.getBoundingClientRect().top;
-  const list = row.closest('main') ?? document.body;
   const observer = new ResizeObserver(() => {
     const moved = row.getBoundingClientRect().top - top;
     if (row.isConnected && Math.abs(moved) > 1) window.scrollBy(0, moved);
   });
+  const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
   const stop = () => {
+    window.clearTimeout(timer);
     observer.disconnect();
-    window.removeEventListener('wheel', stop);
-    window.removeEventListener('touchstart', stop);
-    window.removeEventListener('keydown', stop);
+    for (const event of events) window.removeEventListener(event, stop);
+    stopKeeping = null;
   };
-  observer.observe(list);
-  window.addEventListener('wheel', stop, {passive: true, once: true});
-  window.addEventListener('touchstart', stop, {passive: true, once: true});
-  window.addEventListener('keydown', stop, {once: true});
-  window.setTimeout(stop, 1000);
+  const timer = window.setTimeout(stop, 1000);
+  stopKeeping = stop;
+  observer.observe(row.closest('main') ?? document.body);
+  for (const event of events) window.addEventListener(event, stop, {passive: true});
 }
 
 function scrollToSection(id: string) {

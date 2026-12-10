@@ -234,7 +234,7 @@ function usePeriodsChart(merchant: MerchantGroup, hasIncome: boolean, enabled: b
   const period = inspected === null ? undefined : shown[inspected];
   const note = (period: MerchantGroupPeriod): PanelChartNote => {
     const when = `${periodLabel(period, interval)}${period.complete ? '' : ' so far'}`;
-    if (showsReceived(period)) return {when: incomeOnly ? when : `${when} · received`};
+    if (showsReceived(period)) return {when};
     return toCents(period.received) > 0
       ? {when, amount: `+${money(period.received)} received`}
       : {when};

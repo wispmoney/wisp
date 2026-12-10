@@ -871,7 +871,7 @@ for (const scenario of [
     await inspectBar(page, chartBars(overTime).nth(2));
     await expect(headline).toHaveText('+€93,827.43');
     await expect(headline).toHaveCSS('color', await themeColour(page, 'success'));
-    await expect(note).toHaveText('Week of 24 Aug 2026 · received');
+    await expect(note).toHaveText('Week of 24 Aug 2026');
     expect((await boxOf(panelChart(overTime).locator('svg.recharts-surface'))).y).toBe(
       chartBefore.y,
     );
