@@ -26,6 +26,7 @@ export function ReportingCurrencyRow() {
       settings={settings}
       trigger={
         <SettingsRowButton
+          id='setting-main-currency'
           label='Main currency'
           value={
             <span data-testid='account-reporting-currency'>

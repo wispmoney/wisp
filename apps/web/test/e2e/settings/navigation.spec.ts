@@ -3,9 +3,9 @@ import type {Locator, Page} from '@playwright/test';
 import {AI_ALLOWANCE, createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 import {mockBankConnections, mockBankRefresh, mockEmptyHome} from '../../utils/api-mocks';
-import {effectiveOpacity, expectSubPageHeader} from '../../utils/layout';
+import {animationsSettled, boxOf, effectiveOpacity, pageScroller} from '../../utils/layout';
 
-// The service worker would serve route code from its cache, past the delays below.
+// The service worker would serve route code from its cache, past the delay below.
 test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
 
 test.beforeEach(async ({page}) => {
@@ -110,53 +110,163 @@ async function expectGroups(nav: Locator) {
   expect(await effectiveOpacity(nav.getByText('Billing', {exact: true}))).toBeLessThan(1);
 }
 
+const settingsDialog = (page: Page) => page.getByRole('dialog', {name: 'Settings'});
+const HOME = /^https?:\/\/[^/]+\/(?:\?|$)/;
+
+async function expectClosedOver(page: Page, address: RegExp, underneath: Locator) {
+  await expect(settingsDialog(page)).toBeHidden();
+  await expect(page).toHaveURL(address);
+  await expect(underneath).toBeVisible();
+}
+
 test.describe('Settings navigation', () => {
-  test('on desktop, Settings opens Profile, every section is at its address and in its group in the list', async ({
+  test('on desktop, Settings opens over the page it is opened from, lists every section in its group, and closes back to that page', async ({
     page,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
-    await page.goto('/settings');
-    await expect(page).toHaveURL(/\/settings\/profile$/);
-    await expect(page.getByRole('heading', {level: 1})).toHaveText('Settings');
+    await page.goto('/help');
+    const helpHeading = page.getByRole('heading', {level: 1, name: 'Help'});
+    await expect(helpHeading).toBeVisible();
+    const scroller = pageScroller(page);
+    await scroller.evaluate((element) => (element.scrollTop = 600));
+    const scrollTop = () => scroller.evaluate((element) => element.scrollTop);
+    const gear = page.getByTestId('app-sidebar').getByRole('link', {name: 'Settings'});
 
-    const nav = page.getByRole('navigation', {name: 'Settings sections'});
+    await gear.click();
+    const dialog = settingsDialog(page);
+    await animationsSettled(dialog);
+    await expect(page).toHaveURL(/\/settings\/profile$/);
+    await expect(dialog.getByRole('heading', {level: 1})).toHaveText('Settings');
+    await expect(dialog.getByRole('heading', {level: 2, name: 'Profile'})).toBeVisible();
+    await expect(page.getByTestId('app-sidebar').locator('a[aria-current="page"]')).toHaveText(
+      'Settings',
+    );
+    // The page stays underneath, where it was left.
+    await expect(page.locator('h1', {hasText: 'Help'})).toBeAttached();
+    expect(await scrollTop()).toBe(600);
+
+    const nav = dialog.getByRole('navigation', {name: 'Settings sections'});
     await expect(nav.getByRole('link')).toHaveText([
       ...SECTIONS.map((section) => section.label),
       ...DOCUMENT_LINKS,
     ]);
     await expectGroups(nav);
 
-    for (const section of SECTIONS) {
-      await page.goto(`/settings/${section.path}`);
-      await expect.poll(() => currentLabels(nav)).toEqual([section.label]);
-      await expect(
-        page.getByRole('heading', {level: 2, name: section.label, exact: true}),
-      ).toBeVisible();
-      await expect(section.shows(page)).toBeVisible();
-    }
-
     for (const section of [...SECTIONS].reverse()) {
       await nav.getByRole('link', {name: section.label, exact: true}).click();
       await expect(page).toHaveURL(new RegExp(`/settings/${section.path}$`));
+      await expect(
+        dialog.getByRole('heading', {level: 2, name: section.label, exact: true}),
+      ).toBeVisible();
       await expect(section.shows(page)).toBeVisible();
       expect(await currentLabels(nav)).toEqual([section.label]);
     }
 
-    await page.goto('/settings/account');
-    await expect(page).toHaveURL(/\/settings\/profile$/);
+    // Switching sections replaced the address each time, so one Back closes Settings.
+    await page.goBack();
+    await expectClosedOver(page, /\/help$/, helpHeading);
+    expect(await scrollTop()).toBe(600);
+    await expect(gear).toBeFocused();
+
+    await gear.click();
+    await dialog.getByRole('button', {name: 'Close Settings'}).click();
+    await expectClosedOver(page, /\/help$/, helpHeading);
+    await expect(gear).toBeFocused();
+
+    await gear.click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expectClosedOver(page, /\/help$/, helpHeading);
+
+    await gear.click();
+    await expect(dialog).toBeVisible();
+    await page.mouse.click(10, 450);
+    await expectClosedOver(page, /\/help$/, helpHeading);
+    expect(await scrollTop()).toBe(600);
+
+    // A link to a section from a page of the app opens it over that page.
+    await page.getByRole('link', {name: 'Open Security'}).first().click();
+    await expect(page).toHaveURL(/\/settings\/security$/);
+    await expect(dialog.getByRole('heading', {level: 2, name: 'Security'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expectClosedOver(page, /\/help$/, helpHeading);
   });
 
-  test('on a phone, Settings opens over the page its gear is on and goes back to it', async ({
+  test('a Settings address opened afresh, or from the privacy notice, opens Settings over Home', async ({
     page,
   }) => {
+    await mockEmptyHome(page);
+    await mockBankRefresh(page);
+    await mockBankConnections(page, []);
+    await page.setViewportSize({width: 1440, height: 900});
+    const home = page.getByTestId('app-sidebar').getByRole('link', {name: 'Home', exact: true});
+
+    await page.goto('/settings');
+    await expect(page).toHaveURL(/\/settings\/profile$/);
+    await expect(page.getByTestId('edit-name-button')).toBeVisible();
+    await page.goto('/settings/account');
+    await expect(page).toHaveURL(/\/settings\/profile$/);
+
+    await page.goto('/settings/security');
+    const dialog = settingsDialog(page);
+    await expect(dialog.getByRole('heading', {level: 2, name: 'Security'})).toBeVisible();
+    await expect(page.getByTestId('change-password-button')).toBeVisible();
+    await dialog.getByRole('button', {name: 'Close Settings'}).click();
+    await expectClosedOver(page, HOME, home);
+    await expect(home).toHaveAttribute('aria-current', 'page');
+
+    await page.goto('/privacy');
+    await page.locator('main a[href="/settings/data"]').first().click();
+    await expect(page).toHaveURL(/\/settings\/data$/);
+    await expect(page.getByTestId('delete-account-button')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expectClosedOver(page, HOME, home);
+  });
+
+  test('Search settings finds a setting by part of its name, opens its section and highlights it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.goto('/settings/appearance');
+    const dialog = settingsDialog(page);
+    const search = dialog.getByRole('searchbox', {name: 'Search settings'});
+    const nav = dialog.getByRole('navigation', {name: 'Settings sections'});
+
+    await search.fill('zzz');
+    await expect(dialog.getByText('No setting matches.', {exact: true})).toBeVisible();
+    await expect(nav).toHaveCount(0);
+
+    await search.fill('PASS');
+    const results = dialog.getByRole('list', {name: 'Matching settings'}).getByRole('button');
+    await expect(results).toHaveText([/^Password\s*Security$/]);
+    await results.click();
+
+    await expect(page).toHaveURL(/\/settings\/security$/);
+    await expect(search).toHaveValue('');
+    await expect(nav).toBeVisible();
+    const row = page.getByTestId('change-password-button');
+    await expect(row).toBeInViewport();
+    // The row's wash comes and goes.
+    const wash = () => row.evaluate((element) => getComputedStyle(element).backgroundImage);
+    await expect.poll(wash).toContain('linear-gradient');
+    await expect.poll(wash, {timeout: 5000}).toBe('none');
+  });
+
+  test('on a phone, Settings covers the screen over the page its gear is on and drills into each section', async ({
+    page,
+  }) => {
+    await mockBankRefresh(page);
+    await mockBankConnections(page, []);
     await page.setViewportSize({width: 390, height: 844});
     await page.goto('/accounts');
     const header = page.getByTestId('app-phone-header');
     await header.getByRole('link', {name: 'Settings', exact: true}).click();
     await expect(page).toHaveURL(/\/settings$/);
-    await expectSubPageHeader(page, 'Settings');
-    const backToList = header.getByRole('link', {name: 'Back to Settings'});
-    const list = page.getByRole('navigation', {name: 'Settings sections'});
+    const dialog = settingsDialog(page);
+    await animationsSettled(dialog);
+    expect(await boxOf(dialog)).toEqual({x: 0, y: 0, width: 390, height: 844});
+    await expect(dialog.getByRole('heading', {level: 1})).toHaveText('Settings');
+    const list = dialog.getByRole('navigation', {name: 'Settings sections'});
     await expect(list.getByRole('link')).toHaveText([
       ...SECTIONS.map((section) => section.label),
       ...DOCUMENT_LINKS,
@@ -178,40 +288,28 @@ test.describe('Settings navigation', () => {
       0,
     );
 
+    const backToList = dialog.getByRole('button', {name: 'Back to Settings'});
     for (const section of SECTIONS) {
       await list.getByRole('link', {name: new RegExp(`^${section.label}`)}).click();
       await expect(page).toHaveURL(new RegExp(`/settings/${section.path}$`));
-      await expectSubPageHeader(page, section.label);
+      await expect(
+        dialog.getByRole('heading', {level: 2, name: section.label, exact: true}),
+      ).toBeVisible();
       await expect(section.shows(page)).toBeVisible();
       await backToList.click();
       await expect(page).toHaveURL(/\/settings$/);
       await expect(list).toBeVisible();
     }
-    await header.getByRole('button', {name: 'Back', exact: true}).click();
+
+    await dialog.getByRole('searchbox', {name: 'Search settings'}).fill('time');
+    await dialog.getByRole('button', {name: /^Time zone/}).click();
+    await expect(page).toHaveURL(/\/settings\/profile$/);
+    await expect(page.getByTestId('edit-time-zone-button')).toBeInViewport();
+
+    await dialog.getByRole('button', {name: 'Close Settings'}).click();
+    await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(/\/accounts$/);
     await expect(header.getByRole('link', {name: 'Wisp home'})).toBeVisible();
-
-    await page.goto('/settings/integrations');
-    await expectSubPageHeader(page, 'Integrations');
-    await expect(page.getByRole('navigation', {name: 'Settings sections'})).toHaveCount(0);
-    await backToList.click();
-    await expect(page).toHaveURL(/\/settings$/);
-    await header.getByRole('button', {name: 'Back', exact: true}).click();
-    await expect(page).toHaveURL(/\/$/);
-  });
-
-  test('only the section being opened is current while its code loads', async ({page}) => {
-    await page.setViewportSize({width: 1440, height: 900});
-    await page.goto('/settings/security');
-    const nav = page.getByRole('navigation', {name: 'Settings sections'});
-    await expect(page.getByTestId('change-password-button')).toBeVisible();
-
-    await delayRouteCode(page);
-    await nav.getByRole('link', {name: 'Integrations'}).click();
-    await expect(page).toHaveURL(/\/settings\/integrations$/);
-    expect(await currentLabels(nav)).toEqual(['Integrations']);
-    await expect(page.getByRole('heading', {name: 'Access tokens', exact: true})).toBeVisible();
-    expect(await currentLabels(nav)).toEqual(['Integrations']);
   });
 
   test('moves the phone tab bar marker as soon as another page opens', async ({page}) => {
@@ -219,14 +317,13 @@ test.describe('Settings navigation', () => {
     await mockBankRefresh(page);
     await mockBankConnections(page, []);
     await page.setViewportSize({width: 320, height: 700});
-    await page.goto('/settings/security');
+    await page.goto('/accounts');
     const tabBar = page.getByTestId('app-tab-bar');
-    // Settings opens from the header, so no tab marks it.
-    await expect(tabBar.locator('a[aria-current="page"]')).toHaveCount(0);
+    await expect.poll(() => currentLabels(tabBar)).toEqual(['Accounts']);
 
     await delayRouteCode(page);
     await tabBar.getByRole('link', {name: 'Home'}).click();
-    await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(?:\?|$)/);
+    await expect(page).toHaveURL(HOME);
     expect(await currentLabels(tabBar)).toEqual(['Home']);
   });
 });

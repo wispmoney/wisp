@@ -7,6 +7,7 @@ export function AccountDelete() {
       <SettingsList>
         <AccountDeleteDialog>
           <SettingsRowButton
+            id='setting-delete-account'
             label='Delete account'
             value='Permanently deletes all your bank data.'
             tone='destructive'

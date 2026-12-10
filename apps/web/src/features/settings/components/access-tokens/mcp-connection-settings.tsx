@@ -279,6 +279,7 @@ export function McpConnectionSettings({
   return (
     // Closed until asked for: the steps are needed once per tool, the tokens above every visit.
     <details
+      id='setting-connect-ai-tool'
       className='group overflow-hidden rounded-lg border bg-card'
       data-testid='mcp-connection'
     >

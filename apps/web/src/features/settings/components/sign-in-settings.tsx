@@ -24,10 +24,17 @@ export function SignInSettings() {
     <SettingsGroup id='sign-in-heading' title='Login'>
       <SettingsList>
         <PasswordChangeDialog
-          trigger={<SettingsRowButton label='Password' data-testid='change-password-button' />}
+          trigger={
+            <SettingsRowButton
+              id='setting-password'
+              label='Password'
+              data-testid='change-password-button'
+            />
+          }
         />
         <SettingsRowButton
           ref={row}
+          id='setting-two-factor'
           label='Two-factor authentication'
           value={twoFactorEnabled ? <span className='text-success'>On</span> : 'Off'}
           data-testid='two-factor-button'

@@ -1,13 +1,20 @@
 import {Link} from '@tanstack/react-router';
 import {ChartColumn, ChevronRight, LogOut} from 'lucide-react';
 
+import {SearchInput} from '@/components/shared/search-input';
 import {buttonVariants} from '@/components/ui/button';
-import {SupportBanner} from '@/features/support/components/support-banner';
 import {useIsOperator} from '@/hooks/use-current-account';
 import {useLogOut} from '@/hooks/use-logout';
 import {cn} from '@/utils/cn';
 
-import {SETTINGS_GROUPS, type SettingsSection} from '../sections';
+import {
+  SETTINGS_GROUPS,
+  type SettingSearchEntry,
+  type SettingsSection,
+  searchSettings,
+  settingsSection,
+} from '../sections';
+import type {SettingsView} from '../utils/settings-address';
 
 /** Pages to read, which open in a new tab as the website's pages will. */
 const DOCUMENT_LINKS = [
@@ -47,73 +54,152 @@ function DocumentLinks({className, buttons = false}: {className?: string; button
   );
 }
 
+/** Opens a section in place, keeping the page underneath: Back closes Settings rather than walking through sections. */
+function SectionLink({
+  section,
+  className,
+  current,
+  children,
+}: {
+  section: SettingsSection;
+  className: string;
+  current?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      to='.'
+      search={(previous: Record<string, unknown>) => ({...previous, settings: section.key})}
+      mask={{to: section.to}}
+      state={(previous) => previous}
+      replace
+      resetScroll={false}
+      aria-current={current ? 'page' : undefined}
+      className={className}
+    >
+      {children}
+    </Link>
+  );
+}
+
 const COMING_SOON = <span className='ml-auto text-label text-muted-foreground'>Coming soon</span>;
 /** A group's label, shown above it; the list it labels carries the same name for assistive technology. */
 const GROUP_LABEL = 'text-body-small font-medium text-muted-foreground';
 
-/** Every row keeps a transparent hairline so all icons share one column. */
-export function SettingsSectionNav({current}: {current: SettingsSection | undefined}) {
+const NAV_ROW =
+  'flex h-8 items-center gap-3 rounded-md px-2.5 text-body text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0';
+
+/** "Search settings": while it holds text, its results stand in for the section list. */
+export function SettingsSearchField({
+  value,
+  onValueChange,
+}: {
+  value: string;
+  onValueChange: (value: string) => void;
+}) {
+  return (
+    <SearchInput
+      value={value}
+      onValueChange={onValueChange}
+      placeholder='Search settings'
+      aria-label='Search settings'
+    />
+  );
+}
+
+export function SettingSearchResults({
+  query,
+  onPick,
+  className,
+}: {
+  query: string;
+  onPick: (entry: SettingSearchEntry) => void;
+  className?: string;
+}) {
+  const results = searchSettings(query);
+  if (results.length === 0)
+    return (
+      <p role='status' className={cn('text-body-small text-muted-foreground', className)}>
+        No setting matches.
+      </p>
+    );
+  return (
+    <ul aria-label='Matching settings' className={cn('flex flex-col', className)}>
+      {results.map((entry) => (
+        <li key={`${entry.section}-${entry.label}`}>
+          <button
+            type='button'
+            onClick={() => onPick(entry)}
+            className='flex min-h-8 w-full flex-col rounded-md px-2.5 py-1 text-left transition-colors hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11'
+          >
+            <span className='text-body'>{entry.label}</span>
+            <span className='text-label text-muted-foreground'>
+              {settingsSection(entry.section).label}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The section list beside a section, on desktop. */
+export function SettingsSectionNav({current}: {current: SettingsView}) {
   const isOperator = useIsOperator();
   return (
-    <div className='sticky top-8'>
-      <nav aria-label='Settings sections' className='flex flex-col gap-4'>
-        {SETTINGS_GROUPS.map((group) => (
-          <div key={group.label}>
-            <p aria-hidden='true' className={cn(GROUP_LABEL, 'px-2.5 pb-1')}>
-              {group.label}
-            </p>
-            <ul className='flex flex-col gap-0.5' aria-label={group.label}>
-              {group.sections.map((section) => {
-                if ('upcoming' in section) {
-                  return (
-                    <li
-                      key={section.label}
-                      aria-disabled='true'
-                      className='flex h-8 items-center gap-3 border border-transparent px-2.5 text-body text-muted-foreground [&>svg]:size-4 [&>svg]:shrink-0'
-                    >
-                      <section.icon aria-hidden='true' className='opacity-60' />
-                      <span className='min-w-0 truncate opacity-60'>{section.label}</span>
-                      {COMING_SOON}
-                    </li>
-                  );
-                }
-                const active = section === current;
+    <nav aria-label='Settings sections' className='flex flex-col gap-4'>
+      {SETTINGS_GROUPS.map((group) => (
+        <div key={group.label}>
+          <p aria-hidden='true' className={cn(GROUP_LABEL, 'px-2.5 pb-1')}>
+            {group.label}
+          </p>
+          <ul className='flex flex-col gap-0.5' aria-label={group.label}>
+            {group.sections.map((section) => {
+              if ('upcoming' in section) {
                 return (
-                  <li key={section.to}>
-                    <Link
-                      to={section.to}
-                      aria-current={active ? 'page' : undefined}
-                      className={cn(
-                        'flex h-8 items-center gap-3 rounded-md border border-transparent px-2.5 text-body text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0',
-                        active && 'border-border bg-card font-medium text-foreground',
-                      )}
-                    >
-                      <section.icon aria-hidden='true' />
-                      <span className='min-w-0 truncate'>{section.label}</span>
-                    </Link>
+                  <li
+                    key={section.label}
+                    aria-disabled='true'
+                    className='flex h-8 items-center gap-3 px-2.5 text-body text-muted-foreground [&>svg]:size-4 [&>svg]:shrink-0'
+                  >
+                    <section.icon aria-hidden='true' className='opacity-60' />
+                    <span className='min-w-0 truncate opacity-60'>{section.label}</span>
+                    {COMING_SOON}
                   </li>
                 );
-              })}
-            </ul>
-          </div>
-        ))}
-        {isOperator && (
-          <ul className='flex flex-col gap-0.5' aria-label='Operator'>
-            <li>
-              <Link
-                to='/stats'
-                className='flex h-8 items-center gap-3 rounded-md border border-transparent px-2.5 text-body text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0'
-              >
-                <ChartColumn aria-hidden='true' />
-                <span className='min-w-0 truncate'>Stats</span>
-              </Link>
-            </li>
+              }
+              const active = section.key === current;
+              return (
+                <li key={section.to}>
+                  <SectionLink
+                    section={section}
+                    current={active}
+                    className={cn(NAV_ROW, active && 'wash-selection font-medium text-foreground')}
+                  >
+                    <section.icon aria-hidden='true' />
+                    <span className='min-w-0 truncate'>{section.label}</span>
+                  </SectionLink>
+                </li>
+              );
+            })}
           </ul>
-        )}
-        <LogOutAction className='flex h-8 w-full items-center gap-3 rounded-md border border-transparent px-2.5 text-body hover:wash-hover pointer-coarse:min-h-11 [&>svg]:size-4' />
+        </div>
+      ))}
+      {isOperator && (
+        <ul className='flex flex-col gap-0.5' aria-label='Operator'>
+          <li>
+            <Link to='/stats' className={NAV_ROW}>
+              <ChartColumn aria-hidden='true' />
+              <span className='min-w-0 truncate'>Stats</span>
+            </Link>
+          </li>
+        </ul>
+      )}
+      <div className='mt-auto flex flex-col gap-2 border-t pt-3'>
+        <LogOutAction className='flex h-8 w-full items-center gap-3 rounded-md px-2.5 text-body hover:wash-hover pointer-coarse:min-h-11 [&>svg]:size-4' />
         <DocumentLinks className='px-2.5' />
-      </nav>
-    </div>
+      </div>
+    </nav>
   );
 }
 
@@ -121,11 +207,11 @@ const ROW = 'flex min-h-13 items-center gap-3 px-4 py-2';
 /** The section's icon, bare in a 20px column so the labels line up. */
 const ICON = 'size-5 shrink-0 text-muted-foreground';
 
+/** The section list Settings opens on, on phones; a section opens in its place. */
 export function SettingsSectionList() {
   const isOperator = useIsOperator();
   return (
     <nav aria-label='Settings sections' className='space-y-6'>
-      <SupportBanner />
       {SETTINGS_GROUPS.map((group) => (
         <div key={group.label}>
           <p aria-hidden='true' className={cn(GROUP_LABEL, 'px-4 pb-2')}>
@@ -146,8 +232,8 @@ export function SettingsSectionList() {
                 </li>
               ) : (
                 <li key={section.to}>
-                  <Link
-                    to={section.to}
+                  <SectionLink
+                    section={section}
                     className={cn(
                       ROW,
                       'press-feedback hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
@@ -156,7 +242,7 @@ export function SettingsSectionList() {
                     <section.icon aria-hidden='true' className={ICON} />
                     <span className='min-w-0 flex-1 text-body font-medium'>{section.label}</span>
                     <ChevronRight className='size-4 shrink-0 text-faint' aria-hidden='true' />
-                  </Link>
+                  </SectionLink>
                 </li>
               ),
             )}

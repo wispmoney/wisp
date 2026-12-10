@@ -6,6 +6,7 @@ import {
   redirect,
 } from '@tanstack/react-router';
 import {TanStackRouterDevtools} from '@tanstack/router-devtools';
+import {Suspense, lazy} from 'react';
 
 import {AppPhoneHeader, AppSidebar, AppTabBar} from '@/components/shared/layout/app-nav';
 import {ContentThemeColor} from '@/components/shared/layout/content-theme-color';
@@ -15,6 +16,7 @@ import {SidebarInset, SidebarProvider} from '@/components/ui/sidebar';
 import {AddDataDrop, AddDataProvider} from '@/features/add-data/components/add-data-provider';
 import {MONTH_PATTERN} from '@/features/dashboard/utils/month';
 import {DeviceAlerts} from '@/features/notifications/components/device-alerts';
+import {useSettingsView, validateSettingsSearch} from '@/features/settings/utils/settings-address';
 import {APP_TITLE} from '@/utils/page-title';
 
 export const Route = createRootRouteWithContext<{
@@ -23,6 +25,7 @@ export const Route = createRootRouteWithContext<{
 }>()({
   component: Root,
   head: () => ({meta: [{title: APP_TITLE}]}),
+  validateSearch: validateSettingsSearch,
   beforeLoad: ({location}) => openRetiredDialogLinks(location),
 });
 
@@ -52,6 +55,22 @@ function openRetiredDialogLinks({pathname, search}: ParsedLocation) {
       search: typeof merchant === 'string' ? {merchant} : {},
       replace: true,
     });
+}
+
+const SettingsDialog = lazy(() =>
+  import('@/features/settings/components/settings-dialog').then((module) => ({
+    default: module.SettingsDialog,
+  })),
+);
+
+function Settings() {
+  const view = useSettingsView();
+  if (!view) return null;
+  return (
+    <Suspense>
+      <SettingsDialog view={view} />
+    </Suspense>
+  );
 }
 
 function Root() {
@@ -92,6 +111,7 @@ function Root() {
         </SidebarInset>
         <AppTabBar />
         <DeviceAlerts />
+        <Settings />
         {import.meta.env.DEV && <TanStackRouterDevtools position='bottom-right' />}
       </AddDataProvider>
     </SidebarProvider>

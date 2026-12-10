@@ -35,6 +35,7 @@ import {
   getAutomaticSyncProblemForConnection,
   isConsentEndingSoon,
 } from '@/features/banking/utils/bank-sync-status';
+import {useSettingsView} from '@/features/settings/utils/settings-address';
 import {useBankSync} from '@/hooks/use-current-account';
 import {badgeCount} from '@/utils/badge-count';
 import {cn} from '@/utils/cn';
@@ -157,9 +158,7 @@ export function AppSidebar() {
   const badgeOf = useNavBadges();
   const {open, wide} = useSidebar();
   const expandable = wide && !open;
-  const settingsActive = useLocation({
-    select: (location) => location.pathname.startsWith('/settings'),
-  });
+  const settingsActive = useSettingsView() !== undefined;
 
   return (
     <Sidebar data-testid='app-sidebar'>
