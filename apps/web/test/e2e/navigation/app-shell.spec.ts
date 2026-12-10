@@ -121,30 +121,6 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   const home = await raised(nav.getByRole('link', {name: 'Home'}));
   expect(home.colour).toBe(card.colour);
   expect(home.border).not.toBe((await raised(nav.getByRole('link', {name: 'Insights'}))).border);
-  // Another page opens at its top, and Back returns to Home where it was left.
-  // WebKit eases a wheel scroll in over several frames: where it comes to rest is the place to come back to.
-  const scrolled = await viewport.evaluate(
-    (element) =>
-      new Promise<number>((resolve) => {
-        let last = element.scrollTop;
-        let still = 0;
-        const frame = () =>
-          requestAnimationFrame(() => {
-            still = element.scrollTop === last ? still + 1 : 0;
-            last = element.scrollTop;
-            if (still === 5) resolve(last);
-            else frame();
-          });
-        frame();
-      }),
-  );
-  await nav.getByRole('link', {name: 'Accounts'}).click();
-  await expect(page.getByRole('heading', {level: 1})).toHaveText('Accounts');
-  expect(await viewport.evaluate((element) => element.scrollTop)).toBe(0);
-  await page.goBack();
-  await expect(page).toHaveURL(HOME);
-  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(scrolled);
-
   for (const {label, url, heading, title} of desktopPages) {
     const link = nav.getByRole('link', {name: new RegExp(`^${label}`)});
     await link.click();
@@ -238,7 +214,7 @@ test('collapsed, the sidebar names its items beside them, over everything in the
   }
 });
 
-test("with a mouse, the content card's bar stays clear of the Transactions bars pinned over it", async ({
+test("with a mouse, the content card keeps a scrolled list's place for Back, and its bar stays clear of the Transactions bars pinned over it", async ({
   page,
 }) => {
   await page.setViewportSize({width: 1440, height: 900});
@@ -247,6 +223,17 @@ test("with a mouse, the content card's bar stays clear of the Transactions bars 
   const viewport = page.locator('[data-page-scroller]');
   const totals = page.getByTestId('transactions-totals-footer');
   await expect(totals).toBeVisible();
+  // Another page opens at its top, and Back returns to the list where it was left.
+  await viewport.hover();
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(300);
+  await page.getByTestId('app-sidebar').getByRole('link', {name: 'Accounts'}).click();
+  await expect(page.getByRole('heading', {level: 1})).toHaveText('Accounts');
+  expect(await viewport.evaluate((element) => element.scrollTop)).toBe(0);
+  await page.goBack();
+  await expect(totals).toBeVisible();
+  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(300);
+  await viewport.evaluate((element) => element.scrollTo({top: 0}));
   // The track stops where the pinned totals start.
   await expect
     .poll(async () => {
