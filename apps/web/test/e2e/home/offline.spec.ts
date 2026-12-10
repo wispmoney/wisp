@@ -221,7 +221,7 @@ test.describe('saved Home', () => {
     await page.clock.runFor(1100);
     await expect.poll(savedMonths).toEqual(['2026-08', '2026-09']);
     await page.getByRole('link', {name: 'Accounts', exact: true}).first().click();
-    await expect(page.getByTestId('accounts-overview').getByRole('region').first()).toBeVisible();
+    await expect(page.locator('[data-testid^="bank-group-"]').first()).toBeVisible();
     await page.clock.runFor(1100);
     // Inactive transactions share one budget rather than each view getting its own.
     await expect.poll(savedMonths).toEqual(['2026-09']);

@@ -24,7 +24,7 @@ import {PreviewRows} from './layout-preview';
 export const NEW_ACCOUNT = 'new';
 
 const candidateDetail = (candidate: BankImportAccountCandidate) =>
-  [accountSubline(candidate), candidate.imported ? 'Imported files' : candidate.bankName]
+  [accountSubline(candidate), candidate.imported ? 'Imported' : candidate.bankName]
     .filter(Boolean)
     .join(' · ');
 

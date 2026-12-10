@@ -257,6 +257,71 @@ export class AccountHistoryWriterService {
 		return {result, balance, change: {kind: 'file-write', writtenIds}};
 	}
 
+	/**
+	 * Joins an imported-files account into a synced account that holds the same real account (`joinImportedRows`), then
+	 * sweeps the joined rows off the days the synced account's sync is final for, as its next sync would, and deletes
+	 * the emptied account. The caller holds the synced connection's lease and the imported-files connection's lock.
+	 */
+	async joinAccounts(
+		{ownerId, manager}: AccountHistoryWrite,
+		{
+			imported,
+			synced,
+			connection,
+		}: {
+			imported: BankAccount;
+			synced: BankAccount;
+			connection: Pick<BankConnection, 'id' | 'provider' | 'aspspName'>;
+		},
+	): Promise<void> {
+		const owned: unknown[] = await manager.query(
+			`SELECT bank_account."id" FROM "bank_accounts" bank_account
+			INNER JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
+			WHERE bank_account."id" = $1 AND connection."accountId" = $2
+			FOR UPDATE OF bank_account`,
+			[imported.id, ownerId],
+		);
+		if (owned.length === 0) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
+		await lockOwnedAccount(manager, ownerId, synced.id);
+		const records = this.importedRowRecords.records;
+		await records.lockImports(manager, ownerId, await records.findImportsOfAccount(manager, ownerId, imported.id));
+
+		const transactions = manager.getRepository(BankTransaction);
+		const coverage =
+			recordsSyncCoverage(connection.provider) && synced.syncCoveredFrom && synced.syncCoveredThrough
+				? {from: synced.syncCoveredFrom, through: synced.syncCoveredThrough}
+				: null;
+		await this.persistence.joinImportedRows(
+			transactions,
+			ownerId,
+			imported,
+			synced,
+			connection.aspspName,
+			coverage,
+		);
+		await records.moveAccount(manager, ownerId, imported.id, {
+			bankAccountId: synced.id,
+			connectionId: connection.id,
+		});
+		const finalDays = await this.findFinalSyncDays(manager, ownerId, {...synced, bankConnection: connection});
+		if (finalDays) {
+			await this.persistence.sweepImportedRows(
+				transactions,
+				ownerId,
+				synced,
+				finalDays,
+				connection.aspspName,
+				[],
+			);
+		}
+		await manager.query(
+			`DELETE FROM "bank_accounts" bank_account
+			USING "bank_connections" connection
+			WHERE bank_account."id" = $1 AND connection."id" = bank_account."bankConnectionId" AND connection."accountId" = $2`,
+			[imported.id, ownerId],
+		);
+	}
+
 	/** Sync reads again from the oldest stored pending row, so the days from it on are not final. */
 	private async findFinalSyncDays(
 		manager: EntityManager,

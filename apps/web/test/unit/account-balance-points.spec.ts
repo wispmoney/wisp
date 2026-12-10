@@ -4,15 +4,16 @@ import type {BankBalanceTrend} from '@wisp/contracts';
 
 import {accountBalancePoints} from '../../src/features/accounts/utils/account-balance-points';
 
+/** Each account's own balance; its reporting-currency one is missing, as without an exchange rate. */
 const period = (end: string, balances: Record<string, string | null>, complete = true) => ({
   start: `${end.slice(0, 7)}-01`,
   end,
   complete,
   total: null,
-  accounts: Object.entries(balances).map(([id, balance]) => ({id, balance})),
+  accounts: Object.entries(balances).map(([id, ownBalance]) => ({id, balance: null, ownBalance})),
 });
 
-test("an account's balance line starts where its history does and keeps later gaps", () => {
+test("an account's balance line is in its own currency, starts where its history does and keeps later gaps", () => {
   const trend: BankBalanceTrend = {
     baseCurrency: 'EUR',
     interval: 'month',

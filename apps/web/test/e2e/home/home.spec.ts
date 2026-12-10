@@ -194,6 +194,20 @@ test.describe('Home navigation badges', () => {
       lastSuccessfulSyncAt: '2025-10-14T09:00:00.000Z',
     };
     await mockSyntheticHome(page, {connections: [leftover]});
+    // Its data runs to its last sync's day: an account shows its own last covered day.
+    await mockJson(page, '**/bank-connections/coverage?**', {
+      from: '2026-10-07',
+      to: '2026-11-05',
+      lastCoveredDay: '2025-10-14',
+      accounts: [
+        {
+          bankAccountId: leftover.bankAccounts[0].id,
+          source: 'sync',
+          coveredThrough: '2025-10-14',
+          ranges: [],
+        },
+      ],
+    });
     await mockJson(page, '**/accounts/me', createAccount({bankSyncEnabled: false}));
     await page.goto('/');
 
@@ -234,7 +248,7 @@ test.describe('Home navigation badges', () => {
 
     await connections.click();
     await expect(page).toHaveURL(/\/accounts$/);
-    const notice = page.locator('[data-testid="account-freshness"][data-tone="warning"]');
+    const notice = page.getByTestId('bank-problem');
     await expect(notice).toContainText('Access ends in 3 days · reconnect to keep syncing');
   });
 
@@ -248,7 +262,7 @@ test.describe('Home navigation badges', () => {
     });
     await mockJson(page, '**/bank-connections/aspsps', []);
     await page.goto('/accounts');
-    const notice = page.locator('[data-testid="account-freshness"][data-tone="warning"]');
+    const notice = page.getByTestId('bank-problem');
     await expect(notice).toHaveCount(1);
     await expect(notice).toContainText('Access ends in 3 days');
   });

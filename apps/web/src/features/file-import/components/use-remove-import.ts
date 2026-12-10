@@ -1,21 +1,26 @@
 import type {BankImportSummary} from '@wisp/contracts';
 import {toast} from 'sonner';
 
+import {useImportReminders} from '@/features/notifications/api/use-import-reminders';
 import {HttpError, wasToasted} from '@/utils/api';
 
 import {useRemoveBankImport} from '../api/use-remove-bank-import';
 import {removeDescription} from '../utils/import-format';
-import {useKnownAccounts} from './use-known-accounts';
+import {importAccountName, useKnownAccounts} from './use-known-accounts';
 
 const REMOVE_FAILED = "Couldn't remove the import";
 
 export function useRemoveImport() {
   const {removeBankImport, isPending} = useRemoveBankImport();
   const known = useKnownAccounts();
+  const {data: reminders} = useImportReminders();
 
   const describe = (summary: BankImportSummary) =>
     removeDescription(summary, {
       intoSyncedAccount: summary.accounts.some((account) => known.get(account.id)?.synced),
+      nameOf: (account) => importAccountName(account, known),
+      remindedOf: (account) =>
+        !!reminders?.some(({bankAccountId, day}) => bankAccountId === account.id && day !== null),
     });
 
   /** Removes the import, also when another tab removed it first, with its toast; a failure is thrown. */

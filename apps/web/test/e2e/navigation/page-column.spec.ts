@@ -1,8 +1,9 @@
 import type {Page} from '@playwright/test';
 
-import {mockSyntheticHome} from '../../data/home-history.data';
+import {HOME_CONNECTION, mockSyntheticHome} from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
-import {mockJson} from '../../utils/api-mocks';
+import {mockBankConnections, mockJson} from '../../utils/api-mocks';
+import {addDataButton} from '../../utils/bank-picker';
 import {boxOf, expectLoaded} from '../../utils/layout';
 
 // Headless Chromium hides scrollbars; desktop Chrome on Linux and Windows takes room for them.
@@ -71,7 +72,7 @@ for (const width of [1440, 1280]) {
     const connections = await title(page);
     expect(connections).toMatchObject({x: home.contentX + 16, y: home.top});
 
-    await page.getByRole('button', {name: 'Connect a bank'}).first().click();
+    await addDataButton(page).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     expect(await column(page)).toEqual(home);
     await page.keyboard.press('Escape');
@@ -114,13 +115,17 @@ for (const width of [320, 390]) {
       await expect(page.getByRole('heading', {name, exact: true})).toBeVisible();
       expect(await title(page), path).toMatchObject({x: 16, y: home.top});
     }
+    // A bank to reconnect puts the count of banks needing attention beside the title.
+    await mockBankConnections(page, [
+      {...HOME_CONNECTION, status: 'EXPIRED', syncStatus: 'EXPIRED'},
+    ]);
     await page.goto('/accounts');
     await expect(page.getByRole('heading', {name: 'Accounts', exact: true})).toBeVisible();
-    const [heading, button] = await Promise.all([
+    const [heading, count] = await Promise.all([
       boxOf(page.getByRole('heading', {name: 'Accounts', exact: true})),
-      boxOf(page.getByTestId('connect-bank-button')),
+      boxOf(page.getByTestId('accounts-attention-count')),
     ]);
-    expect(button.y + button.height / 2).toBe(heading.y + heading.height / 2);
-    expect((await title(page)).contentY! - (button.y + button.height)).toBe(16);
+    expect(count.y + count.height / 2).toBe(heading.y + heading.height / 2);
+    expect((await title(page)).y).toBe(home.top);
   });
 }

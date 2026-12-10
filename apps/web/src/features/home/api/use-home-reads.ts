@@ -1,4 +1,4 @@
-import {useQuery} from '@tanstack/react-query';
+import {queryOptions, useQuery} from '@tanstack/react-query';
 import type {DataCoverage, HomeReadQuery, SpendingPace} from '@wisp/contracts';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
@@ -24,13 +24,18 @@ export function useSpendingPace(asOf: string) {
   return {pace: data, isError, error, refetch};
 }
 
-export function useDataCoverage(asOf: string) {
-  const {data, isError, error, refetch} = useQuery<DataCoverage>({
+export const dataCoverageQueryOptions = (asOf: string) =>
+  queryOptions({
     queryKey: dashboardQueryKeys.coverage(asOf),
     queryFn: () =>
       api.get<DataCoverage>(
         `/bank-connections/coverage?${new URLSearchParams({asOf} satisfies HomeReadQuery)}`,
       ),
+  });
+
+export function useDataCoverage(asOf: string) {
+  const {data, isError, error, refetch} = useQuery({
+    ...dataCoverageQueryOptions(asOf),
     ...FRESHNESS,
   });
   return {coverage: data, isError, error, refetch};

@@ -1,11 +1,10 @@
 import {BankTransaction, BankTransactionCategory} from '@wisp/contracts';
-import {ChevronDown} from 'lucide-react';
 import {useState} from 'react';
 import {toast} from 'sonner';
 
 import {rateLimitDescription} from '@/components/shared/load-failure';
+import {PickerTrigger} from '@/components/shared/picker-trigger';
 import {PropertyRow} from '@/components/shared/property-list';
-import {fieldVariants} from '@/components/ui/field';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {wasToasted} from '@/utils/api';
@@ -111,31 +110,16 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
     );
   };
   const trigger = (
-    <button
-      type='button'
+    <PickerTrigger
       id={selectId}
-      role='combobox'
       aria-expanded={open}
       aria-label='Transaction category'
       aria-describedby={statusId}
-      // Kept focusable while it saves, so focus can come back to it when the list closes.
-      aria-disabled={busy || undefined}
-      onClick={(event) => {
-        if (busy) event.preventDefault();
-      }}
-      className={cn(
-        fieldVariants({variant: 'muted'}),
-        'group flex h-8 min-w-0 items-center justify-between gap-2 text-left text-body hover:bg-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-50 data-[state=open]:border-ring',
-        uncategorized && 'border-warning',
-      )}
+      busy={busy}
+      className={cn(uncategorized && 'border-warning')}
     >
       {triggerValue()}
-
-      <ChevronDown
-        aria-hidden='true'
-        className='size-4 shrink-0 opacity-50 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none'
-      />
-    </button>
+    </PickerTrigger>
   );
 
   return (

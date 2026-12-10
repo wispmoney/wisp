@@ -122,6 +122,17 @@ test.describe('Insights over the seeded history', () => {
     await expect(balanceLine(page)).toHaveAccessibleName(
       expectedBalanceLine(trend, '2025-11', '2026-10'),
     );
+    // The running month continues the same curve, dashed from the last complete month.
+    const lines = await balanceLine(page)
+      .locator('path.recharts-area-curve:not([stroke="none"])')
+      .evaluateAll((paths) =>
+        paths.map((path) => ({
+          d: path.getAttribute('d'),
+          dashed: path.getAttribute('stroke-dasharray') !== null,
+        })),
+      );
+    expect(lines.map(({dashed}) => dashed)).toEqual([false, true]);
+    expect(lines[0].d).toBe(lines[1].d);
     await merchantList(range('2025-11'));
 
     await picker.getByRole('radio', {name: '2026'}).click();
@@ -352,7 +363,10 @@ test.describe('Insights over a synthetic multi-year history', () => {
         periods: trend.periods.map((period) => ({
           ...period,
           total: period.end < '2025-01-01' ? null : period.total,
-          accounts: [...period.accounts, {id: HIDDEN_ACCOUNT_ID, balance: '99999.00'}],
+          accounts: [
+            ...period.accounts,
+            {id: HIDDEN_ACCOUNT_ID, balance: '99999.00', ownBalance: '99999.00'},
+          ],
         })),
       } satisfies BankBalanceTrend);
     });

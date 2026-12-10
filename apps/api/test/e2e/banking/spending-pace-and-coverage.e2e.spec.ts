@@ -2,13 +2,19 @@ import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import type {BankImportSummary, DataCoverage, SpendingPace} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
-import {Repository} from 'typeorm';
+import {In, Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
-import {type CamtEntry, EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
+import {
+	type CamtEntry,
+	EXAMPLE_IBAN,
+	OTHER_EXAMPLE_IBAN,
+	THIRD_EXAMPLE_IBAN,
+	camt053,
+} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
 
@@ -299,7 +305,7 @@ describe('Spending pace and data coverage', () => {
 			});
 		});
 
-		it('leaves out the days between statements whose balances do not follow on, and covers each account of an upload through its end', async () => {
+		it('leaves out the days between statements whose balances do not follow on, and covers each account of an upload through its own last day', async () => {
 			const {agent, owner} = await syncedOwner(null);
 			const balances = (opening: string, closing: string, openingDate: string, closingDate: string) => ({
 				servicerBic: 'EXAMPLEXX',
@@ -314,6 +320,8 @@ describe('Spending pace and data coverage', () => {
 					{entries: [debit('2026-09-21')], ...balances('100.00', '95.00', '2026-09-20', '2026-09-24')},
 					{entries: [debit('2026-10-06')], ...balances('80.00', '75.00', '2026-10-06', '2026-10-08')},
 					{iban: OTHER_EXAMPLE_IBAN, servicerBic: 'EXAMPLEXX', entries: [debit('2026-10-02')]},
+					// A statement without a payment.
+					{iban: THIRD_EXAMPLE_IBAN, servicerBic: 'EXAMPLEXX', entries: []},
 				]),
 			);
 			const imported = (await importFile(agent, upload)).body as BankImportSummary;
@@ -330,14 +338,25 @@ describe('Spending pace and data coverage', () => {
 			const {body} = (await agent.get(COVERAGE).query({asOf: AS_OF}).expect(200)) as {body: DataCoverage};
 			const rangesOf = (id: string) => body.accounts.find(({bankAccountId}) => bankAccountId === id)?.ranges;
 			const gapped = imported.statementGaps[0].bankAccountId;
-			const second = imported.accounts.find(({id}) => id !== gapped)!.id;
+			const named = await fixtures.bankAccounts.findBy({
+				iban: In([OTHER_EXAMPLE_IBAN, THIRD_EXAMPLE_IBAN]),
+				bankConnection: {accountId: owner.id},
+			});
+			const second = named.find(({iban}) => iban === OTHER_EXAMPLE_IBAN)!.id;
+			const empty = named.find(({iban}) => iban === THIRD_EXAMPLE_IBAN)!.id;
+			expect(imported.accounts.map(({id}) => id)).toEqual(expect.arrayContaining([gapped, second, empty]));
 
 			expect(rangesOf(gapped)).toEqual([
 				{from: '2026-09-21', to: '2026-09-24'},
 				{from: '2026-10-06', to: '2026-10-06'},
 			]);
-			// The upload ends on its last booking, 6 October: the date Accounts shows for each of its accounts.
-			expect(rangesOf(second)).toEqual([{from: '2026-10-02', to: '2026-10-06'}]);
+			// Each account of the upload ends on its own last booking, though the upload runs to 6 October.
+			expect(rangesOf(second)).toEqual([{from: '2026-10-02', to: '2026-10-02'}]);
+			expect(body.accounts.find(({bankAccountId}) => bankAccountId === second)?.coveredThrough).toBe(
+				'2026-10-02',
+			);
+			// An account the upload names without a payment has no covered day from it.
+			expect(rangesOf(empty)).toEqual([]);
 			expect(rangesOf(kept.id)).toEqual([{from: '2026-09-26', to: '2026-10-03'}]);
 		});
 

@@ -31,6 +31,10 @@ export const BANKING_BALANCE_FROM_BANK = "This account's balance comes from its 
 export const BANKING_ACCOUNT_NOT_FOUND = 'Bank account not found.';
 export const BANKING_ACCOUNT_REMOVED_WITH_CONNECTION = 'To remove a synced account, remove its bank connection.';
 export const BANKING_ACCOUNT_REMOVAL_CONFIRMATION_REQUIRED = 'Type DELETE to remove this account for good.';
+export const BANKING_ACCOUNT_BANK_NAME_REQUIRED = "Enter the bank's name.";
+export const BANKING_ACCOUNT_BANK_FROM_CONNECTION = "A synced account's bank comes from its connection.";
+export const BANKING_ACCOUNT_JOIN_UNAVAILABLE = 'These accounts can no longer be joined. Reload and try again.';
+export const BANKING_ACCOUNT_JOIN_REPEATED = 'An account can be joined into one account only.';
 export const BANKING_BALANCE_AMOUNT_INVALID = 'Enter an amount with at most two decimals.';
 export const BANKING_CONSENT_EXPIRED = "The bank's access has ended. Reconnect the bank.";
 

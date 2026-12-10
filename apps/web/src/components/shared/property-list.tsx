@@ -5,6 +5,9 @@ import {cn} from '@/utils/cn';
 
 const ROW = 'border-b border-border/60';
 
+/** A properties panel value's height, a field's (44px on touch), so every row is as tall as one with a field. */
+export const PROPERTY_VALUE_HEIGHT = 'min-h-8 max-sm:min-h-11 pointer-coarse:min-h-11';
+
 type PropertyHeaderProps = {
   /** The headline amount; nothing while there is none to show. */
   amount?: ReactNode;
@@ -79,7 +82,7 @@ type PropertyRowProps = {
   htmlFor?: string;
   /** Under the label: a field's saving state. */
   status?: ReactNode;
-  /** `start` keeps the label on the first line of a value that grows, such as a text box. */
+  /** `start` keeps the label level with the first line of a value that grows: a field, then more lines. */
   align?: 'center' | 'start';
   /** The label is the fact itself, a name beside its amount: it takes the room, and the value its own width. */
   fill?: boolean;
@@ -113,7 +116,7 @@ export function PropertyRow({
         className={cn(
           'min-w-0 wrap-anywhere',
           fill ? 'text-body' : 'text-body-small text-muted-foreground',
-          align === 'start' && 'pt-1.5',
+          align === 'start' && 'pt-1.5 max-sm:pt-3 pointer-coarse:pt-3',
         )}
       >
         {htmlFor ? (
@@ -125,7 +128,14 @@ export function PropertyRow({
         )}
         {status}
       </dt>
-      <dd className='min-w-0 text-body wrap-anywhere'>{children}</dd>
+      <dd
+        className={cn(
+          'grid min-w-0 grid-cols-[minmax(0,1fr)] content-center text-body wrap-anywhere',
+          PROPERTY_VALUE_HEIGHT,
+        )}
+      >
+        {children}
+      </dd>
     </div>
   );
 }

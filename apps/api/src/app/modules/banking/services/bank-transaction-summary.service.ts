@@ -307,9 +307,15 @@ export class BankTransactionSummaryService {
 			return {start, periodEnd, end: periodEnd < to ? periodEnd : to};
 		});
 
-		const rows: Array<{id: string; end: string; balance: string | null; included: boolean; hidden: boolean}> =
-			await this.bankTransactionRepository.manager.query(
-				`
+		const rows: Array<{
+			id: string;
+			end: string;
+			balance: string | null;
+			ownBalance: string | null;
+			included: boolean;
+			hidden: boolean;
+		}> = await this.bankTransactionRepository.manager.query(
+			`
 			WITH accounts AS (
 				SELECT a."id", a."currency", a."isHidden" AS "hidden", a."currentBalanceAmount" AS "current",
 					-- A bank reports an instant, taken on the owner's day; an imported balance stores its day at midnight UTC.
@@ -344,19 +350,20 @@ export class BankTransactionSummaryService {
 					WHEN NOT n."included" THEN NULL
 					WHEN n."currency" = $4::varchar THEN ROUND(n."amount", 2)
 					ELSE ${convertEcbAmountSql('n."amount"', 'rate."source"', 'rate."base"')}
-				END::text AS "balance"
+				END::text AS "balance",
+				CASE WHEN n."included" THEN ROUND(n."amount", 2) END::text AS "ownBalance"
 			FROM native n
 			LEFT JOIN LATERAL (${newestEcbRatePairSql('n."currency"', '$4::varchar', 'n."end"')}) rate ON TRUE
 			ORDER BY n."id"`,
-				[
-					accountId,
-					[BANK_CONNECTION_STATUSES.AUTHORIZED, BANK_CONNECTION_STATUSES.EXPIRED],
-					windows.map(({end}) => end),
-					baseCurrency,
-					asOf,
-					BANK_CONNECTION_PROVIDERS.FILE,
-				],
-			);
+			[
+				accountId,
+				[BANK_CONNECTION_STATUSES.AUTHORIZED, BANK_CONNECTION_STATUSES.EXPIRED],
+				windows.map(({end}) => end),
+				baseCurrency,
+				asOf,
+				BANK_CONNECTION_PROVIDERS.FILE,
+			],
+		);
 
 		const byEnd = new Map<string, typeof rows>();
 		for (const row of rows) {
@@ -375,7 +382,7 @@ export class BankTransactionSummaryService {
 				end,
 				complete: periodEnd < asOf && periodEnd <= to,
 				total: counted.length > 0 ? sumBalances(counted) : null,
-				accounts: accounts.map((row) => ({id: row.id, balance: row.balance})),
+				accounts: accounts.map((row) => ({id: row.id, balance: row.balance, ownBalance: row.ownBalance})),
 			});
 		}
 		return {baseCurrency, interval, periods};

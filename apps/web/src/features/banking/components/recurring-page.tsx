@@ -13,6 +13,7 @@ import type React from 'react';
 import {useEffect, useRef, useState} from 'react';
 
 import {MoneyBag} from '@/components/icons/money-bag';
+import {DetailsRail} from '@/components/shared/details-rail';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Card} from '@/components/ui/card';
 import {Progress} from '@/components/ui/progress';
@@ -223,7 +224,11 @@ export function RecurringPage({
             ),
         )}
       </div>
-      {hasRail && selected && <DetailsRail onClose={close}>{details(true)}</DetailsRail>}
+      {hasRail && selected && (
+        <DetailsRail label='Recurring payment' onClose={close}>
+          {details(true)}
+        </DetailsRail>
+      )}
       {!hasRail && (
         <ResponsiveDialog
           open={!!selected}
@@ -715,31 +720,6 @@ function seriesHint(series: RecurringSeries, baseCurrency: string | null) {
   if (series.amountRange)
     return `${formatMoney(series.amountRange.low, series.currency)}–${formatMoney(series.amountRange.high, series.currency)}`;
   return formatMonthlyEquivalent(series, baseCurrency);
-}
-
-/**
- * The open series beside the page, from the top of the window to the bottom, as on Transactions. Escape closes it
- * unless something inside handled it first.
- */
-function DetailsRail({onClose, children}: {onClose: () => void; children: React.ReactNode}) {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
-  return (
-    <aside
-      aria-label='Recurring payment'
-      // Toasts move clear of it (index.css).
-      data-side-sheet=''
-      data-state='open'
-      className='fixed inset-y-0 right-0 z-40 flex w-80 animate-in flex-col border-l bg-card duration-200 slide-in-from-right motion-reduce:animate-none xl:w-104'
-    >
-      {children}
-    </aside>
-  );
 }
 
 /**

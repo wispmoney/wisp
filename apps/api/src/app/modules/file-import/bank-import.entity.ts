@@ -6,6 +6,9 @@ import {BankConnection} from '@modules/banking/bank-connection.entity';
 
 export type BankImportClosingBalance = {bankAccountId: string; date: string; amount: string};
 
+/** The newest booking date among an account's rows in the drop. */
+export type BankImportAccountLastDay = {bankAccountId: string; date: string};
+
 /** One drop of statement files. The files themselves are discarded after parsing; only this record is kept. */
 @Entity('bank_imports')
 @Index('idx_bank_imports_account_created', ['accountId', 'createdAt'])
@@ -97,6 +100,10 @@ export class BankImport {
 
 	@Column({type: 'jsonb', default: () => `'[]'::jsonb`})
 	statementGaps: BankImportStatementGap[];
+
+	/** Per account the drop wrote to; an import recorded before these were kept has none, and `dateTo` stands in. */
+	@Column({type: 'jsonb', default: () => `'[]'::jsonb`})
+	accountLastDays: BankImportAccountLastDay[];
 
 	@CreateDateColumn({type: 'timestamptz'})
 	createdAt: Date;

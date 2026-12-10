@@ -13,7 +13,7 @@ import {
 } from '../api/constants/banking-messages.constants';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
-import {nameBankIdentity} from '../bank-identity';
+import {namedBank} from '../bank-identity';
 import {releaseLockSafely, safeErrorCode} from './bank-connection.utils';
 import {BankingAuthorizationStateService} from './banking-authorization-state.service';
 import {BankingConnectionLockService} from './banking-connection-lock.service';
@@ -215,7 +215,7 @@ export class BankConnectionRemovalService {
 				.set({
 					bankConnection: {id: fileConnection.id},
 					providerAccountId,
-					bankIdentity: nameBankIdentity(connection.aspspName),
+					...namedBank(connection.aspspName),
 					statedBalanceAmount: reported ? account.currentBalanceAmount : null,
 					statedBalanceDate: reported ? dateInTimeZone(account.balanceUpdatedAt!, owner.timeZone) : null,
 				})

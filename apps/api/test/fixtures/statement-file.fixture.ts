@@ -4,6 +4,7 @@ import {crc32, deflateRawSync} from 'node:zlib';
 
 export const EXAMPLE_IBAN = 'NL91ABNA0417164300';
 export const OTHER_EXAMPLE_IBAN = 'DE89370400440532013000';
+export const THIRD_EXAMPLE_IBAN = 'GB82WEST12345698765432';
 
 export type CamtEntry = {
 	amount: string;

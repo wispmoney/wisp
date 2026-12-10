@@ -718,15 +718,15 @@ describe('BankTransactionSummary', () => {
 			);
 		});
 
-		it('rebuilds each month-end balance from today’s balances and converts it at that month’s rate', async () => {
+		it('rebuilds each month-end balance from today’s balances in each account’s currency, and converts it at that month’s rate', async () => {
 			const {body} = await ownerAgent
 				.get(TREND)
 				.query({interval: 'month', from: '2018-12-01', to: '2019-03-31', asOf: '2026-10-18'})
 				.expect(200);
-			const balances = (euro: string | null, krona: string | null) =>
+			const balances = (euro: string | null, krona: string | null, ownKrona: string | null) =>
 				[
-					{id: euroAccount.id, balance: euro},
-					{id: kronaAccount.id, balance: krona},
+					{id: euroAccount.id, balance: euro, ownBalance: euro},
+					{id: kronaAccount.id, balance: krona, ownBalance: ownKrona},
 				].sort((a, b) => a.id.localeCompare(b.id));
 
 			expect(body.baseCurrency).toBe('EUR');
@@ -744,21 +744,21 @@ describe('BankTransactionSummary', () => {
 					end: '2019-01-31',
 					complete: true,
 					total: '900.00',
-					accounts: balances('900.00', null),
+					accounts: balances('900.00', null, null),
 				},
 				{
 					start: '2019-02-01',
 					end: '2019-02-28',
 					complete: true,
 					total: '1700.00',
-					accounts: balances('700.00', '1000.00'),
+					accounts: balances('700.00', '1000.00', '10000.00'),
 				},
 				{
 					start: '2019-03-01',
 					end: '2019-03-31',
 					complete: true,
 					total: '1909.09',
-					accounts: balances('1000.00', '909.09'),
+					accounts: balances('1000.00', '909.09', '10000.00'),
 				},
 			]);
 		});
@@ -887,13 +887,18 @@ describe('BankTransactionSummary', () => {
 				.expect(200);
 		});
 
-		it('has no total where an account with history has no exchange rate yet', async () => {
+		it('has no total or converted balance where an account with history has no exchange rate yet, only its own', async () => {
 			const {body} = await ownerAgent
 				.get(TREND)
 				.query({interval: 'week', from: '2019-02-18', to: '2019-02-24', asOf: '2026-10-18'})
 				.expect(200);
 			// No SEK rate is published before 28 February.
 			expect(body.periods).toEqual([expect.objectContaining({end: '2019-02-24', total: null})]);
+			expect((body as BankBalanceTrend).periods[0].accounts).toContainEqual({
+				id: kronaAccount.id,
+				balance: null,
+				ownBalance: '10000.00',
+			});
 		});
 
 		it('leaves another owner’s accounts out', async () => {

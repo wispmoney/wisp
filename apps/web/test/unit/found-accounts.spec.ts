@@ -25,6 +25,7 @@ const summaryAccount = (id: string, created: boolean, name = 'Example Bank EUR')
   name,
   currency: 'EUR',
   created,
+  removedWithImport: false,
 });
 
 test('each previewed account maps to the account its import wrote to, same-named new ones in order', () => {

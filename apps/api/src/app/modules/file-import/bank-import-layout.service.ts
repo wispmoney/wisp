@@ -115,7 +115,7 @@ export class BankImportLayoutService {
 				.getRepository(BankImportLayout)
 				.find({select: {bankName: true}, where: {accountId: ownerId}}),
 			this.dataSource.getRepository(BankAccount).find({
-				select: {bankIdentity: true},
+				select: {bankIdentity: true, bankName: true},
 				where: {
 					bankConnection: {accountId: ownerId, provider: BANK_CONNECTION_PROVIDERS.FILE},
 					bankIdentity: namedBankIdentities(),
@@ -124,7 +124,12 @@ export class BankImportLayoutService {
 		]);
 		const owned = [...connections.map(({aspspName}) => aspspName), ...layouts.map(({bankName}) => bankName)];
 		const spellings = new Map<string, string>();
-		for (const bank of [...owned, ...Object.values(FORMAT_BANKS), ...CSV_LAYOUTS.map((layout) => layout.bank)]) {
+		for (const bank of [
+			...owned,
+			...Object.values(FORMAT_BANKS),
+			...CSV_LAYOUTS.map((layout) => layout.bank),
+			...fileAccounts.flatMap(({bankName}) => bankName ?? []),
+		]) {
 			const name = bankNameSpelling(bank);
 			if (name && !spellings.has(nameBankIdentity(name))) spellings.set(nameBankIdentity(name), name);
 		}

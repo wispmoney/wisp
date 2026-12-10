@@ -246,7 +246,9 @@ export function AccountBalanceAction({
       <TextAction
         onClick={() => setOpen(true)}
         aria-label={source ? `Edit balance of ${name}` : `${ADD_BALANCE} of ${name}`}
-        className={source ? '-mr-2 h-auto py-0 text-body-small text-muted-foreground' : '-mr-2'}
+        className={
+          source ? '-mr-2 h-auto py-0 text-body-small max-sm:-my-3 pointer-coarse:-my-3' : '-mr-2'
+        }
       >
         {source ? 'Edit' : ADD_BALANCE}
       </TextAction>

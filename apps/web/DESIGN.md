@@ -160,9 +160,10 @@ Outlines, not box-shadow rings, because they survive forced-colours mode.
 
 ### Buttons
 
-`Button` labels are specific ("Connect a bank", "Reconnect"). `default` is the view's one primary
-action, in Midnight (on Accounts, Import a file without bank sync); `outline` serves secondary,
-row and empty-state actions; `secondary` is a filled action beside a primary one; `ghost`
+`Button` labels are specific ("Reconnect"). `default` is the view's one primary
+action, in Midnight (empty Accounts: Connect a bank, or without sync Import a file; else Add data).
+`tonal` fixes or continues items in place: Reconnect, Import a newer file, Review.
+`outline` serves secondary, row and empty-state actions; `ghost`
 serves toolbar and dismiss actions; `destructiveGhost` opens a confirmed removal; `row` is a Show
 more footer that spans a flush card; `link` is an action inside text (wrapping sentences: `TEXT_LINK`); `quiet` a ghost action in muted text; `destructive` confirms a destructive action, `default` a merge. An `icon` button has an `aria-label`. `chip` and `chipRemove` size a filter chip's halves.
 
@@ -233,7 +234,7 @@ keep a centred header and bordered cards.
 
 ### Properties panel
 
-A transaction's details and a merchant's payment history lead with a `PropertyHeader`
+Details lead with a `PropertyHeader`
 (`src/components/shared/property-list.tsx`): the headline amount, then tile and name; nothing below
 sits in a card. Facts are a `PropertyList`: a muted label, its value beside it, a hairline under
 each row. A field in a row is `muted` (`fieldVariants`), borderless on grey; an uncategorized row's category takes a `warning`

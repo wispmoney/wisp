@@ -277,7 +277,7 @@ function HomeCards({
           <AccountsCard
             key={card}
             connections={connections}
-            imports={imports.data}
+            coverage={coverage.coverage}
             now={now}
             editing={edit}
           />

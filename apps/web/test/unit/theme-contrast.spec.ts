@@ -76,6 +76,8 @@ const PAIRS: Pair[] = [
   {fg: 'popover-foreground', on: ['popover'], min: TEXT, job: 'popover text'},
   {fg: 'accent-foreground', on: ['accent'], min: TEXT, job: 'hovered row text'},
   {fg: 'secondary-foreground', on: ['secondary'], min: TEXT, job: 'secondary button label'},
+  {fg: 'tonal-foreground', on: ['tonal', 'tonal-hover'], min: TEXT, job: 'tonal button label'},
+  {fg: 'ring', on: ['tonal'], min: GRAPHIC, job: 'focus ring beside a tonal button'},
   {fg: 'primary', on: PAGES, min: TEXT, job: 'links and accent text'},
   {fg: 'primary', on: ROW_STATES, min: TEXT, job: "a filter's value on its open menu row"},
   {fg: 'primary-foreground', on: ['primary'], min: TEXT, job: 'primary button label'},

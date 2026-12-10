@@ -88,8 +88,11 @@ test.describe('Add data', () => {
     await page.getByRole('link', {name: 'Accounts'}).click();
     const row = page.getByTestId(/^account-row-/);
     await expect(row).toHaveCount(1);
-    await expect(row.getByTestId('account-freshness')).toContainText('File up to 10 Mar');
-    await page.getByRole('tab', {name: 'Imports'}).click();
+    // The statement runs to March, over 35 days ago, so its bank asks for a newer file.
+    const stale = page.getByTestId('bank-problem');
+    await expect(stale).toContainText('Imported · up to 10 Mar');
+    await expect(stale.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
+    await page.goto('/settings/data');
     await expect(page.getByTestId('bank-import-row')).toContainText('3 new');
   });
 
