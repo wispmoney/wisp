@@ -91,6 +91,7 @@ import {badgeCount} from '@/utils/badge-count';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
+import {PAGE_END_INSET, pageScroller} from '@/utils/page-scroller';
 import {pageHead} from '@/utils/page-title';
 import {savedDataStatus} from '@/utils/query-status';
 
@@ -358,6 +359,7 @@ function TransactionsPage() {
 
   const [toolbarMarker, toolbarStuck] = useScrolledAbove();
   const footerClearance = useFooterClearance();
+  const dockClearance = useFooterClearance({cardOnly: true});
   const categorizeList = filters.waiting ? 'waiting' : 'uncategorized';
   const toCategorize = filters.waiting ? (reviewCounts?.waiting ?? 0) : uncategorized;
   const categorize = (filters.uncategorized || filters.waiting) && toCategorize > 0 && (
@@ -433,7 +435,7 @@ function TransactionsPage() {
         <SelectionLine
           summary={selectionSummary}
           onDone={endSelection}
-          className='sticky top-12 z-20 -mx-4 h-12 border-b bg-background px-4 md:top-0 [@media(max-height:30rem)]:static'
+          className='sticky top-12 z-20 -mx-(--page-inset) h-12 border-b bg-background px-(--page-inset) md:top-0 [@media(max-height:30rem)]:static'
         />
       ) : (
         // One line, 48px tall whatever it holds, since the day labels pin that far down.
@@ -456,7 +458,7 @@ function TransactionsPage() {
           }}
           data-stuck={toolbarStuck || undefined}
           data-testid='transactions-toolbar'
-          className='@container -mx-4 flex h-12 items-center gap-2 border-b border-transparent bg-background px-4 pt-px transition-colors duration-200 motion-reduce:transition-none max-sm:gap-1 lg:sticky lg:top-0 lg:z-20 lg:data-stuck:border-border [@media(max-height:30rem)]:static'
+          className='@container -mx-(--page-inset) flex h-12 items-center gap-2 border-b border-transparent bg-background px-(--page-inset) pt-px transition-colors duration-200 motion-reduce:transition-none max-sm:gap-1 lg:sticky lg:top-0 lg:z-20 lg:data-stuck:border-border [@media(max-height:30rem)]:static'
         >
           <h1 className={cn('min-w-0 truncate text-page-title', searchOpen && '@max-xl:sr-only')}>
             Transactions
@@ -559,6 +561,7 @@ function TransactionsPage() {
           aria-label='Selected transactions'
           summary={selectionSummary}
           onClear={endSelection}
+          ref={dockClearance}
           className={LIST_FOOTER}
           data-testid='bank-transaction-bulk-bar'
         >
@@ -592,7 +595,7 @@ function TransactionsPage() {
             ref={footerClearance}
             className={cn(
               LIST_FOOTER,
-              '@container flex min-h-11 items-center border-t bg-background px-4 py-2.5',
+              '@container flex min-h-11 items-center border-t bg-background px-(--page-inset) py-2.5',
             )}
             data-testid='transactions-totals-footer'
           >
@@ -633,17 +636,10 @@ function TransactionsPage() {
     <TooltipProvider delayDuration={300}>
       {/* The first load shows skeleton rows; a refetch after a filter change uses the page's bar, never one on a card. */}
       <LoadingBar isPending={pages.isPlaceholderData} />
-      <div
-        className={cn(
-          'transition-[padding] duration-200 motion-reduce:transition-none',
-          panelOpen && 'pr-80 xl:pr-104',
-        )}
-      >
-        <AppBodyLayout>
-          <div className='min-w-0'>{pageBody()}</div>
-        </AppBodyLayout>
-      </div>
-      {/* Beside the list, which narrows for it, from the top of the window to the bottom; a link to one row opens it whatever the list holds. */}
+      <AppBodyLayout>
+        <div className='min-w-0'>{pageBody()}</div>
+      </AppBodyLayout>
+      {/* Beside the list, which narrows for it; a link to one row opens it whatever the list holds. */}
       {panelOpen && transactionId && (
         <DetailsRail label='Transaction details' onClose={() => closeTransaction(false)}>
           <div
@@ -708,20 +704,21 @@ function TransactionsPage() {
 
 /**
  * Where the list's footer sits, the totals or the dock for picked rows: in the flow after the rows, so scrolled to the
- * end the last one sits above it. The negative margin reaches over AppBodyLayout's bottom margin, so it stays on the
- * window's edge there too. On phones it tucks under the tab bar's 1px top border: edge to edge, subpixel rounding at
- * fractional device pixel ratios leaves a hairline the rows show through.
+ * end the last one sits above it. Pinned, its negative margin reaches over AppBodyLayout's bottom margin, so it stays
+ * on the window's edge there too. On phones it tucks under the tab bar's 1px top border: edge to edge, subpixel
+ * rounding at fractional device pixel ratios leaves a hairline the rows show through.
  */
 const LIST_FOOTER =
-  'sticky bottom-0 z-20 -mx-4 mt-4 -mb-8 max-md:bottom-[calc(--spacing(14)+env(safe-area-inset-bottom))] max-md:-mb-[calc(--spacing(6)+1px)] [@media(max-height:30rem)]:static';
+  'sticky bottom-0 z-20 -mx-(--page-inset) mt-4 -mb-6 max-md:bottom-[calc(--spacing(14)+env(safe-area-inset-bottom))] max-md:-mb-[calc(--spacing(6)+1px)] [@media(max-height:30rem)]:static md:[@media(max-height:30rem)]:mb-0';
 
 /**
- * The list's column while it loads, as tall as the window leaves it, so the placeholder rows fill it and the totals
- * sit where LIST_FOOTER pins them under a long list. What the window loses is AppBodyLayout's margins, and on phones
- * the 3rem header and the tab bar's row that the shell reserves.
+ * The list's column while it loads, as tall as the page's scroller leaves it, so the placeholder rows fill it and the
+ * totals sit where LIST_FOOTER pins them under a long list. What it loses is AppBodyLayout's margins, plus from `md`
+ * the content card's 8px margins and hairlines, and on phones the 3rem header and the tab bar's row that the shell
+ * reserves.
  */
 const LOADING_COLUMN =
-  'flex min-h-[calc(100svh-(--spacing(16)))] flex-col max-md:min-h-[calc(100svh-(--spacing(38))-1px-env(safe-area-inset-bottom))]';
+  'flex min-h-[calc(100svh-(--spacing(16))-1px-1px)] flex-col max-md:min-h-[calc(100svh-(--spacing(38))-1px-env(safe-area-inset-bottom))]';
 
 function summaryLabel(allMatching: boolean, picked: number) {
   if (picked === 0) return 'Select transactions';
@@ -752,34 +749,67 @@ function countOtherFilters(filters: ReturnType<typeof useBankTransactionLedger>[
   );
 }
 
-/** Keeps what the keyboard focuses clear of the list's footer, the totals or the dock, which covers the last rows. */
-function useFooterClearance() {
-  return useCallback((footer: HTMLElement | null) => {
-    if (!footer) return;
-    const root = document.documentElement;
-    const update = () => {
-      root.style.scrollPaddingBottom = `${footer.offsetHeight + (parseFloat(getComputedStyle(footer).bottom) || 0)}px`;
-    };
-    const observer = new ResizeObserver(update);
-    observer.observe(footer);
-    window.addEventListener('resize', update);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', update);
-      root.style.scrollPaddingBottom = '';
-    };
-  }, []);
+/**
+ * Keeps what the keyboard focuses clear of the list's footer, the totals or the dock, which covers the last rows. With
+ * `cardOnly`, only inside the content card: vaul won't drag a drawer down while the document behind it is scrolled, so
+ * on a phone the dock opening its drawers mustn't scroll the document further.
+ */
+function useFooterClearance({cardOnly = false}: {cardOnly?: boolean} = {}) {
+  return useCallback(
+    (footer: HTMLElement | null) => {
+      if (!footer) return;
+      let root = pageScroller() ?? document.documentElement;
+      const clear = () => {
+        root.style.scrollPaddingBottom = '';
+        root.parentElement?.style.removeProperty(PAGE_END_INSET);
+      };
+      const update = () => {
+        clear();
+        root = pageScroller() ?? document.documentElement;
+        const style = getComputedStyle(footer);
+        if (cardOnly && root === document.documentElement) return;
+        // On short windows the footer scrolls with the list and covers nothing.
+        if (style.position !== 'sticky') return;
+        const covered = footer.offsetHeight + (parseFloat(style.bottom) || 0);
+        root.style.scrollPaddingBottom = `${covered}px`;
+        if (root !== document.documentElement)
+          root.parentElement?.style.setProperty(PAGE_END_INSET, `${covered}px`);
+      };
+      const observer = new ResizeObserver(update);
+      observer.observe(footer);
+      window.addEventListener('resize', update);
+      return () => {
+        observer.disconnect();
+        window.removeEventListener('resize', update);
+        clear();
+      };
+    },
+    [cardOnly],
+  );
 }
 
 function useScrolledAbove() {
   const [above, setAbove] = useState(false);
   const ref = useCallback((marker: HTMLElement | null) => {
     if (!marker) return;
-    const observer = new IntersectionObserver(([entry]) =>
-      setAbove(entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0)),
-    );
-    observer.observe(marker);
-    return () => observer.disconnect();
+    let observer: IntersectionObserver | undefined;
+    let root: HTMLElement | null | undefined;
+    const observe = () => {
+      if (observer && pageScroller() === root) return;
+      observer?.disconnect();
+      root = pageScroller();
+      observer = new IntersectionObserver(
+        ([entry]) => setAbove(entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0)),
+        {root},
+      );
+      observer.observe(marker);
+    };
+    observe();
+    window.addEventListener('resize', observe);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', observe);
+    };
   }, []);
   return [ref, above] as const;
 }

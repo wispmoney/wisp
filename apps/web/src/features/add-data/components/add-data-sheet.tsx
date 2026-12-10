@@ -220,7 +220,7 @@ export function AddDataSheet({
         data-testid='add-data-sheet'
         className={cn(
           'flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 md:w-full md:max-w-lg',
-          firstRun ? 'md:max-h-[min(90dvh,--spacing(180))]' : 'md:h-full md:max-h-none',
+          firstRun ? 'md:max-h-[min(90dvh,--spacing(180))]' : 'md:max-h-none',
         )}
         onCloseAutoFocus={(event) => {
           if (!openerRef.current?.isConnected) return;

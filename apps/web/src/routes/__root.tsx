@@ -8,6 +8,7 @@ import {
 import {TanStackRouterDevtools} from '@tanstack/router-devtools';
 
 import {AppPhoneHeader, AppSidebar, AppTabBar} from '@/components/shared/layout/app-nav';
+import {ContentThemeColor} from '@/components/shared/layout/content-theme-color';
 import {PhoneSubPageSlotProvider} from '@/components/shared/layout/phone-sub-page-bar';
 import {OfflineStatus} from '@/components/shared/offline-status';
 import {SidebarInset, SidebarProvider} from '@/components/ui/sidebar';
@@ -71,6 +72,7 @@ function Root() {
   return (
     <SidebarProvider>
       <HeadContent />
+      <ContentThemeColor />
       <AddDataProvider>
         <AppSidebar />
         <SidebarInset>

@@ -11,6 +11,7 @@ import {StepFrame} from '@/components/shared/step-frame';
 import {Alert, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
+import {ScrollArea} from '@/components/ui/scroll-area';
 import {Skeleton} from '@/components/ui/skeleton';
 import {cn} from '@/utils/cn';
 import {browserRegion, countryName} from '@/utils/countries';
@@ -402,8 +403,13 @@ function ConfirmStep({
   onContinue: () => void;
 }) {
   return (
-    // Scrolls on a short screen, so a failure above Continue never pushes it out of reach.
-    <div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
+    // Scrolls on a short screen, so a failure above Continue never pushes it out of reach. The content box fills the
+    // area as a column, so the bank sits centred above the actions.
+    <ScrollArea
+      type='auto'
+      data-testid='bank-connection-confirm-scroll-area'
+      className='grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] [&>[data-radix-scroll-area-viewport]]:min-h-0 [&>[data-radix-scroll-area-viewport]>div]:flex! [&>[data-radix-scroll-area-viewport]>div]:min-h-full [&>[data-radix-scroll-area-viewport]>div]:flex-col'
+    >
       <div className='grid flex-1 content-center justify-items-center gap-3 text-center'>
         <BankWordmark bank={bank} size='lg' />
         <p className='text-body-small text-muted-foreground'>{countryName(bank.country)}</p>
@@ -427,7 +433,7 @@ function ConfirmStep({
         </p>
         <BankConnectionLine className='text-center' />
       </div>
-    </div>
+    </ScrollArea>
   );
 }
 

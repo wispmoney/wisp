@@ -37,17 +37,17 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 
 ## Scrolling and secondary disclosures
 
-- Use the shared `ScrollArea` for scrollable content; its overlay scrollbar must not add a gutter. Native scrollers stay for the page (iOS status-bar tap and Back restoration need it; styled in `src/index.css`), a full-screen phone sheet standing in for it (Categorize), and a list in a vaul drawer, which tells scroll from swipe only on a native scroller. Don't add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent. Chrome on Linux still draws small arrow buttons on it; that is expected.
-- A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify real wheel and touch scrolling and that the final action is reachable, not only programmatic scrolling.
+- Use the shared `ScrollArea` for scrollable content, the content card included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Native scrollers also stay for the phone page (iOS status-bar tap and Back restoration need it), a full-screen phone sheet standing in for it (Categorize), and a list in a vaul drawer, which tells scroll from swipe only natively. Don't add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent.
+- A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify real wheel and touch scrolling reach the final action.
 - Secondary folds: a ghost Button with a leading chevron; a full-width row in a details panel or a list section's heading.
 - A paged list ends in `LoadMore` (`src/components/shared/load-more.tsx`), which also reports a failed later page; a failed first page shows the list's own error state.
-- Hoverable list rows run to their card's edges: the card has no padding (`overflow-hidden p-0`) and its heading and rows pad 16px (`px-4`), so the hover fills the row.
+- Hoverable list rows run to their card's edges: the card has no padding (`overflow-hidden p-0`) and its heading and rows pad 16px (`px-4`), so hover fills the row.
 
 ## Interaction feedback and motion
 
 - Haptics are only for a committed touch selection in Select and Command, never for every Button or overlay opening; unsupported or restricted vibration never blocks the action.
 - Overlays let vaul own drag transforms and release behavior; reduced motion must also switch off vaul's injected styles.
-- Navigation, lists and financial values get no decorative entry motion.
+- Navigation, lists and financial values get no decorative entry motion, except a phone tab's arrival icon motion (under 0.3s; none with reduced motion).
 
 ## Charts
 

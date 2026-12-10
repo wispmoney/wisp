@@ -53,7 +53,6 @@ test.describe('Settings: two-factor authentication', () => {
     await page.emulateMedia({colorScheme: 'dark'});
     await securitySettingsPage.navigate();
     await expect(page.locator('html')).toContainClass('dark');
-    await expect(homePage.accountEmail).toHaveText(freshAccount.email);
     const row = page.getByTestId('two-factor-button');
     await expect(row).toContainText('Two-factor authentication');
     await expect(row).toContainText('Off');

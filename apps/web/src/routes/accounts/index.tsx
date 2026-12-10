@@ -36,7 +36,6 @@ import {ReportingCurrencySetup} from '@/features/reporting-currency/components/r
 import {useHasRail} from '@/hooks/use-has-rail';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
-import {cn} from '@/utils/cn';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {pageHead} from '@/utils/page-title';
 import {savedDataStatus} from '@/utils/query-status';
@@ -47,7 +46,6 @@ const searchSchema = z.object({
   result: bankConnectionResultSchema.optional(),
   /** The account open in the rail, or in a sheet on phones. */
   accountId: z.string().optional().catch(undefined),
-  /** The balance lines' span; a year when absent. */
   range: z.enum(['3m', 'all']).optional().catch(undefined),
 });
 
@@ -141,58 +139,49 @@ function AccountsIndex() {
     onImport: addData.openImport,
     onOpenImport: (summary, event) => addData.showImport({kind: 'summary', summary}, event),
     onClose: closeAccount,
-    range,
-    onRange,
   };
 
   return (
     <>
       <LoadingBar isPending={isPending} />
-      <div
-        className={cn(
-          'transition-[padding] duration-200 motion-reduce:transition-none',
-          panelOpen && hasRail && 'pr-80 xl:pr-104',
-        )}
-      >
-        <AppBodyLayout>
-          <div className='grid grid-cols-1 gap-4' data-testid='accounts-page'>
-            <AccountsHeader attention={attentionCount(connections, now, bankSync)} />
-            <ReportingCurrencySetup />
-            <AccountsList
-              connections={connections}
-              isPending={isPending}
-              isError={isError}
-              error={query.error}
-              onRetry={() => query.refetch()}
-              coveredThrough={coveredThrough}
-              bankSync={bankSync}
-              now={now}
-              openId={panelOpen ? accountId : undefined}
-              onOpen={(id) =>
-                void navigate({search: (prev) => ({...prev, accountId: id}), replace: true})
-              }
-              onImport={importOn ? addData.openImport : undefined}
-              candidates={bankSync ? candidates : []}
-              onReview={setJoinFor}
-              range={range}
-              onRange={onRange}
-              empty={
-                <AccountsEmpty
-                  bankSync={bankSync}
-                  importOn={importOn}
-                  onImport={addData.openImport}
-                  connectButton={
-                    <ConnectBankButton
-                      onClick={addData.openConnect}
-                      isStarting={addData.isStarting}
-                    />
-                  }
-                />
-              }
-            />
-          </div>
-        </AppBodyLayout>
-      </div>
+      <AppBodyLayout>
+        <div className='grid grid-cols-1 gap-4' data-testid='accounts-page'>
+          <AccountsHeader attention={attentionCount(connections, now, bankSync)} />
+          <ReportingCurrencySetup />
+          <AccountsList
+            connections={connections}
+            isPending={isPending}
+            isError={isError}
+            error={query.error}
+            onRetry={() => query.refetch()}
+            coveredThrough={coveredThrough}
+            bankSync={bankSync}
+            now={now}
+            openId={panelOpen ? accountId : undefined}
+            onOpen={(id) =>
+              void navigate({search: (prev) => ({...prev, accountId: id}), replace: true})
+            }
+            onImport={importOn ? addData.openImport : undefined}
+            candidates={bankSync ? candidates : []}
+            onReview={setJoinFor}
+            range={range}
+            onRange={onRange}
+            empty={
+              <AccountsEmpty
+                bankSync={bankSync}
+                importOn={importOn}
+                onImport={addData.openImport}
+                connectButton={
+                  <ConnectBankButton
+                    onClick={addData.openConnect}
+                    isStarting={addData.isStarting}
+                  />
+                }
+              />
+            }
+          />
+        </div>
+      </AppBodyLayout>
       {panelOpen && hasRail && (
         <DetailsRail label='Account details' onClose={closeAccount}>
           <AccountPanel {...panelProps} pinClose />

@@ -2,7 +2,7 @@ import type {RecurringSeriesLists} from '@wisp/contracts';
 
 import {RECURRING_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
-import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {boxOf, expectNoHorizontalOverflow, pageScroller} from '../../utils/layout';
 import {chartBars, inspectBar, panelChart} from '../../utils/panel-chart';
 import {closeDetails, detail, figureOf, row, section, showView} from '../../utils/recurring';
 
@@ -114,9 +114,11 @@ for (const viewport of [
     // A bar lands on its day; a paid day opens Paid.
     await strip.getByTestId('recurring-day-2026-10-20').click();
     // The page scrolls toward the day, as far as the page is long.
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await expect
+      .poll(() => pageScroller(page).evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(0);
     await expect(section(page, 'Tuesday 20 October')).toBeInViewport();
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await pageScroller(page).evaluate((element) => element.scrollTo(0, 0));
     await strip.getByTestId('recurring-day-2026-10-03').click();
     await expect(paidFold).toHaveAttribute('aria-expanded', 'true');
     await expect(row(section(page, 'Paid in October'), GYM)).toContainText('Paid 3 Oct');

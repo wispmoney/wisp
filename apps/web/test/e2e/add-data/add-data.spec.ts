@@ -80,7 +80,8 @@ test.describe('Add data', () => {
     await expect(sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
     const box = (await sheet.boundingBox())!;
     expect(box.x).toBeGreaterThan(720);
-    expect(Math.round(box.height)).toBe(900);
+    expect(Math.round(box.y)).toBe(8);
+    expect(Math.round(box.height)).toBe(900 - 16);
     await expect(page).toHaveURL(/\/transactions$/);
     await sheet.getByRole('button', {name: 'Done'}).click();
     await expect(sheet).toBeHidden();

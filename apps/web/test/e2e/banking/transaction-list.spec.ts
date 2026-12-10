@@ -31,8 +31,10 @@ import {
   animationsSettled,
   atLargeText,
   boxOf,
+  contentCard,
   expectNoHorizontalOverflow,
   isRound,
+  pageScroller,
 } from '../../utils/layout';
 import {
   barFills,
@@ -788,7 +790,7 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
   const rail = page.getByRole('complementary', {name: 'Transaction details'});
   await expect(rail.getByRole('heading', {name: 'Example Shop 3'})).toBeVisible();
   await expect(opened).toHaveAttribute('aria-current', 'true');
-  // Once the rail has slid in and the list has narrowed, they sit side by side.
+  // Once the rail has slid in and the list has narrowed, they sit side by side, the rail a card 8px inside the window.
   await expect
     .poll(async () => {
       const [list, railBox, pageRight] = await Promise.all([
@@ -802,7 +804,7 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
         edges: [railBox.y, railBox.height, pageRight - railBox.x - railBox.width],
       };
     })
-    .toEqual({beside: true, narrowed: true, edges: [0, 900, 0]});
+    .toEqual({beside: true, narrowed: true, edges: [8, 900 - 16, 8]});
   await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
   await page.reload();
   await expect(rail.getByRole('heading', {name: 'Example Shop 3'})).toBeVisible();
@@ -1366,6 +1368,10 @@ test('a panel opened from one found filter shows every option beside a menu that
   page,
 }) => {
   await mockLedger(page, history());
+  // The search also looks for merchants; an unmocked request reaches the API and signs out.
+  await page.route(/\/merchants\?/, (route) =>
+    fulfillJson(route, {baseCurrency: 'EUR', merchants: [], total: 0}),
+  );
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
   await page.getByTestId('bank-transaction-filters-trigger').click();
@@ -2710,7 +2716,9 @@ for (const theme of ['light', 'dark'] as const) {
                   .querySelector('[data-testid="transactions-totals-footer"]')!
                   .getBoundingClientRect().top,
               ),
-            pageScrolls: document.documentElement.scrollHeight > window.innerHeight,
+            pageScrolls: [document.documentElement, root.closest('[data-page-scroller]')!].some(
+              (scroller) => scroller.scrollHeight > scroller.clientHeight,
+            ),
           })),
           `${width}px placeholder in a tall window`,
         ).toEqual({rowsReachSummary: true, pageScrolls: false});
@@ -3129,10 +3137,10 @@ for (const theme of ['light', 'dark'] as const) {
         const [barBox, mainBox] = await Promise.all([boxOf(bar), boxOf(page.locator('main'))]);
         expect(barBox.x, `dock at ${width}px`).toBeGreaterThanOrEqual(mainBox.x);
         expect(barBox.x + barBox.width).toBeLessThanOrEqual(mainBox.x + mainBox.width + 1);
-        // The dock is part of the page, like the totals it stands in for.
+        // The dock is part of the page's content, like the totals it stands in for.
         const [barColor, pageColor] = await Promise.all([
           bar.evaluate((element) => getComputedStyle(element).backgroundColor),
-          page.locator('body').evaluate((element) => getComputedStyle(element).backgroundColor),
+          contentCard(page).evaluate((element) => getComputedStyle(element).backgroundColor),
         ]);
         expect(barColor, `dock colour in ${theme}`).toBe(pageColor);
         // Every control sits inside it; on a phone it spans the screen and the line over the list holds the count,
@@ -3332,19 +3340,25 @@ async function everyFilterInForce(page: Page) {
     await animationsSettled(rail);
     await animationsSettled(ledger(page));
   };
+  /** Day labels pin at `above` and the totals end at `below`; the 48px header pins over the labels where it is sticky. */
   const expectPinned = async (above: number, below: number) => {
+    const scroller = pageScroller(page);
+    const box = await boxOf(scroller);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.wheel(0, 1500);
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
+    await expect
+      .poll(() => scroller.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(1000);
     await expect.poll(async () => Math.round((await boxOf(october)).y)).toBe(Math.round(above));
     // The header pins where the sidebar leaves the phone header out.
     if ((await toolbar.evaluate((element) => getComputedStyle(element).position)) === 'sticky') {
-      expect((await boxOf(toolbar)).y).toBe(0);
+      expect(Math.round((await boxOf(toolbar)).y)).toBe(Math.round(above - 48));
       await expect(toolbar).toHaveAttribute('data-stuck', 'true');
     }
     expect(Math.round((await boxOf(footer)).y + (await boxOf(footer)).height)).toBe(
       Math.round(below),
     );
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
     const atEnd = await boxOf(footer);
     expect(Math.round(atEnd.y + atEnd.height), 'the totals stay pinned at the end').toBe(
       Math.round(below),
@@ -3356,7 +3370,7 @@ async function everyFilterInForce(page: Page) {
         footerTop,
       );
     }
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await scroller.evaluate((element) => element.scrollTo(0, 0));
   };
   return {
     search,
@@ -3379,10 +3393,14 @@ test('a window too short to spare the room pins no toolbar, day label or totals'
   await page.setViewportSize({width: 1440, height: 440});
   await page.goto(`/transactions?${search}`);
   await expect(chips).toHaveCount(10);
-  await october.evaluate((label) => window.scrollBy(0, label.getBoundingClientRect().top + 200));
-  expect((await boxOf(toolbar)).y).toBeLessThan(0);
-  expect((await boxOf(october)).y).not.toBe(48);
-  expect((await boxOf(footer)).y).toBeGreaterThan(440);
+  const card = await contentBox(page);
+  await pageScroller(page).evaluate(
+    (scroller, by) => scroller.scrollBy(0, by),
+    (await boxOf(october)).y - card.top + 200,
+  );
+  expect((await boxOf(toolbar)).y).toBeLessThan(card.top);
+  expect((await boxOf(october)).y).not.toBe(card.top + 48);
+  expect((await boxOf(footer)).y).toBeGreaterThan(card.bottom);
 });
 
 test('when the totals fail to load, the list shows without its totals footer', async ({page}) => {
@@ -3399,6 +3417,13 @@ test('when the totals fail to load, the list shows without its totals footer', a
   expect(failed).toBeGreaterThan(1);
   await expect(listRows(page).first()).toBeVisible();
 });
+
+/** The content card's inside edges: where the list scrolls from `md` up. */
+const contentBox = (page: Page) =>
+  pageScroller(page).evaluate((card) => {
+    const top = card.getBoundingClientRect().top + card.clientTop;
+    return {top, bottom: top + card.clientHeight};
+  });
 
 /** Media queries in rem follow the browser's default font size, which only the browser settings change. */
 async function useDefaultFontSize(page: Page, px: number) {
@@ -3528,8 +3553,9 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
   // A row lying behind the dock scrolls clear of it when the keyboard reaches it. A row out of view proves nothing:
   // Chromium centres one it has to scroll to.
   const reached = listRows(page).nth(49).locator('button:not([role="checkbox"])');
-  await reached.evaluate((row) =>
-    window.scrollBy(0, row.getBoundingClientRect().bottom - window.innerHeight),
+  await pageScroller(page).evaluate(
+    (scroller, bottom) => scroller.scrollBy(0, bottom),
+    (await boxOf(reached)).y + (await boxOf(reached)).height - (await contentBox(page)).bottom,
   );
   expect((await boxOf(reached)).y).toBeGreaterThanOrEqual((await boxOf(dock)).y);
   await reached.focus();
@@ -3890,17 +3916,18 @@ test('keeps the header to one line, pinned beside the sidebar, and the totals pi
       const allLayout = await toolbarLayout();
       expect(allLayout, `${width}px toolbar`).toMatchObject({height: 48, rows: 1, fits: true});
       await expect(toolbar).not.toHaveAttribute('data-stuck');
-      await expectPinned(48, 900);
+      const card = await contentBox(page);
+      await expectPinned(card.top + 48, card.bottom);
       const clear = page.getByRole('button', {name: 'Clear', exact: true});
       expect(Math.round((await boxOf(clear)).y), `${width}px Clear beside the chips`).toBe(
         Math.round((await boxOf(chips.first())).y),
       );
       const covered = listRows(page).nth(12);
-      await covered
-        .getByRole('checkbox')
-        .evaluate((box) =>
-          window.scrollBy(0, box.getBoundingClientRect().bottom - innerHeight + 8),
-        );
+      const coveredBox = await boxOf(covered.getByRole('checkbox'));
+      await pageScroller(page).evaluate(
+        (scroller, by) => scroller.scrollBy(0, by),
+        coveredBox.y + coveredBox.height - card.bottom + 8,
+      );
       await listRows(page)
         .nth(11)
         .getByRole('button')
@@ -3913,7 +3940,7 @@ test('keeps the header to one line, pinned beside the sidebar, and the totals pi
         focused.y + focused.height,
         `${width}px focused row clear of the totals`,
       ).toBeLessThanOrEqual((await boxOf(footer)).y);
-      await page.evaluate(() => window.scrollTo(0, 0));
+      await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 0));
       await openRail();
       expect(await toolbarLayout(), `${width}px toolbar beside the rail`).toEqual(allLayout);
     } else {

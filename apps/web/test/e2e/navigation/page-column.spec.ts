@@ -4,7 +4,7 @@ import {HOME_CONNECTION, mockSyntheticHome} from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {mockBankConnections, mockJson} from '../../utils/api-mocks';
 import {addDataButton} from '../../utils/bank-picker';
-import {boxOf, expectLoaded} from '../../utils/layout';
+import {boxOf, expectLoaded, pageScroller} from '../../utils/layout';
 
 // Headless Chromium hides scrollbars; desktop Chrome on Linux and Windows takes room for them.
 test.use({
@@ -15,7 +15,7 @@ test.use({
 test.skip(({browserName}) => browserName !== 'chromium', 'Only Chromium shows the scrollbar');
 
 const scrolls = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight);
+  pageScroller(page).evaluate((scroller) => scroller.scrollHeight > scroller.clientHeight);
 
 // CSS locators: an open menu or dialog hides the page from the accessibility tree.
 const column = async (page: Page) => {
@@ -70,7 +70,7 @@ for (const width of [1440, 1280]) {
     expect(await scrolls(page)).toBe(false);
     expect(await column(page)).toEqual(home);
     const connections = await title(page);
-    expect(connections).toMatchObject({x: home.contentX + 16, y: home.top});
+    expect(connections).toMatchObject({x: home.contentX + 24, y: home.top});
 
     await addDataButton(page).click();
     await expect(page.getByRole('dialog')).toBeVisible();

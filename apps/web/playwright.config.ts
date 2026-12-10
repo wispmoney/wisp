@@ -52,7 +52,8 @@ const mainFlowSpecs = [
 
 export default defineConfig({
   webServer: {
-    command: `npm run build && npx vite preview --port ${previewPort} --strictPort`,
+    // No `tsc -b` here: CI's Web build job typechecks, and Vite ignores types.
+    command: `npx tsr generate && npx vite build && npx vite preview --port ${previewPort} --strictPort`,
     url: appUrl.href,
     reuseExistingServer: !process.env.CI,
   },

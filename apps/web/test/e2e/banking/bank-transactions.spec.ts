@@ -1339,7 +1339,7 @@ test.describe('bank transactions', () => {
 test.describe('bank transactions without synced data', () => {
   test('shows the empty state for an account without transactions', async ({
     page,
-    freshAccount,
+    freshAccount: _account,
   }) => {
     // With no bank account there is nothing to list, so the page does not wait for the list to say so.
     let releaseList!: () => void;
@@ -1350,7 +1350,7 @@ test.describe('bank transactions without synced data', () => {
     });
     try {
       await page.goto('/transactions');
-      await expect(page.getByTestId('current-account-email')).toHaveText(freshAccount.email);
+      await expect(page.getByTestId('app-sidebar')).toBeVisible();
 
       await expect(page.getByRole('heading', {name: 'No transactions yet'})).toBeVisible();
       await expect(page.getByText('Loading transactions')).toHaveCount(0);
@@ -1402,7 +1402,10 @@ test.describe('bank transactions of an account without bank sync', () => {
 });
 
 test.describe('bank transaction inspector on a fresh account', () => {
-  test('classifies a transaction from the detail inspector', async ({page, freshAccount}) => {
+  test('classifies a transaction from the detail inspector', async ({
+    page,
+    freshAccount: _account,
+  }) => {
     const transactionName = 'Example Shop';
     const target = {
       name: 'Services',
@@ -1438,7 +1441,7 @@ test.describe('bank transaction inspector on a fresh account', () => {
     // The rows have a Category column where the list beside the rail is wide enough.
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions');
-    await expect(page.getByTestId('current-account-email')).toHaveText(freshAccount.email);
+    await expect(page.getByTestId('app-sidebar')).toBeVisible();
 
     const transactionRow = page
       .getByTestId(/^bank-transaction-row-/)

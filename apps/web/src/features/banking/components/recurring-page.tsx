@@ -28,6 +28,7 @@ import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {cn} from '@/utils/cn';
+import {pageScroller} from '@/utils/page-scroller';
 import {savedDataStatus} from '@/utils/query-status';
 
 import {useGetRecurringSeries} from '../api/use-get-recurring-series';
@@ -80,7 +81,7 @@ function keepInPlace(row: HTMLElement) {
   const top = row.getBoundingClientRect().top;
   const observer = new ResizeObserver(() => {
     const moved = row.getBoundingClientRect().top - top;
-    if (row.isConnected && Math.abs(moved) > 1) window.scrollBy(0, moved);
+    if (row.isConnected && Math.abs(moved) > 1) (pageScroller() ?? window).scrollBy(0, moved);
   });
   const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
   const stop = () => {

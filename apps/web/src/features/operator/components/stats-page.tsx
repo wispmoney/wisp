@@ -291,13 +291,11 @@ function CountsTable({rows}: {rows: Row[]}) {
           direct.
         </>
       }
-      contentClassName='overflow-x-auto'
     >
       <Table
         label='Counts by source'
         head={['Source', 'Sign-ups', 'Activated', 'Returning']}
         wide
-        ownScroll={false}
         firstCellClassName='max-w-48 truncate text-left'
         rows={rows.map((row) => ({
           key: row.source,

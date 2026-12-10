@@ -46,7 +46,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 
 ## Fixtures and RED runs
 
-- A fixture field the client type lacks (`satisfies <Type>`) fails the RED run on the build instead of on behaviour. Add the type field first.
+- Playwright doesn't typecheck: a fixture field the client type lacks (`satisfies <Type>`) fails only `tsc -b`. Add the type field first.
 - `test/` is compiled with `tsconfig.app.json` (`lib: ES2020`). Test code must fit that `lib`, not just the installed Node.
 - Prove RED in a separate worktree checked out at origin/main, with only the new or changed spec copied in; a spec that passes there is not testing the change. Order assertions so the one specific to the change fails first.
 - A RED run of a seeded spec leaves state behind (extra sessions, changed data). Reset the stack before the GREEN run.

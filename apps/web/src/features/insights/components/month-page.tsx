@@ -416,10 +416,11 @@ function MissingAmounts({from, to}: {from: string; to: string}) {
 
 function FigureCells({loading, children}: {loading?: boolean; children: ReactNode}) {
   return (
+    // Columns follow the text size (rem), so larger text gets fewer, wider cells.
     <section
       aria-label='The month'
       aria-busy={loading || undefined}
-      className='grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border @[760px]:grid-cols-4'
+      className='grid grid-cols-1 gap-px overflow-hidden rounded-lg border bg-border @[18rem]:grid-cols-2 @[52rem]:grid-cols-4'
     >
       {children}
       {loading && <LoadingLabel>Loading the month</LoadingLabel>}

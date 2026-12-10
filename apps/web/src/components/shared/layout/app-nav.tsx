@@ -9,19 +9,24 @@ import {
   Settings,
   Target,
 } from 'lucide-react';
+import {useState, useSyncExternalStore} from 'react';
 
-import Logo from '@/assets/logo';
+import Logo, {Wordmark} from '@/assets/logo';
 import {CountBadge} from '@/components/shared/count-badge';
 import {OfflineStatus} from '@/components/shared/offline-status';
 import {
   Sidebar,
+  SidebarAction,
   SidebarContent,
+  SidebarExpand,
   SidebarFooter,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarTooltip,
   SidebarTrigger,
+  useSidebar,
 } from '@/components/ui/sidebar';
 import {useAddData} from '@/features/add-data/use-add-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
@@ -30,12 +35,15 @@ import {
   getAutomaticSyncProblemForConnection,
   isConsentEndingSoon,
 } from '@/features/banking/utils/bank-sync-status';
-import {useBankSync, useCurrentAccount} from '@/hooks/use-current-account';
+import {useBankSync} from '@/hooks/use-current-account';
+import {badgeCount} from '@/utils/badge-count';
 import {cn} from '@/utils/cn';
 
 import {usePhoneSubPageSlotRef} from './phone-sub-page-slot';
 
 type NavItem = {
+  /** Names the item's icon motion on the phone tab bar (`data-tab-icon`). */
+  id: 'home' | 'transactions' | 'insights' | 'recurring' | 'accounts';
   label: string;
   to: '/' | '/transactions' | '/insights' | '/recurring' | '/accounts';
   icon: typeof House;
@@ -44,11 +52,11 @@ type NavItem = {
 };
 
 const navItems: NavItem[] = [
-  {label: 'Home', to: '/', icon: House, tab: true},
-  {label: 'Transactions', to: '/transactions', icon: ReceiptText, tab: true},
-  {label: 'Insights', to: '/insights', icon: ChartColumn, tab: true},
-  {label: 'Recurring', to: '/recurring', icon: Repeat, tab: false},
-  {label: 'Accounts', to: '/accounts', icon: Landmark, tab: true},
+  {id: 'home', label: 'Home', to: '/', icon: House, tab: true},
+  {id: 'transactions', label: 'Transactions', to: '/transactions', icon: ReceiptText, tab: true},
+  {id: 'insights', label: 'Insights', to: '/insights', icon: ChartColumn, tab: true},
+  {id: 'recurring', label: 'Recurring', to: '/recurring', icon: Repeat, tab: false},
+  {id: 'accounts', label: 'Accounts', to: '/accounts', icon: Landmark, tab: true},
 ];
 
 const SETTINGS = '/settings';
@@ -115,17 +123,27 @@ function useIsActive() {
     item.to === '/' ? pathname === '/' : pathname === item.to || pathname.startsWith(`${item.to}/`);
 }
 
-function HomeLink({className}: {className?: string}) {
+function HomeLink({
+  className,
+  logoClassName = 'size-7',
+  wordmark,
+}: {
+  className: string;
+  logoClassName?: string;
+  /** Beside the symbol, the wordmark for the size it is drawn at, making the horizontal lockup. */
+  wordmark?: {symbolSize: number; className: string};
+}) {
   return (
     <Link
       to='/'
       aria-label='Wisp home'
       className={cn(
-        'press-feedback grid size-9 shrink-0 place-items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'press-feedback flex shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         className,
       )}
     >
-      <Logo className='size-7' />
+      <Logo className={cn('shrink-0', logoClassName)} />
+      {wordmark && <Wordmark symbolSize={wordmark.symbolSize} className={wordmark.className} />}
     </Link>
   );
 }
@@ -137,26 +155,36 @@ export function AppSidebar() {
   const {openMenu: addData} = useAddData();
   const isActive = useIsActive();
   const badgeOf = useNavBadges();
-  const {currentAccount} = useCurrentAccount({skipFetch: true});
+  const {open, wide} = useSidebar();
+  const expandable = wide && !open;
   const settingsActive = useLocation({
     select: (location) => location.pathname.startsWith('/settings'),
   });
 
   return (
     <Sidebar data-testid='app-sidebar'>
-      <SidebarHeader className='gap-3'>
-        <div className='flex items-center justify-between gap-2 group-data-[collapsible=icon]:flex-col'>
-          <HomeLink />
+      <SidebarHeader>
+        {/* The symbol keeps one box, open or collapsed, so it stays put while the wordmark comes and goes. */}
+        <div className='flex items-center justify-between gap-1'>
+          {expandable ? (
+            <SidebarExpand>
+              <Logo className='size-6 shrink-0' />
+            </SidebarExpand>
+          ) : (
+            <HomeLink
+              logoClassName='size-6'
+              wordmark={{symbolSize: 1.5, className: 'group-data-[collapsible=icon]:hidden'}}
+              className='h-9 min-w-9 justify-start px-1.5 pointer-coarse:h-11 pointer-coarse:group-data-[collapsible=icon]:w-11 pointer-coarse:group-data-[collapsible=icon]:justify-center pointer-coarse:group-data-[collapsible=icon]:px-0'
+            />
+          )}
           <SidebarTrigger />
         </div>
-        <button
-          type='button'
-          onClick={addData}
-          className='flex h-8 items-center gap-2 rounded-md bg-primary px-2.5 text-body-small font-medium text-primary-foreground transition-colors group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:self-center group-data-[collapsible=icon]:px-0 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0'
-        >
-          <Plus aria-hidden='true' />
-          <span className={LABEL}>Add data</span>
-        </button>
+        <SidebarTooltip label='Add data'>
+          <SidebarAction onClick={addData}>
+            <Plus aria-hidden='true' />
+            <span className={LABEL}>Add data</span>
+          </SidebarAction>
+        </SidebarTooltip>
       </SidebarHeader>
       <SidebarContent>
         <nav aria-label='Primary'>
@@ -184,25 +212,31 @@ export function AppSidebar() {
                         {item.label}
                       </span>
                       {badge && <BadgeLabel label={item.label} badge={badge} />}
-                      {badge && (
-                        <Badge
-                          badge={badge}
-                          className='ml-auto group-data-[collapsible=icon]:hidden'
-                        />
-                      )}
+                      {badge &&
+                        (badge.count === null ? (
+                          <Badge
+                            badge={badge}
+                            className='mr-1 ml-auto group-data-[collapsible=icon]:hidden'
+                          />
+                        ) : (
+                          <span
+                            aria-hidden='true'
+                            className='ml-auto numeric text-label text-muted-foreground group-data-[collapsible=icon]:hidden'
+                          >
+                            {badgeCount(badge.count)}
+                          </span>
+                        ))}
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               );
             })}
             <SidebarMenuItem>
-              {/* Plan is announced, not built: shown as coming soon and not reachable. Only the icon and name are dimmed, so
-                  the Coming soon label stays readable. */}
               <SidebarMenuButton asChild aria-disabled='true'>
                 <span>
                   <Target className='size-4 opacity-60' aria-hidden='true' />
                   <span className={cn(LABEL, 'opacity-60')}>Plan</span>
-                  <span className='ml-auto text-label text-muted-foreground group-data-[collapsible=icon]:hidden'>
+                  <span className='ml-auto text-label font-normal text-faint group-data-[collapsible=icon]:hidden'>
                     Coming soon
                   </span>
                 </span>
@@ -212,42 +246,16 @@ export function AppSidebar() {
         </nav>
       </SidebarContent>
       <SidebarFooter>
-        <div className='flex items-center gap-2 group-data-[collapsible=icon]:justify-center'>
-          {currentAccount && (
-            <div className='grid min-w-0 flex-1 pl-0.5 group-data-[collapsible=icon]:hidden'>
-              {currentAccount.name && (
-                <span
-                  className='truncate text-body-small font-medium'
-                  data-testid='current-account-name'
-                  title={currentAccount.name}
-                >
-                  {currentAccount.name}
-                </span>
-              )}
-              <span
-                className='truncate text-body-small text-muted-foreground'
-                data-testid='current-account-email'
-                title={currentAccount.email}
-              >
-                {currentAccount.email}
-              </span>
-            </div>
-          )}
-          <SidebarMenuButton
-            asChild
-            isActive={settingsActive}
-            tooltip='Settings'
-            className='size-9 shrink-0 justify-center px-0'
-          >
-            <Link
-              to={SETTINGS}
-              aria-label='Settings'
-              aria-current={settingsActive ? 'page' : undefined}
-            >
-              <Settings aria-hidden='true' />
-            </Link>
-          </SidebarMenuButton>
-        </div>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild isActive={settingsActive} tooltip='Settings'>
+              <Link to={SETTINGS} aria-current={settingsActive ? 'page' : undefined}>
+                <Settings aria-hidden='true' />
+                <span className={LABEL}>Settings</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
   );
@@ -283,9 +291,33 @@ export function AppPhoneHeader() {
   );
 }
 
+/** The tab bar shows below md; this follows the same rem width, so both agree at any default text size. */
+const TAB_BAR = window.matchMedia('(width < 48rem)');
+const subscribeToTabBar = (onChange: () => void) => {
+  TAB_BAR.addEventListener('change', onChange);
+  return () => TAB_BAR.removeEventListener('change', onChange);
+};
+
+/**
+ * The tab the owner has just moved to while the tab bar shows, until its arrival has played: a tab bar hidden past md
+ * and shown again would otherwise start it then.
+ */
+function useArrivingTab(active: string | undefined) {
+  const phone = useSyncExternalStore(subscribeToTabBar, () => TAB_BAR.matches);
+  const [open, setOpen] = useState(active);
+  const [arriving, setArriving] = useState<string>();
+  if (active !== open) {
+    setOpen(active);
+    setArriving(phone ? active : undefined);
+  }
+  return {arriving, arrivalEnded: () => setArriving(undefined)};
+}
+
 export function AppTabBar() {
   const isActive = useIsActive();
   const badgeOf = useNavBadges();
+  const tabs = navItems.filter((item) => item.tab);
+  const {arriving, arrivalEnded} = useArrivingTab(tabs.find(isActive)?.to);
 
   return (
     <nav
@@ -294,38 +326,48 @@ export function AppTabBar() {
       className='fixed inset-x-0 bottom-0 z-20 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden'
     >
       <ul className='grid auto-cols-fr grid-flow-col'>
-        {navItems
-          .filter((item) => item.tab)
-          .map((item) => {
-            const active = isActive(item);
-            const badge = badgeOf(item);
-            return (
-              <li key={item.to} className='min-w-0'>
-                <Link
-                  to={item.to}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'press-feedback flex h-14 flex-col items-center justify-center gap-0.5 px-1 text-caption text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                    active && 'font-medium text-foreground',
+        {tabs.map((item) => {
+          const active = isActive(item);
+          const badge = badgeOf(item);
+          return (
+            <li key={item.to} className='min-w-0'>
+              <Link
+                to={item.to}
+                aria-current={active ? 'page' : undefined}
+                data-tab=''
+                data-arrived={active && arriving === item.to ? '' : undefined}
+                onAnimationEnd={(event) => {
+                  if (!event.currentTarget.getAnimations({subtree: true}).length) arrivalEnded();
+                }}
+                className={cn(
+                  'flex h-14 flex-col items-center justify-center gap-1 px-1 text-caption font-medium text-muted-foreground [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                  active && 'font-semibold text-foreground',
+                )}
+              >
+                <span className='relative grid h-7 w-14 max-w-full place-items-center'>
+                  {active && (
+                    <span
+                      aria-hidden='true'
+                      data-tab-pill=''
+                      className='absolute inset-0 rounded-full bg-foreground/8'
+                    />
                   )}
-                >
-                  <span
-                    className={cn(
-                      'relative grid h-7 w-12 max-w-full place-items-center rounded-md',
-                      active && 'border bg-card text-primary',
-                    )}
-                  >
-                    <item.icon className='size-5' aria-hidden strokeWidth={active ? 2.25 : 1.75} />
-                    {badge && <Badge badge={badge} className='absolute -top-1.5 left-1/2 ml-0.5' />}
-                  </span>
-                  <span className='max-w-full truncate' aria-hidden={badge ? true : undefined}>
-                    {item.label}
-                  </span>
-                  {badge && <BadgeLabel label={item.label} badge={badge} />}
-                </Link>
-              </li>
-            );
-          })}
+                  <item.icon
+                    data-tab-icon={item.id}
+                    className='relative size-5.5'
+                    aria-hidden
+                    strokeWidth={active ? 2.1 : 1.6}
+                  />
+                  {badge && <Badge badge={badge} className='absolute -top-1 left-1/2 ml-1.5' />}
+                </span>
+                <span className='max-w-full truncate' aria-hidden={badge ? true : undefined}>
+                  {item.label}
+                </span>
+                {badge && <BadgeLabel label={item.label} badge={badge} />}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </nav>
   );
