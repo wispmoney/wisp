@@ -1,7 +1,16 @@
 // A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 
-import {type Theme, blocks, css, lookup, mixOklab, utility} from '../utils/theme-css';
+import {
+  type Theme,
+  blocks,
+  css,
+  lookup,
+  mixOklab,
+  paint,
+  translucent,
+  utility,
+} from '../utils/theme-css';
 
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const luminance = (hex: string) => {
@@ -29,26 +38,33 @@ const PAGES = ['background', 'content', 'card', 'popover'];
 const STATUSES = ['destructive', 'success', 'warning', 'info'];
 /** A leading tile is its colour at 10% (`bg-category-x/10`, `transaction-tile`) on a card or the page. */
 const TILE_ALPHA = 0.1;
-/** Row states (`wash-hover`, `wash-selection`, `wash-selection-hover`) wash the text colour over any surface. */
-const ROW_STATES = [
-  ...css.matchAll(
-    /@utility wash-(?:hover|selection|selection-hover) \{\s*--wash: color-mix\(in srgb, var\(--color-foreground\) (\d+)%/g,
-  ),
-].flatMap((match) =>
-  PAGES.map((page) => ({color: 'foreground', alpha: Number(match[1]) / 100, over: page})),
-);
+const percent = (value: string | undefined) => Number(value?.replace('%', '')) / 100;
+const STATES = ['hover', 'selection', 'selection-hover'];
+const washStrengths = (theme: Theme) =>
+  STATES.map((state) => percent(lookup(`--wash-${state}-strength`, theme)));
+const rowStates = (theme: Theme): Ground[] =>
+  washStrengths(theme).flatMap((alpha) =>
+    PAGES.map((page) => ({color: 'foreground', alpha, over: page})),
+  );
+/** The soft fill (`sunk`) is translucent, so it is measured over each surface it sits on. */
+const SUNK: Ground[] = PAGES.map((page) => ({color: 'sunk', alpha: 1, over: page}));
 /** Heat-table cells tint up to 45% of `chart-heat` behind their amount. */
 const HEAT_MAX_ALPHA = 0.45;
 const CATEGORIES = [...css.matchAll(/^\s*--color-category-([\w-]+):/gm)].map((match) => match[1]);
 const TAGS = [...css.matchAll(/^\s*--color-tag-([\w-]+):/gm)].map((match) => match[1]);
 /** A tag's pill washes its colour into the card at a strength each theme sets (`tag-wash`). */
-const tagWash = (theme: Theme) =>
-  Number(lookup('--tagColor-wash-strength', theme)?.replace('%', '')) / 100;
+const tagWash = (theme: Theme) => percent(lookup('--tagColor-wash-strength', theme));
 
-test('row states are washes of the text colour', () => {
-  expect(ROW_STATES.map(({alpha}) => alpha)).toEqual(
-    [0.04, 0.07, 0.1].flatMap((alpha) => PAGES.map(() => alpha)),
-  );
+test('row states wash the text colour at each theme’s strengths', () => {
+  for (const state of STATES) {
+    expect(css).toMatch(
+      new RegExp(
+        `@utility wash-${state} \\{\\s*--wash: color-mix\\(\\s*in srgb,\\s*var\\(--color-foreground\\)\\s+var\\(--wash-${state}-strength\\),\\s*transparent\\s*\\);`,
+      ),
+    );
+  }
+  expect(washStrengths('light')).toEqual([0.03, 0.05, 0.07]);
+  expect(washStrengths('dark')).toEqual([0.04, 0.07, 0.1]);
 });
 
 test('the grey tile is the category tiles’ recipe: 30% as its border, 10% as its fill', () => {
@@ -59,155 +75,157 @@ test('the grey tile is the category tiles’ recipe: 30% as its border, 10% as i
   expect([Number(border), Number(fill)]).toEqual([30, TILE_ALPHA * 100]);
 });
 
-const PAIRS: Pair[] = [
-  {
-    fg: 'foreground',
-    on: [...PAGES, 'muted', 'sunk', 'accent', 'secondary', ...ROW_STATES],
-    min: TEXT,
-    job: 'body text',
-  },
-  {
-    fg: 'muted-foreground',
-    on: [...PAGES, 'muted', 'sunk', 'accent', ...ROW_STATES],
-    min: TEXT,
-    job: 'secondary text',
-  },
-  {fg: 'card-foreground', on: ['card'], min: TEXT, job: 'card text'},
-  {fg: 'popover-foreground', on: ['popover'], min: TEXT, job: 'popover text'},
-  {fg: 'accent-foreground', on: ['accent'], min: TEXT, job: 'hovered row text'},
-  {fg: 'secondary-foreground', on: ['secondary'], min: TEXT, job: 'secondary button label'},
-  {fg: 'tonal-foreground', on: ['tonal', 'tonal-hover'], min: TEXT, job: 'tonal button label'},
-  {fg: 'ring', on: ['tonal'], min: GRAPHIC, job: 'focus ring beside a tonal button'},
-  {fg: 'primary', on: PAGES, min: TEXT, job: 'links and accent text'},
-  {fg: 'primary', on: ROW_STATES, min: TEXT, job: "a filter's value on its open menu row"},
-  {fg: 'primary-foreground', on: ['primary'], min: TEXT, job: 'primary button label'},
-  ...STATUSES.flatMap((status): Pair[] => [
+const pairs = (theme: Theme): Pair[] => {
+  const ROW_STATES = rowStates(theme);
+  return [
     {
-      fg: status,
-      on: [...PAGES, `${status}-muted`, 'accent', 'sunk'],
+      fg: 'foreground',
+      on: [...PAGES, 'muted', ...SUNK, 'accent', 'secondary', ...ROW_STATES],
       min: TEXT,
-      job: `${status} text, alerts and toasts, and on a hovered or open row`,
+      job: 'body text',
     },
     {
       fg: 'muted-foreground',
-      on: [`${status}-muted`],
+      on: [...PAGES, 'muted', ...SUNK, 'accent', ...ROW_STATES],
       min: TEXT,
-      job: `description in a ${status} toast`,
+      job: 'secondary text',
     },
-    {fg: `${status}-foreground`, on: [status], min: TEXT, job: `label on a ${status} fill`},
-  ]),
-  {
-    fg: 'warning',
-    on: ROW_STATES,
-    min: TEXT,
-    job: '“Uncategorized” and its icon on a hovered, open or picked row',
-  },
-  {
-    fg: 'success',
-    on: ROW_STATES,
-    min: TEXT,
-    job: 'an income amount on a hovered, open or picked row',
-  },
-  {
-    fg: 'bank-logo-plate-foreground',
-    on: ['bank-logo-plate'],
-    min: TEXT,
-    job: 'bank initials on the plate',
-  },
-  {
-    fg: 'input',
-    on: [...PAGES, 'sunk', 'accent', ...ROW_STATES],
-    min: GRAPHIC,
-    job: 'control borders, the open row included',
-  },
-  {
-    fg: 'scrollbar-thumb',
-    on: PAGES,
-    min: GRAPHIC,
-    job: 'scrollbar thumbs at rest on every surface that scrolls',
-  },
-  {
-    fg: 'foreground',
-    on: [{color: 'foreground', alpha: 0.08, over: 'content', oklab: true}],
-    min: GRAPHIC,
-    job: "the open phone tab's icon on its pill (`bg-foreground/8`)",
-  },
-  {
-    fg: 'ring',
-    on: [...PAGES, 'sunk', 'accent', ...ROW_STATES],
-    min: GRAPHIC,
-    job: 'focus rings, inside a highlighted item too',
-  },
-  {
-    fg: 'primary',
-    on: ROW_STATES,
-    min: GRAPHIC,
-    job: 'chosen tile borders and the today outline on a selected wash',
-  },
-  {fg: 'chart-primary', on: ['card', 'background'], min: GRAPHIC, job: 'main chart series'},
-  {fg: 'chart-primary', on: ['muted'], min: GRAPHIC, job: 'progress bar on its track'},
-  {fg: 'success', on: ['muted'], min: GRAPHIC, job: 'income progress bar on its track'},
-  {
-    fg: 'chart-secondary-edge',
-    on: ['card', 'background'],
-    min: GRAPHIC,
-    job: 'second chart series outline',
-  },
-  {
-    fg: 'foreground',
-    on: [{color: 'chart-heat', alpha: HEAT_MAX_ALPHA, over: 'card'}],
-    min: TEXT,
-    job: 'amount on the strongest heat-table cell',
-  },
-  {fg: 'faint', on: ['card'], min: GRAPHIC, job: 'decorative icons beside text'},
-  ...['transaction-tile-foreground', ...CATEGORIES.map((category) => `category-${category}`)].map(
-    (colour): Pair => ({
-      fg: colour,
-      on: ['card', 'background', ...ROW_STATES].map((below) => ({
-        color: colour,
-        alpha: TILE_ALPHA,
-        over: below,
-      })),
+    {fg: 'card-foreground', on: ['card'], min: TEXT, job: 'card text'},
+    {fg: 'popover-foreground', on: ['popover'], min: TEXT, job: 'popover text'},
+    {fg: 'accent-foreground', on: ['accent'], min: TEXT, job: 'hovered row text'},
+    {fg: 'secondary-foreground', on: ['secondary'], min: TEXT, job: 'secondary button label'},
+    {fg: 'tonal-foreground', on: ['tonal', 'tonal-hover'], min: TEXT, job: 'tonal button label'},
+    {fg: 'ring', on: ['tonal'], min: GRAPHIC, job: 'focus ring beside a tonal button'},
+    {fg: 'primary', on: PAGES, min: TEXT, job: 'links and accent text'},
+    {fg: 'primary', on: ROW_STATES, min: TEXT, job: "a filter's value on its open menu row"},
+    {fg: 'primary-foreground', on: ['primary'], min: TEXT, job: 'primary button label'},
+    ...STATUSES.flatMap((status): Pair[] => [
+      {
+        fg: status,
+        on: [...PAGES, `${status}-muted`, 'accent', ...SUNK],
+        min: TEXT,
+        job: `${status} text, alerts and toasts, and on a hovered or open row`,
+      },
+      {
+        fg: 'muted-foreground',
+        on: [`${status}-muted`],
+        min: TEXT,
+        job: `description in a ${status} toast`,
+      },
+      {fg: `${status}-foreground`, on: [status], min: TEXT, job: `label on a ${status} fill`},
+    ]),
+    {
+      fg: 'warning',
+      on: ROW_STATES,
+      min: TEXT,
+      job: '“Uncategorized” and its icon on a hovered, open or picked row',
+    },
+    {
+      fg: 'success',
+      on: ROW_STATES,
+      min: TEXT,
+      job: 'an income amount on a hovered, open or picked row',
+    },
+    {
+      fg: 'bank-logo-plate-foreground',
+      on: ['bank-logo-plate'],
+      min: TEXT,
+      job: 'bank initials on the plate',
+    },
+    {
+      fg: 'input',
+      on: [...PAGES, ...SUNK, 'accent', ...ROW_STATES],
       min: GRAPHIC,
-      job: 'icon on its leading tile, a picked row included',
-    }),
-  ),
-  ...CATEGORIES.map((category): Pair => ({
-    fg: `category-${category}`,
-    on: [...PAGES, ...ROW_STATES],
-    min: GRAPHIC,
-    job: 'category icon beside its name',
-  })),
-];
-
-/** Pairs whose ground differs by theme. */
-const themedPairs = (theme: Theme): Pair[] =>
-  TAGS.flatMap((tag): Pair[] => [
+      job: 'control borders, the open row included',
+    },
+    {
+      fg: 'scrollbar-thumb',
+      on: PAGES,
+      min: GRAPHIC,
+      job: 'scrollbar thumbs at rest on every surface that scrolls',
+    },
     {
       fg: 'foreground',
-      on: [{color: `tag-${tag}`, alpha: tagWash(theme), over: 'card', oklab: true}],
-      min: TEXT,
-      job: 'tag name on its pill',
+      on: [{color: 'foreground', alpha: 0.08, over: 'content', oklab: true}],
+      min: GRAPHIC,
+      job: "the open phone tab's icon on its pill (`bg-foreground/8`)",
     },
-    {fg: 'on-tag', on: [`tag-${tag}`], min: GRAPHIC, job: "the chosen tag colour's check"},
-  ]);
+    {
+      fg: 'ring',
+      on: [...PAGES, ...SUNK, 'accent', ...ROW_STATES],
+      min: GRAPHIC,
+      job: 'focus rings, inside a highlighted item too',
+    },
+    {
+      fg: 'primary',
+      on: ROW_STATES,
+      min: GRAPHIC,
+      job: 'chosen tile borders and the today outline on a selected wash',
+    },
+    {fg: 'chart-primary', on: ['card', 'background'], min: GRAPHIC, job: 'main chart series'},
+    {fg: 'chart-primary', on: ['muted'], min: GRAPHIC, job: 'progress bar on its track'},
+    {fg: 'chart-in', on: PAGES, min: GRAPHIC, job: 'money-in chart marks'},
+    {fg: 'chart-in', on: ['muted'], min: GRAPHIC, job: 'money-in bar on its track'},
+    {
+      fg: 'chart-secondary-edge',
+      on: ['card', 'background'],
+      min: GRAPHIC,
+      job: 'second chart series outline',
+    },
+    {
+      fg: 'foreground',
+      on: [{color: 'chart-heat', alpha: HEAT_MAX_ALPHA, over: 'card'}],
+      min: TEXT,
+      job: 'amount on the strongest heat-table cell',
+    },
+    {fg: 'faint', on: ['card'], min: GRAPHIC, job: 'decorative icons beside text'},
+    ...['transaction-tile-foreground', ...CATEGORIES.map((category) => `category-${category}`)].map(
+      (colour): Pair => ({
+        fg: colour,
+        on: ['card', 'background', ...ROW_STATES].map((below) => ({
+          color: colour,
+          alpha: TILE_ALPHA,
+          over: below,
+        })),
+        min: GRAPHIC,
+        job: 'icon on its leading tile, a picked row included',
+      }),
+    ),
+    ...CATEGORIES.map((category): Pair => ({
+      fg: `category-${category}`,
+      on: [...PAGES, ...ROW_STATES],
+      min: GRAPHIC,
+      job: 'category icon beside its name',
+    })),
+    ...TAGS.flatMap((tag): Pair[] => [
+      {
+        fg: 'foreground',
+        on: [{color: `tag-${tag}`, alpha: tagWash(theme), over: 'card', oklab: true}],
+        min: TEXT,
+        job: 'tag name on its pill',
+      },
+      {fg: 'on-tag', on: [`tag-${tag}`], min: GRAPHIC, job: "the chosen tag colour's check"},
+    ]),
+  ];
+};
 
-const groundColour = (ground: Ground, theme: Theme): string =>
-  typeof ground === 'string'
-    ? utility(ground, theme)
-    : (ground.oklab ? mixOklab : over)(
-        utility(ground.color, theme),
-        ground.alpha,
-        groundColour(ground.over, theme),
-      );
+const groundColour = (ground: Ground, theme: Theme): string => {
+  if (typeof ground === 'string') return utility(ground, theme);
+  const top = paint(ground.color, theme);
+  return (ground.oklab ? mixOklab : over)(
+    top.color,
+    ground.alpha * top.alpha,
+    groundColour(ground.over, theme),
+  );
+};
 const groundName = (ground: Ground): string =>
   typeof ground === 'string'
     ? ground
-    : `${ground.color}/${ground.alpha * 100} on ${groundName(ground.over)}`;
+    : `${ground.color}${ground.alpha === 1 ? '' : `/${Math.round(ground.alpha * 100)}`} on ${groundName(ground.over)}`;
 
 for (const theme of ['light', 'dark'] as const) {
   test(`every declared colour pair is readable in the ${theme} theme`, () => {
-    const failures = [...PAIRS, ...themedPairs(theme)].flatMap(({fg, on, min, job}) =>
+    const failures = pairs(theme).flatMap(({fg, on, min, job}) =>
       on.flatMap((ground) => {
         const ratio = contrast(utility(fg, theme), groundColour(ground, theme));
         return ratio < min
@@ -224,10 +242,9 @@ test('the agreed Wisp values sit at their roles in both themes', () => {
     light: {
       primary: '#232B66',
       'primary-foreground': '#FFFFFF',
-      background: '#F5F5F6',
-      content: '#FFFFFF',
+      background: '#F1F1F3',
+      content: '#F8F8F9',
       card: '#FFFFFF',
-      sunk: '#EFEFF1',
       border: '#E0E0E4',
       foreground: '#18181B',
       'muted-foreground': '#52525B',
@@ -239,7 +256,6 @@ test('the agreed Wisp values sit at their roles in both themes', () => {
       background: '#111113',
       content: '#151517',
       card: '#1A1A1D',
-      sunk: '#151517',
       border: '#2E2E33',
       foreground: '#EDEDEF',
       'muted-foreground': '#A9A9B1',
@@ -251,6 +267,17 @@ test('the agreed Wisp values sit at their roles in both themes', () => {
       Object.keys(anchors[theme]).map((name) => [name, utility(name, theme)]),
     );
     expect(actual, theme).toEqual(anchors[theme]);
+  }
+});
+
+test('the soft fill darkens whatever it sits on, in both themes', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    const lighter = PAGES.filter(
+      (page) =>
+        luminance(groundColour({color: 'sunk', alpha: 1, over: page}, theme)) >=
+        luminance(utility(page, theme)),
+    );
+    expect(lighter, theme).toEqual([]);
   }
 });
 
@@ -274,8 +301,9 @@ test('Tailwind colours reach the scales only through the role layer', () => {
     }
     for (const theme of ['light', 'dark'] as const) {
       const role = reference(lookup(name, theme));
+      const value = role && lookup(role, theme);
       if (!role || !isRole(role)) leaks.push(`${name} (${theme}) does not point at a role`);
-      else if (!isScale(reference(lookup(role, theme)) ?? ''))
+      else if (!isScale(reference(value) ?? translucent(value)?.scale ?? ''))
         leaks.push(`${role} (${theme}) does not read a scale`);
     }
   }

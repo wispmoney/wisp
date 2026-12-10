@@ -16,7 +16,7 @@ const LABEL = 36;
 
 function nodeColor(node: MoneyFlowNode) {
   if (node.kind === 'source' || node.kind === 'other-income' || node.kind === 'kept')
-    return 'var(--color-success)';
+    return 'var(--color-chart-in)';
   if (node.kind === 'category' && node.category && isBankTransactionCategory(node.category))
     return BANK_TRANSACTION_CATEGORY_META[node.category].color;
   return 'var(--color-chart-secondary)';

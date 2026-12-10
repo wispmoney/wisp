@@ -2972,14 +2972,14 @@ for (const theme of ['light', 'dark'] as const) {
                 bar.getAttribute('stroke') !== 'none' && bar.getAttribute('stroke') !== null,
               ]),
             );
-            const [primary, success] = await Promise.all([
+            const [primary, chartIn] = await Promise.all([
               themeColour(page, 'chart-primary'),
-              themeColour(page, 'success'),
+              themeColour(page, 'chart-in'),
             ]);
             expect(bars).toEqual([
               [primary, '1', false],
               [primary, '0.5', true],
-              [success, '1', false],
+              [chartIn, '1', false],
             ]);
             await expect(cells(11)).toHaveText(['October 2026', '+€80.00 back', '1 payment']);
             outflowBar = primary;
@@ -3022,9 +3022,9 @@ for (const theme of ['light', 'dark'] as const) {
             await expect(merchantLink).toContainText('3 payments · +€98,765,432.10 since Sep 2026');
             await expect(summary.getByRole('table', {name: 'Received per month'})).toHaveCount(1);
             expect(await barFills(summary.getByTestId('merchant-months'))).toEqual([
-              await themeColour(page, 'success'),
+              await themeColour(page, 'chart-in'),
             ]);
-            expect(outflowBar).not.toBe(await themeColour(page, 'success'));
+            expect(outflowBar).not.toBe(await themeColour(page, 'chart-in'));
           } else if (index === 2) {
             await expect(merchantLink).toContainText('3 payments since Sep 2026');
             // While a payment has no rate yet, the bars count payments: the refunded month's one payment stands as tall as

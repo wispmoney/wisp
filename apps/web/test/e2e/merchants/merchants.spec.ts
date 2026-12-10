@@ -841,7 +841,7 @@ for (const scenario of [
     await overTime.getByRole('radio', {name: 'Week'}).click();
     await expect(chartBars(overTime)).toHaveCount(19);
     expect(new Set(await barFills(overTime))).toEqual(
-      new Set([await themeColour(page, 'chart-primary'), await themeColour(page, 'success')]),
+      new Set([await themeColour(page, 'chart-primary'), await themeColour(page, 'chart-in')]),
     );
     const lastBar = chartBars(overTime).last();
     await merchant.hover();

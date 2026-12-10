@@ -579,7 +579,7 @@ for (const viewport of [
     await expect(detail(page).locator('header')).toContainText('about +€2,500');
     // Income bars are green, and an inspected one carries the plus.
     await expect(chartBars(detail(page))).toHaveCount(3);
-    expect(await barFills(detail(page))).toEqual([await themeColour(page, 'success')]);
+    expect(await barFills(detail(page))).toEqual([await themeColour(page, 'chart-in')]);
     await inspectBar(page, chartBars(detail(page)).nth(1));
     await expect(detail(page).locator('header')).toHaveText(
       'Recurring payment+€2,600.00Example EmployerMonthly · Entertainment',

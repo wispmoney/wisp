@@ -240,7 +240,7 @@ export function RecurringDayStrip({
                   gap(day.date, index),
                 )}
               >
-                {income && <span className='size-1.5 shrink-0 rounded-full bg-success' />}
+                {income && <span className='size-1.5 shrink-0 rounded-full bg-chart-in' />}
                 <span
                   className={cn(
                     'flex w-full max-w-3 shrink-0 flex-col-reverse overflow-hidden rounded-t-sm',

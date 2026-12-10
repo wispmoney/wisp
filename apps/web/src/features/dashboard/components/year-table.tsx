@@ -321,7 +321,7 @@ function YearLine({
           <YearSparkline months={row.months} />
         </span>
       </td>
-      <FlowCell value={row.income} max={maxFlow} tone='bg-success' currency={currency} />
+      <FlowCell value={row.income} max={maxFlow} tone='bg-chart-in' currency={currency} />
       <FlowCell value={row.spending} max={maxFlow} tone='bg-chart-primary' currency={currency} />
       <td className='px-2 py-2 text-right sm:px-3'>
         <span
@@ -390,14 +390,14 @@ function MonthLine({
       <FlowCell
         value={point.income}
         max={maxFlow}
-        tone='bg-success/70'
+        tone='bg-chart-in dark:bg-chart-in/70'
         currency={currency}
         compact
       />
       <FlowCell
         value={point.spending}
         max={maxFlow}
-        tone='bg-chart-primary/70'
+        tone='bg-chart-primary dark:bg-chart-primary/70'
         currency={currency}
         compact
       />

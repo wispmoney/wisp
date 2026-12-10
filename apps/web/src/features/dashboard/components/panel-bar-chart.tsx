@@ -18,7 +18,7 @@ import {PANEL_CHART_HEIGHTS, type PanelChartSize} from '../utils/panel-chart-hei
 import {Scrub} from './chart-scrub';
 import {X_TICK, Y_GAP, Y_TICK, useLabelWidth} from './use-label-width';
 
-const TONES = {out: 'var(--color-chart-primary)', in: 'var(--color-success)'} as const;
+const TONES = {out: 'var(--color-chart-primary)', in: 'var(--color-chart-in)'} as const;
 
 export type PanelBarSeries = {key: string; tone: keyof typeof TONES};
 
