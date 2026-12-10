@@ -42,7 +42,6 @@ import {
   monthItems,
   nextMonthItems,
 } from '../utils/recurring-month';
-import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
 import {BankTransactionDetailsPanel} from './bank-transaction-details-panel';
 import {RecurringDayStrip} from './recurring-day-strip';
 import {RecurringSeriesDetail} from './recurring-series-detail';
@@ -468,12 +467,11 @@ function AllSeries({lists, asOf, ctx}: {lists: RecurringSeriesLists; asOf: strin
     const percent = (cents / shareOf) * 100;
     return percent > 0 && percent < 1 ? '<1%' : `${Math.round(percent)}%`;
   };
-  const rowFor = (series: RecurringSeries, showCategory: boolean) => (
+  const rowFor = (series: RecurringSeries) => (
     <Row
       key={series.key}
       ctx={ctx}
       series={series}
-      showCategory={showCategory}
       detail={`${RECURRING_CADENCE_LABELS[series.cadence]} · next ${format(
         date(series.nextExpectedDate),
         series.nextExpectedDate.slice(0, 4) === asOf.slice(0, 4) ? 'd MMM' : 'd MMM yyyy',
@@ -535,12 +533,12 @@ function AllSeries({lists, asOf, ctx}: {lists: RecurringSeriesLists; asOf: strin
       <div className='@container -mx-4 grid grid-cols-1 gap-2'>
         {ordered.map(([key, series]) => (
           <Section key={key} title={categoryLabel(key)} total={`${money(sum(series))} a month`}>
-            {byCost(series).map((one) => rowFor(one, false))}
+            {byCost(series).map((one) => rowFor(one))}
           </Section>
         ))}
         {incomes.length > 0 && (
           <Section title='Income' total={`+${money(sum(incomes))} a month`}>
-            {byCost(incomes).map((one) => rowFor(one, true))}
+            {byCost(incomes).map((one) => rowFor(one))}
           </Section>
         )}
         <PastFolds lists={lists} ctx={ctx} />
@@ -695,21 +693,10 @@ type RowProps = {
   hintTone?: 'warning' | 'success' | 'muted';
   /** Paid, ended or hidden: shown quieter. */
   done?: boolean;
-  /** Off where a category heading already names it. */
-  showCategory?: boolean;
 };
 
-/** Transactions' hairline row: tile, name over a detail line; on wide lists the detail and category become columns. */
-function Row({
-  ctx,
-  series,
-  detail,
-  amount,
-  hint,
-  hintTone = 'muted',
-  done = false,
-  showCategory = true,
-}: RowProps) {
+/** Transactions' hairline row: tile, name over a detail line; on wide lists the detail becomes a column. */
+function Row({ctx, series, detail, amount, hint, hintTone = 'muted', done = false}: RowProps) {
   const selected = ctx.selectedKey === series.key;
   return (
     <li data-testid={`recurring-series-${series.key}`}>
@@ -718,7 +705,8 @@ function Row({
         onClick={() => ctx.onOpen(series.key)}
         aria-current={selected || undefined}
         className={cn(
-          'grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring @2xl:min-h-11 @2xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_9rem] @2xl:py-0.5',
+          'grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring @2xl:min-h-11 @2xl:py-0.5',
+          '@2xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,4fr)_9rem]',
           selected ? 'wash-selection hover:wash-selection-hover' : 'hover:wash-hover',
         )}
       >
@@ -738,20 +726,11 @@ function Row({
             {detail}
           </span>
         </span>
-        <span className='hidden min-w-0 text-body-small text-muted-foreground @2xl:line-clamp-2'>
+        <span
+          data-column='detail'
+          className='hidden min-w-0 truncate text-body-small text-muted-foreground @2xl:block'
+        >
           {detail}
-        </span>
-        <span className='hidden min-w-0 text-body-small text-muted-foreground @2xl:block'>
-          {showCategory && (
-            <span className='flex min-w-0 items-center gap-1'>
-              <BankTransactionCategoryIcon category={series.category} className='size-4 shrink-0' />
-              <span className='truncate'>
-                {series.category
-                  ? BANK_TRANSACTION_CATEGORY_META[series.category].label
-                  : 'Uncategorized'}
-              </span>
-            </span>
-          )}
         </span>
         <span className='flex min-w-0 flex-col items-end text-right'>
           <span

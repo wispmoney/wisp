@@ -21,6 +21,7 @@ test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterda
 const layouts = [
   {width: 1440, theme: 'light'},
   {width: 1440, theme: 'dark'},
+  {width: 1024, theme: 'light'},
   {width: 390, theme: 'light'},
   {width: 390, theme: 'dark'},
   {width: 320, theme: 'dark'},
@@ -40,7 +41,10 @@ const offRows = (page: Page) =>
         // Two-line rows on narrow lists, one-line rows with columns on wide ones.
         const fits = (height: number, size: number) =>
           row.offsetHeight === height && box?.width === size && box.height === size;
-        return !fits(60, 36) && !fits(44, 24);
+        // A wide row's detail column fits its one line whole.
+        const detail = row.querySelector<HTMLElement>('[data-column="detail"]');
+        const cut = detail?.offsetParent != null && detail.scrollWidth > detail.clientWidth + 1;
+        return cut || (!fits(60, 36) && !fits(44, 24));
       })
       .map((row) => row.getAttribute('aria-label') ?? row.textContent),
   );
