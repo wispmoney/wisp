@@ -4,7 +4,6 @@ import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {fieldVariants} from '@/components/ui/field';
 import {Label} from '@/components/ui/label';
-import {cn} from '@/utils/cn';
 
 import {useCopy} from './use-copy';
 
@@ -22,7 +21,7 @@ export function CopyField({id, label, value, copyLabel, errorMessage}: CopyField
   return (
     <div className='space-y-2'>
       <Label htmlFor={id}>{label}</Label>
-      <div className={cn(fieldVariants(), 'flex h-11 px-0 max-sm:h-12')}>
+      <div className={fieldVariants({layout: 'group'})}>
         <input
           id={id}
           readOnly

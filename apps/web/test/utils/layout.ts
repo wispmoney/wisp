@@ -235,14 +235,21 @@ const panelSurface = (panel: Locator) =>
     return {fill: fill === card ? 'card' : fill, bands};
   });
 
-/** A sheet, drawer, dialog or details card is painted the card colour, with nothing inside it showing as a band. */
 export async function expectOnCard(panel: Locator) {
   await expect.poll(() => panelSurface(panel)).toEqual({fill: 'card', bands: []});
 }
 
-/** Stores a theme for the next load; `expectTheme` confirms the app rendered it. */
-export const storeTheme = (page: Page, theme: 'light' | 'dark') =>
-  page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+/**
+ * Playwright runs a page's init scripts in no set order, so each one only seeds an empty storage; a theme stored on a
+ * page that has loaded is written straight away, before the reload or navigation that renders it.
+ */
+export async function storeTheme(page: Page, theme: 'light' | 'dark') {
+  await page.addInitScript((value) => {
+    if (!localStorage.getItem('vite-ui-theme')) localStorage.setItem('vite-ui-theme', value);
+  }, theme);
+  if (page.url().startsWith('http'))
+    await page.evaluate((value) => localStorage.setItem('vite-ui-theme', value), theme);
+}
 
 export const expectTheme = (page: Page, theme: 'light' | 'dark') =>
   expect(page.locator('html')).toHaveClass(new RegExp(`\\b${theme}\\b`));

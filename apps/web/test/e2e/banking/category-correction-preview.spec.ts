@@ -158,10 +158,17 @@ test.describe('on a touch phone', () => {
     await mockCorrection(page);
     await expectTheme(page, 'dark');
     const details = page.getByTestId('bank-transaction-inspector');
+    const sheet = page.getByTestId('category-sheet');
+    await animationsSettled(details);
+    await categorySelect(page).click();
+    await animationsSettled(sheet);
+    await expectOnCard(sheet);
+    await storeTheme(page, 'light');
+    await page.reload();
+    await expectTheme(page, 'light');
     await animationsSettled(details);
     const detailsTop = (await boxOf(details)).y;
     await categorySelect(page).click();
-    const sheet = page.getByTestId('category-sheet');
     await animationsSettled(sheet);
     await expectOnCard(sheet);
     const frame = await boxOf(sheet);
