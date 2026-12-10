@@ -78,7 +78,10 @@ export function BankTransactionDetails({
           <PropertyRow label='Type'>{movementLabel(transaction) ?? 'Unknown'}</PropertyRow>
         </PropertyList>
         <BankTransactionNoteAndTags transaction={transaction} />
-        {!isMovement && <LeftOutSetting transaction={transaction} />}
+        {/* No total counts an internal movement, so the switch only stays to undo a row left out already. */}
+        {(!isMovement || transaction.leftOutOfTotals) && (
+          <LeftOutSetting transaction={transaction} />
+        )}
         {!isExchange && <TransferSetting transaction={transaction} />}
       </div>
       {!isMovement && (

@@ -7,7 +7,7 @@ import {safeErrorName} from '../banking.utils';
 import {CategorizationScheduler} from '../categorization/categorization-scheduler.service';
 import {recomputeOwnTransfersAndCategories} from '../own-transfer/own-transfer-category';
 import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
-import {lockOwnTransfers, overrideChangesOwnTransfer} from '../own-transfer/own-transfer-recompute';
+import {lockOwnTransfers, recognizesOwnTransfer} from '../own-transfer/own-transfer-recompute';
 
 @Injectable()
 export class OwnTransferService {
@@ -19,8 +19,8 @@ export class OwnTransferService {
 	) {}
 
 	/**
-	 * Recomputes the whole history in the same transaction, so both legs of a pair change together. A decision that
-	 * agrees with automatic recognition is not kept, so the row follows recognition from then on.
+	 * Recomputes the whole history in the same transaction, so both legs of a pair change together. Marking a row
+	 * automatic recognition already counts, or unmarking one it doesn't, keeps no decision, so Wisp's pairing applies.
 	 */
 	async updateOverride(
 		ownerId: Account['id'],
@@ -30,7 +30,8 @@ export class OwnTransferService {
 		const requeuedIds = await this.dataSource.transaction(async (manager) => {
 			await lockOwnTransfers(manager, ownerId);
 			const stored =
-				override !== null && (await overrideChangesOwnTransfer(manager, ownerId, transactionId, override))
+				override !== null &&
+				(await recognizesOwnTransfer(manager, ownerId, transactionId)) !== (override === 'MARKED')
 					? override
 					: null;
 			const [updated] = await manager.query<[unknown[], number]>(

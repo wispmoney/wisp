@@ -214,7 +214,7 @@ for (const width of [1440, 768, 390, 320]) {
 
 test.describe('the Own transfer switch', () => {
   test.use({storageState: {cookies: [], origins: []}, viewport: {width: 1440, height: 900}});
-  test('is one line whoever decided, hides Leave out of totals on an own transfer, and saves a tap anywhere on its row', async ({
+  test('is one line whoever decided, hides Leave out of totals on an own transfer unless it is left out, and saves a tap anywhere on its row', async ({
     page,
   }) => {
     // One load of the details per decision.
@@ -242,6 +242,12 @@ test.describe('the Own transfer switch', () => {
         ownTransfer: body.override === 'MARKED' ? marked : null,
         cashFlowTreatment: body.override === 'MARKED' ? 'INTERNAL' : 'EXPENSE',
       };
+      return route.fulfill({json: transaction});
+    });
+    await page.route(`**/bank-transactions/${OUT}/left-out-of-totals`, (route) => {
+      const body = route.request().postDataJSON() as {leftOutOfTotals: boolean};
+      saves.push(body);
+      transaction = {...transaction, leftOutOfTotals: body.leftOutOfTotals};
       return route.fulfill({json: transaction});
     });
     await page.route(`**/bank-transactions/${OUT}`, (route) => route.fulfill({json: transaction}));
@@ -294,6 +300,21 @@ test.describe('the Own transfer switch', () => {
     expect(saves).toEqual([{override: 'MARKED'}, {override: 'UNMARKED'}]);
     await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toBeVisible();
     await expect(inspector.getByTestId('left-out-setting')).toHaveText('Leave out of totals');
+
+    // An own transfer the owner left out of totals keeps the switch until it is turned off.
+    transaction = {
+      ...outgoing,
+      ownTransfer: pairedWithIn,
+      cashFlowTreatment: 'INTERNAL',
+      leftOutOfTotals: true,
+    };
+    await page.goto(`/transactions?transactionId=${OUT}`);
+    const leaveOut = inspector.getByRole('switch', {name: 'Leave out of totals'});
+    await expect(leaveOut).toBeChecked();
+    await expect(inspector.getByTestId('left-out-setting')).toHaveText('Leave out of totals');
+    await leaveOut.click();
+    await expect(leaveOut).toHaveCount(0);
+    expect(saves).toEqual([{override: 'MARKED'}, {override: 'UNMARKED'}, {leftOutOfTotals: false}]);
   });
 });
 
