@@ -3,7 +3,7 @@ import {createRouter} from '@tanstack/react-router';
 import {NotFound} from './components/shared/layout/not-found';
 import {routeTree} from './routeTree.gen';
 import {trackHistoryTrail} from './utils/history-trail';
-import {PAGE_SCROLLER} from './utils/page-scroller';
+import {PAGE_SCROLLER, keepPageScrollForBack} from './utils/page-scroller';
 
 export const router = createRouter({
   routeTree,
@@ -14,11 +14,11 @@ export const router = createRouter({
   },
   notFoundMode: 'root',
   defaultNotFoundComponent: NotFound,
-  scrollRestoration: true,
   scrollToTopSelectors: [PAGE_SCROLLER],
 });
 
 trackHistoryTrail(router.history);
+keepPageScrollForBack(router);
 
 declare module '@tanstack/react-router' {
   interface Register {
