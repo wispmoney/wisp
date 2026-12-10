@@ -105,7 +105,7 @@ The account that runs Wisp, set by ops and never through the app. It opens the s
 _Avoid_: admin, superuser
 
 **Own transfer**:
-A transaction that moves money between two of an owner's own accounts. Wisp recognizes it or the owner marks it, and it counts in no spending or income total.
+A transaction that moves money between two of an owner's own accounts. Wisp recognizes it or the owner marks or unmarks it; a choice that matches what Wisp recognizes is not kept. It counts in no spending or income total.
 _Avoid_: money movement, transfer between accounts
 
 **Pending provider delete**:

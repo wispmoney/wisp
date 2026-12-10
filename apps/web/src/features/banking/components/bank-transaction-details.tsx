@@ -6,12 +6,10 @@ import {type ReactNode, useState} from 'react';
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {SwitchRow} from '@/components/shared/switch-row';
-import {TextAction} from '@/components/shared/text-action';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {useActiveBankAccounts} from '../api/use-active-bank-accounts';
 import {bankLogoKey, useBankLogos} from '../api/use-bank-logos';
-import {useGetOwnTransferRecognition} from '../api/use-get-own-transfer-recognition';
 import {useUpdateLeftOutOfTotals} from '../api/use-left-out-of-totals';
 import {useUpdateBankTransactionOwnTransfer} from '../api/use-update-bank-transaction-own-transfer';
 import {
@@ -80,7 +78,7 @@ export function BankTransactionDetails({
           <PropertyRow label='Type'>{movementLabel(transaction) ?? 'Unknown'}</PropertyRow>
         </PropertyList>
         <BankTransactionNoteAndTags transaction={transaction} />
-        <LeftOutSetting transaction={transaction} />
+        {!isMovement && <LeftOutSetting transaction={transaction} />}
         {!isExchange && <TransferSetting transaction={transaction} />}
       </div>
       {!isMovement && (
@@ -435,8 +433,6 @@ function LeftOutSetting({transaction}: {transaction: BankTransaction}) {
       flush
       data-testid='left-out-setting'
       label='Leave out of totals'
-      // With the switch off, a hidden account or a move between the owner's accounts still keeps the row out of totals.
-      status={leftOut ? undefined : leftOutAnyway(transaction)}
       checked={leftOut}
       disabled={isPending}
       onCheckedChange={(next) => updateLeftOutOfTotals({id: transaction.id, leftOutOfTotals: next})}
@@ -444,65 +440,22 @@ function LeftOutSetting({transaction}: {transaction: BankTransaction}) {
   );
 }
 
-function leftOutAnyway(transaction: BankTransaction) {
-  if (transaction.bankAccountHidden) return 'Its account is hidden from totals.';
-  if (transaction.cashFlowTreatment === 'INTERNAL') return 'Outside income and spending already.';
-  return undefined;
-}
-
 function TransferSetting({transaction}: {transaction: BankTransaction}) {
   const {updateBankTransactionOwnTransfer, isPending} = useUpdateBankTransactionOwnTransfer();
-  const own = Boolean(transaction.ownTransfer);
-  const override = transaction.ownTransferOverride;
-  const {data: recognition, isError: recognitionFailed} = useGetOwnTransferRecognition(
-    transaction.id,
-    {
-      enabled: override !== null,
-    },
-  );
-  // Handing it back changes something when Wisp's answer differs from the owner's, or when Wisp would pair the
-  // payment with another one than the owner's mark did. Without Wisp's answer it stays on offer.
-  const pairsElsewhere =
-    override === 'MARKED' &&
-    recognition?.automatic === true &&
-    recognition.counterpartId !== (transaction.ownTransfer?.counterpart?.id ?? null);
-  const differs =
-    override !== null &&
-    (recognitionFailed ||
-      (recognition !== undefined &&
-        (recognition.automatic !== (override === 'MARKED') || pairsElsewhere)));
-  const save = (next: BankTransaction['ownTransferOverride']) =>
-    void updateBankTransactionOwnTransfer({
-      id: transaction.id,
-      override: next,
-      counterpartId: transaction.ownTransfer?.counterpart?.id,
-    }).catch(() => undefined);
   return (
     <SwitchRow
       flush
       data-testid='own-transfer-setting'
       label='Own transfer'
-      status={isPending ? 'Saving…' : transferStatus(override, own, pairsElsewhere)}
-      // Only when handing it back would change it: otherwise it reads as a second undo.
-      action={
-        differs && !isPending && <TextAction onClick={() => save(null)}>Let Wisp decide</TextAction>
-      }
-      checked={own}
+      checked={Boolean(transaction.ownTransfer)}
       disabled={isPending}
-      onCheckedChange={(next) => save(next ? 'MARKED' : 'UNMARKED')}
+      onCheckedChange={(next) =>
+        void updateBankTransactionOwnTransfer({
+          id: transaction.id,
+          override: next ? 'MARKED' : 'UNMARKED',
+          counterpartId: transaction.ownTransfer?.counterpart?.id,
+        }).catch(() => undefined)
+      }
     />
   );
-}
-
-function transferStatus(
-  override: BankTransaction['ownTransferOverride'],
-  own: boolean,
-  pairsElsewhere: boolean,
-): string {
-  if (override === 'MARKED')
-    return pairsElsewhere
-      ? 'Marked by you. Wisp would pair it with another payment.'
-      : 'Marked by you.';
-  if (override === 'UNMARKED') return 'Unmarked by you.';
-  return own ? 'Recognized by Wisp.' : 'Turn on to keep it out of income and spending.';
 }

@@ -1,5 +1,4 @@
 import {Injectable, Logger} from '@nestjs/common';
-import type {BankTransactionOwnTransferRecognition} from '@wisp/contracts';
 import {DataSource} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
@@ -8,7 +7,7 @@ import {safeErrorName} from '../banking.utils';
 import {CategorizationScheduler} from '../categorization/categorization-scheduler.service';
 import {recomputeOwnTransfersAndCategories} from '../own-transfer/own-transfer-category';
 import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
-import {lockOwnTransfers, recognizesOwnTransfer} from '../own-transfer/own-transfer-recompute';
+import {lockOwnTransfers, overrideChangesOwnTransfer} from '../own-transfer/own-transfer-recompute';
 
 @Injectable()
 export class OwnTransferService {
@@ -19,7 +18,10 @@ export class OwnTransferService {
 		private readonly categorizationService: CategorizationScheduler,
 	) {}
 
-	/** Recomputes the whole history in the same transaction, so both legs of a pair change together. */
+	/**
+	 * Recomputes the whole history in the same transaction, so both legs of a pair change together. A decision that
+	 * agrees with automatic recognition is not kept, so the row follows recognition from then on.
+	 */
 	async updateOverride(
 		ownerId: Account['id'],
 		transactionId: string,
@@ -27,13 +29,17 @@ export class OwnTransferService {
 	): Promise<boolean> {
 		const requeuedIds = await this.dataSource.transaction(async (manager) => {
 			await lockOwnTransfers(manager, ownerId);
+			const stored =
+				override !== null && (await overrideChangesOwnTransfer(manager, ownerId, transactionId, override))
+					? override
+					: null;
 			const [updated] = await manager.query<[unknown[], number]>(
 				`UPDATE "bank_transactions" transaction SET "ownTransferOverride" = $1
 				FROM "bank_accounts" account, "bank_connections" connection
 				WHERE transaction."id" = $2 AND account."id" = transaction."bankAccountId"
 					AND connection."id" = account."bankConnectionId" AND connection."accountId" = $3
 				RETURNING transaction."id"`,
-				[override, transactionId, ownerId],
+				[stored, transactionId, ownerId],
 			);
 			if (updated.length === 0) return null;
 
@@ -48,9 +54,5 @@ export class OwnTransferService {
 			this.logger.warn(`Former own-transfer categorization enqueue failed: ${safeErrorName(error)}`);
 		}
 		return true;
-	}
-
-	recognizes(ownerId: Account['id'], transactionId: string): Promise<BankTransactionOwnTransferRecognition | null> {
-		return recognizesOwnTransfer(this.dataSource.manager, ownerId, transactionId);
 	}
 }

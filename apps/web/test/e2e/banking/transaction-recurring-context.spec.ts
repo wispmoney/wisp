@@ -174,7 +174,7 @@ for (const width of [320, 390, 1440]) {
       await expect(bank).toHaveAttribute('aria-expanded', 'true');
       const ownTransfer = inspector.getByTestId('own-transfer-setting');
       await expect(ownTransfer.getByRole('switch', {name: 'Own transfer'})).not.toBeChecked();
-      await expect(ownTransfer).toContainText('Turn on to keep it out of income and spending.');
+      await expect(ownTransfer).toHaveText('Own transfer');
       const lastBankDetail = inspector.getByTestId('bank-details-fold').locator('dl > div').last();
       const fold = inspector.getByRole('list', {name: 'Payments around this one'});
       const contentLeft = (await boxOf(category)).x;

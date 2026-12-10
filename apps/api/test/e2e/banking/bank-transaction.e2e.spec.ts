@@ -741,6 +741,7 @@ describe('BankTransactionController', () => {
 				select: {id: true, category: true, categoryStatus: true, categorySource: true, categoryProvider: true},
 			});
 
+		let ibanLeg: {id: string} | undefined;
 		const pairOf = (id: string, counterpartId: string) =>
 			expect.objectContaining({
 				id,
@@ -822,90 +823,66 @@ describe('BankTransactionController', () => {
 			expect(unmarked.body).toMatchObject({category: null, categoryStatus: 'PENDING', categorySource: null});
 			const freed = await verifiedAgent.get(`/bank-transactions/${incoming.id}`).expect(200);
 			expect(freed.body.ownTransfer).toEqual({evidence: 'NAME', counterpart: null});
-			const automatic = await verifiedAgent.patch(overridePath).send({override: null}).expect(200);
-			expect(automatic.body).toEqual(pairOf(outgoing.id, incoming.id));
+			// Marking it again agrees with what Wisp recognizes on its own, so no choice of the owner's is kept.
+			const remarked = await verifiedAgent.patch(overridePath).send({override: 'MARKED'}).expect(200);
+			expect(remarked.body).toEqual(pairOf(outgoing.id, incoming.id));
 
-			const marked = await verifiedAgent
-				.patch(`/bank-transactions/${gift.id}/own-transfer`)
-				.send({override: 'MARKED'})
-				.expect(200);
+			const giftPath = `/bank-transactions/${gift.id}/own-transfer`;
+			const giftUnmarked = await verifiedAgent.patch(giftPath).send({override: 'UNMARKED'}).expect(200);
+			expect(giftUnmarked.body).toMatchObject({ownTransfer: null, ownTransferOverride: null});
+			const marked = await verifiedAgent.patch(giftPath).send({override: 'MARKED'}).expect(200);
 			expect(marked.body).toMatchObject({
 				ownTransfer: {evidence: 'MANUAL', counterpart: null},
 				ownTransferOverride: 'MARKED',
 				cashFlowTreatment: 'INTERNAL',
 				category: 'TRANSFER_IN',
 			});
-		} finally {
-			await bankConnectionRepository.delete(revolutConnection.id);
-			await bankTransactionRepository.delete(outgoing.id);
-		}
-	});
 
-	it("refuses to tell what Wisp would make of another owner's payment or a malformed id", async () => {
-		const payment = await fixtures.createTransaction(fixtureBankAccount, {
-			bookingDate: '2026-08-12',
-			valueDate: '2026-08-12',
-			amount: '-75.00',
-			amountInBaseCurrency: '-75.00',
-			description: 'Example Shop',
-		});
-		try {
-			await otherVerifiedAgent.get(`/bank-transactions/${payment.id}/own-transfer`).expect(404);
-			await verifiedAgent.get('/bank-transactions/not-a-uuid/own-transfer').expect(400);
-		} finally {
-			await bankTransactionRepository.delete(payment.id);
-		}
-	});
-
-	it('tells whether Wisp alone would count a payment as an own transfer, and with which payment', async () => {
-		const revolutConnection = await fixtures.createConnection(account, {aspspName: 'Revolut', aspspCountry: 'LT'});
-		const revolutAccount = await fixtures.createBankAccount(revolutConnection, {name: 'Jane Example'});
-		const outgoing = await fixtures.createTransaction(fixtureBankAccount, {
-			bookingDate: '2026-08-12',
-			valueDate: '2026-08-12',
-			amount: '-75.00',
-			amountInBaseCurrency: '-75.00',
-			description: 'SEPA Overboeking Naam: Jane Example Omschrijving: Travel',
-			counterpartyName: 'Jane Example',
-		});
-		const [incoming, gift] = await fixtures.createTransactions(revolutAccount, [
-			{
-				bookingDate: '2026-08-13',
-				valueDate: '2026-08-13',
-				amount: '75.00',
-				amountInBaseCurrency: '75.00',
+			// Wisp pairs a payment into the savings account with the earlier leg that names it by IBAN; marked by the
+			// owner, it pairs with the same-day leg instead, so the mark is kept.
+			const savingsAccount = await fixtures.createBankAccount(revolutConnection, {
+				name: 'Example Savings',
+				iban: 'NL91ABNA0417164300',
+			});
+			const toSavings = await fixtures.createTransaction(savingsAccount, {
+				bookingDate: '2026-08-20',
+				valueDate: '2026-08-20',
+				amount: '-44.00',
+				amountInBaseCurrency: '-44.00',
+				description: 'Example Shop',
+				counterpartyName: 'Example Shop',
+			});
+			ibanLeg = await fixtures.createTransaction(fixtureBankAccount, {
+				bookingDate: '2026-08-18',
+				valueDate: '2026-08-18',
+				amount: '44.00',
+				amountInBaseCurrency: '44.00',
+				creditDebitIndicator: 'CRDT',
+				description: 'Example Shop',
+				counterpartyName: 'Example Shop',
+				counterpartyIban: 'NL91ABNA0417164300',
+			});
+			const sameDayLeg = await fixtures.createTransaction(revolutAccount, {
+				bookingDate: '2026-08-20',
+				valueDate: '2026-08-20',
+				amount: '44.00',
+				amountInBaseCurrency: '44.00',
 				creditDebitIndicator: 'CRDT',
 				description: 'Payment from Jane Example',
-			},
-			{
-				bookingDate: '2026-08-11',
-				valueDate: '2026-08-11',
-				amount: '33.33',
-				amountInBaseCurrency: '33.33',
-				creditDebitIndicator: 'CRDT',
-				description: 'Payment from A Friend',
-			},
-		]);
-		await app.get(DataSource).transaction((manager) => recomputeOwnTransfersAndCategories(manager, account.id));
-		const recognitionOf = (id: string) => `/bank-transactions/${id}/own-transfer`;
-
-		try {
-			const recognized = await verifiedAgent.get(recognitionOf(outgoing.id)).expect(200);
-			expect(recognized.body).toEqual({automatic: true, counterpartId: incoming.id});
-			// An id in capitals names the same payment.
-			const shouted = await verifiedAgent.get(recognitionOf(outgoing.id.toUpperCase())).expect(200);
-			expect(shouted.body).toEqual(recognized.body);
-
-			// The owner's choice changes the payment, not what Wisp alone would decide.
-			await verifiedAgent.patch(recognitionOf(outgoing.id)).send({override: 'UNMARKED'}).expect(200);
-			const overridden = await verifiedAgent.get(recognitionOf(outgoing.id)).expect(200);
-			expect(overridden.body).toEqual({automatic: true, counterpartId: incoming.id});
-			await verifiedAgent.patch(recognitionOf(gift.id)).send({override: 'MARKED'}).expect(200);
-			const unrecognized = await verifiedAgent.get(recognitionOf(gift.id)).expect(200);
-			expect(unrecognized.body).toEqual({automatic: false, counterpartId: null});
+			});
+			await app.get(DataSource).transaction((manager) => recomputeOwnTransfersAndCategories(manager, account.id));
+			const recognized = await verifiedAgent.get(`/bank-transactions/${toSavings.id}`).expect(200);
+			expect(recognized.body.ownTransfer).toMatchObject({counterpart: expect.objectContaining({id: ibanLeg.id})});
+			const savingsPath = `/bank-transactions/${toSavings.id}/own-transfer`;
+			await verifiedAgent.patch(savingsPath).send({override: 'UNMARKED'}).expect(200);
+			const pairedElsewhere = await verifiedAgent.patch(savingsPath).send({override: 'MARKED'}).expect(200);
+			expect(pairedElsewhere.body).toMatchObject({
+				ownTransferOverride: 'MARKED',
+				ownTransfer: {evidence: 'MANUAL', counterpart: expect.objectContaining({id: sameDayLeg.id})},
+			});
 		} finally {
 			await bankConnectionRepository.delete(revolutConnection.id);
-			await bankTransactionRepository.delete(outgoing.id);
+			await bankTransactionRepository.delete([outgoing.id, ...(ibanLeg ? [ibanLeg.id] : [])]);
 		}
 	});
 

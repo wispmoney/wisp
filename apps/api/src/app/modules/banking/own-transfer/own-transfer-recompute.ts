@@ -1,9 +1,13 @@
-import type {BankTransactionOwnTransferRecognition} from '@wisp/contracts';
-
 import {bankGroupOf} from '../bank-group';
 import {BATCH_WRITE_CHUNK_SIZE, buildPostgresValuesList, chunkArray} from '../banking.utils';
 import {verifyIbanAgainstIdentificationHash} from './iban';
-import {OwnTransferAccount, OwnTransferTransaction, compareIds, detectOwnTransfers} from './own-transfer-detection';
+import {
+	OwnTransferAccount,
+	type OwnTransferOverride,
+	OwnTransferTransaction,
+	compareIds,
+	detectOwnTransfers,
+} from './own-transfer-detection';
 
 export type OwnTransferSqlExecutor = {
 	query(sql: string, parameters?: unknown[]): Promise<unknown>;
@@ -143,14 +147,16 @@ export async function recomputeOwnTransfers(
 }
 
 /**
- * What automatic recognition alone makes of one of the owner's rows: the recompute's detection over the rows that can
- * pair with it, with the owner's decision on this row set aside. Null when the row is not the owner's.
+ * Whether the owner's decision on one of their rows gives another answer than automatic recognition alone: whether
+ * it is an own transfer and, if so, which payment it pairs with. Runs the recompute's detection over the rows that can
+ * pair with it, once with the decision and once without. Null when the row is not the owner's.
  */
-export async function recognizesOwnTransfer(
+export async function overrideChangesOwnTransfer(
 	executor: OwnTransferSqlExecutor,
 	ownerId: string,
 	transactionId: string,
-): Promise<BankTransactionOwnTransferRecognition | null> {
+	override: OwnTransferOverride,
+): Promise<boolean | null> {
 	const accounts = await loadAccounts(executor, ownerId, true);
 	if (accounts.length === 0) return null;
 	const transactions = (await executor.query(SCOPED_TRANSACTIONS_SQL, [
@@ -160,14 +166,15 @@ export async function recognizesOwnTransfer(
 	// The database answers with the id's canonical lowercase spelling, whatever case it was asked in.
 	const id = transactionId.toLowerCase();
 	if (!transactions.some((transaction) => transaction.id === id)) return null;
-	const results = detectOwnTransfers({
-		accounts: accounts.map((account) => ({...account, bankGroup: bankGroupOf(account)})),
-		transactions: transactions.map((transaction) =>
-			transaction.id === id ? {...transaction, override: null} : transaction,
-		),
-	});
-	const result = results.get(id);
-	return {automatic: result !== undefined, counterpartId: result?.counterpartId ?? null};
+	const detect = (decision: OwnTransferOverride | null) =>
+		detectOwnTransfers({
+			accounts: accounts.map((account) => ({...account, bankGroup: bankGroupOf(account)})),
+			transactions: transactions.map((transaction) =>
+				transaction.id === id ? {...transaction, override: decision} : transaction,
+			),
+		}).get(id);
+	// Undefined is not an own transfer; null is one that pairs with no other payment.
+	return detect(null)?.counterpartId !== detect(override)?.counterpartId;
 }
 
 async function loadAccounts(

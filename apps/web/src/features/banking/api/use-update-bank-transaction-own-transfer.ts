@@ -10,8 +10,7 @@ import {bankTransactionQueryOptions} from './use-get-bank-transaction';
 
 type UpdateBankTransactionOwnTransferInput = {
   id: BankTransaction['id'];
-  /** `null` returns the transaction to automatic recognition. */
-  override: OwnTransferOverride | null;
+  override: OwnTransferOverride;
   /** The other leg before the change, so the outcome can say what happened to it. */
   counterpartId?: BankTransaction['id'] | null;
 };
@@ -54,13 +53,10 @@ export const useUpdateBankTransactionOwnTransfer = () => {
   const updateBankTransactionOwnTransfer = (input: UpdateBankTransactionOwnTransferInput) =>
     toastRequest(mutateAsync(input), {
       loading: 'Saving…',
-      success: () => {
-        if (input.override === 'MARKED') {
-          return 'Marked as own transfer. It no longer counts toward income or spending.';
-        }
-        if (input.override === 'UNMARKED') return describeUnmarked(input.counterpartId);
-        return 'Wisp decides this one again.';
-      },
+      success: () =>
+        input.override === 'MARKED'
+          ? 'Marked as own transfer. It no longer counts toward income or spending.'
+          : describeUnmarked(input.counterpartId),
       error: "Couldn't save the own-transfer setting. Try again.",
     });
 

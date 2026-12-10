@@ -214,7 +214,7 @@ for (const width of [1440, 768, 390, 320]) {
 
 test.describe('the Own transfer switch', () => {
   test.use({storageState: {cookies: [], origins: []}, viewport: {width: 1440, height: 900}});
-  test('says who decided, offers Let Wisp decide only when Wisp would decide or pair otherwise, and saves a tap anywhere on its row', async ({
+  test('is one line whoever decided, hides Leave out of totals on an own transfer, and saves a tap anywhere on its row', async ({
     page,
   }) => {
     // One load of the details per decision.
@@ -230,29 +230,19 @@ test.describe('the Own transfer switch', () => {
     );
     await mockBankRefresh(page);
     let transaction: BankTransaction = outgoing;
-    // Null stands for Wisp's answer failing to load.
-    let recognition: {automatic: boolean; counterpartId: string | null} | null = {
-      automatic: false,
-      counterpartId: null,
-    };
     const saves: unknown[] = [];
     await page.route(`**/bank-transactions/${OUT}/own-transfer`, (route) => {
-      if (route.request().method() === 'PATCH') {
-        const body = route.request().postDataJSON() as {
-          override: BankTransaction['ownTransferOverride'];
-        };
-        saves.push(body);
-        transaction = {
-          ...transaction,
-          ownTransferOverride: body.override,
-          ownTransfer: body.override === 'MARKED' ? marked : null,
-          cashFlowTreatment: body.override === 'MARKED' ? 'INTERNAL' : 'EXPENSE',
-        };
-        return route.fulfill({json: transaction});
-      }
-      return recognition
-        ? route.fulfill({json: recognition})
-        : route.fulfill({status: 503, json: {statusCode: 503, message: 'Service Unavailable'}});
+      const body = route.request().postDataJSON() as {
+        override: BankTransaction['ownTransferOverride'];
+      };
+      saves.push(body);
+      transaction = {
+        ...transaction,
+        ownTransferOverride: body.override,
+        ownTransfer: body.override === 'MARKED' ? marked : null,
+        cashFlowTreatment: body.override === 'MARKED' ? 'INTERNAL' : 'EXPENSE',
+      };
+      return route.fulfill({json: transaction});
     });
     await page.route(`**/bank-transactions/${OUT}`, (route) => route.fulfill({json: transaction}));
     await page.route(`${API_URL}/bank-transactions?**`, (route) =>
@@ -260,67 +250,14 @@ test.describe('the Own transfer switch', () => {
     );
     const marked = {evidence: 'MANUAL', counterpart: null} as const;
     const pairedWithIn = {
-      evidence: 'MANUAL',
+      evidence: 'IBAN',
       counterpart: counterpart({...outgoing, id: IN, amount: '80.00'}),
     } as const;
-    const ELSEWHERE = '00000000-0000-4000-8000-000000000903';
     for (const state of [
-      {
-        override: 'MARKED',
-        ownTransfer: marked,
-        recognition: {automatic: false, counterpartId: null},
-        status: 'Marked by you.',
-        handBack: true,
-      },
-      {
-        override: 'MARKED',
-        ownTransfer: marked,
-        recognition: null,
-        status: 'Marked by you.',
-        handBack: true,
-      },
-      {
-        override: 'MARKED',
-        ownTransfer: pairedWithIn,
-        recognition: {automatic: true, counterpartId: IN},
-        status: 'Marked by you.',
-        handBack: false,
-      },
-      {
-        override: 'MARKED',
-        ownTransfer: pairedWithIn,
-        recognition: {automatic: true, counterpartId: ELSEWHERE},
-        status: 'Marked by you. Wisp would pair it with another payment.',
-        handBack: true,
-      },
-      {
-        override: 'UNMARKED',
-        ownTransfer: null,
-        recognition: {automatic: true, counterpartId: IN},
-        status: 'Unmarked by you.',
-        handBack: true,
-      },
-      {
-        override: 'UNMARKED',
-        ownTransfer: null,
-        recognition: {automatic: false, counterpartId: null},
-        status: 'Unmarked by you.',
-        handBack: false,
-      },
-      {
-        override: null,
-        ownTransfer: {...pairedWithIn, evidence: 'IBAN'},
-        recognition: {automatic: true, counterpartId: IN},
-        status: 'Recognized by Wisp.',
-        handBack: false,
-      },
-      {
-        override: null,
-        ownTransfer: null,
-        recognition: {automatic: false, counterpartId: null},
-        status: 'Turn on to keep it out of income and spending.',
-        handBack: false,
-      },
+      {override: 'MARKED', ownTransfer: marked},
+      {override: 'UNMARKED', ownTransfer: null},
+      {override: null, ownTransfer: pairedWithIn},
+      {override: null, ownTransfer: null},
     ] as const) {
       transaction = {
         ...outgoing,
@@ -328,31 +265,16 @@ test.describe('the Own transfer switch', () => {
         ownTransfer: state.ownTransfer,
         cashFlowTreatment: state.ownTransfer ? 'INTERNAL' : 'EXPENSE',
       };
-      recognition = state.recognition;
       await page.goto(`/transactions?transactionId=${OUT}`);
       const inspector = page.getByTestId('bank-transaction-inspector');
       const setting = inspector.getByTestId('own-transfer-setting');
       await expect(setting.getByRole('switch', {name: 'Own transfer'})).toBeChecked({
         checked: state.ownTransfer !== null,
       });
-      await expect(setting).toHaveText(
-        `Own transfer${state.status}${state.handBack ? 'Let Wisp decide' : ''}`,
-      );
-      if (state.handBack) {
-        // The way back follows the status on its line, and drops under a status that leaves it no room.
-        const [status, handBack] = await Promise.all([
-          boxOf(setting.getByText(state.status, {exact: true})),
-          boxOf(setting.getByRole('button', {name: 'Let Wisp decide'})),
-        ]);
-        // Compared by their middles: the rail may still be sliding in, a fraction of a pixel between the two reads.
-        const sameLine =
-          Math.abs(handBack.y + handBack.height / 2 - status.y - status.height / 2) < 4 &&
-          handBack.x > status.x + status.width / 2;
-        expect(sameLine, state.status).toBe(state.status.length < 20);
-      }
-      await expect(inspector.getByTestId('left-out-setting')).toHaveText(
-        `Leave out of totals${state.ownTransfer ? 'Outside income and spending already.' : ''}`,
-      );
+      await expect(setting).toHaveText('Own transfer');
+      const leftOut = inspector.getByTestId('left-out-setting');
+      if (state.ownTransfer) await expect(leftOut).toHaveCount(0);
+      else await expect(leftOut).toHaveText('Leave out of totals');
     }
 
     // The last state: Wisp doesn't count it, and neither has the owner said so.
@@ -361,16 +283,17 @@ test.describe('the Own transfer switch', () => {
     const toggle = setting.getByRole('switch', {name: 'Own transfer'});
     await setting.click({position: {x: 8, y: 8}});
     await expect(toggle).toBeChecked();
-    await expect(setting).toContainText('Marked by you.');
+    await expect(setting).toHaveText('Own transfer');
     expect(saves).toEqual([{override: 'MARKED'}]);
     await expect(inspector.getByRole('region', {name: 'Internal movement'})).toBeVisible();
     await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toHaveCount(0);
+    await expect(inspector.getByTestId('left-out-setting')).toHaveCount(0);
 
-    await setting.getByRole('button', {name: 'Let Wisp decide'}).click();
+    await toggle.click();
     await expect(toggle).not.toBeChecked();
-    await expect(setting.getByRole('button', {name: 'Let Wisp decide'})).toHaveCount(0);
-    expect(saves).toEqual([{override: 'MARKED'}, {override: null}]);
+    expect(saves).toEqual([{override: 'MARKED'}, {override: 'UNMARKED'}]);
     await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toBeVisible();
+    await expect(inspector.getByTestId('left-out-setting')).toHaveText('Leave out of totals');
   });
 });
 

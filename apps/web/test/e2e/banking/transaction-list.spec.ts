@@ -3088,12 +3088,10 @@ for (const theme of ['light', 'dark'] as const) {
               await full.evaluate((element) => element.scrollWidth <= element.clientWidth),
             ).toBe(true);
           }
-          // The last row's account is hidden, which keeps it out of totals with the switch off.
+          // The last row's account is hidden from totals; its switch is the same one line.
           const leftOut = inspector.getByTestId('left-out-setting');
-          await expect(leftOut).toHaveText(
-            `Leave out of totals${index === 3 ? 'Its account is hidden from totals.' : ''}`,
-          );
-          if (index !== 3) leftOutHeights.push((await boxOf(leftOut)).height);
+          await expect(leftOut).toHaveText('Leave out of totals');
+          leftOutHeights.push((await boxOf(leftOut)).height);
           await expectNoHorizontalOverflow(page);
           await page.keyboard.press('Escape');
           await expect(page).not.toHaveURL(/transactionId/);
