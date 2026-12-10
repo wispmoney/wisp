@@ -50,6 +50,15 @@ export type RecurringPriceChange = {
 	since: string;
 };
 
+/** A run of consecutive payments at one amount. */
+export type RecurringPriceRun = {
+	amount: string;
+	/** Dates of the run's first and last payment. */
+	from: string;
+	to: string;
+	count: number;
+};
+
 /** A variable amount's lowest and highest recent payment. */
 export type RecurringAmountRange = {low: string; high: string};
 
@@ -91,6 +100,8 @@ export type RecurringSeries = {
 	flags: RecurringSeriesFlag[];
 	/** Set until the new price has been paid three times. */
 	priceChange: RecurringPriceChange | null;
+	/** A fixed price's payments, all of them, as runs of one amount, oldest first; null for a variable amount. */
+	priceHistory: RecurringPriceRun[] | null;
 	/** The owner marked it as not recurring; it is left out of totals. */
 	hidden: boolean;
 	/** Set while the series continues an earlier history, linked or unlinked. */

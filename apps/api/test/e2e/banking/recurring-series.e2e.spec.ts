@@ -61,6 +61,7 @@ type SeriesBody = {
 	status: string;
 	flags: string[];
 	priceChange: {amount: string; since: string} | null;
+	priceHistory: {amount: string; from: string; to: string; count: number}[] | null;
 	hidden: boolean;
 	category: string | null;
 	merchantLogoUrl: string | null;
@@ -1158,6 +1159,7 @@ describe('RecurringSeries', () => {
 					latestAmount: '160.00',
 					amountRange: {low: '48.00', high: '160.00'},
 					recentPayments: rows.map(({bookingDate}, index) => ({date: bookingDate, amount: amounts[index]})),
+					priceHistory: null,
 					// This month's bill is in, so the month costs what was paid.
 					monthlyEquivalent: '160.00',
 					flags: ['HIGHER_THAN_USUAL'],
@@ -1185,6 +1187,45 @@ describe('RecurringSeries', () => {
 			// A hidden bill is not flagged.
 			await hide(fresh.agent, paid.series[0].key).expect(204);
 			expect(await summary()).toMatchObject({upcoming: [], flagged: []});
+		} finally {
+			await fixtures.connections.delete(connection.id);
+		}
+	});
+
+	it('gives a fixed price its price history from every payment, one run per price, oldest first', async () => {
+		const fresh = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		const {connection, bankAccount: bank} = fresh;
+		try {
+			// 24 weekly payments, more than a page of the series' payments, at three prices.
+			const prices = [
+				...Array<string>(10).fill('4.99'),
+				...Array<string>(8).fill('5.99'),
+				...Array<string>(6).fill('6.49'),
+			];
+			await fixtures.createTransactions(
+				bank,
+				prices.map((price, week) =>
+					bookedRow(new Date(Date.UTC(2026, 4, 1 + 7 * week)).toISOString().slice(0, 10), `-${price}`, {
+						counterpartyName: 'Example Delivery',
+						description: 'Example Delivery',
+					}),
+				),
+			);
+			const {series} = (await fresh.agent.get('/recurring-series').query({asOf: AS_OF}).expect(200)).body
+				.expenses as ListBody;
+			expect(series).toEqual([
+				expect.objectContaining({
+					name: 'Example Delivery',
+					cadence: 'WEEKLY',
+					amountKind: 'FIXED',
+					typicalAmount: '6.49',
+					priceHistory: [
+						{amount: '4.99', from: '2026-05-01', to: '2026-07-03', count: 10},
+						{amount: '5.99', from: '2026-07-10', to: '2026-08-28', count: 8},
+						{amount: '6.49', from: '2026-09-04', to: '2026-10-09', count: 6},
+					],
+				}),
+			]);
 		} finally {
 			await fixtures.connections.delete(connection.id);
 		}
