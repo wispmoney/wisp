@@ -44,34 +44,34 @@ narrow widths, before it is finished.
 
 ### Colour
 
-Midnight is for actions only, on plain neutral greys; data is drawn in graphite. Colour is built in
-three layers in `src/index.css`.
+Midnight (`primary`) is for actions, links and selected values only, on plain neutral greys. Colour
+is built in three layers in `src/index.css`.
 
 **1. Scales.** Raw 12-step colours that components never use. Grey (untinted neutrals) and Midnight
 follow Radix's custom-palette method with the Wisp anchors at their nearest steps; green, amber, red
-and blue are Radix's published scales, with light step 11 of all four darkened
-slightly so status text clears 4.5:1 on the page and on a hovered or open row; light status fills
-use step 11 too (`src/index.css`). Graphite, the data ink, is one value per theme beside the scales.
+and blue are Radix's published scales, light step 11 darkened slightly so status text clears 4.5:1
+on the page and a hovered or open row, and used for light status fills.
 
 **2. Roles**, named by job in Primer's style; only this layer reads the scales.
 
 **3. Utilities.** Tailwind exposes only shadcn's names and our additions in the same style, each
 pointing at a role; Tailwind's own palette is cleared, so a part added with the shadcn tool takes
 on the Wisp look as installed. Inline styles and SVG attributes read
-`var(--color-…)`; a job with no utility gets a role and a utility first. `primary` (Midnight) is
-for actions, links and selected values only.
+`var(--color-…)`; a job with no utility gets a role and a utility first.
+
+**Layers.** Both themes step from the page to the `content` card to `card` surfaces (cards, details panels,
+popovers), each lighter, in smaller steps in light. Controls sit on `muted`; `sunk` soft fills are translucent and darken whatever they sit on.
 
 **Row states.** Rows, list items and the items of menus, selects and searchable lists take
 `wash-hover` under the pointer or keyboard highlight. The open row, picked rows, a picked item and
 the days between a chosen date range's Midnight ends sit on `wash-selection`, a shade deeper, and `wash-selection-hover`
 under the pointer. The wash alone marks the selection: a picked item adds its check, and picked
-rows their checked box. These three are washes of the text colour laid over whatever is below, so
-one strength reads on any surface. Buttons and toggles keep
+rows their checked box. All three wash the text colour over whatever is below. Buttons and toggles keep
 `accent`, so they still read as controls.
 
 **Contrast.** Every pair the app renders clears WCAG AA in both themes; a new pair goes in
-`test/unit/theme-contrast.spec.ts`. Hairlines (`border`) are decorative separation and are not held to 3:1;
-anything a person must find to operate uses `input`. `faint` clears 3:1 only on cards, so it marks
+`test/unit/theme-contrast.spec.ts`. Hairlines (`border`) are decorative and not held to 3:1;
+anything a person operates uses `input`. `faint` clears 3:1 only on cards, so it marks
 decorative icons and never carries text or meaning (a disabled item's label excepted).
 
 Status is never colour alone: pair direction, sync state, categorisation state or an error with
@@ -79,8 +79,8 @@ text, an icon or another cue.
 
 ### Charts and categories
 
-Data series are graphite, softer than text so charts don't outweigh the figures, and a quiet grey
-whose bars carry an edge at 3:1; In bars are `success`. Heat-table cells tint behind their amount,
+Data series are `chart-primary`, softer than text so charts don't outweigh the figures, and a
+quiet grey whose bars carry an edge at 3:1; money-in marks are `chart-in`. Heat-table cells tint behind their amount,
 dimmer on dark so light text stays readable. Midnight marks only a selected period or an action,
 never a data series.
 
@@ -125,7 +125,7 @@ are 1px hairlines; a control's boundary uses `input`.
 
 ### Elevation
 
-Flat tonal layering: page, surfaces, sunk areas, hairlines. Cards have no shadow; overlays and
+Flat tonal layering: page, content, surfaces, sunk fills, hairlines. Cards have no shadow; overlays and
 chart tips may lift. Modal backdrops use `scrim`. No glow, glass or nested shadows.
 
 ### Motion
