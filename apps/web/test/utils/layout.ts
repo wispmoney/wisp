@@ -212,14 +212,14 @@ export const panelSurface = (panel: Locator) =>
       return colour;
     };
     const card = colourOf('var(--color-card)');
-    const page = [colourOf('var(--color-background)'), colourOf('var(--color-content)')];
+    const pageFills = [colourOf('var(--color-background)'), colourOf('var(--color-content)')];
     const fill = getComputedStyle(element).backgroundColor;
     const bands = [...element.querySelectorAll<HTMLElement>('*')]
       .filter((part) => {
         const style = getComputedStyle(part);
         return (
           part.checkVisibility() &&
-          page.includes(style.backgroundColor) &&
+          pageFills.includes(style.backgroundColor) &&
           style.borderLeftWidth === '0px'
         );
       })
@@ -230,6 +230,24 @@ export const panelSurface = (panel: Locator) =>
       );
     return {fill: fill === card ? 'card' : fill, bands};
   });
+
+/**
+ * `panelSurface` of an open panel in light and then dark, without reopening it. The theme provider applies the stored
+ * theme as the root element's class once per load, and every dark colour keys off that class, so swapping it in place
+ * renders what a reload in the other theme would.
+ */
+export async function expectOnCardInEachTheme(panel: Locator) {
+  const root = panel.page().locator('html');
+  const original = await root.evaluate((element) => element.getAttribute('class') ?? '');
+  for (const theme of ['light', 'dark'] as const) {
+    await root.evaluate((element, value) => {
+      element.classList.remove('light', 'dark');
+      element.classList.add(value);
+    }, theme);
+    await expect.poll(() => panelSurface(panel), theme).toEqual({fill: 'card', bands: []});
+  }
+  await root.evaluate((element, value) => element.setAttribute('class', value), original);
+}
 
 export const brokenAmounts = (page: Page) =>
   page.evaluate(() =>

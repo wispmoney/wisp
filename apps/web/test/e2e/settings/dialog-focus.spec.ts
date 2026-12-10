@@ -3,7 +3,7 @@ import {TAG_COLORS, type TagWithCount} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
 import {API_URL, expect, test} from '../../fixtures';
-import {animationsSettled, boxOf, panelSurface} from '../../utils/layout';
+import {animationsSettled, boxOf, expectOnCardInEachTheme} from '../../utils/layout';
 
 const account = createAccount({
   id: '00000000-0000-4000-8000-000000000001',
@@ -55,7 +55,7 @@ for (const drawer of drawers) {
       ? testId
       : `${testId} (${drawer.current ? 'this device' : 'other'})`;
   for (const dismissal of ['Escape', cancel] as const) {
-    test(`${name} drawer closes on ${dismissal}, keeping the tab bar and page in place, and refocuses its trigger`, async ({
+    test(`${name} drawer sits on the card colour in either theme, closes on ${dismissal}, keeping the tab bar and page in place, and refocuses its trigger`, async ({
       page,
     }) => {
       await page.goto(path);
@@ -77,6 +77,8 @@ for (const drawer of drawers) {
       await expect(
         dialog.getByRole('button', {name: cancel === 'Cancel' ? 'Close' : 'Cancel', exact: true}),
       ).toHaveCount(0);
+      await animationsSettled(dialog);
+      await expectOnCardInEachTheme(dialog);
 
       if (dismissal === 'Escape') await page.keyboard.press('Escape');
       else await dialog.getByRole('button', {name: cancel, exact: true}).click();
@@ -138,24 +140,6 @@ for (const width of [390, 1024]) {
     await expect(trigger).toBeFocused();
   });
 }
-
-for (const width of [390, 1024])
-  for (const colorScheme of ['light', 'dark'] as const)
-    test(`a session's dialog sits on the card colour, its Close included, at ${width}px in ${colorScheme}`, async ({
-      page,
-    }) => {
-      await page.emulateMedia({colorScheme});
-      await page.setViewportSize({width, height: 850});
-      await page.goto('/settings/security');
-      await triggerOf(
-        page,
-        drawers.find(({current}) => current === false)!,
-      ).click();
-      const dialog = page.getByRole('dialog');
-      await expect(dialog.getByRole('button', {name: 'Close', exact: true})).toBeVisible();
-      await animationsSettled(dialog);
-      expect(await panelSurface(dialog)).toEqual({fill: 'card', bands: []});
-    });
 
 const tags: TagWithCount[] = Array.from({length: 24}, (_, index) => ({
   id: `00000000-0000-4000-8000-0000000001${String(index).padStart(2, '0')}`,

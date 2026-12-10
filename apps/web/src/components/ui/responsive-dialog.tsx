@@ -116,7 +116,7 @@ const ResponsiveDialogCornerClose = ({label, className}: {label: string; classNa
   <ResponsiveDialogClose
     aria-label={label}
     className={cn(
-      'absolute top-3 right-3 z-20 inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+      'absolute top-3 right-3 z-20 inline-flex h-11 w-11 items-center justify-center rounded-md bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
       className,
     )}
   >
@@ -184,7 +184,7 @@ const ResponsiveDialogContent = ({
        */}
       {!isDesktop && dismiss === 'close' && (
         <div className='sticky top-0 z-20 h-0 w-full shrink-0'>
-          <ResponsiveDialogCornerClose label='Close' className='top-1.5 bg-card' />
+          <ResponsiveDialogCornerClose label='Close' className='top-1.5' />
         </div>
       )}
       <CornerCloseContext.Provider value={dismiss === 'close'}>

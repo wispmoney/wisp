@@ -25,6 +25,7 @@ import {
 import {API_URL, expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {
+  animationsSettled,
   atLargeText,
   boxOf,
   brokenAmounts,
@@ -989,7 +990,7 @@ for (const [name, data] of Object.entries(insightsData)) {
       await expect(details.getByTestId('merchant-total')).toBeVisible();
       await expectLoaded(details);
       await capture('insights-merchant');
-      // The rail's card, the side sheet and the phone drawer are one surface.
+      await animationsSettled(details);
       const surface = width >= 1280 ? details.locator(':scope > div') : details;
       expect(await panelSurface(surface)).toEqual({fill: 'card', bands: []});
       await expectNoHorizontalOverflow(page);

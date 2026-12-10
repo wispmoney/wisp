@@ -39,6 +39,7 @@ import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
+  expectOnCardInEachTheme,
   pageScroller,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
@@ -1142,10 +1143,10 @@ test.describe('mocked Enable Banking bank connection', () => {
       // An old account link opens the account in its sheet.
       await page.goto(`/accounts/${CHECKING.id}`);
       await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${CHECKING.id}$`));
-      await page
-        .getByTestId('account-sheet')
-        .getByRole('button', {name: 'Remove Mock ASPSP'})
-        .tap();
+      const sheet = page.getByTestId('account-sheet');
+      await animationsSettled(sheet);
+      await expectOnCardInEachTheme(sheet);
+      await sheet.getByRole('button', {name: 'Remove Mock ASPSP'}).tap();
       const drawer = page.getByRole('dialog', {name: 'Remove Mock ASPSP?'});
       const reason = drawer.getByRole('status');
       await expect(reason).toHaveText(SYNC_IN_PROGRESS_REMOVAL);

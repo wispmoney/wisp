@@ -90,7 +90,7 @@ test.describe('Add data sheet layout', () => {
         page,
       }) => {
         await page.setViewportSize({width, height});
-        await page.emulateMedia({colorScheme: theme});
+        await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
 
         await page.goto('/accounts');
         await page.getByRole('button', {name: 'Add data'}).click();

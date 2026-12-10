@@ -1742,7 +1742,6 @@ test.describe('statement file import on Accounts', () => {
     const blocks = dialog.getByTestId('bank-import-doubtful-row');
     await expect(blocks).toHaveCount(3);
     const [first, second, third] = [blocks.nth(0), blocks.nth(1), blocks.nth(2)];
-    // The Save bar pinned under the rows is the panel's own colour.
     expect(await panelSurface(dialog)).toEqual({fill: 'card', bands: []});
     // Rows in Wisp twice count twice until answered, so the list says so instead of saying nothing is lost.
     await expect(
