@@ -47,7 +47,6 @@ const searchSchema = z.object({
   result: bankConnectionResultSchema.optional(),
   /** The account open in the rail, or in a sheet on phones. */
   accountId: z.string().optional().catch(undefined),
-  /** The total balance line's span; a year when absent. */
   range: z.enum(['3m', 'all']).optional().catch(undefined),
 });
 

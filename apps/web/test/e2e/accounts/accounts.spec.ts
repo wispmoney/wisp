@@ -1111,9 +1111,10 @@ test.describe('mocked Enable Banking bank connection', () => {
     await expect(totalRange.getByRole('radio', {name: '1 year'})).toBeChecked();
     await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${pounds.id}$`));
     await expect(chart).toHaveAccessibleName('Balance at each day end, from £2,500 to £2,550.');
-    expect(dayRequests).toHaveLength(1);
-    const {from, to} = dayRequests[0];
-    expect(from).toBe(format(addDays(addMonths(parseISO(to), -3), 1), 'yyyy-MM-dd'));
+    const today = format(new Date(), 'yyyy-MM-dd');
+    expect(dayRequests).toEqual([
+      {from: format(addDays(addMonths(parseISO(today), -3), 1), 'yyyy-MM-dd'), to: today},
+    ]);
   });
 
   test.describe('on a touch phone', () => {
