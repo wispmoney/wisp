@@ -9,7 +9,7 @@ import {
   Settings,
   Target,
 } from 'lucide-react';
-import {useState} from 'react';
+import {useState, useSyncExternalStore} from 'react';
 
 import Logo, {Wordmark} from '@/assets/logo';
 import {CountBadge} from '@/components/shared/count-badge';
@@ -34,7 +34,6 @@ import {
   isConsentEndingSoon,
 } from '@/features/banking/utils/bank-sync-status';
 import {useBankSync} from '@/hooks/use-current-account';
-import {useIsMobile} from '@/hooks/use-is-mobile';
 import {badgeCount} from '@/utils/badge-count';
 import {cn} from '@/utils/cn';
 
@@ -283,12 +282,19 @@ export function AppPhoneHeader() {
   );
 }
 
+/** The tab bar shows below md; this follows the same rem width, so both agree at any default text size. */
+const TAB_BAR = window.matchMedia('(width < 48rem)');
+const subscribeToTabBar = (onChange: () => void) => {
+  TAB_BAR.addEventListener('change', onChange);
+  return () => TAB_BAR.removeEventListener('change', onChange);
+};
+
 /**
  * The tab the owner has just moved to while the tab bar shows, until its arrival has played: a tab bar hidden past md
  * and shown again would otherwise start it then.
  */
 function useArrivingTab(active: string | undefined) {
-  const phone = useIsMobile();
+  const phone = useSyncExternalStore(subscribeToTabBar, () => TAB_BAR.matches);
   const [open, setOpen] = useState(active);
   const [arriving, setArriving] = useState<string>();
   if (active !== open) {

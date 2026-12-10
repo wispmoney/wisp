@@ -177,7 +177,6 @@ test.describe('Connect a bank from Add data', () => {
     expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
     await expect(sheet.getByRole('heading', {name: 'Connect Example Bank'})).toBeVisible();
 
-    // On a short window the step scrolls, and the wheel or a finger brings Continue into view.
     await page.setViewportSize({width: 1440, height: 320});
     const step = sheet.getByTestId('bank-connection-confirm-scroll-area');
     const viewport = step.locator('[data-radix-scroll-area-viewport]');

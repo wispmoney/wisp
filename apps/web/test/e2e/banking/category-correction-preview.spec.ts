@@ -619,11 +619,14 @@ for (const viewport of [
       expect((await step.getByRole('heading', {level: 2}).boundingBox())!.y).toBe(headingTop);
 
       if (phone) {
-        expect(
-          await step
-            .getByTestId('category-impact-step')
-            .evaluate((element) => getComputedStyle(element).overflowY),
-        ).toBe('auto');
+        const stepScroll = () =>
+          step.getByTestId('category-impact-step').evaluate((element) => ({
+            overflowY: getComputedStyle(element).overflowY,
+            appBar: !!element.querySelector(':scope > [data-orientation="vertical"]'),
+          }));
+        expect(await stepScroll()).toEqual({overflowY: 'auto', appBar: false});
+        await page.setViewportSize({width: 900, height: 640});
+        expect(await stepScroll()).toEqual({overflowY: 'auto', appBar: false});
         await page.setViewportSize({width: 667, height: 300});
       } else {
         await page.setViewportSize({width: 1440, height: 320});
