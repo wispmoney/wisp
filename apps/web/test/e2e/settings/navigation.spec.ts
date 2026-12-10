@@ -124,6 +124,7 @@ test.describe('Settings navigation', () => {
     page,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
+    await page.goto('/privacy');
     await page.goto('/help');
     const helpHeading = page.getByRole('heading', {level: 1, name: 'Help'});
     await expect(helpHeading).toBeVisible();
@@ -190,6 +191,10 @@ test.describe('Settings navigation', () => {
     await expect(dialog.getByRole('heading', {level: 2, name: 'Security'})).toBeVisible();
     await page.keyboard.press('Escape');
     await expectClosedOver(page, /\/help$/, helpHeading);
+
+    // Closing took Settings out of the history, so Back leaves Help.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/privacy$/);
   });
 
   test('a Settings address opened afresh, or from the privacy notice, opens Settings over Home', async ({
