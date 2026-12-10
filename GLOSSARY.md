@@ -89,7 +89,7 @@ The one currency an owner's totals are shown in; amounts in other currencies are
 _Avoid_: reporting currency (in the UI), base currency, currency for totals
 
 **Merchant**:
-Anyone an owner pays or is paid by, income included. The names it goes by on statements make one merchant. Its panel shows what went to and came from it and lists every payment; Insights opens it, and so does a transaction's "All payments to <name>" ("from" for income). Code and the API call it a merchant group.
+Anyone an owner pays or is paid by, income included. The names it goes by on statements make one merchant. Its panel shows what went to and came from it and lists every payment; Insights opens it, and so does the Merchant row in a transaction's details. Code and the API call it a merchant group.
 _Avoid_: payment history, payee, counterparty
 
 **Not counted**:

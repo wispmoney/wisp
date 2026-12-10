@@ -146,9 +146,7 @@ for (const width of [320, 390, 1440]) {
       await page.goto(`/transactions?transactionId=${ID}`);
       const inspector = page.getByTestId('bank-transaction-inspector');
       const seriesRow = inspector.getByTestId('recurring-series');
-      await expect(seriesRow.getByTestId('recurring-summary')).toHaveText(
-        'MonthlyNext expected 29 Nov 2026',
-      );
+      await expect(seriesRow).toHaveText('Recurring paymentMonthlyNext expected 29 Nov 2026');
       await expect(seriesRow).toHaveAttribute('href', `/recurring?series=${series.key}`);
       const source = inspector.getByTestId('bank-transaction-category-status');
       await expect(source).toHaveText('Suggested by AI');
@@ -269,7 +267,9 @@ for (const width of [320, 390, 1440]) {
       await mockDetails(page);
       await mockJson(page, `**/bank-transactions/${ID}/recurring?**`, {...series, status: 'ENDED'});
       await page.goto(`/transactions?transactionId=${ID}`);
-      await expect(page.getByTestId('recurring-summary')).toHaveText('MonthlyEnded');
+      await expect(page.getByTestId('recurring-series')).toHaveText(
+        'Recurring paymentMonthlyEnded',
+      );
       const rows = page
         .getByRole('list', {name: 'Payments around this one'})
         .getByTestId('history-payment');
@@ -308,7 +308,7 @@ for (const width of [320, 390, 1440]) {
 test.describe('a series payment among one-off payments to the same payee', () => {
   test.use({storageState: {cookies: [], origins: []}, viewport: {width: 390, height: 844}});
 
-  test('lists the series payments around it, each said against the one before it, the last row too', async ({
+  test('leads to its merchant and its recurring payment, then lists the series payments around it, each said against the one before it, the last row too', async ({
     page,
   }) => {
     const GROUP = 'b_00000000000000000000000000000851';
@@ -370,6 +370,34 @@ test.describe('a series payment among one-off payments to the same payee', () =>
       periods: [],
     });
     await page.goto(`/transactions?transactionId=${JULY_ID}`);
+    // Under the transaction's own settings, one row to each panel it belongs to, merchant first, then History.
+    const inspector = page.getByTestId('bank-transaction-inspector');
+    const links = inspector.getByTestId('transaction-links');
+    await expect(links.locator('> *')).toHaveText([
+      'MerchantExample Subscription6 payments · €112.45 since Jun 2026',
+      'Recurring paymentMonthlyNext expected 29 Nov 2026',
+    ]);
+    const [setting, linksBox, history] = await Promise.all([
+      boxOf(inspector.getByTestId('own-transfer-setting')),
+      boxOf(links),
+      boxOf(inspector.getByRole('heading', {name: 'History', exact: true})),
+    ]);
+    expect(linksBox.y).toBeGreaterThanOrEqual(setting.y + setting.height);
+    expect(history.y).toBeGreaterThanOrEqual(linksBox.y + linksBox.height);
+    const [merchantRow, seriesRow] = await Promise.all([
+      boxOf(links.getByTestId('merchant-link')),
+      boxOf(links.getByTestId('recurring-series')),
+    ]);
+    expect(seriesRow.height).toBe(merchantRow.height);
+    await expect(links.getByTestId('recurring-series')).toHaveAttribute(
+      'href',
+      `/recurring?series=${series.key}`,
+    );
+    await links.getByTestId('merchant-link').click();
+    const merchant = inspector.getByRole('region', {name: 'Merchant', exact: true});
+    await expect(merchant.getByRole('heading', {name: 'Example Subscription'})).toBeVisible();
+    await merchant.getByRole('button', {name: 'Back to transaction'}).click();
+    await expect(merchant).toHaveCount(0);
     const payments = page
       .getByRole('list', {name: 'Payments around this one'})
       .getByTestId('history-payment');

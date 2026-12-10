@@ -85,17 +85,7 @@ export function BankTransactionDetails({
         {!isExchange && <TransferSetting transaction={transaction} />}
       </div>
       {!isMovement && (
-        <section
-          aria-labelledby={`history-${transaction.id}`}
-          className='grid grid-cols-1 gap-1 has-[>div:empty]:hidden'
-        >
-          <h3 id={`history-${transaction.id}`} className='text-label text-muted-foreground'>
-            History
-          </h3>
-          <div className='-mx-4'>
-            <BankTransactionHistory transaction={transaction} onPaymentHistory={onPaymentHistory} />
-          </div>
-        </section>
+        <BankTransactionHistory transaction={transaction} onPaymentHistory={onPaymentHistory} />
       )}
       <section className='-mx-4' data-testid='bank-details-fold'>
         <DisclosureButton
