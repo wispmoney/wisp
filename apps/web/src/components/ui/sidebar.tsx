@@ -221,7 +221,6 @@ const SidebarInset = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'
           className='flex-1 max-md:overflow-visible md:min-h-0 [&>[data-radix-scroll-area-viewport]>div]:block!'
           viewportProps={{
             'data-page-scroller': '',
-            'data-scroll-restoration-id': 'page',
             className: 'relative overscroll-contain max-md:h-auto max-md:overflow-visible!',
           }}
           // Above the page's sticky bars, so they never cover the bar or its thumb.
