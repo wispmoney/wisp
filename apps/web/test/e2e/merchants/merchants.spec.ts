@@ -33,6 +33,7 @@ import {
   chartBars,
   expectAxisLabelsInside,
   inspectBar,
+  panelChart,
   themeColour,
 } from '../../utils/panel-chart';
 import {countAfterToasts} from '../../utils/toasts';
@@ -334,7 +335,8 @@ const worstWeeks: MerchantGroupPeriods = {
       start: start.toISOString().slice(0, 10),
       end: index === 11 ? '2026-10-14' : end.toISOString().slice(0, 10),
       complete: index < 11,
-      spent: (123456.78 + index * 11111.11).toFixed(2),
+      // One week only took money in.
+      spent: index === 4 ? '0.00' : (123456.78 + index * 11111.11).toFixed(2),
       received: index % 3 ? (98765.43 - index * 1234.5).toFixed(2) : '0.00',
       count: 100 + index,
     };
@@ -653,18 +655,21 @@ test('merchant details lead with the total, then facts, periods, transactions an
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
 
   const overTime = details.getByRole('region', {name: 'Spending over time'});
-  // Inspecting a bar puts its period's amount in the headline, and leaving the chart puts the total back.
+  // Inspecting a bar puts its period's amount in the headline and the period in the note above the chart, and
+  // leaving the chart puts the total back.
   await expect(chartBars(overTime)).toHaveCount(2);
   expect(await barFills(overTime)).toEqual([await themeColour(page, 'chart-primary')]);
+  const note = overTime.getByTestId('chart-note');
   await inspectBar(page, chartBars(overTime).first());
   await expect(total).toHaveText('€40.00');
-  await expect(details.getByText('Spent in Aug 2026', {exact: true})).toBeVisible();
+  await expect(note).toHaveText('Aug 2026');
+  await expect(caption).toBeVisible();
   await inspectBar(page, chartBars(overTime).last());
   await expect(total).toHaveText('€30.40');
-  await expect(details.getByText('Spent in Oct 2026 so far', {exact: true})).toBeVisible();
+  await expect(note).toHaveText('Oct 2026 so far');
   await name.hover();
   await expect(total).toHaveText('€310.40');
-  await expect(caption).toBeVisible();
+  await expect(note).toHaveText('');
   await expect(
     overTime.getByRole('table', {name: 'Spending per month'}).getByRole('row'),
   ).toHaveCount(4);
@@ -811,7 +816,7 @@ for (const scenario of [
       expect(amountBox.height).toBeLessThan(font.line * 1.5);
     } else expect(font.size).toBeGreaterThanOrEqual(font.root * 1.875);
     await expectNoHorizontalOverflow(page);
-    // Weeks only: the transaction's own month bars read the merchant's months.
+    // The transaction's details draw this merchant's months from the same request, and expect too few for bars.
     await page.route(`${API_URL}/merchants/${BRAND}/periods?**`, (route) =>
       new URL(route.request().url()).searchParams.get('interval') === 'week'
         ? fulfillJson(route, worstWeeks)
@@ -835,7 +840,7 @@ for (const scenario of [
     // Spent bars are graphite and received bars green; a ruler of large amounts fits beside them.
     const overTime = merchant.getByRole('region', {name: 'Spending over time'});
     await overTime.getByRole('radio', {name: 'Week'}).click();
-    await expect(chartBars(overTime)).toHaveCount(20);
+    await expect(chartBars(overTime)).toHaveCount(19);
     expect(new Set(await barFills(overTime))).toEqual(
       new Set([await themeColour(page, 'chart-primary'), await themeColour(page, 'success')]),
     );
@@ -847,20 +852,32 @@ for (const scenario of [
     }).toPass();
     await animationsSettled(inspector);
     await expectAxisLabelsInside(overTime);
-    // The headline keeps its size and its line while a bar takes it over.
+    // Only the headline changes while a bar takes it over: it keeps its size, and nothing under it moves.
     const headline = merchant.getByTestId('merchant-total');
-    const before = await boxOf(headline);
+    const note = overTime.getByTestId('chart-note');
+    const [before, chartBefore] = await Promise.all([
+      boxOf(headline),
+      boxOf(panelChart(overTime).locator('svg.recharts-surface')),
+    ]);
     await inspectBar(page, lastBar);
     await expect(headline).toHaveText('€245,678.99');
-    await expect(
-      merchant.getByText('Spent in the week of 12 Oct 2026 so far · +€85,185.93 received', {
-        exact: true,
-      }),
-    ).toBeVisible();
+    await expect(note).toHaveText('Week of 12 Oct 2026 so far · +€85,185.93 received');
     expect((await boxOf(headline)).height).toBe(before.height);
+    expect((await boxOf(panelChart(overTime).locator('svg.recharts-surface'))).y).toBe(
+      chartBefore.y,
+    );
     await expectNoHorizontalOverflow(page);
+    // A week with money in and nothing spent shows what came in.
+    await inspectBar(page, chartBars(overTime).nth(2));
+    await expect(headline).toHaveText('+€93,827.43');
+    await expect(headline).toHaveCSS('color', await themeColour(page, 'success'));
+    await expect(note).toHaveText('Week of 24 Aug 2026 · received');
+    expect((await boxOf(panelChart(overTime).locator('svg.recharts-surface'))).y).toBe(
+      chartBefore.y,
+    );
     await overTime.getByText('Over time', {exact: true}).hover();
     await expect(headline).toHaveText('€1,234,567.89');
+    await expect(note).toHaveText('');
     await expect(merchant.getByTestId('merchant-fact')).toHaveText([
       'Average€123,456.78',
       'How oftenAbout weekly',

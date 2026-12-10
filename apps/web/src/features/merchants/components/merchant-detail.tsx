@@ -20,7 +20,11 @@ import {TransactionListRow} from '@/features/banking/components/transaction-list
 import {formatBankTransactionDate} from '@/features/banking/utils/formatters';
 import {ChartCardHeader} from '@/features/dashboard/components/chart-card';
 import {TileRowsSkeleton} from '@/features/dashboard/components/loading';
-import {PANEL_CHART_HEIGHT, PanelBarChart} from '@/features/dashboard/components/panel-bar-chart';
+import {
+  PANEL_CHART_HEIGHT,
+  PanelBarChart,
+  type PanelChartNote,
+} from '@/features/dashboard/components/panel-bar-chart';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
 import {formatMonth} from '@/features/dashboard/utils/month';
@@ -109,16 +113,14 @@ export function MerchantDetail({
         amount={shown?.figure ?? total}
         longAmount={widest > 12}
         amountTestId='merchant-total'
-        amountClassName={cn(incomeOnly && 'text-success')}
+        amountClassName={cn((shown ? shown.received : incomeOnly) && 'text-success')}
         tile={<MerchantTile merchant={merchant} className='size-7' />}
         title={<PropertyTitle>{merchant.name}</PropertyTitle>}
         caption={
-          shown?.caption ?? (
-            <>
-              {incomeOnly ? 'Received' : 'Spent'} across {countLabel(count, 'payment')}
-              {since}
-            </>
-          )
+          <>
+            {incomeOnly ? 'Received' : 'Spent'} across {countLabel(count, 'payment')}
+            {since}
+          </>
         }
       />
 
@@ -224,13 +226,19 @@ function usePeriodsChart(merchant: MerchantGroup, hasIncome: boolean, enabled: b
   const currency = loaded?.baseCurrency ?? merchant.baseCurrency;
   const money = (value: string | number) =>
     interval === 'year' ? formatWholeMoney(value, currency) : formatMoney(value, currency);
+  // A period with money in and nothing spent shows what came in, not nothing.
+  const showsReceived = (period: MerchantGroupPeriod) =>
+    incomeOnly || (toCents(period.spent) <= 0 && toCents(period.received) > 0);
   const figure = (period: MerchantGroupPeriod) =>
-    incomeOnly ? `+${money(period.received)}` : money(period.spent);
+    showsReceived(period) ? `+${money(period.received)}` : money(period.spent);
   const period = inspected === null ? undefined : shown[inspected];
-  const received =
-    period && hasIncome && !incomeOnly && toCents(period.received) > 0
-      ? ` · +${money(period.received)} received`
-      : '';
+  const note = (period: MerchantGroupPeriod): PanelChartNote => {
+    const when = `${periodLabel(period, interval)}${period.complete ? '' : ' so far'}`;
+    if (showsReceived(period)) return {when: incomeOnly ? when : `${when} · received`};
+    return toCents(period.received) > 0
+      ? {when, amount: `+${money(period.received)} received`}
+      : {when};
+  };
 
   const spendingChart = () => {
     if (isError && !loaded) {
@@ -266,17 +274,13 @@ function usePeriodsChart(merchant: MerchantGroup, hasIncome: boolean, enabled: b
         currency={loaded.baseCurrency}
         showReceived={hasIncome}
         money={money}
+        note={period && note(period)}
         onInspect={setInspected}
       />
     );
   };
   return {
-    shown: period
-      ? {
-          figure: figure(period),
-          caption: `${incomeOnly ? 'Received' : 'Spent'} in ${periodName(period, interval)}${period.complete ? '' : ' so far'}${received}`,
-        }
-      : null,
+    shown: period ? {figure: figure(period), received: showsReceived(period)} : null,
     longest: Math.max(0, ...shown.map((item) => figure(item).length)),
     card: enabled && (
       <section className='grid min-w-0 grid-cols-1 gap-3' aria-label='Spending over time'>
@@ -302,19 +306,13 @@ function periodLabel(period: MerchantGroupPeriod, interval: CashFlowInterval) {
   return `Week of ${format(start, 'd MMM yyyy')}`;
 }
 
-/** A period as the headline's caption names it: "in Aug 2026", "in the week of 3 Aug 2026". */
-function periodName(period: MerchantGroupPeriod, interval: CashFlowInterval) {
-  return interval === 'week'
-    ? `the week of ${format(parseCalendarDate(period.start), 'd MMM yyyy')}`
-    : periodLabel(period, interval);
-}
-
 function PeriodsChart({
   periods,
   interval,
   currency,
   showReceived,
   money,
+  note,
   onInspect,
 }: {
   periods: MerchantGroupPeriod[];
@@ -322,6 +320,7 @@ function PeriodsChart({
   currency: string | null;
   showReceived: boolean;
   money: (value: string | number) => string;
+  note: PanelChartNote | undefined;
   onInspect: (index: number | null) => void;
 }) {
   const tickLabel = (start: string) =>
@@ -344,6 +343,7 @@ function PeriodsChart({
         label={`Spending per ${interval}, ${periodLabel(periods[0], interval)} to ${periodLabel(periods[periods.length - 1], interval)}. The table below lists every bar.`}
         xLabel={(index) => tickLabel(periods[index].start)}
         faded={(index) => !periods[index].complete}
+        note={note}
         onInspect={onInspect}
       />
       <ScrollArea

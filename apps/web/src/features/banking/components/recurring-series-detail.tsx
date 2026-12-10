@@ -14,7 +14,7 @@ import {LoadErrorState} from '@/components/shared/state-message';
 import {SwitchRow} from '@/components/shared/switch-row';
 import {TextAction} from '@/components/shared/text-action';
 import {Skeleton} from '@/components/ui/skeleton';
-import {PanelBarChart} from '@/features/dashboard/components/panel-bar-chart';
+import {PanelBarChart, type PanelChartNote} from '@/features/dashboard/components/panel-bar-chart';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {categoryLabel} from '@/features/dashboard/utils/format';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
@@ -97,17 +97,18 @@ export function RecurringSeriesDetail({
         amountClassName={cn(income && 'text-success')}
         tile={<SeriesTile series={series} className='size-7' />}
         title={<PropertyTitle>{series.name}</PropertyTitle>}
-        caption={
-          shown
-            ? `On ${formatBankTransactionCompactDate(shown.date)}`
-            : [RECURRING_CADENCE_LABELS[series.cadence], category, ended && 'Ended']
-                .filter(Boolean)
-                .join(' · ')
-        }
+        caption={[RECURRING_CADENCE_LABELS[series.cadence], category, ended && 'Ended']
+          .filter(Boolean)
+          .join(' · ')}
       />
 
       {variable ? (
-        <PaymentChart series={series} points={points} onInspect={setInspected} />
+        <PaymentChart
+          series={series}
+          points={points}
+          note={shown && {when: `On ${formatBankTransactionCompactDate(shown.date)}`}}
+          onInspect={setInspected}
+        />
       ) : (
         <PriceHistory series={series} />
       )}
@@ -337,10 +338,12 @@ function chartPoints(series: RecurringSeries, transactions: BankTransaction[]): 
 function PaymentChart({
   series,
   points,
+  note,
   onInspect,
 }: {
   series: RecurringSeries;
   points: PaymentPoint[];
+  note: PanelChartNote | undefined;
   onInspect: (index: number | null) => void;
 }) {
   if (points.length < 2) return null;
@@ -376,6 +379,7 @@ function PaymentChart({
         xLabel={(index) => format(parseCalendarDate(`${points[index].month}-01`), monthFormat)}
         xTicks={ticks}
         usual={Number(series.typicalAmount)}
+        note={note}
         onInspect={onInspect}
       />
     </section>

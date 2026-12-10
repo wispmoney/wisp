@@ -14,7 +14,7 @@ import {ChartContainer, ChartTooltip} from '@/components/ui/chart';
 import {cn} from '@/utils/cn';
 
 import {axisFormatter, axisTicks} from '../utils/chart-axis';
-import {Scrub} from './balance-chart';
+import {Scrub} from './chart-scrub';
 import {X_TICK, Y_GAP, Y_TICK, useLabelWidth} from './use-label-width';
 
 /** Every panel bar chart's height, which its loading placeholder keeps too. */
@@ -24,9 +24,13 @@ const TONES = {out: 'var(--color-chart-primary)', in: 'var(--color-success)'} as
 
 export type PanelBarSeries = {key: string; tone: keyof typeof TONES};
 
+/** What the note above the chart says of the inspected bar: when, and an amount kept whole after it. */
+export type PanelChartNote = {when: string; amount?: string};
+
 /**
  * A properties panel's bars over time, on a value ruler from zero. Inspecting a bar hands its slot to `onInspect`
- * for the panel's headline to show, and null once inspection ends; there is no floating readout.
+ * for the panel's headline to show, and null once inspection ends; there is no floating readout. The bar's date or
+ * period goes in a one-line note above the chart, so nothing moves under the pointer.
  */
 export function PanelBarChart({
   rows,
@@ -37,6 +41,7 @@ export function PanelBarChart({
   xTicks,
   faded,
   usual,
+  note,
   onInspect,
 }: {
   /** One slot of bars each, every series' amount as a positive number. */
@@ -52,6 +57,8 @@ export function PanelBarChart({
   faded?: (index: number) => boolean;
   /** An amount marked by a faint dashed line. */
   usual?: number;
+  /** The inspected bar's note; the row is kept empty otherwise. */
+  note?: PanelChartNote | null;
   onInspect: (index: number | null) => void;
 }) {
   const data = rows.map((row, index) => ({...row, index}));
@@ -71,6 +78,18 @@ export function PanelBarChart({
   return (
     <div className='relative'>
       {measurer}
+      {/* One line at any size: the words give way, the amount stays whole. */}
+      <p
+        data-testid='chart-note'
+        className='flex h-6 min-w-0 items-center text-body-small whitespace-nowrap text-muted-foreground'
+      >
+        {note && (
+          <>
+            <span className='truncate'>{note.when}</span>
+            {note.amount && <span className='shrink-0 numeric'>{`\u00a0· ${note.amount}`}</span>}
+          </>
+        )}
+      </p>
       <ChartContainer
         className={cn('aspect-auto w-full', PANEL_CHART_HEIGHT)}
         config={Object.fromEntries(series.map(({key, tone}) => [key, {color: TONES[tone]}]))}
@@ -88,7 +107,6 @@ export function PanelBarChart({
           <XAxis
             dataKey='index'
             ticks={xTicks}
-            // Thinned to fit what the value axis leaves, keeping the first and the latest.
             interval='preserveStartEnd'
             minTickGap={16}
             tickLine={false}

@@ -458,15 +458,28 @@ for (const viewport of [
     ]);
     expect(await barFills(detail(page))).toEqual([await themeColour(page, 'chart-primary')]);
     await expect(panelChart(detail(page)).locator('.recharts-reference-line line')).toHaveCount(1);
-    // Inspecting a bar puts its amount and date in the headline, and leaving the chart puts the series back.
+    // Inspecting a bar puts its amount in the headline and its date in the note above the chart, which stays put;
+    // leaving the chart puts the series back.
+    const note = detail(page).getByTestId('chart-note');
+    await expect(note).toHaveText('');
+    await animationsSettled(detail(page));
+    const chartTop = (await boxOf(panelChart(detail(page)).locator('svg.recharts-surface'))).y;
     await inspectBar(page, chartBars(detail(page)).last());
-    await expect(header).toHaveText('Recurring payment€160.00Example EnergyOn 5 Sep');
+    await expect(header).toHaveText(
+      'Recurring payment€160.00Example EnergyMonthly · Entertainment',
+    );
+    await expect(note).toHaveText('On 5 Sep');
+    expect((await boxOf(panelChart(detail(page)).locator('svg.recharts-surface'))).y).toBe(
+      chartTop,
+    );
     await inspectBar(page, chartBars(detail(page)).nth(2));
-    await expect(header).toHaveText('Recurring payment€48.00Example EnergyOn 5 Jun');
+    await expect(header).toHaveText('Recurring payment€48.00Example EnergyMonthly · Entertainment');
+    await expect(note).toHaveText('On 5 Jun');
     await header.hover();
     await expect(header).toHaveText(
       'Recurring paymentabout €79Example EnergyMonthly · Entertainment',
     );
+    await expect(note).toHaveText('');
     await expect(properties(page)).toHaveText([
       'ExpectedMon 5 Oct · 10 days late',
       'Usually€79',
@@ -565,8 +578,9 @@ for (const viewport of [
     expect(await barFills(detail(page))).toEqual([await themeColour(page, 'success')]);
     await inspectBar(page, chartBars(detail(page)).nth(1));
     await expect(detail(page).locator('header')).toHaveText(
-      'Recurring payment+€2,600.00Example EmployerOn 25 Aug',
+      'Recurring payment+€2,600.00Example EmployerMonthly · Entertainment',
     );
+    await expect(detail(page).getByTestId('chart-note')).toHaveText('On 25 Aug');
     await detail(page).locator('header').hover();
     await expect(detail(page).locator('header')).toContainText('about +€2,500');
     await closeDetails(page);

@@ -29,6 +29,7 @@ import {signOf, signed, wholeCents} from '../utils/format';
 import {formatMoney, formatWholeMoney} from '../utils/money';
 import {formatMonth} from '../utils/month';
 import type {BalancePoint} from '../utils/overview';
+import {Scrub} from './chart-scrub';
 import {Readout, ReadoutRow, ReadoutTitle} from './data-tip';
 import {Bone} from './loading';
 import {X_TICK, Y_GAP, Y_PLACEHOLDER, Y_TICK, useLabelWidth} from './use-label-width';
@@ -464,23 +465,6 @@ function coveredPosition(points: BalancePoint[], index: number, day: string) {
   const days = differenceInCalendarDays(parseCalendarDate(points[index].end), from);
   const into = differenceInCalendarDays(parseCalendarDate(day), from);
   return index - 1 + Math.min(1, Math.max(0, days > 0 ? into / days : 0));
-}
-
-/** Reports the point the readout would show, and null once none is: on change, and when the readout goes. */
-export function Scrub({
-  index,
-  onScrub,
-}: {
-  index: number | null;
-  onScrub: (index: number | null) => void;
-}) {
-  const report = useRef(onScrub);
-  useLayoutEffect(() => {
-    report.current = onScrub;
-  });
-  useEffect(() => report.current(index), [index]);
-  useEffect(() => () => report.current(null), []);
-  return null;
 }
 
 /**
