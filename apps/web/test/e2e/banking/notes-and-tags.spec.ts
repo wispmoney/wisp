@@ -3,7 +3,7 @@ import {TAG_NAME_MAX_LENGTH} from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {animationsSettled} from '../../utils/layout';
+import {animationsSettled, expectNoHorizontalOverflow} from '../../utils/layout';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
 const PAYMENTS = [
@@ -50,12 +50,6 @@ const textOf = (locator: Locator) =>
   locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
 const rowButton = (page: Page, name: string) =>
   page.getByRole('button', {name: new RegExp(`^${name} `)});
-const pageScrollsSideways = (page: Page) =>
-  page.evaluate(() =>
-    [document.documentElement, document.querySelector('[data-page-scroller]')].some(
-      (scroller) => scroller && scroller.scrollWidth > scroller.clientWidth,
-    ),
-  );
 
 test.describe('notes and tags', () => {
   test('adds a note, tags rows from the bulk bar and from details, filters by a tag with its total after a reload, renames and recolours a tag in Settings, merges it into another, and opens a tag total from Insights', async ({
@@ -275,7 +269,7 @@ test.describe('notes and tags', () => {
       });
       await expect(newTag).toBeVisible();
       expect(await optionFits(newTag)).toBe(true);
-      expect(await pageScrollsSideways(page)).toBe(false);
+      await expectNoHorizontalOverflow(page);
       await expectAccessible(page);
 
       let firstSave = true;
@@ -296,7 +290,7 @@ test.describe('notes and tags', () => {
       for (const name of ['A rather long tag name for work', longest, 'Example trip']) {
         await expect(tags.getByRole('button', {name: `Remove tag ${name}`})).toBeVisible();
       }
-      expect(await pageScrollsSideways(page)).toBe(false);
+      await expectNoHorizontalOverflow(page);
       const box = await tags.boundingBox();
       expect(box!.x + box!.width).toBeLessThanOrEqual(320);
 
@@ -313,7 +307,7 @@ test.describe('notes and tags', () => {
       );
       const marks = page.getByTestId('ledger-row-marks').filter({visible: true});
       await expect(marks).toHaveCount(1);
-      expect(await pageScrollsSideways(page)).toBe(false);
+      await expectNoHorizontalOverflow(page);
     });
   }
 });

@@ -13,24 +13,22 @@ const COARSE_POINTER =
 const NativeScrollContext = React.createContext<((horizontal: boolean) => void) | null>(null);
 
 type ScrollAreaProps = React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> & {
-  viewportRef?: React.Ref<HTMLDivElement>;
   viewportProps?: React.ComponentPropsWithoutRef<'div'> &
     Record<`data-${string}`, string | undefined>;
+  /** The vertical bar's own class and style, for an area whose bar must clear what is pinned over it. */
+  scrollbarProps?: Pick<
+    React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.ScrollAreaScrollbar>,
+    'className' | 'style'
+  >;
 };
 
 const ScrollArea = React.forwardRef<
   React.ElementRef<typeof ScrollAreaPrimitive.Root>,
   ScrollAreaProps
->(({className, children, viewportRef, viewportProps, ...props}, ref) => {
+>(({className, children, viewportProps, scrollbarProps, ...props}, ref) => {
   if (COARSE_POINTER)
     return (
-      <NativeScrollArea
-        ref={ref}
-        className={className}
-        viewportRef={viewportRef}
-        viewportProps={viewportProps}
-        {...props}
-      >
+      <NativeScrollArea ref={ref} className={className} viewportProps={viewportProps} {...props}>
         {children}
       </NativeScrollArea>
     );
@@ -41,13 +39,12 @@ const ScrollArea = React.forwardRef<
       {...props}
     >
       <ScrollAreaPrimitive.Viewport
-        ref={viewportRef}
         {...viewportProps}
         className={cn('h-full w-full rounded-[inherit]', viewportProps?.className)}
       >
         {children}
       </ScrollAreaPrimitive.Viewport>
-      <ScrollBar />
+      <ScrollBar {...scrollbarProps} />
       <ScrollAreaPrimitive.Corner />
     </ScrollAreaPrimitive.Root>
   );
@@ -61,8 +58,8 @@ const NativeScrollArea = React.forwardRef<HTMLDivElement, ScrollAreaProps>(
     {
       className,
       children,
-      viewportRef,
       viewportProps,
+      scrollbarProps: _scrollbarProps,
       type: _type,
       scrollHideDelay: _scrollHideDelay,
       dir,
@@ -74,7 +71,6 @@ const NativeScrollArea = React.forwardRef<HTMLDivElement, ScrollAreaProps>(
     return (
       <div ref={ref} dir={dir} className={cn('relative overflow-hidden', className)} {...props}>
         <div
-          ref={viewportRef}
           data-radix-scroll-area-viewport=''
           {...viewportProps}
           className={cn('h-full w-full rounded-[inherit]', viewportProps?.className)}
@@ -94,13 +90,6 @@ const NativeScrollArea = React.forwardRef<HTMLDivElement, ScrollAreaProps>(
 );
 NativeScrollArea.displayName = 'NativeScrollArea';
 
-/**
- * How much of a scroll area's end a bar pinned over its content covers, set on the area's root, so the vertical
- * scrollbar's track stops where the bar starts. Radix measures the track from the scrollbar's own box, so the thumb
- * still maps the whole scroll range.
- */
-export const SCROLL_END_INSET = '--scroll-end-inset';
-
 const ScrollBar = React.forwardRef<
   React.ElementRef<typeof ScrollAreaPrimitive.ScrollAreaScrollbar>,
   React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.ScrollAreaScrollbar>
@@ -110,11 +99,6 @@ const ScrollBar = React.forwardRef<
     <ScrollAreaPrimitive.ScrollAreaScrollbar
       ref={ref}
       orientation={orientation}
-      style={
-        orientation === 'vertical'
-          ? {bottom: `calc(var(--radix-scroll-area-corner-height) + var(${SCROLL_END_INSET}, 0px))`}
-          : undefined
-      }
       className={cn(
         'flex touch-none transition-colors select-none',
         orientation === 'vertical' && 'w-2.5 border-l border-l-transparent p-px',
@@ -123,7 +107,7 @@ const ScrollBar = React.forwardRef<
       )}
       {...props}
     >
-      <ScrollAreaPrimitive.ScrollAreaThumb className='relative flex-1 rounded-full bg-border' />
+      <ScrollAreaPrimitive.ScrollAreaThumb className='relative flex-1 rounded-full bg-input' />
     </ScrollAreaPrimitive.ScrollAreaScrollbar>
   );
 });

@@ -1842,12 +1842,17 @@ test.describe('mocked Enable Banking bank connection', () => {
 
     const placeholders = page.getByRole('status', {name: 'Loading accounts'}).locator(':scope > *');
     await expect(placeholders).toHaveCount(2);
-    const [first, second] = await Promise.all([
+    const [first, second, shown] = await Promise.all([
       boxOf(placeholders.nth(0)),
       boxOf(placeholders.nth(1)),
+      boxOf(page.locator('[data-page-scroller]')),
     ]);
-    // The bank's rows run 16px past the content on each side.
-    expect(second.width).toBe(first.width + 32);
+    // The bank's rows run past the content to the card's edges, by the page's inset on each side.
+    const inset = first.x - shown.x;
+    expect({x: second.x, width: second.width}).toEqual({
+      x: shown.x,
+      width: first.width + 2 * inset,
+    });
 
     answer();
     const group = page.getByRole('region', {name: 'Mock ASPSP'});

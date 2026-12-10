@@ -416,10 +416,11 @@ function MissingAmounts({from, to}: {from: string; to: string}) {
 
 function FigureCells({loading, children}: {loading?: boolean; children: ReactNode}) {
   return (
+    // Columns follow the text size (rem), so larger text gets fewer, wider cells.
     <section
       aria-label='The month'
       aria-busy={loading || undefined}
-      className='grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border @[760px]:grid-cols-4'
+      className='grid grid-cols-1 gap-px overflow-hidden rounded-lg border bg-border @[18rem]:grid-cols-2 @[52rem]:grid-cols-4'
     >
       {children}
       {loading && <LoadingLabel>Loading the month</LoadingLabel>}
@@ -472,14 +473,11 @@ function Figure({
   return (
     <div className='min-w-0 bg-card p-3 @[24rem]:p-4'>
       <p className='text-label text-muted-foreground'>{label}</p>
-      {/* A long amount steps down a size where its cell is narrowest, so it stays whole: on a phone in its half of the
-          card, and just past the switch to four columns. */}
+      {/* On a phone a long amount steps down a size, so it stays whole in its half of the card. */}
       <p
         className={cn(
           'numeric text-2xl font-semibold whitespace-nowrap @max-[30rem]:text-lg',
-          value !== null &&
-            value.length > 10 &&
-            '@max-[30rem]:text-base @min-[760px]:@max-[52rem]:text-xl',
+          value !== null && value.length > 10 && '@max-[30rem]:text-base',
           tone,
         )}
       >

@@ -330,6 +330,11 @@ for (const [name, history, connections] of [
       await expectLoaded(dialog);
       await capture('month');
       expect.soft(await brokenAmounts(page)).toEqual([]);
+      // At 150% text the month's figures stay whole too, where their cells are narrowest.
+      if (name === 'worst-case' && [1280, 1024, 390, 320].includes(width))
+        await atLargeText(page, async () => {
+          expect.soft(await brokenAmounts(page), '150% text').toEqual([]);
+        });
       const rowHeights = await dialog
         .getByRole('region', {name: 'Transactions'})
         .getByRole('listitem')

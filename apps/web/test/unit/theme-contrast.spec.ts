@@ -120,6 +120,7 @@ const PAIRS: Pair[] = [
     min: GRAPHIC,
     job: 'control borders, the open row included',
   },
+  {fg: 'input', on: PAGES, min: GRAPHIC, job: 'scrollbar thumbs on every surface that scrolls'},
   {
     fg: 'ring',
     on: [...PAGES, 'sunk', 'accent', ...ROW_STATES],

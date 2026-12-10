@@ -1,5 +1,6 @@
 import {useEffect, useRef} from 'react';
 
+import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 
 import type {PeriodOption} from '../utils/insights-period';
@@ -21,9 +22,12 @@ export function PeriodPicker({
       ?.scrollIntoView({block: 'nearest', inline: 'nearest'});
   }, [value, options.length]);
   return (
-    <div
+    // The bar takes its own row under the periods while they overflow.
+    <ScrollArea
       ref={ref}
-      className='-mx-(--page-inset) [scrollbar-width:none] overflow-x-auto px-(--page-inset)'
+      type='auto'
+      className='-mx-(--page-inset) has-[[data-orientation=horizontal][data-state=visible]]:pb-3'
+      viewportProps={{className: 'px-(--page-inset)'}}
     >
       <ToggleGroup
         type='single'
@@ -45,6 +49,7 @@ export function PeriodPicker({
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-    </div>
+      <ScrollBar orientation='horizontal' />
+    </ScrollArea>
   );
 }

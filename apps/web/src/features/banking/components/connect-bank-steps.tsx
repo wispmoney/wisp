@@ -407,7 +407,8 @@ function ConfirmStep({
     // area as a column, so the bank sits centred above the actions.
     <ScrollArea
       type='auto'
-      className='min-h-0 flex-1 [&>[data-radix-scroll-area-viewport]>div]:flex! [&>[data-radix-scroll-area-viewport]>div]:min-h-full [&>[data-radix-scroll-area-viewport]>div]:flex-col'
+      data-testid='bank-connection-confirm-scroll-area'
+      className='grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] [&>[data-radix-scroll-area-viewport]]:min-h-0 [&>[data-radix-scroll-area-viewport]>div]:flex! [&>[data-radix-scroll-area-viewport]>div]:min-h-full [&>[data-radix-scroll-area-viewport]>div]:flex-col'
     >
       <div className='grid flex-1 content-center justify-items-center gap-3 text-center'>
         <BankWordmark bank={bank} size='lg' />
