@@ -3,7 +3,7 @@ import {TAG_COLORS, type TagWithCount} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
 import {API_URL, expect, test} from '../../fixtures';
-import {animationsSettled, boxOf} from '../../utils/layout';
+import {animationsSettled, boxOf, panelSurface} from '../../utils/layout';
 
 const account = createAccount({
   id: '00000000-0000-4000-8000-000000000001',
@@ -138,6 +138,24 @@ for (const width of [390, 1024]) {
     await expect(trigger).toBeFocused();
   });
 }
+
+for (const width of [390, 1024])
+  for (const colorScheme of ['light', 'dark'] as const)
+    test(`a session's dialog sits on the card colour, its Close included, at ${width}px in ${colorScheme}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({colorScheme});
+      await page.setViewportSize({width, height: 850});
+      await page.goto('/settings/security');
+      await triggerOf(
+        page,
+        drawers.find(({current}) => current === false)!,
+      ).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByRole('button', {name: 'Close', exact: true})).toBeVisible();
+      await animationsSettled(dialog);
+      expect(await panelSurface(dialog)).toEqual({fill: 'card', bands: []});
+    });
 
 const tags: TagWithCount[] = Array.from({length: 24}, (_, index) => ({
   id: `00000000-0000-4000-8000-0000000001${String(index).padStart(2, '0')}`,

@@ -196,6 +196,41 @@ export async function expectPanelBesideCard(page: Page, panel: Locator, what: st
     .toEqual({gap: 8, edgeInCard: true});
 }
 
+/**
+ * Whether a panel (a sheet, drawer, dialog or details card) is painted the card colour, and the parts inside it that
+ * show the page or content colour as a band: painted that colour without a control's boxed edge, as a field or an
+ * outline button has. Expect `{fill: 'card', bands: []}`.
+ */
+export const panelSurface = (panel: Locator) =>
+  panel.evaluate((element) => {
+    const colourOf = (value: string) => {
+      const probe = document.createElement('div');
+      probe.style.backgroundColor = value;
+      element.append(probe);
+      const colour = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return colour;
+    };
+    const card = colourOf('var(--color-card)');
+    const page = [colourOf('var(--color-background)'), colourOf('var(--color-content)')];
+    const fill = getComputedStyle(element).backgroundColor;
+    const bands = [...element.querySelectorAll<HTMLElement>('*')]
+      .filter((part) => {
+        const style = getComputedStyle(part);
+        return (
+          part.checkVisibility() &&
+          page.includes(style.backgroundColor) &&
+          style.borderLeftWidth === '0px'
+        );
+      })
+      .map(
+        (part) =>
+          part.getAttribute('aria-label') ??
+          (part.textContent?.trim().slice(0, 40) || part.tagName.toLowerCase()),
+      );
+    return {fill: fill === card ? 'card' : fill, bands};
+  });
+
 export const brokenAmounts = (page: Page) =>
   page.evaluate(() =>
     Array.from(document.querySelectorAll<HTMLElement>('main .numeric, [role="dialog"] .numeric'))

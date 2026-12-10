@@ -184,7 +184,7 @@ const ResponsiveDialogContent = ({
        */}
       {!isDesktop && dismiss === 'close' && (
         <div className='sticky top-0 z-20 h-0 w-full shrink-0'>
-          <ResponsiveDialogCornerClose label='Close' className='top-1.5 bg-background' />
+          <ResponsiveDialogCornerClose label='Close' className='top-1.5 bg-card' />
         </div>
       )}
       <CornerCloseContext.Provider value={dismiss === 'close'}>

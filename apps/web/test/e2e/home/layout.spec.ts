@@ -32,6 +32,7 @@ import {
   expectLoaded,
   expectNoHorizontalOverflow,
   expectPanelBesideCard,
+  panelSurface,
 } from '../../utils/layout';
 
 const layouts = [
@@ -878,6 +879,7 @@ for (const [name, data] of Object.entries(insightsData)) {
     {width: 1440, theme: 'light'},
     {width: 1440, theme: 'dark'},
     {width: 1024, theme: 'light'},
+    {width: 1024, theme: 'dark'},
     {width: 390, theme: 'light'},
     {width: 390, theme: 'dark'},
     {width: 320, theme: 'light'},
@@ -987,6 +989,9 @@ for (const [name, data] of Object.entries(insightsData)) {
       await expect(details.getByTestId('merchant-total')).toBeVisible();
       await expectLoaded(details);
       await capture('insights-merchant');
+      // The rail's card, the side sheet and the phone drawer are one surface.
+      const surface = width >= 1280 ? details.locator(':scope > div') : details;
+      expect(await panelSurface(surface)).toEqual({fill: 'card', bands: []});
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await outside(details, 'button, a, h2, dd')).toEqual([]);
