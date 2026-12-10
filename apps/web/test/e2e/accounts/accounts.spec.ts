@@ -1042,7 +1042,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     await expect(rows).toHaveCount(13);
   });
 
-  test("an account's panel draws and reads out its balance line in the account's own currency", async ({
+  test("an account's panel draws and reads out its balance line in the account's own currency, over a range of its own", async ({
     page,
   }) => {
     await page.setViewportSize({width: 1280, height: 900});
@@ -1077,6 +1077,8 @@ test.describe('mocked Enable Banking bank connection', () => {
         return fulfillJson(route, {...trend, interval: 'day', periods} satisfies BankBalanceTrend);
       },
     );
+    // A fixed clock keeps the request's window and the day checked below on one date across midnight.
+    await page.clock.setFixedTime(new Date());
     await page.goto(`/accounts?accountId=${pounds.id}`);
     const panel = page.getByTestId('account-panel');
     const headline = panel.getByTestId('account-balance');
@@ -1111,7 +1113,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     await expect(totalRange.getByRole('radio', {name: '1 year'})).toBeChecked();
     await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${pounds.id}$`));
     await expect(chart).toHaveAccessibleName('Balance at each day end, from £2,500 to £2,550.');
-    const today = format(new Date(), 'yyyy-MM-dd');
+    const today = await page.evaluate(() => new Date().toLocaleDateString('sv'));
     expect(dayRequests).toEqual([
       {from: format(addDays(addMonths(parseISO(today), -3), 1), 'yyyy-MM-dd'), to: today},
     ]);
