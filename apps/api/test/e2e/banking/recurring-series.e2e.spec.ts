@@ -1197,11 +1197,11 @@ describe('RecurringSeries', () => {
 		const fresh = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const {connection, bankAccount: bank} = fresh;
 		try {
-			// 24 weekly payments, more than a page of the series' payments, at three prices. A one-off charge and a few
-			// cents of exchange-rate drift stay inside their price's run, as they leave the shown price unchanged.
+			// 24 weekly payments, more than a page of the series' payments, at three prices. A one-off double charge and a
+			// few cents of exchange-rate drift stay inside their price's run.
 			const prices = [
 				...Array<string>(4).fill('4.99'),
-				'14.99',
+				'9.98',
 				...Array<string>(5).fill('4.99'),
 				...Array<string>(3).fill('5.99'),
 				'6.04',

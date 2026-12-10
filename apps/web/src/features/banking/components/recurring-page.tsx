@@ -32,6 +32,7 @@ import {
   formatEstimate,
   formatPriceChange,
   isCounted,
+  riseTone,
 } from '../utils/recurring-format';
 import {
   type MonthItem,
@@ -595,13 +596,11 @@ function itemAmount({series, cents, kind}: MonthItem, baseCurrency: string | nul
 /** A price change or a higher latest payment, in amber when it costs more; else a varying amount's range. */
 function priceHint(series: RecurringSeries): Pick<RowProps, 'hint' | 'hintTone'> {
   const rise = series.priceChange !== null && Number(series.priceChange.amount) > 0;
-  // A rise is a warning for a bill and good news for income.
-  const riseTone = series.direction === 'INCOME' ? 'success' : 'warning';
-  const tone = rise || series.flags.includes('HIGHER_THAN_USUAL') ? riseTone : 'muted';
+  const tone = rise || series.flags.includes('HIGHER_THAN_USUAL') ? riseTone(series) : 'muted';
   if (series.priceChange)
     return {hint: formatPriceChange(series.priceChange, series.currency), hintTone: tone};
   if (series.flags.includes('HIGHER_THAN_USUAL'))
-    return {hint: 'Higher than usual', hintTone: riseTone};
+    return {hint: 'Higher than usual', hintTone: riseTone(series)};
   if (series.amountRange)
     return {
       hint: `${formatWholeMoney(series.amountRange.low, series.currency)}–${formatWholeMoney(series.amountRange.high, series.currency)}`,
@@ -644,9 +643,9 @@ function PastFolds({lists, ctx}: {lists: RecurringSeriesLists; ctx: Ctx}) {
   if (!open)
     return (
       <Button
-        variant='ghost'
+        variant='quiet'
         size='sm'
-        className='mt-2 ml-2 self-start text-muted-foreground'
+        className='mt-2 ml-2 self-start'
         aria-expanded={false}
         onClick={() => setOpen(true)}
       >

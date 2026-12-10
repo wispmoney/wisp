@@ -26,7 +26,7 @@ import {useGetRecurringPayments} from '../api/use-get-recurring-payments';
 import {useUpdateRecurringSeries} from '../api/use-update-recurring-series';
 import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
 import {formatBankTransactionCompactDate} from '../utils/formatters';
-import {chartMonth, formatAmount, formatRelativeDays} from '../utils/recurring-format';
+import {chartMonth, formatAmount, formatRelativeDays, riseTone} from '../utils/recurring-format';
 import {SeriesTile} from './recurring-series-tile';
 import {TransactionListRow} from './transaction-list-row';
 
@@ -37,6 +37,8 @@ const CHART_SIZE = 12;
 
 const weekday = (date: string) => format(parseCalendarDate(date), 'EEE d MMM');
 const monthYear = (date: string) => format(parseCalendarDate(date), 'MMM yyyy');
+
+const TONE_CLASS = {success: 'text-success', warning: 'text-warning'} as const;
 
 export function RecurringSeriesDetail({
   series,
@@ -133,7 +135,7 @@ export function RecurringSeriesDetail({
           {series.flags.includes('HIGHER_THAN_USUAL') && !ended && (
             <PropertyRow label='Latest payment'>
               {/* The amount stays whole; the words give way on a narrow panel. */}
-              <span className='flex min-w-0 text-warning'>
+              <span className={cn('flex min-w-0', TONE_CLASS[riseTone(series)])}>
                 <span className='numeric whitespace-nowrap'>
                   {formatMoney(series.latestAmount, series.currency)}
                 </span>
@@ -289,8 +291,7 @@ function PriceHistory({series}: {series: RecurringSeries}) {
                 className={cn(
                   'text-right numeric text-body-small whitespace-nowrap',
                   'text-muted-foreground',
-                  // A rise is a warning for a bill and good news for income.
-                  change > 0 && (series.direction === 'INCOME' ? 'text-success' : 'text-warning'),
+                  change > 0 && TONE_CLASS[riseTone(series)],
                 )}
               >
                 {change !== 0 &&

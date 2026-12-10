@@ -66,6 +66,10 @@ export function formatAmount(
     : formatMoney(series.typicalAmount, series.currency);
 }
 
+/** A rise is a warning for a bill and good news for income. */
+export const riseTone = ({direction}: Pick<RecurringSeries, 'direction'>) =>
+  direction === 'INCOME' ? ('success' as const) : ('warning' as const);
+
 export function formatPriceChange(
   {amount, since}: {amount: string; since: string},
   currency: string,

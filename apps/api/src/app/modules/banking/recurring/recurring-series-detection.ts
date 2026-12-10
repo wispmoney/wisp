@@ -1231,19 +1231,16 @@ function maxCents(values: readonly bigint[]): bigint {
  */
 function shownPayment(rows: readonly RecurringCandidate[]): RecurringCandidate {
 	let shown = rows[0];
-	for (let index = 1; index < rows.length; index++) shown = shownAfter(rows, index, shown);
+	for (let index = 1; index < rows.length; index++) {
+		const row = rows[index];
+		const next = rows[index + 1];
+		const followed = next !== undefined && !exceeds(next.amountCents, row.amountCents, SPIKE);
+		const seen = rows
+			.slice(Math.max(0, index - REPEAT_LOOKBACK_PAYMENTS), index)
+			.some(({amountCents}) => nearAmount(amountCents, row.amountCents));
+		if (followed || seen || !exceeds(row.amountCents, shown.amountCents, SPIKE)) shown = row;
+	}
 	return shown;
-}
-
-/** The shown payment once `rows[index]` is paid, given the one shown before it. */
-function shownAfter(rows: readonly RecurringCandidate[], index: number, shown: RecurringCandidate): RecurringCandidate {
-	const row = rows[index];
-	const next = rows[index + 1];
-	const followed = next !== undefined && !exceeds(next.amountCents, row.amountCents, SPIKE);
-	const seen = rows
-		.slice(Math.max(0, index - REPEAT_LOOKBACK_PAYMENTS), index)
-		.some(({amountCents}) => nearAmount(amountCents, row.amountCents));
-	return followed || seen || !exceeds(row.amountCents, shown.amountCents, SPIKE) ? row : shown;
 }
 
 type Threshold = {percent: bigint; cents: bigint};
@@ -1266,30 +1263,41 @@ function priceChange(rows: readonly RecurringCandidate[], shown: RecurringCandid
 }
 
 /**
- * A new run starts where the shown price moves as far as a price change, so a one-off charge or a few cents of
- * exchange-rate drift stay in their price's run. Each run reads the price shown at its last payment.
+ * A run continues while each payment stays within a price change of the one before, so exchange-rate drift never
+ * starts one. A lone payment between two runs, or a newest one the series does not show yet, is a one-off: it counts in
+ * the run before it, and the runs on either side join when their prices match. Each run reads its last price.
  */
 function priceHistory(rows: readonly RecurringCandidate[]): RecurringPriceRun[] {
-	const runs: (RecurringPriceRun & {startCents: bigint})[] = [];
-	let shown = rows[0];
-	rows.forEach(({date}, index) => {
-		if (index > 0) shown = shownAfter(rows, index, shown);
+	const steps: RecurringCandidate[][] = [];
+	for (const row of rows) {
+		const step = steps[steps.length - 1];
+		if (step && !exceeds(row.amountCents, step[step.length - 1].amountCents, PRICE_CHANGE)) step.push(row);
+		else steps.push([row]);
+	}
+	const newestOneOff = shownPayment(rows) !== rows[rows.length - 1];
+	const runs: {priced: RecurringCandidate[]; all: RecurringCandidate[]}[] = [];
+	let carried: RecurringCandidate[] = [];
+	steps.forEach((step, index) => {
+		const last = index === steps.length - 1;
+		const oneOff = step.length === 1 && steps.length > 1 && (!last || newestOneOff);
 		const run = runs[runs.length - 1];
-		if (run && !exceeds(shown.amountCents, run.startCents, PRICE_CHANGE)) {
-			run.amount = formatCents(shown.amountCents);
-			run.to = date;
-			run.count++;
+		if (oneOff && run) run.all.push(...step);
+		else if (oneOff) carried = [...carried, ...step];
+		else if (run && !exceeds(step[0].amountCents, run.priced[run.priced.length - 1].amountCents, PRICE_CHANGE)) {
+			run.priced.push(...step);
+			run.all.push(...step);
 		} else {
-			runs.push({
-				amount: formatCents(shown.amountCents),
-				from: date,
-				to: date,
-				count: 1,
-				startCents: shown.amountCents,
-			});
+			runs.push({priced: [...step], all: [...carried, ...step]});
+			carried = [];
 		}
 	});
-	return runs.map(({startCents: _start, ...run}) => run);
+	if (runs.length === 0) runs.push({priced: carried, all: carried});
+	return runs.map(({priced, all}) => ({
+		amount: formatCents(priced[priced.length - 1].amountCents),
+		from: all[0].date,
+		to: all[all.length - 1].date,
+		count: all.length,
+	}));
 }
 
 /** Stays the same as new payments arrive; decisions follow other changes through their payments. */
