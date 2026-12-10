@@ -47,7 +47,7 @@ import {RecurringDayStrip} from './recurring-day-strip';
 import {RecurringSeriesDetail} from './recurring-series-detail';
 import {SeriesTile} from './recurring-series-tile';
 
-type Open = (key: string) => void;
+type Open = (key: string, row: HTMLElement) => void;
 type View = 'month' | 'all';
 type Ctx = {baseCurrency: string | null; selectedKey: string | null; onOpen: Open};
 
@@ -61,6 +61,30 @@ const LIST = 'divide-y divide-border/60';
 
 const date = (value: string) => parseCalendarDate(value);
 const day = (value: string) => format(date(value), 'd MMM');
+/**
+ * Opening details beside the list narrows it, and its rows can change from one line to two a frame or more later: the
+ * opened row stays where it was through that reflow, unless the owner scrolls first.
+ */
+function keepInPlace(row: HTMLElement) {
+  const top = row.getBoundingClientRect().top;
+  const list = row.closest('main') ?? document.body;
+  const observer = new ResizeObserver(() => {
+    const moved = row.getBoundingClientRect().top - top;
+    if (row.isConnected && Math.abs(moved) > 1) window.scrollBy(0, moved);
+  });
+  const stop = () => {
+    observer.disconnect();
+    window.removeEventListener('wheel', stop);
+    window.removeEventListener('touchstart', stop);
+    window.removeEventListener('keydown', stop);
+  };
+  observer.observe(list);
+  window.addEventListener('wheel', stop, {passive: true, once: true});
+  window.addEventListener('touchstart', stop, {passive: true, once: true});
+  window.addEventListener('keydown', stop, {once: true});
+  window.setTimeout(stop, 1000);
+}
+
 function scrollToSection(id: string) {
   document.getElementById(id)?.scrollIntoView({
     behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
@@ -201,7 +225,10 @@ export function RecurringPage({
   const ctx: Ctx = {
     baseCurrency: lists.expenses.baseCurrency,
     selectedKey: selected?.key ?? null,
-    onOpen: (key) => onChange({series: key, payment: undefined}),
+    onOpen: (key, row) => {
+      keepInPlace(row);
+      onChange({series: key, payment: undefined});
+    },
   };
   const late = monthItems(lists).filter(({kind}) => kind === 'late').length;
   const details = (pinClose: boolean) =>
@@ -702,7 +729,7 @@ function Row({ctx, series, detail, amount, hint, hintTone = 'muted', done = fals
     <li data-testid={`recurring-series-${series.key}`}>
       <button
         type='button'
-        onClick={() => ctx.onOpen(series.key)}
+        onClick={(event) => ctx.onOpen(series.key, event.currentTarget)}
         aria-current={selected || undefined}
         className={cn(
           'grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring @2xl:min-h-11 @2xl:py-0.5',
