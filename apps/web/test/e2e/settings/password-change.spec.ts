@@ -1,4 +1,5 @@
 import {expect, test} from '../../fixtures';
+import {overSettings} from '../../utils/settings';
 
 test.describe('Account Settings: Password change', () => {
   test.beforeEach(async ({freshAccount: _account, securitySettingsPage, homePage}) => {
@@ -14,7 +15,7 @@ test.describe('Account Settings: Password change', () => {
   }) => {
     const newPassword = 'newSecurePassword123';
     await securitySettingsPage.changePasswordButton.click();
-    const dialog = securitySettingsPage.page.getByRole('dialog');
+    const dialog = overSettings(securitySettingsPage.page);
     await expect(dialog.getByLabel('Current password', {exact: true})).toBeVisible();
     await expect(dialog.getByLabel('New password', {exact: true})).toHaveAccessibleDescription(
       'Use at least 8 characters.',

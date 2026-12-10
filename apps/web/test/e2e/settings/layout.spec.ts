@@ -15,7 +15,13 @@ import {createAccount} from '../../data/account.data';
 import {HOME_REVIEW_COUNTS} from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  atLargeText,
+  boxOf,
+  expectNoHorizontalOverflow,
+} from '../../utils/layout';
+import {overSettings, settingsDialog} from '../../utils/settings';
 
 test.use({storageState: {cookies: [], origins: []}});
 
@@ -53,6 +59,29 @@ const data = {
     waiting: 987_654,
   },
 };
+
+/** Nothing in Settings is wider than the dialog, or scrolls sideways inside it. */
+async function expectSettingsFits(settings: Locator) {
+  await expect
+    .poll(() =>
+      settings.evaluate((dialog) => {
+        const right = dialog.getBoundingClientRect().right;
+        return Array.from(dialog.querySelectorAll<HTMLElement>('*'))
+          .filter(
+            (element) =>
+              ['auto', 'scroll'].includes(getComputedStyle(element).overflowX) &&
+              element.scrollWidth > element.clientWidth + 0.5,
+          )
+          .concat(
+            Array.from(dialog.querySelectorAll<HTMLElement>('h1, h2, h3, p, button, a')).filter(
+              (element) => element.getBoundingClientRect().right > right + 0.5,
+            ),
+          )
+          .map((element) => element.textContent?.slice(0, 40));
+      }),
+    )
+    .toEqual([]);
+}
 
 function breakdown(years: Counts[], today: string): BankTransactionBreakdown {
   const first = Number(today.slice(0, 4)) - years.length + 1;
@@ -150,12 +179,16 @@ for (const [name, {account, years, allowance, waiting}] of Object.entries(data))
         return fulfillJson(route, breakdown(years, today));
       });
       const phone = width < 768;
-      const main = page.getByRole('main');
+      const settings = settingsDialog(page);
 
       if (phone) {
         await page.goto('/settings');
-        const list = page.getByRole('navigation', {name: 'Settings sections'});
+        const list = settings.getByRole('navigation', {name: 'Settings sections'});
         await expect(list).toBeVisible();
+        await animationsSettled(settings);
+        // Full screen on phones.
+        expect(await boxOf(settings)).toEqual({x: 0, y: 0, width, height: 900});
+        await expectSettingsFits(settings);
         await capture(page, `list-${name}-${theme}-${width}`);
         await expectNoHorizontalOverflow(page);
         expect.soft(await smallTargets(list)).toEqual([]);
@@ -173,13 +206,42 @@ for (const [name, {account, years, allowance, waiting}] of Object.entries(data))
         actions.push({width: Math.round(button.width), right: Math.round(button.x + button.width)});
       }
       expect.soft(new Set(actions.map((action) => JSON.stringify(action))).size).toBe(1);
-      if (phone) expect.soft(await smallTargets(main)).toEqual([]);
+      await expectSettingsFits(settings);
+      if (phone) expect.soft(await smallTargets(settings)).toEqual([]);
       else {
-        const nav = await boxOf(page.getByRole('navigation', {name: 'Settings sections'}));
-        const column = await boxOf(main.getByRole('heading', {level: 2}));
-        expect(column.x).toBeGreaterThan(nav.x + nav.width);
-        expect(Math.abs(column.y - nav.y)).toBeLessThan(8);
+        await animationsSettled(settings);
+        const dialog = await boxOf(settings);
+        expect(dialog.width).toBeLessThanOrEqual(896);
+        expect(dialog.height).toBeLessThanOrEqual(704);
+        const nav = await boxOf(settings.getByRole('navigation', {name: 'Settings sections'}));
+        const title = await boxOf(settings.getByRole('heading', {level: 2, name: 'Profile'}));
+        expect(Math.round(nav.x + nav.width - dialog.x)).toBeLessThanOrEqual(208);
+        expect(title.x).toBeGreaterThan(nav.x + nav.width);
       }
+
+      // A form inside Settings and a dialog over it fit too, at 150% text.
+      await atLargeText(page, async () => {
+        await expectSettingsFits(settings);
+        await page.getByTestId('edit-name-button').click();
+        const form = settings.getByRole('region', {name: 'Edit name'});
+        await expect(form).toBeVisible();
+        await capture(page, `name-form-${name}-${theme}-${width}`);
+        await expectSettingsFits(settings);
+        if (phone) expect.soft(await smallTargets(form)).toEqual([]);
+        await settings.getByRole('button', {name: 'Back to Profile'}).click();
+        await expect(form).toBeHidden();
+
+        await page.getByTestId('change-email-button').click();
+        const over = overSettings(page);
+        await animationsSettled(over);
+        const box = await boxOf(over);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+        expect(box.y + box.height).toBeLessThanOrEqual(900);
+        await over.getByRole('button', {name: 'Cancel', exact: true}).click();
+        await expect(over).toBeHidden();
+      });
 
       await page.goto('/settings/categories');
       const list = page.getByRole('region', {name: 'All categories'});
@@ -264,7 +326,7 @@ for (const {width, theme, text} of [
     if (text !== 100) await page.addStyleTag({content: `html { font-size: ${text}%; }`});
     const [longest, kept] = worstTags;
     await page.getByRole('button', {name: new RegExp(`^${longest.name} `)}).click();
-    const dialog = page.getByRole('dialog');
+    const dialog = overSettings(page);
     await expect(dialog.getByRole('heading', {name: 'Edit tag'})).toBeVisible();
     await animationsSettled(dialog);
     await page.evaluate(() => document.fonts.ready);

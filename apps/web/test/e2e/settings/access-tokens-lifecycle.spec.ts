@@ -1,6 +1,7 @@
 import type {CreatedPersonalAccessToken} from '@wisp/contracts';
 
 import {API_URL, expect, test} from '../../fixtures';
+import {overSettings} from '../../utils/settings';
 
 // This journey uses the paired API implementation, not browser-intercepted token responses.
 test.use({storageState: {cookies: [], origins: []}});
@@ -18,7 +19,7 @@ test('a signed-in account creates a one-time token and revokes its read-only acc
   await expect(page.getByTestId('app-sidebar')).toBeVisible();
   await expect(page.getByRole('heading', {name: 'No access tokens yet'})).toBeVisible();
   await page.getByRole('button', {name: 'Create token', exact: true}).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = overSettings(page);
   await dialog.getByLabel('Name', {exact: true}).fill('Example API integration');
   await dialog.getByLabel('Your password', {exact: true}).fill(freshAccount.password);
   const createdResponse = page.waitForResponse(

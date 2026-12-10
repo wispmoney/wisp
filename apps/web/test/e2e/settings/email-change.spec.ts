@@ -10,6 +10,7 @@ import {expect, test} from '../../fixtures';
 import {fulfillJson} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled, boxOf} from '../../utils/layout';
+import {overSettings} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
 test.describe('Account Settings: Email change', () => {
@@ -70,7 +71,7 @@ test.describe('Account Settings: Email change', () => {
     const newEmail = faker.internet.email().toLowerCase();
     await accountSettingsPage.navigate();
     await accountSettingsPage.changeEmailButton.click();
-    await expect(accountSettingsPage.page.getByRole('dialog')).toContainText(freshAccount.email);
+    await expect(overSettings(accountSettingsPage.page)).toContainText(freshAccount.email);
     await accountSettingsPage.newEmailInput.fill(newEmail);
     await accountSettingsPage.emailChangePasswordInput.fill(freshAccount.password);
     await accountSettingsPage.sendVerificationLinkButton.click();
@@ -111,9 +112,9 @@ test.describe('Account Settings: Email change', () => {
     try {
       await expect(accountSettingsPage.sendVerificationLinkButton).toBeDisabled();
       await page.keyboard.press('Escape');
-      await expect(page.getByRole('dialog')).toBeVisible();
+      await expect(overSettings(page)).toBeVisible();
       await expect(
-        page.getByRole('dialog').getByRole('button', {name: 'Cancel', exact: true}),
+        overSettings(page).getByRole('button', {name: 'Cancel', exact: true}),
       ).toBeDisabled();
     } finally {
       finish();
@@ -139,7 +140,7 @@ test.describe('Account Settings: Email change', () => {
       }) => {
         await accountSettingsPage.navigate();
         await accountSettingsPage.changeEmailButton.click();
-        const dialog = page.getByRole('dialog');
+        const dialog = overSettings(page);
         await expect(dialog).toBeVisible();
         // Relative alignment can pass while everything is still scaled by the opening animation.
         // Settle it before saving input geometry for the confirmation-screen assertions.

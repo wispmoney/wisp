@@ -16,6 +16,7 @@ import {
   expectNoHorizontalOverflow,
   expectPanelBesideCard,
 } from '../../utils/layout';
+import {overSettings} from '../../utils/settings';
 
 const DAY = 24 * 60 * 60 * 1000;
 const account = MOCK_CONNECTION.bankAccounts[0];
@@ -412,7 +413,7 @@ test.describe('accounts layout', () => {
         }
         await expectNoHorizontalOverflow(page);
         await importRows.first().click();
-        const summary = page.getByRole('dialog').getByTestId('bank-import-summary');
+        const summary = overSettings(page).getByTestId('bank-import-summary');
         await expect(summary).toBeVisible();
         const summaryBox = await boxOf(summary);
         for (const part of await summary.locator('dd, li').all()) {

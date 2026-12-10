@@ -4,6 +4,7 @@ import {createAccount} from '../data/account.data';
 import {mockSyntheticHome} from '../data/home-history.data';
 import {expect, test} from '../fixtures';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../utils/layout';
+import {overSettings} from '../utils/settings';
 import {openTransactionFilter} from '../utils/transaction-filters';
 
 test.use({
@@ -66,7 +67,7 @@ async function openExpirationSelect(page: Page) {
   await page.route('**/personal-access-tokens', (route) => route.fulfill({json: []}));
   await page.goto('/settings/integrations');
   await page.getByRole('button', {name: 'Create token', exact: true}).click();
-  const select = page.getByRole('dialog').getByRole('combobox', {name: 'Expiration'});
+  const select = overSettings(page).getByRole('combobox', {name: 'Expiration'});
   await expect(select).toHaveText('90 days');
   return select;
 }
@@ -384,7 +385,7 @@ test('pending touch token creation keeps its expiration locked and quiet', async
   });
   await page.goto('/settings/integrations');
   await page.getByRole('button', {name: 'Create token', exact: true}).tap();
-  const dialog = page.getByRole('dialog');
+  const dialog = overSettings(page);
   await dialog.getByRole('textbox', {name: 'Name', exact: true}).fill('Example client');
   await dialog.getByLabel('Your password', {exact: true}).fill('example-password');
   const expiration = dialog.getByRole('combobox', {name: 'Expiration'});

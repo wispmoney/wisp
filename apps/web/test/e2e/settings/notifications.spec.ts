@@ -368,7 +368,8 @@ test.describe('Notification settings', () => {
         : route.abort('internetdisconnected'),
     );
     await context.setOffline(true);
-    await expect(page.getByRole('status').filter({hasText: /^Offline/})).toBeVisible();
+    // The app's offline label, in the shell under Settings.
+    await expect(page.locator('[role="status"]', {hasText: /^Offline/})).toBeVisible();
     await page.evaluate(() => (window as unknown as {__release: () => void}).__release());
     await expect.poll(async () => (await pushState(page)).subscribeKeyLength).toBe(65);
     await expect.poll(async () => (await pushState(page)).subscribed).toBe(false);
@@ -669,7 +670,6 @@ test.describe('Notification settings', () => {
     await expect.poll(async () => (await pushState(page)).badges).toEqual([2]);
     expect(requests).toEqual([{method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}}]);
 
-    await page.getByRole('link', {name: 'Settings', exact: true}).click();
     await page.getByTestId('log-out-button').click();
     await expect(page).toHaveURL(/\/login/);
     await expect.poll(async () => (await pushState(page)).badges.slice(-1)[0]).toBe(0);
@@ -711,7 +711,7 @@ test.describe('Notification settings', () => {
     const toasts = await recordToasts(page);
     await page.reload();
 
-    await expect(page.getByRole('status').filter({hasText: /^Offline/})).toBeVisible();
+    await expect(page.locator('[role="status"]', {hasText: /^Offline/})).toBeVisible();
     // The subscription check that would register this device has had time to run.
     await expect.poll(async () => (await pushState(page)).permission).toBe('granted');
     await page.waitForTimeout(1000);
@@ -787,12 +787,12 @@ test.describe('Notification settings', () => {
       await setPushOnLoad(page, {subscribed: false});
       reads.count = 0;
       await page.reload();
-      await expect(page.getByRole('status').filter({hasText: /^Offline/})).toBeVisible();
+      await expect(page.locator('[role="status"]', {hasText: /^Offline/})).toBeVisible();
 
       // Reconnecting probes Wisp, then asks it to confirm the session, which is held here.
       unreachable = false;
       await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-      await expect(page.getByRole('status').filter({hasText: /^Offline/})).toBeHidden();
+      await expect(page.locator('[role="status"]', {hasText: /^Offline/})).toBeHidden();
       await page.waitForTimeout(1000);
       expect(reads.count).toBe(0);
 

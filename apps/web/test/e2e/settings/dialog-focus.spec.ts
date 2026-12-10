@@ -4,6 +4,7 @@ import {TAG_COLORS, type TagWithCount} from '@wisp/contracts';
 import {createAccount} from '../../data/account.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {animationsSettled, boxOf} from '../../utils/layout';
+import {overSettings, settingsDialog} from '../../utils/settings';
 
 const account = createAccount({
   id: '00000000-0000-4000-8000-000000000001',
@@ -34,7 +35,6 @@ test.beforeEach(async ({page}) => {
 });
 
 const drawers: {path: string; trigger: string; current?: boolean; cancel?: string}[] = [
-  {path: '/settings/profile', trigger: 'edit-name-button'},
   {path: '/settings/profile', trigger: 'change-email-button'},
   {path: '/settings/data', trigger: 'delete-account-button'},
   {path: '/settings/security', trigger: 'change-password-button'},
@@ -71,7 +71,7 @@ for (const drawer of drawers) {
 
       const trigger = triggerOf(page, drawer);
       await trigger.click();
-      const dialog = page.getByRole('dialog');
+      const dialog = overSettings(page);
       await expect(dialog).toBeVisible();
       expect(await readPlacement()).toEqual(before);
       await expect(
@@ -101,7 +101,7 @@ for (const drawer of drawers) {
     await page.goto(path);
     const trigger = triggerOf(page, drawer);
     await trigger.click();
-    const dialog = page.getByRole('dialog');
+    const dialog = overSettings(page);
     await expect(dialog).toBeVisible();
     await animationsSettled(dialog);
     const bounds = await dialog.boundingBox();
@@ -118,24 +118,55 @@ for (const drawer of drawers) {
   });
 }
 
+const motionOf = (dialog: Locator) =>
+  dialog.evaluate((element) => ({
+    animation: getComputedStyle(element).animationName,
+    transition: getComputedStyle(element).transitionDuration,
+  }));
+
 for (const width of [390, 1024]) {
-  test(`settings dialogs respect reduced motion at ${width}px`, async ({page}) => {
+  test(`Settings and the dialogs over it respect reduced motion at ${width}px`, async ({page}) => {
     await page.emulateMedia({reducedMotion: 'reduce'});
     await page.setViewportSize({width, height: 850});
     await page.goto('/settings/profile');
-    const trigger = page.getByTestId('edit-name-button');
+    const still = (motion: Awaited<ReturnType<typeof motionOf>>) =>
+      motion.animation === 'none' &&
+      motion.transition.split(',').every((duration) => parseFloat(duration) === 0);
+    expect(still(await motionOf(settingsDialog(page)))).toBe(true);
+    const trigger = page.getByTestId('change-email-button');
     await trigger.click();
-    const dialog = page.getByRole('dialog');
+    const dialog = overSettings(page);
     await expect(dialog).toBeVisible();
-    const motion = await dialog.evaluate((element) => ({
-      animation: getComputedStyle(element).animationName,
-      transition: getComputedStyle(element).transitionDuration,
-    }));
-    expect(motion.animation).toBe('none');
-    expect(motion.transition.split(',').every((duration) => parseFloat(duration) === 0)).toBe(true);
+    expect(still(await motionOf(dialog))).toBe(true);
     await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
+  });
+}
+
+for (const width of [390, 1440]) {
+  test(`Settings takes focus as it opens, keeps it inside, and gives it back to its opener at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 850});
+    await page.goto('/help');
+    const gear = (
+      width < 768 ? page.getByTestId('app-phone-header') : page.getByTestId('app-sidebar')
+    ).getByRole('link', {name: 'Settings', exact: true});
+    await gear.focus();
+    await page.keyboard.press('Enter');
+    const settings = settingsDialog(page);
+    await expect(settings).toBeVisible();
+    await expect(settings.locator(':focus')).toHaveCount(1);
+    for (let step = 0; step < 40; step++) {
+      await page.keyboard.press('Tab');
+      await expect(settings.locator(':focus')).toHaveCount(1);
+    }
+    await page.keyboard.press('Shift+Tab');
+    await expect(settings.locator(':focus')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(settings).toBeHidden();
+    await expect(gear).toBeFocused();
   });
 }
 
@@ -151,7 +182,7 @@ async function openMergePicker(page: Page) {
   await page.goto('/settings/tags');
   const trigger = page.getByRole('button', {name: /^Example tag 1 \d+ transactions?$/});
   await trigger.click();
-  const dialog = page.getByRole('dialog');
+  const dialog = overSettings(page);
   await dialog.getByRole('button', {name: 'Merge into another tag'}).click();
   await expect(dialog.getByRole('heading', {name: 'Merge Example tag 1'})).toBeVisible();
   await animationsSettled(dialog);

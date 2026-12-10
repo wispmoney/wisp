@@ -37,6 +37,7 @@ import {
   statement,
 } from '../../utils/file-import';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {overSettings} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
 const SYNCED_LINE =
@@ -734,7 +735,7 @@ test.describe('statement file import on Accounts', () => {
     await expect(listRow).toContainText('3 files · 209 new');
     await expect(listRow).not.toContainText(/removed|never sent/i);
     await listRow.click();
-    const dialog = page.getByRole('dialog');
+    const dialog = overSettings(page);
     const summaryBody = dialog.getByTestId('bank-import-summary');
     await expect(summaryBody.getByText('Possible duplicates')).toHaveCount(0);
     await expect(summaryBody.getByRole('button', {name: /^Not added/})).toHaveCount(0);
@@ -806,7 +807,7 @@ test.describe('statement file import on Accounts', () => {
     const api = await mockFileImport(page, {imports: [summary], neverSentRows: rows});
     await page.goto('/settings/data');
     await page.getByTestId('bank-import-row').filter({hasText: '3 files · 212 new'}).click();
-    const summaryBody = page.getByRole('dialog').getByTestId('bank-import-summary');
+    const summaryBody = overSettings(page).getByTestId('bank-import-summary');
     await summaryBody.getByRole('button', {name: '1 row not added'}).click();
     const removedLine = summaryBody.getByRole('button', {
       name: '2 transactions removed',
@@ -1730,7 +1731,7 @@ test.describe('statement file import on Accounts', () => {
     const api = await mockFileImport(page, {imports: [summary], doubtfulRows: rows});
     await page.goto('/settings/data');
     await page.getByTestId('bank-import-row').filter({hasText: '3 files · 212 new'}).click();
-    const dialog = page.getByRole('dialog');
+    const dialog = overSettings(page);
     await dialog.getByRole('button', {name: 'Review 3 possible duplicates'}).click();
 
     await expect(dialog.getByRole('heading', {name: 'Review 3 possible duplicates'})).toBeVisible();
@@ -1839,7 +1840,7 @@ test.describe('statement file import on Accounts', () => {
     );
     await page.goto('/settings/data');
     await page.getByTestId('bank-import-row').filter({hasText: '3 files · 212 new'}).click();
-    const dialog = page.getByRole('dialog');
+    const dialog = overSettings(page);
     await dialog.getByRole('button', {name: 'Review 4 possible duplicates'}).click();
     const blocks = dialog.getByTestId('bank-import-doubtful-row');
     const [grocer, refund, bakery, florist] = [0, 1, 2, 3].map((index) => blocks.nth(index));
@@ -1909,7 +1910,7 @@ test.describe('statement file import on Accounts', () => {
     const api = await mockFileImport(page, {imports: [summary], doubtfulRows: rows});
     await page.goto('/settings/data');
     await page.getByTestId('bank-import-row').filter({hasText: '3 files · 212 new'}).click();
-    const dialog = page.getByRole('dialog');
+    const dialog = overSettings(page);
     await dialog.getByRole('button', {name: 'Review 120 possible duplicates'}).click();
 
     await expect(

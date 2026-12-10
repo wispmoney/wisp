@@ -6,12 +6,12 @@ import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {documentRequests} from '../../utils/documents';
 import {countAfterToasts} from '../../utils/toasts';
 
-const appearancePath = '/settings/appearance';
-const securityPath = '/settings/security';
+const privacyPath = '/privacy';
+const termsPath = '/terms';
 const destination = '/example-destination';
-const appearanceChunk = '**/assets/appearance-*.js';
+const privacyChunk = '**/assets/privacy-*.js';
 const loginChunk = '**/assets/login-*.js';
-const securityChunk = '**/assets/security-*.js';
+const termsChunk = '**/assets/terms-*.js';
 
 function reloadKeys(page: Page) {
   return page.evaluate(() =>
@@ -20,11 +20,11 @@ function reloadKeys(page: Page) {
 }
 
 async function startRouteDownload(page: Page) {
-  await page.goto(appearancePath);
-  const downloading = page.waitForRequest(securityChunk);
-  await page.getByRole('link', {name: 'Security', exact: true}).first().click();
+  await page.goto(privacyPath);
+  const downloading = page.waitForRequest(termsChunk);
+  await page.getByRole('link', {name: 'Terms', exact: true}).first().click();
   await downloading;
-  await expect(page).toHaveURL(securityPath);
+  await expect(page).toHaveURL(termsPath);
 }
 
 async function holdResponse(page: Page, url: string, respond: (route: Route) => Promise<void>) {
@@ -52,7 +52,7 @@ function mockDestination(page: Page) {
 async function navigateAndExpectDeparture(page: Page, documents: string[]) {
   await page.goto(destination);
   await expect(page.getByRole('heading', {name: 'Example destination'})).toBeVisible();
-  expect(documents).toEqual([appearancePath, destination]);
+  expect(documents).toEqual([privacyPath, destination]);
   expect(await reloadKeys(page)).toEqual([]);
 }
 
@@ -63,9 +63,9 @@ async function expectFailureMessage(page: Page) {
 }
 
 async function expectMissingChunkRecovery(page: Page, documents: string[]) {
-  await expect.poll(() => documents).toEqual([appearancePath, securityPath]);
+  await expect.poll(() => documents).toEqual([privacyPath, termsPath]);
   await expectFailureMessage(page);
-  expect(documents).toEqual([appearancePath, securityPath]);
+  expect(documents).toEqual([privacyPath, termsPath]);
   expect(await reloadKeys(page)).toHaveLength(1);
 }
 
@@ -81,7 +81,7 @@ test.beforeEach(async ({page}) => {
 test('leaving during the first page preload opens the new address', async ({page}) => {
   const documents = documentRequests(page);
   await mockDestination(page);
-  const releaseAppearance = await holdResponse(page, appearanceChunk, (route) =>
+  const releasePrivacy = await holdResponse(page, privacyChunk, (route) =>
     route.fulfill({
       contentType: 'text/javascript',
       body: "throw new TypeError('error loading dynamically imported module: Example route')",
@@ -89,15 +89,15 @@ test('leaving during the first page preload opens the new address', async ({page
   );
 
   try {
-    const downloadingAppearance = page.waitForRequest(appearanceChunk);
-    await page.goto(appearancePath, {waitUntil: 'domcontentloaded'});
-    await downloadingAppearance;
+    const downloadingPrivacy = page.waitForRequest(privacyChunk);
+    await page.goto(privacyPath, {waitUntil: 'domcontentloaded'});
+    await downloadingPrivacy;
     await recordUncancelledLeave(page);
-    releaseAppearance();
+    releasePrivacy();
     await expectFailureMessage(page);
     await navigateAndExpectDeparture(page, documents);
   } finally {
-    releaseAppearance();
+    releasePrivacy();
   }
 });
 
@@ -110,7 +110,7 @@ test('a missing login chunk during a leave does not reload the document', async 
 
   try {
     const checkingAccount = page.waitForRequest('**/accounts/me');
-    await page.goto(appearancePath, {waitUntil: 'domcontentloaded'});
+    await page.goto(privacyPath, {waitUntil: 'domcontentloaded'});
     await checkingAccount;
     await recordUncancelledLeave(page);
     releaseAccount();
@@ -118,7 +118,7 @@ test('a missing login chunk during a leave does not reload the document', async 
     await expect(page).toHaveURL('/login');
     await expectFailureMessage(page);
     expect(await reloadKeys(page)).toEqual([]);
-    expect(documents).toEqual([appearancePath]);
+    expect(documents).toEqual([privacyPath]);
   } finally {
     releaseAccount();
   }
@@ -127,20 +127,20 @@ test('a missing login chunk during a leave does not reload the document', async 
 test('leaving while a client route is downloading opens the new address', async ({page}) => {
   const documents = documentRequests(page);
   await mockDestination(page);
-  const releaseSecurity = await holdResponse(page, securityChunk, (route) => route.fallback());
+  const releaseTerms = await holdResponse(page, termsChunk, (route) => route.fallback());
 
   try {
     await startRouteDownload(page);
     await navigateAndExpectDeparture(page, documents);
   } finally {
-    releaseSecurity();
+    releaseTerms();
   }
 });
 
 test('leaving opens the new address after a delayed chunk failure', async ({page}) => {
   const documents = documentRequests(page);
   await mockDestination(page);
-  const releaseSecurity = await holdResponse(page, securityChunk, (route) =>
+  const releaseTerms = await holdResponse(page, termsChunk, (route) =>
     route.fulfill({status: 404}),
   );
 
@@ -148,11 +148,11 @@ test('leaving opens the new address after a delayed chunk failure', async ({page
     await startRouteDownload(page);
     await recordUncancelledLeave(page);
     await new Promise((resolve) => setTimeout(resolve, 4000));
-    releaseSecurity();
+    releaseTerms();
     await expectFailureMessage(page);
     await navigateAndExpectDeparture(page, documents);
   } finally {
-    releaseSecurity();
+    releaseTerms();
   }
 });
 
@@ -170,19 +170,19 @@ for (const {input, followLink} of [
     page,
   }) => {
     const documents = documentRequests(page);
-    await page.route(securityChunk, (route) => route.fulfill({status: 404}));
+    await page.route(termsChunk, (route) => route.fulfill({status: 404}));
 
-    await page.goto(appearancePath);
-    const securityLink = page.getByRole('link', {name: 'Security', exact: true}).first();
-    await expect(securityLink).toBeVisible();
+    await page.goto(privacyPath);
+    const termsLink = page.getByRole('link', {name: 'Terms', exact: true}).first();
+    await expect(termsLink).toBeVisible();
     await recordUncancelledLeave(page);
-    await followLink(securityLink);
+    await followLink(termsLink);
     await expectMissingChunkRecovery(page, documents);
   });
 }
 
 test('leaving preserves other preload failure payloads', async ({page}) => {
-  const release = await holdResponse(page, securityChunk, (route) => route.fulfill({status: 404}));
+  const release = await holdResponse(page, termsChunk, (route) => route.fulfill({status: 404}));
   try {
     await startRouteDownload(page);
     const messages = await page.evaluate(() => {
@@ -208,13 +208,13 @@ test('leaving preserves other preload failure payloads', async ({page}) => {
 test('a missing route chunk reloads once per tab', async ({page}) => {
   const documents = documentRequests(page);
   let missingResponses = 0;
-  await page.route(securityChunk, (route) => {
+  await page.route(termsChunk, (route) => {
     missingResponses++;
     return route.fulfill({status: 404});
   });
 
-  await page.goto(appearancePath);
-  await page.getByRole('link', {name: 'Security', exact: true}).first().click();
+  await page.goto(privacyPath);
+  await page.getByRole('link', {name: 'Terms', exact: true}).first().click();
   await expect.poll(() => missingResponses).toBeGreaterThanOrEqual(2);
   await expectMissingChunkRecovery(page, documents);
 });
@@ -222,7 +222,7 @@ test('a missing route chunk reloads once per tab', async ({page}) => {
 test('a missing route chunk reloads after cancelling a leave', async ({page}) => {
   const documents = documentRequests(page);
   let missingResponses = 0;
-  const release = await holdResponse(page, securityChunk, async (route) => {
+  const release = await holdResponse(page, termsChunk, async (route) => {
     missingResponses++;
     await route.fulfill({status: 404});
   });
@@ -240,8 +240,8 @@ test('a missing route chunk reloads after cancelling a leave', async ({page}) =>
     const prompt = await dialog;
     expect(prompt.type()).toBe('beforeunload');
     await prompt.dismiss();
-    await expect(page).toHaveURL(securityPath);
-    expect(documents).toEqual([appearancePath]);
+    await expect(page).toHaveURL(termsPath);
+    expect(documents).toEqual([privacyPath]);
     expect(await reloadKeys(page)).toEqual([]);
   } finally {
     release();

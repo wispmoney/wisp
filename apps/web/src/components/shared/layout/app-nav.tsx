@@ -119,9 +119,14 @@ function BadgeLabel({label, badge}: {label: string; badge: NavBadge}) {
 function useIsActive() {
   // The location being opened, which Link also marks: matchRoute keeps the previous page until the next one loads.
   const pathname = useLocation({select: (location) => location.pathname});
+  // While Settings is open over a page, Settings is what the navigation marks.
+  const settingsOpen = useSettingsView() !== undefined;
   // Home only matches itself; every other item covers its subtree.
   return (item: NavItem) =>
-    item.to === '/' ? pathname === '/' : pathname === item.to || pathname.startsWith(`${item.to}/`);
+    !settingsOpen &&
+    (item.to === '/'
+      ? pathname === '/'
+      : pathname === item.to || pathname.startsWith(`${item.to}/`));
 }
 
 function HomeLink({

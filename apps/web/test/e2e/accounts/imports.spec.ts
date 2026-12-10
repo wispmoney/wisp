@@ -17,6 +17,7 @@ import {
   mockSetBalance,
 } from '../../utils/file-import';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {overSettings} from '../../utils/settings';
 
 test.describe('imports in Settings and on Accounts', () => {
   test.use({
@@ -145,7 +146,7 @@ test.describe('imports in Settings and on Accounts', () => {
       .getByRole('button', {name: 'Review 3 possible duplicates'})
       .click();
     await expect(
-      page.getByRole('dialog').getByRole('heading', {name: 'Review 3 possible duplicates'}),
+      overSettings(page).getByRole('heading', {name: 'Review 3 possible duplicates'}),
     ).toBeVisible();
   });
 
@@ -170,7 +171,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await page.goto('/settings/data');
 
     await page.getByTestId('bank-import-row').click();
-    const dialog = page.getByRole('dialog');
+    const dialog = overSettings(page);
     await dialog
       .getByRole('list', {name: 'Went to'})
       .getByRole('link', {name: 'Example Card · EUR'})
@@ -201,7 +202,7 @@ test.describe('imports in Settings and on Accounts', () => {
     });
     await page.goto('/settings/data');
     const rows = page.getByTestId('bank-import-row');
-    const dialog = page.getByRole('dialog');
+    const dialog = overSettings(page);
 
     await rows.nth(0).click();
     await dialog.getByRole('button', {name: '2 rows not added'}).click();

@@ -1,5 +1,7 @@
 import {Locator, Page} from '@playwright/test';
 
+import {overSettings} from '../utils/settings';
+
 export class SecuritySettingsPage {
   readonly page: Page;
   readonly sessionCards: Locator;
@@ -49,7 +51,7 @@ export class SecuritySettingsPage {
 
   async logOutSession(sessionCard: Locator) {
     await sessionCard.click();
-    await this.page.getByRole('dialog').getByTestId('revoke-session-button').click();
+    await overSettings(this.page).getByTestId('revoke-session-button').click();
   }
 
   async logOutThisDevice() {

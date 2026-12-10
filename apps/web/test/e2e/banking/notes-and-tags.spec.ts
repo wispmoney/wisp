@@ -4,6 +4,7 @@ import {TAG_NAME_MAX_LENGTH} from '@wisp/contracts';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {animationsSettled, expectNoHorizontalOverflow} from '../../utils/layout';
+import {overSettings} from '../../utils/settings';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
 const PAYMENTS = [
@@ -123,7 +124,7 @@ test.describe('notes and tags', () => {
     await expect(rowButton(page, 'Example Museum')).toBeHidden();
 
     await page.goto('/settings/tags');
-    const dialog = page.getByRole('dialog');
+    const dialog = overSettings(page);
     const colour = (label: string) => dialog.getByRole('radio', {name: label});
     await page.getByRole('button', {name: /^Italy/}).click();
     await expect(colour('Orange')).toBeChecked();

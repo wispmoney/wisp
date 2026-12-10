@@ -7,6 +7,7 @@ import {
   expectNoHorizontalOverflow,
   expectWholeRowTarget,
 } from '../../utils/layout';
+import {overSettings} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
 const account = createAccount({
@@ -259,7 +260,7 @@ for (const width of [1440, 320]) {
     });
     await expect(createInSection).toHaveCSS('background-color', primaryBackground);
     await createInSection.click();
-    const dialog = page.getByRole('dialog');
+    const dialog = overSettings(page);
     const expectPhoneActions = async () => {
       if (width >= 768) return;
       const heights = await dialog
@@ -504,7 +505,7 @@ test('validates names, keeps creation open while pending, and offers manual copy
     .getByRole('region', {name: 'Access tokens', exact: true})
     .getByRole('button', {name: 'Create token', exact: true});
   await trigger.click();
-  const dialog = page.getByRole('dialog');
+  const dialog = overSettings(page);
   const name = dialog.getByLabel('Name', {exact: true});
   const submit = dialog.getByRole('button', {name: 'Create token', exact: true});
   await dialog.getByLabel('Your password', {exact: true}).fill('example-password');
@@ -552,7 +553,7 @@ test('a failed creation preserves the name for retry and clears the error when d
   await page.goto('/settings/integrations');
   const trigger = page.getByRole('button', {name: 'Create token', exact: true});
   await trigger.click();
-  const dialog = page.getByRole('dialog');
+  const dialog = overSettings(page);
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
   await dialog.getByLabel('Your password', {exact: true}).fill('example-password');
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();

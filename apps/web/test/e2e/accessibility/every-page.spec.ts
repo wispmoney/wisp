@@ -181,7 +181,8 @@ const PAGES: PageScan[] = [
 ];
 
 const NOT_SCANNED: Record<string, string> = {
-  '/settings': 'the layout around every Settings page, scanned with each of them',
+  '/settings':
+    'the parent of every Settings address, which opens Settings over a page; scanned with each section',
   '/settings/account/': 'moves to Settings › Profile',
   '/bank-connections/': 'moves to Accounts',
   '/bank-transactions/': 'moves to Transactions',

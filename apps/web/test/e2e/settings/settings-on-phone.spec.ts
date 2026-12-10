@@ -1,6 +1,7 @@
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
-import {animationsSettled, expectWholeRowTarget} from '../../utils/layout';
+import {expectWholeRowTarget} from '../../utils/layout';
+import {overSettings, settingsDialog} from '../../utils/settings';
 
 const account = createAccount({
   id: '00000000-0000-4000-8000-000000000001',
@@ -41,7 +42,7 @@ test('session details wrap long IPv6 and location values on a phone', async ({pa
   const row = page.getByTestId('session-card');
   await expectWholeRowTarget(row);
   await row.click();
-  const dialog = page.getByRole('dialog');
+  const dialog = overSettings(page);
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute('data-vaul-drawer', '');
   await expect
@@ -61,7 +62,9 @@ test('session details wrap long IPv6 and location values on a phone', async ({pa
   await expect(row).toBeFocused();
 });
 
-test('a pending name save can be closed without cancelling the save', async ({page}) => {
+test("a pending name save can be left by the form's back without cancelling the save", async ({
+  page,
+}) => {
   let release!: () => void;
   const held = new Promise<void>((resolve) => (release = resolve));
   await page.route('**/accounts/me', async (route) => {
@@ -74,22 +77,20 @@ test('a pending name save can be closed without cancelling the save', async ({pa
   await expect(edit).toBeVisible();
   expect((await edit.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await edit.tap();
-  const dialog = page.getByRole('dialog');
-  // Measure once the drawer has slid in: mid-slide, its box carries rounding from the moving transform.
-  await animationsSettled(dialog);
+  const settings = settingsDialog(page);
+  const form = settings.getByRole('region', {name: 'Edit name'});
+  await expect(form).toBeVisible();
   await page.getByTestId('name-input').fill('Another Example');
   const save = page.getByTestId('save-name-button');
   expect((await save.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await save.tap();
-  await expect(
-    dialog.locator('form').getByRole('button', {name: 'Close', exact: true}),
-  ).toBeEnabled();
-  await dialog.locator('form').getByRole('button', {name: 'Close', exact: true}).click();
-  await expect(dialog).toBeHidden();
+  await expect(form.getByRole('button', {name: 'Close', exact: true})).toBeEnabled();
+  await settings.getByRole('button', {name: 'Back to Profile'}).tap();
+  await expect(form).toBeHidden();
   release();
   await expect(page.getByText('Name saved.', {exact: true})).toBeVisible();
   await expect(page.getByTestId('current-account-name')).toHaveText('Another Example');
-  await expect(page.getByTestId('edit-name-button')).toBeFocused();
+  await expect(edit).toBeFocused();
 });
 
 test('a successful name save returns keyboard focus to Edit', async ({page}) => {
@@ -101,7 +102,7 @@ test('a successful name save returns keyboard focus to Edit', async ({page}) => 
   await page.getByTestId('edit-name-button').click();
   await page.getByTestId('name-input').fill('Another Example');
   await page.getByTestId('save-name-button').click();
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(settingsDialog(page).getByRole('region', {name: 'Edit name'})).toBeHidden();
   await expect(page.getByTestId('edit-name-button')).toBeFocused();
 });
 

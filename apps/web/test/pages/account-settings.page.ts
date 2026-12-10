@@ -1,5 +1,7 @@
 import {Locator, Page} from '@playwright/test';
 
+import {overSettings} from '../utils/settings';
+
 export class AccountSettingsPage {
   readonly page: Page;
   readonly changeEmailButton: Locator;
@@ -70,7 +72,7 @@ export class AccountSettingsPage {
   async chooseTimeZone(search: string, label: string) {
     await this.editTimeZoneButton.click();
     await this.timeZoneSearch.fill(search);
-    await this.page.getByRole('dialog').getByRole('button', {name: label}).click();
+    await overSettings(this.page).getByRole('button', {name: label}).click();
   }
 
   async requestEmailChange(newEmail: string, currentPassword: string) {

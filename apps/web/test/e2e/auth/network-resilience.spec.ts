@@ -13,6 +13,7 @@ import {
   transformBankConnections,
 } from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {overSettings} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
@@ -658,7 +659,7 @@ test('a save finishing after logout and a new login does not sign out the new ac
   await expect.poll(() => saveHeld).toBe(true);
   // The dialog may close while the save is pending; its outcome arrives as a toast.
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(overSettings(page)).toBeHidden();
   await homePage.logOut();
   // Log in on the page that is open: reloading it would cancel the held save.
   await loginPage.emailInput.fill(next.email);
@@ -819,7 +820,7 @@ test('does not queue an offline account change for replay after reconnect', asyn
   ).toBeVisible();
   expect(writes).toBe(0);
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(overSettings(page)).toBeHidden();
   await context.setOffline(false);
   await expect(savedStatus(page)).not.toBeVisible({timeout: 15000});
   const account = await page.request.get(`${API_URL}/accounts/me`);

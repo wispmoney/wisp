@@ -22,6 +22,7 @@ import {
   routeMockedBankApp,
 } from '../../utils/bank-connections';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
 const QUESTION = 'Which currency should Wisp use for totals?';
@@ -80,7 +81,7 @@ test.describe('fully mocked', () => {
     await mockJson(page, '**/reporting-currency', {retryAfterSeconds: 30}, 429);
     await page.goto('/settings/profile');
 
-    await expect(page.getByRole('main')).toContainText(
+    await expect(settingsDialog(page)).toContainText(
       "Main currencyCouldn't load. Too many requests for now. Try again in about 30 seconds.",
     );
     expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);

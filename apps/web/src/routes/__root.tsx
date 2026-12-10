@@ -17,14 +17,14 @@ import {AddDataDrop, AddDataProvider} from '@/features/add-data/components/add-d
 import {MONTH_PATTERN} from '@/features/dashboard/utils/month';
 import {DeviceAlerts} from '@/features/notifications/components/device-alerts';
 import {useSettingsView, validateSettingsSearch} from '@/features/settings/utils/settings-address';
-import {APP_TITLE} from '@/utils/page-title';
+import {appHead} from '@/utils/page-title';
 
 export const Route = createRootRouteWithContext<{
   isAuthenticated: boolean;
   isEmailVerified: boolean;
 }>()({
   component: Root,
-  head: () => ({meta: [{title: APP_TITLE}]}),
+  head: appHead,
   validateSearch: validateSettingsSearch,
   beforeLoad: ({location}) => openRetiredDialogLinks(location),
 });

@@ -32,13 +32,12 @@ const title = (page: Page) =>
   page.locator('main h1').evaluate((heading) => ({
     x: heading.getBoundingClientRect().x,
     y: heading.getBoundingClientRect().y,
-    // Settings' title shares its block with the tabs, so it has no row of its own.
     contentY: heading.parentElement!.nextElementSibling?.getBoundingClientRect().y ?? null,
   }));
 
 const mockPages = async (page: Page) => {
   await mockSyntheticHome(page);
-  // Accounts and Settings ask for more than Home; in CI an unmocked request reaches the API and signs out.
+  // Accounts asks for more than Home; in CI an unmocked request reaches the API and signs out.
   await mockJson(page, '**/bank-connections/aspsps', []);
   await mockJson(page, '**/notifications', {
     publicKey: null,
@@ -90,11 +89,6 @@ for (const width of [1440, 1280]) {
     await expectLoaded(page);
     expect(await column(page)).toEqual(home);
     expect(await title(page)).toEqual(connections);
-
-    await page.goto('/settings/profile');
-    await expect(page.getByRole('heading', {name: 'Settings', exact: true})).toBeVisible();
-    expect(await column(page)).toEqual(home);
-    expect((await title(page)).y).toBe(home.top);
   });
 }
 

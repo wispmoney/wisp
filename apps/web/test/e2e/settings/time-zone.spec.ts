@@ -4,6 +4,7 @@ import {expect, test} from '../../fixtures';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled} from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
+import {overSettings} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
 const readRows = (current: Locator) =>
@@ -33,8 +34,6 @@ test.describe('Account Settings: Time zone', () => {
       await verifyEmailPage.inputCodeAndSubmit(await EmailUtils.getVerificationCode(email));
       await homePage.expectToBeOnPage();
       await homePage.expectUserLoggedIn();
-
-      await homePage.settingsLink.click();
       await expect(accountSettingsPage.timeZone).toHaveText('Europe/Lisbon');
     });
   });
@@ -53,7 +52,7 @@ test.describe('Account Settings: Time zone', () => {
       // An account created without a browser zone has the default one, marked in the list.
       await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
       await accountSettingsPage.editTimeZoneButton.click();
-      const dialog = page.getByRole('dialog');
+      const dialog = overSettings(page);
       const current = dialog.getByRole('button', {name: 'Europe/Amsterdam'});
       await expect(current).toHaveAttribute('aria-current', 'true');
       await expect(current).toBeFocused();
@@ -91,7 +90,7 @@ test.describe('Account Settings: Time zone', () => {
       }) => {
         await accountSettingsPage.editTimeZoneButton.click();
 
-        const sheet = page.getByRole('dialog');
+        const sheet = overSettings(page);
         const current = sheet.getByRole('button', {name: 'Europe/Amsterdam'});
         await expect(current).toBeFocused();
         await expect(current).toBeInViewport();
@@ -120,7 +119,7 @@ test.describe('Account Settings: Time zone', () => {
 
       await accountSettingsPage.chooseTimeZone('helsinki', 'Europe/Helsinki');
 
-      const dialog = page.getByRole('dialog');
+      const dialog = overSettings(page);
       await expect(dialog.getByRole('alert')).toHaveText(
         "Couldn't save your time zone. Try again.",
       );

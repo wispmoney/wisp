@@ -1,5 +1,6 @@
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
+import {overSettings} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
 const account = createAccount({
@@ -45,7 +46,7 @@ test('a failed session logout is reported in its details, which stay open to try
     .getByTestId('session-card')
     .and(page.locator('[data-current-session="false"]'))
     .click();
-  const sheet = page.getByRole('dialog');
+  const sheet = overSettings(page);
   const logOut = sheet.getByTestId('revoke-session-button');
   await logOut.click();
   try {
@@ -74,7 +75,7 @@ test('a session logout that fails after its details closed toasts once', async (
     .getByTestId('session-card')
     .and(page.locator('[data-current-session="false"]'))
     .click();
-  const sheet = page.getByRole('dialog');
+  const sheet = overSettings(page);
   await sheet.getByTestId('revoke-session-button').click();
   try {
     await page.keyboard.press('Escape');
@@ -102,9 +103,9 @@ test('a session logout that fails after leaving Security toasts once', async ({p
     .getByTestId('session-card')
     .and(page.locator('[data-current-session="false"]'))
     .click();
-  await page.getByRole('dialog').getByTestId('revoke-session-button').click();
+  await overSettings(page).getByTestId('revoke-session-button').click();
   try {
-    await page.goBack();
+    await page.getByRole('link', {name: 'Appearance'}).click();
     await expect(page).toHaveURL(/\/settings\/appearance$/);
   } finally {
     release();
@@ -128,7 +129,7 @@ test('details reopened while a session logs out show it running, then its failur
     .getByTestId('session-card')
     .and(page.locator('[data-current-session="false"]'));
   await otherSession.click();
-  const sheet = page.getByRole('dialog');
+  const sheet = overSettings(page);
   const logOut = sheet.getByTestId('revoke-session-button');
   await logOut.click();
   try {
@@ -158,7 +159,7 @@ test('a revocation of all other sessions that fails after its confirmation close
   });
   await page.goto('/settings/security');
   await page.getByTestId('revoke-all-sessions-button').click();
-  const dialog = page.getByRole('dialog');
+  const dialog = overSettings(page);
   await page.getByTestId('revoke-all-sessions-button-confirm').click();
   try {
     await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();

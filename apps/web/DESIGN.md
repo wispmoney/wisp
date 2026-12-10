@@ -107,8 +107,8 @@ Headline figures (a balance, a transaction's amount) are `numeric` display sizes
 Spacing is Tailwind's 4px scale: card padding `p-4`, cards `gap-3` apart, columns inside a card
 `gap-4` apart. A heading has its description just under, content below, a side action overhanging.
 
-The shell puts one content column beside the sidebar, or under a phone header above a tab bar;
-Settings uses a narrower one. From `md` content scrolls in a `content` card 8px inside the
+The shell puts one content column beside the sidebar, or under a phone header above a tab bar.
+From `md` content scrolls in a `content` card 8px inside the
 window (`SidebarInset`), 24px in; phones have none. Scrollbars rest at 3:1
 (`ScrollArea`).
 Responsive behaviour is structural: tables scroll or become rows; nothing needs hover.
@@ -299,18 +299,19 @@ Navigation is a quiet index without breadcrumbs; the title and active item say w
   in its footer.
 - **Phones:** a sticky header and a bottom tab bar, padded for the safe area, with toasts above it.
   The open tab has a pill and a semibold label.
-  Sub-pages show back and a centred title; Settings' back returns where it was opened.
+  Sub-pages show back and a centred title.
 - **Pages to read:** Help, the privacy notice and Terms use
   `src/features/support/components/document-layout.tsx`, not the app shell, in a new tab.
 - **Badges:** the uncategorized count on Transactions, a `warning` dot on Accounts for a bank that needs
   attention; the link's name says what each means.
 
-### Settings lists and forms
+### Settings
 
-Settings are grouped rows built from `src/features/settings/components/settings-group.tsx` and
-`SwitchRow`, with
-the screen rules in `docs/settings-screens.md`. Log out and Delete account are `destructive` rows,
-and account deletion is its own group.
+Settings is a dialog over the current page, 896 by 704px with a 208px section list; phones get it
+full screen. Forms open inside it, yes/no confirmations over it
+(`docs/settings-screens.md`). Sections are rows from
+`src/features/settings/components/settings-group.tsx` and `SwitchRow`; Log out and Delete account
+are `destructive`.
 
 ## Writing
 

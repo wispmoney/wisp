@@ -3,6 +3,7 @@ import {BrowserContext, Page} from '@playwright/test';
 import {API_URL, expect, test} from '../../fixtures';
 import {HomePage} from '../../pages/home.page';
 import {LoginPage} from '../../pages/login.page';
+import {overSettings, settingsDialog} from '../../utils/settings';
 
 test.describe('Account Settings: Sessions', () => {
   let page2: Page;
@@ -35,7 +36,7 @@ test.describe('Account Settings: Sessions', () => {
   }) => {
     const otherSessionCard = securitySettingsPage.otherSessionCards.first();
     await otherSessionCard.click();
-    const sheet = page.getByRole('dialog');
+    const sheet = overSettings(page);
     await expect(sheet.getByRole('heading')).toHaveText(/ on /);
     await expect(sheet.getByText(/^Active /)).toBeVisible();
     await sheet.getByTestId('revoke-session-button').click();
@@ -61,10 +62,17 @@ test.describe('Account Settings: Sessions', () => {
       'true',
     );
 
+    // The confirmation opens over Settings; Escape closes only the confirmation.
+    const confirmation = overSettings(page1);
     await securitySettingsPage.revokeAllButton.click();
-    await expect(
-      page1.getByRole('dialog').getByText('Log out every session except this one?'),
-    ).toBeVisible();
+    await expect(confirmation.getByText('Log out every session except this one?')).toBeVisible();
+    await page1.keyboard.press('Escape');
+    await expect(confirmation).toBeHidden();
+    await expect(settingsDialog(page1)).toBeVisible();
+    await expect(securitySettingsPage.revokeAllButton).toBeFocused();
+    await expect(securitySettingsPage.sessionCards).toHaveCount(2);
+
+    await securitySettingsPage.revokeAllButton.click();
     await securitySettingsPage.revokeAllButtonConfirm.click();
 
     await expect(securitySettingsPage.currentSessionCard).toBeVisible();
