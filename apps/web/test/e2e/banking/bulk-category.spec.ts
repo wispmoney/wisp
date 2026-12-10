@@ -2,7 +2,13 @@ import type {Page} from '@playwright/test';
 
 import {BULK_CATEGORY_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
-import {expectNoHorizontalOverflow, swipeDrawerDown} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  dragFingerDown,
+  expectNoHorizontalOverflow,
+  swipeDrawerDown,
+} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {transactionsUncategorized} from '../../utils/transaction-filters';
 
@@ -150,6 +156,7 @@ test.describe('bulk category', () => {
 
   test('on a phone, Select picks rows by a tap and the category comes from a drawer', async ({
     page,
+    browserName,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
     await page.goto('/transactions');
@@ -169,13 +176,48 @@ test.describe('bulk category', () => {
     await expect(bar.getByRole('button', {name: 'Category'})).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
+    await page.evaluate(() => window.scrollTo(0, 300));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    const pageScroll = await page.evaluate(() => window.scrollY);
     await bar.getByRole('button', {name: 'Category'}).click();
     const sheet = page.getByTestId('bulk-category-sheet');
     await swipeDrawerDown(page, sheet);
     await expect(sheet).toBeHidden();
+    expect(await page.evaluate(() => window.scrollY)).toBe(pageScroll);
     await expect(count).toContainText('3 selected');
     await bar.getByRole('button', {name: 'Category'}).click();
     await expect(sheet.getByRole('heading')).toHaveText('Category for 3');
+
+    // The touch swipe goes through Chromium's DevTools protocol.
+    if (browserName === 'chromium') {
+      const choices = sheet.getByRole('list').first();
+      const scrollListToBottom = () =>
+        choices.evaluate((list) => {
+          let scroller = list.parentElement!;
+          while (scroller.scrollHeight <= scroller.clientHeight) scroller = scroller.parentElement!;
+          scroller.scrollTop = scroller.scrollHeight;
+          return scroller.scrollTop;
+        });
+      const listScrollTop = () =>
+        choices.evaluate((list) => {
+          let scroller = list.parentElement!;
+          while (scroller.scrollHeight <= scroller.clientHeight) scroller = scroller.parentElement!;
+          return scroller.scrollTop;
+        });
+      const listBottom = await scrollListToBottom();
+      expect(listBottom).toBeGreaterThan(0);
+      await animationsSettled(sheet);
+      // vaul lets every touch scroll for its first half second open, so only a later drag tests its choice.
+      await page.waitForTimeout(500);
+      const sheetBox = await boxOf(sheet);
+      await dragFingerDown(
+        page,
+        {x: sheetBox.x + sheetBox.width / 2, y: sheetBox.y + sheetBox.height / 2},
+        200,
+      );
+      await expect.poll(listScrollTop).toBeLessThan(listBottom);
+      await expect(sheet).toBeVisible();
+    }
     await sheet.getByRole('button', {name: 'Eating out'}).click();
 
     const step = page.getByRole('dialog').getByTestId('bulk-category-step');

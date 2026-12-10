@@ -64,23 +64,27 @@ export async function swipeDrawerDown(page: Page, drawer: Locator) {
     await expect(drawer).toBeHidden();
     return;
   }
-  const touch = await page.context().newCDPSession(page);
   await expect(async () => {
     await animationsSettled(drawer);
     const box = await boxOf(drawer);
-    const x = box.x + box.width / 2;
-    const y = box.y + 12;
-    await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
-    for (let step = 1; step <= 12; step++) {
-      await touch.send('Input.dispatchTouchEvent', {
-        type: 'touchMove',
-        touchPoints: [{x, y: y + (step * box.height * 0.6) / 12}],
-      });
-      await page.evaluate(() => new Promise(requestAnimationFrame));
-    }
-    await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+    await dragFingerDown(page, {x: box.x + box.width / 2, y: box.y + 12}, box.height * 0.6);
     await expect(drawer).toBeHidden({timeout: 1000});
   }).toPass({intervals: [500]});
+}
+
+/** Puts a finger down at `from`, moves it `distance` pixels straight down over twelve frames and lifts it. Chromium only. */
+export async function dragFingerDown(page: Page, from: {x: number; y: number}, distance: number) {
+  const touch = await page.context().newCDPSession(page);
+  await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [from]});
+  for (let step = 1; step <= 12; step++) {
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{x: from.x, y: from.y + (step * distance) / 12}],
+    });
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+  }
+  await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  await touch.detach();
 }
 
 export async function expectWholeRowTarget(row: Locator) {
