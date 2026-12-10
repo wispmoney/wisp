@@ -107,6 +107,7 @@ export function demoRecurring(): RecurringSeriesLists {
         nextExpectedDate: '2026-11-01',
         anchorDay: 1,
         thisMonth: {paid: [{date: '2026-10-01', amount: '1150.00'}], due: []},
+        nextMonth: {paid: [], due: [{date: '2026-11-01', amount: '1150.00', late: false}]},
       }),
       recurringSeries({
         key: key(2),
@@ -118,6 +119,7 @@ export function demoRecurring(): RecurringSeriesLists {
         anchorDay: 12,
         flags: ['LATE'],
         thisMonth: {paid: [], due: [{date: '2026-10-12', amount: '34.95', late: true}]},
+        nextMonth: {paid: [], due: [{date: '2026-11-12', amount: '34.95', late: false}]},
       }),
       recurringSeries({
         key: key(3),
@@ -128,6 +130,7 @@ export function demoRecurring(): RecurringSeriesLists {
         nextExpectedDate: '2026-10-23',
         anchorDay: 23,
         thisMonth: {paid: [], due: [{date: '2026-10-23', amount: '24.00', late: false}]},
+        nextMonth: {paid: [], due: [{date: '2026-11-23', amount: '24.00', late: false}]},
       }),
       recurringSeries({
         key: key(4),
@@ -153,6 +156,7 @@ export function demoRecurring(): RecurringSeriesLists {
         nextExpectedDate: '2026-11-04',
         anchorDay: 4,
         thisMonth: {paid: [{date: '2026-10-04', amount: '3150.00'}], due: []},
+        nextMonth: {paid: [], due: [{date: '2026-11-04', amount: '3150.00', late: false}]},
       }),
     ],
   );
@@ -170,6 +174,25 @@ export function worstCaseRecurring(): RecurringSeriesLists {
       nextExpectedDate: '2026-11-01',
       anchorDay: 1,
       thisMonth: {paid: [{date: '2026-10-01', amount: '9.99'}], due: []},
+    }),
+  );
+  // Thirty payments due on one day: the tallest bar, and a day heading over thirty rows.
+  const onOneDay = Array.from({length: 30}, (_, index) =>
+    recurringSeries({
+      key: key(300 + index),
+      name:
+        index % 2
+          ? `Example Streaming Plan ${index + 1}`
+          : 'Example Cloud Storage Premium Family Plan',
+      category: index % 3 ? 'ENTERTAINMENT' : null,
+      typicalAmount: '12.99',
+      latestAmount: '12.99',
+      monthlyEquivalent: '12.99',
+      lastDate: '2026-09-22',
+      nextExpectedDate: '2026-10-22',
+      anchorDay: 22,
+      thisMonth: {paid: [], due: [{date: '2026-10-22', amount: '12.99', late: false}]},
+      nextMonth: {paid: [], due: [{date: '2026-11-22', amount: '12.99', late: false}]},
     }),
   );
   const more = Array.from({length: 40}, (_, index) =>
@@ -217,6 +240,14 @@ export function worstCaseRecurring(): RecurringSeriesLists {
           })),
           due: ['2026-10-21', '2026-10-28'].map((date) => ({date, amount: '42.50', late: false})),
         },
+        nextMonth: {
+          paid: [],
+          due: ['2026-11-04', '2026-11-11', '2026-11-18', '2026-11-25'].map((date) => ({
+            date,
+            amount: '42.50',
+            late: false,
+          })),
+        },
       }),
       recurringSeries({
         key: key(12),
@@ -241,6 +272,7 @@ export function worstCaseRecurring(): RecurringSeriesLists {
         nextExpectedDate: '2026-11-09',
         anchorDay: 9,
         thisMonth: {paid: [{date: '2026-10-09', amount: null}], due: []},
+        nextMonth: {paid: [], due: [{date: '2026-11-09', amount: null, late: false}]},
       }),
       recurringSeries({
         key: key(14),
@@ -282,6 +314,7 @@ export function worstCaseRecurring(): RecurringSeriesLists {
         nextExpectedDate: '2026-10-20',
       }),
       ...onTheFirst,
+      ...onOneDay,
       ...more,
     ],
     [
@@ -299,6 +332,24 @@ export function worstCaseRecurring(): RecurringSeriesLists {
       }),
     ],
   );
+}
+
+/** A month with nothing paid or due: only a yearly bill, months away. */
+export function emptyMonthRecurring(): RecurringSeriesLists {
+  return recurringLists([
+    recurringSeries({
+      key: key(30),
+      name: 'Example Car Insurance',
+      cadence: 'YEARLY',
+      typicalAmount: '480.00',
+      latestAmount: '480.00',
+      monthlyEquivalent: '40.00',
+      category: 'INSURANCE',
+      lastDate: '2026-03-02',
+      nextExpectedDate: '2027-03-02',
+      anchorDay: 2,
+    }),
+  ]);
 }
 
 export async function mockRecurringPage(page: Page, lists: RecurringSeriesLists) {

@@ -618,7 +618,7 @@ test.describe('fully mocked', () => {
 
     await open('/recurring', '/recurring-series?');
     await expect(page.getByLabel('Loading recurring payments')).toBeVisible();
-    await expect(page.getByTestId('recurring-summary')).toBeHidden();
+    await expect(page.getByTestId('recurring-figure')).toBeHidden();
 
     await open('/insights/months/2026-10', '/merchants/ranking?');
     const biggest = page.getByRole('region', {name: 'Biggest merchants'});

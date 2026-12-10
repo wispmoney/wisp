@@ -1,6 +1,11 @@
 import type {Page} from '@playwright/test';
 
-import {demoRecurring, mockRecurringPage, worstCaseRecurring} from '../../data/recurring.data';
+import {
+  demoRecurring,
+  emptyMonthRecurring,
+  mockRecurringPage,
+  worstCaseRecurring,
+} from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
 import {
   animationsSettled,
@@ -25,14 +30,17 @@ const offRows = (page: Page) =>
   page.evaluate(() =>
     Array.from(
       document.querySelectorAll<HTMLElement>(
-        'main [data-testid^="recurring-series-"] > button, main [data-testid^="recurring-calendar-item-"] > button, [aria-label="Recurring payment details"] [data-transaction-id] > a',
+        'main [data-testid^="recurring-series-"] > button, [aria-label="Recurring payment details"] [data-transaction-id] > a',
       ),
     )
       .filter((row) => row.offsetParent !== null)
       .filter((row) => {
         const tile = row.querySelector<HTMLElement>('[data-testid="merchant-logo-tile"]');
         const box = tile?.getBoundingClientRect();
-        return row.offsetHeight !== 60 || box?.width !== 36 || box.height !== 36;
+        // Two-line rows on narrow lists, one-line rows with columns on wide ones.
+        const fits = (height: number, size: number) =>
+          row.offsetHeight === height && box?.width === size && box.height === size;
+        return !fits(60, 36) && !fits(44, 24);
       })
       .map((row) => row.getAttribute('aria-label') ?? row.textContent),
   );
@@ -52,27 +60,25 @@ const cutStatus = (page: Page) =>
         .map((cell) => cell.textContent),
     );
 
-const brokenDays = (page: Page) =>
+/** Strip bars or labels that leave the strip, or bars too narrow to see. */
+const brokenStrip = (page: Page) =>
   page.evaluate(() => {
-    const days = Array.from(
-      document.querySelectorAll<HTMLElement>('[data-testid^="recurring-day-"]'),
-    );
-    const widths = new Set(days.map((day) => Math.round(day.getBoundingClientRect().width)));
-    const spilled = days
-      .filter((day) => {
-        const box = day.getBoundingClientRect();
-        return Array.from(day.querySelectorAll('button')).some((chip) => {
-          const rect = chip.getBoundingClientRect();
-          return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
-        });
+    const strip = document.querySelector<HTMLElement>('[aria-label="Days this month"]');
+    if (!strip) return [];
+    const box = strip.getBoundingClientRect();
+    return Array.from(strip.querySelectorAll<HTMLElement>('button, span'))
+      .filter((element) => {
+        const rect = element.getBoundingClientRect();
+        if (rect.width === 0) return false;
+        return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
       })
-      .map((day) => day.dataset.testid);
-    return {widths: widths.size, spilled};
+      .map((element) => element.dataset.testid ?? element.textContent);
   });
 
 for (const [name, lists] of [
   ['demo', demoRecurring],
   ['worst-case', worstCaseRecurring],
+  ['empty-month', emptyMonthRecurring],
 ] as const) {
   for (const {width, theme} of layouts) {
     test(`Recurring fits ${name} data at ${width}px in ${theme}`, async ({page}) => {
@@ -84,7 +90,7 @@ for (const [name, lists] of [
       const data = lists();
       await mockRecurringPage(page, data);
       await page.goto('/recurring');
-      await expect(page.getByTestId('recurring-summary')).toBeVisible();
+      await expect(page.getByTestId('recurring-figure')).toBeVisible();
       await expectLoaded(page);
       await page.evaluate(() => document.fonts.ready);
 
@@ -92,25 +98,23 @@ for (const [name, lists] of [
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await offRows(page)).toEqual([]);
 
-      await page.getByRole('radio', {name: 'Calendar'}).click();
-      await expect(page.getByTestId('recurring-day-2026-10-01')).toBeVisible();
+      expect.soft(await brokenStrip(page)).toEqual([]);
+      const paidFold = page.getByRole('button', {name: /^Paid in /});
+      if (await paidFold.count()) await paidFold.click();
+      const pastFold = page.getByRole('button', {name: /^Show \d/});
+      if (await pastFold.count()) await pastFold.click();
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
-      expect.soft(await brokenDays(page)).toEqual({widths: 1, spilled: []});
-      const firstDay = page.getByTestId('recurring-day-2026-10-01');
-      if (width < 768) {
-        const dayButton = firstDay.getByRole('button');
-        expect.soft((await boxOf(dayButton)).height).toBeGreaterThanOrEqual(44);
-        await dayButton.click();
-        await expect(page.getByRole('region', {name: 'Payments on 1 October'})).toBeVisible();
-        expect.soft(await offRows(page)).toEqual([]);
+      expect.soft(await offRows(page)).toEqual([]);
+      await atLargeText(page, async () => {
         await expectNoHorizontalOverflow(page);
-        expect.soft(await brokenAmounts(page)).toEqual([]);
-      }
-      await atLargeText(page, () => expectNoHorizontalOverflow(page));
+        expect.soft(await brokenStrip(page)).toEqual([]);
+      });
 
-      await page.getByRole('radio', {name: 'List'}).click();
-      for (const fold of await page.locator('main details > summary').all()) await fold.click();
+      await page.getByRole('radio', {name: 'All', exact: true}).click();
+      await expect(page.getByTestId('recurring-figure')).toContainText('Bills cost about');
+      const allFold = page.getByRole('button', {name: /^Show \d/});
+      if (await allFold.count()) await allFold.click();
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await offRows(page)).toEqual([]);
@@ -124,7 +128,9 @@ for (const [name, lists] of [
       )!;
       await page.setViewportSize({width, height: 500});
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      // A short list may fit the window; a long one has scrolled.
+      if (name !== 'empty-month')
+        expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
       await lastRow.getByRole('button').click();
       const detail = page.getByRole('region', {name: 'Recurring payment details'});
       await expect(detail).toContainText(opened.name);

@@ -1,22 +1,14 @@
-import type {RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
-import {format} from 'date-fns';
-import {
-  CalendarClock,
-  CalendarDays,
-  ChevronRight,
-  CircleCheck,
-  Clock,
-  List,
-  Repeat,
-} from 'lucide-react';
+import type {BankTransactionCategory, RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
+import {differenceInCalendarDays, format} from 'date-fns';
+import {Check, ChevronDown, CircleAlert, EyeOff, Repeat} from 'lucide-react';
 import type React from 'react';
 import {useEffect, useRef, useState} from 'react';
+import {flushSync} from 'react-dom';
 
-import {MoneyBag} from '@/components/icons/money-bag';
 import {DetailsRail} from '@/components/shared/details-rail';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
-import {Card} from '@/components/ui/card';
-import {Progress} from '@/components/ui/progress';
+import {TextAction} from '@/components/shared/text-action';
+import {Button} from '@/components/ui/button';
 import {
   ResponsiveDialog,
   ResponsiveDialogContent,
@@ -35,31 +27,102 @@ import {savedDataStatus} from '@/utils/query-status';
 import {useGetRecurringSeries} from '../api/use-get-recurring-series';
 import type {RecurringSearch} from '../types/recurring-search';
 import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
+import {BANK_TRANSACTION_CATEGORY_META} from '../utils/bank-transaction-category-meta';
 import {
   formatAmount,
   formatEstimate,
-  formatMonthlyEquivalent,
   formatPriceChange,
   isCounted,
 } from '../utils/recurring-format';
 import {
-  type CalendarItem,
-  MONTH_KIND_LABELS,
-  type MonthEntry,
-  type MonthGroup,
-  calendarItems,
+  type MonthItem,
+  itemTotals,
   laterSeries,
-  monthGroups,
-  seriesFlags,
+  monthItems,
+  nextMonthItems,
 } from '../utils/recurring-month';
+import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
 import {BankTransactionDetailsPanel} from './bank-transaction-details-panel';
-import {RecurringCalendar} from './recurring-calendar';
+import {RecurringDayStrip} from './recurring-day-strip';
 import {RecurringSeriesDetail} from './recurring-series-detail';
-import {RecurringSeriesRow} from './recurring-series-row';
+import {SeriesTile} from './recurring-series-tile';
 
 type Open = (key: string) => void;
+type View = 'month' | 'all';
+type Ctx = {baseCurrency: string | null; selectedKey: string | null; onOpen: Open};
 
-const day = (date: string) => format(parseCalendarDate(date), 'd MMM');
+const VIEW_KEY = 'wisp-recurring-view';
+const LATE_ID = 'recurring-late';
+const PAID_ID = 'recurring-paid';
+const dayId = (day: string) => `recurring-on-${day}`;
+const DAY_HEADING =
+  'flex min-h-8 items-baseline justify-between gap-3 border-b border-border/60 px-4 pt-2 pb-1 text-body-small text-muted-foreground';
+const LIST = 'divide-y divide-border/60';
+
+const date = (value: string) => parseCalendarDate(value);
+const day = (value: string) => format(date(value), 'd MMM');
+const signed = (series: RecurringSeries, text: string) =>
+  series.direction === 'INCOME' ? `+${text}` : text;
+
+function scrollToSection(id: string) {
+  document.getElementById(id)?.scrollIntoView({
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    block: 'start',
+  });
+}
+
+/** The view picked last in this tab; This month until one is picked. */
+function useView() {
+  const [view, setView] = useState<View>(() =>
+    sessionStorage.getItem(VIEW_KEY) === 'all' ? 'all' : 'month',
+  );
+  const pick = (next: View) => {
+    sessionStorage.setItem(VIEW_KEY, next);
+    setView(next);
+  };
+  return [view, pick] as const;
+}
+
+export function RecurringHeader({
+  late = 0,
+  onLate,
+  view,
+  onView,
+}: {
+  late?: number;
+  onLate?: () => void;
+  view?: View;
+  onView?: (view: View) => void;
+}) {
+  return (
+    <header className='-mx-4 -mt-2.75 -mb-1.75 flex min-h-12 flex-wrap items-center gap-x-2 px-4'>
+      <h1 className='min-w-0 truncate text-page-title'>Recurring</h1>
+      {late > 0 && (
+        <Button variant='quiet' className='shrink-0' onClick={onLate}>
+          <CircleAlert aria-hidden='true' className='text-warning' />
+          <span>
+            {late}
+            <span className='max-sm:sr-only'> late</span>
+          </span>
+        </Button>
+      )}
+      {view && onView && (
+        <ToggleGroup
+          type='single'
+          variant='segment'
+          size='segment'
+          value={view}
+          onValueChange={(next) => next && onView(next as View)}
+          aria-label='Show'
+          className='ml-auto shrink-0'
+        >
+          <ToggleGroupItem value='month'>This month</ToggleGroupItem>
+          <ToggleGroupItem value='all'>All</ToggleGroupItem>
+        </ToggleGroup>
+      )}
+    </header>
+  );
+}
 
 export function RecurringPage({
   asOf,
@@ -74,6 +137,7 @@ export function RecurringPage({
   const {isPending, isError} = savedDataStatus(query);
   const lists = query.data;
   const hasRail = useHasRail();
+  const [view, pickView] = useView();
   const all = lists ? [...lists.expenses.series, ...lists.income.series] : [];
   const [shown, setShown] = useState<{
     panel: string;
@@ -110,40 +174,46 @@ export function RecurringPage({
     [lists.expenses, lists.income].some(
       (list) => list.series.length > 0 && !accepted(list.baseCurrency),
     );
-  if (isPending || waiting) return <RecurringSkeleton />;
+  const alone = (content: React.ReactNode) => (
+    <div className='grid grid-cols-1 gap-6'>
+      <RecurringHeader />
+      {content}
+    </div>
+  );
+  if (isPending || waiting) return alone(<RecurringSkeleton />);
   if (isError || !lists) {
-    return (
+    return alone(
       <LoadErrorState
         title="Couldn't load recurring payments"
         error={query.error}
         onRetry={() => query.refetch()}
-      />
+      />,
     );
   }
   if (all.length === 0) {
-    return (
+    return alone(
       <StateMessage
         icon={Repeat}
         title='No recurring payments found yet'
         description='Payments to the same place on a regular rhythm show up here. Most patterns need at least three payments. A yearly payment of the same amount counts after two, unless both are everyday shopping, it goes to a person, or you pay that payee often in between.'
-      />
+      />,
     );
   }
 
-  const open: Open = (key) => onChange({series: key, payment: undefined});
   const close = () => onChange({series: undefined, payment: undefined});
-  const selectedKey = selected?.key ?? null;
-  const baseCurrency = lists.expenses.baseCurrency;
-  const later = laterSeries(lists);
-  const ended = all.filter((series) => !series.hidden && series.status === 'ENDED');
-  const hidden = all.filter((series) => series.hidden);
+  const ctx: Ctx = {
+    baseCurrency: lists.expenses.baseCurrency,
+    selectedKey: selected?.key ?? null,
+    onOpen: (key) => onChange({series: key, payment: undefined}),
+  };
+  const late = monthItems(lists).filter(({kind}) => kind === 'late').length;
   const details = (pinClose: boolean) =>
     selected && (
       <SeriesPanel
         // A new series starts with its own payments and chart, not the last one's.
         key={shown?.panel ?? selected.key}
         series={selected}
-        baseCurrency={baseCurrency}
+        baseCurrency={ctx.baseCurrency}
         asOf={asOf}
         onClose={close}
         pinClose={pinClose}
@@ -154,74 +224,21 @@ export function RecurringPage({
 
   return (
     <>
-      <div className='grid min-w-0 grid-cols-1 gap-3'>
-        <MonthFigures lists={lists} />
-        <div className='flex flex-wrap items-center justify-between gap-2'>
-          <h2 className='text-section-title'>
-            {format(parseCalendarDate(`${lists.expenses.thisMonth.month}-01`), 'MMMM')}
-          </h2>
-          <ToggleGroup
-            type='single'
-            variant='segment'
-            size='segment'
-            value={search.view ?? 'list'}
-            onValueChange={(next) => {
-              if (next) onChange({view: next === 'calendar' ? 'calendar' : undefined});
-            }}
-            aria-label='Show this month as'
-          >
-            {(
-              [
-                ['list', 'List', List],
-                ['calendar', 'Calendar', CalendarDays],
-              ] as const
-            ).map(([value, label, Icon]) => (
-              <ToggleGroupItem key={value} value={value}>
-                <Icon aria-hidden />
-                {label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        </div>
-        <ThisMonth
-          lists={lists}
-          asOf={asOf}
-          calendar={search.view === 'calendar'}
-          selectedKey={selectedKey}
-          onOpen={open}
+      <div className='grid min-w-0 grid-cols-1 gap-6'>
+        <RecurringHeader
+          late={late}
+          onLate={() => {
+            // Late is only in This month; it has to render before it can be scrolled to.
+            flushSync(() => pickView('month'));
+            scrollToSection(LATE_ID);
+          }}
+          view={view}
+          onView={pickView}
         />
-        {later.length > 0 && (
-          <section aria-label='Later'>
-            <Card className='overflow-hidden'>
-              <h2 className='px-4 pt-3 pb-1 text-card-title'>Later</h2>
-              <SeriesList
-                series={later}
-                baseCurrency={baseCurrency}
-                asOf={asOf}
-                selectedKey={selectedKey}
-                onOpen={open}
-              />
-            </Card>
-          </section>
-        )}
-        {(
-          [
-            ['Ended', ended],
-            ['Hidden', hidden],
-          ] as const
-        ).map(
-          ([title, series]) =>
-            series.length > 0 && (
-              <Folded
-                key={title}
-                title={title}
-                series={series}
-                baseCurrency={baseCurrency}
-                asOf={asOf}
-                selectedKey={selectedKey}
-                onOpen={open}
-              />
-            ),
+        {view === 'month' ? (
+          <ThisMonth lists={lists} asOf={asOf} ctx={ctx} />
+        ) : (
+          <AllSeries lists={lists} asOf={asOf} ctx={ctx} />
         )}
       </div>
       {hasRail && selected && (
@@ -253,473 +270,539 @@ export function RecurringPage({
   );
 }
 
-/**
- * An amount in the base currency where the API gave one, otherwise the series' own. A varying amount still due is an
- * estimate: "about €63".
- */
-function entryAmount(
-  series: RecurringSeries,
-  cents: number | null,
-  estimate: boolean,
-  baseCurrency: string | null,
-) {
-  if (cents === null) return formatAmount(series);
-  return estimate && series.amountKind === 'VARIABLE'
-    ? formatEstimate(cents / 100, baseCurrency)
-    : formatMoney(cents / 100, baseCurrency);
-}
-
-const GROUPS = {
-  late: {title: 'Late', icon: Clock, single: 'expected', counted: 'late', since: 'since'},
-  coming: {
-    title: 'Coming up',
-    icon: CalendarClock,
-    single: 'next',
-    counted: 'to come',
-    since: 'next',
-  },
-  paid: {title: 'Paid', icon: CircleCheck, single: 'paid', counted: 'paid', since: 'last'},
-} as const;
-
-const HEADINGS = {...GROUPS, income: {title: 'Income', icon: MoneyBag}} as const;
-
-function ThisMonth({
-  lists,
-  asOf,
-  calendar,
-  selectedKey,
-  onOpen,
-}: {
-  lists: RecurringSeriesLists;
-  asOf: string;
-  calendar: boolean;
-  selectedKey: string | null;
-  onOpen: Open;
-}) {
-  const baseCurrency = lists.expenses.baseCurrency;
-  const groups = monthGroups(lists).filter(({entries}) => entries.length > 0);
-  const monthView = () => {
-    if (calendar)
-      return (
-        <RecurringCalendar
-          asOf={asOf}
-          items={calendarItems(lists)}
-          formatItemAmount={({series, cents, kind}: CalendarItem) =>
-            entryAmount(series, cents, kind !== 'paid', baseCurrency)
-          }
-          rowFor={(item) => (
-            <RecurringSeriesRow
-              series={item.series}
-              detail={`${RECURRING_CADENCE_LABELS[item.series.cadence]} · ${MONTH_KIND_LABELS[item.kind]} ${day(item.date)}`}
-              amount={entryAmount(item.series, item.cents, item.kind !== 'paid', baseCurrency)}
-              flags={[]}
-              selected={item.series.key === selectedKey}
-              onOpen={onOpen}
-            />
-          )}
-          selectedKey={selectedKey}
-          onOpen={onOpen}
-        />
-      );
-    if (groups.length === 0)
-      return (
-        <p className='text-body-small text-muted-foreground'>
-          Nothing recurring is due in {format(parseCalendarDate(asOf), 'MMMM')}.
-        </p>
-      );
-    return groups.map((group) => (
-      <MonthGroupCard
-        key={group.id}
-        group={group}
-        baseCurrency={baseCurrency}
-        selectedKey={selectedKey}
-        onOpen={onOpen}
-      />
-    ));
-  };
-  return monthView();
-}
-
-function MonthFigures({lists}: {lists: RecurringSeriesLists}) {
-  const {expenses, income} = lists;
-  const currency = expenses.baseCurrency;
-  const monthName = format(parseCalendarDate(`${expenses.thisMonth.month}-01`), 'MMMM');
-  const money = (cents: number) => formatMoney(cents / 100, currency);
-  const lateCents = (list: RecurringSeriesLists['expenses']) =>
-    list.series
-      .flatMap(({thisMonth}) => thisMonth?.due ?? [])
-      .reduce((sum, due) => sum + (due.late && due.amount !== null ? toCents(due.amount) : 0), 0);
-  // A late payment without a base-currency amount is counted, not summed.
-  const lateUnconverted = (list: RecurringSeriesLists['expenses']) =>
-    list.series.reduce(
-      (count, {thisMonth}) =>
-        count + (thisMonth?.due.filter((due) => due.late && due.amount === null).length ?? 0),
-      0,
-    );
-  // A payment still due without a base-currency amount adds nothing to the totals, yet the month is not done.
-  const dueCount = (list: RecurringSeriesLists['expenses']) =>
-    list.series.reduce((count, {thisMonth}) => count + (thisMonth?.due.length ?? 0), 0);
-  const paidCount = (list: RecurringSeriesLists['expenses']) =>
-    list.series.reduce((count, {thisMonth}) => count + (thisMonth?.paid.length ?? 0), 0);
-  const rows = [
-    {
-      id: 'bills',
-      label: `Bills in ${monthName}`,
-      paid: toCents(expenses.thisMonth.paid),
-      remaining: toCents(expenses.thisMonth.remaining),
-      late: lateCents(expenses),
-      lateUnconverted: lateUnconverted(expenses),
-      due: dueCount(expenses),
-      arrived: paidCount(expenses),
-      shorthand: false,
-      sign: '',
-      done: 'paid',
-      toCome: 'to pay',
-      allDone: 'All paid',
-      tone: 'text-foreground',
-      figure: 'text-foreground',
-      lateFigure: 'text-warning',
-      bar: 'chart',
-    },
-    {
-      id: 'income',
-      label: `Income in ${monthName}`,
-      paid: toCents(income.thisMonth.paid),
-      remaining: toCents(income.thisMonth.remaining),
-      late: lateCents(income),
-      lateUnconverted: lateUnconverted(income),
-      due: dueCount(income),
-      arrived: paidCount(income),
-      shorthand: true,
-      sign: '+',
-      done: 'received',
-      toCome: 'to come',
-      allDone: 'All received',
-      tone: 'text-success',
-      figure: 'text-success',
-      lateFigure: 'text-success',
-      bar: 'success',
-    },
-  ] as const;
-  const shownRows = rows.filter(
-    ({paid, remaining, due, arrived}) => paid + remaining > 0 || due + arrived > 0,
-  );
-  const usual = toCents(expenses.monthlyTotal) > 0;
-  const usualIncome = toCents(income.monthlyTotal) > 0;
-  const unconverted = expenses.unconvertedCount + income.unconvertedCount;
-  if (shownRows.length === 0 && !usual && !usualIncome && unconverted === 0) return null;
-
-  return (
-    <Card className='grid grid-cols-1 gap-4 p-4' data-testid='recurring-summary'>
-      {shownRows.map((row) => {
-        const total = row.paid + row.remaining;
-        const late =
-          row.late > 0 ? (
-            <>
-              <Figure className={row.lateFigure}>
-                {row.sign}
-                {money(row.late)}
-              </Figure>{' '}
-              <span className='text-warning'>
-                {row.lateUnconverted > 0 && `and ${row.lateUnconverted} more `}late
-              </span>
-            </>
-          ) : (
-            row.lateUnconverted > 0 && (
-              <span className='text-warning'>{row.lateUnconverted} late</span>
-            )
-          );
-        return (
-          <section key={row.id} aria-label={row.label} className='grid grid-cols-1 gap-2'>
-            <h2 className='text-body-small text-muted-foreground'>{row.label}</h2>
-            {row.shorthand && row.arrived === 0 ? (
-              <>
-                <p className='text-body-small text-muted-foreground'>
-                  {total > 0 ? (
-                    <>
-                      <Figure
-                        className={cn('text-xl font-semibold tracking-tight sm:text-2xl', row.tone)}
-                      >
-                        {row.sign}
-                        {money(total)}
-                      </Figure>{' '}
-                      {row.toCome}
-                    </>
-                  ) : (
-                    `${row.due} still ${row.toCome}`
-                  )}
-                </p>
-                {late && <p className='text-body-small'>{late}</p>}
-              </>
-            ) : (
-              <>
-                <p className='text-body-small text-muted-foreground'>
-                  <Figure
-                    className={cn('text-xl font-semibold tracking-tight sm:text-2xl', row.tone)}
-                  >
-                    {row.sign}
-                    {money(row.paid)}
-                  </Figure>{' '}
-                  {row.done} of{' '}
-                  <Figure className={row.figure}>
-                    {row.sign}
-                    {money(total)}
-                  </Figure>
-                </p>
-                {total > 0 && (
-                  <Progress
-                    value={row.paid}
-                    max={total}
-                    aria-label={`${Math.round((row.paid / total) * 100)}% ${row.done}`}
-                    size='sm'
-                    tone={row.bar}
-                  />
-                )}
-                <p className='text-body-small text-muted-foreground'>
-                  {row.due === 0 && row.allDone}
-                  {row.due > 0 && row.remaining === 0 && (
-                    <>
-                      {row.due} still {row.toCome}
-                      {late && <> · {late}</>}
-                    </>
-                  )}
-                  {row.remaining > 0 && (
-                    <>
-                      <Figure className={row.figure}>
-                        {row.sign}
-                        {money(row.remaining)}
-                      </Figure>{' '}
-                      {row.toCome}
-                      {late && <> · {late}</>}
-                    </>
-                  )}
-                </p>
-              </>
-            )}
-          </section>
-        );
-      })}
-      {/* A varying bill counts at what it cost this month, so the total is an estimate. */}
-      {(usual || usualIncome) && (
-        <div className='grid gap-0.5 border-t pt-3 text-body-small text-muted-foreground'>
-          {usual && (
-            <p>
-              About <Figure>{formatWholeMoney(expenses.monthlyTotal, currency)}</Figure> a month in
-              bills ·{' '}
-              <Figure>{formatWholeMoney(Number(expenses.monthlyTotal) * 12, currency)}</Figure> a
-              year
-            </p>
-          )}
-          {usualIncome && (
-            <p>
-              About{' '}
-              <Figure className='text-success'>
-                +{formatWholeMoney(income.monthlyTotal, currency)}
-              </Figure>{' '}
-              a month in income
-            </p>
-          )}
-        </div>
-      )}
-      {unconverted > 0 && (
-        <p className='text-body-small text-muted-foreground'>
-          {unconverted} more {unconverted === 1 ? 'is' : 'are'} left out of the figures until their
-          payments are converted.
-        </p>
-      )}
-    </Card>
-  );
-}
-
-/** An amount inside a sentence: the sentence may wrap, the amount stays whole. */
-function Figure({children, className}: {children: React.ReactNode; className?: string}) {
-  return <span className={cn('numeric whitespace-nowrap', className)}>{children}</span>;
-}
-
-function entryDetail({series, date, count, kind, paidCount}: MonthEntry, id: MonthGroup['id']) {
-  const rhythm = RECURRING_CADENCE_LABELS[series.cadence];
-  if (id === 'income') {
-    if (kind === 'paid')
-      return `${rhythm} · ${count === 1 ? 'received' : `${count} received, last`} ${day(date)}`;
-    const state = kind === 'late' ? 'late since' : 'next';
-    return `${rhythm} · ${paidCount > 0 ? `${paidCount} received, ` : ''}${state} ${day(date)}`;
+function ThisMonth({lists, asOf, ctx}: {lists: RecurringSeriesLists; asOf: string; ctx: Ctx}) {
+  const [showPaid, setShowPaid] = useState(false);
+  const {baseCurrency} = ctx;
+  const money = (cents: number) => formatMoney(cents / 100, baseCurrency);
+  const items = monthItems(lists);
+  const late = items.filter(({kind}) => kind === 'late');
+  const paid = items.filter(({kind}) => kind === 'paid');
+  const days = new Map<string, MonthItem[]>();
+  for (const item of items.filter(({kind}) => kind === 'coming'))
+    days.set(item.date, [...(days.get(item.date) ?? []), item]);
+  const next = nextMonthItems(lists);
+  const laterMonths = new Map<string, RecurringSeries[]>();
+  for (const series of laterSeries(lists)) {
+    const month = series.nextExpectedDate.slice(0, 7);
+    laterMonths.set(month, [...(laterMonths.get(month) ?? []), series]);
   }
-  const {single, counted, since} = GROUPS[id];
-  if (count === 1) return `${rhythm} · ${single} ${day(date)}`;
-  return `${rhythm} · ${count} ${counted}, ${since} ${day(date)}`;
-}
-
-function MonthGroupCard({
-  group,
-  baseCurrency,
-  selectedKey,
-  onOpen,
-}: {
-  group: MonthGroup;
-  baseCurrency: string | null;
-  selectedKey: string | null;
-  onOpen: Open;
-}) {
-  const {title, icon: Icon} = HEADINGS[group.id];
-  return (
-    <section aria-label={title}>
-      <Card className='overflow-hidden'>
-        <h2
-          className={cn(
-            'flex items-center justify-between gap-3 px-4 pt-3 pb-1 text-card-title',
-            group.id === 'late' && 'text-warning',
-          )}
-        >
-          <span className='inline-flex items-center gap-2'>
-            <Icon aria-hidden className='size-4' />
-            {title}
-          </span>
-          <span
-            className={cn(
-              'numeric font-medium',
-              group.id === 'income' ? 'text-success' : 'text-muted-foreground',
-            )}
-          >
-            {group.id === 'income' && '+'}
-            {formatMoney(group.cents / 100, baseCurrency)}
-          </span>
-        </h2>
-        <ul className='divide-y divide-border/60'>
-          {group.entries.map((entry) => (
-            <li key={entry.series.key} data-testid={`recurring-series-${entry.series.key}`}>
-              <RecurringSeriesRow
-                series={entry.series}
-                detail={entryDetail(entry, group.id)}
-                amount={entryAmount(entry.series, entry.cents, entry.kind !== 'paid', baseCurrency)}
-                hint={
-                  entry.series.currency !== baseCurrency &&
-                  entry.cents !== null &&
-                  !entry.series.priceChange &&
-                  !entry.series.amountRange
-                    ? formatAmount(entry.series)
-                    : seriesHint(entry.series, baseCurrency)
-                }
-                flags={seriesFlags(entry.series).filter(
-                  (flag) => flag === 'pricier' || (group.id === 'income' && flag === 'late'),
-                )}
-                selected={entry.series.key === selectedKey}
-                onOpen={onOpen}
-              />
-            </li>
-          ))}
-        </ul>
-      </Card>
-    </section>
+  const {expenses, income} = lists;
+  const monthName = format(date(asOf), 'MMMM');
+  const nextName = format(
+    date(`${expenses.nextMonth.month}-01`),
+    expenses.nextMonth.month.slice(0, 4) === asOf.slice(0, 4) ? 'MMMM' : 'MMMM yyyy',
   );
-}
-
-function SeriesList({
-  series,
-  baseCurrency,
-  asOf,
-  selectedKey,
-  muted = false,
-  onOpen,
-}: {
-  series: RecurringSeries[];
-  baseCurrency: string | null;
-  asOf: string;
-  selectedKey: string | null;
-  muted?: boolean;
-  onOpen: Open;
-}) {
-  return (
-    <ul className='divide-y divide-border/60'>
-      {series.map((entry) => (
-        <li key={entry.key} data-testid={`recurring-series-${entry.key}`}>
-          <ListRow
-            series={entry}
-            baseCurrency={baseCurrency}
-            asOf={asOf}
-            selected={entry.key === selectedKey}
-            muted={muted}
-            onOpen={onOpen}
-          />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Folded({
-  title,
-  series,
-  ...list
-}: {
-  title: string;
-  series: RecurringSeries[];
-  baseCurrency: string | null;
-  asOf: string;
-  selectedKey: string | null;
-  onOpen: Open;
-}) {
-  return (
-    <section aria-label={title}>
-      <Card className='overflow-hidden'>
-        <details className='group'>
-          <summary className='flex min-h-13 cursor-pointer list-none items-center gap-2 px-4 py-3 text-body-small text-primary select-none hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden'>
-            <ChevronRight
-              aria-hidden
-              className='size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none'
-            />
-            {title} ({series.length})
-          </summary>
-          <div className='border-t'>
-            <SeriesList series={series} muted {...list} />
-          </div>
-        </details>
-      </Card>
-    </section>
-  );
-}
-
-function ListRow({
-  series,
-  baseCurrency,
-  asOf,
-  selected,
-  muted,
-  onOpen,
-}: {
-  series: RecurringSeries;
-  baseCurrency: string | null;
-  asOf: string;
-  selected: boolean;
-  muted: boolean;
-  onOpen: Open;
-}) {
-  const rhythm = RECURRING_CADENCE_LABELS[series.cadence];
-  const when = !isCounted(series)
-    ? `last paid ${day(series.lastDate)}`
-    : `${series.nextExpectedDate < asOf ? 'expected' : 'next'} ${format(
-        parseCalendarDate(series.nextExpectedDate),
-        series.nextExpectedDate.slice(0, 4) === asOf.slice(0, 4) ? 'd MMM' : 'd MMM yyyy',
-      )}`;
-  const hint = seriesHint(series, baseCurrency);
-  return (
-    <RecurringSeriesRow
-      series={series}
-      detail={`${rhythm} · ${when}`}
-      amount={formatAmount(series)}
-      hint={hint}
-      flags={seriesFlags(series).filter((flag) => flag !== 'ended')}
-      selected={selected}
-      muted={muted}
-      onOpen={onOpen}
+  const left = toCents(expenses.thisMonth.remaining);
+  const paidCents = toCents(expenses.thisMonth.paid);
+  const incomeLeft = toCents(income.thisMonth.remaining);
+  const dayLabel = (value: string) => {
+    const ahead = differenceInCalendarDays(date(value), date(asOf));
+    if (ahead === 0) return 'Today';
+    if (ahead === 1) return 'Tomorrow';
+    return format(date(value), 'EEEE d MMMM');
+  };
+  const total = (rows: MonthItem[]) => {
+    const sums = itemTotals(rows);
+    return [sums.out && money(-sums.out), sums.in && `+${money(sums.in)}`]
+      .filter(Boolean)
+      .join(' · ');
+  };
+  const itemRow = (item: MonthItem, detail: string, extra: Partial<RowProps> = {}) => (
+    <Row
+      key={item.id}
+      ctx={ctx}
+      series={item.series}
+      detail={detail}
+      amount={itemAmount(item, baseCurrency)}
+      {...extra}
     />
   );
+
+  return (
+    <div className='grid grid-cols-1 gap-8 max-sm:gap-6'>
+      <div>
+        <Figure
+          label={`Left to pay in ${monthName}`}
+          figure={money(left)}
+          note={
+            items.length === 0 ? (
+              `Nothing recurring is due in ${monthName}.`
+            ) : (
+              <>
+                {money(paidCents)} paid of {money(left + paidCents)}
+                {incomeLeft > 0 && (
+                  <>
+                    {' · '}
+                    <span className='text-success'>+{money(incomeLeft)}</span> income to come
+                  </>
+                )}
+              </>
+            )
+          }
+        />
+        <Unconverted lists={lists} />
+        {items.length > 0 && (
+          <RecurringDayStrip
+            asOf={asOf}
+            items={items}
+            baseCurrency={baseCurrency}
+            onDay={(on, kind) => {
+              if (kind === 'late') return scrollToSection(LATE_ID);
+              if (kind === 'coming') return scrollToSection(dayId(on));
+              flushSync(() => setShowPaid(true));
+              scrollToSection(PAID_ID);
+            }}
+          />
+        )}
+      </div>
+      <div className='@container -mx-4 grid grid-cols-1 gap-2'>
+        {late.length > 0 && (
+          <Section id={LATE_ID} title='Late' tone='warning' total={total(late)}>
+            {late.map((item) => {
+              const days = differenceInCalendarDays(date(asOf), date(item.date));
+              return itemRow(
+                item,
+                `Expected ${day(item.date)} · ${days} ${days === 1 ? 'day' : 'days'} late`,
+              );
+            })}
+          </Section>
+        )}
+        {[...days].map(([on, rows]) => (
+          <Section key={on} id={dayId(on)} title={dayLabel(on)} total={total(rows)}>
+            {rows.map((item) =>
+              itemRow(item, RECURRING_CADENCE_LABELS[item.series.cadence], priceHint(item.series)),
+            )}
+          </Section>
+        ))}
+        {paid.length > 0 && (
+          <section id={PAID_ID} aria-label={`Paid in ${monthName}`} className='scroll-mt-16'>
+            <button
+              type='button'
+              onClick={() => setShowPaid(!showPaid)}
+              className={cn(DAY_HEADING, 'w-full text-left hover:wash-hover')}
+              aria-expanded={showPaid}
+            >
+              <span className='flex min-w-0 items-center gap-1 font-medium'>
+                <span className='truncate'>Paid in {monthName}</span>
+                <ChevronDown
+                  aria-hidden='true'
+                  className={cn(
+                    'size-4 shrink-0 transition-transform motion-reduce:transition-none',
+                    showPaid && 'rotate-180',
+                  )}
+                />
+              </span>
+              <span className='shrink-0 numeric'>{total(paid)}</span>
+            </button>
+            {showPaid && (
+              <ul className={LIST}>
+                {[...paid]
+                  .reverse()
+                  .map((item) =>
+                    itemRow(
+                      item,
+                      `${item.series.direction === 'INCOME' ? 'Received' : 'Paid'} ${day(item.date)}`,
+                      {done: true},
+                    ),
+                  )}
+              </ul>
+            )}
+          </section>
+        )}
+        {next.length > 0 && (
+          <Section title={nextName} total={total(next)}>
+            {next.map((item) =>
+              itemRow(item, `${RECURRING_CADENCE_LABELS[item.series.cadence]} · ${day(item.date)}`),
+            )}
+          </Section>
+        )}
+        {[...laterMonths].map(([month, series]) => (
+          <Section key={month} title={format(date(`${month}-01`), 'MMMM yyyy')}>
+            {series.map((one) => (
+              <Row
+                key={one.key}
+                ctx={ctx}
+                series={one}
+                detail={`${RECURRING_CADENCE_LABELS[one.cadence]} · ${day(one.nextExpectedDate)}`}
+                amount={signed(one, formatAmount(one))}
+                hint={
+                  one.monthlyEquivalent &&
+                  `${formatMoney(one.monthlyEquivalent, baseCurrency)} a month`
+                }
+              />
+            ))}
+          </Section>
+        ))}
+        <PastFolds lists={lists} ctx={ctx} />
+      </div>
+    </div>
+  );
 }
 
-function seriesHint(series: RecurringSeries, baseCurrency: string | null) {
-  if (series.priceChange) return formatPriceChange(series.priceChange, series.currency);
+const UNCATEGORIZED = 'UNCATEGORIZED';
+type CategoryKey = BankTransactionCategory | typeof UNCATEGORIZED;
+
+const categoryLabel = (key: CategoryKey) =>
+  key === UNCATEGORIZED ? 'Uncategorized' : BANK_TRANSACTION_CATEGORY_META[key].label;
+const categoryColor = (key: CategoryKey) =>
+  key === UNCATEGORIZED
+    ? 'var(--color-muted-foreground)'
+    : BANK_TRANSACTION_CATEGORY_META[key].color;
+
+function AllSeries({lists, asOf, ctx}: {lists: RecurringSeriesLists; asOf: string; ctx: Ctx}) {
+  const [order, setOrder] = useState<'category' | 'cost'>('category');
+  const {baseCurrency} = ctx;
+  const money = (cents: number) => formatMoney(cents / 100, baseCurrency);
+  const bills = lists.expenses.series.filter(isCounted);
+  const incomes = lists.income.series.filter(isCounted);
+  const monthly = (series: RecurringSeries) =>
+    series.monthlyEquivalent === null ? 0 : toCents(series.monthlyEquivalent);
+  const sum = (series: RecurringSeries[]) => series.reduce((cents, one) => cents + monthly(one), 0);
+  const byCost = (series: RecurringSeries[]) => [...series].sort((a, b) => monthly(b) - monthly(a));
+  const groups = new Map<CategoryKey, RecurringSeries[]>();
+  for (const series of bills) {
+    const key = series.category ?? UNCATEGORIZED;
+    groups.set(key, [...(groups.get(key) ?? []), series]);
+  }
+  const ordered = [...groups].sort((a, b) => sum(b[1]) - sum(a[1]));
+  const billsTotal = toCents(lists.expenses.monthlyTotal);
+  const shareOf = Math.max(sum(bills), 1);
+  const share = (cents: number) => {
+    const percent = (cents / shareOf) * 100;
+    return percent > 0 && percent < 1 ? '<1%' : `${Math.round(percent)}%`;
+  };
+  const rowFor = (series: RecurringSeries, showCategory: boolean) => (
+    <Row
+      key={series.key}
+      ctx={ctx}
+      series={series}
+      showCategory={showCategory}
+      detail={`${RECURRING_CADENCE_LABELS[series.cadence]} · next ${format(
+        date(series.nextExpectedDate),
+        series.nextExpectedDate.slice(0, 4) === asOf.slice(0, 4) ? 'd MMM' : 'd MMM yyyy',
+      )}`}
+      amount={signed(
+        series,
+        series.monthlyEquivalent === null ? formatAmount(series) : money(monthly(series)),
+      )}
+      {...(priceHint(series).hint
+        ? priceHint(series)
+        : {
+            hint:
+              series.monthlyEquivalent !== null &&
+              (series.cadence !== 'MONTHLY' || series.currency !== baseCurrency)
+                ? `${formatAmount(series)} each`
+                : null,
+          })}
+    />
+  );
+
+  return (
+    <div className='grid grid-cols-1 gap-8 max-sm:gap-6'>
+      <div>
+        <Figure
+          label='Bills cost about'
+          figure={money(billsTotal)}
+          note={`a month, ${money(billsTotal * 12)} a year`}
+        />
+        <Unconverted lists={lists} />
+      </div>
+      {ordered.length > 0 && (
+        <div>
+          <div className='flex h-2 gap-0.5 overflow-hidden rounded-full' aria-hidden='true'>
+            {ordered.map(([key, series]) => (
+              <div
+                key={key}
+                style={{flexGrow: sum(series), background: categoryColor(key)}}
+                className='min-w-1'
+              />
+            ))}
+          </div>
+          <ul
+            aria-label='Bills by category'
+            className='mt-2 flex flex-wrap gap-x-4 gap-y-1 text-body-small text-muted-foreground'
+          >
+            {ordered.map(([key, series]) => (
+              <li key={key} className='flex min-w-0 items-center gap-1.5'>
+                <span
+                  className='size-2 shrink-0 rounded-full'
+                  style={{background: categoryColor(key)}}
+                />
+                <span className='truncate'>{categoryLabel(key)}</span>
+                <span className='numeric'>{share(sum(series))}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className='@container -mx-4 grid grid-cols-1 gap-2'>
+        {bills.length > 0 && (
+          <div className='flex flex-wrap items-center justify-between gap-2 px-4 pb-2'>
+            <h2 className='text-section-title'>
+              {bills.length} {bills.length === 1 ? 'bill' : 'bills'}
+            </h2>
+            <ToggleGroup
+              type='single'
+              variant='segment'
+              size='segment'
+              value={order}
+              onValueChange={(next) => next && setOrder(next as 'category' | 'cost')}
+              aria-label='Order bills'
+            >
+              <ToggleGroupItem value='category'>By category</ToggleGroupItem>
+              <ToggleGroupItem value='cost'>By cost</ToggleGroupItem>
+            </ToggleGroup>
+          </div>
+        )}
+        {order === 'category'
+          ? ordered.map(([key, series]) => (
+              <Section key={key} title={categoryLabel(key)} total={`${money(sum(series))} a month`}>
+                {byCost(series).map((one) => rowFor(one, false))}
+              </Section>
+            ))
+          : bills.length > 0 && (
+              <Section
+                title={`${bills.length} ${bills.length === 1 ? 'bill' : 'bills'}`}
+                total={`${money(sum(bills))} a month`}
+              >
+                {byCost(bills).map((one) => rowFor(one, true))}
+              </Section>
+            )}
+        {incomes.length > 0 && (
+          <Section title='Income' total={`+${money(sum(incomes))} a month`}>
+            {byCost(incomes).map((one) => rowFor(one, true))}
+          </Section>
+        )}
+        <PastFolds lists={lists} ctx={ctx} />
+      </div>
+    </div>
+  );
+}
+
+function Figure({label, figure, note}: {label: string; figure: string; note: React.ReactNode}) {
+  return (
+    <section aria-label={label} data-testid='recurring-figure'>
+      <p className='text-body-small text-muted-foreground'>{label}</p>
+      <p
+        className={cn(
+          'mt-1 numeric font-semibold tracking-tight whitespace-nowrap',
+          figure.length > 12 ? 'text-2xl' : 'text-3xl',
+        )}
+      >
+        {figure}
+      </p>
+      <p className='mt-1 text-body-small text-muted-foreground'>{note}</p>
+    </section>
+  );
+}
+
+function Unconverted({lists}: {lists: RecurringSeriesLists}) {
+  const count = lists.expenses.unconvertedCount + lists.income.unconvertedCount;
+  if (count === 0) return null;
+  return (
+    <p className='mt-1 text-body-small text-muted-foreground'>
+      {count} more {count === 1 ? 'is' : 'are'} left out of the figures until their payments are
+      converted.
+    </p>
+  );
+}
+
+/**
+ * An amount in the base currency where the API gave one, otherwise the series' own. A varying amount not yet paid is
+ * an estimate: "about €63".
+ */
+function itemAmount({series, cents, kind}: MonthItem, baseCurrency: string | null) {
+  if (cents === null) return signed(series, formatAmount(series));
+  return signed(
+    series,
+    kind !== 'paid' && series.amountKind === 'VARIABLE'
+      ? formatEstimate(cents / 100, baseCurrency)
+      : formatMoney(cents / 100, baseCurrency),
+  );
+}
+
+/** A price change or a higher latest payment, in amber when it costs more; else a varying amount's range. */
+function priceHint(series: RecurringSeries): Pick<RowProps, 'hint' | 'hintTone'> {
+  const higher =
+    series.flags.includes('HIGHER_THAN_USUAL') ||
+    (series.priceChange !== null && Number(series.priceChange.amount) > 0);
+  const tone = higher ? 'warning' : 'muted';
+  if (series.priceChange)
+    return {hint: formatPriceChange(series.priceChange, series.currency), hintTone: tone};
+  if (series.flags.includes('HIGHER_THAN_USUAL'))
+    return {hint: 'Higher than usual', hintTone: 'warning'};
   if (series.amountRange)
-    return `${formatMoney(series.amountRange.low, series.currency)}–${formatMoney(series.amountRange.high, series.currency)}`;
-  return formatMonthlyEquivalent(series, baseCurrency);
+    return {
+      hint: `${formatWholeMoney(series.amountRange.low, series.currency)}–${formatWholeMoney(series.amountRange.high, series.currency)}`,
+    };
+  return {hint: null};
+}
+
+function Section({
+  title,
+  total,
+  id,
+  tone,
+  children,
+}: {
+  title: string;
+  total?: string;
+  id?: string;
+  tone?: 'warning';
+  children: React.ReactNode;
+}) {
+  return (
+    <section id={id} aria-label={title} className='scroll-mt-16'>
+      <div className={DAY_HEADING}>
+        <h2 className={cn('min-w-0 truncate font-medium', tone === 'warning' && 'text-warning')}>
+          {title}
+        </h2>
+        {total && <span className='shrink-0 numeric'>{total}</span>}
+      </div>
+      <ul className={LIST}>{children}</ul>
+    </section>
+  );
+}
+
+function PastFolds({lists, ctx}: {lists: RecurringSeriesLists; ctx: Ctx}) {
+  const [open, setOpen] = useState(false);
+  const all = [...lists.expenses.series, ...lists.income.series];
+  const ended = all.filter((series) => !series.hidden && series.status === 'ENDED');
+  const hidden = all.filter((series) => series.hidden);
+  if (ended.length + hidden.length === 0) return null;
+  if (!open)
+    return (
+      <TextAction className='mt-2 ml-2' onClick={() => setOpen(true)}>
+        <EyeOff aria-hidden='true' />
+        Show{' '}
+        {[
+          ended.length > 0 && `${ended.length} ended`,
+          hidden.length > 0 && `${hidden.length} hidden`,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </TextAction>
+    );
+  return (
+    <>
+      {(
+        [
+          ['Ended', ended],
+          ['Hidden', hidden],
+        ] as const
+      ).map(
+        ([title, series]) =>
+          series.length > 0 && (
+            <Section key={title} title={title}>
+              {series.map((one) => (
+                <Row
+                  key={one.key}
+                  ctx={ctx}
+                  series={one}
+                  done
+                  detail={`${RECURRING_CADENCE_LABELS[one.cadence]} · last paid ${format(date(one.lastDate), 'd MMM yyyy')}`}
+                  amount={signed(one, formatMoney(one.latestAmount, one.currency))}
+                />
+              ))}
+            </Section>
+          ),
+      )}
+    </>
+  );
+}
+
+type RowProps = {
+  ctx: Ctx;
+  series: RecurringSeries;
+  /** Under the name on narrow lists; its own column on wide ones. */
+  detail: string;
+  amount: string;
+  hint?: string | null;
+  hintTone?: 'warning' | 'muted';
+  /** Paid, ended or hidden: shown quieter. */
+  done?: boolean;
+  /** Off where a category heading already names it. */
+  showCategory?: boolean;
+};
+
+/** Transactions' hairline row: tile, name over a detail line; on wide lists the detail and category become columns. */
+function Row({
+  ctx,
+  series,
+  detail,
+  amount,
+  hint,
+  hintTone = 'muted',
+  done = false,
+  showCategory = true,
+}: RowProps) {
+  const selected = ctx.selectedKey === series.key;
+  return (
+    <li data-testid={`recurring-series-${series.key}`}>
+      <button
+        type='button'
+        onClick={() => ctx.onOpen(series.key)}
+        aria-current={selected || undefined}
+        className={cn(
+          'grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring @2xl:min-h-11 @2xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_9rem] @2xl:py-0.5',
+          selected ? 'wash-selection hover:wash-selection-hover' : 'hover:wash-hover',
+        )}
+      >
+        <span className='relative'>
+          <SeriesTile series={series} className={cn('@2xl:size-6', done && 'opacity-60')} />
+          {done && series.status === 'ACTIVE' && !series.hidden && (
+            <span className='absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-background'>
+              <Check aria-hidden='true' className='size-3 text-success' />
+            </span>
+          )}
+        </span>
+        <span className='min-w-0'>
+          <span className={cn('block truncate text-body', done && 'text-muted-foreground')}>
+            {series.name}
+          </span>
+          <span className='block truncate text-body-small text-muted-foreground @2xl:hidden'>
+            {detail}
+          </span>
+        </span>
+        <span className='hidden min-w-0 text-body-small text-muted-foreground @2xl:line-clamp-2'>
+          {detail}
+        </span>
+        <span className='hidden min-w-0 text-body-small text-muted-foreground @2xl:block'>
+          {showCategory && (
+            <span className='flex min-w-0 items-center gap-1'>
+              <BankTransactionCategoryIcon category={series.category} className='size-4 shrink-0' />
+              <span className='truncate'>
+                {series.category
+                  ? BANK_TRANSACTION_CATEGORY_META[series.category].label
+                  : 'Uncategorized'}
+              </span>
+            </span>
+          )}
+        </span>
+        <span className='flex min-w-0 flex-col items-end text-right'>
+          <span
+            className={cn(
+              'numeric text-body whitespace-nowrap',
+              series.direction === 'INCOME' && 'text-success',
+              done && 'text-muted-foreground',
+            )}
+          >
+            {amount}
+          </span>
+          {hint && (
+            <span
+              className={cn(
+                'numeric text-body-small whitespace-nowrap @2xl:leading-4',
+                hintTone === 'warning' ? 'text-warning' : 'text-muted-foreground',
+              )}
+            >
+              {hint}
+            </span>
+          )}
+        </span>
+      </button>
+    </li>
+  );
 }
 
 /**
