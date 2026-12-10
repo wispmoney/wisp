@@ -398,8 +398,7 @@ for (const viewport of [
     );
     await expect(properties(page)).toHaveText([
       'ExpectedMon 5 Oct · 10 days late',
-      'Usuallyabout €79',
-      'Range€48 to €160',
+      'Usually€79',
       'Latest payment€160.00 · higher than usual',
       'Per yearabout €1,020',
       'Payments6 since Apr 2026',
@@ -407,6 +406,13 @@ for (const viewport of [
     await expectPropertiesOnOneLine(page);
     await expect(detail(page).getByRole('heading', {name: 'Price history'})).toBeHidden();
     await expectNoHorizontalOverflow(page);
+    await closeDetails(page);
+
+    // Income names its fixed amount an amount, not a price.
+    await openSeries(page, SALARY_KEY);
+    await expect(properties(page).filter({hasText: /^(Amount|Price)/})).toHaveText(
+      'Amount€2,500.00',
+    );
     await closeDetails(page);
 
     // A fixed price lists its prices, newest first, with each change from the price before.
@@ -529,7 +535,7 @@ for (const viewport of [
     await openSeries(page, joinedKey);
     // On while the earlier payments count as this bill's.
     const include = detail(page).getByRole('switch', {
-      name: 'Include payments to Example Motion Ltd',
+      name: 'Count Example Motion Ltd as the same payment',
     });
     const count = properties(page).filter({hasText: /^Payments/});
     await expect(include).toBeChecked();

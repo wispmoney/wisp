@@ -26,7 +26,7 @@ import {useGetRecurringPayments} from '../api/use-get-recurring-payments';
 import {useUpdateRecurringSeries} from '../api/use-update-recurring-series';
 import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
 import {formatBankTransactionCompactDate} from '../utils/formatters';
-import {chartMonth, formatAmount, formatRelativeDays, riseTone} from '../utils/recurring-format';
+import {chartMonth, formatRelativeDays, riseTone} from '../utils/recurring-format';
 import {SeriesTile} from './recurring-series-tile';
 import {TransactionListRow} from './transaction-list-row';
 
@@ -61,6 +61,10 @@ export function RecurringSeriesDetail({
   const income = series.direction === 'INCOME';
   const variable = series.amountKind === 'VARIABLE';
   const ended = series.status === 'ENDED';
+  const sign = income ? '+' : '';
+  const headline = variable
+    ? `about ${sign}${formatWholeMoney(series.typicalAmount, series.currency)}`
+    : `${sign}${formatMoney(series.typicalAmount, series.currency)}`;
   const late = series.flags.includes('LATE');
   const nextLabel = late ? 'Expected' : 'Next payment';
   const yearly = series.monthlyEquivalent !== null ? Number(series.monthlyEquivalent) * 12 : null;
@@ -79,7 +83,7 @@ export function RecurringSeriesDetail({
       <MerchantPanelButtons backLabel='' onClose={onClose} closeLabel='Close details' />
       <PropertyHeader
         kind={{icon: Repeat, label: 'Recurring payment'}}
-        amount={`${income ? '+' : ''}${formatAmount(series)}`}
+        amount={headline}
         amountClassName={cn(income && 'text-success')}
         tile={<SeriesTile series={series} className='size-7' />}
         title={<PropertyTitle>{series.name}</PropertyTitle>}
@@ -112,21 +116,13 @@ export function RecurringSeriesDetail({
             )}
           </PropertyRow>
           {variable ? (
-            <>
-              <PropertyRow label='Usually'>
-                <span className='truncate numeric'>{formatAmount(series)}</span>
-              </PropertyRow>
-              {series.amountRange && (
-                <PropertyRow label='Range'>
-                  <span className='truncate numeric'>
-                    {formatWholeMoney(series.amountRange.low, series.currency)} to{' '}
-                    {formatWholeMoney(series.amountRange.high, series.currency)}
-                  </span>
-                </PropertyRow>
-              )}
-            </>
+            <PropertyRow label='Usually'>
+              <span className='truncate numeric'>
+                {formatWholeMoney(series.typicalAmount, series.currency)}
+              </span>
+            </PropertyRow>
           ) : (
-            <PropertyRow label='Price'>
+            <PropertyRow label={income ? 'Amount' : 'Price'}>
               <span className='truncate numeric'>
                 {formatMoney(series.typicalAmount, series.currency)}
               </span>
@@ -174,7 +170,7 @@ export function RecurringSeriesDetail({
         {continuation && (
           <SwitchRow
             flush
-            label={`Include payments to ${continuation.previousName}`}
+            label={`Count ${continuation.previousName} as the same payment`}
             checked={linked}
             onCheckedChange={(next) =>
               !busy &&
@@ -268,7 +264,7 @@ function PriceHistory({series}: {series: RecurringSeries}) {
   return (
     <section aria-labelledby='price-history-heading'>
       <h3 id='price-history-heading' className='text-card-title'>
-        Price history
+        {series.direction === 'INCOME' ? 'Amount history' : 'Price history'}
       </h3>
       {/* One grid for every run, so prices and changes line up in columns. */}
       <ol className='mt-1 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3'>

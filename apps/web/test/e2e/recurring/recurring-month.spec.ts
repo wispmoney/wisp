@@ -105,7 +105,7 @@ for (const viewport of [
     await expect(detail(page).locator('dl > div').first()).toHaveText(
       'ExpectedMon 12 Oct · 3 days late',
     );
-    await expect(detail(page).locator('dl > div').nth(1)).toHaveText('Usuallyabout €77');
+    await expect(detail(page).locator('dl > div').nth(1)).toHaveText('Usually€77');
     await page.reload();
     await expect(detail(page)).toContainText('Example Energy');
 
