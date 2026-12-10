@@ -36,6 +36,7 @@ export function recurringSeries(
     category: 'ENTERTAINMENT',
     merchantLogoUrl: null,
     thisMonth: {paid: [], due: []},
+    nextMonth: {paid: [], due: []},
     ...overrides,
   } satisfies RecurringSeries;
 }
@@ -45,11 +46,19 @@ const sum = (payments: Pick<RecurringPaidPayment, 'amount'>[]) =>
     payments.reduce((total, {amount}) => total + Math.round(Number(amount ?? 0) * 100), 0) / 100
   ).toFixed(2);
 
+function followingMonth(month: string) {
+  const [year, index] = month.split('-').map(Number);
+  return index === 12 ? `${year + 1}-01` : `${year}-${String(index + 1).padStart(2, '0')}`;
+}
+
 function recurringList(entries: RecurringSeries[], month: string): RecurringSeriesList {
   const shown = entries.map((entry) =>
-    !entry.hidden && entry.status === 'ACTIVE' ? entry : {...entry, thisMonth: null},
+    !entry.hidden && entry.status === 'ACTIVE'
+      ? entry
+      : {...entry, thisMonth: null, nextMonth: null},
   );
   const months = shown.flatMap(({thisMonth}) => (thisMonth ? [thisMonth] : []));
+  const nextMonths = shown.flatMap(({nextMonth}) => (nextMonth ? [nextMonth] : []));
   const total = shown
     .filter(({thisMonth}) => thisMonth !== null)
     .reduce((cents, entry) => cents + Math.round(Number(entry.monthlyEquivalent ?? 0) * 100), 0);
@@ -64,6 +73,10 @@ function recurringList(entries: RecurringSeries[], month: string): RecurringSeri
       month,
       paid: sum(months.flatMap(({paid}) => paid)),
       remaining: sum(months.flatMap(({due}) => due)),
+    },
+    nextMonth: {
+      month: followingMonth(month),
+      remaining: sum(nextMonths.flatMap(({due}) => due)),
     },
     baseCurrency: 'EUR',
   };

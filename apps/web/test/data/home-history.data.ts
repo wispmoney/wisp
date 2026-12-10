@@ -484,6 +484,7 @@ const RECURRING_SERIES_BASE = {
   category: 'HOUSING_AND_UTILITIES',
   merchantLogoUrl: null,
   thisMonth: null,
+  nextMonth: null,
 } satisfies Partial<RecurringSeries>;
 
 export const RENT_KEY = 'a1'.repeat(16);
@@ -532,6 +533,7 @@ export function homeRecurring() {
       monthlyTotal: '1250.00',
       unconvertedCount: 0,
       thisMonth: {month: '2026-11', paid: '1200.00', remaining: '50.00'},
+      nextMonth: {month: '2026-12', remaining: '0.00'},
       baseCurrency: 'EUR',
     },
     income: {
@@ -539,6 +541,7 @@ export function homeRecurring() {
       monthlyTotal: '3000.00',
       unconvertedCount: 0,
       thisMonth: {month: '2026-11', paid: '0.00', remaining: '3000.00'},
+      nextMonth: {month: '2026-12', remaining: '0.00'},
       baseCurrency: 'EUR',
     },
   };

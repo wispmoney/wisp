@@ -57,6 +57,7 @@ function series(overrides: Partial<RecurringSeries> & Pick<RecurringSeries, 'key
     category: 'ENTERTAINMENT',
     merchantLogoUrl: null,
     thisMonth: {paid: [], due: []},
+    nextMonth: {paid: [], due: []},
     ...overrides,
   } satisfies RecurringSeries;
 }
@@ -75,7 +76,9 @@ const toFixed = (amounts: (string | null)[]) =>
 
 function listOf(entries: RecurringSeries[]): RecurringSeriesList {
   const shown = entries.map((entry) =>
-    !entry.hidden && entry.status === 'ACTIVE' ? entry : {...entry, thisMonth: null},
+    !entry.hidden && entry.status === 'ACTIVE'
+      ? entry
+      : {...entry, thisMonth: null, nextMonth: null},
   );
   const counted = shown.filter(({thisMonth}) => thisMonth !== null);
   const total = counted.reduce((sum, entry) => sum + Number(entry.monthlyEquivalent), 0);
@@ -89,6 +92,12 @@ function listOf(entries: RecurringSeries[]): RecurringSeriesList {
       month: '2026-10',
       paid: toFixed(months.flatMap(({paid}) => paid.map(({amount}) => amount))),
       remaining: toFixed(months.flatMap(({due}) => due.map(({amount}) => amount))),
+    },
+    nextMonth: {
+      month: '2026-11',
+      remaining: toFixed(
+        counted.flatMap(({nextMonth}) => nextMonth!.due.map(({amount}) => amount)),
+      ),
     },
     baseCurrency: 'EUR',
   };

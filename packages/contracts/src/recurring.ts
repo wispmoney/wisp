@@ -101,6 +101,8 @@ export type RecurringSeries = {
 	merchantLogoUrl: string | null;
 	/** What a counted series paid and still owes in `asOf`'s calendar month; null for a hidden or ended series. */
 	thisMonth: RecurringSeriesThisMonth | null;
+	/** The payments a counted series is expected to make in the calendar month after `asOf`'s; `paid` stays empty. */
+	nextMonth: RecurringSeriesThisMonth | null;
 };
 
 /** A payment made this month: its booking date and amount in the base currency, null until converted. */
@@ -131,6 +133,13 @@ export type RecurringThisMonth = {
 	remaining: string;
 };
 
+/** One direction's usual amount for every payment its counted series are expected to make next month. */
+export type RecurringNextMonth = {
+	/** `YYYY-MM` of the calendar month after `asOf`. */
+	month: string;
+	remaining: string;
+};
+
 /** One direction's series and total. */
 export type RecurringSeriesList = {
 	/** Shown before hidden; active before ended; larger monthly cost first. */
@@ -140,6 +149,7 @@ export type RecurringSeriesList = {
 	/** Shown active series left out of the total because a payment is not converted yet. */
 	unconvertedCount: number;
 	thisMonth: RecurringThisMonth;
+	nextMonth: RecurringNextMonth;
 	baseCurrency: string | null;
 };
 
