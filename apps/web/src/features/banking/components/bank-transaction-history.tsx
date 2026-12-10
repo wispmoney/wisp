@@ -132,7 +132,11 @@ function MerchantHistory({
           onClick={(event) => onPaymentHistory(merchantGroupId, event.currentTarget)}
           className={`flex min-h-12 w-full items-center gap-3 px-4 text-left text-body text-primary ${ROW_LINK}`}
         >
-          <span className='flex-1'>Payment history</span>
+          <span className='min-w-0 flex-1 truncate'>
+            {merchant
+              ? `All payments ${transaction.direction === 'INCOME' ? 'from' : 'to'} ${merchant.name}`
+              : 'All payments'}
+          </span>
           {merchant && (
             <span aria-hidden='true' className='numeric text-body-small text-muted-foreground'>
               {merchant.count.toLocaleString()}

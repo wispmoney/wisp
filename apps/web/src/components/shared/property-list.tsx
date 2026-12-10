@@ -1,3 +1,4 @@
+import type {LucideIcon} from 'lucide-react';
 import {type ComponentProps, type ReactNode, type Ref} from 'react';
 
 import {Label} from '@/components/ui/label';
@@ -9,6 +10,8 @@ const ROW = 'border-b border-border/60';
 export const PROPERTY_VALUE_HEIGHT = 'min-h-8 max-sm:min-h-11 pointer-coarse:min-h-11';
 
 type PropertyHeaderProps = {
+  /** What the panel shows, as an icon and a label ("Transaction") above the amount. */
+  kind?: {icon: LucideIcon; label: string};
   /** The headline amount; nothing while there is none to show. */
   amount?: ReactNode;
   amountClassName?: string;
@@ -25,6 +28,7 @@ type PropertyHeaderProps = {
 };
 
 export function PropertyHeader({
+  kind,
   amount,
   amountClassName,
   longAmount = false,
@@ -36,6 +40,12 @@ export function PropertyHeader({
 }: PropertyHeaderProps) {
   return (
     <header className={cn('grid gap-2', underBack ? 'pt-8' : 'pr-10')}>
+      {kind && (
+        <p className='-mt-1 flex items-center gap-1.5 text-body-small text-muted-foreground'>
+          <kind.icon aria-hidden='true' className='size-4 shrink-0' />
+          {kind.label}
+        </p>
+      )}
       {amount !== undefined && (
         <p
           data-testid={amountTestId}

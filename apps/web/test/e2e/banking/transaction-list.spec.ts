@@ -2279,7 +2279,7 @@ test('a payee’s history that fails to load says so once in History and loads o
   ]);
 });
 
-test('a payee’s first payment says so in History, with no totals, months or payment history', async ({
+test('a payee’s first payment says so in History, with no totals, months or link to its merchant', async ({
   page,
 }) => {
   await mockLedger(page, worstCase(), {accounts: 'several'});
@@ -2311,7 +2311,7 @@ test('a payee’s first payment says so in History, with no totals, months or pa
   await expect(summary.getByTestId('history-figure')).toHaveCount(0);
   await expect(inspector.getByTestId('merchant-months')).toHaveCount(0);
   await expect(inspector.getByRole('list', {name: 'Payments around this one'})).toHaveCount(0);
-  await expect(inspector.getByRole('button', {name: 'Payment history'})).toHaveCount(0);
+  await expect(inspector.getByRole('button', {name: /^All payments/})).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
 });
 
@@ -3088,11 +3088,12 @@ for (const theme of ['light', 'dark'] as const) {
               await full.evaluate((element) => element.scrollWidth <= element.clientWidth),
             ).toBe(true);
           }
-          if (index === 3)
-            await expect(inspector.getByTestId('left-out-setting')).toContainText(
-              'Its account is hidden from totals.',
-            );
-          leftOutHeights.push((await boxOf(inspector.getByTestId('left-out-setting'))).height);
+          // The last row's account is hidden, which keeps it out of totals with the switch off.
+          const leftOut = inspector.getByTestId('left-out-setting');
+          await expect(leftOut).toHaveText(
+            `Leave out of totals${index === 3 ? 'Its account is hidden from totals.' : ''}`,
+          );
+          if (index !== 3) leftOutHeights.push((await boxOf(leftOut)).height);
           await expectNoHorizontalOverflow(page);
           await page.keyboard.press('Escape');
           await expect(page).not.toHaveURL(/transactionId/);

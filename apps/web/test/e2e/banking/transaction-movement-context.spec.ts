@@ -350,8 +350,8 @@ test.describe('the Own transfer switch', () => {
           handBack.x > status.x + status.width / 2;
         expect(sameLine, state.status).toBe(state.status.length < 20);
       }
-      await expect(inspector.getByTestId('left-out-setting')).toContainText(
-        state.ownTransfer ? 'Outside income and spending already.' : 'Counted in every total.',
+      await expect(inspector.getByTestId('left-out-setting')).toHaveText(
+        `Leave out of totals${state.ownTransfer ? 'Outside income and spending already.' : ''}`,
       );
     }
 
