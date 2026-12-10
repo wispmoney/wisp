@@ -52,7 +52,7 @@ const rowButton = (page: Page, name: string) =>
   page.getByRole('button', {name: new RegExp(`^${name} `)});
 const pageScrollsSideways = (page: Page) =>
   page.evaluate(() =>
-    [document.documentElement, document.querySelector('[data-sidebar="inset"]')].some(
+    [document.documentElement, document.querySelector('[data-page-scroller]')].some(
       (scroller) => scroller && scroller.scrollWidth > scroller.clientWidth,
     ),
   );

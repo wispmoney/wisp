@@ -44,13 +44,13 @@ type LedgerSelection = {
 
 const LEDGER_LIST = 'divide-y divide-border/60';
 const DAY_HEADING =
-  'flex items-baseline justify-between gap-3 border-b border-border/60 px-4 pt-2 pb-1 text-body-small';
+  'flex items-baseline justify-between gap-3 border-b border-border/60 px-(--page-inset) pt-2 pb-1 text-body-small';
 const ROW = 'grid grid-cols-[auto_minmax(0,1fr)]';
-const ROW_LEAD = 'grid place-items-center pl-4';
+const ROW_LEAD = 'grid place-items-center pl-(--page-inset)';
 const ROW_TILE = '@2xl:size-6';
 // One set of tracks for every row, so Category sits in the same place with or without accounts.
 const ROW_BODY =
-  'grid min-h-15 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2 pr-4 pl-3 @2xl:min-h-11 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_9rem] @2xl:py-1';
+  'grid min-h-15 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2 pr-(--page-inset) pl-3 @2xl:min-h-11 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_9rem] @2xl:py-1';
 /** More rows than the tallest screen shows; the page clips them to the room the list has. */
 const SKELETON_DAYS = [3, 5, 4, 6, 2, 5, 4, 3, 6, 4, 5, 3];
 
@@ -113,7 +113,7 @@ export function BankTransactionLedger({
 
   if (!groupByDay) {
     return (
-      <div className='@container -mx-4' data-testid='bank-transaction-ledger'>
+      <div className='@container -mx-(--page-inset)' data-testid='bank-transaction-ledger'>
         <ul aria-label='Transactions' className={cn(LEDGER_LIST, 'border-t border-border/60')}>
           {transactions.map(row)}
         </ul>
@@ -129,7 +129,7 @@ export function BankTransactionLedger({
 
   return (
     // The rows lay out by the list's own width, which the rail beside it narrows.
-    <div className='@container -mx-4 grid gap-2' data-testid='bank-transaction-ledger'>
+    <div className='@container -mx-(--page-inset) grid gap-2' data-testid='bank-transaction-ledger'>
       {[...days].map(([day, rows]) => {
         const label = formatLedgerDay(day);
         const totals = dayTotals?.get(day);
@@ -201,7 +201,7 @@ export function BankTransactionLedgerSkeleton() {
   const {accounts} = useActiveBankAccounts();
   const showAccount = accounts.length > 1;
   return (
-    <div className='@container -mx-4 grid gap-2' aria-busy='true'>
+    <div className='@container -mx-(--page-inset) grid gap-2' aria-busy='true'>
       <LoadingLabel>Loading transactions</LoadingLabel>
       {SKELETON_DAYS.map((rows, index) => (
         <SkeletonDay key={index} rows={rows} showAccount={showAccount} />
@@ -213,7 +213,7 @@ export function BankTransactionLedgerSkeleton() {
 /** One day of the list's shape for an empty page, fading out. It never pulses, so it doesn't read as loading. */
 export function BankTransactionLedgerPreview() {
   return (
-    <div className='@container -mx-4 [mask-image:linear-gradient(to_bottom,black_30%,transparent)] [&_.animate-pulse]:animate-none'>
+    <div className='@container -mx-(--page-inset) [mask-image:linear-gradient(to_bottom,black_30%,transparent)] [&_.animate-pulse]:animate-none'>
       <SkeletonDay rows={3} showAccount={false} />
     </div>
   );

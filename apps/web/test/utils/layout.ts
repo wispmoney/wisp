@@ -139,7 +139,7 @@ export async function expectNoHorizontalOverflow(page: Page) {
   await expect
     .poll(() =>
       page.evaluate(() => {
-        const card = document.querySelector('[data-sidebar="inset"]');
+        const card = document.querySelector('[data-page-scroller]');
         return (
           document.documentElement.scrollWidth <= window.innerWidth &&
           (!card || card.scrollWidth <= card.clientWidth)
@@ -150,14 +150,17 @@ export async function expectNoHorizontalOverflow(page: Page) {
 }
 
 /**
- * What scrolls the page: the content card from `md` (768px) up, where the window never scrolls, or the document on
- * phones.
+ * What scrolls the page: the content card's viewport from `md` (768px) up, where the window never scrolls, or the
+ * document on phones.
  */
 export function pageScroller(page: Page) {
   return (page.viewportSize()?.width ?? 0) >= 768
-    ? page.locator('[data-sidebar="inset"]')
+    ? page.locator('[data-page-scroller]')
     : page.locator('html');
 }
+
+/** The content card the pages sit in from `md` up: its box, hairline and colour. */
+export const contentCard = (page: Page) => page.locator('[data-sidebar="inset"]');
 
 /**
  * An open details panel from `lg` up is a card of its own, 8px from the window's edges and from the content card, which
@@ -168,7 +171,7 @@ export async function expectPanelBesideCard(page: Page, panel: Locator, what: st
   await expect(panel).toBeVisible();
   await animationsSettled(panel);
   const cardEdge = () =>
-    pageScroller(page).evaluate((element) => {
+    contentCard(page).evaluate((element) => {
       const box = element.getBoundingClientRect();
       const edge = document.elementFromPoint(box.right - 2, box.y + box.height / 2);
       return {right: box.right, inCard: !!edge && element.contains(edge)};

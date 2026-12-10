@@ -21,7 +21,10 @@ export function PeriodPicker({
       ?.scrollIntoView({block: 'nearest', inline: 'nearest'});
   }, [value, options.length]);
   return (
-    <div ref={ref} className='-mx-4 [scrollbar-width:none] overflow-x-auto px-4'>
+    <div
+      ref={ref}
+      className='-mx-(--page-inset) [scrollbar-width:none] overflow-x-auto px-(--page-inset)'
+    >
       <ToggleGroup
         type='single'
         value={value}

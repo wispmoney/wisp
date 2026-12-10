@@ -24,7 +24,8 @@ The product is Wisp, store and trade name Wisp Money. The brand colours:
 
 The mark is a ribbon W: two wide downstrokes over two narrower upstrokes, the last upstroke split
 at its top end. The wordmark sets "wisp" in Manrope ExtraBold, outlined to paths; the lockups pair
-it with the symbol, side by side or stacked. The app shows the symbol (`src/assets/logo.tsx`).
+it with the symbol, side by side or stacked. The app shows the symbol (`src/assets/logo.tsx`), the
+open sidebar the horizontal lockup.
 
 The app icons use a shaded depth version, everything else the flat one. Keep clear space of one
 front-strip width all round. The split (`split` on the symbol) shows only from 40 px up, never in favicons.
@@ -109,7 +110,8 @@ overhanging.
 
 The shell puts one content column beside the sidebar, or under a phone header above a tab bar;
 Settings uses a narrower one. From `md` the content scrolls in a `content` card 8px inside the
-window (`SidebarInset`); phones have none.
+window (`SidebarInset`), content 24px in; phones have none. Scrollbars follow the input
+(`ScrollArea`).
 Responsive behaviour is structural: tables scroll or become rows; nothing needs hover.
 
 Controls are 32px tall; phone and coarse-pointer targets are at least 44px.
@@ -283,10 +285,9 @@ a large icon on its own.
   failed load uses `destructive`. The glyph names the state (`CloudOff` for a server failure,
   `WifiOff` offline, `SearchX` no match, `FileQuestion` not found, the feature's own glyph for
   nothing yet), never the action.
-- **Gaps.** A one-line gap in a list stays plain muted text, not a state.
+- **Gaps.** A one-line gap in a list stays plain muted text.
 - **Actions.** Outline buttons by default; a ghost button for a second, wider way out (Search all
-  dates). The primary button appears only when the state carries the page's only action (Connect a
-  bank, Create token).
+  dates). The primary button only for the page's only action (Connect a bank, Create token).
 - **First run.** A list's nothing-yet state may preview static rows in the row shape, hidden from
   assistive technology and never pulsing.
 
@@ -301,8 +302,7 @@ Navigation is a quiet index without breadcrumbs; the title and active item say w
   The open tab has a pill and a semibold label.
   Sub-pages show back and a centred title; Settings' back returns where it was opened.
 - **Pages to read:** Help, the privacy notice and Terms use
-  `src/features/support/components/document-layout.tsx`, not the app shell; links from the app
-  open them in a new tab.
+  `src/features/support/components/document-layout.tsx`, not the app shell, in a new tab.
 - **Badges:** the uncategorized count on Transactions, a `warning` dot on Accounts for a bank that needs
   attention; the link's name says what each means.
 

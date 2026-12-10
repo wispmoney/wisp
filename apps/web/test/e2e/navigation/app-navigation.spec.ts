@@ -114,7 +114,7 @@ test.describe('the Wisp mark', () => {
     await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(?:\?|$)/);
   });
 
-  test('the sidebar mark is 22px beside the name in a 32px home link, alone in a 36px one when collapsed', async ({
+  test('the sidebar shows the logo lockup in a 36px home link, and the symbol alone in the same place when collapsed', async ({
     page,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
@@ -122,21 +122,26 @@ test.describe('the Wisp mark', () => {
     await page.goto('/insights');
     const sidebar = page.getByTestId('app-sidebar');
     const link = sidebar.getByRole('link', {name: 'Wisp home'});
-    await expect(link).toHaveText('Wisp');
-    const [target, mark, name] = await Promise.all([
+    const [target, symbol, wordmark] = await Promise.all([
       boxOf(link),
-      boxOf(link.locator('svg')),
-      boxOf(link.getByText('Wisp')),
+      boxOf(link.locator('svg').first()),
+      boxOf(link.locator('svg').nth(1)),
     ]);
-    expect(target.height).toBe(32);
-    expect(mark).toMatchObject({width: 22, height: 22});
-    expect(name.x).toBeGreaterThan(mark.x + mark.width);
-    expect(Math.abs(name.y + name.height / 2 - (mark.y + mark.height / 2))).toBeLessThanOrEqual(1);
+    expect(target.height).toBe(36);
+    expect(symbol).toMatchObject({width: 30, height: 30});
+    // The master lockup in its units: the symbol 918.74 wide, then a 290.66 gap and the 1915-wide wordmark, its
+    // box level with the symbol's.
+    const unit = symbol.width / 918.74;
+    expect(Math.abs(wordmark.x - (symbol.x + symbol.width) - 290.66 * unit)).toBeLessThanOrEqual(
+      0.5,
+    );
+    expect(Math.abs(wordmark.width - 1915 * unit)).toBeLessThanOrEqual(0.5);
+    expect({y: wordmark.y, height: wordmark.height}).toEqual({y: symbol.y, height: symbol.height});
 
     await sidebar.getByRole('button', {name: 'Collapse sidebar'}).click();
-    await expect(link.getByText('Wisp')).toBeHidden();
+    await expect(link.locator('svg').nth(1)).toBeHidden();
     await expect.poll(async () => await boxOf(link)).toMatchObject({width: 36, height: 36});
-    expect(await boxOf(link.locator('svg'))).toMatchObject({width: 22, height: 22});
+    expect(await boxOf(link.locator('svg').first())).toMatchObject({width: 30, height: 30});
 
     await link.click();
     await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(?:\?|$)/);

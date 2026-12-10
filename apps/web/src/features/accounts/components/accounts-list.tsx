@@ -43,7 +43,7 @@ const ATTENTION_ID = 'accounts-attention';
 
 export function AccountsHeader({attention}: {attention: number}) {
   return (
-    <header className='-mx-4 -mt-2.75 -mb-1.75 flex h-12 items-center gap-2 px-4'>
+    <header className='-mx-(--page-inset) -mt-2.75 -mb-1.75 flex h-12 items-center gap-2 px-(--page-inset)'>
       <h1 className='min-w-0 truncate text-page-title'>Accounts</h1>
       {attention > 0 && (
         <Button
@@ -147,7 +147,7 @@ export function AccountsList({
           </AlertTitle>
         </Alert>
       )}
-      <div className='-mx-4 mt-8 grid grid-cols-1 gap-6 max-sm:mt-6'>
+      <div className='-mx-(--page-inset) mt-8 grid grid-cols-1 gap-6 max-sm:mt-6'>
         {groups.map((group) => (
           <BankSection
             key={group.key}
@@ -251,7 +251,7 @@ function BankSection({
 
   return (
     <section aria-labelledby={headingId} id={id} data-testid={`bank-group-${group.key}`}>
-      <div className='flex min-h-11 items-center gap-2.5 border-b border-border/60 px-4 pb-1.5 text-body-small'>
+      <div className='flex min-h-11 items-center gap-2.5 border-b border-border/60 px-(--page-inset) pb-1.5 text-body-small'>
         <BankMark group={group} artwork={artwork} />
         <h2 id={headingId} className='min-w-0 truncate text-body font-medium'>
           {group.name ?? UNKNOWN_BANK}
@@ -374,7 +374,7 @@ function AccountRow({
       aria-current={open || undefined}
       data-testid={`account-row-${account.id}`}
       className={cn(
-        'grid min-h-16 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring @2xl:min-h-12 @2xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,3fr)_10rem]',
+        'grid min-h-16 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-(--page-inset) py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring @2xl:min-h-12 @2xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,3fr)_10rem]',
         open ? 'wash-selection hover:wash-selection-hover' : 'hover:wash-hover',
         account.isHidden && 'text-muted-foreground',
       )}
@@ -427,8 +427,8 @@ function AccountsSkeleton() {
         </p>
         <Bone className='mt-1 h-9 w-[7em]' />
       </div>
-      <div aria-hidden='true' className='-mx-4 mt-8 max-sm:mt-6'>
-        <p className='border-b border-border/60 px-4 pb-1.5 text-body-small'>
+      <div aria-hidden='true' className='-mx-(--page-inset) mt-8 max-sm:mt-6'>
+        <p className='border-b border-border/60 px-(--page-inset) pb-1.5 text-body-small'>
           <TextBone className='w-[6em]' />
         </p>
         <ul className='grid grid-cols-1 px-1'>

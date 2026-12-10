@@ -28,10 +28,10 @@ import {
   atLargeText,
   boxOf,
   brokenAmounts,
+  contentCard,
   expectLoaded,
   expectNoHorizontalOverflow,
   expectPanelBesideCard,
-  pageScroller,
 } from '../../utils/layout';
 
 const layouts = [
@@ -589,10 +589,10 @@ for (const [name, data] of Object.entries(shellData)) {
         const sidebar = page.locator('[data-sidebar="sidebar"]');
         const edge = await boxOf(sidebar.locator('xpath=..'));
         expect({x: edge.x, height: edge.height}).toEqual({x: 0, height: 900});
-        // The content card starts at the sidebar's edge; the title sits 16px inside its hairline.
-        const card = await boxOf(pageScroller(page));
+        // The content card starts at the sidebar's edge; the title sits 24px inside its hairline.
+        const card = await boxOf(contentCard(page));
         expect(card.x).toBe(edge.x + edge.width);
-        expect(title.x).toBe(card.x + 1 + 16);
+        expect(title.x).toBe(card.x + 1 + 24);
         expect.soft(await outside(sidebar, 'a, button, span')).toEqual([]);
         await expect(sidebar.getByText(data.account.email)).toHaveCount(0);
         const settings = await boxOf(sidebar.getByRole('link', {name: 'Settings'}));

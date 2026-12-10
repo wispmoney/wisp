@@ -3,12 +3,7 @@ import type {Locator, Page} from '@playwright/test';
 import {HOME_REVIEW_COUNTS, mockSyntheticHome} from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {mockEmptyRecurringLists, mockJson} from '../../utils/api-mocks';
-import {
-  boxOf,
-  effectiveOpacity,
-  expectNoHorizontalOverflow,
-  pageScroller,
-} from '../../utils/layout';
+import {boxOf, effectiveOpacity, expectNoHorizontalOverflow} from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
@@ -34,15 +29,16 @@ const desktopPages = [
   {label: 'Home', url: HOME, heading: null, title: 'Wisp'},
 ];
 
-/** The content card's box and colour, and whether it or the window scrolls. */
+/** The content card's box and colour, and whether its viewport or the window scrolls. */
 const contentCard = (page: Page) =>
-  pageScroller(page).evaluate((card) => {
+  page.locator('[data-sidebar="inset"]').evaluate((card) => {
     const {x, y, width, height} = card.getBoundingClientRect();
+    const viewport = card.querySelector('[data-page-scroller]')!;
     return {
       box: {x, y, width, height},
       colour: getComputedStyle(card).backgroundColor,
       border: getComputedStyle(card).borderTopWidth,
-      scrolls: card.scrollHeight > card.clientHeight,
+      scrolls: viewport.scrollHeight > viewport.clientHeight,
       windowScrolls: document.documentElement.scrollHeight > window.innerHeight,
     };
   });
@@ -57,7 +53,13 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   const sidebar = page.getByTestId('app-sidebar');
   const nav = sidebar.getByRole('navigation', {name: 'Primary'});
   await expect(page.getByTestId('app-tab-bar')).toBeHidden();
-  await expect(sidebar.getByRole('link', {name: 'Wisp home'})).toHaveText('Wisp');
+  // Open, the sidebar shows the logo's horizontal lockup: the symbol, then the outlined wordmark, at least 96px across.
+  const homeLink = sidebar.getByRole('link', {name: 'Wisp home'});
+  const symbol = homeLink.locator('svg').first();
+  const wordmark = homeLink.locator('svg').nth(1);
+  const [symbolOpen, wordmarkBox] = await Promise.all([boxOf(symbol), boxOf(wordmark)]);
+  expect(wordmarkBox.x + wordmarkBox.width - symbolOpen.x).toBeGreaterThanOrEqual(96);
+  const iconsOpen = await sidebarIconsX(sidebar);
   await expect(sidebar.getByRole('button', {name: 'Add data'})).toBeVisible();
   await expect(sidebar.getByText('Plan')).toBeVisible();
   await expect(sidebar.getByText('Coming soon')).toBeVisible();
@@ -81,6 +83,16 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
     scrolls: true,
     windowScrolls: false,
   });
+  // With a mouse the card scrolls under the shared ScrollArea bar, by the wheel as well, never the window.
+  const viewport = page.locator('[data-page-scroller]');
+  expect(await viewport.evaluate((element) => getComputedStyle(element).scrollbarWidth)).toBe(
+    'none',
+  );
+  await expect(cardScrollbar(page)).toBeVisible();
+  await viewport.hover();
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   // The open page's item is raised on the card's colour, inside a hairline.
   const raised = (link: Locator) =>
     link.evaluate((element) => ({
@@ -99,10 +111,32 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
     await expect(link).toHaveAttribute('aria-current', 'page');
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
     if (heading) await expect(page.getByRole('heading', {level: 1})).toHaveText(heading);
+    // A page's content starts 24px inside the card's hairline, at the top and at the side.
+    if (label === 'Insights' || label === 'Recurring') {
+      const [title, inside] = await Promise.all([
+        boxOf(page.getByRole('heading', {level: 1})),
+        boxOf(page.locator('[data-page-scroller]')),
+      ]);
+      expect({top: title.y - inside.y, left: title.x - inside.x}, label).toEqual({
+        top: 24,
+        left: 24,
+      });
+    }
   }
 
   await sidebar.getByRole('button', {name: 'Collapse sidebar'}).click();
   await expect(sidebar.getByRole('button', {name: 'Expand sidebar'})).toBeVisible();
+  // Collapsed, the symbol stays exactly where it was and the wordmark goes; the items' icons keep their place too.
+  await expect(wordmark).toBeHidden();
+  await expect
+    .poll(async () => {
+      const box = await boxOf(symbol);
+      return [box.x - symbolOpen.x, box.y - symbolOpen.y, box.width - symbolOpen.width].every(
+        (change) => Math.abs(change) <= 0.5,
+      );
+    })
+    .toBe(true);
+  expect(await sidebarIconsX(sidebar)).toEqual(iconsOpen);
   // Collapsed, Settings is its icon alone.
   await expect
     .poll(async () => (await boxOf(footer.getByRole('link', {name: 'Settings'}))).width)
@@ -120,9 +154,30 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
       return {...box, x: box.x - narrow.width, width: box.width + narrow.width};
     })
     .toEqual({x: 0, y: 8, width: 1440 - 8, height: 900 - 16});
+  // Collapsed items are named beside them, over everything in the card, the Transactions totals included. The card's
+  // bar stops where those totals start.
+  await nav.getByRole('link', {name: /^Transactions/}).click();
+  const totals = page.getByTestId('transactions-totals-footer');
+  await expect(totals).toBeVisible();
+  for (const [control, name] of [
+    [footer.getByRole('link', {name: 'Settings'}), 'Settings'],
+    [sidebar.getByRole('button', {name: 'Add data'}), 'Add data'],
+  ] as const) {
+    await control.hover();
+    const tip = page.locator('[data-radix-popper-content-wrapper]').filter({hasText: name});
+    await expect(tip).toBeVisible();
+    expect(await topmostAtCentre(tip), name).toBe(true);
+    await page.mouse.move(700, 400, {steps: 2});
+    await expect(tip).toBeHidden();
+  }
+  await expect
+    .poll(async () => {
+      const [track, bar] = await Promise.all([boxOf(cardScrollbar(page)), boxOf(totals)]);
+      return Math.abs(track.y + track.height - bar.y) <= 0.5;
+    })
+    .toBe(true);
   await page.reload();
   await expect(sidebar.getByRole('button', {name: 'Expand sidebar'})).toBeVisible();
-  await expect(nav.getByRole('link', {name: 'Home'})).toHaveAttribute('aria-current', 'page');
   await nav.getByRole('link', {name: 'Insights'}).click();
   await expect(page).toHaveURL(/\/insights(?:\?|$)/);
 
@@ -136,6 +191,24 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   await page.reload();
   await expect(sidebar.getByRole('button', {name: 'Collapse sidebar'})).toBeVisible();
 });
+
+/** Where each sidebar item's icon starts across: the pages and Settings. */
+const sidebarIconsX = (sidebar: Locator) =>
+  sidebar
+    .locator('[data-sidebar="menu-button"] svg')
+    .evaluateAll((icons) => icons.map((icon) => icon.getBoundingClientRect().x));
+
+/** The ScrollArea bar of the content card's viewport. */
+const cardScrollbar = (page: Page) =>
+  page.locator('[data-sidebar="inset"] > div > [data-orientation="vertical"]');
+
+/** Whether the element is what shows at its own centre, above everything else. */
+const topmostAtCentre = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return !!hit && element.contains(hit);
+  });
 
 /** Records the names of the tab bar's animations as they start, from the page's first paint. */
 type TabMotion = {name: string; end: number};
@@ -181,6 +254,27 @@ const tabLook = (tab: Locator, label: string) =>
         : null,
     };
   }, label);
+
+test.describe('on a tablet', () => {
+  test.use({viewport: {width: 1024, height: 768}, hasTouch: true, isMobile: true});
+
+  test("the content card scrolls natively, with the touch screen's own bar", async ({
+    page,
+  }) => {
+    await mockPages(page);
+    await page.goto('/');
+    await expect(page.getByTestId('app-sidebar')).toBeVisible();
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+    const viewport = page.locator('[data-page-scroller]');
+    expect(await viewport.evaluate((element) => getComputedStyle(element).scrollbarWidth)).toBe(
+      'auto',
+    );
+    await expect(page.locator('[data-orientation="vertical"][style*="--radix"]')).toHaveCount(0);
+    await viewport.evaluate((element) => element.scrollBy(0, 300));
+    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+});
 
 test('the phone tabs reach every page, marking the open one, with Settings and Add data in the header', async ({
   page,
