@@ -1,39 +1,42 @@
 import {Link} from '@tanstack/react-router';
-import type {BankTransaction, RecurringSeries} from '@wisp/contracts';
+import type {BankTransaction, RecurringPriceRun, RecurringSeries} from '@wisp/contracts';
 import {differenceInCalendarMonths, format} from 'date-fns';
-import {CircleAlert, CircleCheck, Clock, Link2, Link2Off, Repeat, RepeatOff} from 'lucide-react';
-import {Fragment, useLayoutEffect, useRef, useState} from 'react';
-import {Bar, BarChart, Cell, XAxis, type XAxisTickContentProps} from 'recharts';
+import {Repeat} from 'lucide-react';
+import {useLayoutEffect, useRef, useState} from 'react';
+import {Bar, BarChart, XAxis, type XAxisTickContentProps} from 'recharts';
 
-import {LoadMore} from '@/components/shared/load-more';
-import {PendingLabel} from '@/components/shared/pending-label';
+import {
+  PropertyHeader,
+  PropertyList,
+  PropertyRow,
+  PropertyTitle,
+} from '@/components/shared/property-list';
 import {LoadErrorState} from '@/components/shared/state-message';
+import {SwitchRow} from '@/components/shared/switch-row';
 import {TextAction} from '@/components/shared/text-action';
-import {Badge} from '@/components/ui/badge';
-import {Card} from '@/components/ui/card';
 import {ChartContainer, ChartTooltip} from '@/components/ui/chart';
 import {Skeleton} from '@/components/ui/skeleton';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
+import {categoryLabel} from '@/features/dashboard/utils/format';
 import {formatMoney, formatWholeMoney} from '@/features/dashboard/utils/money';
 import {MerchantPanelButtons} from '@/features/merchants/components/merchant-detail';
-import {SettingsRowButton} from '@/features/settings/components/settings-group';
 import {cn} from '@/utils/cn';
 
 import {useGetRecurringPayments} from '../api/use-get-recurring-payments';
 import {useUpdateRecurringSeries} from '../api/use-update-recurring-series';
 import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
 import {formatBankTransactionCompactDate} from '../utils/formatters';
-import {
-  chartMonth,
-  formatAmount,
-  formatMonthlyEquivalent,
-  formatPriceChange,
-  formatRelativeDays,
-  isPast,
-} from '../utils/recurring-format';
-import {type PaymentPeriod, paymentPeriods} from '../utils/recurring-periods';
+import {chartMonth, formatAmount, formatRelativeDays} from '../utils/recurring-format';
 import {SeriesTile} from './recurring-series-tile';
 import {TransactionListRow} from './transaction-list-row';
+
+/** Payments listed in the panel; the rest are in Transactions. */
+const LISTED = 5;
+/** Payments in a varying amount's chart: the latest twelve, enough to see how much it moves. */
+const CHART_SIZE = 12;
+
+const weekday = (date: string) => format(parseCalendarDate(date), 'EEE d MMM');
+const monthYear = (date: string) => format(parseCalendarDate(date), 'MMM yyyy');
 
 export function RecurringSeriesDetail({
   series,
@@ -50,372 +53,258 @@ export function RecurringSeriesDetail({
   onOpenPayment: (transactionId: string) => void;
 }) {
   const {update, isPending: busy, saving} = useUpdateRecurringSeries();
-  const hideNote = series.hidden
-    ? 'Put it back in your bills and totals'
-    : 'Leave it out of your bills and totals';
-  const {continuation} = series;
-  const isIncome = series.direction === 'INCOME';
-  const monthly = formatMonthlyEquivalent(series, baseCurrency);
-  const yearly = series.monthlyEquivalent !== null ? Number(series.monthlyEquivalent) * 12 : null;
+  const query = useGetRecurringPayments(series.key);
+  const transactions = query.data?.pages.flatMap((page) => page.transactions) ?? [];
+  const total = query.data?.pages[query.data.pages.length - 1].total ?? series.transactionCount;
+  const income = series.direction === 'INCOME';
   const variable = series.amountKind === 'VARIABLE';
-  const state = [
-    RECURRING_CADENCE_LABELS[series.cadence],
-    series.hidden && 'Hidden',
-    series.status === 'ENDED' && 'Ended',
-    monthly,
-  ].filter(Boolean);
+  const ended = series.status === 'ENDED';
+  const late = series.flags.includes('LATE');
+  const nextLabel = late ? 'Expected' : 'Next payment';
+  const yearly = series.monthlyEquivalent !== null ? Number(series.monthlyEquivalent) * 12 : null;
+  const category = categoryLabel(series.category ?? '');
+  const {continuation} = series;
+  // A switch shows the state being saved, and goes back if saving fails.
+  const hidden = saving?.kind === 'hidden' ? saving.hidden : series.hidden;
+  const linked = saving?.kind === 'linked' ? saving.linked : !!continuation?.linked;
 
   return (
     <section
       aria-label='Recurring payment details'
-      className='@container relative grid grid-cols-1 gap-5'
+      className='@container relative grid grid-cols-1 gap-6'
       aria-busy={busy || undefined}
     >
       <MerchantPanelButtons backLabel='' onClose={onClose} closeLabel='Close details' />
-      <header className='grid justify-items-center gap-2 text-center'>
-        <SeriesTile series={series} className='size-14' />
-        <h2 className='mt-1 max-w-full px-10 text-section-title leading-snug wrap-anywhere'>
-          {series.name}
-        </h2>
-        <p
-          className={cn(
-            'max-w-full numeric text-3xl leading-tight font-medium tracking-tight wrap-anywhere',
-            isIncome && 'text-success',
+      <PropertyHeader
+        kind={{icon: Repeat, label: 'Recurring payment'}}
+        amount={`${income ? '+' : ''}${formatAmount(series)}`}
+        amountClassName={cn(income && 'text-success')}
+        tile={<SeriesTile series={series} className='size-7' />}
+        title={<PropertyTitle>{series.name}</PropertyTitle>}
+        caption={[RECURRING_CADENCE_LABELS[series.cadence], category, ended && 'Ended']
+          .filter(Boolean)
+          .join(' · ')}
+      />
+
+      {variable ? (
+        query.data && (
+          <PaymentChart series={series} transactions={transactions.slice(0, CHART_SIZE)} />
+        )
+      ) : (
+        <PriceHistory series={series} />
+      )}
+
+      <div className='grid grid-cols-1'>
+        <PropertyList>
+          <PropertyRow label={ended ? 'Latest payment' : nextLabel}>
+            {ended ? (
+              <span className='truncate'>{weekday(series.lastDate)}</span>
+            ) : (
+              <span className={cn('truncate', late && 'text-warning')}>
+                {weekday(series.nextExpectedDate)}
+                <span className={cn(!late && 'text-muted-foreground')}>
+                  {' · '}
+                  {formatRelativeDays(series.nextExpectedDate, asOf)}
+                </span>
+              </span>
+            )}
+          </PropertyRow>
+          {variable ? (
+            <>
+              <PropertyRow label='Usually'>
+                <span className='truncate numeric'>{formatAmount(series)}</span>
+              </PropertyRow>
+              {series.amountRange && (
+                <PropertyRow label='Range'>
+                  <span className='truncate numeric'>
+                    {formatWholeMoney(series.amountRange.low, series.currency)} to{' '}
+                    {formatWholeMoney(series.amountRange.high, series.currency)}
+                  </span>
+                </PropertyRow>
+              )}
+            </>
+          ) : (
+            <PropertyRow label='Price'>
+              <span className='truncate numeric'>
+                {formatMoney(series.typicalAmount, series.currency)}
+              </span>
+            </PropertyRow>
           )}
-        >
-          {isIncome && '+'}
-          {formatAmount(series)}
-        </p>
-        <p className='flex flex-wrap justify-center gap-x-1.5 text-body-small text-muted-foreground'>
-          {state.map((part, index) => (
-            <Fragment key={index}>
-              {index > 0 && <span aria-hidden>·</span>}
-              <span className={cn(part === monthly && 'numeric')}>{part}</span>
-            </Fragment>
-          ))}
-        </p>
-        <Badges series={series} />
-      </header>
-
-      <dl className='grid grid-cols-1 overflow-hidden rounded-lg border bg-card @xs:grid-cols-2 [&>div+div]:border-t @xs:[&>div:nth-child(2)]:border-t-0 @xs:[&>div:nth-child(even)]:border-l'>
-        <Fact
+          {series.flags.includes('HIGHER_THAN_USUAL') && (
+            <PropertyRow label='Latest payment'>
+              {/* The amount stays whole; the words give way on a narrow panel. */}
+              <span className='flex min-w-0 text-warning'>
+                <span className='numeric whitespace-nowrap'>
+                  {formatMoney(series.latestAmount, series.currency)}
+                </span>
+                <span className='truncate'>{'\u00a0· higher than usual'}</span>
+              </span>
+            </PropertyRow>
+          )}
+          {yearly !== null && (
+            <PropertyRow label='Per year'>
+              <span className='truncate numeric'>
+                {variable && 'about '}
+                {formatWholeMoney(yearly, baseCurrency)}
+              </span>
+            </PropertyRow>
+          )}
+          <PropertyRow label='Payments'>
+            <span className='truncate'>
+              {series.transactionCount}
+              <span className='text-muted-foreground'> since {monthYear(series.firstDate)}</span>
+            </span>
+          </PropertyRow>
+        </PropertyList>
+        {/* Saving leaves the switches focusable, so focus stays on one when its change opens another series. */}
+        <SwitchRow
+          flush
           label={
-            isPast(series)
-              ? 'Last paid'
-              : `Next · ${formatRelativeDays(series.nextExpectedDate, asOf)}`
+            income
+              ? 'Hide from recurring income and totals'
+              : 'Hide from recurring bills and totals'
           }
-          value={
-            isPast(series)
-              ? formatBankTransactionCompactDate(series.lastDate)
-              : format(parseCalendarDate(series.nextExpectedDate), 'EEE d MMM')
+          checked={hidden}
+          onCheckedChange={(next) =>
+            !busy && void update({kind: 'hidden', key: series.key, hidden: next})
           }
         />
-        {/* Estimates are whole amounts, and their "about" sits in the label, so the largest still fits a phone. */}
-        <Fact
-          label={variable ? 'Usually about' : 'Price'}
-          value={
-            variable
-              ? formatWholeMoney(series.typicalAmount, series.currency)
-              : formatMoney(series.typicalAmount, series.currency)
-          }
-          numeric
-        />
-        <Fact
-          label={variable ? 'A year, about' : 'A year'}
-          value={yearly === null ? '—' : formatWholeMoney(yearly, baseCurrency)}
-          numeric
-        />
-        <Fact
-          label={`Since ${format(parseCalendarDate(series.firstDate), 'MMM yyyy')}`}
-          value={`${series.transactionCount} ${series.transactionCount === 1 ? 'payment' : 'payments'}`}
-        />
-      </dl>
-
-      <div className={GROUP}>
         {continuation && (
-          <SettingsRowButton
-            // Stays focusable while saving, so focus is still here when the series changes.
-            aria-disabled={busy}
-            onClick={() =>
+          <SwitchRow
+            flush
+            label={`Include payments to ${continuation.previousName}`}
+            checked={linked}
+            onCheckedChange={(next) =>
               !busy &&
               void update({
                 kind: 'linked',
                 key: series.key,
-                linked: !continuation.linked,
+                linked: next,
                 previousName: continuation.previousName,
               })
             }
-            icon={
-              continuation.linked ? (
-                <Link2Off aria-hidden className={ACTION_ICON} />
-              ) : (
-                <Link2 aria-hidden className={ACTION_ICON} />
-              )
-            }
-            label={continuation.linked ? 'Unlink earlier payments' : 'Link earlier payments'}
-            value={
-              saving?.kind === 'linked' ? (
-                SAVING_LABEL
-              ) : (
-                <>
-                  {continuation.linked ? 'Joined with ' : 'Kept apart from '}
-                  <span className='text-foreground'>{continuation.previousName}</span>,{' '}
-                  <span className='whitespace-nowrap'>
-                    {monthRange(continuation.previousFirstDate, continuation.previousLastDate)}
-                  </span>
-                </>
-              )
-            }
           />
         )}
-        <SettingsRowButton
-          aria-disabled={busy}
-          onClick={() =>
-            !busy && void update({kind: 'hidden', key: series.key, hidden: !series.hidden})
-          }
-          icon={
-            series.hidden ? (
-              <Repeat aria-hidden className={ACTION_ICON} />
-            ) : (
-              <RepeatOff aria-hidden className={ACTION_ICON} />
-            )
-          }
-          label={series.hidden ? 'Count as recurring again' : 'Not recurring'}
-          value={saving?.kind === 'hidden' ? SAVING_LABEL : hideNote}
-        />
       </div>
 
-      <PaymentHistory series={series} asOf={asOf} onOpenPayment={onOpenPayment} />
+      <section aria-labelledby='series-payments-heading'>
+        <div className='flex min-h-7 items-center justify-between gap-3'>
+          <h3 id='series-payments-heading' className='text-card-title'>
+            Payments
+          </h3>
+          <TextAction asChild className='-my-1 -mr-2 max-sm:-my-3 pointer-coarse:-my-3'>
+            <Link to='/transactions' search={{recurringSeriesKey: series.key}}>
+              All {total}
+            </Link>
+          </TextAction>
+        </div>
+        {query.isPending && (
+          <Skeleton className='mt-1 h-40 rounded-lg' aria-label='Loading payments' />
+        )}
+        {!query.data && query.isError && (
+          <LoadErrorState
+            size='section'
+            className='mt-1'
+            title="Couldn't load payments"
+            error={query.error}
+            onRetry={() => query.refetch()}
+          />
+        )}
+        {query.data && (
+          <ul
+            aria-label={`Payments to ${series.name}`}
+            className='-mx-4 mt-1 divide-y divide-border/60'
+            // A payment opens inside the panel; a link opened in a new tab still goes to Transactions. Caught on the way
+            // down, so the link's own navigation sees the click already handled.
+            onClickCapture={(event) => {
+              if (
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              )
+                return;
+              const id =
+                event.target instanceof Element &&
+                event.target.closest('li')?.getAttribute('data-transaction-id');
+              if (!id) return;
+              event.preventDefault();
+              onOpenPayment(id);
+            }}
+          >
+            {transactions.slice(0, LISTED).map((transaction) => (
+              <li key={transaction.id} data-transaction-id={transaction.id}>
+                <TransactionListRow
+                  transaction={transaction}
+                  flush
+                  link={{
+                    to: '/transactions',
+                    search: {recurringSeriesKey: series.key, transactionId: transaction.id},
+                  }}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </section>
   );
 }
 
-const GROUP = 'divide-y overflow-hidden rounded-lg border bg-card';
-const ACTION_ICON = 'size-5 shrink-0 text-muted-foreground';
+const toCents = (amount: string) => Math.round(Number(amount) * 100);
 
-const SAVING_LABEL = (
-  <span className='inline-flex items-center'>
-    <PendingLabel>Saving…</PendingLabel>
-  </span>
-);
-
-/** "Apr–Aug 2026", or "Nov 2025–Feb 2026" across a new year. */
-function monthRange(first: string, last: string) {
-  const [from, to] = [parseCalendarDate(first), parseCalendarDate(last)];
-  if (format(from, 'yyyy-MM') === format(to, 'yyyy-MM')) return format(to, 'MMM yyyy');
-  return from.getFullYear() === to.getFullYear()
-    ? `${format(from, 'MMM')}–${format(to, 'MMM yyyy')}`
-    : `${format(from, 'MMM yyyy')}–${format(to, 'MMM yyyy')}`;
-}
-
-function Badges({series}: {series: RecurringSeries}) {
-  const items: React.ReactNode[] = [];
-  if (series.flags.includes('HIGHER_THAN_USUAL'))
-    items.push(
-      <Badge key='high' variant='warning'>
-        Last payment {formatMoney(series.latestAmount, series.currency)}, pricier than usual
-      </Badge>,
-    );
-  if (series.priceChange)
-    items.push(
-      <Badge
-        key='price'
-        variant={Number(series.priceChange.amount) > 0 ? 'warning' : 'secondary'}
-        className='numeric'
-      >
-        Price {formatPriceChange(series.priceChange, series.currency)}
-      </Badge>,
-    );
-  if (items.length === 0) return null;
-  return <div className='mt-1 flex flex-wrap justify-center gap-2'>{items}</div>;
-}
-
-function Fact({label, value, numeric = false}: {label: string; value: string; numeric?: boolean}) {
+/** A fixed price's runs, newest first, with what each changed by; nothing while the price never changed. */
+function PriceHistory({series}: {series: RecurringSeries}) {
+  const runs = series.priceHistory;
+  if (!runs || runs.length < 2) return null;
+  const newest = [...runs].reverse();
+  const period = (run: RecurringPriceRun, latest: boolean) => {
+    if (latest && series.status !== 'ENDED') return `Since ${monthYear(run.from)}`;
+    return monthYear(run.from) === monthYear(run.to)
+      ? monthYear(run.from)
+      : `${monthYear(run.from)} to ${monthYear(run.to)}`;
+  };
   return (
-    <div data-testid='recurring-fact' className='min-w-0 px-4 py-3'>
-      <dt className='truncate text-label text-muted-foreground'>{label}</dt>
-      <dd
-        className={cn(
-          'mt-0.5 text-body font-medium',
-          numeric ? 'numeric whitespace-nowrap' : 'wrap-anywhere',
-        )}
-      >
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-/** Payments shown in the chart: the latest twelve, enough to see a price rise or a spike. */
-const CHART_SIZE = 12;
-
-function PaymentHistory({
-  series,
-  asOf,
-  onOpenPayment,
-}: {
-  series: RecurringSeries;
-  asOf: string;
-  onOpenPayment: (transactionId: string) => void;
-}) {
-  const query = useGetRecurringPayments(series.key);
-  const {data, isPending, error, refetch} = query;
-
-  const transactions = data?.pages.flatMap((page) => page.transactions) ?? [];
-  const total = data?.pages[data.pages.length - 1].total ?? series.transactionCount;
-  const paymentList = () => {
-    if (isPending) return <Skeleton className='h-40 rounded-lg' aria-label='Loading payments' />;
-    if (!data)
-      return (
-        <LoadErrorState
-          size='section'
-          title="Couldn't load payments"
-          error={error}
-          onRetry={refetch}
-        />
-      );
-    return (
-      <>
-        <ul
-          aria-label={`Payments to ${series.name}`}
-          className='divide-y overflow-hidden rounded-lg border bg-card'
-          // A payment opens inside the panel; a link opened in a new tab still goes to Transactions. Caught on the way
-          // down, so the link's own navigation sees the click already handled.
-          onClickCapture={(event) => {
-            if (
-              event.button !== 0 ||
-              event.metaKey ||
-              event.ctrlKey ||
-              event.shiftKey ||
-              event.altKey
-            )
-              return;
-            const id =
-              event.target instanceof Element &&
-              event.target.closest('li')?.getAttribute('data-transaction-id');
-            if (!id) return;
-            event.preventDefault();
-            onOpenPayment(id);
-          }}
-        >
-          {transactions.map((transaction) => (
-            <li key={transaction.id} data-transaction-id={transaction.id}>
-              <TransactionListRow
-                transaction={transaction}
-                link={{
-                  to: '/transactions',
-                  search: {recurringSeriesKey: series.key, transactionId: transaction.id},
-                }}
-              />
+    <section aria-labelledby='price-history-heading'>
+      <h3 id='price-history-heading' className='text-card-title'>
+        Price history
+      </h3>
+      {/* One grid for every run, so prices and changes line up in columns. */}
+      <ol className='mt-1 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3'>
+        {newest.map((run, index) => {
+          const before = newest[index + 1];
+          const change = before ? toCents(run.amount) - toCents(before.amount) : 0;
+          return (
+            <li
+              key={run.from}
+              className='col-span-3 grid min-h-11 grid-cols-subgrid items-center border-b border-border/60 py-1.5'
+            >
+              {/* A large price leaves its dates less room; they wrap rather than lose the period. */}
+              <span className='text-body-small text-muted-foreground'>
+                {period(run, index === 0)} · {run.count} {run.count === 1 ? 'payment' : 'payments'}
+              </span>
+              <span className='text-right numeric text-body whitespace-nowrap'>
+                {formatMoney(run.amount, series.currency)}
+              </span>
+              <span
+                className={cn(
+                  'text-right numeric text-body-small whitespace-nowrap',
+                  change > 0 ? 'text-warning' : 'text-muted-foreground',
+                )}
+              >
+                {change !== 0 &&
+                  `${change > 0 ? '+' : '−'}${formatMoney(Math.abs(change) / 100, series.currency)}`}
+              </span>
             </li>
-          ))}
-        </ul>
-        <LoadMore query={query} />
-      </>
-    );
-  };
-  const periods = data ? paymentPeriods(series, transactions, asOf) : null;
-  return (
-    <>
-      {periods && <PaymentStatus series={series} periods={periods} />}
-      {data && <PaymentChart series={series} transactions={transactions.slice(0, CHART_SIZE)} />}
-      <section aria-label='Payments' className='grid grid-cols-1 gap-2'>
-        <header className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pl-1'>
-          <h3 className='text-card-title'>{total === 1 ? '1 payment' : `${total} payments`}</h3>
-          <TextAction asChild className='-mr-2'>
-            <Link to='/transactions' search={{recurringSeriesKey: series.key}}>
-              Open in Transactions
-            </Link>
-          </TextAction>
-        </header>
-        {paymentList()}
-      </section>
-    </>
+          );
+        })}
+      </ol>
+    </section>
   );
 }
 
-const dayMonth = (date: string) => format(parseCalendarDate(date), 'd MMM');
-
-/** Last, this and next period at a glance: paid, late or still to come. */
-function PaymentStatus({series, periods}: {series: RecurringSeries; periods: PaymentPeriod[]}) {
-  const income = series.direction === 'INCOME';
-  const words = (period: PaymentPeriod) => {
-    const {state, paid, due, late} = period;
-    const total = paid.length + due.length;
-    if (state === 'late')
-      return {
-        status: 'Late',
-        detail:
-          total === 1
-            ? `${income ? 'Expected' : 'Due'} ${dayMonth(due[0])}`
-            : `${late} of ${total} late`,
-      };
-    if (state === 'due') {
-      let detail = due.length === 1 ? dayMonth(due[0]) : `${due.length} payments`;
-      if (paid.length > 0) detail = `${paid.length} of ${total} ${income ? 'received' : 'paid'}`;
-      return {status: income ? 'To come' : 'To pay', detail};
-    }
-    if (state === 'paid')
-      return {
-        status: income ? 'Received' : 'Paid',
-        detail: paid.length === 1 ? dayMonth(paid[0]) : `${paid.length} payments`,
-      };
-    return {status: state === 'before' ? 'Not started' : 'No payment', detail: ''};
-  };
-  return (
-    <ol
-      aria-label='Payment status'
-      className='grid grid-cols-3 divide-x overflow-hidden rounded-lg border bg-card'
-    >
-      {periods.map((period) => {
-        const {status, detail} = words(period);
-        const Icon = {paid: CircleCheck, late: CircleAlert, due: Clock, none: null, before: null}[
-          period.state
-        ];
-        return (
-          <li
-            key={period.label}
-            aria-current={period.current ? 'date' : undefined}
-            className={cn('min-w-0 px-3 py-3', period.current && 'wash-hover')}
-          >
-            <p
-              className={cn(
-                'truncate text-label',
-                period.current ? 'font-medium text-foreground' : 'text-muted-foreground',
-              )}
-            >
-              {period.label}
-            </p>
-            <p
-              className={cn(
-                'mt-1 flex items-center gap-1.5 text-body font-medium',
-                period.state === 'late' && 'text-warning',
-                (period.state === 'none' || period.state === 'before') && 'text-muted-foreground',
-              )}
-            >
-              {Icon && (
-                <Icon
-                  aria-hidden
-                  className={cn(
-                    'size-4 shrink-0',
-                    period.state === 'paid' && 'text-success',
-                    period.state === 'due' && 'text-muted-foreground',
-                  )}
-                />
-              )}
-              <span className='min-w-0 wrap-anywhere'>{status}</span>
-            </p>
-            {detail && (
-              <p className='mt-0.5 text-body-small wrap-anywhere text-muted-foreground'>{detail}</p>
-            )}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-/** The latest payments as bars on one scale; the list below holds the exact values. */
+/** A varying amount's latest payments as bars on one scale; the list below holds the exact values. */
 function PaymentChart({
   series,
   transactions,
@@ -435,7 +324,6 @@ function PaymentChart({
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((point, index) => ({...point, index}));
   if (points.length < 2) return null;
-  const unusualIndex = series.flags.includes('HIGHER_THAN_USUAL') ? points.length - 1 : -1;
   const first = points[0];
   const last = points[points.length - 1];
   // Over more than a year a month name comes round again, so it carries its year.
@@ -455,66 +343,59 @@ function PaymentChart({
     .map(({index}) => index);
 
   return (
-    <section aria-label='Payment history' className='grid grid-cols-1 gap-2'>
-      <h3 className='px-1 text-card-title'>Last {points.length} payments</h3>
-      <Card className='px-2 pt-3 pb-2'>
-        <ChartContainer
-          className='aspect-auto h-32 w-full'
-          config={{amount: {color: 'var(--color-chart-primary)'}}}
-          role='img'
-          aria-label={`${points.length} payments from ${formatBankTransactionCompactDate(first.date)} to ${formatBankTransactionCompactDate(last.date)}, between ${formatMoney(Math.min(...points.map((p) => p.amount)), series.currency)} and ${formatMoney(Math.max(...points.map((p) => p.amount)), series.currency)}.`}
+    <section aria-labelledby='payment-chart-heading' className='grid grid-cols-1 gap-2'>
+      <h3 id='payment-chart-heading' className='text-card-title'>
+        Last {points.length} payments
+      </h3>
+      <ChartContainer
+        className='aspect-auto h-32 w-full'
+        config={{amount: {color: 'var(--color-chart-primary)'}}}
+        role='img'
+        aria-label={`${points.length} payments from ${formatBankTransactionCompactDate(first.date)} to ${formatBankTransactionCompactDate(last.date)}, between ${formatMoney(Math.min(...points.map((p) => p.amount)), series.currency)} and ${formatMoney(Math.max(...points.map((p) => p.amount)), series.currency)}.`}
+      >
+        <BarChart
+          data={points}
+          margin={{left: 0, right: 0, top: 4, bottom: 0}}
+          barCategoryGap='22%'
         >
-          <BarChart
-            data={points}
-            margin={{left: 0, right: 0, top: 4, bottom: 0}}
-            barCategoryGap='22%'
-          >
-            <XAxis
-              dataKey='index'
-              ticks={ticks}
-              interval={0}
-              tickLine={false}
-              axisLine={false}
-              tick={({x, y, payload, width}: XAxisTickContentProps) => (
-                <EdgeLabel
-                  x={Number(x)}
-                  y={Number(y)}
-                  width={Number(width)}
-                  label={format(
-                    parseCalendarDate(`${points[Number(payload.value)].month}-01`),
-                    monthFormat,
-                  )}
-                />
-              )}
-            />
-            <ChartTooltip
-              cursor={{fill: 'var(--color-foreground)', fillOpacity: 0.05}}
-              content={({active, payload}) => {
-                const point = payload?.[0]?.payload as (typeof points)[number] | undefined;
-                if (!active || !point) return null;
-                return (
-                  <div className='grid gap-0.5 rounded-md border bg-card p-2 text-body-small shadow-sm'>
-                    <span className='text-muted-foreground'>
-                      {formatBankTransactionCompactDate(point.date)}
-                    </span>
-                    <span className='numeric font-semibold'>
-                      {formatMoney(point.amount, series.currency)}
-                    </span>
-                  </div>
-                );
-              }}
-            />
-            <Bar dataKey='amount' isAnimationActive={false}>
-              {points.map((point, index) => (
-                <Cell
-                  key={`${point.date}-${index}`}
-                  fill={index === unusualIndex ? 'var(--color-warning)' : 'var(--color-amount)'}
-                />
-              ))}
-            </Bar>
-          </BarChart>
-        </ChartContainer>
-      </Card>
+          <XAxis
+            dataKey='index'
+            ticks={ticks}
+            interval={0}
+            tickLine={false}
+            axisLine={false}
+            tick={({x, y, payload, width}: XAxisTickContentProps) => (
+              <EdgeLabel
+                x={Number(x)}
+                y={Number(y)}
+                width={Number(width)}
+                label={format(
+                  parseCalendarDate(`${points[Number(payload.value)].month}-01`),
+                  monthFormat,
+                )}
+              />
+            )}
+          />
+          <ChartTooltip
+            cursor={{fill: 'var(--color-foreground)', fillOpacity: 0.05}}
+            content={({active, payload}) => {
+              const point = payload?.[0]?.payload as (typeof points)[number] | undefined;
+              if (!active || !point) return null;
+              return (
+                <div className='grid gap-0.5 rounded-md border bg-card p-2 text-body-small shadow-sm'>
+                  <span className='text-muted-foreground'>
+                    {formatBankTransactionCompactDate(point.date)}
+                  </span>
+                  <span className='numeric font-semibold'>
+                    {formatMoney(point.amount, series.currency)}
+                  </span>
+                </div>
+              );
+            }}
+          />
+          <Bar dataKey='amount' fill='var(--color-amount)' isAnimationActive={false} />
+        </BarChart>
+      </ChartContainer>
     </section>
   );
 }

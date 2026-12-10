@@ -29,6 +29,7 @@ export function recurringSeries(
     status: 'ACTIVE',
     flags: [],
     priceChange: null,
+    priceHistory: null,
     hidden: false,
     continuation: null,
     amountRange: null,
@@ -259,6 +260,27 @@ export function worstCaseRecurring(): RecurringSeriesLists {
         monthlyEquivalent: '4083.12',
         nextExpectedDate: '2026-10-28',
         anchorDay: 28,
+        // A price that changed every year for a decade, once for a single payment.
+        transactionCount: 37,
+        firstDate: '2016-07-28',
+        lastDate: '2026-07-28',
+        priceHistory: [
+          '9876.50',
+          '10120.00',
+          '9988.15',
+          '10405.70',
+          '10880.00',
+          '10880.05',
+          '11020.40',
+          '10760.00',
+          '11250.95',
+          '11482.40',
+        ].map((amount, year) => ({
+          amount,
+          from: `${2016 + year}-07-28`,
+          to: year === 4 ? `${2016 + year}-07-28` : `${2017 + year}-04-28`,
+          count: year === 4 ? 1 : 4,
+        })),
         thisMonth: {paid: [], due: [{date: '2026-10-28', amount: '12249.36', late: false}]},
       }),
       recurringSeries({
@@ -268,6 +290,10 @@ export function worstCaseRecurring(): RecurringSeriesLists {
         typicalAmount: '19.00',
         latestAmount: '19.00',
         monthlyEquivalent: null,
+        priceHistory: [
+          {amount: '21.50', from: '2026-04-09', to: '2026-04-09', count: 1},
+          {amount: '19.00', from: '2026-05-09', to: '2026-10-09', count: 6},
+        ],
         lastDate: '2026-10-09',
         nextExpectedDate: '2026-11-09',
         anchorDay: 9,
@@ -325,6 +351,10 @@ export function worstCaseRecurring(): RecurringSeriesLists {
         typicalAmount: '123456.78',
         latestAmount: '123456.78',
         monthlyEquivalent: '123456.78',
+        priceHistory: [
+          {amount: '99999.99', from: '2026-04-03', to: '2026-06-03', count: 3},
+          {amount: '123456.78', from: '2026-07-03', to: '2026-09-03', count: 3},
+        ],
         category: 'INCOME',
         nextExpectedDate: '2026-10-25',
         anchorDay: 25,
@@ -363,7 +393,7 @@ export async function mockRecurringPage(page: Page, lists: RecurringSeriesLists)
     }),
   );
   await mockBankConnections(page, () => []);
-  // A series' payments: one a month up to its latest, so its chart, status row and list fill.
+  // A series' payments: one a month up to its latest, so its chart and list fill.
   const all = [...lists.expenses.series, ...lists.income.series];
   await page.route('**/bank-transactions?**', (route) => {
     if (!['fetch', 'xhr'].includes(route.request().resourceType())) return route.continue();

@@ -5,6 +5,7 @@ import type {
 	RecurringCadence,
 	RecurringPayment,
 	RecurringPriceChange,
+	RecurringPriceRun,
 	RecurringSeriesDirection,
 	RecurringSeriesFlag,
 	RecurringSeriesStatus,
@@ -71,6 +72,7 @@ export type UndatedRecurringSeries = {
 	 */
 	anchorDay: number | null;
 	priceChange: RecurringPriceChange | null;
+	priceHistory: RecurringPriceRun[] | null;
 	category: BankTransactionCategory | null;
 };
 
@@ -1159,6 +1161,7 @@ type SeriesAmounts = Pick<
 	| 'recentPayments'
 	| 'higherThanUsual'
 	| 'priceChange'
+	| 'priceHistory'
 >;
 
 function fixedAmounts(
@@ -1176,6 +1179,7 @@ function fixedAmounts(
 		recentPayments: [],
 		higherThanUsual: false,
 		priceChange: priceChange(rows, shown),
+		priceHistory: priceHistory(rows),
 	};
 }
 
@@ -1212,6 +1216,7 @@ function variableAmounts(
 			latest.amountCents > highestBefore &&
 			exceeds(latest.amountCents, highestBefore, HIGHER_THAN_USUAL),
 		priceChange: null,
+		priceHistory: null,
 	};
 }
 
@@ -1255,6 +1260,19 @@ function priceChange(rows: readonly RecurringCandidate[], shown: RecurringCandid
 	const before = shownPayment(rows.slice(0, start)).amountCents;
 	if (!exceeds(shown.amountCents, before, PRICE_CHANGE)) return null;
 	return {amount: formatCents(shown.amountCents - before), since: rows[start].date};
+}
+
+function priceHistory(rows: readonly RecurringCandidate[]): RecurringPriceRun[] {
+	const runs: RecurringPriceRun[] = [];
+	for (const {date, amountCents} of rows) {
+		const amount = formatCents(amountCents);
+		const run = runs[runs.length - 1];
+		if (run?.amount === amount) {
+			run.to = date;
+			run.count++;
+		} else runs.push({amount, from: date, to: date, count: 1});
+	}
+	return runs;
 }
 
 /** Stays the same as new payments arrive; decisions follow other changes through their payments. */
