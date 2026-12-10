@@ -48,8 +48,10 @@ export function RecurringDayStrip({
           const rows = byDay.get(day) ?? [];
           const {out} = itemTotals(rows);
           const income = rows.some(({series}) => series.direction === 'INCOME');
+          // The bar's height counts bills only, so its colour and tap follow the bills too.
+          const bills = rows.filter(({series}) => series.direction !== 'INCOME');
           const kind = (['late', 'coming', 'paid'] as const).find((one) =>
-            rows.some((row) => row.kind === one),
+            (bills.length > 0 ? bills : rows).some((row) => row.kind === one),
           );
           const names = [...new Set(rows.map(({series}) => series.name))];
           const label = [

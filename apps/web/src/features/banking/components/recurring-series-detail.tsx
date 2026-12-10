@@ -18,7 +18,7 @@ import {ChartContainer, ChartTooltip} from '@/components/ui/chart';
 import {Skeleton} from '@/components/ui/skeleton';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {categoryLabel} from '@/features/dashboard/utils/format';
-import {formatMoney, formatWholeMoney} from '@/features/dashboard/utils/money';
+import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
 import {MerchantPanelButtons} from '@/features/merchants/components/merchant-detail';
 import {cn} from '@/utils/cn';
 
@@ -130,7 +130,7 @@ export function RecurringSeriesDetail({
               </span>
             </PropertyRow>
           )}
-          {series.flags.includes('HIGHER_THAN_USUAL') && (
+          {series.flags.includes('HIGHER_THAN_USUAL') && !ended && (
             <PropertyRow label='Latest payment'>
               {/* The amount stays whole; the words give way on a narrow panel. */}
               <span className='flex min-w-0 text-warning'>
@@ -212,7 +212,7 @@ export function RecurringSeriesDetail({
         )}
         {query.data && (
           <ul
-            aria-label={`Payments to ${series.name}`}
+            aria-label={`Payments ${series.direction === 'INCOME' ? 'from' : 'to'} ${series.name}`}
             className='-mx-4 mt-1 divide-y divide-border/60'
             // A payment opens inside the panel; a link opened in a new tab still goes to Transactions. Caught on the way
             // down, so the link's own navigation sees the click already handled.
@@ -251,8 +251,6 @@ export function RecurringSeriesDetail({
     </section>
   );
 }
-
-const toCents = (amount: string) => Math.round(Number(amount) * 100);
 
 /** A fixed price's runs, newest first, with what each changed by; nothing while the price never changed. */
 function PriceHistory({series}: {series: RecurringSeries}) {

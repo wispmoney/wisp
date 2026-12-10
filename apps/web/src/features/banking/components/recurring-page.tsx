@@ -1,13 +1,12 @@
 import type {BankTransactionCategory, RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
 import {differenceInCalendarDays, format} from 'date-fns';
-import {Check, ChevronDown, CircleAlert, EyeOff, Repeat} from 'lucide-react';
+import {Check, ChevronRight, CircleAlert, Repeat} from 'lucide-react';
 import type React from 'react';
 import {useEffect, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 
 import {DetailsRail} from '@/components/shared/details-rail';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
-import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
 import {
   ResponsiveDialog,
@@ -195,7 +194,7 @@ export function RecurringPage({
       <StateMessage
         icon={Repeat}
         title='No recurring payments found yet'
-        description='Payments to the same place on a regular rhythm show up here. Most patterns need at least three payments. A yearly payment of the same amount counts after two, unless both are everyday shopping, it goes to a person, or you pay that payee often in between.'
+        description='Payments to the same place on a regular rhythm show up here. Most patterns need at least three payments. A yearly payment of the same amount counts after two, unless both are everyday shopping, it goes to a person, or you pay that merchant often in between.'
       />,
     );
   }
@@ -383,14 +382,14 @@ function ThisMonth({lists, asOf, ctx}: {lists: RecurringSeriesLists; asOf: strin
               aria-expanded={showPaid}
             >
               <span className='flex min-w-0 items-center gap-1 font-medium'>
-                <span className='truncate'>Paid in {monthName}</span>
-                <ChevronDown
+                <ChevronRight
                   aria-hidden='true'
                   className={cn(
                     'size-4 shrink-0 transition-transform motion-reduce:transition-none',
-                    showPaid && 'rotate-180',
+                    showPaid && 'rotate-90',
                   )}
                 />
+                <span className='truncate'>Paid in {monthName}</span>
               </span>
               <span className='shrink-0 numeric'>{total(paid)}</span>
             </button>
@@ -450,7 +449,6 @@ const categoryColor = (key: CategoryKey) =>
     : BANK_TRANSACTION_CATEGORY_META[key].color;
 
 function AllSeries({lists, asOf, ctx}: {lists: RecurringSeriesLists; asOf: string; ctx: Ctx}) {
-  const [order, setOrder] = useState<'category' | 'cost'>('category');
   const {baseCurrency} = ctx;
   const money = (cents: number) => formatMoney(cents / 100, baseCurrency);
   const bills = lists.expenses.series.filter(isCounted);
@@ -536,38 +534,11 @@ function AllSeries({lists, asOf, ctx}: {lists: RecurringSeriesLists; asOf: strin
         </div>
       )}
       <div className='@container -mx-4 grid grid-cols-1 gap-2'>
-        {bills.length > 0 && (
-          <div className='flex flex-wrap items-center justify-between gap-2 px-4 pb-2'>
-            <h2 className='text-section-title'>
-              {bills.length} {bills.length === 1 ? 'bill' : 'bills'}
-            </h2>
-            <ToggleGroup
-              type='single'
-              variant='segment'
-              size='segment'
-              value={order}
-              onValueChange={(next) => next && setOrder(next as 'category' | 'cost')}
-              aria-label='Order bills'
-            >
-              <ToggleGroupItem value='category'>By category</ToggleGroupItem>
-              <ToggleGroupItem value='cost'>By cost</ToggleGroupItem>
-            </ToggleGroup>
-          </div>
-        )}
-        {order === 'category'
-          ? ordered.map(([key, series]) => (
-              <Section key={key} title={categoryLabel(key)} total={`${money(sum(series))} a month`}>
-                {byCost(series).map((one) => rowFor(one, false))}
-              </Section>
-            ))
-          : bills.length > 0 && (
-              <Section
-                title={`${bills.length} ${bills.length === 1 ? 'bill' : 'bills'}`}
-                total={`${money(sum(bills))} a month`}
-              >
-                {byCost(bills).map((one) => rowFor(one, true))}
-              </Section>
-            )}
+        {ordered.map(([key, series]) => (
+          <Section key={key} title={categoryLabel(key)} total={`${money(sum(series))} a month`}>
+            {byCost(series).map((one) => rowFor(one, false))}
+          </Section>
+        ))}
         {incomes.length > 0 && (
           <Section title='Income' total={`+${money(sum(incomes))} a month`}>
             {byCost(incomes).map((one) => rowFor(one, true))}
@@ -623,14 +594,14 @@ function itemAmount({series, cents, kind}: MonthItem, baseCurrency: string | nul
 
 /** A price change or a higher latest payment, in amber when it costs more; else a varying amount's range. */
 function priceHint(series: RecurringSeries): Pick<RowProps, 'hint' | 'hintTone'> {
-  const higher =
-    series.flags.includes('HIGHER_THAN_USUAL') ||
-    (series.priceChange !== null && Number(series.priceChange.amount) > 0);
-  const tone = higher ? 'warning' : 'muted';
+  const rise = series.priceChange !== null && Number(series.priceChange.amount) > 0;
+  // A rise is a warning for a bill and good news for income.
+  const riseTone = series.direction === 'INCOME' ? 'success' : 'warning';
+  const tone = rise || series.flags.includes('HIGHER_THAN_USUAL') ? riseTone : 'muted';
   if (series.priceChange)
     return {hint: formatPriceChange(series.priceChange, series.currency), hintTone: tone};
   if (series.flags.includes('HIGHER_THAN_USUAL'))
-    return {hint: 'Higher than usual', hintTone: 'warning'};
+    return {hint: 'Higher than usual', hintTone: riseTone};
   if (series.amountRange)
     return {
       hint: `${formatWholeMoney(series.amountRange.low, series.currency)}–${formatWholeMoney(series.amountRange.high, series.currency)}`,
@@ -672,8 +643,14 @@ function PastFolds({lists, ctx}: {lists: RecurringSeriesLists; ctx: Ctx}) {
   if (ended.length + hidden.length === 0) return null;
   if (!open)
     return (
-      <TextAction className='mt-2 ml-2' onClick={() => setOpen(true)}>
-        <EyeOff aria-hidden='true' />
+      <Button
+        variant='ghost'
+        size='sm'
+        className='mt-2 ml-2 self-start text-muted-foreground'
+        aria-expanded={false}
+        onClick={() => setOpen(true)}
+      >
+        <ChevronRight aria-hidden='true' />
         Show{' '}
         {[
           ended.length > 0 && `${ended.length} ended`,
@@ -681,7 +658,7 @@ function PastFolds({lists, ctx}: {lists: RecurringSeriesLists; ctx: Ctx}) {
         ]
           .filter(Boolean)
           .join(' · ')}
-      </TextAction>
+      </Button>
     );
   return (
     <>
@@ -718,7 +695,7 @@ type RowProps = {
   detail: string;
   amount: string;
   hint?: string | null;
-  hintTone?: 'warning' | 'muted';
+  hintTone?: 'warning' | 'success' | 'muted';
   /** Paid, ended or hidden: shown quieter. */
   done?: boolean;
   /** Off where a category heading already names it. */
@@ -793,7 +770,9 @@ function Row({
             <span
               className={cn(
                 'numeric text-body-small whitespace-nowrap @2xl:leading-4',
-                hintTone === 'warning' ? 'text-warning' : 'text-muted-foreground',
+                {warning: 'text-warning', success: 'text-success', muted: 'text-muted-foreground'}[
+                  hintTone
+                ],
               )}
             >
               {hint}

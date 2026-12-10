@@ -229,13 +229,12 @@ Escape, clicking outside and swiping down close any overlay; every bottom overla
 it drags. Categorize fills a phone (a dialog from `lg`); its other-payments step replaces categories.
 
 Details open at their address: a rail narrowing the page from `lg`, else a `Drawer` or
-`ResponsiveDialog`; plain ghost `corner` Close and Back (`PanelCornerButton`), payments opening inside. Recurring's details
-keep a centred header and bordered cards.
+`ResponsiveDialog`; plain ghost `corner` Close and Back (`PanelCornerButton`), payments opening inside.
 
 ### Properties panel
 
 Details lead with a `PropertyHeader`
-(`src/components/shared/property-list.tsx`): the headline amount, then tile and name; nothing below
+(`src/components/shared/property-list.tsx`): the panel's type (icon and label), the headline amount, then tile and name; nothing below
 sits in a card. Facts are a `PropertyList`: a muted label, its value beside it, a hairline under
 each row. A field in a row is `muted` (`fieldVariants`), borderless on grey; an uncategorized row's category takes a `warning`
 edge with "Uncategorized" under it. A setting is a `flush` `SwitchRow`

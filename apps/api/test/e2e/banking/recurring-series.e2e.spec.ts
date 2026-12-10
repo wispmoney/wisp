@@ -1197,11 +1197,16 @@ describe('RecurringSeries', () => {
 		const fresh = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const {connection, bankAccount: bank} = fresh;
 		try {
-			// 24 weekly payments, more than a page of the series' payments, at three prices.
+			// 24 weekly payments, more than a page of the series' payments, at three prices. A one-off charge and a few
+			// cents of exchange-rate drift stay inside their price's run, as they leave the shown price unchanged.
 			const prices = [
-				...Array<string>(10).fill('4.99'),
-				...Array<string>(8).fill('5.99'),
-				...Array<string>(6).fill('6.49'),
+				...Array<string>(4).fill('4.99'),
+				'14.99',
+				...Array<string>(5).fill('4.99'),
+				...Array<string>(3).fill('5.99'),
+				'6.04',
+				...Array<string>(4).fill('5.99'),
+				...Array<string>(6).fill('6.59'),
 			];
 			await fixtures.createTransactions(
 				bank,
@@ -1219,11 +1224,11 @@ describe('RecurringSeries', () => {
 					name: 'Example Delivery',
 					cadence: 'WEEKLY',
 					amountKind: 'FIXED',
-					typicalAmount: '6.49',
+					typicalAmount: '6.59',
 					priceHistory: [
 						{amount: '4.99', from: '2026-05-01', to: '2026-07-03', count: 10},
 						{amount: '5.99', from: '2026-07-10', to: '2026-08-28', count: 8},
-						{amount: '6.49', from: '2026-09-04', to: '2026-10-09', count: 6},
+						{amount: '6.59', from: '2026-09-04', to: '2026-10-09', count: 6},
 					],
 				}),
 			]);

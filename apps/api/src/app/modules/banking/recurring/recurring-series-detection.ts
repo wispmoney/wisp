@@ -1231,16 +1231,19 @@ function maxCents(values: readonly bigint[]): bigint {
  */
 function shownPayment(rows: readonly RecurringCandidate[]): RecurringCandidate {
 	let shown = rows[0];
-	for (let index = 1; index < rows.length; index++) {
-		const row = rows[index];
-		const next = rows[index + 1];
-		const followed = next !== undefined && !exceeds(next.amountCents, row.amountCents, SPIKE);
-		const seen = rows
-			.slice(Math.max(0, index - REPEAT_LOOKBACK_PAYMENTS), index)
-			.some(({amountCents}) => nearAmount(amountCents, row.amountCents));
-		if (followed || seen || !exceeds(row.amountCents, shown.amountCents, SPIKE)) shown = row;
-	}
+	for (let index = 1; index < rows.length; index++) shown = shownAfter(rows, index, shown);
 	return shown;
+}
+
+/** The shown payment once `rows[index]` is paid, given the one shown before it. */
+function shownAfter(rows: readonly RecurringCandidate[], index: number, shown: RecurringCandidate): RecurringCandidate {
+	const row = rows[index];
+	const next = rows[index + 1];
+	const followed = next !== undefined && !exceeds(next.amountCents, row.amountCents, SPIKE);
+	const seen = rows
+		.slice(Math.max(0, index - REPEAT_LOOKBACK_PAYMENTS), index)
+		.some(({amountCents}) => nearAmount(amountCents, row.amountCents));
+	return followed || seen || !exceeds(row.amountCents, shown.amountCents, SPIKE) ? row : shown;
 }
 
 type Threshold = {percent: bigint; cents: bigint};
@@ -1262,17 +1265,31 @@ function priceChange(rows: readonly RecurringCandidate[], shown: RecurringCandid
 	return {amount: formatCents(shown.amountCents - before), since: rows[start].date};
 }
 
+/**
+ * A new run starts where the shown price moves as far as a price change, so a one-off charge or a few cents of
+ * exchange-rate drift stay in their price's run. Each run reads the price shown at its last payment.
+ */
 function priceHistory(rows: readonly RecurringCandidate[]): RecurringPriceRun[] {
-	const runs: RecurringPriceRun[] = [];
-	for (const {date, amountCents} of rows) {
-		const amount = formatCents(amountCents);
+	const runs: (RecurringPriceRun & {startCents: bigint})[] = [];
+	let shown = rows[0];
+	rows.forEach(({date}, index) => {
+		if (index > 0) shown = shownAfter(rows, index, shown);
 		const run = runs[runs.length - 1];
-		if (run?.amount === amount) {
+		if (run && !exceeds(shown.amountCents, run.startCents, PRICE_CHANGE)) {
+			run.amount = formatCents(shown.amountCents);
 			run.to = date;
 			run.count++;
-		} else runs.push({amount, from: date, to: date, count: 1});
-	}
-	return runs;
+		} else {
+			runs.push({
+				amount: formatCents(shown.amountCents),
+				from: date,
+				to: date,
+				count: 1,
+				startCents: shown.amountCents,
+			});
+		}
+	});
+	return runs.map(({startCents: _start, ...run}) => run);
 }
 
 /** Stays the same as new payments arrive; decisions follow other changes through their payments. */
