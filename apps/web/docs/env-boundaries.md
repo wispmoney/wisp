@@ -16,7 +16,7 @@ How the build, the E2E stack and the API image fit together, and the traps at ea
 
 `npm run dev` and `npm run build` read these from `.env.*` files or the process environment; `.env.*` is ignored by Git, so a fresh clone or worktree has none. For Playwright runs, `playwright.config.ts` sets the three URLs on the process from the E2E stack's configuration as Compose resolves it ("E2E stack" below), unless the process already has a value, so the specs never see a development env file's `VITE_*` values. A checkout without its own stack file or `WISP_E2E_*` settings gets the default stack's addresses without Docker.
 
-When the `webServer` build (`npm run build`, then a preview on `VITE_APP_URL`'s port) fails, Playwright reports only "Process from config.webServer was not able to start". Run `npm run build` directly with the same environment to see the real error.
+When the `webServer` build (route generation and `vite build` without the typecheck, then a preview on `VITE_APP_URL`'s port) fails, Playwright reports only "Process from config.webServer was not able to start". Run `npm run build` directly with the same environment to see the real error.
 
 ## `NODE_ENV` changes the build
 
