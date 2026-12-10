@@ -154,6 +154,9 @@
 		"testEnvironment": "node"
 	},
 	"overrides": {
+		"@nestjs/cli": {
+			"minimatch": "^11.0.10"
+		},
 		"@nestjs/platform-express": {
 			"multer": "^2.5.0"
 		},
