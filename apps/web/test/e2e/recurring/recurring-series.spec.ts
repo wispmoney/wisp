@@ -458,9 +458,10 @@ for (const viewport of [
     ]);
     expect(await barFills(detail(page))).toEqual([await themeColour(page, 'chart-primary')]);
     await expect(panelChart(detail(page)).locator('.recharts-reference-line line')).toHaveCount(1);
-    // Inspecting a bar puts its amount in the headline and its date in the note above the chart, which stays put;
-    // leaving the chart puts the series back.
-    const note = detail(page).getByTestId('chart-note');
+    // Inspecting a bar puts its amount in the headline and its date at the right of the chart's title line, and the
+    // chart stays put; leaving the chart puts the series back.
+    const note = detail(page).getByTestId('chart-readout');
+    const chartTitle = detail(page).getByRole('heading', {name: 'Last 6 payments'});
     await expect(note).toHaveText('');
     await animationsSettled(detail(page));
     const chartTop = (await boxOf(panelChart(detail(page)).locator('svg.recharts-surface'))).y;
@@ -469,6 +470,11 @@ for (const viewport of [
       'Recurring payment€160.00Example EnergyMonthly · Entertainment',
     );
     await expect(note).toHaveText('On 5 Sep');
+    const [noteBox, titleBox] = await Promise.all([boxOf(note), boxOf(chartTitle)]);
+    expect(
+      Math.abs(noteBox.y + noteBox.height / 2 - (titleBox.y + titleBox.height / 2)),
+    ).toBeLessThan(2);
+    expect(noteBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
     expect((await boxOf(panelChart(detail(page)).locator('svg.recharts-surface'))).y).toBe(
       chartTop,
     );
@@ -580,7 +586,7 @@ for (const viewport of [
     await expect(detail(page).locator('header')).toHaveText(
       'Recurring payment+€2,600.00Example EmployerMonthly · Entertainment',
     );
-    await expect(detail(page).getByTestId('chart-note')).toHaveText('On 25 Aug');
+    await expect(detail(page).getByTestId('chart-readout')).toHaveText('On 25 Aug');
     await detail(page).locator('header').hover();
     await expect(detail(page).locator('header')).toContainText('about +€2,500');
     await closeDetails(page);

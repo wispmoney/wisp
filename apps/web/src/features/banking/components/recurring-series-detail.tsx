@@ -14,7 +14,11 @@ import {LoadErrorState} from '@/components/shared/state-message';
 import {SwitchRow} from '@/components/shared/switch-row';
 import {TextAction} from '@/components/shared/text-action';
 import {Skeleton} from '@/components/ui/skeleton';
-import {PanelBarChart, type PanelChartNote} from '@/features/dashboard/components/panel-bar-chart';
+import {
+  PanelBarChart,
+  type PanelChartNote,
+  PanelChartTitle,
+} from '@/features/dashboard/components/panel-bar-chart';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {categoryLabel} from '@/features/dashboard/utils/format';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
@@ -368,9 +372,11 @@ function PaymentChart({
 
   return (
     <section aria-labelledby='payment-chart-heading' className='grid grid-cols-1 gap-2'>
-      <h3 id='payment-chart-heading' className='text-card-title'>
-        Last {points.length} payments
-      </h3>
+      <PanelChartTitle
+        id='payment-chart-heading'
+        title={`Last ${points.length} payments`}
+        note={note}
+      />
       <PanelBarChart
         rows={points.map(({amount}) => ({amount}))}
         series={[{key: 'amount', tone: series.direction === 'INCOME' ? 'in' : 'out'}]}
@@ -379,7 +385,6 @@ function PaymentChart({
         xLabel={(index) => format(parseCalendarDate(`${points[index].month}-01`), monthFormat)}
         xTicks={ticks}
         usual={Number(series.typicalAmount)}
-        note={note}
         onInspect={onInspect}
       />
     </section>

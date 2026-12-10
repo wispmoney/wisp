@@ -655,14 +655,18 @@ test('merchant details lead with the total, then facts, periods, transactions an
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
 
   const overTime = details.getByRole('region', {name: 'Spending over time'});
-  // Inspecting a bar puts its period's amount in the headline and the period in the note above the chart, and
-  // leaving the chart puts the total back.
+  // Inspecting a bar puts its period's amount in the headline and the period on the title line in the toggle's place,
+  // and leaving the chart puts the total and the toggle back; the chart stays put.
   await expect(chartBars(overTime)).toHaveCount(2);
   expect(await barFills(overTime)).toEqual([await themeColour(page, 'chart-primary')]);
-  const note = overTime.getByTestId('chart-note');
+  const note = overTime.getByTestId('chart-readout');
+  const toggle = overTime.getByRole('radiogroup', {name: 'Group spending by'});
+  const chartTop = (await boxOf(panelChart(overTime).locator('svg.recharts-surface'))).y;
   await inspectBar(page, chartBars(overTime).first());
   await expect(total).toHaveText('€40.00');
   await expect(note).toHaveText('Aug 2026');
+  await expect(toggle).toBeHidden();
+  expect((await boxOf(panelChart(overTime).locator('svg.recharts-surface'))).y).toBe(chartTop);
   await expect(caption).toBeVisible();
   await inspectBar(page, chartBars(overTime).last());
   await expect(total).toHaveText('€30.40');
@@ -670,6 +674,7 @@ test('merchant details lead with the total, then facts, periods, transactions an
   await name.hover();
   await expect(total).toHaveText('€310.40');
   await expect(note).toHaveText('');
+  await expect(toggle).toBeVisible();
   await expect(
     overTime.getByRole('table', {name: 'Spending per month'}).getByRole('row'),
   ).toHaveCount(4);
@@ -854,7 +859,7 @@ for (const scenario of [
     await expectAxisLabelsInside(overTime);
     // Only the headline changes while a bar takes it over: it keeps its size, and nothing under it moves.
     const headline = merchant.getByTestId('merchant-total');
-    const note = overTime.getByTestId('chart-note');
+    const note = overTime.getByTestId('chart-readout');
     const [before, chartBefore] = await Promise.all([
       boxOf(headline),
       boxOf(panelChart(overTime).locator('svg.recharts-surface')),

@@ -18,12 +18,13 @@ import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
 import {Skeleton} from '@/components/ui/skeleton';
 import {TransactionListRow} from '@/features/banking/components/transaction-list-row';
 import {formatBankTransactionDate} from '@/features/banking/utils/formatters';
-import {ChartCardHeader} from '@/features/dashboard/components/chart-card';
+import {IntervalToggle} from '@/features/dashboard/components/interval-toggle';
 import {TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {
   PANEL_CHART_HEIGHT,
   PanelBarChart,
   type PanelChartNote,
+  PanelChartTitle,
 } from '@/features/dashboard/components/panel-bar-chart';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
@@ -274,7 +275,6 @@ function usePeriodsChart(merchant: MerchantGroup, hasIncome: boolean, enabled: b
         currency={loaded.baseCurrency}
         showReceived={hasIncome}
         money={money}
-        note={period && note(period)}
         onInspect={setInspected}
       />
     );
@@ -284,15 +284,19 @@ function usePeriodsChart(merchant: MerchantGroup, hasIncome: boolean, enabled: b
     longest: Math.max(0, ...shown.map((item) => figure(item).length)),
     card: enabled && (
       <section className='grid min-w-0 grid-cols-1 gap-3' aria-label='Spending over time'>
-        <ChartCardHeader
-          title='Over time'
-          interval={interval}
-          onIntervalChange={(next) => {
-            setInspected(null);
-            setInterval(next);
-          }}
-          toggleLabel='Group spending by'
-        />
+        <PanelChartTitle as='h2' title='Over time' note={period && note(period)}>
+          {/* Overhangs the title line so the title sits where it does on every other card. */}
+          <div className='-my-1.5 max-sm:-my-2.5 pointer-coarse:-my-2.5'>
+            <IntervalToggle
+              value={interval}
+              onChange={(next) => {
+                setInspected(null);
+                setInterval(next);
+              }}
+              label='Group spending by'
+            />
+          </div>
+        </PanelChartTitle>
         {spendingChart()}
       </section>
     ),
@@ -312,7 +316,6 @@ function PeriodsChart({
   currency,
   showReceived,
   money,
-  note,
   onInspect,
 }: {
   periods: MerchantGroupPeriod[];
@@ -320,7 +323,6 @@ function PeriodsChart({
   currency: string | null;
   showReceived: boolean;
   money: (value: string | number) => string;
-  note: PanelChartNote | undefined;
   onInspect: (index: number | null) => void;
 }) {
   const tickLabel = (start: string) =>
@@ -343,7 +345,6 @@ function PeriodsChart({
         label={`Spending per ${interval}, ${periodLabel(periods[0], interval)} to ${periodLabel(periods[periods.length - 1], interval)}. The table below lists every bar.`}
         xLabel={(index) => tickLabel(periods[index].start)}
         faded={(index) => !periods[index].complete}
-        note={note}
         onInspect={onInspect}
       />
       <ScrollArea

@@ -1,4 +1,4 @@
-import {useLayoutEffect, useRef, useState} from 'react';
+import {type ReactNode, useLayoutEffect, useRef, useState} from 'react';
 import {
   Bar,
   BarChart,
@@ -19,18 +19,69 @@ import {X_TICK, Y_GAP, Y_TICK, useLabelWidth} from './use-label-width';
 
 /** Every panel bar chart's height, which its loading placeholder keeps too. */
 export const PANEL_CHART_HEIGHT = 'h-40 sm:h-44';
+/** A chart under other content: a transaction's months, Recurring's header. */
+export const COMPACT_CHART_HEIGHT = 'h-28';
 
 const TONES = {out: 'var(--color-chart-primary)', in: 'var(--color-success)'} as const;
 
 export type PanelBarSeries = {key: string; tone: keyof typeof TONES};
 
-/** What the note above the chart says of the inspected bar: when, and an amount kept whole after it. */
+/** What the chart's title line says of the inspected bar: when, and an amount kept whole after it. */
 export type PanelChartNote = {when: string; amount?: string};
 
 /**
+ * A chart's title with the inspected bar's note on the right of the same line, in place of `children` (a toggle, a
+ * legend) while there is one. The line keeps its height either way, so nothing under it moves.
+ */
+export function PanelChartTitle({
+  id,
+  title,
+  as: Heading = 'h3',
+  titleClassName = 'text-card-title',
+  note,
+  children,
+}: {
+  id?: string;
+  title: string;
+  as?: 'h2' | 'h3';
+  titleClassName?: string;
+  note: PanelChartNote | null | undefined;
+  children?: ReactNode;
+}) {
+  return (
+    <div className='flex min-h-7 min-w-0 items-center gap-3'>
+      <Heading id={id} className={cn('shrink-0', titleClassName)}>
+        {title}
+      </Heading>
+      {/* Both stay in one cell, so whichever is taller sets the line's height for good. */}
+      <div className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] justify-items-end'>
+        {children && (
+          <div className={cn('col-start-1 row-start-1 max-w-full', note && 'invisible')}>
+            {children}
+          </div>
+        )}
+        {/* One line at any size: the words give way, the amount stays whole. */}
+        <p
+          data-testid='chart-readout'
+          aria-hidden={!note || undefined}
+          className='col-start-1 row-start-1 flex max-w-full min-w-0 items-center self-center text-body-small whitespace-nowrap text-muted-foreground'
+        >
+          {note && (
+            <>
+              <span className='truncate'>{note.when}</span>
+              {note.amount && <span className='shrink-0 numeric'>{`\u00a0· ${note.amount}`}</span>}
+            </>
+          )}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/**
  * A properties panel's bars over time, on a value ruler from zero. Inspecting a bar hands its slot to `onInspect`
- * for the panel's headline to show, and null once inspection ends; there is no floating readout. The bar's date or
- * period goes in a one-line note above the chart, so nothing moves under the pointer.
+ * for the panel's headline and the title line's note to show, and null once inspection ends; there is no floating
+ * readout, so nothing moves under the pointer.
  */
 export function PanelBarChart({
   rows,
@@ -41,7 +92,7 @@ export function PanelBarChart({
   xTicks,
   faded,
   usual,
-  note,
+  height = PANEL_CHART_HEIGHT,
   onInspect,
 }: {
   /** One slot of bars each, every series' amount as a positive number. */
@@ -53,12 +104,11 @@ export function PanelBarChart({
   xLabel: (index: number) => string;
   /** The slots that may carry a label, every slot without; labels are thinned to fit. */
   xTicks?: number[];
-  /** A slot still running, drawn at half strength. */
+  /** A slot drawn at half strength: one still running, or one apart from the slot that matters. */
   faded?: (index: number) => boolean;
   /** An amount marked by a faint dashed line. */
   usual?: number;
-  /** The inspected bar's note; the row is kept empty otherwise. */
-  note?: PanelChartNote | null;
+  height?: string;
   onInspect: (index: number | null) => void;
 }) {
   const data = rows.map((row, index) => ({...row, index}));
@@ -78,20 +128,8 @@ export function PanelBarChart({
   return (
     <div className='relative'>
       {measurer}
-      {/* One line at any size: the words give way, the amount stays whole. */}
-      <p
-        data-testid='chart-note'
-        className='flex h-6 min-w-0 items-center text-body-small whitespace-nowrap text-muted-foreground'
-      >
-        {note && (
-          <>
-            <span className='truncate'>{note.when}</span>
-            {note.amount && <span className='shrink-0 numeric'>{`\u00a0· ${note.amount}`}</span>}
-          </>
-        )}
-      </p>
       <ChartContainer
-        className={cn('aspect-auto w-full', PANEL_CHART_HEIGHT)}
+        className={cn('aspect-auto w-full', height)}
         config={Object.fromEntries(series.map(({key, tone}) => [key, {color: TONES[tone]}]))}
         role='img'
         aria-label={label}
@@ -136,10 +174,9 @@ export function PanelBarChart({
           />
           <ChartTooltip
             cursor={{fill: 'var(--color-foreground)', fillOpacity: 0.05, stroke: 'none'}}
-            content={({active, payload}) => {
-              const row = payload?.[0]?.payload as {index: number} | undefined;
-              return <Scrub index={active && row ? row.index : null} onScrub={onInspect} />;
-            }}
+            // An element, not a function: Recharts mounts a function as a new component on every render, and each
+            // remount would report the bar as left and inspected again.
+            content={<InspectedBar onInspect={onInspect} />}
           />
           {series.map(({key}) => (
             <Bar
@@ -165,6 +202,20 @@ export function PanelBarChart({
       </ChartContainer>
     </div>
   );
+}
+
+/** The tooltip's stand-in: it draws nothing and reports the inspected slot. Recharts fills in the other props. */
+function InspectedBar({
+  active,
+  payload,
+  onInspect,
+}: {
+  active?: boolean;
+  payload?: readonly {payload?: unknown}[];
+  onInspect: (index: number | null) => void;
+}) {
+  const row = payload?.[0]?.payload as {index: number} | undefined;
+  return <Scrub index={active && row ? row.index : null} onScrub={onInspect} />;
 }
 
 /**
