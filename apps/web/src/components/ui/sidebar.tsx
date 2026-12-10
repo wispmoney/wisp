@@ -173,11 +173,8 @@ const SidebarTrigger = React.forwardRef<
 });
 SidebarTrigger.displayName = 'SidebarTrigger';
 
-/**
- * The page's content. From `md` up it is a card fixed to the window that scrolls inside, so the window never does
- * (`PAGE_SCROLLER`); `background` inside it is the card's colour. An open details rail takes its room from the card's
- * right, so the card's scrollbar stays beside the list.
- */
+// `--color-background` is overridden rather than `--background`: custom properties resolve where they are declared
+// (`:root`), so only the Tailwind colour name reaches the utilities inside the card.
 const SidebarInset = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'>>(
   ({className, ...props}, ref) => {
     return (
@@ -268,7 +265,6 @@ const SidebarMenuItem = React.forwardRef<HTMLLIElement, React.ComponentProps<'li
 );
 SidebarMenuItem.displayName = 'SidebarMenuItem';
 
-/** The active item is raised: the content card's colour (`sidebar-accent`) inside a hairline. */
 const SIDEBAR_MENU_BUTTON =
   'peer/menu-button flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-md border border-transparent px-2.5 text-left text-body-small font-medium text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-disabled:pointer-events-none data-[active=true]:border-sidebar-border data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground motion-reduce:transition-none group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0';
 

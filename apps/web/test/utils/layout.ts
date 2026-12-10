@@ -159,6 +159,33 @@ export function pageScroller(page: Page) {
     : page.locator('html');
 }
 
+/**
+ * An open details panel from `lg` up is a card of its own, 8px from the window's edges and from the content card, which
+ * narrows for it, so the card's right edge, where its scrollbar runs, stays the card's.
+ */
+export async function expectPanelBesideCard(page: Page, panel: Locator, what: string) {
+  const {width, height} = page.viewportSize()!;
+  await expect(panel).toBeVisible();
+  await animationsSettled(panel);
+  const cardEdge = () =>
+    pageScroller(page).evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const edge = document.elementFromPoint(box.right - 2, box.y + box.height / 2);
+      return {right: box.right, inCard: !!edge && element.contains(edge)};
+    });
+  const panelBox = await boxOf(panel);
+  expect(
+    {y: panelBox.y, height: panelBox.height, right: panelBox.x + panelBox.width},
+    what,
+  ).toEqual({y: 8, height: height - 16, right: width - 8});
+  await expect
+    .poll(async () => {
+      const [box, edge] = await Promise.all([boxOf(panel), cardEdge()]);
+      return {gap: box.x - edge.right, edgeInCard: edge.inCard};
+    }, what)
+    .toEqual({gap: 8, edgeInCard: true});
+}
+
 export const brokenAmounts = (page: Page) =>
   page.evaluate(() =>
     Array.from(document.querySelectorAll<HTMLElement>('main .numeric, [role="dialog"] .numeric'))

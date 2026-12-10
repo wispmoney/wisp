@@ -772,12 +772,24 @@ function useScrolledAbove() {
   const [above, setAbove] = useState(false);
   const ref = useCallback((marker: HTMLElement | null) => {
     if (!marker) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setAbove(entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0)),
-      {root: pageScroller()},
-    );
-    observer.observe(marker);
-    return () => observer.disconnect();
+    let observer: IntersectionObserver | undefined;
+    let root: HTMLElement | null | undefined;
+    const observe = () => {
+      if (observer && pageScroller() === root) return;
+      observer?.disconnect();
+      root = pageScroller();
+      observer = new IntersectionObserver(
+        ([entry]) => setAbove(entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0)),
+        {root},
+      );
+      observer.observe(marker);
+    };
+    observe();
+    window.addEventListener('resize', observe);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', observe);
+    };
   }, []);
   return [ref, above] as const;
 }

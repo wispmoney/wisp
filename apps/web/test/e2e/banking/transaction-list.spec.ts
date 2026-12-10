@@ -3135,9 +3135,7 @@ for (const theme of ['light', 'dark'] as const) {
         // The dock is part of the page's content, like the totals it stands in for.
         const [barColor, pageColor] = await Promise.all([
           bar.evaluate((element) => getComputedStyle(element).backgroundColor),
-          page
-            .locator('[data-sidebar="inset"]')
-            .evaluate((element) => getComputedStyle(element).backgroundColor),
+          pageScroller(page).evaluate((element) => getComputedStyle(element).backgroundColor),
         ]);
         expect(barColor, `dock colour in ${theme}`).toBe(pageColor);
         // Every control sits inside it; on a phone it spans the screen and the line over the list holds the count,

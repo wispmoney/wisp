@@ -117,17 +117,30 @@ function useIsActive() {
     item.to === '/' ? pathname === '/' : pathname === item.to || pathname.startsWith(`${item.to}/`);
 }
 
-function HomeLink({className}: {className?: string}) {
+function HomeLink({
+  className,
+  logoClassName = 'size-7',
+  name,
+}: {
+  className: string;
+  logoClassName?: string;
+  name?: string;
+}) {
   return (
     <Link
       to='/'
       aria-label='Wisp home'
       className={cn(
-        'press-feedback grid size-9 shrink-0 place-items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'press-feedback flex shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         className,
       )}
     >
-      <Logo className='size-7' />
+      <Logo className={cn('shrink-0', logoClassName)} />
+      {name && (
+        <span aria-hidden='true' className='group-data-[collapsible=icon]:hidden'>
+          {name}
+        </span>
+      )}
     </Link>
   );
 }
@@ -147,16 +160,11 @@ export function AppSidebar() {
     <Sidebar data-testid='app-sidebar'>
       <SidebarHeader className='gap-3 px-2.5 pt-3'>
         <div className='flex h-8 items-center justify-between gap-1 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-2'>
-          <Link
-            to='/'
-            aria-label='Wisp home'
-            className='flex h-8 min-w-0 items-center gap-2 rounded-md px-1.5 text-body font-semibold tracking-tight group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
-          >
-            <Logo className='size-5.5 shrink-0' />
-            <span aria-hidden='true' className='group-data-[collapsible=icon]:hidden'>
-              Wisp
-            </span>
-          </Link>
+          <HomeLink
+            name='Wisp'
+            logoClassName='size-5.5'
+            className='h-8 min-w-0 justify-start gap-2 px-1.5 text-body font-semibold tracking-tight group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0'
+          />
           <SidebarTrigger className='size-8 group-data-[collapsible=icon]:size-9' />
         </div>
         <button
@@ -274,10 +282,6 @@ export function AppPhoneHeader() {
   );
 }
 
-/**
- * The tab the owner has moved to since the bar first drew, so only a change of tab plays its motion (index.css), never
- * the tab the app opened on.
- */
 function useArrivedTab(active: string | undefined) {
   const [first] = useState(active);
   const [moved, setMoved] = useState(false);

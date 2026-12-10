@@ -25,12 +25,13 @@ import {
 import {API_URL, expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {
-  animationsSettled,
   atLargeText,
   boxOf,
   brokenAmounts,
   expectLoaded,
   expectNoHorizontalOverflow,
+  expectPanelBesideCard,
+  pageScroller,
 } from '../../utils/layout';
 
 const layouts = [
@@ -589,7 +590,7 @@ for (const [name, data] of Object.entries(shellData)) {
         const edge = await boxOf(sidebar.locator('xpath=..'));
         expect({x: edge.x, height: edge.height}).toEqual({x: 0, height: 900});
         // The content card starts at the sidebar's edge; the title sits 16px inside its hairline.
-        const card = await boxOf(page.locator('[data-sidebar="inset"]'));
+        const card = await boxOf(pageScroller(page));
         expect(card.x).toBe(edge.x + edge.width);
         expect(title.x).toBe(card.x + 1 + 16);
         expect.soft(await outside(sidebar, 'a, button, span')).toEqual([]);
@@ -644,26 +645,7 @@ for (const width of [1440, 1024, 390, 320]) {
     for (const {path, rail, phone} of panels) {
       await page.goto(path);
       if (width >= 1024) {
-        const panel = page.getByRole('complementary', {name: rail});
-        await expect(panel).toBeVisible();
-        await animationsSettled(panel);
-        // The panel is a card of its own, 8px from the window's edges and from the content card, which narrows for it.
-        const [panelBox, card] = await Promise.all([
-          boxOf(panel),
-          page.locator('[data-sidebar="inset"]').evaluate((element) => {
-            const box = element.getBoundingClientRect();
-            const middle = box.y + box.height / 2;
-            // The card's own right edge, where its scrollbar runs, is the card's and not the panel's.
-            const edge = document.elementFromPoint(box.right - 2, middle);
-            return {right: box.right, edgeInCard: !!edge && element.contains(edge)};
-          }),
-        ]);
-        expect(
-          {y: panelBox.y, height: panelBox.height, right: panelBox.x + panelBox.width},
-          path,
-        ).toEqual({y: 8, height: 900 - 16, right: width - 8});
-        await expect.poll(async () => (await boxOf(panel)).x - card.right, path).toBe(8);
-        expect(card.edgeInCard, path).toBe(true);
+        await expectPanelBesideCard(page, page.getByRole('complementary', {name: rail}), path);
       } else if (phone) {
         await expect(page.getByTestId(phone)).toBeVisible();
       } else {

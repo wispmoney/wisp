@@ -478,7 +478,6 @@
     --fgColor-info: var(--blue-11);
 
     --bgColor-default: var(--grey-2);
-    /* The content card the pages sit in, between the page and the surfaces on it. */
     --bgColor-content: var(--grey-1);
     --bgColor-surface: var(--grey-1);
     --bgColor-sunk: var(--grey-3);
@@ -803,8 +802,8 @@
   }
 }
 
-/* Phone tab bar (AppTabBar). A pressed tab's icon shrinks a little. The tab the owner has just moved to
-   (data-arrived: never the tab the app opened on) acts out its icon once, under 0.3s, while its pill grows from the
+/* Phone tab bar (AppTabBar). On touch screens a pressed tab's icon shrinks a little. The tab the owner has just moved to
+   (data-arrived: never the tab the app opened on) acts out its icon once, every part done by 0.3s, while its pill grows from the
    centre; reduced motion keeps the colour change only. Icon parts are addressed in the order lucide 1.77 draws its
    paths, so an icon update that reorders them breaks this motion: house = door, walls; receipt-text = bottom line,
    top line, middle line, paper; chart-column = axis, right bar, tallest bar, left bar; landmark = column, roof,
@@ -813,13 +812,16 @@
   transform-box: fill-box;
 }
 
-@media (prefers-reduced-motion: no-preference) {
+@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
   [data-tab-icon] {
     transition: transform 160ms var(--ease-out);
   }
   [data-tab]:active [data-tab-icon] {
     transform: scale(0.92);
   }
+}
+
+@media (prefers-reduced-motion: no-preference) {
   [data-arrived] [data-tab-pill] {
     animation: tab-pill-grow 200ms var(--ease-out);
   }
@@ -827,42 +829,42 @@
   /* Home: the house settles onto the ground, then its door swings shut. */
   [data-arrived] [data-tab-icon='home'] {
     transform-origin: 50% 100%;
-    animation: tab-house-land 300ms var(--ease-out);
+    animation: tab-house-land 260ms var(--ease-out);
   }
   [data-arrived] [data-tab-icon='home'] path:nth-child(1) {
     transform-origin: 0% 50%;
-    animation: tab-door-close 240ms 80ms var(--ease-out) backwards;
+    animation: tab-door-close 200ms 60ms var(--ease-out) backwards;
   }
 
   /* Transactions: the receipt feeds up and its lines print one after another. */
   [data-arrived] [data-tab-icon='transactions'] path:nth-child(4) {
-    animation: tab-receipt-feed 260ms var(--ease-out);
+    animation: tab-receipt-feed 240ms var(--ease-out);
   }
   [data-arrived] [data-tab-icon='transactions'] path:nth-child(-n + 3) {
     /* Longer than each line, so one dash draws it whole. */
     stroke-dasharray: 10;
-    animation: tab-line-print 200ms var(--ease-out) backwards;
+    animation: tab-line-print 160ms var(--ease-out) backwards;
   }
   [data-arrived] [data-tab-icon='transactions'] path:nth-child(2) {
-    animation-delay: 50ms;
+    animation-delay: 40ms;
   }
   [data-arrived] [data-tab-icon='transactions'] path:nth-child(3) {
-    animation-delay: 90ms;
+    animation-delay: 70ms;
   }
   [data-arrived] [data-tab-icon='transactions'] path:nth-child(1) {
-    animation-delay: 130ms;
+    animation-delay: 100ms;
   }
 
   /* Insights: the bars grow from the axis, left to right. */
   [data-arrived] [data-tab-icon='insights'] path:not(:first-child) {
     transform-origin: 50% 100%;
-    animation: tab-bar-grow 280ms var(--ease-out) backwards;
+    animation: tab-bar-grow 220ms var(--ease-out) backwards;
   }
   [data-arrived] [data-tab-icon='insights'] path:nth-child(3) {
-    animation-delay: 45ms;
+    animation-delay: 35ms;
   }
   [data-arrived] [data-tab-icon='insights'] path:nth-child(2) {
-    animation-delay: 90ms;
+    animation-delay: 70ms;
   }
 
   /* Accounts: the columns rise from the base and the roof comes down onto them. */
@@ -870,19 +872,19 @@
     [data-tab-icon='accounts']
     path:is(:nth-child(1), :nth-child(3), :nth-child(4), :nth-child(6)) {
     transform-origin: 50% 100%;
-    animation: tab-column-rise 260ms var(--ease-out) backwards;
+    animation: tab-column-rise 210ms var(--ease-out) backwards;
   }
   [data-arrived] [data-tab-icon='accounts'] path:nth-child(1) {
-    animation-delay: 40ms;
+    animation-delay: 30ms;
   }
   [data-arrived] [data-tab-icon='accounts'] path:nth-child(3) {
-    animation-delay: 80ms;
+    animation-delay: 60ms;
   }
   [data-arrived] [data-tab-icon='accounts'] path:nth-child(4) {
-    animation-delay: 120ms;
+    animation-delay: 90ms;
   }
   [data-arrived] [data-tab-icon='accounts'] path:nth-child(2) {
-    animation: tab-roof-drop 220ms 120ms var(--ease-out) backwards;
+    animation: tab-roof-drop 180ms 100ms var(--ease-out) backwards;
   }
 }
 

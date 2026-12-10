@@ -14,7 +14,6 @@ export const router = createRouter({
   },
   notFoundMode: 'root',
   defaultNotFoundComponent: NotFound,
-  // A new page starts at the top of the content card as well as the window, whichever scrolls.
   scrollToTopSelectors: [PAGE_SCROLLER],
 });
 

@@ -3,7 +3,12 @@ import type {Locator, Page} from '@playwright/test';
 import {HOME_REVIEW_COUNTS, mockSyntheticHome} from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {mockEmptyRecurringLists, mockJson} from '../../utils/api-mocks';
-import {boxOf, effectiveOpacity, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  boxOf,
+  effectiveOpacity,
+  expectNoHorizontalOverflow,
+  pageScroller,
+} from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
@@ -31,7 +36,7 @@ const desktopPages = [
 
 /** The content card's box and colour, and whether it or the window scrolls. */
 const contentCard = (page: Page) =>
-  page.locator('[data-sidebar="inset"]').evaluate((card) => {
+  pageScroller(page).evaluate((card) => {
     const {x, y, width, height} = card.getBoundingClientRect();
     return {
       box: {x, y, width, height},
@@ -133,18 +138,25 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
 });
 
 /** Records the names of the tab bar's animations as they start, from the page's first paint. */
+type TabMotion = {name: string; end: number};
+
 const recordTabMotion = (page: Page) =>
   page.addInitScript(() => {
-    const names: string[] = [];
-    Object.assign(window, {tabMotion: names});
+    const started: TabMotion[] = [];
+    Object.assign(window, {tabMotion: started});
     document.addEventListener('animationstart', (event) => {
-      if (event.animationName.startsWith('tab-')) names.push(event.animationName);
+      if (!event.animationName.startsWith('tab-')) return;
+      const animation = (event.target as Element)
+        .getAnimations()
+        .find((running) => (running as CSSAnimation).animationName === event.animationName)!;
+      const {delay, duration} = animation.effect!.getTiming();
+      started.push({name: event.animationName, end: Number(delay) + Number(duration)});
     });
   });
 
-/** The names of the tab bar's animations that have started since the page opened. */
+/** The tab bar's animations that have started since the page opened, each with when it ends (delay plus duration). */
 const tabMotion = (page: Page) =>
-  page.evaluate(() => (window as unknown as {tabMotion: string[]}).tabMotion);
+  page.evaluate(() => (window as unknown as {tabMotion: TabMotion[]}).tabMotion);
 
 /** How a tab shows whether it is the open page: its label's weight and colour, and the pill behind its icon. */
 const tabLook = (tab: Locator, label: string) =>
@@ -214,8 +226,9 @@ test('the phone tabs reach every page, marking the open one, with Settings and A
     expect((await boxOf(tab)).height).toBeGreaterThanOrEqual(44);
     expect(await tabLook(tab, label)).toMatchObject({weight: '600', pill: {centred: true}});
   }
-  // A tab the owner moves to acts out its icon while its pill grows.
-  expect(await tabMotion(page)).toEqual(
+  // A tab the owner moves to acts out its icon while its pill grows, every part done by 0.3s.
+  const motion = await tabMotion(page);
+  expect(motion.map(({name}) => name)).toEqual(
     expect.arrayContaining([
       'tab-pill-grow',
       'tab-line-print',
@@ -224,6 +237,7 @@ test('the phone tabs reach every page, marking the open one, with Settings and A
       'tab-house-land',
     ]),
   );
+  expect(motion.filter(({end}) => end > 300)).toEqual([]);
 
   const header = page.getByTestId('app-phone-header');
   await header.getByRole('button', {name: 'Add data'}).click();
