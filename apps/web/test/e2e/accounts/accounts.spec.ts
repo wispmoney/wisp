@@ -1142,8 +1142,10 @@ test.describe('mocked Enable Banking bank connection', () => {
       await mockAccountsApi(page, () => ({
         connections: [{...MOCK_CONNECTION, syncStatus: 'RUNNING'}],
       }));
+      await storeTheme(page, 'light');
       // An old account link opens the account in its sheet.
       await page.goto(`/accounts/${CHECKING.id}`);
+      await expectTheme(page, 'light');
       await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${CHECKING.id}$`));
       const sheet = page.getByTestId('account-sheet');
       await animationsSettled(sheet);

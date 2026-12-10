@@ -205,7 +205,7 @@ export async function expectPanelBesideCard(page: Page, panel: Locator, what: st
  * show the page or content colour as a band: painted that colour without a control's boxed edge, as a field or an
  * outline button has. Expect `{fill: 'card', bands: []}`.
  */
-export const panelSurface = (panel: Locator) =>
+const panelSurface = (panel: Locator) =>
   panel.evaluate((element) => {
     const colourOf = (value: string) => {
       const probe = document.createElement('div');

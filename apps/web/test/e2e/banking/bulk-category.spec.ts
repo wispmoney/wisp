@@ -254,7 +254,9 @@ test.describe('bulk category', () => {
       await route.fulfill({status: 500, json: {message: 'Internal server error'}});
     });
     await page.setViewportSize({width: 390, height: 844});
+    await storeTheme(page, 'light');
     await page.goto('/transactions');
+    await expectTheme(page, 'light');
     await page.getByRole('button', {name: 'More', exact: true}).click();
     await page.getByRole('menuitem', {name: 'Select'}).click();
     await row(page, CAFE_TO_CHECK[0])

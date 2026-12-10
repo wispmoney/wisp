@@ -917,7 +917,9 @@ test('on a desktop, Categorize is a narrow dialog: suggestions first, picked by 
   rows[7] = {...rows[7], displayDescription: rows[1].displayDescription};
   const requests = await mockLedger(page, rows);
   await page.setViewportSize({width: 1440, height: 900});
+  await storeTheme(page, 'light');
   await page.goto('/transactions?uncategorized=true');
+  await expectTheme(page, 'light');
   await expect(listRows(page)).toHaveCount(3);
   // On a desktop, Categorize is a dialog over the list: the transaction stays put over one category per row, and
   // ← and → step through without lighting Close.
@@ -927,6 +929,12 @@ test('on a desktop, Categorize is a narrow dialog: suggestions first, picked by 
   const progress = walk.getByTestId('one-by-one-progress');
   await expect(progress).toHaveText('1 of 3');
   const walkCard = walk.getByTestId('one-by-one-card');
+  await animationsSettled(walk);
+  await expectOnCard(walk);
+  await storeTheme(page, 'dark');
+  await page.reload();
+  await expectTheme(page, 'dark');
+  await expect(progress).toHaveText('1 of 3');
   await animationsSettled(walk);
   await expectOnCard(walk);
   const categories = walk.getByRole('group', {name: 'Categories'});
@@ -1655,7 +1663,9 @@ test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized 
   rows[4] = {...rows[4], displayDescription: rows[1].displayDescription};
   const requests = await mockLedger(page, rows);
   await page.setViewportSize({width: 390, height: 844});
+  await storeTheme(page, 'light');
   await page.goto('/transactions');
+  await expectTheme(page, 'light');
   await expect(listRows(page)).toHaveCount(50);
   const strip = page.getByTestId('bank-transactions-summary-strip');
   await expect.poll(() => textOf(strip)).toBe('All dates 120 transactions Net -€1,165.00');
@@ -1804,12 +1814,17 @@ test('on a phone, Categorize leaves a row it sent back for an AI re-check unsort
   rows[4] = {...rows[4], displayDescription: rows[1].displayDescription};
   const requests = await mockLedger(page, rows, {recheck: true});
   await page.setViewportSize({width: 390, height: 844});
+  await storeTheme(page, 'light');
   await page.goto('/transactions');
+  await expectTheme(page, 'light');
   await showUncategorized(page);
   await expect(listRows(page)).toHaveCount(3);
   await page.getByRole('button', {name: 'Categorize', exact: true}).click();
   const walk = page.getByTestId('categorize-one-by-one');
   const progress = walk.getByTestId('one-by-one-progress');
+  await expect(progress).toHaveText('1 of 3');
+  await animationsSettled(walk);
+  await expectOnCard(walk);
   const groceries = walk
     .getByRole('group', {name: 'Categories'})
     .getByRole('button', {name: 'Groceries'});
@@ -3998,6 +4013,7 @@ test('with every filter in force, the filter menu fits each filter on its row at
 }) => {
   test.slow();
   const {search, chips} = await everyFilterInForce(page);
+  await storeTheme(page, 'light');
   for (const width of [1440, 1024, 390, 320]) {
     await page.setViewportSize({width, height: 900});
     if (width === 320) await storeTheme(page, 'dark');

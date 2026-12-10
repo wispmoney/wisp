@@ -3,7 +3,13 @@ import {TAG_NAME_MAX_LENGTH} from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {animationsSettled, expectNoHorizontalOverflow, expectOnCard} from '../../utils/layout';
+import {
+  animationsSettled,
+  expectNoHorizontalOverflow,
+  expectOnCard,
+  expectTheme,
+  storeTheme,
+} from '../../utils/layout';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
 const PAYMENTS = [
@@ -234,9 +240,10 @@ test.describe('notes and tags', () => {
         headers: APP_ORIGIN_HEADERS,
       });
       expect(trip.status()).toBe(201);
-      await page.emulateMedia({colorScheme});
+      await storeTheme(page, colorScheme);
       await page.setViewportSize({width: 320, height: 640});
       await page.goto('/transactions');
+      await expectTheme(page, colorScheme);
 
       await rowButton(page, 'Example Railways').click();
       const sheet = page.getByTestId('bank-transaction-inspector');
