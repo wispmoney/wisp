@@ -106,14 +106,14 @@ for (const viewport of [
     await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
     await expect(detail(page)).toContainText('Example Energy');
     await expect(page.getByRole('dialog')).toHaveCount(wide ? 0 : 1);
-    await expect(detail(page)).toContainText('Usually about€77');
-    await expect(detail(page).getByRole('list', {name: 'Payment status'})).toContainText(
-      'OctLateDue 12 Oct',
+    await expect(detail(page).locator('dl > div').first()).toHaveText(
+      'ExpectedMon 12 Oct · 3 days late',
     );
+    await expect(detail(page).locator('dl > div').nth(1)).toHaveText('Usuallyabout €77');
     await page.reload();
     await expect(detail(page)).toContainText('Example Energy');
 
-    await detail(page).getByRole('button', {name: 'Not recurring'}).click();
+    await detail(page).getByRole('switch', {name: 'Hide from recurring bills and totals'}).click();
     await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
     await closeDetails(page);
     await page.getByRole('radio', {name: 'List'}).click();

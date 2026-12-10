@@ -479,6 +479,7 @@ const RECURRING_SERIES_BASE = {
   status: 'ACTIVE',
   flags: [],
   priceChange: null,
+  priceHistory: null,
   hidden: false,
   continuation: null,
   category: 'HOUSING_AND_UTILITIES',

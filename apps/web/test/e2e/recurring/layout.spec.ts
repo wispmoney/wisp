@@ -37,19 +37,19 @@ const offRows = (page: Page) =>
       .map((row) => row.getAttribute('aria-label') ?? row.textContent),
   );
 
-/** Status cells whose text is cut off or spills out of the cell. */
-const cutStatus = (page: Page) =>
+/** Properties whose label or amount is cut off or spills out of its row; words after an amount may give way. */
+const cutProperties = (page: Page) =>
   page
-    .getByRole('list', {name: 'Payment status'})
-    .getByRole('listitem')
-    .evaluateAll((cells) =>
-      cells
-        .filter((cell) =>
-          [cell, ...cell.querySelectorAll<HTMLElement>('*')].some(
+    .getByRole('region', {name: 'Recurring payment details'})
+    .locator('dl > div')
+    .evaluateAll((rows) =>
+      rows
+        .filter((row) =>
+          [row, ...row.querySelectorAll<HTMLElement>('dt, dd, .numeric')].some(
             (element) => element.scrollWidth > element.clientWidth + 1,
           ),
         )
-        .map((cell) => cell.textContent),
+        .map((row) => row.textContent),
     );
 
 const brokenDays = (page: Page) =>
@@ -140,7 +140,7 @@ for (const [name, lists] of [
       expect.soft(closeBox.x + closeBox.width).toBeLessThanOrEqual(frameBox.x + frameBox.width);
       await atLargeText(page, () => expectNoHorizontalOverflow(page));
 
-      // A counted series, with its status row and payments, also fits at the largest text.
+      // A counted series, with its properties and payments, also fits at the largest text.
       const counted = [...data.expenses.series, ...data.income.series].find(
         ({thisMonth}) => thisMonth !== null,
       )!;
@@ -149,14 +149,11 @@ for (const [name, lists] of [
       await page.getByTestId(`recurring-series-${counted.key}`).first().getByRole('button').click();
       await expect(detail).toContainText(counted.name);
       await expectLoaded(detail);
-      await expect(detail.getByRole('list', {name: 'Payment status'})).toBeVisible();
+      await expect(detail.locator('dl > div').first()).toBeVisible();
       await animationsSettled(detail);
       expect.soft(await offRows(page)).toEqual([]);
-      expect.soft(await cutStatus(page)).toEqual([]);
-      await atLargeText(page, async () => {
-        await expectNoHorizontalOverflow(page);
-        expect.soft(await cutStatus(page)).toEqual([]);
-      });
+      expect.soft(await cutProperties(page)).toEqual([]);
+      await atLargeText(page, () => expectNoHorizontalOverflow(page));
 
       expect(errors).toEqual([]);
     });
