@@ -115,7 +115,7 @@ const ScrollBar = React.forwardRef<
       )}
       {...props}
     >
-      <ScrollAreaPrimitive.ScrollAreaThumb className='relative flex-1 rounded-full bg-input' />
+      <ScrollAreaPrimitive.ScrollAreaThumb className='relative flex-1 rounded-full bg-scrollbar-thumb transition-colors hover:bg-input active:bg-input motion-reduce:transition-none' />
     </ScrollAreaPrimitive.ScrollAreaScrollbar>
   );
 });

@@ -18,6 +18,7 @@ import {
   Sidebar,
   SidebarAction,
   SidebarContent,
+  SidebarExpand,
   SidebarFooter,
   SidebarHeader,
   SidebarMenu,
@@ -25,6 +26,7 @@ import {
   SidebarMenuItem,
   SidebarTooltip,
   SidebarTrigger,
+  useSidebar,
 } from '@/components/ui/sidebar';
 import {useAddData} from '@/features/add-data/use-add-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
@@ -153,6 +155,8 @@ export function AppSidebar() {
   const {openMenu: addData} = useAddData();
   const isActive = useIsActive();
   const badgeOf = useNavBadges();
+  const {open, wide} = useSidebar();
+  const expandable = wide && !open;
   const settingsActive = useLocation({
     select: (location) => location.pathname.startsWith('/settings'),
   });
@@ -160,14 +164,19 @@ export function AppSidebar() {
   return (
     <Sidebar data-testid='app-sidebar'>
       <SidebarHeader>
-        {/* The symbol keeps one box, open or collapsed, so it stays put while the wordmark comes and goes: 36px for a
-            mouse, 44px on a touch screen, where the symbol sits centred in the collapsed column. */}
-        <div className='flex items-center justify-between gap-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-start group-data-[collapsible=icon]:gap-2'>
-          <HomeLink
-            logoClassName='size-7.5'
-            wordmark={{symbolSize: 1.875, className: 'group-data-[collapsible=icon]:hidden'}}
-            className='h-9 min-w-9 justify-start px-0.75 pointer-coarse:h-11 pointer-coarse:group-data-[collapsible=icon]:w-11 pointer-coarse:group-data-[collapsible=icon]:justify-center pointer-coarse:group-data-[collapsible=icon]:px-0'
-          />
+        {/* The symbol keeps one box, open or collapsed, so it stays put while the wordmark comes and goes. */}
+        <div className='flex items-center justify-between gap-1'>
+          {expandable ? (
+            <SidebarExpand>
+              <Logo className='size-6 shrink-0' />
+            </SidebarExpand>
+          ) : (
+            <HomeLink
+              logoClassName='size-6'
+              wordmark={{symbolSize: 1.5, className: 'group-data-[collapsible=icon]:hidden'}}
+              className='h-9 min-w-9 justify-start px-1.5 pointer-coarse:h-11 pointer-coarse:group-data-[collapsible=icon]:w-11 pointer-coarse:group-data-[collapsible=icon]:justify-center pointer-coarse:group-data-[collapsible=icon]:px-0'
+            />
+          )}
           <SidebarTrigger />
         </div>
         <SidebarTooltip label='Add data'>

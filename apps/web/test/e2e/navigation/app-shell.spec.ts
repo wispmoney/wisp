@@ -59,13 +59,14 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   const sidebar = page.getByTestId('app-sidebar');
   const nav = sidebar.getByRole('navigation', {name: 'Primary'});
   await expect(page.getByTestId('app-tab-bar')).toBeHidden();
-  // Open, the sidebar shows the logo's horizontal lockup: the symbol, then the outlined wordmark, at least 96px across.
+  // Open, the sidebar shows the logo's horizontal lockup: the 24px symbol, then the outlined wordmark.
   const homeLink = sidebar.getByRole('link', {name: 'Wisp home'});
   const symbol = homeLink.locator('svg').first();
   const wordmark = homeLink.locator('svg').nth(1);
-  const [symbolOpen, wordmarkBox] = await Promise.all([boxOf(symbol), boxOf(wordmark)]);
-  expect(wordmarkBox.x + wordmarkBox.width - symbolOpen.x).toBeGreaterThanOrEqual(96);
-  const iconsOpen = await sidebarIconsX(sidebar);
+  const symbolOpen = await boxOf(symbol);
+  expect(symbolOpen).toMatchObject({width: 24, height: 24});
+  await expect(wordmark).toBeVisible();
+  const controlsOpen = await sidebarControls(sidebar);
   await expect(sidebar.getByRole('button', {name: 'Add data'})).toBeVisible();
   await expect(sidebar.getByText('Plan')).toBeVisible();
   await expect(sidebar.getByText('Coming soon')).toBeVisible();
@@ -95,19 +96,21 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
     'none',
   );
   await expect(cardScrollbar(page)).toBeVisible();
-  // Its thumb is drawn in the colour of operable controls.
-  expect(
-    await cardScrollbar(page)
-      .locator('div')
-      .evaluate((thumb) => {
-        const probe = document.createElement('div');
-        probe.style.backgroundColor = 'var(--color-input)';
-        thumb.append(probe);
-        const input = getComputedStyle(probe).backgroundColor;
-        probe.remove();
-        return getComputedStyle(thumb).backgroundColor === input;
-      }),
-  ).toBe(true);
+  // Its thumb rests in its own colour and darkens to the colour of operable controls under the pointer.
+  const thumb = cardScrollbar(page).locator('div');
+  const thumbIs = (colour: string) =>
+    thumb.evaluate((element, colour) => {
+      const probe = document.createElement('div');
+      probe.style.backgroundColor = `var(${colour})`;
+      element.append(probe);
+      const expected = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return getComputedStyle(element).backgroundColor === expected;
+    }, colour);
+  expect(await thumbIs('--color-scrollbar-thumb')).toBe(true);
+  expect(await thumbIs('--color-input')).toBe(false);
+  await thumb.hover();
+  await expect.poll(() => thumbIs('--color-input')).toBe(true);
   await viewport.hover();
   await page.mouse.wheel(0, 300);
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
@@ -143,18 +146,21 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   }
 
   await sidebar.getByRole('button', {name: 'Collapse sidebar'}).click();
-  await expect(sidebar.getByRole('button', {name: 'Expand sidebar'})).toBeVisible();
-  // Collapsed, the symbol stays exactly where it was and the wordmark goes; the items' icons keep their place too.
-  await expect(wordmark).toBeHidden();
+  const expand = sidebar.getByRole('button', {name: 'Expand sidebar'});
+  await expect(expand).toBeVisible();
+  // Collapsed, the header holds the symbol alone, exactly where it was; every control below keeps its icon's place,
+  // its top and its height, so only the width changes.
+  await expect(homeLink).toHaveCount(0);
+  await expect(sidebar.locator('[data-sidebar="trigger"]')).toHaveCount(0);
   await expect
     .poll(async () => {
-      const box = await boxOf(symbol);
+      const box = await boxOf(expand.locator('svg').first());
       return [box.x - symbolOpen.x, box.y - symbolOpen.y, box.width - symbolOpen.width].every(
         (change) => Math.abs(change) <= 0.5,
       );
     })
     .toBe(true);
-  expect(await sidebarIconsX(sidebar)).toEqual(iconsOpen);
+  await expect.poll(() => sidebarControls(sidebar)).toEqual(controlsOpen);
   // Collapsed, Settings is its icon alone.
   await expect
     .poll(async () => (await boxOf(footer.getByRole('link', {name: 'Settings'}))).width)
@@ -183,7 +189,15 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   await expect(page.getByRole('heading', {level: 1})).toHaveText('Settings');
   await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
 
-  await sidebar.getByRole('button', {name: 'Expand sidebar'}).click();
+  // Under the pointer, the symbol gives way to the expand icon in the same box, and a click opens the sidebar.
+  const [logo, expandIcon] = [expand.locator('svg').first(), expand.locator('svg').nth(1)];
+  await expect(expandIcon).toBeHidden();
+  await expand.hover();
+  await expect(logo).toBeHidden();
+  await expect(expandIcon).toBeVisible();
+  await expect(expand).toHaveAccessibleName('Expand sidebar');
+  await expand.click();
+  await expect(homeLink).toBeVisible();
   await page.reload();
   await expect(sidebar.getByRole('button', {name: 'Collapse sidebar'})).toBeVisible();
 });
@@ -291,10 +305,15 @@ test("with a mouse, the content card's bar stays clear of the Transactions bars 
 });
 
 /** Where each sidebar item's icon starts across: the pages and Settings. */
-const sidebarIconsX = (sidebar: Locator) =>
-  sidebar
-    .locator('[data-sidebar="menu-button"] svg')
-    .evaluateAll((icons) => icons.map((icon) => icon.getBoundingClientRect().x));
+/** Where each sidebar control below the logo sits: its icon's place, and its own top and height. */
+const sidebarControls = (sidebar: Locator) =>
+  sidebar.locator('[data-sidebar="action"], [data-sidebar="menu-button"]').evaluateAll((controls) =>
+    controls.map((control) => {
+      const icon = control.querySelector('svg')?.getBoundingClientRect();
+      const box = control.getBoundingClientRect();
+      return {iconX: icon?.x, iconY: icon?.y, y: box.y, height: box.height};
+    }),
+  );
 
 /** The ScrollArea bar of the content card's viewport. */
 const cardScrollbar = (page: Page) =>
@@ -376,16 +395,17 @@ test.describe('on a tablet', () => {
     await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
-    // Collapsed, every item is a 44px target for a finger, and the symbol and the item icons stay where they were.
+    // Collapsed, every item is a 44px target for a finger, and the symbol and every control below it keep their
+    // places and heights.
     const sidebar = page.getByTestId('app-sidebar');
     const symbol = sidebar.getByRole('link', {name: 'Wisp home'}).locator('svg').first();
-    const [symbolOpen, iconsOpen] = await Promise.all([boxOf(symbol), sidebarIconsX(sidebar)]);
+    const [symbolOpen, controlsOpen] = await Promise.all([boxOf(symbol), sidebarControls(sidebar)]);
     await sidebar.getByRole('button', {name: 'Collapse sidebar'}).click();
-    await expect(sidebar.getByRole('button', {name: 'Expand sidebar'})).toBeVisible();
+    const expand = sidebar.getByRole('button', {name: 'Expand sidebar'});
+    await expect(expand).toBeVisible();
     const targets = [
-      sidebar.getByRole('link', {name: 'Wisp home'}),
+      expand,
       sidebar.getByRole('button', {name: 'Add data'}),
-      sidebar.getByRole('button', {name: 'Expand sidebar'}),
       ...(await sidebar.locator('[data-sidebar="menu-button"][href]').all()),
     ];
     await expect
@@ -396,13 +416,13 @@ test.describe('on a tablet', () => {
       .toBe(0);
     await expect
       .poll(async () => {
-        const box = await boxOf(symbol);
+        const box = await boxOf(expand.locator('svg').first());
         return [box.x - symbolOpen.x, box.y - symbolOpen.y].every(
           (change) => Math.abs(change) <= 0.5,
         );
       })
       .toBe(true);
-    expect(await sidebarIconsX(sidebar)).toEqual(iconsOpen);
+    await expect.poll(() => sidebarControls(sidebar)).toEqual(controlsOpen);
   });
 });
 
