@@ -3,7 +3,13 @@ import type {Locator, Page} from '@playwright/test';
 import {HOME_REVIEW_COUNTS, mockSyntheticHome} from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {mockEmptyRecurringLists, mockJson} from '../../utils/api-mocks';
-import {boxOf, contentCard, effectiveOpacity, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  contentCard,
+  effectiveOpacity,
+  expectNoHorizontalOverflow,
+} from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
@@ -115,7 +121,6 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   const home = await raised(nav.getByRole('link', {name: 'Home'}));
   expect(home.colour).toBe(card.colour);
   expect(home.border).not.toBe((await raised(nav.getByRole('link', {name: 'Insights'}))).border);
-
   for (const {label, url, heading, title} of desktopPages) {
     const link = nav.getByRole('link', {name: new RegExp(`^${label}`)});
     await link.click();
@@ -209,7 +214,7 @@ test('collapsed, the sidebar names its items beside them, over everything in the
   }
 });
 
-test("with a mouse, the content card's bar stays clear of the Transactions bars pinned over it", async ({
+test("with a mouse, the content card keeps a scrolled list's place for Back, and its bar stays clear of the Transactions bars pinned over it", async ({
   page,
 }) => {
   await page.setViewportSize({width: 1440, height: 900});
@@ -218,6 +223,17 @@ test("with a mouse, the content card's bar stays clear of the Transactions bars 
   const viewport = page.locator('[data-page-scroller]');
   const totals = page.getByTestId('transactions-totals-footer');
   await expect(totals).toBeVisible();
+  // Another page opens at its top, and Back returns to the list where it was left.
+  await viewport.hover();
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(300);
+  await page.getByTestId('app-sidebar').getByRole('link', {name: 'Accounts'}).click();
+  await expect(page.getByRole('heading', {level: 1})).toHaveText('Accounts');
+  expect(await viewport.evaluate((element) => element.scrollTop)).toBe(0);
+  await page.goBack();
+  await expect(totals).toBeVisible();
+  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(300);
+  await viewport.evaluate((element) => element.scrollTo({top: 0}));
   // The track stops where the pinned totals start.
   await expect
     .poll(async () => {
@@ -232,6 +248,14 @@ test("with a mouse, the content card's bar stays clear of the Transactions bars 
   };
   await page.setViewportSize({width: 1440, height: 440});
   await expect.poll(trackEnd).toBe(0);
+  // There they end 24px inside the card, like any page's end.
+  await viewport.evaluate((element) => element.scrollTo({top: element.scrollHeight}));
+  await expect
+    .poll(async () => {
+      const [bar, shown] = await Promise.all([boxOf(totals), boxOf(viewport)]);
+      return Math.round(shown.y + shown.height - (bar.y + bar.height));
+    })
+    .toBe(24);
   // Once the toolbar is pinned at the card's top, the bar still shows above it, along the toolbar too, as does its thumb.
   await page.setViewportSize({width: 1024, height: 600});
   await viewport.hover();
@@ -442,6 +466,19 @@ test.describe('on a touch phone', () => {
       ]),
     );
     expect(motion.filter(({end}) => end >= 300)).toEqual([]);
+    // Once it has played, a window that grows past the tab bar and back shows the open tab still, without replaying it.
+    await animationsSettled(tabBar);
+    await page.evaluate(() => {
+      (window as unknown as {tabMotion: TabMotion[]}).tabMotion.length = 0;
+    });
+    await page.setViewportSize({width: 1024, height: 844});
+    await expect(tabBar).toBeHidden();
+    await page.setViewportSize({width: 390, height: 844});
+    await expect(tabBar).toBeVisible();
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    expect(await tabMotion(page)).toEqual([]);
 
     const header = page.getByTestId('app-phone-header');
     await header.getByRole('button', {name: 'Add data'}).click();
@@ -570,14 +607,51 @@ test("the manifest names no theme colour, leaving an installed app's navigation 
   const manifest = (await response.json()) as Record<string, unknown>;
   expect(manifest.display).toBe('standalone');
   expect(manifest).not.toHaveProperty('theme_color');
-  const themeColorMedia = await page
-    .locator('meta[name="theme-color"]')
-    .evaluateAll((tags) => tags.map((tag) => tag.getAttribute('media')));
-  expect(themeColorMedia).toEqual([
-    '(prefers-color-scheme: light)',
-    '(prefers-color-scheme: dark)',
-  ]);
 });
+
+test("a phone's status bar takes the colour of the page under it, signed in and signed out, in either scheme", async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await mockPages(page);
+  await page.goto('/');
+  await expect(page.getByTestId('app-tab-bar')).toBeVisible();
+  for (const colorScheme of ['light', 'dark'] as const) {
+    // The app reads the system scheme as it loads.
+    await page.emulateMedia({colorScheme});
+    await page.reload();
+    await expect(page.getByTestId('app-tab-bar')).toBeVisible();
+    const {status, shown} = await statusBar(page);
+    expect(status, colorScheme).toBe(shown);
+  }
+  const signedIn = await statusBar(page);
+  await mockJson(page, '**/accounts/me', {message: 'Unauthorized'}, 401);
+  await page.goto('/login');
+  await expect(page.getByTestId('app-tab-bar')).toHaveCount(0);
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({colorScheme});
+    await page.reload();
+    await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+    const {status, shown} = await statusBar(page);
+    expect(status, colorScheme).toBe(shown);
+  }
+  // Signed out the page has the app's background, not the content card's colour.
+  expect((await statusBar(page)).status).not.toBe(signedIn.status);
+});
+
+/** The theme colour a browser picks (the first tag whose media matches) and the page's own colour, both as rgb(). */
+const statusBar = (page: Page) =>
+  page.evaluate(() => {
+    const tag = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].find(
+      (meta) => !meta.media || matchMedia(meta.media).matches,
+    )!;
+    const probe = document.createElement('span');
+    probe.style.color = tag.content;
+    document.body.append(probe);
+    const status = getComputedStyle(probe).color;
+    probe.remove();
+    return {status, shown: getComputedStyle(document.documentElement).backgroundColor};
+  });
 
 test.describe('on an iPhone', () => {
   test.use({userAgent: IPHONE});

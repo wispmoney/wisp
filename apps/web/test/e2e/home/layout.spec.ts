@@ -331,7 +331,7 @@ for (const [name, history, connections] of [
       await capture('month');
       expect.soft(await brokenAmounts(page)).toEqual([]);
       // At 150% text the month's figures stay whole too, where their cells are narrowest.
-      if (name === 'worst-case' && [1280, 1024, 390, 320].includes(width))
+      if (name === 'worst-case' && [1440, 1280, 1024, 390, 320].includes(width))
         await atLargeText(page, async () => {
           expect.soft(await brokenAmounts(page), '150% text').toEqual([]);
         });

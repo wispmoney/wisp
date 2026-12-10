@@ -704,12 +704,12 @@ function TransactionsPage() {
 
 /**
  * Where the list's footer sits, the totals or the dock for picked rows: in the flow after the rows, so scrolled to the
- * end the last one sits above it. The negative margin reaches over AppBodyLayout's bottom margin, so it stays on the
- * window's edge there too. On phones it tucks under the tab bar's 1px top border: edge to edge, subpixel rounding at
- * fractional device pixel ratios leaves a hairline the rows show through.
+ * end the last one sits above it. Pinned, its negative margin reaches over AppBodyLayout's bottom margin, so it stays
+ * on the window's edge there too. On phones it tucks under the tab bar's 1px top border: edge to edge, subpixel
+ * rounding at fractional device pixel ratios leaves a hairline the rows show through.
  */
 const LIST_FOOTER =
-  'sticky bottom-0 z-20 -mx-(--page-inset) mt-4 -mb-6 max-md:bottom-[calc(--spacing(14)+env(safe-area-inset-bottom))] max-md:-mb-[calc(--spacing(6)+1px)] [@media(max-height:30rem)]:static';
+  'sticky bottom-0 z-20 -mx-(--page-inset) mt-4 -mb-6 max-md:bottom-[calc(--spacing(14)+env(safe-area-inset-bottom))] max-md:-mb-[calc(--spacing(6)+1px)] [@media(max-height:30rem)]:static [@media(max-height:30rem)]:mb-0';
 
 /**
  * The list's column while it loads, as tall as the page's scroller leaves it, so the placeholder rows fill it and the

@@ -959,7 +959,6 @@
   html {
     @apply bg-background;
   }
-  /* Phones have no content card: the signed-in app's page itself takes the card's colour. */
   @media (width < --theme(--breakpoint-md)) {
     html:has([data-sidebar='inset']) {
       --color-background: var(--color-content);

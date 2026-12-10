@@ -374,7 +374,7 @@ function AccountRow({
       aria-current={open || undefined}
       data-testid={`account-row-${account.id}`}
       className={cn(
-        'grid min-h-16 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-(--page-inset) py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring @2xl:min-h-12 @2xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,3fr)_10rem]',
+        'grid min-h-16 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-(--page-inset) py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring @max-[17rem]:grid-cols-[auto_minmax(0,1fr)] @2xl:min-h-12 @2xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,3fr)_10rem]',
         open ? 'wash-selection hover:wash-selection-hover' : 'hover:wash-hover',
         account.isHidden && 'text-muted-foreground',
       )}
@@ -407,7 +407,8 @@ function Balance({entry: {account, connection}}: {entry: AccountEntry}) {
       ? formatCurrency(Number(account.currentBalanceInBaseCurrency), connection.baseCurrency)
       : null;
   return (
-    <span className='flex flex-col items-end text-right'>
+    // Large text on a narrow page gives the figures the row's width, under the name.
+    <span className='flex flex-col items-end text-right @max-[17rem]:col-span-full'>
       <span className='numeric text-body whitespace-nowrap'>{balance ? money(balance) : '—'}</span>
       {converted && (
         <span className='numeric text-body-small whitespace-nowrap text-muted-foreground'>

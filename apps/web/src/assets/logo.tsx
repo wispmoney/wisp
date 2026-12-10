@@ -67,7 +67,7 @@ const WORDMARK =
 const LOCKUP = {symbol: 918.74, height: 735, gap: 290.66, wordmark: 1915};
 
 type WordmarkProps = SVGProps<SVGSVGElement> & {
-  /** The size of the `Logo` it stands beside, in px, so the pair keeps the lockup's proportions. */
+  /** The size of the `Logo` it stands beside, in rem, so the pair keeps the lockup's proportions at any text size. */
   symbolSize: number;
 };
 
@@ -83,9 +83,9 @@ export const Wordmark = ({symbolSize, style, ...props}: WordmarkProps) => {
       role='img'
       aria-hidden='true'
       style={{
-        width: LOCKUP.wordmark * scale,
-        height: symbolSize,
-        marginLeft: LOCKUP.gap * scale,
+        width: `${LOCKUP.wordmark * scale}rem`,
+        height: `${symbolSize}rem`,
+        marginLeft: `${LOCKUP.gap * scale}rem`,
         flexShrink: 0,
         ...style,
       }}

@@ -585,7 +585,9 @@ for (const viewport of [
       await expectNoHorizontalOverflow(page);
 
       const headingTop = (await step.getByRole('heading', {level: 2}).boundingBox())!.y;
-      const viewport = step.locator('[data-radix-scroll-area-viewport]');
+      const viewport = step
+        .getByTestId('category-impact-body')
+        .locator('> [data-radix-scroll-area-viewport]');
       const body = await viewport.boundingBox();
       const x = body!.x + body!.width / 2;
       // Touch gestures are sent with Chromium DevTools; WebKit scrolls with the wheel.
@@ -617,6 +619,22 @@ for (const viewport of [
       expect((await step.getByRole('heading', {level: 2}).boundingBox())!.y).toBe(headingTop);
 
       if (phone) await page.setViewportSize({width: 667, height: 300});
+      else {
+        // On a short window the whole step scrolls, under the app's bar, keeping about two rows of the list.
+        await page.setViewportSize({width: 1440, height: 320});
+        const whole = step
+          .getByTestId('category-impact-step')
+          .locator('> [data-radix-scroll-area-viewport]');
+        await expect(
+          step.getByTestId('category-impact-step').locator('> [data-orientation="vertical"]'),
+        ).toBeVisible();
+        await step.getByRole('heading', {level: 2}).hover();
+        await page.mouse.wheel(0, 1000);
+        await expect.poll(() => whole.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+        expect(
+          (await boxOf(step.getByTestId('category-impact-body'))).height,
+        ).toBeGreaterThanOrEqual(112);
+      }
       for (const name of ['Cancel', 'Just this one']) {
         const box = await step.getByRole('button', {name, exact: true}).boundingBox();
         expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height);

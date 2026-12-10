@@ -180,6 +180,23 @@ const SidebarTrigger = React.forwardRef<
 });
 SidebarTrigger.displayName = 'SidebarTrigger';
 
+/** A labelled button in the sidebar's header; collapsed, it shrinks to its icon, centred in the column. */
+const SidebarAction = React.forwardRef<
+  React.ElementRef<typeof Button>,
+  React.ComponentProps<typeof Button>
+>(({className, ...props}, ref) => (
+  <Button
+    ref={ref}
+    data-sidebar='action'
+    className={cn(
+      'group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:self-center group-data-[collapsible=icon]:px-0 pointer-coarse:group-data-[collapsible=icon]:size-11',
+      className,
+    )}
+    {...props}
+  />
+));
+SidebarAction.displayName = 'SidebarAction';
+
 // `--color-background` is overridden rather than `--background`: custom properties resolve where they are declared
 // (`:root`), so only the Tailwind colour name reaches the utilities inside the card.
 // Phones have no card: below md the scroll area lets its content overflow and the window scrolls. The viewport is
@@ -204,6 +221,7 @@ const SidebarInset = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'
           className='flex-1 max-md:overflow-visible md:min-h-0 [&>[data-radix-scroll-area-viewport]>div]:block!'
           viewportProps={{
             'data-page-scroller': '',
+            'data-scroll-restoration-id': 'page',
             className: 'relative overscroll-contain max-md:h-auto max-md:overflow-visible!',
           }}
           // Above the page's sticky bars, so they never cover the bar or its thumb.
@@ -348,6 +366,7 @@ function SidebarTooltip({label, children}: {label: string; children: React.React
 
 export {
   Sidebar,
+  SidebarAction,
   SidebarContent,
   SidebarFooter,
   SidebarHeader,

@@ -136,6 +136,7 @@ test.describe('Connect a bank from Add data', () => {
   test('a hand-off that fails to start says so on the bank step while the sheet is open, also after a failed bank list refresh, or as a toast once it has closed', async ({
     page,
     baseURL,
+    browserName,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
     await mockConnect(page, baseURL, () => 'connected');
@@ -195,6 +196,31 @@ test.describe('Connect a bank from Add data', () => {
     const [shown, action] = await Promise.all([boxOf(viewport), boxOf(continueButton)]);
     expect(action.y).toBeGreaterThanOrEqual(shown.y);
     expect(action.y + action.height).toBeLessThanOrEqual(shown.y + shown.height);
+    // A finger scrolls it too, back to the top. Touches go through Chromium's DevTools protocol.
+    if (browserName === 'chromium') {
+      const touch = await page.context().newCDPSession(page);
+      await touch.send('Emulation.setTouchEmulationEnabled', {enabled: true});
+      const x = shown.x + shown.width / 2;
+      const [from, to] = [shown.y + 20, shown.y + shown.height - 20];
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{x, y: from}],
+      });
+      for (let move = 1; move <= 10; move++) {
+        await touch.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{x, y: from + ((to - from) * move) / 10}],
+        });
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+      }
+      await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+      await touch.send('Emulation.setTouchEmulationEnabled', {enabled: false});
+      await expect
+        .poll(() => viewport.evaluate((element) => element.scrollTop))
+        .toBeLessThan(
+          await viewport.evaluate((element) => element.scrollHeight - element.clientHeight),
+        );
+    }
     await page.setViewportSize({width: 1440, height: 900});
 
     hold = new Promise<void>((resolve) => (release = resolve));

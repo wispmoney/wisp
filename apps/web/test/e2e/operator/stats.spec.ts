@@ -12,12 +12,12 @@ import {createAccount} from '../../data/account.data';
 import {createOperatorSettings, createOperatorStats} from '../../data/operator.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockApi} from '../../utils/api-mocks';
-import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {atLargeText, brokenAmounts, expectNoHorizontalOverflow} from '../../utils/layout';
 import {signInAsOperator} from '../../utils/operator';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
-for (const width of [1280, 390]) {
+for (const width of [1440, 1280, 390, 320]) {
   for (const colorScheme of ['light', 'dark'] as const) {
     test.describe(`at ${width}px in ${colorScheme}`, () => {
       test.use({viewport: {width, height: 900}, colorScheme});
@@ -77,6 +77,12 @@ for (const width of [1280, 390]) {
         await expect(page.getByRole('spinbutton', {name: 'Sign-ups a day'})).toHaveValue('100');
         await expect(page.getByText('No changes yet.')).toBeVisible();
         await expectNoHorizontalOverflow(page);
+        // At 150% text the tables keep their figures whole, scrolling sideways where they must.
+        if (width === 1440 || width === 320)
+          await atLargeText(page, async () => {
+            expect.soft(await brokenAmounts(page), '150% text').toEqual([]);
+            await expectNoHorizontalOverflow(page);
+          });
       });
     });
   }

@@ -14,9 +14,9 @@ import {useState} from 'react';
 import Logo, {Wordmark} from '@/assets/logo';
 import {CountBadge} from '@/components/shared/count-badge';
 import {OfflineStatus} from '@/components/shared/offline-status';
-import {Button} from '@/components/ui/button';
 import {
   Sidebar,
+  SidebarAction,
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
@@ -165,19 +165,16 @@ export function AppSidebar() {
         <div className='flex items-center justify-between gap-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-start group-data-[collapsible=icon]:gap-2'>
           <HomeLink
             logoClassName='size-7.5'
-            wordmark={{symbolSize: 30, className: 'group-data-[collapsible=icon]:hidden'}}
+            wordmark={{symbolSize: 1.875, className: 'group-data-[collapsible=icon]:hidden'}}
             className='h-9 min-w-9 justify-start px-0.75 pointer-coarse:h-11 pointer-coarse:group-data-[collapsible=icon]:w-11 pointer-coarse:group-data-[collapsible=icon]:justify-center pointer-coarse:group-data-[collapsible=icon]:px-0'
           />
           <SidebarTrigger />
         </div>
         <SidebarTooltip label='Add data'>
-          <Button
-            onClick={addData}
-            className='group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:self-center group-data-[collapsible=icon]:px-0 pointer-coarse:group-data-[collapsible=icon]:size-11'
-          >
+          <SidebarAction onClick={addData}>
             <Plus aria-hidden='true' />
             <span className={LABEL}>Add data</span>
-          </Button>
+          </SidebarAction>
         </SidebarTooltip>
       </SidebarHeader>
       <SidebarContent>
@@ -285,18 +282,31 @@ export function AppPhoneHeader() {
   );
 }
 
+/**
+ * The tab the owner has just moved to, until its arrival has played: a tab bar hidden past md and shown again would
+ * otherwise restart it.
+ */
 function useArrivedTab(active: string | undefined) {
   const [first] = useState(active);
   const [moved, setMoved] = useState(false);
+  const [shown, setShown] = useState(active);
+  const [played, setPlayed] = useState<string>();
   if (!moved && active !== first) setMoved(true);
-  return moved ? active : undefined;
+  if (active !== shown) {
+    setShown(active);
+    setPlayed(undefined);
+  }
+  return {
+    arrived: moved && played !== active ? active : undefined,
+    played: () => setPlayed(active),
+  };
 }
 
 export function AppTabBar() {
   const isActive = useIsActive();
   const badgeOf = useNavBadges();
   const tabs = navItems.filter((item) => item.tab);
-  const arrived = useArrivedTab(tabs.find(isActive)?.to);
+  const {arrived, played} = useArrivedTab(tabs.find(isActive)?.to);
 
   return (
     <nav
@@ -315,6 +325,9 @@ export function AppTabBar() {
                 aria-current={active ? 'page' : undefined}
                 data-tab=''
                 data-arrived={active && arrived === item.to ? '' : undefined}
+                onAnimationEnd={(event) => {
+                  if (!event.currentTarget.getAnimations({subtree: true}).length) played();
+                }}
                 className={cn(
                   'flex h-14 flex-col items-center justify-center gap-1 px-1 text-caption font-medium text-muted-foreground [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                   active && 'font-semibold text-foreground',
