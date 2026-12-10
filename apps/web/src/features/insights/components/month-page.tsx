@@ -472,11 +472,14 @@ function Figure({
   return (
     <div className='min-w-0 bg-card p-3 @[24rem]:p-4'>
       <p className='text-label text-muted-foreground'>{label}</p>
-      {/* On a phone a long amount steps down a size, so it stays whole in its half of the card. */}
+      {/* A long amount steps down a size where its cell is narrowest, so it stays whole: on a phone in its half of the
+          card, and just past the switch to four columns. */}
       <p
         className={cn(
           'numeric text-2xl font-semibold whitespace-nowrap @max-[30rem]:text-lg',
-          value !== null && value.length > 10 && '@max-[30rem]:text-base',
+          value !== null &&
+            value.length > 10 &&
+            '@max-[30rem]:text-base @min-[760px]:@max-[52rem]:text-xl',
           tone,
         )}
       >

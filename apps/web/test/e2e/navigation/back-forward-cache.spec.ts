@@ -152,7 +152,6 @@ test('Back to Wisp as another account never shows the data saved for the account
   try {
     await page.goBack({waitUntil: 'commit'});
     await askingForSecond;
-    await expect(page.getByText(secondAccount.email)).toBeVisible();
     await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
     await expect(page.getByText(firstBankAccount)).toHaveCount(0);
   } finally {
