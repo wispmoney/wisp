@@ -359,7 +359,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(inspector.getByTestId('transaction-properties').getByRole('term')).toContainText(
         ['Date', 'Type', 'Note', 'Tags'],
       );
-      await expect(inspector.getByRole('switch', {name: 'Leave out of totals'})).toBeVisible();
+      await expect(inspector.getByRole('switch', {name: 'Leave out of totals'})).toHaveCount(0);
       await expect(
         inspector
           .getByTestId('transaction-properties')
