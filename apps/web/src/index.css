@@ -19,7 +19,7 @@
 
 /* Row states are washes of the text colour drawn over the element's own fill, so one strength reads
    on a card, the page, a dialog or a filled control. An image layer, because it sits on top of
-   background-color instead of replacing it. Each theme sets the strengths; test/unit/theme-contrast.spec.ts reads them. */
+   background-color instead of replacing it. test/unit/theme-contrast.spec.ts reads these strengths. */
 @utility wash-hover {
   --wash: color-mix(in srgb, var(--color-foreground) var(--wash-hover-strength), transparent);
   background-image: linear-gradient(var(--wash), var(--wash));
@@ -244,7 +244,7 @@
      status text clears 4.5:1 on the page, and green and amber on every row state. */
   :root {
     --grey-1: #ffffff;
-    /* Light's layer steps between Radix's: the content card (1a), control fills (2a) and the page (2b). */
+    /* Light-only steps between Radix's, for its layers. */
     --grey-1a: #f8f8f9;
     --grey-2: #f5f5f6;
     --grey-2a: #f0f0f2;
@@ -701,13 +701,12 @@
     --sidebar-border: var(--borderColor-default);
     --sidebar-ring: var(--focus-outlineColor);
 
-    /* Data is drawn in graphite, with a quiet second series outlined at 3:1. */
+    /* Data is drawn in a neutral ink, with a quiet second series outlined at 3:1. */
     --chart-primary: var(--data-series-primary);
     --chart-secondary: var(--data-series-secondary);
     --chart-secondary-edge: var(--borderColor-emphasis);
     /* Heat-table cells: this colour at 5–45% behind the cell's amount. */
     --chart-heat: var(--data-heat);
-    /* Money in as a chart mark; income text stays success. */
     --chart-in: var(--data-in);
 
     --transaction-tile-foreground: var(--fgColor-muted);

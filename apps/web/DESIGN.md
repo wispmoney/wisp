@@ -58,7 +58,7 @@ pointing at a role; Tailwind's own palette is cleared, so a part added with the 
 on the Wisp look as installed. Inline styles and SVG attributes read
 `var(--color-…)`; a job with no utility gets a role and a utility first.
 
-**Layers.** Both themes step from the page to the `content` card to `card` surfaces (cards, panels,
+**Layers.** Both themes step from the page to the `content` card to `card` surfaces (cards, details panels,
 popovers), each lighter, in smaller steps in light. Controls sit on `muted`; `sunk` soft fills are translucent and darken whatever they sit on.
 
 **Row states.** Rows, list items and the items of menus, selects and searchable lists take

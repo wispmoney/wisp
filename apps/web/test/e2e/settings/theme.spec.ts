@@ -48,6 +48,20 @@ test.describe('Theme Switcher', () => {
       );
     await page.setViewportSize({width: 1280, height: 800});
     await expect.poll(previewShapes).toEqual(['landscape', 'landscape', 'landscape']);
+    // The desktop preview draws the shell's layers: its content card sits a step lighter than its page.
+    const layerBrightness = () =>
+      page.getByRole('radio', {name: 'Light'}).evaluate((option) => {
+        const miniature = option.querySelector('[aria-hidden="true"] > span')!;
+        const content = miniature.querySelector(':scope > span > span:nth-child(2)')!;
+        return [miniature, content].map((layer) => {
+          const [r, g, b] = getComputedStyle(layer)
+            .backgroundColor.match(/[\d.]+/g)!
+            .map(Number);
+          return (r + g + b) / 3;
+        });
+      });
+    const [lightPage, lightContent] = await layerBrightness();
+    expect(lightContent).toBeGreaterThan(lightPage);
     await page.setViewportSize({width: 390, height: 844});
     await expect.poll(previewShapes).toEqual(['portrait', 'portrait', 'portrait']);
     const pageBrightness = (name: string) =>

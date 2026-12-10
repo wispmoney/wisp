@@ -387,11 +387,17 @@ function MonthLine({
           {formatMonth(point.month, 'MMMM')}
         </Link>
       </td>
-      <FlowCell value={point.income} max={maxFlow} tone='bg-chart-in' currency={currency} compact />
+      <FlowCell
+        value={point.income}
+        max={maxFlow}
+        tone='bg-chart-in dark:bg-chart-in/70'
+        currency={currency}
+        compact
+      />
       <FlowCell
         value={point.spending}
         max={maxFlow}
-        tone='bg-chart-primary'
+        tone='bg-chart-primary dark:bg-chart-primary/70'
         currency={currency}
         compact
       />

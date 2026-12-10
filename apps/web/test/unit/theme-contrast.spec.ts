@@ -40,8 +40,6 @@ const STATUSES = ['destructive', 'success', 'warning', 'info'];
 const TILE_ALPHA = 0.1;
 const percent = (value: string | undefined) => Number(value?.replace('%', '')) / 100;
 const STATES = ['hover', 'selection', 'selection-hover'];
-/** Row states (`wash-hover`, `wash-selection`, `wash-selection-hover`) wash the text colour over any surface, at
- *  strengths each theme sets. */
 const washStrengths = (theme: Theme) =>
   STATES.map((state) => percent(lookup(`--wash-${state}-strength`, theme)));
 const rowStates = (theme: Theme): Ground[] =>
