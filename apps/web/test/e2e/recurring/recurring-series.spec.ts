@@ -1255,7 +1255,7 @@ for (const width of [1280, 390]) {
     const first = page.getByTestId('recurring-day-2026-10-01');
     await expect(first).toHaveAttribute('data-kind', 'late');
     await expect(first).toHaveAccessibleName(
-      'Thu 1 Oct · Example Phone, Example Rentals · -€680.00',
+      'Thu 1 Oct · Example Phone, Example Rentals · €680.00',
     );
     await first.click();
     await expect(section(page, 'Late')).toBeInViewport();

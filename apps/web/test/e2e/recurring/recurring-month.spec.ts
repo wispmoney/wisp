@@ -2,7 +2,8 @@ import type {RecurringSeriesLists} from '@wisp/contracts';
 
 import {RECURRING_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
-import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {chartBars, inspectBar, panelChart} from '../../utils/panel-chart';
 import {closeDetails, detail, figureOf, row, section, showView} from '../../utils/recurring';
 
 // The owner seeded with this month's payments (apps/api/scripts/seed-data/seed-recurring-data.ts); only this flow reads
@@ -61,6 +62,29 @@ for (const viewport of [
       'coming',
     );
     await expect(strip.getByTestId('recurring-day-2026-10-01')).toBeDisabled();
+    // At rest the chart's title line names how days are drawn; pointing at a day puts its payments there and its
+    // amount in the headline, and nothing under the headline moves.
+    const chart = page.getByTestId('recurring-chart');
+    const readout = chart.getByTestId('chart-readout');
+    await expect(chart.getByRole('heading', {name: 'Days this month'})).toBeVisible();
+    await expect(chart.getByText('Paid', {exact: true})).toBeVisible();
+    await expect(chart.getByText('Coming', {exact: true})).toBeVisible();
+    await expect(chart.getByText('Late', {exact: true})).toBeVisible();
+    const [stripTop, listTop] = await Promise.all([
+      boxOf(strip),
+      boxOf(page.locator('main section[aria-label] h2').first()),
+    ]);
+    await strip.getByTestId('recurring-day-2026-10-20').hover();
+    await expect(readout).toHaveText('Tue 20 Oct · Example Internet · €40.00');
+    await expect(chart.getByText('Coming', {exact: true})).toBeHidden();
+    await expect(figureOf(page)).toHaveText(
+      'Left to pay in October€40.00€29.99 paid of €146.99 · +€2,500.00 income to come',
+    );
+    expect((await boxOf(strip)).y).toBe(stripTop.y);
+    expect((await boxOf(page.locator('main section[aria-label] h2').first())).y).toBe(listTop.y);
+    await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
+    await expect(readout).toHaveText('');
+    await expect(figureOf(page)).toContainText('Left to pay in October€117.00');
 
     // Late comes first, then the month by day, then Paid folded, then next month in full.
     await expect(
@@ -120,22 +144,46 @@ for (const viewport of [
     await expect(figureOf(page)).toContainText('Left to pay in October€117.00');
   });
 
-  test(`shows what bills cost by category with income last, and the late count leads back to Late at ${viewport.width}px`, async ({
+  test(`shows what bills cost by category and over the next 12 months with income last, and the late count leads back to Late at ${viewport.width}px`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
     await page.goto('/recurring');
+    // Both views share one chart's room, so switching leaves the list where it starts.
+    const listTop = async () =>
+      (await boxOf(page.locator('main section[aria-label] h2').first())).y;
+    const monthTop = await listTop();
     await showView(page, 'All');
+    expect(Math.abs((await listTop()) - monthTop)).toBeLessThanOrEqual(1);
 
     await expect(figureOf(page)).toHaveText('Bills cost about€176.99a month, €2,123.88 a year');
+    // The next twelve months' bills from this one, the quarterly insurance every third month from November.
+    const chart = page.getByTestId('recurring-chart');
+    await expect(chart.getByRole('heading', {name: 'Next 12 months'})).toBeVisible();
     await expect(
-      page.getByRole('list', {name: 'Bills by category'}).getByRole('listitem'),
+      chart.getByRole('list', {name: 'Bills per month'}).getByRole('listitem'),
     ).toHaveText([
-      'Housing and utilities44%',
-      'Services23%',
-      'Insurance17%',
-      'Health and fitness17%',
+      'October 2026: €147, 3 bills',
+      'November 2026: €237, 4 bills',
+      'December 2026: €147, 3 bills',
+      'January 2027: €147, 3 bills',
+      'February 2027: €237, 4 bills',
+      'March 2027: €147, 3 bills',
+      'April 2027: €147, 3 bills',
+      'May 2027: €237, 4 bills',
+      'June 2027: €147, 3 bills',
+      'July 2027: €147, 3 bills',
+      'August 2027: €237, 4 bills',
+      'September 2027: €147, 3 bills',
     ]);
+    // Inspecting a month puts it on the title line and its amount in the headline; only those change.
+    const chartTop = (await boxOf(panelChart(chart).locator('svg.recharts-surface'))).y;
+    await inspectBar(page, chartBars(chart).nth(1));
+    await expect(chart.getByTestId('chart-readout')).toHaveText('Nov 2026 · €237 · 4 bills');
+    await expect(figureOf(page)).toHaveText('Bills cost about€237a month, €2,123.88 a year');
+    expect((await boxOf(panelChart(chart).locator('svg.recharts-surface'))).y).toBe(chartTop);
+    await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
+    await expect(figureOf(page)).toHaveText('Bills cost about€176.99a month, €2,123.88 a year');
     await expect(page.locator('main section[aria-label] h2')).toHaveText([
       'Housing and utilities',
       'Services',
