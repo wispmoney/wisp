@@ -19,13 +19,17 @@ type ScrollAreaProps = React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive
   scrollbarProps?: Pick<
     React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.ScrollAreaScrollbar>,
     'className' | 'style'
-  >;
+  >; /** Sits inside another scroll area: while that one shows its bar, this bar moves in beside it so both can be dragged. */
+  nested?: boolean;
 };
+
+const NESTED_BAR =
+  '[[data-radix-scroll-area-viewport]:has(~[data-orientation=vertical][data-state=visible])_&]:right-2.5!';
 
 const ScrollArea = React.forwardRef<
   React.ElementRef<typeof ScrollAreaPrimitive.Root>,
   ScrollAreaProps
->(({className, children, viewportProps, scrollbarProps, ...props}, ref) => {
+>(({className, children, viewportProps, scrollbarProps, nested, ...props}, ref) => {
   if (COARSE_POINTER)
     return (
       <NativeScrollArea ref={ref} className={className} viewportProps={viewportProps} {...props}>
@@ -44,7 +48,10 @@ const ScrollArea = React.forwardRef<
       >
         {children}
       </ScrollAreaPrimitive.Viewport>
-      <ScrollBar {...scrollbarProps} />
+      <ScrollBar
+        {...scrollbarProps}
+        className={cn(nested && NESTED_BAR, scrollbarProps?.className)}
+      />
       <ScrollAreaPrimitive.Corner />
     </ScrollAreaPrimitive.Root>
   );
@@ -60,6 +67,7 @@ const NativeScrollArea = React.forwardRef<HTMLDivElement, ScrollAreaProps>(
       children,
       viewportProps,
       scrollbarProps: _scrollbarProps,
+      nested: _nested,
       type: _type,
       scrollHideDelay: _scrollHideDelay,
       dir,

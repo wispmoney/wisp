@@ -11,9 +11,9 @@ import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
 import {Checkbox} from '@/components/ui/checkbox';
 import {ScrollArea} from '@/components/ui/scroll-area';
-import {useIsMobile} from '@/hooks/use-is-mobile';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
+import {useNativeScroll} from '@/utils/native-scroll';
 
 import {useUpdateBankTransactionCategory} from '../api/use-update-bank-transaction-category';
 import {
@@ -260,13 +260,10 @@ function SwapGroup({
   );
 }
 
-/**
- * The whole step's scroller. The phone sheet keeps native scrolling, which tells a scroll from the swipe that closes it.
- * Elsewhere, while the step scrolls, the list's own bar moves in beside the step's so both can be dragged.
- */
+/** The whole step's scroller: native in a sheet that keeps native scrolling, the app's bar elsewhere. */
 function StepScroller({children}: {children: ReactNode}) {
-  const phone = useIsMobile();
-  if (phone)
+  const native = useNativeScroll();
+  if (native)
     return (
       <div
         data-testid='category-impact-step'
@@ -279,7 +276,7 @@ function StepScroller({children}: {children: ReactNode}) {
     <ScrollArea
       type='auto'
       data-testid='category-impact-step'
-      className='grid min-h-0 grid-rows-[minmax(0,1fr)] [&:has(>[data-orientation=vertical][data-state=visible])_[data-testid=category-impact-body]>[data-orientation=vertical]]:right-2.5! [&>[data-radix-scroll-area-viewport]]:min-h-0 [&>[data-radix-scroll-area-viewport]]:overscroll-contain [&>[data-radix-scroll-area-viewport]>div]:flex! [&>[data-radix-scroll-area-viewport]>div]:h-full [&>[data-radix-scroll-area-viewport]>div]:flex-col'
+      className='grid min-h-0 grid-rows-[minmax(0,1fr)] [&>[data-radix-scroll-area-viewport]]:min-h-0 [&>[data-radix-scroll-area-viewport]]:overscroll-contain [&>[data-radix-scroll-area-viewport]>div]:flex! [&>[data-radix-scroll-area-viewport]>div]:h-full [&>[data-radix-scroll-area-viewport]>div]:flex-col'
     >
       {children}
     </ScrollArea>
@@ -434,6 +431,7 @@ export function BankTransactionCategoryImpactStep({
             )}
             <ScrollArea
               type='auto'
+              nested
               data-testid='category-impact-body'
               className='grid min-h-28 grid-rows-[minmax(0,1fr)] [&_[data-radix-scroll-area-viewport]>div]:block!'
             >

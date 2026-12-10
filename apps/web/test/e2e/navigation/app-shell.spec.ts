@@ -474,23 +474,6 @@ test.describe('on a touch phone', () => {
       ]),
     );
     expect(motion.filter(({end}) => end >= 300)).toEqual([]);
-    await animationsSettled(tabBar);
-    await page.evaluate(() => {
-      (window as unknown as {tabMotion: TabMotion[]}).tabMotion.length = 0;
-    });
-    await page.setViewportSize({width: 1024, height: 844});
-    await expect(tabBar).toBeHidden();
-    const sidebarNav = page.getByTestId('app-sidebar').getByRole('navigation', {name: 'Primary'});
-    await sidebarNav.getByRole('link', {name: /^Accounts/}).click();
-    await expect(page).toHaveURL(/\/accounts(?:\?|$)/);
-    await sidebarNav.getByRole('link', {name: 'Home'}).click();
-    await expect(page).toHaveURL(HOME);
-    await page.setViewportSize({width: 390, height: 844});
-    await expect(tabBar).toBeVisible();
-    await page.evaluate(
-      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
-    );
-    expect(await tabMotion(page)).toEqual([]);
 
     const header = page.getByTestId('app-phone-header');
     await header.getByRole('button', {name: 'Add data'}).click();
@@ -508,6 +491,45 @@ test.describe('on a touch phone', () => {
       .evaluate((main) => parseFloat(getComputedStyle(main).paddingBottom));
     expect(mainPadding).toBeGreaterThanOrEqual((await boxOf(tabBar)).height);
     await expectNoHorizontalOverflow(page);
+  });
+});
+
+test.describe('on a touch screen that widens past the tab bar', () => {
+  test.use({hasTouch: true, isMobile: true});
+
+  test('the tab bar shown again marks the open tab without an arrival, after one played or a move in the sidebar', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await mockPages(page);
+    await recordTabMotion(page);
+    await page.goto('/');
+    const tabBar = page.getByTestId('app-tab-bar');
+    await tabBar.getByRole('link', {name: 'Insights'}).click();
+    await expect(page).toHaveURL(/\/insights(?:\?|$)/);
+    await expect.poll(async () => (await tabMotion(page)).length).toBeGreaterThan(0);
+    await animationsSettled(tabBar);
+    await page.evaluate(() => {
+      (window as unknown as {tabMotion: TabMotion[]}).tabMotion.length = 0;
+    });
+    await page.setViewportSize({width: 1024, height: 844});
+    await expect(tabBar).toBeHidden();
+    await page
+      .getByTestId('app-sidebar')
+      .getByRole('navigation', {name: 'Primary'})
+      .getByRole('link', {name: /^Accounts/})
+      .click();
+    await expect(page).toHaveURL(/\/accounts(?:\?|$)/);
+    await page.setViewportSize({width: 390, height: 844});
+    await expect(tabBar).toBeVisible();
+    await expect(tabBar.getByRole('link', {name: /^Accounts/})).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    expect(await tabMotion(page)).toEqual([]);
   });
 });
 

@@ -4,6 +4,7 @@ import {Drawer as DrawerPrimitive} from 'vaul';
 
 import {Button} from '@/components/ui/button';
 import {cn} from '@/utils/cn';
+import {NativeScrollContext} from '@/utils/native-scroll';
 
 const Drawer = (props: React.ComponentProps<typeof DrawerPrimitive.Root>) => (
   <DrawerPrimitive.Root {...props} />
@@ -109,7 +110,7 @@ const DrawerContent = React.forwardRef<
         {...props}
       >
         <div className='mx-auto mt-4 h-2 w-25 shrink-0 rounded-full bg-muted' />
-        {children}
+        <NativeScrollContext.Provider value>{children}</NativeScrollContext.Provider>
       </DrawerPrimitive.Content>
     </DrawerPortal>
   );
