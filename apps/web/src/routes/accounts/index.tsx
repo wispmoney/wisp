@@ -47,7 +47,7 @@ const searchSchema = z.object({
   result: bankConnectionResultSchema.optional(),
   /** The account open in the rail, or in a sheet on phones. */
   accountId: z.string().optional().catch(undefined),
-  /** The balance lines' span; a year when absent. */
+  /** The total balance line's span; a year when absent. */
   range: z.enum(['3m', 'all']).optional().catch(undefined),
 });
 
@@ -141,8 +141,6 @@ function AccountsIndex() {
     onImport: addData.openImport,
     onOpenImport: (summary, event) => addData.showImport({kind: 'summary', summary}, event),
     onClose: closeAccount,
-    range,
-    onRange,
   };
 
   return (

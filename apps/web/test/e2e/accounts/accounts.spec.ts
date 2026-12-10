@@ -1057,6 +1057,32 @@ test.describe('mocked Enable Banking bank connection', () => {
       imports: [],
       trend: balanceTrend([{id: pounds.id, start: 2000, step: 50, rate: 1.17}]),
     }));
+    const dayRequests: {from: string; to: string}[] = [];
+    await page.route(
+      (url) =>
+        url.origin === API_URL &&
+        url.pathname === '/bank-transactions/balance-trend' &&
+        url.searchParams.get('interval') === 'day',
+      (route) => {
+        const url = new URL(route.request().url());
+        const to = url.searchParams.get('to')!;
+        dayRequests.push({from: url.searchParams.get('from')!, to});
+        const periods = [1, 0].map((daysBack, index) => {
+          const day = new Date(`${to}T00:00:00`);
+          day.setDate(day.getDate() - daysBack);
+          const end = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+          const own = (2500 + 50 * index).toFixed(2);
+          return {
+            start: end,
+            end,
+            complete: daysBack > 0,
+            total: null,
+            accounts: [{id: pounds.id, balance: (Number(own) * 1.17).toFixed(2), ownBalance: own}],
+          };
+        });
+        return fulfillJson(route, {baseCurrency: 'EUR', interval: 'day', periods});
+      },
+    );
     await page.goto(`/accounts?accountId=${pounds.id}`);
     const panel = page.getByTestId('account-panel');
     const headline = panel.getByTestId('account-balance');
@@ -1079,6 +1105,18 @@ test.describe('mocked Enable Banking bank connection', () => {
     await expect(headline).not.toHaveText('£2,550.00');
     await page.mouse.move(0, 0);
     await expect(headline).toHaveText('£2,550.00');
+
+    const totalRange = page
+      .getByTestId('accounts-total')
+      .getByRole('radiogroup', {name: 'Balance range'});
+    const panelThreeMonths = panel
+      .getByRole('radiogroup', {name: 'Balance range'})
+      .getByRole('radio', {name: '3 months'});
+    await panelThreeMonths.click();
+    await expect(chart).toHaveAccessibleName('Balance at each day end, from £2,500 to £2,550.');
+    expect(dayRequests).toHaveLength(1);
+    await expect(totalRange.getByRole('radio', {name: '1 year'})).toBeChecked();
+    await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${pounds.id}$`));
   });
 
   test.describe('on a touch phone', () => {
