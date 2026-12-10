@@ -42,7 +42,6 @@ import {useConnectBank} from '../api/use-connect-bank';
 import {type AccountFreshness, accountFreshness, shortDate} from '../utils/account-freshness';
 import {type AccountEntry, accountBalance} from '../utils/account-groups';
 import {UNKNOWN_BANK, accountBankName, accountDetail} from '../utils/account-labels';
-import type {BalanceRange} from '../utils/balance-range';
 import {AccountBankPicker} from './account-bank-picker';
 import {RemoveAccountDialog} from './remove-account-dialog';
 import {RemoveConnectionDialog} from './remove-connection-dialog';
@@ -70,9 +69,6 @@ export type AccountPanelProps = {
   onImport: (event: MouseEvent<HTMLElement>) => void;
   onOpenImport: (summary: BankImportSummary, event: MouseEvent<HTMLElement>) => void;
   onClose: () => void;
-  /** The balance line's span, the page's one range. */
-  range: BalanceRange;
-  onRange: (range: BalanceRange) => void;
   /** The rail keeps Close in its corner while the panel scrolls; the phone sheet lets it scroll away. */
   pinClose: boolean;
   renderTitle?: (title: ReactNode) => ReactNode;
@@ -135,8 +131,6 @@ function AccountProperties({
   onImport,
   onOpenImport,
   onClose,
-  range,
-  onRange,
   renderTitle = (title) => title,
 }: Omit<AccountPanelProps, 'entry' | 'pinClose'> & {entry: AccountEntry}) {
   const {account, connection} = entry;
@@ -154,8 +148,6 @@ function AccountProperties({
   const balanceLine = useAccountChart({
     account,
     coveredThrough: imported ? coveredThrough : undefined,
-    range,
-    onRange,
   });
   // The headline keeps one size while a point on the line takes it over.
   const widest = Math.max(figure?.length ?? 0, balanceLine.longest.length);

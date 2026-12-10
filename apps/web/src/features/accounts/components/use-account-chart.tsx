@@ -1,4 +1,4 @@
-import type {ReactNode} from 'react';
+import {type ReactNode, useState} from 'react';
 
 import {cn} from '@/utils/cn';
 
@@ -9,15 +9,12 @@ import {type ChartAccount, useBalanceView} from './use-balance-view';
 export function useAccountChart({
   account,
   coveredThrough,
-  range,
-  onRange,
 }: {
   account: ChartAccount;
   coveredThrough?: string | null;
-  range: BalanceRange;
-  onRange: (range: BalanceRange) => void;
 }) {
-  const view = useBalanceView({range, onRange, account, coveredThrough});
+  const [range, setRange] = useState<BalanceRange>('1y');
+  const view = useBalanceView({range, onRange: setRange, account, coveredThrough});
   const chart: ReactNode = (
     <div>
       {/* The line under the note wraps rather than pushing the range picker off its row. */}
