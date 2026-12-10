@@ -92,6 +92,7 @@ describe('RecurringSeries', () => {
 		monthlyTotal: string;
 		unconvertedCount: number;
 		thisMonth: {month: string; paid: string; remaining: string};
+		nextMonth: {month: string; remaining: string};
 		baseCurrency: string | null;
 	};
 	const lists = async (agent: TestAgent, asOf: string = AS_OF) =>
@@ -1231,7 +1232,7 @@ describe('RecurringSeries', () => {
 		}
 	});
 
-	it('gives each counted series this month’s payments and what is still due, late ones first, and totals them', async () => {
+	it('gives each counted series this month’s payments, what is still due and next month’s payments, and totals them', async () => {
 		const fresh = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const {connection, bankAccount: bank} = fresh;
 		try {
@@ -1266,7 +1267,7 @@ describe('RecurringSeries', () => {
 			const read = async (asOf = '2026-11-01') =>
 				(
 					(await fresh.agent.get('/recurring-series').query({asOf}).expect(200)).body as {
-						expenses: ListBody & {series: (SeriesBody & {thisMonth: unknown})[]};
+						expenses: ListBody & {series: (SeriesBody & {thisMonth: unknown; nextMonth: unknown})[]};
 					}
 				).expenses;
 			const expenses = await read();
@@ -1305,15 +1306,96 @@ describe('RecurringSeries', () => {
 			});
 			expect(expenses.thisMonth).toEqual({month: '2026-11', paid: '70.00', remaining: '100.00'});
 
+			// Next month expects each series again, the rent paid early for November included.
+			const nextMonth = (name: string) => byName(expenses.series, name)[0].nextMonth;
+			expect(nextMonth('Example Water')).toEqual({
+				paid: [],
+				due: [{date: '2026-12-28', amount: '30.00', late: false}],
+			});
+			expect(nextMonth('Example Club')).toEqual({
+				paid: [],
+				due: [{date: '2026-12-01', amount: null, late: false}],
+			});
+			expect(nextMonth('Example Internet')).toEqual({
+				paid: [],
+				due: [{date: '2026-12-20', amount: '40.00', late: false}],
+			});
+			expect(nextMonth('Example Rentals')).toEqual({
+				paid: [],
+				due: [{date: '2026-12-01', amount: '50.00', late: false}],
+			});
+			expect(expenses.nextMonth).toEqual({month: '2026-12', remaining: '120.00'});
+
 			// A hidden series is left out of the month, as it is of the totals.
 			await hide(fresh.agent, byName(expenses.series, 'Example Internet')[0].key).expect(204);
 			const afterHide = await read();
 			expect(byName(afterHide.series, 'Example Internet')).toEqual([
-				expect.objectContaining({hidden: true, thisMonth: null}),
+				expect.objectContaining({hidden: true, thisMonth: null, nextMonth: null}),
 			]);
 			expect(afterHide.thisMonth).toEqual({month: '2026-11', paid: '70.00', remaining: '60.00'});
+			expect(afterHide.nextMonth).toEqual({month: '2026-12', remaining: '80.00'});
 		} finally {
 			await fixtures.connections.delete(connection.id);
+		}
+
+		// Across a year end: weekly, monthly and quarterly bills due in January, and none for a quarter due later.
+		const yearEnd = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		try {
+			const thursdays = Array.from({length: 12}, (_, week) => {
+				const date = new Date(Date.UTC(2026, 9, 1 + week * 7));
+				return date.toISOString().slice(0, 10);
+			});
+			await fixtures.createTransactions(yearEnd.bankAccount, [
+				...thursdays.map((date) =>
+					bookedRow(date, '-10.00', {counterpartyName: 'Example Lessons', description: 'Example Lessons'}),
+				),
+				...['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'].map((month) =>
+					bookedRow(`${month}-15`, '-25.00', {
+						counterpartyName: 'Example Phone',
+						description: 'Example Phone',
+					}),
+				),
+				...['2026-04-10', '2026-07-10', '2026-10-10'].map((date) =>
+					bookedRow(date, '-90.00', {counterpartyName: 'Example Insurer', description: 'Example Insurer'}),
+				),
+				...['2026-05-03', '2026-08-03', '2026-11-03'].map((date) =>
+					bookedRow(date, '-60.00', {counterpartyName: 'Example Garden', description: 'Example Garden'}),
+				),
+			]);
+			const {expenses: december} = (
+				await yearEnd.agent.get('/recurring-series').query({asOf: '2026-12-20'}).expect(200)
+			).body as {expenses: ListBody & {series: (SeriesBody & {thisMonth: unknown; nextMonth: unknown})[]}};
+			const january = (name: string) => byName(december.series, name)[0];
+			expect(january('Example Lessons')).toMatchObject({
+				cadence: 'WEEKLY',
+				thisMonth: {
+					paid: ['2026-12-03', '2026-12-10', '2026-12-17'].map((date) => ({date, amount: '10.00'})),
+					due: [
+						{date: '2026-12-24', amount: '10.00', late: false},
+						{date: '2026-12-31', amount: '10.00', late: false},
+					],
+				},
+				nextMonth: {
+					paid: [],
+					due: ['2027-01-07', '2027-01-14', '2027-01-21', '2027-01-28'].map((date) => ({
+						date,
+						amount: '10.00',
+						late: false,
+					})),
+				},
+			});
+			expect(january('Example Phone')).toMatchObject({
+				cadence: 'MONTHLY',
+				nextMonth: {paid: [], due: [{date: '2027-01-15', amount: '25.00', late: false}]},
+			});
+			expect(january('Example Insurer')).toMatchObject({
+				cadence: 'QUARTERLY',
+				nextMonth: {paid: [], due: [{date: '2027-01-10', amount: '90.00', late: false}]},
+			});
+			expect(january('Example Garden')).toMatchObject({cadence: 'QUARTERLY', nextMonth: {paid: [], due: []}});
+			expect(december.nextMonth).toEqual({month: '2027-01', remaining: '155.00'});
+		} finally {
+			await fixtures.connections.delete(yearEnd.connection.id);
 		}
 	});
 

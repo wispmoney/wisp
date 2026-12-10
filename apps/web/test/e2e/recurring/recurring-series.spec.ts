@@ -12,7 +12,7 @@ import {createBankTransaction} from '../../data/bank-transaction.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockBankConnections, mockJson} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
-import {closeDetails, detail, group, row, summaryOf} from '../../utils/recurring';
+import {closeDetails, detail, figureOf, row, section, showView} from '../../utils/recurring';
 import {countAfterToasts} from '../../utils/toasts';
 
 // Every API call is mocked, so no seeded session is needed.
@@ -52,6 +52,7 @@ function series(overrides: Partial<RecurringSeries> & Pick<RecurringSeries, 'key
     category: 'ENTERTAINMENT',
     merchantLogoUrl: null,
     thisMonth: {paid: [], due: []},
+    nextMonth: {paid: [], due: []},
     ...overrides,
   } satisfies RecurringSeries;
 }
@@ -70,20 +71,28 @@ const toFixed = (amounts: (string | null)[]) =>
 
 function listOf(entries: RecurringSeries[]): RecurringSeriesList {
   const shown = entries.map((entry) =>
-    !entry.hidden && entry.status === 'ACTIVE' ? entry : {...entry, thisMonth: null},
+    !entry.hidden && entry.status === 'ACTIVE'
+      ? entry
+      : {...entry, thisMonth: null, nextMonth: null},
   );
   const counted = shown.filter(({thisMonth}) => thisMonth !== null);
-  const total = counted.reduce((sum, entry) => sum + Number(entry.monthlyEquivalent), 0);
+  const total = counted.reduce((sum, entry) => sum + Number(entry.monthlyEquivalent ?? 0), 0);
   const months = counted.map(({thisMonth}) => thisMonth!);
   return {
     // Shown before hidden, as the API sorts them.
     series: [...shown].sort((a, b) => Number(a.hidden) - Number(b.hidden)),
     monthlyTotal: total.toFixed(2),
-    unconvertedCount: 0,
+    unconvertedCount: counted.filter(({monthlyEquivalent}) => monthlyEquivalent === null).length,
     thisMonth: {
       month: '2026-10',
       paid: toFixed(months.flatMap(({paid}) => paid.map(({amount}) => amount))),
       remaining: toFixed(months.flatMap(({due}) => due.map(({amount}) => amount))),
+    },
+    nextMonth: {
+      month: '2026-11',
+      remaining: toFixed(
+        counted.flatMap(({nextMonth}) => nextMonth!.due.map(({amount}) => amount)),
+      ),
     },
     baseCurrency: 'EUR',
   };
@@ -269,6 +278,9 @@ function payment(
 const monthLabels = (page: Page) => detail(page).locator('.recharts-xAxis-tick-labels text');
 
 async function openSeries(page: Page, key: string) {
+  // A series paid in full this month is listed only under the folded Paid section.
+  const paid = page.getByRole('button', {name: /^Paid in /, expanded: false});
+  if ((await row(page, key).count()) === 0 && (await paid.count()) > 0) await paid.click();
   await row(page, key).first().getByRole('button').click();
   await expect(detail(page)).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`[?&]series=${key}`));
@@ -330,9 +342,9 @@ for (const viewport of [
 ]) {
   const wide = viewport.width >= 1024;
 
-  // The seeded flow (recurring-month.spec.ts) covers the groups, the calendar, the address and hiding. These are the
-  // cases its seed has no room for: a bill in two groups, flags and price changes, ended and hidden series.
-  test(`puts a bill paid and still due in both groups and flags and shows later, ended and hidden series on one page at ${viewport.width}px`, async ({
+  // The seeded flow (recurring-month.spec.ts) covers the headline, the strip, the sections and hiding. These are the
+  // cases its seed has no room for: a bill paid and still due, price hints, a yearly bill, ended and hidden series.
+  test(`puts a bill paid and still due in both places, hints at price changes and folds ended and hidden series at ${viewport.width}px`, async ({
     page,
   }) => {
     // The list, then three bills' details, one hidden and shown again.
@@ -343,46 +355,42 @@ for (const viewport of [
     await page.goto('/recurring');
 
     await expect(page.getByRole('heading', {name: 'Recurring', level: 1})).toBeVisible();
-    const bills = summaryOf(page).getByRole('region', {name: 'Bills in October'});
-    await expect(bills).toContainText('€38.99 paid of €156.18');
-    expect(state.listReads).toHaveLength(1);
-    await expect(bills).toContainText('€117.19 to pay · €78.50 late');
-    await expect(summaryOf(page)).toContainText('About €151 a month in bills · €1,808 a year');
-    await expect(summaryOf(page)).toContainText('About +€2,500 a month in income');
-
-    await expect(group(page, 'Late').getByRole('heading')).toHaveText('Late€78.50');
-    await expect(row(group(page, 'Late'), ENERGY_KEY)).toContainText('about €79');
-    await expect(group(page, 'Coming up').getByRole('heading')).toHaveText('Coming up€38.69');
-    // Paid early in the month and due again before it ends, the gym is in both groups; within each, by date.
-    await expect(group(page, 'Coming up').getByTestId(/^recurring-series-/)).toHaveText([
-      /Example Phone.*Monthly · next 23 Oct/,
-      /Example App Store.*Monthly · next 27 Oct €9\.19 \$9\.99$/,
-      /Example Gym.*Every 4 weeks · next 30 Oct/,
-    ]);
-    await expect(group(page, 'Paid').getByRole('heading')).toHaveText('Paid€38.99');
-    await expect(row(group(page, 'Paid'), GYM_KEY)).toContainText('Every 4 weeks · paid 2 Oct');
-    await expect(row(group(page, 'Paid'), STREAMING_KEY)).toContainText('€14.99');
-    await expect(group(page, 'Income').getByTestId(/^recurring-series-/)).toHaveText([
-      /Example Employer.*Monthly · next 25 Oct.*\+€2,500\.00/,
-    ]);
-    await expect(page.getByRole('region', {name: 'Later'})).toContainText(
-      'Example Insurance Yearly · next 10 Mar 2027',
+    await expect(figureOf(page)).toHaveText(
+      'Left to pay in October€117.19€38.99 paid of €156.18 · +€2,500.00 income to come',
     );
-    await expect(page.getByRole('region', {name: 'Later'})).not.toContainText('Example Old Plan');
-    for (const key of [GYM_KEY, STREAMING_KEY]) {
-      const paidRow = row(group(page, 'Paid'), key);
-      const [rowBox, tileBox] = await Promise.all([
-        boxOf(paidRow.getByRole('button')),
-        boxOf(paidRow.getByTestId('merchant-logo-tile')),
-      ]);
-      expect({row: rowBox.height, tile: [tileBox.width, tileBox.height]}).toEqual({
-        row: 60,
-        tile: [36, 36],
-      });
-    }
+    expect(state.listReads).toHaveLength(1);
+
+    await expect(section(page, 'Late')).toContainText('Late-€78.50');
+    await expect(row(section(page, 'Late'), ENERGY_KEY)).toContainText(
+      'Expected 5 Oct · 10 days late',
+    );
+    await expect(row(section(page, 'Late'), ENERGY_KEY)).toContainText('about €79');
+    await expect(row(section(page, 'Friday 23 October'), PHONE_KEY)).toContainText(
+      '−€3.50 since Jan',
+    );
+    await expect(row(section(page, 'Tuesday 27 October'), APP_STORE_KEY)).toContainText('€9.19');
+    // Paid early in the month and due again before it ends, the gym is due on its day and in Paid.
+    await expect(row(section(page, 'Friday 30 October'), GYM_KEY)).toContainText('Every 4 weeks');
+    await page.getByRole('button', {name: /^Paid in October/}).click();
+    await expect(section(page, 'Paid in October').getByTestId(/^recurring-series-/)).toHaveText([
+      /Example Streaming.*Paid 3 Oct.*€14\.99/,
+      /Example Gym.*Paid 2 Oct.*€24\.00/,
+    ]);
+    await expect(section(page, 'Sunday 25 October')).toContainText('+€2,500.00');
+    await expect(row(section(page, 'March 2027'), INSURANCE_KEY)).toContainText('Yearly · 10 Mar');
+    await expect(row(section(page, 'March 2027'), INSURANCE_KEY)).toContainText('€10.00 a month');
+    // Wide lists give the rhythm and category their own columns; narrow ones put the rhythm under the name.
+    const paidRow = row(section(page, 'Paid in October'), GYM_KEY);
+    const [rowBox, tileBox] = await Promise.all([
+      boxOf(paidRow.getByRole('button')),
+      boxOf(paidRow.getByTestId('merchant-logo-tile')),
+    ]);
+    expect({row: rowBox.height, tile: [tileBox.width, tileBox.height]}).toEqual(
+      wide ? {row: 44, tile: [24, 24]} : {row: 60, tile: [36, 36]},
+    );
     await expectNoHorizontalOverflow(page);
 
-    await row(group(page, 'Late'), ENERGY_KEY).getByRole('button').click();
+    await row(section(page, 'Late'), ENERGY_KEY).getByRole('button').click();
     await expect(page).toHaveURL(new RegExp(`[?&]series=${ENERGY_KEY}`));
     await expect(page.getByRole('dialog')).toHaveCount(wide ? 0 : 1);
     await expect(detail(page).locator('header')).toHaveText(
@@ -421,15 +429,16 @@ for (const viewport of [
     await expectNoHorizontalOverflow(page);
     await closeDetails(page);
 
-    await expect(row(group(page, 'Late'), ENERGY_KEY)).toContainText('Pricier');
-    await expect(row(group(page, 'Paid'), STREAMING_KEY)).toContainText('Pricier');
-    await expect(row(group(page, 'Paid'), STREAMING_KEY)).toContainText('+€2.00 since Aug');
-    await expect(row(group(page, 'Coming up'), PHONE_KEY)).not.toContainText('Pricier');
-    await expect(row(group(page, 'Coming up'), PHONE_KEY)).toContainText('−€3.50 since Jan');
-    await expect(row(group(page, 'Coming up'), GYM_KEY)).toContainText('€26.00 a month');
+    await showView(page, 'All');
+    await expect(row(page, STREAMING_KEY)).toContainText('+€2.00 since Aug');
+    await expect(row(page, ENERGY_KEY)).toContainText('Higher than usual');
+    await expect(row(page, GYM_KEY)).toContainText('€26.00');
+    await expect(row(page, GYM_KEY)).toContainText('€24.00 each');
     await expect(row(page, OLD_KEY)).toBeHidden();
-    await page.getByText('Ended (1)', {exact: true}).click();
-    await expect(row(page, OLD_KEY)).toContainText('Monthly · last paid 3 Mar');
+    await page.getByRole('button', {name: 'Show 1 ended'}).click();
+    await expect(row(section(page, 'Ended'), OLD_KEY)).toContainText(
+      'Monthly · last paid 3 Mar 2026',
+    );
     await expectNoHorizontalOverflow(page);
     await openSeries(page, OLD_KEY);
     await expect(detail(page).locator('header')).toHaveText(
@@ -447,16 +456,16 @@ for (const viewport of [
     await expect(hideSwitch(page)).toBeChecked();
     await expectToastStyle(page, 'Undo', viewport.width);
     await closeDetails(page);
-    await expect(summaryOf(page)).toContainText('About €125 a month in bills · €1,496 a year');
-    await expect(row(page, GYM_KEY)).toBeHidden();
-    await page.getByText('Hidden (1)', {exact: true}).focus();
-    await page.keyboard.press('Enter');
+    await expect(figureOf(page)).toHaveText('Bills cost about€124.68a month, €1,496.16 a year');
+    // The ended and hidden lists stay open once shown; the gym is listed only under Hidden now.
+    await expect(row(page, GYM_KEY)).toHaveCount(1);
+    await expect(row(section(page, 'Hidden'), GYM_KEY)).toBeVisible();
     await openSeries(page, GYM_KEY);
     await expect(hideSwitch(page)).toBeChecked();
     await hideSwitch(page).click();
     await expect(hideSwitch(page)).not.toBeChecked();
     await closeDetails(page);
-    await expect(summaryOf(page)).toContainText('About €151 a month in bills · €1,808 a year');
+    await expect(figureOf(page)).toHaveText('Bills cost about€150.68a month, €1,808.16 a year');
 
     expect(state.writes).toEqual([
       {key: GYM_KEY, hidden: true},
@@ -595,7 +604,9 @@ test('shows a series hidden at once, then shown again when hiding could not be s
   await expect(hide).toBeEnabled();
 });
 
-test('keeps the month open while a bill still due has no converted amount', async ({page}) => {
+test('shows a payment with no converted amount at its own price and leaves it out of the figures', async ({
+  page,
+}) => {
   await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
   const state = await mockRecurring(page);
   state.expenses = [
@@ -647,79 +658,18 @@ test('keeps the month open while a bill still due has no converted amount', asyn
     }),
   ];
   await page.goto('/recurring');
-  const bills = summaryOf(page).getByRole('region', {name: 'Bills in October'});
-  await expect(bills).toContainText('€30.00 paid of €30.00');
-  await expect(bills).toContainText('2 still to pay · 1 late');
-  // Not converted yet, its own price is the amount, once.
-  await expect(row(group(page, 'Coming up'), APP_STORE_KEY)).toHaveText(/27 Oct\s*\$9\.99\s*$/);
-  // Income that came in without a converted amount has still arrived; what is to come is income too.
-  const income = summaryOf(page).getByRole('region', {name: 'Income in October'});
-  await expect(income).toContainText('received of +€100.00');
-  await expect(income).toContainText('+€100.00 to come');
-});
-
-test('counts a late bill with no converted amount beside the late amount', async ({page}) => {
-  await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
-  const state = await mockRecurring(page);
-  const late = {
-    nextExpectedDate: '2026-10-05',
-    anchorDay: 5,
-    flags: ['LATE' as const],
-  };
-  state.expenses = [
-    series({
-      ...late,
-      key: PHONE_KEY,
-      name: 'Example Phone',
-      typicalAmount: '10.00',
-      thisMonth: {paid: [], due: [{date: '2026-10-05', amount: '10.00', late: true}]},
-    }),
-    series({
-      ...late,
-      key: APP_STORE_KEY,
-      name: 'Example App Store',
-      currency: 'USD',
-      typicalAmount: '9.99',
-      latestAmount: '9.99',
-      monthlyEquivalent: null,
-      thisMonth: {paid: [], due: [{date: '2026-10-05', amount: null, late: true}]},
-    }),
-  ];
-  state.income = [];
-  await page.goto('/recurring');
-  await expect(summaryOf(page).getByRole('region', {name: 'Bills in October'})).toContainText(
-    '€10.00 to pay · €10.00 and 1 more late',
+  await expect(figureOf(page)).toHaveText(
+    'Left to pay in October€0.00€30.00 paid of €30.00 · +€100.00 income to come',
   );
-});
-
-test('shows what is to pay and to come before anything arrives', async ({page}) => {
-  await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
-  const state = await mockRecurring(page);
-  // Bills show what was paid of the total; income with no amount yet counts payments.
-  state.expenses = [
-    series({
-      key: PHONE_KEY,
-      name: 'Example Phone',
-      typicalAmount: '40.00',
-      thisMonth: {paid: [], due: [{date: '2026-10-28', amount: '40.00', late: false}]},
-    }),
-  ];
-  state.income = [
-    series({
-      key: SALARY_KEY,
-      name: 'Example Employer',
-      direction: 'INCOME',
-      currency: 'USD',
-      monthlyEquivalent: null,
-      thisMonth: {paid: [], due: [{date: '2026-10-25', amount: null, late: false}]},
-    }),
-  ];
-  await page.goto('/recurring');
-  const bills = summaryOf(page).getByRole('region', {name: 'Bills in October'});
-  const income = summaryOf(page).getByRole('region', {name: 'Income in October'});
-  await expect(bills).toContainText('€0.00 paid of €40.00');
-  await expect(bills).toContainText('€40.00 to pay');
-  await expect(income).toContainText('1 still to come');
+  await expect(
+    page.getByText('3 more are left out of the figures until their payments are converted.'),
+  ).toBeVisible();
+  // Not converted yet, its own price is the amount, once.
+  await expect(row(section(page, 'Tuesday 27 October'), APP_STORE_KEY)).toContainText('$9.99');
+  await expect(row(section(page, 'Tuesday 27 October'), APP_STORE_KEY)).not.toContainText('€');
+  await expect(row(section(page, 'Late'), {name: 'Example Hosting'})).toContainText('$5.00');
+  // Nothing goes out on its day, so its bar stays flat while it can still be tapped.
+  await expect(page.getByTestId('recurring-day-2026-10-27')).toHaveAttribute('data-kind', 'coming');
 });
 
 // The API owns consolidation and eligibility; this only verifies consumption of its DTOs.
@@ -1071,13 +1021,16 @@ for (const wakeAfterMidnight of [false, true]) {
             status: ended ? 'ENDED' : 'ACTIVE',
             nextExpectedDate: '2026-06-13',
             flags: ended ? [] : ['LATE'],
+            thisMonth: {paid: [], due: [{date: '2026-06-13', amount: '30.00', late: true}]},
           }),
         ]),
       );
     });
     await page.goto('/recurring');
-    await expect(row(page, GYM_KEY)).toContainText('Late');
-    await expect(summaryOf(page)).toContainText('About €30 a month in bills · €360 a year');
+    await expect(row(section(page, 'Late'), GYM_KEY)).toContainText(
+      'Expected 13 Jun · 5 days late',
+    );
+    await expect(figureOf(page)).toContainText('Left to pay in June€30.00');
 
     if (wakeAfterMidnight) {
       await page.clock.setSystemTime(new Date('2026-06-18T22:00:05Z'));
@@ -1086,10 +1039,11 @@ for (const wakeAfterMidnight of [false, true]) {
       await page.clock.fastForward(15_000);
     }
     await expect.poll(() => dates[dates.length - 1]).toBe('2026-06-19');
-    await page.getByText('Ended (1)', {exact: true}).click();
-    await expect(row(page, GYM_KEY)).toContainText('last paid 3 Sep');
-    // Nothing counts any more, so there is no summary to show.
-    await expect(summaryOf(page)).toBeHidden();
+    await page.getByRole('button', {name: 'Show 1 ended'}).click();
+    await expect(row(section(page, 'Ended'), GYM_KEY)).toContainText('last paid 3 Sep');
+    // Nothing counts any more.
+    await expect(section(page, 'Late')).toBeHidden();
+    await expect(figureOf(page)).toContainText('Left to pay in June€0.00');
   });
 }
 
@@ -1136,7 +1090,7 @@ test('lets a drill be cleared when its series is no longer found', async ({page}
 });
 
 for (const width of [1280, 390]) {
-  test(`lists last month's late payment and this month's paid early above the calendar at ${width}px`, async ({
+  test(`lists last month's late payment under Late and this month's paid early under Paid at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({width, height: 844});
@@ -1173,42 +1127,21 @@ for (const width of [1280, 390]) {
     ];
     await page.goto('/recurring');
 
-    await expect(summaryOf(page)).toContainText('€650.00 paid of');
-    await expect(row(group(page, 'Paid'), GYM_KEY)).toContainText('Monthly · paid 29 Sep');
-    await page.getByRole('radio', {name: 'Calendar'}).click();
-    const late = page.getByText('Still late from September', {exact: true});
-    const early = page.getByText('Paid early, in September', {exact: true});
-    await expect(late).toBeVisible();
-    await expect(early).toBeVisible();
-    if (width >= 768) {
-      await expect(late.locator('..').getByRole('button')).toHaveAccessibleName(
-        'Example Phone, €30.00, late',
-      );
-      await expect(early.locator('..').getByRole('button')).toHaveAccessibleName(
-        'Example Rentals, €650.00, paid',
-      );
-    } else {
-      await expect(page.getByRole('list', {name: 'Still late from September'})).toContainText(
-        'Example Phone',
-      );
-      await expect(page.getByRole('list', {name: 'Paid early, in September'})).toContainText(
-        'Example Rentals',
-      );
-    }
-    if (width >= 768)
-      await expect(page.getByTestId('recurring-day-2026-10-28')).toContainText('Example Phone');
-    else {
-      // A phone shows today's payments under the grid until another day is tapped.
-      await expect(page.getByText('Nothing on Thursday 15 October')).toBeVisible();
-      const day = page.getByTestId('recurring-day-2026-10-28').getByRole('button');
-      await expect(day).toHaveAccessibleName('28 October: Example Phone, coming up');
-      await day.click();
-      await expect(page.getByRole('region', {name: 'Payments on 28 October'})).toContainText(
-        'Example Phone',
-      );
-      await page.getByTestId('recurring-day-2026-10-29').getByRole('button').click();
-      await expect(page.getByText('Nothing on Thursday 29 October')).toBeVisible();
-    }
+    await expect(figureOf(page)).toContainText('€60.00€650.00 paid of €710.00');
+    await expect(row(section(page, 'Late'), PHONE_KEY)).toContainText(
+      'Expected 28 Sep · 17 days late',
+    );
+    await expect(row(section(page, 'Wednesday 28 October'), PHONE_KEY)).toBeVisible();
+    // Last month's payments sit on the 1st, so the bars add up to the figures.
+    const first = page.getByTestId('recurring-day-2026-10-01');
+    await expect(first).toHaveAttribute('data-kind', 'late');
+    await expect(first).toHaveAccessibleName(
+      'Thu 1 Oct · Example Phone, Example Rentals · -€680.00',
+    );
+    await first.click();
+    await expect(section(page, 'Late')).toBeInViewport();
+    await page.getByRole('button', {name: /^Paid in October/}).click();
+    await expect(row(section(page, 'Paid in October'), GYM_KEY)).toContainText('Paid 29 Sep');
     await expectNoHorizontalOverflow(page);
   });
 }

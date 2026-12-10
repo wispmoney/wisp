@@ -1,10 +1,10 @@
-import {createFileRoute, useNavigate} from '@tanstack/react-router';
+import {createFileRoute, stripSearchParams, useNavigate} from '@tanstack/react-router';
 import {zodValidator} from '@tanstack/zod-adapter';
 import {useCallback} from 'react';
 
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {TooltipProvider} from '@/components/ui/tooltip';
-import {RecurringPage} from '@/features/banking/components/recurring-page';
+import {RecurringHeader, RecurringPage} from '@/features/banking/components/recurring-page';
 import {
   type RecurringSearch,
   recurringSearchSchema,
@@ -23,6 +23,7 @@ export const Route = createFileRoute('/recurring/')({
   head: pageHead('Recurring'),
   component: Recurring,
   validateSearch: zodValidator(recurringSearchSchema),
+  search: {middlewares: [stripSearchParams(['view'] as never)]},
   beforeLoad: ({context, location}) => {
     handleAuthenticatedRedirect(context, location);
   },
@@ -35,7 +36,7 @@ function Recurring() {
   const panelOpen = useHasRail() && Boolean(search.series);
   // The page waits while the owner still has to choose a currency or its amounts are converted.
   const ready = moneyFiguresReady(useReportingCurrency());
-  // Replace rather than push, so Back leaves the page instead of stepping through series and views;
+  // Replace rather than push, so Back leaves the page instead of stepping through series;
   // the list keeps its scroll position while a series opens beside it.
   const change = useCallback(
     (next: Partial<RecurringSearch>) =>
@@ -52,8 +53,11 @@ function Recurring() {
         )}
       >
         <AppBodyLayout>
-          <h1 className='mb-5 text-page-title max-md:mb-4'>Recurring</h1>
-          {ready && <RecurringPage asOf={asOf} search={search} onChange={change} />}
+          {ready ? (
+            <RecurringPage asOf={asOf} search={search} onChange={change} />
+          ) : (
+            <RecurringHeader />
+          )}
         </AppBodyLayout>
       </div>
     </TooltipProvider>
