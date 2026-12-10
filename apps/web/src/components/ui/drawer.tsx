@@ -3,8 +3,8 @@ import * as React from 'react';
 import {Drawer as DrawerPrimitive} from 'vaul';
 
 import {Button} from '@/components/ui/button';
+import {NativeScrollContext} from '@/hooks/use-native-scroll';
 import {cn} from '@/utils/cn';
-import {NativeScrollContext} from '@/utils/native-scroll';
 
 const Drawer = (props: React.ComponentProps<typeof DrawerPrimitive.Root>) => (
   <DrawerPrimitive.Root {...props} />
