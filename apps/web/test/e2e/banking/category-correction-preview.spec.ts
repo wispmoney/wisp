@@ -9,6 +9,7 @@ import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
+  expectOnCardInEachTheme,
   isInScroller,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
@@ -158,6 +159,7 @@ test.describe('on a touch phone', () => {
     await categorySelect(page).click();
     const sheet = page.getByTestId('category-sheet');
     await animationsSettled(sheet);
+    await expectOnCardInEachTheme(sheet);
     const frame = await boxOf(sheet);
     const last = sheet.getByRole('listitem').last();
     const lastInSheet = () => last.evaluate(isInScroller);

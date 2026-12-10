@@ -989,8 +989,8 @@ for (const [name, data] of Object.entries(insightsData)) {
           : page.getByRole('dialog', {name: 'Merchant'});
       await expect(details.getByTestId('merchant-total')).toBeVisible();
       await expectLoaded(details);
-      await capture('insights-merchant');
       await animationsSettled(details);
+      await capture('insights-merchant');
       const surface = width >= 1280 ? details.locator(':scope > div') : details;
       expect(await panelSurface(surface)).toEqual({fill: 'card', bands: []});
       await expectNoHorizontalOverflow(page);

@@ -93,6 +93,7 @@ test.describe('Add data sheet layout', () => {
         await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
 
         await page.goto('/accounts');
+        await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${theme}\\b`));
         await page.getByRole('button', {name: 'Add data'}).click();
         const sheet = page.getByTestId('add-data-sheet');
         await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();
