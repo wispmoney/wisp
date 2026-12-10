@@ -13,8 +13,6 @@ Wisp Web is the frontend of [Wisp](../../README.md): a personal-finance overview
 $ npm ci
 ```
 
-Installing also applies `patches/` with `patch-package`. The vaul patch makes a drawer's swipe check stop at the drawer, so a scrolled page behind a phone drawer doesn't block a swipe close; unpatched, vaul gets this right only on iOS, where it pins the page. A vaul upgrade fails the install until the patch is remade: apply the same change to the installed vaul and run `npx patch-package vaul`.
-
 ## Env setup
 
 Vite environment values are declared in `vite-env.d.ts`; what each does and how to pass them: `docs/env-boundaries.md`.
