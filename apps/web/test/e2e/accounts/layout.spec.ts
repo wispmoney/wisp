@@ -8,7 +8,14 @@ import {expect, test} from '../../fixtures';
 import {balanceTrend, mockAccountsApi} from '../../utils/accounts';
 import {mockBankRefresh} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  atLargeText,
+  boxOf,
+  brokenAmounts,
+  expectNoHorizontalOverflow,
+  expectPanelBesideCard,
+} from '../../utils/layout';
 
 const DAY = 24 * 60 * 60 * 1000;
 const account = MOCK_CONNECTION.bankAccounts[0];
@@ -232,6 +239,7 @@ test.describe('accounts layout', () => {
   for (const {width, theme} of [
     {width: 1440, theme: 'light'},
     {width: 1440, theme: 'dark'},
+    {width: 1024, theme: 'light'},
     {width: 390, theme: 'light'},
     {width: 390, theme: 'dark'},
     {width: 320, theme: 'light'},
@@ -313,6 +321,11 @@ test.describe('accounts layout', () => {
         }
         if (name === 'worst case') await expect(figure).toHaveCount(0);
         await expectNoHorizontalOverflow(page);
+        if (name === 'worst case' && (width === 320 || width === 1440))
+          await atLargeText(page, async () => {
+            expect.soft(await brokenAmounts(page), '150% text').toEqual([]);
+            await expectNoHorizontalOverflow(page);
+          });
         await page.screenshot({
           path: testInfo.outputPath(`accounts-${name}-${width}-${theme}.png`),
           fullPage: width > 640,
@@ -326,6 +339,12 @@ test.describe('accounts layout', () => {
         const transactions = panel.getByRole('region', {name: 'Transactions'});
         await expect(transactions.getByRole('listitem').first()).toBeVisible();
         await animationsSettled(panel);
+        if (width >= 1024)
+          await expectPanelBesideCard(
+            page,
+            page.getByRole('complementary', {name: 'Account details'}),
+            name,
+          );
         const panelBox = await boxOf(panel);
         expect(panelBox.x + panelBox.width, name).toBeLessThanOrEqual(width);
         // The rail sits beside the list on wide screens; phones open the account in a sheet.

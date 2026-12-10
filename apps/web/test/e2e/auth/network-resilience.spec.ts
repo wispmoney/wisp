@@ -92,6 +92,12 @@ async function saveTransactions(page: Page) {
     .toBe(true);
 }
 
+/** Opens Settings' Profile in the tab and checks it is signed in to the account. */
+async function expectSignedInAs(home: HomePage, account: {name: string}) {
+  await home.openProfile();
+  await expect(home.accountName).toHaveText(account.name);
+}
+
 test('does not send an unreachable session check to login', async ({page}) => {
   await page.route('**/accounts/me', (route) => route.abort('failed'));
   await page.goto('/transactions');
@@ -408,20 +414,20 @@ test.describe('saved app', () => {
 test('logging out while Wisp is unreachable clears saved data', async ({
   page,
   context,
-  freshAccount,
+  freshAccount: _account,
   homePage,
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
-  await expect(homePage.accountName).toHaveText(freshAccount.name);
+  await expect(homePage.sidebar).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   await waitForOfflineShell(page);
   await context.setOffline(true);
   await expect(savedStatus(page)).toBeVisible();
   await homePage.logOut();
   await expect.poll(() => readCache(page)).toBe(null);
-  await expect(homePage.accountName).not.toBeVisible();
+  await expect(homePage.sidebar).toBeHidden();
   await expect(page.getByText("Couldn't confirm the logout")).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
   expect(errors).toEqual([]);
@@ -437,7 +443,7 @@ test('asks for a secure connection where the browser has no Web Locks', async ({
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
-  await expect(homePage.accountName).toHaveText(freshAccount.name);
+  await expect(homePage.sidebar).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   // Browsers withhold Web Locks on plain HTTP origins other than localhost.
   await page.addInitScript(() => {
@@ -449,7 +455,7 @@ test('asks for a secure connection where the browser has no Web Locks', async ({
   });
   await page.reload();
   await expect(page.getByRole('heading', {name: 'Wisp needs a secure connection'})).toBeVisible();
-  await expect(homePage.accountName).not.toBeVisible();
+  await expect(homePage.sidebar).toBeHidden();
   await expect(page.getByText(freshAccount.name)).not.toBeVisible();
   expect(apiRequests).toEqual([]);
   expect(errors).toEqual([]);
@@ -468,7 +474,7 @@ test('a signed-out tab does not sign out a tab that logs in', async ({
   await otherLogin.navigate();
   await expect(otherLogin.submitButton).toBeVisible();
   await new LoginPage(page).login(freshAccount.email, freshAccount.password);
-  await expect(homePage.accountName).toHaveText(freshAccount.name);
+  await expectSignedInAs(homePage, freshAccount);
   await expect.poll(() => readCache(page)).not.toBe(null);
 
   // Any activity in the signed-out tab, such as a failed sign-in, saves its own (empty) state.
@@ -484,12 +490,12 @@ test('a signed-out tab does not sign out a tab that logs in', async ({
 test('a logout that could not reach Wisp is completed once it is reachable again', async ({
   page,
   context,
-  freshAccount,
+  freshAccount: _account,
   homePage,
 }) => {
   test.setTimeout(30000);
   await page.goto('/transactions');
-  await expect(homePage.accountName).toHaveText(freshAccount.name);
+  await expect(homePage.sidebar).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   await waitForOfflineShell(page);
   await context.setOffline(true);
@@ -503,21 +509,21 @@ test('a logout that could not reach Wisp is completed once it is reachable again
       timeout: 20_000,
     })
     .toBe(401);
-  await expect(homePage.accountName).not.toBeVisible();
+  await expect(homePage.sidebar).toBeHidden();
   expect(await readCache(page)).toBe(null);
   await page.reload();
   await expect(page).toHaveURL(/\/login$/);
-  await expect(homePage.accountName).not.toBeVisible();
+  await expect(homePage.sidebar).toBeHidden();
 });
 
 test('logout clears private data even when its pending marker cannot be stored', async ({
   page,
   context,
-  freshAccount,
+  freshAccount: _account,
   homePage,
 }) => {
   await page.goto('/');
-  await expect(homePage.accountName).toHaveText(freshAccount.name);
+  await expect(homePage.sidebar).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   await page.evaluate(() => {
     const original = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')!.value as (
@@ -535,7 +541,7 @@ test('logout clears private data even when its pending marker cannot be stored',
   await expect(savedStatus(page)).toBeVisible();
   await homePage.logOut();
   await expect.poll(() => readCache(page)).toBe(null);
-  await expect(homePage.accountName).not.toBeVisible();
+  await expect(homePage.sidebar).toBeHidden();
   await context.setOffline(false);
   await expect
     .poll(() => serverSessionStatus(page), {
@@ -552,11 +558,11 @@ test('two reconnecting tabs finish a pending logout only once', async ({
 }) => {
   test.setTimeout(30000);
   await page.goto('/');
-  await expect(homePage.accountName).toHaveText(freshAccount.name);
+  await expectSignedInAs(homePage, freshAccount);
   const other = await context.newPage();
   const otherHome = new HomePage(other);
   await other.goto('/');
-  await expect(otherHome.accountName).toHaveText(freshAccount.name);
+  await expectSignedInAs(otherHome, freshAccount);
   await waitForOfflineShell(page);
   await waitForOfflineShell(other);
   await context.setOffline(true);
@@ -581,8 +587,8 @@ test('two reconnecting tabs finish a pending logout only once', async ({
   for (const tab of [page, other])
     expect(await tab.evaluate(() => localStorage.getItem('wisp-pending-logout'))).toBe(null);
   expect(await serverSessionStatus(page)).toBe(401);
-  await expect(homePage.accountName).not.toBeVisible();
-  await expect(otherHome.accountName).not.toBeVisible();
+  await expect(homePage.sidebar).toBeHidden();
+  await expect(otherHome.sidebar).toBeHidden();
 });
 
 test('an account save finishing after logout in another tab does not restore saved data', async ({
@@ -658,6 +664,7 @@ test('a save finishing after logout and a new login does not sign out the new ac
   await loginPage.emailInput.fill(next.email);
   await loginPage.passwordInput.fill(next.password);
   await loginPage.submitButton.click();
+  await homePage.openProfile();
   await expect(homePage.accountEmail).toHaveText(next.email);
   await expect.poll(() => readCache(page)).not.toBe(null);
 
@@ -677,15 +684,15 @@ test('logout clears saved data in other open tabs too', async ({
   homePage,
 }) => {
   await page.goto('/');
-  await expect(homePage.accountName).toHaveText(freshAccount.name);
+  await expectSignedInAs(homePage, freshAccount);
   await expect.poll(() => readCache(page)).not.toBe(null);
   const other = await context.newPage();
   const otherHome = new HomePage(other);
   await other.goto('/');
-  await expect(otherHome.accountName).toHaveText(freshAccount.name);
+  await expectSignedInAs(otherHome, freshAccount);
   await homePage.logOut();
   await expect(page).toHaveURL(/\/login$/);
-  await expect(otherHome.accountName).not.toBeVisible();
+  await expect(otherHome.sidebar).toBeHidden();
   await expect.poll(() => readCache(other)).toBe(null);
   await expect(other).toHaveURL(/\/login$/);
 });
@@ -698,13 +705,13 @@ test('a signed-out tab that finds a new session signs out again when that sessio
 }) => {
   await context.clearCookies();
   await new LoginPage(page).login(freshAccount.email, freshAccount.password);
-  await expect(homePage.accountName).toHaveText(freshAccount.name);
+  await expectSignedInAs(homePage, freshAccount);
   await homePage.logOut();
   await expect(page).toHaveURL(/\/login$/);
 
   const other = await context.newPage();
   await new LoginPage(other).login(freshAccount.email, freshAccount.password);
-  await expect(new HomePage(other).accountName).toHaveText(freshAccount.name);
+  await expectSignedInAs(new HomePage(other), freshAccount);
   const sessionFound = page.waitForResponse(
     (response) => new URL(response.url()).pathname.endsWith('/accounts/me') && response.ok(),
   );
@@ -712,7 +719,7 @@ test('a signed-out tab that finds a new session signs out again when that sessio
   await context.setOffline(false);
   await sessionFound;
   await page.getByRole('link', {name: 'Wisp home'}).click();
-  await expect(homePage.accountName).toHaveText(freshAccount.name);
+  await expectSignedInAs(homePage, freshAccount);
 
   await logOutOnServer(page);
   await refocus(page);
@@ -730,7 +737,7 @@ test('a logout in another tab leaves a signed-out tab where it is', async ({
   await other.navigate();
   await other.emailInput.fill('person@example.com');
   await new LoginPage(page).login(freshAccount.email, freshAccount.password);
-  await expect(homePage.accountName).toHaveText(freshAccount.name);
+  await expectSignedInAs(homePage, freshAccount);
   await expect.poll(() => readCache(page)).not.toBe(null);
   // Registered after the app's own listener, so it fires once the app has handled the logout.
   await other.page.evaluate((key) => {
@@ -748,7 +755,7 @@ test('a logout in another tab leaves a signed-out tab where it is', async ({
 test('a session check answered after a logout in another tab does not sign that tab in', async ({
   page,
   context,
-  freshAccount,
+  freshAccount: _account,
   homePage,
 }) => {
   await context.clock.install();
@@ -770,7 +777,7 @@ test('a session check answered after a logout in another tab does not sign that 
   await expect.poll(() => !!heldCheck).toBe(true);
 
   await page.goto('/');
-  await expect(homePage.accountName).toHaveText(freshAccount.name);
+  await expect(homePage.sidebar).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   await homePage.logOut();
   await expect(page).toHaveURL(/\/login$/);
@@ -783,7 +790,7 @@ test('a session check answered after a logout in another tab does not sign that 
   await checkFinished;
   await flushPersistence(other);
   await expect(other).toHaveURL(/\/login$/);
-  await expect(otherHome.accountName).not.toBeVisible();
+  await expect(otherHome.sidebar).toBeHidden();
   expect(await readCache(other)).toBe(null);
 });
 
@@ -823,12 +830,12 @@ test('does not queue an offline account change for replay after reconnect', asyn
 test('a session check started before a real 401 cannot restore saved data', async ({
   page,
   context,
-  freshAccount,
+  freshAccount: _account,
   homePage,
 }) => {
   await context.clock.install();
   await page.goto('/transactions');
-  await expect(homePage.accountName).toHaveText(freshAccount.name);
+  await expect(homePage.sidebar).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   let releaseAccount!: () => void;
   const accountReleased = new Promise<void>((resolve) => (releaseAccount = resolve));
@@ -863,11 +870,11 @@ test('a session check started before a real 401 cannot restore saved data', asyn
 
 test('confirms a saved session before routing on an online reload', async ({
   page,
-  freshAccount,
+  freshAccount: _account,
   homePage,
 }) => {
   await page.goto('/settings/appearance');
-  await expect(homePage.accountName).toHaveText(freshAccount.name);
+  await expect(homePage.sidebar).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   expect((await logOutOnServer(page)).status()).toBe(200);
 
@@ -883,7 +890,7 @@ test('confirms a saved session before routing on an online reload', async ({
   await page.reload();
   await expect.poll(() => checkHeld).toBe(true);
   await expect(page.getByRole('heading', {name: 'Theme', exact: true})).toHaveCount(0);
-  await expect(homePage.accountName).not.toBeVisible();
+  await expect(homePage.sidebar).toBeHidden();
 
   releaseCheck();
   await expect(page).toHaveURL(/\/login$/);
@@ -895,13 +902,13 @@ for (const outage of ['browser offline', 'Wisp unreachable'] as const) {
   test(`a saved session revoked while ${outage} redirects to login on reconnect`, async ({
     page,
     context,
-    freshAccount,
+    freshAccount: _account,
     homePage,
   }) => {
     test.setTimeout(30000);
     // Appearance has no data queries that could independently redirect on a 401.
     await page.goto('/settings/appearance');
-    await expect(homePage.accountName).toHaveText(freshAccount.name);
+    await expect(homePage.sidebar).toBeVisible();
     await waitForOfflineShell(page);
     await expect.poll(() => readCache(page)).not.toBe(null);
 
@@ -926,7 +933,7 @@ for (const outage of ['browser offline', 'Wisp unreachable'] as const) {
     await rejectedCheck;
     await expect(page).toHaveURL(/\/login$/);
     await expect(new LoginPage(page).submitButton).toBeVisible();
-    await expect(homePage.accountName).not.toBeVisible();
+    await expect(homePage.sidebar).toBeHidden();
     await expect.poll(() => readCache(page)).toBe(null);
   });
 }
@@ -934,11 +941,11 @@ for (const outage of ['browser offline', 'Wisp unreachable'] as const) {
 test('a session revoked on the server clears saved data and is not reopened offline', async ({
   page,
   context,
-  freshAccount,
+  freshAccount: _account,
   homePage,
 }) => {
   await page.goto('/');
-  await expect(homePage.accountName).toHaveText(freshAccount.name);
+  await expect(homePage.sidebar).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   const revoked = await logOutOnServer(page);
   expect(revoked.status()).toBe(200);
@@ -949,5 +956,5 @@ test('a session revoked on the server clears saved data and is not reopened offl
   await context.setOffline(true);
   await page.reload();
   await expect(unreachableHeading(page)).toBeVisible();
-  await expect(homePage.accountName).not.toBeVisible();
+  await expect(homePage.sidebar).toBeHidden();
 });

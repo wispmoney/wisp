@@ -4,13 +4,14 @@ import {
   BankTransactionCategoryImpact,
 } from '@wisp/contracts';
 import {ArrowRight, ChevronRight, Sparkles} from 'lucide-react';
-import {useEffect, useId, useMemo, useRef, useState} from 'react';
+import {type ReactNode, useEffect, useId, useMemo, useRef, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
 import {Checkbox} from '@/components/ui/checkbox';
 import {ScrollArea} from '@/components/ui/scroll-area';
+import {useNativeScroll} from '@/hooks/use-native-scroll';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
@@ -259,6 +260,51 @@ function SwapGroup({
   );
 }
 
+function StepScroller({children}: {children: ReactNode}) {
+  const native = useNativeScroll();
+  if (native)
+    return (
+      <div
+        data-testid='category-impact-step'
+        className='flex min-h-0 flex-col overflow-y-auto overscroll-contain'
+      >
+        {children}
+      </div>
+    );
+  return (
+    <ScrollArea
+      type='auto'
+      data-testid='category-impact-step'
+      className='grid min-h-0 grid-rows-[minmax(0,1fr)] [&>[data-radix-scroll-area-viewport]]:min-h-0 [&>[data-radix-scroll-area-viewport]]:overscroll-contain [&>[data-radix-scroll-area-viewport]>div]:flex! [&>[data-radix-scroll-area-viewport]>div]:h-full [&>[data-radix-scroll-area-viewport]>div]:flex-col'
+    >
+      {children}
+    </ScrollArea>
+  );
+}
+
+function ListScroller({children}: {children: ReactNode}) {
+  const native = useNativeScroll();
+  if (native)
+    return (
+      <div
+        data-testid='category-impact-body'
+        className='min-h-28 overflow-y-auto overscroll-contain'
+      >
+        {children}
+      </div>
+    );
+  return (
+    <ScrollArea
+      type='auto'
+      nested
+      data-testid='category-impact-body'
+      className='grid min-h-28 grid-rows-[minmax(0,1fr)] [&_[data-radix-scroll-area-viewport]>div]:block!'
+    >
+      {children}
+    </ScrollArea>
+  );
+}
+
 export function BankTransactionCategoryImpactStep({
   transaction,
   draft: {category, impact},
@@ -359,7 +405,7 @@ export function BankTransactionCategoryImpactStep({
         The list keeps about two rows (one closed group), so a short window or large text never squeezes it to
         nothing: past that the whole step scrolls.
       */}
-      <div className='flex min-h-0 flex-col overflow-y-auto overscroll-contain'>
+      <StepScroller>
         <header className='grid shrink-0 gap-2 p-5'>
           <h2
             id={titleId}
@@ -405,11 +451,7 @@ export function BankTransactionCategoryImpactStep({
                 {`${others.charAt(0).toUpperCase()}${others.slice(1)} other ${named}${noun(shown)} can follow:`}
               </h3>
             )}
-            <ScrollArea
-              type='auto'
-              data-testid='category-impact-body'
-              className='grid min-h-28 grid-rows-[minmax(0,1fr)] [&_[data-radix-scroll-area-viewport]>div]:block!'
-            >
+            <ListScroller>
               <div className='@container pb-5'>
                 <fieldset disabled={isPending} className='min-w-0'>
                   <legend className='sr-only'>Other {noun(2)} to change</legend>
@@ -449,10 +491,10 @@ export function BankTransactionCategoryImpactStep({
                   </p>
                 )}
               </div>
-            </ScrollArea>
+            </ListScroller>
           </>
         )}
-      </div>
+      </StepScroller>
       {/* Stacked: the rail and the sheet are narrow, so the primary action comes first and takes the width. */}
       <footer className='grid shrink-0 auto-rows-[1fr] gap-2 border-t p-5'>
         <Button

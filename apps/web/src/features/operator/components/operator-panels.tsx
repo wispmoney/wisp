@@ -10,6 +10,7 @@ import type {ReactNode} from 'react';
 
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '@/components/ui/card';
+import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import type {HttpError} from '@/utils/api';
 import {cn} from '@/utils/cn';
@@ -86,7 +87,6 @@ export function Table({
   head,
   rows,
   wide = false,
-  ownScroll = true,
   firstCellClassName = NAME_CELL,
 }: {
   label: string;
@@ -95,8 +95,6 @@ export function Table({
   rows: {key: string; title?: string; cells: ReactNode[]}[];
   /** Scrolls sideways on a phone instead of squeezing its columns. */
   wide?: boolean;
-  /** False leaves the sideways scroll to the card's content box. */
-  ownScroll?: boolean;
   firstCellClassName?: string;
 }) {
   const table = (
@@ -127,7 +125,12 @@ export function Table({
       </tbody>
     </table>
   );
-  return ownScroll ? <div className='overflow-x-auto'>{table}</div> : table;
+  return (
+    <ScrollArea type='auto'>
+      {table}
+      <ScrollBar orientation='horizontal' />
+    </ScrollArea>
+  );
 }
 
 export function AiSpendPanel() {

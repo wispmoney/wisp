@@ -9,30 +9,39 @@ import {expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {boxOf} from '../../utils/layout';
 
-test.describe('the Transactions badge away from Home', () => {
+test.describe('the Transactions count away from Home', () => {
   test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
   for (const {uncategorized, text} of [
     {uncategorized: 3, text: '3'},
     {uncategorized: 120, text: '99+'},
   ]) {
-    test(`shows ${text} uncategorized in a round badge`, async ({page}) => {
+    test(`shows ${text} uncategorized as a quiet count at the item's end`, async ({page}) => {
       await mockSyntheticHome(page, {reviewCounts: {...HOME_REVIEW_COUNTS, uncategorized}});
       await mockJson(page, '**/bank-connections/aspsps', []);
       await page.goto('/accounts');
-      const badge = page
+      const link = page
         .getByRole('navigation', {name: 'Primary'})
         .first()
-        .getByRole('link', {name: `Transactions, ${uncategorized} uncategorized`})
-        .getByText(text, {exact: true});
-      const box = await boxOf(badge);
-      expect(
-        parseFloat(
-          await badge.evaluate((element) => getComputedStyle(element).borderTopLeftRadius),
-        ),
-      ).toBeGreaterThanOrEqual(box.height / 2);
-      if (text.length === 1) expect(box.width).toBe(box.height);
-      else expect(box.width).toBeGreaterThan(box.height);
+        .getByRole('link', {name: `Transactions, ${uncategorized} uncategorized`});
+      const count = link.getByText(text, {exact: true});
+      const label = link.getByText('Transactions', {exact: true});
+      const [countBox, labelBox, linkBox] = await Promise.all([
+        boxOf(count),
+        boxOf(label),
+        boxOf(link),
+      ]);
+      // Plain text, smaller than the label and with no fill, ending where the item's padding starts.
+      const look = (locator: typeof count) =>
+        locator.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return {size: parseFloat(style.fontSize), fill: style.backgroundColor};
+        });
+      const [countLook, labelLook] = await Promise.all([look(count), look(label)]);
+      expect(countLook.fill).toBe('rgba(0, 0, 0, 0)');
+      expect(countLook.size).toBeLessThan(labelLook.size);
+      expect(countBox.x).toBeGreaterThan(labelBox.x + labelBox.width);
+      expect(linkBox.x + linkBox.width - (countBox.x + countBox.width)).toBeLessThanOrEqual(12);
     });
   }
 
@@ -105,14 +114,36 @@ test.describe('the Wisp mark', () => {
     await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(?:\?|$)/);
   });
 
-  test('the sidebar mark is 28px inside a 36px home link', async ({page}) => {
+  test('the sidebar shows the logo lockup in a 36px home link, and the symbol alone in the same place when collapsed, where it expands the sidebar', async ({
+    page,
+  }) => {
     await page.setViewportSize({width: 1440, height: 900});
     await mockSyntheticHome(page);
     await page.goto('/insights');
-    const link = page.getByTestId('app-sidebar').getByRole('link', {name: 'Wisp home'});
-    expect(await boxOf(link)).toMatchObject({width: 36, height: 36});
-    expect(await boxOf(link.locator('svg'))).toMatchObject({width: 28, height: 28});
+    const sidebar = page.getByTestId('app-sidebar');
+    const link = sidebar.getByRole('link', {name: 'Wisp home'});
+    const [target, symbol, wordmark] = await Promise.all([
+      boxOf(link),
+      boxOf(link.locator('svg').first()),
+      boxOf(link.locator('svg').nth(1)),
+    ]);
+    expect(target.height).toBe(36);
+    expect(symbol).toMatchObject({width: 24, height: 24});
+    // The master lockup in its units: the symbol 918.74 wide, then a 290.66 gap and the 1915-wide wordmark, its
+    // box level with the symbol's.
+    const unit = symbol.width / 918.74;
+    expect(Math.abs(wordmark.x - (symbol.x + symbol.width) - 290.66 * unit)).toBeLessThanOrEqual(
+      0.5,
+    );
+    expect(Math.abs(wordmark.width - 1915 * unit)).toBeLessThanOrEqual(0.5);
+    expect({y: wordmark.y, height: wordmark.height}).toEqual({y: symbol.y, height: symbol.height});
 
+    await sidebar.getByRole('button', {name: 'Collapse sidebar'}).click();
+    const expand = sidebar.getByRole('button', {name: 'Expand sidebar'});
+    await expect.poll(async () => await boxOf(expand)).toMatchObject({width: 36, height: 36});
+    expect(await boxOf(expand.locator('svg').first())).toEqual(symbol);
+
+    await expand.click();
     await link.click();
     await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(?:\?|$)/);
   });

@@ -1,9 +1,9 @@
 import {expect, test} from '../../fixtures';
 
 test.describe('Account Settings: Password change', () => {
-  test.beforeEach(async ({freshAccount, securitySettingsPage, homePage}) => {
+  test.beforeEach(async ({freshAccount: _account, securitySettingsPage, homePage}) => {
     await securitySettingsPage.navigate();
-    await expect(homePage.accountEmail).toHaveText(freshAccount.email);
+    await expect(homePage.sidebar).toBeVisible();
   });
 
   test('should change password successfully', async ({

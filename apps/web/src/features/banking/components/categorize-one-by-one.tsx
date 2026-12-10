@@ -18,6 +18,7 @@ import {ScrollArea} from '@/components/ui/scroll-area';
 import {Sheet, SheetContent, SheetDescription, SheetTitle} from '@/components/ui/sheet';
 import {Skeleton} from '@/components/ui/skeleton';
 import {useHasRail} from '@/hooks/use-has-rail';
+import {NativeScrollContext} from '@/hooks/use-native-scroll';
 import {api, wasToasted} from '@/utils/api';
 
 import {usePreviewBankTransactionCategory} from '../api/use-preview-bank-transaction-category';
@@ -233,7 +234,7 @@ export function CategorizeOneByOne({list, onClose}: {list: CategorizeList; onClo
         closeButton={false}
         className='inset-y-0 flex h-dvh max-h-dvh flex-col gap-0 rounded-none border-0 p-0 pb-[env(safe-area-inset-bottom)]'
       >
-        {body}
+        <NativeScrollContext.Provider value>{body}</NativeScrollContext.Provider>
       </SheetContent>
     </Sheet>
   );

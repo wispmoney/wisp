@@ -6,6 +6,7 @@ import {API_URL, expect, test} from '../../fixtures';
 import {mockAccountsApi} from '../../utils/accounts';
 import {fulfillJson, fulfillRedirect, mockJson} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
+import {boxOf} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
 const BANK = {name: 'Example Bank', country: 'NL', logoUrl: null};
@@ -135,6 +136,7 @@ test.describe('Connect a bank from Add data', () => {
   test('a hand-off that fails to start says so on the bank step while the sheet is open, also after a failed bank list refresh, or as a toast once it has closed', async ({
     page,
     baseURL,
+    browserName,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
     await mockConnect(page, baseURL, () => 'connected');
@@ -174,6 +176,50 @@ test.describe('Connect a bank from Add data', () => {
     expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
     expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
     await expect(sheet.getByRole('heading', {name: 'Connect Example Bank'})).toBeVisible();
+
+    await page.setViewportSize({width: 1440, height: 320});
+    const step = sheet.getByTestId('bank-connection-confirm-scroll-area');
+    const viewport = step.locator('[data-radix-scroll-area-viewport]');
+    await expect
+      .poll(() => viewport.evaluate((element) => element.scrollHeight > element.clientHeight))
+      .toBe(true);
+    await step.hover();
+    await page.mouse.wheel(0, 1000);
+    const atEnd = () =>
+      viewport.evaluate(
+        (element) => element.scrollTop + element.clientHeight >= element.scrollHeight - 1,
+      );
+    await expect.poll(atEnd).toBe(true);
+    const inView = async () => {
+      const [shown, action] = await Promise.all([boxOf(viewport), boxOf(continueButton)]);
+      return action.y >= shown.y && action.y + action.height <= shown.y + shown.height;
+    };
+    expect(await inView()).toBe(true);
+    // Touches go through Chromium's DevTools protocol.
+    if (browserName === 'chromium') {
+      await viewport.evaluate((element) => element.scrollTo({top: 0}));
+      const touch = await page.context().newCDPSession(page);
+      await touch.send('Emulation.setTouchEmulationEnabled', {enabled: true});
+      const shown = await boxOf(viewport);
+      const x = shown.x + shown.width / 2;
+      const [from, to] = [shown.y + shown.height - 20, shown.y + 20];
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{x, y: from}],
+      });
+      for (let move = 1; move <= 10; move++) {
+        await touch.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{x, y: from + ((to - from) * move) / 10}],
+        });
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+      }
+      await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+      await touch.send('Emulation.setTouchEmulationEnabled', {enabled: false});
+      await expect.poll(atEnd).toBe(true);
+      expect(await inView()).toBe(true);
+    }
+    await page.setViewportSize({width: 1440, height: 900});
 
     hold = new Promise<void>((resolve) => (release = resolve));
     try {

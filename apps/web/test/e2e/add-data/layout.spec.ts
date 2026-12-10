@@ -98,16 +98,9 @@ test.describe('Add data sheet layout', () => {
           expect(Math.round(box.width)).toBe(width);
           expect(Math.round(box.y + box.height)).toBe(height);
         } else {
-          // Up to the page's reserved scrollbar gutter, where every overlay's backdrop ends too.
-          const pageWidth = await page.evaluate(() => {
-            const probe = document.body.appendChild(document.createElement('div'));
-            probe.style.cssText = 'position:fixed;inset:0';
-            const right = probe.getBoundingClientRect().right;
-            probe.remove();
-            return right;
-          });
-          expect(Math.round(box.x + box.width)).toBe(pageWidth);
-          expect(Math.round(box.height)).toBe(height);
+          expect(Math.round(box.x + box.width)).toBe(width - 8);
+          expect(Math.round(box.y)).toBe(8);
+          expect(Math.round(box.height)).toBe(height - 16);
         }
         await sheet.getByRole('button', {name: /^Import a statement file/}).click();
         await expect(

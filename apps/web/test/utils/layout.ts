@@ -134,10 +134,66 @@ export async function expectSourceTile(scope: Locator, name: string, shows: 'log
   expect(labelBox.x - (tileBox.x + tileBox.width)).toBe(8);
 }
 
+/** Nothing scrolls sideways: neither the window nor the content card. */
 export async function expectNoHorizontalOverflow(page: Page) {
   await expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    .poll(() =>
+      page.evaluate(() => {
+        const card = document.querySelector('[data-page-scroller]');
+        return (
+          document.documentElement.scrollWidth <= window.innerWidth &&
+          (!card || card.scrollWidth <= card.clientWidth)
+        );
+      }),
+    )
     .toBe(true);
+}
+
+/**
+ * What scrolls the page: the content card's viewport from `md` (768px) up, where the window never scrolls, or the
+ * document on phones.
+ */
+export function pageScroller(page: Page) {
+  return (page.viewportSize()?.width ?? 0) >= 768
+    ? page.locator('[data-page-scroller]')
+    : page.locator('html');
+}
+
+/** The content card the pages sit in from `md` up: its box, hairline and colour. */
+export const contentCard = (page: Page) => page.locator('[data-sidebar="inset"]');
+
+/**
+ * An open details panel from `lg` up is a card of its own, 8px from the window's edges and from the content card, which
+ * narrows for it, so the card's right edge stays the card's: with a mouse, on a page that scrolls, the card's own
+ * scrollbar is what shows and takes the pointer there.
+ */
+export async function expectPanelBesideCard(page: Page, panel: Locator, what: string) {
+  const {width, height} = page.viewportSize()!;
+  await expect(panel).toBeVisible();
+  await animationsSettled(panel);
+  const cardEdge = () =>
+    contentCard(page).evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const viewport = element.querySelector<HTMLElement>('[data-page-scroller]')!;
+      const bar = element.querySelector(':scope > div > [data-orientation="vertical"]');
+      const edge = document.elementFromPoint(box.right - 2, box.y + box.height / 2);
+      const own =
+        matchMedia('(pointer: fine)').matches && viewport.scrollHeight > viewport.clientHeight
+          ? bar
+          : element;
+      return {right: box.right, inCard: !!edge && !!own?.contains(edge)};
+    });
+  const panelBox = await boxOf(panel);
+  expect(
+    {y: panelBox.y, height: panelBox.height, right: panelBox.x + panelBox.width},
+    what,
+  ).toEqual({y: 8, height: height - 16, right: width - 8});
+  await expect
+    .poll(async () => {
+      const [box, edge] = await Promise.all([boxOf(panel), cardEdge()]);
+      return {gap: box.x - edge.right, edgeInCard: edge.inCard};
+    }, what)
+    .toEqual({gap: 8, edgeInCard: true});
 }
 
 export const brokenAmounts = (page: Page) =>
@@ -145,6 +201,8 @@ export const brokenAmounts = (page: Page) =>
     Array.from(document.querySelectorAll<HTMLElement>('main .numeric, [role="dialog"] .numeric'))
       .filter((element) => element.offsetParent !== null && element.children.length === 0)
       .filter((element) => !element.closest('svg'))
+      // A field's value scrolls inside it rather than wrapping.
+      .filter((element) => !(element instanceof HTMLInputElement))
       .filter((element) => {
         const range = document.createRange();
         range.selectNodeContents(element);

@@ -15,7 +15,7 @@ test('a signed-in account creates a one-time token and revokes its read-only acc
   if (canReadClipboard)
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/settings/integrations');
-  await expect(page.getByTestId('current-account-email')).toHaveText(freshAccount.email);
+  await expect(page.getByTestId('app-sidebar')).toBeVisible();
   await expect(page.getByRole('heading', {name: 'No access tokens yet'})).toBeVisible();
   await page.getByRole('button', {name: 'Create token', exact: true}).click();
   const dialog = page.getByRole('dialog');
