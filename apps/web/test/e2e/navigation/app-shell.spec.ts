@@ -166,9 +166,10 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
     await control.hover();
     const tip = page.locator('[data-radix-popper-content-wrapper]').filter({hasText: name});
     await expect(tip).toBeVisible();
-    expect(await topmostAtCentre(tip), name).toBe(true);
-    await page.mouse.move(700, 400, {steps: 2});
+    expect(await topmost(tip), name).toBe(true);
+    await page.keyboard.press('Escape');
     await expect(tip).toBeHidden();
+    await page.mouse.move(700, 400);
   }
   await expect
     .poll(async () => {
@@ -202,12 +203,18 @@ const sidebarIconsX = (sidebar: Locator) =>
 const cardScrollbar = (page: Page) =>
   page.locator('[data-sidebar="inset"] > div > [data-orientation="vertical"]');
 
-/** Whether the element is what shows at its own centre, above everything else. */
-const topmostAtCentre = (locator: Locator) =>
+/**
+ * Whether the element shows above everything else at its centre and its far end: a tooltip beside a collapsed item
+ * reaches over the card only with its far end.
+ */
+const topmost = (locator: Locator) =>
   locator.evaluate((element) => {
     const box = element.getBoundingClientRect();
-    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-    return !!hit && element.contains(hit);
+    const y = box.y + box.height / 2;
+    return [box.x + box.width / 2, box.right - 4].every((x) => {
+      const hit = document.elementFromPoint(x, y);
+      return !!hit && element.contains(hit);
+    });
   });
 
 /** Records the names of the tab bar's animations as they start, from the page's first paint. */
@@ -258,9 +265,7 @@ const tabLook = (tab: Locator, label: string) =>
 test.describe('on a tablet', () => {
   test.use({viewport: {width: 1024, height: 768}, hasTouch: true, isMobile: true});
 
-  test("the content card scrolls natively, with the touch screen's own bar", async ({
-    page,
-  }) => {
+  test("the content card scrolls natively, with the touch screen's own bar", async ({page}) => {
     await mockPages(page);
     await page.goto('/');
     await expect(page.getByTestId('app-sidebar')).toBeVisible();
