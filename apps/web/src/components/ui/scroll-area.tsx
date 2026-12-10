@@ -108,14 +108,18 @@ const ScrollBar = React.forwardRef<
       ref={ref}
       orientation={orientation}
       className={cn(
-        'flex touch-none transition-colors select-none',
-        orientation === 'vertical' && 'w-2.5 border-l border-l-transparent p-px',
-        orientation === 'horizontal' && 'h-2.5 flex-col border-t border-t-transparent p-px',
+        'group/bar flex touch-none justify-end select-none',
+        // Radix sizes the thumb's cross axis from these variables; the bar sets them so the thumb widens inward from
+        // the edge while the bar is hovered or dragged, macOS-style, and its 10px hit strip stays the same.
+        orientation === 'vertical' &&
+          'w-2.5 py-px [--radix-scroll-area-thumb-width:0.375rem] hover:[--radix-scroll-area-thumb-width:0.625rem] active:[--radix-scroll-area-thumb-width:0.625rem]',
+        orientation === 'horizontal' &&
+          'h-2.5 flex-col px-px [--radix-scroll-area-thumb-height:0.375rem] hover:[--radix-scroll-area-thumb-height:0.625rem] active:[--radix-scroll-area-thumb-height:0.625rem]',
         className,
       )}
       {...props}
     >
-      <ScrollAreaPrimitive.ScrollAreaThumb className='relative flex-1 rounded-full bg-scrollbar-thumb transition-colors hover:bg-input active:bg-input motion-reduce:transition-none' />
+      <ScrollAreaPrimitive.ScrollAreaThumb className='relative shrink-0 rounded-full bg-scrollbar-thumb transition-[width,height,background-color] duration-150 ease-out group-hover/bar:bg-input group-active/bar:bg-input motion-reduce:transition-none' />
     </ScrollAreaPrimitive.ScrollAreaScrollbar>
   );
 });

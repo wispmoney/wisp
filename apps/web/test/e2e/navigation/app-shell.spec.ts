@@ -96,8 +96,14 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
     'none',
   );
   await expect(cardScrollbar(page)).toBeVisible();
-  // Its thumb rests in its own colour and darkens to the colour of operable controls under the pointer.
-  const thumb = cardScrollbar(page).locator('div');
+  // Its thumb rests 6px wide in its own colour against the bar's edge; while the 10px bar is hovered or the thumb
+  // dragged, it widens inward to fill the bar and darkens to the colour of operable controls.
+  const bar = cardScrollbar(page);
+  const thumb = bar.locator('div');
+  const thumbFit = async () => {
+    const [strip, box] = await Promise.all([boxOf(bar), boxOf(thumb)]);
+    return {bar: strip.width, thumb: box.width, edge: strip.x + strip.width - (box.x + box.width)};
+  };
   const thumbIs = (colour: string) =>
     thumb.evaluate((element, colour) => {
       const probe = document.createElement('div');
@@ -109,8 +115,19 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
     }, colour);
   expect(await thumbIs('--color-scrollbar-thumb')).toBe(true);
   expect(await thumbIs('--color-input')).toBe(false);
-  await thumb.hover();
+  expect(await thumbFit()).toEqual({bar: 10, thumb: 6, edge: 0});
+  const [strip, resting] = await Promise.all([boxOf(bar), boxOf(thumb)]);
+  await page.mouse.move(strip.x + strip.width / 2, strip.y + strip.height - 20);
+  await expect.poll(thumbFit).toEqual({bar: 10, thumb: 10, edge: 0});
   await expect.poll(() => thumbIs('--color-input')).toBe(true);
+  await page.mouse.move(strip.x - 200, strip.y + strip.height / 2);
+  await expect.poll(thumbFit).toEqual({bar: 10, thumb: 6, edge: 0});
+  await page.mouse.move(resting.x + 3, resting.y + resting.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(strip.x - 200, resting.y + resting.height / 2);
+  await expect.poll(thumbFit).toEqual({bar: 10, thumb: 10, edge: 0});
+  await page.mouse.up();
+  await viewport.evaluate((element) => element.scrollTo({top: 0}));
   await viewport.hover();
   await page.mouse.wheel(0, 300);
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
