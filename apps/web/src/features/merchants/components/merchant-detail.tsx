@@ -31,6 +31,7 @@ import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils
 import {formatMonth} from '@/features/dashboard/utils/month';
 import {latestWindow} from '@/features/dashboard/utils/period-window';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
+import {besideList} from '@/hooks/use-bank-transaction-inspector';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
@@ -422,12 +423,7 @@ function Transactions({
                 current={transaction.id === currentTransactionId}
                 link={
                   keepListView
-                    ? {
-                        to: '/transactions',
-                        search: (prev) => ({...prev, transactionId: transaction.id}),
-                        state: (prev) => ({transactionOpenedAt: prev.transactionOpenedAt}),
-                        resetScroll: false,
-                      }
+                    ? {to: '/transactions', ...besideList(transaction.id)}
                     : {
                         to: '/transactions',
                         search: {merchantGroup: merchant.id, transactionId: transaction.id},

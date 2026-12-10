@@ -14,12 +14,46 @@ export function pageScroller(): HTMLElement | null {
  */
 export const PAGE_END_INSET = '--page-end-inset';
 
+let stopKeeping: (() => void) | null = null;
+
+/**
+ * Opening details beside a list narrows it, and its rows can change from one line to two a frame or more later: the
+ * opened row stays where it was through that reflow, for a second or until the owner scrolls or clicks.
+ */
+export function keepInPlace(row: HTMLElement) {
+  stopKeeping?.();
+  const top = row.getBoundingClientRect().top;
+  const observer = new ResizeObserver(() => {
+    const moved = row.getBoundingClientRect().top - top;
+    if (row.isConnected && Math.abs(moved) > 1) (pageScroller() ?? window).scrollBy(0, moved);
+  });
+  const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+  const stop = () => {
+    window.clearTimeout(timer);
+    observer.disconnect();
+    for (const event of events) window.removeEventListener(event, stop);
+    stopKeeping = null;
+  };
+  const timer = window.setTimeout(stop, 1000);
+  stopKeeping = stop;
+  observer.observe(row.closest('main') ?? document.body);
+  for (const event of events) window.addEventListener(event, stop, {passive: true});
+}
+
 const pageScrollTops = new Map<string, number>();
+let held: number | undefined;
+
+/** The next move, a return through history included, leaves the content card where it is now. */
+export function holdPageScroll() {
+  held = pageScroller()?.scrollTop;
+}
+
 const entryKey = (location: ParsedLocation) => location.state.__TSR_key ?? location.href;
 
 /**
  * Back and Forward return the content card to where it was left; every other move starts at the top
- * (`scrollToTopSelectors`), except one that passes `resetScroll: false`, such as opening details beside a list. The router's own scroll restoration would also carry every other scroller's position, such
+ * (`scrollToTopSelectors`), except one that passes `resetScroll: false` or follows `holdPageScroll`, such as opening
+ * or closing details beside a list. The router's own scroll restoration would also carry every other scroller's position, such
  * as an open details body, over to the next entry.
  */
 export function keepPageScrollForBack(router: {
@@ -35,8 +69,9 @@ export function keepPageScrollForBack(router: {
     if (fromLocation && scroller) pageScrollTops.set(entryKey(fromLocation), scroller.scrollTop);
   });
   router.subscribe('onRendered', ({toLocation}) => {
-    const top = traversed ? pageScrollTops.get(entryKey(toLocation)) : undefined;
+    const top = held ?? (traversed ? pageScrollTops.get(entryKey(toLocation)) : undefined);
     traversed = false;
+    held = undefined;
     const scroller = pageScroller();
     if (scroller && top !== undefined) scroller.scrollTop = top;
   });

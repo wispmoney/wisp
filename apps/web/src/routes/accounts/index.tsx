@@ -37,8 +37,12 @@ import {useHasRail} from '@/hooks/use-has-rail';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
+import {keepInPlace} from '@/utils/page-scroller';
 import {pageHead} from '@/utils/page-title';
 import {savedDataStatus} from '@/utils/query-status';
+
+const accountRowOf = (id: string) =>
+  document.querySelector<HTMLElement>(`[data-testid="account-row-${id}"]`);
 
 const bankConnectionResultSchema = z.enum(['connected', 'no_accounts', 'cancelled', 'error']);
 
@@ -120,7 +124,7 @@ function AccountsIndex() {
       replace: true,
       resetScroll: false,
     }).then(() => {
-      document.querySelector<HTMLElement>(`[data-testid="account-row-${accountId}"]`)?.focus();
+      accountRowOf(accountId)?.focus({preventScroll: true});
     });
   };
   const coveredThrough = (id: string) => coveredThroughOf(coverage, id);
@@ -128,7 +132,6 @@ function AccountsIndex() {
     void navigate({
       search: (prev) => ({...prev, range: next === '1y' ? undefined : next}),
       replace: true,
-      resetScroll: false,
     });
 
   const joinConnection = connections.find(({id}) => id === joinFor) ?? null;
@@ -163,13 +166,15 @@ function AccountsIndex() {
             bankSync={bankSync}
             now={now}
             openId={panelOpen ? accountId : undefined}
-            onOpen={(id) =>
+            onOpen={(id) => {
+              const row = accountRowOf(id);
+              if (row) keepInPlace(row);
               void navigate({
                 search: (prev) => ({...prev, accountId: id}),
                 replace: true,
                 resetScroll: false,
-              })
-            }
+              });
+            }}
             onImport={importOn ? addData.openImport : undefined}
             candidates={bankSync ? candidates : []}
             onReview={setJoinFor}
