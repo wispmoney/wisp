@@ -2,6 +2,7 @@ import {type BankTransaction} from '@wisp/contracts';
 
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {API_URL, expect, test} from '../../fixtures';
+import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {
   closeTransactionFilters,
   filterChip,
@@ -93,9 +94,7 @@ test('mobile pickers share combined drills, preserve category status and clear a
   await expect.poll(() => new URL(page.url()).searchParams.has('cashFlows')).toBe(false);
   expect(new URL(page.url()).searchParams.has('baseAmount')).toBe(false);
   expect(new URL(page.url()).searchParams.has('categoryStatuses')).toBe(false);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
+  await expectNoHorizontalOverflow(page);
 });
 
 test('a link to the rows a total leaves out lists them under its other filters until its chip is removed', async ({

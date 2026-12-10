@@ -239,12 +239,12 @@ test.describe('saved Home', () => {
 test('logout removes saved Home data and prevents an offline reload from reopening it', async ({
   page,
   context,
-  freshAccount,
+  freshAccount: _account,
   homePage,
 }) => {
   await mockHome(page);
   await openSavedHome(page);
-  await expect(homePage.accountName).toHaveText(freshAccount.name);
+  await expect(homePage.sidebar).toBeVisible();
   await expect
     .poll(async () =>
       (await readCache(page))?.clientState.queries.some(

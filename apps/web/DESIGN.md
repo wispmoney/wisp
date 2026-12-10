@@ -24,15 +24,15 @@ The product is Wisp, store and trade name Wisp Money. The brand colours:
 
 The mark is a ribbon W: two wide downstrokes over two narrower upstrokes, the last upstroke split
 at its top end. The wordmark sets "wisp" in Manrope ExtraBold, outlined to paths; the lockups pair
-it with the symbol, side by side or stacked. The app shows the symbol alone
-(`src/assets/logo.tsx`).
+it with the symbol, side by side or stacked. The app shows the symbol (`src/assets/logo.tsx`), in
+the sidebar beside the name in Inter.
 
 The app icons use a shaded depth version, everything else the flat one. Keep clear space of one
 front-strip width all round. The split (`split` on the symbol) shows only from 40 px up, never in favicons.
 
 Logo files are copied from the approved masters: never redraw, recolour or decorate the mark. The
-icons are listed in `config/app-icons.ts`. The browser's theme colour is each theme's page
-background; the manifest sets none (`docs/pwa.md`).
+icons are listed in `config/app-icons.ts`. The browser's theme colour is each theme's phone page
+colour; the manifest sets none (`docs/pwa.md`).
 
 ## Foundations
 
@@ -50,10 +50,8 @@ three layers in `src/index.css`.
 **1. Scales.** Raw 12-step colours that components never use. Grey (untinted neutrals) and Midnight
 follow Radix's custom-palette method with the Wisp anchors at their nearest steps; green, amber, red
 and blue are Radix's published scales, with light step 11 of all four darkened
-slightly so status text clears 4.5:1 on the page and on a hovered or open row. Graphite, the data
-ink, is one value per theme beside the scales. Status emphasis fills use step 11 in light, because
-Radix's step 9 is too light for white text at body size, so a status colour is one strong value for
-text, marks and fills.
+slightly so status text clears 4.5:1 on the page and on a hovered or open row; light status fills
+use step 11 too (`src/index.css`).
 
 **2. Roles**, named by job in Primer's style; only this layer reads the scales.
 
@@ -74,7 +72,7 @@ one strength reads on any surface. Buttons and toggles keep
 **Contrast.** Every pair the app renders clears WCAG AA in both themes; a new pair goes in
 `test/unit/theme-contrast.spec.ts`. Hairlines (`border`) are decorative separation and are not held to 3:1;
 anything a person must find to operate uses `input`. `faint` clears 3:1 only on cards, so it marks
-decorative icons and never carries text or meaning.
+decorative icons and never carries text or meaning (a disabled item's label excepted).
 
 Status is never colour alone: pair direction, sync state, categorisation state or an error with
 text, an icon or another cue.
@@ -111,9 +109,9 @@ Spacing is Tailwind's 4px scale: card padding `p-4`, cards `gap-3` apart, column
 overhanging.
 
 The shell puts one content column beside the sidebar, or under a phone header above a tab bar;
-Settings uses a narrower one. From `md` up the page reserves the scrollbar's gutter, so the column
-stays put. Responsive behaviour is structural, not scaled: tables scroll or become rows; nothing
-needs hover.
+Settings uses a narrower one. From `md` the content is a `content` card 8px inside the window
+(`SidebarInset`); it scrolls, never the window (`src/utils/page-scroller.ts`). Phones have no card.
+Responsive behaviour is structural: tables scroll or become rows; nothing needs hover.
 
 Controls are 32px tall; phone and coarse-pointer targets are at least 44px.
 
@@ -192,7 +190,6 @@ Inputs and select triggers match the control height. Errors are plain-language a
 
 Quiet `text-label` headers, dividers, right-aligned `numeric` amounts. Long descriptions truncate
 where the row opens the full view; dialog selection rows wrap, keeping similar names distinct.
-Navigating rows show keyboard focus.
 
 Transaction and recurring rows start with a round tile: the merchant's logo, else the category
 glyph (or brand colours on the `bank-logo-plate`). A tile is one recipe: its colour as the icon, at
@@ -211,8 +208,6 @@ of a touch screen while picking, which a held row starts. `SelectionDock`
 narrow its `SelectionLine` replaces the header. An action's question opens over its button. A
 total shows only when exact.
 
-Bank artwork keeps its original colours on the `bank-logo-plate`, a light plate in both themes.
-
 ### Filters and sort
 
 A list has one `FilterMenu` (`src/components/shared/filter-menu.tsx`): each panel opens beside it, no
@@ -228,8 +223,8 @@ Close when there is nothing to confirm; a stepped sheet's × leaves it, a step's
 Escape, clicking outside and swiping down close any overlay; every bottom overlay is a `Drawer`, so
 it drags. Categorize fills a phone (a dialog from `lg`); its other-payments step replaces categories.
 
-Details open at their address: a rail narrowing the page from `lg`, else a `Drawer` or
-`ResponsiveDialog`; plain ghost `corner` Close and Back (`PanelCornerButton`), payments opening inside. Recurring's details
+Details open at their address: from `lg` a `DetailsRail` card the content card narrows for, else a
+`Drawer` or `ResponsiveDialog`. A right `Sheet` floats 8px in; plain ghost `corner` Close and Back (`PanelCornerButton`), payments opening inside. Recurring's details
 keep a centred header and bordered cards.
 
 ### Properties panel
@@ -298,8 +293,10 @@ a large icon on its own.
 Navigation is a quiet index without breadcrumbs; the title and active item say where you are.
 
 - **Desktop (`md` up):** the shadcn `Sidebar`, collapsing to icons (kept per device), with Add data
-  as its one `primary` action and unshipped pages dimmed and marked "Coming soon".
+  as its one `primary` action, unshipped pages dimmed ("Coming soon" in `faint`) and only Settings
+  in its footer; the open item is raised on `content`.
 - **Phones:** a sticky header and a bottom tab bar, padded for the safe area, with toasts above it.
+  The open tab gets a soft pill, a semibold label and a brief icon motion.
   Sub-pages show back and a centred title; Settings' back returns where it was opened.
 - **Pages to read:** Help, the privacy notice and Terms use
   `src/features/support/components/document-layout.tsx`, not the app shell; links from the app

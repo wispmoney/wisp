@@ -9,30 +9,39 @@ import {expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {boxOf} from '../../utils/layout';
 
-test.describe('the Transactions badge away from Home', () => {
+test.describe('the Transactions count away from Home', () => {
   test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
   for (const {uncategorized, text} of [
     {uncategorized: 3, text: '3'},
     {uncategorized: 120, text: '99+'},
   ]) {
-    test(`shows ${text} uncategorized in a round badge`, async ({page}) => {
+    test(`shows ${text} uncategorized as a quiet count at the item's end`, async ({page}) => {
       await mockSyntheticHome(page, {reviewCounts: {...HOME_REVIEW_COUNTS, uncategorized}});
       await mockJson(page, '**/bank-connections/aspsps', []);
       await page.goto('/accounts');
-      const badge = page
+      const link = page
         .getByRole('navigation', {name: 'Primary'})
         .first()
-        .getByRole('link', {name: `Transactions, ${uncategorized} uncategorized`})
-        .getByText(text, {exact: true});
-      const box = await boxOf(badge);
-      expect(
-        parseFloat(
-          await badge.evaluate((element) => getComputedStyle(element).borderTopLeftRadius),
-        ),
-      ).toBeGreaterThanOrEqual(box.height / 2);
-      if (text.length === 1) expect(box.width).toBe(box.height);
-      else expect(box.width).toBeGreaterThan(box.height);
+        .getByRole('link', {name: `Transactions, ${uncategorized} uncategorized`});
+      const count = link.getByText(text, {exact: true});
+      const label = link.getByText('Transactions', {exact: true});
+      const [countBox, labelBox, linkBox] = await Promise.all([
+        boxOf(count),
+        boxOf(label),
+        boxOf(link),
+      ]);
+      // Plain text, smaller than the label and with no fill, ending where the item's padding starts.
+      const look = (locator: typeof count) =>
+        locator.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return {size: parseFloat(style.fontSize), fill: style.backgroundColor};
+        });
+      const [countLook, labelLook] = await Promise.all([look(count), look(label)]);
+      expect(countLook.fill).toBe('rgba(0, 0, 0, 0)');
+      expect(countLook.size).toBeLessThan(labelLook.size);
+      expect(countBox.x).toBeGreaterThan(labelBox.x + labelBox.width);
+      expect(linkBox.x + linkBox.width - (countBox.x + countBox.width)).toBeLessThanOrEqual(12);
     });
   }
 
@@ -105,13 +114,29 @@ test.describe('the Wisp mark', () => {
     await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(?:\?|$)/);
   });
 
-  test('the sidebar mark is 28px inside a 36px home link', async ({page}) => {
+  test('the sidebar mark is 22px beside the name in a 32px home link, alone in a 36px one when collapsed', async ({
+    page,
+  }) => {
     await page.setViewportSize({width: 1440, height: 900});
     await mockSyntheticHome(page);
     await page.goto('/insights');
-    const link = page.getByTestId('app-sidebar').getByRole('link', {name: 'Wisp home'});
-    expect(await boxOf(link)).toMatchObject({width: 36, height: 36});
-    expect(await boxOf(link.locator('svg'))).toMatchObject({width: 28, height: 28});
+    const sidebar = page.getByTestId('app-sidebar');
+    const link = sidebar.getByRole('link', {name: 'Wisp home'});
+    await expect(link).toHaveText('Wisp');
+    const [target, mark, name] = await Promise.all([
+      boxOf(link),
+      boxOf(link.locator('svg')),
+      boxOf(link.getByText('Wisp')),
+    ]);
+    expect(target.height).toBe(32);
+    expect(mark).toMatchObject({width: 22, height: 22});
+    expect(name.x).toBeGreaterThan(mark.x + mark.width);
+    expect(Math.abs(name.y + name.height / 2 - (mark.y + mark.height / 2))).toBeLessThanOrEqual(1);
+
+    await sidebar.getByRole('button', {name: 'Collapse sidebar'}).click();
+    await expect(link.getByText('Wisp')).toBeHidden();
+    await expect.poll(async () => await boxOf(link)).toMatchObject({width: 36, height: 36});
+    expect(await boxOf(link.locator('svg'))).toMatchObject({width: 22, height: 22});
 
     await link.click();
     await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(?:\?|$)/);

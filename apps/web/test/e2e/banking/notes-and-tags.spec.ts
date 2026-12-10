@@ -51,7 +51,11 @@ const textOf = (locator: Locator) =>
 const rowButton = (page: Page, name: string) =>
   page.getByRole('button', {name: new RegExp(`^${name} `)});
 const pageScrollsSideways = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  page.evaluate(() =>
+    [document.documentElement, document.querySelector('[data-sidebar="inset"]')].some(
+      (scroller) => scroller && scroller.scrollWidth > scroller.clientWidth,
+    ),
+  );
 
 test.describe('notes and tags', () => {
   test('adds a note, tags rows from the bulk bar and from details, filters by a tag with its total after a reload, renames and recolours a tag in Settings, merges it into another, and opens a tag total from Insights', async ({

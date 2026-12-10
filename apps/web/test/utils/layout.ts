@@ -134,10 +134,29 @@ export async function expectSourceTile(scope: Locator, name: string, shows: 'log
   expect(labelBox.x - (tileBox.x + tileBox.width)).toBe(8);
 }
 
+/** Nothing scrolls sideways: neither the window nor the content card. */
 export async function expectNoHorizontalOverflow(page: Page) {
   await expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    .poll(() =>
+      page.evaluate(() => {
+        const card = document.querySelector('[data-sidebar="inset"]');
+        return (
+          document.documentElement.scrollWidth <= window.innerWidth &&
+          (!card || card.scrollWidth <= card.clientWidth)
+        );
+      }),
+    )
     .toBe(true);
+}
+
+/**
+ * What scrolls the page: the content card from `md` (768px) up, where the window never scrolls, or the document on
+ * phones.
+ */
+export function pageScroller(page: Page) {
+  return (page.viewportSize()?.width ?? 0) >= 768
+    ? page.locator('[data-sidebar="inset"]')
+    : page.locator('html');
 }
 
 export const brokenAmounts = (page: Page) =>

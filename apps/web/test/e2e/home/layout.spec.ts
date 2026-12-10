@@ -25,6 +25,7 @@ import {
 import {API_URL, expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {
+  animationsSettled,
   atLargeText,
   boxOf,
   brokenAmounts,
@@ -587,19 +588,18 @@ for (const [name, data] of Object.entries(shellData)) {
         const sidebar = page.locator('[data-sidebar="sidebar"]');
         const edge = await boxOf(sidebar.locator('xpath=..'));
         expect({x: edge.x, height: edge.height}).toEqual({x: 0, height: 900});
-        expect(title.x).toBe(edge.x + edge.width + 16);
+        // The content card starts at the sidebar's edge; the title sits 16px inside its hairline.
+        const card = await boxOf(page.locator('[data-sidebar="inset"]'));
+        expect(card.x).toBe(edge.x + edge.width);
+        expect(title.x).toBe(card.x + 1 + 16);
         expect.soft(await outside(sidebar, 'a, button, span')).toEqual([]);
-        const gear = await boxOf(sidebar.getByRole('link', {name: 'Settings'}));
-        expect(gear).toMatchObject({width: 36, height: 36});
-        for (const id of ['current-account-name', 'current-account-email']) {
-          const text = await boxOf(page.getByTestId(id));
-          expect.soft(text.x + text.width, id).toBeLessThanOrEqual(gear.x);
-          expect.soft(text.height, id).toBe(20);
-        }
+        await expect(sidebar.getByText(data.account.email)).toHaveCount(0);
+        const settings = await boxOf(sidebar.getByRole('link', {name: 'Settings'}));
+        expect(settings).toMatchObject({x: edge.x + 10, height: 32});
+        expect(settings.y + settings.height).toBe(900 - 12);
         const transactions = sidebar.getByRole('link', {name: /^Transactions, /});
         const badge = await boxOf(transactions.getByText(badgeText, {exact: true}));
         const row = await boxOf(transactions);
-        expect.soft(badge.height).toBe(18);
         expect.soft(badge.x + badge.width).toBeLessThanOrEqual(row.x + row.width);
         if (data.bankProblem)
           await expect(sidebar.getByRole('link', {name: /^Accounts, /}).locator('i')).toBeVisible();
@@ -620,6 +620,58 @@ for (const [name, data] of Object.entries(shellData)) {
       }
     });
   }
+}
+
+const FIRST_TRANSACTION = monthTransactions('2026-10', 1).transactions[0];
+const panels = [
+  {
+    path: `/transactions?transactionId=${FIRST_TRANSACTION.id}`,
+    rail: 'Transaction details',
+    phone: 'bank-transaction-inspector',
+  },
+  {path: `/recurring?series=${RENT_KEY}`, rail: 'Recurring payment', phone: null},
+];
+
+for (const width of [1440, 1024, 390, 320]) {
+  test(`an open details panel sits beside the content card, which keeps its scrollbar in reach, at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await mockSyntheticHome(page, {transactionsPerMonth: 45});
+    await page.route(`**/bank-transactions/${FIRST_TRANSACTION.id}`, (route) =>
+      fulfillJson(route, FIRST_TRANSACTION),
+    );
+    for (const {path, rail, phone} of panels) {
+      await page.goto(path);
+      if (width >= 1024) {
+        const panel = page.getByRole('complementary', {name: rail});
+        await expect(panel).toBeVisible();
+        await animationsSettled(panel);
+        // The panel is a card of its own, 8px from the window's edges and from the content card, which narrows for it.
+        const [panelBox, card] = await Promise.all([
+          boxOf(panel),
+          page.locator('[data-sidebar="inset"]').evaluate((element) => {
+            const box = element.getBoundingClientRect();
+            const middle = box.y + box.height / 2;
+            // The card's own right edge, where its scrollbar runs, is the card's and not the panel's.
+            const edge = document.elementFromPoint(box.right - 2, middle);
+            return {right: box.right, edgeInCard: !!edge && element.contains(edge)};
+          }),
+        ]);
+        expect(
+          {y: panelBox.y, height: panelBox.height, right: panelBox.x + panelBox.width},
+          path,
+        ).toEqual({y: 8, height: 900 - 16, right: width - 8});
+        await expect.poll(async () => (await boxOf(panel)).x - card.right, path).toBe(8);
+        expect(card.edgeInCard, path).toBe(true);
+      } else if (phone) {
+        await expect(page.getByTestId(phone)).toBeVisible();
+      } else {
+        await expect(page.getByRole('dialog')).toBeVisible();
+      }
+      await expectNoHorizontalOverflow(page);
+    }
+  });
 }
 
 function worstInsights() {

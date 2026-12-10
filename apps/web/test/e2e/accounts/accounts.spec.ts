@@ -33,7 +33,12 @@ import {
   routeMockedBankApp,
 } from '../../utils/bank-connections';
 import {connectThroughPicker} from '../../utils/bank-picker';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  pageScroller,
+} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
 const MOCK_PROVIDER_ORIGIN = 'https://enablebanking.test';
@@ -1813,7 +1818,7 @@ test.describe('mocked Enable Banking bank connection', () => {
         await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
       }
       await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      expect(await pageScroller(page).evaluate((element) => element.scrollTop)).toBe(0);
       for (const part of [
         dialog.getByRole('heading', {name: 'Join accounts you already import?'}),
         dialog.getByRole('button', {name: 'Keep all apart'}),
@@ -1941,9 +1946,9 @@ test.describe('account loading errors', () => {
 });
 
 test.describe('accounts without any', () => {
-  test('shows the ways to add data without accounts', async ({page, freshAccount}) => {
+  test('shows the ways to add data without accounts', async ({page, freshAccount: _account}) => {
     await page.goto('/accounts');
-    await expect(page.getByTestId('current-account-email')).toHaveText(freshAccount.email);
+    await expect(page.getByTestId('app-sidebar')).toBeVisible();
 
     await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
     await expect(page.getByRole('button', {name: 'Connect a bank'}).first()).toBeVisible();

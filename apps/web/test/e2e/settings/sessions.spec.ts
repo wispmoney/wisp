@@ -16,10 +16,10 @@ test.describe('Account Settings: Sessions', () => {
     const homePage2 = new HomePage(page2);
     await loginPage2.login(freshAccount.email, freshAccount.password);
     await homePage2.expectToBeOnPage();
-    await expect(homePage2.accountEmail).toHaveText(freshAccount.email);
+    await homePage2.expectUserLoggedIn();
 
     await securitySettingsPage.navigate();
-    await expect(homePage.accountEmail).toHaveText(freshAccount.email);
+    await expect(homePage.sidebar).toBeVisible();
     await expect(securitySettingsPage.sessionCards).toHaveCount(2);
   });
 

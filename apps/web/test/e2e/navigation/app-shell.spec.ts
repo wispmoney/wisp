@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 
 import {HOME_REVIEW_COUNTS, mockSyntheticHome} from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
@@ -29,7 +29,20 @@ const desktopPages = [
   {label: 'Home', url: HOME, heading: null, title: 'Wisp'},
 ];
 
-test('the desktop sidebar reaches every page under its own tab title, collapses for good and opens Settings', async ({
+/** The content card's box and colour, and whether it or the window scrolls. */
+const contentCard = (page: Page) =>
+  page.locator('[data-sidebar="inset"]').evaluate((card) => {
+    const {x, y, width, height} = card.getBoundingClientRect();
+    return {
+      box: {x, y, width, height},
+      colour: getComputedStyle(card).backgroundColor,
+      border: getComputedStyle(card).borderTopWidth,
+      scrolls: card.scrollHeight > card.clientHeight,
+      windowScrolls: document.documentElement.scrollHeight > window.innerHeight,
+    };
+  });
+
+test('the desktop sidebar reaches every page under its own tab title beside the content card, collapses for good and opens Settings', async ({
   page,
 }) => {
   await page.setViewportSize({width: 1440, height: 900});
@@ -39,15 +52,39 @@ test('the desktop sidebar reaches every page under its own tab title, collapses 
   const sidebar = page.getByTestId('app-sidebar');
   const nav = sidebar.getByRole('navigation', {name: 'Primary'});
   await expect(page.getByTestId('app-tab-bar')).toBeHidden();
+  await expect(sidebar.getByRole('link', {name: 'Wisp home'})).toHaveText('Wisp');
   await expect(sidebar.getByRole('button', {name: 'Add data'})).toBeVisible();
   await expect(sidebar.getByText('Plan')).toBeVisible();
   await expect(sidebar.getByText('Coming soon')).toBeVisible();
   expect(await effectiveOpacity(sidebar.getByText('Coming soon'))).toBe(1);
   expect(await effectiveOpacity(sidebar.getByText('Plan', {exact: true}))).toBeLessThan(1);
   await expect(sidebar.getByRole('link', {name: /Plan/})).toHaveCount(0);
-  await expect(sidebar.getByText('Example Owner')).toBeVisible();
-  await expect(sidebar.getByText('owner@example.com')).toBeVisible();
   await expect(sidebar.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
+  // The footer holds Settings alone, as an item like the pages above it; the account isn't named in the sidebar.
+  const footer = sidebar.locator('[data-sidebar="footer"]');
+  await expect(footer.getByRole('link')).toHaveText(['Settings']);
+  await expect(footer.getByRole('button')).toHaveCount(0);
+  await expect(sidebar.getByText('owner@example.com')).toHaveCount(0);
+
+  // Home is longer than the window: the content scrolls inside its card, 8px from the window's edges, and the window
+  // stays put.
+  const wide = (await boxOf(page.getByTestId('app-sidebar'))).width;
+  const card = await contentCard(page);
+  expect(card).toMatchObject({
+    box: {x: wide, y: 8, width: 1440 - wide - 8, height: 900 - 16},
+    border: '1px',
+    scrolls: true,
+    windowScrolls: false,
+  });
+  // The open page's item is raised on the card's colour, inside a hairline.
+  const raised = (link: Locator) =>
+    link.evaluate((element) => ({
+      colour: getComputedStyle(element).backgroundColor,
+      border: getComputedStyle(element).borderTopColor,
+    }));
+  const home = await raised(nav.getByRole('link', {name: 'Home'}));
+  expect(home.colour).toBe(card.colour);
+  expect(home.border).not.toBe((await raised(nav.getByRole('link', {name: 'Insights'}))).border);
 
   for (const {label, url, heading, title} of desktopPages) {
     const link = nav.getByRole('link', {name: new RegExp(`^${label}`)});
@@ -59,13 +96,25 @@ test('the desktop sidebar reaches every page under its own tab title, collapses 
     if (heading) await expect(page.getByRole('heading', {level: 1})).toHaveText(heading);
   }
 
-  const wide = (await boxOf(page.getByTestId('app-sidebar'))).width;
   await sidebar.getByRole('button', {name: 'Collapse sidebar'}).click();
   await expect(sidebar.getByRole('button', {name: 'Expand sidebar'})).toBeVisible();
-  await expect(sidebar.getByText('owner@example.com')).toBeHidden();
+  // Collapsed, Settings is its icon alone.
+  await expect
+    .poll(async () => (await boxOf(footer.getByRole('link', {name: 'Settings'}))).width)
+    .toBe(36);
   await expect
     .poll(async () => (await boxOf(page.getByTestId('app-sidebar'))).width)
     .toBeLessThan(wide / 3);
+  // The card widens into the room the sidebar gave up.
+  await expect
+    .poll(async () => {
+      const [narrow, {box}] = await Promise.all([
+        boxOf(page.getByTestId('app-sidebar')),
+        contentCard(page),
+      ]);
+      return {...box, x: box.x - narrow.width, width: box.width + narrow.width};
+    })
+    .toEqual({x: 0, y: 8, width: 1440 - 8, height: 900 - 16});
   await page.reload();
   await expect(sidebar.getByRole('button', {name: 'Expand sidebar'})).toBeVisible();
   await expect(nav.getByRole('link', {name: 'Home'})).toHaveAttribute('aria-current', 'page');
@@ -83,11 +132,50 @@ test('the desktop sidebar reaches every page under its own tab title, collapses 
   await expect(sidebar.getByRole('button', {name: 'Collapse sidebar'})).toBeVisible();
 });
 
-test('the phone tabs reach every page, with Settings and Add data in the header', async ({
+/** Records the names of the tab bar's animations as they start, from the page's first paint. */
+const recordTabMotion = (page: Page) =>
+  page.addInitScript(() => {
+    const names: string[] = [];
+    Object.assign(window, {tabMotion: names});
+    document.addEventListener('animationstart', (event) => {
+      if (event.animationName.startsWith('tab-')) names.push(event.animationName);
+    });
+  });
+
+/** The names of the tab bar's animations that have started since the page opened. */
+const tabMotion = (page: Page) =>
+  page.evaluate(() => (window as unknown as {tabMotion: string[]}).tabMotion);
+
+/** How a tab shows whether it is the open page: its label's weight and colour, and the pill behind its icon. */
+const tabLook = (tab: Locator, label: string) =>
+  tab.evaluate((link, name) => {
+    const text = [...link.querySelectorAll('span')].find((span) => span.textContent === name)!;
+    const icon = link.querySelector('svg')!.getBoundingClientRect();
+    const pill = [...link.querySelectorAll<HTMLElement>('span[aria-hidden="true"]')].find(
+      (span) => getComputedStyle(span).backgroundColor !== 'rgba(0, 0, 0, 0)',
+    );
+    const box = pill?.getBoundingClientRect();
+    return {
+      weight: getComputedStyle(text).fontWeight,
+      colour: getComputedStyle(text).color,
+      pill: box
+        ? {
+            width: Math.round(box.width),
+            height: Math.round(box.height),
+            centred:
+              Math.abs(box.x + box.width / 2 - (icon.x + icon.width / 2)) < 1 &&
+              Math.abs(box.y + box.height / 2 - (icon.y + icon.height / 2)) < 1,
+          }
+        : null,
+    };
+  }, label);
+
+test('the phone tabs reach every page, marking the open one, with Settings and Add data in the header', async ({
   page,
 }) => {
   await page.setViewportSize({width: 390, height: 844});
   await mockPages(page);
+  await recordTabMotion(page);
   await page.goto('/');
 
   const tabBar = page.getByTestId('app-tab-bar');
@@ -102,6 +190,17 @@ test('the phone tabs reach every page, with Settings and Add data in the header'
   ].entries())
     await expect(tabs.nth(index)).toHaveAccessibleName(name);
 
+  // The open tab has a soft pill behind its icon and a semibold label in the text colour. The tab the app opened on
+  // shows it without motion.
+  const homeTab = tabBar.getByRole('link', {name: 'Home'});
+  const insightsTab = tabBar.getByRole('link', {name: 'Insights'});
+  const open = await tabLook(homeTab, 'Home');
+  expect(open).toMatchObject({weight: '600', pill: {width: 56, height: 28, centred: true}});
+  const other = await tabLook(insightsTab, 'Insights');
+  expect(other).toMatchObject({weight: '500', pill: null});
+  expect(other.colour).not.toBe(open.colour);
+  expect(await tabMotion(page)).toEqual([]);
+
   for (const {label, url} of [
     {label: 'Transactions', url: /\/transactions(?:\?|$)/},
     {label: 'Insights', url: /\/insights(?:\?|$)/},
@@ -113,7 +212,18 @@ test('the phone tabs reach every page, with Settings and Add data in the header'
     await expect(page).toHaveURL(url);
     await expect(tab).toHaveAttribute('aria-current', 'page');
     expect((await boxOf(tab)).height).toBeGreaterThanOrEqual(44);
+    expect(await tabLook(tab, label)).toMatchObject({weight: '600', pill: {centred: true}});
   }
+  // A tab the owner moves to acts out its icon while its pill grows.
+  expect(await tabMotion(page)).toEqual(
+    expect.arrayContaining([
+      'tab-pill-grow',
+      'tab-line-print',
+      'tab-bar-grow',
+      'tab-column-rise',
+      'tab-house-land',
+    ]),
+  );
 
   const header = page.getByTestId('app-phone-header');
   await header.getByRole('button', {name: 'Add data'}).click();
@@ -131,6 +241,19 @@ test('the phone tabs reach every page, with Settings and Add data in the header'
     .evaluate((main) => parseFloat(getComputedStyle(main).paddingBottom));
   expect(mainPadding).toBeGreaterThanOrEqual((await boxOf(tabBar)).height);
   await expectNoHorizontalOverflow(page);
+});
+
+test('with reduced motion, a phone tab marks the open page without moving', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await mockPages(page);
+  await recordTabMotion(page);
+  await page.goto('/');
+  const insights = page.getByTestId('app-tab-bar').getByRole('link', {name: 'Insights'});
+  await insights.click();
+  await expect(insights).toHaveAttribute('aria-current', 'page');
+  expect(await tabLook(insights, 'Insights')).toMatchObject({weight: '600', pill: {centred: true}});
+  expect(await tabMotion(page)).toEqual([]);
 });
 
 const ANDROID =

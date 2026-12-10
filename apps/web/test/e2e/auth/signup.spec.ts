@@ -60,8 +60,8 @@ test.describe('Signup', () => {
 
       await homePage.expectToBeOnPage();
       await homePage.expectWelcomeMessage();
-      await homePage.expectUserLoggedIn();
       await expectAccessible(page);
+      await homePage.expectUserLoggedIn();
     });
 
     test('confirms from the emailed link with the sign-up password and lands on home', async ({

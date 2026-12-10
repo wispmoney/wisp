@@ -9,7 +9,7 @@ import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from '@/compon
 import {cn} from '@/utils/cn';
 
 const SIDEBAR_STORAGE_KEY = 'wisp-sidebar-collapsed';
-const SIDEBAR_WIDTH = '15rem';
+const SIDEBAR_WIDTH = '13.5rem';
 const SIDEBAR_WIDTH_ICON = '3.5rem';
 const SIDEBAR_KEYBOARD_SHORTCUT = 'b';
 
@@ -130,7 +130,7 @@ const Sidebar = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'>>(
         <div className='relative w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-out group-data-[collapsible=icon]:w-(--sidebar-width-icon) motion-reduce:transition-none' />
         <div
           className={cn(
-            'fixed inset-y-0 left-0 z-10 hidden h-svh w-(--sidebar-width) border-r border-sidebar-border transition-[width] duration-200 ease-out group-data-[collapsible=icon]:w-(--sidebar-width-icon) motion-reduce:transition-none md:flex',
+            'fixed inset-y-0 left-0 z-10 hidden h-svh w-(--sidebar-width) transition-[width] duration-200 ease-out group-data-[collapsible=icon]:w-(--sidebar-width-icon) motion-reduce:transition-none md:flex',
             className,
           )}
           {...props}
@@ -173,12 +173,23 @@ const SidebarTrigger = React.forwardRef<
 });
 SidebarTrigger.displayName = 'SidebarTrigger';
 
+/**
+ * The page's content. From `md` up it is a card fixed to the window that scrolls inside, so the window never does
+ * (`PAGE_SCROLLER`); `background` inside it is the card's colour. An open details rail takes its room from the card's
+ * right, so the card's scrollbar stays beside the list.
+ */
 const SidebarInset = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'>>(
   ({className, ...props}, ref) => {
     return (
       <div
         ref={ref}
-        className={cn('relative flex w-full min-w-0 flex-1 flex-col bg-background', className)}
+        data-sidebar='inset'
+        className={cn(
+          'relative flex w-full min-w-0 flex-1 flex-col bg-background',
+          'md:my-2 md:mr-2 md:h-[calc(100svh-(--spacing(4)))] md:[scrollbar-width:thin] md:[scrollbar-gutter:stable] md:overflow-y-auto md:overscroll-contain md:rounded-lg md:border md:[--color-background:var(--color-content)]',
+          'transition-[margin] duration-200 ease-out motion-reduce:transition-none md:has-data-details-rail:mr-84 xl:has-data-details-rail:mr-108',
+          className,
+        )}
         {...props}
       />
     );
@@ -206,7 +217,7 @@ const SidebarFooter = React.forwardRef<HTMLDivElement, React.ComponentProps<'div
       <div
         ref={ref}
         data-sidebar='footer'
-        className={cn('flex flex-col gap-2 border-t border-sidebar-border p-2', className)}
+        className={cn('flex flex-col gap-2 p-2', className)}
         {...props}
       />
     );
@@ -257,8 +268,9 @@ const SidebarMenuItem = React.forwardRef<HTMLLIElement, React.ComponentProps<'li
 );
 SidebarMenuItem.displayName = 'SidebarMenuItem';
 
+/** The active item is raised: the content card's colour (`sidebar-accent`) inside a hairline. */
 const SIDEBAR_MENU_BUTTON =
-  'peer/menu-button flex h-8 w-full items-center gap-3 overflow-hidden rounded-md border border-transparent px-2.5 text-left text-body text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-disabled:pointer-events-none data-[active=true]:border-sidebar-border data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0';
+  'peer/menu-button flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-md border border-transparent px-2.5 text-left text-body-small font-medium text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-disabled:pointer-events-none data-[active=true]:border-sidebar-border data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground motion-reduce:transition-none group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0';
 
 const SidebarMenuButton = React.forwardRef<
   HTMLButtonElement,

@@ -25,7 +25,7 @@ type Pair = {fg: string; on: Ground[]; min: 4.5 | 3; job: string};
 
 const TEXT = 4.5;
 const GRAPHIC = 3;
-const PAGES = ['background', 'card', 'popover'];
+const PAGES = ['background', 'content', 'card', 'popover'];
 const STATUSES = ['destructive', 'success', 'warning', 'info'];
 /** A leading tile is its colour at 10% (`bg-category-x/10`, `transaction-tile`) on a card or the page. */
 const TILE_ALPHA = 0.1;
@@ -213,6 +213,7 @@ test('the agreed Wisp values sit at their roles in both themes', () => {
       primary: '#232B66',
       'primary-foreground': '#FFFFFF',
       background: '#F5F5F6',
+      content: '#FFFFFF',
       card: '#FFFFFF',
       sunk: '#EFEFF1',
       border: '#E0E0E4',
@@ -224,6 +225,7 @@ test('the agreed Wisp values sit at their roles in both themes', () => {
       primary: '#AEB6F2',
       'primary-foreground': '#14161A',
       background: '#111113',
+      content: '#151517',
       card: '#1A1A1D',
       sunk: '#151517',
       border: '#2E2E33',

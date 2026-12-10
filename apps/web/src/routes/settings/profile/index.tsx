@@ -27,7 +27,9 @@ function SettingsProfile() {
         trigger={
           <SettingsRowButton
             label='Name'
-            value={currentAccount.name || 'Not set'}
+            value={
+              <span data-testid='current-account-name'>{currentAccount.name || 'Not set'}</span>
+            }
             data-testid='edit-name-button'
           />
         }
@@ -37,7 +39,7 @@ function SettingsProfile() {
         trigger={
           <SettingsRowButton
             label='Email'
-            value={currentAccount.email}
+            value={<span data-testid='current-account-email'>{currentAccount.email}</span>}
             data-testid='change-email-button'
           />
         }

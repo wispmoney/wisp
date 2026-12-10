@@ -9,6 +9,7 @@ import {
   brokenAmounts,
   expectLoaded,
   expectNoHorizontalOverflow,
+  pageScroller,
 } from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -123,8 +124,9 @@ for (const [name, lists] of [
         ({key}) => key === lastKey,
       )!;
       await page.setViewportSize({width, height: 500});
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      const scroller = pageScroller(page);
+      await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+      expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
       await lastRow.getByRole('button').click();
       const detail = page.getByRole('region', {name: 'Recurring payment details'});
       await expect(detail).toContainText(opened.name);

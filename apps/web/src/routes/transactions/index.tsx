@@ -91,6 +91,7 @@ import {badgeCount} from '@/utils/badge-count';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
+import {pageScroller} from '@/utils/page-scroller';
 import {pageHead} from '@/utils/page-title';
 import {savedDataStatus} from '@/utils/query-status';
 
@@ -633,17 +634,10 @@ function TransactionsPage() {
     <TooltipProvider delayDuration={300}>
       {/* The first load shows skeleton rows; a refetch after a filter change uses the page's bar, never one on a card. */}
       <LoadingBar isPending={pages.isPlaceholderData} />
-      <div
-        className={cn(
-          'transition-[padding] duration-200 motion-reduce:transition-none',
-          panelOpen && 'pr-80 xl:pr-104',
-        )}
-      >
-        <AppBodyLayout>
-          <div className='min-w-0'>{pageBody()}</div>
-        </AppBodyLayout>
-      </div>
-      {/* Beside the list, which narrows for it, from the top of the window to the bottom; a link to one row opens it whatever the list holds. */}
+      <AppBodyLayout>
+        <div className='min-w-0'>{pageBody()}</div>
+      </AppBodyLayout>
+      {/* Beside the list, which narrows for it; a link to one row opens it whatever the list holds. */}
       {panelOpen && transactionId && (
         <DetailsRail label='Transaction details' onClose={() => closeTransaction(false)}>
           <div
@@ -716,12 +710,13 @@ const LIST_FOOTER =
   'sticky bottom-0 z-20 -mx-4 mt-4 -mb-8 max-md:bottom-[calc(--spacing(14)+env(safe-area-inset-bottom))] max-md:-mb-[calc(--spacing(6)+1px)] [@media(max-height:30rem)]:static';
 
 /**
- * The list's column while it loads, as tall as the window leaves it, so the placeholder rows fill it and the totals
- * sit where LIST_FOOTER pins them under a long list. What the window loses is AppBodyLayout's margins, and on phones
- * the 3rem header and the tab bar's row that the shell reserves.
+ * The list's column while it loads, as tall as the page's scroller leaves it, so the placeholder rows fill it and the
+ * totals sit where LIST_FOOTER pins them under a long list. What it loses is AppBodyLayout's margins, plus from `md`
+ * the content card's 8px margins and hairlines, and on phones the 3rem header and the tab bar's row that the shell
+ * reserves.
  */
 const LOADING_COLUMN =
-  'flex min-h-[calc(100svh-(--spacing(16)))] flex-col max-md:min-h-[calc(100svh-(--spacing(38))-1px-env(safe-area-inset-bottom))]';
+  'flex min-h-[calc(100svh-(--spacing(20))-1px-1px)] flex-col max-md:min-h-[calc(100svh-(--spacing(38))-1px-env(safe-area-inset-bottom))]';
 
 function summaryLabel(allMatching: boolean, picked: number) {
   if (picked === 0) return 'Select transactions';
@@ -756,8 +751,10 @@ function countOtherFilters(filters: ReturnType<typeof useBankTransactionLedger>[
 function useFooterClearance() {
   return useCallback((footer: HTMLElement | null) => {
     if (!footer) return;
-    const root = document.documentElement;
+    let root = pageScroller() ?? document.documentElement;
     const update = () => {
+      root.style.scrollPaddingBottom = '';
+      root = pageScroller() ?? document.documentElement;
       root.style.scrollPaddingBottom = `${footer.offsetHeight + (parseFloat(getComputedStyle(footer).bottom) || 0)}px`;
     };
     const observer = new ResizeObserver(update);
@@ -775,8 +772,9 @@ function useScrolledAbove() {
   const [above, setAbove] = useState(false);
   const ref = useCallback((marker: HTMLElement | null) => {
     if (!marker) return;
-    const observer = new IntersectionObserver(([entry]) =>
-      setAbove(entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0)),
+    const observer = new IntersectionObserver(
+      ([entry]) => setAbove(entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0)),
+      {root: pageScroller()},
     );
     observer.observe(marker);
     return () => observer.disconnect();

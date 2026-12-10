@@ -2,8 +2,11 @@ import {Locator, Page, expect} from '@playwright/test';
 
 export class HomePage {
   readonly page: Page;
+  /** The signed-in account's name and email, as Settings' Profile shows them (`openProfile`). */
   readonly accountName: Locator;
   readonly accountEmail: Locator;
+  /** The desktop sidebar, which the app shows only once it has the signed-in account. */
+  readonly sidebar: Locator;
   readonly settingsLink: Locator;
   readonly logOutButton: Locator;
   readonly welcomeToastTitle: Locator;
@@ -21,6 +24,7 @@ export class HomePage {
     this.page = page;
     this.accountName = page.getByTestId('current-account-name');
     this.accountEmail = page.getByTestId('current-account-email');
+    this.sidebar = page.getByTestId('app-sidebar');
     this.settingsLink = page.getByRole('link', {name: 'Settings', exact: true});
     this.logOutButton = page.getByTestId('log-out-button');
     this.welcomeToastTitle = page.getByText('Welcome to Wisp!');
@@ -64,7 +68,14 @@ export class HomePage {
     await expect(this.welcomeToastDescription).toBeVisible();
   }
 
+  /** Opens Settings' Profile from the shell, without reloading the page. */
+  async openProfile() {
+    await this.settingsLink.click();
+    await expect(this.page).toHaveURL(/\/settings\/profile$/);
+  }
+
   async expectUserLoggedIn() {
+    await this.openProfile();
     await expect(this.accountEmail).toBeVisible();
   }
 

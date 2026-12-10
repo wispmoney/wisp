@@ -558,7 +558,8 @@ test.describe('mocked Enable Banking bank connection', () => {
       await loginPage.emailInput.fill('next@example.test');
       await loginPage.passwordInput.fill('synthetic-test-password');
       await loginPage.submitButton.click();
-      await expect(page.getByTestId('current-account-email')).toHaveText('next@example.test');
+      await homePage.openProfile();
+      await expect(homePage.accountEmail).toHaveText('next@example.test');
       await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id, next.id]);
       await page
         .getByRole('navigation', {name: 'Primary'})

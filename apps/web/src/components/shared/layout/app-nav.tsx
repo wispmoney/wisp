@@ -9,6 +9,7 @@ import {
   Settings,
   Target,
 } from 'lucide-react';
+import {useState} from 'react';
 
 import Logo from '@/assets/logo';
 import {CountBadge} from '@/components/shared/count-badge';
@@ -30,7 +31,8 @@ import {
   getAutomaticSyncProblemForConnection,
   isConsentEndingSoon,
 } from '@/features/banking/utils/bank-sync-status';
-import {useBankSync, useCurrentAccount} from '@/hooks/use-current-account';
+import {useBankSync} from '@/hooks/use-current-account';
+import {badgeCount} from '@/utils/badge-count';
 import {cn} from '@/utils/cn';
 
 import {usePhoneSubPageSlotRef} from './phone-sub-page-slot';
@@ -137,28 +139,36 @@ export function AppSidebar() {
   const {openMenu: addData} = useAddData();
   const isActive = useIsActive();
   const badgeOf = useNavBadges();
-  const {currentAccount} = useCurrentAccount({skipFetch: true});
   const settingsActive = useLocation({
     select: (location) => location.pathname.startsWith('/settings'),
   });
 
   return (
     <Sidebar data-testid='app-sidebar'>
-      <SidebarHeader className='gap-3'>
-        <div className='flex items-center justify-between gap-2 group-data-[collapsible=icon]:flex-col'>
-          <HomeLink />
-          <SidebarTrigger />
+      <SidebarHeader className='gap-3 px-2.5 pt-3'>
+        <div className='flex h-8 items-center justify-between gap-1 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-2'>
+          <Link
+            to='/'
+            aria-label='Wisp home'
+            className='flex h-8 min-w-0 items-center gap-2 rounded-md px-1.5 text-body font-semibold tracking-tight group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+          >
+            <Logo className='size-5.5 shrink-0' />
+            <span aria-hidden='true' className='group-data-[collapsible=icon]:hidden'>
+              Wisp
+            </span>
+          </Link>
+          <SidebarTrigger className='size-8 group-data-[collapsible=icon]:size-9' />
         </div>
         <button
           type='button'
           onClick={addData}
-          className='flex h-8 items-center gap-2 rounded-md bg-primary px-2.5 text-body-small font-medium text-primary-foreground transition-colors group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:self-center group-data-[collapsible=icon]:px-0 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0'
+          className='flex h-8 items-center justify-center gap-1.5 rounded-md bg-primary px-2.5 text-body-small font-medium text-primary-foreground transition-colors group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:self-center group-data-[collapsible=icon]:px-0 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0'
         >
           <Plus aria-hidden='true' />
           <span className={LABEL}>Add data</span>
         </button>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className='px-2.5 pt-1'>
         <nav aria-label='Primary'>
           <SidebarMenu>
             {navItems.map((item) => {
@@ -184,25 +194,32 @@ export function AppSidebar() {
                         {item.label}
                       </span>
                       {badge && <BadgeLabel label={item.label} badge={badge} />}
-                      {badge && (
-                        <Badge
-                          badge={badge}
-                          className='ml-auto group-data-[collapsible=icon]:hidden'
-                        />
-                      )}
+                      {badge &&
+                        (badge.count === null ? (
+                          <Badge
+                            badge={badge}
+                            className='mr-1 ml-auto group-data-[collapsible=icon]:hidden'
+                          />
+                        ) : (
+                          <span
+                            aria-hidden='true'
+                            className='ml-auto numeric text-label text-muted-foreground group-data-[collapsible=icon]:hidden'
+                          >
+                            {badgeCount(badge.count)}
+                          </span>
+                        ))}
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               );
             })}
             <SidebarMenuItem>
-              {/* Plan is announced, not built: shown as coming soon and not reachable. Only the icon and name are dimmed, so
-                  the Coming soon label stays readable. */}
+              {/* Plan is announced, not built: shown as coming soon and not reachable. */}
               <SidebarMenuButton asChild aria-disabled='true'>
                 <span>
                   <Target className='size-4 opacity-60' aria-hidden='true' />
                   <span className={cn(LABEL, 'opacity-60')}>Plan</span>
-                  <span className='ml-auto text-label text-muted-foreground group-data-[collapsible=icon]:hidden'>
+                  <span className='ml-auto text-label font-normal text-faint group-data-[collapsible=icon]:hidden'>
                     Coming soon
                   </span>
                 </span>
@@ -211,43 +228,17 @@ export function AppSidebar() {
           </SidebarMenu>
         </nav>
       </SidebarContent>
-      <SidebarFooter>
-        <div className='flex items-center gap-2 group-data-[collapsible=icon]:justify-center'>
-          {currentAccount && (
-            <div className='grid min-w-0 flex-1 pl-0.5 group-data-[collapsible=icon]:hidden'>
-              {currentAccount.name && (
-                <span
-                  className='truncate text-body-small font-medium'
-                  data-testid='current-account-name'
-                  title={currentAccount.name}
-                >
-                  {currentAccount.name}
-                </span>
-              )}
-              <span
-                className='truncate text-body-small text-muted-foreground'
-                data-testid='current-account-email'
-                title={currentAccount.email}
-              >
-                {currentAccount.email}
-              </span>
-            </div>
-          )}
-          <SidebarMenuButton
-            asChild
-            isActive={settingsActive}
-            tooltip='Settings'
-            className='size-9 shrink-0 justify-center px-0'
-          >
-            <Link
-              to={SETTINGS}
-              aria-label='Settings'
-              aria-current={settingsActive ? 'page' : undefined}
-            >
-              <Settings aria-hidden='true' />
-            </Link>
-          </SidebarMenuButton>
-        </div>
+      <SidebarFooter className='px-2.5 pb-3'>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild isActive={settingsActive} tooltip='Settings'>
+              <Link to={SETTINGS} aria-current={settingsActive ? 'page' : undefined}>
+                <Settings aria-hidden='true' />
+                <span className={LABEL}>Settings</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
   );
@@ -283,9 +274,22 @@ export function AppPhoneHeader() {
   );
 }
 
+/**
+ * The tab the owner has moved to since the bar first drew, so only a change of tab plays its motion (index.css), never
+ * the tab the app opened on.
+ */
+function useArrivedTab(active: string | undefined) {
+  const [first] = useState(active);
+  const [moved, setMoved] = useState(false);
+  if (!moved && active !== first) setMoved(true);
+  return moved ? active : undefined;
+}
+
 export function AppTabBar() {
   const isActive = useIsActive();
   const badgeOf = useNavBadges();
+  const tabs = navItems.filter((item) => item.tab);
+  const arrived = useArrivedTab(tabs.find(isActive)?.to);
 
   return (
     <nav
@@ -294,38 +298,45 @@ export function AppTabBar() {
       className='fixed inset-x-0 bottom-0 z-20 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden'
     >
       <ul className='grid auto-cols-fr grid-flow-col'>
-        {navItems
-          .filter((item) => item.tab)
-          .map((item) => {
-            const active = isActive(item);
-            const badge = badgeOf(item);
-            return (
-              <li key={item.to} className='min-w-0'>
-                <Link
-                  to={item.to}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'press-feedback flex h-14 flex-col items-center justify-center gap-0.5 px-1 text-caption text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                    active && 'font-medium text-foreground',
+        {tabs.map((item) => {
+          const active = isActive(item);
+          const badge = badgeOf(item);
+          return (
+            <li key={item.to} className='min-w-0'>
+              <Link
+                to={item.to}
+                aria-current={active ? 'page' : undefined}
+                data-tab=''
+                data-arrived={active && arrived === item.to ? '' : undefined}
+                className={cn(
+                  'flex h-14 flex-col items-center justify-center gap-1 px-1 text-caption font-medium text-muted-foreground [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                  active && 'font-semibold text-foreground',
+                )}
+              >
+                <span className='relative grid h-7 w-14 max-w-full place-items-center'>
+                  {active && (
+                    <span
+                      aria-hidden='true'
+                      data-tab-pill=''
+                      className='absolute inset-0 rounded-full bg-foreground/8'
+                    />
                   )}
-                >
-                  <span
-                    className={cn(
-                      'relative grid h-7 w-12 max-w-full place-items-center rounded-md',
-                      active && 'border bg-card text-primary',
-                    )}
-                  >
-                    <item.icon className='size-5' aria-hidden strokeWidth={active ? 2.25 : 1.75} />
-                    {badge && <Badge badge={badge} className='absolute -top-1.5 left-1/2 ml-0.5' />}
-                  </span>
-                  <span className='max-w-full truncate' aria-hidden={badge ? true : undefined}>
-                    {item.label}
-                  </span>
-                  {badge && <BadgeLabel label={item.label} badge={badge} />}
-                </Link>
-              </li>
-            );
-          })}
+                  <item.icon
+                    data-tab-icon={item.label.toLowerCase()}
+                    className='relative size-5.5'
+                    aria-hidden
+                    strokeWidth={active ? 2.1 : 1.6}
+                  />
+                  {badge && <Badge badge={badge} className='absolute -top-1 left-1/2 ml-1.5' />}
+                </span>
+                <span className='max-w-full truncate' aria-hidden={badge ? true : undefined}>
+                  {item.label}
+                </span>
+                {badge && <BadgeLabel label={item.label} badge={badge} />}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </nav>
   );
