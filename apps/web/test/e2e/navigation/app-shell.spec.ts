@@ -214,7 +214,7 @@ test('collapsed, the sidebar names its items beside them, over everything in the
   }
 });
 
-test("with a mouse, the content card keeps a scrolled list's place for Back, and its bar stays clear of the Transactions bars pinned over it", async ({
+test("with a mouse, another page opens at its top and Back returns the content card to a scrolled list's place", async ({
   page,
 }) => {
   await page.setViewportSize({width: 1440, height: 900});
@@ -223,7 +223,6 @@ test("with a mouse, the content card keeps a scrolled list's place for Back, and
   const viewport = page.locator('[data-page-scroller]');
   const totals = page.getByTestId('transactions-totals-footer');
   await expect(totals).toBeVisible();
-  // Another page opens at its top, and Back returns to the list where it was left.
   await viewport.hover();
   await page.mouse.wheel(0, 300);
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(300);
@@ -233,7 +232,17 @@ test("with a mouse, the content card keeps a scrolled list's place for Back, and
   await page.goBack();
   await expect(totals).toBeVisible();
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(300);
-  await viewport.evaluate((element) => element.scrollTo({top: 0}));
+});
+
+test("with a mouse, the content card's bar stays clear of the Transactions bars pinned over it", async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await mockPages(page);
+  await page.goto('/transactions');
+  const viewport = page.locator('[data-page-scroller]');
+  const totals = page.getByTestId('transactions-totals-footer');
+  await expect(totals).toBeVisible();
   // The track stops where the pinned totals start.
   await expect
     .poll(async () => {
@@ -248,7 +257,6 @@ test("with a mouse, the content card keeps a scrolled list's place for Back, and
   };
   await page.setViewportSize({width: 1440, height: 440});
   await expect.poll(trackEnd).toBe(0);
-  // There they end 24px inside the card, like any page's end.
   await viewport.evaluate((element) => element.scrollTo({top: element.scrollHeight}));
   await expect
     .poll(async () => {
@@ -466,13 +474,17 @@ test.describe('on a touch phone', () => {
       ]),
     );
     expect(motion.filter(({end}) => end >= 300)).toEqual([]);
-    // Once it has played, a window that grows past the tab bar and back shows the open tab still, without replaying it.
     await animationsSettled(tabBar);
     await page.evaluate(() => {
       (window as unknown as {tabMotion: TabMotion[]}).tabMotion.length = 0;
     });
     await page.setViewportSize({width: 1024, height: 844});
     await expect(tabBar).toBeHidden();
+    const sidebarNav = page.getByTestId('app-sidebar').getByRole('navigation', {name: 'Primary'});
+    await sidebarNav.getByRole('link', {name: /^Accounts/}).click();
+    await expect(page).toHaveURL(/\/accounts(?:\?|$)/);
+    await sidebarNav.getByRole('link', {name: 'Home'}).click();
+    await expect(page).toHaveURL(HOME);
     await page.setViewportSize({width: 390, height: 844});
     await expect(tabBar).toBeVisible();
     await page.evaluate(

@@ -407,7 +407,6 @@ function Balance({entry: {account, connection}}: {entry: AccountEntry}) {
       ? formatCurrency(Number(account.currentBalanceInBaseCurrency), connection.baseCurrency)
       : null;
   return (
-    // Large text on a narrow page gives the figures the row's width, under the name.
     <span className='flex flex-col items-end text-right @max-[17rem]:col-span-full'>
       <span className='numeric text-body whitespace-nowrap'>{balance ? money(balance) : '—'}</span>
       {converted && (

@@ -177,7 +177,7 @@ test.describe('Connect a bank from Add data', () => {
     expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
     await expect(sheet.getByRole('heading', {name: 'Connect Example Bank'})).toBeVisible();
 
-    // On a short window the step scrolls, and the wheel brings Continue and the line under it into view.
+    // On a short window the step scrolls, and the wheel or a finger brings Continue into view.
     await page.setViewportSize({width: 1440, height: 320});
     const step = sheet.getByTestId('bank-connection-confirm-scroll-area');
     const viewport = step.locator('[data-radix-scroll-area-viewport]');
@@ -186,22 +186,24 @@ test.describe('Connect a bank from Add data', () => {
       .toBe(true);
     await step.hover();
     await page.mouse.wheel(0, 1000);
-    await expect
-      .poll(() =>
-        viewport.evaluate(
-          (element) => element.scrollTop + element.clientHeight >= element.scrollHeight - 1,
-        ),
-      )
-      .toBe(true);
-    const [shown, action] = await Promise.all([boxOf(viewport), boxOf(continueButton)]);
-    expect(action.y).toBeGreaterThanOrEqual(shown.y);
-    expect(action.y + action.height).toBeLessThanOrEqual(shown.y + shown.height);
-    // A finger scrolls it too, back to the top. Touches go through Chromium's DevTools protocol.
+    const atEnd = () =>
+      viewport.evaluate(
+        (element) => element.scrollTop + element.clientHeight >= element.scrollHeight - 1,
+      );
+    await expect.poll(atEnd).toBe(true);
+    const inView = async () => {
+      const [shown, action] = await Promise.all([boxOf(viewport), boxOf(continueButton)]);
+      return action.y >= shown.y && action.y + action.height <= shown.y + shown.height;
+    };
+    expect(await inView()).toBe(true);
+    // Touches go through Chromium's DevTools protocol.
     if (browserName === 'chromium') {
+      await viewport.evaluate((element) => element.scrollTo({top: 0}));
       const touch = await page.context().newCDPSession(page);
       await touch.send('Emulation.setTouchEmulationEnabled', {enabled: true});
+      const shown = await boxOf(viewport);
       const x = shown.x + shown.width / 2;
-      const [from, to] = [shown.y + 20, shown.y + shown.height - 20];
+      const [from, to] = [shown.y + shown.height - 20, shown.y + 20];
       await touch.send('Input.dispatchTouchEvent', {
         type: 'touchStart',
         touchPoints: [{x, y: from}],
@@ -215,11 +217,8 @@ test.describe('Connect a bank from Add data', () => {
       }
       await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
       await touch.send('Emulation.setTouchEmulationEnabled', {enabled: false});
-      await expect
-        .poll(() => viewport.evaluate((element) => element.scrollTop))
-        .toBeLessThan(
-          await viewport.evaluate((element) => element.scrollHeight - element.clientHeight),
-        );
+      await expect.poll(atEnd).toBe(true);
+      expect(await inView()).toBe(true);
     }
     await page.setViewportSize({width: 1440, height: 900});
 

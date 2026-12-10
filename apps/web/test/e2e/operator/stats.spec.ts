@@ -77,7 +77,6 @@ for (const width of [1440, 1280, 390, 320]) {
         await expect(page.getByRole('spinbutton', {name: 'Sign-ups a day'})).toHaveValue('100');
         await expect(page.getByText('No changes yet.')).toBeVisible();
         await expectNoHorizontalOverflow(page);
-        // At 150% text the tables keep their figures whole, scrolling sideways where they must.
         if (width === 1440 || width === 320)
           await atLargeText(page, async () => {
             expect.soft(await brokenAmounts(page), '150% text').toEqual([]);
