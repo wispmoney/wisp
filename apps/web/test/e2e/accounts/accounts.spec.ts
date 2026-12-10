@@ -1042,81 +1042,89 @@ test.describe('mocked Enable Banking bank connection', () => {
     await expect(rows).toHaveCount(13);
   });
 
-  test("an account's panel draws and reads out its balance line in the account's own currency, over a range of its own", async ({
-    page,
-  }) => {
-    await page.setViewportSize({width: 1280, height: 900});
-    const pounds = {
-      ...CHECKING,
-      id: '00000000-0000-4000-8000-000000000431',
-      details: 'Example Pound Account',
-      currency: 'GBP',
-      currentBalanceAmount: '2550.00',
-      currentBalanceInBaseCurrency: '2983.50',
-    };
-    await mockAccountsApi(page, () => ({
-      connections: [{...MOCK_CONNECTION, bankAccounts: [pounds]}],
-      imports: [],
-      trend: balanceTrend([{id: pounds.id, start: 2000, step: 50, rate: 1.17}]),
-    }));
-    const dayRequests: {from: string; to: string}[] = [];
-    await page.route(
-      (url) =>
-        url.origin === API_URL &&
-        url.pathname === '/bank-transactions/balance-trend' &&
-        url.searchParams.get('interval') === 'day',
-      (route) => {
-        const url = new URL(route.request().url());
-        const to = url.searchParams.get('to')!;
-        dayRequests.push({from: url.searchParams.get('from')!, to});
-        const trend = balanceTrend([{id: pounds.id, start: 2500, step: 50, rate: 1.17}], 2);
-        const periods = trend.periods.map((period, index) => {
-          const end = format(addDays(parseISO(to), index - 1), 'yyyy-MM-dd');
-          return {...period, start: end, end};
-        });
-        return fulfillJson(route, {...trend, interval: 'day', periods} satisfies BankBalanceTrend);
-      },
-    );
-    // A fixed clock keeps the request's window and the day checked below on one date across midnight.
-    await page.clock.setFixedTime(new Date());
-    await page.goto(`/accounts?accountId=${pounds.id}`);
-    const panel = page.getByTestId('account-panel');
-    const headline = panel.getByTestId('account-balance');
-    const note = panel.getByTestId('balance-change');
-    const chart = panel.locator('[data-slot="chart"]');
-    await expect(headline).toHaveText('£2,550.00');
-    await expect(note).toHaveText(/^\+£550 since /);
-    await expect(chart).toHaveAccessibleName('Balance at each month end, from £2,000 to £2,550.');
-    await expect(panel.getByRole('table')).toHaveAccessibleName(
-      'Balance at each month end, from £2,000 to £2,550.',
-    );
-    const ticks = chart.locator('.recharts-cartesian-axis-tick-value');
-    await expect(ticks.filter({hasText: '£'}).first()).toBeVisible();
-    await expect(ticks.filter({hasText: '€'})).toHaveCount(0);
+  test.describe('in a fixed time zone', () => {
+    test.use({timezoneId: 'Europe/Amsterdam'});
 
-    const box = await boxOf(chart);
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(note).toHaveText(/^On /);
-    await expect(headline).toHaveText(/^£2,[0-9]{3}\.00$/);
-    await expect(headline).not.toHaveText('£2,550.00');
-    await page.mouse.move(0, 0);
-    await expect(headline).toHaveText('£2,550.00');
+    test("an account's panel draws and reads out its balance line in the account's own currency, over a range of its own", async ({
+      page,
+    }) => {
+      await page.setViewportSize({width: 1280, height: 900});
+      const pounds = {
+        ...CHECKING,
+        id: '00000000-0000-4000-8000-000000000431',
+        details: 'Example Pound Account',
+        currency: 'GBP',
+        currentBalanceAmount: '2550.00',
+        currentBalanceInBaseCurrency: '2983.50',
+      };
+      await mockAccountsApi(page, () => ({
+        connections: [{...MOCK_CONNECTION, bankAccounts: [pounds]}],
+        imports: [],
+        trend: balanceTrend([{id: pounds.id, start: 2000, step: 50, rate: 1.17}]),
+      }));
+      const dayRequests: {from: string; to: string}[] = [];
+      await page.route(
+        (url) =>
+          url.origin === API_URL &&
+          url.pathname === '/bank-transactions/balance-trend' &&
+          url.searchParams.get('interval') === 'day',
+        (route) => {
+          const url = new URL(route.request().url());
+          const to = url.searchParams.get('to')!;
+          dayRequests.push({from: url.searchParams.get('from')!, to});
+          const trend = balanceTrend([{id: pounds.id, start: 2500, step: 50, rate: 1.17}], 2);
+          const periods = trend.periods.map((period, index) => {
+            const end = format(addDays(parseISO(to), index - 1), 'yyyy-MM-dd');
+            return {...period, start: end, end};
+          });
+          return fulfillJson(route, {
+            ...trend,
+            interval: 'day',
+            periods,
+          } satisfies BankBalanceTrend);
+        },
+      );
+      // A fixed clock keeps the request's window and the day checked below on one date across midnight.
+      await page.clock.setFixedTime(new Date());
+      await page.goto(`/accounts?accountId=${pounds.id}`);
+      const panel = page.getByTestId('account-panel');
+      const headline = panel.getByTestId('account-balance');
+      const note = panel.getByTestId('balance-change');
+      const chart = panel.locator('[data-slot="chart"]');
+      await expect(headline).toHaveText('£2,550.00');
+      await expect(note).toHaveText(/^\+£550 since /);
+      await expect(chart).toHaveAccessibleName('Balance at each month end, from £2,000 to £2,550.');
+      await expect(panel.getByRole('table')).toHaveAccessibleName(
+        'Balance at each month end, from £2,000 to £2,550.',
+      );
+      const ticks = chart.locator('.recharts-cartesian-axis-tick-value');
+      await expect(ticks.filter({hasText: '£'}).first()).toBeVisible();
+      await expect(ticks.filter({hasText: '€'})).toHaveCount(0);
 
-    const totalRange = page
-      .getByTestId('accounts-total')
-      .getByRole('radiogroup', {name: 'Balance range'});
-    const panelThreeMonths = panel
-      .getByRole('radiogroup', {name: 'Balance range'})
-      .getByRole('radio', {name: '3 months'});
-    await panelThreeMonths.click();
-    await expect(panelThreeMonths).toBeChecked();
-    await expect(totalRange.getByRole('radio', {name: '1 year'})).toBeChecked();
-    await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${pounds.id}$`));
-    await expect(chart).toHaveAccessibleName('Balance at each day end, from £2,500 to £2,550.');
-    const today = await page.evaluate(() => new Date().toLocaleDateString('sv'));
-    expect(dayRequests).toEqual([
-      {from: format(addDays(addMonths(parseISO(today), -3), 1), 'yyyy-MM-dd'), to: today},
-    ]);
+      const box = await boxOf(chart);
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(note).toHaveText(/^On /);
+      await expect(headline).toHaveText(/^£2,[0-9]{3}\.00$/);
+      await expect(headline).not.toHaveText('£2,550.00');
+      await page.mouse.move(0, 0);
+      await expect(headline).toHaveText('£2,550.00');
+
+      const totalRange = page
+        .getByTestId('accounts-total')
+        .getByRole('radiogroup', {name: 'Balance range'});
+      const panelThreeMonths = panel
+        .getByRole('radiogroup', {name: 'Balance range'})
+        .getByRole('radio', {name: '3 months'});
+      await panelThreeMonths.click();
+      await expect(panelThreeMonths).toBeChecked();
+      await expect(totalRange.getByRole('radio', {name: '1 year'})).toBeChecked();
+      await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${pounds.id}$`));
+      await expect(chart).toHaveAccessibleName('Balance at each day end, from £2,500 to £2,550.');
+      const today = await page.evaluate(() => new Date().toLocaleDateString('sv'));
+      expect(dayRequests).toEqual([
+        {from: format(addDays(addMonths(parseISO(today), -3), 1), 'yyyy-MM-dd'), to: today},
+      ]);
+    });
   });
 
   test.describe('on a touch phone', () => {
