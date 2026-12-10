@@ -675,7 +675,7 @@ function WhereItCameFrom({
                 <span className='truncate'>{part.label}</span>
                 <span aria-hidden='true' className='col-start-2 mt-1 block h-1 bg-muted'>
                   <span
-                    className='block h-full bg-success'
+                    className='block h-full bg-chart-in'
                     style={{width: `${(toCents(part.amount) / max) * 100}%`}}
                   />
                 </span>

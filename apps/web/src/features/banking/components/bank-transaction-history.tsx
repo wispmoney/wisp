@@ -466,7 +466,7 @@ function MonthBars({merchantGroupId, date}: {merchantGroupId: string; date: stri
             data-current={holds(period) || undefined}
             className={cn(
               'flex-1 rounded-t-xs',
-              incoming ? 'bg-success' : 'bg-chart-primary',
+              incoming ? 'bg-chart-in' : 'bg-chart-primary',
               !holds(period) && 'opacity-40',
             )}
             style={{height: `${(Math.max(amountOf(period), 0) / top) * 100}%`}}

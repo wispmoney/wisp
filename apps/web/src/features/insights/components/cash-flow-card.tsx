@@ -206,7 +206,7 @@ function PairedBars({
                   )}
                 >
                   <span
-                    className='w-2/5 max-w-4.5 rounded-t-sm bg-success'
+                    className='w-2/5 max-w-4.5 rounded-t-sm bg-chart-in'
                     style={{height: height(bar.income)}}
                   />
                   <span
@@ -265,7 +265,7 @@ function PairedBars({
       </div>
       <ul className='flex flex-wrap gap-x-4 gap-y-1 text-body-small text-muted-foreground'>
         <li className='flex items-center gap-1.5'>
-          <span aria-hidden='true' className='size-2.5 rounded-xs bg-success' />
+          <span aria-hidden='true' className='size-2.5 rounded-xs bg-chart-in' />
           In
         </li>
         <li className='flex items-center gap-1.5'>
