@@ -20,7 +20,7 @@ export function CopyField({id, label, value, copyLabel, errorMessage}: CopyField
   return (
     <div className='space-y-2'>
       <Label htmlFor={id}>{label}</Label>
-      <div className='flex h-11 rounded-md border bg-background max-sm:h-12'>
+      <div className='flex h-11 rounded-md border border-input bg-background max-sm:h-12'>
         <input
           id={id}
           readOnly

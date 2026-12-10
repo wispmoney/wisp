@@ -32,8 +32,8 @@ import {
   contentCard,
   expectLoaded,
   expectNoHorizontalOverflow,
+  expectOnCard,
   expectPanelBesideCard,
-  panelSurface,
 } from '../../utils/layout';
 
 const layouts = [
@@ -992,7 +992,7 @@ for (const [name, data] of Object.entries(insightsData)) {
       await animationsSettled(details);
       await capture('insights-merchant');
       const surface = width >= 1280 ? details.locator(':scope > div') : details;
-      expect(await panelSurface(surface)).toEqual({fill: 'card', bands: []});
+      await expectOnCard(surface);
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await outside(details, 'button, a, h2, dd')).toEqual([]);

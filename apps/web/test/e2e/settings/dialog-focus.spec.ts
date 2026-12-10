@@ -3,7 +3,7 @@ import {TAG_COLORS, type TagWithCount} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
 import {API_URL, expect, test} from '../../fixtures';
-import {animationsSettled, boxOf, expectOnCardInEachTheme} from '../../utils/layout';
+import {animationsSettled, boxOf, expectOnCard, expectTheme, storeTheme} from '../../utils/layout';
 
 const account = createAccount({
   id: '00000000-0000-4000-8000-000000000001',
@@ -55,10 +55,13 @@ for (const drawer of drawers) {
       ? testId
       : `${testId} (${drawer.current ? 'this device' : 'other'})`;
   for (const dismissal of ['Escape', cancel] as const) {
-    test(`${name} drawer sits on the card colour in either theme, closes on ${dismissal}, keeping the tab bar and page in place, and refocuses its trigger`, async ({
+    const theme = dismissal === 'Escape' ? 'light' : 'dark';
+    test(`${name} drawer sits on the card colour in ${theme}, closes on ${dismissal}, keeping the tab bar and page in place, and refocuses its trigger`, async ({
       page,
     }) => {
+      await storeTheme(page, theme);
       await page.goto(path);
+      await expectTheme(page, theme);
       const tabBar = page.getByTestId('app-tab-bar');
       const readPlacement = () =>
         tabBar.evaluate((nav) => ({
@@ -78,7 +81,7 @@ for (const drawer of drawers) {
         dialog.getByRole('button', {name: cancel === 'Cancel' ? 'Close' : 'Cancel', exact: true}),
       ).toHaveCount(0);
       await animationsSettled(dialog);
-      await expectOnCardInEachTheme(dialog);
+      await expectOnCard(dialog);
 
       if (dismissal === 'Escape') await page.keyboard.press('Escape');
       else await dialog.getByRole('button', {name: cancel, exact: true}).click();

@@ -3,7 +3,7 @@ import {TAG_NAME_MAX_LENGTH} from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {animationsSettled, expectNoHorizontalOverflow} from '../../utils/layout';
+import {animationsSettled, expectNoHorizontalOverflow, expectOnCard} from '../../utils/layout';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
 const PAYMENTS = [
@@ -250,6 +250,7 @@ test.describe('notes and tags', () => {
       const picker = page.getByTestId('add-tag-sheet');
       await expect(picker.getByRole('heading', {name: 'Tags'})).toBeVisible();
       await animationsSettled(picker);
+      await expectOnCard(picker);
       const search = picker.getByPlaceholder('Search or create a tag…');
       await expect(search).not.toBeFocused();
       const longestOption = picker.getByRole('option', {name: longest, exact: true});

@@ -116,10 +116,10 @@ const ResponsiveDialogClose = ({className, children, ...props}: ResponsiveDialog
 const ResponsiveDialogCornerClose = ({label, className}: {label: string; className?: string}) => (
   <ResponsiveDialogClose asChild>
     <Button
-      variant='quiet'
+      variant='overlayClose'
       size='cornerSheet'
       aria-label={label}
-      className={cn('absolute top-3 right-3 z-20 bg-card', className)}
+      className={cn('absolute top-3 right-3 z-20', className)}
     >
       <X aria-hidden='true' />
     </Button>

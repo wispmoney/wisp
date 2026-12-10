@@ -33,9 +33,11 @@ import {
   boxOf,
   contentCard,
   expectNoHorizontalOverflow,
-  expectOnCardInEachTheme,
+  expectOnCard,
+  expectTheme,
   isRound,
   pageScroller,
+  storeTheme,
 } from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
@@ -926,7 +928,7 @@ test('on a desktop, Categorize is a narrow dialog: suggestions first, picked by 
   await expect(progress).toHaveText('1 of 3');
   const walkCard = walk.getByTestId('one-by-one-card');
   await animationsSettled(walk);
-  await expectOnCardInEachTheme(walk);
+  await expectOnCard(walk);
   const categories = walk.getByRole('group', {name: 'Categories'});
   await expect(categories.getByRole('list', {name: 'Suggested'}).getByRole('button')).toHaveText([
     'Groceries',
@@ -1663,9 +1665,13 @@ test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized 
   const sheet = page.getByRole('dialog', {name: 'Example Shop 3'});
   await expect(sheet).toBeVisible();
   await animationsSettled(sheet);
-  await expectOnCardInEachTheme(sheet);
+  await expectOnCard(sheet);
+  await storeTheme(page, 'dark');
   await page.reload();
   await expect(sheet).toBeVisible();
+  await expectTheme(page, 'dark');
+  await animationsSettled(sheet);
+  await expectOnCard(sheet);
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(page).not.toHaveURL(/transactionId/);
@@ -1690,7 +1696,7 @@ test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized 
   await page.getByRole('button', {name: 'Categorize', exact: true}).click();
   await expect(progress).toHaveText('1 of 3');
   await animationsSettled(walk);
-  await expectOnCardInEachTheme(walk);
+  await expectOnCard(walk);
   const card = walk.getByTestId('one-by-one-card');
   await expect(card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
   // Every category is a row, a payment's everyday ones first; never the AI's own answer for a row it could not place.
@@ -3994,7 +4000,9 @@ test('with every filter in force, the filter menu fits each filter on its row at
   const {search, chips} = await everyFilterInForce(page);
   for (const width of [1440, 1024, 390, 320]) {
     await page.setViewportSize({width, height: 900});
+    if (width === 320) await storeTheme(page, 'dark');
     await page.goto(`/transactions?${search}`);
+    await expectTheme(page, width === 320 ? 'dark' : 'light');
     await expect(chips).toHaveCount(10);
     await page.getByTestId('bank-transaction-filters-trigger').click();
     const panel = page.getByTestId('bank-transaction-filters');
@@ -4011,7 +4019,7 @@ test('with every filter in force, the filter menu fits each filter on its row at
       if (width < 768) expect(box.height, `${width}px sheet row`).toBeGreaterThanOrEqual(48);
     }
     if (width < 768) {
-      await expectOnCardInEachTheme(panel);
+      await expectOnCard(panel);
       await openTransactionFilter(page, 'Newest first', 'Sort by');
       for (const option of await panel.getByRole('radio').all())
         expect((await boxOf(option)).height, `${width}px sort option`).toBeGreaterThanOrEqual(48);

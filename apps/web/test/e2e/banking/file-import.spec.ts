@@ -40,7 +40,7 @@ import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
-  panelSurface,
+  expectOnCard,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -1742,7 +1742,8 @@ test.describe('statement file import on Accounts', () => {
     const blocks = dialog.getByTestId('bank-import-doubtful-row');
     await expect(blocks).toHaveCount(3);
     const [first, second, third] = [blocks.nth(0), blocks.nth(1), blocks.nth(2)];
-    expect(await panelSurface(dialog)).toEqual({fill: 'card', bands: []});
+    await animationsSettled(dialog);
+    await expectOnCard(dialog);
     // Rows in Wisp twice count twice until answered, so the list says so instead of saying nothing is lost.
     await expect(
       dialog.getByText(

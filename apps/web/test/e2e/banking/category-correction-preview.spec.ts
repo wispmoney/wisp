@@ -9,8 +9,10 @@ import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
-  expectOnCardInEachTheme,
+  expectOnCard,
+  expectTheme,
   isInScroller,
+  storeTheme,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {pickTransactionCategory} from '../../utils/transaction-category';
@@ -152,14 +154,16 @@ test.describe('on a touch phone', () => {
     browserName,
   }) => {
     test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
+    await storeTheme(page, 'dark');
     await mockCorrection(page);
+    await expectTheme(page, 'dark');
     const details = page.getByTestId('bank-transaction-inspector');
     await animationsSettled(details);
     const detailsTop = (await boxOf(details)).y;
     await categorySelect(page).click();
     const sheet = page.getByTestId('category-sheet');
     await animationsSettled(sheet);
-    await expectOnCardInEachTheme(sheet);
+    await expectOnCard(sheet);
     const frame = await boxOf(sheet);
     const last = sheet.getByRole('listitem').last();
     const lastInSheet = () => last.evaluate(isInScroller);

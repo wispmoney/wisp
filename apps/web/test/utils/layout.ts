@@ -231,27 +231,17 @@ export const panelSurface = (panel: Locator) =>
     return {fill: fill === card ? 'card' : fill, bands};
   });
 
-/**
- * `panelSurface` of an open panel in light and then dark, without reopening it. The theme provider applies the stored
- * theme as the root element's class once per load, and every dark colour keys off that class, so swapping it in place
- * renders what a reload in the other theme would. The panel's fill must differ between the two, so both checks can't
- * pass in one theme.
- */
-export async function expectOnCardInEachTheme(panel: Locator) {
-  const root = panel.page().locator('html');
-  const original = await root.evaluate((element) => element.getAttribute('class') ?? '');
-  const fills: string[] = [];
-  for (const theme of ['light', 'dark'] as const) {
-    await root.evaluate((element, value) => {
-      element.classList.remove('light', 'dark');
-      element.classList.add(value);
-    }, theme);
-    await expect.poll(() => panelSurface(panel), theme).toEqual({fill: 'card', bands: []});
-    fills.push(await panel.evaluate((element) => getComputedStyle(element).backgroundColor));
-  }
-  await root.evaluate((element, value) => element.setAttribute('class', value), original);
-  expect(fills[1], 'dark fill').not.toBe(fills[0]);
+/** A sheet, drawer, dialog or details card is painted the card colour, with nothing inside it showing as a band. */
+export async function expectOnCard(panel: Locator) {
+  await expect.poll(() => panelSurface(panel)).toEqual({fill: 'card', bands: []});
 }
+
+/** Stores a theme for the next load; `expectTheme` confirms the app rendered it. */
+export const storeTheme = (page: Page, theme: 'light' | 'dark') =>
+  page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+
+export const expectTheme = (page: Page, theme: 'light' | 'dark') =>
+  expect(page.locator('html')).toHaveClass(new RegExp(`\\b${theme}\\b`));
 
 export const brokenAmounts = (page: Page) =>
   page.evaluate(() =>

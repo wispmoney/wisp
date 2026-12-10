@@ -2,7 +2,14 @@ import type {Page} from '@playwright/test';
 
 import {BULK_CATEGORY_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
-import {expectNoHorizontalOverflow, swipeDrawerDown} from '../../utils/layout';
+import {
+  animationsSettled,
+  expectNoHorizontalOverflow,
+  expectOnCard,
+  expectTheme,
+  storeTheme,
+  swipeDrawerDown,
+} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {transactionsUncategorized} from '../../utils/transaction-filters';
 
@@ -152,7 +159,9 @@ test.describe('bulk category', () => {
     page,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
+    await storeTheme(page, 'dark');
     await page.goto('/transactions');
+    await expectTheme(page, 'dark');
     await expect(transactionsUncategorized(page, 4)).toBeVisible();
 
     await page.getByRole('button', {name: 'More', exact: true}).click();
@@ -176,6 +185,8 @@ test.describe('bulk category', () => {
     await expect(count).toContainText('3 selected');
     await bar.getByRole('button', {name: 'Category'}).click();
     await expect(sheet.getByRole('heading')).toHaveText('Category for 3');
+    await animationsSettled(sheet);
+    await expectOnCard(sheet);
     await sheet.getByRole('button', {name: 'Eating out'}).click();
 
     const step = page.getByRole('dialog').getByTestId('bulk-category-step');
@@ -214,6 +225,8 @@ test.describe('bulk category', () => {
     const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
     await bar.getByRole('button', {name: 'Category'}).click();
     const sheet = page.getByTestId('bulk-category-sheet');
+    await animationsSettled(sheet);
+    await expectOnCard(sheet);
     await sheet.getByRole('button', {name: 'Eating out'}).click();
     const step = page.getByRole('dialog').getByTestId('bulk-category-step');
     await step.getByRole('button', {name: /^Just these|^Change 1$/}).click();
