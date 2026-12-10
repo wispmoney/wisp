@@ -290,7 +290,9 @@ function PriceHistory({series}: {series: RecurringSeries}) {
               <span
                 className={cn(
                   'text-right numeric text-body-small whitespace-nowrap',
-                  change > 0 ? 'text-warning' : 'text-muted-foreground',
+                  'text-muted-foreground',
+                  // A rise is a warning for a bill and good news for income.
+                  change > 0 && (series.direction === 'INCOME' ? 'text-success' : 'text-warning'),
                 )}
               >
                 {change !== 0 &&
