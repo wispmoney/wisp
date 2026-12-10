@@ -426,6 +426,7 @@ function Transactions({
                         to: '/transactions',
                         search: (prev) => ({...prev, transactionId: transaction.id}),
                         state: (prev) => ({transactionOpenedAt: prev.transactionOpenedAt}),
+                        resetScroll: false,
                       }
                     : {
                         to: '/transactions',

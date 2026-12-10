@@ -19,6 +19,7 @@ import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
+  pageScroller,
   swipeDrawerDown,
 } from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
@@ -419,7 +420,21 @@ test.describe('bank transactions', () => {
   });
 
   test('reopens a transaction inspector from the list and its shareable URL', async ({page}) => {
+    await page.setViewportSize({width: 1440, height: 500});
     await page.goto('/transactions');
+
+    // A row opened far down the list leaves the list where it was, and so does closing it.
+    const scroller = pageScroller(page);
+    const lastRow = page.getByTestId(/^bank-transaction-row-/).last();
+    await expect(lastRow).not.toBeInViewport();
+    await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    await expect(lastRow).toBeInViewport();
+    await lastRow.getByRole('button').click();
+    await expect(page.getByTestId('bank-transaction-inspector')).toBeVisible();
+    await expect(lastRow).toBeInViewport();
+    await page.getByRole('button', {name: 'Close transaction details'}).click();
+    await expect(page.getByTestId('bank-transaction-inspector')).toBeHidden();
+    await expect(lastRow).toBeInViewport();
 
     const transactionTrigger = page
       .getByTestId(/^bank-transaction-row-/)

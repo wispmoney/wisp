@@ -147,7 +147,13 @@ test.describe('accounts', () => {
       await expect(bankLogo).toHaveCSS('border-top-color', 'rgb(212, 212, 217)');
     }
 
+    // An account opened with the page scrolled leaves the page where it was.
+    await page.setViewportSize({width: 1440, height: 400});
+    await expect(row).not.toBeInViewport();
+    await pageScroller(page).evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    await expect(row).toBeInViewport();
     const panel = await openAccount(page, accountId);
+    await expect(row).toBeInViewport();
     await expect(panel.getByRole('heading', {name: 'Daily spending'})).toBeVisible();
     await expect(panel.getByTestId('account-balance')).toContainText('€123.45');
     for (const [label, value] of [

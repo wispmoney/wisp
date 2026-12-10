@@ -19,7 +19,7 @@ const entryKey = (location: ParsedLocation) => location.state.__TSR_key ?? locat
 
 /**
  * Back and Forward return the content card to where it was left; every other move starts at the top
- * (`scrollToTopSelectors`). The router's own scroll restoration would also carry every other scroller's position, such
+ * (`scrollToTopSelectors`), except one that passes `resetScroll: false`, such as opening details beside a list. The router's own scroll restoration would also carry every other scroller's position, such
  * as an open details body, over to the next entry.
  */
 export function keepPageScrollForBack(router: {

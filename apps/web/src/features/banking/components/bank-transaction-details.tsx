@@ -274,6 +274,7 @@ function Movement({
       to='.'
       search={(prev) => ({...prev, transactionId: counterpart.id})}
       state={(prev) => ({transactionOpenedAt: prev.transactionOpenedAt})}
+      resetScroll={false}
       data-testid='movement-counterpart'
       aria-label={`Open the other side: ${counterpartLabel(counterpart)}`}
       className='block hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'

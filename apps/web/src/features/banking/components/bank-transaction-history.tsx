@@ -395,6 +395,7 @@ function PaymentRows({
                 to='.'
                 search={(prev) => ({...prev, transactionId: payment.id})}
                 state={(prev) => ({transactionOpenedAt: prev.transactionOpenedAt})}
+                resetScroll={false}
                 data-testid='history-payment'
                 className={`${rowClassName} ${ROW_LINK}`}
               >

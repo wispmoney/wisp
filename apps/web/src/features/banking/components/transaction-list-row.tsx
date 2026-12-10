@@ -18,7 +18,7 @@ export function TransactionListRow({
   flush = false,
 }: {
   transaction: BankTransaction;
-  link: Pick<LinkProps, 'to' | 'search' | 'state'>;
+  link: Pick<LinkProps, 'to' | 'search' | 'state' | 'resetScroll'>;
   /** The transaction whose details the list was opened from. */
   current?: boolean;
   /** In a card whose rows meet its edges: square hover corners and the card's 16px inset. */

@@ -56,6 +56,7 @@ export function useBankTransactionInspector() {
     // A row opened while another is open beside the list keeps that one's opener, so Close returns to the list.
     const opener = isOpen ? state.transactionOpenedAt : state.__TSR_index + 1;
     void navigate({
+      resetScroll: false,
       search: (prev) => ({...prev, transactionId: selectedTransactionId}),
       state: {transactionOpenedAt: opener},
     });
@@ -82,6 +83,7 @@ export function useBankTransactionInspector() {
 
     void navigate({
       replace: true,
+      resetScroll: false,
       search: (prev) => ({...prev, transactionId: undefined}),
     }).then(() => {
       if (trigger?.isConnected) trigger.focus();

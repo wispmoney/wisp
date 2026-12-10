@@ -115,7 +115,11 @@ function AccountsIndex() {
   // A removal finishing after its panel has gone closes only the account it was started from.
   const closeAccount = () => {
     if (!accountId || router.state.location.search.accountId !== accountId) return;
-    void navigate({search: (prev) => ({...prev, accountId: undefined}), replace: true}).then(() => {
+    void navigate({
+      search: (prev) => ({...prev, accountId: undefined}),
+      replace: true,
+      resetScroll: false,
+    }).then(() => {
       document.querySelector<HTMLElement>(`[data-testid="account-row-${accountId}"]`)?.focus();
     });
   };
@@ -124,6 +128,7 @@ function AccountsIndex() {
     void navigate({
       search: (prev) => ({...prev, range: next === '1y' ? undefined : next}),
       replace: true,
+      resetScroll: false,
     });
 
   const joinConnection = connections.find(({id}) => id === joinFor) ?? null;
@@ -159,7 +164,11 @@ function AccountsIndex() {
             now={now}
             openId={panelOpen ? accountId : undefined}
             onOpen={(id) =>
-              void navigate({search: (prev) => ({...prev, accountId: id}), replace: true})
+              void navigate({
+                search: (prev) => ({...prev, accountId: id}),
+                replace: true,
+                resetScroll: false,
+              })
             }
             onImport={importOn ? addData.openImport : undefined}
             candidates={bankSync ? candidates : []}
