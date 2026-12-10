@@ -2,8 +2,7 @@ import {Link} from '@tanstack/react-router';
 import type {BankTransaction, RecurringPriceRun, RecurringSeries} from '@wisp/contracts';
 import {differenceInCalendarMonths, format} from 'date-fns';
 import {Repeat} from 'lucide-react';
-import {useLayoutEffect, useRef, useState} from 'react';
-import {Bar, BarChart, XAxis, type XAxisTickContentProps} from 'recharts';
+import {useState} from 'react';
 
 import {
   PropertyHeader,
@@ -14,8 +13,8 @@ import {
 import {LoadErrorState} from '@/components/shared/state-message';
 import {SwitchRow} from '@/components/shared/switch-row';
 import {TextAction} from '@/components/shared/text-action';
-import {ChartContainer, ChartTooltip} from '@/components/ui/chart';
 import {Skeleton} from '@/components/ui/skeleton';
+import {PanelBarChart} from '@/features/dashboard/components/panel-bar-chart';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {categoryLabel} from '@/features/dashboard/utils/format';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
@@ -75,6 +74,13 @@ export function RecurringSeriesDetail({
   // A switch shows the state being saved, and goes back if saving fails.
   const hidden = saving?.kind === 'hidden' ? saving.hidden : series.hidden;
   const linked = saving?.kind === 'linked' ? saving.linked : !!continuation?.linked;
+  const points = variable && query.data ? chartPoints(series, transactions) : [];
+  const [inspected, setInspected] = useState<number | null>(null);
+  const shown = inspected === null ? undefined : points[inspected];
+  const figure = (amount: number) => signed(series, formatMoney(amount, series.currency));
+  const headline = signed(series, formatAmount(series));
+  // The headline keeps one size while a bar takes it over.
+  const widest = Math.max(headline.length, ...points.map(({amount}) => figure(amount).length));
 
   return (
     <section
@@ -85,19 +91,23 @@ export function RecurringSeriesDetail({
       <MerchantPanelButtons backLabel='' onClose={onClose} closeLabel='Close details' />
       <PropertyHeader
         kind={{icon: Repeat, label: 'Recurring payment'}}
-        amount={signed(series, formatAmount(series))}
+        amount={shown ? figure(shown.amount) : headline}
+        longAmount={widest > 12}
+        amountTestId='series-amount'
         amountClassName={cn(income && 'text-success')}
         tile={<SeriesTile series={series} className='size-7' />}
         title={<PropertyTitle>{series.name}</PropertyTitle>}
-        caption={[RECURRING_CADENCE_LABELS[series.cadence], category, ended && 'Ended']
-          .filter(Boolean)
-          .join(' · ')}
+        caption={
+          shown
+            ? `On ${formatBankTransactionCompactDate(shown.date)}`
+            : [RECURRING_CADENCE_LABELS[series.cadence], category, ended && 'Ended']
+                .filter(Boolean)
+                .join(' · ')
+        }
       />
 
       {variable ? (
-        query.data && (
-          <PaymentChart series={series} transactions={transactions.slice(0, CHART_SIZE)} />
-        )
+        <PaymentChart series={series} points={points} onInspect={setInspected} />
       ) : (
         <PriceHistory series={series} />
       )}
@@ -303,25 +313,36 @@ function PriceHistory({series}: {series: RecurringSeries}) {
   );
 }
 
+type PaymentPoint = {date: string; month: string; amount: number; index: number};
+
+/** A varying amount's latest payments, oldest first, as the chart draws them. */
+function chartPoints(series: RecurringSeries, transactions: BankTransaction[]): PaymentPoint[] {
+  return (
+    transactions
+      .slice(0, CHART_SIZE)
+      .reverse()
+      .flatMap((tx) => {
+        const date = tx.bookingDate ?? tx.transactionDate;
+        return date
+          ? [{date, month: chartMonth(date, series), amount: Math.abs(Number(tx.amount))}]
+          : [];
+      })
+      // The list comes in payment-date order; the bars run by the booking date detection reads.
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((point, index) => ({...point, index}))
+  );
+}
+
 /** A varying amount's latest payments as bars on one scale; the list below holds the exact values. */
 function PaymentChart({
   series,
-  transactions,
+  points,
+  onInspect,
 }: {
   series: RecurringSeries;
-  transactions: BankTransaction[];
+  points: PaymentPoint[];
+  onInspect: (index: number | null) => void;
 }) {
-  const points = [...transactions]
-    .reverse()
-    .flatMap((tx) => {
-      const date = tx.bookingDate ?? tx.transactionDate;
-      return date
-        ? [{date, month: chartMonth(date, series), amount: Math.abs(Number(tx.amount))}]
-        : [];
-    })
-    // The list comes in payment-date order; the bars run by the booking date detection reads.
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map((point, index) => ({...point, index}));
   if (points.length < 2) return null;
   const first = points[0];
   const last = points[points.length - 1];
@@ -340,82 +361,23 @@ function PaymentChart({
   const ticks = labelled
     .filter((point, at) => at === 0 || labelled[at - 1].month !== point.month)
     .map(({index}) => index);
+  const amounts = points.map(({amount}) => amount);
 
   return (
     <section aria-labelledby='payment-chart-heading' className='grid grid-cols-1 gap-2'>
       <h3 id='payment-chart-heading' className='text-card-title'>
         Last {points.length} payments
       </h3>
-      <ChartContainer
-        className='aspect-auto h-32 w-full'
-        config={{amount: {color: 'var(--color-chart-primary)'}}}
-        role='img'
-        aria-label={`${points.length} payments from ${formatBankTransactionCompactDate(first.date)} to ${formatBankTransactionCompactDate(last.date)}, between ${formatMoney(Math.min(...points.map((p) => p.amount)), series.currency)} and ${formatMoney(Math.max(...points.map((p) => p.amount)), series.currency)}.`}
-      >
-        <BarChart
-          data={points}
-          margin={{left: 0, right: 0, top: 4, bottom: 0}}
-          barCategoryGap='22%'
-        >
-          <XAxis
-            dataKey='index'
-            ticks={ticks}
-            interval={0}
-            tickLine={false}
-            axisLine={false}
-            tick={({x, y, payload, width}: XAxisTickContentProps) => (
-              <EdgeLabel
-                x={Number(x)}
-                y={Number(y)}
-                width={Number(width)}
-                label={format(
-                  parseCalendarDate(`${points[Number(payload.value)].month}-01`),
-                  monthFormat,
-                )}
-              />
-            )}
-          />
-          <ChartTooltip
-            cursor={{fill: 'var(--color-foreground)', fillOpacity: 0.05}}
-            content={({active, payload}) => {
-              const point = payload?.[0]?.payload as (typeof points)[number] | undefined;
-              if (!active || !point) return null;
-              return (
-                <div className='grid gap-0.5 rounded-md border bg-card p-2 text-body-small shadow-sm'>
-                  <span className='text-muted-foreground'>
-                    {formatBankTransactionCompactDate(point.date)}
-                  </span>
-                  <span className='numeric font-semibold'>
-                    {formatMoney(point.amount, series.currency)}
-                  </span>
-                </div>
-              );
-            }}
-          />
-          <Bar dataKey='amount' fill='var(--color-amount)' isAnimationActive={false} />
-        </BarChart>
-      </ChartContainer>
+      <PanelBarChart
+        rows={points.map(({amount}) => ({amount}))}
+        series={[{key: 'amount', tone: series.direction === 'INCOME' ? 'in' : 'out'}]}
+        currency={series.currency}
+        label={`${points.length} payments from ${formatBankTransactionCompactDate(first.date)} to ${formatBankTransactionCompactDate(last.date)}, between ${formatMoney(Math.min(...amounts), series.currency)} and ${formatMoney(Math.max(...amounts), series.currency)}. The dashed line marks the usual amount, ${formatWholeMoney(series.typicalAmount, series.currency)}.`}
+        xLabel={(index) => format(parseCalendarDate(`${points[index].month}-01`), monthFormat)}
+        xTicks={ticks}
+        usual={Number(series.typicalAmount)}
+        onInspect={onInspect}
+      />
     </section>
-  );
-}
-
-/**
- * A month label centred on its bar, moved inward only as far as needed: the chart cuts off what passes its edges.
- */
-function EdgeLabel({x, y, width, label}: {x: number; y: number; width: number; label: string}) {
-  const ref = useRef<SVGTextElement>(null);
-  const [textWidth, setTextWidth] = useState(0);
-  useLayoutEffect(() => setTextWidth(ref.current?.getComputedTextLength() ?? 0), [label]);
-  const left = Math.max(0, Math.min(x - textWidth / 2, width - textWidth));
-  return (
-    <text
-      ref={ref}
-      x={left}
-      y={y}
-      dy='0.71em'
-      className='recharts-cartesian-axis-tick-value fill-muted-foreground'
-    >
-      {label}
-    </text>
   );
 }

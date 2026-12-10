@@ -28,6 +28,13 @@ import {
   expectNoHorizontalOverflow,
   isInScroller,
 } from '../../utils/layout';
+import {
+  barFills,
+  chartBars,
+  expectAxisLabelsInside,
+  inspectBar,
+  themeColour,
+} from '../../utils/panel-chart';
 import {countAfterToasts} from '../../utils/toasts';
 
 const isInView = (element: Element) => {
@@ -315,6 +322,24 @@ async function mockSignedIn(page: Page) {
     },
   ]);
 }
+
+/** The worst merchant's weeks: amounts in the hundreds of thousands, with money received in most. */
+const worstWeeks: MerchantGroupPeriods = {
+  baseCurrency: 'EUR',
+  interval: 'week',
+  periods: Array.from({length: 12}, (_, index) => {
+    const start = new Date(Date.UTC(2026, 6, 27 + index * 7));
+    const end = new Date(start.getTime() + 6 * 86_400_000);
+    return {
+      start: start.toISOString().slice(0, 10),
+      end: index === 11 ? '2026-10-14' : end.toISOString().slice(0, 10),
+      complete: index < 11,
+      spent: (123456.78 + index * 11111.11).toFixed(2),
+      received: index % 3 ? (98765.43 - index * 1234.5).toFixed(2) : '0.00',
+      count: 100 + index,
+    };
+  }),
+};
 
 async function mockMerchants(page: Page) {
   const requests: URLSearchParams[] = [];
@@ -628,6 +653,18 @@ test('merchant details lead with the total, then facts, periods, transactions an
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
 
   const overTime = details.getByRole('region', {name: 'Spending over time'});
+  // Inspecting a bar puts its period's amount in the headline, and leaving the chart puts the total back.
+  await expect(chartBars(overTime)).toHaveCount(2);
+  expect(await barFills(overTime)).toEqual([await themeColour(page, 'chart-primary')]);
+  await inspectBar(page, chartBars(overTime).first());
+  await expect(total).toHaveText('€40.00');
+  await expect(details.getByText('Spent in Aug 2026', {exact: true})).toBeVisible();
+  await inspectBar(page, chartBars(overTime).last());
+  await expect(total).toHaveText('€30.40');
+  await expect(details.getByText('Spent in Oct 2026 so far', {exact: true})).toBeVisible();
+  await name.hover();
+  await expect(total).toHaveText('€310.40');
+  await expect(caption).toBeVisible();
   await expect(
     overTime.getByRole('table', {name: 'Spending per month'}).getByRole('row'),
   ).toHaveCount(4);
@@ -774,6 +811,12 @@ for (const scenario of [
       expect(amountBox.height).toBeLessThan(font.line * 1.5);
     } else expect(font.size).toBeGreaterThanOrEqual(font.root * 1.875);
     await expectNoHorizontalOverflow(page);
+    // Weeks only: the transaction's own month bars read the merchant's months.
+    await page.route(`${API_URL}/merchants/${BRAND}/periods?**`, (route) =>
+      new URL(route.request().url()).searchParams.get('interval') === 'week'
+        ? fulfillJson(route, worstWeeks)
+        : route.fallback(),
+    );
     if (scenario.scale > 1) {
       await history.focus();
       await page.keyboard.press('Enter');
@@ -786,7 +829,38 @@ for (const scenario of [
     await expect(merchant).toBeFocused();
     expect(new URL(page.url()).search).toBe(listView);
     await expect(amount).toBeHidden();
+    // The pointer rests where the button was, which may now be over the chart.
+    await merchant.getByRole('heading', {name: UNBROKEN_NAME}).hover();
     await expect(merchant.getByTestId('merchant-total')).toHaveText('€1,234,567.89');
+    // Spent bars are graphite and received bars green; a ruler of large amounts fits beside them.
+    const overTime = merchant.getByRole('region', {name: 'Spending over time'});
+    await overTime.getByRole('radio', {name: 'Week'}).click();
+    await expect(chartBars(overTime)).toHaveCount(20);
+    expect(new Set(await barFills(overTime))).toEqual(
+      new Set([await themeColour(page, 'chart-primary'), await themeColour(page, 'success')]),
+    );
+    const lastBar = chartBars(overTime).last();
+    await merchant.hover();
+    await expect(async () => {
+      if (!(await lastBar.evaluate(isInView))) await page.mouse.wheel(0, 120);
+      expect(await lastBar.evaluate(isInView)).toBe(true);
+    }).toPass();
+    await animationsSettled(inspector);
+    await expectAxisLabelsInside(overTime);
+    // The headline keeps its size and its line while a bar takes it over.
+    const headline = merchant.getByTestId('merchant-total');
+    const before = await boxOf(headline);
+    await inspectBar(page, lastBar);
+    await expect(headline).toHaveText('€245,678.99');
+    await expect(
+      merchant.getByText('Spent in the week of 12 Oct 2026 so far · +€85,185.93 received', {
+        exact: true,
+      }),
+    ).toBeVisible();
+    expect((await boxOf(headline)).height).toBe(before.height);
+    await expectNoHorizontalOverflow(page);
+    await overTime.getByText('Over time', {exact: true}).hover();
+    await expect(headline).toHaveText('€1,234,567.89');
     await expect(merchant.getByTestId('merchant-fact')).toHaveText([
       'Average€123,456.78',
       'How oftenAbout weekly',

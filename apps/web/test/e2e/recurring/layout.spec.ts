@@ -15,6 +15,7 @@ import {
   expectLoaded,
   expectNoHorizontalOverflow,
 } from '../../utils/layout';
+import {chartBars, expectAxisLabelsInside, inspectBar, panelChart} from '../../utils/panel-chart';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
@@ -163,6 +164,20 @@ for (const [name, lists] of [
       await animationsSettled(detail);
       expect.soft(await offRows(page)).toEqual([]);
       expect.soft(await cutProperties(page)).toEqual([]);
+      // A varying amount's chart keeps its labels inside, and a bar inspected in the headline keeps it on one line.
+      if (counted.amountKind === 'VARIABLE') {
+        await expect(panelChart(detail)).toBeVisible();
+        await expectAxisLabelsInside(detail);
+        const headline = detail.getByTestId('series-amount');
+        const before = await boxOf(headline);
+        await inspectBar(page, chartBars(detail).last());
+        await expect(headline).not.toHaveText(/about/);
+        expect.soft((await boxOf(headline)).height).toBe(before.height);
+        await expectNoHorizontalOverflow(page);
+        expect.soft(await brokenAmounts(page)).toEqual([]);
+        await detail.getByRole('heading', {level: 2}).hover();
+        await expect(headline).toHaveText(/about/);
+      }
       await atLargeText(page, () => expectNoHorizontalOverflow(page));
 
       expect(errors).toEqual([]);

@@ -5,8 +5,10 @@ import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
 import {TextBone, TileRowsSkeleton} from '@/features/dashboard/components/loading';
+import {PANEL_CHART_HEIGHT} from '@/features/dashboard/components/panel-bar-chart';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {HttpError} from '@/utils/api';
+import {cn} from '@/utils/cn';
 
 import {useGetMerchant} from '../api/use-get-merchant';
 import {MerchantDetail, MerchantPanelButtons} from './merchant-detail';
@@ -71,7 +73,7 @@ export function MerchantPanel({
           </PropertyList>
           <div className='grid gap-3'>
             <p className='text-card-title text-muted-foreground'>Over time</p>
-            <Skeleton className='h-56 rounded-lg' />
+            <Skeleton className={cn(PANEL_CHART_HEIGHT, 'rounded-lg')} />
           </div>
           <div className='grid gap-1'>
             <p className='text-card-title text-muted-foreground'>Transactions</p>

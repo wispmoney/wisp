@@ -393,8 +393,15 @@ export async function mockRecurringPage(page: Page, lists: RecurringSeriesLists)
     }),
   );
   await mockBankConnections(page, () => []);
-  // A series' payments: one a month up to its latest, so its chart and list fill.
+  // A series' payments: one a month up to its latest, so its chart and list fill. A varying amount moves across its
+  // range, so its bars differ.
   const all = [...lists.expenses.series, ...lists.income.series];
+  const amountOf = (series: RecurringSeries, back: number) => {
+    const range = series.amountKind === 'VARIABLE' ? series.amountRange : null;
+    if (!range) return series.typicalAmount;
+    const low = Number(range.low);
+    return (low + ((Number(range.high) - low) * ((back * 5) % 9)) / 8).toFixed(2);
+  };
   await page.route('**/bank-transactions?**', (route) => {
     if (!['fetch', 'xhr'].includes(route.request().resourceType())) return route.continue();
     const key = new URL(route.request().url()).searchParams.get('filter[recurringSeriesKey]');
@@ -410,7 +417,7 @@ export async function mockRecurringPage(page: Page, lists: RecurringSeriesLists)
               .toISOString()
               .slice(0, 10),
             displayDescription: series!.name,
-            amount: `${series!.direction === 'INCOME' ? '' : '-'}${series!.typicalAmount}`,
+            amount: `${series!.direction === 'INCOME' ? '' : '-'}${amountOf(series!, back)}`,
             currency: series!.currency,
           }),
         )

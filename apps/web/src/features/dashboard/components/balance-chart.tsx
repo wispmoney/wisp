@@ -31,14 +31,12 @@ import {formatMonth} from '../utils/month';
 import type {BalancePoint} from '../utils/overview';
 import {Readout, ReadoutRow, ReadoutTitle} from './data-tip';
 import {Bone} from './loading';
+import {X_TICK, Y_GAP, Y_PLACEHOLDER, Y_TICK, useLabelWidth} from './use-label-width';
 
 /** The plot's insets, which the loading placeholder keeps too. */
 const TOP = 10;
 const RIGHT = 12;
 const X_HEIGHT = 30;
-const Y_GAP = 6;
-/** The y axis' room before its labels are measured: about what `€32K` takes. */
-const Y_PLACEHOLDER = 34;
 /** From each end of the plot to the first and last point: room for the end dot, and to hover the end points. */
 const X_PAD = 6;
 /** Up to this many day points each may carry a date label; more are labelled by month. */
@@ -53,42 +51,6 @@ const POINTER = '[@media(hover:hover)_and_(pointer:fine)]:cursor-pointer';
  */
 const BALANCE_BOX =
   'relative flex min-h-72 flex-1 flex-col sm:min-h-80 @[60rem]:max-h-160 @[60rem]:min-h-48';
-const Y_TICK = 'numeric text-caption';
-const X_TICK = 'text-caption';
-
-/**
- * The width of the widest of `labels` set in an axis' type: the y axis takes only that room, and the x axis spaces its
- * labels by it. Measured before paint, and again if the font loads later.
- */
-function useLabelWidth(labels: string[], type = Y_TICK) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [width, setWidth] = useState(Y_PLACEHOLDER - Y_GAP);
-  const key = labels.join('|');
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const measure = () => setWidth(Math.ceil(element.getBoundingClientRect().width));
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [key]);
-  const measurer = (
-    <span
-      ref={ref}
-      aria-hidden='true'
-      className={cn(
-        type,
-        'pointer-events-none invisible absolute top-0 left-0 flex w-max flex-col',
-      )}
-    >
-      {labels.map((label) => (
-        <span key={label}>{label}</span>
-      ))}
-    </span>
-  );
-  return {width, measurer};
-}
 
 function useWidth(ref: React.RefObject<HTMLElement | null>) {
   const [width, setWidth] = useState(0);
@@ -505,7 +467,13 @@ function coveredPosition(points: BalancePoint[], index: number, day: string) {
 }
 
 /** Reports the point the readout would show, and null once none is: on change, and when the readout goes. */
-function Scrub({index, onScrub}: {index: number | null; onScrub: (index: number | null) => void}) {
+export function Scrub({
+  index,
+  onScrub,
+}: {
+  index: number | null;
+  onScrub: (index: number | null) => void;
+}) {
   const report = useRef(onScrub);
   useLayoutEffect(() => {
     report.current = onScrub;

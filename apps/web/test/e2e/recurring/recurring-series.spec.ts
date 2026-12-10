@@ -12,6 +12,14 @@ import {createBankTransaction} from '../../data/bank-transaction.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockBankConnections, mockJson} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  barFills,
+  chartBars,
+  inspectBar,
+  panelChart,
+  themeColour,
+  valueTicks,
+} from '../../utils/panel-chart';
 import {closeDetails, detail, figureOf, row, section, showView} from '../../utils/recurring';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -394,10 +402,69 @@ for (const viewport of [
     );
     await expectNoHorizontalOverflow(page);
 
+    // Newest first, as the API lists a series' payments.
+    const paymentsOf = new Map([
+      [
+        ENERGY_KEY,
+        ['61.00', '95.00', '48.00', '80.00', '77.00', '160.00'].map((amount, index) =>
+          payment(index, {
+            bookingDate: `2026-0${index + 4}-05`,
+            displayDescription: 'Example Energy',
+            amount: `-${amount}`,
+            bankAccountAlias: 'Example Current Account',
+          }),
+        ),
+      ],
+      [
+        SALARY_KEY,
+        ['2400.00', '2600.00', '2500.00'].map((amount, index) =>
+          payment(10 + index, {
+            bookingDate: `2026-0${index + 7}-25`,
+            displayDescription: 'Example Employer',
+            amount,
+            bankAccountAlias: 'Example Current Account',
+          }),
+        ),
+      ],
+    ]);
+    await page.route('**/bank-transactions?**', (route) => {
+      if (!['fetch', 'xhr'].includes(route.request().resourceType())) return route.continue();
+      const key = new URL(route.request().url()).searchParams.get('filter[recurringSeriesKey]');
+      const transactions = [...(paymentsOf.get(key ?? '') ?? [])].reverse();
+      return fulfillJson(route, {transactions, total: transactions.length});
+    });
+
     await row(section(page, 'Late'), ENERGY_KEY).getByRole('button').click();
     await expect(page).toHaveURL(new RegExp(`[?&]series=${ENERGY_KEY}`));
     await expect(page.getByRole('dialog')).toHaveCount(wide ? 0 : 1);
-    await expect(detail(page).locator('header')).toHaveText(
+    const header = detail(page).locator('header');
+    await expect(header).toHaveText(
+      'Recurring paymentabout €79Example EnergyMonthly · Entertainment',
+    );
+    // A bill's bars are graphite on a ruler from zero, with the usual amount marked.
+    await expect(
+      detail(page).getByRole('img', {
+        name: '6 payments from 5 Apr to 5 Sep, between €48.00 and €160.00. The dashed line marks the usual amount, €79.',
+      }),
+    ).toBeVisible();
+    await expect(valueTicks(detail(page))).toHaveText([
+      '€0',
+      '€30',
+      '€60',
+      '€90',
+      '€120',
+      '€150',
+      '€180',
+    ]);
+    expect(await barFills(detail(page))).toEqual([await themeColour(page, 'chart-primary')]);
+    await expect(panelChart(detail(page)).locator('.recharts-reference-line line')).toHaveCount(1);
+    // Inspecting a bar puts its amount and date in the headline, and leaving the chart puts the series back.
+    await inspectBar(page, chartBars(detail(page)).last());
+    await expect(header).toHaveText('Recurring payment€160.00Example EnergyOn 5 Sep');
+    await inspectBar(page, chartBars(detail(page)).nth(2));
+    await expect(header).toHaveText('Recurring payment€48.00Example EnergyOn 5 Jun');
+    await header.hover();
+    await expect(header).toHaveText(
       'Recurring paymentabout €79Example EnergyMonthly · Entertainment',
     );
     await expect(properties(page)).toHaveText([
@@ -492,6 +559,15 @@ for (const viewport of [
     }));
     await page.reload();
     await openSeries(page, SALARY_KEY);
+    await expect(detail(page).locator('header')).toContainText('about +€2,500');
+    // Income bars are green, and an inspected one carries the plus.
+    await expect(chartBars(detail(page))).toHaveCount(3);
+    expect(await barFills(detail(page))).toEqual([await themeColour(page, 'success')]);
+    await inspectBar(page, chartBars(detail(page)).nth(1));
+    await expect(detail(page).locator('header')).toHaveText(
+      'Recurring payment+€2,600.00Example EmployerOn 25 Aug',
+    );
+    await detail(page).locator('header').hover();
     await expect(detail(page).locator('header')).toContainText('about +€2,500');
     await closeDetails(page);
   });
