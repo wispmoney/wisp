@@ -251,13 +251,12 @@
     },
     {
       "paths": [
-        "CI/CD",
-        "8/8"
+        "CI/CD"
       ],
       "docs": [
         "docs/ci-and-images.md"
       ],
-      "reason": "the workflow name and a shard label, not paths"
+      "reason": "the workflow name, not a path"
     },
     {
       "paths": [
