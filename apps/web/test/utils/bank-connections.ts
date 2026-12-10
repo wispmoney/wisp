@@ -8,6 +8,7 @@ import {
   FILE_IMPORT_OFF,
   SETTLED_REPORTING_CURRENCY,
   fulfillJson,
+  mockEmptyHome,
 } from './api-mocks';
 
 export const BANK_CONNECTION_LINE =
@@ -116,4 +117,6 @@ export async function routeMockedBankApp(page: Page, baseURL: string | undefined
     await route.abort('blockedbyclient');
     throw new Error(`Unmocked request: ${route.request().method()} ${url}`);
   });
+  // A Settings address opened afresh shows Settings over Home.
+  await mockEmptyHome(page);
 }

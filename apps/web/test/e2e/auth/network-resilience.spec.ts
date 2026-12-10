@@ -33,7 +33,7 @@ const readCache = (page: Page) =>
     (key) => JSON.parse(localStorage.getItem(key) ?? 'null') as SavedCache | null,
     CACHE_KEY,
   );
-const savedStatus = (page: Page) => page.getByRole('status').filter({hasText: /^Offline/});
+const savedStatus = (page: Page) => page.locator('[role="status"]:visible', {hasText: /^Offline/});
 const unreachableHeading = (page: Page) => page.getByRole('heading', {name: "Can't reach Wisp"});
 const serverSessionStatus = async (page: Page) =>
   (await page.request.get(`${API_URL}/accounts/me`)).status();

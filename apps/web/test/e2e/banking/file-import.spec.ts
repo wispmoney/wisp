@@ -313,6 +313,7 @@ test.describe('statement file import on Accounts', () => {
     await expect(row).toContainText('3 files · 212 new');
     await expect(row).toContainText('Today · Example everyday account · 3 possible duplicates');
 
+    await page.keyboard.press('Escape');
     const next = await openImport(page);
     await expect(next.getByText('Drop statement files here')).toBeVisible();
     await expect(next.getByTestId('first-import-ai-notice')).toHaveCount(0);

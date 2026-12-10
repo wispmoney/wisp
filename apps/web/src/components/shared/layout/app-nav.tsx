@@ -116,6 +116,15 @@ function BadgeLabel({label, badge}: {label: string; badge: NavBadge}) {
   return <span className='sr-only'>{`${label}, ${badge.label}`}</span>;
 }
 
+/**
+ * The router marks a Link current whenever the address holds the link's own search, so Home would stay marked under
+ * a Settings opened over it. A page link names `settings` as absent, which an open Settings never matches.
+ */
+const PAGE_LINK = {
+  search: {settings: undefined},
+  activeOptions: {explicitUndefined: true},
+} as const;
+
 function useIsActive() {
   // The location being opened, which Link also marks: matchRoute keeps the previous page until the next one loads.
   const pathname = useLocation({select: (location) => location.pathname});
@@ -199,7 +208,7 @@ export function AppSidebar() {
               return (
                 <SidebarMenuItem key={item.to}>
                   <SidebarMenuButton asChild isActive={active} tooltip={item.label}>
-                    <Link to={item.to} aria-current={active ? 'page' : undefined}>
+                    <Link to={item.to} {...PAGE_LINK} aria-current={active ? 'page' : undefined}>
                       <span className='relative grid shrink-0 place-items-center'>
                         <item.icon className='size-4' aria-hidden='true' />
                         {badge && (
@@ -337,6 +346,7 @@ export function AppTabBar() {
             <li key={item.to} className='min-w-0'>
               <Link
                 to={item.to}
+                {...PAGE_LINK}
                 aria-current={active ? 'page' : undefined}
                 data-tab=''
                 data-arrived={active && arriving === item.to ? '' : undefined}

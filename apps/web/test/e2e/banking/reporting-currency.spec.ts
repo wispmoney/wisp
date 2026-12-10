@@ -79,7 +79,9 @@ test.describe('fully mocked', () => {
     await routeMockedBankApp(page, baseURL);
     await mockBankConnections(page, () => [HOME_CONNECTION]);
     await mockJson(page, '**/reporting-currency', {retryAfterSeconds: 30}, 429);
-    await page.goto('/settings/profile');
+    // Help reads no currency, so Settings is the first to ask for it.
+    await page.goto('/help');
+    await page.getByRole('link', {name: 'Settings', exact: true}).click();
 
     await expect(settingsDialog(page)).toContainText(
       "Main currencyCouldn't load. Too many requests for now. Try again in about 30 seconds.",

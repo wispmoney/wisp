@@ -8,6 +8,7 @@ import {countAfterToasts} from '../../utils/toasts';
 
 const privacyPath = '/privacy';
 const termsPath = '/terms';
+const recurringPath = '/recurring';
 const destination = '/example-destination';
 const privacyChunk = '**/assets/privacy-*.js';
 const loginChunk = '**/assets/login-*.js';
@@ -110,7 +111,7 @@ test('a missing login chunk during a leave does not reload the document', async 
 
   try {
     const checkingAccount = page.waitForRequest('**/accounts/me');
-    await page.goto(privacyPath, {waitUntil: 'domcontentloaded'});
+    await page.goto(recurringPath, {waitUntil: 'domcontentloaded'});
     await checkingAccount;
     await recordUncancelledLeave(page);
     releaseAccount();
@@ -118,7 +119,7 @@ test('a missing login chunk during a leave does not reload the document', async 
     await expect(page).toHaveURL('/login');
     await expectFailureMessage(page);
     expect(await reloadKeys(page)).toEqual([]);
-    expect(documents).toEqual([privacyPath]);
+    expect(documents).toEqual([recurringPath]);
   } finally {
     releaseAccount();
   }

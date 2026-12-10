@@ -4,7 +4,7 @@ import {createAccount} from '../data/account.data';
 import {mockSyntheticHome} from '../data/home-history.data';
 import {expect, test} from '../fixtures';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../utils/layout';
-import {overSettings} from '../utils/settings';
+import {overSettings, settingsDialog} from '../utils/settings';
 import {openTransactionFilter} from '../utils/transaction-filters';
 
 test.use({
@@ -299,7 +299,8 @@ for (const support of ['unavailable', 'restricted']) {
     await size.tap();
     await page.getByRole('option', {name: '1 year', exact: true}).tap();
     await expect(size).toHaveText('1 year');
-    await page.getByRole('dialog').getByRole('button', {name: 'Cancel', exact: true}).tap();
+    await overSettings(page).getByRole('button', {name: 'Cancel', exact: true}).tap();
+    await settingsDialog(page).getByRole('button', {name: 'Close Settings'}).tap();
     await page.getByRole('link', {name: 'Transactions'}).tap();
     const drawer = await openTransactionFilter(page, 'Categories');
     await swipeFilterUp(page);
