@@ -2251,7 +2251,7 @@ const brokenAmounts = (scope: Locator) =>
       .map((element) => element.textContent),
   );
 
-test('a merchant’s history that fails to load says so once in History and loads on Try again', async ({
+test('a merchant’s history that fails to load says so once in History, keeps the payments around it, and loads on Try again', async ({
   page,
 }) => {
   // Waits out the queries' real retry delays before the failure shows.
@@ -2280,6 +2280,7 @@ test('a merchant’s history that fails to load says so once in History and load
   expect(monthsFailed).toBeGreaterThan(0);
   await expect(summary.getByRole('alert')).toHaveCount(1);
   await expect(summary.getByText("Couldn't load this merchant's totals")).toHaveCount(1);
+  await expect(summary.getByTestId('history-payment').first()).toBeVisible();
   failing = false;
   await summary.getByRole('button', {name: 'Try again'}).click();
   await expect(summary.getByRole('alert')).toHaveCount(0);

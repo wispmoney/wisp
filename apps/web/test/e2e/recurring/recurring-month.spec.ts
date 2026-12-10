@@ -214,7 +214,7 @@ for (const viewport of [
 test.describe('on a touch screen', () => {
   test.use({hasTouch: true});
 
-  test('a tap on the day strip shows the nearest day and goes to it, and a drag reads the days until released', async ({
+  test('a tap on the day strip shows the nearest day and goes to it until Escape or a tap elsewhere, and a drag reads the days until released', async ({
     page,
     browserName,
   }) => {
@@ -232,6 +232,14 @@ test.describe('on a touch screen', () => {
     await expect(readout).toHaveText('Tue 20 Oct');
     await expect(figureOf(page)).toHaveText('Due that day€40.00Example Internet');
     await expect(section(page, 'Tuesday 20 October')).toBeInViewport();
+    await page.keyboard.press('Escape');
+    await expect(readout).toHaveText('');
+    await strip.scrollIntoViewIfNeeded();
+    const again = await centre('2026-10-20');
+    await page.touchscreen.tap(again.x, again.y);
+    await expect(readout).toHaveText('Tue 20 Oct');
+    await page.getByRole('heading', {name: 'Recurring', level: 1}).tap();
+    await expect(readout).toHaveText('');
 
     test.skip(browserName !== 'chromium', 'Touch drags go through Chromium DevTools.');
     // The tap's smooth scroll ends before the page goes back to the strip.
