@@ -66,6 +66,10 @@ export function formatAmount(
     : formatMoney(series.typicalAmount, series.currency);
 }
 
+/** Income carries a plus, after the "about" of an estimate: "about +€883". */
+export const signed = ({direction}: Pick<RecurringSeries, 'direction'>, text: string) =>
+  direction === 'INCOME' ? text.replace(/^(about )?/, '$1+') : text;
+
 /** A rise is a warning for a bill and good news for income. */
 export const riseTone = ({direction}: Pick<RecurringSeries, 'direction'>) =>
   direction === 'INCOME' ? ('success' as const) : ('warning' as const);

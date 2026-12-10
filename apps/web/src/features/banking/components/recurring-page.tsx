@@ -33,6 +33,7 @@ import {
   formatPriceChange,
   isCounted,
   riseTone,
+  signed,
 } from '../utils/recurring-format';
 import {
   type MonthItem,
@@ -61,9 +62,6 @@ const LIST = 'divide-y divide-border/60';
 
 const date = (value: string) => parseCalendarDate(value);
 const day = (value: string) => format(date(value), 'd MMM');
-const signed = (series: RecurringSeries, text: string) =>
-  series.direction === 'INCOME' ? `+${text}` : text;
-
 function scrollToSection(id: string) {
   document.getElementById(id)?.scrollIntoView({
     behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',

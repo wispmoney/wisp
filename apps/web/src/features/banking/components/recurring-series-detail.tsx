@@ -26,7 +26,13 @@ import {useGetRecurringPayments} from '../api/use-get-recurring-payments';
 import {useUpdateRecurringSeries} from '../api/use-update-recurring-series';
 import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
 import {formatBankTransactionCompactDate} from '../utils/formatters';
-import {chartMonth, formatRelativeDays, riseTone} from '../utils/recurring-format';
+import {
+  chartMonth,
+  formatAmount,
+  formatRelativeDays,
+  riseTone,
+  signed,
+} from '../utils/recurring-format';
 import {SeriesTile} from './recurring-series-tile';
 import {TransactionListRow} from './transaction-list-row';
 
@@ -61,10 +67,6 @@ export function RecurringSeriesDetail({
   const income = series.direction === 'INCOME';
   const variable = series.amountKind === 'VARIABLE';
   const ended = series.status === 'ENDED';
-  const sign = income ? '+' : '';
-  const headline = variable
-    ? `about ${sign}${formatWholeMoney(series.typicalAmount, series.currency)}`
-    : `${sign}${formatMoney(series.typicalAmount, series.currency)}`;
   const late = series.flags.includes('LATE');
   const nextLabel = late ? 'Expected' : 'Next payment';
   const yearly = series.monthlyEquivalent !== null ? Number(series.monthlyEquivalent) * 12 : null;
@@ -83,7 +85,7 @@ export function RecurringSeriesDetail({
       <MerchantPanelButtons backLabel='' onClose={onClose} closeLabel='Close details' />
       <PropertyHeader
         kind={{icon: Repeat, label: 'Recurring payment'}}
-        amount={headline}
+        amount={signed(series, formatAmount(series))}
         amountClassName={cn(income && 'text-success')}
         tile={<SeriesTile series={series} className='size-7' />}
         title={<PropertyTitle>{series.name}</PropertyTitle>}

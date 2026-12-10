@@ -206,6 +206,10 @@ async function mockRecurring(page: Page) {
         nextExpectedDate: '2026-10-25',
         anchorDay: 25,
         thisMonth: {paid: [], due: [{date: '2026-10-25', amount: '2500.00', late: false}]},
+        priceHistory: [
+          {amount: '2400.00', from: '2026-01-25', to: '2026-06-25', count: 6},
+          {amount: '2500.00', from: '2026-07-25', to: '2026-09-25', count: 3},
+        ],
       }),
     ] as RecurringSeries[],
     writes: [] as Array<{key: string; hidden?: boolean; linked?: boolean}>,
@@ -408,11 +412,12 @@ for (const viewport of [
     await expectNoHorizontalOverflow(page);
     await closeDetails(page);
 
-    // Income names its fixed amount an amount, not a price.
+    // Income names its fixed amount and its changes Amount.
     await openSeries(page, SALARY_KEY);
     await expect(properties(page).filter({hasText: /^(Amount|Price)/})).toHaveText(
       'Amount€2,500.00',
     );
+    await expect(detail(page).getByRole('region', {name: 'Amount history'})).toBeVisible();
     await closeDetails(page);
 
     // A fixed price lists its prices, newest first, with each change from the price before.
@@ -477,6 +482,18 @@ for (const viewport of [
       {key: GYM_KEY, hidden: true},
       {key: GYM_KEY, hidden: false},
     ]);
+
+    // A varying income reads about, then the plus.
+    state.income = state.income.map((one) => ({
+      ...one,
+      amountKind: 'VARIABLE',
+      amountRange: {low: '2400.00', high: '2600.00'},
+      priceHistory: null,
+    }));
+    await page.reload();
+    await openSeries(page, SALARY_KEY);
+    await expect(detail(page).locator('header')).toContainText('about +€2,500');
+    await closeDetails(page);
   });
 
   test(`shows a joined history and unlinks it with undo at ${viewport.width}px`, async ({page}) => {
