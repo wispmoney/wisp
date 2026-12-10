@@ -162,7 +162,6 @@ test('Back to Wisp as another account never shows the data saved for the account
   await expect(page.getByText(firstBankAccount)).toHaveCount(0);
   expect(afterLeaving[0]).toBe('document /accounts');
   await expectRestoredHiddenByChrome(page);
-  // Settings' Profile names the account now signed in.
   await new HomePage(page).openProfile();
   await expect(page.getByTestId('edit-name-button')).toContainText(secondAccount.name);
   await expect(page.getByTestId('current-account-email')).toHaveText(secondAccount.email);

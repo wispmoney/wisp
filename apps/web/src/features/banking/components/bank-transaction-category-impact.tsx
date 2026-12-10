@@ -4,13 +4,14 @@ import {
   BankTransactionCategoryImpact,
 } from '@wisp/contracts';
 import {ArrowRight, ChevronRight, Sparkles} from 'lucide-react';
-import {useEffect, useId, useMemo, useRef, useState} from 'react';
+import {type ReactNode, useEffect, useId, useMemo, useRef, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
 import {Checkbox} from '@/components/ui/checkbox';
 import {ScrollArea} from '@/components/ui/scroll-area';
+import {useIsMobile} from '@/hooks/use-is-mobile';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
@@ -259,6 +260,32 @@ function SwapGroup({
   );
 }
 
+/**
+ * The whole step's scroller. The phone sheet keeps native scrolling, which tells a scroll from the swipe that closes it.
+ * Elsewhere, while the step scrolls, the list's own bar moves in beside the step's so both can be dragged.
+ */
+function StepScroller({children}: {children: ReactNode}) {
+  const phone = useIsMobile();
+  if (phone)
+    return (
+      <div
+        data-testid='category-impact-step'
+        className='flex min-h-0 flex-col overflow-y-auto overscroll-contain'
+      >
+        {children}
+      </div>
+    );
+  return (
+    <ScrollArea
+      type='auto'
+      data-testid='category-impact-step'
+      className='grid min-h-0 grid-rows-[minmax(0,1fr)] [&:has(>[data-orientation=vertical][data-state=visible])_[data-testid=category-impact-body]>[data-orientation=vertical]]:right-2.5! [&>[data-radix-scroll-area-viewport]]:min-h-0 [&>[data-radix-scroll-area-viewport]]:overscroll-contain [&>[data-radix-scroll-area-viewport]>div]:flex! [&>[data-radix-scroll-area-viewport]>div]:h-full [&>[data-radix-scroll-area-viewport]>div]:flex-col'
+    >
+      {children}
+    </ScrollArea>
+  );
+}
+
 export function BankTransactionCategoryImpactStep({
   transaction,
   draft: {category, impact},
@@ -359,11 +386,7 @@ export function BankTransactionCategoryImpactStep({
         The list keeps about two rows (one closed group), so a short window or large text never squeezes it to
         nothing: past that the whole step scrolls.
       */}
-      <ScrollArea
-        type='auto'
-        data-testid='category-impact-step'
-        className='grid min-h-0 grid-rows-[minmax(0,1fr)] [&>[data-radix-scroll-area-viewport]]:min-h-0 [&>[data-radix-scroll-area-viewport]]:overscroll-contain [&>[data-radix-scroll-area-viewport]>div]:flex! [&>[data-radix-scroll-area-viewport]>div]:h-full [&>[data-radix-scroll-area-viewport]>div]:flex-col'
-      >
+      <StepScroller>
         <header className='grid shrink-0 gap-2 p-5'>
           <h2
             id={titleId}
@@ -456,7 +479,7 @@ export function BankTransactionCategoryImpactStep({
             </ScrollArea>
           </>
         )}
-      </ScrollArea>
+      </StepScroller>
       {/* Stacked: the rail and the sheet are narrow, so the primary action comes first and takes the width. */}
       <footer className='grid shrink-0 auto-rows-[1fr] gap-2 border-t p-5'>
         <Button

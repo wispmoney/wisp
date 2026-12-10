@@ -34,6 +34,7 @@ import {
   isConsentEndingSoon,
 } from '@/features/banking/utils/bank-sync-status';
 import {useBankSync} from '@/hooks/use-current-account';
+import {useIsMobile} from '@/hooks/use-is-mobile';
 import {badgeCount} from '@/utils/badge-count';
 import {cn} from '@/utils/cn';
 
@@ -283,30 +284,25 @@ export function AppPhoneHeader() {
 }
 
 /**
- * The tab the owner has just moved to, until its arrival has played: a tab bar hidden past md and shown again would
- * otherwise restart it.
+ * The tab the owner has just moved to while the tab bar shows, until its arrival has played: a tab bar hidden past md
+ * and shown again would otherwise start it then.
  */
-function useArrivedTab(active: string | undefined) {
-  const [first] = useState(active);
-  const [moved, setMoved] = useState(false);
-  const [shown, setShown] = useState(active);
-  const [played, setPlayed] = useState<string>();
-  if (!moved && active !== first) setMoved(true);
-  if (active !== shown) {
-    setShown(active);
-    setPlayed(undefined);
+function useArrivingTab(active: string | undefined) {
+  const phone = useIsMobile();
+  const [open, setOpen] = useState(active);
+  const [arriving, setArriving] = useState<string>();
+  if (active !== open) {
+    setOpen(active);
+    setArriving(phone ? active : undefined);
   }
-  return {
-    arrived: moved && played !== active ? active : undefined,
-    played: () => setPlayed(active),
-  };
+  return {arriving, arrivalEnded: () => setArriving(undefined)};
 }
 
 export function AppTabBar() {
   const isActive = useIsActive();
   const badgeOf = useNavBadges();
   const tabs = navItems.filter((item) => item.tab);
-  const {arrived, played} = useArrivedTab(tabs.find(isActive)?.to);
+  const {arriving, arrivalEnded} = useArrivingTab(tabs.find(isActive)?.to);
 
   return (
     <nav
@@ -324,9 +320,9 @@ export function AppTabBar() {
                 to={item.to}
                 aria-current={active ? 'page' : undefined}
                 data-tab=''
-                data-arrived={active && arrived === item.to ? '' : undefined}
+                data-arrived={active && arriving === item.to ? '' : undefined}
                 onAnimationEnd={(event) => {
-                  if (!event.currentTarget.getAnimations({subtree: true}).length) played();
+                  if (!event.currentTarget.getAnimations({subtree: true}).length) arrivalEnded();
                 }}
                 className={cn(
                   'flex h-14 flex-col items-center justify-center gap-1 px-1 text-caption font-medium text-muted-foreground [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',

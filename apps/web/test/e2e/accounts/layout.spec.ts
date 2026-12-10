@@ -321,7 +321,6 @@ test.describe('accounts layout', () => {
         }
         if (name === 'worst case') await expect(figure).toHaveCount(0);
         await expectNoHorizontalOverflow(page);
-        // At 150% text the worst-case rows keep their figures whole and the page its width.
         if (name === 'worst case' && (width === 320 || width === 1440))
           await atLargeText(page, async () => {
             expect.soft(await brokenAmounts(page), '150% text').toEqual([]);

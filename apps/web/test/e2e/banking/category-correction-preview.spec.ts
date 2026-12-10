@@ -618,9 +618,14 @@ for (const viewport of [
       // Only the list scrolls: the question stays put above it.
       expect((await step.getByRole('heading', {level: 2}).boundingBox())!.y).toBe(headingTop);
 
-      if (phone) await page.setViewportSize({width: 667, height: 300});
-      else {
-        // On a short window the whole step scrolls, under the app's bar, keeping about two rows of the list.
+      if (phone) {
+        expect(
+          await step
+            .getByTestId('category-impact-step')
+            .evaluate((element) => getComputedStyle(element).overflowY),
+        ).toBe('auto');
+        await page.setViewportSize({width: 667, height: 300});
+      } else {
         await page.setViewportSize({width: 1440, height: 320});
         const whole = step
           .getByTestId('category-impact-step')
@@ -634,6 +639,17 @@ for (const viewport of [
         expect(
           (await boxOf(step.getByTestId('category-impact-body'))).height,
         ).toBeGreaterThanOrEqual(112);
+        await step.getByTestId('category-impact-body').scrollIntoViewIfNeeded();
+        expect(
+          await step
+            .getByTestId('category-impact-body')
+            .locator('> [data-orientation="vertical"] > div')
+            .evaluate((thumb) => {
+              const box = thumb.getBoundingClientRect();
+              const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+              return !!hit && thumb.contains(hit);
+            }),
+        ).toBe(true);
       }
       for (const name of ['Cancel', 'Just this one']) {
         const box = await step.getByRole('button', {name, exact: true}).boundingBox();
