@@ -19,6 +19,7 @@ import {
   expectTheme,
   pageScroller,
   storeTheme,
+  tenths,
   wheelIntoView,
   wheelPage,
 } from '../../utils/layout';
@@ -102,7 +103,7 @@ async function readBar(page: Page) {
         ),
       )
       .toBe(false);
-  expect.soft(await boxOf(page.getByTestId('recurring-figure'))).toEqual(before);
+  expect.soft(tenths(await boxOf(page.getByTestId('recurring-figure')))).toEqual(tenths(before));
   await expectNoHorizontalOverflow(page);
   const shown = (await page.getByTestId('recurring-figure').textContent()) ?? '';
   expect
@@ -168,7 +169,7 @@ for (const [name, lists] of [
         await page.getByRole('radio', {name: 'All', exact: true}).click();
         await expect(summary).toContainText('Monthly bills cost about');
         await animationsSettled(summary);
-        expect.soft(await boxOf(summary)).toEqual(before);
+        expect.soft(tenths(await boxOf(summary))).toEqual(tenths(before));
       });
       const allFold = page.getByRole('button', {name: /^Show \d/});
       if (await allFold.count()) await allFold.click();
@@ -388,7 +389,7 @@ for (const {width, text} of [
     }
     await expect(page.getByTestId('recurring-figure')).toBeVisible();
     await expectLoaded(page);
-    expect(await parts()).toEqual(before);
+    expect(tenths(await parts())).toEqual(tenths(before));
   });
 }
 
@@ -412,11 +413,9 @@ for (const width of [1440, 390]) {
     const parts = () =>
       details.evaluate((root) => {
         const top = root.getBoundingClientRect().top;
-        // A drawer's transform leaves a few hundred-thousandths of a pixel either way.
-        const tenth = (value: number) => Math.round(value * 10) / 10;
         const box = (selector: string) => {
           const {y, height} = root.querySelector(selector)!.getBoundingClientRect();
-          return {y: tenth(y - top), height: tenth(height)};
+          return {y: y - top, height};
         };
         const loading = root.querySelector('[aria-label="Loading payments chart"]');
         return {
@@ -442,6 +441,6 @@ for (const width of [1440, 390]) {
       answer();
     }
     await expect(details.getByRole('heading', {name: /^Last \d+ payments$/})).toBeVisible();
-    expect(await parts()).toEqual(before);
+    expect(tenths(await parts())).toEqual(tenths(before));
   });
 }

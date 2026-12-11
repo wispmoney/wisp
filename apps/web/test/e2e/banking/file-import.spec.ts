@@ -43,6 +43,7 @@ import {
   expectOnCard,
   expectTheme,
   storeTheme,
+  tenths,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -142,7 +143,7 @@ test.describe('statement file import on Accounts', () => {
     release();
     await expect.poll(() => probes).toBe(1);
     await page.waitForTimeout(300);
-    expect(await boxOf(bank)).toEqual(before);
+    expect(tenths(await boxOf(bank))).toEqual(tenths(before));
     await expect(page.getByRole('button', {name: /Import/})).toHaveCount(0);
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
     // A 404 is the answer, so it is not asked again.

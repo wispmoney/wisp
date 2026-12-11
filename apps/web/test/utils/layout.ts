@@ -6,6 +6,18 @@ export async function boxOf(locator: Locator) {
   return box!;
 }
 
+/**
+ * Every number in a measurement rounded to a tenth of a pixel, for comparing where something sits before and after a
+ * change: WebKit and a drawer's transform put the same box a few hundred-thousandths of a pixel apart.
+ */
+export function tenths<T>(value: T): T {
+  if (typeof value === 'number') return (Math.round(value * 10) / 10) as T;
+  if (Array.isArray(value)) return value.map(tenths) as T;
+  if (value && typeof value === 'object')
+    return Object.fromEntries(Object.entries(value).map(([key, part]) => [key, tenths(part)])) as T;
+  return value;
+}
+
 export async function expectSubPageHeader(page: Page, title: string) {
   const header = page.getByTestId('app-phone-header');
   const heading = header.getByRole('heading', {level: 1});

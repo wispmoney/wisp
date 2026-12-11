@@ -9,6 +9,7 @@ import {
   expectOnCard,
   expectTheme,
   storeTheme,
+  tenths,
 } from '../../utils/layout';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
@@ -79,7 +80,7 @@ test.describe('notes and tags', () => {
     await note.blur();
     // Saved is heard, not shown, so the row keeps its height.
     await expect(details.getByRole('status').filter({hasText: 'Saved'})).toHaveCount(1);
-    expect(await rowHeight()).toBeCloseTo(typedHeight, 1);
+    expect(tenths(await rowHeight())).toBe(tenths(typedHeight));
     await expectAccessible(page);
     await details.getByRole('button', {name: 'Close transaction details'}).click();
     await page.setViewportSize({width: 1440, height: 900});
