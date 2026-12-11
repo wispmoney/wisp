@@ -1,4 +1,3 @@
-import {Link} from '@tanstack/react-router';
 import type {DataExport} from '@wisp/contracts';
 import {format} from 'date-fns';
 
@@ -82,13 +81,7 @@ export function DataExportSettings() {
           {latest && <LatestExport latest={latest} />}
           <div className={cn(ROW, 'items-start')}>
             <p className='min-w-0 flex-1 text-body-small text-muted-foreground'>
-              A copy of everything in your account, to keep or to take elsewhere. Transactions come
-              as a CSV you can import again, and everything else as JSON. For some transactions
-              only, filter the{' '}
-              <Link to='/transactions' className='underline underline-offset-2'>
-                Transactions
-              </Link>{' '}
-              list and choose Export this view.
+              A copy of everything in your account, to keep or to take elsewhere.
             </p>
             <DataExportDialog>
               <TextAction
