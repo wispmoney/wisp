@@ -88,6 +88,7 @@ type PropertyRowProps = {
   fill?: boolean;
   children: ReactNode;
   className?: string;
+  id?: string;
   'data-testid'?: string;
 };
 
@@ -99,10 +100,12 @@ export function PropertyRow({
   fill = false,
   children,
   className,
+  id,
   'data-testid': testId,
 }: PropertyRowProps) {
   return (
     <div
+      id={id}
       data-testid={testId}
       className={cn(
         ROW,

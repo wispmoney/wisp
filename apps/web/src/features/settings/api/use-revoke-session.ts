@@ -15,7 +15,7 @@ export const useRevokeSession = () => {
     },
 
     onSuccess: (_data, data) => {
-      toast.success('Session logged out.');
+      toast.success('Device logged out.');
 
       queryClient.setQueryData<Session[]>(SESSIONS_QUERY_KEY, (prevSessions) => {
         return prevSessions?.filter((session) => session.id !== data.id);
@@ -23,7 +23,7 @@ export const useRevokeSession = () => {
     },
     onError: async (error) => {
       if (error.status === 404) {
-        toast.error('Session not found or expired.');
+        toast.error('That device was already logged out.');
         await queryClient.invalidateQueries({queryKey: SESSIONS_QUERY_KEY});
       }
     },

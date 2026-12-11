@@ -271,6 +271,87 @@ for (const [name, {account, years, allowance, waiting}] of Object.entries(data))
   }
 }
 
+/** Logged-in devices with long names, IPv6 addresses and places, this device first. */
+const worstSessions = [
+  {
+    id: 'current-session',
+    name: 'Samsung Internet on a Samsung Galaxy Tab S9 Ultra',
+    ip: '2001:db8:1234:5678:9abc:def0:1234:5678',
+    location: 'Sankt Gallenkirch, Vorarlberg, Republik Österreich',
+    isCurrent: true,
+  },
+  {
+    id: 'other-session',
+    name: 'Firefox on Linux',
+    ip: '2001:0db8:85a3:0000:0000:8a2e:0370:7334',
+    location: 'Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch, Wales',
+    isCurrent: false,
+  },
+].map((session) => ({
+  ...session,
+  deviceType: 'tablet',
+  browserType: 'Samsung Internet',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  lastSeenAt: '2026-01-01T00:00:00.000Z',
+}));
+
+for (const {width, theme} of [
+  {width: 1440, theme: 'light'},
+  {width: 1440, theme: 'dark'},
+  {width: 390, theme: 'light'},
+  {width: 320, theme: 'light'},
+  {width: 320, theme: 'dark'},
+] as const) {
+  test(`Security, its password form and a device's confirmation fit long devices at ${width}px in ${theme} at 150% text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+    await mockJson(page, '**/accounts/me', {...data['worst-case'].account, twoFactorEnabled: true});
+    await mockJson(page, '**/auth/sessions', worstSessions);
+    const phone = width < 768;
+    const settings = settingsDialog(page);
+    await page.goto('/settings/security');
+    const devices = settings.getByRole('region', {name: 'Logged-in devices'});
+    await expect(devices.getByRole('listitem')).toHaveCount(2);
+    await page.evaluate(() => document.fonts.ready);
+
+    await atLargeText(page, async () => {
+      await animationsSettled(settings);
+      await capture(page, `security-${theme}-${width}`);
+      await expectSettingsFits(settings);
+      await expectNoHorizontalOverflow(page);
+      expect.soft(await overflowing(devices, 'li > span, li > span > span')).toEqual([]);
+      if (phone) {
+        expect.soft(await smallTargets(devices)).toEqual([]);
+        expect.soft(await smallTargets(page.locator('#setting-password'))).toEqual([]);
+      }
+
+      await page.getByTestId('change-password-button').click();
+      const form = settings.getByRole('region', {name: 'Change password'});
+      await expect(form).toBeVisible();
+      await capture(page, `password-form-${theme}-${width}`);
+      await expectSettingsFits(settings);
+      if (phone) expect.soft(await smallTargets(form)).toEqual([]);
+      await form.getByRole('button', {name: 'Cancel', exact: true}).click();
+      await expect(form).toBeHidden();
+
+      await devices.getByRole('button', {name: `Log out ${worstSessions[1].name}`}).click();
+      const over = overSettings(page);
+      await expect(over).toContainText(worstSessions[1].ip);
+      await animationsSettled(over);
+      await capture(page, `device-confirmation-${theme}-${width}`);
+      const box = await boxOf(over);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(box.y + box.height).toBeLessThanOrEqual(900);
+      expect.soft(await overflowing(over, 'h2, dd, button')).toEqual([]);
+      await over.getByRole('button', {name: 'Cancel', exact: true}).click();
+      await expect(over).toBeHidden();
+    });
+  });
+}
+
 /** One tag per colour with long, unbreakable and non-Latin names and five-digit counts. */
 const worstTags: TagWithCount[] = [
   'W'.repeat(TAG_NAME_MAX_LENGTH),

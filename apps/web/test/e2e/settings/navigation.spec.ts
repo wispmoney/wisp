@@ -249,7 +249,7 @@ test.describe('Settings navigation', () => {
     await expect(page).toHaveURL(/\/settings\/security$/);
     await expect(search).toHaveValue('');
     await expect(nav).toBeVisible();
-    const row = page.getByTestId('change-password-button');
+    const row = page.locator('#setting-password');
     await expect(row).toBeInViewport();
     // The row's wash comes and goes.
     const wash = () => row.evaluate((element) => getComputedStyle(element).backgroundImage);

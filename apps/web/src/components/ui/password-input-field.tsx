@@ -16,6 +16,7 @@ type PasswordInputFieldProps<T extends FieldValues, K extends FieldPath<T>> = {
   autoComplete: string;
   description?: string;
   disabled?: boolean;
+  autoFocus?: boolean;
 };
 
 export function PasswordInputField<T extends FieldValues, K extends FieldPath<T>>({
