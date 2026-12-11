@@ -69,20 +69,35 @@ const cutProperties = (page: Page) =>
         .map((row) => row.textContent),
     );
 
-/** Strip bars or labels that leave the strip, or bars too narrow to see. */
-const brokenStrip = (page: Page) =>
-  page.evaluate(() => {
-    const strip = document.querySelector<HTMLElement>('[data-testid="recurring-day-strip"]');
-    if (!strip) return ['no day strip'];
-    const box = strip.getBoundingClientRect();
-    return Array.from(strip.querySelectorAll<HTMLElement>('button, span'))
-      .filter((element) => {
-        const rect = element.getBoundingClientRect();
-        if (rect.width === 0) return false;
-        return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
+/** Parts of the bar that leave it or are too narrow to see. */
+const brokenBar = (page: Page) =>
+  page.getByTestId('recurring-bar-segment').evaluateAll((parts) =>
+    parts
+      .filter((part) => {
+        const rect = part.getBoundingClientRect();
+        const box = part.parentElement!.getBoundingClientRect();
+        return rect.width < 6 || rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
       })
-      .map((element) => element.dataset.testid ?? element.textContent);
-  });
+      .map((part) => part.dataset.segment),
+  );
+
+/** Hovers the bar's first part: the title line names it, and nothing moves or spills. */
+async function readBar(page: Page) {
+  const chart = page.getByTestId('recurring-chart');
+  const part = chart.getByTestId('recurring-bar-segment').first();
+  if (!(await part.count())) return;
+  await chart.scrollIntoViewIfNeeded();
+  const before = await boxOf(page.getByTestId('recurring-figure'));
+  await part.hover();
+  await expect(chart.getByTestId('chart-readout')).not.toHaveText('');
+  expect.soft(await boxOf(page.getByTestId('recurring-figure'))).toEqual(before);
+  await expectNoHorizontalOverflow(page);
+  const shown = (await page.getByTestId('recurring-figure').textContent()) ?? '';
+  expect
+    .soft((await brokenAmounts(page)).filter((amount) => shown.includes(amount ?? '')))
+    .toEqual([]);
+  await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
+}
 
 for (const [name, lists] of [
   ['demo', demoRecurring],
@@ -108,7 +123,7 @@ for (const [name, lists] of [
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await offRows(page)).toEqual([]);
 
-      expect.soft(await brokenStrip(page)).toEqual([]);
+      expect.soft(await brokenBar(page)).toEqual([]);
       const paidFold = page.getByRole('button', {name: /^Paid in /});
       if (await paidFold.count()) await paidFold.click();
       const pastFold = page.getByRole('button', {name: /^Show \d/});
@@ -120,35 +135,21 @@ for (const [name, lists] of [
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await offRows(page)).toEqual([]);
-      const chart = page.getByTestId('recurring-chart');
-      const readout = chart.getByTestId('chart-readout');
-      const brokenChartAmounts = async () => {
-        const shown = `${await page.getByTestId('recurring-figure').textContent()}${await chart.textContent()}`;
-        return (await brokenAmounts(page)).filter((amount) => shown.includes(amount ?? ''));
-      };
       await atLargeText(page, async () => {
         await expectNoHorizontalOverflow(page);
-        expect.soft(await brokenStrip(page)).toEqual([]);
-        const day = chart.locator('[data-testid="recurring-day-strip"] [data-kind]').first();
-        if (await day.count()) {
-          await chart.scrollIntoViewIfNeeded();
-          const before = await boxOf(chart);
-          await day.hover();
-          await expect(readout).not.toHaveText('');
-          expect.soft(await boxOf(chart)).toEqual(before);
-          await expectNoHorizontalOverflow(page);
-          expect.soft(await brokenChartAmounts()).toEqual([]);
-          await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
-        }
+        expect.soft(await brokenBar(page)).toEqual([]);
+        await readBar(page);
       });
 
+      // Switching views moves neither the summary nor the list under it.
       await atLargeText(page, async () => {
-        await animationsSettled(chart);
-        const before = await boxOf(chart);
+        const summary = page.getByTestId('recurring-figure');
+        await animationsSettled(summary);
+        const before = await boxOf(summary);
         await page.getByRole('radio', {name: 'All', exact: true}).click();
-        await expect(page.getByTestId('recurring-figure')).toContainText('Bills cost about');
-        await animationsSettled(chart);
-        expect.soft(await boxOf(chart)).toEqual(before);
+        await expect(summary).toContainText('Monthly bills cost about');
+        await animationsSettled(summary);
+        expect.soft(await boxOf(summary)).toEqual(before);
       });
       const allFold = page.getByRole('button', {name: /^Show \d/});
       if (await allFold.count()) await allFold.click();
@@ -157,15 +158,8 @@ for (const [name, lists] of [
       expect.soft(await offRows(page)).toEqual([]);
       await atLargeText(page, async () => {
         await expectNoHorizontalOverflow(page);
-        await chart.scrollIntoViewIfNeeded();
-        const before = await boxOf(chart);
-        const plot = await boxOf(panelChart(chart));
-        await page.mouse.move(plot.x + plot.width / 2, plot.y + plot.height / 2);
-        await expect(readout).not.toHaveText('');
-        expect.soft(await boxOf(chart)).toEqual(before);
-        await expectNoHorizontalOverflow(page);
-        expect.soft(await brokenChartAmounts()).toEqual([]);
-        await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
+        expect.soft(await brokenBar(page)).toEqual([]);
+        await readBar(page);
       });
       // At 1024px with details open, larger text closes the rail as the default font setting does; html's font size
       // alone would leave it open beside a list too narrow for any page.

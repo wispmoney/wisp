@@ -37,11 +37,6 @@
   background-image: linear-gradient(var(--wash), var(--wash));
 }
 
-/* Diagonal lines in the text colour: a chart mark's second cue beside its colour (a late payment's day). */
-@utility bar-hatch {
-  background-image: repeating-linear-gradient(-45deg, currentColor 0 1px, transparent 1px 4px);
-}
-
 /* The neutral leading tile: the category tiles' recipe in grey, on an element that sets its own 1px border.
    test/unit/theme-contrast.spec.ts reads the strengths. */
 @utility transaction-tile {

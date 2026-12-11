@@ -172,17 +172,12 @@ const pairs = (theme: Theme): Pair[] => {
       min: GRAPHIC,
       job: 'second chart series outline',
     },
-    ...(['chart-primary', 'chart-secondary-edge', 'chart-in', 'warning'] as const).map(
-      (colour): Pair => ({
-        fg: colour,
-        on: ['content', 'background'].flatMap((page): Ground[] => [
-          page,
-          {color: 'foreground', alpha: washStrengths(theme)[0], over: page},
-        ]),
-        min: GRAPHIC,
-        job: "Recurring's day strip marks (coming, paid, income, late), an inspected day included",
-      }),
-    ),
+    ...(['chart-primary', 'warning'] as const).map((colour): Pair => ({
+      fg: colour,
+      on: ['content', 'background'],
+      min: GRAPHIC,
+      job: "Recurring's month bar (paid, late)",
+    })),
     {
       fg: 'foreground',
       on: [{color: 'chart-heat', alpha: HEAT_MAX_ALPHA, over: 'card'}],
