@@ -10,13 +10,17 @@ export async function boxOf(locator: Locator) {
  * Where two measurements of the same layout differ by 0.05px or more, as `path: before → after`. WebKit and a drawer's
  * transform put the same box a few hundred-thousandths of a pixel apart, so exact equality fails where nothing moved.
  */
-export function layoutShifts(before: unknown, after: unknown, path = 'value'): string[] {
+export function layoutShifts(before: unknown, after: unknown): string[] {
+  return shifts(before, after, 'value');
+}
+
+function shifts(before: unknown, after: unknown, path: string): string[] {
   if (typeof before === 'number' && typeof after === 'number')
     return Math.abs(after - before) < 0.05 ? [] : [`${path}: ${before} → ${after}`];
   if (before && after && typeof before === 'object' && typeof after === 'object') {
     const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
     return [...keys].flatMap((key) =>
-      layoutShifts(
+      shifts(
         (before as Record<string, unknown>)[key],
         (after as Record<string, unknown>)[key],
         path === 'value' ? key : `${path}.${key}`,

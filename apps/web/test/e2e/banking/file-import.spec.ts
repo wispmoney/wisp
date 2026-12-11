@@ -133,19 +133,32 @@ test.describe('statement file import on Accounts', () => {
       await page.route(`${API_URL}/bank-imports`, async (route) => {
         probes += 1;
         await answered;
-        await fulfillJson(route, {statusCode: 404, message: 'Not Found'}, 404);
+        await route.fallback();
       });
 
-      await page.goto('/accounts');
-      const bank = page.getByRole('region', {name: 'Mock ASPSP'});
-      await expect(bank).toBeVisible();
-      const before = await boxOf(bank);
-      await expect(page.getByRole('button', {name: /Import/})).toHaveCount(0);
+      try {
+        const trend = page.waitForResponse((response) =>
+          response.url().includes('/bank-transactions/balance-trend'),
+        );
+        await page.goto('/accounts');
+        const bank = page.getByRole('region', {name: 'Mock ASPSP'});
+        await expect(bank).toBeVisible();
+        // The balance line above the bank loads on its own; measure once it has drawn.
+        await trend;
+        await animationsSettled(bank);
+        const before = await boxOf(bank);
+        await expect(page.getByRole('button', {name: /Import/})).toHaveCount(0);
 
-      release();
-      await expect.poll(() => probes).toBe(1);
-      await page.waitForTimeout(300);
-      expect(layoutShifts(before, await boxOf(bank))).toEqual([]);
+        const importOff = page.waitForResponse((response) =>
+          response.url().endsWith('/bank-imports'),
+        );
+        release();
+        expect((await importOff).status()).toBe(404);
+        await animationsSettled(bank);
+        expect(layoutShifts(before, await boxOf(bank))).toEqual([]);
+      } finally {
+        release();
+      }
       await expect(page.getByRole('button', {name: /Import/})).toHaveCount(0);
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
       // A 404 is the answer, so it is not asked again.
