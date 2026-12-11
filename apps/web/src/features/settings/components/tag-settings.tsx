@@ -228,7 +228,7 @@ function TagEditForm({
         {hasOthers && (
           <Button
             variant='ghost'
-            className='-ml-3 font-normal'
+            className='-ml-3'
             disabled={busy}
             onClick={() =>
               form.open({title: 'Merge tag', content: <TagMergeForm tag={tag} />}, row)
@@ -241,7 +241,7 @@ function TagEditForm({
           trigger={
             <Button
               variant='destructiveGhost'
-              className={cn('font-normal', !hasOthers && '-ml-3')}
+              className={cn(!hasOthers && '-ml-3')}
               disabled={busy}
             >
               Delete tag

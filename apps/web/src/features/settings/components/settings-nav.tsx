@@ -47,10 +47,7 @@ function DocumentLinks({className, buttons = false}: {className?: string; button
             rel='noreferrer'
             className={
               buttons
-                ? cn(
-                    buttonVariants({variant: 'ghost'}),
-                    'h-11 w-full px-1 text-body-small text-muted-foreground',
-                  )
+                ? cn(buttonVariants({variant: 'quiet'}), 'w-full px-1')
                 : 'inline-flex min-h-8 items-center text-body-small text-muted-foreground underline decoration-muted underline-offset-4 hover:text-foreground hover:decoration-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center'
             }
           >
@@ -212,7 +209,7 @@ export function SettingsSectionNav({current}: {current: SettingsView}) {
   );
 }
 
-const ROW = 'flex min-h-13 items-center gap-3 px-4 py-2';
+const ROW = 'flex min-h-13 items-center gap-3 rounded-md px-2 py-2';
 /** The section's icon, bare in a 20px column so the labels line up. */
 const ICON = 'size-5 shrink-0 text-muted-foreground';
 
@@ -223,13 +220,13 @@ export function SettingsSectionList() {
     <nav aria-label='Settings sections' className='space-y-6'>
       {SETTINGS_GROUPS.map((group) => (
         <div key={group.label}>
-          <p aria-hidden='true' className={cn(GROUP_LABEL, 'px-4 pb-2')}>
+          <p
+            aria-hidden='true'
+            className={cn(GROUP_LABEL, 'border-b border-border/60 px-2 pb-1.5')}
+          >
             {group.label}
           </p>
-          <ul
-            className='divide-y overflow-hidden rounded-lg border bg-card'
-            aria-label={group.label}
-          >
+          <ul className='divide-y divide-border/60' aria-label={group.label}>
             {group.sections.map((section) =>
               'upcoming' in section ? (
                 <li key={section.label} aria-disabled='true' className={ROW}>
@@ -259,7 +256,7 @@ export function SettingsSectionList() {
         </div>
       ))}
       {isOperator && (
-        <ul className='divide-y overflow-hidden rounded-lg border bg-card' aria-label='Operator'>
+        <ul aria-label='Operator'>
           <li>
             <Link
               to='/stats'
@@ -275,11 +272,9 @@ export function SettingsSectionList() {
           </li>
         </ul>
       )}
-      <div className='overflow-hidden rounded-lg border bg-card'>
-        <LogOutAction
-          className={cn(ROW, 'press-feedback w-full font-medium hover:wash-hover [&>svg]:size-5')}
-        />
-      </div>
+      <LogOutAction
+        className={cn(ROW, 'press-feedback w-full font-medium hover:wash-hover [&>svg]:size-5')}
+      />
       <DocumentLinks buttons />
     </nav>
   );

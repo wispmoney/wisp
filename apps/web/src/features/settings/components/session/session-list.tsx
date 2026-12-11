@@ -1,6 +1,7 @@
 import {CloudOff} from 'lucide-react';
 
 import {rateLimitDescription} from '@/components/shared/load-failure';
+import {PropertyGroup} from '@/components/shared/property-list';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
@@ -22,16 +23,11 @@ export function SessionList() {
   const hasOthers = ordered.some((session) => !session.isCurrent);
 
   return (
-    <section id='setting-devices' aria-labelledby='devices-heading' className='mt-8'>
-      <div className='flex min-h-9 flex-wrap items-end gap-x-2 border-b border-border/60 pb-1.5'>
-        <h3
-          id='devices-heading'
-          className='flex-1 text-body-small font-medium whitespace-nowrap text-muted-foreground'
-        >
-          Logged-in devices
-        </h3>
-        {hasOthers && <SessionRevokeAllDialog />}
-      </div>
+    <PropertyGroup
+      id='setting-devices'
+      title='Logged-in devices'
+      action={hasOthers && <SessionRevokeAllDialog />}
+    >
       {isError && sessions === undefined ? (
         <LoadErrorState
           size='section'
@@ -65,6 +61,6 @@ export function SessionList() {
           )}
         </>
       )}
-    </section>
+    </PropertyGroup>
   );
 }

@@ -83,7 +83,7 @@ export function AccessTokenCard({token}: {token: PersonalAccessToken}) {
           <Button
             variant='destructiveGhost'
             size='sm'
-            className='-mr-2.5 ml-auto shrink-0 font-normal'
+            className='-mr-2.5 ml-auto shrink-0'
             aria-label={`Revoke ${token.name}`}
             data-testid='revoke-token-button'
           >

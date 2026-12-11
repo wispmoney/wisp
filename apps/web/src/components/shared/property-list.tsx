@@ -173,10 +173,10 @@ export function PropertyGroup({
       data-testid={testId}
       className='mt-8 min-w-0 first:mt-0'
     >
-      <div className={cn(ROW, 'flex min-h-9 items-end gap-2 pb-1.5')}>
+      <div className={cn(ROW, 'flex min-h-9 flex-wrap items-end gap-x-2 pb-1.5')}>
         <h3
           id={headingId}
-          className='min-w-0 flex-1 text-body-small font-medium wrap-anywhere text-muted-foreground'
+          className='flex-1 text-body-small font-medium whitespace-nowrap text-muted-foreground'
         >
           {title}
         </h3>

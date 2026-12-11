@@ -39,7 +39,6 @@ function useHighlightSetting(container: React.RefObject<HTMLElement | null>) {
     const find = () => {
       const anchor = document.getElementById(picked.anchor);
       if (!anchor) return false;
-      // A group is found by its heading; the whole group is what washes.
       highlighted = (anchor.matches('h2') && anchor.closest('section')) || anchor;
       highlighted.scrollIntoView({block: 'center'});
       highlighted.classList.add('wash-selection');
@@ -60,7 +59,8 @@ function useHighlightSetting(container: React.RefObject<HTMLElement | null>) {
     };
   }, [picked, container]);
 
-  return setPicked;
+  // A fresh copy each pick, so picking the same setting again finds and washes it again.
+  return (entry: SettingSearchEntry) => setPicked({...entry});
 }
 
 /** Settings over the page the owner is on, open at `view`. Its address is `/settings/<section>`. */
@@ -84,7 +84,7 @@ export function SettingsDialog({view}: {view: SettingsView}) {
   const section = shownView === 'index' ? undefined : settingsSection(shownView);
 
   const forms = useSettingsForms();
-  const {form, closeForm, held} = forms;
+  const {form, closeForm, held, isHeld} = forms;
   const [formSection, setFormSection] = useState(section);
   // A form belongs to its section: leaving the section drops it unsaved.
   if (formSection !== section) {
@@ -94,19 +94,21 @@ export function SettingsDialog({view}: {view: SettingsView}) {
 
   const pick = (entry: SettingSearchEntry) => {
     setQuery('');
+    if (form) closeForm(form);
     show(entry.section);
     highlight(entry);
   };
 
   const search = <SettingsSearchField value={query} onValueChange={setQuery} />;
-  const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => !held && close());
+  const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => !isHeld() && close());
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !held && close()}>
+    <Dialog open onOpenChange={(open) => !open && !isHeld() && close()}>
       <DialogContent
         ref={escapeRef}
         onEscapeKeyDown={escapeToTopmost}
         ownScroll
+        fullScreenOnPhone
         closeButton={false}
         aria-describedby={undefined}
         // Focusing search on a phone would raise the keyboard over the section list.
@@ -120,7 +122,7 @@ export function SettingsDialog({view}: {view: SettingsView}) {
           if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
         }}
         // Phones never click outside a full-screen Settings; desktop closes on it.
-        className='grid h-176 max-w-4xl grid-cols-[--spacing(52)_minmax(0,1fr)] gap-0 overflow-hidden p-0 max-md:inset-0 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:translate-0 max-md:grid-cols-1 max-md:rounded-none max-md:border-0'
+        className='grid h-176 max-w-4xl grid-cols-[--spacing(52)_minmax(0,1fr)] gap-0 overflow-hidden p-0 max-md:grid-cols-1'
         data-testid='settings-dialog'
       >
         {!isMobile && (

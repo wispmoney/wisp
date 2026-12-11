@@ -226,6 +226,13 @@ test.describe('Settings navigation', () => {
     await expect(page.getByTestId('delete-account-button')).toBeVisible();
     await page.keyboard.press('Escape');
     await expectClosedOver(page, HOME, home);
+
+    await page.goto('/terms');
+    await page.locator('main a[href^="/settings/"]').first().click();
+    await expect(page).toHaveURL(/\/settings\/\w+$/);
+    await expect(settingsDialog(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expectClosedOver(page, HOME, home);
   });
 
   test('Search settings finds a setting by part of its name, opens its section and highlights it', async ({

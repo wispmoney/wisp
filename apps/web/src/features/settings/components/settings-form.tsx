@@ -58,7 +58,5 @@ export function SettingsSectionWithForms({
 
 /** A form's buttons, main action first: in a row, or stacked full width on phones. */
 export function SettingsFormActions({children}: {children: ReactNode}) {
-  return (
-    <div className='flex gap-2 pt-1 max-md:flex-col pointer-coarse:[&>button]:h-11'>{children}</div>
-  );
+  return <div className='flex gap-2 pt-1 max-md:flex-col'>{children}</div>;
 }
