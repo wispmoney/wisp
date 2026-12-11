@@ -8,6 +8,7 @@ import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {CHART_TOUCH_SURFACE, useChartTouch, usePinRelease} from '@/hooks/use-chart-touch';
 import {cn} from '@/utils/cn';
 
+import {signed} from '../utils/recurring-format';
 import {
   type MonthItem,
   type MonthItemKind,
@@ -64,15 +65,13 @@ function headlineLabel(rows: MonthItem[], income: boolean) {
   return kinds.has('paid') ? 'Paid and due that day' : 'Due that day';
 }
 
-/** What some payments of one direction come to, as the headline shows it. */
 function figureOf(rows: MonthItem[], baseCurrency: string | null) {
   const unknown = rows.filter(({cents}) => cents === null).length;
   if (unknown < rows.length)
-    return `${isBill(rows[0]) ? '' : '+'}${formatMoney(sum(rows) / 100, baseCurrency)}`;
+    return signed(rows[0].series, formatMoney(sum(rows) / 100, baseCurrency));
   return rows.length === 1 ? itemAmount(rows[0], baseCurrency) : countLabel(unknown, 'payment');
 }
 
-/** A day's payments of one status, bills first, then income. */
 function statusFigure(rows: MonthItem[], kind: MonthItemKind, baseCurrency: string | null) {
   const ofKind = rows.filter((row) => row.kind === kind);
   return [ofKind.filter(isBill), ofKind.filter((row) => !isBill(row))]
@@ -314,7 +313,6 @@ export function RecurringDayStrip({
   );
 }
 
-/** A legend entry: a small bar drawn as the strip draws `kind`'s days. Its word gives way before the line wraps. */
 export function DayKey({kind, children}: {kind: MonthItemKind; children: ReactNode}) {
   return (
     <span className='flex min-w-0 items-center gap-1'>

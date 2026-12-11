@@ -87,7 +87,6 @@ export function itemTotals(items: readonly MonthItem[]) {
   return {out: sum('EXPENSE'), in: sum('INCOME')};
 }
 
-/** What a payment on `date` came to in the series' own currency, from its recent payments or price runs. */
 function paidAmount(series: RecurringSeries, date: string) {
   return (
     series.recentPayments.find((payment) => payment.date === date)?.amount ??
