@@ -25,13 +25,10 @@ import {
 	MERCHANT_PERIODS_RANGE,
 	MERCHANT_RANKING_FUTURE_PERIOD,
 } from '../api/constants/banking-messages.constants';
+import {CARD_PREFIX_PATTERN, normalizeBankTransactionText} from '../bank-transaction-display';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
-import {
-	getBankTransactionMerchantKey,
-	getMerchantKeyName,
-	getMerchantKeyPayeeName,
-} from '../categorization/bank-transaction-merchant-key';
+import {getBankTransactionMerchantKey, getMerchantKeyName} from '../categorization/bank-transaction-merchant-key';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import {MERCHANT_STATUSES} from '../merchant-logos/merchant.entity';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
@@ -69,8 +66,6 @@ type VariantRow = {
 	key: string;
 	/** The latest row's display description. */
 	name: string;
-	/** Description and payee of each row the bank named a payee on. */
-	payees: Array<[string | null, string]>;
 	paid: string;
 	refunded: string;
 	received: string;
@@ -294,10 +289,6 @@ export class MerchantSpendingService {
 				`(array_agg("transaction"."displayDescription" ORDER BY "transaction"."date" DESC NULLS FIRST, "transaction"."createdAt" DESC))[1]`,
 				'name',
 			)
-			.addSelect(
-				`COALESCE(json_agg(json_build_array("transaction"."description", "transaction"."counterpartyName")) FILTER (WHERE "transaction"."counterpartyName" IS NOT NULL), '[]')`,
-				'payees',
-			)
 			.addSelect(`COALESCE(SUM(-${CENTS}) FILTER (WHERE ${SQL_SPENDING} AND ${DEBIT}), 0)::text`, 'paid')
 			.addSelect(`COALESCE(SUM(${CENTS}) FILTER (WHERE ${SQL_SPENDING} AND ${CREDIT}), 0)::text`, 'refunded')
 			.addSelect(`COALESCE(SUM(${CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'received')
@@ -319,18 +310,32 @@ export class MerchantSpendingService {
 			)
 			.andWhere(`"transaction"."merchantKey" IS NOT NULL AND NOT ${SQL_INTERNAL}`)
 			.groupBy('1');
-		applyBankTransactionFilters(variants, {date: range, categories: category ? [category] : undefined});
+		const filters = {date: range, categories: category ? [category] : undefined};
+		applyBankTransactionFilters(variants, filters);
+		// A card line names the merchant itself, so only other rows' payee names can name a group.
+		const payees = createOwnerScopedQuery(this.bankTransactionRepository, accountId)
+			.select(`${SQL_MERCHANT_KEY_NAME} COLLATE "C"`, 'key')
+			.addSelect('"transaction"."counterpartyName"', 'payee')
+			.addSelect('COUNT(*)::int', 'count')
+			.andWhere(`"transaction"."merchantKey" IS NOT NULL AND NOT ${SQL_INTERNAL}`)
+			.andWhere('"transaction"."counterpartyName" IS NOT NULL')
+			.andWhere(`COALESCE("transaction"."description", '') !~* :cardLine`, {cardLine: CARD_PREFIX_PATTERN.source})
+			.groupBy('1')
+			.addGroupBy('2');
+		applyBankTransactionFilters(payees, filters);
 		const [variantSql, parameters]: [string, unknown[]] = variants.getQueryAndParameters();
 		// The same group as SQL_MERCHANT_GROUP gives each of the key's rows; the default collation keeps the key index.
 		const groupId = `CASE WHEN variant."key" = '' THEN NULL ELSE COALESCE((SELECT 'b_' || md5(lower(${sqlMerchantGroupName('merchant')})) FROM "merchants" merchant WHERE merchant."accountId" = $${parameters.length + 1} AND merchant."key" = variant."key" COLLATE "default" AND merchant."status" = '${MERCHANT_STATUSES.IDENTIFIED}' AND btrim(merchant."brand") <> ''), 'k_' || md5(variant."key")) END`;
 		const filter = groupIds ? `WHERE grouped."groupId" = ANY($${parameters.length + 2}::text[])` : '';
-		const [rows, brandNames]: [VariantRow[], Map<string, string>] = await Promise.all([
+		const [rows, brandNames, payeeRows]: [VariantRow[], Map<string, string>, PayeeRow[]] = await Promise.all([
 			this.bankTransactionRepository.manager.query<VariantRow[]>(
 				`SELECT grouped.* FROM (SELECT ${groupId} AS "groupId", variant.* FROM (${variantSql}) variant) grouped ${filter}`,
 				[...parameters, accountId, ...(groupIds ? [groupIds] : [])],
 			),
 			this.findBrandNames(accountId),
+			payees.getRawMany<PayeeRow>(),
 		]);
+		const payeeNames = countPayeeNames(payeeRows);
 
 		const variantsByGroup = new Map<string, VariantRow[]>();
 		for (const row of rows) {
@@ -339,7 +344,7 @@ export class MerchantSpendingService {
 			variants.push(row);
 			variantsByGroup.set(row.groupId, variants);
 		}
-		return [...variantsByGroup.entries()].map(([id, rows]) => toGroup(id, rows, brandNames.get(id)));
+		return [...variantsByGroup.entries()].map(([id, rows]) => toGroup(id, rows, brandNames.get(id), payeeNames));
 	}
 
 	private async withLogos(accountId: string, groups: Group[]): Promise<Group[]> {
@@ -391,7 +396,12 @@ export class MerchantSpendingService {
 	}
 }
 
-function toGroup(id: string, rows: VariantRow[], brandName: string | undefined): Group {
+function toGroup(
+	id: string,
+	rows: VariantRow[],
+	brandName: string | undefined,
+	payeeNames: Map<string, Map<string, number>>,
+): Group {
 	const sum = (pick: (row: VariantRow) => bigint) => rows.reduce((total, row) => total + pick(row), 0n);
 	const count = (pick: (row: VariantRow) => number) => rows.reduce((total, row) => total + pick(row), 0);
 	const variants = rows
@@ -421,11 +431,10 @@ function toGroup(id: string, rows: VariantRow[], brandName: string | undefined):
 	const firstPaymentDates = dates((row) => row.firstPaymentDate);
 	const lastPaymentDates = dates((row) => row.lastPaymentDate);
 	const kind: MerchantGroupKind = id.startsWith('b_') ? 'BRAND' : 'MERCHANT';
-	// A brand group is named by its brand; any other group by its payee, or else by its latest description.
 	const latest = [...variants].sort((left, right) => (right.lastDate ?? '').localeCompare(left.lastDate ?? ''))[0];
 	return {
 		id,
-		name: (kind === 'BRAND' && brandName) || payeeName(rows) || latest.name,
+		name: (kind === 'BRAND' && brandName) || mostSent(rows.map((row) => payeeNames.get(row.key))) || latest.name,
 		kind,
 		logoUrl: null,
 		spentCents: paid - refunded,
@@ -447,24 +456,33 @@ function toGroup(id: string, rows: VariantRow[], brandName: string | undefined):
 	};
 }
 
+type PayeeRow = {key: string; payee: string; count: number};
+
 /**
- * The payee name the bank sent most often on rows whose key it made. A description can carry the payer's own note
- * ("food To Example"), so it names a group only when no payee did.
+ * Per merchant key, how often the bank sent each payee name that makes that key. A description can carry the payer's
+ * own note ("food To Example"), so a payee name, when there is one, names the group instead.
  */
-function payeeName(rows: VariantRow[]): string | null {
-	const counts = new Map<string, number>();
+function countPayeeNames(rows: PayeeRow[]): Map<string, Map<string, number>> {
+	const byKey = new Map<string, Map<string, number>>();
 	for (const row of rows) {
-		for (const [description, counterpartyName] of row.payees) {
-			const payee = getMerchantKeyPayeeName({description, counterpartyName});
-			const key =
-				payee &&
-				getMerchantKeyName(
-					getBankTransactionMerchantKey({counterpartyName: payee, creditDebitIndicator: 'DBIT'}),
-				);
-			if (payee && key === row.key) counts.set(payee, (counts.get(payee) ?? 0) + 1);
-		}
+		const payee = normalizeBankTransactionText(row.payee);
+		const key = getMerchantKeyName(
+			getBankTransactionMerchantKey({counterpartyName: row.payee, creditDebitIndicator: 'DBIT'}),
+		);
+		if (!payee || key !== row.key) continue;
+		const counts = byKey.get(row.key) ?? new Map<string, number>();
+		counts.set(payee, (counts.get(payee) ?? 0) + row.count);
+		byKey.set(row.key, counts);
 	}
-	const [best] = [...counts].sort(
+	return byKey;
+}
+
+function mostSent(countsPerKey: Array<Map<string, number> | undefined>): string | null {
+	const totals = new Map<string, number>();
+	for (const counts of countsPerKey) {
+		for (const [name, count] of counts ?? []) totals.set(name, (totals.get(name) ?? 0) + count);
+	}
+	const [best] = [...totals].sort(
 		([leftName, left], [rightName, right]) => right - left || leftName.localeCompare(rightName),
 	);
 	return best?.[0] ?? null;

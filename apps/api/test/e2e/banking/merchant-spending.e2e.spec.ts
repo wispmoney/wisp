@@ -5,7 +5,6 @@ import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
-import {AccountService} from '@modules/account/account.service';
 import {
 	MERCHANT_GROUP_ID_INVALID,
 	MERCHANT_NOT_FOUND,
@@ -15,13 +14,8 @@ import {MerchantLogoService} from '@modules/banking/merchant-logos/merchant-logo
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 
 import {BankingFixtures, CURRENCY_EXCHANGE_EVENT, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
-import {
-	SESSION_TEST_ACCOUNT_EMAIL,
-	SESSION_TEST_ACCOUNT_PASSWORD,
-	VERIFIED_ACCOUNT_EMAIL,
-	VERIFIED_ACCOUNT_PASSWORD,
-} from '../../../scripts/seed-data/seed.constants';
-import {getApp, loginAgent} from '../../setup/e2e.setup';
+import {getApp} from '../../setup/e2e.setup';
+import {createBankingOwner} from '../../utils/banking-utils';
 
 const md5 = (value: string) => createHash('md5').update(value).digest('hex');
 const BURGER = `b_${md5('example burger')}`;
@@ -51,18 +45,12 @@ describe('Merchant spending', () => {
 		app = getApp();
 		fixtures = new BankingFixtures(app);
 		merchants = app.get(getRepositoryToken(Merchant));
-		const accounts: Repository<Account> = app.get(getRepositoryToken(Account));
-		const accountService = app.get(AccountService);
-		owner = (await accountService.findByEmail(VERIFIED_ACCOUNT_EMAIL))!;
-		otherOwner = (await accountService.findByEmail(SESSION_TEST_ACCOUNT_EMAIL))!;
-		ownerAgent = await loginAgent(app.getHttpServer(), VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
-		otherAgent = await loginAgent(app.getHttpServer(), SESSION_TEST_ACCOUNT_EMAIL, SESSION_TEST_ACCOUNT_PASSWORD);
-
-		await removeData();
-		await accounts.update({id: owner.id}, {baseCurrency: 'EUR'});
-		await accounts.update({id: otherOwner.id}, {baseCurrency: 'EUR'});
-		const ownerBankAccount = await fixtures.createBankAccount(await fixtures.createConnection(owner));
-		const otherBankAccount = await fixtures.createBankAccount(await fixtures.createConnection(otherOwner));
+		const ownerSetup = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		const otherSetup = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		({owner, agent: ownerAgent} = ownerSetup);
+		({owner: otherOwner, agent: otherAgent} = otherSetup);
+		const ownerBankAccount = ownerSetup.bankAccount;
+		const otherBankAccount = otherSetup.bankAccount;
 
 		// One company under two keys, spelled differently: its own brand, with no company recorded, and a
 		// product it sells under another name. A third key of the brand has no rows yet.
@@ -95,19 +83,19 @@ describe('Merchant spending', () => {
 			bookedRow('2026-10-05', '-50.00', {
 				merchantKey: 'EXPENSE:alex example',
 				description: 'Transfer to Alex Example',
-				counterpartyName: 'Alex Example',
+				counterpartyName: 'Alex Exämple',
 				category: 'TRANSFER_OUT',
 			}),
 			bookedRow('2026-10-05', '5.00', {
 				merchantKey: 'INCOME:alex example',
 				description: 'From Alex E',
-				counterpartyName: 'Alex  Example',
+				counterpartyName: 'Alex  Exämple',
 				category: 'TRANSFER_IN',
 			}),
 			bookedRow('2026-10-06', '20.00', {
 				merchantKey: 'INCOME:alex example',
 				description: 'snacks From Alex E',
-				counterpartyName: 'Alex Exämple',
+				counterpartyName: 'Alex Example',
 				category: 'TRANSFER_IN',
 			}),
 			// An own transfer and a currency exchange never count toward a merchant, whatever their key.
@@ -151,7 +139,7 @@ describe('Merchant spending', () => {
 			merchants: [
 				{
 					id: FRIEND,
-					name: 'Alex Example',
+					name: 'Alex Exämple',
 					kind: 'MERCHANT',
 					logoUrl: null,
 					spent: '50.00',
@@ -317,6 +305,8 @@ describe('Merchant spending', () => {
 		// Money received from a payee is not a payment to them.
 		const friend = await ownerAgent.get(`/merchants/${FRIEND}`).expect(200);
 		expect(friend.body).toMatchObject({
+			name: 'Alex Exämple',
+			variants: [expect.objectContaining({key: 'alex example', name: 'snacks From Alex E'})],
 			firstDate: '2026-10-05',
 			lastDate: '2026-10-06',
 			firstPaymentDate: '2026-10-05',
@@ -385,7 +375,7 @@ describe('Merchant spending', () => {
 			merchants: [
 				{
 					id: FRIEND,
-					name: 'Alex Example',
+					name: 'Alex Exämple',
 					kind: 'MERCHANT',
 					logoUrl: null,
 					spent: '50.00',
