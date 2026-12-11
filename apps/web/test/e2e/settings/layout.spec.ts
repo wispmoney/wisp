@@ -24,6 +24,8 @@ import {
   atLargeText,
   boxOf,
   expectNoHorizontalOverflow,
+  expectTheme,
+  storeTheme,
 } from '../../utils/layout';
 import {overSettings, settingsDialog} from '../../utils/settings';
 
@@ -188,7 +190,7 @@ for (const [name, {account, years, allowance, waiting, card}] of Object.entries(
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.setViewportSize({width, height: 900});
-      await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+      await storeTheme(page, theme);
       await mockJson(page, '**/accounts/me', account);
       await mockJson(page, '**/auth/sessions', []);
       await mockJson(page, '**/accounts/me/ai-allowance', allowance);
@@ -239,6 +241,7 @@ for (const [name, {account, years, allowance, waiting, card}] of Object.entries(
       }
 
       await page.goto('/settings/profile');
+      await expectTheme(page, theme);
       await expect(page.getByTestId('edit-name-button')).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       await animationsSettled(settings);
@@ -361,12 +364,13 @@ for (const {width, theme} of [
     page,
   }) => {
     await page.setViewportSize({width, height: 900});
-    await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+    await storeTheme(page, theme);
     await mockJson(page, '**/accounts/me', {...data['worst-case'].account, twoFactorEnabled: true});
     await mockJson(page, '**/auth/sessions', worstSessions);
     const phone = width < 768;
     const settings = settingsDialog(page);
     await page.goto('/settings/security');
+    await expectTheme(page, theme);
     const devices = settings.getByRole('region', {name: 'Logged-in devices'});
     await expect(devices.getByRole('listitem')).toHaveCount(2);
     await page.evaluate(() => document.fonts.ready);
@@ -448,7 +452,7 @@ for (const {width, theme, text} of [
     page,
   }) => {
     await page.setViewportSize({width, height: 800});
-    await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+    await storeTheme(page, theme);
     await mockJson(page, '**/accounts/me', data['worst-case'].account);
     await mockJson(page, `${API_URL}/tags`, worstTags);
     await mockJson(page, `${API_URL}/bank-transactions/totals?**`, {
@@ -460,6 +464,7 @@ for (const {width, theme, text} of [
       excluded: {missingBaseAmount: 0},
     } satisfies BankTransactionTotals);
     await page.goto('/settings/tags');
+    await expectTheme(page, theme);
     if (text !== 100) await page.addStyleTag({content: `html { font-size: ${text}%; }`});
     const [longest, kept] = worstTags;
     const settings = settingsDialog(page);
@@ -544,7 +549,7 @@ for (const {width, theme} of [
     page,
   }) => {
     await page.setViewportSize({width, height: 900});
-    await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+    await storeTheme(page, theme);
     await mockJson(page, '**/accounts/me', data['worst-case'].account);
     await mockBankConnections(page, [IMPORTED_FILES]);
     await mockJson(page, `${API_URL}/bank-imports`, {imports: worstImports, mapper: false});
@@ -561,6 +566,7 @@ for (const {width, theme} of [
     const settings = settingsDialog(page);
 
     await page.goto('/settings/data');
+    await expectTheme(page, theme);
     await expect(settings.getByTestId('bank-import-row')).toHaveCount(5);
     await expect(settings.getByText('Your file is ready')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);

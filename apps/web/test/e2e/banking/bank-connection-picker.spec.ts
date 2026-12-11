@@ -12,7 +12,7 @@ import {
 } from '../../utils/api-mocks';
 import {expectBankConnectionLine} from '../../utils/bank-connections';
 import {addDataButton, openConnect} from '../../utils/bank-picker';
-import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {boxOf, expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
 test.use({storageState: {cookies: [], origins: []}});
@@ -550,16 +550,17 @@ test.describe('Connect a bank', () => {
     {width: 768, theme: 'light'},
     {width: 1024, theme: 'dark'},
     {width: 1280, theme: 'light'},
-  ]) {
+  ] as const) {
     test(`keeps worst-case banks and countries inside the sheet at ${width}px in ${theme}`, async ({
       page,
     }) => {
       await page.setViewportSize({width, height: 844});
-      await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+      await storeTheme(page, theme);
       await mockPickerPage(page, {banks: WORST_CASE_BANKS, connections: []});
       await page.route(BROKEN_LOGO_URL, (route) => route.fulfill({status: 404, body: ''}));
       await page.route('**/assets/nl-*.svg', (route) => route.fulfill({status: 404, body: ''}));
       await page.goto('/accounts');
+      await expectTheme(page, theme);
       const picker = await openConnect(page);
       const country = picker.getByTestId('bank-connection-country');
       await expect(country).toHaveText('GermanyChange');

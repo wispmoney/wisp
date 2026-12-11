@@ -15,6 +15,8 @@ import {
   brokenAmounts,
   expectNoHorizontalOverflow,
   expectPanelBesideCard,
+  expectTheme,
+  storeTheme,
 } from '../../utils/layout';
 import {overSettings} from '../../utils/settings';
 
@@ -245,14 +247,14 @@ test.describe('accounts layout', () => {
     {width: 390, theme: 'dark'},
     {width: 320, theme: 'light'},
     {width: 320, theme: 'dark'},
-  ]) {
+  ] as const) {
     test(`Accounts, an account's panel and Settings › Data imports keep rows, figures and actions whole at ${width}px in ${theme}, with demo and worst-case data`, async ({
       page,
       baseURL,
     }, testInfo) => {
       test.setTimeout(30_000);
       await page.setViewportSize({width, height: 900});
-      await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+      await storeTheme(page, theme);
       await routeMockedBankApp(page, baseURL);
       await mockBankRefresh(page);
       let data = demo();
@@ -280,6 +282,7 @@ test.describe('accounts layout', () => {
       for (const name of ['demo', 'worst case'] as const) {
         data = name === 'demo' ? demo() : worstCase();
         await page.goto('/accounts');
+        await expectTheme(page, theme);
         const rows = page.getByTestId(/^account-row-/);
         const accounts = data.connections.flatMap((connection) => connection.bankAccounts);
         await expect(rows).toHaveCount(accounts.length);
@@ -349,7 +352,7 @@ test.describe('accounts layout', () => {
         const panelBox = await boxOf(panel);
         expect(panelBox.x + panelBox.width, name).toBeLessThanOrEqual(width);
         // The rail sits beside the list on wide screens; phones open the account in a sheet.
-        let across = width;
+        let across: number = width;
         if (width >= 1280) across = 416;
         else if (width >= 1024) across = 320;
         // Less its border.

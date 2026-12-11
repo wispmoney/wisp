@@ -27,6 +27,17 @@ const NO_ACTIVE_ELEMENT = {
     'Take the focus-return target from event.currentTarget: Safari on iPhone does not focus a tapped button.',
 };
 const TEST_CALL = /^(test|it|describe)$/;
+const NO_STILL_TEST_NAME = {
+  selector: `:matches(CallExpression[callee.name=${TEST_CALL}], CallExpression[callee.object.name=${TEST_CALL}], CallExpression[callee.object.object.name=${TEST_CALL}]) > :matches(Literal.arguments:first-child[value=/^still\\s/i], TemplateLiteral.arguments:first-child[quasis.0.value.raw=/^still\\s/i])`,
+  message: 'Name the behaviour the test checks now, not that it still holds.',
+};
+const THEME_HELPERS =
+  'Set the theme with storeTheme and assert it with expectTheme (test/utils/layout.ts).';
+const THEME_MECHANISM_FILES = [
+  'test/utils/layout.ts',
+  'test/pages/appearance-settings.page.ts',
+  'test/e2e/settings/theme.spec.ts',
+];
 
 export default [
   ...compat.config({
@@ -123,12 +134,18 @@ export default [
     rules: {
       'no-restricted-syntax': [
         'error',
+        NO_STILL_TEST_NAME,
         {
-          selector: `:matches(CallExpression[callee.name=${TEST_CALL}], CallExpression[callee.object.name=${TEST_CALL}], CallExpression[callee.object.object.name=${TEST_CALL}]) > :matches(Literal.arguments:first-child[value=/^still\\s/i], TemplateLiteral.arguments:first-child[quasis.0.value.raw=/^still\\s/i])`,
-          message: 'Name the behaviour the test checks now, not that it still holds.',
+          selector: "ObjectExpression > Property[key.name='colorScheme']",
+          message: THEME_HELPERS,
         },
+        {selector: "Literal[value='vite-ui-theme']", message: THEME_HELPERS},
       ],
     },
+  },
+  {
+    files: THEME_MECHANISM_FILES,
+    rules: {'no-restricted-syntax': ['error', NO_STILL_TEST_NAME]},
   },
   {
     files: ['test/e2e/**/*.{ts,tsx}'],
