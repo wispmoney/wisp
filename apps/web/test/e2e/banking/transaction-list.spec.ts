@@ -8,6 +8,7 @@ import type {
   BankTransactionBulkCategoryUpdate,
   BankTransactionCategoryImpact,
   BankTransactionDayTotals,
+  BankTransactionRecurring,
   BankTransactionTotals,
   MerchantGroup,
   MerchantGroupPeriods,
@@ -2072,14 +2073,18 @@ async function wheelIntoView(page: Page, locator: Locator) {
     if (!(await inView())) {
       const area = await locator.evaluate((element) => {
         const box = element.closest('[data-radix-scroll-area-viewport]')!.getBoundingClientRect();
+        const target = element.getBoundingClientRect();
         return {
           x: box.x + box.width / 2,
           y: box.y + box.height / 2,
-          below: element.getBoundingClientRect().bottom > box.bottom + 1,
+          by:
+            target.bottom > box.bottom + 1
+              ? target.bottom - box.bottom + 8
+              : target.top - box.top - 8,
         };
       });
       await page.mouse.move(area.x, area.y);
-      await page.mouse.wheel(0, area.below ? 160 : -160);
+      await page.mouse.wheel(0, area.by);
     }
     expect(await inView()).toBe(true);
   }).toPass();
@@ -2254,13 +2259,11 @@ const brokenAmounts = (scope: Locator) =>
 test('a merchant’s history that fails to load says so once in History, keeps the payments around it, and loads on Try again', async ({
   page,
 }) => {
-  // Waits out the queries' real retry delays before the failure shows.
-  test.slow();
   await mockLedger(page, worstCase(), {accounts: 'several'});
   let failing = true;
   await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
     failing
-      ? fulfillJson(route, {statusCode: 500, message: 'Internal Server Error'}, 500)
+      ? fulfillJson(route, {statusCode: 429, message: 'Too Many Requests'}, 429)
       : fulfillJson(
           route,
           worstMerchant(new URL(route.request().url()).pathname.split('/').pop()!),
@@ -2270,7 +2273,7 @@ test('a merchant’s history that fails to load says so once in History, keeps t
   await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, (route) => {
     if (!failing) return fulfillJson(route, worstMerchantMonths());
     monthsFailed++;
-    return fulfillJson(route, {statusCode: 500, message: 'Internal Server Error'}, 500);
+    return fulfillJson(route, {statusCode: 429, message: 'Too Many Requests'}, 429);
   });
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
@@ -2288,6 +2291,36 @@ test('a merchant’s history that fails to load says so once in History, keeps t
   await expect(page.getByTestId('merchant-link')).toHaveText(
     'MerchantAleksandra Wiśniewska-Kowalczyk Interior Design and Renovation Studio3 payments · €123,456,789.01 since Sep 2026',
   );
+});
+
+test('a merchant’s months that fail to load say so once under its totals, and load on Try again', async ({
+  page,
+}) => {
+  await mockLedger(page, worstCase(), {accounts: 'several'});
+  await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
+    fulfillJson(route, worstMerchant(new URL(route.request().url()).pathname.split('/').pop()!)),
+  );
+  let failing = true;
+  await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, (route) =>
+    failing
+      ? fulfillJson(route, {statusCode: 429, message: 'Too Many Requests'}, 429)
+      : fulfillJson(route, worstMerchantMonths()),
+  );
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  await listRows(page).first().getByRole('button').click();
+  const summary = page.getByTestId('transaction-history');
+  const alert = summary.getByRole('alert');
+  await expect(alert).toHaveCount(1);
+  await expect(alert).toContainText("Couldn't load this merchant's months");
+  await expect(page.getByTestId('merchant-link')).toContainText(
+    '3 payments · €123,456,789.01 since Sep 2026',
+  );
+  await expect(summary.getByTestId('history-payment').first()).toBeVisible();
+  failing = false;
+  await alert.getByRole('button', {name: 'Try again'}).click();
+  await expect(alert).toHaveCount(0);
+  await expect(summary.getByTestId('merchant-months').getByRole('row')).toHaveCount(13);
 });
 
 test('a merchant’s first payment says so in History, with no months, and its merchant row counts the one payment', async ({
@@ -2670,6 +2703,15 @@ for (const theme of ['light', 'dark'] as const) {
           worstMerchant(new URL(route.request().url()).pathname.split('/').pop()!),
         ),
       );
+      await page.route(`**/bank-transactions/${rows[0].id}/recurring?**`, (route) =>
+        fulfillJson(route, {
+          key: 'a9'.repeat(16),
+          cadence: 'FOUR_WEEKLY',
+          status: 'ACTIVE',
+          nextExpectedDate: '2026-12-08',
+          payments: [],
+        } satisfies BankTransactionRecurring),
+      );
       let releaseList!: () => void;
       const listHeld = new Promise<void>((resolve) => (releaseList = resolve));
       await page.route('**/bank-transactions?**', async (route) => {
@@ -2941,8 +2983,10 @@ for (const theme of ['light', 'dark'] as const) {
           expect(fill).not.toBe('rgba(0, 0, 0, 0)');
           const summary = inspector.getByTestId('transaction-history');
           const merchantLink = inspector.getByTestId('merchant-link');
+          const seriesLink = inspector.getByTestId('recurring-series');
           if (index === 0) {
             await expect(merchantLink).toContainText('3 payments · €123,456,789.01 since Sep 2026');
+            await expect(seriesLink).toContainText('Every 4 weeksNext expected 8 Dec 2026');
             // Until its months arrive their room is kept, so nothing under them moves.
             const months = summary.getByTestId('merchant-months');
             const loading = summary.getByRole('status', {name: 'Loading months'});
@@ -2955,7 +2999,7 @@ for (const theme of ['light', 'dark'] as const) {
             await expect(chartBars(months)).toHaveCount(3);
             await expect(months.locator('.recharts-xAxis-tick-labels text')).toHaveText([
               'Dec 2025',
-              'Nov 2026',
+              'Nov 2026 so far',
             ]);
             await expectAxisLabelsInside(months);
             const cells = (row: number) => months.getByRole('row').nth(row).locator('th, td');
@@ -2965,7 +3009,6 @@ for (const theme of ['light', 'dark'] as const) {
               '€123,456,789.01',
               '1 payment',
             ]);
-            // September's bar, then November's, still running and this payment's, then October's money back.
             const bars = await chartBars(months).evaluateAll((paths) =>
               paths.map((bar) => [
                 getComputedStyle(bar).fill,
@@ -2980,7 +3023,7 @@ for (const theme of ['light', 'dark'] as const) {
             expect(bars).toEqual([
               [primary, '1', false],
               [primary, '0.5', true],
-              [chartIn, '1', false],
+              [chartIn, '0.2', true],
             ]);
             await expect(cells(11)).toHaveText(['October 2026', '+€80.00 back', '1 payment']);
             outflowBar = primary;
@@ -3009,14 +3052,21 @@ for (const theme of ['light', 'dark'] as const) {
               ]);
               await page.mouse.move(plotBox.x + plotBox.width - 8, plotBox.y + plotBox.height / 2);
               await expect(readout).toContainText('Nov 2026 so far');
-              for (const part of [merchantLink, readout, summary])
+              for (const part of [merchantLink, seriesLink, readout, summary])
                 expect((await boxOf(part)).x + (await boxOf(part)).width).toBeLessThanOrEqual(
                   panelBox.x + panelBox.width + 1,
                 );
               expect(await brokenAmounts(summary)).toEqual([]);
-              expect(
-                await merchantLink.evaluate((link) => link.scrollWidth <= link.clientWidth),
-              ).toBe(true);
+              for (const link of [merchantLink, seriesLink]) {
+                expect(
+                  await link.evaluate((element) => element.scrollWidth <= element.clientWidth),
+                ).toBe(true);
+                expect(
+                  await link
+                    .getByTestId('nav-row-detail')
+                    .evaluate((detail) => detail.scrollWidth <= detail.clientWidth),
+                ).toBe(true);
+              }
               await inspector.getByRole('heading', {level: 2}).first().hover();
             });
           } else if (index === 1) {
@@ -3031,6 +3081,7 @@ for (const theme of ['light', 'dark'] as const) {
             // While a payment has no rate yet, the bars count payments: the refunded month's one payment stands as tall as
             // this month's.
             const months = summary.getByTestId('merchant-months');
+            await expect(months.getByRole('table', {name: 'Payments per month'})).toHaveCount(1);
             await expect(months.getByRole('row').nth(11).locator('th, td')).toHaveText([
               'October 2026',
               '1 payment',

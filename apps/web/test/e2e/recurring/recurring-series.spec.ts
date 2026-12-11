@@ -359,7 +359,6 @@ for (const viewport of [
   test(`puts a bill paid and still due in both places, hints at price changes and folds ended and hidden series at ${viewport.width}px`, async ({
     page,
   }) => {
-    // The list, then three bills' details, one hidden and shown again.
     test.slow();
     await page.setViewportSize(viewport);
     await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
@@ -391,7 +390,6 @@ for (const viewport of [
     await expect(section(page, 'Sunday 25 October')).toContainText('+€2,500.00');
     await expect(row(section(page, 'March 2027'), INSURANCE_KEY)).toContainText('Yearly · 10 Mar');
     await expect(row(section(page, 'March 2027'), INSURANCE_KEY)).toContainText('€10.00 a month');
-    // Wide lists give the rhythm and category their own columns; narrow ones put the rhythm under the name.
     const paidRow = row(section(page, 'Paid in October'), GYM_KEY);
     const [rowBox, tileBox] = await Promise.all([
       boxOf(paidRow.getByRole('button')),
@@ -441,12 +439,15 @@ for (const viewport of [
     await expect(header).toHaveText(
       'Recurring paymentabout €79Example EnergyMonthly · Entertainment',
     );
-    // A bill's bars are graphite on a ruler from zero, with the usual amount marked.
     await expect(
       detail(page).getByRole('img', {
-        name: '6 payments from 5 Apr to 5 Sep, between €48.00 and €160.00. The dashed line marks the usual amount, €79.',
+        name: '6 payments from 5 Apr to 5 Sep, between €48.00 and €160.00. The dashed line marks the usual amount, €79. The table below lists every payment.',
       }),
     ).toBeVisible();
+    const payments = detail(page).getByRole('table', {name: 'Last 6 payments'}).getByRole('row');
+    await expect(payments).toHaveCount(7);
+    await expect(payments.nth(3)).toHaveText('5 Jun 2026€48.00');
+    await expect(payments.last()).toHaveText('5 Sep 2026€160.00');
     await expect(valueTicks(detail(page))).toHaveText([
       '€0',
       '€30',
@@ -496,7 +497,6 @@ for (const viewport of [
     await expectNoHorizontalOverflow(page);
     await closeDetails(page);
 
-    // Income names its fixed amount and its changes Amount.
     await openSeries(page, SALARY_KEY);
     await expect(properties(page).filter({hasText: /^(Amount|Price)/})).toHaveText(
       'Amount€2,500.00',
@@ -504,7 +504,6 @@ for (const viewport of [
     await expect(detail(page).getByRole('region', {name: 'Amount history'})).toBeVisible();
     await closeDetails(page);
 
-    // A fixed price lists its prices, newest first, with each change from the price before.
     await openSeries(page, STREAMING_KEY);
     await expect(properties(page)).toHaveText([
       'Next paymentTue 3 Nov · in 19 days',
@@ -552,7 +551,6 @@ for (const viewport of [
     await expectToastStyle(page, 'Undo', viewport.width);
     await closeDetails(page);
     await expect(figureOf(page)).toHaveText('Bills cost about€124.68a month, €1,496.16 a year');
-    // The ended and hidden lists stay open once shown; the gym is listed only under Hidden now.
     await expect(row(page, GYM_KEY)).toHaveCount(1);
     await expect(row(section(page, 'Hidden'), GYM_KEY)).toBeVisible();
     await openSeries(page, GYM_KEY);
@@ -567,7 +565,6 @@ for (const viewport of [
       {key: GYM_KEY, hidden: false},
     ]);
 
-    // A varying income reads about, then the plus.
     state.income = state.income.map((one) => ({
       ...one,
       amountKind: 'VARIABLE',
@@ -577,7 +574,6 @@ for (const viewport of [
     await page.reload();
     await openSeries(page, SALARY_KEY);
     await expect(detail(page).locator('header')).toContainText('about +€2,500');
-    // Income bars are green, and an inspected one carries the plus.
     await expect(chartBars(detail(page))).toHaveCount(3);
     expect(await barFills(detail(page))).toEqual([await themeColour(page, 'chart-in')]);
     await inspectBar(page, chartBars(detail(page)).nth(1));
@@ -653,7 +649,6 @@ for (const viewport of [
     await expect(count).toHaveText('Payments7 since Jan 2026');
     await expectNoHorizontalOverflow(page);
 
-    // The details stay open on the series the change made, with focus on the same switch.
     await include.click();
     await expect(page.getByText('Unlinked from Example Motion Ltd.')).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`[?&]series=${currentKey}`));
@@ -755,6 +750,25 @@ test('shows a payment with no converted amount at its own price and leaves it ou
       flags: ['LATE'],
       thisMonth: {paid: [], due: [{date: '2026-10-05', amount: null, late: true}]},
     }),
+    series({
+      key: 'f4'.repeat(16),
+      name: 'Example Cloud',
+      currency: 'USD',
+      amountKind: 'VARIABLE',
+      typicalAmount: '45.00',
+      latestAmount: '90.00',
+      monthlyEquivalent: null,
+      amountRange: {low: '45.00', high: '90.00'},
+      recentPayments: [
+        {date: '2026-08-08', amount: '45.00'},
+        {date: '2026-09-08', amount: '45.00'},
+        {date: '2026-10-08', amount: '90.00'},
+      ],
+      lastDate: '2026-10-08',
+      nextExpectedDate: '2026-11-08',
+      anchorDay: 8,
+      thisMonth: {paid: [{date: '2026-10-08', amount: null}], due: []},
+    }),
   ];
   state.income = [
     series({
@@ -779,7 +793,7 @@ test('shows a payment with no converted amount at its own price and leaves it ou
     'Left to pay in October€0.00€30.00 paid of €30.00 · +€100.00 income to come',
   );
   await expect(
-    page.getByText('3 more are left out of the figures until their payments are converted.'),
+    page.getByText('4 more are left out of the figures until their payments are converted.'),
   ).toBeVisible();
   // Not converted yet, its own price is the amount, once.
   await expect(row(section(page, 'Tuesday 27 October'), APP_STORE_KEY)).toContainText('$9.99');
@@ -792,15 +806,29 @@ test('shows a payment with no converted amount at its own price and leaves it ou
   await expect(figureOf(page)).toHaveText(
     'Due that day$9.99Example App Store · 1 amount not converted yet',
   );
+  await page.getByTestId('recurring-day-2026-10-08').hover();
+  await expect(figureOf(page)).toHaveText(
+    'Paid that day$90.00Example Cloud · 1 amount not converted yet',
+  );
+  await expect(
+    page
+      .getByRole('table', {name: 'Payments by day, October 2026'})
+      .getByRole('row')
+      .filter({hasText: 'Thursday 8 October'}),
+  ).toHaveText('Thursday 8 October, paidExample Cloud · 1 amount not converted yet$90.00');
+  await page.getByRole('button', {name: /^Paid in October/}).click();
+  await expect(row(section(page, 'Paid in October'), {name: 'Example Cloud'})).toContainText(
+    '$90.00',
+  );
   await showView(page, 'All');
   const chart = page.getByTestId('recurring-chart');
   await expect(chart.getByRole('row').nth(1).getByRole('cell')).toHaveText([
-    '4 bills',
-    '€60.00, 2 amounts not converted yet',
+    '5 bills',
+    '€60.00, 3 amounts not converted yet',
   ]);
   await inspectBar(page, chartBars(chart).first());
   await expect(figureOf(page)).toHaveText(
-    'Bills that month€604 bills · 2 amounts not converted yet',
+    'Bills that month€605 bills · 3 amounts not converted yet',
   );
 });
 
@@ -1050,7 +1078,6 @@ test('drills recurring series through to exactly their payments', async ({page})
     expect(labels[labels.length - 1].x + labels[labels.length - 1].width).toBeLessThanOrEqual(
       chart.x + chart.width,
     );
-    // The latest five, newest first; the rest are in Transactions.
     const listed = detail(page)
       .getByRole('list', {name: `Payments to ${entry.name}`})
       .getByRole('listitem');
@@ -1173,7 +1200,6 @@ for (const wakeAfterMidnight of [false, true]) {
     await expect.poll(() => dates[dates.length - 1]).toBe('2026-06-19');
     await page.getByRole('button', {name: 'Show 1 ended'}).click();
     await expect(row(section(page, 'Ended'), GYM_KEY)).toContainText('last paid 3 Sep');
-    // Nothing counts any more.
     await expect(section(page, 'Late')).toBeHidden();
     await expect(figureOf(page)).toContainText('Left to pay in June€0.00');
   });
@@ -1276,7 +1302,7 @@ for (const width of [1280, 390]) {
     expect(parts[0][1]).toBeGreaterThan(Number(parts[1][1]) * 5);
     await expect(
       page.getByRole('row', {name: /^Thursday 1 October, late, paid/}).getByRole('cell'),
-    ).toHaveText(['Late, paid', 'Example Phone, Example Rentals', '€680.00']);
+    ).toHaveText(['Example Phone, Example Rentals', '€650.00', '', '€30.00']);
     await first.click();
     await expect(section(page, 'Late')).toBeInViewport();
     await page.getByRole('button', {name: /^Paid in October/}).click();

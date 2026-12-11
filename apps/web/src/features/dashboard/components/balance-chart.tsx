@@ -1,13 +1,5 @@
 import {differenceInCalendarDays, format} from 'date-fns';
-import {
-  type CSSProperties,
-  type ReactNode,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import {type CSSProperties, type ReactNode, useId, useLayoutEffect, useRef, useState} from 'react';
 import {
   Area,
   CartesianGrid,
@@ -21,6 +13,7 @@ import {
 
 import {TextAction} from '@/components/shared/text-action';
 import {ChartContainer, ChartTooltip} from '@/components/ui/chart';
+import {usePinRelease} from '@/hooks/use-chart-touch';
 import {cn} from '@/utils/cn';
 
 import {axisFormatter, fittedTicks, spacedTicks} from '../utils/chart-axis';
@@ -212,21 +205,7 @@ export function BalanceChart({
       </Readout>
     );
   };
-  useEffect(() => {
-    if (pinned === null) return;
-    // On a click, not a press: the caller's action for the pin may sit outside the chart, and must stay to be clicked.
-    const close = (event: Event) => {
-      if (event instanceof KeyboardEvent && event.key !== 'Escape') return;
-      if (event.target instanceof Node && plotRef.current?.contains(event.target)) return;
-      setPinned(null);
-    };
-    document.addEventListener('click', close);
-    document.addEventListener('keydown', close);
-    return () => {
-      document.removeEventListener('click', close);
-      document.removeEventListener('keydown', close);
-    };
-  }, [pinned, setPinned]);
+  usePinRelease(pinned !== null, plotRef, () => setPinned(null));
   const rowNote = (index: number) => {
     if (isUnknown(index) && knownThrough) return `, no data after ${knownThrough.label}`;
     return points[index].complete ? '' : ', so far';

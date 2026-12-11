@@ -5,7 +5,7 @@ import {ChartTable} from '@/features/dashboard/components/chart-table';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {formatMoney} from '@/features/dashboard/utils/money';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
-import {useChartTouch} from '@/hooks/use-chart-touch';
+import {CHART_TOUCH_SURFACE, useChartTouch, usePinRelease} from '@/hooks/use-chart-touch';
 import {cn} from '@/utils/cn';
 
 import {
@@ -28,7 +28,6 @@ export type DayReading = {
   income: boolean;
 };
 
-/** Paid is filled, still to pay outlined, late outlined and hatched, so colour is never the only sign. */
 const DAY_BAR: Record<MonthItemKind, string> = {
   paid: 'border border-chart-secondary-edge bg-chart-secondary',
   coming: 'border-2 border-chart-primary',
@@ -65,24 +64,33 @@ function headlineLabel(rows: MonthItem[], income: boolean) {
   return kinds.has('paid') ? 'Paid and due that day' : 'Due that day';
 }
 
+/** What some payments of one direction come to, as the headline shows it. */
+function figureOf(rows: MonthItem[], baseCurrency: string | null) {
+  const unknown = rows.filter(({cents}) => cents === null).length;
+  if (unknown < rows.length)
+    return `${isBill(rows[0]) ? '' : '+'}${formatMoney(sum(rows) / 100, baseCurrency)}`;
+  return rows.length === 1 ? itemAmount(rows[0], baseCurrency) : countLabel(unknown, 'payment');
+}
+
+/** A day's payments of one status, bills first, then income. */
+function statusFigure(rows: MonthItem[], kind: MonthItemKind, baseCurrency: string | null) {
+  const ofKind = rows.filter((row) => row.kind === kind);
+  return [ofKind.filter(isBill), ofKind.filter((row) => !isBill(row))]
+    .filter((group) => group.length > 0)
+    .map((group) => figureOf(group, baseCurrency))
+    .join(', ');
+}
+
 function readingOf({date, rows}: Day, baseCurrency: string | null): DayReading {
   const bills = rows.filter(isBill);
   const income = bills.length === 0;
   const subject = income ? rows : bills;
   const unknown = subject.filter(({cents}) => cents === null).length;
-  const known = sum(subject);
-  const money = `${income ? '+' : ''}${formatMoney(known / 100, baseCurrency)}`;
-  const figure = () => {
-    if (unknown < subject.length) return money;
-    return subject.length === 1
-      ? itemAmount(subject[0], baseCurrency)
-      : countLabel(unknown, 'payment');
-  };
   const names = [...new Set(rows.map(({series}) => series.name))];
   return {
     when: format(parseCalendarDate(date), 'EEE d MMM'),
     label: headlineLabel(subject, income),
-    figure: figure(),
+    figure: figureOf(subject, baseCurrency),
     note: [
       names.length > 3 ? countLabel(names.length, 'payment') : names.join(', '),
       unknown > 0 && unconvertedNote(unknown),
@@ -152,7 +160,7 @@ export function RecurringDayStrip({
   const [pointed, setPointed] = useState<string | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
-  const shown = pointed ?? focused ?? pinned;
+  const shown = focused ?? pointed ?? pinned;
   const dayAt = (area: HTMLElement | null, x: number) => {
     const nearest = [...(area?.querySelectorAll<HTMLElement>('[data-day]') ?? [])]
       .filter((column) => byDay.has(column.dataset.day!))
@@ -175,25 +183,11 @@ export function RecurringDayStrip({
     latest.current = {onInspect, reading};
   });
   // The items are rebuilt on every render, so the reading is compared by what it says.
-  const said = JSON.stringify(reading);
-  useEffect(() => latest.current.onInspect(latest.current.reading), [said]);
+  const readingText = JSON.stringify(reading);
+  useEffect(() => latest.current.onInspect(latest.current.reading), [readingText]);
   useEffect(() => () => latest.current.onInspect(null), []);
 
-  useEffect(() => {
-    if (pinned === null) return;
-    // On a click, not a press, as a balance line's pin: the tap that set it is a click too.
-    const release = (event: Event) => {
-      if (event instanceof KeyboardEvent && event.key !== 'Escape') return;
-      if (event.target instanceof Node && ref.current?.contains(event.target)) return;
-      setPinned(null);
-    };
-    document.addEventListener('click', release);
-    document.addEventListener('keydown', release);
-    return () => {
-      document.removeEventListener('click', release);
-      document.removeEventListener('keydown', release);
-    };
-  }, [pinned, ref]);
+  usePinRelease(pinned !== null, ref, () => setPinned(null));
 
   const run = (day: Day | undefined) => day?.kind && onDay(day.date, day.kind);
 
@@ -204,7 +198,7 @@ export function RecurringDayStrip({
         role='img'
         aria-label='Payments by day this month. The table below lists every day with payments.'
         data-testid='recurring-day-strip'
-        className='flex min-h-0 flex-1 touch-pan-y touch-pinch-zoom flex-col select-none [-webkit-touch-callout:none]'
+        className={cn('flex min-h-0 flex-1 flex-col', CHART_TOUCH_SURFACE)}
         {...handlers}
         onPointerDown={() => setPinned(null)}
         onPointerMove={(event) => {
@@ -289,7 +283,7 @@ export function RecurringDayStrip({
       </div>
       <ChartTable
         caption={`Payments by day, ${format(first, 'MMMM yyyy')}`}
-        columns={['Day', 'Status', 'Payments', 'Amount']}
+        columns={['Day', 'Payments', 'Paid', 'Coming', 'Late']}
         rows={days
           .filter(({rows}) => rows.length > 0)
           .map((day) => {
@@ -308,9 +302,10 @@ export function RecurringDayStrip({
                   {format(parseCalendarDate(day.date), 'EEEE d MMMM')},{' '}
                   {statusOf(day.rows).toLowerCase()}
                 </button>,
-                statusOf(day.rows),
                 read.note,
-                read.figure,
+                ...(['paid', 'coming', 'late'] as const).map((kind) =>
+                  statusFigure(day.rows, kind, baseCurrency),
+                ),
               ],
             };
           })}
@@ -319,12 +314,12 @@ export function RecurringDayStrip({
   );
 }
 
-/** A legend entry: a small bar drawn as the strip draws `kind`'s days. */
+/** A legend entry: a small bar drawn as the strip draws `kind`'s days. Its word gives way before the line wraps. */
 export function DayKey({kind, children}: {kind: MonthItemKind; children: ReactNode}) {
   return (
-    <span className='flex items-center gap-1'>
-      <span aria-hidden='true' className={cn('h-2.5 w-2 rounded-t-xs', DAY_BAR[kind])} />
-      {children}
+    <span className='flex min-w-0 items-center gap-1'>
+      <span aria-hidden='true' className={cn('h-2.5 w-2 shrink-0 rounded-t-xs', DAY_BAR[kind])} />
+      <span className='truncate'>{children}</span>
     </span>
   );
 }

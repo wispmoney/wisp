@@ -223,7 +223,9 @@ function NavRowContent({
       <span className='min-w-0'>
         <span className='block text-label text-muted-foreground'>{kind}</span>
         <span className='block truncate font-medium'>{title}</span>
-        <span className='block truncate text-body-small text-muted-foreground'>{detail}</span>
+        <span data-testid='nav-row-detail' className='block text-body-small text-muted-foreground'>
+          {detail}
+        </span>
       </span>
       <ChevronRight className='size-4 shrink-0 text-muted-foreground' aria-hidden='true' />
     </>
@@ -491,6 +493,8 @@ function MonthChart({
   const monthName = (period: MerchantGroupPeriod, pattern: string) =>
     formatMonth(period.start.slice(0, 7), pattern);
   const back = shown.some((period) => netOf(period) < 0);
+  const moneyMeasure = incoming ? 'Received' : 'Paid';
+  const measure = currency ? moneyMeasure : 'Payments';
   return (
     <div data-testid='merchant-months' className='px-4 pb-2'>
       <PanelBarChart
@@ -500,11 +504,13 @@ function MonthChart({
         }))}
         series={[
           {key: 'amount', tone: incoming ? 'in' : 'out'},
-          ...(back ? [{key: 'back', tone: incoming ? ('out' as const) : ('in' as const)}] : []),
+          ...(back
+            ? [{key: 'back', tone: incoming ? ('out' as const) : ('in' as const), outlined: true}]
+            : []),
         ]}
         currency={currency}
-        label={`${incoming ? 'Received' : 'Paid'} per month, ${monthName(shown[0], 'MMM yyyy')} to ${monthName(shown[shown.length - 1], 'MMM yyyy')}. The table below lists every month.`}
-        xLabel={(index) => monthName(shown[index], 'MMM yyyy')}
+        label={`${measure} per month, ${monthName(shown[0], 'MMM yyyy')} to ${monthName(shown[shown.length - 1], 'MMM yyyy')}. The table below lists every month.`}
+        xLabel={(index) => label(shown[index], monthName(shown[index], 'MMM yyyy'))}
         xTicks={[0, shown.length - 1]}
         faded={(index) => !shown[index].complete}
         selected={selected < 0 ? undefined : selected}
@@ -523,7 +529,7 @@ function MonthChart({
         }}
       />
       <ChartTable
-        caption={incoming ? 'Received per month' : 'Paid per month'}
+        caption={`${measure} per month`}
         columns={
           currency ? ['Month', incoming ? 'Received' : 'Paid', 'Payments'] : ['Month', 'Payments']
         }

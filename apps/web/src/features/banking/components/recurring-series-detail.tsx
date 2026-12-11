@@ -14,6 +14,7 @@ import {LoadErrorState} from '@/components/shared/state-message';
 import {SwitchRow} from '@/components/shared/switch-row';
 import {TextAction} from '@/components/shared/text-action';
 import {Skeleton} from '@/components/ui/skeleton';
+import {ChartTable} from '@/features/dashboard/components/chart-table';
 import {
   PanelBarChart,
   type PanelChartNote,
@@ -28,7 +29,7 @@ import {cn} from '@/utils/cn';
 import {useGetRecurringPayments} from '../api/use-get-recurring-payments';
 import {useUpdateRecurringSeries} from '../api/use-update-recurring-series';
 import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
-import {formatBankTransactionCompactDate} from '../utils/formatters';
+import {formatBankTransactionCompactDate, formatBankTransactionDate} from '../utils/formatters';
 import {
   chartMonth,
   formatAmount,
@@ -147,7 +148,6 @@ export function RecurringSeriesDetail({
           )}
           {series.flags.includes('HIGHER_THAN_USUAL') && !ended && (
             <PropertyRow label='Latest payment'>
-              {/* The amount stays whole; the words give way on a narrow panel. */}
               <span className={cn('flex min-w-0', TONE_CLASS[riseTone(series)])}>
                 <span className='numeric whitespace-nowrap'>
                   {formatMoney(series.latestAmount, series.currency)}
@@ -381,11 +381,22 @@ function PaymentChart({
         rows={points.map(({amount}) => ({amount}))}
         series={[{key: 'amount', tone: series.direction === 'INCOME' ? 'in' : 'out'}]}
         currency={series.currency}
-        label={`${points.length} payments from ${formatBankTransactionCompactDate(first.date)} to ${formatBankTransactionCompactDate(last.date)}, between ${formatMoney(Math.min(...amounts), series.currency)} and ${formatMoney(Math.max(...amounts), series.currency)}. The dashed line marks the usual amount, ${formatWholeMoney(series.typicalAmount, series.currency)}.`}
+        label={`${points.length} payments from ${formatBankTransactionCompactDate(first.date)} to ${formatBankTransactionCompactDate(last.date)}, between ${formatMoney(Math.min(...amounts), series.currency)} and ${formatMoney(Math.max(...amounts), series.currency)}. The dashed line marks the usual amount, ${formatWholeMoney(series.typicalAmount, series.currency)}. The table below lists every payment.`}
         xLabel={(index) => format(parseCalendarDate(`${points[index].month}-01`), monthFormat)}
         xTicks={ticks}
         usual={Number(series.typicalAmount)}
         onInspect={onInspect}
+      />
+      <ChartTable
+        caption={`Last ${points.length} payments`}
+        columns={['Date', 'Amount']}
+        rows={points.map(({date, amount, index}) => ({
+          key: String(index),
+          cells: [
+            formatBankTransactionDate(date),
+            signed(series, formatMoney(amount, series.currency)),
+          ],
+        }))}
       />
     </section>
   );
