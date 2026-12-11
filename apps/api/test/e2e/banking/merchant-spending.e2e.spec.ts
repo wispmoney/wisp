@@ -123,7 +123,7 @@ describe('Merchant spending', () => {
 			bookedRow('2026-10-14', '5.00', {...burgerNl, merchantKey: 'INCOME:example burger nl', category: 'REFUND'}),
 			bookedRow('2026-10-15', '-6.00', {
 				merchantKey: 'EXPENSE:corner shop',
-				description: '  BEA, Betaalpas Corner Shop 201,PAS123 NR:XX000, 15.10.26/12:00 Example City',
+				description: '\u00a0 BEA, Betaalpas Corner Shop 201,PAS123 NR:XX000, 15.10.26/12:00 Example City',
 				counterpartyName: 'Corner Shop B.V.',
 			}),
 			bookedRow('2026-10-16', '-9.99', {

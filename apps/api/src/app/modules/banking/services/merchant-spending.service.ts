@@ -321,9 +321,12 @@ export class MerchantSpendingService {
 			.addSelect('COUNT(*)::int', 'count')
 			.andWhere(`"transaction"."merchantKey" IS NOT NULL AND NOT ${SQL_INTERNAL}`)
 			.andWhere(`("transaction"."counterpartyName" IS NOT NULL OR ${displayName} IS NOT NULL)`)
-			.andWhere(`regexp_replace(COALESCE("transaction"."description", ''), '^\\s+', '') !~* :cardLine`, {
-				cardLine: CARD_PREFIX_PATTERN.source,
-			})
+			.andWhere(
+				`regexp_replace(COALESCE("transaction"."description", ''), '^${JS_WHITESPACE}+', '') !~* :cardLine`,
+				{
+					cardLine: CARD_PREFIX_PATTERN.source,
+				},
+			)
 			.groupBy('1')
 			.addGroupBy('2')
 			.addGroupBy('3');
