@@ -1,5 +1,6 @@
 import {BANK_TRANSACTION_UNCATEGORIZED} from '@wisp/contracts';
 
+import {PropertyGroup} from '@/components/shared/property-list';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Skeleton} from '@/components/ui/skeleton';
 import {
@@ -12,8 +13,6 @@ import {CategoryName} from '@/features/dashboard/components/category-name';
 import {historyFrom} from '@/features/dashboard/utils/overview';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
-
-import {SettingsGroup} from './settings-group';
 
 function useCategoryCounts() {
   const today = useLocalDate();
@@ -39,30 +38,23 @@ export function CategoryCounts() {
     groups.push({label: 'Other', keys: [BANK_TRANSACTION_UNCATEGORIZED]});
 
   return (
-    <SettingsGroup
-      id='categories-heading'
-      title='All categories'
-      description='The categories your transactions are sorted into, with how many each holds.'
-    >
+    <PropertyGroup id='setting-category-counts' title='Transactions per category'>
       {isError ? (
         <LoadErrorState title="Couldn't load the category counts" error={error} onRetry={refetch} />
       ) : (
-        <div aria-busy={counts ? undefined : true} className='space-y-4'>
+        <div aria-busy={counts ? undefined : true}>
           {groups.map((group) => (
             <div key={group.label ?? 'categories'}>
               {group.label && (
-                <p aria-hidden='true' className={cn(CATEGORY_GROUP_LABEL, 'px-4 pb-1.5')}>
+                <p aria-hidden='true' className={cn(CATEGORY_GROUP_LABEL, 'pt-5 pb-1.5')}>
                   {group.label}
                 </p>
               )}
-              <ul
-                aria-label={group.label ?? 'Categories'}
-                className='divide-y overflow-hidden rounded-lg border bg-card'
-              >
+              <ul aria-label={group.label ?? 'Categories'}>
                 {group.keys.map((key) => (
                   <li
                     key={key}
-                    className='flex min-h-11 items-center justify-between gap-4 px-4 py-2'
+                    className='flex min-h-11 items-center justify-between gap-4 border-b border-border/60 py-2'
                   >
                     <CategoryName category={key} className='text-body' />
                     {counts ? (
@@ -85,6 +77,6 @@ export function CategoryCounts() {
           ))}
         </div>
       )}
-    </SettingsGroup>
+    </PropertyGroup>
   );
 }

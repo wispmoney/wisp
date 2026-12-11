@@ -112,7 +112,7 @@ const PAGES: PageScan[] = [
     visitor: 'seeded owner',
     ready: (page) =>
       page
-        .getByRole('region', {name: 'All categories'})
+        .getByRole('region', {name: 'Transactions per category'})
         .getByRole('listitem')
         .filter({hasText: /^Shopping\s*\d+$/}),
   },

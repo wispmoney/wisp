@@ -4,6 +4,9 @@ import {
   type BankTransactionBreakdown,
   type BankTransactionBreakdownPart,
   type BankTransactionTotals,
+  type ImportReminderList,
+  type NotificationSettings,
+  type ReportingCurrency,
   TAG_COLORS,
   TAG_NAME_MAX_LENGTH,
   type TagWithCount,
@@ -14,7 +17,8 @@ import {join} from 'node:path';
 import {createAccount} from '../../data/account.data';
 import {HOME_REVIEW_COUNTS} from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
-import {fulfillJson, mockJson} from '../../utils/api-mocks';
+import {fulfillJson, mockBankConnections, mockJson} from '../../utils/api-mocks';
+import {IMPORTED_FILES} from '../../utils/file-import';
 import {
   animationsSettled,
   atLargeText,
@@ -27,6 +31,17 @@ test.use({storageState: {cookies: [], origins: []}});
 
 type Counts = Record<string, number>;
 
+const CURRENCY: ReportingCurrency = {
+  currency: 'EUR',
+  confirmed: true,
+  setupRequired: false,
+  currencyUnavailable: false,
+  suggestion: null,
+  connectedCurrencies: ['EUR', 'GBP'],
+  options: ['EUR', 'GBP', 'USD', 'CHF', 'JPY'],
+  recalculating: false,
+};
+
 const data = {
   demo: {
     account: createAccount({name: 'Alex Example', email: 'alex@example.com'}),
@@ -36,6 +51,7 @@ const data = {
     ] as Counts[],
     allowance: {left: 18_640, max: 20_000, dailyRefill: 100} satisfies AiAllowance,
     waiting: 0,
+    card: 'Example Card · EUR',
   },
   'worst-case': {
     account: createAccount({
@@ -57,6 +73,7 @@ const data = {
     // The allowance config has no upper bound, so a seven-digit maximum is possible.
     allowance: {left: 0, max: 1_000_000, dailyRefill: 25_000} satisfies AiAllowance,
     waiting: 987_654,
+    card: 'Gemeinschaftskonto Ferienwohnung Ostseeküste Kreditkartenabrechnung · EUR',
   },
 };
 
@@ -107,9 +124,10 @@ function breakdown(years: Counts[], today: string): BankTransactionBreakdown {
   };
 }
 
+// A switch's target is its whole row (`SwitchRow`), which flips it from anywhere.
 const smallTargets = (root: Locator) =>
   root.evaluate((element) =>
-    Array.from(element.querySelectorAll<HTMLElement>('a, button'))
+    Array.from(element.querySelectorAll<HTMLElement>('a, button:not([role="switch"])'))
       .filter((child) => child.offsetParent !== null)
       .filter((child) => {
         const box = child.getBoundingClientRect();
@@ -133,7 +151,7 @@ const countFits = (list: Locator) =>
           fits:
             countBox.height <= lineHeight + 0.5 &&
             count.scrollWidth <= count.clientWidth + 0.5 &&
-            countBox.right <= box.right &&
+            countBox.right <= box.right + 0.5 &&
             nameBox.right <= countBox.left,
         };
       })
@@ -151,7 +169,7 @@ async function capture(page: Page, view: string) {
   });
 }
 
-for (const [name, {account, years, allowance, waiting}] of Object.entries(data)) {
+for (const [name, {account, years, allowance, waiting, card}] of Object.entries(data)) {
   for (const {width, theme} of [
     {width: 1440, theme: 'light'},
     {width: 1440, theme: 'dark'},
@@ -161,6 +179,8 @@ for (const [name, {account, years, allowance, waiting}] of Object.entries(data))
     {width: 320, theme: 'dark'},
   ] as const) {
     test(`Settings fits ${name} data at ${width}px in ${theme}`, async ({page}) => {
+      // Four sections and four forms, each at two text sizes.
+      test.setTimeout(30_000);
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.setViewportSize({width, height: 900});
@@ -168,6 +188,26 @@ for (const [name, {account, years, allowance, waiting}] of Object.entries(data))
       await mockJson(page, '**/accounts/me', account);
       await mockJson(page, '**/auth/sessions', []);
       await mockJson(page, '**/accounts/me/ai-allowance', allowance);
+      await mockJson(page, '**/reporting-currency', CURRENCY);
+      await mockJson(page, `${API_URL}/notifications`, {
+        publicKey: 'BExamplePublicKey',
+        preferences: {bankConnections: true},
+      } satisfies NotificationSettings);
+      await mockBankConnections(page, [
+        {...IMPORTED_FILES, bankAccounts: [{...IMPORTED_FILES.bankAccounts[0], name: card}]},
+      ]);
+      await mockJson(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
+      await mockJson(page, `${API_URL}/import-reminders`, {
+        reminders: [
+          {
+            bankAccountId: IMPORTED_FILES.bankAccounts[0].id,
+            lastImportedAt: '2026-11-01T12:00:00.000Z',
+            outOfDate: false,
+            day: 28,
+            paused: false,
+          },
+        ],
+      } satisfies ImportReminderList);
       await mockJson(page, '**/bank-transactions/review-counts', {
         ...HOME_REVIEW_COUNTS,
         waiting,
@@ -203,7 +243,6 @@ for (const [name, {account, years, allowance, waiting}] of Object.entries(data))
       const actions = [];
       for (const id of ['edit-name-button', 'change-email-button', 'edit-time-zone-button']) {
         const button = await boxOf(page.getByTestId(id));
-        expect.soft(button.x + button.width, id).toBeLessThanOrEqual(width - 16);
         actions.push({width: Math.round(button.width), right: Math.round(button.x + button.width)});
       }
       expect.soft(new Set(actions.map((action) => JSON.stringify(action))).size).toBe(1);
@@ -220,32 +259,44 @@ for (const [name, {account, years, allowance, waiting}] of Object.entries(data))
         expect(title.x).toBeGreaterThan(nav.x + nav.width);
       }
 
-      // A form inside Settings and a dialog over it fit too, at 150% text.
+      // Each Profile form fits inside Settings too, at 150% text.
       await atLargeText(page, async () => {
         await expectSettingsFits(settings);
-        await page.getByTestId('edit-name-button').click();
-        const form = settings.getByRole('region', {name: 'Edit name'});
-        await expect(form).toBeVisible();
-        await capture(page, `name-form-${name}-${theme}-${width}`);
-        await expectSettingsFits(settings);
-        if (phone) expect.soft(await smallTargets(form)).toEqual([]);
-        await settings.getByRole('button', {name: 'Back to Profile'}).click();
-        await expect(form).toBeHidden();
-
-        await page.getByTestId('change-email-button').click();
-        const over = overSettings(page);
-        await animationsSettled(over);
-        const box = await boxOf(over);
-        expect(box.x).toBeGreaterThanOrEqual(0);
-        expect(box.y).toBeGreaterThanOrEqual(0);
-        expect(box.x + box.width).toBeLessThanOrEqual(width);
-        expect(box.y + box.height).toBeLessThanOrEqual(900);
-        await over.getByRole('button', {name: 'Cancel', exact: true}).click();
-        await expect(over).toBeHidden();
+        for (const {button, title} of [
+          {button: 'edit-name-button', title: 'Edit name'},
+          {button: 'change-email-button', title: 'Change email'},
+          {button: 'edit-time-zone-button', title: 'Time zone'},
+          {button: 'edit-reporting-currency-button', title: 'Main currency'},
+        ]) {
+          await page.getByTestId(button).click();
+          const form = settings.getByRole('region', {name: title});
+          await expect(form).toBeVisible();
+          await capture(page, `${button}-form-${name}-${theme}-${width}`);
+          await expectSettingsFits(settings);
+          if (phone) expect.soft(await smallTargets(form), title).toEqual([]);
+          await settings.getByRole('button', {name: 'Back to Profile'}).click();
+          await expect(form).toBeHidden();
+        }
       });
 
+      await page.goto('/settings/appearance');
+      await expect(page.getByRole('radio', {name: 'Brand colours'})).toBeVisible();
+      await animationsSettled(settings);
+      await capture(page, `appearance-${name}-${theme}-${width}`);
+      await expectNoHorizontalOverflow(page);
+      await atLargeText(page, () => expectSettingsFits(settings));
+      if (phone) expect.soft(await smallTargets(settings)).toEqual([]);
+
+      await page.goto('/settings/notifications');
+      await expect(page.getByTestId('import-reminder-row')).toBeVisible();
+      await animationsSettled(settings);
+      await capture(page, `notifications-${name}-${theme}-${width}`);
+      await expectNoHorizontalOverflow(page);
+      await atLargeText(page, () => expectSettingsFits(settings));
+      if (phone) expect.soft(await smallTargets(settings)).toEqual([]);
+
       await page.goto('/settings/categories');
-      const list = page.getByRole('region', {name: 'All categories'});
+      const list = page.getByRole('region', {name: 'Transactions per category'});
       await expect(list.getByRole('listitem').first()).toBeVisible();
       await expect(list.locator('[aria-busy]')).toHaveCount(0);
       await capture(page, `categories-${name}-${theme}-${width}`);

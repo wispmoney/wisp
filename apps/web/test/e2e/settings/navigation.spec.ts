@@ -53,7 +53,7 @@ const SECTIONS = [
   {
     path: 'categories',
     label: 'Categories',
-    shows: (page: Page) => page.getByRole('region', {name: 'All categories'}),
+    shows: (page: Page) => page.getByRole('region', {name: 'Transactions per category'}),
   },
   {
     path: 'tags',

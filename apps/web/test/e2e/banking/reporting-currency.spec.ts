@@ -25,6 +25,11 @@ import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/
 import {settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
+const currencyForm = (page: Page) =>
+  settingsDialog(page).getByRole('region', {name: 'Main currency'});
+const backToProfile = (page: Page) =>
+  settingsDialog(page).getByRole('button', {name: 'Back to Profile'});
+
 const QUESTION = 'Which currency should Wisp use for totals?';
 
 const ASKING: ReportingCurrency = {
@@ -182,9 +187,9 @@ test.describe('fully mocked', () => {
     await page.goto('/settings/profile');
     await expect(page.getByTestId('account-reporting-currency')).toHaveText('RUB');
     await page.getByTestId('edit-reporting-currency-button').click();
-    const dialog = page.getByRole('dialog', {name: 'Main currency'});
-    await expect(dialog.getByRole('button', {name: 'EUR Euro'})).toBeVisible();
-    await expect(dialog.locator('[aria-current="true"]')).toHaveCount(0);
+    const form = currencyForm(page);
+    await expect(form.getByRole('button', {name: 'EUR Euro'})).toBeVisible();
+    await expect(form.locator('[aria-current="true"]')).toHaveCount(0);
 
     await page.goto('/accounts');
     await setup.getByRole('button', {name: 'Use EUR'}).click();
@@ -661,7 +666,7 @@ test.describe('fully mocked', () => {
 });
 
 test.describe('against the API', () => {
-  test('saves a reporting currency from Settings, keeps it after reload and on another device', async ({
+  test('opens the currency inside Settings, Back leaves it as it was, and a chosen one is saved, kept after reload and on another device', async ({
     page,
     browser,
     freshAccount,
@@ -673,12 +678,16 @@ test.describe('against the API', () => {
 
     const edit = page.getByTestId('edit-reporting-currency-button');
     await edit.click();
-    const dialog = page.getByRole('dialog', {name: 'Main currency'});
-    await expect(dialog).toContainText('A change recalculates totals, which can take a minute.');
-    await expect(dialog.locator('[aria-current="true"]')).toHaveCount(0);
-    await expect(dialog.getByTestId('currency-search')).not.toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
+    const form = currencyForm(page);
+    await expect(settingsDialog(page).getByRole('navigation', {name: 'Breadcrumb'})).toHaveText(
+      /^Profile\s*Main currency$/,
+    );
+    await expect(form).toContainText('A change recalculates totals, which can take a minute.');
+    await expect(form.locator('[aria-current="true"]')).toHaveCount(0);
+    await expect(form.getByTestId('currency-search')).not.toBeFocused();
+    await backToProfile(page).click();
+    await expect(form).toBeHidden();
+    await expect(edit).toBeFocused();
     await page.reload();
     await expect(value).toHaveText('Not chosen yet');
 
@@ -690,9 +699,9 @@ test.describe('against the API', () => {
       await route.fallback();
     });
     await edit.click();
-    await dialog.getByTestId('currency-search').fill('pound');
-    const gbp = dialog.getByRole('button', {name: 'GBP British Pound'});
-    await animationsSettled(dialog);
+    await form.getByTestId('currency-search').fill('pound');
+    const gbp = form.getByRole('button', {name: 'GBP British Pound'});
+    await animationsSettled(settingsDialog(page));
     const before = await boxOf(gbp);
     await gbp.click();
     try {
@@ -702,21 +711,21 @@ test.describe('against the API', () => {
     } finally {
       release();
     }
-    await expect(dialog).toBeHidden();
+    await expect(form).toBeHidden();
     await expect(value).toHaveText('GBP');
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 
     await page.reload();
     await expect(value).toHaveText('GBP');
     await edit.click();
-    await expect(dialog.getByRole('button', {name: 'GBP British Pound'})).toBeFocused();
-    await expect(dialog.getByRole('button', {name: 'GBP British Pound'})).toHaveAttribute(
+    await expect(form.getByRole('button', {name: 'GBP British Pound'})).toBeFocused();
+    await expect(form.getByRole('button', {name: 'GBP British Pound'})).toHaveAttribute(
       'aria-current',
       'true',
     );
-    await expect(dialog.getByTestId('currency-search')).not.toBeFocused();
-    await dialog.getByRole('button', {name: 'GBP British Pound'}).click();
-    await expect(dialog).toBeHidden();
+    await expect(form.getByTestId('currency-search')).not.toBeFocused();
+    await form.getByRole('button', {name: 'GBP British Pound'}).click();
+    await expect(form).toBeHidden();
 
     const other = await browser.newContext({storageState: {cookies: [], origins: []}});
     try {
@@ -730,7 +739,7 @@ test.describe('against the API', () => {
     }
   });
 
-  test('reports a failed save from Settings once: inside the open list, or as a toast once it has closed', async ({
+  test('reports a failed save from Settings once: inside the open form, or as a toast once it has closed', async ({
     page,
     freshAccount: _account,
     accountSettingsPage,
@@ -747,19 +756,19 @@ test.describe('against the API', () => {
     });
 
     await page.getByTestId('edit-reporting-currency-button').click();
-    const dialog = page.getByRole('dialog', {name: 'Main currency'});
-    await dialog.getByTestId('currency-search').fill('pound');
-    await dialog.getByRole('button', {name: 'GBP British Pound'}).click();
-    await expect(dialog.getByRole('alert')).toHaveText(failure);
+    const form = currencyForm(page);
+    await form.getByTestId('currency-search').fill('pound');
+    await form.getByRole('button', {name: 'GBP British Pound'}).click();
+    await expect(form.getByRole('alert')).toHaveText(failure);
     expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
     expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
 
     hold = new Promise<void>((resolve) => (release = resolve));
     try {
-      await dialog.getByRole('button', {name: 'GBP British Pound'}).click();
-      await expect(dialog.getByRole('alert')).toHaveCount(0);
-      await page.keyboard.press('Escape');
-      await expect(dialog).toBeHidden();
+      await form.getByRole('button', {name: 'GBP British Pound'}).click();
+      await expect(form.getByRole('alert')).toHaveCount(0);
+      await backToProfile(page).click();
+      await expect(form).toBeHidden();
     } finally {
       release();
     }

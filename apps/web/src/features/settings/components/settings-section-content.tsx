@@ -1,3 +1,4 @@
+import {PropertyList} from '@/components/shared/property-list';
 import {Skeleton} from '@/components/ui/skeleton';
 import {ImportsSettings} from '@/features/file-import/components/imports-settings';
 import {NotificationSettings} from '@/features/notifications/components/notification-settings';
@@ -10,16 +11,16 @@ import {IntegrationsSettings} from './access-tokens/integrations-settings';
 import {AccountDelete} from './account-delete/account-delete';
 import {AiCategorizationSetting} from './ai-categorization-setting';
 import {CategoryCounts} from './category-counts';
+import {ChangeRow} from './change-row';
 import {DataExportSettings} from './data-export/data-export-settings';
-import {EmailChangeDialog} from './email-change/email-change-dialog';
+import {EmailChangeForm} from './email-change/email-change-form';
 import {MerchantLogoStyleSwitcher} from './merchant-logo-style-switcher';
 import {NameChangeForm} from './name-change-form';
 import {SessionList} from './session/session-list';
-import {SettingsGroup, SettingsList, SettingsRowButton} from './settings-group';
 import {SignInSettings} from './sign-in-settings';
 import {TagSettings} from './tag-settings';
 import {ThemeSwitcher} from './theme-switcher';
-import {TimeZoneDialog} from './time-zone-dialog';
+import {TimeZoneForm} from './time-zone-form';
 import {useSettingsForm} from './use-settings-form';
 
 function ProfileSettings() {
@@ -27,49 +28,58 @@ function ProfileSettings() {
   const form = useSettingsForm();
 
   if (!currentAccount) {
-    return <Skeleton className='h-64 w-full rounded-lg bg-card' />;
+    return <Skeleton className='h-44 w-full rounded-lg' />;
   }
 
   return (
-    <SettingsList>
-      <SettingsRowButton
+    <PropertyList>
+      <ChangeRow
         id='setting-name'
         label='Name'
-        value={<span data-testid='current-account-name'>{currentAccount.name || 'Not set'}</span>}
         data-testid='edit-name-button'
-        onClick={(event) =>
+        onChange={(event) =>
           form.open(
             {title: 'Edit name', content: <NameChangeForm currentName={currentAccount.name} />},
             event.currentTarget,
           )
         }
-      />
-      <EmailChangeDialog
-        currentEmail={currentAccount.email}
-        trigger={
-          <SettingsRowButton
-            id='setting-email'
-            label='Email'
-            value={<span data-testid='current-account-email'>{currentAccount.email}</span>}
-            data-testid='change-email-button'
-          />
+      >
+        <span data-testid='current-account-name'>{currentAccount.name || 'Not set'}</span>
+      </ChangeRow>
+      <ChangeRow
+        id='setting-email'
+        label='Email'
+        data-testid='change-email-button'
+        onChange={(event) =>
+          form.open(
+            {
+              title: 'Change email',
+              content: <EmailChangeForm currentEmail={currentAccount.email} />,
+            },
+            event.currentTarget,
+          )
         }
-      />
-      <TimeZoneDialog
-        currentTimeZone={currentAccount.timeZone}
-        trigger={
-          <SettingsRowButton
-            id='setting-time-zone'
-            label='Time zone'
-            value={
-              <span data-testid='account-time-zone'>{formatTimeZone(currentAccount.timeZone)}</span>
-            }
-            data-testid='edit-time-zone-button'
-          />
+      >
+        <span data-testid='current-account-email'>{currentAccount.email}</span>
+      </ChangeRow>
+      <ChangeRow
+        id='setting-time-zone'
+        label='Time zone'
+        data-testid='edit-time-zone-button'
+        onChange={(event) =>
+          form.open(
+            {
+              title: 'Time zone',
+              content: <TimeZoneForm currentTimeZone={currentAccount.timeZone} />,
+            },
+            event.currentTarget,
+          )
         }
-      />
+      >
+        <span data-testid='account-time-zone'>{formatTimeZone(currentAccount.timeZone)}</span>
+      </ChangeRow>
       <ReportingCurrencyRow />
-    </SettingsList>
+    </PropertyList>
   );
 }
 
@@ -100,31 +110,19 @@ function DataSettings() {
 
 function AppearanceSettings() {
   return (
-    <div className='space-y-10'>
-      <SettingsGroup
-        id='theme-heading'
-        title='Theme'
-        description="System follows your device's light or dark setting."
-      >
-        <ThemeSwitcher />
-      </SettingsGroup>
-      <SettingsGroup
-        id='merchant-logos-heading'
-        title='Merchant logos'
-        description='How logos look beside your transactions.'
-      >
-        <MerchantLogoStyleSwitcher />
-      </SettingsGroup>
-    </div>
+    <PropertyList>
+      <ThemeSwitcher />
+      <MerchantLogoStyleSwitcher />
+    </PropertyList>
   );
 }
 
 function CategoriesSettings() {
   return (
-    <div className='space-y-10'>
+    <>
       <AiCategorizationSetting />
       <CategoryCounts />
-    </div>
+    </>
   );
 }
 

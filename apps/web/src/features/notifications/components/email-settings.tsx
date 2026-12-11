@@ -5,6 +5,7 @@ import {
 } from '@wisp/contracts';
 import {useId} from 'react';
 
+import {PropertyGroup, PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {SwitchRow} from '@/components/shared/switch-row';
 import {
@@ -18,11 +19,6 @@ import {Skeleton} from '@/components/ui/skeleton';
 import {useAddData} from '@/features/add-data/use-add-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {accountName} from '@/features/banking/utils/bank-account-name';
-import {
-  SettingsGroup,
-  SettingsList,
-  SettingsRow,
-} from '@/features/settings/components/settings-group';
 
 import {useImportReminders, useUpdateImportReminder} from '../api/use-import-reminders';
 import {
@@ -56,23 +52,27 @@ export function EmailSettings() {
         />
       );
     if (importOn && (!reminders.data || !bankConnections))
-      return <Skeleton className='h-32 w-full rounded-lg bg-card' />;
+      return <Skeleton className='mt-2 h-32 w-full rounded-lg' />;
     return (
-      <SettingsList>
+      <>
         {importOn && reminders.data && bankConnections && (
           <ImportReminderRows accounts={importReminderAccounts(reminders.data, bankConnections)} />
         )}
-        <SettingsRow
-          label='Security emails'
-          value='Wisp always sends these when your password or email address changes, or when someone turns off two-factor authentication.'
-        />
-      </SettingsList>
+        <PropertyList>
+          <PropertyRow id='setting-security-emails' label='Security emails' align='start'>
+            <p className='py-1.5 text-body-small text-muted-foreground max-sm:py-3 pointer-coarse:py-3'>
+              Wisp always sends these when your password or email address changes, or when someone
+              turns off two-factor authentication.
+            </p>
+          </PropertyRow>
+        </PropertyList>
+      </>
     );
   };
 
   return (
-    <SettingsGroup
-      id='email-notifications-heading'
+    <PropertyGroup
+      id='setting-emails'
       title='Emails'
       description={
         importOn
@@ -81,17 +81,20 @@ export function EmailSettings() {
       }
     >
       {emailList()}
-    </SettingsGroup>
+    </PropertyGroup>
   );
 }
 
 function ImportReminderRows({accounts}: {accounts: ImportReminderAccount[]}) {
   if (accounts.length === 0)
     return (
-      <SettingsRow
-        label='Import reminders'
-        value='Import a statement first, then turn on a reminder for its account here.'
-      />
+      <PropertyList>
+        <PropertyRow label='Import reminders' align='start'>
+          <p className='py-1.5 text-body-small text-muted-foreground max-sm:py-3 pointer-coarse:py-3'>
+            Import a statement first, then turn on a reminder for its account here.
+          </p>
+        </PropertyRow>
+      </PropertyList>
     );
   return accounts.map(({reminder, account}) => (
     <ImportReminderRow
@@ -123,6 +126,7 @@ function ImportReminderRow({
   return (
     <div data-testid='import-reminder-row'>
       <SwitchRow
+        flush
         label={name}
         status={status}
         checked={day !== null}
@@ -133,27 +137,26 @@ function ImportReminderRow({
         switchTestId='import-reminder-switch'
       />
       {day !== null && (
-        <div className='flex min-h-14 items-center justify-between gap-4 px-4 pb-3'>
-          <label htmlFor={dayId} className='text-body-small text-muted-foreground'>
-            Day of the month
-          </label>
-          <Select
-            value={String(day)}
-            disabled={update.isPending}
-            onValueChange={(value) => update.mutate({bankAccountId, day: Number(value)})}
-          >
-            <SelectTrigger id={dayId} className='w-24'>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {DAYS.map((option) => (
-                <SelectItem key={option} value={String(option)}>
-                  {option}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <PropertyList>
+          <PropertyRow label='Day of the month' htmlFor={dayId}>
+            <Select
+              value={String(day)}
+              disabled={update.isPending}
+              onValueChange={(value) => update.mutate({bankAccountId, day: Number(value)})}
+            >
+              <SelectTrigger id={dayId} className='w-24 max-w-full'>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {DAYS.map((option) => (
+                  <SelectItem key={option} value={String(option)}>
+                    {option}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </PropertyRow>
+        </PropertyList>
       )}
     </div>
   );

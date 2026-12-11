@@ -17,9 +17,18 @@ type CurrencyListProps = {
   onSelect: (currency: string) => void;
   disabled?: boolean;
   saving?: string | null;
+  /** In a dialog of its own height the list scrolls under the search; elsewhere it runs on with what holds it. */
+  scroll?: boolean;
 };
 
-export function CurrencyList({settings, value, onSelect, disabled, saving}: CurrencyListProps) {
+export function CurrencyList({
+  settings,
+  value,
+  onSelect,
+  disabled,
+  saving,
+  scroll = true,
+}: CurrencyListProps) {
   const [query, setQuery] = useState('');
   const own = settings.options.filter((code) => settings.connectedCurrencies.includes(code));
   const other = settings.options.filter((code) => !own.includes(code));
@@ -27,6 +36,47 @@ export function CurrencyList({settings, value, onSelect, disabled, saving}: Curr
     {label: 'Your accounts', codes: own.filter((code) => matchesCurrency(code, query))},
     {label: 'Other currencies', codes: other.filter((code) => matchesCurrency(code, query))},
   ].filter((group) => group.codes.length > 0);
+
+  const choices =
+    groups.length === 0 ? (
+      <p className='px-4 py-8 text-center text-body-small text-muted-foreground'>
+        No currency called &quot;{query}&quot;
+      </p>
+    ) : (
+      <div className='grid gap-3'>
+        {groups.map((group) => (
+          <section key={group.label} aria-label={group.label}>
+            <h3 className='px-2 pb-1 text-body-small font-medium text-muted-foreground'>
+              {group.label}
+            </h3>
+            <ul className={CHOICE_LIST} aria-label={group.label}>
+              {group.codes.map((code) => {
+                const isCurrent = code === value;
+                const name = currencyName(code);
+                return (
+                  <li key={code}>
+                    <button
+                      type='button'
+                      className={ROW}
+                      aria-current={isCurrent || undefined}
+                      aria-label={name === code ? code : `${code} ${name}`}
+                      disabled={disabled}
+                      onClick={() => onSelect(code)}
+                    >
+                      <span aria-hidden='true'>{isCurrent && <Check className='size-4' />}</span>
+                      <span>{code}</span>
+                      <span className='min-w-0 truncate text-right text-body-small text-muted-foreground'>
+                        {saving === code ? 'Saving…' : name !== code && name}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
+    );
 
   return (
     <div className='flex min-h-0 flex-1 flex-col'>
@@ -47,50 +97,14 @@ export function CurrencyList({settings, value, onSelect, disabled, saving}: Curr
           data-testid='currency-search'
         />
       </label>
-      <ScrollArea type='auto' className='-mx-2 min-h-0 flex-1'>
-        {groups.length === 0 ? (
-          <p className='px-4 py-8 text-center text-body-small text-muted-foreground'>
-            No currency called &quot;{query}&quot;
-          </p>
-        ) : (
-          // Clear of the scrollbar on the right, so it never touches a row.
-          <div className='grid gap-3 pr-5 pl-2'>
-            {groups.map((group) => (
-              <section key={group.label} aria-label={group.label}>
-                <h3 className='px-2 pb-1 text-body-small font-medium text-muted-foreground'>
-                  {group.label}
-                </h3>
-                <ul className={CHOICE_LIST} aria-label={group.label}>
-                  {group.codes.map((code) => {
-                    const isCurrent = code === value;
-                    const name = currencyName(code);
-                    return (
-                      <li key={code}>
-                        <button
-                          type='button'
-                          className={ROW}
-                          aria-current={isCurrent || undefined}
-                          aria-label={name === code ? code : `${code} ${name}`}
-                          disabled={disabled}
-                          onClick={() => onSelect(code)}
-                        >
-                          <span aria-hidden='true'>
-                            {isCurrent && <Check className='size-4' />}
-                          </span>
-                          <span>{code}</span>
-                          <span className='min-w-0 truncate text-right text-body-small text-muted-foreground'>
-                            {saving === code ? 'Saving…' : name !== code && name}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ))}
-          </div>
-        )}
-      </ScrollArea>
+      {scroll ? (
+        <ScrollArea type='auto' className='-mx-2 min-h-0 flex-1'>
+          {/* Clear of the scrollbar on the right, so it never touches a row. */}
+          <div className='pr-5 pl-2'>{choices}</div>
+        </ScrollArea>
+      ) : (
+        <div className='-mx-2'>{choices}</div>
+      )}
     </div>
   );
 }
