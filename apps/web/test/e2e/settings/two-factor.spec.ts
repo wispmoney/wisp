@@ -94,7 +94,23 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(setup.getByText("That code didn't work. Enter a new one.")).toBeVisible();
     await code.clear();
     await code.fill(authenticatorCode(secret));
+    // While turning on runs, the setup can't be left: its backup codes would never show.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/auth/two-factor/enable', async (route) => {
+      await held;
+      await route.fallback();
+    });
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
+    try {
+      await expect(setup.getByRole('button', {name: 'Turning on…'})).toBeDisabled();
+      await expect(settings.getByRole('button', {name: 'Back to Security'})).toBeDisabled();
+      await expect(settings.getByRole('button', {name: 'Close Settings'})).toBeDisabled();
+      await page.keyboard.press('Escape');
+      await expect(setup).toBeVisible();
+    } finally {
+      release();
+    }
 
     const saved = setup.getByRole('region', {name: 'Save your backup codes'});
     await expect(saved.getByRole('heading', {name: 'Save your backup codes'})).toBeFocused();

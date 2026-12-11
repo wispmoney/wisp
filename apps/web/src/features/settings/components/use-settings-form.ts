@@ -15,6 +15,8 @@ export type SettingsForms = {
   open: (form: SettingsFormEntry, opener: HTMLElement) => void;
   /** Closes the form that calls it; one that already closed leaves a newer form open. */
   close: () => void;
+  /** While held, nothing leaves the form or Settings: Back, ×, Escape, clicking outside and the section list. */
+  hold: (held: boolean) => void;
 };
 
 export const FormsContext = createContext<SettingsForms | null>(null);
@@ -29,6 +31,7 @@ export function useSettingsForm() {
 /** The open form, if any, for the section that holds it. */
 export function useSettingsForms() {
   const [form, setForm] = useState<OpenForm>();
+  const [held, hold] = useState(false);
   const returnFocus = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -45,5 +48,5 @@ export function useSettingsForms() {
       return undefined;
     });
 
-  return {form, open, closeForm};
+  return {form, open, closeForm, held, hold};
 }

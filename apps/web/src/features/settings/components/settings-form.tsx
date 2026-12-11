@@ -11,19 +11,19 @@ import {FormsContext, type SettingsForms, type useSettingsForms} from './use-set
  */
 export function SettingsSectionWithForms({
   section,
-  forms: {form, open, closeForm},
+  forms: {form, open, closeForm, held, hold},
   children,
 }: {
   section: string;
   forms: ReturnType<typeof useSettingsForms>;
   children: ReactNode;
 }) {
-  const sectionForms: SettingsForms = {open, close: () => form && closeForm(form)};
+  const sectionForms: SettingsForms = {open, close: () => form && closeForm(form), hold};
   return (
     <FormsContext.Provider value={sectionForms}>
       <div hidden={form !== undefined}>{children}</div>
       {form && (
-        <FormsContext.Provider value={{open, close: () => closeForm(form)}}>
+        <FormsContext.Provider value={{open, close: () => closeForm(form), hold}}>
           <section aria-labelledby='settings-form-title'>
             <nav
               aria-label='Breadcrumb'
@@ -34,6 +34,7 @@ export function SettingsSectionWithForms({
                 size='icon'
                 aria-label={`Back to ${section}`}
                 className='-ml-2 max-md:hidden'
+                disabled={held}
                 onClick={() => closeForm(form)}
               >
                 <ChevronLeft />

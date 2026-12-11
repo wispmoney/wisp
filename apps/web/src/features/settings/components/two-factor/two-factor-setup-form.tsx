@@ -36,9 +36,14 @@ type EnableDto = z.infer<typeof enableSchema>;
  * opening asks for a new secret, and the backup codes leave memory when the form closes.
  */
 export function TwoFactorSetupForm() {
-  const {close} = useSettingsForm();
+  const {close, hold} = useSettingsForm();
   const setup = useStartTwoFactorSetup();
   const enable = useEnableTwoFactor();
+  // Leaving while turning on runs would drop the backup codes it returns, which are shown only once.
+  useEffect(() => {
+    hold(enable.isPending);
+    return () => hold(false);
+  }, [enable.isPending, hold]);
   const [backupCodes, setBackupCodes] = useState<string[]>();
   const form = useForm<EnableDto>({resolver: zodResolver(enableSchema), defaultValues: {code: ''}});
   const passwordForm = usePasswordReauthForm();

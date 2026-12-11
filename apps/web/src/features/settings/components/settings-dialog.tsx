@@ -79,7 +79,7 @@ export function SettingsDialog({view}: {view: SettingsView}) {
   const section = shownView === 'index' ? undefined : settingsSection(shownView);
 
   const forms = useSettingsForms();
-  const {form, closeForm} = forms;
+  const {form, closeForm, held} = forms;
   const [formSection, setFormSection] = useState(section);
   // A form belongs to its section: leaving the section drops it unsaved.
   if (formSection !== section) {
@@ -96,7 +96,7 @@ export function SettingsDialog({view}: {view: SettingsView}) {
   const search = <SettingsSearchField value={query} onValueChange={setQuery} />;
 
   return (
-    <Dialog open onOpenChange={(open) => !open && close()}>
+    <Dialog open onOpenChange={(open) => !open && !held && close()}>
       <DialogContent
         ownScroll
         closeButton={false}
@@ -116,7 +116,10 @@ export function SettingsDialog({view}: {view: SettingsView}) {
         data-testid='settings-dialog'
       >
         {!isMobile && (
-          <div className='flex min-h-0 flex-col gap-4 overflow-y-auto border-r bg-muted/40 p-3'>
+          <div
+            inert={held}
+            className='flex min-h-0 flex-col gap-4 overflow-y-auto border-r bg-muted/40 p-3'
+          >
             <DialogTitle asChild>
               <h1 className='px-2.5 pt-1 text-card-title'>Settings</h1>
             </DialogTitle>
@@ -138,6 +141,7 @@ export function SettingsDialog({view}: {view: SettingsView}) {
                 variant='ghost'
                 size='corner'
                 aria-label={form ? `Back to ${section.label}` : 'Back to Settings'}
+                disabled={held}
                 onClick={() => (form ? closeForm(form) : show('index'))}
               >
                 <ChevronLeft />
@@ -161,7 +165,13 @@ export function SettingsDialog({view}: {view: SettingsView}) {
                 </h2>
               </>
             )}
-            <Button variant='ghost' size='corner' aria-label='Close Settings' onClick={close}>
+            <Button
+              variant='ghost'
+              size='corner'
+              aria-label='Close Settings'
+              disabled={held}
+              onClick={close}
+            >
               <X />
             </Button>
           </header>
