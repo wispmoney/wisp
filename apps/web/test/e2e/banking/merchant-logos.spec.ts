@@ -29,6 +29,7 @@ import {
   boxOf,
   expectNoHorizontalOverflow,
   expectTheme,
+  layoutShifts,
   storeTheme,
 } from '../../utils/layout';
 
@@ -620,8 +621,15 @@ test.describe('merchant logo style', () => {
     const category = appearanceSettingsPage.categoryColoursButton;
     const brand = appearanceSettingsPage.brandColoursButton;
     await expect(category).toHaveAttribute('aria-checked', 'true');
+    // Choosing an option leaves both buttons where they were.
+    const boxes = async () => ({
+      category: await category.boundingBox(),
+      brand: await brand.boundingBox(),
+    });
+    const before = await boxes();
     await brand.click();
     await expect(brand).toHaveAttribute('aria-checked', 'true');
+    expect(layoutShifts(before, await boxes())).toEqual([]);
     await brand.click();
     await expect(brand).toHaveAttribute('aria-checked', 'true');
 
