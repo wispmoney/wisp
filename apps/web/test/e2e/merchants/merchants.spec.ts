@@ -26,7 +26,9 @@ import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
+  expectTheme,
   isInScroller,
+  storeTheme,
 } from '../../utils/layout';
 import {
   barFills,
@@ -747,6 +749,7 @@ for (const scenario of [
   {name: 'desktop', width: 1440, scale: 1},
   {name: 'tablet', width: 768, scale: 1},
   {name: 'phone', width: 390, scale: 1},
+  {name: 'phone in dark', width: 390, scale: 1, theme: 'dark' as const},
   {name: 'narrow phone', width: 320, scale: 1},
   {name: 'large amounts', width: 320, scale: 1, amount: '-12345678.90', currency: 'CHF'},
   {name: 'large text', width: 320, scale: 2},
@@ -756,7 +759,6 @@ for (const scenario of [
     await mockSignedIn(page);
     await mockMerchants(page);
     await mockJson(page, `${API_URL}/merchants/${BRAND}`, worstBurger);
-    // The merchant's own list runs past its first ten rows; payments around one still come from the dated reads.
     const listed = [
       burgerTransaction(4, {transactionStatus: 'PDNG'}),
       burgerTransaction(2, {amount: '10.00', category: 'REFUND'}),
@@ -794,8 +796,10 @@ for (const scenario of [
     });
     await mockJson(page, `${API_URL}/bank-transactions/${transaction.id}`, transaction);
     await page.setViewportSize({width: scenario.width, height: 844});
+    if (scenario.theme) await storeTheme(page, scenario.theme);
     const sort = encodeURIComponent('{"by":"amount","order":"DESC"}');
     await page.goto(`/transactions?search=Burger&sort=${sort}`);
+    if (scenario.theme) await expectTheme(page, scenario.theme);
     await page.getByTestId(`bank-transaction-row-${transaction.id}`).getByRole('button').click();
     const inspector = page.getByTestId('bank-transaction-inspector');
     const history = inspector.getByTestId('merchant-link');
@@ -948,6 +952,15 @@ for (const scenario of [
       answerSecond();
     }
     await expect(listItems).toHaveCount(20);
+    expect(
+      await listItems
+        .getByRole('link')
+        .evaluateAll((links) =>
+          links.map((link) =>
+            new URL((link as HTMLAnchorElement).href).searchParams.get('transactionId'),
+          ),
+        ),
+    ).toEqual(listed.slice(0, 20).map(({id}) => id));
     if (scenario.scale > 1) await enlarge(merchant);
     await expectNoHorizontalOverflow(page);
     await animationsSettled(inspector);

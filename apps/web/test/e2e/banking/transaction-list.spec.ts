@@ -39,6 +39,7 @@ import {
   isRound,
   pageScroller,
   storeTheme,
+  wheelIntoView,
 } from '../../utils/layout';
 import {
   barFills,
@@ -2088,45 +2089,6 @@ const WORST_MERCHANT = 'b_00000000000000000000000000000001';
 const UNCONVERTED_MERCHANT = 'b_00000000000000000000000000000002';
 const INCOME_MERCHANT = 'b_00000000000000000000000000000003';
 
-/** Wheels the details' scroller, as a person would, until the element is wholly in view. */
-async function wheelIntoView(page: Page, locator: Locator) {
-  const inView = () =>
-    locator.evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      const area = element.closest('[data-radix-scroll-area-viewport]')!.getBoundingClientRect();
-      return box.top >= area.top - 1 && box.bottom <= area.bottom + 1;
-    });
-  await expect(async () => {
-    if (!(await inView())) {
-      const area = await locator.evaluate((element) => {
-        const box = element.closest('[data-radix-scroll-area-viewport]')!.getBoundingClientRect();
-        const target = element.getBoundingClientRect();
-        return {
-          x: box.x + box.width / 2,
-          y: box.y + box.height / 2,
-          by:
-            target.bottom > box.bottom + 1
-              ? target.bottom - box.bottom + 8
-              : target.top - box.top - 8,
-        };
-      });
-      // WebKit eases a wheel scroll over several frames, so boxes read before it ends move afterwards.
-      const scrolled = await locator.evaluateHandle((element) => ({
-        ended: new Promise((resolve) => {
-          element
-            .closest('[data-radix-scroll-area-viewport]')!
-            .addEventListener('scrollend', resolve, {once: true});
-          setTimeout(resolve, 2000);
-        }),
-      }));
-      await page.mouse.move(area.x, area.y);
-      await page.mouse.wheel(0, area.by);
-      await scrolled.evaluate(({ended}) => ended);
-    }
-    expect(await inView()).toBe(true);
-  }).toPass();
-}
-
 const worstMerchant = (id: string): MerchantGroup =>
   id === INCOME_MERCHANT
     ? {
@@ -3060,9 +3022,9 @@ for (const theme of ['light', 'dark'] as const) {
               themeColour(page, 'chart-in'),
             ]);
             expect(bars).toEqual([
-              [primary, '0.5', null],
+              [primary, '0.7', null],
               [primary, '1', null],
-              [chartIn, '0.1', '0.5'],
+              [chartIn, '0.14', '0.7'],
             ]);
             await expect(cells(11)).toHaveText(['October 2026', '+€80.00 back', '1 payment']);
             outflowBar = primary;

@@ -366,3 +366,42 @@ export const isRound = (locator: Locator) =>
       width === height && parseFloat(getComputedStyle(element).borderTopLeftRadius) >= width / 2
     );
   });
+
+/** Wheels the details' scroller, as a person would, until the element is wholly in view. */
+export async function wheelIntoView(page: Page, locator: Locator) {
+  const inView = () =>
+    locator.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const area = element.closest('[data-radix-scroll-area-viewport]')!.getBoundingClientRect();
+      return box.top >= area.top - 1 && box.bottom <= area.bottom + 1;
+    });
+  await expect(async () => {
+    if (!(await inView())) {
+      const area = await locator.evaluate((element) => {
+        const box = element.closest('[data-radix-scroll-area-viewport]')!.getBoundingClientRect();
+        const target = element.getBoundingClientRect();
+        return {
+          x: box.x + box.width / 2,
+          y: box.y + box.height / 2,
+          by:
+            target.bottom > box.bottom + 1
+              ? target.bottom - box.bottom + 8
+              : target.top - box.top - 8,
+        };
+      });
+      // WebKit eases a wheel scroll over several frames, so boxes read before it ends move afterwards.
+      const scrolled = await locator.evaluateHandle((element) => ({
+        ended: new Promise((resolve) => {
+          element
+            .closest('[data-radix-scroll-area-viewport]')!
+            .addEventListener('scrollend', resolve, {once: true});
+          setTimeout(resolve, 2000);
+        }),
+      }));
+      await page.mouse.move(area.x, area.y);
+      await page.mouse.wheel(0, area.by);
+      await scrolled.evaluate(({ended}) => ended);
+    }
+    expect(await inView()).toBe(true);
+  }).toPass();
+}

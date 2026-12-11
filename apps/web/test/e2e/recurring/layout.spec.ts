@@ -19,6 +19,7 @@ import {
   expectTheme,
   pageScroller,
   storeTheme,
+  wheelIntoView,
 } from '../../utils/layout';
 import {chartBars, expectAxisLabelsInside, inspectBar, panelChart} from '../../utils/panel-chart';
 
@@ -240,7 +241,7 @@ for (const [name, lists] of [
         await page.getByTestId(`recurring-series-${long.key}`).first().getByRole('button').click();
         await expect(detail).toContainText(long.name);
         const loadMore = detail.getByRole('button', {name: 'Load more'});
-        await expect(loadMore).toBeVisible();
+        await wheelIntoView(page, loadMore);
         await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
         await loadMore.click();
         await expect(loadMore).toBeHidden();
@@ -258,7 +259,7 @@ for (const [name, lists] of [
 test.describe('on a touch screen', () => {
   test.use({hasTouch: true});
 
-  test('a picked category whose name and amount fill a phone title line drops its icon, shows it again once the line widens or the note shortens, and drops it when the line narrows', async ({
+  test('a picked category whose name and amount fill a phone title line drops its icon, shows it again once the line widens or the note shortens, and drops it when the line narrows or its text grows', async ({
     page,
   }) => {
     await page.setViewportSize({width: 320, height: 900});
@@ -293,6 +294,10 @@ test.describe('on a touch screen', () => {
       await page.context().setOffline(false);
       await expect(readout).not.toContainText('€107,576.64');
       await expect(readout.locator('svg')).toHaveCount(1);
+      // Only the title line's text grows, so the line keeps its width.
+      await page.addStyleTag({content: '[data-testid="chart-readout"] { font-size: 2.5em; }'});
+      await expect(readout).toContainText('Entertainment');
+      await expect(readout.locator('svg')).toHaveCount(0);
     });
   });
 });

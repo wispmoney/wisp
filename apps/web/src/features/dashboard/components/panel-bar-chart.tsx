@@ -20,6 +20,9 @@ import {X_TICK, Y_GAP, Y_TICK, useLabelWidth} from './use-label-width';
 
 const TONES = {out: 'var(--color-chart-primary)', in: 'var(--color-chart-in)'} as const;
 
+// A faded bar keeps 3:1 against the panel, the contrast a chart mark needs to be seen.
+const FADED = 0.7;
+
 export type PanelBarSeries = {
   key: string;
   tone: keyof typeof TONES;
@@ -54,16 +57,18 @@ export function PanelChartTitle({
   const line = useRef<HTMLDivElement>(null);
   const readout = useRef<HTMLParagraphElement>(null);
   const [iconDroppedFor, setIconDroppedFor] = useState<string | null>(null);
-  const [lineWidth, setLineWidth] = useState(0);
+  const [lineSize, setLineSize] = useState('');
   if (!note && iconDroppedFor !== null) setIconDroppedFor(null);
   useEffect(() => {
     const element = line.current;
     if (!element) return;
+    const shown = readout.current!;
     const observer = new ResizeObserver(() => {
-      setLineWidth(element.clientWidth);
+      setLineSize(`${element.clientWidth}x${shown.clientHeight}`);
       setIconDroppedFor(null);
     });
     observer.observe(element);
+    observer.observe(shown);
     return () => observer.disconnect();
   }, []);
   const noteKey = note ? [note.when, note.amount, note.detail].join('|') : null;
@@ -73,7 +78,7 @@ export function PanelChartTitle({
     if (!showIcon || !shown || !note) return;
     if ([shown, ...shown.children].some((part) => part.scrollWidth > part.clientWidth))
       setIconDroppedFor(noteKey);
-  }, [note, noteKey, showIcon, lineWidth]);
+  }, [note, noteKey, showIcon, lineSize]);
   return (
     <div ref={line} className='flex min-h-7 min-w-0 items-center gap-3'>
       <Heading
@@ -236,15 +241,18 @@ export function PanelBarChart({
                 isAnimationActive={false}
               >
                 {faded &&
-                  data.map(({index}) => (
-                    <Cell
-                      key={index}
-                      stroke={edge}
-                      strokeWidth={edgeWidth}
-                      fillOpacity={faded(index) ? fill / 2 : fill}
-                      strokeOpacity={faded(index) ? 0.5 : 1}
-                    />
-                  ))}
+                  data.map(({index}) => {
+                    const opacity = faded(index) ? FADED : 1;
+                    return (
+                      <Cell
+                        key={index}
+                        stroke={edge}
+                        strokeWidth={edgeWidth}
+                        fillOpacity={Math.round(fill * opacity * 100) / 100}
+                        strokeOpacity={opacity}
+                      />
+                    );
+                  })}
               </Bar>
             );
           })}

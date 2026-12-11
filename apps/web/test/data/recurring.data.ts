@@ -252,7 +252,7 @@ export function worstCaseRecurring(): RecurringSeriesLists {
       }),
       recurringSeries({
         key: key(12),
-        name: 'Example Zürich Versicherungs-Gesellschaft',
+        name: 'ExampleZürichVersicherungsGesellschaftAktiengesellschaft',
         currency: 'CHF',
         cadence: 'QUARTERLY',
         typicalAmount: '11482.40',
