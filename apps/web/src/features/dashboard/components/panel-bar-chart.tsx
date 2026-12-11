@@ -66,7 +66,7 @@ export function PanelChartTitle({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const noteKey = note && [note.when, note.amount, note.detail].join('|');
+  const noteKey = note ? [note.when, note.amount, note.detail].join('|') : null;
   const showIcon = !!note?.icon && iconDroppedFor !== noteKey;
   useLayoutEffect(() => {
     const shown = readout.current;

@@ -232,7 +232,6 @@ for (const [name, lists] of [
       }
       await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
 
-      // A series with more payments than the panel lists shows them ten at a time.
       const long = [...data.expenses.series, ...data.income.series].find(
         (one) => one.transactionCount > 10 && !one.hidden && one.status === 'ACTIVE',
       );
@@ -241,6 +240,8 @@ for (const [name, lists] of [
         await page.getByTestId(`recurring-series-${long.key}`).first().getByRole('button').click();
         await expect(detail).toContainText(long.name);
         const loadMore = detail.getByRole('button', {name: 'Load more'});
+        await expect(loadMore).toBeVisible();
+        await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
         await loadMore.click();
         await expect(loadMore).toBeHidden();
         await expectLoaded(detail);
@@ -283,7 +284,6 @@ test.describe('on a touch screen', () => {
       await expect(readout.locator('svg')).toHaveCount(0);
       await page.setViewportSize({width: 440, height: 900});
       await expect(readout.locator('svg')).toHaveCount(0);
-      // Read again after a reconnect, the same category costs less and its note fits beside the icon.
       const cheaper = worstCaseRecurring();
       cheaper.expenses.series = cheaper.expenses.series.map((one) =>
         one.category === 'ENTERTAINMENT' ? {...one, monthlyEquivalent: '1.00'} : one,

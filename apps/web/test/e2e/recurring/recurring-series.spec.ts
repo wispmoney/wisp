@@ -939,6 +939,7 @@ test('a later page of a recurring payment’s payments that fails keeps the list
     answerLast();
   }
   await expect(listed).toHaveCount(40);
+  expect(await listedIds()).toEqual(payments.slice(0, 40).map(({id}) => id));
   await loadMore.click();
   await expect(listed).toHaveCount(45);
   expect(await listedIds()).toEqual(payments.map(({id}) => id));

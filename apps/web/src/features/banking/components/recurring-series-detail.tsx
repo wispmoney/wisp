@@ -66,7 +66,7 @@ export function RecurringSeriesDetail({
 }) {
   const {update, isPending: busy, saving} = useUpdateRecurringSeries();
   const query = useGetRecurringPayments(series.key);
-  // The chart reads the latest twelve from the same pages the list shows ten of at a time.
+  // The chart's twelve payments come from these pages, so a page holds more than the list first shows.
   const {loaded: transactions, listed, more} = useListedTransactions(query);
   const total = query.data?.pages[query.data.pages.length - 1].total ?? series.transactionCount;
   const income = series.direction === 'INCOME';

@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {
   BankTransaction,
   MerchantGroup,
@@ -752,6 +752,7 @@ for (const scenario of [
   {name: 'large text', width: 320, scale: 2},
 ]) {
   test(`transaction details open their merchant in place on ${scenario.name}`, async ({page}) => {
+    test.slow();
     await mockSignedIn(page);
     await mockMerchants(page);
     await mockJson(page, `${API_URL}/merchants/${BRAND}`, worstBurger);
@@ -775,14 +776,16 @@ for (const scenario of [
     const secondAnswered = new Promise<void>((resolve) => (answerSecond = resolve));
     await page.route(`${API_URL}/bank-transactions?**`, async (route) => {
       const params = new URL(route.request().url()).searchParams;
-      if (params.get('pagination[pageIndex]') === '1') await secondAnswered;
       if (
         !params.has('filter[merchantGroup]') ||
         [...params.keys()].some((key) => key.includes('date'))
       )
         return route.fallback();
+      const index = Number(params.get('pagination[pageIndex]'));
+      if (index === 1) await secondAnswered;
       const size = Number(params.get('pagination[pageSize]'));
-      const start = Number(params.get('pagination[pageIndex]')) * size;
+      // A transaction synced after the first read moves every later page down by one.
+      const start = Math.max(0, index * size - 1);
       return fulfillJson(route, {transactions: listed.slice(start, start + size), total: 25});
     });
     const transaction = burgerTransaction(4, {
@@ -810,10 +813,10 @@ for (const scenario of [
     const listView = new URL(page.url()).search;
     expect(listView).toContain('search=Burger');
     expect(listView).toContain('amount');
-    if (scenario.scale > 1) {
-      // Enlarge text without also doubling rem-based padding and icon dimensions.
-      await inspector.evaluate((root, scale) => {
-        const text = [...root.querySelectorAll<HTMLElement>('h2, p, span, a')].map((el) => ({
+    // Enlarge text without also doubling rem-based padding and icon dimensions.
+    const enlarge = (root: Locator) =>
+      root.evaluate((element: Element, scale: number) => {
+        const text = [...element.querySelectorAll<HTMLElement>('h2, p, span, a')].map((el) => ({
           el,
           size: parseFloat(getComputedStyle(el).fontSize),
           line: parseFloat(getComputedStyle(el).lineHeight),
@@ -823,7 +826,7 @@ for (const scenario of [
           if (Number.isFinite(line)) el.style.lineHeight = `${line * scale}px`;
         }
       }, scenario.scale);
-    }
+    if (scenario.scale > 1) await enlarge(inspector);
     await animationsSettled(inspector);
     const amount = inspector.getByTestId('bank-transaction-detail-amount');
     const properties = inspector.getByTestId('transaction-properties');
@@ -934,6 +937,19 @@ for (const scenario of [
       'Not in totals2 transactions without a converted amount',
     ]);
     await expectNoHorizontalOverflow(page);
+    const listItems = merchant.getByRole('region', {name: 'Transactions'}).getByRole('listitem');
+    await expect(listItems).toHaveCount(10);
+    const loadMore = merchant.getByRole('button', {name: 'Load more'});
+    try {
+      await loadMore.click();
+      await expect(loadMore).toHaveAttribute('aria-busy', 'true');
+      await expect(listItems).toHaveCount(10);
+    } finally {
+      answerSecond();
+    }
+    await expect(listItems).toHaveCount(20);
+    if (scenario.scale > 1) await enlarge(merchant);
+    await expectNoHorizontalOverflow(page);
     await animationsSettled(inspector);
     // Nothing reaches past the panel: the name wraps to two lines at most and the statement names wrap whole.
     const spill = await merchant.evaluate((root) => {
@@ -977,18 +993,6 @@ for (const scenario of [
         tile: [36, 36],
       });
     }
-    const listItems = merchant.getByRole('region', {name: 'Transactions'}).getByRole('listitem');
-    await expect(listItems).toHaveCount(10);
-    const loadMore = merchant.getByRole('button', {name: 'Load more'});
-    try {
-      await loadMore.click();
-      await expect(loadMore).toHaveAttribute('aria-busy', 'true');
-      await expect(listItems).toHaveCount(10);
-    } finally {
-      answerSecond();
-    }
-    await expect(listItems).toHaveCount(20);
-    await expectNoHorizontalOverflow(page);
     const last = rows.last();
     await merchant.hover();
     expect(await last.evaluate(isInView)).toBe(false);
