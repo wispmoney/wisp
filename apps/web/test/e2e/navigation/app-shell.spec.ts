@@ -690,7 +690,7 @@ test("a phone's status bar takes the colour of the page under it, signed in and 
   await page.goto('/');
   await expect(page.getByTestId('app-tab-bar')).toBeVisible();
   for (const colorScheme of ['light', 'dark'] as const) {
-    // The app reads the system scheme as it loads.
+    // eslint-disable-next-line no-restricted-syntax -- the status bar follows the system scheme, which this test sets.
     await page.emulateMedia({colorScheme});
     await page.reload();
     await expect(page.getByTestId('app-tab-bar')).toBeVisible();
@@ -702,6 +702,7 @@ test("a phone's status bar takes the colour of the page under it, signed in and 
   await page.goto('/login');
   await expect(page.getByTestId('app-tab-bar')).toHaveCount(0);
   for (const colorScheme of ['light', 'dark'] as const) {
+    // eslint-disable-next-line no-restricted-syntax -- the status bar follows the system scheme, which this test sets.
     await page.emulateMedia({colorScheme});
     await page.reload();
     await expect(page.getByRole('heading', {level: 1})).toBeVisible();

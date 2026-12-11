@@ -33,13 +33,11 @@ const NO_STILL_TEST_NAME = {
 };
 const THEME_HELPERS =
   'Set the theme with storeTheme and assert it with expectTheme (test/utils/layout.ts).';
-// Files whose subject is the theme mechanism itself: the helpers, the Appearance page object, the theme setting, and
-// the status bar's colour, which follows the system scheme on signed-out pages.
+// Files whose subject is the theme mechanism itself: the helpers, the Appearance page object and the theme setting.
 const THEME_MECHANISM_FILES = [
   'test/utils/layout.ts',
   'test/pages/appearance-settings.page.ts',
   'test/e2e/settings/theme.spec.ts',
-  'test/e2e/navigation/app-shell.spec.ts',
 ];
 
 export default [
@@ -139,8 +137,7 @@ export default [
         'error',
         NO_STILL_TEST_NAME,
         {
-          selector:
-            "CallExpression[callee.property.name='emulateMedia'] > ObjectExpression > Property[key.name='colorScheme']",
+          selector: "ObjectExpression > Property[key.name='colorScheme']",
           message: THEME_HELPERS,
         },
         {selector: "Literal[value='vite-ui-theme']", message: THEME_HELPERS},

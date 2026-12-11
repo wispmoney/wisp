@@ -4,6 +4,7 @@ import {createAccount} from '../data/account.data';
 import {createBankTransaction} from '../data/bank-transaction.data';
 import {expect, test} from '../fixtures';
 import {mockApi} from '../utils/api-mocks';
+import {expectTheme, storeTheme} from '../utils/layout';
 import {openTransactionFilter} from '../utils/transaction-filters';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -43,7 +44,7 @@ async function expectFocusOutline(mark: Locator) {
 for (const width of [1440, 390]) {
   for (const colorScheme of ['light', 'dark'] as const) {
     test.describe(`at ${width}px in ${colorScheme}`, () => {
-      test.use({viewport: {width, height: 900}, colorScheme});
+      test.use({viewport: {width, height: 900}});
 
       test('the focused month select of the date calendar shows an outline', async ({page}) => {
         await page.clock.setFixedTime(new Date('2026-10-15T12:00:00Z'));
@@ -52,8 +53,9 @@ for (const width of [1440, 390]) {
           transactions: [createBankTransaction({bookingDate: '2026-10-05'})],
           total: 1,
         });
+        await storeTheme(page, colorScheme);
         await page.goto('/transactions');
-        await expect(page.locator('html')).toContainClass(colorScheme);
+        await expectTheme(page, colorScheme);
         const filter = await openTransactionFilter(page, 'Date');
         await filter.getByRole('radio', {name: 'Custom', exact: true}).click();
         // Reached by keyboard, so the browser shows focus.
@@ -66,8 +68,9 @@ for (const width of [1440, 390]) {
 
       test('the active slot of the verification code shows an outline', async ({page}) => {
         await signInAs(page, false);
+        await storeTheme(page, colorScheme);
         await page.goto('/verify-email');
-        await expect(page.locator('html')).toContainClass(colorScheme);
+        await expectTheme(page, colorScheme);
         const code = page.getByRole('textbox', {name: '6-digit verification code'});
         await code.focus();
         await code.pressSequentially('12');

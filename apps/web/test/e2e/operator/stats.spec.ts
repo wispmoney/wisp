@@ -12,7 +12,13 @@ import {createAccount} from '../../data/account.data';
 import {createOperatorSettings, createOperatorStats} from '../../data/operator.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockApi} from '../../utils/api-mocks';
-import {atLargeText, brokenAmounts, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  atLargeText,
+  brokenAmounts,
+  expectNoHorizontalOverflow,
+  expectTheme,
+  storeTheme,
+} from '../../utils/layout';
 import {signInAsOperator} from '../../utils/operator';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -20,13 +26,14 @@ test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterda
 for (const width of [1440, 1280, 390, 320]) {
   for (const colorScheme of ['light', 'dark'] as const) {
     test.describe(`at ${width}px in ${colorScheme}`, () => {
-      test.use({viewport: {width, height: 900}, colorScheme});
+      test.use({viewport: {width, height: 900}});
 
       test('shows the operator both charts and the counts by source', async ({page}) => {
         await signInAsOperator(page);
         await mockApi(page, '**/operator/stats', createOperatorStats());
+        await storeTheme(page, colorScheme);
         await page.goto('/stats');
-        await expect(page.locator('html')).toContainClass(colorScheme);
+        await expectTheme(page, colorScheme);
         await expect(page.getByRole('heading', {name: 'Stats', level: 1})).toBeVisible();
 
         await expect(
