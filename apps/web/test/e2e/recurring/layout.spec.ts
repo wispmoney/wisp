@@ -117,6 +117,8 @@ for (const [name, lists] of [
 ] as const) {
   for (const {width, theme} of layouts) {
     test(`Recurring fits ${name} data at ${width}px in ${theme}`, async ({page, browserName}) => {
+      // The worst case also opens a long series and loads its later payments, past 10 s in WebKit.
+      test.slow(name === 'worst-case');
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.setViewportSize({width, height: 1000});
