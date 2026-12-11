@@ -2110,8 +2110,18 @@ async function wheelIntoView(page: Page, locator: Locator) {
               : target.top - box.top - 8,
         };
       });
+      // WebKit eases a wheel scroll over several frames, so boxes read before it ends move afterwards.
+      const scrolled = await locator.evaluateHandle((element) => ({
+        ended: new Promise((resolve) => {
+          element
+            .closest('[data-radix-scroll-area-viewport]')!
+            .addEventListener('scrollend', resolve, {once: true});
+          setTimeout(resolve, 2000);
+        }),
+      }));
       await page.mouse.move(area.x, area.y);
       await page.mouse.wheel(0, area.by);
+      await scrolled.evaluate(({ended}) => ended);
     }
     expect(await inView()).toBe(true);
   }).toPass();
