@@ -2,8 +2,7 @@ import type {RecurringSeriesLists} from '@wisp/contracts';
 
 import {RECURRING_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
-import {boxOf, expectNoHorizontalOverflow, pageScroller} from '../../utils/layout';
-import {chartBars, inspectBar, panelChart} from '../../utils/panel-chart';
+import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {closeDetails, detail, figureOf, row, section, showView} from '../../utils/recurring';
 
 // The owner seeded with this month's payments (apps/api/scripts/seed-data/seed-recurring-data.ts); only this flow reads
@@ -36,7 +35,7 @@ for (const viewport of [
 ]) {
   const wide = viewport.width >= 1024;
 
-  test(`shows what is left to pay this month by day, then next month, opens a bill at its address and hides it with undo at ${viewport.width}px`, async ({
+  test(`shows what is left to pay this month in a bar and by day, then next month, opens a bill at its address and hides it with undo at ${viewport.width}px`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
@@ -44,63 +43,30 @@ for (const viewport of [
 
     await expect(page.getByRole('radio', {name: 'This month'})).toBeChecked();
     await expect(figureOf(page)).toHaveText(
-      'Left to pay in October€117.00€29.99 paid of €146.99 · +€2,500.00 income to come',
+      'Left to pay in October€117.00Bills this month€29.99 paid of €146.99 · +€2,500.00 income to come',
     );
-
-    const strip = page.getByTestId('recurring-day-strip');
-    await expect(strip.locator('[data-day]')).toHaveCount(31);
-    await expect(strip.getByTestId('recurring-day-2026-10-03')).toHaveAttribute(
-      'data-kind',
-      'paid',
-    );
-    await expect(strip.getByTestId('recurring-day-2026-10-12')).toHaveAttribute(
-      'data-kind',
-      'late',
-    );
-    await expect(strip.getByTestId('recurring-day-2026-10-20')).toHaveAttribute(
-      'data-kind',
-      'coming',
-    );
-    await expect(strip.getByTestId('recurring-day-2026-10-01')).not.toHaveAttribute('data-kind');
     const chart = page.getByTestId('recurring-chart');
     const readout = chart.getByTestId('chart-readout');
-    await expect(chart.getByRole('heading', {name: 'Days this month'})).toBeVisible();
-    await expect(chart.getByText('Paid', {exact: true}).first()).toBeVisible();
-    await expect(chart.getByText('Coming', {exact: true}).first()).toBeVisible();
-    await expect(chart.getByText('Late', {exact: true}).first()).toBeVisible();
-    const [stripTop, listTop] = await Promise.all([
-      boxOf(strip),
-      boxOf(page.locator('main section[aria-label] h2').first()),
-    ]);
-    await strip.getByTestId('recurring-day-2026-10-20').hover();
-    await expect(readout).toHaveText('Tue 20 Oct');
-    await expect(chart.getByText('Coming', {exact: true}).first()).toBeHidden();
-    await expect(figureOf(page)).toHaveText('Due that day€40.00Example Internet');
-    expect((await boxOf(strip)).y).toBe(stripTop.y);
-    expect((await boxOf(page.locator('main section[aria-label] h2').first())).y).toBe(listTop.y);
-    await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
-    await expect(readout).toHaveText('');
+    await expect(chart.getByRole('img')).toHaveAccessibleName(
+      'Paid €29.99, Late €77.00, Still due €40.00',
+    );
+    const segments = chart.getByTestId('recurring-bar-segment');
+    const widths = await segments.evaluateAll((parts) =>
+      parts.map((part) => part.getBoundingClientRect().width),
+    );
+    expect(widths).toHaveLength(3);
+    // Each part's length follows its amount.
+    expect(widths[1] / widths[0]).toBeCloseTo(77 / 29.99, 1);
+    expect(widths[2] / widths[0]).toBeCloseTo(40 / 29.99, 1);
+    const listTop = await boxOf(page.locator('main section[aria-label] h2').first());
+    await segments.nth(1).hover();
+    await expect(readout).toHaveText('Late · €77.00');
     await expect(figureOf(page)).toContainText('Left to pay in October€117.00');
-    await strip.getByTestId('recurring-day-2026-10-03').hover();
-    await expect(readout).toHaveText('Sat 3 Oct');
-    const dayAction = page.getByRole('button', {name: 'Tuesday 20 October, coming'});
-    await dayAction.focus();
-    await expect(readout).toHaveText('Tue 20 Oct');
-    await expect(figureOf(page)).toHaveText('Due that day€40.00Example Internet');
-    await expect(strip.getByTestId('recurring-day-2026-10-20')).toHaveCSS('outline-style', 'solid');
-    await dayAction.blur();
-    await expect(readout).toHaveText('Sat 3 Oct');
+    expect(await boxOf(page.locator('main section[aria-label] h2').first())).toEqual(listTop);
+    await segments.nth(2).hover();
+    await expect(readout).toHaveText('Still due · €40.00');
     await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
     await expect(readout).toHaveText('');
-    await expect(
-      chart.getByRole('table', {name: 'Payments by day, October 2026'}).getByRole('row'),
-    ).toHaveText([
-      'DayPaymentsPaidComingLate',
-      'Saturday 3 October, paidExample Gym€29.99',
-      'Monday 12 October, lateExample Energy€77.00',
-      'Tuesday 20 October, comingExample Internet€40.00',
-      'Sunday 25 October, comingExample Employer+€2,500.00',
-    ]);
 
     await expect(
       page.locator('main section[aria-label] h2, main section[aria-label] > button'),
@@ -126,17 +92,9 @@ for (const viewport of [
     await expect(row(november, {name: 'Example Insurer'})).toContainText('Quarterly · 25 Nov');
     await expectNoHorizontalOverflow(page);
 
-    await strip.getByTestId('recurring-day-2026-10-20').click();
-    // The page scrolls toward the day, as far as the page is long.
-    await expect
-      .poll(() => pageScroller(page).evaluate((element) => element.scrollTop))
-      .toBeGreaterThan(0);
-    await expect(section(page, 'Tuesday 20 October')).toBeInViewport();
-    await pageScroller(page).evaluate((element) => element.scrollTo(0, 0));
-    await strip.getByTestId('recurring-day-2026-10-03').click();
+    await paidFold.click();
     await expect(paidFold).toHaveAttribute('aria-expanded', 'true');
     await expect(row(section(page, 'Paid in October'), GYM)).toContainText('Paid 3 Oct');
-    await expect(section(page, 'Paid in October')).toBeInViewport();
 
     await row(section(page, 'Late'), ENERGY).getByRole('button').click();
     await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
@@ -160,51 +118,41 @@ for (const viewport of [
     await expect(figureOf(page)).toContainText('Left to pay in October€117.00');
   });
 
-  test(`shows what bills cost by category and over the next 12 months with income last, and the late count leads back to Late at ${viewport.width}px`, async ({
+  test(`shows what bills cost by category, the quarterly and yearly bills coming up, then income, and the late count leads back to Late at ${viewport.width}px`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
     await page.goto('/recurring');
+    const summary = await boxOf(figureOf(page));
     const listTop = async () =>
       (await boxOf(page.locator('main section[aria-label] h2').first())).y;
     const monthTop = await listTop();
     await showView(page, 'All');
-    expect(Math.abs((await listTop()) - monthTop)).toBeLessThanOrEqual(1);
+    expect(await boxOf(figureOf(page))).toEqual(summary);
+    expect(await listTop()).toBe(monthTop);
 
-    await expect(figureOf(page)).toHaveText('Bills cost about€176.99a month, €2,123.88 a year');
+    await expect(figureOf(page)).toHaveText(
+      'Monthly bills cost about€176.99Bills by category€2,123.88 a year',
+    );
     const chart = page.getByTestId('recurring-chart');
-    await expect(chart.getByRole('heading', {name: 'Next 12 months'})).toBeVisible();
-    const months = chart.getByRole('table', {name: 'Bills expected per month'}).getByRole('row');
-    await expect(months).toHaveText([
-      'MonthBillsAmount',
-      'October 20263 bills€146.99',
-      'November 20264 bills€236.99',
-      'December 20263 bills€146.99',
-      'January 20273 bills€146.99',
-      'February 20274 bills€236.99',
-      'March 20273 bills€146.99',
-      'April 20273 bills€146.99',
-      'May 20274 bills€236.99',
-      'June 20273 bills€146.99',
-      'July 20273 bills€146.99',
-      'August 20274 bills€236.99',
-      'September 20273 bills€146.99',
-    ]);
-    const chartTop = (await boxOf(panelChart(chart).locator('svg.recharts-surface'))).y;
-    const figureBox = await boxOf(figureOf(page));
-    await inspectBar(page, chartBars(chart).nth(1));
-    await expect(chart.getByTestId('chart-readout')).toHaveText('Nov 2026');
-    await expect(figureOf(page)).toHaveText('Bills that month€2374 bills');
-    expect(await boxOf(figureOf(page))).toEqual(figureBox);
-    expect((await boxOf(panelChart(chart).locator('svg.recharts-surface'))).y).toBe(chartTop);
+    await expect(chart.getByRole('img')).toHaveAccessibleName(
+      'Housing and utilities €77.00 a month, Services €40.00 a month, Insurance €30.00 a month, Health and fitness €29.99 a month',
+    );
+    await chart.getByTestId('recurring-bar-segment').nth(2).hover();
+    await expect(chart.getByTestId('chart-readout')).toHaveText('Insurance · €30.00 a month');
+    expect(await listTop()).toBe(monthTop);
     await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
-    await expect(figureOf(page)).toHaveText('Bills cost about€176.99a month, €2,123.88 a year');
+    await expect(chart.getByTestId('chart-readout')).toHaveText('');
     await expect(page.locator('main section[aria-label] h2')).toHaveText([
+      'Coming up',
       'Housing and utilities',
       'Services',
       'Insurance',
       'Health and fitness',
       'Income',
+    ]);
+    await expect(section(page, 'Coming up').getByRole('listitem')).toHaveText([
+      'Example InsurerNovNov€90.00',
     ]);
     await expect(section(page, 'Insurance')).toContainText('€30.00 a month');
     await expect(row(section(page, 'Insurance'), {name: 'Example Insurer'})).toContainText(
@@ -212,6 +160,10 @@ for (const viewport of [
     );
     await expect(section(page, 'Income')).toContainText('+€2,500.00 a month');
     await expectNoHorizontalOverflow(page);
+
+    await row(section(page, 'Coming up'), {name: 'Example Insurer'}).getByRole('button').click();
+    await expect(detail(page)).toContainText('Example Insurer');
+    await closeDetails(page);
 
     await page.reload();
     await expect(page.getByRole('radio', {name: 'All'})).toBeChecked();
@@ -225,59 +177,19 @@ for (const viewport of [
 test.describe('on a touch screen', () => {
   test.use({hasTouch: true});
 
-  test('a tap on the day strip shows the nearest day and goes to it until Escape or a tap elsewhere, and a drag reads the days until released', async ({
-    page,
-    browserName,
-  }) => {
+  test('a tap on a part of the bar names it until Escape or a tap elsewhere', async ({page}) => {
     await page.setViewportSize({width: 390, height: 844});
     await page.goto('/recurring');
-    const strip = page.getByTestId('recurring-day-strip');
-    const readout = page.getByTestId('recurring-chart').getByTestId('chart-readout');
-    const centre = async (day: string) => {
-      const box = await boxOf(strip.getByTestId(`recurring-day-${day}`));
-      return {x: box.x + box.width / 2, y: box.y + box.height - 4};
-    };
-    const twentieth = await centre('2026-10-20');
-    // Beside the bar, still within a finger's reach of it.
-    await page.touchscreen.tap(twentieth.x + 14, twentieth.y);
-    await expect(readout).toHaveText('Tue 20 Oct');
-    await expect(figureOf(page)).toHaveText('Due that day€40.00Example Internet');
-    await expect(section(page, 'Tuesday 20 October')).toBeInViewport();
+    const chart = page.getByTestId('recurring-chart');
+    const readout = chart.getByTestId('chart-readout');
+    const segments = chart.getByTestId('recurring-bar-segment');
+    await segments.first().tap();
+    await expect(readout).toHaveText('Paid · €29.99');
     await page.keyboard.press('Escape');
     await expect(readout).toHaveText('');
-    await strip.scrollIntoViewIfNeeded();
-    const again = await centre('2026-10-20');
-    await page.touchscreen.tap(again.x, again.y);
-    await expect(readout).toHaveText('Tue 20 Oct');
+    await segments.nth(1).tap();
+    await expect(readout).toHaveText('Late · €77.00');
     await page.getByRole('heading', {name: 'Recurring', level: 1}).tap();
     await expect(readout).toHaveText('');
-
-    test.skip(browserName !== 'chromium', 'Touch drags go through Chromium DevTools.');
-    // The tap's smooth scroll ends before the page goes back to the strip.
-    await expect
-      .poll(() =>
-        pageScroller(page).evaluate(async (element) => {
-          const before = element.scrollTop;
-          await new Promise((resolve) => setTimeout(resolve, 200));
-          return element.scrollTop === before;
-        }),
-      )
-      .toBe(true);
-    await pageScroller(page).evaluate((element) => element.scrollTo(0, 0));
-    const touch = await page.context().newCDPSession(page);
-    const [third, twelfth] = await Promise.all([centre('2026-10-03'), centre('2026-10-12')]);
-    await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [third]});
-    await expect(readout).toHaveText('Sat 3 Oct');
-    for (let step = 1; step <= 6; step++)
-      await touch.send('Input.dispatchTouchEvent', {
-        type: 'touchMove',
-        touchPoints: [{x: third.x + ((twelfth.x - third.x) * step) / 6, y: third.y}],
-      });
-    await expect(readout).toHaveText('Mon 12 Oct');
-    await expect(figureOf(page)).toHaveText('Late€77.00Example Energy');
-    await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
-    await expect(readout).toHaveText('');
-    await expect(figureOf(page)).toContainText('Left to pay in October€117.00');
-    expect(await pageScroller(page).evaluate((element) => element.scrollTop)).toBe(0);
   });
 });

@@ -1,10 +1,6 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type {MouseEvent, PointerEvent, RefObject, TouchEvent} from 'react';
 
-/** A chart surface a finger inspects: it scrolls the page only up and down, and never selects or opens a menu. */
-export const CHART_TOUCH_SURFACE =
-  'touch-pan-y touch-pinch-zoom select-none [-webkit-touch-callout:none]';
-
 const HOLD_MS = 250;
 const MOVE_PX = 8;
 
@@ -39,21 +35,9 @@ function endChartInspection(area: Element | null) {
     ?.dispatchEvent(new window.MouseEvent('mouseout', {bubbles: true}));
 }
 
-/** How a chart shows the point at `x` and hides it again; Recharts' mouse path unless a chart draws its own. */
-export type ChartPointer = {
-  point: (area: HTMLDivElement | null, x: number) => void;
-  leave: (area: HTMLDivElement | null) => void;
-};
-
-const RECHARTS_POINTER: ChartPointer = {point: inspectChartAt, leave: endChartInspection};
-
 /** Touch inspects only while held; a tap remains the chart's normal click action. */
-export function useChartTouch(pointer: ChartPointer = RECHARTS_POINTER) {
+export function useChartTouch() {
   const ref = useRef<HTMLDivElement>(null);
-  const pointerRef = useRef(pointer);
-  useLayoutEffect(() => {
-    pointerRef.current = pointer;
-  });
   const gesture = useRef<Gesture | null>(null);
   const suppressClick = useRef(false);
   const tapped = useRef(false);
@@ -63,8 +47,8 @@ export function useChartTouch(pointer: ChartPointer = RECHARTS_POINTER) {
   // Recharts handles mouse/touch-move, but not pointer events or stationary touch-down.
   // Bridge inspection coordinates through its normal mouse event path, including a hold; a finger on the axis
   // labels inspects the month above it.
-  const point = (x: number) => pointerRef.current.point(ref.current, x);
-  const leave = () => pointerRef.current.leave(ref.current);
+  const point = (x: number) => inspectChartAt(ref.current, x);
+  const leave = () => endChartInspection(ref.current);
 
   const finish = useCallback(() => {
     if (gesture.current) clearTimeout(gesture.current.timer);

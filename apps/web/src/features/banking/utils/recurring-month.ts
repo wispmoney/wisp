@@ -1,11 +1,10 @@
 import type {RecurringDuePayment, RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
 
 import {formatMoney, toCents} from '@/features/dashboard/utils/money';
-import {countLabel} from '@/features/merchants/utils/merchant-format';
 
 import {formatAmount, formatEstimate, signed} from './recurring-format';
 
-export type MonthItemKind = 'late' | 'coming' | 'paid';
+type MonthItemKind = 'late' | 'coming' | 'paid';
 
 /** One payment of a counted series: made this month, still due, or expected next month. */
 export type MonthItem = {
@@ -78,7 +77,6 @@ export function laterSeries(lists: RecurringSeriesLists): RecurringSeries[] {
     );
 }
 
-/** What some payments take out (bills) and bring in (income), in base-currency cents. */
 /** Ended and hidden series, each most recently paid first, bills and income together. */
 export function pastSeries(lists: RecurringSeriesLists) {
   const all = [...lists.expenses.series, ...lists.income.series].sort(
@@ -90,6 +88,7 @@ export function pastSeries(lists: RecurringSeriesLists) {
   };
 }
 
+/** What some payments take out (bills) and bring in (income), in base-currency cents. */
 export function itemTotals(items: readonly MonthItem[]) {
   const sum = (direction: RecurringSeries['direction']) =>
     items
@@ -121,7 +120,3 @@ export function itemAmount({series, cents, kind, date}: MonthItem, baseCurrency:
       : formatMoney(cents / 100, baseCurrency),
   );
 }
-
-/** Said beside a figure that leaves out payments whose amount has no base-currency value yet. */
-export const unconvertedNote = (count: number) =>
-  `${countLabel(count, 'amount')} not converted yet`;
