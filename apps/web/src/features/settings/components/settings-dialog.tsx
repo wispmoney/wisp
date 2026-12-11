@@ -101,6 +101,12 @@ export function SettingsDialog({view}: {view: SettingsView}) {
         ownScroll
         closeButton={false}
         aria-describedby={undefined}
+        // Focusing search on a phone would raise the keyboard over the section list.
+        onOpenAutoFocus={(event) => {
+          if (!isMobile) return;
+          event.preventDefault();
+          (event.currentTarget as HTMLElement).focus();
+        }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
