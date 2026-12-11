@@ -211,4 +211,4 @@ export function useBalanceView({
   };
 }
 
-export const HEIGHT = 'min-h-36 sm:min-h-44';
+const HEIGHT = 'min-h-36 sm:min-h-44';

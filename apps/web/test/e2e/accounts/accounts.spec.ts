@@ -1886,7 +1886,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     });
   }
 
-  for (const width of [1280, 390]) {
+  for (const width of [1280, 390, 340]) {
     test(`while the list and then the balance line load at ${width}px, their placeholders are as wide and tall as what replaces them`, async ({
       page,
     }) => {
@@ -1921,25 +1921,28 @@ test.describe('mocked Enable Banking bank connection', () => {
         });
       });
       await page.goto('/accounts');
-
-      const placeholders = page
-        .getByRole('status', {name: 'Loading accounts'})
-        .locator(':scope > *');
-      await expect(placeholders).toHaveCount(2);
-      const [first, second, placeholderRow, shown] = await Promise.all([
-        boxOf(placeholders.nth(0)),
-        boxOf(placeholders.nth(1)),
-        boxOf(placeholders.nth(1).locator('li').first()),
-        boxOf(page.locator('[data-page-scroller]')),
-      ]);
-      // The bank's rows run past the content to the card's edges, by the page's inset on each side.
-      const inset = first.x - shown.x;
-      expect({x: second.x, width: second.width}).toEqual({
-        x: shown.x,
-        width: first.width + 2 * inset,
-      });
-
-      connections.open();
+      type Box = Awaited<ReturnType<typeof boxOf>>;
+      let first: Box, second: Box, placeholderRow: Box, shown: Box;
+      try {
+        const placeholders = page
+          .getByRole('status', {name: 'Loading accounts'})
+          .locator(':scope > *');
+        await expect(placeholders).toHaveCount(2);
+        [first, second, placeholderRow, shown] = await Promise.all([
+          boxOf(placeholders.nth(0)),
+          boxOf(placeholders.nth(1)),
+          boxOf(placeholders.nth(1).locator('li').first()),
+          boxOf(page.locator('[data-page-scroller]')),
+        ]);
+        // The bank's rows run past the content to the card's edges, by the page's inset on each side.
+        const inset = first.x - shown.x;
+        expect({x: second.x, width: second.width}).toEqual({
+          x: shown.x,
+          width: first.width + 2 * inset,
+        });
+      } finally {
+        connections.open();
+      }
       const group = page.getByRole('region', {name: 'Mock ASPSP'});
       await expect(group).toBeVisible();
       const total = page.getByTestId('accounts-total');
@@ -1948,7 +1951,13 @@ test.describe('mocked Enable Banking bank connection', () => {
       expect(await boxOf(group)).toEqual(second);
       expect(await boxOf(firstRow)).toEqual(placeholderRow);
 
-      trend.open();
+      try {
+        await expect(
+          page.getByTestId('accounts-total').locator('[data-slot="plot-placeholder"]'),
+        ).toBeVisible();
+      } finally {
+        trend.open();
+      }
       await expect(page.getByTestId('balance-change')).toBeVisible();
       await expect(total.locator('svg.recharts-surface')).toBeVisible();
       expect(await boxOf(total)).toEqual(first);

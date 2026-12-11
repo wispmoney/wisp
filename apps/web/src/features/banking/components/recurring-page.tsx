@@ -17,6 +17,7 @@ import {ScrollArea} from '@/components/ui/scroll-area';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {ReadoutCategoryIcon} from '@/features/dashboard/components/category-name';
 import {Bone, TextBone} from '@/features/dashboard/components/loading';
+import {PanelChartTitle} from '@/features/dashboard/components/panel-bar-chart';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
@@ -59,6 +60,8 @@ const LATE_ID = 'recurring-late';
 const DAY_HEADING =
   'flex min-h-8 items-baseline justify-between gap-3 border-b border-border/60 px-4 pt-2 pb-1 text-body-small text-muted-foreground';
 const LIST = 'divide-y divide-border/60';
+const ROW_GRID =
+  'min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 @2xl:min-h-11 @2xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,4fr)_9rem] @2xl:py-0.5';
 
 const date = (value: string) => parseCalendarDate(value);
 const day = (value: string) => format(date(value), 'd MMM');
@@ -130,13 +133,14 @@ export function RecurringHeader({
           </span>
         </Button>
       )}
-      {view && onView && (
+      {view && (
         <ToggleGroup
           type='single'
           variant='segment'
           size='segment'
           value={view}
-          onValueChange={(next) => next && onView(next as View)}
+          disabled={!onView}
+          onValueChange={(next) => next && onView?.(next as View)}
           aria-label='Show'
           className='ml-auto shrink-0'
         >
@@ -198,13 +202,13 @@ export function RecurringPage({
     [lists.expenses, lists.income].some(
       (list) => list.series.length > 0 && !accepted(list.baseCurrency),
     );
-  const alone = (content: React.ReactNode, views = false) => (
+  const alone = (content: React.ReactNode, header: Parameters<typeof RecurringHeader>[0] = {}) => (
     <div className='grid grid-cols-1 gap-6'>
-      <RecurringHeader {...(views && {view, onView: pickView})} />
+      <RecurringHeader {...header} />
       {content}
     </div>
   );
-  if (isPending || waiting) return alone(<RecurringSkeleton />, true);
+  if (isPending || waiting) return alone(<RecurringSkeleton view={view} asOf={asOf} />, {view});
   if (isError || !lists) {
     return alone(
       <LoadErrorState
@@ -788,8 +792,8 @@ function Row({ctx, series, detail, amount, hint, hintTone = 'muted', done = fals
         onClick={(event) => ctx.onOpen(series.key, event.currentTarget)}
         aria-current={selected || undefined}
         className={cn(
-          'grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring @2xl:min-h-11 @2xl:py-0.5',
-          '@2xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,4fr)_9rem]',
+          ROW_GRID,
+          'grid w-full text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
           selected ? 'wash-selection hover:wash-selection-hover' : 'hover:wash-hover',
         )}
       >
@@ -921,11 +925,11 @@ function SeriesPanel({
   );
 }
 
-/** Enough rows to fill a tall window; the list's real length is unknown until it loads. */
-const PLACEHOLDER_ROWS = 12;
+/** Enough rows for a phone's first screen; the list's real length is unknown until it loads. */
+const PLACEHOLDER_ROWS = 6;
 
-/** The summary and the list's first section as the loaded page draws them, so loading moves nothing on screen. */
-function RecurringSkeleton() {
+function RecurringSkeleton({view, asOf}: {view: View; asOf: string}) {
+  const month = view === 'month';
   return (
     <div
       role='status'
@@ -933,22 +937,24 @@ function RecurringSkeleton() {
       className='grid grid-cols-1 gap-8 max-sm:gap-6'
     >
       <div aria-hidden='true' data-placeholder='summary'>
-        <p className='text-body-small'>
-          <TextBone className='w-[10em]' />
+        <p className='truncate text-body-small text-muted-foreground'>
+          {month ? `Left to pay in ${format(date(asOf), 'MMMM')}` : 'Monthly bills cost about'}
         </p>
         <p className='mt-1 text-3xl leading-9'>
           <TextBone className='w-[4em]' />
         </p>
         <div className='mt-4'>
-          <p className='flex min-h-7 items-center text-card-title'>
-            <TextBone className='w-[8em]' />
-          </p>
+          <PanelChartTitle
+            as='h2'
+            title={month ? 'Bills this month' : 'Bills by category'}
+            note={null}
+          />
           <div className='flex h-6 items-center'>
             <Bone className='h-2 flex-1 rounded-full' />
           </div>
         </div>
         <p className='mt-1 text-body-small'>
-          <TextBone className='w-[16em]' />
+          <TextBone className='w-[16em] max-w-full' />
         </p>
       </div>
       <div aria-hidden='true' className='@container -mx-4 grid grid-cols-1 gap-2'>
@@ -961,7 +967,7 @@ function RecurringSkeleton() {
           <ul className={LIST}>
             {Array.from({length: PLACEHOLDER_ROWS}, (_, index) => (
               <li key={index} data-placeholder='row'>
-                <div className='grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 @2xl:min-h-11 @2xl:py-0.5'>
+                <div className={cn(ROW_GRID, 'grid')}>
                   <Bone className='size-9 rounded-full @2xl:size-6' />
                   <span className='min-w-0'>
                     <span className='block text-body'>
@@ -971,7 +977,10 @@ function RecurringSkeleton() {
                       <TextBone className='w-[6em]' />
                     </span>
                   </span>
-                  <span className='text-body'>
+                  <span className='hidden text-body-small @2xl:block'>
+                    <TextBone className='w-[6em]' />
+                  </span>
+                  <span className='flex justify-end text-body'>
                     <TextBone className='w-[4em]' />
                   </span>
                 </div>

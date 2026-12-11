@@ -301,8 +301,12 @@ test.describe('on a touch screen', () => {
     });
   });
 });
-for (const width of [1440, 390]) {
-  test(`while Recurring loads at ${width}px, its placeholders sit where the summary, first heading and first row land`, async ({
+for (const {width, text} of [
+  {width: 1440, text: 1},
+  {width: 390, text: 1},
+  {width: 320, text: 1.5},
+]) {
+  test(`while Recurring loads at ${width}px${text > 1 ? ' with large text' : ''}, its placeholders sit where the summary, first heading and first row land`, async ({
     page,
   }) => {
     await page.setViewportSize({width, height: 900});
@@ -315,19 +319,20 @@ for (const width of [1440, 390]) {
       await route.fallback();
     });
     await page.goto('/recurring');
-    await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
+    if (text > 1) await page.addStyleTag({content: `html { font-size: ${text * 100}%; }`});
     const parts = () =>
       page.locator('main').evaluate((main) => {
+        // Measured from under the header: its late count, which can wrap it, is known only once the list loads.
+        const top = main.querySelector('header')!.getBoundingClientRect().bottom;
         const box = (element: Element | null | undefined) => {
           if (!element) return null;
           const {x, y, width, height} = element.getBoundingClientRect();
-          return {x, y, width, height};
+          return {x, y: y - top, width, height};
         };
         const loading = main.querySelector('[role="status"]');
         const scope = loading ?? main;
         return {
-          toggle: box(main.querySelector('[role="radiogroup"]')),
+          toggle: main.querySelector('[role="radiogroup"]')?.getBoundingClientRect().width,
           summary: box(
             scope.querySelector(
               loading ? '[data-placeholder="summary"]' : '[data-testid="recurring-figure"]',
@@ -346,8 +351,16 @@ for (const width of [1440, 390]) {
           ),
         };
       });
-    const before = await parts();
-    answer();
+    let before;
+    try {
+      await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
+      await expect(page.getByRole('radio', {name: 'All'})).toBeDisabled();
+      await page.evaluate(() => document.fonts.ready);
+      await expectNoHorizontalOverflow(page);
+      before = await parts();
+    } finally {
+      answer();
+    }
     await expect(page.getByTestId('recurring-figure')).toBeVisible();
     await expectLoaded(page);
     expect(await parts()).toEqual(before);

@@ -14,7 +14,6 @@ import {
   isFileConnection,
   isReauthorizationRequired,
 } from '@/features/banking/utils/bank-sync-status';
-import {BalanceChartSkeleton} from '@/features/dashboard/components/balance-chart';
 import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
@@ -35,13 +34,16 @@ import {
 } from '../utils/account-groups';
 import {UNKNOWN_BANK, accountDetail} from '../utils/account-labels';
 import type {BalanceRange} from '../utils/balance-range';
-import {NotePlaceholder, TotalSection} from './account-charts';
+import {TotalSection} from './account-charts';
 import {JoinReviewLine} from './account-join-dialog';
 import {BankLine, BankLineButton} from './bank-line';
-import {HEIGHT as BALANCE_LINE_HEIGHT} from './use-balance-view';
 
 const money = (value: Money) => formatCurrency(value.amount, value.currency);
 const ATTENTION_ID = 'accounts-attention';
+const BANK_HEADING =
+  'min-h-11 items-center gap-2.5 border-b border-border/60 px-(--page-inset) pb-1.5';
+const ACCOUNT_ROW_GRID =
+  'min-h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-(--page-inset) py-2 @max-[17rem]:grid-cols-[auto_minmax(0,1fr)] @2xl:min-h-12 @2xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,3fr)_10rem]';
 
 export function AccountsHeader({attention}: {attention: number}) {
   return (
@@ -118,7 +120,7 @@ export function AccountsList({
     ),
   );
 
-  if (isPending) return <AccountsSkeleton />;
+  if (isPending) return <AccountsSkeleton range={range} onRange={onRange} />;
   if (isError)
     return <LoadErrorState title="Couldn't load accounts" error={error} onRetry={onRetry} />;
 
@@ -253,7 +255,7 @@ function BankSection({
 
   return (
     <section aria-labelledby={headingId} id={id} data-testid={`bank-group-${group.key}`}>
-      <div className='flex min-h-11 items-center gap-2.5 border-b border-border/60 px-(--page-inset) pb-1.5 text-body-small'>
+      <div className={cn(BANK_HEADING, 'flex text-body-small')}>
         <BankMark group={group} artwork={artwork} />
         <h2 id={headingId} className='min-w-0 truncate text-body font-medium'>
           {group.name ?? UNKNOWN_BANK}
@@ -376,7 +378,8 @@ function AccountRow({
       aria-current={open || undefined}
       data-testid={`account-row-${account.id}`}
       className={cn(
-        'grid min-h-16 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-(--page-inset) py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring @max-[17rem]:grid-cols-[auto_minmax(0,1fr)] @2xl:min-h-12 @2xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,3fr)_10rem]',
+        ACCOUNT_ROW_GRID,
+        'grid w-full text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
         open ? 'wash-selection hover:wash-selection-hover' : 'hover:wash-hover',
         account.isHidden && 'text-muted-foreground',
       )}
@@ -420,20 +423,18 @@ function Balance({entry: {account, connection}}: {entry: AccountEntry}) {
   );
 }
 
-/** The total, its line and one bank as the loaded page draws them, so loading moves nothing on screen. */
-function AccountsSkeleton() {
+function AccountsSkeleton({
+  range,
+  onRange,
+}: {
+  range: BalanceRange;
+  onRange: (range: BalanceRange) => void;
+}) {
   return (
     <div role='status' aria-label='Loading accounts' className='@container grid grid-cols-1'>
-      <div aria-hidden='true'>
-        <p className='text-body-small'>
-          <TextBone className='w-[8em]' />
-        </p>
-        <Bone className='mt-1 h-9 w-[7em]' />
-        <NotePlaceholder />
-        <BalanceChartSkeleton className={cn('mt-4', BALANCE_LINE_HEIGHT)} />
-      </div>
+      <TotalSection total={undefined} range={range} onRange={onRange} />
       <div aria-hidden='true' className='-mx-(--page-inset) mt-8 max-sm:mt-6'>
-        <div className='flex min-h-11 items-center gap-2.5 border-b border-border/60 px-(--page-inset) pb-1.5'>
+        <div className={cn(BANK_HEADING, 'flex')}>
           <Bone className='size-7 rounded-md' />
           <span className='text-body'>
             <TextBone className='w-[6em]' />
@@ -442,7 +443,7 @@ function AccountsSkeleton() {
         <ul className='divide-y divide-border/60 border-b border-border/60'>
           {Array.from({length: 2}, (_, index) => (
             <li key={index}>
-              <div className='grid min-h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-(--page-inset) py-2 @2xl:min-h-12'>
+              <div className={cn(ACCOUNT_ROW_GRID, 'grid')}>
                 <Bone className='size-9 rounded-full @2xl:size-7' />
                 <span className='min-w-0'>
                   <span className='block text-body'>
@@ -452,7 +453,10 @@ function AccountsSkeleton() {
                     <TextBone className='w-[6em]' />
                   </span>
                 </span>
-                <span className='text-body'>
+                <span className='hidden text-body-small @2xl:block'>
+                  <TextBone className='w-[6em]' />
+                </span>
+                <span className='flex justify-end text-body'>
                   <TextBone className='w-[4em]' />
                 </span>
               </div>

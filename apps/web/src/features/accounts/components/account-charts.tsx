@@ -1,4 +1,4 @@
-import {TextBone} from '@/features/dashboard/components/loading';
+import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
@@ -12,7 +12,8 @@ export function TotalSection({
   range,
   onRange,
 }: {
-  total: Money | null;
+  /** Undefined while the accounts load. */
+  total: Money | null | undefined;
   range: BalanceRange;
   onRange: (range: BalanceRange) => void;
 }) {
@@ -30,6 +31,7 @@ export function TotalSection({
         <div className='min-w-0'>
           <p className='text-body-small text-muted-foreground'>Across all accounts</p>
           {/* Mixed currencies add up only in the reporting currency, and only with every conversion. */}
+          {total === undefined && !view.shownFigure && <FigurePlaceholder />}
           {figure && (
             <div className='mt-1 grid'>
               <p
@@ -64,8 +66,18 @@ export function TotalSection({
   );
 }
 
-/** The note's line while the balance line loads, so the line under it doesn't move when the note arrives. */
-export function NotePlaceholder() {
+/** As wide as a four-figure total, the usual case for whether the range picker fits beside it. */
+function FigurePlaceholder() {
+  const typical = formatCurrency(1000, 'EUR');
+  return (
+    <p aria-hidden='true' className={cn(headlineFigure(typical), 'relative mt-1')}>
+      <span className='invisible'>{typical}</span>
+      <Bone className='absolute inset-x-0 inset-y-1' />
+    </p>
+  );
+}
+
+function NotePlaceholder() {
   return (
     <p aria-hidden='true' className={cn(NOTE, 'mt-1')}>
       <span>
