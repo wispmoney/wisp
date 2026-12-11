@@ -474,21 +474,25 @@ type PayeeRow = {key: string; payee: string | null; displayName: string | null; 
 function countPayeeNames(rows: PayeeRow[]): Map<string, Map<string, number>> {
 	const byKey = new Map<string, Map<string, number>>();
 	for (const row of rows) {
-		const payee = [row.payee, row.displayName]
-			.map(normalizeBankTransactionText)
-			.find(
-				(name) =>
-					name &&
-					getMerchantKeyName(
-						getBankTransactionMerchantKey({counterpartyName: name, creditDebitIndicator: 'DBIT'}),
-					) === row.key,
-			);
+		const payee = getPayeeName(row);
 		if (!payee) continue;
 		const counts = byKey.get(row.key) ?? new Map<string, number>();
 		counts.set(payee, (counts.get(payee) ?? 0) + row.count);
 		byKey.set(row.key, counts);
 	}
 	return byKey;
+}
+
+/**
+ * The payee field can hold someone other than the merchant (a processor collecting for a business), so it counts only
+ * when it makes the group's key. A name the bank put in the text is the one that keyed the row.
+ */
+function getPayeeName(row: PayeeRow): string | null {
+	const counterparty = normalizeBankTransactionText(row.payee);
+	const key =
+		counterparty && getBankTransactionMerchantKey({counterpartyName: counterparty, creditDebitIndicator: 'DBIT'});
+	if (counterparty && getMerchantKeyName(key) === row.key) return counterparty;
+	return normalizeBankTransactionText(row.displayName);
 }
 
 function mostFrequentPayeeName(countsPerKey: Array<Map<string, number> | undefined>): string | null {

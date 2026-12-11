@@ -22,7 +22,7 @@ const BURGER = `b_${md5('example burger')}`;
 const FRIEND = `k_${md5('alex example')}`;
 const CORNER = `k_${md5('corner shop')}`;
 const PROJECT = `k_${md5('sepa overboeking omschrijving: projectnaam: rent')}`;
-const FITNESS = `k_${md5('example fitness')}`;
+const FITNESS = `k_${md5('example fitness by design')}`;
 const SHOP = `k_${md5('example shop')}`;
 
 describe('Merchant spending', () => {
@@ -155,8 +155,8 @@ describe('Merchant spending', () => {
 			),
 			...['2026-09-07', '2026-09-08'].map((date) =>
 				bookedRow(date, '-0.10', {
-					merchantKey: 'EXPENSE:example fitness',
-					description: 'SEPA Incasso Naam: Adyen N.V. Omschrijving: Example Fitness B.V. Example City: 123',
+					description:
+						'SEPA Incasso Naam: Adyen N.V. Omschrijving: Example Fitness by Design B.V. Example City: 123',
 					counterpartyName: 'Adyen N.V.',
 					category: 'HEALTH',
 				}),
@@ -170,9 +170,7 @@ describe('Merchant spending', () => {
 				category: 'HEALTH',
 			}),
 			bookedRow('2026-09-09', '-0.10', {
-				merchantKey: 'EXPENSE:example fitness',
-				description: 'Membership',
-				counterpartyName: 'EXAMPLE FITNESS B.V.',
+				description: 'Transfer to Example Fitness by Design',
 				category: 'HEALTH',
 			}),
 		]);
@@ -240,7 +238,7 @@ describe('Merchant spending', () => {
 			expect.objectContaining({id: BURGER, spent: '999.00', count: 1}),
 			expect.objectContaining({id: FRIEND, name: 'ALEX EXAMPLE via Example Pay', spent: '3.00', count: 3}),
 			expect.objectContaining({id: PROJECT, name: 'SEPA Overboeking Omschrijving: projectnaam: RENT'}),
-			expect.objectContaining({id: FITNESS, name: 'Example Fitness B.V.', count: 3}),
+			expect.objectContaining({id: FITNESS, name: 'Example Fitness by Design B.V.', count: 3}),
 			expect.objectContaining({id: SHOP, name: 'Example Shop B.V.', count: 3}),
 		]);
 	});
