@@ -402,9 +402,11 @@ for (const width of [1440, 390]) {
     const parts = () =>
       details.evaluate((root) => {
         const top = root.getBoundingClientRect().top;
+        // A drawer's transform leaves a few hundred-thousandths of a pixel either way.
+        const tenth = (value: number) => Math.round(value * 10) / 10;
         const box = (selector: string) => {
           const {y, height} = root.querySelector(selector)!.getBoundingClientRect();
-          return {y: y - top, height};
+          return {y: tenth(y - top), height: tenth(height)};
         };
         const loading = root.querySelector('[aria-label="Loading payments chart"]');
         return {
