@@ -5,9 +5,11 @@ import {type ReactNode, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {FoldButton} from '@/components/shared/fold-button';
-import {PropertyList, PropertyRow} from '@/components/shared/property-list';
+import {PROPERTY_VALUE_HEIGHT, PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {SwitchRow} from '@/components/shared/switch-row';
+import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {besideList} from '@/hooks/use-bank-transaction-inspector';
+import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {useActiveBankAccounts} from '../api/use-active-bank-accounts';
@@ -426,5 +428,63 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
         }).catch(() => undefined)
       }
     />
+  );
+}
+
+const FIELD_BONE = cn('rounded-md', PROPERTY_VALUE_HEIGHT);
+
+/**
+ * A payment's details while they load, row for row as they land: its fields, its two switches and the bank details
+ * fold. Whether it is paid or received is unknown yet, so that row's label waits too.
+ */
+export function BankTransactionDetailsSkeleton() {
+  return (
+    <div role='status' aria-label='Loading bank transaction' className='grid grid-cols-1 gap-5'>
+      <div aria-hidden='true' data-testid='transaction-properties-placeholder'>
+        <PropertyList>
+          <PropertyRow label='Category'>
+            <Bone className={FIELD_BONE} />
+          </PropertyRow>
+          <PropertyRow label={<TextBone className='w-[5em]' />}>
+            <span>
+              <TextBone className='w-[10em]' />
+            </span>
+          </PropertyRow>
+          <PropertyRow label='Date'>
+            <span>
+              <TextBone className='w-[6em]' />
+            </span>
+          </PropertyRow>
+          <PropertyRow label='Type'>
+            <span>
+              <TextBone className='w-[7em]' />
+            </span>
+          </PropertyRow>
+          <PropertyRow label='Note'>
+            <Bone className={FIELD_BONE} />
+          </PropertyRow>
+          <PropertyRow label='Tags'>
+            <Bone className={cn('w-[6em] rounded-full', PROPERTY_VALUE_HEIGHT)} />
+          </PropertyRow>
+        </PropertyList>
+        {['Leave out of totals', 'Own transfer'].map((label) => (
+          <div
+            key={label}
+            className='flex items-center justify-between gap-4 border-b border-border/60 py-1.5'
+          >
+            <span
+              className={cn('grid content-center text-body font-medium', PROPERTY_VALUE_HEIGHT)}
+            >
+              {label}
+            </span>
+            <Bone className='h-5 w-9 rounded-full' />
+          </div>
+        ))}
+        <p className='flex min-h-11 items-center gap-1 border-b border-border/60 py-1.5 text-body-small text-muted-foreground'>
+          <ChevronRight aria-hidden='true' className='size-4 shrink-0' />
+          Bank details
+        </p>
+      </div>
+    </div>
   );
 }

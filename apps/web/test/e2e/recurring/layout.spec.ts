@@ -320,3 +320,128 @@ test.describe('on a touch screen', () => {
     });
   });
 });
+for (const {width, text} of [
+  {width: 1440, text: 1},
+  {width: 390, text: 1},
+  {width: 320, text: 1.5},
+]) {
+  test(`while Recurring loads at ${width}px${text > 1 ? ' with large text' : ''}, its placeholders sit where the summary, first heading and first row land, and run past the screen like the list`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
+    await mockRecurringPage(page, demoRecurring());
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await page.route('**/recurring-series?**', async (route) => {
+      await answered;
+      await route.fallback();
+    });
+
+    const parts = () =>
+      page.locator('main').evaluate((main) => {
+        // Measured from under the header: its late count, which can wrap it, is known only once the list loads.
+        const top = main.querySelector('header')!.getBoundingClientRect().bottom;
+        const box = (element: Element | null | undefined) => {
+          if (!element) return null;
+          const {x, y, width, height} = element.getBoundingClientRect();
+          return {x, y: y - top, width, height};
+        };
+        const loading = main.querySelector('[role="status"]');
+        const scope = loading ?? main;
+        return {
+          toggle: main.querySelector('[role="radiogroup"]')?.getBoundingClientRect().width,
+          summary: box(
+            scope.querySelector(
+              loading ? '[data-placeholder="summary"]' : '[data-testid="recurring-figure"]',
+            ),
+          ),
+          heading: box(
+            loading
+              ? scope.querySelector('[data-placeholder="heading"]')
+              : scope.querySelector('section[aria-label] > div'),
+          ),
+          // The row inside its item: an item's divider shows only when another row follows it.
+          row: box(
+            scope.querySelector(
+              loading ? '[data-placeholder="row"] > *' : 'li[data-testid^="recurring-series-"] > *',
+            ),
+          ),
+        };
+      });
+    let before;
+    try {
+      await page.goto('/recurring');
+      if (text > 1) await page.addStyleTag({content: `html { font-size: ${text * 100}%; }`});
+      await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
+      await expect(page.getByRole('radio', {name: 'All'})).toBeDisabled();
+      await page.evaluate(() => document.fonts.ready);
+      await expectNoHorizontalOverflow(page);
+      const lastRow = await page
+        .locator('[data-placeholder="row"]')
+        .last()
+        .evaluate((row) => row.getBoundingClientRect().bottom - innerHeight);
+      expect(lastRow).toBeGreaterThan(0);
+      before = await parts();
+    } finally {
+      answer();
+    }
+    await expect(page.getByTestId('recurring-figure')).toBeVisible();
+    await expectLoaded(page);
+    expect(await parts()).toEqual(before);
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`while a recurring payment's payments load at ${width}px, its chart and rows land where their placeholders were`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
+    const lists = worstCaseRecurring();
+    const variable = lists.expenses.series.find((series) => series.amountKind === 'VARIABLE')!;
+    await mockRecurringPage(page, lists);
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await page.route('**/bank-transactions?**', async (route) => {
+      if (new URL(route.request().url()).searchParams.has('filter[recurringSeriesKey]'))
+        await answered;
+      await route.fallback();
+    });
+    const details = page.getByRole('region', {name: 'Recurring payment details'});
+    const parts = () =>
+      details.evaluate((root) => {
+        const top = root.getBoundingClientRect().top;
+        // A drawer's transform leaves a few hundred-thousandths of a pixel either way.
+        const tenth = (value: number) => Math.round(value * 10) / 10;
+        const box = (selector: string) => {
+          const {y, height} = root.querySelector(selector)!.getBoundingClientRect();
+          return {y: tenth(y - top), height: tenth(height)};
+        };
+        const loading = root.querySelector('[aria-label="Loading payments chart"]');
+        return {
+          chart: box(
+            loading
+              ? '[aria-label="Loading payments chart"]'
+              : 'section[aria-labelledby="payment-chart-heading"]',
+          ),
+          facts: box('dl'),
+          payments: box('#series-payments-heading'),
+          firstRow: box(
+            loading ? 'ul[aria-label="Loading payments"] > li' : 'ul[aria-label^="Payments"] > li',
+          ).y,
+        };
+      });
+    let before;
+    try {
+      await page.goto(`/recurring?series=${variable.key}`);
+      await expect(details.getByRole('img', {name: 'Loading payments chart'})).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      before = await parts();
+    } finally {
+      answer();
+    }
+    await expect(details.getByRole('heading', {name: /^Last \d+ payments$/})).toBeVisible();
+    expect(await parts()).toEqual(before);
+  });
+}

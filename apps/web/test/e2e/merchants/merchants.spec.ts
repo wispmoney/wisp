@@ -815,6 +815,24 @@ for (const scenario of [
       /^28 Sep 2026/,
     ]);
     await expect(around.locator('[aria-current="true"]')).toContainText('14 Oct 2026');
+    // Each panel's kind line, Back and Close share one centre line, in the same place from panel to panel.
+    const centreIn = (locator: Locator) =>
+      locator.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const panel = element.closest('[data-testid="bank-transaction-inspector"]')!;
+        return box.y + box.height / 2 - panel.getBoundingClientRect().y;
+      });
+    const cornerLine = async (root: Locator, back: boolean) => {
+      const icons = [
+        root.locator('header > p > svg').first(),
+        root.getByRole('button', {name: /^Close/}).locator('svg'),
+        ...(back ? [root.getByRole('button', {name: /^Back to/}).locator('svg')] : []),
+      ];
+      const centres = await Promise.all(icons.map(centreIn));
+      for (const centre of centres) expect(Math.abs(centre - centres[0])).toBeLessThanOrEqual(0.5);
+      return centres[0];
+    };
+    const transactionLine = await cornerLine(inspector, false);
     await expect(inspector.getByTestId('history-all-payments')).toHaveText('All 25 payments');
     // Two payments have no converted amount, so no total is shown; payments in two months only draw no bars.
     await expect(inspector.getByRole('status', {name: 'Loading months'})).toHaveCount(0);
@@ -891,6 +909,7 @@ for (const scenario of [
     await expect(merchant.getByRole('heading', {name: UNBROKEN_NAME})).toBeVisible();
     await expect(merchant.locator('header').getByText('Merchant', {exact: true})).toBeVisible();
     await expect(merchant).toBeFocused();
+    expect(Math.abs((await cornerLine(merchant, true)) - transactionLine)).toBeLessThanOrEqual(0.5);
     expect(new URL(page.url()).search).toBe(listView);
     await expect(amount).toBeHidden();
     // The pointer rests where the button was, which may now be over the chart.

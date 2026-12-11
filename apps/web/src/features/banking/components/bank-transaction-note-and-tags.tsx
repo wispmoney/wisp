@@ -76,7 +76,8 @@ function Note({transaction}: {transaction: BankTransaction}) {
       htmlFor={id}
       align='start'
       status={
-        <span id={`${id}-status`} role='status' aria-live='polite' className='block text-label'>
+        // Heard, not shown: a line under the label would make the row taller while it saves. A failed save is toasted.
+        <span id={`${id}-status`} role='status' aria-live='polite' className='sr-only'>
           {saveStatus()}
         </span>
       }
@@ -99,7 +100,7 @@ function Note({transaction}: {transaction: BankTransaction}) {
         }}
         className={cn(
           fieldVariants({variant: 'muted'}),
-          'block field-sizing-content min-h-8 resize-none py-1.25 text-base wrap-anywhere placeholder:text-muted-foreground max-sm:py-2.25 md:text-body pointer-coarse:py-2.25',
+          'block field-sizing-content min-h-8 resize-none py-1.25 text-base wrap-anywhere placeholder:text-body placeholder:text-muted-foreground max-md:placeholder:leading-6 max-sm:py-2.25 md:text-body pointer-coarse:py-2.25',
         )}
       />
     </PropertyRow>

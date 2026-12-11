@@ -2,14 +2,14 @@ import {cn} from '@/utils/cn';
 
 /**
  * A placeholder for text still loading, inside the element the text will fill. That element keeps its own font
- * size and line height, so the line is as tall as it will be with the text in it.
+ * size and line height, so the line is as tall as it will be with the text in it, and never runs past it.
  */
 export function TextBone({className}: {className?: string}) {
   return (
     <span
       aria-hidden='true'
       className={cn(
-        'inline-block h-[0.75em] animate-pulse bg-muted align-middle motion-reduce:animate-none',
+        'inline-block h-[0.75em] max-w-full animate-pulse bg-muted align-middle motion-reduce:animate-none',
         className,
       )}
     />

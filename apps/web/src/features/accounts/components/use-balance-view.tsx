@@ -41,10 +41,10 @@ function trendWindow(range: BalanceRange, today: string) {
  * The range's balances from the first known one: of every shown account in the reporting currency, or of one account in
  * its own currency.
  */
-function useBalanceLine(range: BalanceRange, account?: ChartAccount) {
+function useBalanceLine(range: BalanceRange, account?: ChartAccount, waiting = false) {
   const today = useLocalDate();
   const {interval, from} = trendWindow(range, today);
-  const trend = useGetBankBalanceTrend(interval, from, today, today);
+  const trend = useGetBankBalanceTrend(interval, from, today, today, {enabled: !waiting});
   const accepted = useFiguresCurrencyAccepted();
   const balanceTrend = trend.balanceTrend;
   const line = () => {
@@ -104,13 +104,19 @@ export function useBalanceView({
   onRange,
   account,
   coveredThrough,
+  waiting,
 }: {
   range: BalanceRange;
   onRange: (range: BalanceRange) => void;
   account?: ChartAccount;
   coveredThrough?: string | null;
+  /**
+   * Holds the balance request back: the accounts list refreshes balances once a sync it reports has finished, and a
+   * line read before the list could end on a balance from before that sync.
+   */
+  waiting?: boolean;
 }) {
-  const {points, source, unit, currency, isError, today} = useBalanceLine(range, account);
+  const {points, source, unit, currency, isError, today} = useBalanceLine(range, account, waiting);
   const drill = useDrill(today, account?.id);
   const [scrubbed, setScrubbed] = useState<number | null>(null);
   const [pinned, setPinned] = useState<number | null>(null);
@@ -204,6 +210,7 @@ export function useBalanceView({
     /** Every figure the headline can show, so its size is chosen once for all of them. */
     figures: (points ?? []).map((point) => exactFigure(point.balance, currency)),
     note,
+    noteLoading: points === null && !isError,
     line,
     picker,
   };

@@ -1905,39 +1905,105 @@ test.describe('mocked Enable Banking bank connection', () => {
     });
   }
 
-  test('while the list loads, shows a total and a bank placeholder as wide as the loaded ones', async ({
-    page,
-  }) => {
-    await page.setViewportSize({width: 1280, height: 900});
-    await mockBankRefresh(page);
-    let answer = () => {};
-    const answered = new Promise<void>((resolve) => (answer = resolve));
-    await page.route(`${API_URL}/bank-connections`, async (route) => {
-      await answered;
-      await fulfillJson(route, [MOCK_CONNECTION]);
-    });
-    await page.goto('/accounts');
+  for (const {width, text} of [
+    {width: 1280, text: 1},
+    {width: 390, text: 1},
+    {width: 340, text: 1},
+    {width: 320, text: 1.5},
+  ]) {
+    test(`while the list and then the balance line load at ${width}px${text > 1 ? ' with large text' : ''}, their placeholders are as wide and tall as what replaces them`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      await mockBankRefresh(page);
+      const gate = () => {
+        let open = () => {};
+        const opened = new Promise<void>((resolve) => (open = resolve));
+        return {open, opened};
+      };
+      const connections = gate();
+      let listAnswered = false;
+      let trendBeforeList = false;
+      const trend = gate();
+      await page.route(`${API_URL}/bank-connections`, async (route) => {
+        await connections.opened;
+        listAnswered = true;
+        await fulfillJson(route, [MOCK_CONNECTION]);
+      });
+      await page.route(`${API_URL}/bank-transactions/balance-trend?**`, async (route) => {
+        trendBeforeList ||= !listAnswered;
+        await trend.opened;
+        const lines = balanceTrend(
+          MOCK_CONNECTION.bankAccounts.map(({id}, index) => ({
+            id,
+            start: 1000 * (index + 1),
+            step: 40,
+          })),
+        );
+        await fulfillJson(route, {
+          ...lines,
+          periods: lines.periods.map((period) => ({
+            ...period,
+            total: period.accounts.reduce((sum, {balance}) => sum + Number(balance), 0).toFixed(2),
+          })),
+        });
+      });
+      await page.goto('/accounts');
+      try {
+        if (text > 1) await page.addStyleTag({content: `html { font-size: ${text * 100}%; }`});
+        const total = page.getByTestId('accounts-total');
+        const placeholder = page.getByRole('status', {name: 'Loading accounts'});
+        await expect(placeholder).toBeVisible();
+        await expectNoHorizontalOverflow(page);
+        if (text > 1) {
+          const larger = await page.addStyleTag({content: 'html { font-size: 200%; }'});
+          await expectNoHorizontalOverflow(page);
+          await larger.evaluate((style) => (style as Element).remove());
+        }
+        const [first, second, placeholderRow, shown] = await Promise.all([
+          boxOf(total),
+          boxOf(placeholder),
+          boxOf(placeholder.locator('li').first()),
+          boxOf(page.locator('[data-page-scroller]')),
+        ]);
+        // The bank's rows run past the content to the card's edges, by the page's inset on each side.
+        const inset = first.x - shown.x;
+        expect({x: second.x, width: second.width}).toEqual({
+          x: shown.x,
+          width: first.width + 2 * inset,
+        });
+        const amountEnd = async (row: Locator) => {
+          const box = await boxOf(row.locator('div, button').first().locator(':scope > *').last());
+          return box.x + box.width;
+        };
+        const placeholderAmountEnd = await amountEnd(placeholder.locator('li').first());
+        const range = total.getByRole('radio', {name: '1 year'});
+        await range.focus();
 
-    const placeholders = page.getByRole('status', {name: 'Loading accounts'}).locator(':scope > *');
-    await expect(placeholders).toHaveCount(2);
-    const [first, second, shown] = await Promise.all([
-      boxOf(placeholders.nth(0)),
-      boxOf(placeholders.nth(1)),
-      boxOf(page.locator('[data-page-scroller]')),
-    ]);
-    // The bank's rows run past the content to the card's edges, by the page's inset on each side.
-    const inset = first.x - shown.x;
-    expect({x: second.x, width: second.width}).toEqual({
-      x: shown.x,
-      width: first.width + 2 * inset,
-    });
+        connections.open();
+        const group = page.getByRole('region', {name: 'Mock ASPSP'});
+        await expect(group).toBeVisible();
+        const firstRow = group.locator('li').first();
+        await expect(range).toBeFocused();
+        expect(await amountEnd(firstRow)).toBe(placeholderAmountEnd);
+        expect(await boxOf(total)).toEqual(first);
+        expect(await boxOf(group)).toEqual(second);
+        expect(await boxOf(firstRow)).toEqual(placeholderRow);
+        await expect(total.locator('[data-slot="plot-placeholder"]')).toBeVisible();
 
-    answer();
-    const group = page.getByRole('region', {name: 'Mock ASPSP'});
-    await expect(group).toBeVisible();
-    expect((await boxOf(page.getByTestId('accounts-total'))).width).toBe(first.width);
-    expect((await boxOf(group)).width).toBe(second.width);
-  });
+        trend.open();
+        await expect(page.getByTestId('balance-change')).toBeVisible();
+        expect(trendBeforeList).toBe(false);
+        await expect(total.locator('svg.recharts-surface')).toBeVisible();
+        expect(await boxOf(total)).toEqual(first);
+        expect(await boxOf(group)).toEqual(second);
+        expect(await boxOf(firstRow)).toEqual(placeholderRow);
+      } finally {
+        connections.open();
+        trend.open();
+      }
+    });
+  }
 
   test('says Wisp is not answering, without mentioning sessions, when the first check fails', async ({
     page,
