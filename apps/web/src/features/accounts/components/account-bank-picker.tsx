@@ -8,7 +8,7 @@ import {Check, Plus} from 'lucide-react';
 import {useState} from 'react';
 import {toast} from 'sonner';
 
-import {PickerTrigger, SavingAnnouncement} from '@/components/shared/picker-trigger';
+import {PickerSaving, PickerTrigger, SavingAnnouncement} from '@/components/shared/picker-trigger';
 import {PropertyRow} from '@/components/shared/property-list';
 import {
   Command,
@@ -74,6 +74,16 @@ export function AccountBankPicker({
     }
   };
 
+  const value = () => {
+    if (saving) return <PickerSaving />;
+    if (!shown) return <span className='truncate text-muted-foreground'>Choose a bank</span>;
+    return (
+      <span className='flex min-w-0 items-center gap-2'>
+        <BankChoiceLogo name={shown} artwork={artwork} className='size-5' />
+        <span className='truncate'>{shown}</span>
+      </span>
+    );
+  };
   const trigger = (
     <PickerTrigger
       id={id}
@@ -83,14 +93,7 @@ export function AccountBankPicker({
       data-testid='account-bank-picker'
       className='max-sm:h-11 pointer-coarse:h-11'
     >
-      {shown ? (
-        <span className='flex min-w-0 items-center gap-2'>
-          <BankChoiceLogo name={shown} artwork={artwork} className='size-5' />
-          <span className='truncate'>{shown}</span>
-        </span>
-      ) : (
-        <span className='truncate text-muted-foreground'>Choose a bank</span>
-      )}
+      {value()}
     </PickerTrigger>
   );
   const choices = (

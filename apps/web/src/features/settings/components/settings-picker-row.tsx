@@ -1,6 +1,6 @@
 import {type ReactNode, useState} from 'react';
 
-import {PickerTrigger, SavingAnnouncement} from '@/components/shared/picker-trigger';
+import {PickerSaving, PickerTrigger, SavingAnnouncement} from '@/components/shared/picker-trigger';
 import {PropertyRow} from '@/components/shared/property-list';
 import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
@@ -46,7 +46,7 @@ export function SettingsPickerRow({
       data-testid={testId}
       className='w-full max-sm:h-11 pointer-coarse:h-11'
     >
-      <span className='min-w-0 truncate'>{value}</span>
+      {saving ? <PickerSaving /> : <span className='min-w-0 truncate'>{value}</span>}
     </PickerTrigger>
   );
   const body = (

@@ -6,8 +6,8 @@ import {fieldVariants} from '@/components/ui/field';
 import {cn} from '@/utils/cn';
 
 /**
- * The field that opens a pick-one list in a properties panel. While a choice saves (`busy`) it reads "Saving…" in place
- * of its value, so nothing around it moves; `SavingAnnouncement` beside it tells screen readers. It stays focusable, so focus can come back to it when the list closes.
+ * The field that opens a pick-one list in a properties panel. `busy` keeps it focusable while a choice saves, so
+ * focus can come back to it when the list closes.
  */
 export function PickerTrigger({
   busy,
@@ -32,18 +32,21 @@ export function PickerTrigger({
       )}
       {...props}
     >
-      {busy ? (
-        <span className='flex min-w-0 items-center text-muted-foreground'>
-          <PendingLabel>Saving…</PendingLabel>
-        </span>
-      ) : (
-        children
-      )}
+      {children}
       <ChevronDown
         aria-hidden='true'
         className='size-4 shrink-0 opacity-50 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none'
       />
     </button>
+  );
+}
+
+/** "Saving…" in a picker's place of its value while the choice saves, so nothing around the field moves. */
+export function PickerSaving() {
+  return (
+    <span className='flex min-w-0 items-center text-muted-foreground'>
+      <PendingLabel>Saving…</PendingLabel>
+    </span>
   );
 }
 

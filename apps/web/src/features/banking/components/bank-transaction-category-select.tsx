@@ -122,7 +122,7 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
       aria-label='Transaction category'
       aria-describedby={statusId}
       busy={busy}
-      className={cn(uncategorized && 'border-warning')}
+      className={cn('aria-disabled:opacity-50', uncategorized && 'border-warning')}
     >
       {triggerValue()}
       {!needsAction && <FieldHint text={statusText()} />}
