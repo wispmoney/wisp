@@ -90,8 +90,6 @@ function SectionLink({
 }
 
 const COMING_SOON = <span className='ml-auto text-label text-muted-foreground'>Coming soon</span>;
-/** A group's label, shown above it; the list it labels carries the same name for assistive technology. */
-
 const NAV_ROW =
   'flex h-8 items-center gap-3 rounded-md px-2.5 text-body text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0';
 
