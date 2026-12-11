@@ -900,9 +900,12 @@ test('a later page of a recurring payment’s payments that fails keeps the list
       bankAccountAlias: 'Example Current Account',
     }),
   ).reverse();
-  await page.route('**/bank-transactions?**', (route) => {
+  let answerLast = () => {};
+  const lastAnswered = new Promise<void>((resolve) => (answerLast = resolve));
+  await page.route('**/bank-transactions?**', async (route) => {
     if (!['fetch', 'xhr'].includes(route.request().resourceType())) return route.continue();
     const params = new URL(route.request().url()).searchParams;
+    if (params.get('pagination[pageIndex]') === '2') await lastAnswered;
     const size = Number(params.get('pagination[pageSize]'));
     const start = Number(params.get('pagination[pageIndex]')) * size;
     return fulfillJson(route, {transactions: payments.slice(start, start + size), total: 45});
@@ -919,11 +922,23 @@ test('a later page of a recurring payment’s payments that fails keeps the list
   const listedIds = () =>
     listed.evaluateAll((rows) => rows.map((row) => row.dataset.transactionId));
   await expect(listed).toHaveCount(10);
+  await expect(detail(page).getByRole('link', {name: 'All 45', exact: true})).toBeVisible();
   await detail(page).getByRole('button', {name: 'Load more'}).click();
   await expect(listed).toHaveCount(20);
   expect(await listedIds()).toEqual(payments.slice(0, 20).map(({id}) => id));
   await expectFailedPageRetried(detail(page), listed, later, {loaded: 20, after: 30});
   expect(await listedIds()).toEqual(payments.slice(0, 30).map(({id}) => id));
+  // Ten more already loaded show at once; the last five wait for their page, the listed rows staying.
+  const loadMore = detail(page).getByRole('button', {name: 'Load more'});
+  await loadMore.click();
+  await expect(listed).toHaveCount(40);
+  await loadMore.click();
+  await expect(loadMore).toHaveAttribute('aria-busy', 'true');
+  await expect(listed).toHaveCount(40);
+  answerLast();
+  await expect(listed).toHaveCount(45);
+  expect(await listedIds()).toEqual(payments.map(({id}) => id));
+  await expect(loadMore).toBeHidden();
 });
 
 // The API owns consolidation and eligibility; this only verifies consumption of its DTOs.

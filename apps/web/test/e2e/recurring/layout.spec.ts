@@ -239,7 +239,7 @@ for (const [name, lists] of [
 test.describe('on a touch screen', () => {
   test.use({hasTouch: true});
 
-  test('a picked category whose name and amount fill a phone title line drops its icon, and shows it again once the line widens', async ({
+  test('a picked category whose name and amount fill a phone title line drops its icon, shows it again once the line widens, and drops it when it narrows', async ({
     page,
   }) => {
     await page.setViewportSize({width: 320, height: 900});
@@ -260,6 +260,9 @@ test.describe('on a touch screen', () => {
       await page.setViewportSize({width: 844, height: 390});
       await expect(readout).toContainText('€107,576.64 a month');
       await expect(readout.locator('svg')).toHaveCount(1);
+      await page.setViewportSize({width: 320, height: 900});
+      await expect(readout).toContainText('€107,576.64 a month');
+      await expect(readout.locator('svg')).toHaveCount(0);
     });
   });
 });

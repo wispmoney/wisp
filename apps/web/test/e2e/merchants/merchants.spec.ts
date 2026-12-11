@@ -569,7 +569,7 @@ test('every merchant of the period is listed, searchable, and opens in the rail'
   await expect(page).toHaveURL('/insights?period=2025');
 });
 
-test('a later page of merchants or of a merchant’s transactions that fails keeps the loaded ones and tries that page again', async ({
+test('a later page of merchants that fails keeps the loaded ones and tries that page again', async ({
   page,
 }) => {
   await mockSignedIn(page);
@@ -585,7 +585,13 @@ test('a later page of merchants or of a merchant’s transactions that fails kee
     loaded: 2,
     after: 4,
   });
+});
 
+test('a later page of a merchant’s transactions that fails keeps the listed ones and tries that page again', async ({
+  page,
+}) => {
+  await mockSignedIn(page);
+  await mockMerchants(page);
   const transactions = Array.from({length: 25}, (_, index) => {
     const date = `2026-10-${String(25 - index).padStart(2, '0')}`;
     return burgerTransaction(index, {
@@ -612,11 +618,9 @@ test('a later page of merchants or of a merchant’s transactions that fails kee
   await page.goto(`/insights?merchant=${BRAND}`);
   const list = panel(page).getByRole('region', {name: 'Transactions'});
   await expect(list.getByRole('heading', {name: '25 transactions'})).toBeVisible();
-  await expect(list.getByRole('listitem')).toHaveCount(10);
-  await list.getByRole('button', {name: 'Load more'}).click();
   await expectFailedPageRetried(list, list.getByRole('listitem'), transactionsLater, {
-    loaded: 20,
-    after: 25,
+    loaded: 10,
+    after: 20,
   });
   expect(
     await list
@@ -627,7 +631,7 @@ test('a later page of merchants or of a merchant’s transactions that fails kee
           new URL((link as HTMLAnchorElement).href).searchParams.get('transactionId'),
         ),
       ),
-  ).toEqual(transactions.map(({id}) => id));
+  ).toEqual(transactions.slice(0, 20).map(({id}) => id));
 });
 
 test('merchant details lead with the total, then facts, periods, transactions and grouped names', async ({
@@ -751,6 +755,30 @@ for (const scenario of [
     await mockSignedIn(page);
     await mockMerchants(page);
     await mockJson(page, `${API_URL}/merchants/${BRAND}`, worstBurger);
+    // The merchant's own list runs past its first ten rows; payments around one still come from the dated reads.
+    const listed = [
+      burgerTransaction(4, {transactionStatus: 'PDNG'}),
+      burgerTransaction(2, {amount: '10.00', category: 'REFUND'}),
+      ...Array.from({length: 23}, (_, index) => {
+        const day = `2026-09-${String(28 - index).padStart(2, '0')}`;
+        return burgerTransaction(10 + index, {
+          transactionDate: day,
+          bookingDate: day,
+          valueDate: day,
+        });
+      }),
+    ];
+    await page.route(`${API_URL}/bank-transactions?**`, (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      if (
+        !params.has('filter[merchantGroup]') ||
+        [...params.keys()].some((key) => key.includes('date'))
+      )
+        return route.fallback();
+      const size = Number(params.get('pagination[pageSize]'));
+      const start = Number(params.get('pagination[pageIndex]')) * size;
+      return fulfillJson(route, {transactions: listed.slice(start, start + size), total: 25});
+    });
     const transaction = burgerTransaction(4, {
       amount: scenario.amount ?? '-8.00',
       currency: scenario.currency ?? 'EUR',
@@ -853,9 +881,11 @@ for (const scenario of [
     const overTime = merchant.getByRole('region', {name: 'Spending over time'});
     await overTime.getByRole('radio', {name: 'Week'}).click();
     await expect(chartBars(overTime)).toHaveCount(19);
-    expect(new Set(await barFills(overTime))).toEqual(
-      new Set([await themeColour(page, 'chart-primary'), await themeColour(page, 'chart-in')]),
-    );
+    const fills = new Set([
+      await themeColour(page, 'chart-primary'),
+      await themeColour(page, 'chart-in'),
+    ]);
+    await expect.poll(async () => new Set(await barFills(overTime))).toEqual(fills);
     const lastBar = chartBars(overTime).last();
     await merchant.hover();
     await expect(async () => {
@@ -941,6 +971,11 @@ for (const scenario of [
         tile: [36, 36],
       });
     }
+    const listItems = merchant.getByRole('region', {name: 'Transactions'}).getByRole('listitem');
+    await expect(listItems).toHaveCount(10);
+    await merchant.getByRole('button', {name: 'Load more'}).click();
+    await expect(listItems).toHaveCount(20);
+    await expectNoHorizontalOverflow(page);
     const last = rows.last();
     await merchant.hover();
     expect(await last.evaluate(isInView)).toBe(false);

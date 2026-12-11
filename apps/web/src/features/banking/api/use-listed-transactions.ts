@@ -2,7 +2,6 @@ import type {InfiniteData, UseInfiniteQueryResult} from '@tanstack/react-query';
 import type {BankTransactionsResponse} from '@wisp/contracts';
 import {useState} from 'react';
 
-/** Rows a details panel lists at first, and how many more each Load more adds. */
 const STEP = 10;
 
 /**

@@ -54,15 +54,14 @@ export function PanelChartTitle({
   const line = useRef<HTMLDivElement>(null);
   const readout = useRef<HTMLParagraphElement>(null);
   const [iconDroppedFor, setIconDroppedFor] = useState<string | null>(null);
+  const [lineWidth, setLineWidth] = useState(0);
   if (!note && iconDroppedFor !== null) setIconDroppedFor(null);
-  // A wider line, as when a phone turns, may fit a dropped icon again; the next layout measures it.
+  // A line that changes width, as when a phone turns, measures its icon again.
   useEffect(() => {
     const element = line.current;
     if (!element) return;
-    let width = element.clientWidth;
     const observer = new ResizeObserver(() => {
-      if (element.clientWidth === width) return;
-      width = element.clientWidth;
+      setLineWidth(element.clientWidth);
       setIconDroppedFor(null);
     });
     observer.observe(element);
@@ -74,7 +73,7 @@ export function PanelChartTitle({
     if (!showIcon || !shown || !note) return;
     if ([shown, ...shown.children].some((part) => part.scrollWidth > part.clientWidth))
       setIconDroppedFor(note.when);
-  }, [note, showIcon]);
+  }, [note, showIcon, lineWidth]);
   return (
     <div ref={line} className='flex min-h-7 min-w-0 items-center gap-3'>
       <Heading
@@ -109,7 +108,7 @@ export function PanelChartTitle({
         >
           {note && (
             <>
-              {showIcon && <span className='mr-1.5 shrink-0'>{note.icon}</span>}
+              {showIcon && <span className='mr-2 shrink-0'>{note.icon}</span>}
               <span className='truncate'>{note.when}</span>
               {note.amount && <span className='shrink-0 numeric'>{`\u00a0· ${note.amount}`}</span>}
               {note.detail && <span className='truncate'>{`\u00a0· ${note.detail}`}</span>}
