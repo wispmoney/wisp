@@ -3,7 +3,6 @@ import {
   Outlet,
   type ParsedLocation,
   createRootRouteWithContext,
-  lazyRouteComponent,
   redirect,
 } from '@tanstack/react-router';
 import {TanStackRouterDevtools} from '@tanstack/router-devtools';
@@ -18,12 +17,11 @@ import {AddDataDrop, AddDataProvider} from '@/features/add-data/components/add-d
 import {MONTH_PATTERN} from '@/features/dashboard/utils/month';
 import {DeviceAlerts} from '@/features/notifications/components/device-alerts';
 import {
-  loadSettingsDialog,
-  loadSettingsSectionContent,
+  SettingsDialog,
+  preloadSettings,
   useSettingsView,
   validateSettingsSearch,
 } from '@/features/settings/utils/settings-address';
-import {isMobileScreen} from '@/hooks/use-is-mobile';
 import {appHead} from '@/utils/page-title';
 
 export const Route = createRootRouteWithContext<{
@@ -35,12 +33,7 @@ export const Route = createRootRouteWithContext<{
   validateSearch: validateSettingsSearch,
   beforeLoad: ({location}) => {
     openRetiredDialogLinks(location);
-    const view = validateSettingsSearch(location.search).settings;
-    if (!view) return;
-    void loadSettingsDialog();
-    // A section loads beside the dialog, so it mounts with it and shares its first requests. A phone's section list
-    // shows no section.
-    if (view !== 'index' || !isMobileScreen()) void loadSettingsSectionContent();
+    void preloadSettings(location);
   },
 });
 
@@ -71,9 +64,6 @@ function openRetiredDialogLinks({pathname, search}: ParsedLocation) {
       replace: true,
     });
 }
-
-// The router's loader reloads the page when a deploy has removed the chunk, as route chunks do.
-const SettingsDialog = lazyRouteComponent(loadSettingsDialog, 'SettingsDialog');
 
 function Settings() {
   const view = useSettingsView();

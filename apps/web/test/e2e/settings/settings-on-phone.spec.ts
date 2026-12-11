@@ -44,6 +44,7 @@ test('a logged-in device and its log-out confirmation wrap long IPv6 and locatio
   await page.goto('/settings/security');
   const row = page.getByTestId('session-card');
   await expect(row).toContainText(location);
+  await animationsSettled(settingsDialog(page));
   const logOut = row.getByRole('button', {name: 'Log out Safari on a phone', exact: true});
   // The detail line wraps within its row and never runs under Log out.
   const detail = await row.getByText(location).evaluate((element) => ({

@@ -6,6 +6,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 
 import {SecureConnectionRequired} from '@/components/shared/layout/secure-connection-required';
+import {preloadSettings} from '@/features/settings/utils/settings-address';
 import {CURRENT_ACCOUNT_KEY, currentAccountQuery} from '@/hooks/use-current-account';
 import {ThemeProvider} from '@/providers/theme.provider';
 
@@ -91,7 +92,10 @@ if (!('locks' in navigator)) {
   // flight, instead of mounting after they finish and fetching again.
   const [initialRoutes] = router.getMatchedRoutes(router.state.location.pathname);
   const loadInitialPage = () =>
-    Promise.all(initialRoutes.map(async (route) => router.loadRouteChunk(route))).catch(() => {
+    Promise.all([
+      ...initialRoutes.map(async (route) => router.loadRouteChunk(route)),
+      preloadSettings(router.state.location),
+    ]).catch(() => {
       /* The router loads the chunk again, and reloads the page if it is gone. */
     });
   // Without a saved account this browser is often signed out (new, or its data was cleared), so the

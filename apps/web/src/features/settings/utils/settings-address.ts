@@ -1,6 +1,7 @@
 import {
   type AnyRouter,
   type ParsedLocation,
+  lazyRouteComponent,
   redirect,
   useLocation,
   useNavigate,
@@ -32,9 +33,29 @@ export function validateSettingsSearch(search: Record<string, unknown>): {settin
   return isView(search.settings) ? {settings: search.settings} : {};
 }
 
-export const loadSettingsDialog = () => import('@/features/settings/components/settings-dialog');
-export const loadSettingsSectionContent = () =>
-  import('@/features/settings/components/settings-section-content');
+// The router's loader reloads the page when a deploy has removed a chunk, as route chunks do.
+export const SettingsDialog = lazyRouteComponent(
+  () => import('@/features/settings/components/settings-dialog'),
+  'SettingsDialog',
+);
+// Sections load apart from the dialog, so a phone's section list paints without every section's forms.
+export const SettingsSectionContent = lazyRouteComponent(
+  () => import('@/features/settings/components/settings-section-content'),
+  'SettingsSectionContent',
+);
+
+/**
+ * Loads the code Settings shows at this address, the section's beside the dialog's, so both render at once and the
+ * section shares the dialog's first requests. A phone's section list shows no section.
+ */
+export function preloadSettings({pathname, search}: Pick<ParsedLocation, 'pathname' | 'search'>) {
+  const view = validateSettingsSearch(search).settings ?? viewAt(pathname);
+  if (!view) return;
+  return Promise.all([
+    SettingsDialog.preload?.(),
+    (view !== 'index' || !isMobileScreen()) && SettingsSectionContent.preload?.(),
+  ]);
+}
 
 export const settingsAddress = (view: SettingsView) =>
   view === 'index' ? ('/settings' as const) : (`/settings/${view}` as const);

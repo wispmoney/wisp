@@ -1,4 +1,3 @@
-import {lazyRouteComponent} from '@tanstack/react-router';
 import {ChevronLeft, X} from 'lucide-react';
 import {Suspense, useEffect, useRef, useState} from 'react';
 
@@ -11,8 +10,8 @@ import {cn} from '@/utils/cn';
 
 import {type SettingSearchEntry, settingsSection} from '../sections';
 import {
+  SettingsSectionContent,
   type SettingsView,
-  loadSettingsSectionContent,
   useCloseSettings,
   useShowSettings,
 } from '../utils/settings-address';
@@ -24,13 +23,6 @@ import {
   SettingsSectionNav,
 } from './settings-nav';
 import {useSettingsForms} from './use-settings-form';
-
-// Sections load apart from the dialog, so its section list paints without every section's forms. The router's loader
-// reloads the page when a deploy has removed the chunk, as route chunks do.
-const SettingsSectionContent = lazyRouteComponent(
-  loadSettingsSectionContent,
-  'SettingsSectionContent',
-);
 
 const HIGHLIGHT_MS = 1600;
 /** How long a picked setting's row may take to appear, while its section loads what it shows. */
