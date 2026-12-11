@@ -14,8 +14,8 @@ import {
 import {LoadErrorState} from '@/components/shared/state-message';
 import {SwitchRow} from '@/components/shared/switch-row';
 import {TextAction} from '@/components/shared/text-action';
-import {Skeleton} from '@/components/ui/skeleton';
 import {ChartTable} from '@/features/dashboard/components/chart-table';
+import {Bone, TextBone, TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {
   PanelBarChart,
   type PanelChartNote,
@@ -24,6 +24,7 @@ import {
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {categoryLabel} from '@/features/dashboard/utils/format';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
+import {PANEL_CHART_HEIGHTS} from '@/features/dashboard/utils/panel-chart-heights';
 import {MerchantPanelButtons} from '@/features/merchants/components/merchant-detail';
 import {cn} from '@/utils/cn';
 
@@ -108,6 +109,14 @@ export function RecurringSeriesDetail({
           .join(' · ')}
       />
 
+      {variable && query.isPending && (
+        <div role='img' aria-label='Loading payments chart' className='grid grid-cols-1 gap-2'>
+          <p className='flex min-h-7 items-center text-card-title'>
+            <TextBone className='w-[8em]' />
+          </p>
+          <Bone className={cn(PANEL_CHART_HEIGHTS.panel, 'rounded-lg')} />
+        </div>
+      )}
       {variable ? (
         <PaymentChart
           series={series}
@@ -215,7 +224,9 @@ export function RecurringSeriesDetail({
           </TextAction>
         </div>
         {query.isPending && (
-          <Skeleton className='mt-1 h-40 rounded-lg' aria-label='Loading payments' />
+          <ul role='status' aria-label='Loading payments' className='-mx-3 mt-1'>
+            <TileRowsSkeleton count={3} />
+          </ul>
         )}
         {!query.data && query.isError && (
           <LoadErrorState

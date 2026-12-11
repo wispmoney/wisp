@@ -27,6 +27,7 @@ import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useGetMerchantPeriods} from '@/features/merchants/api/use-get-merchant-periods';
 import {countLabel, receivesOnly} from '@/features/merchants/utils/merchant-format';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
+import {besideList} from '@/hooks/use-bank-transaction-inspector';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
@@ -468,8 +469,7 @@ function PaymentRows({
             ) : (
               <Link
                 to='.'
-                search={(prev) => ({...prev, transactionId: payment.id})}
-                state={(prev) => ({transactionOpenedAt: prev.transactionOpenedAt})}
+                {...besideList(payment.id)}
                 data-testid='history-payment'
                 className={`${rowClassName} ${ROW_LINK}`}
               >

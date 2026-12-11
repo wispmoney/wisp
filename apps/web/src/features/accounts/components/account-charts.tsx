@@ -1,3 +1,4 @@
+import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
@@ -11,11 +12,12 @@ export function TotalSection({
   range,
   onRange,
 }: {
-  total: Money | null;
+  /** Undefined while the accounts load. */
+  total: Money | null | undefined;
   range: BalanceRange;
   onRange: (range: BalanceRange) => void;
 }) {
-  const view = useBalanceView({range, onRange});
+  const view = useBalanceView({range, onRange, waiting: total === undefined});
   const today = total && formatCurrency(total.amount, total.currency);
   const figure = view.shownFigure ?? today;
   const widest = longest([today ?? '', ...view.figures]);
@@ -29,6 +31,7 @@ export function TotalSection({
         <div className='min-w-0'>
           <p className='text-body-small text-muted-foreground'>Across all accounts</p>
           {/* Mixed currencies add up only in the reporting currency, and only with every conversion. */}
+          {total === undefined && !view.shownFigure && <FigurePlaceholder />}
           {figure && (
             <div className='mt-1 grid'>
               <p
@@ -51,12 +54,38 @@ export function TotalSection({
         </div>
         <div className='ml-auto'>{view.picker}</div>
       </div>
-      {view.note && (
+      {view.note ? (
         <p className={cn(NOTE, 'mt-1')} data-testid='balance-change'>
           {view.note}
         </p>
+      ) : (
+        view.noteLoading && <NotePlaceholder />
       )}
       {view.line}
     </section>
+  );
+}
+
+/** As wide as a four-figure total, the usual case for whether the range picker fits beside it. */
+function FigurePlaceholder() {
+  const typical = formatCurrency(1000, 'EUR');
+  return (
+    <p
+      aria-hidden='true'
+      className={cn(headlineFigure(typical), 'relative mt-1 max-w-full overflow-hidden')}
+    >
+      <span className='invisible'>{typical}</span>
+      <Bone className='absolute inset-x-0 inset-y-1' />
+    </p>
+  );
+}
+
+function NotePlaceholder() {
+  return (
+    <p aria-hidden='true' className={cn(NOTE, 'mt-1')}>
+      <span className='min-w-0'>
+        <TextBone className='w-[12em]' />
+      </span>
+    </p>
   );
 }

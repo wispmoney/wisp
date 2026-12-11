@@ -1,6 +1,8 @@
 import {hashKey} from '@tanstack/react-query';
-import {useNavigate, useRouter, useRouterState} from '@tanstack/react-router';
+import {type HistoryState, useNavigate, useRouter, useRouterState} from '@tanstack/react-router';
 import {useEffect, useRef} from 'react';
+
+import {holdPageScroll, keepInPlace, keepRowInView} from '@/utils/page-scroller';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -14,6 +16,13 @@ declare module '@tanstack/react-router' {
 }
 
 type Shown = {index: number; view: string};
+
+/** Link options that open another row's details beside the same list: Close still returns to that list. */
+export const besideList = (transactionId: string) => ({
+  search: <Search extends object>(prev: Search) => ({...prev, transactionId}),
+  state: (prev: HistoryState) => ({transactionOpenedAt: prev.transactionOpenedAt}),
+  resetScroll: false,
+});
 
 const viewOf = (search: Record<string, unknown>) =>
   hashKey([{...search, transactionId: undefined}]);
@@ -52,10 +61,12 @@ export function useBankTransactionInspector() {
 
   const openTransaction = (selectedTransactionId: string, trigger: HTMLButtonElement) => {
     transactionTriggerRef.current = trigger;
+    keepInPlace(trigger);
     const {state} = router.history.location;
     // A row opened while another is open beside the list keeps that one's opener, so Close returns to the list.
     const opener = isOpen ? state.transactionOpenedAt : state.__TSR_index + 1;
     void navigate({
+      resetScroll: false,
       search: (prev) => ({...prev, transactionId: selectedTransactionId}),
       state: {transactionOpenedAt: opener},
     });
@@ -67,6 +78,7 @@ export function useBankTransactionInspector() {
     const trigger = transactionTriggerRef.current;
     transactionTriggerRef.current = null;
     const {state} = router.history.location;
+    keepRowInView('main [data-testid^="bank-transaction-row-"]', trigger);
     const openedAt = state.transactionOpenedAt ?? 0;
     if (openedAt > 0) {
       // Return to the entry before the details first showed, then restore focus once its trap is gone.
@@ -76,15 +88,17 @@ export function useBankTransactionInspector() {
         if (trigger?.isConnected) trigger.focus();
       });
       pendingCloseRef.current = unsubscribe;
+      holdPageScroll();
       router.history.go(openedAt - 1 - state.__TSR_index);
       return;
     }
 
     void navigate({
       replace: true,
+      resetScroll: false,
       search: (prev) => ({...prev, transactionId: undefined}),
     }).then(() => {
-      if (trigger?.isConnected) trigger.focus();
+      if (trigger?.isConnected) trigger.focus({preventScroll: true});
     });
   };
 

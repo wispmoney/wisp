@@ -66,22 +66,28 @@ test.describe('notes and tags', () => {
     // One journey against the real API: several saves, a reload and Settings.
     test.slow();
     await importPayments(page);
-    await page.setViewportSize({width: 1440, height: 900});
+    // The note is written on a phone, where a line under its label would make the row taller.
+    await page.setViewportSize({width: 390, height: 844});
     await page.goto('/transactions');
 
     await rowButton(page, 'Example Hotel').click();
     const details = page.getByTestId('bank-transaction-inspector');
     const note = details.getByRole('textbox', {name: 'Note'});
-    await note.fill('Two nights, shared with Example Friend');
-    // The save state sits inside the box, so the label beside it doesn't move.
+    const noteRow = note.locator('xpath=ancestor::div[contains(@class, "border-b")][1]');
+    const rowHeight = () => noteRow.evaluate((row) => row.getBoundingClientRect().height);
+    await note.fill('Two nights');
+    const typedHeight = await rowHeight();
+    // The save state sits inside the box, so the label beside it doesn't move and the row keeps its height.
     const label = details.getByText('Note', {exact: true});
     const before = await label.boundingBox();
     await note.blur();
-    await expect(details.getByRole('status').filter({hasText: 'Saved'})).toBeVisible();
+    await expect(noteRow.getByRole('status')).toHaveText('Saved');
     expect(await label.boundingBox()).toEqual(before);
+    expect(await rowHeight()).toBeCloseTo(typedHeight, 1);
     await expectAccessible(page);
-    await expect(rowButton(page, 'Example Hotel')).toHaveAccessibleName(/with a note/);
     await details.getByRole('button', {name: 'Close transaction details'}).click();
+    await page.setViewportSize({width: 1440, height: 900});
+    await expect(rowButton(page, 'Example Hotel')).toHaveAccessibleName(/with a note/);
 
     await page.getByRole('checkbox', {name: 'Select Example Hotel'}).click();
     await page.getByRole('checkbox', {name: 'Select Example Railways'}).click();

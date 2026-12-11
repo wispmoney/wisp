@@ -16,7 +16,9 @@ import {
   expectNoHorizontalOverflow,
   expectPanelBesideCard,
   expectTheme,
+  pageScroller,
   storeTheme,
+  wheelPage,
 } from '../../utils/layout';
 import {overSettings} from '../../utils/settings';
 
@@ -334,6 +336,24 @@ test.describe('accounts layout', () => {
           path: testInfo.outputPath(`accounts-${name}-${width}-${theme}.png`),
           fullPage: width > 640,
         });
+
+        if (width === 1024 && name === 'demo') {
+          const last = rows.last();
+          await page.setViewportSize({width, height: 300});
+          await pageScroller(page).evaluate((element) => element.scrollTo(0, element.scrollHeight));
+          const lastTop = (await boxOf(last)).y;
+          await last.click();
+          await expect(page.getByTestId('account-panel')).toBeVisible();
+          await animationsSettled(last);
+          expect((await boxOf(last)).y).toBeCloseTo(lastTop, 0);
+          await wheelPage(last, -50);
+          const closeTop = (await boxOf(last)).y;
+          await page.getByRole('button', {name: 'Close account'}).click();
+          await expect(page.getByTestId('account-panel')).toBeHidden();
+          await animationsSettled(last);
+          expect((await boxOf(last)).y).toBeCloseTo(closeTop, 0);
+          await page.setViewportSize({width, height: 900});
+        }
 
         await page.goto(`/accounts?accountId=${data.open}`);
         const panel = page.getByTestId('account-panel');

@@ -92,7 +92,7 @@ function Note({transaction}: {transaction: BankTransaction}) {
           }}
           className={cn(
             fieldVariants({variant: 'muted'}),
-            'block field-sizing-content min-h-8 w-full resize-none py-1.25 text-base wrap-anywhere placeholder:text-muted-foreground max-sm:py-2.25 md:text-body pointer-coarse:py-2.25',
+            'block field-sizing-content min-h-8 w-full resize-none py-1.25 text-base wrap-anywhere placeholder:text-body placeholder:text-muted-foreground max-md:placeholder:leading-6 max-sm:py-2.25 md:text-body pointer-coarse:py-2.25',
             FIELD_SAVE_STATE_ROOM,
           )}
         />

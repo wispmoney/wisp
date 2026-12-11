@@ -14,15 +14,15 @@ import {
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
 import {ScrollArea} from '@/components/ui/scroll-area';
-import {Skeleton} from '@/components/ui/skeleton';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {ReadoutCategoryIcon} from '@/features/dashboard/components/category-name';
+import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {cn} from '@/utils/cn';
-import {pageScroller} from '@/utils/page-scroller';
+import {keepInPlace, keepRowInView} from '@/utils/page-scroller';
 import {savedDataStatus} from '@/utils/query-status';
 
 import {useGetRecurringSeries} from '../api/use-get-recurring-series';
@@ -59,35 +59,11 @@ const LATE_ID = 'recurring-late';
 const DAY_HEADING =
   'flex min-h-8 items-baseline justify-between gap-3 border-b border-border/60 px-4 pt-2 pb-1 text-body-small text-muted-foreground';
 const LIST = 'divide-y divide-border/60';
+const ROW_GRID =
+  'min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 @2xl:min-h-11 @2xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,4fr)_9rem] @2xl:py-0.5';
 
 const date = (value: string) => parseCalendarDate(value);
 const day = (value: string) => format(date(value), 'd MMM');
-/**
- * Opening details beside the list narrows it, and its rows can change from one line to two a frame or more later: the
- * opened row stays where it was through that reflow, for a second or until the owner scrolls or clicks.
- */
-let stopKeeping: (() => void) | null = null;
-
-function keepInPlace(row: HTMLElement) {
-  stopKeeping?.();
-  const top = row.getBoundingClientRect().top;
-  const observer = new ResizeObserver(() => {
-    const moved = row.getBoundingClientRect().top - top;
-    if (row.isConnected && Math.abs(moved) > 1) (pageScroller() ?? window).scrollBy(0, moved);
-  });
-  const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
-  const stop = () => {
-    window.clearTimeout(timer);
-    observer.disconnect();
-    for (const event of events) window.removeEventListener(event, stop);
-    stopKeeping = null;
-  };
-  const timer = window.setTimeout(stop, 1000);
-  stopKeeping = stop;
-  observer.observe(row.closest('main') ?? document.body);
-  for (const event of events) window.addEventListener(event, stop, {passive: true});
-}
-
 function scrollToSection(id: string) {
   document.getElementById(id)?.scrollIntoView({
     behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
@@ -130,13 +106,14 @@ export function RecurringHeader({
           </span>
         </Button>
       )}
-      {view && onView && (
+      {view && (
         <ToggleGroup
           type='single'
           variant='segment'
           size='segment'
           value={view}
-          onValueChange={(next) => next && onView(next as View)}
+          disabled={!onView}
+          onValueChange={(next) => next && onView?.(next as View)}
           aria-label='Show'
           className='ml-auto shrink-0'
         >
@@ -198,13 +175,13 @@ export function RecurringPage({
     [lists.expenses, lists.income].some(
       (list) => list.series.length > 0 && !accepted(list.baseCurrency),
     );
-  const alone = (content: React.ReactNode) => (
+  const alone = (content: React.ReactNode, header: Parameters<typeof RecurringHeader>[0] = {}) => (
     <div className='grid grid-cols-1 gap-6'>
-      <RecurringHeader />
+      <RecurringHeader {...header} />
       {content}
     </div>
   );
-  if (isPending || waiting) return alone(<RecurringSkeleton />);
+  if (isPending || waiting) return alone(<RecurringSkeleton view={view} asOf={asOf} />, {view});
   if (isError || !lists) {
     return alone(
       <LoadErrorState
@@ -224,7 +201,16 @@ export function RecurringPage({
     );
   }
 
-  const close = () => onChange({series: undefined, payment: undefined});
+  const close = () => {
+    keepRowInView(
+      'main [data-testid^="recurring-series-"]',
+      selected &&
+        document.querySelector<HTMLElement>(
+          `main [data-testid="recurring-series-${CSS.escape(selected.key)}"]`,
+        ),
+    );
+    onChange({series: undefined, payment: undefined});
+  };
   const ctx: Ctx = {
     baseCurrency: lists.expenses.baseCurrency,
     selectedKey: selected?.key ?? null,
@@ -788,8 +774,8 @@ function Row({ctx, series, detail, amount, hint, hintTone = 'muted', done = fals
         onClick={(event) => ctx.onOpen(series.key, event.currentTarget)}
         aria-current={selected || undefined}
         className={cn(
-          'grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring @2xl:min-h-11 @2xl:py-0.5',
-          '@2xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,4fr)_9rem]',
+          ROW_GRID,
+          'grid w-full text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
           selected ? 'wash-selection hover:wash-selection-hover' : 'hover:wash-hover',
         )}
       >
@@ -921,15 +907,68 @@ function SeriesPanel({
   );
 }
 
-function RecurringSkeleton() {
+/**
+ * Rows per placeholder group: This month has a day per payment date, mostly one payment each; All has a group per
+ * category of a few series. Enough groups to run past a tall screen, as the loaded list mostly does.
+ */
+const PLACEHOLDER_GROUPS = {month: [1, 1, 2, 1, 1, 1, 2, 1], all: [3, 2, 2, 1, 2]} as const;
+
+function RecurringSkeleton({view, asOf}: {view: View; asOf: string}) {
+  const month = view === 'month';
   return (
-    <div aria-busy='true' aria-label='Loading recurring payments' className='grid gap-3'>
-      <Skeleton className='h-8 w-60' />
-      <Skeleton className='h-28' />
-      <div className='grid gap-px overflow-hidden rounded-lg border'>
-        <Skeleton className='h-15 rounded-none' />
-        <Skeleton className='h-15 rounded-none' />
-        <Skeleton className='h-15 rounded-none' />
+    <div
+      role='status'
+      aria-label='Loading recurring payments'
+      className='grid grid-cols-1 gap-8 max-sm:gap-6'
+    >
+      <div aria-hidden='true' data-placeholder='summary'>
+        <p className='truncate text-body-small text-muted-foreground'>
+          {month ? `Left to pay in ${format(date(asOf), 'MMMM')}` : 'Monthly bills cost about'}
+        </p>
+        <p className='mt-1 text-3xl leading-9'>
+          <TextBone className='w-[4em]' />
+        </p>
+        <RecurringBar title={month ? 'Bills this month' : 'Bills by category'} segments={[]} />
+        <p className='mt-1 text-body-small'>
+          <TextBone className='w-[16em]' />
+        </p>
+      </div>
+      <div aria-hidden='true' className='@container -mx-4 grid grid-cols-1 gap-2'>
+        {PLACEHOLDER_GROUPS[view].map((rows, group) => (
+          <div key={group}>
+            <p className={DAY_HEADING} data-placeholder='heading'>
+              <span>
+                <TextBone className={month ? 'w-[9em]' : 'w-[7em]'} />
+              </span>
+              <span>
+                <TextBone className='w-[4em]' />
+              </span>
+            </p>
+            <ul className={LIST}>
+              {Array.from({length: rows}, (_, index) => (
+                <li key={index} data-placeholder='row'>
+                  <div className={cn(ROW_GRID, 'grid')}>
+                    <Bone className='size-9 rounded-full @2xl:size-6' />
+                    <span className='min-w-0'>
+                      <span className='block text-body'>
+                        <TextBone className='w-[9em]' />
+                      </span>
+                      <span className='block text-body-small @2xl:hidden'>
+                        <TextBone className='w-[6em]' />
+                      </span>
+                    </span>
+                    <span className='hidden text-body-small @2xl:block'>
+                      <TextBone className='w-[6em]' />
+                    </span>
+                    <span className='text-right text-body'>
+                      <TextBone className='w-[4em]' />
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </div>
     </div>
   );
