@@ -39,7 +39,7 @@ const PNG = Buffer.from(
 const PALETTES = {
   light: {
     ink: [82, 82, 91],
-    category: [1, 120, 74],
+    category: [3, 137, 86],
   },
   dark: {ink: [169, 169, 177], category: [101, 198, 146]},
 };

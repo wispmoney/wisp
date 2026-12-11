@@ -14,20 +14,16 @@ import {ChartContainer, ChartTooltip} from '@/components/ui/chart';
 import {cn} from '@/utils/cn';
 
 import {axisFormatter, axisTicks} from '../utils/chart-axis';
+import {PANEL_CHART_HEIGHTS, type PanelChartSize} from '../utils/panel-chart-heights';
 import {Scrub} from './chart-scrub';
 import {X_TICK, Y_GAP, Y_TICK, useLabelWidth} from './use-label-width';
 
-/** Every panel bar chart's height, which its loading placeholder keeps too. */
-export const PANEL_CHART_HEIGHT = 'h-40 sm:h-44';
-/** A chart under other content: a transaction's months, Recurring's header. */
-export const COMPACT_CHART_HEIGHT = 'h-28';
-
-const TONES = {out: 'var(--color-chart-primary)', in: 'var(--color-success)'} as const;
+const TONES = {out: 'var(--color-chart-primary)', in: 'var(--color-chart-in)'} as const;
 
 export type PanelBarSeries = {key: string; tone: keyof typeof TONES};
 
-/** What the chart's title line says of the inspected bar: when, and an amount kept whole after it. */
-export type PanelChartNote = {when: string; amount?: string};
+/** What the chart's title line says of the inspected bar: when, an amount kept whole after it, and a detail after that. */
+export type PanelChartNote = {when: string; amount?: string; detail?: string};
 
 /**
  * A chart's title with the inspected bar's note on the right of the same line, in place of `children` (a toggle, a
@@ -37,24 +33,32 @@ export function PanelChartTitle({
   id,
   title,
   as: Heading = 'h3',
-  titleClassName = 'text-card-title',
   note,
   children,
 }: {
   id?: string;
   title: string;
   as?: 'h2' | 'h3';
-  titleClassName?: string;
   note: PanelChartNote | null | undefined;
   children?: ReactNode;
 }) {
+  // Where an inspected amount can't fit beside the title, the title gives way first.
+  const amountFirst = !!note?.amount;
   return (
     <div className='flex min-h-7 min-w-0 items-center gap-3'>
-      <Heading id={id} className={cn('shrink-0', titleClassName)}>
+      <Heading
+        id={id}
+        className={cn('text-card-title', amountFirst ? 'min-w-0 shrink-999 truncate' : 'shrink-0')}
+      >
         {title}
       </Heading>
       {/* Both stay in one cell, so whichever is taller sets the line's height for good. */}
-      <div className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] justify-items-end'>
+      <div
+        className={cn(
+          'grid min-w-0 grid-cols-[minmax(0,1fr)] justify-items-end',
+          amountFirst ? 'flex-auto' : 'flex-1',
+        )}
+      >
         {children && (
           <div className={cn('col-start-1 row-start-1 max-w-full', note && 'invisible')}>
             {children}
@@ -70,6 +74,7 @@ export function PanelChartTitle({
             <>
               <span className='truncate'>{note.when}</span>
               {note.amount && <span className='shrink-0 numeric'>{`\u00a0· ${note.amount}`}</span>}
+              {note.detail && <span className='truncate'>{`\u00a0· ${note.detail}`}</span>}
             </>
           )}
         </p>
@@ -91,8 +96,9 @@ export function PanelBarChart({
   xLabel,
   xTicks,
   faded,
+  selected,
   usual,
-  height = PANEL_CHART_HEIGHT,
+  size = 'panel',
   onInspect,
 }: {
   /** One slot of bars each, every series' amount as a positive number. */
@@ -106,9 +112,11 @@ export function PanelBarChart({
   xTicks?: number[];
   /** A slot drawn at half strength: one still running, or one apart from the slot that matters. */
   faded?: (index: number) => boolean;
+  /** The slot outlined in Midnight, the selected period's colour, over its own fill. */
+  selected?: number;
   /** An amount marked by a faint dashed line. */
   usual?: number;
-  height?: string;
+  size?: PanelChartSize;
   onInspect: (index: number | null) => void;
 }) {
   const data = rows.map((row, index) => ({...row, index}));
@@ -129,7 +137,7 @@ export function PanelBarChart({
     <div className='relative'>
       {measurer}
       <ChartContainer
-        className={cn('aspect-auto w-full', height)}
+        className={cn('aspect-auto w-full', PANEL_CHART_HEIGHTS[size])}
         config={Object.fromEntries(series.map(({key, tone}) => [key, {color: TONES[tone]}]))}
         role='img'
         aria-label={label}
@@ -186,8 +194,15 @@ export function PanelBarChart({
               maxBarSize={48}
               isAnimationActive={false}
             >
-              {faded &&
-                data.map(({index}) => <Cell key={index} fillOpacity={faded(index) ? 0.5 : 1} />)}
+              {(faded || selected !== undefined) &&
+                data.map(({index}) => (
+                  <Cell
+                    key={index}
+                    stroke={index === selected ? 'var(--color-primary)' : undefined}
+                    strokeWidth={index === selected ? 2 : undefined}
+                    fillOpacity={faded?.(index) ? 0.5 : 1}
+                  />
+                ))}
             </Bar>
           ))}
           {usual !== undefined && (

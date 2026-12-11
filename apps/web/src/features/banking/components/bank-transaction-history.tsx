@@ -1,19 +1,26 @@
 import {useQueryClient} from '@tanstack/react-query';
 import {Link} from '@tanstack/react-router';
-import type {BankTransaction, BankTransactionRecurring, MerchantGroupPeriod} from '@wisp/contracts';
-import {ChevronRight, History, Repeat} from 'lucide-react';
+import type {
+  BankTransaction,
+  BankTransactionRecurring,
+  MerchantGroup,
+  MerchantGroupPeriod,
+} from '@wisp/contracts';
+import {ChevronRight, History} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
+import {Skeleton} from '@/components/ui/skeleton';
+import {ChartTable} from '@/features/dashboard/components/chart-table';
 import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {
-  COMPACT_CHART_HEIGHT,
   PanelBarChart,
   type PanelChartNote,
   PanelChartTitle,
 } from '@/features/dashboard/components/panel-bar-chart';
 import {formatMonth} from '@/features/dashboard/utils/month';
+import {PANEL_CHART_HEIGHTS} from '@/features/dashboard/utils/panel-chart-heights';
 import {latestWindow} from '@/features/dashboard/utils/period-window';
 import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
@@ -33,6 +40,18 @@ import {MerchantLogoTile} from './merchant-logo-tile';
 
 /** Fewer months than this with a payment in the window draw no bars: one or two bars say nothing the payments don't. */
 const MIN_MONTHS_FOR_BARS = 3;
+
+/**
+ * The currency a merchant's figures are shown in, or null while any of its rows has no amount in it: payments still
+ * converting, or with no rate yet, are in no total, and a month holding one would read as less than was paid.
+ */
+function useFiguresCurrency(merchant: MerchantGroup | undefined) {
+  const accepted = useFiguresCurrencyAccepted();
+  return (baseCurrency: string | null) =>
+    baseCurrency && merchant && accepted(baseCurrency) && merchant.excluded.missingBaseAmount === 0
+      ? baseCurrency
+      : null;
+}
 
 const ROW_LINK =
   'hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
@@ -67,7 +86,7 @@ export function BankTransactionHistory({
           onRetry={recurring.refetch}
         />
       );
-    if (recurring.data) return <SeriesRow series={recurring.data} />;
+    if (recurring.data) return <SeriesRow transaction={transaction} series={recurring.data} />;
     return null;
   };
   const series = seriesLink();
@@ -101,7 +120,6 @@ export function BankTransactionHistory({
   );
 }
 
-/** Under the transaction's settings; hidden while it has nothing to show. */
 function HistorySection({
   transaction,
   note,
@@ -117,12 +135,7 @@ function HistorySection({
       data-testid='transaction-history'
       className='grid grid-cols-1 gap-1 has-[>div:empty]:hidden'
     >
-      <PanelChartTitle
-        id={`history-${transaction.id}`}
-        title='History'
-        titleClassName='text-label text-muted-foreground'
-        note={note}
-      />
+      <PanelChartTitle id={`history-${transaction.id}`} title='History' note={note} />
       <div className='-mx-4'>{children}</div>
     </section>
   );
@@ -145,21 +158,24 @@ function MerchantHistory({
   const content = () => {
     if (isError)
       return (
-        <LoadErrorState
-          size='section'
-          className='px-4'
-          title="Couldn't load this payee's totals"
-          error={error}
-          // The months wait on this one alert, so trying again fetches them too.
-          onRetry={() =>
-            Promise.all([
-              refetch(),
-              queryClient.refetchQueries({
-                queryKey: [...merchantQueryKeys.root, 'periods', merchantGroupId],
-              }),
-            ])
-          }
-        />
+        <>
+          <LoadErrorState
+            size='section'
+            className='px-4'
+            title="Couldn't load this merchant's totals"
+            error={error}
+            // The months wait on this one alert, so trying again fetches them too.
+            onRetry={() =>
+              Promise.all([
+                refetch(),
+                queryClient.refetchQueries({
+                  queryKey: [...merchantQueryKeys.root, 'periods', merchantGroupId],
+                }),
+              ])
+            }
+          />
+          <NearbyPayments transaction={transaction} scope={scope} rows={3} />
+        </>
       );
     if (firstPayment)
       return (
@@ -191,7 +207,6 @@ function MerchantHistory({
 
 const NAV_ROW = `grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 text-left ${ROW_LINK}`;
 
-/** A row that opens another panel: its tile, the panel's type over a name and a detail line. */
 function NavRowContent({
   tile,
   kind,
@@ -226,17 +241,11 @@ function MerchantRow({
   onPaymentHistory: (merchantGroupId: string, from: HTMLElement) => void;
 }) {
   const {merchant, isError} = useGetMerchant(merchantGroupId);
-  const accepted = useFiguresCurrencyAccepted();
+  const figuresCurrency = useFiguresCurrency(merchant);
   const detail = () => {
     if (isError) return null;
     if (!merchant) return <TextBone className='w-[12em]' />;
-    // An amount only while every row has one: payments still converting, or with no rate yet, are in no total.
-    const currency =
-      merchant.baseCurrency &&
-      accepted(merchant.baseCurrency) &&
-      merchant.excluded.missingBaseAmount === 0
-        ? merchant.baseCurrency
-        : null;
+    const currency = figuresCurrency(merchant.baseCurrency);
     const incoming = receivesOnly(merchant);
     // `paymentCount` counts only the payments in `paid`. Without that amount, or for a payer told by what came in, the
     // count is every row, left-out ones included.
@@ -265,7 +274,13 @@ function MerchantRow({
   );
 }
 
-function SeriesRow({series}: {series: BankTransactionRecurring}) {
+function SeriesRow({
+  transaction,
+  series,
+}: {
+  transaction: BankTransaction;
+  series: BankTransactionRecurring;
+}) {
   return (
     <Link
       to='/recurring'
@@ -274,14 +289,7 @@ function SeriesRow({series}: {series: BankTransactionRecurring}) {
       className={NAV_ROW}
     >
       <NavRowContent
-        tile={
-          <span
-            aria-hidden='true'
-            className='grid size-9 shrink-0 place-items-center rounded-full border transaction-tile'
-          >
-            <Repeat className='size-4' />
-          </span>
-        }
+        tile={<MerchantLogoTile transaction={transaction} />}
         kind='Recurring payment'
         title={RECURRING_CADENCE_LABELS[series.cadence]}
         detail={
@@ -427,7 +435,7 @@ function MonthChart({
   onNote: (note: PanelChartNote | null) => void;
 }) {
   const {merchant} = useGetMerchant(merchantGroupId);
-  const accepted = useFiguresCurrencyAccepted();
+  const figuresCurrency = useFiguresCurrency(merchant);
   const asOf = useLocalDate();
   const range = latestWindow('month', asOf);
   const {periods, isPlaceholderData, isError, error, refetch} = useGetMerchantPeriods(
@@ -437,89 +445,96 @@ function MonthChart({
     range.to,
     asOf,
   );
-  // Too few payments for three months of bars: no room is kept for them.
   if (merchant && merchant.count < MIN_MONTHS_FOR_BARS) return null;
   if (isError)
     return (
       <LoadErrorState
         size='section'
         className='px-4'
-        title="Couldn't load this payee's months"
+        title="Couldn't load this merchant's months"
         error={error}
         onRetry={() => refetch()}
       />
     );
-  // Until this window's own months arrive, and the payee's totals that say whether they are paid or received, their
+  // Until this window's own months arrive, and the merchant's totals that say whether they are paid or received, their
   // room is kept, so nothing under them moves, and an earlier window's months never show under This month.
   if (!periods || !merchant || isPlaceholderData || periods.interval !== 'month')
     return (
       <div className='px-4 pb-2'>
-        <span
+        <Skeleton
           role='status'
           aria-label='Loading months'
-          className={cn('block animate-pulse rounded-sm bg-muted', COMPACT_CHART_HEIGHT)}
+          className={cn('rounded-sm', PANEL_CHART_HEIGHTS.compact)}
         />
       </div>
     );
   const shown = periods.periods;
   if (shown.filter((period) => period.count > 0).length < MIN_MONTHS_FOR_BARS) return null;
   const incoming = receivesOnly(merchant);
-  // The months' amounts only while every one of the payee's rows has one, as with its totals; a month whose payment
-  // has no rate yet would otherwise read as nothing.
-  const currency =
-    periods.baseCurrency &&
-    accepted(periods.baseCurrency) &&
-    merchant.excluded.missingBaseAmount === 0
-      ? periods.baseCurrency
-      : null;
-  // Signed: a month refunded more than was paid there is negative and draws no bar. Without a currency the bars count
-  // payments, as the list does.
-  const amountOf = (period: MerchantGroupPeriod) =>
+  const currency = figuresCurrency(periods.baseCurrency);
+  // Net and signed: a month refunded more than was paid there is money back, drawn as the other direction's bar.
+  // Without a currency the bars count payments, as the list does.
+  const netOf = (period: MerchantGroupPeriod) =>
     currency ? Number(incoming ? period.received : period.spent) : period.count;
-  const amountText = (period: MerchantGroupPeriod) =>
-    currency
-      ? `${incoming ? '+' : ''}${formatCurrency(amountOf(period), currency)}`
-      : countLabel(period.count, 'payment');
+  const amountText = (period: MerchantGroupPeriod) => {
+    if (!currency) return countLabel(period.count, 'payment');
+    const net = netOf(period);
+    const money = formatCurrency(Math.abs(net), currency);
+    if (net >= 0) return `${incoming ? '+' : ''}${money}`;
+    return incoming ? `${money} paid back` : `+${money} back`;
+  };
   const label = (period: MerchantGroupPeriod, name: string) =>
     period.complete ? name : `${name} so far`;
   const holds = (period: MerchantGroupPeriod) =>
     date !== null && period.start <= date && date <= period.end;
-  const marked = shown.some(holds);
+  const selected = shown.findIndex(holds);
   const monthName = (period: MerchantGroupPeriod, pattern: string) =>
     formatMonth(period.start.slice(0, 7), pattern);
+  const back = shown.some((period) => netOf(period) < 0);
   return (
     <div data-testid='merchant-months' className='px-4 pb-2'>
-      {/* The bars show the months' shape; this list says each month in words. */}
-      <ul className='sr-only' aria-label={incoming ? 'Received per month' : 'Paid per month'}>
-        {shown.map((period) => (
-          <li key={period.start}>
-            {label(period, monthName(period, 'MMMM yyyy'))}: {amountText(period)}
-            {holds(period) && ", this payment's month"}
-          </li>
-        ))}
-      </ul>
       <PanelBarChart
-        rows={shown.map((period) => ({amount: Math.max(0, amountOf(period))}))}
-        series={[{key: 'amount', tone: incoming ? 'in' : 'out'}]}
+        rows={shown.map((period) => ({
+          amount: Math.max(0, netOf(period)),
+          ...(back ? {back: Math.max(0, -netOf(period))} : {}),
+        }))}
+        series={[
+          {key: 'amount', tone: incoming ? 'in' : 'out'},
+          ...(back ? [{key: 'back', tone: incoming ? ('out' as const) : ('in' as const)}] : []),
+        ]}
         currency={currency}
-        label={`${incoming ? 'Received' : 'Paid'} per month, ${monthName(shown[0], 'MMM yyyy')} to ${monthName(shown[shown.length - 1], 'MMM yyyy')}`}
+        label={`${incoming ? 'Received' : 'Paid'} per month, ${monthName(shown[0], 'MMM yyyy')} to ${monthName(shown[shown.length - 1], 'MMM yyyy')}. The table below lists every month.`}
         xLabel={(index) => monthName(shown[index], 'MMM yyyy')}
         xTicks={[0, shown.length - 1]}
-        faded={marked ? (index) => !holds(shown[index]) : undefined}
-        height={COMPACT_CHART_HEIGHT}
+        faded={(index) => !shown[index].complete}
+        selected={selected < 0 ? undefined : selected}
+        size='compact'
         onInspect={(index) => {
           const period = index === null ? undefined : shown[index];
           onNote(
             period
               ? {
                   when: label(period, monthName(period, 'MMM yyyy')),
-                  amount: currency
-                    ? `${amountText(period)} · ${countLabel(period.count, 'payment')}`
-                    : amountText(period),
+                  amount: amountText(period),
+                  detail: currency ? countLabel(period.count, 'payment') : undefined,
                 }
               : null,
           );
         }}
+      />
+      <ChartTable
+        caption={incoming ? 'Received per month' : 'Paid per month'}
+        columns={
+          currency ? ['Month', incoming ? 'Received' : 'Paid', 'Payments'] : ['Month', 'Payments']
+        }
+        rows={shown.map((period) => ({
+          key: period.start,
+          cells: [
+            `${label(period, monthName(period, 'MMMM yyyy'))}${holds(period) ? ", this payment's month" : ''}`,
+            ...(currency ? [amountText(period)] : []),
+            countLabel(period.count, 'payment'),
+          ],
+        }))}
       />
     </div>
   );

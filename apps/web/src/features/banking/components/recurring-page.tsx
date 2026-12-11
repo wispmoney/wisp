@@ -16,14 +16,15 @@ import {
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {Skeleton} from '@/components/ui/skeleton';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
+import {ChartTable} from '@/features/dashboard/components/chart-table';
 import {
-  COMPACT_CHART_HEIGHT,
   PanelBarChart,
   type PanelChartNote,
   PanelChartTitle,
 } from '@/features/dashboard/components/panel-bar-chart';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
+import {PANEL_CHART_HEIGHTS} from '@/features/dashboard/utils/panel-chart-heights';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHasRail} from '@/hooks/use-has-rail';
@@ -37,7 +38,6 @@ import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
 import {BANK_TRANSACTION_CATEGORY_META} from '../utils/bank-transaction-category-meta';
 import {
   formatAmount,
-  formatEstimate,
   formatPriceChange,
   isCounted,
   riseTone,
@@ -45,12 +45,14 @@ import {
 } from '../utils/recurring-format';
 import {
   type MonthItem,
+  itemAmount,
   itemTotals,
   laterSeries,
   monthItems,
   nextMonthItems,
+  unconvertedNote,
 } from '../utils/recurring-month';
-import {projectBills} from '../utils/recurring-projection';
+import {type ProjectedMonth, projectBills} from '../utils/recurring-projection';
 import {BankTransactionDetailsPanel} from './bank-transaction-details-panel';
 import {DayKey, type DayReading, RecurringDayStrip} from './recurring-day-strip';
 import {RecurringSeriesDetail} from './recurring-series-detail';
@@ -331,18 +333,18 @@ function ThisMonth({lists, asOf, ctx}: {lists: RecurringSeriesLists; asOf: strin
     <div className='grid grid-cols-1 gap-8 max-sm:gap-6'>
       <div>
         <Figure
-          label={`Left to pay in ${monthName}`}
-          figure={reading?.amount ?? money(left)}
+          label={reading?.label ?? `Left to pay in ${monthName}`}
+          figure={reading?.figure ?? money(left)}
           income={reading?.income}
           // A day's amount is never more than the month's.
           long={money(left + paidCents).length > 12}
-          note={monthNote(lists, asOf)}
-          otherNote={allNote(lists)}
+          note={reading?.note ?? monthNote(lists, asOf)}
+          reserve={[noteText(monthNote(lists, asOf)), noteText(allNote(lists))]}
         />
         <Unconverted lists={lists} />
         <ChartFrame
           title='Days this month'
-          note={reading}
+          note={reading && {when: reading.when}}
           rest={
             <p className='flex flex-wrap justify-end gap-x-3 text-caption text-muted-foreground'>
               <DayKey kind='paid'>Paid</DayKey>
@@ -471,11 +473,14 @@ function AllSeries({lists, asOf, ctx}: {lists: RecurringSeriesLists; asOf: strin
   }
   const ordered = [...groups].sort((a, b) => sum(b[1]) - sum(a[1]));
   const billsTotal = toCents(lists.expenses.monthlyTotal);
-  const months = projectBills(lists.expenses.series, asOf);
+  const months = projectBills(lists.expenses.series, asOf, baseCurrency);
   const [inspected, setInspected] = useState<number | null>(null);
   const shown = inspected === null ? undefined : months[inspected];
   const monthLabel = (month: string, pattern: string) => format(date(`${month}-01`), pattern);
   const whole = (cents: number) => formatWholeMoney(cents / 100, baseCurrency);
+  const unknown = ({count, unconverted}: ProjectedMonth) => count > 0 && unconverted === count;
+  const monthFigure = (month: ProjectedMonth) =>
+    unknown(month) ? countLabel(month.count, 'bill') : whole(month.cents);
   const rowFor = (series: RecurringSeries) => (
     <Row
       key={series.key}
@@ -505,40 +510,53 @@ function AllSeries({lists, asOf, ctx}: {lists: RecurringSeriesLists; asOf: strin
     <div className='grid grid-cols-1 gap-8 max-sm:gap-6'>
       <div>
         <Figure
-          label='Bills cost about'
-          figure={shown ? whole(shown.cents) : money(billsTotal)}
+          label={shown ? 'Bills that month' : 'Bills cost about'}
+          figure={shown ? monthFigure(shown) : money(billsTotal)}
           long={
-            Math.max(money(billsTotal).length, ...months.map(({cents}) => whole(cents).length)) > 12
+            Math.max(money(billsTotal).length, ...months.map((one) => monthFigure(one).length)) > 12
           }
-          note={allNote(lists)}
-          otherNote={monthNoteText(lists, asOf)}
+          note={
+            shown
+              ? [
+                  countLabel(shown.count, 'bill'),
+                  shown.unconverted > 0 && unconvertedNote(shown.unconverted),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              : allNote(lists)
+          }
+          reserve={[noteText(allNote(lists)), noteText(monthNote(lists, asOf))]}
         />
         <Unconverted lists={lists} />
         <ChartFrame
           title='Next 12 months'
-          note={
-            shown && {
-              when: monthLabel(shown.month, 'MMM yyyy'),
-              amount: `${whole(shown.cents)} · ${countLabel(shown.count, 'bill')}`,
-            }
-          }
+          note={shown && {when: monthLabel(shown.month, 'MMM yyyy')}}
         >
-          {/* The bars show the months' shape; this list says each month in words. */}
-          <ul className='sr-only' aria-label='Bills per month'>
-            {months.map(({month, cents, count}) => (
-              <li key={month}>
-                {monthLabel(month, 'MMMM yyyy')}: {whole(cents)}, {countLabel(count, 'bill')}
-              </li>
-            ))}
-          </ul>
           <PanelBarChart
             rows={months.map(({cents}) => ({amount: cents / 100}))}
             series={[{key: 'amount', tone: 'out'}]}
             currency={baseCurrency}
-            label={`Bills expected per month, ${monthLabel(months[0].month, 'MMM yyyy')} to ${monthLabel(months[months.length - 1].month, 'MMM yyyy')}`}
+            label={`Bills expected per month, ${monthLabel(months[0].month, 'MMM yyyy')} to ${monthLabel(months[months.length - 1].month, 'MMM yyyy')}. The table below lists every month.`}
             xLabel={(index) => monthLabel(months[index].month, 'MMM')}
-            height={COMPACT_CHART_HEIGHT}
+            size='compact'
             onInspect={setInspected}
+          />
+          <ChartTable
+            caption='Bills expected per month'
+            columns={['Month', 'Bills', 'Amount']}
+            rows={months.map((month) => ({
+              key: month.month,
+              cells: [
+                monthLabel(month.month, 'MMMM yyyy'),
+                countLabel(month.count, 'bill'),
+                [
+                  !unknown(month) && money(month.cents),
+                  month.unconverted > 0 && unconvertedNote(month.unconverted),
+                ]
+                  .filter(Boolean)
+                  .join(', '),
+              ],
+            }))}
           />
         </ChartFrame>
       </div>
@@ -559,45 +577,28 @@ function AllSeries({lists, asOf, ctx}: {lists: RecurringSeriesLists; asOf: strin
   );
 }
 
-/** This month's figures under its headline: what was paid of the month's bills, and income still to come. */
-function monthFigures({expenses, income}: RecurringSeriesLists) {
+type Note = (string | {income: string})[];
+
+const noteText = (note: Note) =>
+  note.map((part) => (typeof part === 'string' ? part : part.income)).join('');
+
+function monthNote({expenses, income}: RecurringSeriesLists, asOf: string): Note {
+  if (monthItems({expenses, income}).length === 0)
+    return [`Nothing recurring is due in ${format(date(asOf), 'MMMM')}.`];
   const money = (cents: number) => formatMoney(cents / 100, expenses.baseCurrency);
   const left = toCents(expenses.thisMonth.remaining);
   const paid = toCents(expenses.thisMonth.paid);
   const incomeLeft = toCents(income.thisMonth.remaining);
-  return {
-    paid: `${money(paid)} paid of ${money(left + paid)}`,
-    income: incomeLeft > 0 ? `+${money(incomeLeft)}` : null,
-  };
+  return [
+    `${money(paid)} paid of ${money(left + paid)}`,
+    ...(incomeLeft > 0 ? [' · ', {income: `+${money(incomeLeft)}`}, ' income to come'] : []),
+  ];
 }
 
-const nothingDue = (asOf: string) => `Nothing recurring is due in ${format(date(asOf), 'MMMM')}.`;
-
-function monthNote(lists: RecurringSeriesLists, asOf: string) {
-  if (monthItems(lists).length === 0) return nothingDue(asOf);
-  const {paid, income} = monthFigures(lists);
-  return (
-    <>
-      {paid}
-      {income && (
-        <>
-          {' · '}
-          <span className='text-success'>{income}</span> income to come
-        </>
-      )}
-    </>
-  );
-}
-
-function monthNoteText(lists: RecurringSeriesLists, asOf: string) {
-  if (monthItems(lists).length === 0) return nothingDue(asOf);
-  const {paid, income} = monthFigures(lists);
-  return income ? `${paid} · ${income} income to come` : paid;
-}
-
-/** All's note under its headline. */
-function allNote({expenses}: RecurringSeriesLists) {
-  return `a month, ${formatMoney((toCents(expenses.monthlyTotal) * 12) / 100, expenses.baseCurrency)} a year`;
+function allNote({expenses}: RecurringSeriesLists): Note {
+  return [
+    `a month, ${formatMoney((toCents(expenses.monthlyTotal) * 12) / 100, expenses.baseCurrency)} a year`,
+  ];
 }
 
 function Figure({
@@ -606,20 +607,23 @@ function Figure({
   income = false,
   long,
   note,
-  otherNote,
+  reserve,
 }: {
   label: string;
   figure: string;
   income?: boolean;
   /** Set when any figure it may show is long, so it keeps one size while a bar takes it over. */
   long: boolean;
-  note: React.ReactNode;
-  /** The other view's note, whose room is kept here unseen, so switching views moves nothing under it. */
-  otherNote: string;
+  note: Note | string;
+  /**
+   * The resting note and the other view's, whose room is kept here unseen, so neither inspecting nor switching views
+   * moves anything under it.
+   */
+  reserve: [string, string];
 }) {
   return (
     <section aria-label={label} data-testid='recurring-figure'>
-      <p className='text-body-small text-muted-foreground'>{label}</p>
+      <p className='truncate text-body-small text-muted-foreground'>{label}</p>
       <p
         className={cn(
           'mt-1 numeric leading-9 font-semibold tracking-tight whitespace-nowrap',
@@ -630,16 +634,30 @@ function Figure({
         {figure}
       </p>
       <div
-        data-other={otherNote}
-        className='mt-1 grid text-body-small text-muted-foreground after:invisible after:col-start-1 after:row-start-1 after:content-[attr(data-other)]'
+        data-rest={reserve[0]}
+        data-other={reserve[1]}
+        className='mt-1 grid text-body-small text-muted-foreground before:invisible before:col-start-1 before:row-start-1 before:content-[attr(data-rest)] after:invisible after:col-start-1 after:row-start-1 after:content-[attr(data-other)]'
       >
-        <p className='col-start-1 row-start-1'>{note}</p>
+        {typeof note === 'string' ? (
+          <p className='col-start-1 row-start-1 truncate'>{note}</p>
+        ) : (
+          <p className='col-start-1 row-start-1'>
+            {note.map((part, index) =>
+              typeof part === 'string' ? (
+                part
+              ) : (
+                <span key={index} className='text-success'>
+                  {part.income}
+                </span>
+              ),
+            )}
+          </p>
+        )}
       </div>
     </section>
   );
 }
 
-/** Both views' chart: a title line that shows the inspected bar's note in place of `rest`, over a body of one height. */
 function ChartFrame({
   title,
   note,
@@ -658,16 +676,10 @@ function ChartFrame({
       data-testid='recurring-chart'
       className='mt-4 grid grid-cols-1 gap-1'
     >
-      <PanelChartTitle
-        id={id}
-        as='h2'
-        title={title}
-        titleClassName='text-label text-muted-foreground'
-        note={note}
-      >
+      <PanelChartTitle id={id} as='h2' title={title} note={note}>
         {rest}
       </PanelChartTitle>
-      <div className={COMPACT_CHART_HEIGHT}>{children}</div>
+      <div className={PANEL_CHART_HEIGHTS.compact}>{children}</div>
     </section>
   );
 }
@@ -680,20 +692,6 @@ function Unconverted({lists}: {lists: RecurringSeriesLists}) {
       {count} more {count === 1 ? 'is' : 'are'} left out of the figures until their payments are
       converted.
     </p>
-  );
-}
-
-/**
- * An amount in the base currency where the API gave one, otherwise the series' own. A varying amount not yet paid is
- * an estimate: "about €63".
- */
-function itemAmount({series, cents, kind}: MonthItem, baseCurrency: string | null) {
-  if (cents === null) return signed(series, formatAmount(series));
-  return signed(
-    series,
-    kind !== 'paid' && series.amountKind === 'VARIABLE'
-      ? formatEstimate(cents / 100, baseCurrency)
-      : formatMoney(cents / 100, baseCurrency),
   );
 }
 

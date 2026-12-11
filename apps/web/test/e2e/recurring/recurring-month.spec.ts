@@ -47,8 +47,8 @@ for (const viewport of [
       'Left to pay in October€117.00€29.99 paid of €146.99 · +€2,500.00 income to come',
     );
 
-    const strip = page.getByRole('group', {name: 'Days this month'});
-    await expect(strip.getByRole('button')).toHaveCount(31);
+    const strip = page.getByTestId('recurring-day-strip');
+    await expect(strip.locator('[data-day]')).toHaveCount(31);
     await expect(strip.getByTestId('recurring-day-2026-10-03')).toHaveAttribute(
       'data-kind',
       'paid',
@@ -61,30 +61,32 @@ for (const viewport of [
       'data-kind',
       'coming',
     );
-    await expect(strip.getByTestId('recurring-day-2026-10-01')).toBeDisabled();
-    // At rest the chart's title line names how days are drawn; pointing at a day puts its payments there and its
-    // amount in the headline, and nothing under the headline moves.
+    await expect(strip.getByTestId('recurring-day-2026-10-01')).not.toHaveAttribute('data-kind');
     const chart = page.getByTestId('recurring-chart');
     const readout = chart.getByTestId('chart-readout');
     await expect(chart.getByRole('heading', {name: 'Days this month'})).toBeVisible();
-    await expect(chart.getByText('Paid', {exact: true})).toBeVisible();
-    await expect(chart.getByText('Coming', {exact: true})).toBeVisible();
-    await expect(chart.getByText('Late', {exact: true})).toBeVisible();
+    await expect(chart.getByText('Paid', {exact: true}).first()).toBeVisible();
+    await expect(chart.getByText('Coming', {exact: true}).first()).toBeVisible();
+    await expect(chart.getByText('Late', {exact: true}).first()).toBeVisible();
     const [stripTop, listTop] = await Promise.all([
       boxOf(strip),
       boxOf(page.locator('main section[aria-label] h2').first()),
     ]);
     await strip.getByTestId('recurring-day-2026-10-20').hover();
-    await expect(readout).toHaveText('Tue 20 Oct · Example Internet · €40.00');
-    await expect(chart.getByText('Coming', {exact: true})).toBeHidden();
-    await expect(figureOf(page)).toHaveText(
-      'Left to pay in October€40.00€29.99 paid of €146.99 · +€2,500.00 income to come',
-    );
+    await expect(readout).toHaveText('Tue 20 Oct');
+    await expect(chart.getByText('Coming', {exact: true}).first()).toBeHidden();
+    await expect(figureOf(page)).toHaveText('Due that day€40.00Example Internet');
     expect((await boxOf(strip)).y).toBe(stripTop.y);
     expect((await boxOf(page.locator('main section[aria-label] h2').first())).y).toBe(listTop.y);
     await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
     await expect(readout).toHaveText('');
     await expect(figureOf(page)).toContainText('Left to pay in October€117.00');
+    const dayAction = page.getByRole('button', {name: 'Tuesday 20 October, coming'});
+    await dayAction.focus();
+    await expect(readout).toHaveText('Tue 20 Oct');
+    await expect(strip.getByTestId('recurring-day-2026-10-20')).toHaveCSS('outline-style', 'solid');
+    await dayAction.blur();
+    await expect(readout).toHaveText('');
 
     // Late comes first, then the month by day, then Paid folded, then next month in full.
     await expect(
@@ -151,7 +153,6 @@ for (const viewport of [
   }) => {
     await page.setViewportSize(viewport);
     await page.goto('/recurring');
-    // Both views share one chart's room, so switching leaves the list where it starts.
     const listTop = async () =>
       (await boxOf(page.locator('main section[aria-label] h2').first())).y;
     const monthTop = await listTop();
@@ -159,30 +160,30 @@ for (const viewport of [
     expect(Math.abs((await listTop()) - monthTop)).toBeLessThanOrEqual(1);
 
     await expect(figureOf(page)).toHaveText('Bills cost about€176.99a month, €2,123.88 a year');
-    // The next twelve months' bills from this one, the quarterly insurance every third month from November.
     const chart = page.getByTestId('recurring-chart');
     await expect(chart.getByRole('heading', {name: 'Next 12 months'})).toBeVisible();
-    await expect(
-      chart.getByRole('list', {name: 'Bills per month'}).getByRole('listitem'),
-    ).toHaveText([
-      'October 2026: €147, 3 bills',
-      'November 2026: €237, 4 bills',
-      'December 2026: €147, 3 bills',
-      'January 2027: €147, 3 bills',
-      'February 2027: €237, 4 bills',
-      'March 2027: €147, 3 bills',
-      'April 2027: €147, 3 bills',
-      'May 2027: €237, 4 bills',
-      'June 2027: €147, 3 bills',
-      'July 2027: €147, 3 bills',
-      'August 2027: €237, 4 bills',
-      'September 2027: €147, 3 bills',
+    const months = chart.getByRole('table', {name: 'Bills expected per month'}).getByRole('row');
+    await expect(months).toHaveText([
+      'MonthBillsAmount',
+      'October 20263 bills€146.99',
+      'November 20264 bills€236.99',
+      'December 20263 bills€146.99',
+      'January 20273 bills€146.99',
+      'February 20274 bills€236.99',
+      'March 20273 bills€146.99',
+      'April 20273 bills€146.99',
+      'May 20274 bills€236.99',
+      'June 20273 bills€146.99',
+      'July 20273 bills€146.99',
+      'August 20274 bills€236.99',
+      'September 20273 bills€146.99',
     ]);
-    // Inspecting a month puts it on the title line and its amount in the headline; only those change.
     const chartTop = (await boxOf(panelChart(chart).locator('svg.recharts-surface'))).y;
+    const figureBox = await boxOf(figureOf(page));
     await inspectBar(page, chartBars(chart).nth(1));
-    await expect(chart.getByTestId('chart-readout')).toHaveText('Nov 2026 · €237 · 4 bills');
-    await expect(figureOf(page)).toHaveText('Bills cost about€237a month, €2,123.88 a year');
+    await expect(chart.getByTestId('chart-readout')).toHaveText('Nov 2026');
+    await expect(figureOf(page)).toHaveText('Bills that month€2374 bills');
+    expect(await boxOf(figureOf(page))).toEqual(figureBox);
     expect((await boxOf(panelChart(chart).locator('svg.recharts-surface'))).y).toBe(chartTop);
     await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
     await expect(figureOf(page)).toHaveText('Bills cost about€176.99a month, €2,123.88 a year');
@@ -209,3 +210,63 @@ for (const viewport of [
     await expect(section(page, 'Late')).toBeInViewport();
   });
 }
+
+test.describe('on a touch screen', () => {
+  test.use({hasTouch: true});
+
+  test('a tap on the day strip shows the nearest day and goes to it until Escape or a tap elsewhere, and a drag reads the days until released', async ({
+    page,
+    browserName,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await page.goto('/recurring');
+    const strip = page.getByTestId('recurring-day-strip');
+    const readout = page.getByTestId('recurring-chart').getByTestId('chart-readout');
+    const centre = async (day: string) => {
+      const box = await boxOf(strip.getByTestId(`recurring-day-${day}`));
+      return {x: box.x + box.width / 2, y: box.y + box.height - 4};
+    };
+    const twentieth = await centre('2026-10-20');
+    // Beside the bar, still within a finger's reach of it.
+    await page.touchscreen.tap(twentieth.x + 14, twentieth.y);
+    await expect(readout).toHaveText('Tue 20 Oct');
+    await expect(figureOf(page)).toHaveText('Due that day€40.00Example Internet');
+    await expect(section(page, 'Tuesday 20 October')).toBeInViewport();
+    await page.keyboard.press('Escape');
+    await expect(readout).toHaveText('');
+    await strip.scrollIntoViewIfNeeded();
+    const again = await centre('2026-10-20');
+    await page.touchscreen.tap(again.x, again.y);
+    await expect(readout).toHaveText('Tue 20 Oct');
+    await page.getByRole('heading', {name: 'Recurring', level: 1}).tap();
+    await expect(readout).toHaveText('');
+
+    test.skip(browserName !== 'chromium', 'Touch drags go through Chromium DevTools.');
+    // The tap's smooth scroll ends before the page goes back to the strip.
+    await expect
+      .poll(() =>
+        pageScroller(page).evaluate(async (element) => {
+          const before = element.scrollTop;
+          await new Promise((resolve) => setTimeout(resolve, 200));
+          return element.scrollTop === before;
+        }),
+      )
+      .toBe(true);
+    await pageScroller(page).evaluate((element) => element.scrollTo(0, 0));
+    const touch = await page.context().newCDPSession(page);
+    const [third, twelfth] = await Promise.all([centre('2026-10-03'), centre('2026-10-12')]);
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [third]});
+    await expect(readout).toHaveText('Sat 3 Oct');
+    for (let step = 1; step <= 6; step++)
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{x: third.x + ((twelfth.x - third.x) * step) / 6, y: third.y}],
+      });
+    await expect(readout).toHaveText('Mon 12 Oct');
+    await expect(figureOf(page)).toHaveText('Late€77.00Example Energy');
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+    await expect(readout).toHaveText('');
+    await expect(figureOf(page)).toContainText('Left to pay in October€117.00');
+    expect(await pageScroller(page).evaluate((element) => element.scrollTop)).toBe(0);
+  });
+});

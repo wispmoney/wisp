@@ -56,6 +56,26 @@ export function resolve(property: string, theme: Theme, seen: string[] = []): st
 
 export const utility = (name: string, theme: Theme) => resolve(`--color-${name}`, theme);
 
+/** A colour mixed with transparent (`color-mix(in srgb, var(--scale) N%, transparent)`): the scale it reads and how
+ *  much of it shows. */
+export function translucent(value: string | undefined) {
+  const match = value?.match(/^color-mix\(in srgb, var\((--[\w-]+)\) ([\d.]+)%, transparent\)$/);
+  return match ? {scale: match[1], alpha: Number(match[2]) / 100} : undefined;
+}
+
+/** A utility's colour and opacity: opaque for a plain colour, the mix's share for a translucent one. */
+export function paint(name: string, theme: Theme): {color: string; alpha: number} {
+  let property = `--color-${name}`;
+  for (;;) {
+    const value = lookup(property, theme);
+    const mix = translucent(value);
+    if (mix) return {color: resolve(mix.scale, theme), alpha: mix.alpha};
+    const reference = value?.match(/^var\((--[\w-]+)\)$/);
+    if (!reference) return {color: resolve(property, theme), alpha: 1};
+    property = reference[1];
+  }
+}
+
 /** A colour in OKLab, where the straight distance between two colours follows how different they look. */
 export function oklab(hex: string) {
   const [r, g, b] = [1, 3, 5]

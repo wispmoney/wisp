@@ -5,6 +5,7 @@ WORKDIR /usr/src/app
 
 COPY packages/contracts/ /usr/packages/contracts/
 COPY apps/web/package*.json ./
+COPY apps/web/patches/ ./patches/
 RUN npm ci
 
 COPY apps/web/ ./

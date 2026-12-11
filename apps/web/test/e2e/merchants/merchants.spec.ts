@@ -656,8 +656,6 @@ test('merchant details lead with the total, then facts, periods, transactions an
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
 
   const overTime = details.getByRole('region', {name: 'Spending over time'});
-  // Inspecting a bar puts its period's amount in the headline and the period on the title line in the toggle's place,
-  // and leaving the chart puts the total and the toggle back; the chart stays put.
   await expect(chartBars(overTime)).toHaveCount(2);
   expect(await barFills(overTime)).toEqual([await themeColour(page, 'chart-primary')]);
   const note = overTime.getByTestId('chart-readout');
@@ -750,7 +748,6 @@ for (const scenario of [
     await page.goto(`/transactions?search=Burger&sort=${sort}`);
     await page.getByTestId(`bank-transaction-row-${transaction.id}`).getByRole('button').click();
     const inspector = page.getByTestId('bank-transaction-inspector');
-    // The merchant's row names the panel it opens, the merchant and its payments.
     const history = inspector.getByTestId('merchant-link');
     await expect(history).toHaveText(`Merchant${UNBROKEN_NAME}41 payments since Oct 2025`);
     const kind = inspector.locator('header').getByText('Transaction', {exact: true});
@@ -845,7 +842,7 @@ for (const scenario of [
     await overTime.getByRole('radio', {name: 'Week'}).click();
     await expect(chartBars(overTime)).toHaveCount(19);
     expect(new Set(await barFills(overTime))).toEqual(
-      new Set([await themeColour(page, 'chart-primary'), await themeColour(page, 'success')]),
+      new Set([await themeColour(page, 'chart-primary'), await themeColour(page, 'chart-in')]),
     );
     const lastBar = chartBars(overTime).last();
     await merchant.hover();
@@ -999,8 +996,8 @@ test('a merchant that fails to load says so once and goes back to the transactio
   const inspector = page.getByTestId('bank-transaction-inspector');
   await inspector.getByTestId('merchant-link').click();
   const merchant = inspector.getByRole('region', {name: 'Merchant', exact: true});
-  await expect(merchant.getByText("Couldn't load this merchant")).toHaveCount(1);
-  await expect(page.getByText("Couldn't load this merchant")).toHaveCount(1);
+  await expect(merchant.getByText("Couldn't load this merchant", {exact: true})).toHaveCount(1);
+  await expect(page.getByText("Couldn't load this merchant", {exact: true})).toHaveCount(1);
   await merchant.getByRole('button', {name: 'Transaction'}).click();
   await expect(merchant).toHaveCount(0);
   await expect(inspector.getByTestId('bank-transaction-detail-amount')).toBeVisible();

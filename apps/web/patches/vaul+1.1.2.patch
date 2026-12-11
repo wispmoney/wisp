@@ -1,0 +1,30 @@
+diff --git a/node_modules/vaul/dist/index.js b/node_modules/vaul/dist/index.js
+index 7f343be..411c991 100644
+--- a/node_modules/vaul/dist/index.js
++++ b/node_modules/vaul/dist/index.js
+@@ -1042,6 +1042,10 @@ function Root({ open: openProp, onOpenChange, children, onDrag: onDragProp, onRe
+                     return true;
+                 }
+             }
++            // Scroll outside the drawer, such as the page behind it, doesn't stop a drag.
++            if (element === drawerRef.current) {
++                return true;
++            }
+             // Move up to the parent element
+             element = element.parentNode;
+         }
+diff --git a/node_modules/vaul/dist/index.mjs b/node_modules/vaul/dist/index.mjs
+index 0dbbce5..a41e4f3 100644
+--- a/node_modules/vaul/dist/index.mjs
++++ b/node_modules/vaul/dist/index.mjs
+@@ -1020,6 +1020,10 @@ function Root({ open: openProp, onOpenChange, children, onDrag: onDragProp, onRe
+                     return true;
+                 }
+             }
++            // Scroll outside the drawer, such as the page behind it, doesn't stop a drag.
++            if (element === drawerRef.current) {
++                return true;
++            }
+             // Move up to the parent element
+             element = element.parentNode;
+         }

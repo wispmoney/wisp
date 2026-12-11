@@ -21,16 +21,25 @@
    on a card, the page, a dialog or a filled control. An image layer, because it sits on top of
    background-color instead of replacing it. test/unit/theme-contrast.spec.ts reads these strengths. */
 @utility wash-hover {
-  --wash: color-mix(in srgb, var(--color-foreground) 4%, transparent);
+  --wash: color-mix(in srgb, var(--color-foreground) var(--wash-hover-strength), transparent);
   background-image: linear-gradient(var(--wash), var(--wash));
 }
 @utility wash-selection {
-  --wash: color-mix(in srgb, var(--color-foreground) 7%, transparent);
+  --wash: color-mix(in srgb, var(--color-foreground) var(--wash-selection-strength), transparent);
   background-image: linear-gradient(var(--wash), var(--wash));
 }
 @utility wash-selection-hover {
-  --wash: color-mix(in srgb, var(--color-foreground) 10%, transparent);
+  --wash: color-mix(
+    in srgb,
+    var(--color-foreground) var(--wash-selection-hover-strength),
+    transparent
+  );
   background-image: linear-gradient(var(--wash), var(--wash));
+}
+
+/* Diagonal lines in the text colour: a chart mark's second cue beside its colour (a late payment's day). */
+@utility bar-hatch {
+  background-image: repeating-linear-gradient(-45deg, currentColor 0 1px, transparent 1px 4px);
 }
 
 /* The neutral leading tile: the category tiles' recipe in grey, on an element that sets its own 1px border.
@@ -135,6 +144,7 @@
   --color-chart-secondary: var(--chart-secondary);
   --color-chart-secondary-edge: var(--chart-secondary-edge);
   --color-chart-heat: var(--chart-heat);
+  --color-chart-in: var(--chart-in);
 
   --color-transaction-tile-foreground: var(--transaction-tile-foreground);
   --color-bank-logo-plate: var(--bank-logo-plate);
@@ -240,7 +250,11 @@
      status text clears 4.5:1 on the page, and green and amber on every row state. */
   :root {
     --grey-1: #ffffff;
+    /* Light-only steps between Radix's, for its layers and the scrollbar thumb. */
+    --grey-1a: #f8f8f9;
     --grey-2: #f5f5f6;
+    --grey-2a: #f0f0f2;
+    --grey-2b: #f1f1f3;
     --grey-3: #efeff1;
     --grey-4: #e9e9ec;
     --grey-5: #e0e0e4;
@@ -248,10 +262,12 @@
     --grey-7: #cacacf;
     --grey-8: #b4b4bb;
     --grey-9: #8b8b94;
+    --grey-9a: #888891;
     --grey-10: #7c7c85;
     --grey-11: #52525b;
     --grey-12: #18181b;
 
+    --black: #000000;
     --grey-dark-0: #08080a; /* one step below 1: the dark theme's modal backdrop */
     --grey-dark-1: #111113;
     --grey-dark-2: #151517;
@@ -268,6 +284,7 @@
     --grey-dark-12: #ededef;
 
     --graphite: #4a4f60;
+    --grey-10a: #636368;
     --graphite-dark: #c3c7d3;
 
     --midnight-1: #fdfdff;
@@ -309,6 +326,7 @@
     --green-9: #30a46c;
     --green-10: #2b9a66;
     --green-11: #17714b;
+    --green-chart: #219761;
     --green-12: #193b2d;
     --green-dark-1: #0e1512;
     --green-dark-2: #121b17;
@@ -398,31 +416,31 @@
     --blue-dark-11: #70b8ff;
     --blue-dark-12: #c2e6ff;
 
-    /* Category colours: one fixed colour per category and theme, each icon at least 4.5:1 on its 10%
-       tile. Lightness varies only a little, so no colour looks heavier, yet enough to keep the quieter
+    /* Category colours: one fixed colour per category and theme, each icon at least 3:1 on its 10% tile on any
+       row state, which is as light as light's can go. Lightness varies only a little, so no colour looks heavier, yet enough to keep the quieter
        ones apart; the categories often shown together differ in hue. Dark keeps each light hue. */
-    --hue-housing: #855904;
-    --hue-home-improvement: #446481;
-    --hue-groceries: #01784a;
-    --hue-eating-out: #aa3916;
-    --hue-transportation: #156b70;
-    --hue-shopping: #5b4493;
-    --hue-health: #99334c;
-    --hue-travel: #036d8c;
-    --hue-entertainment: #8b396d;
-    --hue-personal-care: #824890;
-    --hue-services: #50663d;
-    --hue-education: #364e98;
-    --hue-insurance: #716300;
-    --hue-loans-and-debt: #7a4b31;
-    --hue-fees: #8d322d;
-    --hue-taxes-and-government: #6f5c30;
-    --hue-gifts-and-donations: #77434b;
-    --hue-cash-withdrawal: #42635d;
-    --hue-income: #266a51;
-    --hue-refund: #4c6e20;
-    --hue-transfer-in: #57526f;
-    --hue-transfer-out: #675c53;
+    --hue-housing: #a26e09;
+    --hue-home-improvement: #557c9e;
+    --hue-groceries: #038956;
+    --hue-eating-out: #cf481f;
+    --hue-transportation: #1f848a;
+    --hue-shopping: #7357b6;
+    --hue-health: #bc4260;
+    --hue-travel: #0481a5;
+    --hue-entertainment: #ab4987;
+    --hue-personal-care: #9f5ab0;
+    --hue-services: #647e4e;
+    --hue-education: #4664bc;
+    --hue-insurance: #897807;
+    --hue-loans-and-debt: #975f40;
+    --hue-fees: #af423c;
+    --hue-taxes-and-government: #89723e;
+    --hue-gifts-and-donations: #945660;
+    --hue-cash-withdrawal: #547b74;
+    --hue-income: #287b5d;
+    --hue-refund: #5c8427;
+    --hue-transfer-in: #6e688a;
+    --hue-transfer-out: #807268;
 
     --hue-dark-housing: #e2a74e;
     --hue-dark-home-improvement: #9ebad4;
@@ -479,11 +497,12 @@
     --fgColor-danger: var(--red-11);
     --fgColor-info: var(--blue-11);
 
-    --bgColor-default: var(--grey-2);
-    --bgColor-content: var(--grey-1);
+    --bgColor-default: var(--grey-2b);
+    --bgColor-content: var(--grey-1a);
     --bgColor-surface: var(--grey-1);
-    --bgColor-sunk: var(--grey-3);
-    --bgColor-neutral-muted: var(--grey-4);
+    /* Translucent, so a soft fill darkens whatever it sits on. */
+    --bgColor-sunk: color-mix(in srgb, var(--grey-12) 3.5%, transparent);
+    --bgColor-neutral-muted: var(--grey-2a);
     --bgColor-accent-emphasis: var(--midnight-9);
     --bgColor-accent-muted: var(--midnight-4);
     --bgColor-accent-muted-hover: var(--midnight-5);
@@ -507,13 +526,14 @@
     /* Control boundaries (inputs, checkboxes, outlines) and chart outlines: 3:1 on every background. */
     --borderColor-emphasis: var(--grey-10);
     /* A scrollbar thumb at rest: 3:1 on every background, darkening to the control colour while in use. */
-    --borderColor-thumb: var(--grey-9);
+    --borderColor-thumb: var(--grey-9a);
     --borderColor-accent: var(--midnight-9);
     --focus-outlineColor: var(--midnight-9);
 
-    --data-series-primary: var(--graphite);
+    --data-series-primary: var(--grey-10a);
     --data-series-secondary: var(--grey-7);
     --data-heat: var(--graphite);
+    --data-in: var(--green-chart);
 
     --categoryColor-housing: var(--hue-housing);
     --categoryColor-home-improvement: var(--hue-home-improvement);
@@ -547,6 +567,9 @@
     --tagColor-amber: var(--hue-tag-amber);
     --tagColor-sky: var(--hue-tag-sky);
     --tagColor-wash-strength: 14%;
+    --wash-hover-strength: 3%;
+    --wash-selection-strength: 5%;
+    --wash-selection-hover-strength: 7%;
     /* Marks drawn on a tag colour, such as the chosen swatch's check: dark in both themes, as every tag colour is
        mid-light. */
     --tagColor-onTag: var(--grey-12);
@@ -568,7 +591,7 @@
     --bgColor-default: var(--grey-dark-1);
     --bgColor-content: var(--grey-dark-2);
     --bgColor-surface: var(--grey-dark-3);
-    --bgColor-sunk: var(--grey-dark-2);
+    --bgColor-sunk: color-mix(in srgb, var(--black) 22%, transparent);
     --bgColor-neutral-muted: var(--grey-dark-4);
     --bgColor-accent-emphasis: var(--midnight-dark-9);
     --bgColor-accent-muted: var(--midnight-dark-3);
@@ -599,6 +622,7 @@
     --data-series-secondary: var(--grey-dark-6);
     /* Dimmer than graphite, so light text stays readable on the strongest heat cell. */
     --data-heat: var(--grey-dark-8);
+    --data-in: var(--green-dark-11);
 
     --categoryColor-housing: var(--hue-dark-housing);
     --categoryColor-home-improvement: var(--hue-dark-home-improvement);
@@ -633,6 +657,9 @@
     --tagColor-sky: var(--hue-dark-tag-sky);
     /* The same share looks fainter on the dark card. */
     --tagColor-wash-strength: 24%;
+    --wash-hover-strength: 4%;
+    --wash-selection-strength: 7%;
+    --wash-selection-hover-strength: 10%;
   }
 
   :root {
@@ -684,12 +711,13 @@
     --sidebar-border: var(--borderColor-default);
     --sidebar-ring: var(--focus-outlineColor);
 
-    /* Data is drawn in graphite, with a quiet second series outlined at 3:1. */
+    /* Data is drawn in a neutral ink, with a quiet second series outlined at 3:1. */
     --chart-primary: var(--data-series-primary);
     --chart-secondary: var(--data-series-secondary);
     --chart-secondary-edge: var(--borderColor-emphasis);
     /* Heat-table cells: this colour at 5–45% behind the cell's amount. */
     --chart-heat: var(--data-heat);
+    --chart-in: var(--data-in);
 
     --transaction-tile-foreground: var(--fgColor-muted);
     --bank-logo-plate: var(--bgColor-plate);
@@ -735,23 +763,23 @@
 
   /* The theme picker's previews: each theme's own roles, whichever theme shows the picker. */
   .theme-preview-light {
-    --preview-page: var(--grey-2);
+    --preview-page: var(--grey-2b);
+    --preview-content: var(--grey-1a);
     --preview-surface: var(--grey-1);
     --preview-border: var(--grey-5);
     --preview-text: var(--grey-12);
     --preview-muted: var(--grey-6);
     --preview-accent: var(--midnight-9);
-    --preview-selection: var(--grey-3);
   }
 
   .theme-preview-dark {
     --preview-page: var(--grey-dark-1);
+    --preview-content: var(--grey-dark-2);
     --preview-surface: var(--grey-dark-3);
     --preview-border: var(--grey-dark-5);
     --preview-text: var(--grey-dark-12);
     --preview-muted: var(--grey-dark-6);
     --preview-accent: var(--midnight-dark-9);
-    --preview-selection: var(--grey-dark-4);
   }
 
   /* The merchant-logo picker's brand preview: the colours of three merchants most users pay, a

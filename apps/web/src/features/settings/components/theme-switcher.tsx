@@ -17,12 +17,12 @@ function DesktopMiniature() {
     <span className='flex size-full gap-1.5 p-1.5'>
       <span className='flex w-1/5 flex-col gap-1 pt-0.5'>
         <span className='mb-1 size-1.5 rounded-xs bg-(--preview-accent)' />
-        <span className='h-1.5 rounded-xs bg-(--preview-selection)' />
+        <span className='h-1.5 rounded-xs bg-(--preview-content)' />
         <span className='h-1 w-3/4 rounded-full bg-(--preview-muted)' />
         <span className='h-1 w-2/3 rounded-full bg-(--preview-muted)' />
         <span className='h-1 w-3/4 rounded-full bg-(--preview-muted)' />
       </span>
-      <span className='flex flex-1 flex-col gap-1'>
+      <span className='flex flex-1 flex-col gap-1 rounded-xs border border-(--preview-border) bg-(--preview-content) p-1'>
         <span className='grid grid-cols-2 gap-1'>
           <MiniCard />
           <MiniCard />
@@ -48,7 +48,7 @@ function MiniCard() {
 
 function PhoneMiniature() {
   return (
-    <span className='flex size-full flex-col'>
+    <span className='flex size-full flex-col bg-(--preview-content)'>
       <span className='flex flex-1 flex-col gap-1.5 p-1.5'>
         <span className='flex flex-col gap-1 rounded-xs border border-(--preview-border) bg-(--preview-surface) p-1.5'>
           <span className='h-1 w-1/2 rounded-full bg-(--preview-muted)' />
@@ -60,7 +60,7 @@ function PhoneMiniature() {
           <span className='h-1 w-2/3 rounded-full bg-(--preview-muted)' />
         </span>
       </span>
-      <span className='flex h-1/8 items-center justify-around border-t border-(--preview-border) bg-(--preview-surface)'>
+      <span className='flex h-1/8 items-center justify-around border-t border-(--preview-border)'>
         <span className='size-1.5 rounded-full bg-(--preview-accent)' />
         <span className='size-1.5 rounded-full bg-(--preview-muted)' />
         <span className='size-1.5 rounded-full bg-(--preview-muted)' />

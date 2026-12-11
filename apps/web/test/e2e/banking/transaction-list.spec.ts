@@ -2258,7 +2258,7 @@ const brokenAmounts = (scope: Locator) =>
       .map((element) => element.textContent),
   );
 
-test('a payee’s history that fails to load says so once in History and loads on Try again', async ({
+test('a merchant’s history that fails to load says so once in History, keeps the payments around it, and loads on Try again', async ({
   page,
 }) => {
   // Waits out the queries' real retry delays before the failure shows.
@@ -2283,21 +2283,21 @@ test('a payee’s history that fails to load says so once in History and loads o
   await page.goto('/transactions');
   await listRows(page).first().getByRole('button').click();
   const summary = page.getByTestId('transaction-history');
-  // The totals and the months both failed; one alert says so, and one Try again loads both.
   await expect(summary.getByRole('alert')).toHaveCount(1);
   expect(monthsFailed).toBeGreaterThan(0);
   await expect(summary.getByRole('alert')).toHaveCount(1);
-  await expect(summary.getByText("Couldn't load this payee's totals")).toHaveCount(1);
+  await expect(summary.getByText("Couldn't load this merchant's totals")).toHaveCount(1);
+  await expect(summary.getByTestId('history-payment').first()).toBeVisible();
   failing = false;
   await summary.getByRole('button', {name: 'Try again'}).click();
   await expect(summary.getByRole('alert')).toHaveCount(0);
-  await expect(summary.getByTestId('merchant-months').getByRole('listitem')).toHaveCount(12);
+  await expect(summary.getByTestId('merchant-months').getByRole('row')).toHaveCount(13);
   await expect(page.getByTestId('merchant-link')).toHaveText(
     'MerchantAleksandra Wiśniewska-Kowalczyk Interior Design and Renovation Studio3 payments · €123,456,789.01 since Sep 2026',
   );
 });
 
-test('a payee’s first payment says so in History, with no months, and its merchant row counts the one payment', async ({
+test('a merchant’s first payment says so in History, with no months, and its merchant row counts the one payment', async ({
   page,
 }) => {
   await mockLedger(page, worstCase(), {accounts: 'several'});
@@ -2334,7 +2334,9 @@ test('a payee’s first payment says so in History, with no months, and its merc
   await expectNoHorizontalOverflow(page);
 });
 
-test('while a payee’s totals fail to load, its months wait under the one alert', async ({page}) => {
+test('while a merchant’s totals fail to load, its months wait under the one alert and its nearby payments still show', async ({
+  page,
+}) => {
   await mockLedger(page, worstCase(), {accounts: 'several'});
   await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
     fulfillJson(route, {statusCode: 500, message: 'Internal Server Error'}, 500),
@@ -2353,9 +2355,10 @@ test('while a payee’s totals fail to load, its months wait under the one alert
   // Without the totals it is unknown whether the months were paid or received, so none are drawn.
   await expect(summary.getByTestId('merchant-months')).toHaveCount(0);
   await expect(summary.getByRole('status', {name: 'Loading months'})).toHaveCount(0);
+  await expect(summary.getByTestId('history-payment').first()).toBeVisible();
 });
 
-test('past midnight into a new month, a payee’s months in History wait for the new month’s figures', async ({
+test('past midnight into a new month, a merchant’s months in History wait for the new month’s figures', async ({
   page,
 }) => {
   await mockLedger(page, worstCase(), {accounts: 'several'});
@@ -2391,7 +2394,7 @@ test('past midnight into a new month, a payee’s months in History wait for the
   await listRows(page).first().getByRole('button').click();
   const summary = page.getByTestId('transaction-history');
   const months = summary.getByTestId('merchant-months');
-  await expect(months.getByRole('listitem')).toHaveCount(12);
+  await expect(months.getByRole('row')).toHaveCount(13);
   try {
     // The open tab's day timer turns to 1 December; November's months never stand under the new month.
     await page.clock.fastForward(60_000);
@@ -2401,10 +2404,16 @@ test('past midnight into a new month, a payee’s months in History wait for the
   } finally {
     held.forEach((release) => release());
   }
-  await expect(months.getByRole('listitem').last()).toHaveText('December 2026 so far: €45.00');
-  await expect(months.getByRole('listitem').nth(10)).toHaveText(
-    "November 2026: €123,456,789.01, this payment's month",
-  );
+  await expect(months.getByRole('row').last().locator('th, td')).toHaveText([
+    'December 2026 so far',
+    '€45.00',
+    '1 payment',
+  ]);
+  await expect(months.getByRole('row').nth(11).locator('th, td')).toHaveText([
+    "November 2026, this payment's month",
+    '€123,456,789.01',
+    '1 payment',
+  ]);
 });
 
 test.describe('on a touch tablet with a keyboard', () => {
@@ -2950,57 +2959,89 @@ for (const theme of ['light', 'dark'] as const) {
               await expect(months).toBeVisible();
               expect((await boxOf(panelChart(months))).height).toBe(kept);
             }
-            // Only months with something paid draw a bar.
-            await expect(chartBars(months)).toHaveCount(2);
-            // Only the first and last months are named, both whole inside the chart.
+            await expect(chartBars(months)).toHaveCount(3);
             await expect(months.locator('.recharts-xAxis-tick-labels text')).toHaveText([
               'Dec 2025',
               'Nov 2026',
             ]);
             await expectAxisLabelsInside(months);
-            await expect(months.getByRole('listitem')).toHaveCount(12);
-            await expect(months.getByRole('listitem').last()).toHaveText(
-              "November 2026 so far: €123,456,789.01, this payment's month",
+            const cells = (row: number) => months.getByRole('row').nth(row).locator('th, td');
+            await expect(months.getByRole('row')).toHaveCount(13);
+            await expect(cells(12)).toHaveText([
+              "November 2026 so far, this payment's month",
+              '€123,456,789.01',
+              '1 payment',
+            ]);
+            // September's bar, then November's, still running and this payment's, then October's money back.
+            const bars = await chartBars(months).evaluateAll((paths) =>
+              paths.map((bar) => [
+                getComputedStyle(bar).fill,
+                bar.getAttribute('fill-opacity'),
+                bar.getAttribute('stroke') !== 'none' && bar.getAttribute('stroke') !== null,
+              ]),
             );
-            // This payment's month is the one bar at full strength.
-            const strength = await chartBars(months).evaluateAll((bars) =>
-              bars.map((bar) => bar.getAttribute('fill-opacity')),
-            );
-            expect(strength).toEqual(['0.5', '1']);
-            // A month refunded more than was paid there reads as a minus and draws no bar.
-            await expect(months.getByRole('listitem').nth(10)).toHaveText('October 2026: -€80.00');
-            outflowBar = (await barFills(months))[0];
-            // Inspecting a month names it, its amount and its payments on History's line; the headline stays this
-            // payment's amount, and the chart stays put.
+            const [primary, chartIn] = await Promise.all([
+              themeColour(page, 'chart-primary'),
+              themeColour(page, 'chart-in'),
+            ]);
+            expect(bars).toEqual([
+              [primary, '1', false],
+              [primary, '0.5', true],
+              [chartIn, '1', false],
+            ]);
+            await expect(cells(11)).toHaveText(['October 2026', '+€80.00 back', '1 payment']);
+            outflowBar = primary;
             const readout = summary.getByTestId('chart-readout');
             await wheelIntoView(page, panelChart(months));
             const chartTop = (await boxOf(panelChart(months))).y;
             // September's bar is a sliver beside November's, so the pointer goes to its column's middle.
-            const [sliver, plot] = await Promise.all([
+            const [sliver, back, plot] = await Promise.all([
               boxOf(chartBars(months).first()),
+              boxOf(chartBars(months).last()),
               boxOf(panelChart(months)),
             ]);
             await page.mouse.move(sliver.x + sliver.width / 2, plot.y + plot.height / 2);
             await expect(readout).toHaveText('Sep 2026 · €45.00 · 1 payment');
+            await page.mouse.move(back.x + back.width / 2, plot.y + plot.height / 2);
+            await expect(readout).toHaveText('Oct 2026 · +€80.00 back · 1 payment');
             await expect(amount).toHaveText(figure);
             expect((await boxOf(panelChart(months))).y).toBe(chartTop);
             await inspector.getByRole('heading', {level: 2}).first().hover();
             await expect(readout).toHaveText('');
+            await atLargeText(page, async () => {
+              await wheelIntoView(page, panelChart(months));
+              const [panelBox, plotBox] = await Promise.all([
+                boxOf(inspector),
+                boxOf(panelChart(months)),
+              ]);
+              await page.mouse.move(plotBox.x + plotBox.width - 8, plotBox.y + plotBox.height / 2);
+              await expect(readout).toContainText('Nov 2026 so far');
+              for (const part of [merchantLink, readout, summary])
+                expect((await boxOf(part)).x + (await boxOf(part)).width).toBeLessThanOrEqual(
+                  panelBox.x + panelBox.width + 1,
+                );
+              expect(await brokenAmounts(summary)).toEqual([]);
+              expect(
+                await merchantLink.evaluate((link) => link.scrollWidth <= link.clientWidth),
+              ).toBe(true);
+              await inspector.getByRole('heading', {level: 2}).first().hover();
+            });
           } else if (index === 1) {
             await expect(merchantLink).toContainText('3 payments · +€98,765,432.10 since Sep 2026');
-            await expect(summary.getByRole('list', {name: 'Received per month'})).toHaveCount(1);
+            await expect(summary.getByRole('table', {name: 'Received per month'})).toHaveCount(1);
             expect(await barFills(summary.getByTestId('merchant-months'))).toEqual([
-              await themeColour(page, 'success'),
+              await themeColour(page, 'chart-in'),
             ]);
-            expect(outflowBar).not.toBe(await themeColour(page, 'success'));
+            expect(outflowBar).not.toBe(await themeColour(page, 'chart-in'));
           } else if (index === 2) {
             await expect(merchantLink).toContainText('3 payments since Sep 2026');
             // While a payment has no rate yet, the bars count payments: the refunded month's one payment stands as tall as
             // this month's.
             const months = summary.getByTestId('merchant-months');
-            await expect(months.getByRole('listitem').nth(10)).toHaveText(
-              'October 2026: 1 payment',
-            );
+            await expect(months.getByRole('row').nth(11).locator('th, td')).toHaveText([
+              'October 2026',
+              '1 payment',
+            ]);
             const heights = await chartBars(months).evaluateAll((bars) =>
               bars.map((bar) => bar.getBoundingClientRect().height),
             );
@@ -3042,9 +3083,13 @@ for (const theme of ['light', 'dark'] as const) {
           await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
           const spill = await inspector.evaluate((root) => {
             const edge = root.getBoundingClientRect().right;
-            return [...root.querySelectorAll('*')]
-              .filter((node) => node.getBoundingClientRect().right > edge + 1)
-              .map((node) => node.textContent?.slice(0, 40));
+            return (
+              [...root.querySelectorAll('*')]
+                // A screen reader's table is clipped to nothing, whatever its cells' boxes say.
+                .filter((node) => !node.closest('.sr-only'))
+                .filter((node) => node.getBoundingClientRect().right > edge + 1)
+                .map((node) => node.textContent?.slice(0, 40))
+            );
           });
           expect(spill, `${figure} at ${width}px`).toEqual([]);
           // Scrolled to the end: the rail's Close stays in its corner, square on the panel's own fill; the sheet's
