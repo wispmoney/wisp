@@ -979,6 +979,12 @@
       scrollbar-color: var(--color-scrollbar-thumb) transparent;
     }
   }
+  /* A pinned page header covers the top 3rem of what scrolls into view under it. */
+  @media (width >= --theme(--breakpoint-lg)) and (height > 30rem) {
+    :is(html, [data-page-scroller]):has([data-pinned-header]) {
+      scroll-padding-top: 3rem;
+    }
+  }
   /* 5rem: the 3rem toolbar or phone header plus the 2rem day label pinned under it. The window scrolls on phones,
      the content card's viewport from md up. */
   :is(html, [data-page-scroller]):has([data-pinned-list]) {

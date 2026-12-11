@@ -154,47 +154,49 @@ function AccountsIndex() {
     <>
       <LoadingBar isPending={isPending} />
       <AppBodyLayout>
-        <div className='grid grid-cols-1 gap-4' data-testid='accounts-page'>
+        <div data-testid='accounts-page'>
           <AccountsHeader attention={attentionCount(connections, now, bankSync)} />
-          <ReportingCurrencySetup />
-          <AccountsList
-            connections={connections}
-            isPending={isPending}
-            isError={isError}
-            error={query.error}
-            onRetry={() => query.refetch()}
-            coveredThrough={coveredThrough}
-            bankSync={bankSync}
-            now={now}
-            openId={panelOpen ? accountId : undefined}
-            onOpen={(id) => {
-              const row = accountRowOf(id);
-              if (row) keepInPlace(row);
-              void navigate({
-                search: (prev) => ({...prev, accountId: id}),
-                replace: true,
-                resetScroll: false,
-              });
-            }}
-            onImport={importOn ? addData.openImport : undefined}
-            candidates={bankSync ? candidates : []}
-            onReview={setJoinFor}
-            range={range}
-            onRange={onRange}
-            empty={
-              <AccountsEmpty
-                bankSync={bankSync}
-                importOn={importOn}
-                onImport={addData.openImport}
-                connectButton={
-                  <ConnectBankButton
-                    onClick={addData.openConnect}
-                    isStarting={addData.isStarting}
-                  />
-                }
-              />
-            }
-          />
+          <div className='mt-4 grid grid-cols-1 gap-4'>
+            <ReportingCurrencySetup />
+            <AccountsList
+              connections={connections}
+              isPending={isPending}
+              isError={isError}
+              error={query.error}
+              onRetry={() => query.refetch()}
+              coveredThrough={coveredThrough}
+              bankSync={bankSync}
+              now={now}
+              openId={panelOpen ? accountId : undefined}
+              onOpen={(id) => {
+                const row = accountRowOf(id);
+                if (row) keepInPlace(row);
+                void navigate({
+                  search: (prev) => ({...prev, accountId: id}),
+                  replace: true,
+                  resetScroll: false,
+                });
+              }}
+              onImport={importOn ? addData.openImport : undefined}
+              candidates={bankSync ? candidates : []}
+              onReview={setJoinFor}
+              range={range}
+              onRange={onRange}
+              empty={
+                <AccountsEmpty
+                  bankSync={bankSync}
+                  importOn={importOn}
+                  onImport={addData.openImport}
+                  connectButton={
+                    <ConnectBankButton
+                      onClick={addData.openConnect}
+                      isStarting={addData.isStarting}
+                    />
+                  }
+                />
+              }
+            />
+          </div>
         </div>
       </AppBodyLayout>
       {panelOpen && hasRail && (

@@ -1181,6 +1181,12 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await expect(note).toContainText(
     '2 transactions are over the AI limit and will be categorized from 3 Dec. You can set categories yourself meanwhile. AI allowance',
   );
+  // The note starts 16px under the title row, where other pages start their content.
+  const [titleRow, shown] = await Promise.all([
+    boxOf(page.getByTestId('transactions-toolbar')),
+    boxOf(note),
+  ]);
+  expect(shown.y - (titleRow.y + titleRow.height)).toBeCloseTo(16, 1);
   await expect(note.getByRole('link', {name: 'AI allowance'})).toHaveAttribute(
     'href',
     '/settings/categories',

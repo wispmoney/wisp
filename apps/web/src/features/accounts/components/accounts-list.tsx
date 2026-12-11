@@ -2,6 +2,7 @@ import type {BankAccountJoinCandidate, BankConnection} from '@wisp/contracts';
 import {CircleAlert, Clock, EyeOff, FileUp, Landmark, RefreshCw} from 'lucide-react';
 import {type MouseEvent, type ReactNode, useId, useState} from 'react';
 
+import {PageHeader} from '@/components/shared/layout/page-header';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Alert, AlertTitle} from '@/components/ui/alert';
@@ -47,7 +48,7 @@ const ACCOUNT_ROW_GRID =
 
 export function AccountsHeader({attention}: {attention: number}) {
   return (
-    <header className='-mx-(--page-inset) -mt-2.75 -mb-1.75 flex h-12 items-center gap-2 px-(--page-inset)'>
+    <PageHeader pinned>
       <h1 className='min-w-0 truncate text-page-title'>Accounts</h1>
       {attention > 0 && (
         <Button
@@ -70,7 +71,7 @@ export function AccountsHeader({attention}: {attention: number}) {
           </span>
         </Button>
       )}
-    </header>
+    </PageHeader>
   );
 }
 

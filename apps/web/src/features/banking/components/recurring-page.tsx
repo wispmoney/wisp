@@ -6,6 +6,7 @@ import {useEffect, useId, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 
 import {DetailsRail} from '@/components/shared/details-rail';
+import {PageHeader} from '@/components/shared/layout/page-header';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {
@@ -95,7 +96,7 @@ export function RecurringHeader({
   onView?: (view: View) => void;
 }) {
   return (
-    <header className='-mx-4 -mt-2.75 -mb-1.75 flex min-h-12 flex-wrap items-center gap-x-2 px-4'>
+    <PageHeader pinned wrap>
       <h1 className='min-w-0 truncate text-page-title'>Recurring</h1>
       {late > 0 && (
         <Button variant='quiet' className='shrink-0' onClick={onLate}>
@@ -121,7 +122,7 @@ export function RecurringHeader({
           <ToggleGroupItem value='all'>All</ToggleGroupItem>
         </ToggleGroup>
       )}
-    </header>
+    </PageHeader>
   );
 }
 
@@ -175,15 +176,19 @@ export function RecurringPage({
     [lists.expenses, lists.income].some(
       (list) => list.series.length > 0 && !accepted(list.baseCurrency),
     );
-  const alone = (content: React.ReactNode, header: Parameters<typeof RecurringHeader>[0] = {}) => (
-    <div className='grid grid-cols-1 gap-6'>
+  const withHeader = (
+    content: React.ReactNode,
+    header: Parameters<typeof RecurringHeader>[0] = {},
+  ) => (
+    <>
       <RecurringHeader {...header} />
-      {content}
-    </div>
+      <div className='mt-4 grid grid-cols-1 gap-6'>{content}</div>
+    </>
   );
-  if (isPending || waiting) return alone(<RecurringSkeleton view={view} asOf={asOf} />, {view});
+  if (isPending || waiting)
+    return withHeader(<RecurringSkeleton view={view} asOf={asOf} />, {view});
   if (isError || !lists) {
-    return alone(
+    return withHeader(
       <LoadErrorState
         title="Couldn't load recurring payments"
         error={query.error}
@@ -192,7 +197,7 @@ export function RecurringPage({
     );
   }
   if (all.length === 0) {
-    return alone(
+    return withHeader(
       <StateMessage
         icon={Repeat}
         title='No recurring payments found yet'
@@ -237,17 +242,17 @@ export function RecurringPage({
 
   return (
     <>
-      <div className='grid min-w-0 grid-cols-1 gap-6'>
-        <RecurringHeader
-          late={late}
-          onLate={() => {
-            // Late is only in This month; it has to render before it can be scrolled to.
-            flushSync(() => pickView('month'));
-            scrollToSection(LATE_ID);
-          }}
-          view={view}
-          onView={pickView}
-        />
+      <RecurringHeader
+        late={late}
+        onLate={() => {
+          // Late is only in This month; it has to render before it can be scrolled to.
+          flushSync(() => pickView('month'));
+          scrollToSection(LATE_ID);
+        }}
+        view={view}
+        onView={pickView}
+      />
+      <div className='mt-4 grid min-w-0 grid-cols-1 gap-6'>
         {view === 'month' ? (
           <ThisMonth lists={lists} asOf={asOf} ctx={ctx} />
         ) : (

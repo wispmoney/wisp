@@ -1,10 +1,12 @@
 import type {Page} from '@playwright/test';
 
 import {HOME_CONNECTION, mockSyntheticHome} from '../../data/home-history.data';
+import {demoRecurring, mockRecurringPage} from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
 import {mockBankConnections, mockJson} from '../../utils/api-mocks';
 import {addDataButton} from '../../utils/bank-picker';
-import {boxOf, expectLoaded, pageScroller} from '../../utils/layout';
+import {boxOf, expectLoaded, layoutShifts, pageScroller} from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 
 // Headless Chromium hides scrollbars; desktop Chrome on Linux and Windows takes room for them.
 test.use({
@@ -110,6 +112,7 @@ for (const width of [320, 390]) {
     for (const [path, name] of [
       ['/accounts', 'Accounts'],
       ['/transactions', 'Transactions'],
+      ['/insights', 'Insights'],
     ]) {
       await page.goto(path);
       await expect(page.getByRole('heading', {name, exact: true})).toBeVisible();
@@ -129,3 +132,76 @@ for (const width of [320, 390]) {
     expect((await title(page)).y).toBe(home.top);
   });
 }
+
+const titleAndFirstLine = (page: Page) =>
+  page.locator('main h1').evaluate((heading) => {
+    const below = heading.parentElement!.getBoundingClientRect().bottom;
+    const walker = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const box = node.parentElement!.getBoundingClientRect();
+      if (node.textContent!.trim() && box.height > 0 && box.y >= below)
+        return {title: heading.getBoundingClientRect().y, firstLine: box.y};
+    }
+    return null;
+  });
+
+test('starts the title and the first line under it at the same heights on Transactions, Recurring, Insights and Accounts', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1440, height: 800});
+  await mockPages(page);
+  await page.goto('/transactions');
+  await expectLoaded(page);
+  const transactions = await titleAndFirstLine(page);
+  expect(transactions).not.toBeNull();
+  for (const [name, ready] of [
+    ['Recurring', page.getByRole('region', {name: /^Left to pay/})],
+    ['Insights', page.getByRole('radio', {name: '12 months'})],
+    ['Accounts', page.getByTestId(/^account-row-/).first()],
+  ] as const) {
+    await page.getByRole('navigation', {name: 'Primary'}).getByRole('link', {name}).click();
+    await expect(page.getByRole('heading', {name, exact: true, level: 1})).toBeVisible();
+    await expect(ready).toBeVisible();
+    await expectLoaded(page);
+    expect(layoutShifts(transactions, await titleAndFirstLine(page)), name).toEqual([]);
+  }
+});
+
+test('keeps the title row of Recurring and Accounts at the top while the page scrolls, with a hairline under it', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1440, height: 500});
+  await mockPages(page);
+  for (const [path, name] of [
+    ['/recurring', 'Recurring'],
+    ['/accounts', 'Accounts'],
+  ] as const) {
+    // Each page needs a list longer than the window.
+    if (path === '/recurring') await mockRecurringPage(page, demoRecurring());
+    else
+      await mockBankConnections(
+        page,
+        [1, 2, 3, 4, 5].map((n) => ({
+          ...HOME_CONNECTION,
+          id: `00000000-0000-4000-8000-0000000001c${n}`,
+          aspspName: `Example Bank ${n}`,
+          bankAccounts: HOME_CONNECTION.bankAccounts.map((account) => ({
+            ...account,
+            id: `00000000-0000-4000-8000-0000000001a${n}`,
+          })),
+        })),
+      );
+    await page.goto(path);
+    await expectLoaded(page);
+    const heading = page.getByRole('heading', {name, exact: true, level: 1});
+    const header = page.locator('main header').filter({has: heading});
+    await expect(header).not.toHaveAttribute('data-stuck');
+    const scroller = pageScroller(page);
+    await scroller.evaluate((element) => element.scrollBy(0, 300));
+    await expect(header, path).toHaveAttribute('data-stuck', 'true');
+    expect(await scroller.evaluate((element) => element.scrollTop), path).toBeGreaterThan(100);
+    const [row, shown] = await Promise.all([boxOf(header), boxOf(scroller)]);
+    expect(row.y, path).toBe(shown.y);
+    await expect(header, path).toHaveCSS('border-bottom-color', await themeColour(page, 'border'));
+  }
+});
