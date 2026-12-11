@@ -46,7 +46,11 @@ export function ImportsList({
     );
   }
   if (imports.length === 0)
-    return <p className='py-3 text-body-small text-muted-foreground'>No imports yet</p>;
+    return (
+      <p className='py-3 text-body-small text-muted-foreground'>
+        No imports yet. Import a statement file from your bank to add its transactions.
+      </p>
+    );
   const shown = showAll ? imports : imports.slice(0, SHOWN);
 
   return (

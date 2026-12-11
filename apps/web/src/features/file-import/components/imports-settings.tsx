@@ -1,4 +1,5 @@
 import {PropertyGroup} from '@/components/shared/property-list';
+import {TextAction} from '@/components/shared/text-action';
 import {useAddData} from '@/features/add-data/use-add-data';
 
 import {useBankImports} from '../api/use-bank-imports';
@@ -15,6 +16,14 @@ export function ImportsSettings() {
       id='setting-imports'
       title='Imports'
       description='Every statement file you imported. Open one to see what it added or to undo it.'
+      action={
+        <TextAction
+          className='-my-1 -mr-2 shrink-0 max-sm:-my-3 pointer-coarse:-my-3'
+          onClick={(event) => addData.openImport(event)}
+        >
+          Import a file
+        </TextAction>
+      }
     >
       <ImportsList
         query={imports}

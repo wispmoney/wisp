@@ -234,7 +234,12 @@ test.describe('imports in Settings and on Accounts', () => {
     await reread;
     await expect(summary).toBeHidden();
     await expect(page.getByTestId('bank-import-row')).toHaveCount(0);
-    await expect(page.getByRole('region', {name: 'Imports'})).toContainText('No imports yet');
+    const imports = page.getByRole('region', {name: 'Imports'});
+    await expect(imports).toContainText(
+      'No imports yet. Import a statement file from your bank to add its transactions.',
+    );
+    await imports.getByRole('button', {name: 'Import a file'}).click();
+    await expect(overSettings(page)).toBeVisible();
   });
 
   test("an account's panel lists only the imports that wrote to it, removable from their summary, with the next file to import", async ({
