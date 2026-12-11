@@ -318,8 +318,7 @@ for (const {width, text} of [
       await answered;
       await route.fallback();
     });
-    await page.goto('/recurring');
-    if (text > 1) await page.addStyleTag({content: `html { font-size: ${text * 100}%; }`});
+
     const parts = () =>
       page.locator('main').evaluate((main) => {
         // Measured from under the header: its late count, which can wrap it, is known only once the list loads.
@@ -353,6 +352,8 @@ for (const {width, text} of [
       });
     let before;
     try {
+      await page.goto('/recurring');
+      if (text > 1) await page.addStyleTag({content: `html { font-size: ${text * 100}%; }`});
       await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
       await expect(page.getByRole('radio', {name: 'All'})).toBeDisabled();
       await page.evaluate(() => document.fonts.ready);

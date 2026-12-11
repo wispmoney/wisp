@@ -204,7 +204,6 @@ export function useBalanceView({
     /** Every figure the headline can show, so its size is chosen once for all of them. */
     figures: (points ?? []).map((point) => exactFigure(point.balance, currency)),
     note,
-    /** The line is still loading, so the note under the figure is not known yet. */
     noteLoading: points === null && !isError,
     line,
     picker,

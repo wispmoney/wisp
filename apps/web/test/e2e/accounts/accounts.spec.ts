@@ -1886,8 +1886,13 @@ test.describe('mocked Enable Banking bank connection', () => {
     });
   }
 
-  for (const width of [1280, 390, 340]) {
-    test(`while the list and then the balance line load at ${width}px, their placeholders are as wide and tall as what replaces them`, async ({
+  for (const {width, text} of [
+    {width: 1280, text: 1},
+    {width: 390, text: 1},
+    {width: 340, text: 1},
+    {width: 320, text: 1.5},
+  ]) {
+    test(`while the list and then the balance line load at ${width}px${text > 1 ? ' with large text' : ''}, their placeholders are as wide and tall as what replaces them`, async ({
       page,
     }) => {
       await page.setViewportSize({width, height: 900});
@@ -1921,17 +1926,15 @@ test.describe('mocked Enable Banking bank connection', () => {
         });
       });
       await page.goto('/accounts');
-      type Box = Awaited<ReturnType<typeof boxOf>>;
-      let first: Box, second: Box, placeholderRow: Box, shown: Box;
       try {
-        const placeholders = page
-          .getByRole('status', {name: 'Loading accounts'})
-          .locator(':scope > *');
-        await expect(placeholders).toHaveCount(2);
-        [first, second, placeholderRow, shown] = await Promise.all([
-          boxOf(placeholders.nth(0)),
-          boxOf(placeholders.nth(1)),
-          boxOf(placeholders.nth(1).locator('li').first()),
+        if (text > 1) await page.addStyleTag({content: `html { font-size: ${text * 100}%; }`});
+        const total = page.getByTestId('accounts-total');
+        const placeholder = page.getByRole('status', {name: 'Loading accounts'});
+        await expect(placeholder).toBeVisible();
+        const [first, second, placeholderRow, shown] = await Promise.all([
+          boxOf(total),
+          boxOf(placeholder),
+          boxOf(placeholder.locator('li').first()),
           boxOf(page.locator('[data-page-scroller]')),
         ]);
         // The bank's rows run past the content to the card's edges, by the page's inset on each side.
@@ -1940,29 +1943,35 @@ test.describe('mocked Enable Banking bank connection', () => {
           x: shown.x,
           width: first.width + 2 * inset,
         });
+        const amountEnd = async (row: Locator) => {
+          const box = await boxOf(row.locator('div, button').first().locator(':scope > *').last());
+          return box.x + box.width;
+        };
+        const placeholderAmountEnd = await amountEnd(placeholder.locator('li').first());
+        const range = total.getByRole('radio', {name: '1 year'});
+        await range.focus();
+
+        connections.open();
+        const group = page.getByRole('region', {name: 'Mock ASPSP'});
+        await expect(group).toBeVisible();
+        const firstRow = group.locator('li').first();
+        await expect(range).toBeFocused();
+        expect(await amountEnd(firstRow)).toBe(placeholderAmountEnd);
+        expect(await boxOf(total)).toEqual(first);
+        expect(await boxOf(group)).toEqual(second);
+        expect(await boxOf(firstRow)).toEqual(placeholderRow);
+        await expect(total.locator('[data-slot="plot-placeholder"]')).toBeVisible();
+
+        trend.open();
+        await expect(page.getByTestId('balance-change')).toBeVisible();
+        await expect(total.locator('svg.recharts-surface')).toBeVisible();
+        expect(await boxOf(total)).toEqual(first);
+        expect(await boxOf(group)).toEqual(second);
+        expect(await boxOf(firstRow)).toEqual(placeholderRow);
       } finally {
         connections.open();
-      }
-      const group = page.getByRole('region', {name: 'Mock ASPSP'});
-      await expect(group).toBeVisible();
-      const total = page.getByTestId('accounts-total');
-      const firstRow = group.locator('li').first();
-      expect(await boxOf(total)).toEqual(first);
-      expect(await boxOf(group)).toEqual(second);
-      expect(await boxOf(firstRow)).toEqual(placeholderRow);
-
-      try {
-        await expect(
-          page.getByTestId('accounts-total').locator('[data-slot="plot-placeholder"]'),
-        ).toBeVisible();
-      } finally {
         trend.open();
       }
-      await expect(page.getByTestId('balance-change')).toBeVisible();
-      await expect(total.locator('svg.recharts-surface')).toBeVisible();
-      expect(await boxOf(total)).toEqual(first);
-      expect(await boxOf(group)).toEqual(second);
-      expect(await boxOf(firstRow)).toEqual(placeholderRow);
     });
   }
 

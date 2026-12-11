@@ -120,7 +120,15 @@ export function AccountsList({
     ),
   );
 
-  if (isPending) return <AccountsSkeleton range={range} onRange={onRange} />;
+  // The total stays the same component from loading to loaded, so a point pinned on its line or focus on its range
+  // picker outlasts the list's arrival.
+  if (isPending)
+    return (
+      <div className='@container grid grid-cols-1'>
+        <TotalSection total={undefined} range={range} onRange={onRange} />
+        <AccountsSkeleton />
+      </div>
+    );
   if (isError)
     return <LoadErrorState title="Couldn't load accounts" error={error} onRetry={onRetry} />;
 
@@ -423,17 +431,14 @@ function Balance({entry: {account, connection}}: {entry: AccountEntry}) {
   );
 }
 
-function AccountsSkeleton({
-  range,
-  onRange,
-}: {
-  range: BalanceRange;
-  onRange: (range: BalanceRange) => void;
-}) {
+function AccountsSkeleton() {
   return (
-    <div role='status' aria-label='Loading accounts' className='@container grid grid-cols-1'>
-      <TotalSection total={undefined} range={range} onRange={onRange} />
-      <div aria-hidden='true' className='-mx-(--page-inset) mt-8 max-sm:mt-6'>
+    <div
+      role='status'
+      aria-label='Loading accounts'
+      className='-mx-(--page-inset) mt-8 max-sm:mt-6'
+    >
+      <div aria-hidden='true'>
         <div className={cn(BANK_HEADING, 'flex')}>
           <Bone className='size-7 rounded-md' />
           <span className='text-body'>
@@ -456,7 +461,7 @@ function AccountsSkeleton({
                 <span className='hidden text-body-small @2xl:block'>
                   <TextBone className='w-[6em]' />
                 </span>
-                <span className='flex justify-end text-body'>
+                <span className='text-right text-body @max-[17rem]:col-span-full'>
                   <TextBone className='w-[4em]' />
                 </span>
               </div>

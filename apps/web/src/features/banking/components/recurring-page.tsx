@@ -17,7 +17,6 @@ import {ScrollArea} from '@/components/ui/scroll-area';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {ReadoutCategoryIcon} from '@/features/dashboard/components/category-name';
 import {Bone, TextBone} from '@/features/dashboard/components/loading';
-import {PanelChartTitle} from '@/features/dashboard/components/panel-bar-chart';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
@@ -925,8 +924,8 @@ function SeriesPanel({
   );
 }
 
-/** Enough rows for a phone's first screen; the list's real length is unknown until it loads. */
-const PLACEHOLDER_ROWS = 6;
+/** Few enough rows to fit under the summary on a short phone; the list's real length is unknown until it loads. */
+const PLACEHOLDER_ROWS = 3;
 
 function RecurringSkeleton({view, asOf}: {view: View; asOf: string}) {
   const month = view === 'month';
@@ -943,16 +942,7 @@ function RecurringSkeleton({view, asOf}: {view: View; asOf: string}) {
         <p className='mt-1 text-3xl leading-9'>
           <TextBone className='w-[4em]' />
         </p>
-        <div className='mt-4'>
-          <PanelChartTitle
-            as='h2'
-            title={month ? 'Bills this month' : 'Bills by category'}
-            note={null}
-          />
-          <div className='flex h-6 items-center'>
-            <Bone className='h-2 flex-1 rounded-full' />
-          </div>
-        </div>
+        <RecurringBar title={month ? 'Bills this month' : 'Bills by category'} segments={[]} />
         <p className='mt-1 text-body-small'>
           <TextBone className='w-[16em] max-w-full' />
         </p>
@@ -980,7 +970,7 @@ function RecurringSkeleton({view, asOf}: {view: View; asOf: string}) {
                   <span className='hidden text-body-small @2xl:block'>
                     <TextBone className='w-[6em]' />
                   </span>
-                  <span className='flex justify-end text-body'>
+                  <span className='text-right text-body'>
                     <TextBone className='w-[4em]' />
                   </span>
                 </div>
