@@ -1,6 +1,7 @@
 import {Link} from '@tanstack/react-router';
 import {ChartColumn, ChevronRight, LogOut} from 'lucide-react';
 
+import {GROUP_LINE, GROUP_TITLE} from '@/components/shared/property-list';
 import {SearchInput} from '@/components/shared/search-input';
 import {buttonVariants} from '@/components/ui/button';
 import {useNotificationSettings} from '@/features/notifications/api/use-notifications';
@@ -90,7 +91,6 @@ function SectionLink({
 
 const COMING_SOON = <span className='ml-auto text-label text-muted-foreground'>Coming soon</span>;
 /** A group's label, shown above it; the list it labels carries the same name for assistive technology. */
-const GROUP_LABEL = 'text-body-small font-medium text-muted-foreground';
 
 const NAV_ROW =
   'flex h-8 items-center gap-3 rounded-md px-2.5 text-body text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0';
@@ -156,7 +156,7 @@ export function SettingsSectionNav({current}: {current: SettingsView}) {
     <nav aria-label='Settings sections' className='flex flex-col gap-4'>
       {SETTINGS_GROUPS.map((group) => (
         <div key={group.label}>
-          <p aria-hidden='true' className={cn(GROUP_LABEL, 'px-2.5 pb-1')}>
+          <p aria-hidden='true' className={cn(GROUP_TITLE, 'px-2.5 pb-1')}>
             {group.label}
           </p>
           <ul className='flex flex-col gap-0.5' aria-label={group.label}>
@@ -220,10 +220,7 @@ export function SettingsSectionList() {
     <nav aria-label='Settings sections' className='space-y-6'>
       {SETTINGS_GROUPS.map((group) => (
         <div key={group.label}>
-          <p
-            aria-hidden='true'
-            className={cn(GROUP_LABEL, 'border-b border-border/60 px-2 pb-1.5')}
-          >
+          <p aria-hidden='true' className={cn(GROUP_LINE, GROUP_TITLE, 'px-2')}>
             {group.label}
           </p>
           <ul className='divide-y divide-border/60' aria-label={group.label}>

@@ -5,6 +5,11 @@ import {cn} from '@/utils/cn';
 
 const ROW = 'border-b border-border/60';
 
+/** A group's title, and the grey line it sits on, for a group of rows or of links. */
+export const GROUP_TITLE = 'text-body-small font-medium text-muted-foreground';
+export const GROUP_LINE =
+  'flex min-h-9 flex-wrap items-end gap-x-2 border-b border-border/60 pb-1.5';
+
 /** A properties panel value's height, a field's (44px on touch), so every row is as tall as one with a field. */
 export const PROPERTY_VALUE_HEIGHT = 'min-h-8 max-sm:min-h-11 pointer-coarse:min-h-11';
 
@@ -173,11 +178,8 @@ export function PropertyGroup({
       data-testid={testId}
       className='mt-8 min-w-0 first:mt-0'
     >
-      <div className={cn(ROW, 'flex min-h-9 flex-wrap items-end gap-x-2 pb-1.5')}>
-        <h3
-          id={headingId}
-          className='flex-1 text-body-small font-medium whitespace-nowrap text-muted-foreground'
-        >
+      <div className={GROUP_LINE}>
+        <h3 id={headingId} className={cn(GROUP_TITLE, 'flex-1 whitespace-nowrap')}>
           {title}
         </h3>
         {action}
