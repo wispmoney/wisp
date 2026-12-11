@@ -212,7 +212,7 @@ export function DoubtfulRowsReview({
           Show {formatCount(more)} more
         </Button>
       )}
-      <div className='sticky bottom-0 -mx-4 -mb-[calc(--spacing(4)+env(safe-area-inset-bottom))] flex flex-col gap-2 border-t bg-background px-4 pt-4 pb-[calc(--spacing(4)+env(safe-area-inset-bottom))] md:-mx-6 md:-mb-6 md:flex-row md:items-center md:justify-end md:px-6 md:pb-4'>
+      <div className='sticky bottom-0 -mx-4 -mb-[calc(--spacing(4)+env(safe-area-inset-bottom))] flex flex-col gap-2 border-t bg-card px-4 pt-4 pb-[calc(--spacing(4)+env(safe-area-inset-bottom))] md:-mx-6 md:-mb-6 md:flex-row md:items-center md:justify-end md:px-6 md:pb-4'>
         {unsaved.length > 0 && unanswered > 0 && (
           <p className='text-body-small text-muted-foreground md:mr-auto'>
             {formatCount(unanswered)} left for later

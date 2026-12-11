@@ -25,13 +25,16 @@ import {
 import {API_URL, expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {
+  animationsSettled,
   atLargeText,
   boxOf,
   brokenAmounts,
   contentCard,
   expectLoaded,
   expectNoHorizontalOverflow,
+  expectOnCard,
   expectPanelBesideCard,
+  expectTheme,
 } from '../../utils/layout';
 
 const layouts = [
@@ -878,6 +881,7 @@ for (const [name, data] of Object.entries(insightsData)) {
     {width: 1440, theme: 'light'},
     {width: 1440, theme: 'dark'},
     {width: 1024, theme: 'light'},
+    {width: 1024, theme: 'dark'},
     {width: 390, theme: 'light'},
     {width: 390, theme: 'dark'},
     {width: 320, theme: 'light'},
@@ -986,7 +990,11 @@ for (const [name, data] of Object.entries(insightsData)) {
           : page.getByRole('dialog', {name: 'Merchant'});
       await expect(details.getByTestId('merchant-total')).toBeVisible();
       await expectLoaded(details);
+      await animationsSettled(details);
       await capture('insights-merchant');
+      const surface = width >= 1280 ? details.locator(':scope > div') : details;
+      await expectTheme(page, theme);
+      await expectOnCard(surface);
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await outside(details, 'button, a, h2, dd')).toEqual([]);

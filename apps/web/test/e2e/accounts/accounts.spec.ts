@@ -39,7 +39,10 @@ import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
+  expectOnCard,
+  expectTheme,
   pageScroller,
+  storeTheme,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -1139,13 +1142,20 @@ test.describe('mocked Enable Banking bank connection', () => {
       await mockAccountsApi(page, () => ({
         connections: [{...MOCK_CONNECTION, syncStatus: 'RUNNING'}],
       }));
+      await storeTheme(page, 'light');
       // An old account link opens the account in its sheet.
       await page.goto(`/accounts/${CHECKING.id}`);
+      await expectTheme(page, 'light');
       await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${CHECKING.id}$`));
-      await page
-        .getByTestId('account-sheet')
-        .getByRole('button', {name: 'Remove Mock ASPSP'})
-        .tap();
+      const sheet = page.getByTestId('account-sheet');
+      await animationsSettled(sheet);
+      await expectOnCard(sheet);
+      await storeTheme(page, 'dark');
+      await page.reload();
+      await expectTheme(page, 'dark');
+      await animationsSettled(sheet);
+      await expectOnCard(sheet);
+      await sheet.getByRole('button', {name: 'Remove Mock ASPSP'}).tap();
       const drawer = page.getByRole('dialog', {name: 'Remove Mock ASPSP?'});
       const reason = drawer.getByRole('status');
       await expect(reason).toHaveText(SYNC_IN_PROGRESS_REMOVAL);
