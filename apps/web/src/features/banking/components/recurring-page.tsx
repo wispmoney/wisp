@@ -924,8 +924,11 @@ function SeriesPanel({
   );
 }
 
-/** Few enough rows to fit under the summary on a short phone; the list's real length is unknown until it loads. */
-const PLACEHOLDER_ROWS = 3;
+/**
+ * Rows per placeholder group: This month has a day per payment date, mostly one payment each; All has a group per
+ * category of a few series. Enough groups to run past a tall screen, as the loaded list mostly does.
+ */
+const PLACEHOLDER_GROUPS = {month: [1, 1, 2, 1, 1, 1, 2, 1], all: [3, 2, 2, 1, 2]} as const;
 
 function RecurringSkeleton({view, asOf}: {view: View; asOf: string}) {
   const month = view === 'month';
@@ -948,36 +951,41 @@ function RecurringSkeleton({view, asOf}: {view: View; asOf: string}) {
         </p>
       </div>
       <div aria-hidden='true' className='@container -mx-4 grid grid-cols-1 gap-2'>
-        <div>
-          <p className={DAY_HEADING} data-placeholder='heading'>
-            <span>
-              <TextBone className='w-[7em]' />
-            </span>
-          </p>
-          <ul className={LIST}>
-            {Array.from({length: PLACEHOLDER_ROWS}, (_, index) => (
-              <li key={index} data-placeholder='row'>
-                <div className={cn(ROW_GRID, 'grid')}>
-                  <Bone className='size-9 rounded-full @2xl:size-6' />
-                  <span className='min-w-0'>
-                    <span className='block text-body'>
-                      <TextBone className='w-[9em]' />
+        {PLACEHOLDER_GROUPS[view].map((rows, group) => (
+          <div key={group}>
+            <p className={DAY_HEADING} data-placeholder='heading'>
+              <span>
+                <TextBone className={month ? 'w-[9em]' : 'w-[7em]'} />
+              </span>
+              <span>
+                <TextBone className='w-[4em]' />
+              </span>
+            </p>
+            <ul className={LIST}>
+              {Array.from({length: rows}, (_, index) => (
+                <li key={index} data-placeholder='row'>
+                  <div className={cn(ROW_GRID, 'grid')}>
+                    <Bone className='size-9 rounded-full @2xl:size-6' />
+                    <span className='min-w-0'>
+                      <span className='block text-body'>
+                        <TextBone className='w-[9em]' />
+                      </span>
+                      <span className='block text-body-small @2xl:hidden'>
+                        <TextBone className='w-[6em]' />
+                      </span>
                     </span>
-                    <span className='block text-body-small @2xl:hidden'>
+                    <span className='hidden text-body-small @2xl:block'>
                       <TextBone className='w-[6em]' />
                     </span>
-                  </span>
-                  <span className='hidden text-body-small @2xl:block'>
-                    <TextBone className='w-[6em]' />
-                  </span>
-                  <span className='text-right text-body'>
-                    <TextBone className='w-[4em]' />
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
+                    <span className='text-right text-body'>
+                      <TextBone className='w-[4em]' />
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </div>
     </div>
   );

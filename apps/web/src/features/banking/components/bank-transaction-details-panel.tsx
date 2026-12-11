@@ -8,7 +8,7 @@ import {PropertyHeader, PropertyTitle} from '@/components/shared/property-list';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {ScrollArea} from '@/components/ui/scroll-area';
-import {Skeleton} from '@/components/ui/skeleton';
+import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {MerchantPanel} from '@/features/merchants/components/merchant-panel';
 import {useIsOnline} from '@/hooks/use-connection';
 import {HttpError} from '@/utils/api';
@@ -19,7 +19,7 @@ import {useGetBankTransaction} from '../api/use-get-bank-transaction';
 import {resolveBankTransactionDisplayTitle} from '../utils/formatters';
 import {type CategoryDraft, CategoryDraftContext} from './bank-transaction-category-draft';
 import {BankTransactionCategoryImpactStep} from './bank-transaction-category-impact';
-import {BankTransactionDetails} from './bank-transaction-details';
+import {BankTransactionDetails, BankTransactionDetailsSkeleton} from './bank-transaction-details';
 import {MerchantLogoTile} from './merchant-logo-tile';
 
 const SCROLL_AREA =
@@ -126,6 +126,11 @@ export function BankTransactionDetailsPanel({
     : 'Transaction details';
   const internal = transaction?.cashFlowTreatment === 'INTERNAL';
   const incoming = transaction?.direction === 'INCOME';
+  const headerAmount = () => {
+    if (transaction)
+      return <CurrencyAmount amount={Number(transaction.amount)} currency={transaction.currency} />;
+    return isLoading ? <TextBone className='w-[4.5em]' /> : undefined;
+  };
   const longAmount =
     transaction !== undefined &&
     formatCurrency(Number(transaction.amount), transaction.currency).length > 12;
@@ -159,12 +164,7 @@ export function BankTransactionDetailsPanel({
     />
   );
   const detailsBody = () => {
-    if (isLoading)
-      return (
-        <div role='status' aria-label='Loading bank transaction'>
-          <Skeleton className='h-72 w-full bg-muted' />
-        </div>
-      );
+    if (isLoading) return <BankTransactionDetailsSkeleton />;
     if (!transaction || (isError && isOnline)) {
       if (isNotFound)
         return (
@@ -225,14 +225,7 @@ export function BankTransactionDetailsPanel({
             <PropertyHeader
               kind={{icon: ArrowLeftRight, label: 'Transaction'}}
               underBack={Boolean(back)}
-              amount={
-                transaction && (
-                  <CurrencyAmount
-                    amount={Number(transaction.amount)}
-                    currency={transaction.currency}
-                  />
-                )
-              }
+              amount={headerAmount()}
               amountTestId='bank-transaction-detail-amount'
               longAmount={longAmount}
               amountClassName={cn(
@@ -240,7 +233,11 @@ export function BankTransactionDetailsPanel({
                 incoming && !internal && 'text-success',
               )}
               tile={
-                transaction && <MerchantLogoTile transaction={transaction} className='size-7' />
+                transaction ? (
+                  <MerchantLogoTile transaction={transaction} className='size-7' />
+                ) : (
+                  isLoading && <Bone className='size-7 shrink-0 rounded-full' />
+                )
               }
               title={renderTitle(
                 <PropertyTitle
@@ -248,7 +245,14 @@ export function BankTransactionDetailsPanel({
                   tabIndex={-1}
                   className='focus-visible:outline-none'
                 >
-                  {title}
+                  {isLoading ? (
+                    <>
+                      <TextBone className='w-[10em]' />
+                      <span className='sr-only'>{title}</span>
+                    </>
+                  ) : (
+                    title
+                  )}
                 </PropertyTitle>,
               )}
             />

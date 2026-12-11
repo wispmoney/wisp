@@ -72,11 +72,15 @@ export function MerchantPanel({
             ))}
           </PropertyList>
           <div className='grid gap-3'>
-            <p className='text-card-title text-muted-foreground'>Over time</p>
+            <p className='flex min-h-7 items-center text-card-title text-muted-foreground'>
+              Over time
+            </p>
             <Skeleton className={cn(PANEL_CHART_HEIGHTS.panel, 'rounded-lg')} />
           </div>
           <div className='grid gap-1'>
-            <p className='text-card-title text-muted-foreground'>Transactions</p>
+            <p className='flex min-h-7 items-center text-card-title text-muted-foreground'>
+              Transactions
+            </p>
             <ul className='-mx-3'>
               <TileRowsSkeleton count={3} />
             </ul>

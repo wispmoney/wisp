@@ -538,6 +538,64 @@ test.describe('bank transactions', () => {
     }
   });
 
+  for (const viewport of [
+    {width: 1440, height: 900},
+    {width: 393, height: 852},
+  ]) {
+    test(`while a transaction loads at ${viewport.width}px, its placeholders sit where its header, fields and switches land`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      let answer = () => {};
+      const answered = new Promise<void>((resolve) => (answer = resolve));
+      await page.route(`**/bank-transactions/${DETAIL_TRANSACTION_ID}`, async (route) => {
+        await answered;
+        await route.fallback();
+      });
+      const inspector = page.getByTestId('bank-transaction-inspector');
+      const parts = () =>
+        inspector.evaluate((root) => {
+          const top = root.getBoundingClientRect().top;
+          const placeholder = root.querySelector(
+            '[data-testid="transaction-properties-placeholder"]',
+          );
+          const properties =
+            placeholder ?? root.querySelector('[data-testid="transaction-properties"]')!;
+          return [
+            ...root.querySelectorAll('header > *'),
+            ...properties.querySelectorAll(
+              ':scope dl > div, :scope > div, :scope > p, :scope > section',
+            ),
+          ].map((element) => {
+            const {y, height} = element.getBoundingClientRect();
+            return {y: y - top, height};
+          });
+        });
+      let before;
+      try {
+        await page.goto(`/transactions?transactionId=${DETAIL_TRANSACTION_ID}`);
+        await expect(
+          inspector.getByRole('status', {name: 'Loading bank transaction'}),
+        ).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        before = await parts();
+      } finally {
+        answer();
+      }
+      await expect(inspector.getByTestId('bank-transaction-detail-amount')).not.toBeEmpty();
+      await expect(inspector.getByRole('status', {name: 'Loading bank transaction'})).toHaveCount(
+        0,
+      );
+      const after = await parts();
+      expect(after).toHaveLength(before.length);
+      // A note field is a fraction of a pixel taller than a one-line value.
+      after.forEach((part, index) => {
+        expect(Math.abs(part.y - before[index].y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(part.height - before[index].height)).toBeLessThanOrEqual(1);
+      });
+    });
+  }
+
   test('shows a retryable error state inside the transaction inspector', async ({page}) => {
     await mockJson(
       page,
