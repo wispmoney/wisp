@@ -1,9 +1,10 @@
 import {Link} from '@tanstack/react-router';
 import type {CashFlowInterval, MerchantGroup, MerchantGroupPeriod} from '@wisp/contracts';
 import {format} from 'date-fns';
-import {ChevronRight, Store} from 'lucide-react';
+import {Store} from 'lucide-react';
 import {useState} from 'react';
 
+import {FoldButton} from '@/components/shared/fold-button';
 import {LoadMore} from '@/components/shared/load-more';
 import {PanelCornerButton} from '@/components/shared/panel-corner-button';
 import {
@@ -157,22 +158,13 @@ function StatementNames({merchant}: {merchant: MerchantGroup}) {
   const names = [...merchant.variants].sort((a, b) => b.count - a.count);
   return (
     <section aria-label='Names on your statements' className='-mt-5'>
-      <button
-        type='button'
+      <FoldButton
+        expanded={open}
+        controls='merchant-statement-names'
         onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        aria-controls='merchant-statement-names'
-        className='flex min-h-11 w-full items-center gap-1 border-b border-border/60 py-1.5 text-left text-body-small text-muted-foreground hover:text-foreground'
       >
-        <ChevronRight
-          aria-hidden='true'
-          className={cn(
-            'size-4 shrink-0 transition-transform motion-reduce:transition-none',
-            open && 'rotate-90',
-          )}
-        />
         {names.length} names on your statements
-      </button>
+      </FoldButton>
       {open && (
         <ul id='merchant-statement-names'>
           {names.map((name) => {
