@@ -99,6 +99,8 @@ describe('extractStructuredCounterpartyName', () => {
 		['SEPA Overboeking Naam: Kenmerk: example-reference', null],
 		['SEPA Overboeking IBAN: NL91ABNA0417164300 Naam:', null],
 		['SEPA Overboeking Naam: Omschrijving: Rent Naam: Example Shop', null],
+		['SEPA Overboeking Naam:Omschrijving: Rent', null],
+		['SEPA Overboeking Naam:\nExample Shop Omschrijving: Rent', 'Example Shop'],
 	])('reads the name field of %s as %s', (description, expected) => {
 		expect(extractStructuredCounterpartyName(description)).toBe(expected);
 	});
