@@ -22,7 +22,8 @@ import {useSettingsForm} from '../use-settings-form';
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 export function EmailChangeForm({currentEmail}: {currentEmail: Account['email']}) {
-  const {close} = useSettingsForm();
+  const {close, hold} = useSettingsForm();
+  useEffect(() => () => hold(false), [hold]);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const {changeEmailRequest, isPending} = useChangeEmailRequest();
   const twoFactorEnabled = useTwoFactorEnabled();
@@ -43,6 +44,8 @@ export function EmailChangeForm({currentEmail}: {currentEmail: Account['email']}
       return;
     }
     const reportFailure = failure.attempt();
+    // A request left running could replace the link for a newer address, which then fails to open.
+    hold(true);
     try {
       await changeEmailRequest({
         newEmail: email,
@@ -52,6 +55,8 @@ export function EmailChangeForm({currentEmail}: {currentEmail: Account['email']}
       setSentTo(email);
     } catch (error) {
       if (!showReauthFailure(form, error, {passwordField: 'currentPassword'})) reportFailure(error);
+    } finally {
+      hold(false);
     }
   };
 

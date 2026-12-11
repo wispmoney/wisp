@@ -67,7 +67,13 @@ export function TwoFactorSetupForm() {
         isPending={setup.isPending}
         onCancel={close}
         onSubmit={async ({password}) => {
-          await setup.mutateAsync({password});
+          // A setup left running could replace the secret behind the code a retry shows.
+          hold(true);
+          try {
+            await setup.mutateAsync({password});
+          } finally {
+            hold(false);
+          }
           // The password is not needed again; drop it from the form.
           passwordForm.reset();
         }}

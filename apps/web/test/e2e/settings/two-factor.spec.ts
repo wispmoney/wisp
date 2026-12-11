@@ -69,7 +69,21 @@ test.describe('Settings: two-factor authentication', () => {
     await setup.getByRole('button', {name: 'Continue', exact: true}).click();
     await expect(setup.getByText('Invalid password.', {exact: true})).toBeVisible();
     await password.fill(freshAccount.password);
+    // While the setup is asked for, it can't be left: a later retry's code would no longer match its secret.
+    let releaseSetup!: () => void;
+    const setupHeld = new Promise<void>((resolve) => (releaseSetup = resolve));
+    await page.route('**/auth/two-factor/setup', async (route) => {
+      await setupHeld;
+      await route.fallback();
+    });
     await setup.getByRole('button', {name: 'Continue', exact: true}).click();
+    try {
+      await expect(settings.getByRole('button', {name: 'Back to Security'})).toBeDisabled();
+      await page.keyboard.press('Escape');
+      await expect(setup).toBeVisible();
+    } finally {
+      releaseSetup();
+    }
     const qrCode = setup.getByRole('img', {name: 'QR code for your authenticator app'});
     await expect(qrCode).toBeVisible();
     // Authenticator apps find the code by its white quiet zone, which must hold in dark mode too.

@@ -130,6 +130,9 @@ test.describe('Account Settings: Email change', () => {
       await expect(
         emailForm(page).getByRole('button', {name: 'Cancel', exact: true}),
       ).toBeDisabled();
+      await expect(settingsDialog(page).getByRole('button', {name: /^Back to /})).toBeDisabled();
+      await page.keyboard.press('Escape');
+      await expect(emailForm(page)).toBeVisible();
     } finally {
       finish();
     }
@@ -241,27 +244,6 @@ test.describe('Account Settings: Email change', () => {
       expect(await countAfterToasts(page, accountSettingsPage.emailChangeFailedError)).toBe(1);
       expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
       await expect(accountSettingsPage.newEmailInput).toHaveValue(email);
-
-      // A failure arriving after the form was left is a toast.
-      let release!: () => void;
-      const held = new Promise<void>((resolve) => (release = resolve));
-      await page.unroute('**/auth/change-email/request');
-      await page.route('**/auth/change-email/request', async (route) => {
-        await held;
-        return fulfillJson(route, {message: 'Internal server error'}, 500);
-      });
-      try {
-        await accountSettingsPage.sendVerificationLinkButton.click();
-        await expect(emailForm(page).getByRole('alert')).toHaveCount(0);
-        await settingsDialog(page).getByRole('button', {name: 'Back to Profile'}).click();
-        await expect(emailForm(page)).toBeHidden();
-      } finally {
-        release();
-      }
-      await expect(
-        page.locator('[data-sonner-toast]').filter({hasText: "Couldn't send a verification link."}),
-      ).toBeVisible();
-      expect(await countAfterToasts(page, accountSettingsPage.emailChangeFailedError)).toBe(1);
     });
 
     test("an address another account uses gets the same 'check your inbox' screen", async ({

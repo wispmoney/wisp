@@ -1,7 +1,7 @@
 import {createAccount} from '../../data/account.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {createHookHarness} from '../../utils/hook-harness';
-import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {overSettings, settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -109,6 +109,8 @@ for (const width of [1440, 320]) {
     await page.goto('/settings/integrations');
     const tokensSection = page.getByRole('region', {name: 'Access tokens', exact: true});
     const connect = page.getByTestId('mcp-connection');
+    await expect(connect).toBeVisible();
+    await animationsSettled(settingsDialog(page));
     const [tokensBox, connectBox] = await Promise.all([boxOf(tokensSection), boxOf(connect)]);
     expect(connectBox.y - (tokensBox.y + tokensBox.height)).toBeCloseTo(32, 0);
     const tools = connect.getByRole('radiogroup', {name: 'Your AI tool'});

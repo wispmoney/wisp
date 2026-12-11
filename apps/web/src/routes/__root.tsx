@@ -3,10 +3,11 @@ import {
   Outlet,
   type ParsedLocation,
   createRootRouteWithContext,
+  lazyRouteComponent,
   redirect,
 } from '@tanstack/react-router';
 import {TanStackRouterDevtools} from '@tanstack/router-devtools';
-import {Suspense, lazy} from 'react';
+import {Suspense} from 'react';
 
 import {AppPhoneHeader, AppSidebar, AppTabBar} from '@/components/shared/layout/app-nav';
 import {ContentThemeColor} from '@/components/shared/layout/content-theme-color';
@@ -64,9 +65,8 @@ function openRetiredDialogLinks({pathname, search}: ParsedLocation) {
     });
 }
 
-const SettingsDialog = lazy(() =>
-  loadSettingsDialog().then((module) => ({default: module.SettingsDialog})),
-);
+// The router's loader reloads the page when a deploy has removed the chunk, as route chunks do.
+const SettingsDialog = lazyRouteComponent(loadSettingsDialog, 'SettingsDialog');
 
 function Settings() {
   const view = useSettingsView();
