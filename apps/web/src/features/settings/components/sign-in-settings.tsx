@@ -55,7 +55,7 @@ export function SignInSettings() {
             </TextAction>
           </div>
         </PropertyRow>
-        <PropertyRow id='setting-two-factor' label='Two-factor authentication'>
+        <PropertyRow id='setting-two-factor' label='Two-factor'>
           <div className='flex min-w-0 items-center justify-between gap-2'>
             <span className='truncate' data-testid='two-factor-state'>
               {twoFactorEnabled ? 'On' : 'Off'}

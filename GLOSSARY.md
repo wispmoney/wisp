@@ -154,7 +154,7 @@ _Avoid_: label, group, project
 
 **Two-factor authentication**:
 An owner's choice that login asks, after the password, for a code from an authenticator app or one of 10 backup codes, each code working once. The same code is asked again with the password before a risky action (the re-ask).
-_Avoid_: two-step login, MFA, and 2FA outside its one mention in Help
+_Avoid_: two-step login, MFA, and 2FA outside its one mention in Help. "Two-factor" alone only as the Security row's label, where the full name doesn't fit beside its value.
 
 **Uncategorized**:
 An owner's transactions that wait for them to pick a category: those the AI could not place, those whose categorization failed, and those imported while the owner had AI categorization off. The count beside the Transactions title lists them, and Categorize walks through them one at a time. A transaction stops being uncategorized when the owner picks its category; the categories the AI suggests for a row it could not place are options to pick from, never a guess to confirm. Waiting transactions and those still being categorized are not counted. A breakdown's Uncategorized line is wider: every transaction of its period without a usable category, waiting ones included.
