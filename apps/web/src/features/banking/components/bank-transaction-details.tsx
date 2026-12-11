@@ -7,6 +7,7 @@ import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {FoldButton} from '@/components/shared/fold-button';
 import {PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {SwitchRow} from '@/components/shared/switch-row';
+import {besideList} from '@/hooks/use-bank-transaction-inspector';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {useActiveBankAccounts} from '../api/use-active-bank-accounts';
@@ -248,8 +249,7 @@ function Movement({
   const other = counterpart ? (
     <Link
       to='.'
-      search={(prev) => ({...prev, transactionId: counterpart.id})}
-      state={(prev) => ({transactionOpenedAt: prev.transactionOpenedAt})}
+      {...besideList(counterpart.id)}
       data-testid='movement-counterpart'
       aria-label={`Open the other side: ${counterpartLabel(counterpart)}`}
       className='block hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'

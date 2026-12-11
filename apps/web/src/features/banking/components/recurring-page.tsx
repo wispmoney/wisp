@@ -22,7 +22,7 @@ import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {cn} from '@/utils/cn';
-import {pageScroller} from '@/utils/page-scroller';
+import {keepInPlace, keepRowInView} from '@/utils/page-scroller';
 import {savedDataStatus} from '@/utils/query-status';
 
 import {useGetRecurringSeries} from '../api/use-get-recurring-series';
@@ -62,32 +62,6 @@ const LIST = 'divide-y divide-border/60';
 
 const date = (value: string) => parseCalendarDate(value);
 const day = (value: string) => format(date(value), 'd MMM');
-/**
- * Opening details beside the list narrows it, and its rows can change from one line to two a frame or more later: the
- * opened row stays where it was through that reflow, for a second or until the owner scrolls or clicks.
- */
-let stopKeeping: (() => void) | null = null;
-
-function keepInPlace(row: HTMLElement) {
-  stopKeeping?.();
-  const top = row.getBoundingClientRect().top;
-  const observer = new ResizeObserver(() => {
-    const moved = row.getBoundingClientRect().top - top;
-    if (row.isConnected && Math.abs(moved) > 1) (pageScroller() ?? window).scrollBy(0, moved);
-  });
-  const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
-  const stop = () => {
-    window.clearTimeout(timer);
-    observer.disconnect();
-    for (const event of events) window.removeEventListener(event, stop);
-    stopKeeping = null;
-  };
-  const timer = window.setTimeout(stop, 1000);
-  stopKeeping = stop;
-  observer.observe(row.closest('main') ?? document.body);
-  for (const event of events) window.addEventListener(event, stop, {passive: true});
-}
-
 function scrollToSection(id: string) {
   document.getElementById(id)?.scrollIntoView({
     behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
@@ -224,7 +198,16 @@ export function RecurringPage({
     );
   }
 
-  const close = () => onChange({series: undefined, payment: undefined});
+  const close = () => {
+    keepRowInView(
+      'main [data-testid^="recurring-series-"]',
+      selected &&
+        document.querySelector<HTMLElement>(
+          `main [data-testid="recurring-series-${CSS.escape(selected.key)}"]`,
+        ),
+    );
+    onChange({series: undefined, payment: undefined});
+  };
   const ctx: Ctx = {
     baseCurrency: lists.expenses.baseCurrency,
     selectedKey: selected?.key ?? null,

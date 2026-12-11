@@ -1,6 +1,6 @@
 import {OWN_TRANSFER_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {expect, test} from '../../fixtures';
-import {boxOf} from '../../utils/layout';
+import {boxOf, pageScroller} from '../../utils/layout';
 
 // Synthetic exchange legs seeded by the API's own-transfer seed (scripts/seed-data/seed-own-transfer-data.ts).
 const EXCHANGE_OUTGOING_ID = '00000000-0000-4000-8000-000000000111';
@@ -11,7 +11,7 @@ test.describe('currency exchanges', () => {
   test.use({storageState: OWN_TRANSFER_USER_AUTH_FILE});
 
   test('links the other side of an exchange both ways', async ({page}) => {
-    await page.setViewportSize({width: 1280, height: 720});
+    await page.setViewportSize({width: 1280, height: 400});
     await page.goto(`/transactions?transactionId=${EXCHANGE_OUTGOING_ID}`);
     const inspector = page.getByTestId('bank-transaction-inspector');
     const exchange = inspector.getByRole('region', {name: 'Internal movement'});
@@ -31,10 +31,16 @@ test.describe('currency exchanges', () => {
     await expect(counterpartCard.getByTestId('movement-account')).toHaveText('Revolut');
     await expect(counterpartCard.getByTestId('movement-bank')).toHaveText('To · USD');
     await expect(counterpartCard).toHaveAccessibleName(/\$92\.00/);
+    const scroller = pageScroller(page);
+    await expect(page.getByTestId(/^bank-transaction-row-/).first()).toBeVisible();
+    await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    const listTop = await scroller.evaluate((element) => element.scrollTop);
+    expect(listTop).toBeGreaterThan(0);
     await counterpartCard.click();
 
     await expect(page).toHaveURL(new RegExp(`transactionId=${EXCHANGE_INCOMING_ID}`));
     await expect(inspector.getByTestId('bank-transaction-detail-amount')).toContainText('92');
+    expect(await scroller.evaluate((element) => element.scrollTop)).toBe(listTop);
     const backCard = exchange.getByTestId('movement-counterpart');
     await expect(backCard).toContainText('Travel');
     await expect(backCard).toHaveAccessibleName(/€80\.00/);

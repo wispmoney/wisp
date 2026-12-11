@@ -43,6 +43,7 @@ import {
   expectTheme,
   pageScroller,
   storeTheme,
+  wheelPage,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -150,7 +151,14 @@ test.describe('accounts', () => {
       await expect(bankLogo).toHaveCSS('border-top-color', 'rgb(212, 212, 217)');
     }
 
+    await page.setViewportSize({width: 1100, height: 400});
+    await expect(row).not.toBeInViewport();
+    await pageScroller(page).evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    await expect(row).toBeInViewport();
+    const rowTop = (await boxOf(row)).y;
     const panel = await openAccount(page, accountId);
+    await animationsSettled(row);
+    expect((await boxOf(row)).y).toBeCloseTo(rowTop, 0);
     await expect(panel.getByRole('heading', {name: 'Daily spending'})).toBeVisible();
     await expect(panel.getByTestId('account-balance')).toContainText('€123.45');
     for (const [label, value] of [
@@ -164,6 +172,17 @@ test.describe('accounts', () => {
     const transactions = panel.getByRole('region', {name: 'Transactions'});
     await expect(transactions.getByRole('listitem').first()).toBeVisible();
 
+    const scroller = pageScroller(page);
+    await wheelPage(row, (await boxOf(row)).y - page.viewportSize()!.height + 1);
+    const closedAt = await scroller.evaluate((element) => element.scrollTop);
+    expect(closedAt).toBeGreaterThan(0);
+    await expect(row).not.toBeInViewport();
+    await panel.getByRole('button', {name: 'Close account'}).click();
+    await expect(panel).toBeHidden();
+    await expect(row).toBeFocused();
+    await animationsSettled(row);
+    expect(await scroller.evaluate((element) => element.scrollTop)).toBe(closedAt);
+    await openAccount(page, accountId);
     await transactions.getByRole('link', {name: 'All'}).click();
     await expect(page).toHaveURL(/\/transactions\?/);
     expect(new URL(page.url()).searchParams.get('bankAccountIds')).toBe(
