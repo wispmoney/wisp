@@ -215,7 +215,8 @@ for (const [name, lists] of [
       expect.soft(closeBox.x + closeBox.width).toBeLessThanOrEqual(frameBox.x + frameBox.width);
       await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
       // Closing leaves a list that fits the window at the top, with nothing to hold.
-      // Beside the list the owner can scroll it before closing; on a phone the drawer covers it and Escape closes it.
+      // On a phone the drawer covers the list, so only the list beside details can be scrolled first. The row holds to
+      // within a pixel (src/utils/page-scroller.ts), hence half a pixel here rather than layoutShifts.
       if (name !== 'empty-month') {
         if (width >= 1024) await wheelPage(lastRow, -50);
         const closeTop = (await boxOf(lastRow)).y;
