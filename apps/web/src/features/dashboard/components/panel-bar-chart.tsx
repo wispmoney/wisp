@@ -151,7 +151,7 @@ export function PanelBarChart({
   xLabel: (index: number) => string;
   /** The slots that may carry a label, every slot without; labels are thinned to fit. */
   xTicks?: number[];
-  /** A slot drawn at half strength: one still running, or one apart from the slot that matters. */
+  /** A slot drawn faded: one still running, or one apart from the slot that matters. */
   faded?: (index: number) => boolean;
   /** An amount marked by a faint dashed line. */
   usual?: number;
