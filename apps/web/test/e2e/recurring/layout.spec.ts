@@ -141,8 +141,13 @@ for (const [name, lists] of [
       if (await paidFold.count()) await paidFold.click();
       const pastFold = page.getByRole('button', {name: /^Show \d/});
       if (await pastFold.count()) {
-        const [fold, list] = await Promise.all([boxOf(pastFold), boxOf(pastFold.locator('..'))]);
-        expect(fold.width, 'the fold is as wide as its words').toBeLessThan(list.width - 32);
+        const [fold, list, chevron] = await Promise.all([
+          boxOf(pastFold),
+          boxOf(pastFold.locator('..')),
+          boxOf(pastFold.locator('svg')),
+        ]);
+        expect(fold.width, 'the fold spans the list').toBe(list.width);
+        expect(chevron.x - list.x, 'its words start at the left').toBeLessThan(24);
         await pastFold.click();
       }
       await expectNoHorizontalOverflow(page);
@@ -296,8 +301,10 @@ test.describe('on a touch screen', () => {
       await page.context().setOffline(false);
       await expect(readout).not.toContainText('€107,576.64');
       await expect(readout.locator('svg')).toHaveCount(1);
-      // Only the title line's text grows, so the line keeps its width.
-      await page.addStyleTag({content: '[data-testid="chart-readout"] { font-size: 2.5em; }'});
+      // Only the title line's text grows, with its line height as larger text sets it, so the line keeps its width.
+      await page.addStyleTag({
+        content: '[data-testid="chart-readout"] { font-size: 2.5em; line-height: 1.5; }',
+      });
       await expect(readout).toContainText('Entertainment');
       await expect(readout.locator('svg')).toHaveCount(0);
     });
