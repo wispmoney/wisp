@@ -146,7 +146,7 @@ export function SettingsDialog({view}: {view: SettingsView}) {
         {!isMobile && (
           <ScrollArea
             inert={held}
-            className='min-h-0 border-r bg-muted/40'
+            className='min-h-0 border-r bg-sidebar'
             viewportProps={{
               className: '[&>div]:min-h-full [&>div]:flex! [&>div]:flex-col [&>div]:gap-4 p-3',
             }}

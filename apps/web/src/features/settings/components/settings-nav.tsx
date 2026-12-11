@@ -53,9 +53,11 @@ function SectionLink({
   );
 }
 
-const COMING_SOON = <span className='ml-auto text-label text-muted-foreground'>Coming soon</span>;
+const COMING_SOON = <span className='ml-auto text-label font-normal text-faint'>Coming soon</span>;
+// The app sidebar's item look (`SidebarMenuButton`), so the two lists read as one family.
 const NAV_ROW =
-  'flex h-8 items-center gap-3 rounded-md px-2.5 text-body text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0';
+  'flex h-8 items-center gap-2.5 rounded-md border border-transparent px-2.25 text-body-small font-medium text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0';
+const NAV_ROW_ACTIVE = 'border-sidebar-border bg-sidebar-accent text-sidebar-accent-foreground';
 
 /** "Search settings": while it holds text, its results stand in for the section list. */
 export function SettingsSearchField({
@@ -128,7 +130,7 @@ export function SettingsSectionNav({current}: {current: SettingsView}) {
                   <li
                     key={section.label}
                     aria-disabled='true'
-                    className='flex h-8 items-center gap-3 px-2.5 text-body text-muted-foreground [&>svg]:size-4 [&>svg]:shrink-0'
+                    className='flex h-8 items-center gap-2.5 border border-transparent px-2.25 text-body-small font-medium text-muted-foreground [&>svg]:size-4 [&>svg]:shrink-0'
                   >
                     <section.icon aria-hidden='true' className='opacity-60' />
                     <span className='min-w-0 truncate opacity-60'>{section.label}</span>
@@ -142,7 +144,7 @@ export function SettingsSectionNav({current}: {current: SettingsView}) {
                   <SectionLink
                     section={section}
                     current={active}
-                    className={cn(NAV_ROW, active && 'wash-selection font-medium text-foreground')}
+                    className={cn(NAV_ROW, active && NAV_ROW_ACTIVE)}
                   >
                     <section.icon aria-hidden='true' />
                     <span className='min-w-0 truncate'>{section.label}</span>
@@ -164,7 +166,7 @@ export function SettingsSectionNav({current}: {current: SettingsView}) {
         </ul>
       )}
       <div className='mt-auto border-t pt-3'>
-        <LogOutAction className='flex h-8 w-full items-center gap-3 rounded-md px-2.5 text-body hover:wash-hover pointer-coarse:min-h-11 [&>svg]:size-4' />
+        <LogOutAction className='flex h-8 w-full items-center gap-2.5 rounded-md border border-transparent px-2.25 text-body-small font-medium hover:wash-hover pointer-coarse:min-h-11 [&>svg]:size-4' />
       </div>
     </nav>
   );
