@@ -23,7 +23,7 @@ type PropertyHeaderProps = {
   title: ReactNode;
   /** One muted line under the name. */
   caption?: ReactNode;
-  /** A corner Back sits over the panel, so the header starts under it; else it only keeps clear of the corner Close. */
+  /** A corner Back sits at the start of the kind line, which then starts past it, so the header keeps its place. */
   underBack?: boolean;
 };
 
@@ -39,9 +39,14 @@ export function PropertyHeader({
   underBack = false,
 }: PropertyHeaderProps) {
   return (
-    <header className={cn('grid gap-2', underBack ? 'pt-8' : 'pr-10')}>
+    <header className='grid gap-2 pr-10'>
       {kind && (
-        <p className='-mt-1 flex items-center gap-1.5 text-body-small text-muted-foreground'>
+        <p
+          className={cn(
+            '-mt-1 flex items-center gap-1.5 text-body-small text-muted-foreground',
+            underBack && 'pl-10',
+          )}
+        >
           <kind.icon aria-hidden='true' className='size-4 shrink-0' />
           {kind.label}
         </p>

@@ -1,7 +1,7 @@
 import type {Locator, Page} from '@playwright/test';
 
 import {expect} from '../fixtures';
-import {boxOf} from './layout';
+import {animationsSettled, boxOf} from './layout';
 
 /** A properties panel's bar chart: its bars, value axis and labels. */
 export const panelChart = (scope: Locator) => scope.locator('[data-slot="chart"]');
@@ -29,6 +29,8 @@ export const barFills = (scope: Locator) =>
 
 /** Points at a bar, as a mouse inspecting the chart does. */
 export async function inspectBar(page: Page, bar: Locator) {
+  // A panel still sliding in would carry the bar away from the pointer.
+  await animationsSettled(bar);
   const box = await boxOf(bar);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 }

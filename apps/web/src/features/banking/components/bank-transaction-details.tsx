@@ -4,6 +4,7 @@ import {ArrowDown, Check, ChevronRight} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
+import {FoldButton} from '@/components/shared/fold-button';
 import {PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {SwitchRow} from '@/components/shared/switch-row';
 import {formatCurrency} from '@/utils/format-currency';
@@ -83,103 +84,106 @@ export function BankTransactionDetails({
           <LeftOutSetting transaction={transaction} />
         )}
         {!isExchange && <TransferSetting transaction={transaction} />}
+        <section data-testid='bank-details-fold'>
+          <FoldButton
+            expanded={bankDetailsOpen}
+            controls={bankDetailsId}
+            onClick={() => setBankDetailsOpen(!bankDetailsOpen)}
+          >
+            Bank details
+          </FoldButton>
+          {bankDetailsOpen && (
+            <div id={bankDetailsId} className='space-y-5 border-b border-border/60 pt-3 pb-4'>
+              <div>
+                <p className='text-label text-muted-foreground'>Original description</p>
+                <p className='mt-2 text-body leading-relaxed wrap-anywhere'>
+                  {transaction.description || 'Not provided by your bank'}
+                </p>
+              </div>
+              <dl className='grid grid-cols-1 gap-x-6 gap-y-4 @md:grid-cols-2'>
+                <Detail
+                  label='Transaction date'
+                  value={
+                    transaction.transactionDate
+                      ? formatBankTransactionDate(transaction.transactionDate)
+                      : null
+                  }
+                />
+                <Detail
+                  label='Booking date'
+                  value={
+                    transaction.bookingDate
+                      ? formatBankTransactionDate(transaction.bookingDate)
+                      : null
+                  }
+                />
+                <Detail
+                  label='Value date'
+                  value={
+                    transaction.valueDate ? formatBankTransactionDate(transaction.valueDate) : null
+                  }
+                />
+                <Detail label='Other party' value={transaction.counterpartyName} />
+                <Detail
+                  label='Transaction type'
+                  value={formatBankTransactionType(transaction.transactionType)}
+                />
+                {/* In full, for a name cut short in the rows above. */}
+                <Detail label='Account' value={resolveBankTransactionAccountLabel(transaction)} />
+                <Detail
+                  label='Bank'
+                  value={`${transaction.bankName} (${transaction.bankCountry})`}
+                />
+                <Detail label='Merchant category code' value={transaction.merchantCategoryCode} />
+                <Detail
+                  label='Provider classification'
+                  value={transaction.providerTransactionDescription}
+                />
+                <Detail
+                  label='Balance after transaction'
+                  value={
+                    transaction.balanceAfterAmount && transaction.balanceAfterCurrency
+                      ? `${Number(transaction.balanceAfterAmount).toFixed(2)} ${transaction.balanceAfterCurrency}`
+                      : null
+                  }
+                />
+                <Detail
+                  label='Instructed amount'
+                  value={
+                    transaction.instructedAmount && transaction.instructedCurrency
+                      ? `${Number(transaction.instructedAmount).toFixed(2)} ${transaction.instructedCurrency}`
+                      : null
+                  }
+                />
+                <Detail
+                  label='Exchange rate'
+                  value={
+                    exchangeRate
+                      ? `${exchangeRate}${transaction.exchangeRateType ? ` (${transaction.exchangeRateType})` : ''}`
+                      : null
+                  }
+                />
+                <Detail
+                  label='Payment reference'
+                  value={
+                    transaction.referenceNumber
+                      ? `${transaction.referenceNumber}${transaction.referenceNumberScheme ? ` (${transaction.referenceNumberScheme})` : ''}`
+                      : null
+                  }
+                />
+              </dl>
+              {transaction.ownTransfer && (
+                <p className='text-body-small text-muted-foreground'>
+                  {formatOwnTransferEvidence(transaction.ownTransfer.evidence)}
+                </p>
+              )}
+            </div>
+          )}
+        </section>
       </div>
       {!isMovement && (
         <BankTransactionHistory transaction={transaction} onPaymentHistory={onPaymentHistory} />
       )}
-      <section className='-mx-4' data-testid='bank-details-fold'>
-        <DisclosureButton
-          expanded={bankDetailsOpen}
-          controls={bankDetailsId}
-          onClick={() => setBankDetailsOpen(!bankDetailsOpen)}
-        >
-          Bank details
-        </DisclosureButton>
-        {bankDetailsOpen && (
-          <div id={bankDetailsId} className='space-y-5 px-4 pt-2 pb-4'>
-            <div>
-              <p className='text-label text-muted-foreground'>Original description</p>
-              <p className='mt-2 text-body leading-relaxed wrap-anywhere'>
-                {transaction.description || 'Not provided by your bank'}
-              </p>
-            </div>
-            <dl className='grid grid-cols-1 gap-x-6 gap-y-4 @md:grid-cols-2'>
-              <Detail
-                label='Transaction date'
-                value={
-                  transaction.transactionDate
-                    ? formatBankTransactionDate(transaction.transactionDate)
-                    : null
-                }
-              />
-              <Detail
-                label='Booking date'
-                value={
-                  transaction.bookingDate
-                    ? formatBankTransactionDate(transaction.bookingDate)
-                    : null
-                }
-              />
-              <Detail
-                label='Value date'
-                value={
-                  transaction.valueDate ? formatBankTransactionDate(transaction.valueDate) : null
-                }
-              />
-              <Detail label='Other party' value={transaction.counterpartyName} />
-              <Detail
-                label='Transaction type'
-                value={formatBankTransactionType(transaction.transactionType)}
-              />
-              {/* In full, for a name cut short in the rows above. */}
-              <Detail label='Account' value={resolveBankTransactionAccountLabel(transaction)} />
-              <Detail label='Bank' value={`${transaction.bankName} (${transaction.bankCountry})`} />
-              <Detail label='Merchant category code' value={transaction.merchantCategoryCode} />
-              <Detail
-                label='Provider classification'
-                value={transaction.providerTransactionDescription}
-              />
-              <Detail
-                label='Balance after transaction'
-                value={
-                  transaction.balanceAfterAmount && transaction.balanceAfterCurrency
-                    ? `${Number(transaction.balanceAfterAmount).toFixed(2)} ${transaction.balanceAfterCurrency}`
-                    : null
-                }
-              />
-              <Detail
-                label='Instructed amount'
-                value={
-                  transaction.instructedAmount && transaction.instructedCurrency
-                    ? `${Number(transaction.instructedAmount).toFixed(2)} ${transaction.instructedCurrency}`
-                    : null
-                }
-              />
-              <Detail
-                label='Exchange rate'
-                value={
-                  exchangeRate
-                    ? `${exchangeRate}${transaction.exchangeRateType ? ` (${transaction.exchangeRateType})` : ''}`
-                    : null
-                }
-              />
-              <Detail
-                label='Payment reference'
-                value={
-                  transaction.referenceNumber
-                    ? `${transaction.referenceNumber}${transaction.referenceNumberScheme ? ` (${transaction.referenceNumberScheme})` : ''}`
-                    : null
-                }
-              />
-            </dl>
-            {transaction.ownTransfer && (
-              <p className='text-body-small text-muted-foreground'>
-                {formatOwnTransferEvidence(transaction.ownTransfer.evidence)}
-              </p>
-            )}
-          </div>
-        )}
-      </section>
     </div>
   );
 }
@@ -189,34 +193,6 @@ const movementLabel = (transaction: BankTransaction) => {
   if (transaction.ownTransfer) return 'Own transfer';
   return formatBankTransactionType(transaction.transactionType);
 };
-
-function DisclosureButton({
-  expanded,
-  controls,
-  onClick,
-  children,
-}: {
-  expanded: boolean;
-  controls: string;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type='button'
-      aria-expanded={expanded}
-      aria-controls={controls}
-      onClick={onClick}
-      className='flex min-h-12 w-full items-center gap-2 px-4 text-left text-body text-muted-foreground hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
-    >
-      <ChevronRight
-        className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
-        aria-hidden='true'
-      />
-      {children}
-    </button>
-  );
-}
 
 function Detail({label, value}: {label: string; value: string | null}) {
   if (!value) return null;

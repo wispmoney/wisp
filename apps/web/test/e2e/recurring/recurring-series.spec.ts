@@ -334,17 +334,21 @@ async function expectPropertiesOnOneLine(page: Page) {
   for (const property of await properties(page).all()) {
     const lines = await property.evaluate((element) =>
       [...element.children].map((part) => {
-        const tops = new Set<number>();
+        const tops: number[] = [];
         const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
           const range = document.createRange();
           range.selectNodeContents(node);
-          for (const rect of range.getClientRects()) tops.add(Math.round(rect.top));
+          for (const rect of range.getClientRects()) tops.push(rect.top);
         }
+        // Text in another font on the same line can sit a pixel or two lower; a new line is a line height down.
+        const lineTops = tops
+          .sort((a, b) => a - b)
+          .filter((top, index, all) => index === 0 || top - all[index - 1] > 4);
         const cut = [part, ...part.querySelectorAll('*')].some(
           (child) => child.scrollWidth > child.clientWidth,
         );
-        return {lines: tops.size, cut};
+        return {lines: lineTops.length, cut};
       }),
     );
     expect(lines, await property.innerText()).toEqual([

@@ -6,7 +6,7 @@ import type {
   MerchantGroup,
   MerchantGroupPeriod,
 } from '@wisp/contracts';
-import {ChevronRight, History} from 'lucide-react';
+import {ChevronRight, History, type LucideIcon, Repeat, Store} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
@@ -85,7 +85,7 @@ export function BankTransactionHistory({
           onRetry={recurring.refetch}
         />
       );
-    if (recurring.data) return <SeriesRow transaction={transaction} series={recurring.data} />;
+    if (recurring.data) return <SeriesRow series={recurring.data} />;
     return null;
   };
   const series = seriesLink();
@@ -206,20 +206,26 @@ function MerchantHistory({
 
 const NAV_ROW = `grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 text-left ${ROW_LINK}`;
 
+/** A row that opens another panel: that panel's icon and kind, as its header shows them, then what it holds. */
 function NavRowContent({
-  tile,
+  icon: Icon,
   kind,
   title,
   detail,
 }: {
-  tile: ReactNode;
+  icon: LucideIcon;
   kind: string;
   title: ReactNode;
   detail: ReactNode;
 }) {
   return (
     <>
-      {tile}
+      <span
+        data-testid='nav-row-icon'
+        className='flex size-9 shrink-0 items-center justify-center rounded-full border bg-muted text-muted-foreground'
+      >
+        <Icon aria-hidden='true' className='size-4' />
+      </span>
       <span className='min-w-0'>
         <span className='block text-label text-muted-foreground'>{kind}</span>
         <span className='block truncate font-medium'>{title}</span>
@@ -266,7 +272,7 @@ function MerchantRow({
       className={NAV_ROW}
     >
       <NavRowContent
-        tile={<MerchantLogoTile transaction={transaction} />}
+        icon={Store}
         kind='Merchant'
         title={merchant?.name ?? transaction.displayDescription}
         detail={detail()}
@@ -275,13 +281,7 @@ function MerchantRow({
   );
 }
 
-function SeriesRow({
-  transaction,
-  series,
-}: {
-  transaction: BankTransaction;
-  series: BankTransactionRecurring;
-}) {
+function SeriesRow({series}: {series: BankTransactionRecurring}) {
   return (
     <Link
       to='/recurring'
@@ -290,7 +290,7 @@ function SeriesRow({
       className={NAV_ROW}
     >
       <NavRowContent
-        tile={<MerchantLogoTile transaction={transaction} />}
+        icon={Repeat}
         kind='Recurring payment'
         title={RECURRING_CADENCE_LABELS[series.cadence]}
         detail={

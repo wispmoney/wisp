@@ -461,6 +461,10 @@ for (const viewport of [
       try {
         await pickTransactionCategory(page, 'Travel');
         await expect(status).toHaveText('Saving…');
+        await expect(categorySelect(page).getByTestId('category-field-hint')).toHaveAttribute(
+          'data-text',
+          'Saving…',
+        );
         await expect(categorySelect(page)).toBeDisabled();
         await expect(categorySelect(page)).toBeFocused();
         await expect(page.getByTestId('category-impact')).toHaveCount(0);
@@ -473,14 +477,14 @@ for (const viewport of [
       const control = page.getByTestId('bank-transaction-category-control');
       const labelBox = await control.getByText('Category', {exact: true}).boundingBox();
       const fieldBox = await categorySelect(page).boundingBox();
-      const statusBox = await status.boundingBox();
+      const hint = categorySelect(page).getByTestId('category-field-hint');
+      await expect(hint).toHaveAttribute('data-text', 'Manual');
+      const hintBox = await hint.boundingBox();
       expect(labelBox!.x + labelBox!.width, 'the label sits left of the field').toBeLessThanOrEqual(
         fieldBox!.x,
       );
-      expect(statusBox!.y, 'the status sits under the field').toBeGreaterThanOrEqual(
-        fieldBox!.y + fieldBox!.height,
-      );
-      expect(Math.abs(statusBox!.x - fieldBox!.x)).toBeLessThanOrEqual(1);
+      expect(hintBox!.y, 'the source sits inside the field').toBeGreaterThanOrEqual(fieldBox!.y);
+      expect(hintBox!.y + hintBox!.height).toBeLessThanOrEqual(fieldBox!.y + fieldBox!.height);
       expect(state.writes).toEqual([{category: 'TRAVEL', applyToTransactionIds: []}]);
     });
 

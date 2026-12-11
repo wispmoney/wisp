@@ -154,20 +154,30 @@ for (const width of [320, 390, 1440]) {
       // The rail slides in around the details, so wait for every animation on the page, not only those inside.
       await animationsSettled(page.locator('body'));
       const before = await boxOf(category);
+      // The source sits inside the field, whole or in short and never cut, so the row is as tall as the next one.
+      const hint = category.getByTestId('category-field-hint');
+      // At 320px the category name takes all the room.
+      await expect(hint).toHaveAttribute(
+        'data-text',
+        width > 320 ? /^(Suggested by AI|AI)$/ : /^(Suggested by AI|AI|)$/,
+      );
+      expect(
+        await hint.evaluate((element) => element.offsetWidth <= element.parentElement!.clientWidth),
+      ).toBe(true);
+      expect(before.height).toBe(
+        (await boxOf(category.locator('xpath=following-sibling::div[1]'))).height,
+      );
       const bank = inspector.getByRole('button', {name: 'Bank details', exact: true});
-      const [bankBox, chevron, field, panel] = await Promise.all([
+      const [bankBox, chevron, field, transfer] = await Promise.all([
         boxOf(bank),
         boxOf(bank.locator('svg').first()),
         boxOf(category),
-        boxOf(inspector.getByTestId('bank-transaction-inspector-body')),
+        boxOf(inspector.getByTestId('own-transfer-setting')),
       ]);
-      // The fold runs to both edges of the panel, with its chevron on the fields' left edge.
-      expect({x: bankBox.x, width: bankBox.width}).toEqual({x: panel.x, width: panel.width});
+      // The fold closes the properties: right under Own transfer, as wide as they are, its chevron on their left edge.
+      expect({x: bankBox.x, width: bankBox.width}).toEqual({x: field.x, width: field.width});
+      expect(bankBox.y).toBeCloseTo(transfer.y + transfer.height, 0);
       expect(chevron.x).toBeCloseTo(field.x, 0);
-      if (width >= 768) {
-        await bank.hover();
-        await expect.poll(() => rowTint(bank)).toBe('hover');
-      }
       await bank.click({position: {x: bankBox.width - 24, y: bankBox.height / 2}});
       await expect(bank).toHaveAttribute('aria-expanded', 'true');
       const ownTransfer = inspector.getByTestId('own-transfer-setting');
@@ -388,9 +398,8 @@ test.describe('a series payment among one-off payments to the same payee', () =>
       boxOf(links.getByTestId('recurring-series')),
     ]);
     expect(seriesRow.height).toBe(merchantRow.height);
-    await expect(
-      links.getByTestId('recurring-series').getByTestId('merchant-logo-tile'),
-    ).toBeVisible();
+    await expect(links.getByTestId('merchant-logo-tile')).toHaveCount(0);
+    await expect(links.getByTestId('nav-row-icon')).toHaveCount(2);
     await expect(links.getByTestId('recurring-series')).toHaveAttribute(
       'href',
       `/recurring?series=${series.key}`,
