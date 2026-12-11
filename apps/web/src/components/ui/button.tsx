@@ -19,6 +19,8 @@ const buttonVariants = cva(
         destructiveGhost: 'text-destructive hover:bg-destructive-muted hover:text-destructive',
         row: 'w-full rounded-none border-t text-muted-foreground hover:wash-hover',
         quiet: 'font-normal text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+        overlayClose:
+          'bg-card font-normal text-muted-foreground hover:bg-accent hover:text-accent-foreground',
         link: 'underline-offset-4 hover:underline decoration-muted underline hover:decoration-foreground',
       },
       size: {

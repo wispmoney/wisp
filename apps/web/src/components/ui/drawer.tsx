@@ -94,7 +94,7 @@ const DrawerContent = React.forwardRef<
       <DrawerPrimitive.Content
         ref={setContent}
         className={cn(
-          'overlay-motion fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto max-h-[calc(100dvh-(--spacing(4)))] flex-col overflow-y-auto overscroll-contain rounded-t-lg border bg-background after:hidden',
+          'overlay-motion fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto max-h-[calc(100dvh-(--spacing(4)))] flex-col overflow-y-auto overscroll-contain rounded-t-lg border bg-card text-card-foreground after:hidden',
           className,
           aboveKeyboard !== null && 'h-auto!',
         )}

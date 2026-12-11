@@ -1,6 +1,7 @@
 import {X} from 'lucide-react';
 import * as React from 'react';
 
+import {Button} from '@/components/ui/button';
 import {
   Dialog,
   DialogClose,
@@ -113,15 +114,15 @@ const ResponsiveDialogClose = ({className, children, ...props}: ResponsiveDialog
 };
 
 const ResponsiveDialogCornerClose = ({label, className}: {label: string; className?: string}) => (
-  <ResponsiveDialogClose
-    aria-label={label}
-    className={cn(
-      'absolute top-3 right-3 z-20 inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-      className,
-    )}
-  >
-    <X className='h-4 w-4' aria-hidden='true' />
-    <span className='sr-only'>{label}</span>
+  <ResponsiveDialogClose asChild>
+    <Button
+      variant='overlayClose'
+      size='cornerSheet'
+      aria-label={label}
+      className={cn('absolute top-3 right-3 z-20', className)}
+    >
+      <X aria-hidden='true' />
+    </Button>
   </ResponsiveDialogClose>
 );
 
@@ -184,7 +185,7 @@ const ResponsiveDialogContent = ({
        */}
       {!isDesktop && dismiss === 'close' && (
         <div className='sticky top-0 z-20 h-0 w-full shrink-0'>
-          <ResponsiveDialogCornerClose label='Close' className='top-1.5 bg-background' />
+          <ResponsiveDialogCornerClose label='Close' className='top-1.5' />
         </div>
       )}
       <CornerCloseContext.Provider value={dismiss === 'close'}>

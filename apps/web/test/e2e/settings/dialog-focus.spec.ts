@@ -3,7 +3,7 @@ import {TAG_COLORS, type TagWithCount} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
 import {API_URL, expect, test} from '../../fixtures';
-import {animationsSettled, boxOf} from '../../utils/layout';
+import {animationsSettled, boxOf, expectOnCard, expectTheme, storeTheme} from '../../utils/layout';
 import {overSettings, settingsDialog} from '../../utils/settings';
 
 const account = createAccount({
@@ -56,10 +56,13 @@ for (const drawer of drawers) {
       ? testId
       : `${testId} (${drawer.current ? 'this device' : 'other'})`;
   for (const dismissal of ['Escape', cancel] as const) {
-    test(`${name} drawer closes on ${dismissal}, keeping the tab bar and page in place, and refocuses its trigger`, async ({
+    const theme = dismissal === 'Escape' ? 'light' : 'dark';
+    test(`${name} drawer sits on the card colour in ${theme}, closes on ${dismissal}, keeping the tab bar and page in place, and refocuses its trigger`, async ({
       page,
     }) => {
+      await storeTheme(page, theme);
       await page.goto(path);
+      await expectTheme(page, theme);
       const tabBar = page.getByTestId('app-tab-bar');
       const readPlacement = () =>
         tabBar.evaluate((nav) => ({
@@ -78,6 +81,8 @@ for (const drawer of drawers) {
       await expect(
         dialog.getByRole('button', {name: cancel === 'Cancel' ? 'Close' : 'Cancel', exact: true}),
       ).toHaveCount(0);
+      await animationsSettled(dialog);
+      await expectOnCard(dialog);
 
       if (dismissal === 'Escape') await page.keyboard.press('Escape');
       else await dialog.getByRole('button', {name: cancel, exact: true}).click();
@@ -158,6 +163,8 @@ for (const width of [390, 1440]) {
     await page.keyboard.press('Enter');
     const settings = settingsDialog(page);
     await expect(settings).toBeVisible();
+    await animationsSettled(settings);
+    await expectOnCard(settings);
     // A phone starts on Settings itself, so no keyboard rises over the section list; desktop starts in search.
     const search = settings.getByRole('searchbox', {name: 'Search settings'});
     if (width < 768) {

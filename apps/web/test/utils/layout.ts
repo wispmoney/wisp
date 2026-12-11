@@ -200,6 +200,60 @@ export async function expectPanelBesideCard(page: Page, panel: Locator, what: st
     .toEqual({gap: 8, edgeInCard: true});
 }
 
+/**
+ * Whether a panel (a sheet, drawer, dialog or details card) is painted the card colour, and the parts inside it that
+ * show the page or content colour as a band: painted that colour without a control's boxed edge, as a field or an
+ * outline button has. Expect `{fill: 'card', bands: []}`.
+ */
+const panelSurface = (panel: Locator) =>
+  panel.evaluate((element) => {
+    const colourOf = (value: string) => {
+      const probe = document.createElement('div');
+      probe.style.backgroundColor = value;
+      element.append(probe);
+      const colour = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return colour;
+    };
+    const card = colourOf('var(--color-card)');
+    const pageFills = [colourOf('var(--color-background)'), colourOf('var(--color-content)')];
+    const fill = getComputedStyle(element).backgroundColor;
+    const bands = [...element.querySelectorAll<HTMLElement>('*')]
+      .filter((part) => {
+        const style = getComputedStyle(part);
+        return (
+          part.checkVisibility() &&
+          pageFills.includes(style.backgroundColor) &&
+          style.borderLeftWidth === '0px'
+        );
+      })
+      .map(
+        (part) =>
+          part.getAttribute('aria-label') ??
+          (part.textContent?.trim().slice(0, 40) || part.tagName.toLowerCase()),
+      );
+    return {fill: fill === card ? 'card' : fill, bands};
+  });
+
+export async function expectOnCard(panel: Locator) {
+  await expect.poll(() => panelSurface(panel)).toEqual({fill: 'card', bands: []});
+}
+
+/**
+ * Playwright runs a page's init scripts in no set order, so each one only seeds an empty storage; a theme stored on a
+ * page that has loaded is written straight away, before the reload or navigation that renders it.
+ */
+export async function storeTheme(page: Page, theme: 'light' | 'dark') {
+  await page.addInitScript((value) => {
+    if (!localStorage.getItem('vite-ui-theme')) localStorage.setItem('vite-ui-theme', value);
+  }, theme);
+  if (page.url().startsWith('http'))
+    await page.evaluate((value) => localStorage.setItem('vite-ui-theme', value), theme);
+}
+
+export const expectTheme = (page: Page, theme: 'light' | 'dark') =>
+  expect(page.locator('html')).toHaveClass(new RegExp(`\\b${theme}\\b`));
+
 export const brokenAmounts = (page: Page) =>
   page.evaluate(() =>
     Array.from(document.querySelectorAll<HTMLElement>('main .numeric, [role="dialog"] .numeric'))

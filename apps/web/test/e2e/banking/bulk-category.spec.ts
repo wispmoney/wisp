@@ -7,6 +7,9 @@ import {
   boxOf,
   dragFingerDown,
   expectNoHorizontalOverflow,
+  expectOnCard,
+  expectTheme,
+  storeTheme,
   swipeDrawerDown,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
@@ -159,7 +162,9 @@ test.describe('bulk category', () => {
     browserName,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
+    await storeTheme(page, 'dark');
     await page.goto('/transactions');
+    await expectTheme(page, 'dark');
     await expect(transactionsUncategorized(page, 4)).toBeVisible();
 
     await page.getByRole('button', {name: 'More', exact: true}).click();
@@ -187,6 +192,8 @@ test.describe('bulk category', () => {
     await expect(count).toContainText('3 selected');
     await bar.getByRole('button', {name: 'Category'}).click();
     await expect(sheet.getByRole('heading')).toHaveText('Category for 3');
+    await animationsSettled(sheet);
+    await expectOnCard(sheet);
 
     // The touch swipe goes through Chromium's DevTools protocol.
     if (browserName === 'chromium') {
@@ -247,7 +254,9 @@ test.describe('bulk category', () => {
       await route.fulfill({status: 500, json: {message: 'Internal server error'}});
     });
     await page.setViewportSize({width: 390, height: 844});
+    await storeTheme(page, 'light');
     await page.goto('/transactions');
+    await expectTheme(page, 'light');
     await page.getByRole('button', {name: 'More', exact: true}).click();
     await page.getByRole('menuitem', {name: 'Select'}).click();
     await row(page, CAFE_TO_CHECK[0])
@@ -256,6 +265,8 @@ test.describe('bulk category', () => {
     const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
     await bar.getByRole('button', {name: 'Category'}).click();
     const sheet = page.getByTestId('bulk-category-sheet');
+    await animationsSettled(sheet);
+    await expectOnCard(sheet);
     await sheet.getByRole('button', {name: 'Eating out'}).click();
     const step = page.getByRole('dialog').getByTestId('bulk-category-step');
     await step.getByRole('button', {name: /^Just these|^Change 1$/}).click();

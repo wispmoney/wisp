@@ -36,7 +36,14 @@ import {
   sentForm,
   statement,
 } from '../../utils/file-import';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  expectOnCard,
+  expectTheme,
+  storeTheme,
+} from '../../utils/layout';
 import {overSettings} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -1730,7 +1737,9 @@ test.describe('statement file import on Accounts', () => {
       ),
     ];
     const api = await mockFileImport(page, {imports: [summary], doubtfulRows: rows});
+    await storeTheme(page, 'light');
     await page.goto('/settings/data');
+    await expectTheme(page, 'light');
     await page.getByTestId('bank-import-row').filter({hasText: '3 files · 212 new'}).click();
     const dialog = overSettings(page);
     await dialog.getByRole('button', {name: 'Review 3 possible duplicates'}).click();
@@ -1739,6 +1748,8 @@ test.describe('statement file import on Accounts', () => {
     const blocks = dialog.getByTestId('bank-import-doubtful-row');
     await expect(blocks).toHaveCount(3);
     const [first, second, third] = [blocks.nth(0), blocks.nth(1), blocks.nth(2)];
+    await animationsSettled(dialog);
+    await expectOnCard(dialog);
     // Rows in Wisp twice count twice until answered, so the list says so instead of saying nothing is lost.
     await expect(
       dialog.getByText(
@@ -1839,13 +1850,17 @@ test.describe('statement file import on Accounts', () => {
         return fulfillJson(route, {statusCode: status, message: 'Synthetic failure'}, status);
       },
     );
+    await storeTheme(page, 'dark');
     await page.goto('/settings/data');
+    await expectTheme(page, 'dark');
     await page.getByTestId('bank-import-row').filter({hasText: '3 files · 212 new'}).click();
     const dialog = overSettings(page);
     await dialog.getByRole('button', {name: 'Review 4 possible duplicates'}).click();
     const blocks = dialog.getByTestId('bank-import-doubtful-row');
     const [grocer, refund, bakery, florist] = [0, 1, 2, 3].map((index) => blocks.nth(index));
     await expect(blocks).toHaveCount(4);
+    await animationsSettled(dialog);
+    await expectOnCard(dialog);
     // Rows held on an imported-files account have no bank sync that could have stored them already.
     await expect(dialog.getByText(SYNCED_LINE)).toHaveCount(0);
     await expect(refund).toContainText('Nothing already in Wisp matches it now');
