@@ -1068,7 +1068,8 @@ test('one Close leaves the rail and keeps a list changed beside it, after a link
   await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
   expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   await close.click();
-  await expect(page).not.toHaveURL(/transactionId/);
+  await expect(rail).toBeHidden();
+  await animationsSettled(listRows(page).first());
   expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   await page.setViewportSize({width: 1440, height: 900});
   await expect(page).toHaveURL(/uncategorized=true/);

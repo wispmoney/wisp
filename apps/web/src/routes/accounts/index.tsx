@@ -119,6 +119,8 @@ function AccountsIndex() {
   // A removal finishing after its panel has gone closes only the account it was started from.
   const closeAccount = () => {
     if (!accountId || router.state.location.search.accountId !== accountId) return;
+    const row = accountRowOf(accountId);
+    if (row) keepInPlace(row);
     void navigate({
       search: (prev) => ({...prev, accountId: undefined}),
       replace: true,

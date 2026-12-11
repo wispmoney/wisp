@@ -434,10 +434,12 @@ test.describe('bank transactions', () => {
     await expect(page.getByTestId('bank-transaction-inspector')).toBeVisible();
     await animationsSettled(lastRow);
     expect((await boxOf(lastRow)).y).toBeCloseTo(rowTop, 0);
-    await scroller.evaluate((element) => element.scrollTo(0, 0));
-    await page.getByRole('button', {name: 'Close transaction details'}).click();
+    await scroller.evaluate((element) => element.scrollBy(0, -100));
+    const closeTop = (await boxOf(lastRow)).y;
+    await page.keyboard.press('Escape');
     await expect(page.getByTestId('bank-transaction-inspector')).toBeHidden();
-    expect(await scroller.evaluate((element) => element.scrollTop)).toBe(0);
+    await animationsSettled(lastRow);
+    expect((await boxOf(lastRow)).y).toBeCloseTo(closeTop, 0);
 
     const transactionTrigger = page
       .getByTestId(/^bank-transaction-row-/)

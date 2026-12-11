@@ -341,6 +341,12 @@ test.describe('accounts layout', () => {
           await expect(page.getByTestId('account-panel')).toBeVisible();
           await animationsSettled(last);
           expect((await boxOf(last)).y).toBeCloseTo(lastTop, 0);
+          await pageScroller(page).evaluate((element) => element.scrollBy(0, -50));
+          const closeTop = (await boxOf(last)).y;
+          await page.getByRole('button', {name: 'Close account'}).click();
+          await expect(page.getByTestId('account-panel')).toBeHidden();
+          await animationsSettled(last);
+          expect((await boxOf(last)).y).toBeCloseTo(closeTop, 0);
           await page.setViewportSize({width, height: 900});
         }
 

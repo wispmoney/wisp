@@ -182,6 +182,7 @@ test.describe('accounts', () => {
     await panel.getByRole('button', {name: 'Close account'}).click();
     await expect(panel).toBeHidden();
     await expect(row).toBeFocused();
+    await animationsSettled(row);
     expect(await scroller.evaluate((element) => element.scrollTop)).toBe(closedAt);
     await openAccount(page, accountId);
     await transactions.getByRole('link', {name: 'All'}).click();

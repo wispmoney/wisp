@@ -27,6 +27,7 @@ import {
   boxOf,
   expectNoHorizontalOverflow,
   isInScroller,
+  pageScroller,
 } from '../../utils/layout';
 import {
   barFills,
@@ -957,9 +958,19 @@ for (const scenario of [
     const refund = burgerTransaction(2, {amount: '10.00', category: 'REFUND'});
     await mockJson(page, `${API_URL}/bank-transactions/${refund.id}`, refund);
     await history.click();
+    const wide = scenario.width >= 768;
+    if (wide) await page.setViewportSize({width: scenario.width, height: 300});
+    const scroller = pageScroller(page);
+    const listTop = await scroller.evaluate((element) => {
+      element.scrollTo(0, element.scrollHeight);
+      return element.scrollTop;
+    });
+    if (wide) expect(listTop).toBeGreaterThan(0);
     await rows.nth(1).click();
     await expect(merchant).toHaveCount(0);
     await expect(amount).toContainText('10.00');
+    expect(await scroller.evaluate((element) => element.scrollTop)).toBe(listTop);
+    if (wide) await page.setViewportSize({width: scenario.width, height: 844});
     await expect(
       inspector.getByTestId('bank-transaction-inspector-body').getByRole('heading', {level: 2}),
     ).toBeFocused();

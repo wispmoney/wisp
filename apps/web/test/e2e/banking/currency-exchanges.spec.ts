@@ -39,8 +39,8 @@ test.describe('currency exchanges', () => {
     await counterpartCard.click();
 
     await expect(page).toHaveURL(new RegExp(`transactionId=${EXCHANGE_INCOMING_ID}`));
-    expect(await scroller.evaluate((element) => element.scrollTop)).toBe(listTop);
     await expect(inspector.getByTestId('bank-transaction-detail-amount')).toContainText('92');
+    expect(await scroller.evaluate((element) => element.scrollTop)).toBe(listTop);
     const backCard = exchange.getByTestId('movement-counterpart');
     await expect(backCard).toContainText('Travel');
     await expect(backCard).toHaveAccessibleName(/€80\.00/);

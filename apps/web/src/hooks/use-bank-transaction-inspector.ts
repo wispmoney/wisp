@@ -77,6 +77,7 @@ export function useBankTransactionInspector() {
 
     const trigger = transactionTriggerRef.current;
     transactionTriggerRef.current = null;
+    if (trigger?.isConnected) keepInPlace(trigger);
     const {state} = router.history.location;
     const openedAt = state.transactionOpenedAt ?? 0;
     if (openedAt > 0) {
