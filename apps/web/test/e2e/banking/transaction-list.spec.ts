@@ -34,8 +34,11 @@ import {
   boxOf,
   contentCard,
   expectNoHorizontalOverflow,
+  expectOnCard,
+  expectTheme,
   isRound,
   pageScroller,
+  storeTheme,
 } from '../../utils/layout';
 import {
   barFills,
@@ -922,7 +925,9 @@ test('on a desktop, Categorize is a narrow dialog: suggestions first, picked by 
   rows[7] = {...rows[7], displayDescription: rows[1].displayDescription};
   const requests = await mockLedger(page, rows);
   await page.setViewportSize({width: 1440, height: 900});
+  await storeTheme(page, 'light');
   await page.goto('/transactions?uncategorized=true');
+  await expectTheme(page, 'light');
   await expect(listRows(page)).toHaveCount(3);
   // On a desktop, Categorize is a dialog over the list: the transaction stays put over one category per row, and
   // ← and → step through without lighting Close.
@@ -933,6 +938,13 @@ test('on a desktop, Categorize is a narrow dialog: suggestions first, picked by 
   await expect(progress).toHaveText('1 of 3');
   const walkCard = walk.getByTestId('one-by-one-card');
   await animationsSettled(walk);
+  await expectOnCard(walk);
+  await storeTheme(page, 'dark');
+  await page.reload();
+  await expectTheme(page, 'dark');
+  await expect(progress).toHaveText('1 of 3');
+  await animationsSettled(walk);
+  await expectOnCard(walk);
   const categories = walk.getByRole('group', {name: 'Categories'});
   await expect(categories.getByRole('list', {name: 'Suggested'}).getByRole('button')).toHaveText([
     'Groceries',
@@ -1659,7 +1671,9 @@ test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized 
   rows[4] = {...rows[4], displayDescription: rows[1].displayDescription};
   const requests = await mockLedger(page, rows);
   await page.setViewportSize({width: 390, height: 844});
+  await storeTheme(page, 'light');
   await page.goto('/transactions');
+  await expectTheme(page, 'light');
   await expect(listRows(page)).toHaveCount(50);
   const strip = page.getByTestId('bank-transactions-summary-strip');
   await expect.poll(() => textOf(strip)).toBe('All dates 120 transactions Net -€1,165.00');
@@ -1668,8 +1682,14 @@ test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized 
   await page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button').click();
   const sheet = page.getByRole('dialog', {name: 'Example Shop 3'});
   await expect(sheet).toBeVisible();
+  await animationsSettled(sheet);
+  await expectOnCard(sheet);
+  await storeTheme(page, 'dark');
   await page.reload();
   await expect(sheet).toBeVisible();
+  await expectTheme(page, 'dark');
+  await animationsSettled(sheet);
+  await expectOnCard(sheet);
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(page).not.toHaveURL(/transactionId/);
@@ -1693,6 +1713,8 @@ test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized 
   await expect(walk).toBeHidden();
   await page.getByRole('button', {name: 'Categorize', exact: true}).click();
   await expect(progress).toHaveText('1 of 3');
+  await animationsSettled(walk);
+  await expectOnCard(walk);
   const card = walk.getByTestId('one-by-one-card');
   await expect(card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
   // Every category is a row, a payment's everyday ones first; never the AI's own answer for a row it could not place.
@@ -1800,12 +1822,17 @@ test('on a phone, Categorize leaves a row it sent back for an AI re-check unsort
   rows[4] = {...rows[4], displayDescription: rows[1].displayDescription};
   const requests = await mockLedger(page, rows, {recheck: true});
   await page.setViewportSize({width: 390, height: 844});
+  await storeTheme(page, 'light');
   await page.goto('/transactions');
+  await expectTheme(page, 'light');
   await showUncategorized(page);
   await expect(listRows(page)).toHaveCount(3);
   await page.getByRole('button', {name: 'Categorize', exact: true}).click();
   const walk = page.getByTestId('categorize-one-by-one');
   const progress = walk.getByTestId('one-by-one-progress');
+  await expect(progress).toHaveText('1 of 3');
+  await animationsSettled(walk);
+  await expectOnCard(walk);
   const groceries = walk
     .getByRole('group', {name: 'Categories'})
     .getByRole('button', {name: 'Groceries'});
@@ -2675,7 +2702,7 @@ for (const theme of ['light', 'dark'] as const) {
       page,
     }) => {
       test.slow();
-      await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+      await storeTheme(page, theme);
       // The first load has more rows than the window shows, as the list while it loads has.
       const rows = [
         ...worstCase(),
@@ -2725,7 +2752,7 @@ for (const theme of ['light', 'dark'] as const) {
         // The placeholder rows fill a window taller than any one list page of them needs.
         await page.setViewportSize({width, height: 2160});
         await page.goto('/transactions');
-        await expect(page.locator('html')).toHaveClass(new RegExp(theme));
+        await expectTheme(page, theme);
         const placeholders = page.locator('[aria-busy="true"] li');
         await expect(placeholders.first()).toBeVisible();
         await expect(page.getByRole('heading', {name: 'No transactions yet'})).toHaveCount(0);
@@ -4082,9 +4109,12 @@ test('with every filter in force, the filter menu fits each filter on its row at
 }) => {
   test.slow();
   const {search, chips} = await everyFilterInForce(page);
+  await storeTheme(page, 'light');
   for (const width of [1440, 1024, 390, 320]) {
     await page.setViewportSize({width, height: 900});
+    if (width === 320) await storeTheme(page, 'dark');
     await page.goto(`/transactions?${search}`);
+    await expectTheme(page, width === 320 ? 'dark' : 'light');
     await expect(chips).toHaveCount(10);
     await page.getByTestId('bank-transaction-filters-trigger').click();
     const panel = page.getByTestId('bank-transaction-filters');
@@ -4101,6 +4131,7 @@ test('with every filter in force, the filter menu fits each filter on its row at
       if (width < 768) expect(box.height, `${width}px sheet row`).toBeGreaterThanOrEqual(48);
     }
     if (width < 768) {
+      await expectOnCard(panel);
       await openTransactionFilter(page, 'Newest first', 'Sort by');
       for (const option of await panel.getByRole('radio').all())
         expect((await boxOf(option)).height, `${width}px sort option`).toBeGreaterThanOrEqual(48);

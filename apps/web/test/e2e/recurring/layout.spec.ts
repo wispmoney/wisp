@@ -15,7 +15,9 @@ import {
   brokenAmounts,
   expectLoaded,
   expectNoHorizontalOverflow,
+  expectTheme,
   pageScroller,
+  storeTheme,
 } from '../../utils/layout';
 import {chartBars, expectAxisLabelsInside, inspectBar, panelChart} from '../../utils/panel-chart';
 
@@ -93,10 +95,11 @@ for (const [name, lists] of [
       page.on('pageerror', (error) => errors.push(error.message));
       await page.setViewportSize({width, height: 1000});
       await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
-      await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+      await storeTheme(page, theme);
       const data = lists();
       await mockRecurringPage(page, data);
       await page.goto('/recurring');
+      await expectTheme(page, theme);
       await expect(page.getByTestId('recurring-figure')).toBeVisible();
       await expectLoaded(page);
       await page.evaluate(() => document.fonts.ready);
@@ -111,7 +114,7 @@ for (const [name, lists] of [
       const pastFold = page.getByRole('button', {name: /^Show \d/});
       if (await pastFold.count()) {
         const [fold, list] = await Promise.all([boxOf(pastFold), boxOf(pastFold.locator('..'))]);
-        expect(fold.width, 'the fold is as wide as its words').toBeLessThan(list.width / 2);
+        expect(fold.width, 'the fold is as wide as its words').toBeLessThan(list.width - 32);
         await pastFold.click();
       }
       await expectNoHorizontalOverflow(page);

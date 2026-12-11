@@ -39,7 +39,10 @@ import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
+  expectOnCard,
+  expectTheme,
   pageScroller,
+  storeTheme,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -1139,13 +1142,20 @@ test.describe('mocked Enable Banking bank connection', () => {
       await mockAccountsApi(page, () => ({
         connections: [{...MOCK_CONNECTION, syncStatus: 'RUNNING'}],
       }));
+      await storeTheme(page, 'light');
       // An old account link opens the account in its sheet.
       await page.goto(`/accounts/${CHECKING.id}`);
+      await expectTheme(page, 'light');
       await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${CHECKING.id}$`));
-      await page
-        .getByTestId('account-sheet')
-        .getByRole('button', {name: 'Remove Mock ASPSP'})
-        .tap();
+      const sheet = page.getByTestId('account-sheet');
+      await animationsSettled(sheet);
+      await expectOnCard(sheet);
+      await storeTheme(page, 'dark');
+      await page.reload();
+      await expectTheme(page, 'dark');
+      await animationsSettled(sheet);
+      await expectOnCard(sheet);
+      await sheet.getByRole('button', {name: 'Remove Mock ASPSP'}).tap();
       const drawer = page.getByRole('dialog', {name: 'Remove Mock ASPSP?'});
       const reason = drawer.getByRole('status');
       await expect(reason).toHaveText(SYNC_IN_PROGRESS_REMOVAL);
@@ -1246,14 +1256,14 @@ test.describe('mocked Enable Banking bank connection', () => {
     {width: 1440, theme: 'light'},
     {width: 390, theme: 'dark'},
     {width: 320, theme: 'light'},
-  ]) {
+  ] as const) {
     test(`connects, refreshes on opening, and removes a mock bank account at ${width}px in ${theme}`, async ({
       page,
     }, testInfo) => {
       test.setTimeout(20_000);
       await page.setViewportSize({width, height: 900});
       await page.emulateMedia({reducedMotion: 'reduce'});
-      await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+      await storeTheme(page, theme);
       const logo = {metadataUrl: '/bank-connections/aspsps/logos/NL/mock'};
       await mockJson(page, '**/bank-connections/aspsps/logos/NL/mock', {
         url: '/example-neutral.svg',
@@ -1391,6 +1401,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       });
 
       await page.goto('/accounts');
+      await expectTheme(page, theme);
       callbackRedirectUrl = new URL('/accounts?result=connected', page.url()).toString();
       const providerCallback = new URL('/bank-connections/callback', page.url());
       providerCallback.searchParams.set('state', 'mock-authorization-state');
