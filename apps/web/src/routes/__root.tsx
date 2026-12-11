@@ -19,9 +19,11 @@ import {MONTH_PATTERN} from '@/features/dashboard/utils/month';
 import {DeviceAlerts} from '@/features/notifications/components/device-alerts';
 import {
   loadSettingsDialog,
+  loadSettingsSectionContent,
   useSettingsView,
   validateSettingsSearch,
 } from '@/features/settings/utils/settings-address';
+import {isMobileScreen} from '@/hooks/use-is-mobile';
 import {appHead} from '@/utils/page-title';
 
 export const Route = createRootRouteWithContext<{
@@ -33,7 +35,12 @@ export const Route = createRootRouteWithContext<{
   validateSearch: validateSettingsSearch,
   beforeLoad: ({location}) => {
     openRetiredDialogLinks(location);
-    if (validateSettingsSearch(location.search).settings) void loadSettingsDialog();
+    const view = validateSettingsSearch(location.search).settings;
+    if (!view) return;
+    void loadSettingsDialog();
+    // A section loads beside the dialog, so it mounts with it and shares its first requests. A phone's section list
+    // shows no section.
+    if (view !== 'index' || !isMobileScreen()) void loadSettingsSectionContent();
   },
 });
 

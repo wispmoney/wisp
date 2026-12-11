@@ -1,4 +1,10 @@
-import {type QueryClient, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {
+  type QueryClient,
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type {
   BankTransaction,
   BankTransactionBulkTagResult,
@@ -153,13 +159,23 @@ export const useCreateTag = () => {
   return {createTag: mutateAsync, isPending};
 };
 
+const UPDATE_TAG_KEY = ['tags', 'update'];
+
+/** Whether a save of this tag is still running, from any form: one left open while it ran included. */
+export const useTagSaving = (id: Tag['id']) =>
+  useIsMutating({
+    mutationKey: UPDATE_TAG_KEY,
+    predicate: (mutation) => (mutation.state.variables as {id?: Tag['id']} | undefined)?.id === id,
+  }) > 0;
+
 export const useUpdateTag = () => {
   const queryClient = useQueryClient();
-  const {mutateAsync, isPending} = useMutation<Tag, HttpError, TagUpdateRequest & {id: Tag['id']}>({
+  const {mutateAsync} = useMutation<Tag, HttpError, TagUpdateRequest & {id: Tag['id']}>({
+    mutationKey: UPDATE_TAG_KEY,
     mutationFn: ({id, ...body}) => api.patch<Tag>(`/tags/${id}`, body satisfies TagUpdateRequest),
     onSuccess: () => refreshTagged(queryClient),
   });
-  return {updateTag: mutateAsync, isPending};
+  return {updateTag: mutateAsync};
 };
 
 export const useMergeTag = () => {

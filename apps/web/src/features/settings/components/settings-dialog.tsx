@@ -1,5 +1,6 @@
+import {lazyRouteComponent} from '@tanstack/react-router';
 import {ChevronLeft, X} from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
+import {Suspense, useEffect, useRef, useState} from 'react';
 
 import {Button} from '@/components/ui/button';
 import {Dialog, DialogContent, DialogTitle} from '@/components/ui/dialog';
@@ -9,7 +10,12 @@ import {useIsMobile} from '@/hooks/use-is-mobile';
 import {cn} from '@/utils/cn';
 
 import {type SettingSearchEntry, settingsSection} from '../sections';
-import {type SettingsView, useCloseSettings, useShowSettings} from '../utils/settings-address';
+import {
+  type SettingsView,
+  loadSettingsSectionContent,
+  useCloseSettings,
+  useShowSettings,
+} from '../utils/settings-address';
 import {SettingsSectionWithForms} from './settings-form';
 import {
   SettingSearchResults,
@@ -17,8 +23,14 @@ import {
   SettingsSectionList,
   SettingsSectionNav,
 } from './settings-nav';
-import {SettingsSectionContent} from './settings-section-content';
 import {useSettingsForms} from './use-settings-form';
+
+// Sections load apart from the dialog, so its section list paints without every section's forms. The router's loader
+// reloads the page when a deploy has removed the chunk, as route chunks do.
+const SettingsSectionContent = lazyRouteComponent(
+  loadSettingsSectionContent,
+  'SettingsSectionContent',
+);
 
 const HIGHLIGHT_MS = 1600;
 /** How long a picked setting's row may take to appear, while its section loads what it shows. */
@@ -185,7 +197,9 @@ export function SettingsDialog({view}: {view: SettingsView}) {
             <>
               <SupportBanner className='mb-6' />
               <SettingsSectionWithForms section={section.label} forms={forms}>
-                <SettingsSectionContent section={section.key} />
+                <Suspense>
+                  <SettingsSectionContent section={section.key} />
+                </Suspense>
               </SettingsSectionWithForms>
             </>
           ) : (

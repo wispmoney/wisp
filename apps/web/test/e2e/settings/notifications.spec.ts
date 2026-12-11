@@ -364,6 +364,8 @@ test.describe('Notification settings', () => {
 
     await page.goto('/settings/notifications');
     await expect.poll(async () => (await pushState(page)).subscribeCalls).toBe(1);
+    // Tests run without the offline shell, which in production keeps the section's code for when the connection drops.
+    await expect(deviceRow(page)).toBeVisible();
     // Playwright still answers mocked routes while the context is offline, so a reply already on its way would tell
     // Wisp it is reachable again. A real lost connection fails every request.
     await page.route(`${API_URL}/**`, (route) =>
@@ -392,8 +394,13 @@ test.describe('Notification settings', () => {
         await stubPush(page, {permission: 'granted'});
         const held: (() => void)[] = [];
         const holdUntilReleased = () => new Promise<void>((release) => held.push(release));
+        // Only the first read waits: the section, loading its code beside Settings, can read again as it appears.
+        let firstRead = true;
         await page.route(`${API_URL}/notifications`, async (route) => {
-          await holdUntilReleased();
+          if (firstRead) {
+            firstRead = false;
+            await holdUntilReleased();
+          }
           return route.fulfill({json: settings()});
         });
         await page.route(`${API_URL}/notifications/preferences`, (route) =>

@@ -18,6 +18,7 @@ import {
   useDeleteTag,
   useGetTags,
   useMergeTag,
+  useTagSaving,
   useTransactionsWithBoth,
   useUpdateTag,
 } from '@/features/banking/api/use-notes-and-tags';
@@ -140,7 +141,9 @@ function TagEditForm({
   const [color, setColor] = useState<TagColor>(tag.color);
   const [nameProblem, setNameProblem] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const {updateTag, isPending: isSaving} = useUpdateTag();
+  const {updateTag} = useUpdateTag();
+  // A save left running when the form closed still counts when the tag is opened again, so a newer save can't race it.
+  const isSaving = useTagSaving(tag.id);
   const {deleteTag, isPending: isDeleting} = useDeleteTag();
   const inputId = useId();
   const busy = isSaving || isDeleting;

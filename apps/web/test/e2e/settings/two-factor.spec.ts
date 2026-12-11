@@ -79,6 +79,7 @@ test.describe('Settings: two-factor authentication', () => {
     await setup.getByRole('button', {name: 'Continue', exact: true}).click();
     try {
       await expect(settings.getByRole('button', {name: 'Back to Security'})).toBeDisabled();
+      await expect(setup.getByRole('button', {name: 'Cancel', exact: true})).toBeDisabled();
       await page.keyboard.press('Escape');
       await expect(setup).toBeVisible();
     } finally {

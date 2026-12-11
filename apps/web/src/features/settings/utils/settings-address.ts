@@ -33,6 +33,8 @@ export function validateSettingsSearch(search: Record<string, unknown>): {settin
 }
 
 export const loadSettingsDialog = () => import('@/features/settings/components/settings-dialog');
+export const loadSettingsSectionContent = () =>
+  import('@/features/settings/components/settings-section-content');
 
 export const settingsAddress = (view: SettingsView) =>
   view === 'index' ? ('/settings' as const) : (`/settings/${view}` as const);

@@ -145,8 +145,27 @@ test.describe('notes and tags', () => {
     const name = edit.getByRole('textbox', {name: 'Name'});
     await name.fill('Rome 2026');
     await colour('Teal').click();
+    // A save keeps running when its form is closed, and the tag opened again waits for it.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/tags/*', async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      await held;
+      return route.fallback();
+    });
     await edit.getByRole('button', {name: 'Save'}).click();
+    try {
+      await edit.getByRole('button', {name: 'Close'}).click();
+      await expect(edit).toBeHidden();
+      await tag.click();
+      await expect(edit.getByRole('button', {name: 'Saving…'})).toBeDisabled();
+    } finally {
+      release();
+    }
+    await expect(edit.getByRole('button', {name: 'Save'})).toBeEnabled();
+    await edit.getByRole('button', {name: 'Cancel'}).click();
     await expect(edit).toBeHidden();
+    await page.unroute('**/tags/*');
     const renamed = settings.getByRole('button', {name: /^Rome 2026/});
     await expect(renamed).toContainText('2 transactions');
     await expect(renamed).toBeFocused();

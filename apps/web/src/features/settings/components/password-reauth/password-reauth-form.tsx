@@ -133,7 +133,7 @@ export function PasswordReauthForm({
         {failureAlert}
         <SettingsFormActions>
           {submitButton('')}
-          <Button variant='outline' type='button' onClick={onCancel}>
+          <Button variant='outline' type='button' onClick={onCancel} disabled={isPending}>
             Cancel
           </Button>
         </SettingsFormActions>
