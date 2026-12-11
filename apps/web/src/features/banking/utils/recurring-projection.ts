@@ -59,9 +59,9 @@ function usualCents(bill: Projected, baseCurrency: string | null) {
 }
 
 /**
- * The bills each of the twelve calendar months from `asOf`'s is expected to bring: this month's paid ones, then every
- * active bill's payments from its next expected date on, by its rhythm, each at its usual amount. A payment expected
- * before this month is still due, so it counts in this month, as This month lists it.
+ * The bills each of the twelve calendar months from `asOf`'s is expected to bring: those paid for this month or, early,
+ * for next month, then every active bill's payments from its next expected date on, by its rhythm, each at its usual
+ * amount. A payment expected before this month is still due, so it counts in this month, as This month lists it.
  */
 export function projectBills(
   series: Projected[],
@@ -84,8 +84,11 @@ export function projectBills(
   for (const bill of series) {
     if (bill.direction !== 'EXPENSE' || !isCounted(bill)) continue;
     const each = usualCents(bill, baseCurrency);
-    for (const paid of bill.thisMonth?.paid ?? [])
-      add(first, paid.amount === null ? null : toCents(paid.amount));
+    const paid = [bill.thisMonth?.paid ?? [], bill.nextMonth?.paid ?? []];
+    paid.forEach((payments, offset) => {
+      for (const {amount} of payments)
+        add(first + offset, amount === null ? null : toCents(amount));
+    });
     for (const index of paymentMonths(bill.cadence, bill.nextExpectedDate, first + HORIZON - 1))
       add(index, each);
   }

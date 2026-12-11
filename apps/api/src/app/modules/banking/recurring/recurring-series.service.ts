@@ -173,7 +173,7 @@ export class RecurringSeriesService {
 		const baseCurrency = totalsCurrency(owner);
 		const state = await this.readState(accountId);
 		const [paid, logos] = await Promise.all([
-			this.paidThisMonth(accountId, state.detected, asOf),
+			this.paidByMonth(accountId, state.detected, asOf),
 			this.latestPaymentLogos(accountId, state.detected),
 		]);
 		const extras = {paid, logos};
@@ -183,15 +183,18 @@ export class RecurringSeriesService {
 		};
 	}
 
-	/** A payment a few days off its due date across a month boundary counts in the month it was due (`paymentMonth`). */
-	private async paidThisMonth(
+	/**
+	 * What each series paid by `asOf` for its calendar month and for the next. A payment a few days off its due date
+	 * across a month boundary counts in the month it was due (`paymentMonth`), so one made early can be next month's.
+	 */
+	private async paidByMonth(
 		accountId: Account['id'],
 		detected: readonly UndatedRecurringSeries[],
 		asOf: string,
-	): Promise<Map<string, MonthPayment[]>> {
+	): Promise<PaidByMonth> {
 		const seriesById = new Map(detected.flatMap((entry) => entry.transactionIds.map((id) => [id, entry])));
 		const month = asOf.slice(0, 7);
-		const paid = new Map<string, MonthPayment[]>();
+		const paid: PaidByMonth = {thisMonth: new Map(), nextMonth: new Map()};
 		if (seriesById.size === 0) return paid;
 		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId)
 			.select('transaction.id', 'id')
@@ -208,9 +211,10 @@ export class RecurringSeriesService {
 			.getRawMany<{id: string; date: string; baseAmountCents: string | null}>();
 		for (const {id, date, baseAmountCents} of rows) {
 			const entry = seriesById.get(id)!;
-			if (paymentMonth(entry, date) !== month) continue;
+			const into = {[month]: paid.thisMonth, [followingMonth(month)]: paid.nextMonth}[paymentMonth(entry, date)];
+			if (!into) continue;
 			const payment = {date, cents: baseAmountCents === null ? null : BigInt(baseAmountCents)};
-			paid.set(entry.key, [...(paid.get(entry.key) ?? []), payment]);
+			into.set(entry.key, [...(into.get(entry.key) ?? []), payment]);
 		}
 		return paid;
 	}
@@ -525,7 +529,7 @@ function listFor(
 	direction: RecurringSeriesDirection,
 	baseCurrency: string | null,
 	asOf: string,
-	{paid, logos}: {paid: ReadonlyMap<string, MonthPayment[]>; logos: ReadonlyMap<string, string>},
+	{paid, logos}: {paid: PaidByMonth; logos: ReadonlyMap<string, string>},
 ): RecurringSeriesList {
 	const series = detected
 		.filter((entry) => entry.direction === direction)
@@ -547,8 +551,12 @@ function listFor(
 	const isCounted = ({entry, hidden}: (typeof series)[number]) => !hidden && entry.status === 'ACTIVE';
 	const counted = series.filter(isCounted);
 	const monthlyTotal = counted.reduce((sum, {entry}) => sum + (entry.monthlyEquivalent ?? 0n), 0n);
-	const months = new Map(counted.map(({entry}) => [entry.key, seriesMonth(entry, paid.get(entry.key) ?? [], asOf)]));
-	const nextMonths = new Map(counted.map(({entry}) => [entry.key, seriesNextMonth(entry, asOf)]));
+	const months = new Map(
+		counted.map(({entry}) => [entry.key, seriesMonth(entry, paid.thisMonth.get(entry.key) ?? [], asOf)]),
+	);
+	const nextMonths = new Map(
+		counted.map(({entry}) => [entry.key, seriesNextMonth(entry, paid.nextMonth.get(entry.key) ?? [], asOf)]),
+	);
 
 	return {
 		series: series.map(({entry, hidden, continuation}) =>
@@ -568,6 +576,7 @@ function listFor(
 /** A payment in base-currency cents; null until converted, or when a series has no usual base amount yet. */
 type MonthPayment = {date: string; cents: bigint | null};
 type SeriesMonth = {paid: MonthPayment[]; due: (MonthPayment & {late: boolean})[]};
+type PaidByMonth = {thisMonth: Map<string, MonthPayment[]>; nextMonth: Map<string, MonthPayment[]>};
 
 function seriesMonth(entry: DetectedRecurringSeries, paid: MonthPayment[], asOf: string): SeriesMonth {
 	return {
@@ -580,11 +589,11 @@ function seriesMonth(entry: DetectedRecurringSeries, paid: MonthPayment[], asOf:
 	};
 }
 
-/** The calendar month after `asOf`'s: only payments expected in it, none paid yet. */
-function seriesNextMonth(entry: DetectedRecurringSeries, asOf: string): SeriesMonth {
+/** The calendar month after `asOf`'s: payments made early for it, and those expected in it. */
+function seriesNextMonth(entry: DetectedRecurringSeries, paid: MonthPayment[], asOf: string): SeriesMonth {
 	const month = followingMonth(asOf.slice(0, 7));
 	return {
-		paid: [],
+		paid,
 		due: expectedDatesThrough(entry, monthEnd(month))
 			.filter((date) => date.slice(0, 7) === month)
 			.map((date) => ({date, cents: entry.usualBaseAmount, late: false})),

@@ -1305,9 +1305,9 @@ describe('RecurringSeries', () => {
 				paid: [{date: '2026-10-29', amount: '50.00'}],
 				due: [],
 			});
-			expect(byName((await read('2026-10-31')).series, 'Example Rentals')[0].thisMonth).toEqual({
-				paid: [{date: '2026-10-01', amount: '50.00'}],
-				due: [],
+			expect(byName((await read('2026-10-31')).series, 'Example Rentals')[0]).toMatchObject({
+				thisMonth: {paid: [{date: '2026-10-01', amount: '50.00'}], due: []},
+				nextMonth: {paid: [{date: '2026-10-29', amount: '50.00'}], due: []},
 			});
 			expect(expenses.thisMonth).toEqual({month: '2026-11', paid: '70.00', remaining: '100.00'});
 

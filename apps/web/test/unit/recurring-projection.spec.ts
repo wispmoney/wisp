@@ -114,6 +114,17 @@ test('this month counts what was paid already, at its own amount', () => {
   ).toEqual(['2026-12: 9000 × 1, 0', '2027-03: 9300 × 1, 0']);
 });
 
+test('a bill paid early for next month counts in the month it was due, at its own amount', () => {
+  expect(
+    shape([
+      bill('MONTHLY', '2027-02-01', '50.00', {
+        thisMonth: {paid: [{date: '2026-12-01', amount: '50.00'}], due: []},
+        nextMonth: {paid: [{date: '2026-12-29', amount: '52.00'}], due: []},
+      }),
+    ]).slice(0, 3),
+  ).toEqual(['2026-12: 5000 × 1, 0', '2027-01: 5200 × 1, 0', '2027-02: 5000 × 1, 0']);
+});
+
 test('a bill not converted yet counts as a bill without an amount', () => {
   expect(
     shape([
