@@ -21,6 +21,7 @@ const md5 = (value: string) => createHash('md5').update(value).digest('hex');
 const BURGER = `b_${md5('example burger')}`;
 const FRIEND = `k_${md5('alex example')}`;
 const CORNER = `k_${md5('corner shop')}`;
+const PROJECT = `k_${md5('sepa overboeking omschrijving: projectnaam: rent')}`;
 
 describe('Merchant spending', () => {
 	let app: INestApplication;
@@ -74,7 +75,11 @@ describe('Merchant spending', () => {
 				description: 'Corner Shop',
 				counterpartyName: 'Example Pay Ltd',
 			}),
-			bookedRow('2026-09-10', '-10.00', {...burgerNl, category: 'EATING_OUT'}),
+			bookedRow('2026-09-10', '-10.00', {
+				...burgerNl,
+				counterpartyName: 'Example Burger NL',
+				category: 'EATING_OUT',
+			}),
 			bookedRow('2026-10-03', '-13.50', {
 				merchantKey: 'EXPENSE:example burger online',
 				description: 'Example Burger Online',
@@ -102,6 +107,7 @@ describe('Merchant spending', () => {
 			bookedRow('2026-10-07', '-100.00', {
 				merchantKey: 'EXPENSE:alex example',
 				description: 'Transfer to Alex Example',
+				counterpartyName: 'Alex Example',
 				category: null,
 				ownTransferEvidence: 'NAME',
 			}),
@@ -132,6 +138,17 @@ describe('Merchant spending', () => {
 				bookedRow(date, '-1.00', {
 					...friendOfOther,
 					description: 'SEPA Overboeking Naam: ALEX EXAMPLE via Example Pay Omschrijving: Rent',
+					counterpartyName: '   ',
+				}),
+			),
+			...[
+				['2026-09-04', 'Rent'],
+				['2026-09-05', 'Rent'],
+				['2026-09-06', 'RENT'],
+			].map(([date, rent]) =>
+				bookedRow(date, '-0.50', {
+					description: `SEPA Overboeking Omschrijving: projectnaam: ${rent}`,
+					category: 'TRANSFER_OUT',
 				}),
 			),
 		]);
@@ -196,6 +213,7 @@ describe('Merchant spending', () => {
 		expect(other.body.merchants).toEqual([
 			expect.objectContaining({id: BURGER, spent: '999.00', count: 1}),
 			expect.objectContaining({id: FRIEND, name: 'ALEX EXAMPLE via Example Pay', spent: '3.00', count: 3}),
+			expect.objectContaining({id: PROJECT, name: 'SEPA Overboeking Omschrijving: projectnaam: RENT'}),
 		]);
 	});
 

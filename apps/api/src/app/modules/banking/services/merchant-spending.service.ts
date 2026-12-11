@@ -315,7 +315,7 @@ export class MerchantSpendingService {
 		// A card line names the merchant itself. A SEPA line without a counterparty carries the payee's name in its text,
 		// which the display description already holds.
 		const description = `regexp_replace(COALESCE("transaction"."description", ''), '^\\s+', '')`;
-		const payee = `COALESCE("transaction"."counterpartyName", CASE WHEN ${description} ~* '^sepa\\M.*naam:' THEN "transaction"."displayDescription" END)`;
+		const payee = `COALESCE(NULLIF(btrim("transaction"."counterpartyName"), ''), CASE WHEN ${description} ~* '^sepa\\M.*\\mnaam:' THEN "transaction"."displayDescription" END)`;
 		const payees = createOwnerScopedQuery(this.bankTransactionRepository, accountId)
 			.select(`${SQL_MERCHANT_KEY_NAME} COLLATE "C"`, 'key')
 			.addSelect(payee, 'payee')
