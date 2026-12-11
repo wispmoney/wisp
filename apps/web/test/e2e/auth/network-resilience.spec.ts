@@ -890,7 +890,9 @@ test('confirms a saved session before routing on an online reload', async ({
   });
   await page.reload();
   await expect.poll(() => checkHeld).toBe(true);
-  await expect(settingsDialog(page).getByRole('radiogroup', {name: 'Theme', exact: true})).toHaveCount(0);
+  await expect(
+    settingsDialog(page).getByRole('radiogroup', {name: 'Theme', exact: true}),
+  ).toHaveCount(0);
   await expect(homePage.sidebar).toBeHidden();
 
   releaseCheck();
@@ -921,7 +923,9 @@ for (const outage of ['browser offline', 'Wisp unreachable'] as const) {
       );
     await page.reload();
     await expect(savedStatus(page)).toBeVisible();
-    await expect(settingsDialog(page).getByRole('radiogroup', {name: 'Theme', exact: true})).toBeVisible();
+    await expect(
+      settingsDialog(page).getByRole('radiogroup', {name: 'Theme', exact: true}),
+    ).toBeVisible();
     expect(await page.evaluate(() => navigator.onLine)).toBe(outage !== 'browser offline');
     expect((await logOutOnServer(page)).status()).toBe(200);
 
