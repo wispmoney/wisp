@@ -2,7 +2,7 @@ import {hashKey} from '@tanstack/react-query';
 import {type HistoryState, useNavigate, useRouter, useRouterState} from '@tanstack/react-router';
 import {useEffect, useRef} from 'react';
 
-import {holdPageScroll, keepInPlace} from '@/utils/page-scroller';
+import {holdPageScroll, keepInPlace, keepRowInView} from '@/utils/page-scroller';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -77,8 +77,8 @@ export function useBankTransactionInspector() {
 
     const trigger = transactionTriggerRef.current;
     transactionTriggerRef.current = null;
-    if (trigger?.isConnected) keepInPlace(trigger);
     const {state} = router.history.location;
+    keepRowInView('main [data-testid^="bank-transaction-row-"]', trigger);
     const openedAt = state.transactionOpenedAt ?? 0;
     if (openedAt > 0) {
       // Return to the entry before the details first showed, then restore focus once its trap is gone.

@@ -37,12 +37,12 @@ import {useHasRail} from '@/hooks/use-has-rail';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
-import {keepInPlace} from '@/utils/page-scroller';
+import {keepInPlace, keepRowInView} from '@/utils/page-scroller';
 import {pageHead} from '@/utils/page-title';
 import {savedDataStatus} from '@/utils/query-status';
 
 const accountRowOf = (id: string) =>
-  document.querySelector<HTMLElement>(`[data-testid="account-row-${id}"]`);
+  document.querySelector<HTMLElement>(`[data-testid="account-row-${CSS.escape(id)}"]`);
 
 const bankConnectionResultSchema = z.enum(['connected', 'no_accounts', 'cancelled', 'error']);
 
@@ -119,8 +119,7 @@ function AccountsIndex() {
   // A removal finishing after its panel has gone closes only the account it was started from.
   const closeAccount = () => {
     if (!accountId || router.state.location.search.accountId !== accountId) return;
-    const row = accountRowOf(accountId);
-    if (row) keepInPlace(row);
+    keepRowInView('main [data-testid^="account-row-"]', accountRowOf(accountId));
     void navigate({
       search: (prev) => ({...prev, accountId: undefined}),
       replace: true,

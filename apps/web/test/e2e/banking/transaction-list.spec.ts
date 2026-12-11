@@ -1019,6 +1019,8 @@ test('on a desktop, Categorize is a narrow dialog: suggestions first, picked by 
 test('one Close leaves the rail and keeps a list changed beside it, after a link to a row or a link inside its details', async ({
   page,
 }) => {
+  // Four trips through the rail, each waiting out its animation: WebKit takes about 10 s.
+  test.slow();
   const rows = history();
   const leg = (from: Row, to: Row): Row => ({
     ...from,

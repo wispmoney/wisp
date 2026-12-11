@@ -29,7 +29,7 @@ import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {cn} from '@/utils/cn';
-import {keepInPlace} from '@/utils/page-scroller';
+import {keepInPlace, keepRowInView} from '@/utils/page-scroller';
 import {savedDataStatus} from '@/utils/query-status';
 
 import {useGetRecurringSeries} from '../api/use-get-recurring-series';
@@ -208,7 +208,16 @@ export function RecurringPage({
     );
   }
 
-  const close = () => onChange({series: undefined, payment: undefined});
+  const close = () => {
+    keepRowInView(
+      'main [data-testid^="recurring-series-"]',
+      selected &&
+        document.querySelector<HTMLElement>(
+          `main [data-testid="recurring-series-${CSS.escape(selected.key)}"]`,
+        ),
+    );
+    onChange({series: undefined, payment: undefined});
+  };
   const ctx: Ctx = {
     baseCurrency: lists.expenses.baseCurrency,
     selectedKey: selected?.key ?? null,

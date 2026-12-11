@@ -420,6 +420,7 @@ test.describe('bank transactions', () => {
   });
 
   test('reopens a transaction inspector from the list and its shareable URL', async ({page}) => {
+    // Opens and closes the inspector four times, each waiting out its animation: WebKit takes about 10 s.
     test.slow();
     await page.setViewportSize({width: 1100, height: 500});
     await page.goto('/transactions');
@@ -478,10 +479,23 @@ test.describe('bank transactions', () => {
     await expect(inspector).toBeVisible();
     await expect(inspector.getByRole('heading', {name: 'Harbour kiosk'})).toBeVisible();
     expect(new URL(page.url()).searchParams.get('transactionId')).toBe(DETAIL_TRANSACTION_ID);
-    await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    await scroller.evaluate((element) =>
+      element.scrollTo(0, element.scrollHeight - element.clientHeight - 250),
+    );
+    await animationsSettled(lastRow);
+    // The opened row is off screen, so the first row in view holds still.
+    const firstInView = page.getByTestId(
+      await page.evaluate(() =>
+        [...document.querySelectorAll('main [data-testid^="bank-transaction-row-"]')]
+          .find((row) => row.getBoundingClientRect().bottom > 0)!
+          .getAttribute('data-testid')!,
+      ),
+    );
+    const sharedCloseTop = (await boxOf(firstInView)).y;
     await inspector.getByRole('button', {name: 'Close transaction details'}).click();
     await expect(inspector).toBeHidden();
-    await expect(lastRow).toBeInViewport();
+    await animationsSettled(firstInView);
+    expect((await boxOf(firstInView)).y).toBeCloseTo(sharedCloseTop, 0);
   });
 
   test('presents transaction detail in a responsive inspector', async ({page}) => {

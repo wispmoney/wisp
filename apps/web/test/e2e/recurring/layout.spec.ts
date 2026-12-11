@@ -187,6 +187,14 @@ for (const [name, lists] of [
       ]);
       expect.soft(closeBox.x + closeBox.width).toBeLessThanOrEqual(frameBox.x + frameBox.width);
       await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
+      if (width >= 1024) {
+        await scroller.evaluate((element) => element.scrollBy(0, -50));
+        const closeTop = (await boxOf(lastRow)).y;
+        await detail.getByRole('button', {name: 'Close details'}).click();
+        await expect(detail).toBeHidden();
+        await animationsSettled(lastRow);
+        expect((await boxOf(lastRow)).y).toBeCloseTo(closeTop, 0);
+      }
 
       // A counted series, with its properties and payments, also fits at the largest text.
       const counted = [...data.expenses.series, ...data.income.series].find(

@@ -46,6 +46,19 @@ export function keepInPlace(row: HTMLElement) {
   for (const event of events) window.addEventListener(event, onInput, {passive: true});
 }
 
+/** On close, the opened row stays put while it is on screen; once the owner has scrolled it away, the first row in view. */
+export function keepRowInView(rows: string, opened?: HTMLElement | null) {
+  const inView = (row: HTMLElement) => {
+    const {top, bottom} = row.getBoundingClientRect();
+    return bottom > 0 && top < window.innerHeight;
+  };
+  const row =
+    opened?.isConnected && inView(opened)
+      ? opened
+      : [...document.querySelectorAll<HTMLElement>(rows)].find(inView);
+  if (row) keepInPlace(row);
+}
+
 const pageScrollTops = new Map<string, number>();
 let heldScrollTop: number | undefined;
 
@@ -59,8 +72,8 @@ const entryKey = (location: ParsedLocation) => location.state.__TSR_key ?? locat
 /**
  * Back and Forward return the content card to where it was left; every other move starts at the top
  * (`scrollToTopSelectors`), except one that passes `resetScroll: false` or follows `holdPageScroll`, such as opening
- * or closing details beside a list. The router's own scroll restoration would also carry every other scroller's position, such
- * as an open details body, over to the next entry.
+ * or closing details beside a list. The router's own scroll restoration would also carry every other scroller's
+ * position, such as an open details body, over to the next entry.
  */
 export function keepPageScrollForBack(router: {
   history: RouterHistory;
