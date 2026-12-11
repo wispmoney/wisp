@@ -34,6 +34,7 @@ export function normalizeBankTransactionText(value: string | null | undefined): 
 	return normalizedValue || null;
 }
 
+// Dutch bank SEPA text format: "SEPA ... Naam: <payee> Omschrijving: <note> Kenmerk: <reference>".
 const SEPA_FIELD_LABEL = '(?:omschrijving|kenmerk|machtiging|iban|bic):';
 // Only the first name field names the payee: a later "Naam:" belongs to the remittance text.
 const SEPA_NAME_PATTERN = new RegExp(
