@@ -215,10 +215,12 @@ for (const [name, lists] of [
       expect.soft(closeBox.x + closeBox.width).toBeLessThanOrEqual(frameBox.x + frameBox.width);
       await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
       // Closing leaves a list that fits the window at the top, with nothing to hold.
-      if (width >= 1024 && name !== 'empty-month') {
-        await wheelPage(lastRow, -50);
+      // Beside the list the owner can scroll it before closing; on a phone the drawer covers it and Escape closes it.
+      if (name !== 'empty-month') {
+        if (width >= 1024) await wheelPage(lastRow, -50);
         const closeTop = (await boxOf(lastRow)).y;
-        await detail.getByRole('button', {name: 'Close details'}).click();
+        if (width >= 1024) await detail.getByRole('button', {name: 'Close details'}).click();
+        else await page.keyboard.press('Escape');
         await expect(detail).toBeHidden();
         await animationsSettled(lastRow);
         expect((await boxOf(lastRow)).y).toBeCloseTo(closeTop, 0);
@@ -228,7 +230,7 @@ for (const [name, lists] of [
         ({thisMonth}) => thisMonth !== null,
       )!;
       await page.setViewportSize({width, height: 1000});
-      if (width < 1024) await page.keyboard.press('Escape');
+      if (width < 1024 && name === 'empty-month') await page.keyboard.press('Escape');
       await page.getByTestId(`recurring-series-${counted.key}`).first().getByRole('button').click();
       await expect(detail).toContainText(counted.name);
       await expectLoaded(detail);

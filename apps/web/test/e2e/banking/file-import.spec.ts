@@ -128,23 +128,20 @@ test.describe('statement file import on Accounts', () => {
     }) => {
       await page.setViewportSize({width, height: 900});
       let release!: () => void;
-      const answered = new Promise<void>((resolve) => (release = resolve));
+      const released = new Promise<void>((resolve) => (release = resolve));
       let probes = 0;
       await page.route(`${API_URL}/bank-imports`, async (route) => {
         probes += 1;
-        await answered;
+        await released;
         await route.fallback();
       });
 
       try {
-        const trend = page.waitForResponse((response) =>
-          response.url().includes('/bank-transactions/balance-trend'),
-        );
         await page.goto('/accounts');
         const bank = page.getByRole('region', {name: 'Mock ASPSP'});
         await expect(bank).toBeVisible();
-        // The balance line above the bank loads on its own; measure once it has drawn.
-        await trend;
+        // The total above the bank loads on its own; measure once its placeholders are gone.
+        await expect(page.getByTestId('accounts-total').locator('.animate-pulse')).toHaveCount(0);
         await animationsSettled(bank);
         const before = await boxOf(bank);
         await expect(page.getByRole('button', {name: /Import/})).toHaveCount(0);
@@ -153,7 +150,13 @@ test.describe('statement file import on Accounts', () => {
           response.url().endsWith('/bank-imports'),
         );
         release();
-        expect((await importOff).status()).toBe(404);
+        const answer = await importOff;
+        expect(answer.status()).toBe(404);
+        // Import off draws nothing to wait for: let the body arrive and the app render the frames after it.
+        await answer.finished();
+        await page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+        );
         await animationsSettled(bank);
         expect(layoutShifts(before, await boxOf(bank))).toEqual([]);
       } finally {
