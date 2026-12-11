@@ -65,6 +65,20 @@ for (const viewport of [
     expect(await boxOf(page.locator('main section[aria-label] h2').first())).toEqual(listTop);
     await segments.nth(2).hover();
     await expect(readout).toHaveText('Still due · €40.00');
+    await expect
+      .poll(() =>
+        segments.evaluateAll((parts) =>
+          parts.map((part) => {
+            const {height} = part.firstElementChild!.getBoundingClientRect();
+            return [height, getComputedStyle(part.firstElementChild!).opacity];
+          }),
+        ),
+      )
+      .toEqual([
+        [8, '0.4'],
+        [8, '0.4'],
+        [12, '1'],
+      ]);
     await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
     await expect(readout).toHaveText('');
 
@@ -140,6 +154,7 @@ for (const viewport of [
     );
     await chart.getByTestId('recurring-bar-segment').nth(2).hover();
     await expect(chart.getByTestId('chart-readout')).toHaveText('Insurance · €30.00 a month');
+    await expect(chart.getByTestId('chart-readout').locator('svg')).toHaveCount(1);
     expect(await listTop()).toBe(monthTop);
     await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
     await expect(chart.getByTestId('chart-readout')).toHaveText('');

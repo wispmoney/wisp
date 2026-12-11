@@ -7,6 +7,7 @@ import {
   worstCaseRecurring,
 } from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
+import {fulfillJson} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeDefaultFont,
@@ -18,6 +19,7 @@ import {
   expectTheme,
   pageScroller,
   storeTheme,
+  wheelIntoView,
   wheelPage,
 } from '../../utils/layout';
 import {chartBars, expectAxisLabelsInside, inspectBar, panelChart} from '../../utils/panel-chart';
@@ -91,6 +93,15 @@ async function readBar(page: Page) {
   const before = await boxOf(page.getByTestId('recurring-figure'));
   await part.hover();
   await expect(chart.getByTestId('chart-readout')).not.toHaveText('');
+  const readout = chart.getByTestId('chart-readout');
+  if (await readout.locator('svg').count())
+    expect
+      .soft(
+        await readout.evaluate((line) =>
+          [line, ...line.children].some((part) => part.scrollWidth > part.clientWidth),
+        ),
+      )
+      .toBe(false);
   expect.soft(await boxOf(page.getByTestId('recurring-figure'))).toEqual(before);
   await expectNoHorizontalOverflow(page);
   const shown = (await page.getByTestId('recurring-figure').textContent()) ?? '';
@@ -232,7 +243,71 @@ for (const [name, lists] of [
       }
       await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
 
+      const long = [...data.expenses.series, ...data.income.series].find(
+        (one) => one.transactionCount > 10 && !one.hidden && one.status === 'ACTIVE',
+      );
+      if (long) {
+        if (width < 1024) await page.keyboard.press('Escape');
+        await page.getByTestId(`recurring-series-${long.key}`).first().getByRole('button').click();
+        await expect(detail).toContainText(long.name);
+        const loadMore = detail.getByRole('button', {name: 'Load more'});
+        await wheelIntoView(page, loadMore);
+        await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
+        await loadMore.click();
+        await expect(loadMore).toBeHidden();
+        await expectLoaded(detail);
+        await expectNoHorizontalOverflow(page);
+        expect.soft(await offRows(page)).toEqual([]);
+        await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
+      }
+
       expect(errors).toEqual([]);
     });
   }
 }
+
+test.describe('on a touch screen', () => {
+  test.use({hasTouch: true});
+
+  test('a picked category whose name and amount fill a phone title line drops its icon, shows it again once the line widens or the note shortens, and drops it when the line narrows or its text grows', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 320, height: 900});
+    await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
+    await mockRecurringPage(page, worstCaseRecurring());
+    await page.goto('/recurring');
+    await page.getByRole('radio', {name: 'All', exact: true}).click();
+    const chart = page.getByTestId('recurring-chart');
+    const readout = chart.getByTestId('chart-readout');
+    const parts = chart.getByTestId('recurring-bar-segment');
+    const widths = await parts.evaluateAll((all) =>
+      all.map((one) => (one as HTMLElement).offsetWidth),
+    );
+    await atLargeText(page, async () => {
+      await parts.nth(widths.indexOf(Math.max(...widths))).tap();
+      await expect(readout).toContainText('€107,576.64 a month');
+      await expect(readout.locator('svg')).toHaveCount(0);
+      await page.setViewportSize({width: 844, height: 390});
+      await expect(readout).toContainText('€107,576.64 a month');
+      await expect(readout.locator('svg')).toHaveCount(1);
+      await page.setViewportSize({width: 320, height: 900});
+      await expect(readout).toContainText('€107,576.64 a month');
+      await expect(readout.locator('svg')).toHaveCount(0);
+      await page.setViewportSize({width: 440, height: 900});
+      await expect(readout.locator('svg')).toHaveCount(0);
+      const cheaper = worstCaseRecurring();
+      cheaper.expenses.series = cheaper.expenses.series.map((one) =>
+        one.category === 'ENTERTAINMENT' ? {...one, monthlyEquivalent: '1.00'} : one,
+      );
+      await page.route('**/recurring-series?**', (route) => fulfillJson(route, cheaper));
+      await page.context().setOffline(true);
+      await page.context().setOffline(false);
+      await expect(readout).not.toContainText('€107,576.64');
+      await expect(readout.locator('svg')).toHaveCount(1);
+      // Only the title line's text grows, so the line keeps its width.
+      await page.addStyleTag({content: '[data-testid="chart-readout"] { font-size: 2.5em; }'});
+      await expect(readout).toContainText('Entertainment');
+      await expect(readout.locator('svg')).toHaveCount(0);
+    });
+  });
+});

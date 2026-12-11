@@ -4,6 +4,7 @@ import {differenceInCalendarMonths, format} from 'date-fns';
 import {Repeat} from 'lucide-react';
 import {useState} from 'react';
 
+import {LoadMore} from '@/components/shared/load-more';
 import {
   PropertyHeader,
   PropertyList,
@@ -27,6 +28,7 @@ import {MerchantPanelButtons} from '@/features/merchants/components/merchant-det
 import {cn} from '@/utils/cn';
 
 import {useGetRecurringPayments} from '../api/use-get-recurring-payments';
+import {useListedTransactions} from '../api/use-listed-transactions';
 import {useUpdateRecurringSeries} from '../api/use-update-recurring-series';
 import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
 import {formatBankTransactionCompactDate, formatBankTransactionDate} from '../utils/formatters';
@@ -40,8 +42,6 @@ import {
 import {SeriesTile} from './recurring-series-tile';
 import {TransactionListRow} from './transaction-list-row';
 
-/** Payments listed in the panel; the rest are in Transactions. */
-const LISTED = 5;
 /** Payments in a varying amount's chart: the latest twelve, enough to see how much it moves. */
 const CHART_SIZE = 12;
 
@@ -66,7 +66,8 @@ export function RecurringSeriesDetail({
 }) {
   const {update, isPending: busy, saving} = useUpdateRecurringSeries();
   const query = useGetRecurringPayments(series.key);
-  const transactions = query.data?.pages.flatMap((page) => page.transactions) ?? [];
+  // The chart's twelve payments come from these pages, so a page holds more than the list first shows.
+  const {loaded: transactions, listed, more} = useListedTransactions(query);
   const total = query.data?.pages[query.data.pages.length - 1].total ?? series.transactionCount;
   const income = series.direction === 'INCOME';
   const variable = series.amountKind === 'VARIABLE';
@@ -248,7 +249,7 @@ export function RecurringSeriesDetail({
               onOpenPayment(id);
             }}
           >
-            {transactions.slice(0, LISTED).map((transaction) => (
+            {listed.map((transaction) => (
               <li key={transaction.id} data-transaction-id={transaction.id}>
                 <TransactionListRow
                   transaction={transaction}
@@ -262,6 +263,7 @@ export function RecurringSeriesDetail({
             ))}
           </ul>
         )}
+        {query.data && <LoadMore query={more} />}
       </section>
     </section>
   );

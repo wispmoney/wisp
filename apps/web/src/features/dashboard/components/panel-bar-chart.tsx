@@ -1,4 +1,4 @@
-import {type ReactNode, useLayoutEffect, useRef, useState} from 'react';
+import {type ReactNode, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {
   Bar,
   BarChart,
@@ -20,6 +20,9 @@ import {X_TICK, Y_GAP, Y_TICK, useLabelWidth} from './use-label-width';
 
 const TONES = {out: 'var(--color-chart-primary)', in: 'var(--color-chart-in)'} as const;
 
+// A faded bar keeps 3:1 against the panel, the contrast a chart mark needs to be seen.
+const FADED = 0.7;
+
 export type PanelBarSeries = {
   key: string;
   tone: keyof typeof TONES;
@@ -30,7 +33,7 @@ export type PanelBarSeries = {
 const OUTLINED_FILL = 0.2;
 
 /** What the chart's title line says of the inspected bar: when, an amount kept whole after it, and a detail after that. */
-export type PanelChartNote = {when: string; amount?: string; detail?: string};
+export type PanelChartNote = {when: string; amount?: string; detail?: string; icon?: ReactNode};
 
 /**
  * A chart's title with the inspected bar's note on the right of the same line, in place of `children` (a toggle, a
@@ -51,8 +54,33 @@ export function PanelChartTitle({
 }) {
   // Where an inspected amount can't fit beside the title, the title gives way first.
   const amountFirst = !!note?.amount;
+  const line = useRef<HTMLDivElement>(null);
+  const readout = useRef<HTMLParagraphElement>(null);
+  const [iconDroppedFor, setIconDroppedFor] = useState<string | null>(null);
+  const [lineSize, setLineSize] = useState('');
+  if (!note && iconDroppedFor !== null) setIconDroppedFor(null);
+  useEffect(() => {
+    const element = line.current;
+    if (!element) return;
+    const shown = readout.current!;
+    const observer = new ResizeObserver(() => {
+      setLineSize(`${element.clientWidth}x${shown.clientHeight}`);
+      setIconDroppedFor(null);
+    });
+    observer.observe(element);
+    observer.observe(shown);
+    return () => observer.disconnect();
+  }, []);
+  const noteKey = note ? [note.when, note.amount, note.detail].join('|') : null;
+  const showIcon = !!note?.icon && iconDroppedFor !== noteKey;
+  useLayoutEffect(() => {
+    const shown = readout.current;
+    if (!showIcon || !shown || !note) return;
+    if ([shown, ...shown.children].some((part) => part.scrollWidth > part.clientWidth))
+      setIconDroppedFor(noteKey);
+  }, [note, noteKey, showIcon, lineSize]);
   return (
-    <div className='flex min-h-7 min-w-0 items-center gap-3'>
+    <div ref={line} className='flex min-h-7 min-w-0 items-center gap-3'>
       <Heading
         id={id}
         className={cn('text-card-title', amountFirst ? 'min-w-0 shrink-999 truncate' : 'shrink-0')}
@@ -78,12 +106,14 @@ export function PanelChartTitle({
           </div>
         )}
         <p
+          ref={readout}
           data-testid='chart-readout'
           aria-hidden={!note || undefined}
           className='col-start-1 row-start-1 flex max-w-full min-w-0 items-center self-center text-body-small whitespace-nowrap text-muted-foreground'
         >
           {note && (
             <>
+              {showIcon && <span className='mr-2 shrink-0'>{note.icon}</span>}
               <span className='truncate'>{note.when}</span>
               {note.amount && <span className='shrink-0 numeric'>{`\u00a0· ${note.amount}`}</span>}
               {note.detail && <span className='truncate'>{`\u00a0· ${note.detail}`}</span>}
@@ -108,7 +138,6 @@ export function PanelBarChart({
   xLabel,
   xTicks,
   faded,
-  selected,
   usual,
   size = 'panel',
   onInspect,
@@ -124,8 +153,6 @@ export function PanelBarChart({
   xTicks?: number[];
   /** A slot drawn at half strength: one still running, or one apart from the slot that matters. */
   faded?: (index: number) => boolean;
-  /** The slot outlined in Midnight, the selected period's colour, over its own fill. */
-  selected?: number;
   /** An amount marked by a faint dashed line. */
   usual?: number;
   size?: PanelChartSize;
@@ -213,15 +240,19 @@ export function PanelBarChart({
                 maxBarSize={48}
                 isAnimationActive={false}
               >
-                {(faded || selected !== undefined) &&
-                  data.map(({index}) => (
-                    <Cell
-                      key={index}
-                      stroke={index === selected ? 'var(--color-primary)' : edge}
-                      strokeWidth={index === selected ? 2 : edgeWidth}
-                      fillOpacity={faded?.(index) ? fill / 2 : fill}
-                    />
-                  ))}
+                {faded &&
+                  data.map(({index}) => {
+                    const opacity = faded(index) ? FADED : 1;
+                    return (
+                      <Cell
+                        key={index}
+                        stroke={edge}
+                        strokeWidth={edgeWidth}
+                        fillOpacity={Math.round(fill * opacity * 100) / 100}
+                        strokeOpacity={opacity}
+                      />
+                    );
+                  })}
               </Bar>
             );
           })}

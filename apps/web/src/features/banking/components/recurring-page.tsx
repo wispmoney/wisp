@@ -16,6 +16,7 @@ import {
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {Skeleton} from '@/components/ui/skeleton';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
+import {ReadoutCategoryIcon} from '@/features/dashboard/components/category-name';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
@@ -517,6 +518,7 @@ function AllSeries({lists, asOf, ctx}: {lists: RecurringSeriesLists; asOf: strin
           segments={ordered.map(([key, series]) => ({
             key,
             label: categoryLabel(key),
+            icon: <ReadoutCategoryIcon category={key} />,
             color: categoryColor(key),
             cents: sum(series),
             amount: `${money(sum(series))} a month`,

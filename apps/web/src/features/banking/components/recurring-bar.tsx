@@ -1,4 +1,4 @@
-import {useId, useRef, useState} from 'react';
+import {type ReactNode, useId, useRef, useState} from 'react';
 
 import {
   type PanelChartNote,
@@ -7,8 +7,15 @@ import {
 import {usePinRelease} from '@/hooks/use-chart-touch';
 import {cn} from '@/utils/cn';
 
-/** One part of the bar: its name and amount for the title line, its length in cents, and its colour. */
-export type BarSegment = {key: string; label: string; amount: string; cents: number; color: string};
+/** One part of the bar: its name, icon and amount for the title line, its length in cents, and its colour. */
+export type BarSegment = {
+  key: string;
+  label: string;
+  icon?: ReactNode;
+  amount: string;
+  cents: number;
+  color: string;
+};
 
 /**
  * Recurring's thin bar of amounts under a title line. Pointing at a segment, or tapping it on a touch screen, names it on
@@ -22,7 +29,9 @@ export function RecurringBar({title, segments}: {title: string; segments: BarSeg
   usePinRelease(pinned !== null, bar, () => setPinned(null));
   const shown = segments.filter(({cents}) => cents > 0);
   const read = shown.find(({key}) => key === (hovered ?? pinned));
-  const note: PanelChartNote | null = read ? {when: read.label, amount: read.amount} : null;
+  const note: PanelChartNote | null = read
+    ? {when: read.label, amount: read.amount, icon: read.icon}
+    : null;
   return (
     <section aria-labelledby={id} data-testid='recurring-chart' className='mt-4 grid grid-cols-1'>
       <PanelChartTitle id={id} as='h2' title={title} note={note} />
@@ -55,9 +64,10 @@ export function RecurringBar({title, segments}: {title: string; segments: BarSeg
             <span
               style={{background: segment.color}}
               className={cn(
-                'h-2 w-full transition-opacity motion-reduce:transition-none',
+                'h-2 w-full transition-[height,opacity] motion-reduce:transition-none',
                 index === 0 && 'rounded-l-full',
                 index === shown.length - 1 && 'rounded-r-full',
+                read === segment && 'h-3',
                 read && read !== segment && 'opacity-40',
               )}
             />

@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {
   BankTransaction,
   MerchantGroup,
@@ -26,8 +26,10 @@ import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
+  expectTheme,
   isInScroller,
   pageScroller,
+  storeTheme,
 } from '../../utils/layout';
 import {
   barFills,
@@ -570,7 +572,7 @@ test('every merchant of the period is listed, searchable, and opens in the rail'
   await expect(page).toHaveURL('/insights?period=2025');
 });
 
-test('a later page of merchants or of a merchant’s transactions that fails keeps the loaded ones and tries that page again', async ({
+test('a later page of merchants that fails keeps the loaded ones and tries that page again', async ({
   page,
 }) => {
   await mockSignedIn(page);
@@ -586,7 +588,13 @@ test('a later page of merchants or of a merchant’s transactions that fails kee
     loaded: 2,
     after: 4,
   });
+});
 
+test('a later page of a merchant’s transactions that fails keeps the listed ones and tries that page again', async ({
+  page,
+}) => {
+  await mockSignedIn(page);
+  await mockMerchants(page);
   const transactions = Array.from({length: 25}, (_, index) => {
     const date = `2026-10-${String(25 - index).padStart(2, '0')}`;
     return burgerTransaction(index, {
@@ -598,8 +606,9 @@ test('a later page of merchants or of a merchant’s transactions that fails kee
   });
   await page.route(`${API_URL}/bank-transactions?**`, (route) => {
     const params = new URL(route.request().url()).searchParams;
-    const start = Number(params.get('pagination[pageIndex]')) * 20;
-    return fulfillJson(route, {transactions: transactions.slice(start, start + 20), total: 25});
+    const size = Number(params.get('pagination[pageSize]'));
+    const start = Number(params.get('pagination[pageIndex]')) * size;
+    return fulfillJson(route, {transactions: transactions.slice(start, start + size), total: 25});
   });
   const transactionsLater = await failLaterPages(
     page,
@@ -613,9 +622,19 @@ test('a later page of merchants or of a merchant’s transactions that fails kee
   const list = panel(page).getByRole('region', {name: 'Transactions'});
   await expect(list.getByRole('heading', {name: '25 transactions'})).toBeVisible();
   await expectFailedPageRetried(list, list.getByRole('listitem'), transactionsLater, {
-    loaded: 20,
-    after: 25,
+    loaded: 10,
+    after: 20,
   });
+  expect(
+    await list
+      .getByRole('listitem')
+      .getByRole('link')
+      .evaluateAll((links) =>
+        links.map((link) =>
+          new URL((link as HTMLAnchorElement).href).searchParams.get('transactionId'),
+        ),
+      ),
+  ).toEqual(transactions.slice(0, 20).map(({id}) => id));
 });
 
 test('merchant details lead with the total, then facts, periods, transactions and grouped names', async ({
@@ -731,22 +750,57 @@ for (const scenario of [
   {name: 'desktop', width: 1440, scale: 1},
   {name: 'tablet', width: 768, scale: 1},
   {name: 'phone', width: 390, scale: 1},
+  {name: 'phone in dark', width: 390, scale: 1, theme: 'dark' as const},
   {name: 'narrow phone', width: 320, scale: 1},
   {name: 'large amounts', width: 320, scale: 1, amount: '-12345678.90', currency: 'CHF'},
   {name: 'large text', width: 320, scale: 2},
 ]) {
   test(`transaction details open their merchant in place on ${scenario.name}`, async ({page}) => {
+    test.slow();
     await mockSignedIn(page);
     await mockMerchants(page);
     await mockJson(page, `${API_URL}/merchants/${BRAND}`, worstBurger);
+    const listed = [
+      burgerTransaction(4, {transactionStatus: 'PDNG'}),
+      burgerTransaction(2, {amount: '10.00', category: 'REFUND'}),
+      ...Array.from({length: 23}, (_, index) => {
+        const day = `2026-09-${String(28 - index).padStart(2, '0')}`;
+        return burgerTransaction(10 + index, {
+          transactionDate: day,
+          bookingDate: day,
+          valueDate: day,
+          displayDescription: `Example Burger NL ${UNBROKEN_NAME}`,
+          amount: scenario.amount ?? '-123456.78',
+          currency: scenario.currency ?? 'EUR',
+        });
+      }),
+    ];
+    let answerSecond = () => {};
+    const secondAnswered = new Promise<void>((resolve) => (answerSecond = resolve));
+    await page.route(`${API_URL}/bank-transactions?**`, async (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      if (
+        !params.has('filter[merchantGroup]') ||
+        [...params.keys()].some((key) => key.includes('date'))
+      )
+        return route.fallback();
+      const index = Number(params.get('pagination[pageIndex]'));
+      if (index === 1) await secondAnswered;
+      const size = Number(params.get('pagination[pageSize]'));
+      // A transaction synced after the first read moves every later page down by one.
+      const start = Math.max(0, index * size - 1);
+      return fulfillJson(route, {transactions: listed.slice(start, start + size), total: 25});
+    });
     const transaction = burgerTransaction(4, {
       amount: scenario.amount ?? '-8.00',
       currency: scenario.currency ?? 'EUR',
     });
     await mockJson(page, `${API_URL}/bank-transactions/${transaction.id}`, transaction);
     await page.setViewportSize({width: scenario.width, height: 844});
+    if (scenario.theme) await storeTheme(page, scenario.theme);
     const sort = encodeURIComponent('{"by":"amount","order":"DESC"}');
     await page.goto(`/transactions?search=Burger&sort=${sort}`);
+    if (scenario.theme) await expectTheme(page, scenario.theme);
     await page.getByTestId(`bank-transaction-row-${transaction.id}`).getByRole('button').click();
     const inspector = page.getByTestId('bank-transaction-inspector');
     const history = inspector.getByTestId('merchant-link');
@@ -764,10 +818,10 @@ for (const scenario of [
     const listView = new URL(page.url()).search;
     expect(listView).toContain('search=Burger');
     expect(listView).toContain('amount');
-    if (scenario.scale > 1) {
-      // Enlarge text without also doubling rem-based padding and icon dimensions.
-      await inspector.evaluate((root, scale) => {
-        const text = [...root.querySelectorAll<HTMLElement>('h2, p, span, a')].map((el) => ({
+    // Enlarge text without also doubling rem-based padding and icon dimensions.
+    const enlarge = (root: Locator) =>
+      root.evaluate((element: Element, scale: number) => {
+        const text = [...element.querySelectorAll<HTMLElement>('h2, p, span, a')].map((el) => ({
           el,
           size: parseFloat(getComputedStyle(el).fontSize),
           line: parseFloat(getComputedStyle(el).lineHeight),
@@ -777,7 +831,7 @@ for (const scenario of [
           if (Number.isFinite(line)) el.style.lineHeight = `${line * scale}px`;
         }
       }, scenario.scale);
-    }
+    if (scenario.scale > 1) await enlarge(inspector);
     await animationsSettled(inspector);
     const amount = inspector.getByTestId('bank-transaction-detail-amount');
     const properties = inspector.getByTestId('transaction-properties');
@@ -841,9 +895,11 @@ for (const scenario of [
     const overTime = merchant.getByRole('region', {name: 'Spending over time'});
     await overTime.getByRole('radio', {name: 'Week'}).click();
     await expect(chartBars(overTime)).toHaveCount(19);
-    expect(new Set(await barFills(overTime))).toEqual(
-      new Set([await themeColour(page, 'chart-primary'), await themeColour(page, 'chart-in')]),
-    );
+    const fills = new Set([
+      await themeColour(page, 'chart-primary'),
+      await themeColour(page, 'chart-in'),
+    ]);
+    await expect.poll(async () => new Set(await barFills(overTime))).toEqual(fills);
     const lastBar = chartBars(overTime).last();
     await merchant.hover();
     await expect(async () => {
@@ -885,6 +941,28 @@ for (const scenario of [
       'Received+€98,765.43',
       'Not in totals2 transactions without a converted amount',
     ]);
+    await expectNoHorizontalOverflow(page);
+    const listItems = merchant.getByRole('region', {name: 'Transactions'}).getByRole('listitem');
+    await expect(listItems).toHaveCount(10);
+    const loadMore = merchant.getByRole('button', {name: 'Load more'});
+    try {
+      await loadMore.click();
+      await expect(loadMore).toHaveAttribute('aria-busy', 'true');
+      await expect(listItems).toHaveCount(10);
+    } finally {
+      answerSecond();
+    }
+    await expect(listItems).toHaveCount(20);
+    expect(
+      await listItems
+        .getByRole('link')
+        .evaluateAll((links) =>
+          links.map((link) =>
+            new URL((link as HTMLAnchorElement).href).searchParams.get('transactionId'),
+          ),
+        ),
+    ).toEqual(listed.slice(0, 20).map(({id}) => id));
+    if (scenario.scale > 1) await enlarge(merchant);
     await expectNoHorizontalOverflow(page);
     await animationsSettled(inspector);
     // Nothing reaches past the panel: the name wraps to two lines at most and the statement names wrap whole.
@@ -942,6 +1020,7 @@ for (const scenario of [
     await expect(history).toBeInViewport();
 
     await history.click();
+    await expect(listItems).toHaveCount(10);
     await page.evaluate(() => ((window as {samePage?: boolean}).samePage = true));
     await rows.first().click();
     await expect(merchant).toHaveCount(0);
