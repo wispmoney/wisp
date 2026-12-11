@@ -755,6 +755,24 @@
 
     --radius: 0.375rem;
   }
+
+  /* Appearance's option swatches: each theme's own page colour, and one made-up coffee shop's brand
+     colours, which stay the same in either theme. */
+  :root {
+    --swatch-light: var(--grey-1);
+    --swatch-dark: var(--grey-dark-3);
+    --swatch-coffee-plate: #3b2a20;
+    --swatch-coffee-mark: #f2d7b0;
+  }
+
+  /* System follows the device: half of each theme's swatch, split corner to corner. */
+  .swatch-system {
+    background: linear-gradient(
+      135deg,
+      var(--swatch-light) calc(50% - 0.5px),
+      var(--swatch-dark) calc(50% + 0.5px)
+    );
+  }
 }
 
 /* Shared overlay motion stays off the layout path. Vaul owns gesture transforms. */
