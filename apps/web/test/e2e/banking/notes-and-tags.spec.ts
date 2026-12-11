@@ -8,6 +8,7 @@ import {
   expectNoHorizontalOverflow,
   expectOnCard,
   expectTheme,
+  layoutShifts,
   storeTheme,
 } from '../../utils/layout';
 import {overSettings, settingsDialog} from '../../utils/settings';
@@ -75,6 +76,7 @@ test.describe('notes and tags', () => {
     const note = details.getByRole('textbox', {name: 'Note'});
     const noteRow = note.locator('xpath=ancestor::div[contains(@class, "border-b")][1]');
     const rowHeight = () => noteRow.evaluate((row) => row.getBoundingClientRect().height);
+    await animationsSettled(details);
     await note.fill('Two nights');
     const typedHeight = await rowHeight();
     // The save state sits inside the box, so the label beside it doesn't move and the row keeps its height.
@@ -82,8 +84,8 @@ test.describe('notes and tags', () => {
     const before = await label.boundingBox();
     await note.blur();
     await expect(noteRow.getByRole('status')).toHaveText('Saved');
-    expect(await label.boundingBox()).toEqual(before);
-    expect(await rowHeight()).toBeCloseTo(typedHeight, 1);
+    expect(layoutShifts(before, await label.boundingBox())).toEqual([]);
+    expect(layoutShifts(typedHeight, await rowHeight())).toEqual([]);
     await expectAccessible(page);
     await details.getByRole('button', {name: 'Close transaction details'}).click();
     await page.setViewportSize({width: 1440, height: 900});

@@ -21,7 +21,7 @@ import {
   openRemoval,
   routeMockedBankApp,
 } from '../../utils/bank-connections';
-import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {boxOf, expectNoHorizontalOverflow, layoutShifts} from '../../utils/layout';
 import {settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -704,7 +704,7 @@ test.describe('against the API', () => {
     try {
       await expect(list).toBeHidden();
       await expect(edit).toHaveText('Saving…');
-      expect(await row.boundingBox()).toEqual(before);
+      expect(layoutShifts(before, await row.boundingBox())).toEqual([]);
       await expect(edit).toHaveAttribute('aria-disabled', 'true');
     } finally {
       release();

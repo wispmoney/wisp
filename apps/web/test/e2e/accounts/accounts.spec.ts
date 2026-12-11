@@ -41,6 +41,7 @@ import {
   expectNoHorizontalOverflow,
   expectOnCard,
   expectTheme,
+  layoutShifts,
   pageScroller,
   storeTheme,
   wheelPage,
@@ -817,7 +818,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     await field.focus();
     await field.press('Enter');
     await expect(nameRow.getByRole('status')).toHaveText('Saved');
-    expect(await nameRow.boundingBox()).toEqual(before);
+    expect(layoutShifts(before, await nameRow.boundingBox())).toEqual([]);
     await expect(field).toHaveValue('Holiday savings');
     await expect(panel.getByRole('heading', {name: 'Holiday savings'})).toBeVisible();
     await expect(accountRow(page, savingsId)).toContainText('Holiday savings');

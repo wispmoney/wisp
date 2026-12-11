@@ -2,7 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 
 import {expect, test} from '../../fixtures';
 import {EmailUtils} from '../../utils/email-utils';
-import {animationsSettled} from '../../utils/layout';
+import {animationsSettled, layoutShifts} from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
 import {settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
@@ -141,7 +141,9 @@ test.describe('Account Settings: Time zone', () => {
         await accountSettingsPage.chooseTimeZone('helsinki', 'Europe/Helsinki');
         await expect(timeZoneList(page)).toBeHidden();
         await expect(accountSettingsPage.editTimeZoneButton).toHaveText('Saving…');
-        expect({row: await row.boundingBox(), label: await label.boundingBox()}).toEqual(before);
+        expect(
+          layoutShifts(before, {row: await row.boundingBox(), label: await label.boundingBox()}),
+        ).toEqual([]);
         await expect(accountSettingsPage.editTimeZoneButton).toHaveAttribute(
           'aria-disabled',
           'true',
