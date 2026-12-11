@@ -1,6 +1,6 @@
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
-import {animationsSettled, expectWholeRowTarget} from '../../utils/layout';
+import {animationsSettled, expectTheme, expectWholeRowTarget, storeTheme} from '../../utils/layout';
 
 const account = createAccount({
   id: '00000000-0000-4000-8000-000000000001',
@@ -105,9 +105,9 @@ test('a successful name save returns keyboard focus to Edit', async ({page}) => 
   await expect(page.getByTestId('edit-name-button')).toBeFocused();
 });
 
-for (const theme of ['light', 'dark']) {
+for (const theme of ['light', 'dark'] as const) {
   test(`destructive confirmations use the destructive label colour (${theme})`, async ({page}) => {
-    await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+    await storeTheme(page, theme);
     const session = {
       name: 'Chrome on a phone',
       ip: '192.0.2.1',
@@ -126,6 +126,7 @@ for (const theme of ['light', 'dark']) {
       }),
     );
     await page.goto('/settings/security');
+    await expectTheme(page, theme);
     await page.getByTestId('revoke-all-sessions-button').click();
     const confirm = page.getByTestId('revoke-all-sessions-button-confirm');
     await expect(confirm).toBeVisible();
@@ -138,8 +139,5 @@ for (const theme of ['light', 'dark']) {
       return {actual: getComputedStyle(button).color, expected};
     });
     expect(colours.actual).toBe(colours.expected);
-    expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(
-      theme === 'dark',
-    );
   });
 }

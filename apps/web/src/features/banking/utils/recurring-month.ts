@@ -79,6 +79,17 @@ export function laterSeries(lists: RecurringSeriesLists): RecurringSeries[] {
 }
 
 /** What some payments take out (bills) and bring in (income), in base-currency cents. */
+/** Ended and hidden series, each most recently paid first, bills and income together. */
+export function pastSeries(lists: RecurringSeriesLists) {
+  const all = [...lists.expenses.series, ...lists.income.series].sort(
+    (a, b) => b.lastDate.localeCompare(a.lastDate) || a.name.localeCompare(b.name),
+  );
+  return {
+    ended: all.filter((series) => !series.hidden && series.status === 'ENDED'),
+    hidden: all.filter((series) => series.hidden),
+  };
+}
+
 export function itemTotals(items: readonly MonthItem[]) {
   const sum = (direction: RecurringSeries['direction']) =>
     items

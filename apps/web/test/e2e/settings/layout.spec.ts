@@ -15,7 +15,13 @@ import {createAccount} from '../../data/account.data';
 import {HOME_REVIEW_COUNTS} from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  expectTheme,
+  storeTheme,
+} from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}});
 
@@ -135,7 +141,7 @@ for (const [name, {account, years, allowance, waiting}] of Object.entries(data))
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.setViewportSize({width, height: 900});
-      await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+      await storeTheme(page, theme);
       await mockJson(page, '**/accounts/me', account);
       await mockJson(page, '**/auth/sessions', []);
       await mockJson(page, '**/accounts/me/ai-allowance', allowance);
@@ -162,6 +168,7 @@ for (const [name, {account, years, allowance, waiting}] of Object.entries(data))
       }
 
       await page.goto('/settings/profile');
+      await expectTheme(page, theme);
       await expect(page.getByTestId('edit-name-button')).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       await capture(page, `profile-${name}-${theme}-${width}`);
@@ -249,7 +256,7 @@ for (const {width, theme, text} of [
     page,
   }) => {
     await page.setViewportSize({width, height: 800});
-    await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+    await storeTheme(page, theme);
     await mockJson(page, '**/accounts/me', data['worst-case'].account);
     await mockJson(page, `${API_URL}/tags`, worstTags);
     await mockJson(page, `${API_URL}/bank-transactions/totals?**`, {
@@ -261,6 +268,7 @@ for (const {width, theme, text} of [
       excluded: {missingBaseAmount: 0},
     } satisfies BankTransactionTotals);
     await page.goto('/settings/tags');
+    await expectTheme(page, theme);
     if (text !== 100) await page.addStyleTag({content: `html { font-size: ${text}%; }`});
     const [longest, kept] = worstTags;
     await page.getByRole('button', {name: new RegExp(`^${longest.name} `)}).click();

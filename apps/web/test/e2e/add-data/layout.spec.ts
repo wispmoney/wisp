@@ -5,7 +5,14 @@ import {expect, test} from '../../fixtures';
 import {mockAccountsApi} from '../../utils/accounts';
 import {mockJson} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  expectOnCard,
+  expectTheme,
+  storeTheme,
+} from '../../utils/layout';
 
 /** Worst cases: a bank name as long as real cooperative banks' legal names, with a hyphenated run and diacritics. */
 const LONG_BANK = {
@@ -85,14 +92,16 @@ test.describe('Add data sheet layout', () => {
         page,
       }) => {
         await page.setViewportSize({width, height});
-        await page.emulateMedia({colorScheme: theme});
+        await storeTheme(page, theme);
 
         await page.goto('/accounts');
+        await expectTheme(page, theme);
         await page.getByRole('button', {name: 'Add data'}).click();
         const sheet = page.getByTestId('add-data-sheet');
         await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();
         await animationsSettled(sheet);
         await expectInside(page, sheet);
+        await expectOnCard(sheet);
         const box = await boxOf(sheet);
         if (width < 768) {
           expect(Math.round(box.width)).toBe(width);
@@ -129,6 +138,7 @@ test.describe('Add data sheet layout', () => {
         await sheet.getByRole('button', {name: LONG_BANK.name, exact: true}).click();
         await expect(sheet.getByTestId('bank-connection-confirm')).toBeVisible();
         await expectInside(page, sheet);
+        await expectOnCard(sheet);
 
         for (const result of ['cancelled', 'error'] as const) {
           const returned = await returnFromBank(page, result);
