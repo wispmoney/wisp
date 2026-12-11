@@ -4,6 +4,7 @@ import {useEffect, useRef, useState} from 'react';
 import {Button} from '@/components/ui/button';
 import {Dialog, DialogContent, DialogTitle} from '@/components/ui/dialog';
 import {SupportBanner} from '@/features/support/components/support-banner';
+import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {cn} from '@/utils/cn';
 
@@ -94,10 +95,13 @@ export function SettingsDialog({view}: {view: SettingsView}) {
   };
 
   const search = <SettingsSearchField value={query} onValueChange={setQuery} />;
+  const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => !held && close());
 
   return (
     <Dialog open onOpenChange={(open) => !open && !held && close()}>
       <DialogContent
+        ref={escapeRef}
+        onEscapeKeyDown={escapeToTopmost}
         ownScroll
         closeButton={false}
         aria-describedby={undefined}
