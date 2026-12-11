@@ -1,5 +1,5 @@
 import {ChevronLeft, X} from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
+import {Suspense, lazy, useEffect, useRef, useState} from 'react';
 
 import {Button} from '@/components/ui/button';
 import {Dialog, DialogContent, DialogTitle} from '@/components/ui/dialog';
@@ -17,8 +17,12 @@ import {
   SettingsSectionList,
   SettingsSectionNav,
 } from './settings-nav';
-import {SettingsSectionContent} from './settings-section-content';
 import {useSettingsForms} from './use-settings-form';
+
+// Sections load apart from the dialog, so its section list paints without every section's forms.
+const SettingsSectionContent = lazy(() =>
+  import('./settings-section-content').then((module) => ({default: module.SettingsSectionContent})),
+);
 
 const HIGHLIGHT_MS = 1600;
 /** How long a picked setting's row may take to appear, while its section loads what it shows. */
@@ -183,7 +187,9 @@ export function SettingsDialog({view}: {view: SettingsView}) {
             <>
               <SupportBanner className='mb-6' />
               <SettingsSectionWithForms section={section.label} forms={forms}>
-                <SettingsSectionContent section={section.key} />
+                <Suspense>
+                  <SettingsSectionContent section={section.key} />
+                </Suspense>
               </SettingsSectionWithForms>
             </>
           ) : (
