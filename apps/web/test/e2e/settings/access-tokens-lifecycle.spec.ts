@@ -1,7 +1,7 @@
 import type {CreatedPersonalAccessToken} from '@wisp/contracts';
 
 import {API_URL, expect, test} from '../../fixtures';
-import {overSettings} from '../../utils/settings';
+import {overSettings, settingsDialog} from '../../utils/settings';
 
 // This journey uses the paired API implementation, not browser-intercepted token responses.
 test.use({storageState: {cookies: [], origins: []}});
@@ -17,9 +17,10 @@ test('a signed-in account creates a one-time token and revokes its read-only acc
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/settings/integrations');
   await expect(page.getByTestId('app-sidebar')).toBeVisible();
-  await expect(page.getByRole('heading', {name: 'No access tokens yet'})).toBeVisible();
-  await page.getByRole('button', {name: 'Create token', exact: true}).click();
-  const dialog = overSettings(page);
+  const settings = settingsDialog(page);
+  await expect(settings.getByText('No access tokens yet.')).toBeVisible();
+  await settings.getByRole('button', {name: 'New token', exact: true}).click();
+  const dialog = settings.getByRole('region', {name: 'New access token'});
   await dialog.getByLabel('Name', {exact: true}).fill('Example API integration');
   await dialog.getByLabel('Your password', {exact: true}).fill(freshAccount.password);
   const createdResponse = page.waitForResponse(
@@ -47,12 +48,14 @@ test('a signed-in account creates a one-time token and revokes its read-only acc
   await expect(dialog).toBeHidden();
   const row = page.getByTestId('access-token-row');
   await expect(row).toContainText('Example API integration');
-  await page.getByRole('button', {name: 'Example API integration'}).click();
-  const details = page.getByRole('dialog', {name: 'Example API integration', exact: true});
-  await expect(details).toContainText(metadata.prefix);
-  await expect(details).not.toContainText(secret);
+  const revoke = row.getByRole('button', {name: 'Revoke Example API integration'});
+  await revoke.click();
+  const confirmation = overSettings(page);
+  await expect(confirmation).toContainText(metadata.prefix);
+  await expect(confirmation).not.toContainText(secret);
   await page.keyboard.press('Escape');
-  await expect(details).toBeHidden();
+  await expect(confirmation).toBeHidden();
+  await expect(settings).toBeVisible();
   await expect(page.locator('body')).not.toContainText(secret);
   await page.reload();
   await expect(row).toContainText('Example API integration');
@@ -67,21 +70,17 @@ test('a signed-in account creates a one-time token and revokes its read-only acc
     expect.objectContaining({id: metadata.id, scopes: ['read']}),
   ]);
   expect(await listed.text()).not.toContain(secret);
-  await row.click();
-  await details.getByRole('button', {name: /^Revoke /}).click();
+  await revoke.click();
   const revokedResponse = page.waitForResponse(
     (response) =>
       response.url() === `${API_URL}/personal-access-tokens/${metadata.id}` &&
       response.request().method() === 'DELETE',
   );
-  await page
-    .getByRole('dialog', {name: 'Revoke access token'})
-    .getByRole('button', {name: 'Revoke token', exact: true})
-    .click();
+  await confirmation.getByRole('button', {name: 'Revoke token', exact: true}).click();
   expect((await revokedResponse).status()).toBe(204);
   await expect(row).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole('heading', {name: 'No access tokens yet'})).toBeVisible();
+  await expect(settings.getByText('No access tokens yet.')).toBeVisible();
   expect(await (await page.request.get(`${API_URL}/personal-access-tokens`)).json()).toEqual([]);
   expect(
     (await page.request.get(`${API_URL}/bank-connections`, {headers: bearerHeaders})).status(),

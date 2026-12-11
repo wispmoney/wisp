@@ -1,12 +1,10 @@
-import {ComponentPropsWithoutRef, ReactNode, forwardRef} from 'react';
+import {ReactNode} from 'react';
 
-import {Button} from '@/components/ui/button';
 import {
   ResponsiveDialogDescription,
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
-import {cn} from '@/utils/cn';
 
 export function DetailHeader({
   icon,
@@ -47,19 +45,3 @@ export function DetailRow({label, children}: {label: string; children: ReactNode
     </div>
   );
 }
-
-/** Outlined with red text, quieter than a confirmation's solid red, since the sheet is about the item. */
-export const DetailAction = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<'button'>>(
-  ({className, ...props}, ref) => (
-    <Button
-      ref={ref}
-      variant='outline'
-      className={cn(
-        'text-destructive hover:bg-destructive-muted hover:text-destructive max-md:h-11',
-        className,
-      )}
-      {...props}
-    />
-  ),
-);
-DetailAction.displayName = 'DetailAction';

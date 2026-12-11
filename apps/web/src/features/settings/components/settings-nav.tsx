@@ -3,11 +3,13 @@ import {ChartColumn, ChevronRight, LogOut} from 'lucide-react';
 
 import {SearchInput} from '@/components/shared/search-input';
 import {buttonVariants} from '@/components/ui/button';
-import {useIsOperator} from '@/hooks/use-current-account';
+import {useNotificationSettings} from '@/features/notifications/api/use-notifications';
+import {useBankSync, useIsOperator} from '@/hooks/use-current-account';
 import {useLogOut} from '@/hooks/use-logout';
 import {cn} from '@/utils/cn';
 
 import {
+  type ConditionalSetting,
   SETTINGS_GROUPS,
   type SettingSearchEntry,
   type SettingsSection,
@@ -15,6 +17,13 @@ import {
   settingsSection,
 } from '../sections';
 import type {SettingsView} from '../utils/settings-address';
+
+/** The rows Settings shows only for some owners that it shows this owner, as `NotificationSettings` decides them. */
+function useShownSettings(): ReadonlySet<ConditionalSetting> {
+  const bankSync = useBankSync();
+  const {data: notifications} = useNotificationSettings();
+  return new Set(bankSync && notifications?.publicKey ? ['bank-connection-alerts'] : []);
+}
 
 /** Pages to read, which open in a new tab as the website's pages will. */
 const DOCUMENT_LINKS = [
@@ -116,7 +125,7 @@ export function SettingSearchResults({
   onPick: (entry: SettingSearchEntry) => void;
   className?: string;
 }) {
-  const results = searchSettings(query);
+  const results = searchSettings(query, useShownSettings());
   if (results.length === 0)
     return (
       <p role='status' className={cn('text-body-small text-muted-foreground', className)}>

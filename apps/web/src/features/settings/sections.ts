@@ -111,7 +111,12 @@ export type SettingSearchEntry = {
   section: SettingsSectionKey;
   /** The id of the setting's row, or of its group, which picking the result scrolls to and highlights. */
   anchor: string;
+  /** A row Settings shows only for some owners is found only while it is shown. */
+  shownWhen?: ConditionalSetting;
 };
+
+/** Rows Settings shows only for some owners: bank connection alerts need bank sync and a server that sends push. */
+export type ConditionalSetting = 'bank-connection-alerts';
 
 /** What "Search settings" finds: each setting by its row's name. A new setting row adds its entry here. */
 export const SETTING_SEARCH_INDEX: readonly SettingSearchEntry[] = [
@@ -122,22 +127,31 @@ export const SETTING_SEARCH_INDEX: readonly SettingSearchEntry[] = [
   {label: 'Password', section: 'security', anchor: 'setting-password'},
   {label: 'Two-factor authentication', section: 'security', anchor: 'setting-two-factor'},
   {label: 'Logged-in devices', section: 'security', anchor: 'setting-devices'},
-  {label: 'Imports', section: 'data', anchor: 'imports-heading'},
-  {label: 'Export all data', section: 'data', anchor: 'data-export-heading'},
+  {label: 'Imports', section: 'data', anchor: 'setting-imports'},
+  {label: 'Export all data', section: 'data', anchor: 'setting-export'},
   {label: 'Delete account', section: 'data', anchor: 'setting-delete-account'},
   {label: 'Theme', section: 'appearance', anchor: 'setting-theme'},
   {label: 'Merchant logos', section: 'appearance', anchor: 'setting-merchant-logos'},
   {label: 'Notifications', section: 'notifications', anchor: 'setting-this-device'},
+  {
+    label: 'Bank connections',
+    section: 'notifications',
+    anchor: 'setting-bank-connections',
+    shownWhen: 'bank-connection-alerts',
+  },
   {label: 'Security emails', section: 'notifications', anchor: 'setting-security-emails'},
   {label: 'Import reminders', section: 'notifications', anchor: 'setting-emails'},
   {label: 'Categorize with AI', section: 'categories', anchor: 'setting-ai-categorization'},
   {label: 'Transactions per category', section: 'categories', anchor: 'setting-category-counts'},
-  {label: 'Your tags', section: 'tags', anchor: 'tags-heading'},
-  {label: 'Access tokens', section: 'integrations', anchor: 'access-tokens-heading'},
+  {label: 'Your tags', section: 'tags', anchor: 'setting-tags'},
+  {label: 'Access tokens', section: 'integrations', anchor: 'setting-access-tokens'},
   {label: 'How to connect an AI tool', section: 'integrations', anchor: 'setting-connect-ai-tool'},
 ];
 
-export function searchSettings(text: string) {
+export function searchSettings(text: string, shown: ReadonlySet<ConditionalSetting>) {
   const query = text.trim().toLowerCase();
-  return SETTING_SEARCH_INDEX.filter((entry) => entry.label.toLowerCase().includes(query));
+  return SETTING_SEARCH_INDEX.filter(
+    (entry) =>
+      (!entry.shownWhen || shown.has(entry.shownWhen)) && entry.label.toLowerCase().includes(query),
+  );
 }

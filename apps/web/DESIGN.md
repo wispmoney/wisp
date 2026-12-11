@@ -286,7 +286,7 @@ a large icon on its own.
   nothing yet), never the action.
 - **Gaps.** A one-line gap in a list stays plain muted text.
 - **Actions.** Outline buttons by default; a ghost button for a second, wider way out (Search all
-  dates). The primary button only for the page's only action (Connect a bank, Create token).
+  dates). The primary button only for the page's only action (Connect a bank).
 - **First run.** A list's nothing-yet state may preview static rows in the row shape, hidden from
   assistive technology and never pulsing.
 

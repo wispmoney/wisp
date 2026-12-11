@@ -1,13 +1,8 @@
 import {createAccount} from '../../data/account.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {createHookHarness} from '../../utils/hook-harness';
-import {
-  animationsSettled,
-  boxOf,
-  expectNoHorizontalOverflow,
-  expectWholeRowTarget,
-} from '../../utils/layout';
-import {overSettings} from '../../utils/settings';
+import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {overSettings, settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
 const account = createAccount({
@@ -115,7 +110,7 @@ for (const width of [1440, 320]) {
     const tokensSection = page.getByRole('region', {name: 'Access tokens', exact: true});
     const connect = page.getByTestId('mcp-connection');
     const [tokensBox, connectBox] = await Promise.all([boxOf(tokensSection), boxOf(connect)]);
-    expect(connectBox.y - (tokensBox.y + tokensBox.height)).toBeCloseTo(40, 0);
+    expect(connectBox.y - (tokensBox.y + tokensBox.height)).toBeCloseTo(32, 0);
     const tools = connect.getByRole('radiogroup', {name: 'Your AI tool'});
     await expect(tools).toBeHidden();
     await connect.getByText('How to connect an AI tool', {exact: true}).click();
@@ -178,7 +173,7 @@ for (const width of [1440, 320]) {
     );
     const firstForClaude = connect.getByRole('button', {name: 'Create token', exact: true});
     await firstForClaude.click();
-    const firstDialog = page.getByRole('dialog', {name: 'Create access token', exact: true});
+    const firstDialog = settingsDialog(page).getByRole('region', {name: 'New access token'});
     await expect(firstDialog.getByRole('combobox', {name: 'Expiration'})).toHaveText('1 year');
     await firstDialog.getByRole('button', {name: 'Cancel', exact: true}).click();
     await expect(firstDialog).toBeHidden();
@@ -242,28 +237,19 @@ for (const width of [1440, 320]) {
       serverUrl,
     );
     await expectNoHorizontalOverflow(page);
-    await expect(page.getByRole('heading', {name: 'No access tokens yet'})).toBeVisible();
+    const settings = settingsDialog(page);
+    await expect(tokensSection.getByText('No access tokens yet.')).toBeVisible();
     await expect(tokensSection).toContainText(
       "Access tokens let AI tools, such as the Claude app, read your accounts and transactions. They can't change anything.",
     );
-    await expect(steps.first()).toHaveText(/Create an access token\s*Use Create token above\.$/);
-    await expect(connect.getByRole('button', {name: 'Create token', exact: true})).toHaveCount(0);
-    const createInSection = tokensSection.getByRole('button', {name: 'Create token', exact: true});
-    await expect(createInSection).toHaveCount(1);
-    const primaryBackground = await page.evaluate(() => {
-      const probe = document.createElement('span');
-      probe.className = 'bg-primary';
-      document.body.append(probe);
-      const background = getComputedStyle(probe).backgroundColor;
-      probe.remove();
-      return background;
-    });
-    await expect(createInSection).toHaveCSS('background-color', primaryBackground);
+    await expect(connect.getByRole('button', {name: 'Create token', exact: true})).toHaveCount(1);
+    const createInSection = tokensSection.getByRole('button', {name: 'New token', exact: true});
     await createInSection.click();
-    const dialog = overSettings(page);
-    const expectPhoneActions = async () => {
+    const dialog = settings.getByRole('region', {name: 'New access token'});
+    await expect(tokensSection).toBeHidden();
+    const expectPhoneActions = async (root = dialog) => {
       if (width >= 768) return;
-      const heights = await dialog
+      const heights = await root
         .getByRole('button')
         .evaluateAll((buttons) =>
           buttons.map((button) => parseFloat(getComputedStyle(button).height)),
@@ -323,124 +309,80 @@ for (const width of [1440, 320]) {
     await dialog.getByRole('button', {name: 'Done', exact: true}).click();
     await expect(dialog).toBeHidden();
     const row = page.getByTestId('access-token-row');
-    const viewToken = page.getByRole('button', {name: tokenMetadata.name});
-    await expect(viewToken).toHaveText(
-      /^Example integration\s*Never used\s*·\s*Expires 2 Jan 2027$/,
+    await expect(row).toHaveText(
+      /^Example integration\s*Never used\s*·\s*Expires 2 Jan 2027\s*Revoke$/,
     );
     await expect(row.getByTestId('access-token-icon')).toBeVisible();
-    await expectWholeRowTarget(row);
     await expect(row.getByTestId('access-token-usage')).toHaveText('Never used');
-    const nameBox = await viewToken.getByText(tokenMetadata.name, {exact: true}).boundingBox();
+    const nameBox = await row.getByText(tokenMetadata.name, {exact: true}).boundingBox();
     const usageBox = await row.getByTestId('access-token-usage').boundingBox();
     expect(usageBox!.y).toBeGreaterThanOrEqual(nameBox!.y + nameBox!.height);
-    const headerCreate = createInSection;
-    await expect(headerCreate).toHaveCount(1);
-    await expect(connect.getByRole('button', {name: 'Create token', exact: true})).toHaveCount(1);
-    const createBox = (await headerCreate.boundingBox())!;
-    const rowBox = (await row.boundingBox())!;
-    if (width < 768) {
-      await expect(headerCreate.getByText('Create token')).toHaveCSS('color', primaryBackground);
-      expect(createBox.y).toBeCloseTo(rowBox.y + rowBox.height, 0);
-      expect(createBox.width).toBeCloseTo(rowBox.width, 0);
-    } else {
-      await expect(headerCreate).toHaveCSS('background-color', primaryBackground);
-      expect(createBox.y).toBeLessThan(rowBox.y);
-      await expect(row).toHaveCSS('border-bottom-width', '0px');
-    }
-    const expectHeadingRhythm = async () => {
-      const heading = await tokensSection.evaluate((section) => {
-        const title = section.querySelector('h2')!;
-        const description = section.querySelector('h2 ~ p')!;
-        const list = section.querySelector('[data-testid=access-token-row]')!.parentElement!;
-        const [titleBox, descriptionBox] = [title, description].map((element) =>
-          element.getBoundingClientRect(),
-        );
-        const descriptionLine = parseFloat(getComputedStyle(description).lineHeight);
-        return {
-          // A stretched heading would add space inside the title and description instead of between them.
-          titleSpare: titleBox.height - parseFloat(getComputedStyle(title).lineHeight),
-          descriptionSpare: Math.round(descriptionBox.height) % descriptionLine,
-          descriptionGap: descriptionBox.top - titleBox.bottom,
-          contentGap: list.getBoundingClientRect().top - descriptionBox.bottom,
-        };
-      });
-      expect(heading.titleSpare).toBeCloseTo(0, 0);
-      expect(heading.descriptionSpare).toBeCloseTo(0, 0);
-      expect(heading.descriptionGap).toBeCloseTo(2, 0);
-      expect(heading.contentGap).toBeCloseTo(12, 0);
-    };
-    await expectHeadingRhythm();
-    await expect(headerCreate).toBeFocused();
+    expect((await createInSection.boundingBox())!.y).toBeLessThan((await row.boundingBox())!.y);
+    await expect(createInSection).toBeFocused();
     await expect(page.locator('body')).not.toContainText(secret);
-    await headerCreate.click();
-    const reopened = page.getByRole('dialog', {name: 'Create access token', exact: true});
-    await expect(reopened.getByLabel('Name', {exact: true})).toHaveValue('');
-    await expect(reopened.getByRole('combobox', {name: 'Expiration'})).toHaveText('90 days');
+    await createInSection.click();
+    await expect(dialog.getByLabel('Name', {exact: true})).toHaveValue('');
+    await expect(dialog.getByRole('combobox', {name: 'Expiration'})).toHaveText('90 days');
     await expect(page.getByLabel('Access token', {exact: true})).toHaveCount(0);
-    await reopened.getByRole('button', {name: 'Cancel', exact: true}).click();
-    await expect(reopened).toBeHidden();
-    await expect(headerCreate).toBeFocused();
+    await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+    await expect(dialog).toBeHidden();
+    await expect(createInSection).toBeFocused();
     await tools.getByRole('radio', {name: 'Claude app'}).click();
     const createInSteps = connect.getByRole('button', {name: 'Create token', exact: true});
     await createInSteps.click();
-    const forClaude = page.getByRole('dialog', {name: 'Create access token', exact: true});
-    await expect(forClaude.getByRole('combobox', {name: 'Expiration'})).toHaveText('1 year');
-    await forClaude.getByRole('button', {name: 'Cancel', exact: true}).click();
-    await expect(forClaude).toBeHidden();
+    await expect(dialog.getByRole('combobox', {name: 'Expiration'})).toHaveText('1 year');
+    await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+    await expect(dialog).toBeHidden();
     await expect(createInSteps).toBeFocused();
-    await viewToken.focus();
+    const revoke = row.getByRole('button', {name: `Revoke ${tokenMetadata.name}`});
+    await revoke.focus();
     await page.keyboard.press('Enter');
-    const details = page.getByRole('dialog', {name: tokenMetadata.name, exact: true});
-    await expect(details).toBeVisible();
+    const confirmation = overSettings(page);
+    await expect(confirmation).toBeVisible();
     if (width < 768) {
-      await expect(details).toHaveAttribute('data-vaul-drawer', '');
+      await expect(confirmation).toHaveAttribute('data-vaul-drawer', '');
       await expect
         .poll(async () => {
-          const box = await details.boundingBox();
+          const box = await confirmation.boundingBox();
           return box !== null && Math.abs(box.y + box.height - 900) <= 1;
         })
         .toBe(true);
     }
-    await expect(details).toContainText('Read-only · Expires 2 Jan 2027');
-    await expect(details.locator('dt')).toHaveText(['Starts with', 'Created', 'Last used']);
-    await expect(details.locator('dd')).toHaveText([
+    await expect(confirmation).toContainText(`Revoke ${tokenMetadata.name}?`);
+    await expect(confirmation.locator('dt')).toHaveText([
+      'Starts with',
+      'Created',
+      'Last used',
+      'Expires',
+    ]);
+    await expect(confirmation.locator('dd')).toHaveText([
       `${tokenMetadata.prefix}…`,
       /^2 Jan, \d{2}:\d{2}$/,
       'Never used',
+      '2 Jan 2027',
     ]);
-    await expect(details).not.toContainText(secret);
-    await expectPhoneActions();
-    await animationsSettled(details);
-    const revokeBox = (await details.getByRole('button', {name: /^Revoke /}).boundingBox())!;
-    const lastRowBox = (await details.locator('dl > div').last().boundingBox())!;
-    expect(revokeBox.y).toBeGreaterThan(lastRowBox.y + lastRowBox.height);
-    expect(revokeBox.x + revokeBox.width).toBeCloseTo(lastRowBox.x + lastRowBox.width, 0);
-    if (width < 768) expect(revokeBox.width).toBeCloseTo(lastRowBox.width, 0);
-    else expect(revokeBox.width).toBeLessThan(lastRowBox.width / 2);
+    await expect(confirmation).not.toContainText(secret);
+    await expectPhoneActions(confirmation);
     await expectNoHorizontalOverflow(page);
     await page.keyboard.press('Escape');
-    await expect(details).toBeHidden();
-    await expect(viewToken).toBeFocused();
+    await expect(confirmation).toBeHidden();
+    await expect(settings).toBeVisible();
+    await expect(revoke).toBeFocused();
     await page.reload();
     await expect(row).toContainText(tokenMetadata.name);
     await expect(page.locator('body')).not.toContainText(secret);
     await expect(page.getByLabel('Access token', {exact: true})).toHaveCount(0);
-    await viewToken.click();
-    await details.getByRole('button', {name: /^Revoke /}).click();
-    const confirmation = page.getByRole('dialog', {name: 'Revoke access token', exact: true});
-    await expect(confirmation).toContainText(tokenMetadata.name);
-    await expectPhoneActions();
+    await revoke.click();
     await confirmation.getByRole('button', {name: 'Cancel', exact: true}).click();
     await expect(confirmation).toBeHidden();
-    await expect(details).toBeVisible();
     expect(revokes).toBe(0);
-    await details.getByRole('button', {name: /^Revoke /}).click();
+    await revoke.click();
     await confirmation.getByRole('button', {name: 'Revoke token', exact: true}).click();
-    await expect(details).toBeHidden();
+    await expect(confirmation).toBeHidden();
     await expect(row).toHaveCount(0);
-    await expect(page.getByRole('heading', {name: 'No access tokens yet'})).toBeVisible();
+    await expect(tokensSection.getByText('No access tokens yet.')).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('heading', {name: 'No access tokens yet'})).toBeVisible();
+    await expect(tokensSection.getByText('No access tokens yet.')).toBeVisible();
     expect(creates).toBe(1);
     expect(revokes).toBe(1);
     await expectNoHorizontalOverflow(page);
@@ -503,9 +445,9 @@ test('validates names, keeps creation open while pending, and offers manual copy
   await page.goto('/settings/integrations');
   const trigger = page
     .getByRole('region', {name: 'Access tokens', exact: true})
-    .getByRole('button', {name: 'Create token', exact: true});
+    .getByRole('button', {name: 'New token', exact: true});
   await trigger.click();
-  const dialog = overSettings(page);
+  const dialog = settingsDialog(page).getByRole('region', {name: 'New access token'});
   const name = dialog.getByLabel('Name', {exact: true});
   const submit = dialog.getByRole('button', {name: 'Create token', exact: true});
   await dialog.getByLabel('Your password', {exact: true}).fill('example-password');
@@ -528,7 +470,7 @@ test('validates names, keeps creation open while pending, and offers manual copy
   await expect(dialog.getByRole('alert')).toContainText('copy it manually');
   expect(await countAfterToasts(page, page.getByText(/copy it manually/))).toBe(1);
   await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(secret);
-  await page.keyboard.press('Escape');
+  await dialog.getByRole('button', {name: 'Done', exact: true}).click();
   await expect(dialog).toBeHidden();
   releaseRefresh();
   await trigger.click();
@@ -551,9 +493,9 @@ test('a failed creation preserves the name for retry and clears the error when d
       : route.fulfill({status: 201, json: {...tokenMetadata, token: secret}});
   });
   await page.goto('/settings/integrations');
-  const trigger = page.getByRole('button', {name: 'Create token', exact: true});
+  const trigger = page.getByRole('button', {name: 'New token', exact: true});
   await trigger.click();
-  const dialog = overSettings(page);
+  const dialog = settingsDialog(page).getByRole('region', {name: 'New access token'});
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
   await dialog.getByLabel('Your password', {exact: true}).fill('example-password');
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
@@ -619,15 +561,21 @@ test('retries a failed list load and retains a token until revocation succeeds',
   await expect(rows.nth(0).getByTestId('access-token-usage')).toHaveText('Last used 3 Jan');
   await expect(rows.nth(0).getByTestId('access-token-expiry')).toHaveText('Expired');
   await expect(rows.nth(1).getByTestId('access-token-usage')).toHaveText('Last used today');
-  await rows.nth(1).focus();
+  const dialog = overSettings(page);
+  await rows
+    .nth(1)
+    .getByRole('button', {name: /^Revoke /})
+    .focus();
   await page.keyboard.press('Enter');
-  const activeDetails = page.getByRole('dialog', {name: 'Example used today', exact: true});
-  await expect(activeDetails).toContainText('Read-only · Never expires');
+  await expect(dialog.locator('dd').last()).toHaveText('Never');
   await page.keyboard.press('Escape');
-  await expect(activeDetails).toBeHidden();
-  await rows.nth(0).focus();
+  await expect(dialog).toBeHidden();
+  await rows
+    .nth(0)
+    .getByRole('button', {name: /^Revoke /})
+    .focus();
   await page.keyboard.press('Enter');
-  const expiredDetails = page.getByRole('dialog', {name: tokens[0].name, exact: true});
+  const expiredDetails = dialog;
   await expect(expiredDetails.getByTestId('access-token-expiry')).toHaveText('Expired 1 Feb');
   await expectNoHorizontalOverflow(page);
   await page.setViewportSize({width: 568, height: 320});
@@ -642,8 +590,10 @@ test('retries a failed list load and retains a token until revocation succeeds',
   await expect
     .poll(() => expiredDetails.evaluate((element) => element.scrollTop))
     .toBeGreaterThan(0);
-  await expect(expiredDetails.getByRole('button', {name: /^Revoke /})).toBeInViewport({ratio: 1});
-  await expect(expiredDetails.getByRole('button', {name: 'Close', exact: true})).toBeInViewport({
+  await expect(
+    expiredDetails.getByRole('button', {name: 'Revoke token', exact: true}),
+  ).toBeInViewport({ratio: 1});
+  await expect(expiredDetails.getByRole('button', {name: 'Cancel', exact: true})).toBeInViewport({
     ratio: 1,
   });
   await page.keyboard.press('Escape');
@@ -651,14 +601,8 @@ test('retries a failed list load and retains a token until revocation succeeds',
   await page.setViewportSize({width: 320, height: 900});
   const row = rows.filter({hasText: longName});
   await expectNoHorizontalOverflow(page);
-  await row.focus();
+  await row.getByRole('button', {name: /^Revoke /}).focus();
   await page.keyboard.press('Enter');
-  await page
-    .getByRole('dialog', {name: longName})
-    .getByRole('button', {name: /^Revoke /})
-    .focus();
-  await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog', {name: 'Revoke access token'});
   await dialog.getByRole('button', {name: 'Revoke token', exact: true}).click();
   // The shared rate-limit toast reports this failure; the dialog adds nothing.
   await expect(page.locator('[data-sonner-toast]')).toHaveText(/^Too many requests/);
@@ -687,17 +631,13 @@ test('reports a revocation that fails after its confirmation was closed', async 
   });
   await page.goto('/settings/integrations');
   const row = page.getByTestId('access-token-row');
-  await row.click();
-  const details = page.getByRole('dialog', {name: tokenMetadata.name, exact: true});
-  await details.getByRole('button', {name: /^Revoke /}).click();
-  const dialog = page.getByRole('dialog', {name: 'Revoke access token'});
+  await row.getByRole('button', {name: /^Revoke /}).click();
+  const dialog = overSettings(page);
   await dialog.getByRole('button', {name: 'Revoke token', exact: true}).click();
   try {
     await expect(dialog.getByRole('button', {name: 'Revoking…', exact: true})).toBeDisabled();
     await dialog.getByRole('button', {name: 'Close', exact: true}).first().click();
     await expect(dialog).toBeHidden();
-    await page.keyboard.press('Escape');
-    await expect(details).toBeHidden();
   } finally {
     release();
   }

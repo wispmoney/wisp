@@ -18,7 +18,7 @@ import {createAccount} from '../../data/account.data';
 import {HOME_REVIEW_COUNTS} from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {fulfillJson, mockBankConnections, mockJson} from '../../utils/api-mocks';
-import {IMPORTED_FILES} from '../../utils/file-import';
+import {IMPORTED_FILES, importSummary} from '../../utils/file-import';
 import {
   animationsSettled,
   atLargeText,
@@ -86,6 +86,8 @@ async function expectSettingsFits(settings: Locator) {
         return Array.from(dialog.querySelectorAll<HTMLElement>('*'))
           .filter(
             (element) =>
+              // A code block scrolls its code sideways by design.
+              !element.closest('figure') &&
               ['auto', 'scroll'].includes(getComputedStyle(element).overflowX) &&
               element.scrollWidth > element.clientWidth + 0.5,
           )
@@ -124,10 +126,12 @@ function breakdown(years: Counts[], today: string): BankTransactionBreakdown {
   };
 }
 
-// A switch's target is its whole row (`SwitchRow`), which flips it from anywhere.
+// A switch's target is its whole row (`SwitchRow`), which flips it from anywhere. A link inside a sentence is
+// exempt from target sizes (WCAG 2.5.8, inline).
 const smallTargets = (root: Locator) =>
   root.evaluate((element) =>
     Array.from(element.querySelectorAll<HTMLElement>('a, button:not([role="switch"])'))
+      .filter((child) => !child.matches('p a'))
       .filter((child) => child.offsetParent !== null)
       .filter((child) => {
         const box = child.getBoundingClientRect();
@@ -458,11 +462,18 @@ for (const {width, theme, text} of [
     await page.goto('/settings/tags');
     if (text !== 100) await page.addStyleTag({content: `html { font-size: ${text}%; }`});
     const [longest, kept] = worstTags;
-    await page.getByRole('button', {name: new RegExp(`^${longest.name} `)}).click();
-    const dialog = overSettings(page);
-    await expect(dialog.getByRole('heading', {name: 'Edit tag'})).toBeVisible();
-    await animationsSettled(dialog);
+    const settings = settingsDialog(page);
+    const tags = settings.getByRole('region', {name: 'Your tags'});
+    await expect(tags.getByRole('button')).toHaveCount(worstTags.length);
+    await animationsSettled(settings);
     await page.evaluate(() => document.fonts.ready);
+    await capture(page, `tags-${theme}-${width}-${text}`);
+    await expectSettingsFits(settings);
+    if (width < 768) expect.soft(await smallTargets(settings)).toEqual([]);
+
+    await settings.getByRole('button', {name: new RegExp(`^${longest.name} `)}).click();
+    const dialog = settings.getByRole('region', {name: 'Edit tag'});
+    await expect(dialog).toBeVisible();
 
     const colours = dialog.getByRole('radio');
     await expect(colours).toHaveCount(TAG_COLORS.length);
@@ -470,25 +481,127 @@ for (const {width, theme, text} of [
     expect(new Set(boxes.map((box) => Math.round(box.y))).size).toBe(1);
     if (width < 640) for (const box of boxes) expect.soft(box.height).toBeGreaterThanOrEqual(44);
     expect.soft(await overflowing(dialog, '[role="radiogroup"], form > *')).toEqual([]);
+    await expectSettingsFits(settings);
     await expectNoHorizontalOverflow(page);
     await capture(page, `tag-edit-${theme}-${width}-${text}`);
 
     await dialog.getByRole('button', {name: 'Merge into another tag'}).click();
-    const keptOption = dialog.getByRole('option', {name: kept.name, exact: true});
+    const merge = settings.getByRole('region', {name: 'Merge tag'});
+    const keptOption = merge.getByRole('option', {name: kept.name, exact: true});
     await expect(keptOption).toBeVisible();
-    await animationsSettled(dialog);
-    expect.soft(await overflowing(dialog, '[role="option"]')).toEqual([]);
+    expect.soft(await overflowing(merge, '[role="option"]')).toEqual([]);
+    await expectSettingsFits(settings);
     await expectNoHorizontalOverflow(page);
     await capture(page, `tag-merge-${theme}-${width}-${text}`);
 
     await keptOption.click();
-    await expect(dialog.getByTestId('merge-count')).toHaveText(
+    await expect(merge.getByTestId('merge-count')).toHaveText(
       `${kept.transactionCount.toLocaleString('en')} to 150,000 transactions`,
     );
-    const confirm = dialog.getByRole('button', {name: `Merge into ${kept.name}`});
+    const confirm = merge.getByRole('button', {name: `Merge into ${kept.name}`});
     await expect(confirm).toBeEnabled();
-    expect.soft(await overflowing(dialog, 'button, li, [data-testid="merge-count"]')).toEqual([]);
+    expect.soft(await overflowing(merge, 'button, li, [data-testid="merge-count"]')).toEqual([]);
+    await expectSettingsFits(settings);
     await expectNoHorizontalOverflow(page);
     await capture(page, `tag-merge-confirm-${theme}-${width}-${text}`);
+    if (width < 768) expect.soft(await smallTargets(merge)).toEqual([]);
+  });
+}
+
+const worstAccountName = data['worst-case'].card.split(' · ')[0];
+/** Imports into long-named accounts, the newest still holding rows to look at. */
+const worstImports = Array.from({length: 7}, (_, index) =>
+  importSummary({
+    id: `00000000-0000-4000-8000-00000000070${index}`,
+    filesCount: 12,
+    rowsAdded: 98_765,
+    rowsDoubtful: index === 0 ? 4_321 : 0,
+    createdAt: `2026-11-0${index + 1}T08:00:00.000Z`,
+    accounts: [
+      {...importSummary().accounts[0], name: worstAccountName},
+      {...importSummary().accounts[0], id: '00000000-0000-4000-8000-0000000007ff', name: 'Lisbon'},
+    ],
+  }),
+);
+const worstToken = {
+  id: '00000000-0000-4000-8000-000000000702',
+  name: 'W'.repeat(100),
+  prefix: 'wisp_pat_example',
+  scopes: ['read'],
+  createdAt: '2026-01-02T12:00:00.000Z',
+  lastUsedAt: '2026-01-03T12:30:00.000Z',
+  expiresAt: '2027-01-02T12:00:00.000Z',
+};
+
+for (const {width, theme} of [
+  {width: 1440, theme: 'light'},
+  {width: 1440, theme: 'dark'},
+  {width: 390, theme: 'light'},
+  {width: 320, theme: 'light'},
+  {width: 320, theme: 'dark'},
+] as const) {
+  test(`Your data and Integrations, the new token form and a token's confirmation fit long names at ${width}px in ${theme} at 150% text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+    await mockJson(page, '**/accounts/me', data['worst-case'].account);
+    await mockBankConnections(page, [IMPORTED_FILES]);
+    await mockJson(page, `${API_URL}/bank-imports`, {imports: worstImports, mapper: false});
+    await mockJson(page, `${API_URL}/data-exports/latest`, {
+      export: {
+        id: '00000000-0000-4000-8000-000000000703',
+        status: 'ready',
+        createdAt: '2026-11-30T08:00:00.000Z',
+        expiresAt: '2026-12-01T08:00:00.000Z',
+      },
+    });
+    await mockJson(page, `${API_URL}/personal-access-tokens`, [worstToken]);
+    const phone = width < 768;
+    const settings = settingsDialog(page);
+
+    await page.goto('/settings/data');
+    await expect(settings.getByTestId('bank-import-row')).toHaveCount(5);
+    await expect(settings.getByText('Your file is ready')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await atLargeText(page, async () => {
+      await animationsSettled(settings);
+      await capture(page, `data-${theme}-${width}`);
+      await expectSettingsFits(settings);
+      await expectNoHorizontalOverflow(page);
+      if (phone) expect.soft(await smallTargets(settings)).toEqual([]);
+    });
+
+    await page.goto('/settings/integrations');
+    const tokens = settings.getByRole('region', {name: 'Access tokens'});
+    await expect(tokens.getByTestId('access-token-row')).toHaveCount(1);
+    await atLargeText(page, async () => {
+      await animationsSettled(settings);
+      await capture(page, `integrations-${theme}-${width}`);
+      await expectSettingsFits(settings);
+      if (phone) expect.soft(await smallTargets(settings)).toEqual([]);
+
+      await tokens.getByRole('button', {name: 'New token'}).click();
+      const form = settings.getByRole('region', {name: 'New access token'});
+      await expect(form).toBeVisible();
+      await capture(page, `new-token-form-${theme}-${width}`);
+      await expectSettingsFits(settings);
+      if (phone) expect.soft(await smallTargets(form)).toEqual([]);
+      await form.getByRole('button', {name: 'Cancel', exact: true}).click();
+      await expect(form).toBeHidden();
+
+      await tokens.getByRole('button', {name: `Revoke ${worstToken.name}`}).click();
+      const over = overSettings(page);
+      await expect(over).toContainText(worstToken.prefix);
+      await animationsSettled(over);
+      await capture(page, `token-confirmation-${theme}-${width}`);
+      const box = await boxOf(over);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(box.y + box.height).toBeLessThanOrEqual(900);
+      expect.soft(await overflowing(over, 'h2, dd, button')).toEqual([]);
+      await over.getByRole('button', {name: 'Cancel', exact: true}).click();
+      await expect(over).toBeHidden();
+    });
   });
 }

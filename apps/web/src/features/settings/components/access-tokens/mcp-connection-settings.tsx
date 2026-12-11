@@ -8,9 +8,9 @@ import OpenAI from '@/assets/icons/ai-tools/openai';
 import {Button} from '@/components/ui/button';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 
-import {usePersonalAccessTokens} from '../../api/use-personal-access-tokens';
 import {TokenLifetime} from '../../types/create-personal-access-token.dto';
 import {CodeBlock} from './code-block';
+import {useOpenCreateToken} from './use-open-create-token';
 
 type Tool = 'claude-app' | 'claude-code' | 'copilot' | 'codex' | 'cursor' | 'other';
 
@@ -242,15 +242,10 @@ function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] 
   }
 }
 
-export function McpConnectionSettings({
-  onCreate,
-}: {
-  onCreate: (event: React.MouseEvent<HTMLElement>, expiresInDays?: TokenLifetime) => void;
-}) {
+export function McpConnectionSettings() {
   const [tool, setTool] = useState<Tool>('claude-app');
   const forClaudeApp = tool === 'claude-app';
-  // With no tokens, the empty state above holds the only Create token.
-  const {data: tokens} = usePersonalAccessTokens();
+  const openCreate = useOpenCreateToken();
   const serverUrl = new URL(
     `${import.meta.env.VITE_API_URL.replace(/\/+$/, '')}/mcp`,
     window.location.origin,
@@ -258,39 +253,31 @@ export function McpConnectionSettings({
   const steps = [
     {
       title: 'Create an access token',
-      body:
-        // The Claude app's own button keeps its longer lifetime, which the empty state's button doesn't offer.
-        tokens?.length === 0 && !forClaudeApp ? (
-          <p>Use Create token above.</p>
-        ) : (
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={(event) => onCreate(event, forClaudeApp ? CLAUDE_APP_LIFETIME : undefined)}
-            className='mt-2 max-sm:h-11'
-          >
-            Create token
-          </Button>
-        ),
+      body: (
+        <Button
+          variant='outline'
+          size='sm'
+          onClick={(event) => openCreate(event, forClaudeApp ? CLAUDE_APP_LIFETIME : undefined)}
+          className='mt-2 max-sm:h-11'
+        >
+          Create token
+        </Button>
+      ),
     },
     ...toolSteps(tool, serverUrl),
   ];
 
   return (
     // Closed until asked for: the steps are needed once per tool, the tokens above every visit.
-    <details
-      id='setting-connect-ai-tool'
-      className='group overflow-hidden rounded-lg border bg-card'
-      data-testid='mcp-connection'
-    >
-      <summary className='flex min-h-16 cursor-pointer touch-manipulation list-none items-center gap-3 px-4 py-3 text-body font-medium transition-colors hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden'>
+    <details id='setting-connect-ai-tool' className='group mt-8' data-testid='mcp-connection'>
+      <summary className='flex min-h-11 cursor-pointer touch-manipulation list-none items-center gap-2 border-b border-border/60 py-2 text-body transition-colors hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden'>
         <ChevronRight
           aria-hidden='true'
           className='size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90'
         />
         How to connect an AI tool
       </summary>
-      <div className='space-y-3 border-t p-4'>
+      <div className='space-y-3 py-4'>
         <p className='text-body-small text-muted-foreground'>
           Choose your AI tool. Any tool that accepts an access token works.
         </p>
@@ -308,7 +295,10 @@ export function McpConnectionSettings({
           ))}
         </ToggleGroup>
       </div>
-      <ol aria-label='Connection steps' className='divide-y border-t'>
+      <ol
+        aria-label='Connection steps'
+        className='divide-y divide-border/60 border-y border-border/60'
+      >
         {steps.map((step, index) => (
           <Step key={`${tool}-${index}`} number={index + 1} title={step.title}>
             {step.body}
@@ -333,7 +323,7 @@ function ToolItem({item}: {item: ToolChoice}) {
 
 function Step({number, title, children}: {number: number; title: string; children: ReactNode}) {
   return (
-    <li className='grid grid-cols-[auto_minmax(0,1fr)] gap-3 p-4'>
+    <li className='grid grid-cols-[auto_minmax(0,1fr)] gap-3 py-4'>
       <span
         aria-hidden='true'
         className='grid size-6 place-items-center rounded-full bg-muted numeric text-label'

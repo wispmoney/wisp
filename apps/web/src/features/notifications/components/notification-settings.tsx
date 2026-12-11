@@ -171,6 +171,7 @@ export function NotificationSettings() {
           description="Only what needs you and can't wait, on every device you turned on."
         >
           <SwitchRow
+            id='setting-bank-connections'
             flush
             label='Bank connections'
             // The switch moves at once; the line says the choice is still on its way until it is saved.

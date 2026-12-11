@@ -10,7 +10,7 @@ import {
   expectTheme,
   storeTheme,
 } from '../../utils/layout';
-import {overSettings} from '../../utils/settings';
+import {overSettings, settingsDialog} from '../../utils/settings';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
 const PAYMENTS = [
@@ -130,38 +130,42 @@ test.describe('notes and tags', () => {
     await expect(rowButton(page, 'Example Museum')).toBeHidden();
 
     await page.goto('/settings/tags');
-    const dialog = overSettings(page);
-    const colour = (label: string) => dialog.getByRole('radio', {name: label});
-    await page.getByRole('button', {name: /^Italy/}).click();
+    const settings = settingsDialog(page);
+    const edit = settings.getByRole('region', {name: 'Edit tag'});
+    const colour = (label: string) => edit.getByRole('radio', {name: label});
+    await settings.getByRole('button', {name: /^Italy/}).click();
     await expect(colour('Orange')).toBeChecked();
-    await dialog.getByRole('button', {name: 'Cancel'}).click();
-    const tag = page.getByRole('button', {name: /^Rome trip/});
+    await edit.getByRole('button', {name: 'Cancel'}).click();
+    await expect(edit).toBeHidden();
+    const tag = settings.getByRole('button', {name: /^Rome trip/});
     await expect(tag).toContainText('2 transactions');
     await tag.click();
     await expect(colour('Blue')).toBeChecked();
     await expectAccessible(page);
-    const name = page.getByRole('textbox', {name: 'Name'});
+    const name = edit.getByRole('textbox', {name: 'Name'});
     await name.fill('Rome 2026');
     await colour('Teal').click();
-    await page.getByRole('button', {name: 'Save'}).click();
-    await expect(dialog).toBeHidden();
-    await expect(page.getByRole('button', {name: /^Rome 2026/})).toContainText('2 transactions');
-    await page.getByRole('button', {name: /^Rome 2026/}).click();
+    await edit.getByRole('button', {name: 'Save'}).click();
+    await expect(edit).toBeHidden();
+    const renamed = settings.getByRole('button', {name: /^Rome 2026/});
+    await expect(renamed).toContainText('2 transactions');
+    await expect(renamed).toBeFocused();
+    await renamed.click();
     await expect(colour('Teal')).toBeChecked();
-    await dialog.getByRole('button', {name: 'Cancel'}).click();
+    await edit.getByRole('button', {name: 'Cancel'}).click();
 
     await page.goBack();
     await expect(chips.getByRole('button', {name: 'Remove filter: Rome 2026'})).toBeVisible();
     await expect(rowButton(page, 'Example Hotel')).toHaveAccessibleName(/tagged Rome 2026/);
 
     await page.goto('/settings/tags');
-    await page.getByRole('button', {name: /^Rome 2026/}).click();
-    await dialog.getByRole('button', {name: 'Merge into another tag'}).click();
-    await expect(dialog.getByRole('heading', {name: 'Merge Rome 2026 into…'})).toBeVisible();
+    await settings.getByRole('button', {name: /^Rome 2026/}).click();
+    await edit.getByRole('button', {name: 'Merge into another tag'}).click();
+    const dialog = settings.getByRole('region', {name: 'Merge tag'});
+    await expect(dialog).toContainText('Choose the tag to merge Rome 2026 into.');
     await expect(dialog.getByRole('option', {name: 'Rome 2026'})).toBeHidden();
     await page.route('**/bank-transactions/totals*', (route) => route.fulfill({status: 500}));
     await dialog.getByRole('option', {name: 'Italy'}).click();
-    await expect(dialog.getByRole('heading', {name: 'Merge tags'})).toBeVisible();
     // The count's request is retried three times before it fails.
     const countFailure = dialog.getByRole('alert').filter({hasText: "Couldn't count"});
     await expect(countFailure).toBeVisible({timeout: 15_000});
@@ -184,17 +188,18 @@ test.describe('notes and tags', () => {
     await confirm.click();
     await expect(page.getByText('Merged Rome 2026 into Italy')).toBeVisible();
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole('button', {name: /^Italy/})).toContainText('4 transactions');
-    await expect(page.getByRole('button', {name: /^Rome 2026/})).toBeHidden();
-    await page.getByRole('button', {name: /^Italy/}).click();
-    await expect(dialog.getByRole('button', {name: 'Delete tag'})).toBeVisible();
-    await expect(dialog.getByRole('button', {name: 'Merge into another tag'})).toHaveCount(0);
-    await dialog.getByRole('button', {name: 'Delete tag'}).click();
-    await expect(dialog.getByRole('heading', {name: 'Delete tag'})).toBeVisible();
-    await dialog.getByRole('button', {name: 'Cancel'}).click();
-    await expect(dialog.getByRole('heading', {name: 'Edit tag'})).toBeVisible();
-    await dialog.getByRole('button', {name: 'Cancel'}).click();
-    await expect(dialog).toBeHidden();
+    await expect(settings.getByRole('button', {name: /^Italy/})).toContainText('4 transactions');
+    await expect(settings.getByRole('button', {name: /^Rome 2026/})).toBeHidden();
+    await settings.getByRole('button', {name: /^Italy/}).click();
+    await expect(edit.getByRole('button', {name: 'Merge into another tag'})).toHaveCount(0);
+    await edit.getByRole('button', {name: 'Delete tag'}).click();
+    const confirmation = overSettings(page);
+    await expect(confirmation.getByRole('heading', {name: 'Delete tag'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(confirmation).toBeHidden();
+    await expect(edit).toBeVisible();
+    await edit.getByRole('button', {name: 'Cancel'}).click();
+    await expect(edit).toBeHidden();
 
     await page.goto('/insights?period=2026');
     const tagTotals = page.getByRole('region', {name: 'Tags'});

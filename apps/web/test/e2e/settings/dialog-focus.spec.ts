@@ -27,15 +27,31 @@ const session = (id: string, isCurrent: boolean) => ({
 // Phone width, so every settings dialog renders as a drawer above the tab bar.
 test.use({viewport: {width: 390, height: 850}, storageState: {cookies: [], origins: []}});
 
+const token = {
+  id: '00000000-0000-4000-8000-000000000002',
+  name: 'Example integration',
+  prefix: 'wisp_pat_example',
+  scopes: ['read'],
+  createdAt: '2026-01-02T12:00:00.000Z',
+  lastUsedAt: null,
+  expiresAt: null,
+};
+
 test.beforeEach(async ({page}) => {
   await page.route('**/accounts/me', (route) => route.fulfill({json: account}));
   await page.route('**/auth/sessions', (route) =>
     route.fulfill({json: [session('current', true), session('other', false)]}),
   );
+  await page.route(`${API_URL}/data-exports/latest`, (route) =>
+    route.fulfill({json: {export: null}}),
+  );
+  await page.route(`${API_URL}/personal-access-tokens`, (route) => route.fulfill({json: [token]}));
 });
 
 const drawers: {path: string; trigger: string; current?: boolean; cancel?: string}[] = [
   {path: '/settings/data', trigger: 'delete-account-button'},
+  {path: '/settings/data', trigger: 'data-export-button'},
+  {path: '/settings/integrations', trigger: 'revoke-token-button'},
   {path: '/settings/security', trigger: 'revoke-all-sessions-button'},
   {path: '/settings/security', trigger: 'log-out-session-button', current: true},
   {path: '/settings/security', trigger: 'log-out-session-button', current: false},
@@ -196,17 +212,21 @@ const tags: TagWithCount[] = Array.from({length: 24}, (_, index) => ({
 async function openMergePicker(page: Page) {
   await page.route(`${API_URL}/tags`, (route) => route.fulfill({json: tags}));
   await page.goto('/settings/tags');
-  const trigger = page.getByRole('button', {name: /^Example tag 1 \d+ transactions?$/});
+  const settings = settingsDialog(page);
+  const trigger = settings.getByRole('button', {name: /^Example tag 1 \d+ transactions?$/});
   await trigger.click();
-  const dialog = overSettings(page);
-  await dialog.getByRole('button', {name: 'Merge into another tag'}).click();
-  await expect(dialog.getByRole('heading', {name: 'Merge Example tag 1'})).toBeVisible();
-  await animationsSettled(dialog);
+  await settings
+    .getByRole('region', {name: 'Edit tag'})
+    .getByRole('button', {name: 'Merge into another tag'})
+    .click();
+  const dialog = settings.getByRole('region', {name: 'Merge tag'});
+  await expect(dialog).toContainText('Choose the tag to merge Example tag 1 into.');
+  await animationsSettled(settings);
   const list = dialog
     .locator('[data-radix-scroll-area-viewport]')
     .filter({has: page.getByRole('listbox')})
     .last();
-  return {trigger, dialog, list};
+  return {trigger, settings, dialog, list};
 }
 
 const scrollTopOf = (list: Locator) => list.evaluate((element) => element.scrollTop);
@@ -221,13 +241,13 @@ const settled = (list: Locator) => {
   };
 };
 
-for (const dismissal of ['Escape', 'Close'] as const) {
-  test(`the Tags merge picker scrolls by wheel and touch inside its drawer and closes on ${dismissal}`, async ({
+for (const dismissal of ['Escape', 'Back'] as const) {
+  test(`the Tags merge picker scrolls by wheel and touch inside Settings and leaves on ${dismissal}`, async ({
     page,
     browserName,
   }) => {
-    const {trigger, dialog, list} = await openMergePicker(page);
-    const drawerTop = (await boxOf(dialog)).y;
+    const {trigger, settings, dialog, list} = await openMergePicker(page);
+    const settingsTop = (await boxOf(settings)).y;
 
     await list.hover();
     await page.mouse.wheel(0, 300);
@@ -257,12 +277,16 @@ for (const dismissal of ['Escape', 'Close'] as const) {
     await list.hover();
     await page.mouse.wheel(0, 3000);
     await expect(dialog.getByRole('option', {name: 'Example tag 24'})).toBeInViewport({ratio: 1});
-    expect((await boxOf(dialog)).y).toBe(drawerTop);
+    expect((await boxOf(settings)).y).toBe(settingsTop);
 
-    if (dismissal === 'Escape') await page.keyboard.press('Escape');
-    else await dialog.getByRole('button', {name: 'Close', exact: true}).click();
-    await expect(dialog).toBeHidden();
-    await expect(trigger).toBeFocused();
+    if (dismissal === 'Escape') {
+      await page.keyboard.press('Escape');
+      await expect(settings).toBeHidden();
+    } else {
+      await settings.getByRole('button', {name: 'Back to Tags'}).click();
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+    }
   });
 }
 
@@ -270,8 +294,8 @@ test('the Tags merge picker fits a short phone viewport and reaches its last tag
   page,
 }) => {
   await page.setViewportSize({width: 568, height: 320});
-  const {trigger, dialog, list} = await openMergePicker(page);
-  const bounds = await boxOf(dialog);
+  const {trigger, settings, dialog, list} = await openMergePicker(page);
+  const bounds = await boxOf(settings);
   expect(bounds.y).toBeGreaterThanOrEqual(0);
   expect(bounds.y + bounds.height).toBeLessThanOrEqual(320);
   // The list starts low in the short drawer: wheel over its visible top, as a person would.
@@ -281,12 +305,12 @@ test('the Tags merge picker fits a short phone viewport and reaches its last tag
   await expect
     .poll(() => list.evaluate((e) => e.scrollTop + e.clientHeight >= e.scrollHeight - 1))
     .toBe(true);
-  // A wheel gesture stays with the list it started in; the next one moves the drawer's body to the list's end.
+  // A wheel gesture stays with the list it started in; the next one moves Settings to the list's end.
   await page.mouse.wheel(0, 3000);
   await expect(dialog.getByRole('option', {name: 'Example tag 24'})).toBeInViewport({ratio: 1});
-  const close = dialog.getByRole('button', {name: 'Close', exact: true});
-  await expect(close).toBeInViewport({ratio: 1});
-  await close.click();
+  const back = settings.getByRole('button', {name: 'Back to Tags'});
+  await expect(back).toBeInViewport({ratio: 1});
+  await back.click();
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
 });

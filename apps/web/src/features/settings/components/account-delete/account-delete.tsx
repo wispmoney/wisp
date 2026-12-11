@@ -1,20 +1,20 @@
-import {SettingsList, SettingsRowButton} from '../settings-group';
+import {Button} from '@/components/ui/button';
+
 import {AccountDeleteDialog} from './account-delete-dialog';
 
 export function AccountDelete() {
   return (
-    <section aria-label='Delete account'>
-      <SettingsList>
-        <AccountDeleteDialog>
-          <SettingsRowButton
-            id='setting-delete-account'
-            label='Delete account'
-            value='Permanently deletes all your bank data.'
-            tone='destructive'
-            data-testid='delete-account-button'
-          />
-        </AccountDeleteDialog>
-      </SettingsList>
-    </section>
+    <div className='pt-6'>
+      <AccountDeleteDialog>
+        <Button
+          id='setting-delete-account'
+          variant='destructiveGhost'
+          className='-ml-3'
+          data-testid='delete-account-button'
+        >
+          Delete account
+        </Button>
+      </AccountDeleteDialog>
+    </div>
   );
 }
