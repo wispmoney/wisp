@@ -17,6 +17,7 @@ import {
   expectLoaded,
   expectNoHorizontalOverflow,
   expectTheme,
+  layoutShifts,
   pageScroller,
   storeTheme,
   wheelIntoView,
@@ -102,7 +103,7 @@ async function readBar(page: Page) {
         ),
       )
       .toBe(false);
-  expect.soft(await boxOf(page.getByTestId('recurring-figure'))).toEqual(before);
+  expect.soft(layoutShifts(before, await boxOf(page.getByTestId('recurring-figure')))).toEqual([]);
   await expectNoHorizontalOverflow(page);
   const shown = (await page.getByTestId('recurring-figure').textContent()) ?? '';
   expect
@@ -168,7 +169,7 @@ for (const [name, lists] of [
         await page.getByRole('radio', {name: 'All', exact: true}).click();
         await expect(summary).toContainText('Monthly bills cost about');
         await animationsSettled(summary);
-        expect.soft(await boxOf(summary)).toEqual(before);
+        expect.soft(layoutShifts(before, await boxOf(summary))).toEqual([]);
       });
       const allFold = page.getByRole('button', {name: /^Show \d/});
       if (await allFold.count()) await allFold.click();
@@ -214,10 +215,13 @@ for (const [name, lists] of [
       expect.soft(closeBox.x + closeBox.width).toBeLessThanOrEqual(frameBox.x + frameBox.width);
       await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
       // Closing leaves a list that fits the window at the top, with nothing to hold.
-      if (width >= 1024 && name !== 'empty-month') {
-        await wheelPage(lastRow, -50);
+      // On a phone the drawer covers the list, so only the list beside details can be scrolled first. The row holds to
+      // within a pixel (src/utils/page-scroller.ts), hence half a pixel here rather than layoutShifts.
+      if (name !== 'empty-month') {
+        if (width >= 1024) await wheelPage(lastRow, -50);
         const closeTop = (await boxOf(lastRow)).y;
-        await detail.getByRole('button', {name: 'Close details'}).click();
+        if (width >= 1024) await detail.getByRole('button', {name: 'Close details'}).click();
+        else await page.keyboard.press('Escape');
         await expect(detail).toBeHidden();
         await animationsSettled(lastRow);
         expect((await boxOf(lastRow)).y).toBeCloseTo(closeTop, 0);
@@ -227,7 +231,7 @@ for (const [name, lists] of [
         ({thisMonth}) => thisMonth !== null,
       )!;
       await page.setViewportSize({width, height: 1000});
-      if (width < 1024) await page.keyboard.press('Escape');
+      if (width < 1024 && name === 'empty-month') await page.keyboard.press('Escape');
       await page.getByTestId(`recurring-series-${counted.key}`).first().getByRole('button').click();
       await expect(detail).toContainText(counted.name);
       await expectLoaded(detail);
@@ -242,7 +246,7 @@ for (const [name, lists] of [
         const before = await boxOf(headline);
         await inspectBar(page, chartBars(detail).last());
         await expect(headline).not.toHaveText(/about/);
-        expect.soft((await boxOf(headline)).height).toBe(before.height);
+        expect.soft(layoutShifts(before.height, (await boxOf(headline)).height)).toEqual([]);
         await expectNoHorizontalOverflow(page);
         expect.soft(await brokenAmounts(page)).toEqual([]);
         await detail.getByRole('heading', {level: 2}).hover();
@@ -388,7 +392,7 @@ for (const {width, text} of [
     }
     await expect(page.getByTestId('recurring-figure')).toBeVisible();
     await expectLoaded(page);
-    expect(await parts()).toEqual(before);
+    expect(layoutShifts(before, await parts())).toEqual([]);
   });
 }
 
@@ -412,11 +416,9 @@ for (const width of [1440, 390]) {
     const parts = () =>
       details.evaluate((root) => {
         const top = root.getBoundingClientRect().top;
-        // A drawer's transform leaves a few hundred-thousandths of a pixel either way.
-        const tenth = (value: number) => Math.round(value * 10) / 10;
         const box = (selector: string) => {
           const {y, height} = root.querySelector(selector)!.getBoundingClientRect();
-          return {y: tenth(y - top), height: tenth(height)};
+          return {y: y - top, height};
         };
         const loading = root.querySelector('[aria-label="Loading payments chart"]');
         return {
@@ -437,11 +439,12 @@ for (const width of [1440, 390]) {
       await page.goto(`/recurring?series=${variable.key}`);
       await expect(details.getByRole('img', {name: 'Loading payments chart'})).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
+      await animationsSettled(details);
       before = await parts();
     } finally {
       answer();
     }
     await expect(details.getByRole('heading', {name: /^Last \d+ payments$/})).toBeVisible();
-    expect(await parts()).toEqual(before);
+    expect(layoutShifts(before, await parts())).toEqual([]);
   });
 }

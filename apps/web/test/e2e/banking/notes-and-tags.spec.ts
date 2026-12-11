@@ -8,6 +8,7 @@ import {
   expectNoHorizontalOverflow,
   expectOnCard,
   expectTheme,
+  layoutShifts,
   storeTheme,
 } from '../../utils/layout';
 import {openTransactionFilter} from '../../utils/transaction-filters';
@@ -74,12 +75,13 @@ test.describe('notes and tags', () => {
     const note = details.getByRole('textbox', {name: 'Note'});
     const noteRow = note.locator('xpath=ancestor::div[contains(@class, "border-b")][1]');
     const rowHeight = () => noteRow.evaluate((row) => row.getBoundingClientRect().height);
+    await animationsSettled(details);
     await note.fill('Two nights');
     const typedHeight = await rowHeight();
     await note.blur();
     // Saved is heard, not shown, so the row keeps its height.
     await expect(details.getByRole('status').filter({hasText: 'Saved'})).toHaveCount(1);
-    expect(await rowHeight()).toBeCloseTo(typedHeight, 1);
+    expect(layoutShifts(typedHeight, await rowHeight())).toEqual([]);
     await expectAccessible(page);
     await details.getByRole('button', {name: 'Close transaction details'}).click();
     await page.setViewportSize({width: 1440, height: 900});

@@ -42,6 +42,7 @@ import {
   expectNoHorizontalOverflow,
   expectOnCard,
   expectTheme,
+  layoutShifts,
   storeTheme,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
@@ -121,33 +122,59 @@ test.describe('statement file import on Accounts', () => {
     await mockBankConnections(page, [MOCK_CONNECTION]);
   });
 
-  test('leaves the page as it was while the deployment has import off, without moving it as it answers', async ({
-    page,
-  }) => {
-    let release!: () => void;
-    const answered = new Promise<void>((resolve) => (release = resolve));
-    let probes = 0;
-    await page.route(`${API_URL}/bank-imports`, async (route) => {
-      probes += 1;
-      await answered;
-      await fulfillJson(route, {statusCode: 404, message: 'Not Found'}, 404);
+  for (const width of [1440, 390])
+    test(`leaves the page as it was while the deployment has import off, without moving it as it answers, at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      // An imported account last covered 40 days ago, whose bank line would offer a newer file if import were on.
+      await mockAccountsApi(page, () => ({
+        connections: [MOCK_CONNECTION, IMPORTED_FILES],
+        coveredThrough: {[FILE_ACCOUNT_ID]: '2026-10-03'},
+      }));
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      let probes = 0;
+      await page.route(`${API_URL}/bank-imports`, async (route) => {
+        probes += 1;
+        await released;
+        await route.fallback();
+      });
+
+      try {
+        await page.goto('/accounts');
+        const bank = page.getByRole('region', {name: 'Mock ASPSP'});
+        await expect(bank).toBeVisible();
+        // The total above the bank loads on its own; measure once its placeholders are gone.
+        await expect(page.getByTestId('accounts-total').locator('.animate-pulse')).toHaveCount(0);
+        const stale = page.getByTestId('bank-problem');
+        await expect(stale).toBeVisible();
+        await animationsSettled(bank);
+        const before = await boxOf(bank);
+        await expect(page.getByRole('button', {name: /Import/})).toHaveCount(0);
+
+        const importOff = page.waitForResponse((response) =>
+          response.url().endsWith('/bank-imports'),
+        );
+        release();
+        const answer = await importOff;
+        expect(answer.status()).toBe(404);
+        // Import off draws nothing to wait for: let the body arrive and the app render the frames after it.
+        await answer.finished();
+        await page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+        );
+        await animationsSettled(bank);
+        expect(layoutShifts(before, await boxOf(bank))).toEqual([]);
+        await expect(stale.getByRole('button', {name: 'Import a newer file'})).toHaveCount(0);
+      } finally {
+        release();
+      }
+      await expect(page.getByRole('button', {name: /Import/})).toHaveCount(0);
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+      // A 404 is the answer, so it is not asked again.
+      expect(probes).toBe(1);
     });
-
-    await page.goto('/accounts');
-    const bank = page.getByRole('region', {name: 'Mock ASPSP'});
-    await expect(bank).toBeVisible();
-    const before = await boxOf(bank);
-    await expect(page.getByRole('button', {name: /Import/})).toHaveCount(0);
-
-    release();
-    await expect.poll(() => probes).toBe(1);
-    await page.waitForTimeout(300);
-    expect(await boxOf(bank)).toEqual(before);
-    await expect(page.getByRole('button', {name: /Import/})).toHaveCount(0);
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
-    // A 404 is the answer, so it is not asked again.
-    expect(probes).toBe(1);
-  });
 
   async function answerImportsWith(page: Page, answer: (route: Route) => Promise<void>) {
     let answered = 0;
