@@ -162,7 +162,9 @@ for (const width of [320, 390, 1440]) {
         width > 320 ? /^(Suggested by AI|AI)$/ : /^(Suggested by AI|AI|)$/,
       );
       expect(
-        await hint.evaluate((element) => element.offsetWidth <= element.parentElement!.clientWidth),
+        await hint.evaluate(
+          (element) => (element as HTMLElement).offsetWidth <= element.parentElement!.clientWidth,
+        ),
       ).toBe(true);
       expect(before.height).toBe(
         (await boxOf(category.locator('xpath=following-sibling::div[1]'))).height,
