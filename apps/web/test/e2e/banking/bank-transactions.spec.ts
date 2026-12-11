@@ -19,7 +19,9 @@ import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
+  pageScroller,
   swipeDrawerDown,
+  wheelPage,
 } from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
@@ -419,7 +421,27 @@ test.describe('bank transactions', () => {
   });
 
   test('reopens a transaction inspector from the list and its shareable URL', async ({page}) => {
+    // Opens and closes the inspector four times, each waiting out its animation: WebKit takes about 10 s.
+    test.slow();
+    await page.setViewportSize({width: 1100, height: 500});
     await page.goto('/transactions');
+
+    const scroller = pageScroller(page);
+    const lastRow = page.getByTestId(/^bank-transaction-row-/).last();
+    await expect(lastRow).not.toBeInViewport();
+    await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    await expect(lastRow).toBeInViewport();
+    const rowTop = (await boxOf(lastRow)).y;
+    await lastRow.getByRole('button').click();
+    await expect(page.getByTestId('bank-transaction-inspector')).toBeVisible();
+    await animationsSettled(lastRow);
+    expect((await boxOf(lastRow)).y).toBeCloseTo(rowTop, 0);
+    await wheelPage(lastRow, -100);
+    const closeTop = (await boxOf(lastRow)).y;
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('bank-transaction-inspector')).toBeHidden();
+    await animationsSettled(lastRow);
+    expect((await boxOf(lastRow)).y).toBeCloseTo(closeTop, 0);
 
     const transactionTrigger = page
       .getByTestId(/^bank-transaction-row-/)
@@ -458,6 +480,23 @@ test.describe('bank transactions', () => {
     await expect(inspector).toBeVisible();
     await expect(inspector.getByRole('heading', {name: 'Harbour kiosk'})).toBeVisible();
     expect(new URL(page.url()).searchParams.get('transactionId')).toBe(DETAIL_TRANSACTION_ID);
+    await scroller.evaluate((element) =>
+      element.scrollTo(0, element.scrollHeight - element.clientHeight - 250),
+    );
+    await animationsSettled(lastRow);
+    // The opened row is off screen, so the first row in view holds still.
+    const firstInView = page.getByTestId(
+      await page.evaluate(() =>
+        [...document.querySelectorAll('main [data-testid^="bank-transaction-row-"]')]
+          .find((row) => row.getBoundingClientRect().bottom > 0)!
+          .getAttribute('data-testid')!,
+      ),
+    );
+    const sharedCloseTop = (await boxOf(firstInView)).y;
+    await inspector.getByRole('button', {name: 'Close transaction details'}).click();
+    await expect(inspector).toBeHidden();
+    await animationsSettled(firstInView);
+    expect((await boxOf(firstInView)).y).toBeCloseTo(sharedCloseTop, 0);
   });
 
   test('presents transaction detail in a responsive inspector', async ({page}) => {

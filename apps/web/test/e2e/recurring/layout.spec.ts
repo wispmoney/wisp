@@ -20,6 +20,7 @@ import {
   pageScroller,
   storeTheme,
   wheelIntoView,
+  wheelPage,
 } from '../../utils/layout';
 import {chartBars, expectAxisLabelsInside, inspectBar, panelChart} from '../../utils/panel-chart';
 
@@ -212,6 +213,15 @@ for (const [name, lists] of [
       ]);
       expect.soft(closeBox.x + closeBox.width).toBeLessThanOrEqual(frameBox.x + frameBox.width);
       await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
+      // Closing leaves a list that fits the window at the top, with nothing to hold.
+      if (width >= 1024 && name !== 'empty-month') {
+        await wheelPage(lastRow, -50);
+        const closeTop = (await boxOf(lastRow)).y;
+        await detail.getByRole('button', {name: 'Close details'}).click();
+        await expect(detail).toBeHidden();
+        await animationsSettled(lastRow);
+        expect((await boxOf(lastRow)).y).toBeCloseTo(closeTop, 0);
+      }
 
       const counted = [...data.expenses.series, ...data.income.series].find(
         ({thisMonth}) => thisMonth !== null,

@@ -163,6 +163,25 @@ export function pageScroller(page: Page) {
     : page.locator('html');
 }
 
+/**
+ * Scrolls the page with the wheel over `over`, as its owner would, and waits until the page stops moving: WebKit eases
+ * a wheel scroll over several frames and can fire `scrollend` before it settles.
+ */
+export async function wheelPage(over: Locator, by: number) {
+  const page = over.page();
+  const box = await boxOf(over);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, by);
+  await pageScroller(page).evaluate(async (element) => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    for (let last = NaN, still = 0; still < 10;) {
+      await frame();
+      still = element.scrollTop === last ? still + 1 : 0;
+      last = element.scrollTop;
+    }
+  });
+}
+
 /** The content card the pages sit in from `md` up: its box, hairline and colour. */
 export const contentCard = (page: Page) => page.locator('[data-sidebar="inset"]');
 
