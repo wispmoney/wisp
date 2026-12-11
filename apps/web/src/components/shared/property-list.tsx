@@ -1,3 +1,4 @@
+import type {LucideIcon} from 'lucide-react';
 import {type ComponentProps, type ReactNode, type Ref, useId} from 'react';
 
 import {Label} from '@/components/ui/label';
@@ -14,6 +15,8 @@ export const GROUP_LINE =
 export const PROPERTY_VALUE_HEIGHT = 'min-h-8 max-sm:min-h-11 pointer-coarse:min-h-11';
 
 type PropertyHeaderProps = {
+  /** What the panel shows, as an icon and a label ("Transaction") above the amount. */
+  kind?: {icon: LucideIcon; label: string};
   /** The headline amount; nothing while there is none to show. */
   amount?: ReactNode;
   amountClassName?: string;
@@ -25,11 +28,12 @@ type PropertyHeaderProps = {
   title: ReactNode;
   /** One muted line under the name. */
   caption?: ReactNode;
-  /** A corner Back sits over the panel, so the header starts under it; else it only keeps clear of the corner Close. */
+  /** A corner Back sits at the start of the kind line, which then starts past it, so the header keeps its place. */
   underBack?: boolean;
 };
 
 export function PropertyHeader({
+  kind,
   amount,
   amountClassName,
   longAmount = false,
@@ -40,7 +44,18 @@ export function PropertyHeader({
   underBack = false,
 }: PropertyHeaderProps) {
   return (
-    <header className={cn('grid gap-2', underBack ? 'pt-8' : 'pr-10')}>
+    <header className='grid gap-2 pr-10'>
+      {kind && (
+        <p
+          className={cn(
+            '-mt-1 flex items-center gap-1.5 text-body-small text-muted-foreground',
+            underBack && 'pl-10',
+          )}
+        >
+          <kind.icon aria-hidden='true' className='size-4 shrink-0' />
+          {kind.label}
+        </p>
+      )}
       {amount !== undefined && (
         <p
           data-testid={amountTestId}

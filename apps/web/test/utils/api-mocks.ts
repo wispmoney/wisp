@@ -283,6 +283,7 @@ export function mockEmptyRecurringLists(page: Page) {
     monthlyTotal: '0.00',
     unconvertedCount: 0,
     thisMonth: {month: '', paid: '0.00', remaining: '0.00'},
+    nextMonth: {month: '', remaining: '0.00'},
     baseCurrency: null,
   };
   return mockJson(page, '**/recurring-series?**', {

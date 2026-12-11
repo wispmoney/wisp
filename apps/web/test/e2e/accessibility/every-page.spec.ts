@@ -66,7 +66,7 @@ const PAGES: PageScan[] = [
   {
     route: '/recurring/',
     visitor: 'recurring owner',
-    ready: (page) => page.getByRole('radiogroup', {name: 'Show this month as'}),
+    ready: (page) => page.getByRole('radiogroup', {name: 'Show'}),
   },
   {
     route: '/accounts/',

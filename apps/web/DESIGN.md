@@ -81,8 +81,7 @@ text, an icon or another cue.
 
 Data series are `chart-primary`, softer than text so charts don't outweigh the figures, and a
 quiet grey whose bars carry an edge at 3:1; money-in marks are `chart-in`. Heat-table cells tint behind their amount,
-dimmer on dark so light text stays readable. Midnight marks only a selected period or an action,
-never a data series.
+dimmer on dark so light text stays readable. Midnight marks only an action; a chart sets a selected period apart by fading the others.
 
 Each category keeps one colour and icon everywhere, from
 `src/features/banking/utils/bank-transaction-category-meta.ts`; `test/unit/category-colours.spec.ts`
@@ -227,17 +226,16 @@ Escape, clicking outside and swiping down close any overlay; every bottom overla
 it drags. Categorize fills a phone (a dialog from `lg`); its other-payments step replaces categories.
 
 Details open at their address: a `DetailsRail` card from `lg`, else a `Drawer` or
-`ResponsiveDialog`; a right `Sheet` floats 8px in; plain ghost `corner` Close and Back (`PanelCornerButton`), payments opening inside. Recurring's details
-keep a centred header and bordered cards.
+`ResponsiveDialog`; a right `Sheet` floats 8px in; plain ghost `corner` Close and Back (`PanelCornerButton`), payments opening inside.
 
 ### Properties panel
 
 Details lead with a `PropertyHeader`
-(`src/components/shared/property-list.tsx`): the headline amount, then tile and name; nothing below
+(`src/components/shared/property-list.tsx`): the panel's type (icon and label), the headline amount, then tile and name; nothing below
 sits in a card. Facts are a `PropertyList`: a muted label, its value beside it, a hairline under
 each row. A field in a row is `muted` (`fieldVariants`), borderless on grey; an uncategorized row's category takes a `warning`
 edge with "Uncategorized" under it. A setting is a `flush` `SwitchRow`
-(`src/components/shared/switch-row.tsx`), its way back a `TextAction`. Sections below are flat
+(`src/components/shared/switch-row.tsx`), one line with no status. Sections below are flat
 under `text-label` headings, lists and charts under `text-card-title`; a pinned Close sits on the panel's fill.
 
 ### Badges

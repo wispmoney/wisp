@@ -32,7 +32,7 @@ export async function seedRecurringData(app: INestApplicationContext) {
 	await fixtures.createTransactions(bankAccount, [
 		...MONTHS.map((month) => bookedRow(`${month}-03`, '-29.99', payee('Example Gym', 'HEALTH'))),
 		...ENERGY.map((amount, month) =>
-			bookedRow(`${MONTHS[month]}-12`, `-${amount}`, payee('Example Energy', 'UTILITIES')),
+			bookedRow(`${MONTHS[month]}-12`, `-${amount}`, payee('Example Energy', 'HOUSING_AND_UTILITIES')),
 		),
 		...MONTHS.slice(0, 5).map((month) => bookedRow(`${month}-20`, '-40.00', payee('Example Internet', 'SERVICES'))),
 		...MONTHS.slice(0, 5).map((month) => bookedRow(`${month}-25`, '2500.00', payee('Example Employer', 'INCOME'))),

@@ -29,6 +29,7 @@ export function recurringSeries(
     status: 'ACTIVE',
     flags: [],
     priceChange: null,
+    priceHistory: null,
     hidden: false,
     continuation: null,
     amountRange: null,
@@ -36,6 +37,7 @@ export function recurringSeries(
     category: 'ENTERTAINMENT',
     merchantLogoUrl: null,
     thisMonth: {paid: [], due: []},
+    nextMonth: {paid: [], due: []},
     ...overrides,
   } satisfies RecurringSeries;
 }
@@ -45,11 +47,19 @@ const sum = (payments: Pick<RecurringPaidPayment, 'amount'>[]) =>
     payments.reduce((total, {amount}) => total + Math.round(Number(amount ?? 0) * 100), 0) / 100
   ).toFixed(2);
 
+function followingMonth(month: string) {
+  const [year, index] = month.split('-').map(Number);
+  return index === 12 ? `${year + 1}-01` : `${year}-${String(index + 1).padStart(2, '0')}`;
+}
+
 function recurringList(entries: RecurringSeries[], month: string): RecurringSeriesList {
   const shown = entries.map((entry) =>
-    !entry.hidden && entry.status === 'ACTIVE' ? entry : {...entry, thisMonth: null},
+    !entry.hidden && entry.status === 'ACTIVE'
+      ? entry
+      : {...entry, thisMonth: null, nextMonth: null},
   );
   const months = shown.flatMap(({thisMonth}) => (thisMonth ? [thisMonth] : []));
+  const nextMonths = shown.flatMap(({nextMonth}) => (nextMonth ? [nextMonth] : []));
   const total = shown
     .filter(({thisMonth}) => thisMonth !== null)
     .reduce((cents, entry) => cents + Math.round(Number(entry.monthlyEquivalent ?? 0) * 100), 0);
@@ -64,6 +74,10 @@ function recurringList(entries: RecurringSeries[], month: string): RecurringSeri
       month,
       paid: sum(months.flatMap(({paid}) => paid)),
       remaining: sum(months.flatMap(({due}) => due)),
+    },
+    nextMonth: {
+      month: followingMonth(month),
+      remaining: sum(nextMonths.flatMap(({due}) => due)),
     },
     baseCurrency: 'EUR',
   };
@@ -94,6 +108,7 @@ export function demoRecurring(): RecurringSeriesLists {
         nextExpectedDate: '2026-11-01',
         anchorDay: 1,
         thisMonth: {paid: [{date: '2026-10-01', amount: '1150.00'}], due: []},
+        nextMonth: {paid: [], due: [{date: '2026-11-01', amount: '1150.00', late: false}]},
       }),
       recurringSeries({
         key: key(2),
@@ -105,6 +120,7 @@ export function demoRecurring(): RecurringSeriesLists {
         anchorDay: 12,
         flags: ['LATE'],
         thisMonth: {paid: [], due: [{date: '2026-10-12', amount: '34.95', late: true}]},
+        nextMonth: {paid: [], due: [{date: '2026-11-12', amount: '34.95', late: false}]},
       }),
       recurringSeries({
         key: key(3),
@@ -115,6 +131,7 @@ export function demoRecurring(): RecurringSeriesLists {
         nextExpectedDate: '2026-10-23',
         anchorDay: 23,
         thisMonth: {paid: [], due: [{date: '2026-10-23', amount: '24.00', late: false}]},
+        nextMonth: {paid: [], due: [{date: '2026-11-23', amount: '24.00', late: false}]},
       }),
       recurringSeries({
         key: key(4),
@@ -140,6 +157,7 @@ export function demoRecurring(): RecurringSeriesLists {
         nextExpectedDate: '2026-11-04',
         anchorDay: 4,
         thisMonth: {paid: [{date: '2026-10-04', amount: '3150.00'}], due: []},
+        nextMonth: {paid: [], due: [{date: '2026-11-04', amount: '3150.00', late: false}]},
       }),
     ],
   );
@@ -157,6 +175,25 @@ export function worstCaseRecurring(): RecurringSeriesLists {
       nextExpectedDate: '2026-11-01',
       anchorDay: 1,
       thisMonth: {paid: [{date: '2026-10-01', amount: '9.99'}], due: []},
+    }),
+  );
+  // Thirty payments due on one day: the tallest bar, and a day heading over thirty rows.
+  const onOneDay = Array.from({length: 30}, (_, index) =>
+    recurringSeries({
+      key: key(300 + index),
+      name:
+        index % 2
+          ? `Example Streaming Plan ${index + 1}`
+          : 'Example Cloud Storage Premium Family Plan',
+      category: index % 3 ? 'ENTERTAINMENT' : null,
+      typicalAmount: '12.99',
+      latestAmount: '12.99',
+      monthlyEquivalent: '12.99',
+      lastDate: '2026-09-22',
+      nextExpectedDate: '2026-10-22',
+      anchorDay: 22,
+      thisMonth: {paid: [], due: [{date: '2026-10-22', amount: '12.99', late: false}]},
+      nextMonth: {paid: [], due: [{date: '2026-11-22', amount: '12.99', late: false}]},
     }),
   );
   const more = Array.from({length: 40}, (_, index) =>
@@ -204,10 +241,18 @@ export function worstCaseRecurring(): RecurringSeriesLists {
           })),
           due: ['2026-10-21', '2026-10-28'].map((date) => ({date, amount: '42.50', late: false})),
         },
+        nextMonth: {
+          paid: [],
+          due: ['2026-11-04', '2026-11-11', '2026-11-18', '2026-11-25'].map((date) => ({
+            date,
+            amount: '42.50',
+            late: false,
+          })),
+        },
       }),
       recurringSeries({
         key: key(12),
-        name: 'Example Zürich Versicherungs-Gesellschaft',
+        name: 'ExampleZürichVersicherungsGesellschaftAktiengesellschaft',
         currency: 'CHF',
         cadence: 'QUARTERLY',
         typicalAmount: '11482.40',
@@ -215,6 +260,27 @@ export function worstCaseRecurring(): RecurringSeriesLists {
         monthlyEquivalent: '4083.12',
         nextExpectedDate: '2026-10-28',
         anchorDay: 28,
+        // A price that changed every year for a decade, once for a single payment.
+        transactionCount: 37,
+        firstDate: '2016-07-28',
+        lastDate: '2026-07-28',
+        priceHistory: [
+          '9876.50',
+          '10120.00',
+          '9988.15',
+          '10405.70',
+          '10880.00',
+          '10880.05',
+          '11020.40',
+          '10760.00',
+          '11250.95',
+          '11482.40',
+        ].map((amount, year) => ({
+          amount,
+          from: `${2016 + year}-07-28`,
+          to: year === 4 ? `${2016 + year}-07-28` : `${2017 + year}-04-28`,
+          count: year === 4 ? 1 : 4,
+        })),
         thisMonth: {paid: [], due: [{date: '2026-10-28', amount: '12249.36', late: false}]},
       }),
       recurringSeries({
@@ -224,10 +290,15 @@ export function worstCaseRecurring(): RecurringSeriesLists {
         typicalAmount: '19.00',
         latestAmount: '19.00',
         monthlyEquivalent: null,
+        priceHistory: [
+          {amount: '21.50', from: '2026-04-09', to: '2026-04-09', count: 1},
+          {amount: '19.00', from: '2026-05-09', to: '2026-10-09', count: 6},
+        ],
         lastDate: '2026-10-09',
         nextExpectedDate: '2026-11-09',
         anchorDay: 9,
         thisMonth: {paid: [{date: '2026-10-09', amount: null}], due: []},
+        nextMonth: {paid: [], due: [{date: '2026-11-09', amount: null, late: false}]},
       }),
       recurringSeries({
         key: key(14),
@@ -269,6 +340,7 @@ export function worstCaseRecurring(): RecurringSeriesLists {
         nextExpectedDate: '2026-10-20',
       }),
       ...onTheFirst,
+      ...onOneDay,
       ...more,
     ],
     [
@@ -279,6 +351,10 @@ export function worstCaseRecurring(): RecurringSeriesLists {
         typicalAmount: '123456.78',
         latestAmount: '123456.78',
         monthlyEquivalent: '123456.78',
+        priceHistory: [
+          {amount: '99999.99', from: '2026-04-03', to: '2026-06-03', count: 3},
+          {amount: '123456.78', from: '2026-07-03', to: '2026-09-03', count: 3},
+        ],
         category: 'INCOME',
         nextExpectedDate: '2026-10-25',
         anchorDay: 25,
@@ -286,6 +362,24 @@ export function worstCaseRecurring(): RecurringSeriesLists {
       }),
     ],
   );
+}
+
+/** A month with nothing paid or due: only a yearly bill, months away. */
+export function emptyMonthRecurring(): RecurringSeriesLists {
+  return recurringLists([
+    recurringSeries({
+      key: key(30),
+      name: 'Example Car Insurance',
+      cadence: 'YEARLY',
+      typicalAmount: '480.00',
+      latestAmount: '480.00',
+      monthlyEquivalent: '40.00',
+      category: 'INSURANCE',
+      lastDate: '2026-03-02',
+      nextExpectedDate: '2027-03-02',
+      anchorDay: 2,
+    }),
+  ]);
 }
 
 export async function mockRecurringPage(page: Page, lists: RecurringSeriesLists) {
@@ -299,8 +393,15 @@ export async function mockRecurringPage(page: Page, lists: RecurringSeriesLists)
     }),
   );
   await mockBankConnections(page, () => []);
-  // A series' payments: one a month up to its latest, so its chart, status row and list fill.
+  // A series' payments: one a month up to its latest, so its chart and list fill. A varying amount moves across its
+  // range, so its bars differ.
   const all = [...lists.expenses.series, ...lists.income.series];
+  const amountOf = (series: RecurringSeries, back: number) => {
+    const range = series.amountKind === 'VARIABLE' ? series.amountRange : null;
+    if (!range) return series.typicalAmount;
+    const low = Number(range.low);
+    return (low + ((Number(range.high) - low) * ((back * 5) % 9)) / 8).toFixed(2);
+  };
   await page.route('**/bank-transactions?**', (route) => {
     if (!['fetch', 'xhr'].includes(route.request().resourceType())) return route.continue();
     const key = new URL(route.request().url()).searchParams.get('filter[recurringSeriesKey]');
@@ -316,7 +417,7 @@ export async function mockRecurringPage(page: Page, lists: RecurringSeriesLists)
               .toISOString()
               .slice(0, 10),
             displayDescription: series!.name,
-            amount: `${series!.direction === 'INCOME' ? '' : '-'}${series!.typicalAmount}`,
+            amount: `${series!.direction === 'INCOME' ? '' : '-'}${amountOf(series!, back)}`,
             currency: series!.currency,
           }),
         )

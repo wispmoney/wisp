@@ -19,12 +19,15 @@ type ScrollAreaProps = React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive
   scrollbarProps?: Pick<
     React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.ScrollAreaScrollbar>,
     'className' | 'style'
-  >; /** Sits inside another scroll area: while that one shows its bar, this bar moves in beside it so both can be dragged. */
+  >; /**
+   * Sits inside a scroll area marked `data-scroll-outer`: while that one shows its own bar, this bar moves in beside it
+   * so both can be dragged. Bars of scroll areas further out don't move it.
+   */
   nested?: boolean;
 };
 
 const NESTED_BAR =
-  '[[data-radix-scroll-area-viewport]:has(~[data-orientation=vertical][data-state=visible])_&]:right-2.5!';
+  '[[data-scroll-outer]:has(>[data-orientation=vertical][data-state=visible])_&]:right-2.5!';
 
 const ScrollArea = React.forwardRef<
   React.ElementRef<typeof ScrollAreaPrimitive.Root>,

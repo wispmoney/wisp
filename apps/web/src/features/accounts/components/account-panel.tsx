@@ -6,7 +6,7 @@ import {
   type BankImportSummary,
 } from '@wisp/contracts';
 import {format} from 'date-fns';
-import {FileQuestion, FileUp, RefreshCw, Trash2} from 'lucide-react';
+import {FileQuestion, FileUp, Landmark, RefreshCw, Trash2} from 'lucide-react';
 import {type MouseEvent, type ReactNode, useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
@@ -155,6 +155,7 @@ function AccountProperties({
   return (
     <>
       <PropertyHeader
+        kind={{icon: Landmark, label: 'Account'}}
         amount={balanceLine.figure ?? figure ?? undefined}
         longAmount={widest > 12}
         amountTestId='account-balance'

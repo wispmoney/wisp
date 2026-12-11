@@ -4,11 +4,13 @@ import type {BankTransaction, BankTransactionsResponse} from '@wisp/contracts';
 import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
 import {api} from '@/utils/api';
 
-import {nearbyPayments} from '../utils/nearby-payments';
+import {groupTotal, nearbyPayments} from '../utils/nearby-payments';
 import {recurringQueryKeys} from './recurring-query-keys';
 
 /** Whose payments stand around the open one: its recurring series, else its payee group. */
 export type NearbyScope = {seriesKey: string} | {merchantGroupId: string};
+
+const PAGE_SIZE = 5;
 
 const page = (filter: [string, string], date: string, side: 'older' | 'newer') => {
   const params = new URLSearchParams({
@@ -17,7 +19,7 @@ const page = (filter: [string, string], date: string, side: 'older' | 'newer') =
     'sort[by]': 'date',
     'sort[order]': side === 'older' ? 'DESC' : 'ASC',
     'pagination[pageIndex]': '0',
-    'pagination[pageSize]': '5',
+    'pagination[pageSize]': String(PAGE_SIZE),
   });
   return api.get<BankTransactionsResponse>(`/bank-transactions?${params}`);
 };
@@ -48,12 +50,14 @@ export function useGetNearbyTransactions(
     return {
       shown: undefined,
       below: null,
+      total: null,
       isError: older.isError || newer.isError,
       error: older.error ?? newer.error,
       refetch,
     };
   return {
     ...nearbyPayments(older.data.transactions, newer.data.transactions, transaction.id),
+    total: groupTotal(older.data, newer.data, date!, PAGE_SIZE),
     isError: false,
     error: null,
     refetch,

@@ -508,15 +508,12 @@ test('Home’s text actions and Load more buttons share one style with the month
   const recurring = page.getByRole('region', {name: 'Recurring payment details'});
   styles.push(
     await style(
-      recurring
-        .getByRole('region', {name: 'Payments'})
-        .getByRole('link', {name: 'Open in Transactions'}),
+      recurring.getByRole('region', {name: 'Payments'}).getByRole('link', {name: 'All 45'}),
     ),
   );
-  loadMores.push(await style(recurring.getByRole('button', {name: 'Load more'})));
   headings.push(
     await heading(
-      recurring.getByRole('region', {name: 'Payments'}).getByRole('heading', {name: '45 payments'}),
+      recurring.getByRole('region', {name: 'Payments'}).getByRole('heading', {name: 'Payments'}),
     ),
   );
 

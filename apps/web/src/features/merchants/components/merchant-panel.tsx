@@ -1,12 +1,14 @@
-import {ArrowLeft, FileQuestion} from 'lucide-react';
+import {ArrowLeft, FileQuestion, Store} from 'lucide-react';
 
 import {PropertyHeader, PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
 import {TextBone, TileRowsSkeleton} from '@/features/dashboard/components/loading';
+import {PANEL_CHART_HEIGHTS} from '@/features/dashboard/utils/panel-chart-heights';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {HttpError} from '@/utils/api';
+import {cn} from '@/utils/cn';
 
 import {useGetMerchant} from '../api/use-get-merchant';
 import {MerchantDetail, MerchantPanelButtons} from './merchant-detail';
@@ -51,6 +53,7 @@ export function MerchantPanel({
         <MerchantPanelButtons onBack={onBack} backLabel={backLabel} onClose={onClose} />
         <div role='img' aria-label='Loading merchant' className='grid grid-cols-1 gap-5'>
           <PropertyHeader
+            kind={{icon: Store, label: 'Merchant'}}
             underBack={Boolean(onBack)}
             amount={<TextBone className='w-[5em]' />}
             tile={<Skeleton className='size-7 rounded-full' />}
@@ -70,7 +73,7 @@ export function MerchantPanel({
           </PropertyList>
           <div className='grid gap-3'>
             <p className='text-card-title text-muted-foreground'>Over time</p>
-            <Skeleton className='h-56 rounded-lg' />
+            <Skeleton className={cn(PANEL_CHART_HEIGHTS.panel, 'rounded-lg')} />
           </div>
           <div className='grid gap-1'>
             <p className='text-card-title text-muted-foreground'>Transactions</p>

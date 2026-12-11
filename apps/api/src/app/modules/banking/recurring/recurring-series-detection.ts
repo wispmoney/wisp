@@ -5,6 +5,7 @@ import type {
 	RecurringCadence,
 	RecurringPayment,
 	RecurringPriceChange,
+	RecurringPriceRun,
 	RecurringSeriesDirection,
 	RecurringSeriesFlag,
 	RecurringSeriesStatus,
@@ -71,6 +72,7 @@ export type UndatedRecurringSeries = {
 	 */
 	anchorDay: number | null;
 	priceChange: RecurringPriceChange | null;
+	priceHistory: RecurringPriceRun[] | null;
 	category: BankTransactionCategory | null;
 };
 
@@ -1159,6 +1161,7 @@ type SeriesAmounts = Pick<
 	| 'recentPayments'
 	| 'higherThanUsual'
 	| 'priceChange'
+	| 'priceHistory'
 >;
 
 function fixedAmounts(
@@ -1176,6 +1179,7 @@ function fixedAmounts(
 		recentPayments: [],
 		higherThanUsual: false,
 		priceChange: priceChange(rows, shown),
+		priceHistory: priceHistory(rows),
 	};
 }
 
@@ -1212,6 +1216,7 @@ function variableAmounts(
 			latest.amountCents > highestBefore &&
 			exceeds(latest.amountCents, highestBefore, HIGHER_THAN_USUAL),
 		priceChange: null,
+		priceHistory: null,
 	};
 }
 
@@ -1255,6 +1260,44 @@ function priceChange(rows: readonly RecurringCandidate[], shown: RecurringCandid
 	const before = shownPayment(rows.slice(0, start)).amountCents;
 	if (!exceeds(shown.amountCents, before, PRICE_CHANGE)) return null;
 	return {amount: formatCents(shown.amountCents - before), since: rows[start].date};
+}
+
+/**
+ * A run continues while each payment stays within a price change of the one before, so exchange-rate drift never
+ * starts one. A lone payment between two runs, or a newest one the series does not show yet, is a one-off: it counts in
+ * the run before it, and the runs on either side join when their prices match. Each run reads its last price.
+ */
+function priceHistory(rows: readonly RecurringCandidate[]): RecurringPriceRun[] {
+	const steps: RecurringCandidate[][] = [];
+	for (const row of rows) {
+		const step = steps[steps.length - 1];
+		if (step && !exceeds(row.amountCents, step[step.length - 1].amountCents, PRICE_CHANGE)) step.push(row);
+		else steps.push([row]);
+	}
+	const newestOneOff = shownPayment(rows) !== rows[rows.length - 1];
+	const runs: {priced: RecurringCandidate[]; all: RecurringCandidate[]}[] = [];
+	let carried: RecurringCandidate[] = [];
+	steps.forEach((step, index) => {
+		const last = index === steps.length - 1;
+		const oneOff = step.length === 1 && steps.length > 1 && (!last || newestOneOff);
+		const run = runs[runs.length - 1];
+		if (oneOff && run) run.all.push(...step);
+		else if (oneOff) carried = [...carried, ...step];
+		else if (run && !exceeds(step[0].amountCents, run.priced[run.priced.length - 1].amountCents, PRICE_CHANGE)) {
+			run.priced.push(...step);
+			run.all.push(...step);
+		} else {
+			runs.push({priced: [...step], all: [...carried, ...step]});
+			carried = [];
+		}
+	});
+	if (runs.length === 0) runs.push({priced: carried, all: carried});
+	return runs.map(({priced, all}) => ({
+		amount: formatCents(priced[priced.length - 1].amountCents),
+		from: all[0].date,
+		to: all[all.length - 1].date,
+		count: all.length,
+	}));
 }
 
 /** Stays the same as new payments arrive; decisions follow other changes through their payments. */

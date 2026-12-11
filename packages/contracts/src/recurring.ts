@@ -50,6 +50,16 @@ export type RecurringPriceChange = {
 	since: string;
 };
 
+/** Consecutive payments at one shown price; a one-off charge or a few cents of drift stays in its run. */
+export type RecurringPriceRun = {
+	/** The price shown at the run's last payment. */
+	amount: string;
+	/** Dates of the run's first and last payment. */
+	from: string;
+	to: string;
+	count: number;
+};
+
 /** A variable amount's lowest and highest recent payment. */
 export type RecurringAmountRange = {low: string; high: string};
 
@@ -91,6 +101,8 @@ export type RecurringSeries = {
 	flags: RecurringSeriesFlag[];
 	/** Set until the new price has been paid three times. */
 	priceChange: RecurringPriceChange | null;
+	/** A fixed price's payments, all of them, as runs of one shown price, oldest first; null for a variable amount. */
+	priceHistory: RecurringPriceRun[] | null;
 	/** The owner marked it as not recurring; it is left out of totals. */
 	hidden: boolean;
 	/** Set while the series continues an earlier history, linked or unlinked. */
@@ -101,9 +113,14 @@ export type RecurringSeries = {
 	merchantLogoUrl: string | null;
 	/** What a counted series paid and still owes in `asOf`'s calendar month; null for a hidden or ended series. */
 	thisMonth: RecurringSeriesThisMonth | null;
+	/** The calendar month after `asOf`'s: what a counted series paid early for it, and the payments it expects then. */
+	nextMonth: RecurringSeriesThisMonth | null;
 };
 
-/** A payment made this month: its booking date and amount in the base currency, null until converted. */
+/**
+ * A payment made for a calendar month: its booking date, which can fall a few days into the month before, and its amount
+ * in the base currency, null until converted.
+ */
 export type RecurringPaidPayment = {date: string; amount: string | null};
 
 /**
@@ -131,6 +148,13 @@ export type RecurringThisMonth = {
 	remaining: string;
 };
 
+/** One direction's usual amount for every payment its counted series are expected to make next month. */
+export type RecurringNextMonth = {
+	/** `YYYY-MM` of the calendar month after `asOf`. */
+	month: string;
+	remaining: string;
+};
+
 /** One direction's series and total. */
 export type RecurringSeriesList = {
 	/** Shown before hidden; active before ended; larger monthly cost first. */
@@ -140,6 +164,7 @@ export type RecurringSeriesList = {
 	/** Shown active series left out of the total because a payment is not converted yet. */
 	unconvertedCount: number;
 	thisMonth: RecurringThisMonth;
+	nextMonth: RecurringNextMonth;
 	baseCurrency: string | null;
 };
 

@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {
   BankTransaction,
   MerchantGroup,
@@ -26,8 +26,19 @@ import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
+  expectTheme,
   isInScroller,
+  storeTheme,
 } from '../../utils/layout';
+import {datedPage} from '../../utils/nearby-route';
+import {
+  barFills,
+  chartBars,
+  expectAxisLabelsInside,
+  inspectBar,
+  panelChart,
+  themeColour,
+} from '../../utils/panel-chart';
 import {countAfterToasts} from '../../utils/toasts';
 
 const isInView = (element: Element) => {
@@ -316,6 +327,25 @@ async function mockSignedIn(page: Page) {
   ]);
 }
 
+/** The worst merchant's weeks: amounts in the hundreds of thousands, with money received in most. */
+const worstWeeks: MerchantGroupPeriods = {
+  baseCurrency: 'EUR',
+  interval: 'week',
+  periods: Array.from({length: 12}, (_, index) => {
+    const start = new Date(Date.UTC(2026, 6, 27 + index * 7));
+    const end = new Date(start.getTime() + 6 * 86_400_000);
+    return {
+      start: start.toISOString().slice(0, 10),
+      end: index === 11 ? '2026-10-14' : end.toISOString().slice(0, 10),
+      complete: index < 11,
+      // One week only took money in.
+      spent: index === 4 ? '0.00' : (123456.78 + index * 11111.11).toFixed(2),
+      received: index % 3 ? (98765.43 - index * 1234.5).toFixed(2) : '0.00',
+      count: 100 + index,
+    };
+  }),
+};
+
 async function mockMerchants(page: Page) {
   const requests: URLSearchParams[] = [];
   await page.route(`${API_URL}/merchants/ranking?**`, (route) => {
@@ -421,6 +451,7 @@ for (const viewport of [
     await rows.nth(1).getByRole('button').click();
     await expect(page).toHaveURL(`/insights?merchant=${BRAND}`);
     await expect(panel(page).getByRole('heading', {name: 'Example Burger'})).toBeVisible();
+    await expect(panel(page).locator('header').getByText('Merchant', {exact: true})).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL('/insights/months/2026-10');
     await expect(card).toBeVisible();
@@ -541,7 +572,7 @@ test('every merchant of the period is listed, searchable, and opens in the rail'
   await expect(page).toHaveURL('/insights?period=2025');
 });
 
-test('a later page of merchants or of a merchant’s transactions that fails keeps the loaded ones and tries that page again', async ({
+test('a later page of merchants that fails keeps the loaded ones and tries that page again', async ({
   page,
 }) => {
   await mockSignedIn(page);
@@ -557,7 +588,13 @@ test('a later page of merchants or of a merchant’s transactions that fails kee
     loaded: 2,
     after: 4,
   });
+});
 
+test('a later page of a merchant’s transactions that fails keeps the listed ones and tries that page again', async ({
+  page,
+}) => {
+  await mockSignedIn(page);
+  await mockMerchants(page);
   const transactions = Array.from({length: 25}, (_, index) => {
     const date = `2026-10-${String(25 - index).padStart(2, '0')}`;
     return burgerTransaction(index, {
@@ -569,8 +606,9 @@ test('a later page of merchants or of a merchant’s transactions that fails kee
   });
   await page.route(`${API_URL}/bank-transactions?**`, (route) => {
     const params = new URL(route.request().url()).searchParams;
-    const start = Number(params.get('pagination[pageIndex]')) * 20;
-    return fulfillJson(route, {transactions: transactions.slice(start, start + 20), total: 25});
+    const size = Number(params.get('pagination[pageSize]'));
+    const start = Number(params.get('pagination[pageIndex]')) * size;
+    return fulfillJson(route, {transactions: transactions.slice(start, start + size), total: 25});
   });
   const transactionsLater = await failLaterPages(
     page,
@@ -584,12 +622,22 @@ test('a later page of merchants or of a merchant’s transactions that fails kee
   const list = panel(page).getByRole('region', {name: 'Transactions'});
   await expect(list.getByRole('heading', {name: '25 transactions'})).toBeVisible();
   await expectFailedPageRetried(list, list.getByRole('listitem'), transactionsLater, {
-    loaded: 20,
-    after: 25,
+    loaded: 10,
+    after: 20,
   });
+  expect(
+    await list
+      .getByRole('listitem')
+      .getByRole('link')
+      .evaluateAll((links) =>
+        links.map((link) =>
+          new URL((link as HTMLAnchorElement).href).searchParams.get('transactionId'),
+        ),
+      ),
+  ).toEqual(transactions.slice(0, 20).map(({id}) => id));
 });
 
-test('merchant details lead with the total, then facts, periods, transactions and grouped names', async ({
+test('merchant details lead with the total, then facts, folded statement names, periods and transactions', async ({
   page,
 }) => {
   await page.setViewportSize({width: 375, height: 812});
@@ -619,14 +667,33 @@ test('merchant details lead with the total, then facts, periods, transactions an
       name,
       caption,
       details.getByTestId('merchant-fact').first(),
+      details.getByRole('region', {name: 'Names on your statements'}),
       details.getByRole('region', {name: 'Spending over time'}),
       details.getByRole('region', {name: 'Transactions'}),
-      details.getByRole('region', {name: 'Names on your statements'}),
     ].map(async (part) => (await boxOf(part)).y),
   );
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
 
   const overTime = details.getByRole('region', {name: 'Spending over time'});
+  await expect(chartBars(overTime)).toHaveCount(2);
+  const billFill = await themeColour(page, 'chart-primary');
+  await expect.poll(() => barFills(overTime)).toEqual([billFill]);
+  const note = overTime.getByTestId('chart-readout');
+  const toggle = overTime.getByRole('radiogroup', {name: 'Group spending by'});
+  const chartTop = (await boxOf(panelChart(overTime).locator('svg.recharts-surface'))).y;
+  await inspectBar(page, chartBars(overTime).first());
+  await expect(total).toHaveText('€40.00');
+  await expect(note).toHaveText('Aug 2026');
+  await expect(toggle).toBeHidden();
+  expect((await boxOf(panelChart(overTime).locator('svg.recharts-surface'))).y).toBe(chartTop);
+  await expect(caption).toBeVisible();
+  await inspectBar(page, chartBars(overTime).last());
+  await expect(total).toHaveText('€30.40');
+  await expect(note).toHaveText('Oct 2026 so far');
+  await name.hover();
+  await expect(total).toHaveText('€310.40');
+  await expect(note).toHaveText('');
+  await expect(toggle).toBeVisible();
   await expect(
     overTime.getByRole('table', {name: 'Spending per month'}).getByRole('row'),
   ).toHaveCount(4);
@@ -639,10 +706,13 @@ test('merchant details lead with the total, then facts, periods, transactions an
   ).toBe(true);
 
   const grouped = details.getByRole('region', {name: 'Names on your statements'});
-  await expect(grouped).toContainText('Counted together as Example Burger.');
+  const fold = grouped.getByRole('button', {name: '2 names on your statements'});
+  await expect(grouped.getByTestId('merchant-statement-name')).toHaveCount(0);
+  await fold.click();
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
   await expect(grouped.getByTestId('merchant-statement-name')).toHaveCount(2);
   await expect(grouped.getByTestId('merchant-statement-name').first()).toContainText(
-    '25 transactions€200.40',
+    /^.+25 payments · last .+€200\.40$/,
   );
 
   const transactions = details.getByRole('region', {name: 'Transactions'});
@@ -683,48 +753,78 @@ for (const scenario of [
   {name: 'desktop', width: 1440, scale: 1},
   {name: 'tablet', width: 768, scale: 1},
   {name: 'phone', width: 390, scale: 1},
+  {name: 'phone in dark', width: 390, scale: 1, theme: 'dark' as const},
   {name: 'narrow phone', width: 320, scale: 1},
   {name: 'large amounts', width: 320, scale: 1, amount: '-12345678.90', currency: 'CHF'},
   {name: 'large text', width: 320, scale: 2},
 ]) {
-  test(`transaction details open the payment history of their merchant in place on ${scenario.name}`, async ({
-    page,
-  }) => {
+  test(`transaction details open their merchant in place on ${scenario.name}`, async ({page}) => {
+    test.slow();
     await mockSignedIn(page);
     await mockMerchants(page);
     await mockJson(page, `${API_URL}/merchants/${BRAND}`, worstBurger);
+    const listed = [
+      burgerTransaction(4, {transactionStatus: 'PDNG'}),
+      burgerTransaction(2, {amount: '10.00', category: 'REFUND'}),
+      ...Array.from({length: 23}, (_, index) => {
+        const day = `2026-09-${String(28 - index).padStart(2, '0')}`;
+        return burgerTransaction(10 + index, {
+          transactionDate: day,
+          bookingDate: day,
+          valueDate: day,
+          displayDescription: `Example Burger NL ${UNBROKEN_NAME}`,
+          amount: scenario.amount ?? '-123456.78',
+          currency: scenario.currency ?? 'EUR',
+        });
+      }),
+    ];
+    let answerSecond = () => {};
+    const secondAnswered = new Promise<void>((resolve) => (answerSecond = resolve));
+    await page.route(`${API_URL}/bank-transactions?**`, async (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      if (!params.has('filter[merchantGroup]')) return route.fallback();
+      if ([...params.keys()].some((key) => key.includes('date')))
+        return fulfillJson(route, datedPage(listed, params));
+      const index = Number(params.get('pagination[pageIndex]'));
+      if (index === 1) await secondAnswered;
+      const size = Number(params.get('pagination[pageSize]'));
+      // A transaction synced after the first read moves every later page down by one.
+      const start = Math.max(0, index * size - 1);
+      return fulfillJson(route, {transactions: listed.slice(start, start + size), total: 25});
+    });
     const transaction = burgerTransaction(4, {
       amount: scenario.amount ?? '-8.00',
       currency: scenario.currency ?? 'EUR',
     });
     await mockJson(page, `${API_URL}/bank-transactions/${transaction.id}`, transaction);
     await page.setViewportSize({width: scenario.width, height: 844});
+    if (scenario.theme) await storeTheme(page, scenario.theme);
     const sort = encodeURIComponent('{"by":"amount","order":"DESC"}');
     await page.goto(`/transactions?search=Burger&sort=${sort}`);
+    if (scenario.theme) await expectTheme(page, scenario.theme);
     await page.getByTestId(`bank-transaction-row-${transaction.id}`).getByRole('button').click();
     const inspector = page.getByTestId('bank-transaction-inspector');
-    const history = inspector.getByRole('button', {name: 'Payment history'});
-    await expect(history).toBeVisible();
+    const history = inspector.getByTestId('merchant-link');
+    await expect(history).toHaveText(`Merchant${UNBROKEN_NAME}41 payments since Oct 2025`);
+    const kind = inspector.locator('header').getByText('Transaction', {exact: true});
     const around = inspector.getByRole('list', {name: 'Payments around this one'});
     await expect(around.getByTestId('history-payment')).toHaveText([
       /^14 Oct 2026This payment-€8\.00$/,
       /^12 Oct 2026\+?€10\.00$/,
+      /^28 Sep 2026/,
     ]);
     await expect(around.locator('[aria-current="true"]')).toContainText('14 Oct 2026');
+    await expect(inspector.getByTestId('history-all-payments')).toHaveText('All 25 payments');
     // Two payments have no converted amount, so no total is shown; payments in two months only draw no bars.
-    await expect(inspector.getByTestId('history-figure')).toHaveText([
-      'Payments41',
-      'SinceOct 2025',
-    ]);
     await expect(inspector.getByRole('status', {name: 'Loading months'})).toHaveCount(0);
     await expect(inspector.getByTestId('merchant-months')).toHaveCount(0);
     const listView = new URL(page.url()).search;
     expect(listView).toContain('search=Burger');
     expect(listView).toContain('amount');
-    if (scenario.scale > 1) {
-      // Enlarge text without also doubling rem-based padding and icon dimensions.
-      await inspector.evaluate((root, scale) => {
-        const text = [...root.querySelectorAll<HTMLElement>('h2, p, span, a')].map((el) => ({
+    // Enlarge text without also doubling rem-based padding and icon dimensions.
+    const enlarge = (root: Locator) =>
+      root.evaluate((element: Element, scale: number) => {
+        const text = [...element.querySelectorAll<HTMLElement>('h2, p, span, a')].map((el) => ({
           el,
           size: parseFloat(getComputedStyle(el).fontSize),
           line: parseFloat(getComputedStyle(el).lineHeight),
@@ -734,7 +834,7 @@ for (const scenario of [
           if (Number.isFinite(line)) el.style.lineHeight = `${line * scale}px`;
         }
       }, scenario.scale);
-    }
+    if (scenario.scale > 1) await enlarge(inspector);
     await animationsSettled(inspector);
     const amount = inspector.getByTestId('bank-transaction-detail-amount');
     const properties = inspector.getByTestId('transaction-properties');
@@ -753,7 +853,7 @@ for (const scenario of [
     const body = inspector
       .getByTestId('bank-transaction-inspector-body')
       .locator('[data-radix-scroll-area-viewport]');
-    for (const locator of [amount, date, type, history]) {
+    for (const locator of [kind, amount, date, type, history]) {
       await body.hover();
       await expect(async () => {
         if (!(await locator.evaluate(isInView))) await page.mouse.wheel(0, 120);
@@ -774,18 +874,67 @@ for (const scenario of [
       expect(amountBox.height).toBeLessThan(font.line * 1.5);
     } else expect(font.size).toBeGreaterThanOrEqual(font.root * 1.875);
     await expectNoHorizontalOverflow(page);
+    // The transaction's details draw this merchant's months from the same request, and expect too few for bars.
+    await page.route(`${API_URL}/merchants/${BRAND}/periods?**`, (route) =>
+      new URL(route.request().url()).searchParams.get('interval') === 'week'
+        ? fulfillJson(route, worstWeeks)
+        : route.fallback(),
+    );
     if (scenario.scale > 1) {
       await history.focus();
       await page.keyboard.press('Enter');
     } else {
       await history.click();
     }
-    const merchant = inspector.getByRole('region', {name: 'Payment history'});
+    const merchant = inspector.getByRole('region', {name: 'Merchant', exact: true});
     await expect(merchant.getByRole('heading', {name: UNBROKEN_NAME})).toBeVisible();
+    await expect(merchant.locator('header').getByText('Merchant', {exact: true})).toBeVisible();
     await expect(merchant).toBeFocused();
     expect(new URL(page.url()).search).toBe(listView);
     await expect(amount).toBeHidden();
+    // The pointer rests where the button was, which may now be over the chart.
+    await merchant.getByRole('heading', {name: UNBROKEN_NAME}).hover();
     await expect(merchant.getByTestId('merchant-total')).toHaveText('€1,234,567.89');
+    const overTime = merchant.getByRole('region', {name: 'Spending over time'});
+    await overTime.getByRole('radio', {name: 'Week'}).click();
+    await expect(chartBars(overTime)).toHaveCount(19);
+    const fills = new Set([
+      await themeColour(page, 'chart-primary'),
+      await themeColour(page, 'chart-in'),
+    ]);
+    await expect.poll(async () => new Set(await barFills(overTime))).toEqual(fills);
+    const lastBar = chartBars(overTime).last();
+    await merchant.hover();
+    await expect(async () => {
+      if (!(await lastBar.evaluate(isInView))) await page.mouse.wheel(0, 120);
+      expect(await lastBar.evaluate(isInView)).toBe(true);
+    }).toPass();
+    await animationsSettled(inspector);
+    await expectAxisLabelsInside(overTime);
+    const headline = merchant.getByTestId('merchant-total');
+    const note = overTime.getByTestId('chart-readout');
+    const [before, chartBefore] = await Promise.all([
+      boxOf(headline),
+      boxOf(panelChart(overTime).locator('svg.recharts-surface')),
+    ]);
+    await inspectBar(page, lastBar);
+    await expect(headline).toHaveText('€245,678.99');
+    await expect(note).toHaveText('Week of 12 Oct 2026 so far · +€85,185.93 received');
+    expect((await boxOf(headline)).height).toBe(before.height);
+    expect((await boxOf(panelChart(overTime).locator('svg.recharts-surface'))).y).toBe(
+      chartBefore.y,
+    );
+    await expectNoHorizontalOverflow(page);
+    await inspectBar(page, chartBars(overTime).nth(2));
+    await expect(headline).toHaveText('+€93,827.43');
+    await expect(headline).toHaveCSS('color', await themeColour(page, 'success'));
+    await expect(note).toHaveText('Week of 24 Aug 2026');
+    expect((await boxOf(panelChart(overTime).locator('svg.recharts-surface'))).y).toBe(
+      chartBefore.y,
+    );
+    await overTime.getByText('Over time', {exact: true}).hover();
+    await expect(headline).toHaveText('€1,234,567.89');
+    await expect(note).toHaveText('');
     await expect(merchant.getByTestId('merchant-fact')).toHaveText([
       'Average€123,456.78',
       'How oftenAbout weekly',
@@ -796,8 +945,32 @@ for (const scenario of [
       'Not in totals2 transactions without a converted amount',
     ]);
     await expectNoHorizontalOverflow(page);
+    const listItems = merchant.getByRole('region', {name: 'Transactions'}).getByRole('listitem');
+    await expect(listItems).toHaveCount(10);
+    const loadMore = merchant.getByRole('button', {name: 'Load more'});
+    try {
+      await loadMore.click();
+      await expect(loadMore).toHaveAttribute('aria-busy', 'true');
+      await expect(listItems).toHaveCount(10);
+    } finally {
+      answerSecond();
+    }
+    await expect(listItems).toHaveCount(20);
+    expect(
+      await listItems
+        .getByRole('link')
+        .evaluateAll((links) =>
+          links.map((link) =>
+            new URL((link as HTMLAnchorElement).href).searchParams.get('transactionId'),
+          ),
+        ),
+    ).toEqual(listed.slice(0, 20).map(({id}) => id));
+    const names = merchant.getByRole('region', {name: 'Names on your statements'});
+    await names.getByRole('button', {name: '3 names on your statements'}).click();
+    if (scenario.scale > 1) await enlarge(merchant);
+    await expectNoHorizontalOverflow(page);
     await animationsSettled(inspector);
-    // Nothing reaches past the panel: the name wraps to two lines at most and the statement names wrap whole.
+    // Nothing reaches past the panel: the name wraps to two lines at most and a statement name is cut short.
     const spill = await merchant.evaluate((root) => {
       const {left, right} = root.getBoundingClientRect();
       // The chart's drawing and the table that says it in words lay themselves out.
@@ -810,7 +983,6 @@ for (const scenario of [
         .map((node) => `${node.tagName} ${node.className} ${node.textContent?.slice(0, 40)}`);
     });
     expect(spill).toEqual([]);
-    const names = merchant.getByRole('region', {name: 'Names on your statements'});
     await expect(names.getByTestId('merchant-statement-name')).toHaveCount(3);
     for (const item of await names.getByTestId('merchant-statement-name').all())
       expect(await item.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
@@ -852,6 +1024,7 @@ for (const scenario of [
     await expect(history).toBeInViewport();
 
     await history.click();
+    await expect(listItems).toHaveCount(10);
     await page.evaluate(() => ((window as {samePage?: boolean}).samePage = true));
     await rows.first().click();
     await expect(merchant).toHaveCount(0);
@@ -880,7 +1053,7 @@ for (const scenario of [
   });
 }
 
-test('payment history that fails to load says so once and goes back to the transaction', async ({
+test('a merchant that fails to load says so once and goes back to the transaction', async ({
   page,
 }) => {
   await mockSignedIn(page);
@@ -892,10 +1065,10 @@ test('payment history that fails to load says so once and goes back to the trans
   await page.setViewportSize({width: 390, height: 844});
   await page.goto(`/transactions?transactionId=${transaction.id}`);
   const inspector = page.getByTestId('bank-transaction-inspector');
-  await inspector.getByRole('button', {name: 'Payment history'}).click();
-  const merchant = inspector.getByRole('region', {name: 'Payment history'});
-  await expect(merchant.getByText("Couldn't load this merchant")).toHaveCount(1);
-  await expect(page.getByText("Couldn't load this merchant")).toHaveCount(1);
+  await inspector.getByTestId('merchant-link').click();
+  const merchant = inspector.getByRole('region', {name: 'Merchant', exact: true});
+  await expect(merchant.getByText("Couldn't load this merchant", {exact: true})).toHaveCount(1);
+  await expect(page.getByText("Couldn't load this merchant", {exact: true})).toHaveCount(1);
   await merchant.getByRole('button', {name: 'Transaction'}).click();
   await expect(merchant).toHaveCount(0);
   await expect(inspector.getByTestId('bank-transaction-detail-amount')).toBeVisible();
@@ -905,10 +1078,7 @@ test.describe('on a touch phone', () => {
   test.use({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
 
   for (const entry of ['Insights', 'transaction details'] as const) {
-    test(`a finger scrolls a merchant's payment history opened from ${entry}`, async ({
-      page,
-      browserName,
-    }) => {
+    test(`a finger scrolls a merchant opened from ${entry}`, async ({page, browserName}) => {
       test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
       await mockSignedIn(page);
       await mockMerchants(page);
@@ -920,7 +1090,7 @@ test.describe('on a touch phone', () => {
         const transaction = burgerTransaction(4);
         await mockJson(page, `${API_URL}/bank-transactions/${transaction.id}`, transaction);
         await page.goto(`/transactions?transactionId=${transaction.id}`);
-        await sheet.getByRole('button', {name: 'Payment history'}).click();
+        await sheet.getByTestId('merchant-link').click();
       }
       const transactions = sheet.getByRole('region', {name: 'Transactions'});
       await expect(transactions.getByRole('heading', {name: '2 transactions'})).toBeAttached();
@@ -957,7 +1127,7 @@ test.describe('on a touch phone', () => {
   }
 });
 
-test('a payment opened from Recurring opens payments from its payment history in place', async ({
+test('a payment opened from Recurring opens payments from its merchant in place', async ({
   page,
 }) => {
   await mockSignedIn(page);
@@ -971,8 +1141,8 @@ test('a payment opened from Recurring opens payments from its payment history in
   const transaction = burgerTransaction(4);
   const address = `/recurring?series=${key}&payment=${transaction.id}`;
   await page.goto(address);
-  await page.getByRole('button', {name: 'Payment history'}).click();
-  const merchant = page.getByRole('region', {name: 'Payment history'});
+  await page.getByTestId('merchant-link').click();
+  const merchant = page.getByRole('region', {name: 'Merchant', exact: true});
   await merchant
     .getByRole('region', {name: 'Transactions'})
     .getByRole('link', {name: /This payment/})
@@ -985,7 +1155,7 @@ test('a payment opened from Recurring opens payments from its payment history in
   // Another payment opens in the same place, with Back to the series.
   const refund = burgerTransaction(2, {amount: '10.00', category: 'REFUND'});
   await mockJson(page, `${API_URL}/bank-transactions/${refund.id}`, refund);
-  await page.getByRole('button', {name: 'Payment history'}).click();
+  await page.getByTestId('merchant-link').click();
   await merchant
     .getByRole('region', {name: 'Transactions'})
     .getByRole('link', {name: /Example Burger NL/})
@@ -1130,9 +1300,10 @@ test.describe('with seeded transactions', () => {
     const inspector = page.getByTestId('bank-transaction-inspector');
     await expect(inspector.getByTestId('bank-transaction-detail-amount')).toHaveText('+€20.00');
     await expect(inspector.getByRole('heading', {name: 'Example Outfitter'})).toBeVisible();
-    await inspector.getByRole('button', {name: 'Payment history'}).click();
+    await expect(inspector.getByTestId('merchant-link')).toContainText('Example Outfitter');
+    await inspector.getByTestId('merchant-link').click();
 
-    const merchant = page.getByRole('region', {name: 'Payment history'});
+    const merchant = page.getByRole('region', {name: 'Merchant', exact: true});
     await expect(merchant.getByRole('heading', {name: 'Example Outfitter'})).toBeVisible();
     await expect(merchant.getByTestId('merchant-total')).toHaveText('€40.00');
     await expect(merchant.getByTestId('merchant-fact')).toHaveText([
