@@ -1,4 +1,8 @@
-import {extractProcessorCollectedBusinessName, getBankTransactionDisplayDescription} from './bank-transaction-display';
+import {
+	extractProcessorCollectedBusinessName,
+	extractStructuredCounterpartyName,
+	getBankTransactionDisplayDescription,
+} from './bank-transaction-display';
 
 describe('extractProcessorCollectedBusinessName', () => {
 	it.each([
@@ -87,6 +91,19 @@ describe('extractProcessorCollectedBusinessName', () => {
 	});
 });
 
+describe('extractStructuredCounterpartyName', () => {
+	it.each([
+		['SEPA Overboeking Naam: Example Shop Omschrijving: Rent', 'Example Shop'],
+		['SEPA Overboeking IBAN: NL91ABNA0417164300 Naam: Example Shop', 'Example Shop'],
+		['SEPA Overboeking Naam: Omschrijving: Rent', null],
+		['SEPA Overboeking Naam: Kenmerk: example-reference', null],
+		['SEPA Overboeking IBAN: NL91ABNA0417164300 Naam:', null],
+		['SEPA Overboeking Naam: Omschrijving: Rent Naam: Example Shop', null],
+	])('reads the name field of %s as %s', (description, expected) => {
+		expect(extractStructuredCounterpartyName(description)).toBe(expected);
+	});
+});
+
 describe('getBankTransactionDisplayDescription', () => {
 	it.each([
 		{
@@ -95,6 +112,12 @@ describe('getBankTransactionDisplayDescription', () => {
 				'SEPA iDEAL/Wero IBAN: NL00TEST0000000000 BIC: TESTNL2A Naam: Example Shop Omschrijving: order-123 Kenmerk: reference',
 			counterpartyName: null,
 			expected: 'Example Shop',
+		},
+		{
+			name: 'keeps a SEPA line with an empty name field whole',
+			description: 'SEPA Overboeking Naam: Omschrijving: Rent',
+			counterpartyName: null,
+			expected: 'SEPA Overboeking Naam: Omschrijving: Rent',
 		},
 		{
 			name: 'names the legal business collected by a processor in a SEPA direct debit',

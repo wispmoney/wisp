@@ -34,8 +34,11 @@ export function normalizeBankTransactionText(value: string | null | undefined): 
 	return normalizedValue || null;
 }
 
+// Only the first name field names the payee: a later "Naam:" belongs to the remittance text.
+const SEPA_NAME_PATTERN = /^sepa\b.*?\bnaam:(.*?)(?=\s+(?:omschrijving|kenmerk|machtiging|iban|bic):|$)/i;
+
 export function extractStructuredCounterpartyName(description: string): string | null {
-	const match = description.match(/^sepa\b.*?\bnaam:\s*(.+?)(?=\s+(?:omschrijving|kenmerk|machtiging|iban|bic):|$)/i);
+	const match = description.match(SEPA_NAME_PATTERN);
 	return match?.[1]?.trim() || null;
 }
 
