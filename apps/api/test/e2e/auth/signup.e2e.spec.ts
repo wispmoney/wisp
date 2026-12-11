@@ -140,6 +140,7 @@ describe('AuthController - Signup', () => {
 
 		it("creates an account from an email and password alone, in the browser's time zone, and sends the welcome email", async () => {
 			const signUpDto = {...createAccountCredentials(), timeZone: 'Europe/Lisbon'};
+			const signedUpFrom = Date.now();
 
 			await signUp(signUpDto).expect(202);
 
@@ -148,6 +149,7 @@ describe('AuthController - Signup', () => {
 			expect(account.isEmailVerified).toBe(false);
 			expect(account.baseCurrency).toBeNull();
 			expect(account.timeZone).toBe('Europe/Lisbon');
+			expect(account.passwordChangedAt!.getTime()).toBeGreaterThanOrEqual(signedUpFrom);
 			// Test stacks give new accounts bank sync (BANK_SYNC_DEFAULT).
 			expect(account.bankSyncEnabled).toBe(true);
 			await expectWelcomeEmail(signUpDto.email, '');
@@ -364,9 +366,13 @@ describe('AuthController - Signup', () => {
 				return cleanupDone as ReturnType<typeof cleanUp>;
 			});
 
+			const replacedFrom = Date.now();
 			await signUp({email: credentials.email, password: newPassword}).expect(202);
 
 			expect(oldCodeRightAfterReplacing).toBe(400);
+			expect((await storedAccount(credentials.email)).passwordChangedAt!.getTime()).toBeGreaterThanOrEqual(
+				replacedFrom,
+			);
 			expect(await lateLogin.finish()).toBe(200);
 			await firstSession.get('/accounts/me').expect(401);
 			await lateLogin.agent.get('/accounts/me').expect(401);

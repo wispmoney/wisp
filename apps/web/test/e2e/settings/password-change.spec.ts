@@ -1,3 +1,5 @@
+import {format} from 'date-fns';
+
 import {expect, test} from '../../fixtures';
 import {settingsDialog} from '../../utils/settings';
 
@@ -15,6 +17,10 @@ test.describe('Account Settings: Password change', () => {
   }) => {
     const newPassword = 'newSecurePassword123';
     const {page, changePasswordButton} = securitySettingsPage;
+    // A new account's password was set at sign-up, today.
+    const lastChanged = `PasswordLast changed ${format(new Date(), 'd MMM yyyy')}Change`;
+    const passwordRow = settingsDialog(page).locator('#setting-password');
+    await expect(passwordRow).toHaveText(lastChanged);
     await expect(changePasswordButton).toHaveAccessibleName('Change password');
     await changePasswordButton.click();
     const settings = settingsDialog(page);
@@ -47,6 +53,7 @@ test.describe('Account Settings: Password change', () => {
       release();
     }
     await expect(securitySettingsPage.passwordChangedSuccessToast).toBeVisible();
+    await expect(passwordRow).toHaveText(lastChanged);
     await expect(securitySettingsPage.confirmPasswordButton).toHaveText('Change password');
     await settings.getByRole('button', {name: 'Back to Security'}).click();
     await expect(form).toBeHidden();

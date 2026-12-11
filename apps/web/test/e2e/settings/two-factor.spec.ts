@@ -73,6 +73,8 @@ test.describe('Settings: two-factor authentication', () => {
       name: 'Turn off two-factor authentication',
       exact: true,
     });
+    const state = settings.locator('#setting-two-factor');
+    await expect(state).toContainText('Two-factor authenticationOffTurn on');
     await expect(turnOn).toHaveText('Turn on');
     await expectAccessible(page);
 
@@ -159,6 +161,7 @@ test.describe('Settings: two-factor authentication', () => {
     await saved.getByRole('button', {name: 'Done', exact: true}).click();
     await expect(setup).toBeHidden();
     await expect(turnOffButton).toHaveText('Turn off');
+    await expect(state).toContainText('Two-factor authenticationOnTurn off');
     await expect(turnOffButton).toBeFocused();
 
     await page.setViewportSize({width: 1280, height: 800});
@@ -205,6 +208,7 @@ test.describe('Settings: two-factor authentication', () => {
     await turnOff.getByRole('button', {name: 'Turn off', exact: true}).click();
     await expect(turnOff).toBeHidden();
     await expect(settings).toBeVisible();
+    await expect(state).toContainText('Two-factor authenticationOffTurn on');
     await expect(turnOn).toBeFocused();
   });
 });

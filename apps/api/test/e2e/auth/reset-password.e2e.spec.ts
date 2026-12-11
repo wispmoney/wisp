@@ -137,6 +137,7 @@ describe('AuthController - Reset Password', () => {
 				password: currentPassword,
 			});
 			const newPassword = uniquePassword();
+			const resetFrom = Date.now();
 
 			const response = await verifyReset({token: resetToken, newPassword}).expect(200);
 			expect(response.body.message).toBe(PASSWORD_RESET_SUCCESS);
@@ -154,7 +155,12 @@ describe('AuthController - Reset Password', () => {
 			);
 
 			await login(currentPassword).expect(401);
-			await login(newPassword).expect(200);
+			const {body: me} = await (
+				await loginAgent(httpServer, PW_RESET_ACCOUNT_EMAIL, newPassword)
+			)
+				.get('/accounts/me')
+				.expect(200);
+			expect(Date.parse(me.passwordChangedAt)).toBeGreaterThanOrEqual(resetFrom);
 			currentPassword = newPassword;
 		});
 

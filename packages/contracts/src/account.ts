@@ -14,6 +14,8 @@ export type Account = {
 	bankSyncEnabled: boolean;
 	/** Whether login asks for an authenticator app's code after the password. */
 	twoFactorEnabled: boolean;
+	/** When the password was last set; null for an account whose password was set before Wisp kept this. */
+	passwordChangedAt: string | null;
 	/** Whether the account may open the operator stats page, once its session passed two-factor authentication. */
 	isOperator: boolean;
 	/**

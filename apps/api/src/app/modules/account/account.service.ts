@@ -49,7 +49,10 @@ export class AccountService {
 
 	/** False when the account was confirmed first: a confirmed account's password changes only through its owner. */
 	async replaceUnconfirmedPassword(id: Account['id'], password: Account['password']): Promise<boolean> {
-		const result = await this.accountRepository.update({id, isEmailVerified: false}, {password});
+		const result = await this.accountRepository.update(
+			{id, isEmailVerified: false},
+			{password, passwordChangedAt: new Date()},
+		);
 		return result.affected === 1;
 	}
 
@@ -84,7 +87,9 @@ export class AccountService {
 	/** A new account: bank sync from `BANK_SYNC_DEFAULT`, every other column its default. */
 	async save(fields: Pick<Account, 'email' | 'password' | 'timeZone' | 'signUpRef' | 'signUpReferrer'>) {
 		const bankSyncEnabled = this.configurationService.get('BANK_SYNC_DEFAULT');
-		return this.accountRepository.save(this.accountRepository.create({...fields, name: '', bankSyncEnabled}));
+		return this.accountRepository.save(
+			this.accountRepository.create({...fields, name: '', bankSyncEnabled, passwordChangedAt: new Date()}),
+		);
 	}
 
 	/**
