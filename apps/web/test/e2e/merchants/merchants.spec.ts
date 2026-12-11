@@ -616,6 +616,16 @@ test('a later page of merchants or of a merchant’s transactions that fails kee
     loaded: 10,
     after: 20,
   });
+  expect(
+    await list
+      .getByRole('listitem')
+      .getByRole('link')
+      .evaluateAll((links) =>
+        links.map((link) =>
+          new URL((link as HTMLAnchorElement).href).searchParams.get('transactionId'),
+        ),
+      ),
+  ).toEqual(transactions.slice(0, 20).map(({id}) => id));
 });
 
 test('merchant details lead with the total, then facts, periods, transactions and grouped names', async ({

@@ -90,7 +90,6 @@ async function readBar(page: Page) {
   const before = await boxOf(page.getByTestId('recurring-figure'));
   await part.hover();
   await expect(chart.getByTestId('chart-readout')).not.toHaveText('');
-  // An icon shows only beside a note that fits whole.
   const readout = chart.getByTestId('chart-readout');
   if (await readout.locator('svg').count())
     expect
@@ -236,3 +235,29 @@ for (const [name, lists] of [
     });
   }
 }
+
+test('a category whose name and amount fill a phone title line drops its icon there, and shows it again once there is room', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 320, height: 900});
+  await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
+  await mockRecurringPage(page, worstCaseRecurring());
+  await page.goto('/recurring');
+  await page.getByRole('radio', {name: 'All', exact: true}).click();
+  const chart = page.getByTestId('recurring-chart');
+  const readout = chart.getByTestId('chart-readout');
+  const parts = chart.getByTestId('recurring-bar-segment');
+  const widths = await parts.evaluateAll((all) =>
+    all.map((one) => (one as HTMLElement).offsetWidth),
+  );
+  const part = parts.nth(widths.indexOf(Math.max(...widths)));
+  const title = page.getByRole('heading', {name: 'Recurring', level: 1});
+  await atLargeText(page, async () => {
+    await part.hover();
+    await expect(readout).toContainText('€107,576.64 a month');
+    await expect(readout.locator('svg')).toHaveCount(0);
+    await title.hover();
+  });
+  await part.hover();
+  await expect(readout.locator('svg')).toHaveCount(1);
+});

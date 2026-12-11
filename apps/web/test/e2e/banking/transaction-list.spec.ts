@@ -3050,18 +3050,19 @@ for (const theme of ['light', 'dark'] as const) {
               paths.map((bar) => [
                 getComputedStyle(bar).fill,
                 bar.getAttribute('fill-opacity'),
-                bar.getAttribute('stroke') !== 'none' && bar.getAttribute('stroke') !== null,
+                [null, 'none'].includes(bar.getAttribute('stroke'))
+                  ? null
+                  : bar.getAttribute('stroke-opacity'),
               ]),
             );
             const [primary, chartIn] = await Promise.all([
               themeColour(page, 'chart-primary'),
               themeColour(page, 'chart-in'),
             ]);
-            // This payment's month at full strength, the others faded, none outlined but the money back.
             expect(bars).toEqual([
-              [primary, '0.5', false],
-              [primary, '1', false],
-              [chartIn, '0.1', true],
+              [primary, '0.5', null],
+              [primary, '1', null],
+              [chartIn, '0.1', '0.5'],
             ]);
             await expect(cells(11)).toHaveText(['October 2026', '+€80.00 back', '1 payment']);
             outflowBar = primary;

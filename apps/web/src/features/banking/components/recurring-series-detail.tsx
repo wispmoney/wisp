@@ -41,10 +41,8 @@ import {
 import {SeriesTile} from './recurring-series-tile';
 import {TransactionListRow} from './transaction-list-row';
 
-/** Payments listed in the panel; the rest are in Transactions. */
-/** Payments in a varying amount's chart: the latest twelve, enough to see how much it moves. */
-/** Payments listed at first, and how many more each Load more adds. */
 const LISTED = 10;
+/** Payments in a varying amount's chart: the latest twelve, enough to see how much it moves. */
 const CHART_SIZE = 12;
 
 const weekday = (date: string) => format(parseCalendarDate(date), 'EEE d MMM');

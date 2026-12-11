@@ -51,15 +51,15 @@ export function PanelChartTitle({
 }) {
   // Where an inspected amount can't fit beside the title, the title gives way first.
   const amountFirst = !!note?.amount;
-  // An icon shows only while the note still fits whole beside it; a cut-off name or amount drops it.
   const readout = useRef<HTMLParagraphElement>(null);
-  const [cramped, setCramped] = useState<string | null>(null);
-  const showIcon = !!note?.icon && cramped !== note.when;
+  const [iconDroppedFor, setIconDroppedFor] = useState<string | null>(null);
+  if (!note && iconDroppedFor !== null) setIconDroppedFor(null);
+  const showIcon = !!note?.icon && iconDroppedFor !== note.when;
   useLayoutEffect(() => {
     const line = readout.current;
     if (!showIcon || !line || !note) return;
-    const cut = [line, ...line.children].some((part) => part.scrollWidth > part.clientWidth);
-    if (cut) setCramped(note.when);
+    if ([line, ...line.children].some((part) => part.scrollWidth > part.clientWidth))
+      setIconDroppedFor(note.when);
   }, [note, showIcon]);
   return (
     <div className='flex min-h-7 min-w-0 items-center gap-3'>
@@ -229,6 +229,7 @@ export function PanelBarChart({
                       stroke={edge}
                       strokeWidth={edgeWidth}
                       fillOpacity={faded(index) ? fill / 2 : fill}
+                      strokeOpacity={faded(index) ? 0.5 : 1}
                     />
                   ))}
               </Bar>

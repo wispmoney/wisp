@@ -65,7 +65,6 @@ for (const viewport of [
     expect(await boxOf(page.locator('main section[aria-label] h2').first())).toEqual(listTop);
     await segments.nth(2).hover();
     await expect(readout).toHaveText('Still due · €40.00');
-    // The part under the pointer stands out by its thickness, the others by fading.
     await expect
       .poll(() =>
         segments.evaluateAll((parts) =>
@@ -155,7 +154,6 @@ for (const viewport of [
     );
     await chart.getByTestId('recurring-bar-segment').nth(2).hover();
     await expect(chart.getByTestId('chart-readout')).toHaveText('Insurance · €30.00 a month');
-    // The category's icon leads its name.
     await expect(chart.getByTestId('chart-readout').locator('svg')).toHaveCount(1);
     expect(await listTop()).toBe(monthTop);
     await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();

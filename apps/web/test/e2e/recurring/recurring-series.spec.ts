@@ -10,7 +10,13 @@ import {formatBankTransactionCompactDate} from '../../../src/features/banking/ut
 import {createAccount} from '../../data/account.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson, mockBankConnections, mockJson} from '../../utils/api-mocks';
+import {
+  expectFailedPageRetried,
+  failLaterPages,
+  fulfillJson,
+  mockBankConnections,
+  mockJson,
+} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {
   barFills,
@@ -1158,15 +1164,21 @@ test('drills recurring series through to exactly their payments', async ({page})
       await page.goto(`/recurring?series=${entry.key}&payment=totals`);
       await expect(detail(page)).toBeVisible();
       await expect(page).not.toHaveURL(/[?&]payment=/);
-      // Ten more at a time, until every payment is listed.
+      const laterPages = await failLaterPages(page, '**/bank-transactions?**', (params) => {
+        const index = params.get('pagination[pageIndex]');
+        return params.get('filter[recurringSeriesKey]') === entry.key && index !== '0'
+          ? index
+          : null;
+      });
       const loadMore = detail(page).getByRole('button', {name: 'Load more'});
       await loadMore.click();
       await expect(listed).toHaveCount(20);
-      await loadMore.click();
-      await expect(listed).toHaveCount(30);
+      await expectFailedPageRetried(detail(page), listed, laterPages, {loaded: 20, after: 30});
       await loadMore.click();
       await expect(listed).toHaveCount(payments.length);
-      await expect(listed.last()).toHaveAttribute('data-transaction-id', payments[0].id);
+      expect(
+        await listed.evaluateAll((rows) => rows.map((row) => row.dataset.transactionId)),
+      ).toEqual(payments.map(({id}) => id).reverse());
       await expect(loadMore).toBeHidden();
     } else if (payments.length <= 10) {
       await expect(detail(page).getByRole('button', {name: 'Load more'})).toBeHidden();
