@@ -89,7 +89,12 @@ export function SettingsPickerRow({
             onEscapeKeyDown={escapeToTopmost}
             align='start'
             aria-label={label}
-            className='flex h-96 w-80 flex-col p-0'
+            // The list opens with nothing focused, so the search doesn't light up; Tab reaches it.
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              (event.currentTarget as HTMLElement).focus();
+            }}
+            className='flex h-96 w-(--radix-popover-trigger-width) min-w-80 flex-col p-0'
           >
             {body}
           </PopoverContent>

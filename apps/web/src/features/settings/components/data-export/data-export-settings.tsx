@@ -5,8 +5,10 @@ import {format} from 'date-fns';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {PropertyGroup} from '@/components/shared/property-list';
 import {LoadErrorState} from '@/components/shared/state-message';
+import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
+import {cn} from '@/utils/cn';
 
 import {useDownloadDataExport, useLatestDataExport} from '../../api/use-data-export';
 import {DataExportDialog} from './data-export-dialog';
@@ -65,11 +67,7 @@ export function DataExportSettings() {
   const {data: latest, isPending, isError, error, refetch} = useLatestDataExport();
 
   return (
-    <PropertyGroup
-      id='setting-export'
-      title='Export'
-      description='A copy of everything in your account, to keep or to take elsewhere.'
-    >
+    <PropertyGroup id='setting-export' title='Export'>
       {isError && (
         <LoadErrorState
           size='section'
@@ -82,27 +80,26 @@ export function DataExportSettings() {
       {!isError && !isPending && (
         <>
           {latest && <LatestExport latest={latest} />}
-          <div className={ROW}>
+          <div className={cn(ROW, 'items-start')}>
             <p className='min-w-0 flex-1 text-body-small text-muted-foreground'>
-              Transactions as a CSV you can import again, and everything else as JSON.
+              A copy of everything in your account, to keep or to take elsewhere. Transactions come
+              as a CSV you can import again, and everything else as JSON. For some transactions
+              only, filter the{' '}
+              <Link to='/transactions' className='underline underline-offset-2'>
+                Transactions
+              </Link>{' '}
+              list and choose Export this view.
             </p>
             <DataExportDialog>
-              <Button
-                variant='outline'
+              <TextAction
+                className='-mr-2 shrink-0'
                 disabled={latest?.status === 'building'}
                 data-testid='data-export-button'
               >
                 Export all data
-              </Button>
+              </TextAction>
             </DataExportDialog>
           </div>
-          <p className='pt-3 text-body-small text-muted-foreground'>
-            For some transactions only, filter the{' '}
-            <Link to='/transactions' className='underline underline-offset-2'>
-              Transactions
-            </Link>{' '}
-            list and choose Export this view.
-          </p>
         </>
       )}
     </PropertyGroup>

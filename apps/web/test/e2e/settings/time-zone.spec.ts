@@ -58,6 +58,14 @@ test.describe('Account Settings: Time zone', () => {
       await expect(list).toContainText(
         'Alerts that would arrive between 21:00 and 09:00 here wait until 09:00.',
       );
+      // The list opens as wide as its field, with the search unfocused until Tab reaches it.
+      await expect(list).toBeFocused();
+      await animationsSettled(list);
+      expect((await list.boundingBox())!.width).toBeCloseTo(
+        (await accountSettingsPage.editTimeZoneButton.boundingBox())!.width,
+        0,
+      );
+      await page.keyboard.press('Tab');
       await expect(accountSettingsPage.timeZoneSearch).toBeFocused();
       const current = list.getByRole('button', {name: 'Europe/Amsterdam'});
       await expect(current).toHaveAttribute('aria-current', 'true');
