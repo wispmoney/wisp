@@ -95,6 +95,21 @@ async function expectGroups(nav: Locator) {
   expect(await effectiveOpacity(nav.getByText('Billing', {exact: true}))).toBeLessThan(1);
 }
 
+/** How far below the header a section's first line of text sits. */
+const firstLineTop = (dialog: Locator) =>
+  dialog.locator('header').evaluate((header) => {
+    const walker = document.createTreeWalker(header.parentElement!, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent?.trim() || header.contains(node)) continue;
+      if (node.parentElement!.closest('.sr-only')) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const box = range.getBoundingClientRect();
+      if (box.height) return Math.round(box.top - header.getBoundingClientRect().bottom);
+    }
+    return null;
+  });
+
 const settingsDialog = (page: Page) => page.getByRole('dialog', {name: 'Settings'});
 const HOME = /^https?:\/\/[^/]+\/(?:\?|$)/;
 
@@ -144,6 +159,8 @@ test.describe('Settings navigation', () => {
     const dialogBox = await boxOf(dialog);
     expect(dialogBox.y + dialogBox.height - (logOutBox.y + logOutBox.height)).toBeLessThan(24);
 
+    // Every section's first line sits at one height, so switching sections moves nothing.
+    const firstLines = new Set<number | null>();
     for (const section of [...SECTIONS].reverse()) {
       await nav.getByRole('link', {name: section.label, exact: true}).click();
       await expect(page).toHaveURL(new RegExp(`/settings/${section.path}$`));
@@ -152,7 +169,9 @@ test.describe('Settings navigation', () => {
       ).toBeVisible();
       await expect(section.shows(page)).toBeVisible();
       expect(await currentLabels(nav)).toEqual([section.label]);
+      firstLines.add(await firstLineTop(dialog));
     }
+    expect([...firstLines]).toHaveLength(1);
 
     // Switching sections replaced the address each time, so one Back closes Settings.
     await page.goBack();

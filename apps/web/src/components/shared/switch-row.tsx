@@ -43,6 +43,8 @@ export function SwitchRow({
       className={cn(
         'relative flex touch-manipulation items-center justify-between gap-4 transition-colors',
         flush ? 'border-b border-border/60 py-1.5' : 'min-h-16 px-4 py-3',
+        // First in a panel, a label with a status line under it sits level with a first row's label.
+        flush && status && 'first:pt-3',
         !flush && !disabled && 'hover:wash-hover',
       )}
     >

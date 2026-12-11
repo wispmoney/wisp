@@ -187,7 +187,8 @@ export function PropertyGroup({
       id={id}
       aria-labelledby={headingId}
       data-testid={testId}
-      className='mt-8 min-w-0 first:mt-0'
+      // First in a panel, its title sits level with a first row's label, so switching panels moves nothing.
+      className='mt-8 min-w-0 first:mt-0 first:pt-0.75'
     >
       <div className={GROUP_LINE}>
         <h3 id={headingId} className={cn(GROUP_TITLE, 'flex-1 whitespace-nowrap')}>
