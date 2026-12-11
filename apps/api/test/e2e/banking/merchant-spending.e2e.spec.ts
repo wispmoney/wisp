@@ -115,7 +115,7 @@ describe('Merchant spending', () => {
 			bookedRow('2026-10-14', '5.00', {...burgerNl, merchantKey: 'INCOME:example burger nl', category: 'REFUND'}),
 			bookedRow('2026-10-15', '-6.00', {
 				merchantKey: 'EXPENSE:corner shop',
-				description: 'BEA, Betaalpas Corner Shop 201,PAS123 NR:XX000, 15.10.26/12:00 Example City',
+				description: '  BEA, Betaalpas Corner Shop 201,PAS123 NR:XX000, 15.10.26/12:00 Example City',
 				counterpartyName: 'Corner Shop B.V.',
 			}),
 			bookedRow('2026-10-16', '-9.99', {
@@ -124,7 +124,17 @@ describe('Merchant spending', () => {
 				amountInBaseCurrency: null,
 			}),
 		]);
-		await fixtures.createTransactions(otherBankAccount, [bookedRow('2026-10-04', '-999.00', burgerNl)]);
+		const friendOfOther = {merchantKey: 'EXPENSE:alex example', category: 'TRANSFER_OUT'} as const;
+		await fixtures.createTransactions(otherBankAccount, [
+			bookedRow('2026-10-04', '-999.00', burgerNl),
+			bookedRow('2026-09-01', '-1.00', {...friendOfOther, description: 'Rent', counterpartyName: 'Alex Example'}),
+			...['2026-09-02', '2026-09-03'].map((date) =>
+				bookedRow(date, '-1.00', {
+					...friendOfOther,
+					description: 'SEPA Overboeking Naam: ALEX EXAMPLE via Example Pay Omschrijving: Rent',
+				}),
+			),
+		]);
 	});
 
 	afterAll(async () => {
@@ -183,7 +193,10 @@ describe('Merchant spending', () => {
 		}
 
 		const other = await otherAgent.get('/merchants').expect(200);
-		expect(other.body.merchants).toEqual([expect.objectContaining({id: BURGER, spent: '999.00', count: 1})]);
+		expect(other.body.merchants).toEqual([
+			expect.objectContaining({id: BURGER, spent: '999.00', count: 1}),
+			expect.objectContaining({id: FRIEND, name: 'ALEX EXAMPLE via Example Pay', spent: '3.00', count: 3}),
+		]);
 	});
 
 	it('totals each merchant group over a date range, leaving out groups without rows in it', async () => {
@@ -210,7 +223,11 @@ describe('Merchant spending', () => {
 		});
 
 		const fromOnly = await ownerAgent.get('/merchants').query({from: '2026-10-06'}).expect(200);
-		expect(fromOnly.body.merchants.map(({id}: {id: string}) => id)).toEqual([CORNER, BURGER, FRIEND]);
+		expect(fromOnly.body.merchants.map(({id, name}: {id: string; name: string}) => [id, name])).toEqual([
+			[CORNER, 'Corner Shop'],
+			[BURGER, 'Example Burger'],
+			[FRIEND, 'Alex Example'],
+		]);
 		const other = await otherAgent.get('/merchants').query({from: '2026-10-10', to: '2026-10-31'}).expect(200);
 		expect(other.body).toMatchObject({total: 0, merchants: []});
 		await ownerAgent.get('/merchants').query({from: '2026-13-01'}).expect(400);
@@ -249,6 +266,8 @@ describe('Merchant spending', () => {
 		// Another owner's shopping with the same brand is theirs alone.
 		const other = await otherAgent.get('/merchants').query({category: 'SHOPPING'}).expect(200);
 		expect(other.body).toMatchObject({total: 1, merchants: [{id: BURGER, spent: '999.00', count: 1}]});
+		const transfersIn = await ownerAgent.get('/merchants').query({category: 'TRANSFER_IN'}).expect(200);
+		expect(transfersIn.body.merchants).toEqual([expect.objectContaining({id: FRIEND, name: 'Alex Example'})]);
 		const none = await ownerAgent.get('/merchants').query({category: 'TRAVEL'}).expect(200);
 		expect(none.body).toMatchObject({total: 0, merchants: []});
 		await ownerAgent.get('/merchants').query({category: 'NOT_A_CATEGORY'}).expect(400);
@@ -335,9 +354,9 @@ describe('Merchant spending', () => {
 		expect(malformed.body.message).toBe(MERCHANT_GROUP_ID_INVALID);
 		const unknown = await ownerAgent.get(`/merchants/k_${md5('example unknown')}`).expect(404);
 		expect(unknown.body.message).toBe(MERCHANT_NOT_FOUND);
-		await otherAgent.get(`/merchants/${FRIEND}`).expect(404);
+		await otherAgent.get(`/merchants/${CORNER}`).expect(404);
 		await otherAgent
-			.get(`/merchants/${FRIEND}/periods`)
+			.get(`/merchants/${CORNER}/periods`)
 			.query({interval: 'month', from: '2026-08-01', to: '2026-10-18', asOf: '2026-10-18'})
 			.expect(404);
 		await ownerAgent.get('/bank-transactions').query({'filter[merchantGroup]': 'x_1'}).expect(400);

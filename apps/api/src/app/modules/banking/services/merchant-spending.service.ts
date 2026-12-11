@@ -312,14 +312,17 @@ export class MerchantSpendingService {
 			.groupBy('1');
 		const filters = {date: range, categories: category ? [category] : undefined};
 		applyBankTransactionFilters(variants, filters);
-		// A card line names the merchant itself, so only other rows' payee names can name a group.
+		// A card line names the merchant itself. A SEPA line without a counterparty carries the payee's name in its text,
+		// which the display description already holds.
+		const description = `regexp_replace(COALESCE("transaction"."description", ''), '^\\s+', '')`;
+		const payee = `COALESCE("transaction"."counterpartyName", CASE WHEN ${description} ~* '^sepa\\M.*naam:' THEN "transaction"."displayDescription" END)`;
 		const payees = createOwnerScopedQuery(this.bankTransactionRepository, accountId)
 			.select(`${SQL_MERCHANT_KEY_NAME} COLLATE "C"`, 'key')
-			.addSelect('"transaction"."counterpartyName"', 'payee')
+			.addSelect(payee, 'payee')
 			.addSelect('COUNT(*)::int', 'count')
 			.andWhere(`"transaction"."merchantKey" IS NOT NULL AND NOT ${SQL_INTERNAL}`)
-			.andWhere('"transaction"."counterpartyName" IS NOT NULL')
-			.andWhere(`COALESCE("transaction"."description", '') !~* :cardLine`, {cardLine: CARD_PREFIX_PATTERN.source})
+			.andWhere(`${payee} IS NOT NULL`)
+			.andWhere(`${description} !~* :cardLine`, {cardLine: CARD_PREFIX_PATTERN.source})
 			.groupBy('1')
 			.addGroupBy('2');
 		applyBankTransactionFilters(payees, filters);
@@ -434,7 +437,10 @@ function toGroup(
 	const latest = [...variants].sort((left, right) => (right.lastDate ?? '').localeCompare(left.lastDate ?? ''))[0];
 	return {
 		id,
-		name: (kind === 'BRAND' && brandName) || mostSent(rows.map((row) => payeeNames.get(row.key))) || latest.name,
+		name:
+			(kind === 'BRAND' && brandName) ||
+			mostFrequentPayeeName(rows.map((row) => payeeNames.get(row.key))) ||
+			latest.name,
 		kind,
 		logoUrl: null,
 		spentCents: paid - refunded,
@@ -458,10 +464,7 @@ function toGroup(
 
 type PayeeRow = {key: string; payee: string; count: number};
 
-/**
- * Per merchant key, how often the bank sent each payee name that makes that key. A description can carry the payer's
- * own note ("food To Example"), so a payee name, when there is one, names the group instead.
- */
+/** A description can carry the payer's own note ("food To Example"), so the bank's payee name names a group. */
 function countPayeeNames(rows: PayeeRow[]): Map<string, Map<string, number>> {
 	const byKey = new Map<string, Map<string, number>>();
 	for (const row of rows) {
@@ -477,7 +480,7 @@ function countPayeeNames(rows: PayeeRow[]): Map<string, Map<string, number>> {
 	return byKey;
 }
 
-function mostSent(countsPerKey: Array<Map<string, number> | undefined>): string | null {
+function mostFrequentPayeeName(countsPerKey: Array<Map<string, number> | undefined>): string | null {
 	const totals = new Map<string, number>();
 	for (const counts of countsPerKey) {
 		for (const [name, count] of counts ?? []) totals.set(name, (totals.get(name) ?? 0) + count);
