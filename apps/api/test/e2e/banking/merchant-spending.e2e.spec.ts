@@ -23,6 +23,7 @@ const FRIEND = `k_${md5('alex example')}`;
 const CORNER = `k_${md5('corner shop')}`;
 const PROJECT = `k_${md5('sepa overboeking omschrijving: projectnaam: rent')}`;
 const FITNESS = `k_${md5('example fitness')}`;
+const SHOP = `k_${md5('example shop')}`;
 
 describe('Merchant spending', () => {
 	let app: INestApplication;
@@ -160,6 +161,14 @@ describe('Merchant spending', () => {
 					category: 'HEALTH',
 				}),
 			),
+			...['2026-09-10', '2026-09-11'].map((date) =>
+				bookedRow(date, '-0.01', {description: 'Example\u00a0Shop', category: 'HEALTH'}),
+			),
+			bookedRow('2026-09-12', '-0.01', {
+				description: 'Order',
+				counterpartyName: 'Example Shop B.V.',
+				category: 'HEALTH',
+			}),
 			bookedRow('2026-09-09', '-0.10', {
 				merchantKey: 'EXPENSE:example fitness',
 				description: 'Membership',
@@ -232,6 +241,7 @@ describe('Merchant spending', () => {
 			expect.objectContaining({id: FRIEND, name: 'ALEX EXAMPLE via Example Pay', spent: '3.00', count: 3}),
 			expect.objectContaining({id: PROJECT, name: 'SEPA Overboeking Omschrijving: projectnaam: RENT'}),
 			expect.objectContaining({id: FITNESS, name: 'Example Fitness B.V.', count: 3}),
+			expect.objectContaining({id: SHOP, name: 'Example Shop B.V.', count: 3}),
 		]);
 	});
 

@@ -313,7 +313,7 @@ export class MerchantSpendingService {
 		applyBankTransactionFilters(variants, filters);
 		// A card line names the merchant itself. A display name that isn't the whole description is the payee the bank
 		// put in the text (a SEPA "Naam:" field, a business a processor collected for).
-		const displayName = `NULLIF("transaction"."displayDescription", btrim(regexp_replace(COALESCE("transaction"."description", ''), '\\s+', ' ', 'g')))`;
+		const displayName = `NULLIF("transaction"."displayDescription", btrim(regexp_replace(COALESCE("transaction"."description", ''), '${JS_WHITESPACE}+', ' ', 'g')))`;
 		const payees = createOwnerScopedQuery(this.bankTransactionRepository, accountId)
 			.select(`${SQL_MERCHANT_KEY_NAME} COLLATE "C"`, 'key')
 			.addSelect('"transaction"."counterpartyName"', 'payee')
@@ -464,9 +464,13 @@ function toGroup(
 	};
 }
 
+// JavaScript's \\s, which normalizeBankTransactionText uses for the stored display description; PostgreSQL's \\s leaves
+// the non-ASCII spaces in place.
+const JS_WHITESPACE = '[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]';
+
 type PayeeRow = {key: string; payee: string | null; displayName: string | null; count: number};
 
-/** A description can carry the payer's own note ("food To Example"), so the bank's payee name names a group. */
+/** A description can carry the payer's own note ("food To Example"), so it never names a group over a payee. */
 function countPayeeNames(rows: PayeeRow[]): Map<string, Map<string, number>> {
 	const byKey = new Map<string, Map<string, number>>();
 	for (const row of rows) {
