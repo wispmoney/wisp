@@ -27,6 +27,11 @@ import {
 } from '../api/constants/banking-messages.constants';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
+import {
+	getBankTransactionMerchantKey,
+	getMerchantKeyName,
+	getMerchantKeyPayeeName,
+} from '../categorization/bank-transaction-merchant-key';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import {MERCHANT_STATUSES} from '../merchant-logos/merchant.entity';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
@@ -62,7 +67,10 @@ const CREDIT = `"transaction"."creditDebitIndicator" = 'CRDT'`;
 type VariantRow = {
 	groupId: string | null;
 	key: string;
+	/** The latest row's display description. */
 	name: string;
+	/** Description and payee of each row the bank named a payee on. */
+	payees: Array<[string | null, string]>;
 	paid: string;
 	refunded: string;
 	received: string;
@@ -286,6 +294,10 @@ export class MerchantSpendingService {
 				`(array_agg("transaction"."displayDescription" ORDER BY "transaction"."date" DESC NULLS FIRST, "transaction"."createdAt" DESC))[1]`,
 				'name',
 			)
+			.addSelect(
+				`COALESCE(json_agg(json_build_array("transaction"."description", "transaction"."counterpartyName")) FILTER (WHERE "transaction"."counterpartyName" IS NOT NULL), '[]')`,
+				'payees',
+			)
 			.addSelect(`COALESCE(SUM(-${CENTS}) FILTER (WHERE ${SQL_SPENDING} AND ${DEBIT}), 0)::text`, 'paid')
 			.addSelect(`COALESCE(SUM(${CENTS}) FILTER (WHERE ${SQL_SPENDING} AND ${CREDIT}), 0)::text`, 'refunded')
 			.addSelect(`COALESCE(SUM(${CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'received')
@@ -409,11 +421,11 @@ function toGroup(id: string, rows: VariantRow[], brandName: string | undefined):
 	const firstPaymentDates = dates((row) => row.firstPaymentDate);
 	const lastPaymentDates = dates((row) => row.lastPaymentDate);
 	const kind: MerchantGroupKind = id.startsWith('b_') ? 'BRAND' : 'MERCHANT';
-	// The latest-used key names a group without a brand; a brand group is named by its brand.
+	// A brand group is named by its brand; any other group by its payee, or else by its latest description.
 	const latest = [...variants].sort((left, right) => (right.lastDate ?? '').localeCompare(left.lastDate ?? ''))[0];
 	return {
 		id,
-		name: (kind === 'BRAND' && brandName) || latest.name,
+		name: (kind === 'BRAND' && brandName) || payeeName(rows) || latest.name,
 		kind,
 		logoUrl: null,
 		spentCents: paid - refunded,
@@ -433,6 +445,29 @@ function toGroup(id: string, rows: VariantRow[], brandName: string | undefined):
 		},
 		variants: variants.map(({spentCents: _spentCents, ...variant}) => variant),
 	};
+}
+
+/**
+ * The payee name the bank sent most often on rows whose key it made. A description can carry the payer's own note
+ * ("food To Example"), so it names a group only when no payee did.
+ */
+function payeeName(rows: VariantRow[]): string | null {
+	const counts = new Map<string, number>();
+	for (const row of rows) {
+		for (const [description, counterpartyName] of row.payees) {
+			const payee = getMerchantKeyPayeeName({description, counterpartyName});
+			const key =
+				payee &&
+				getMerchantKeyName(
+					getBankTransactionMerchantKey({counterpartyName: payee, creditDebitIndicator: 'DBIT'}),
+				);
+			if (payee && key === row.key) counts.set(payee, (counts.get(payee) ?? 0) + 1);
+		}
+	}
+	const [best] = [...counts].sort(
+		([leftName, left], [rightName, right]) => right - left || leftName.localeCompare(rightName),
+	);
+	return best?.[0] ?? null;
 }
 
 function toListItem(group: Group): MerchantGroupListItem {

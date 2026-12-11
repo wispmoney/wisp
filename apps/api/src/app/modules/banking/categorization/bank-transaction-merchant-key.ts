@@ -64,6 +64,14 @@ export function getBankTransactionMerchantKey(transaction: MerchantKeyTransactio
 	return `${direction}:${key}`;
 }
 
+/** The bank's payee name, unless a card line names the merchant; the caller checks the name made the key. */
+export function getMerchantKeyPayeeName(transaction: MerchantKeyText): string | null {
+	const counterpartyName = normalizeBankTransactionText(transaction.counterpartyName);
+	if (!counterpartyName) return null;
+	if (getCardMerchantName(normalizeBankTransactionText(transaction.description))) return null;
+	return stripProcessorTail(counterpartyName);
+}
+
 /** Splits a generated merchant key at its direction separator; colons in the name stay intact. */
 export function parseMerchantKey(key: string): {direction: BankTransactionDirection; name: string} {
 	const separator = key.indexOf(':');

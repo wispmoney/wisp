@@ -81,7 +81,11 @@ describe('Merchant spending', () => {
 		]);
 		const burgerNl = {merchantKey: 'EXPENSE:example burger nl', description: 'Example Burger NL'};
 		await fixtures.createTransactions(ownerBankAccount, [
-			bookedRow('2026-08-20', '-4.00', {merchantKey: 'EXPENSE:corner shop', description: 'Corner Shop'}),
+			bookedRow('2026-08-20', '-4.00', {
+				merchantKey: 'EXPENSE:corner shop',
+				description: 'Corner Shop',
+				counterpartyName: 'Example Pay Ltd',
+			}),
 			bookedRow('2026-09-10', '-10.00', {...burgerNl, category: 'EATING_OUT'}),
 			bookedRow('2026-10-03', '-13.50', {
 				merchantKey: 'EXPENSE:example burger online',
@@ -91,11 +95,19 @@ describe('Merchant spending', () => {
 			bookedRow('2026-10-05', '-50.00', {
 				merchantKey: 'EXPENSE:alex example',
 				description: 'Transfer to Alex Example',
+				counterpartyName: 'Alex Example',
 				category: 'TRANSFER_OUT',
+			}),
+			bookedRow('2026-10-05', '5.00', {
+				merchantKey: 'INCOME:alex example',
+				description: 'From Alex E',
+				counterpartyName: 'Alex  Example',
+				category: 'TRANSFER_IN',
 			}),
 			bookedRow('2026-10-06', '20.00', {
 				merchantKey: 'INCOME:alex example',
-				description: 'Transfer from Alex Example',
+				description: 'snacks From Alex E',
+				counterpartyName: 'Alex Exämple',
 				category: 'TRANSFER_IN',
 			}),
 			// An own transfer and a currency exchange never count toward a merchant, whatever their key.
@@ -113,7 +125,11 @@ describe('Merchant spending', () => {
 			}),
 			bookedRow('2026-10-12', '-7.50', {...burgerNl, category: 'EATING_OUT'}),
 			bookedRow('2026-10-14', '5.00', {...burgerNl, merchantKey: 'INCOME:example burger nl', category: 'REFUND'}),
-			bookedRow('2026-10-15', '-6.00', {merchantKey: 'EXPENSE:corner shop', description: 'Corner Shop'}),
+			bookedRow('2026-10-15', '-6.00', {
+				merchantKey: 'EXPENSE:corner shop',
+				description: 'BEA, Betaalpas Corner Shop 201,PAS123 NR:XX000, 15.10.26/12:00 Example City',
+				counterpartyName: 'Corner Shop B.V.',
+			}),
 			bookedRow('2026-10-16', '-9.99', {
 				merchantKey: 'EXPENSE:corner shop',
 				description: 'Corner Shop',
@@ -135,12 +151,12 @@ describe('Merchant spending', () => {
 			merchants: [
 				{
 					id: FRIEND,
-					name: 'Transfer from Alex Example',
+					name: 'Alex Example',
 					kind: 'MERCHANT',
 					logoUrl: null,
 					spent: '50.00',
-					received: '20.00',
-					count: 2,
+					received: '25.00',
+					count: 3,
 					lastDate: '2026-10-06',
 				},
 				{
@@ -311,8 +327,9 @@ describe('Merchant spending', () => {
 			.get('/bank-transactions')
 			.query({'filter[merchantGroup]': FRIEND, 'pagination[pageSize]': '100'})
 			.expect(200);
-		expect(list.body.total).toBe(2);
+		expect(list.body.total).toBe(3);
 		expect(list.body.transactions.map(({merchantGroupId}: {merchantGroupId: string}) => merchantGroupId)).toEqual([
+			FRIEND,
 			FRIEND,
 			FRIEND,
 		]);
@@ -368,11 +385,11 @@ describe('Merchant spending', () => {
 			merchants: [
 				{
 					id: FRIEND,
-					name: 'Transfer from Alex Example',
+					name: 'Alex Example',
 					kind: 'MERCHANT',
 					logoUrl: null,
 					spent: '50.00',
-					count: 2,
+					count: 3,
 					usual: '0.00',
 					change: '50.00',
 				},
