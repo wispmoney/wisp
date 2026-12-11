@@ -168,7 +168,7 @@ export function NotificationSettings() {
         <PropertyGroup
           id='setting-notify-me-about'
           title='Notify me about'
-          description="Only what needs you and can't wait, on every device you turned on."
+          description='Only what needs you, on every device you turned on. Alerts arrive between 09:00 and 21:00 your time, so ones found overnight wait until morning.'
         >
           <SwitchRow
             id='setting-bank-connections'

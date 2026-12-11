@@ -56,7 +56,7 @@ test.describe('Account Settings: Time zone', () => {
       await accountSettingsPage.editTimeZoneButton.click();
       const list = timeZoneList(page);
       await expect(list).toContainText(
-        'Alerts that would arrive between 21:00 and 09:00 here wait until 09:00.',
+        'Reminders, alerts and the times in emails follow this time zone.',
       );
       // The list opens as wide as its field, with the search unfocused until Tab reaches it.
       await expect(list).toBeFocused();

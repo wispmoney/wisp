@@ -33,7 +33,7 @@ export function TimeZoneRow({timeZone}: {timeZone: Account['timeZone']}) {
       label='Time zone'
       value={<span data-testid='account-time-zone'>{formatTimeZone(timeZone)}</span>}
       saving={isPending}
-      description='Alerts that would arrive between 21:00 and 09:00 here wait until 09:00.'
+      description='Reminders, alerts and the times in emails follow this time zone.'
       data-testid='edit-time-zone-button'
     >
       {(close) => (
