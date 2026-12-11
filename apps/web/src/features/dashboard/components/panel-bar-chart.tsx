@@ -20,7 +20,14 @@ import {X_TICK, Y_GAP, Y_TICK, useLabelWidth} from './use-label-width';
 
 const TONES = {out: 'var(--color-chart-primary)', in: 'var(--color-chart-in)'} as const;
 
-export type PanelBarSeries = {key: string; tone: keyof typeof TONES};
+export type PanelBarSeries = {
+  key: string;
+  tone: keyof typeof TONES;
+  /** Drawn as an outline over a faint fill, so it differs from the other series by more than colour. */
+  outlined?: boolean;
+};
+
+const OUTLINED_FILL = 0.2;
 
 /** What the chart's title line says of the inspected bar: when, an amount kept whole after it, and a detail after that. */
 export type PanelChartNote = {when: string; amount?: string; detail?: string};
@@ -59,12 +66,17 @@ export function PanelChartTitle({
           amountFirst ? 'flex-auto' : 'flex-1',
         )}
       >
+        {/* A control overhangs the line, so the title sits where it does on every chart. */}
         {children && (
-          <div className={cn('col-start-1 row-start-1 max-w-full', note && 'invisible')}>
+          <div
+            className={cn(
+              'col-start-1 row-start-1 -my-1.5 max-w-full max-sm:-my-2.5 pointer-coarse:-my-2.5',
+              note && 'invisible',
+            )}
+          >
             {children}
           </div>
         )}
-        {/* One line at any size: the words give way, the amount stays whole. */}
         <p
           data-testid='chart-readout'
           aria-hidden={!note || undefined}
@@ -186,25 +198,33 @@ export function PanelBarChart({
             // remount would report the bar as left and inspected again.
             content={<InspectedBar onInspect={onInspect} />}
           />
-          {series.map(({key}) => (
-            <Bar
-              key={key}
-              dataKey={key}
-              fill={`var(--color-${key})`}
-              maxBarSize={48}
-              isAnimationActive={false}
-            >
-              {(faded || selected !== undefined) &&
-                data.map(({index}) => (
-                  <Cell
-                    key={index}
-                    stroke={index === selected ? 'var(--color-primary)' : undefined}
-                    strokeWidth={index === selected ? 2 : undefined}
-                    fillOpacity={faded?.(index) ? 0.5 : 1}
-                  />
-                ))}
-            </Bar>
-          ))}
+          {series.map(({key, outlined}) => {
+            const edge = outlined ? `var(--color-${key})` : undefined;
+            const fill = outlined ? OUTLINED_FILL : 1;
+            const edgeWidth = outlined ? 1.5 : undefined;
+            return (
+              <Bar
+                key={key}
+                dataKey={key}
+                fill={`var(--color-${key})`}
+                fillOpacity={fill}
+                stroke={edge}
+                strokeWidth={edgeWidth}
+                maxBarSize={48}
+                isAnimationActive={false}
+              >
+                {(faded || selected !== undefined) &&
+                  data.map(({index}) => (
+                    <Cell
+                      key={index}
+                      stroke={index === selected ? 'var(--color-primary)' : edge}
+                      strokeWidth={index === selected ? 2 : edgeWidth}
+                      fillOpacity={faded?.(index) ? fill / 2 : fill}
+                    />
+                  ))}
+              </Bar>
+            );
+          })}
           {usual !== undefined && (
             <ReferenceLine
               y={usual}

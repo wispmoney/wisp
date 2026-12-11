@@ -837,7 +837,6 @@ for (const scenario of [
     // The pointer rests where the button was, which may now be over the chart.
     await merchant.getByRole('heading', {name: UNBROKEN_NAME}).hover();
     await expect(merchant.getByTestId('merchant-total')).toHaveText('€1,234,567.89');
-    // Spent bars are graphite and received bars green; a ruler of large amounts fits beside them.
     const overTime = merchant.getByRole('region', {name: 'Spending over time'});
     await overTime.getByRole('radio', {name: 'Week'}).click();
     await expect(chartBars(overTime)).toHaveCount(19);
@@ -852,7 +851,6 @@ for (const scenario of [
     }).toPass();
     await animationsSettled(inspector);
     await expectAxisLabelsInside(overTime);
-    // Only the headline changes while a bar takes it over: it keeps its size, and nothing under it moves.
     const headline = merchant.getByTestId('merchant-total');
     const note = overTime.getByTestId('chart-readout');
     const [before, chartBefore] = await Promise.all([
@@ -867,7 +865,6 @@ for (const scenario of [
       chartBefore.y,
     );
     await expectNoHorizontalOverflow(page);
-    // A week with money in and nothing spent shows what came in.
     await inspectBar(page, chartBars(overTime).nth(2));
     await expect(headline).toHaveText('+€93,827.43');
     await expect(headline).toHaveCSS('color', await themeColour(page, 'success'));

@@ -87,11 +87,21 @@ export function itemTotals(items: readonly MonthItem[]) {
   return {out: sum('EXPENSE'), in: sum('INCOME')};
 }
 
+function paidAmount(series: RecurringSeries, date: string) {
+  return (
+    series.recentPayments.find((payment) => payment.date === date)?.amount ??
+    series.priceHistory?.find(({from, to}) => from <= date && date <= to)?.amount ??
+    null
+  );
+}
+
 /**
- * A payment's amount in the base currency where the API gave one, otherwise the series' own. A varying amount not yet
- * paid is an estimate: "about €63".
+ * A payment's amount in the base currency where the API gave one, otherwise in the series' own: what was paid, or the
+ * usual amount for one still to come. A varying amount not yet paid is an estimate: "about €63".
  */
-export function itemAmount({series, cents, kind}: MonthItem, baseCurrency: string | null) {
+export function itemAmount({series, cents, kind, date}: MonthItem, baseCurrency: string | null) {
+  const paid = cents === null && kind === 'paid' ? paidAmount(series, date) : null;
+  if (paid !== null) return signed(series, formatMoney(paid, series.currency));
   if (cents === null) return signed(series, formatAmount(series));
   return signed(
     series,

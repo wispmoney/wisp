@@ -81,14 +81,27 @@ for (const viewport of [
     await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
     await expect(readout).toHaveText('');
     await expect(figureOf(page)).toContainText('Left to pay in October€117.00');
+    await strip.getByTestId('recurring-day-2026-10-03').hover();
+    await expect(readout).toHaveText('Sat 3 Oct');
     const dayAction = page.getByRole('button', {name: 'Tuesday 20 October, coming'});
     await dayAction.focus();
     await expect(readout).toHaveText('Tue 20 Oct');
+    await expect(figureOf(page)).toHaveText('Due that day€40.00Example Internet');
     await expect(strip.getByTestId('recurring-day-2026-10-20')).toHaveCSS('outline-style', 'solid');
     await dayAction.blur();
+    await expect(readout).toHaveText('Sat 3 Oct');
+    await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
     await expect(readout).toHaveText('');
+    await expect(
+      chart.getByRole('table', {name: 'Payments by day, October 2026'}).getByRole('row'),
+    ).toHaveText([
+      'DayPaymentsPaidComingLate',
+      'Saturday 3 October, paidExample Gym€29.99',
+      'Monday 12 October, lateExample Energy€77.00',
+      'Tuesday 20 October, comingExample Internet€40.00',
+      'Sunday 25 October, comingExample Employer+€2,500.00',
+    ]);
 
-    // Late comes first, then the month by day, then Paid folded, then next month in full.
     await expect(
       page.locator('main section[aria-label] h2, main section[aria-label] > button'),
     ).toHaveText([
@@ -113,7 +126,6 @@ for (const viewport of [
     await expect(row(november, {name: 'Example Insurer'})).toContainText('Quarterly · 25 Nov');
     await expectNoHorizontalOverflow(page);
 
-    // A bar lands on its day; a paid day opens Paid.
     await strip.getByTestId('recurring-day-2026-10-20').click();
     // The page scrolls toward the day, as far as the page is long.
     await expect
@@ -201,7 +213,6 @@ for (const viewport of [
     await expect(section(page, 'Income')).toContainText('+€2,500.00 a month');
     await expectNoHorizontalOverflow(page);
 
-    // The view is kept for the session.
     await page.reload();
     await expect(page.getByRole('radio', {name: 'All'})).toBeChecked();
 

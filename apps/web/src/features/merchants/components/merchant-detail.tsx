@@ -286,17 +286,14 @@ function usePeriodsChart(merchant: MerchantGroup, hasIncome: boolean, enabled: b
     card: enabled && (
       <section className='grid min-w-0 grid-cols-1 gap-3' aria-label='Spending over time'>
         <PanelChartTitle as='h2' title='Over time' note={period && note(period)}>
-          {/* Overhangs the title line so the title sits where it does on every other card. */}
-          <div className='-my-1.5 max-sm:-my-2.5 pointer-coarse:-my-2.5'>
-            <IntervalToggle
-              value={interval}
-              onChange={(next) => {
-                setInspected(null);
-                setInterval(next);
-              }}
-              label='Group spending by'
-            />
-          </div>
+          <IntervalToggle
+            value={interval}
+            onChange={(next) => {
+              setInspected(null);
+              setInterval(next);
+            }}
+            label='Group spending by'
+          />
         </PanelChartTitle>
         {spendingChart()}
       </section>

@@ -1,5 +1,9 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
-import type {MouseEvent, PointerEvent, TouchEvent} from 'react';
+import type {MouseEvent, PointerEvent, RefObject, TouchEvent} from 'react';
+
+/** A chart surface a finger inspects: it scrolls the page only up and down, and never selects or opens a menu. */
+export const CHART_TOUCH_SURFACE =
+  'touch-pan-y touch-pinch-zoom select-none [-webkit-touch-callout:none]';
 
 const HOLD_MS = 250;
 const MOVE_PX = 8;
@@ -176,4 +180,33 @@ export function useChartTouch(pointer: ChartPointer = RECHARTS_POINTER) {
       },
     },
   };
+}
+
+/**
+ * Lets a chart's pinned point go on Escape or a click outside `area`. On a click, not a press: the tap that pinned it is
+ * a click too, and an action for the pin outside the chart must stay to be clicked.
+ */
+export function usePinRelease(
+  pinned: boolean,
+  area: RefObject<HTMLElement | null>,
+  release: () => void,
+) {
+  const latest = useRef(release);
+  useLayoutEffect(() => {
+    latest.current = release;
+  });
+  useEffect(() => {
+    if (!pinned) return;
+    const close = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key !== 'Escape') return;
+      if (event.target instanceof Node && area.current?.contains(event.target)) return;
+      latest.current();
+    };
+    document.addEventListener('click', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('click', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [pinned, area]);
 }

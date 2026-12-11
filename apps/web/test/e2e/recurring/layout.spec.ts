@@ -70,8 +70,8 @@ const cutProperties = (page: Page) =>
 /** Strip bars or labels that leave the strip, or bars too narrow to see. */
 const brokenStrip = (page: Page) =>
   page.evaluate(() => {
-    const strip = document.querySelector<HTMLElement>('[aria-label="Days this month"]');
-    if (!strip) return [];
+    const strip = document.querySelector<HTMLElement>('[data-testid="recurring-day-strip"]');
+    if (!strip) return ['no day strip'];
     const box = strip.getBoundingClientRect();
     return Array.from(strip.querySelectorAll<HTMLElement>('button, span'))
       .filter((element) => {
@@ -135,8 +135,14 @@ for (const [name, lists] of [
         }
       });
 
-      await page.getByRole('radio', {name: 'All', exact: true}).click();
-      await expect(page.getByTestId('recurring-figure')).toContainText('Bills cost about');
+      await atLargeText(page, async () => {
+        await animationsSettled(chart);
+        const before = await boxOf(chart);
+        await page.getByRole('radio', {name: 'All', exact: true}).click();
+        await expect(page.getByTestId('recurring-figure')).toContainText('Bills cost about');
+        await animationsSettled(chart);
+        expect.soft(await boxOf(chart)).toEqual(before);
+      });
       const allFold = page.getByRole('button', {name: /^Show \d/});
       if (await allFold.count()) await allFold.click();
       await expectNoHorizontalOverflow(page);
@@ -154,10 +160,10 @@ for (const [name, lists] of [
         expect.soft(await brokenChartAmounts()).toEqual([]);
         await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
       });
-      // With details open beside the list, larger text closes the rail as the default font setting does; html's font
-      // size alone would leave it open beside a list too narrow for any page.
+      // At 1024px with details open, larger text closes the rail as the default font setting does; html's font size
+      // alone would leave it open beside a list too narrow for any page.
       const withDetailsAtLargeText = async (check: () => Promise<void>) => {
-        if (width < 1024) return atLargeText(page, check);
+        if (width !== 1024) return atLargeText(page, check);
         if (browserName === 'chromium') return atLargeDefaultFont(page, check);
       };
 
@@ -196,7 +202,6 @@ for (const [name, lists] of [
         expect((await boxOf(lastRow)).y).toBeCloseTo(closeTop, 0);
       }
 
-      // A counted series, with its properties and payments, also fits at the largest text.
       const counted = [...data.expenses.series, ...data.income.series].find(
         ({thisMonth}) => thisMonth !== null,
       )!;
@@ -209,7 +214,6 @@ for (const [name, lists] of [
       await animationsSettled(detail);
       expect.soft(await offRows(page)).toEqual([]);
       expect.soft(await cutProperties(page)).toEqual([]);
-      // A varying amount's chart keeps its labels inside, and a bar inspected in the headline keeps it on one line.
       if (counted.amountKind === 'VARIABLE') {
         await expect(panelChart(detail)).toBeVisible();
         await expectAxisLabelsInside(detail);

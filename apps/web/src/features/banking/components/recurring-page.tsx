@@ -355,7 +355,7 @@ function ThisMonth({lists, asOf, ctx}: {lists: RecurringSeriesLists; asOf: strin
           title='Days this month'
           note={reading && {when: reading.when}}
           rest={
-            <p className='flex flex-wrap justify-end gap-x-3 text-caption text-muted-foreground'>
+            <p className='flex justify-end gap-x-3 text-caption whitespace-nowrap text-muted-foreground'>
               <DayKey kind='paid'>Paid</DayKey>
               <DayKey kind='coming'>Coming</DayKey>
               {late.length > 0 && <DayKey kind='late'>Late</DayKey>}
