@@ -1,6 +1,5 @@
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
-import {expectWholeRowTarget} from '../../utils/layout';
 import {overSettings, settingsDialog} from '../../utils/settings';
 
 const account = createAccount({
@@ -20,7 +19,10 @@ test.beforeEach(async ({page}) => {
   await page.route('**/accounts/me', (route) => route.fulfill({json: account}));
 });
 
-test('session details wrap long IPv6 and location values on a phone', async ({page}) => {
+test('a logged-in device and its log-out confirmation wrap long IPv6 and location values on a phone', async ({
+  page,
+}) => {
+  const location = 'An unusually long example city, region and country name';
   await page.route('**/auth/sessions', (route) =>
     route.fulfill({
       json: [
@@ -28,7 +30,7 @@ test('session details wrap long IPv6 and location values on a phone', async ({pa
           id: 'example-session',
           name: 'Safari on a phone',
           ip: '2001:db8:1234:5678:1234:5678:1234:5678',
-          location: 'An unusually long example city and country',
+          location,
           deviceType: 'mobile',
           browserType: 'Safari',
           createdAt: '2026-01-01T00:00:00.000Z',
@@ -40,8 +42,23 @@ test('session details wrap long IPv6 and location values on a phone', async ({pa
   );
   await page.goto('/settings/security');
   const row = page.getByTestId('session-card');
-  await expectWholeRowTarget(row);
-  await row.click();
+  await expect(row).toContainText(location);
+  const logOut = row.getByRole('button', {name: 'Log out Safari on a phone', exact: true});
+  // The detail line wraps within its row and never runs under Log out.
+  const detail = await row.getByText(location).evaluate((element) => ({
+    box: element.getBoundingClientRect().toJSON() as DOMRect,
+    lines: Math.round(element.clientHeight / parseFloat(getComputedStyle(element).lineHeight)),
+    overflows: element.scrollWidth > element.clientWidth,
+  }));
+  const button = (await logOut.boundingBox())!;
+  expect(
+    detail.box.right <= button.x || detail.box.bottom <= button.y,
+    'detail clear of Log out',
+  ).toBe(true);
+  expect(detail.lines).toBeGreaterThan(1);
+  expect(detail.overflows).toBe(false);
+  expect((await logOut.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await logOut.tap();
   const dialog = overSettings(page);
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute('data-vaul-drawer', '');
@@ -57,9 +74,10 @@ test('session details wrap long IPv6 and location values on a phone', async ({pa
     scroll: element.scrollWidth,
   }));
   expect(widths.scroll).toBeLessThanOrEqual(widths.content);
-  await dialog.getByRole('button', {name: 'Close', exact: true}).tap();
+  await dialog.getByRole('button', {name: 'Cancel', exact: true}).tap();
   await expect(dialog).toBeHidden();
-  await expect(row).toBeFocused();
+  await expect(settingsDialog(page)).toBeVisible();
+  await expect(logOut).toBeFocused();
 });
 
 test("a pending name save can be left by the form's back without cancelling the save", async ({

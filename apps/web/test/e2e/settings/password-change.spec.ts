@@ -1,5 +1,5 @@
 import {expect, test} from '../../fixtures';
-import {overSettings} from '../../utils/settings';
+import {settingsDialog} from '../../utils/settings';
 
 test.describe('Account Settings: Password change', () => {
   test.beforeEach(async ({freshAccount: _account, securitySettingsPage, homePage}) => {
@@ -14,16 +14,25 @@ test.describe('Account Settings: Password change', () => {
     loginPage,
   }) => {
     const newPassword = 'newSecurePassword123';
-    await securitySettingsPage.changePasswordButton.click();
-    const dialog = overSettings(securitySettingsPage.page);
-    await expect(dialog.getByLabel('Current password', {exact: true})).toBeVisible();
-    await expect(dialog.getByLabel('New password', {exact: true})).toHaveAccessibleDescription(
+    const {page, changePasswordButton} = securitySettingsPage;
+    await expect(changePasswordButton).toHaveAccessibleName('Change password');
+    await changePasswordButton.click();
+    const settings = settingsDialog(page);
+    const form = settings.getByRole('region', {name: 'Change password'});
+    await expect(form.getByLabel('Current password', {exact: true})).toBeFocused();
+    await expect(form.getByLabel('New password', {exact: true})).toHaveAccessibleDescription(
       'Use at least 8 characters.',
     );
-    await securitySettingsPage.page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
+    await expect(settings.getByRole('navigation', {name: 'Breadcrumb'})).toHaveText(
+      /^Security\s*Change password$/,
+    );
+    await settings.getByRole('button', {name: 'Back to Security'}).click();
+    await expect(form).toBeHidden();
+    await expect(changePasswordButton).toBeFocused();
     await securitySettingsPage.changePassword(freshAccount.password, newPassword);
     await expect(securitySettingsPage.passwordChangedSuccessToast).toBeVisible();
+    await expect(form).toBeHidden();
+    await expect(changePasswordButton).toBeFocused();
 
     await homePage.logOut();
     await loginPage.expectToBeOnPage();

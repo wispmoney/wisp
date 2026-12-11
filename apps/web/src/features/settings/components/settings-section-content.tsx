@@ -87,14 +87,14 @@ function SecuritySettings() {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
 
   if (!currentAccount) {
-    return <Skeleton className='h-112 w-full rounded-lg bg-card' />;
+    return <Skeleton className='h-64 w-full rounded-lg' />;
   }
 
   return (
-    <div className='space-y-10'>
+    <>
       <SignInSettings />
       <SessionList />
-    </div>
+    </>
   );
 }
 

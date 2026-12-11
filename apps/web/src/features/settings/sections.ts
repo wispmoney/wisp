@@ -121,7 +121,7 @@ export const SETTING_SEARCH_INDEX: readonly SettingSearchEntry[] = [
   {label: 'Main currency', section: 'profile', anchor: 'setting-main-currency'},
   {label: 'Password', section: 'security', anchor: 'setting-password'},
   {label: 'Two-factor authentication', section: 'security', anchor: 'setting-two-factor'},
-  {label: 'Active sessions', section: 'security', anchor: 'active-sessions-heading'},
+  {label: 'Logged-in devices', section: 'security', anchor: 'setting-devices'},
   {label: 'Imports', section: 'data', anchor: 'imports-heading'},
   {label: 'Export all data', section: 'data', anchor: 'data-export-heading'},
   {label: 'Delete account', section: 'data', anchor: 'setting-delete-account'},

@@ -1,24 +1,31 @@
 import type {Session} from '@wisp/contracts';
 import {differenceInMinutes, formatDistanceToNowStrict} from 'date-fns';
-import {ChevronRight, CircleAlert} from 'lucide-react';
+import {CircleAlert} from 'lucide-react';
 import {type RefObject, createElement, useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
+import {PendingLabel} from '@/components/shared/pending-label';
+import {TextAction} from '@/components/shared/text-action';
 import {Alert, AlertDescription} from '@/components/ui/alert';
+import {Button} from '@/components/ui/button';
 import {
   ResponsiveDialog,
   ResponsiveDialogBody,
+  ResponsiveDialogClose,
   ResponsiveDialogContent,
   ResponsiveDialogFooter,
   ResponsiveDialogTrigger,
 } from '@/components/ui/responsive-dialog';
+import {ACCOUNT_TILE} from '@/features/banking/components/account-tiles';
 import {useLogOut} from '@/hooks/use-logout';
 import {wasToasted} from '@/utils/api';
 
 import {useRevokeSession} from '../../api/use-revoke-session';
 import {formatMoment} from '../../utils/format-settings-date';
 import {getSessionIcon} from '../../utils/get-session-icon';
-import {DetailAction, DetailHeader, DetailRow, DetailRows} from '../detail-sheet';
+import {DetailHeader, DetailRow, DetailRows} from '../detail-sheet';
+
+const LOG_OUT_FAILED = "Couldn't log out the device. Try again.";
 
 /** When a session was last used, rounded: under five minutes is now. */
 const lastActive = (lastSeenAt: string) =>
@@ -37,84 +44,118 @@ function SessionStatus({session}: {session: Session}) {
   );
 }
 
+/** A logged-in device in the transaction-row shape; Log out asks first, over Settings, showing which device it is. */
 export function SessionCard({session}: {session: Session}) {
-  const icon = () =>
-    createElement(getSessionIcon(session), {className: 'size-5 shrink-0', 'aria-hidden': true});
-  // Read when a logout fails: the details may have started closing, and still be animating out, by then.
+  const icon = (className: string) =>
+    createElement(getSessionIcon(session), {className, 'aria-hidden': true});
+  // Read when a logout fails: the confirmation may have started closing, and still be animating out, by then.
   const openRef = useRef(false);
-  // Leaving the page takes the details with it without closing them.
+  // Leaving the page takes the confirmation with it without closing it.
   useEffect(
     () => () => {
       openRef.current = false;
     },
     [],
   );
-  // Kept here, above the details, so details reopened while a logout runs show it running and how it ended.
+  // Kept here, above the confirmation, so one reopened while a logout runs shows it running and how it ended.
   const logOut = useLogOutSession(session, openRef);
 
   return (
-    <ResponsiveDialog onOpenChange={(open) => (openRef.current = open)}>
-      <ResponsiveDialogTrigger asChild>
-        <button
-          type='button'
-          className='flex min-h-16 w-full touch-manipulation items-center gap-3 px-4 py-3 text-left transition-colors hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
-          data-testid='session-card'
-          data-current-session={session.isCurrent}
-        >
-          <span className='text-muted-foreground'>{icon()}</span>
-          <span className='min-w-0 flex-1'>
-            <span className='block truncate text-body font-medium'>{session.name}</span>
-            <span className='mt-0.5 flex min-w-0 items-center gap-1.5 text-body-small text-muted-foreground'>
-              <span className='shrink-0'>
-                <SessionStatus session={session} />
-              </span>
-              {session.location && (
-                <>
-                  <span aria-hidden='true'>·</span>
-                  <span className='min-w-0 truncate'>{session.location}</span>
-                </>
+    <li
+      className='flex min-h-14 flex-wrap items-center gap-x-3 border-b border-border/60 py-2'
+      data-testid='session-card'
+      data-current-session={session.isCurrent}
+    >
+      <span aria-hidden='true' className={ACCOUNT_TILE}>
+        {icon('size-4')}
+      </span>
+      <span className='min-w-36 flex-1'>
+        <span className='block text-body wrap-anywhere'>{session.name}</span>
+        <span className='block text-body-small wrap-anywhere text-muted-foreground'>
+          {session.location && (
+            <>
+              {session.location}
+              <span aria-hidden='true'> · </span>
+            </>
+          )}
+          <SessionStatus session={session} />
+        </span>
+      </span>
+      <ResponsiveDialog onOpenChange={(open) => (openRef.current = open)}>
+        <ResponsiveDialogTrigger asChild>
+          <TextAction
+            className='-mr-2 ml-auto shrink-0'
+            aria-label={`Log out ${session.name}`}
+            data-testid='log-out-session-button'
+          >
+            Log out
+          </TextAction>
+        </ResponsiveDialogTrigger>
+        <ResponsiveDialogContent dismiss='cancel' className='md:max-w-md'>
+          <DetailHeader
+            icon={icon('size-5 shrink-0')}
+            title={session.isCurrent ? 'Log out this device?' : `Log out ${session.name}?`}
+            status={<SessionStatus session={session} />}
+          />
+          <ResponsiveDialogBody>
+            <DetailRows>
+              {session.location && <DetailRow label='Location'>{session.location}</DetailRow>}
+              <DetailRow label='IP address'>
+                <span className='font-mono'>{session.ip}</span>
+              </DetailRow>
+              <DetailRow label='Logged in'>{formatMoment(session.createdAt)}</DetailRow>
+              {!session.isCurrent && (
+                <DetailRow label='Last active'>{formatMoment(session.lastSeenAt)}</DetailRow>
               )}
-            </span>
-          </span>
-          <ChevronRight aria-hidden='true' className='size-4 shrink-0 text-faint' />
-        </button>
-      </ResponsiveDialogTrigger>
-      <ResponsiveDialogContent dismiss='close' className='md:max-w-md'>
-        <DetailHeader
-          icon={icon()}
-          title={session.name}
-          status={<SessionStatus session={session} />}
-        />
-        <ResponsiveDialogBody>
-          <DetailRows>
-            {session.location && <DetailRow label='Location'>{session.location}</DetailRow>}
-            <DetailRow label='IP address'>
-              <span className='font-mono'>{session.ip}</span>
-            </DetailRow>
-            <DetailRow label='Logged in'>{formatMoment(session.createdAt)}</DetailRow>
-            {!session.isCurrent && (
-              <DetailRow label='Last active'>{formatMoment(session.lastSeenAt)}</DetailRow>
-            )}
-          </DetailRows>
-        </ResponsiveDialogBody>
-        <ResponsiveDialogFooter>
+            </DetailRows>
+          </ResponsiveDialogBody>
           {session.isCurrent ? <LogOutThisDevice /> : <LogOutSession {...logOut} />}
-        </ResponsiveDialogFooter>
-      </ResponsiveDialogContent>
-    </ResponsiveDialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
+    </li>
+  );
+}
+
+function ConfirmFooter({
+  isPending,
+  onConfirm,
+  label,
+  testId,
+}: {
+  isPending: boolean;
+  onConfirm: () => void;
+  label: string;
+  testId: string;
+}) {
+  return (
+    <ResponsiveDialogFooter className='flex gap-4'>
+      <Button
+        variant='destructive'
+        disabled={isPending}
+        className='order-1 md:order-2'
+        onClick={onConfirm}
+        data-testid={testId}
+      >
+        {isPending ? <PendingLabel>Logging out…</PendingLabel> : label}
+      </Button>
+      <ResponsiveDialogClose asChild className='order-2 md:order-1'>
+        <Button variant='outline' type='button'>
+          Cancel
+        </Button>
+      </ResponsiveDialogClose>
+    </ResponsiveDialogFooter>
   );
 }
 
 function LogOutThisDevice() {
   const {logOut, isPending} = useLogOut();
   return (
-    <DetailAction
-      onClick={() => void logOut()}
-      disabled={isPending}
-      data-testid='log-out-button-session'
-    >
-      {isPending ? 'Logging out…' : 'Log out this device'}
-    </DetailAction>
+    <ConfirmFooter
+      isPending={isPending}
+      onConfirm={() => void logOut()}
+      label='Log out'
+      testId='log-out-button-session'
+    />
   );
 }
 
@@ -128,16 +169,13 @@ function useLogOutSession(session: Session, openRef: RefObject<boolean>) {
     } catch (error) {
       if (wasToasted(error)) return;
       if (openRef.current) setFailed(true);
-      else toast.error("Couldn't log out the session. Try again.");
+      else toast.error(LOG_OUT_FAILED);
     }
   };
   return {logOut, isPending, failed};
 }
 
-/**
- * Another device signs in again to undo this, so it acts at once, without a confirmation. Once logged out, the session
- * leaves the list, and its details close with it.
- */
+/** Once logged out, the device leaves the list, and its confirmation closes with it. */
 function LogOutSession({
   logOut,
   isPending,
@@ -148,20 +186,21 @@ function LogOutSession({
   failed: boolean;
 }) {
   return (
-    <div className='grid gap-2'>
+    <>
       {failed && (
-        <Alert variant='destructive' role='alert'>
-          <CircleAlert aria-hidden='true' />
-          <AlertDescription>Couldn&apos;t log out the session. Try again.</AlertDescription>
-        </Alert>
+        <ResponsiveDialogBody>
+          <Alert variant='destructive' role='alert'>
+            <CircleAlert aria-hidden='true' />
+            <AlertDescription>{LOG_OUT_FAILED}</AlertDescription>
+          </Alert>
+        </ResponsiveDialogBody>
       )}
-      <DetailAction
-        onClick={() => void logOut()}
-        disabled={isPending}
-        data-testid='revoke-session-button'
-      >
-        {isPending ? 'Logging out…' : 'Log out'}
-      </DetailAction>
-    </div>
+      <ConfirmFooter
+        isPending={isPending}
+        onConfirm={() => void logOut()}
+        label='Log out'
+        testId='revoke-session-button'
+      />
+    </>
   );
 }

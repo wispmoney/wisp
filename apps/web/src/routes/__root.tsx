@@ -4,6 +4,7 @@ import {
   type ParsedLocation,
   createRootRouteWithContext,
   redirect,
+  useLocation,
 } from '@tanstack/react-router';
 import {TanStackRouterDevtools} from '@tanstack/router-devtools';
 import {Suspense, lazy} from 'react';
@@ -17,6 +18,7 @@ import {AddDataDrop, AddDataProvider} from '@/features/add-data/components/add-d
 import {MONTH_PATTERN} from '@/features/dashboard/utils/month';
 import {DeviceAlerts} from '@/features/notifications/components/device-alerts';
 import {useSettingsView, validateSettingsSearch} from '@/features/settings/utils/settings-address';
+import {useIsMobile} from '@/hooks/use-is-mobile';
 import {appHead} from '@/utils/page-title';
 
 export const Route = createRootRouteWithContext<{
@@ -73,6 +75,20 @@ function Settings() {
   );
 }
 
+/**
+ * A phone's Settings covers the whole screen. Opened afresh it has no page of the owner's to keep underneath, so Home
+ * renders once Settings closes rather than unseen behind it.
+ */
+function Page() {
+  const isMobile = useIsMobile();
+  const settingsAfresh = useLocation({
+    select: (location) =>
+      validateSettingsSearch(location.search).settings !== undefined &&
+      location.state.settingsOver !== true,
+  });
+  return isMobile && settingsAfresh ? null : <Outlet />;
+}
+
 function Root() {
   const {isAuthenticated, isEmailVerified} = Route.useRouteContext();
 
@@ -105,7 +121,7 @@ function Root() {
             {/* Relative for the overlay that files dragged over any page show. */}
             <main className='relative min-w-0 max-md:pb-[calc(--spacing(14)+1px+env(safe-area-inset-bottom))]'>
               <AddDataDrop />
-              <Outlet />
+              <Page />
             </main>
           </PhoneSubPageSlotProvider>
         </SidebarInset>

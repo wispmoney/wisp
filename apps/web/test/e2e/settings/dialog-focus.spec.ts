@@ -36,16 +36,18 @@ test.beforeEach(async ({page}) => {
 
 const drawers: {path: string; trigger: string; current?: boolean; cancel?: string}[] = [
   {path: '/settings/data', trigger: 'delete-account-button'},
-  {path: '/settings/security', trigger: 'change-password-button'},
   {path: '/settings/security', trigger: 'revoke-all-sessions-button'},
-  {path: '/settings/security', trigger: 'session-card', current: true, cancel: 'Close'},
-  {path: '/settings/security', trigger: 'session-card', current: false, cancel: 'Close'},
+  {path: '/settings/security', trigger: 'log-out-session-button', current: true},
+  {path: '/settings/security', trigger: 'log-out-session-button', current: false},
 ];
 
 const triggerOf = (page: Page, {trigger, current}: (typeof drawers)[number]) =>
   current === undefined
     ? page.getByTestId(trigger)
-    : page.getByTestId(trigger).and(page.locator(`[data-current-session="${current}"]`));
+    : page
+        .getByTestId('session-card')
+        .and(page.locator(`[data-current-session="${current}"]`))
+        .getByTestId(trigger);
 
 for (const drawer of drawers) {
   const {path, trigger: testId, cancel = 'Cancel'} = drawer;

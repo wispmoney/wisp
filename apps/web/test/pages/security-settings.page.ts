@@ -7,7 +7,6 @@ export class SecuritySettingsPage {
   readonly sessionCards: Locator;
   readonly otherSessionCards: Locator;
   readonly currentSessionCard: Locator;
-  readonly sessionsDescription: Locator;
   readonly revokeAllButton: Locator;
   readonly revokeAllButtonConfirm: Locator;
   readonly sessionRevokeSuccessToast: Locator;
@@ -31,12 +30,9 @@ export class SecuritySettingsPage {
     this.currentSessionCard = page
       .getByTestId('session-card')
       .and(page.locator('[data-current-session="true"]'));
-    this.sessionsDescription = page
-      .getByRole('region', {name: 'Active sessions'})
-      .getByText(/logged in to your account/);
     this.revokeAllButton = this.page.getByTestId('revoke-all-sessions-button');
     this.revokeAllButtonConfirm = this.page.getByTestId('revoke-all-sessions-button-confirm');
-    this.sessionRevokeSuccessToast = this.page.getByText('Session logged out.');
+    this.sessionRevokeSuccessToast = this.page.getByText('Device logged out.');
     this.logOutButton = this.page.getByTestId('log-out-button-session');
 
     this.changePasswordButton = page.getByTestId('change-password-button');
@@ -50,12 +46,12 @@ export class SecuritySettingsPage {
   }
 
   async logOutSession(sessionCard: Locator) {
-    await sessionCard.click();
+    await sessionCard.getByTestId('log-out-session-button').click();
     await overSettings(this.page).getByTestId('revoke-session-button').click();
   }
 
   async logOutThisDevice() {
-    await this.currentSessionCard.click();
+    await this.currentSessionCard.getByTestId('log-out-session-button').click();
     await this.logOutButton.click();
   }
 
