@@ -3057,10 +3057,11 @@ for (const theme of ['light', 'dark'] as const) {
               themeColour(page, 'chart-primary'),
               themeColour(page, 'chart-in'),
             ]);
+            // This payment's month at full strength, the others faded, none outlined but the money back.
             expect(bars).toEqual([
+              [primary, '0.5', false],
               [primary, '1', false],
-              [primary, '0.5', true],
-              [chartIn, '0.2', true],
+              [chartIn, '0.1', true],
             ]);
             await expect(cells(11)).toHaveText(['October 2026', '+€80.00 back', '1 payment']);
             outflowBar = primary;
@@ -3109,9 +3110,10 @@ for (const theme of ['light', 'dark'] as const) {
           } else if (index === 1) {
             await expect(merchantLink).toContainText('3 payments · +€98,765,432.10 since Sep 2026');
             await expect(summary.getByRole('table', {name: 'Received per month'})).toHaveCount(1);
-            expect(await barFills(summary.getByTestId('merchant-months'))).toEqual([
-              await themeColour(page, 'chart-in'),
-            ]);
+            const incomeFill = await themeColour(page, 'chart-in');
+            await expect
+              .poll(() => barFills(summary.getByTestId('merchant-months')))
+              .toEqual([incomeFill]);
             expect(outflowBar).not.toBe(await themeColour(page, 'chart-in'));
           } else if (index === 2) {
             await expect(merchantLink).toContainText('3 payments since Sep 2026');

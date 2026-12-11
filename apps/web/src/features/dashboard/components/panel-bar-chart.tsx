@@ -30,7 +30,7 @@ export type PanelBarSeries = {
 const OUTLINED_FILL = 0.2;
 
 /** What the chart's title line says of the inspected bar: when, an amount kept whole after it, and a detail after that. */
-export type PanelChartNote = {when: string; amount?: string; detail?: string};
+export type PanelChartNote = {when: string; amount?: string; detail?: string; icon?: ReactNode};
 
 /**
  * A chart's title with the inspected bar's note on the right of the same line, in place of `children` (a toggle, a
@@ -51,6 +51,16 @@ export function PanelChartTitle({
 }) {
   // Where an inspected amount can't fit beside the title, the title gives way first.
   const amountFirst = !!note?.amount;
+  // An icon shows only while the note still fits whole beside it; a cut-off name or amount drops it.
+  const readout = useRef<HTMLParagraphElement>(null);
+  const [cramped, setCramped] = useState<string | null>(null);
+  const showIcon = !!note?.icon && cramped !== note.when;
+  useLayoutEffect(() => {
+    const line = readout.current;
+    if (!showIcon || !line || !note) return;
+    const cut = [line, ...line.children].some((part) => part.scrollWidth > part.clientWidth);
+    if (cut) setCramped(note.when);
+  }, [note, showIcon]);
   return (
     <div className='flex min-h-7 min-w-0 items-center gap-3'>
       <Heading
@@ -78,12 +88,14 @@ export function PanelChartTitle({
           </div>
         )}
         <p
+          ref={readout}
           data-testid='chart-readout'
           aria-hidden={!note || undefined}
           className='col-start-1 row-start-1 flex max-w-full min-w-0 items-center self-center text-body-small whitespace-nowrap text-muted-foreground'
         >
           {note && (
             <>
+              {showIcon && <span className='mr-1.5 shrink-0'>{note.icon}</span>}
               <span className='truncate'>{note.when}</span>
               {note.amount && <span className='shrink-0 numeric'>{`\u00a0· ${note.amount}`}</span>}
               {note.detail && <span className='truncate'>{`\u00a0· ${note.detail}`}</span>}
@@ -108,7 +120,6 @@ export function PanelBarChart({
   xLabel,
   xTicks,
   faded,
-  selected,
   usual,
   size = 'panel',
   onInspect,
@@ -124,8 +135,6 @@ export function PanelBarChart({
   xTicks?: number[];
   /** A slot drawn at half strength: one still running, or one apart from the slot that matters. */
   faded?: (index: number) => boolean;
-  /** The slot outlined in Midnight, the selected period's colour, over its own fill. */
-  selected?: number;
   /** An amount marked by a faint dashed line. */
   usual?: number;
   size?: PanelChartSize;
@@ -213,13 +222,13 @@ export function PanelBarChart({
                 maxBarSize={48}
                 isAnimationActive={false}
               >
-                {(faded || selected !== undefined) &&
+                {faded &&
                   data.map(({index}) => (
                     <Cell
                       key={index}
-                      stroke={index === selected ? 'var(--color-primary)' : edge}
-                      strokeWidth={index === selected ? 2 : edgeWidth}
-                      fillOpacity={faded?.(index) ? fill / 2 : fill}
+                      stroke={edge}
+                      strokeWidth={edgeWidth}
+                      fillOpacity={faded(index) ? fill / 2 : fill}
                     />
                   ))}
               </Bar>

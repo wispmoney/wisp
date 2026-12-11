@@ -597,8 +597,9 @@ test('a later page of merchants or of a merchant’s transactions that fails kee
   });
   await page.route(`${API_URL}/bank-transactions?**`, (route) => {
     const params = new URL(route.request().url()).searchParams;
-    const start = Number(params.get('pagination[pageIndex]')) * 20;
-    return fulfillJson(route, {transactions: transactions.slice(start, start + 20), total: 25});
+    const size = Number(params.get('pagination[pageSize]'));
+    const start = Number(params.get('pagination[pageIndex]')) * size;
+    return fulfillJson(route, {transactions: transactions.slice(start, start + size), total: 25});
   });
   const transactionsLater = await failLaterPages(
     page,
@@ -612,8 +613,8 @@ test('a later page of merchants or of a merchant’s transactions that fails kee
   const list = panel(page).getByRole('region', {name: 'Transactions'});
   await expect(list.getByRole('heading', {name: '25 transactions'})).toBeVisible();
   await expectFailedPageRetried(list, list.getByRole('listitem'), transactionsLater, {
-    loaded: 20,
-    after: 25,
+    loaded: 10,
+    after: 20,
   });
 });
 

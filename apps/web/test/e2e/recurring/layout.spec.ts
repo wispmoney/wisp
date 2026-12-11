@@ -90,6 +90,16 @@ async function readBar(page: Page) {
   const before = await boxOf(page.getByTestId('recurring-figure'));
   await part.hover();
   await expect(chart.getByTestId('chart-readout')).not.toHaveText('');
+  // An icon shows only beside a note that fits whole.
+  const readout = chart.getByTestId('chart-readout');
+  if (await readout.locator('svg').count())
+    expect
+      .soft(
+        await readout.evaluate((line) =>
+          [line, ...line.children].some((part) => part.scrollWidth > part.clientWidth),
+        ),
+      )
+      .toBe(false);
   expect.soft(await boxOf(page.getByTestId('recurring-figure'))).toEqual(before);
   await expectNoHorizontalOverflow(page);
   const shown = (await page.getByTestId('recurring-figure').textContent()) ?? '';

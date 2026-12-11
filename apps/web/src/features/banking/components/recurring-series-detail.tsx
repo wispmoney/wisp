@@ -4,6 +4,7 @@ import {differenceInCalendarMonths, format} from 'date-fns';
 import {Repeat} from 'lucide-react';
 import {useState} from 'react';
 
+import {LoadMore} from '@/components/shared/load-more';
 import {
   PropertyHeader,
   PropertyList,
@@ -41,8 +42,9 @@ import {SeriesTile} from './recurring-series-tile';
 import {TransactionListRow} from './transaction-list-row';
 
 /** Payments listed in the panel; the rest are in Transactions. */
-const LISTED = 5;
 /** Payments in a varying amount's chart: the latest twelve, enough to see how much it moves. */
+/** Payments listed at first, and how many more each Load more adds. */
+const LISTED = 10;
 const CHART_SIZE = 12;
 
 const weekday = (date: string) => format(parseCalendarDate(date), 'EEE d MMM');
@@ -68,6 +70,22 @@ export function RecurringSeriesDetail({
   const query = useGetRecurringPayments(series.key);
   const transactions = query.data?.pages.flatMap((page) => page.transactions) ?? [];
   const total = query.data?.pages[query.data.pages.length - 1].total ?? series.transactionCount;
+  // The chart reads the latest twelve from the same pages, so they load more at a time than the list shows.
+  const [listed, setListed] = useState({key: series.key, count: LISTED});
+  const listedCount = listed.key === series.key ? listed.count : LISTED;
+  const listMore = {
+    hasNextPage: listedCount < transactions.length || query.hasNextPage,
+    isFetchingNextPage: query.isFetchingNextPage,
+    isFetchNextPageError: query.isFetchNextPageError,
+    error: query.error,
+    fetchNextPage: async () => {
+      if (listedCount + LISTED > transactions.length && query.hasNextPage) {
+        const next = await query.fetchNextPage();
+        if (next.isError) return;
+      }
+      setListed({key: series.key, count: listedCount + LISTED});
+    },
+  };
   const income = series.direction === 'INCOME';
   const variable = series.amountKind === 'VARIABLE';
   const ended = series.status === 'ENDED';
@@ -248,7 +266,7 @@ export function RecurringSeriesDetail({
               onOpenPayment(id);
             }}
           >
-            {transactions.slice(0, LISTED).map((transaction) => (
+            {transactions.slice(0, listedCount).map((transaction) => (
               <li key={transaction.id} data-transaction-id={transaction.id}>
                 <TransactionListRow
                   transaction={transaction}
@@ -262,6 +280,7 @@ export function RecurringSeriesDetail({
             ))}
           </ul>
         )}
+        {query.data && <LoadMore query={listMore} />}
       </section>
     </section>
   );

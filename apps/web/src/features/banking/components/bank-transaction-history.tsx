@@ -512,8 +512,7 @@ function MonthChart({
         label={`${measure} per month, ${monthName(shown[0], 'MMM yyyy')} to ${monthName(shown[shown.length - 1], 'MMM yyyy')}. The table below lists every month.`}
         xLabel={(index) => label(shown[index], monthName(shown[index], 'MMM yyyy'))}
         xTicks={[0, shown.length - 1]}
-        faded={(index) => !shown[index].complete}
-        selected={selected < 0 ? undefined : selected}
+        faded={selected < 0 ? (index) => !shown[index].complete : (index) => index !== selected}
         size='compact'
         onInspect={(index) => {
           const period = index === null ? undefined : shown[index];

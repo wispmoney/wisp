@@ -991,14 +991,14 @@ test('drills recurring series through to exactly their payments', async ({page})
         name: 'Example Insurance',
         typicalAmount: '9.00',
         monthlyEquivalent: '9.00',
-        transactionCount: 25,
-        firstDate: '2024-10-03',
+        transactionCount: 35,
+        firstDate: '2023-12-03',
       }),
       year: '€108',
       months: ['Dec', 'Feb', 'Apr', 'Jun', 'Aug', 'Oct'],
-      payments: Array.from({length: 25}, (_, index) => {
-        const month = new Date(Date.UTC(2024, 9 + index, 3)).toISOString().slice(0, 10);
-        return payment(50 + index, {
+      payments: Array.from({length: 35}, (_, index) => {
+        const month = new Date(Date.UTC(2023, 11 + index, 3)).toISOString().slice(0, 10);
+        return payment(200 + index, {
           bookingDate: month,
           displayDescription: 'Example Insurance',
           amount: '-9.00',
@@ -1119,7 +1119,7 @@ test('drills recurring series through to exactly their payments', async ({page})
     const listed = detail(page)
       .getByRole('list', {name: `Payments to ${entry.name}`})
       .getByRole('listitem');
-    const shown = payments.slice(-5).reverse();
+    const shown = payments.slice(-10).reverse();
     await expect(listed).toHaveCount(shown.length);
     for (const [at, source] of shown.entries())
       await expect(listed.nth(at)).toHaveAttribute('data-transaction-id', source.id);
@@ -1158,6 +1158,18 @@ test('drills recurring series through to exactly their payments', async ({page})
       await page.goto(`/recurring?series=${entry.key}&payment=totals`);
       await expect(detail(page)).toBeVisible();
       await expect(page).not.toHaveURL(/[?&]payment=/);
+      // Ten more at a time, until every payment is listed.
+      const loadMore = detail(page).getByRole('button', {name: 'Load more'});
+      await loadMore.click();
+      await expect(listed).toHaveCount(20);
+      await loadMore.click();
+      await expect(listed).toHaveCount(30);
+      await loadMore.click();
+      await expect(listed).toHaveCount(payments.length);
+      await expect(listed.last()).toHaveAttribute('data-transaction-id', payments[0].id);
+      await expect(loadMore).toBeHidden();
+    } else if (payments.length <= 10) {
+      await expect(detail(page).getByRole('button', {name: 'Load more'})).toBeHidden();
     }
     await detail(page)
       .getByRole('link', {name: `All ${payments.length}`, exact: true})
@@ -1182,7 +1194,7 @@ test('drills recurring series through to exactly their payments', async ({page})
   const payments = detail(page)
     .getByRole('list', {name: 'Payments to Example Insurance'})
     .getByRole('listitem');
-  await expect(payments).toHaveCount(5);
+  await expect(payments).toHaveCount(10);
   const oldest = payments.last();
   await expect
     .poll(async () => {
