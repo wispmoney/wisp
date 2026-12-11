@@ -6,6 +6,7 @@ import {createBankTransaction} from '../../data/bank-transaction.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {datedPage} from '../../utils/nearby-route';
 import {rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
 import {pickTransactionCategory} from '../../utils/transaction-category';
@@ -345,11 +346,12 @@ test.describe('a series payment among one-off payments to the same payee', () =>
     await mockDetails(page);
     await page.route('**/bank-transactions?**', (route) => {
       if (route.request().isNavigationRequest()) return route.continue();
-      const inSeries = new URL(route.request().url()).searchParams.has(
-        'filter[recurringSeriesKey]',
+      const params = new URL(route.request().url()).searchParams;
+      const inSeries = params.has('filter[recurringSeriesKey]');
+      return fulfillJson(
+        route,
+        datedPage(inSeries ? seriesPayments : [...seriesPayments, oneOff], params),
       );
-      const transactions = inSeries ? seriesPayments : [...seriesPayments, oneOff];
-      return fulfillJson(route, {transactions, total: transactions.length});
     });
     await mockJson(page, `**/bank-transactions/${JULY_ID}`, seriesPayments[3]);
     // The series answer holds only its newest payments, not the one opened here.
@@ -419,6 +421,9 @@ test.describe('a series payment among one-off payments to the same payee', () =>
       '29 Jul 2026This payment · €1.00 more than before-€10.99',
       '29 Jun 2026-€9.99',
     ]);
+    const all = inspector.getByTestId('history-all-payments');
+    await expect(all).toHaveText('All 5 payments');
+    await expect(all).toHaveAttribute('href', `/recurring?series=${series.key}`);
     await payments.filter({hasText: '29 Aug 2026'}).click();
     await expect(payments).toHaveText([
       '29 Sep 2026€1.50 less than before-€11.49',

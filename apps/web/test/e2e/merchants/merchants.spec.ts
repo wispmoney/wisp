@@ -30,6 +30,7 @@ import {
   isInScroller,
   storeTheme,
 } from '../../utils/layout';
+import {datedPage} from '../../utils/nearby-route';
 import {
   barFills,
   chartBars,
@@ -781,11 +782,9 @@ for (const scenario of [
     const secondAnswered = new Promise<void>((resolve) => (answerSecond = resolve));
     await page.route(`${API_URL}/bank-transactions?**`, async (route) => {
       const params = new URL(route.request().url()).searchParams;
-      if (
-        !params.has('filter[merchantGroup]') ||
-        [...params.keys()].some((key) => key.includes('date'))
-      )
-        return route.fallback();
+      if (!params.has('filter[merchantGroup]')) return route.fallback();
+      if ([...params.keys()].some((key) => key.includes('date')))
+        return fulfillJson(route, datedPage(listed, params));
       const index = Number(params.get('pagination[pageIndex]'));
       if (index === 1) await secondAnswered;
       const size = Number(params.get('pagination[pageSize]'));
@@ -812,8 +811,10 @@ for (const scenario of [
     await expect(around.getByTestId('history-payment')).toHaveText([
       /^14 Oct 2026This payment-€8\.00$/,
       /^12 Oct 2026\+?€10\.00$/,
+      /^28 Sep 2026/,
     ]);
     await expect(around.locator('[aria-current="true"]')).toContainText('14 Oct 2026');
+    await expect(inspector.getByTestId('history-all-payments')).toHaveText('All 25 payments');
     // Two payments have no converted amount, so no total is shown; payments in two months only draw no bars.
     await expect(inspector.getByRole('status', {name: 'Loading months'})).toHaveCount(0);
     await expect(inspector.getByTestId('merchant-months')).toHaveCount(0);
