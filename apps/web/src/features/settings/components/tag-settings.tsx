@@ -151,12 +151,15 @@ function TagEditForm({
   const saved = tags?.find(({id}) => id === tag.id);
   const gone = tags !== undefined && !saved;
   // Opened while an earlier change ran, the form shows that change's result once it ends.
+  // What the fields started from: only a field changed from it is sent, so a change made elsewhere stays.
+  const [base, setBase] = useState({name: tag.name, color: tag.color});
   const [waiting, setWaiting] = useState(busy);
   if (waiting && !busy) {
     setWaiting(false);
     if (saved) {
       setName(saved.name);
       setColor(saved.color);
+      setBase({name: saved.name, color: saved.color});
     }
   }
 
@@ -171,9 +174,8 @@ function TagEditForm({
       setNameProblem('Enter a name.');
       return;
     }
-    const current = saved ?? tag;
-    const renamed = trimmed !== current.name;
-    const recoloured = color !== current.color;
+    const renamed = trimmed !== base.name;
+    const recoloured = color !== base.color;
     if (!renamed && !recoloured) {
       form.close();
       return;

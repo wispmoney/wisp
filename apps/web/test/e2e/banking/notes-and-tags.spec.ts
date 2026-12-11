@@ -1,5 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
-import {TAG_NAME_MAX_LENGTH} from '@wisp/contracts';
+import {TAG_NAME_MAX_LENGTH, type TagWithCount} from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
@@ -174,6 +174,30 @@ test.describe('notes and tags', () => {
     await renamed.click();
     await expect(colour('Teal')).toBeChecked();
     await edit.getByRole('button', {name: 'Cancel'}).click();
+
+    // Only what changed in the form is sent, so a rename made elsewhere while it is open stays.
+    const renameElsewhere = async (name: string) => {
+      const tags = (await (await page.request.get(`${API_URL}/tags`)).json()) as TagWithCount[];
+      const id = tags.find((tag) => tag.name.startsWith('Rome 2026'))!.id;
+      const response = await page.request.patch(`${API_URL}/tags/${id}`, {
+        data: {name},
+        headers: APP_ORIGIN_HEADERS,
+      });
+      expect(response.ok()).toBe(true);
+    };
+    await renamed.click();
+    await renameElsewhere('Rome 2026 trip');
+    // Coming back to the tab reads the tags again, and the open form sees the new name.
+    const reread = page.waitForResponse(
+      (response) => response.request().method() === 'GET' && response.url().endsWith('/tags'),
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    await reread;
+    await colour('Blue').click();
+    await edit.getByRole('button', {name: 'Save'}).click();
+    await expect(edit).toBeHidden();
+    await expect(settings.getByRole('button', {name: /^Rome 2026 trip/})).toBeVisible();
+    await renameElsewhere('Rome 2026');
 
     await page.goBack();
     await expect(chips.getByRole('button', {name: 'Remove filter: Rome 2026'})).toBeVisible();
