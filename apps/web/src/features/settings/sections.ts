@@ -109,7 +109,7 @@ export function settingsSection(key: SettingsSectionKey) {
 export type SettingSearchEntry = {
   label: string;
   section: SettingsSectionKey;
-  /** The id of the setting's row, or of its group's heading, which picking the result scrolls to and highlights. */
+  /** The id of the setting's row, or of its group, which picking the result scrolls to and highlights. */
   anchor: string;
 };
 
@@ -125,13 +125,13 @@ export const SETTING_SEARCH_INDEX: readonly SettingSearchEntry[] = [
   {label: 'Imports', section: 'data', anchor: 'imports-heading'},
   {label: 'Export all data', section: 'data', anchor: 'data-export-heading'},
   {label: 'Delete account', section: 'data', anchor: 'setting-delete-account'},
-  {label: 'Theme', section: 'appearance', anchor: 'theme-heading'},
-  {label: 'Merchant logos', section: 'appearance', anchor: 'merchant-logos-heading'},
-  {label: 'Notifications', section: 'notifications', anchor: 'device-notifications-heading'},
-  {label: 'Security emails', section: 'notifications', anchor: 'email-notifications-heading'},
-  {label: 'Import reminders', section: 'notifications', anchor: 'email-notifications-heading'},
-  {label: 'Categorize with AI', section: 'categories', anchor: 'ai-categorization-heading'},
-  {label: 'All categories', section: 'categories', anchor: 'categories-heading'},
+  {label: 'Theme', section: 'appearance', anchor: 'setting-theme'},
+  {label: 'Merchant logos', section: 'appearance', anchor: 'setting-merchant-logos'},
+  {label: 'Notifications', section: 'notifications', anchor: 'setting-this-device'},
+  {label: 'Security emails', section: 'notifications', anchor: 'setting-security-emails'},
+  {label: 'Import reminders', section: 'notifications', anchor: 'setting-emails'},
+  {label: 'Categorize with AI', section: 'categories', anchor: 'setting-ai-categorization'},
+  {label: 'Transactions per category', section: 'categories', anchor: 'setting-category-counts'},
   {label: 'Your tags', section: 'tags', anchor: 'tags-heading'},
   {label: 'Access tokens', section: 'integrations', anchor: 'access-tokens-heading'},
   {label: 'How to connect an AI tool', section: 'integrations', anchor: 'setting-connect-ai-tool'},

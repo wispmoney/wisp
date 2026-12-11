@@ -35,7 +35,6 @@ test.beforeEach(async ({page}) => {
 });
 
 const drawers: {path: string; trigger: string; current?: boolean; cancel?: string}[] = [
-  {path: '/settings/profile', trigger: 'change-email-button'},
   {path: '/settings/data', trigger: 'delete-account-button'},
   {path: '/settings/security', trigger: 'change-password-button'},
   {path: '/settings/security', trigger: 'revoke-all-sessions-button'},
@@ -128,12 +127,12 @@ for (const width of [390, 1024]) {
   test(`Settings and the dialogs over it respect reduced motion at ${width}px`, async ({page}) => {
     await page.emulateMedia({reducedMotion: 'reduce'});
     await page.setViewportSize({width, height: 850});
-    await page.goto('/settings/profile');
+    await page.goto('/settings/data');
     const still = (motion: Awaited<ReturnType<typeof motionOf>>) =>
       motion.animation === 'none' &&
       motion.transition.split(',').every((duration) => parseFloat(duration) === 0);
     expect(still(await motionOf(settingsDialog(page)))).toBe(true);
-    const trigger = page.getByTestId('change-email-button');
+    const trigger = page.getByTestId('delete-account-button');
     await trigger.click();
     const dialog = overSettings(page);
     await expect(dialog).toBeVisible();

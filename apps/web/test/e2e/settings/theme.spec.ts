@@ -10,19 +10,14 @@ async function expectSelected(page: AppearanceSettingsPage, selected: 'light' | 
     dark: page.darkThemeButton,
     system: page.systemThemeButton,
   };
-  // The chosen tile also carries a primary-coloured edge, so it stands out without the tint.
-  const primary = await page.page.evaluate(() => {
-    const probe = document.createElement('span');
-    probe.className = 'border border-primary';
-    document.body.append(probe);
-    const color = getComputedStyle(probe).borderTopColor;
-    probe.remove();
-    return color;
-  });
+  // The chosen segment is filled; the others sit on the page.
   for (const [theme, option] of Object.entries(options)) {
     await expect(option).toHaveAttribute('aria-checked', String(theme === selected));
-    if (theme === selected) await expect(option).toHaveCSS('border-top-color', primary);
-    else await expect(option).not.toHaveCSS('border-top-color', primary);
+    const fill = expect.poll(() =>
+      option.evaluate((element) => getComputedStyle(element).backgroundColor),
+    );
+    if (theme === selected) await fill.not.toBe('rgba(0, 0, 0, 0)');
+    else await fill.toBe('rgba(0, 0, 0, 0)');
   }
 }
 
@@ -39,27 +34,6 @@ test.describe('Theme Switcher', () => {
     await expect(appearanceSettingsPage.htmlElement).toHaveClass(/light/);
     await expectSelected(appearanceSettingsPage, 'system');
     await expect(appearanceSettingsPage.themeOptions).toHaveText(['Light', 'Dark', 'System']);
-    const previewShapes = () =>
-      appearanceSettingsPage.themeOptions.evaluateAll((options) =>
-        options.map((option) => {
-          const box = option.querySelector('[aria-hidden="true"]')!.getBoundingClientRect();
-          return box.width > box.height ? 'landscape' : 'portrait';
-        }),
-      );
-    await page.setViewportSize({width: 1280, height: 800});
-    await expect.poll(previewShapes).toEqual(['landscape', 'landscape', 'landscape']);
-    await page.setViewportSize({width: 390, height: 844});
-    await expect.poll(previewShapes).toEqual(['portrait', 'portrait', 'portrait']);
-    const pageBrightness = (name: string) =>
-      page.getByRole('radio', {name}).evaluate((option) => {
-        const miniature = option.querySelector('[aria-hidden="true"] > span')!;
-        const [r, g, b] = getComputedStyle(miniature)
-          .backgroundColor.match(/[\d.]+/g)!
-          .map(Number);
-        return (r + g + b) / 3;
-      });
-    expect(await pageBrightness('Light')).toBeGreaterThan(200);
-    expect(await pageBrightness('Dark')).toBeLessThan(60);
   });
 
   test('should switch to light theme', async ({appearanceSettingsPage}) => {

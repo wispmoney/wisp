@@ -1,11 +1,13 @@
-import type {Locator} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 
 import {expect, test} from '../../fixtures';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled} from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
-import {overSettings} from '../../utils/settings';
+import {settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
+
+const timeZoneForm = (page: Page) => settingsDialog(page).getByRole('region', {name: 'Time zone'});
 
 const readRows = (current: Locator) =>
   current.evaluate((row) => {
@@ -45,19 +47,23 @@ test.describe('Account Settings: Time zone', () => {
       await expect(homePage.accountEmail).toHaveText(freshAccount.email);
     });
 
-    test('searches the list, saves the chosen zone and keeps it after reload', async ({
+    test('opens inside Settings on the current zone, searches the list, Back leaves the zone as it was, and a chosen zone is saved and kept after reload', async ({
       page,
       accountSettingsPage,
     }) => {
       // An account created without a browser zone has the default one, marked in the list.
       await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
       await accountSettingsPage.editTimeZoneButton.click();
-      const dialog = overSettings(page);
-      const current = dialog.getByRole('button', {name: 'Europe/Amsterdam'});
+      const form = timeZoneForm(page);
+      await expect(settingsDialog(page).getByRole('navigation', {name: 'Breadcrumb'})).toHaveText(
+        /^Profile\s*Time zone$/,
+      );
+      await expect(accountSettingsPage.editTimeZoneButton).toBeHidden();
+      const current = form.getByRole('button', {name: 'Europe/Amsterdam'});
       await expect(current).toHaveAttribute('aria-current', 'true');
       await expect(current).toBeFocused();
       await expect(current).toBeInViewport();
-      await animationsSettled(dialog);
+      await animationsSettled(settingsDialog(page));
       expect(await readRows(current)).toEqual({height: 36, gap: 2});
       const next = current.locator('xpath=ancestor::li/following-sibling::li[1]/button');
       expect(await rowTint(current)).toBe('selection');
@@ -68,12 +74,16 @@ test.describe('Account Settings: Time zone', () => {
       await expect.poll(() => rowTint(next)).toBe('hover');
       expect(await rowTint(current)).toBe('selection');
       await accountSettingsPage.timeZoneSearch.fill('no such place');
-      await expect(dialog.getByText('No time zone called "no such place"')).toBeVisible();
+      await expect(form.getByText('No time zone called "no such place"')).toBeVisible();
 
       await accountSettingsPage.timeZoneSearch.fill('new york');
-      await dialog.getByRole('button', {name: 'America/New York'}).click();
+      await settingsDialog(page).getByRole('button', {name: 'Back to Profile'}).click();
+      await expect(form).toBeHidden();
+      await expect(accountSettingsPage.editTimeZoneButton).toBeFocused();
+      await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
 
-      await expect(dialog).toBeHidden();
+      await accountSettingsPage.chooseTimeZone('new york', 'America/New York');
+      await expect(form).toBeHidden();
       await expect(accountSettingsPage.timeZone).toHaveText('America/New York');
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 
@@ -84,28 +94,28 @@ test.describe('Account Settings: Time zone', () => {
     test.describe('on a phone', () => {
       test.use({viewport: {width: 390, height: 844}, hasTouch: true});
 
-      test('opens the sheet on the current zone without focusing the search, and its × closes it', async ({
+      test('opens on the current zone without focusing the search, and Back returns to Profile', async ({
         page,
         accountSettingsPage,
       }) => {
         await accountSettingsPage.editTimeZoneButton.click();
 
-        const sheet = overSettings(page);
-        const current = sheet.getByRole('button', {name: 'Europe/Amsterdam'});
+        const form = timeZoneForm(page);
+        const current = form.getByRole('button', {name: 'Europe/Amsterdam'});
         await expect(current).toBeFocused();
         await expect(current).toBeInViewport();
         await expect(accountSettingsPage.timeZoneSearch).not.toBeFocused();
-        await animationsSettled(sheet);
+        await animationsSettled(settingsDialog(page));
         expect(await readRows(current)).toMatchObject({height: 44, gap: 2});
 
-        await sheet.getByRole('button', {name: 'Close', exact: true}).tap();
-        await expect(sheet).toBeHidden();
+        await settingsDialog(page).getByRole('button', {name: 'Back to Profile'}).tap();
+        await expect(form).toBeHidden();
         await expect(accountSettingsPage.editTimeZoneButton).toBeFocused();
         await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
       });
     });
 
-    test('reports a failed save once: inside the open list, or as a toast once it has closed', async ({
+    test('reports a failed save once: inside the open form, or as a toast once it has closed', async ({
       page,
       accountSettingsPage,
     }) => {
@@ -119,23 +129,21 @@ test.describe('Account Settings: Time zone', () => {
 
       await accountSettingsPage.chooseTimeZone('helsinki', 'Europe/Helsinki');
 
-      const dialog = overSettings(page);
-      await expect(dialog.getByRole('alert')).toHaveText(
-        "Couldn't save your time zone. Try again.",
-      );
+      const form = timeZoneForm(page);
+      await expect(form.getByRole('alert')).toHaveText("Couldn't save your time zone. Try again.");
       expect(
         await countAfterToasts(page, page.getByText("Couldn't save your time zone. Try again.")),
       ).toBe(1);
       expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
-      await expect(dialog).toBeVisible();
+      await expect(form).toBeVisible();
       await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
 
       hold = new Promise<void>((resolve) => (release = resolve));
       try {
-        await dialog.getByRole('button', {name: 'Europe/Helsinki'}).click();
-        await expect(dialog.getByRole('alert')).toHaveCount(0);
-        await page.keyboard.press('Escape');
-        await expect(dialog).toBeHidden();
+        await form.getByRole('button', {name: 'Europe/Helsinki'}).click();
+        await expect(form.getByRole('alert')).toHaveCount(0);
+        await settingsDialog(page).getByRole('button', {name: 'Back to Profile'}).click();
+        await expect(form).toBeHidden();
       } finally {
         release();
       }

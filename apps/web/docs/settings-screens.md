@@ -11,7 +11,7 @@ Settings is a dialog over a page, not a route of its own (`src/features/settings
 
 ## Search
 
-`SETTING_SEARCH_INDEX` in `src/features/settings/sections.ts` lists each setting's name, section and anchor: the id of its row, or of its group's heading, which washes the whole group. A new setting row adds its entry and puts the id on its row.
+`SETTING_SEARCH_INDEX` in `src/features/settings/sections.ts` lists each setting's name, section and anchor: the id of its row, or of its group or group heading, which washes the whole group. A new setting row adds its entry and puts the id on its row.
 
 ## Forms inside Settings
 

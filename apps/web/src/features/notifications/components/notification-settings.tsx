@@ -1,16 +1,12 @@
+import {ChevronRight} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
+import {PropertyGroup, PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {SwitchRow} from '@/components/shared/switch-row';
 import {Skeleton} from '@/components/ui/skeleton';
 import {InstallButton} from '@/features/install/components/install-button';
 import {useInstallWay} from '@/features/install/use-install';
-import {
-  SettingsGroup,
-  SettingsList,
-  SettingsRow,
-  SettingsRowButton,
-} from '@/features/settings/components/settings-group';
 import {useBankSync} from '@/hooks/use-current-account';
 
 import {
@@ -34,6 +30,27 @@ const UNSUPPORTED: Record<Exclude<PushSupport, 'supported'>, string> = {
 
 const NEEDS_INSTALL: PushSupport[] = ['ios-add-to-home-screen', 'android-install'];
 
+const installRow = (label: string, detail: string) => (
+  <button
+    type='button'
+    className='flex min-h-14 w-full touch-manipulation items-center gap-3 border-b border-border/60 py-2 text-left transition-colors hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+  >
+    <span className='min-w-0 flex-1'>
+      <span className='block text-body'>{label}</span>
+      <span className='block text-body-small text-muted-foreground'>{detail}</span>
+    </span>
+    <ChevronRight aria-hidden='true' className='size-4 shrink-0 text-faint' />
+  </button>
+);
+
+const deviceNote = (children: ReactNode) => (
+  <PropertyList>
+    <PropertyRow label='Notifications'>
+      <Status>{children}</Status>
+    </PropertyRow>
+  </PropertyList>
+);
+
 function currentPermission(): NotificationPermission | null {
   return 'Notification' in window ? Notification.permission : null;
 }
@@ -47,12 +64,7 @@ function ThisDevice({publicKey}: {publicKey: string | null}) {
   const turnOff = useTurnOffNotifications();
 
   if (!publicKey) {
-    return (
-      <SettingsRow
-        label='Notifications'
-        value={<Status>This server isn&apos;t set up to send notifications.</Status>}
-      />
-    );
+    return deviceNote("This server isn't set up to send notifications.");
   }
   if (support !== 'supported') {
     // Installing first: a row that starts it where this device lets a page, the steps in words where it doesn't.
@@ -61,35 +73,27 @@ function ThisDevice({publicKey}: {publicKey: string | null}) {
     return canInstall ? (
       <InstallButton
         way={installWay}
-        trigger={
-          <SettingsRowButton
-            label='Install Wisp to get notifications'
-            value='They arrive on installed apps only.'
-          />
-        }
+        trigger={installRow(
+          'Install Wisp to get notifications',
+          'They arrive on installed apps only.',
+        )}
       />
     ) : (
-      <SettingsRow label='Notifications' value={<Status>{UNSUPPORTED[support]}</Status>} />
+      deviceNote(UNSUPPORTED[support])
     );
   }
   if (permission === 'denied') {
-    return (
-      <SettingsRow
-        label='Notifications'
-        value={
-          <Status>
-            Blocked in this browser. Allow them in its site settings, then come back here.
-          </Status>
-        }
-      />
+    return deviceNote(
+      'Blocked in this browser. Allow them in its site settings, then come back here.',
     );
   }
-  if (device.isPending) return <Skeleton className='h-16 w-full rounded-none' />;
+  if (device.isPending) return <Skeleton className='my-1.5 h-11 w-full' />;
 
   const on = Boolean(device.data);
   const pending = allow.isPending || turnOff.isPending;
   return (
     <SwitchRow
+      flush
       label='Notifications'
       status={<Status>{on ? 'On for this device' : 'Off for this device'}</Status>}
       checked={on}
@@ -104,6 +108,7 @@ function ThisDevice({publicKey}: {publicKey: string | null}) {
           },
         });
       }}
+      data-testid='device-notifications-row'
       switchTestId='device-notifications-switch'
     />
   );
@@ -120,71 +125,67 @@ export function NotificationSettings() {
   const install = (
     <InstallButton
       way={installWay}
-      trigger={
-        <SettingsRowButton
-          label='Install Wisp'
-          value="Opens from its own icon, without the browser's address bar."
-        />
-      }
+      trigger={installRow(
+        'Install Wisp',
+        "Opens from its own icon, without the browser's address bar.",
+      )}
     />
   );
 
-  if (isPending) return <Skeleton className='h-72 w-full rounded-lg bg-card' />;
+  if (isPending) return <Skeleton className='h-72 w-full rounded-lg' />;
   if (isError) {
     // Installing needs no notification settings, so it stays offered while they cannot load.
     return (
-      <div className='space-y-10'>
+      <>
         <LoadErrorState
           title="Couldn't load notification settings"
           error={error}
           onRetry={refetch}
         />
         {(installWay === 'steps' || installWay === 'prompt') && (
-          <SettingsGroup id='device-notifications-heading' title='This device'>
-            <SettingsList>{install}</SettingsList>
-          </SettingsGroup>
+          <PropertyGroup id='setting-this-device' title='This device'>
+            {install}
+          </PropertyGroup>
         )}
         <EmailSettings />
-      </div>
+      </>
     );
   }
 
   const {publicKey, preferences} = settings;
   return (
-    <div className='space-y-10'>
-      <SettingsGroup id='device-notifications-heading' title='This device'>
-        <SettingsList>
-          <ThisDevice publicKey={publicKey} />
-          {/* Wherever the row above doesn't already offer installing for notifications, installing stays a choice of
-              its own: notifications work without it, this server sends none, or this device can't get them. */}
-          {(!publicKey || !NEEDS_INSTALL.includes(getPushSupport())) && install}
-        </SettingsList>
-      </SettingsGroup>
+    <>
+      <PropertyGroup id='setting-this-device' title='This device'>
+        <ThisDevice publicKey={publicKey} />
+        {/* Wherever the row above doesn't already offer installing for notifications, installing stays a choice of
+            its own: notifications work without it, this server sends none, or this device can't get them. */}
+        {(!publicKey || !NEEDS_INSTALL.includes(getPushSupport())) && install}
+      </PropertyGroup>
       {/* The choice is the account's, so it shows even while this device is off; it means nothing on a server that
           sends no push. */}
       {/* Bank connections is the only topic, and an account without bank sync has no bank to be told about. */}
       {publicKey && bankSync && (
-        <SettingsGroup
-          id='notification-topics-heading'
+        <PropertyGroup
+          id='setting-notify-me-about'
           title='Notify me about'
           description="Only what needs you and can't wait, on every device you turned on."
         >
-          <SettingsList>
-            <SwitchRow
-              label='Bank connections'
-              // The switch moves at once; the line says the choice is still on its way until it is saved.
-              status={
-                update.isPending ? 'Saving…' : 'When a bank needs reconnecting or stops syncing'
-              }
-              checked={preferences.bankConnections}
-              disabled={update.isPending}
-              onCheckedChange={(checked) => update.mutate({bankConnections: checked})}
-              switchTestId='bank-alerts-switch'
-            />
-          </SettingsList>
-        </SettingsGroup>
+          <SwitchRow
+            flush
+            label='Bank connections'
+            // The switch moves at once; the line says the choice is still on its way until it is saved.
+            status={
+              update.isPending ? 'Saving…' : 'When a bank needs reconnecting or stops syncing'
+            }
+            checked={preferences.bankConnections}
+            disabled={update.isPending}
+            onCheckedChange={(checked) => update.mutate({bankConnections: checked})}
+            data-testid='bank-alerts-row'
+            switchTestId='bank-alerts-switch'
+          />
+        </PropertyGroup>
       )}
       <EmailSettings />
-    </div>
+    </>
   );
 }

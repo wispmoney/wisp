@@ -49,7 +49,7 @@ test('Categories lists every category under its group with the transactions the 
   });
 
   await page.goto('/settings/categories');
-  const list = page.getByRole('region', {name: 'All categories'});
+  const list = page.getByRole('region', {name: 'Transactions per category'});
   const count = (label: string) => list.getByRole('listitem').filter({hasText: label});
 
   await expect(count('Groceries')).toHaveText(/1,281$/);

@@ -1,4 +1,4 @@
-import {type ComponentProps, type ReactNode, type Ref} from 'react';
+import {type ComponentProps, type ReactNode, type Ref, useId} from 'react';
 
 import {Label} from '@/components/ui/label';
 import {cn} from '@/utils/cn';
@@ -77,6 +77,8 @@ export function PropertyList({className, ...props}: ComponentProps<'dl'>) {
 }
 
 type PropertyRowProps = {
+  /** A link or a search result that names the row scrolls to it. */
+  id?: string;
   label: ReactNode;
   /** The field the label names, when the value is a control. */
   htmlFor?: string;
@@ -92,6 +94,7 @@ type PropertyRowProps = {
 };
 
 export function PropertyRow({
+  id,
   label,
   htmlFor,
   status,
@@ -103,6 +106,7 @@ export function PropertyRow({
 }: PropertyRowProps) {
   return (
     <div
+      id={id}
       data-testid={testId}
       className={cn(
         ROW,
@@ -137,5 +141,51 @@ export function PropertyRow({
         {children}
       </dd>
     </div>
+  );
+}
+
+type PropertyGroupProps = {
+  /** On the whole group, so a link or a search result that names it finds all of it. */
+  id?: string;
+  title: ReactNode;
+  /** A muted line under the heading, saying what the rows have in common. */
+  description?: ReactNode;
+  /** A `TextAction` at the end of the heading line, such as "All". */
+  action?: ReactNode;
+  children: ReactNode;
+  'data-testid'?: string;
+};
+
+/** Rows under a grey heading line, the quiet stand-in for a titled card; groups after the first keep a gap above. */
+export function PropertyGroup({
+  id,
+  title,
+  description,
+  action,
+  children,
+  'data-testid': testId,
+}: PropertyGroupProps) {
+  const headingId = useId();
+  return (
+    <section
+      id={id}
+      aria-labelledby={headingId}
+      data-testid={testId}
+      className='mt-8 min-w-0 first:mt-0'
+    >
+      <div className={cn(ROW, 'flex min-h-9 items-end gap-2 pb-1.5')}>
+        <h3
+          id={headingId}
+          className='min-w-0 flex-1 text-body-small font-medium wrap-anywhere text-muted-foreground'
+        >
+          {title}
+        </h3>
+        {action}
+      </div>
+      {description && (
+        <p className='pt-2 pb-1 text-body-small text-muted-foreground'>{description}</p>
+      )}
+      {children}
+    </section>
   );
 }

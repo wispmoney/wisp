@@ -4,7 +4,7 @@ import type {NotificationSettings} from '@wisp/contracts';
 import {createAccount} from '../../data/account.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {EMPTY_REVIEW_COUNTS, mockJson} from '../../utils/api-mocks';
-import {settingsDialog} from '../../utils/settings';
+import {clickSwitchRowCorner, settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
 // A throwaway VAPID public key; the browser's push service is replaced below.
@@ -205,8 +205,11 @@ test.describe('Notification settings', () => {
     await expect(deviceRow(page)).toHaveText('Off for this device');
     expect((await pushState(page)).permissionRequests).toBe(0);
 
-    const allow = deviceSwitch(page);
-    await allow.click();
+    await clickSwitchRowCorner(
+      page
+        .getByRole('region', {name: 'This device', exact: true})
+        .getByTestId('device-notifications-row'),
+    );
     await expect(deviceRow(page)).toHaveText('On for this device');
     const state = await pushState(page);
     expect(state.permissionRequests).toBe(1);
@@ -624,7 +627,7 @@ test.describe('Notification settings', () => {
     const line = topics.getByText(/^(Saving…|When a bank needs reconnecting or stops syncing)$/);
     await expect(banks).toBeChecked();
 
-    await banks.click();
+    await clickSwitchRowCorner(topics.getByTestId('bank-alerts-row'));
     try {
       await expect(banks).not.toBeChecked();
       await expect(line).toHaveText('Saving…');
