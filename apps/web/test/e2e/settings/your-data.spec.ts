@@ -4,7 +4,6 @@ import {readFile} from 'node:fs/promises';
 import {HOME_REVIEW_COUNTS} from '../../data/home-history.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {mockJson} from '../../utils/api-mocks';
-import {clickSwitchRowCorner} from '../../utils/settings';
 import {filterChip} from '../../utils/transaction-filters';
 
 const PAYMENTS = [
@@ -131,7 +130,8 @@ test.describe('Your data', () => {
     await expect(filterChip(page, 'Waiting')).toBeVisible();
     await page.goBack();
 
-    await clickSwitchRowCorner(row);
+    // The whole row is the switch's label, away from its link.
+    await row.getByText('Categorize with AI', {exact: true}).click();
     await expect(aiSwitch).not.toBeChecked();
     await expect(aiSwitch).toHaveAccessibleDescription(
       'Off. New transactions stay uncategorized until you choose their category.',

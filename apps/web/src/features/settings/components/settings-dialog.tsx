@@ -106,8 +106,14 @@ export function SettingsDialog({view}: {view: SettingsView}) {
 
   const search = <SettingsSearchField value={query} onValueChange={setQuery} />;
   const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => !isHeld() && close());
-  // Browser Back closes Settings like Escape, so a held form blocks it too.
-  useBlocker({shouldBlockFn: isHeld, disabled: !held, enableBeforeUnload: false});
+  // Browser Back and Forward close Settings like Escape, so a held form blocks them too; the app's own
+  // navigations, such as the redirect to login when the session expires, still go through.
+  useBlocker({
+    shouldBlockFn: ({action}) =>
+      isHeld() && (action === 'BACK' || action === 'FORWARD' || action === 'GO'),
+    disabled: !held,
+    enableBeforeUnload: false,
+  });
 
   return (
     <Dialog open onOpenChange={(open) => !open && !isHeld() && close()}>
