@@ -18,6 +18,7 @@ import {
   expectTheme,
   pageScroller,
   storeTheme,
+  wheelPage,
 } from '../../utils/layout';
 import {chartBars, expectAxisLabelsInside, inspectBar, panelChart} from '../../utils/panel-chart';
 
@@ -194,8 +195,9 @@ for (const [name, lists] of [
       ]);
       expect.soft(closeBox.x + closeBox.width).toBeLessThanOrEqual(frameBox.x + frameBox.width);
       await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
-      if (width >= 1024) {
-        await scroller.evaluate((element) => element.scrollBy(0, -50));
+      // Closing leaves a list that fits the window at the top, with nothing to hold.
+      if (width >= 1024 && name !== 'empty-month') {
+        await wheelPage(lastRow, -50);
         const closeTop = (await boxOf(lastRow)).y;
         await detail.getByRole('button', {name: 'Close details'}).click();
         await expect(detail).toBeHidden();

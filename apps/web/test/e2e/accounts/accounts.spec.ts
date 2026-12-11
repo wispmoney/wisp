@@ -43,6 +43,7 @@ import {
   expectTheme,
   pageScroller,
   storeTheme,
+  wheelPage,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -172,14 +173,8 @@ test.describe('accounts', () => {
     await expect(transactions.getByRole('listitem').first()).toBeVisible();
 
     const scroller = pageScroller(page);
-    const rowAt = (await boxOf(row)).y;
-    const closedAt = await scroller.evaluate(
-      (element, by) => {
-        element.scrollBy(0, by);
-        return element.scrollTop;
-      },
-      rowAt - page.viewportSize()!.height + 1,
-    );
+    await wheelPage(row, (await boxOf(row)).y - page.viewportSize()!.height + 1);
+    const closedAt = await scroller.evaluate((element) => element.scrollTop);
     expect(closedAt).toBeGreaterThan(0);
     await expect(row).not.toBeInViewport();
     await panel.getByRole('button', {name: 'Close account'}).click();

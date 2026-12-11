@@ -21,6 +21,7 @@ import {
   expectNoHorizontalOverflow,
   pageScroller,
   swipeDrawerDown,
+  wheelPage,
 } from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
@@ -435,7 +436,7 @@ test.describe('bank transactions', () => {
     await expect(page.getByTestId('bank-transaction-inspector')).toBeVisible();
     await animationsSettled(lastRow);
     expect((await boxOf(lastRow)).y).toBeCloseTo(rowTop, 0);
-    await scroller.evaluate((element) => element.scrollBy(0, -100));
+    await wheelPage(lastRow, -100);
     const closeTop = (await boxOf(lastRow)).y;
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('bank-transaction-inspector')).toBeHidden();
