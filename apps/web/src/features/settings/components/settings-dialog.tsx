@@ -168,7 +168,7 @@ export function SettingsDialog({view}: {view: SettingsView}) {
             className='relative flex flex-col px-6 pb-8 max-md:px-4 max-md:pb-[calc(--spacing(8)+env(safe-area-inset-bottom))]'
           >
             <header className='sticky top-0 z-10 -mx-6 mb-2 flex h-14 shrink-0 items-center gap-1 bg-card px-4 max-md:-mx-4 max-md:h-12 max-md:px-1'>
-              {isMobile && section && (
+              {section && (isMobile || form) && (
                 <Button
                   variant='ghost'
                   size='corner'
@@ -190,13 +190,15 @@ export function SettingsDialog({view}: {view: SettingsView}) {
                       <h1 className='sr-only'>Settings</h1>
                     </DialogTitle>
                   )}
+                  {/* An open form's title takes the section's place; Back returns to the section. */}
                   <h2
+                    id={form ? 'settings-form-title' : undefined}
                     className={cn(
                       'min-w-0 flex-1 truncate text-section-title',
-                      !isMobile && 'px-2',
+                      !isMobile && !form && 'px-2',
                     )}
                   >
-                    {section?.label}
+                    {form ? form.title : section?.label}
                   </h2>
                 </>
               )}
@@ -213,7 +215,7 @@ export function SettingsDialog({view}: {view: SettingsView}) {
             {section ? (
               <>
                 <SupportBanner className='mb-6' />
-                <SettingsSectionWithForms section={section.label} forms={forms}>
+                <SettingsSectionWithForms forms={forms}>
                   <Suspense>
                     <SettingsSectionContent section={section.key} />
                   </Suspense>

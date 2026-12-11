@@ -29,9 +29,7 @@ test.describe('Account Settings: Email change', () => {
 
     await accountSettingsPage.navigate();
     await accountSettingsPage.changeEmailButton.click();
-    await expect(settingsDialog(page).getByRole('navigation', {name: 'Breadcrumb'})).toHaveText(
-      /^Profile\s*Change email$/,
-    );
+    await expect(settingsDialog(page).locator('header h2')).toHaveText('Change email');
     await expect(form).toContainText(freshAccount.email);
     await expect(accountSettingsPage.newEmailInput).toBeFocused();
     await page.keyboard.type(newEmail);

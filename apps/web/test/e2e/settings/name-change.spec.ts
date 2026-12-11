@@ -22,17 +22,27 @@ test.describe('Account Settings: Name change', () => {
     const oldName = (await homePage.accountName.textContent())!;
     const newName = `${oldName} Example`;
     const form = nameForm(page);
-    const breadcrumb = settingsDialog(page).getByRole('navigation', {name: 'Breadcrumb'});
+    const title = settingsDialog(page).locator('header h2');
 
     await accountSettingsPage.editNameButton.click();
     await expect(form).toBeVisible();
-    await expect(breadcrumb).toHaveText(/^Profile\s*Edit name$/);
+    // The form's title takes the section's place in the header, after Back.
+    await expect(title).toHaveText('Edit name');
+    // Cancel, then the main action, on the right.
+    const cancel = form.getByRole('button', {name: 'Cancel', exact: true});
+    const save = accountSettingsPage.saveNameButton;
+    expect((await cancel.boundingBox())!.x).toBeLessThan((await save.boundingBox())!.x);
+    expect((await save.boundingBox())!.x + (await save.boundingBox())!.width).toBeCloseTo(
+      (await form.boundingBox())!.x + (await form.boundingBox())!.width,
+      0,
+    );
     await expect(form).toContainText('Shown across the app and used to greet you in emails.');
     await expect(accountSettingsPage.editNameButton).toBeHidden();
     await expect(accountSettingsPage.nameInput).toBeFocused();
     await page.keyboard.type(' Draft');
-    await breadcrumb.getByRole('button', {name: 'Back to Profile'}).click();
+    await settingsDialog(page).getByRole('button', {name: 'Back to Profile'}).click();
     await expect(form).toBeHidden();
+    await expect(title).toHaveText('Profile');
     await expect(homePage.accountName).toHaveText(oldName);
     await expect(accountSettingsPage.editNameButton).toBeFocused();
 

@@ -15,7 +15,7 @@ Settings is a dialog over a page, not a route of its own (`src/features/settings
 
 ## Forms inside Settings
 
-A form with fields or steps replaces its section's content, under Back and a breadcrumb, instead of opening a dialog in the dialog: `useSettingsForm().open({title, content}, event.currentTarget)`, and the form's Cancel and success call `close()`. `src/features/settings/components/name-change-form.tsx` is the pattern. The section stays mounted underneath, so Back returns focus to its row; `close()` closes only the form that called it, so a save finishing after Back leaves a newer form open.
+A form with fields or steps replaces its section's content, its title the section's after Back, instead of opening a dialog in the dialog: `useSettingsForm().open({title, content}, event.currentTarget)`, and the form's Cancel and success call `close()`. `src/features/settings/components/name-change-form.tsx` is the pattern. The section stays mounted underneath, so Back returns focus to its row; `close()` closes only the form that called it, so a save finishing after Back leaves a newer form open.
 
 ## Confirmations over Settings
 

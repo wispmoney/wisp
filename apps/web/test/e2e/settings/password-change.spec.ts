@@ -29,9 +29,7 @@ test.describe('Account Settings: Password change', () => {
     await expect(form.getByLabel('New password', {exact: true})).toHaveAccessibleDescription(
       'Use at least 8 characters.',
     );
-    await expect(settings.getByRole('navigation', {name: 'Breadcrumb'})).toHaveText(
-      /^Security\s*Change password$/,
-    );
+    await expect(settings.locator('header h2')).toHaveText('Change password');
     await settings.getByRole('button', {name: 'Back to Security'}).click();
     await expect(form).toBeHidden();
     await expect(changePasswordButton).toBeFocused();

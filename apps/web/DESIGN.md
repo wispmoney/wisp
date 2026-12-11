@@ -220,10 +220,9 @@ non-default order included: icon and value ("First +2"), a value with a panel ed
 ### Overlays
 
 `ResponsiveDialog` is a `Dialog` on desktop (`side`: right `Sheet`) and a bottom `Drawer` on phones.
-One control closes it (`dismiss`): Cancel beside the confirm button, or only a corner × labelled
-Close when there is nothing to confirm; a stepped sheet's × leaves it, a step's Cancel goes back.
-Escape, clicking outside and swiping down close any overlay; every bottom overlay is a `Drawer`, so
-it drags. Categorize fills a phone (a dialog from `lg`); its other-payments step replaces categories.
+One control closes it (`dismiss`): Cancel then confirm on the right (every pair; stacked on phones, confirm on
+top), or only a corner × labelled Close when there is nothing to confirm; a stepped sheet's × leaves it, a step's Cancel goes back.
+Escape, clicking outside and swiping down close any overlay; every bottom overlay is a dragging `Drawer`. Categorize fills a phone (a dialog from `lg`); its other-payments step replaces categories.
 
 Details open at their address: a `DetailsRail` card from `lg`, else a `Drawer` or
 `ResponsiveDialog`; a right `Sheet` floats 8px in; plain ghost `corner` Close and Back (`PanelCornerButton`), payments opening inside.
@@ -290,7 +289,7 @@ a large icon on its own.
 
 ### Navigation
 
-Navigation is a quiet index without breadcrumbs; the title and active item say where you are.
+Navigation is a quiet index without breadcrumbs.
 
 - **Desktop (`md` up):** the shadcn `Sidebar`, collapsing to icons (kept per device), with Add data
   as its one `primary` action, unshipped pages dimmed ("Coming soon" in `faint`) and only Settings
