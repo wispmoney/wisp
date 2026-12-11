@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 
 import {expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
 import {authenticatorCode} from '../../utils/two-factor';
 
 /** Whether anything in the dialog sticks out past its sides, which the page's own width check misses. */
@@ -50,9 +50,9 @@ test.describe('Settings: two-factor authentication', () => {
     // Headless Chromium refuses clipboard writes without the permission; WebKit and Firefox allow them.
     if (browserName === 'chromium') await page.context().grantPermissions(['clipboard-write']);
     await page.setViewportSize({width: 320, height: 800});
-    await page.emulateMedia({colorScheme: 'dark'});
+    await storeTheme(page, 'dark');
     await securitySettingsPage.navigate();
-    await expect(page.locator('html')).toContainClass('dark');
+    await expectTheme(page, 'dark');
     const row = page.getByTestId('two-factor-button');
     await expect(row).toContainText('Two-factor authentication');
     await expect(row).toContainText('Off');

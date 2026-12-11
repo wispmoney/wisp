@@ -1256,14 +1256,14 @@ test.describe('mocked Enable Banking bank connection', () => {
     {width: 1440, theme: 'light'},
     {width: 390, theme: 'dark'},
     {width: 320, theme: 'light'},
-  ]) {
+  ] as const) {
     test(`connects, refreshes on opening, and removes a mock bank account at ${width}px in ${theme}`, async ({
       page,
     }, testInfo) => {
       test.setTimeout(20_000);
       await page.setViewportSize({width, height: 900});
       await page.emulateMedia({reducedMotion: 'reduce'});
-      await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+      await storeTheme(page, theme);
       const logo = {metadataUrl: '/bank-connections/aspsps/logos/NL/mock'};
       await mockJson(page, '**/bank-connections/aspsps/logos/NL/mock', {
         url: '/example-neutral.svg',
@@ -1401,6 +1401,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       });
 
       await page.goto('/accounts');
+      await expectTheme(page, theme);
       callbackRedirectUrl = new URL('/accounts?result=connected', page.url()).toString();
       const providerCallback = new URL('/bank-connections/callback', page.url());
       providerCallback.searchParams.set('state', 'mock-authorization-state');

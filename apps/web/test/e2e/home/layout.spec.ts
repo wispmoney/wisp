@@ -35,6 +35,7 @@ import {
   expectOnCard,
   expectPanelBesideCard,
   expectTheme,
+  storeTheme,
 } from '../../utils/layout';
 
 const layouts = [
@@ -262,7 +263,7 @@ for (const [name, history, connections] of [
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.setViewportSize({width, height: 1000});
-      await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+      await storeTheme(page, theme);
       await mockSyntheticHome(page, {
         history: history(),
         connections: connections(),
@@ -279,6 +280,7 @@ for (const [name, history, connections] of [
       });
       if (name === 'worst-case') await mockWorstHomeCards(page);
       await page.goto('/');
+      await expectTheme(page, theme);
       await expect(homePage.paceFigure).toBeVisible();
       await expectLoaded(page);
       await page.evaluate(() => document.fonts.ready);
@@ -573,13 +575,14 @@ for (const [name, data] of Object.entries(shellData)) {
   ] as const) {
     test(`the shell fits ${name} data at ${width}px in ${theme}`, async ({page}) => {
       await page.setViewportSize({width, height: 900});
-      await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+      await storeTheme(page, theme);
       await mockSyntheticHome(page, {
         connections: data.connections,
         reviewCounts: {...HOME_REVIEW_COUNTS, uncategorized: data.uncategorized},
       });
       await mockJson(page, '**/accounts/me', data.account);
       await page.goto('/insights');
+      await expectTheme(page, theme);
       await expect(page.getByRole('heading', {name: 'Insights', level: 1})).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       if (process.env.HOME_POLISH_CAPTURE_DIR) {
@@ -714,12 +717,10 @@ for (const {width, theme} of [
     page,
   }) => {
     await page.setViewportSize({width, height: 1000});
-    await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+    await storeTheme(page, theme);
     await mockSyntheticHome(page, {history: worstInsights()});
     await page.goto('/insights?period=month');
-    await expect
-      .poll(() => page.evaluate(() => document.documentElement.classList.contains('dark')))
-      .toBe(theme === 'dark');
+    await expectTheme(page, theme);
     const days = page.getByRole('region', {name: 'Balance over time'});
     await expect(days.getByRole('img', {name: /^Total balance at each day end/})).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
@@ -780,12 +781,13 @@ for (const {width, theme, text} of [
   }) => {
     const phone = width < 640;
     await page.setViewportSize({width, height: 1000});
-    await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+    await storeTheme(page, theme);
     await mockSyntheticHome(page, {history: worstInsights()});
     const {tags, totals} = worstTags();
     await mockJson(page, '**/tags', tags);
     await mockJson(page, '**/tags/monthly-totals?**', totals);
     await page.goto('/insights');
+    await expectTheme(page, theme);
     await expect(page.getByRole('heading', {name: 'Insights', level: 1})).toBeVisible();
     if (text !== 100) await page.addStyleTag({content: `html { font-size: ${text}%; }`});
     const card = page.getByRole('region', {name: 'Tags'});
@@ -891,7 +893,7 @@ for (const [name, data] of Object.entries(insightsData)) {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.setViewportSize({width, height: 1000});
-      await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+      await storeTheme(page, theme);
       await mockSyntheticHome(page, {history: data.history()});
       const recurring = homeRecurring().summary;
       await page.route('**/recurring-series/summary?**', (route) =>
@@ -941,9 +943,7 @@ for (const [name, data] of Object.entries(insightsData)) {
 
       for (const period of ['12m', 'all']) {
         await page.goto(period === 'all' ? '/insights?period=all' : '/insights');
-        await expect
-          .poll(() => page.evaluate(() => document.documentElement.classList.contains('dark')))
-          .toBe(theme === 'dark');
+        await expectTheme(page, theme);
         await expect(
           page.getByRole('region', {name: 'Categories'}).getByRole('link').first(),
         ).toBeVisible();

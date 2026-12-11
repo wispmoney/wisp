@@ -6,7 +6,13 @@ import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {mockBankConnections, mockBankRefresh, mockJson} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  expectTheme,
+  storeTheme,
+} from '../../utils/layout';
 
 const OUT = '00000000-0000-4000-8000-000000000901';
 const IN = '00000000-0000-4000-8000-000000000902';
@@ -380,7 +386,7 @@ for (const theme of ['light', 'dark'] as const) {
     test('keeps unbreakable account names, large amounts and its properties inside the sheet', async ({
       page,
     }) => {
-      await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+      await storeTheme(page, theme);
       await mockJson(
         page,
         '**/accounts/me',
@@ -421,7 +427,7 @@ for (const theme of ['light', 'dark'] as const) {
       await mockJson(page, `**/bank-transactions/${OUT}`, source);
       await mockJson(page, `${API_URL}/bank-transactions?**`, {transactions: [source], total: 1});
       await page.goto(`/transactions?transactionId=${OUT}`);
-      await expect(page.locator('html')).toHaveClass(new RegExp(theme));
+      await expectTheme(page, theme);
 
       const inspector = page.getByTestId('bank-transaction-inspector');
       const movement = inspector.getByRole('region', {name: 'Internal movement'});

@@ -2654,7 +2654,7 @@ for (const theme of ['light', 'dark'] as const) {
       page,
     }) => {
       test.slow();
-      await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+      await storeTheme(page, theme);
       // The first load has more rows than the window shows, as the list while it loads has.
       const rows = [
         ...worstCase(),
@@ -2695,7 +2695,7 @@ for (const theme of ['light', 'dark'] as const) {
         // The placeholder rows fill a window taller than any one list page of them needs.
         await page.setViewportSize({width, height: 2160});
         await page.goto('/transactions');
-        await expect(page.locator('html')).toHaveClass(new RegExp(theme));
+        await expectTheme(page, theme);
         const placeholders = page.locator('[aria-busy="true"] li');
         await expect(placeholders.first()).toBeVisible();
         await expect(page.getByRole('heading', {name: 'No transactions yet'})).toHaveCount(0);
