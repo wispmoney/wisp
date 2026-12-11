@@ -33,7 +33,6 @@ const NO_STILL_TEST_NAME = {
 };
 const THEME_HELPERS =
   'Set the theme with storeTheme and assert it with expectTheme (test/utils/layout.ts).';
-// Files whose subject is the theme mechanism itself: the helpers, the Appearance page object and the theme setting.
 const THEME_MECHANISM_FILES = [
   'test/utils/layout.ts',
   'test/pages/appearance-settings.page.ts',

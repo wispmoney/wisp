@@ -20,17 +20,17 @@ function mockBanner(page: Page, text: string | null) {
 }
 
 for (const width of [1280, 390]) {
-  for (const colorScheme of ['light', 'dark'] as const) {
-    test.describe(`at ${width}px in ${colorScheme}`, () => {
+  for (const theme of ['light', 'dark'] as const) {
+    test.describe(`at ${width}px in ${theme}`, () => {
       test.use({viewport: {width, height: 900}});
 
       test('Help, the privacy notice and Terms open logged out, linked to each other, each with its contents', async ({
         page,
       }) => {
         await mockLoggedOut(page);
-        await storeTheme(page, colorScheme);
+        await storeTheme(page, theme);
         await page.goto('/help');
-        await expectTheme(page, colorScheme);
+        await expectTheme(page, theme);
         await expect(page).toHaveTitle('Help · Wisp');
         const main = page.getByRole('main');
         await expect(main.getByRole('heading', {level: 1})).toHaveText('Help');

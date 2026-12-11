@@ -24,16 +24,16 @@ import {signInAsOperator} from '../../utils/operator';
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
 for (const width of [1440, 1280, 390, 320]) {
-  for (const colorScheme of ['light', 'dark'] as const) {
-    test.describe(`at ${width}px in ${colorScheme}`, () => {
+  for (const theme of ['light', 'dark'] as const) {
+    test.describe(`at ${width}px in ${theme}`, () => {
       test.use({viewport: {width, height: 900}});
 
       test('shows the operator both charts and the counts by source', async ({page}) => {
         await signInAsOperator(page);
         await mockApi(page, '**/operator/stats', createOperatorStats());
-        await storeTheme(page, colorScheme);
+        await storeTheme(page, theme);
         await page.goto('/stats');
-        await expectTheme(page, colorScheme);
+        await expectTheme(page, theme);
         await expect(page.getByRole('heading', {name: 'Stats', level: 1})).toBeVisible();
 
         await expect(
