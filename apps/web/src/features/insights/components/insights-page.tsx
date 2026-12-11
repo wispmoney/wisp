@@ -355,7 +355,8 @@ function InsightsReport({
     <div>
       <PageHeader wrap className='mb-4'>
         <h1 className='text-page-title'>Insights</h1>
-        <div className='ml-auto min-w-0 max-md:basis-full'>
+        {/* The periods scroll out to the page's edge, so beside the title this padding keeps them off it. */}
+        <div className='ml-auto min-w-0 max-md:basis-full md:pl-(--page-inset)'>
           <PeriodPicker options={options} value={period} onChange={navigation.setPeriod} />
         </div>
       </PageHeader>

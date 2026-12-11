@@ -108,7 +108,6 @@ test.describe('Insights over the seeded history', () => {
     const {flow, trend, range, merchantList} = await openInsights(page);
 
     const picker = page.getByRole('radiogroup', {name: 'Period'});
-    // The periods sit beside the title, and the dates they cover start the content 16px under that row.
     const titleRow = page
       .locator('main header')
       .filter({has: page.getByRole('heading', {level: 1, name: 'Insights'})});

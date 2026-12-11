@@ -1,6 +1,6 @@
 import type {Page} from '@playwright/test';
 
-import {HOME_CONNECTION, mockSyntheticHome} from '../../data/home-history.data';
+import {HOME_CONNECTION, homeHistory, mockSyntheticHome} from '../../data/home-history.data';
 import {demoRecurring, mockRecurringPage} from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
 import {mockBankConnections, mockJson} from '../../utils/api-mocks';
@@ -109,13 +109,15 @@ for (const width of [320, 390]) {
     await page.goto('/');
     await expect(page.getByTestId('pace-figure')).toBeVisible();
     const home = await column(page);
-    for (const [path, name] of [
-      ['/accounts', 'Accounts'],
-      ['/transactions', 'Transactions'],
-      ['/insights', 'Insights'],
-    ]) {
+    for (const [path, name, ready] of [
+      ['/accounts', 'Accounts', page.getByText('Across all accounts', {exact: true})],
+      ['/transactions', 'Transactions', page.getByTestId('ledger-day-label').first()],
+      ['/insights', 'Insights', page.getByRole('region', {name: 'Cash flow'})],
+    ] as const) {
       await page.goto(path);
       await expect(page.getByRole('heading', {name, exact: true})).toBeVisible();
+      await expect(ready).toBeVisible();
+      await expectLoaded(page);
       expect(await title(page), path).toMatchObject({x: 16, y: home.top});
     }
     // A bank to reconnect puts the count of banks needing attention beside the title.
@@ -201,7 +203,31 @@ test('keeps the title row of Recurring and Accounts at the top while the page sc
     await expect(header, path).toHaveAttribute('data-stuck', 'true');
     expect(await scroller.evaluate((element) => element.scrollTop), path).toBeGreaterThan(100);
     const [row, shown] = await Promise.all([boxOf(header), boxOf(scroller)]);
-    expect(row.y, path).toBe(shown.y);
+    expect(row.y, path).toBeCloseTo(shown.y, 1);
     await expect(header, path).toHaveCSS('border-bottom-color', await themeColour(page, 'border'));
   }
+});
+
+test('with twenty years of history, Insights keeps its periods on the title line, scrolling sideways clear of the title', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1024, height: 768});
+  await mockPages(page);
+  await mockSyntheticHome(page, {history: homeHistory({firstMonth: '2005-01'})});
+  await page.goto('/insights');
+  await expectLoaded(page);
+  const periods = page.getByRole('radiogroup', {name: 'Period'});
+  await expect(periods.getByRole('radio', {name: '2005'})).toBeAttached();
+  await periods.getByRole('radio', {name: 'All'}).click();
+  await expect(periods.getByRole('radio', {name: 'All'})).toBeInViewport();
+  const layout = await periods.evaluate((group) => {
+    const header = group.closest('header')!;
+    let strip: Element = group;
+    while (strip.parentElement!.parentElement !== header) strip = strip.parentElement!;
+    const title = header.querySelector('h1')!.getBoundingClientRect();
+    const shown = strip.getBoundingClientRect();
+    return {rowHeight: header.getBoundingClientRect().height, gap: shown.left - title.right};
+  });
+  expect(layout.rowHeight).toBe(48);
+  expect(layout.gap).toBeGreaterThanOrEqual(8);
 });

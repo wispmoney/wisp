@@ -350,7 +350,7 @@ function TransactionsPage() {
         selectedId={transactionId}
         dayTotals={dayTotals}
         selection={{rows: selection, picking}}
-        empty={emptyState()}
+        empty={<div className='mt-2'>{emptyState()}</div>}
         onTransactionSelect={openTransaction}
       />
       {/* Rows kept from the previous filters can't be continued. */}
