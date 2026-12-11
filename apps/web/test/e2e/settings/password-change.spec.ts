@@ -29,8 +29,26 @@ test.describe('Account Settings: Password change', () => {
     await settings.getByRole('button', {name: 'Back to Security'}).click();
     await expect(form).toBeHidden();
     await expect(changePasswordButton).toBeFocused();
+    // A change keeps running when its form is closed, and the form opened again waits for it.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/auth/change-password', async (route) => {
+      await held;
+      return route.fallback();
+    });
     await securitySettingsPage.changePassword(freshAccount.password, newPassword);
+    try {
+      await settings.getByRole('button', {name: 'Back to Security'}).click();
+      await expect(form).toBeHidden();
+      await changePasswordButton.click();
+      await expect(securitySettingsPage.confirmPasswordButton).toHaveText('Changing password…');
+      await expect(securitySettingsPage.confirmPasswordButton).toBeDisabled();
+    } finally {
+      release();
+    }
     await expect(securitySettingsPage.passwordChangedSuccessToast).toBeVisible();
+    await expect(securitySettingsPage.confirmPasswordButton).toHaveText('Change password');
+    await settings.getByRole('button', {name: 'Back to Security'}).click();
     await expect(form).toBeHidden();
     await expect(changePasswordButton).toBeFocused();
 

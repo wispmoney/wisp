@@ -769,6 +769,11 @@ test.describe('against the API', () => {
       await expect(form.getByRole('alert')).toHaveCount(0);
       await backToProfile(page).click();
       await expect(form).toBeHidden();
+      // Opened again, the form waits for the choice still running.
+      await page.getByTestId('edit-reporting-currency-button').click();
+      await expect(form.getByRole('button', {name: 'GBP British Pound'})).toBeDisabled();
+      await backToProfile(page).click();
+      await expect(form).toBeHidden();
     } finally {
       release();
     }

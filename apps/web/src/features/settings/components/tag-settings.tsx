@@ -18,7 +18,7 @@ import {
   useDeleteTag,
   useGetTags,
   useMergeTag,
-  useTagSaving,
+  useTagChanging,
   useTransactionsWithBoth,
   useUpdateTag,
 } from '@/features/banking/api/use-notes-and-tags';
@@ -142,11 +142,18 @@ function TagEditForm({
   const [nameProblem, setNameProblem] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const {updateTag} = useUpdateTag();
-  // A save left running when the form closed still counts when the tag is opened again, so a newer save can't race it.
-  const isSaving = useTagSaving(tag.id);
-  const {deleteTag, isPending: isDeleting} = useDeleteTag();
+  const isSaving = useTagChanging(tag.id, 'update');
+  const isDeleting = useTagChanging(tag.id, 'delete');
+  const {deleteTag} = useDeleteTag();
   const inputId = useId();
-  const busy = isSaving || isDeleting;
+  const busy = useTagChanging(tag.id);
+  const {tags} = useGetTags();
+  const gone = tags !== undefined && !tags.some(({id}) => id === tag.id);
+
+  // A merge or deletion from a form closed while it ran removes the tag this one opened again.
+  useEffect(() => {
+    if (gone) form.close();
+  }, [gone, form]);
 
   const save = async () => {
     const trimmed = name.trim();
@@ -287,7 +294,9 @@ function TagMergeForm({tag}: {tag: TagWithCount}) {
   const mounted = useMounted();
   const [target, setTarget] = useState<TagWithCount | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const {mergeTag, isPending: isMerging} = useMergeTag();
+  const {mergeTag} = useMergeTag();
+  const isMerging = useTagChanging(tag.id, 'merge');
+  const busy = useTagChanging(tag.id);
   const overlap = useTransactionsWithBoth(
     target && tag.transactionCount > 0 ? [tag, target] : null,
   );
@@ -393,7 +402,7 @@ function TagMergeForm({tag}: {tag: TagWithCount}) {
       {/* Leaving while a merge runs is allowed: a toast reports a failure. */}
       <SettingsFormActions>
         <Button
-          disabled={isMerging || overlap.isLoading}
+          disabled={busy || overlap.isLoading}
           onClick={() => void merge(target)}
           className='min-w-0'
         >

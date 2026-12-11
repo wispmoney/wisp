@@ -144,6 +144,11 @@ test.describe('Account Settings: Time zone', () => {
         await expect(form.getByRole('alert')).toHaveCount(0);
         await settingsDialog(page).getByRole('button', {name: 'Back to Profile'}).click();
         await expect(form).toBeHidden();
+        // Opened again, the form waits for the save still running.
+        await accountSettingsPage.editTimeZoneButton.click();
+        await expect(form.getByRole('button', {name: 'Europe/Helsinki'})).toBeDisabled();
+        await settingsDialog(page).getByRole('button', {name: 'Back to Profile'}).click();
+        await expect(form).toBeHidden();
       } finally {
         release();
       }

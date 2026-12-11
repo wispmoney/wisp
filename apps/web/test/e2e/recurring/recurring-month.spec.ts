@@ -5,6 +5,7 @@ import {RECURRING_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {closeDetails, detail, group, row, summaryOf} from '../../utils/recurring';
+import {settingsDialog} from '../../utils/settings';
 
 // The owner seeded with this month's payments (apps/api/scripts/seed-data/seed-recurring-data.ts); only this flow reads
 // it, and it puts back what it hides.
@@ -119,7 +120,14 @@ for (const viewport of [
     await page.getByRole('radio', {name: 'List'}).click();
     await expect(bills).toContainText('€40.00 to pay');
     await expect(group(page, 'Late')).toBeHidden();
+    // A toast's action answers what happened on the page, so Settings opened over it stays open.
+    await page.getByRole('link', {name: 'Settings', exact: true}).click();
+    await expect(settingsDialog(page)).toBeVisible();
     await page.getByRole('button', {name: 'Undo'}).click();
+    await expect(page.getByText('Hidden from recurring payments.')).toBeHidden();
+    await expect(settingsDialog(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(settingsDialog(page)).toBeHidden();
     await expect(row(group(page, 'Late'), ENERGY)).toBeVisible();
     await expect(bills).toContainText('€117.00 to pay · €77.00 late');
   });

@@ -160,12 +160,26 @@ export const useCreateTag = () => {
 };
 
 const UPDATE_TAG_KEY = ['tags', 'update'];
+const MERGE_TAG_KEY = ['tags', 'merge'];
+const DELETE_TAG_KEY = ['tags', 'delete'];
 
-/** Whether a save of this tag is still running, from any form: one left open while it ran included. */
-export const useTagSaving = (id: Tag['id']) =>
+const changedTag = (variables: unknown) =>
+  typeof variables === 'string' ? variables : (variables as {id?: Tag['id']} | undefined)?.id;
+
+/**
+ * Whether a save, merge or deletion of this tag is still running, from any form: one closed while it ran included, so
+ * the tag opened again waits for it.
+ */
+export const useTagChanging = (id: Tag['id'], action?: 'update' | 'merge' | 'delete') =>
   useIsMutating({
-    mutationKey: UPDATE_TAG_KEY,
-    predicate: (mutation) => (mutation.state.variables as {id?: Tag['id']} | undefined)?.id === id,
+    predicate: (mutation) => {
+      const [scope, kind] = mutation.options.mutationKey ?? [];
+      return (
+        scope === 'tags' &&
+        (action === undefined || kind === action) &&
+        changedTag(mutation.state.variables) === id
+      );
+    },
   }) > 0;
 
 export const useUpdateTag = () => {
@@ -185,6 +199,7 @@ export const useMergeTag = () => {
     HttpError,
     TagMergeRequest & {id: Tag['id']}
   >({
+    mutationKey: MERGE_TAG_KEY,
     mutationFn: ({id, intoTagId}) =>
       api.post<TagWithCount>(`/tags/${id}/merge`, {intoTagId} satisfies TagMergeRequest),
     onSuccess: () => refreshTagged(queryClient),
@@ -195,6 +210,7 @@ export const useMergeTag = () => {
 export const useDeleteTag = () => {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation<void, HttpError, Tag['id']>({
+    mutationKey: DELETE_TAG_KEY,
     mutationFn: (id) => api.delete<void>(`/tags/${id}`),
     onSuccess: () => refreshTagged(queryClient),
   });

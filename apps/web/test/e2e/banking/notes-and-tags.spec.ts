@@ -204,9 +204,27 @@ test.describe('notes and tags', () => {
     await expect(dialog.getByRole('alert')).toHaveText("Couldn't merge the tags. Try again.");
     await expect(page.getByText("Couldn't merge the tags. Try again.")).toHaveCount(1);
     await page.unroute('**/tags/*/merge');
+    // A merge keeps running when its form is closed, and the tag opened again waits for it.
+    let finishMerge!: () => void;
+    const mergeHeld = new Promise<void>((resolve) => (finishMerge = resolve));
+    await page.route('**/tags/*/merge', async (route) => {
+      await mergeHeld;
+      return route.fallback();
+    });
     await confirm.click();
+    try {
+      await settings.getByRole('button', {name: 'Back to Tags'}).click();
+      await expect(dialog).toBeHidden();
+      await settings.getByRole('button', {name: /^Rome 2026/}).click();
+      await expect(edit.getByRole('button', {name: 'Merge into another tag'})).toBeDisabled();
+      await expect(edit.getByRole('button', {name: 'Delete tag'})).toBeDisabled();
+      await expect(edit.getByRole('button', {name: 'Save', exact: true})).toBeDisabled();
+    } finally {
+      finishMerge();
+    }
     await expect(page.getByText('Merged Rome 2026 into Italy')).toBeVisible();
-    await expect(dialog).toBeHidden();
+    await page.unroute('**/tags/*/merge');
+    await expect(edit).toBeHidden();
     await expect(settings.getByRole('button', {name: /^Italy/})).toContainText('4 transactions');
     await expect(settings.getByRole('button', {name: /^Rome 2026/})).toBeHidden();
     await settings.getByRole('button', {name: /^Italy/}).click();
