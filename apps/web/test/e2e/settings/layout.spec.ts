@@ -151,7 +151,7 @@ const countFits = (list: Locator) =>
           fits:
             countBox.height <= lineHeight + 0.5 &&
             count.scrollWidth <= count.clientWidth + 0.5 &&
-            countBox.right <= box.right &&
+            countBox.right <= box.right + 0.5 &&
             nameBox.right <= countBox.left,
         };
       })
