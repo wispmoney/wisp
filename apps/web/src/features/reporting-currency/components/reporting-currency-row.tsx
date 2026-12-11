@@ -51,7 +51,7 @@ export function ReportingCurrencyRow() {
         </span>
       }
       saving={isPending}
-      description='Totals and charts add amounts up in this currency; each account and transaction keeps its own. A change recalculates totals, which can take a minute.'
+      description='Totals and charts add up amounts in this currency. Each account and transaction stays in its own currency.'
       data-testid='edit-reporting-currency-button'
     >
       {(close) => (

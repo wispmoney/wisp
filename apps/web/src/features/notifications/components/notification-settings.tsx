@@ -174,10 +174,7 @@ export function NotificationSettings() {
             id='setting-bank-connections'
             flush
             label='Bank connections'
-            // The switch moves at once; the line says the choice is still on its way until it is saved.
-            status={
-              update.isPending ? 'Saving…' : 'When a bank needs reconnecting or stops syncing'
-            }
+            status='When a bank needs reconnecting or stops syncing'
             checked={preferences.bankConnections}
             disabled={update.isPending}
             onCheckedChange={(checked) => update.mutate({bankConnections: checked})}

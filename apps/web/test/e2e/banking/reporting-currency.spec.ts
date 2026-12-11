@@ -677,7 +677,9 @@ test.describe('against the API', () => {
     const edit = page.getByTestId('edit-reporting-currency-button');
     await edit.click();
     const list = currencyList(page);
-    await expect(list).toContainText('A change recalculates totals, which can take a minute.');
+    await expect(list).toContainText(
+      'Totals and charts add up amounts in this currency. Each account and transaction stays in its own currency.',
+    );
     await expect(list.locator('[aria-current="true"]')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(list).toBeHidden();
@@ -696,12 +698,13 @@ test.describe('against the API', () => {
     await edit.click();
     await list.getByTestId('currency-search').fill('pound');
     await list.getByRole('button', {name: 'GBP British Pound'}).click();
-    // While the choice saves, the row says so and its list stays shut.
+    // While the choice saves, the field says so without moving the row, and its list stays shut.
+    const row = settingsDialog(page).locator('#setting-main-currency');
+    const before = await row.boundingBox();
     try {
       await expect(list).toBeHidden();
-      await expect(
-        settingsDialog(page).locator('#setting-main-currency').getByRole('status'),
-      ).toHaveText('Saving…');
+      await expect(edit).toHaveText('Saving…');
+      expect(await row.boundingBox()).toEqual(before);
       await expect(edit).toHaveAttribute('aria-disabled', 'true');
     } finally {
       release();

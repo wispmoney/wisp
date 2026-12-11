@@ -1,6 +1,6 @@
 import {type ReactNode, useState} from 'react';
 
-import {PickerTrigger} from '@/components/shared/picker-trigger';
+import {PickerTrigger, SavingAnnouncement} from '@/components/shared/picker-trigger';
 import {PropertyRow} from '@/components/shared/property-list';
 import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
@@ -10,7 +10,7 @@ import {useIsMobile} from '@/hooks/use-is-mobile';
 
 /**
  * A setting picked from a list: the field in its row opens the list as a dropdown on desktop and a sheet on phones.
- * While a choice saves, the field says so and stays shut, so a second choice can't race the first.
+ * While a choice saves, the field reads "Saving…" and stays shut, so a second choice can't race the first.
  */
 export function SettingsPickerRow({
   id,
@@ -57,16 +57,8 @@ export function SettingsPickerRow({
   );
 
   return (
-    <PropertyRow
-      id={id}
-      label={label}
-      htmlFor={fieldId}
-      status={
-        <span role='status' aria-live='polite' className='block text-label'>
-          {saving ? 'Saving…' : ''}
-        </span>
-      }
-    >
+    <PropertyRow id={id} label={label} htmlFor={fieldId}>
+      <SavingAnnouncement saving={saving} />
       {isMobile ? (
         <Drawer open={open} onOpenChange={setOpen}>
           <DrawerTrigger asChild>{trigger}</DrawerTrigger>

@@ -792,9 +792,13 @@ test.describe('mocked Enable Banking bank connection', () => {
     await field.press('Enter');
     await expect(page.getByText("Couldn't rename the account. Try again.")).toBeVisible();
     await expect(field).toHaveValue('  Holiday savings ');
+    // The save state sits inside the field, so the row around it doesn't move.
+    const nameRow = panelRow(panel, 'Name');
+    const before = await nameRow.boundingBox();
     await field.focus();
     await field.press('Enter');
-    await expect(panelRow(panel, 'Name')).toContainText('Saved');
+    await expect(nameRow.getByRole('status')).toHaveText('Saved');
+    expect(await nameRow.boundingBox()).toEqual(before);
     await expect(field).toHaveValue('Holiday savings');
     await expect(panel.getByRole('heading', {name: 'Holiday savings'})).toBeVisible();
     await expect(accountRow(page, savingsId)).toContainText('Holiday savings');

@@ -122,7 +122,7 @@ test.describe('Account Settings: Time zone', () => {
       });
     });
 
-    test('a saving zone shows Saving… and keeps its list shut, and a failed save is reported once as a toast', async ({
+    test('a saving zone reads Saving… in its field without moving the row, keeps its list shut, and a failed save is reported once as a toast', async ({
       page,
       accountSettingsPage,
     }) => {
@@ -134,11 +134,14 @@ test.describe('Account Settings: Time zone', () => {
         return route.fulfill({status: 500, json: {message: 'Internal server error'}});
       });
 
+      const row = settingsDialog(page).locator('#setting-time-zone');
+      const label = row.getByText('Time zone', {exact: true});
+      const before = {row: await row.boundingBox(), label: await label.boundingBox()};
       try {
         await accountSettingsPage.chooseTimeZone('helsinki', 'Europe/Helsinki');
         await expect(timeZoneList(page)).toBeHidden();
-        const row = settingsDialog(page).locator('#setting-time-zone');
-        await expect(row.getByRole('status')).toHaveText('Saving…');
+        await expect(accountSettingsPage.editTimeZoneButton).toHaveText('Saving…');
+        expect({row: await row.boundingBox(), label: await label.boundingBox()}).toEqual(before);
         await expect(accountSettingsPage.editTimeZoneButton).toHaveAttribute(
           'aria-disabled',
           'true',

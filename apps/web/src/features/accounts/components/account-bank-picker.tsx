@@ -8,7 +8,7 @@ import {Check, Plus} from 'lucide-react';
 import {useState} from 'react';
 import {toast} from 'sonner';
 
-import {PickerTrigger} from '@/components/shared/picker-trigger';
+import {PickerTrigger, SavingAnnouncement} from '@/components/shared/picker-trigger';
 import {PropertyRow} from '@/components/shared/property-list';
 import {
   Command,
@@ -105,15 +105,8 @@ export function AccountBankPicker({
   );
 
   return (
-    <PropertyRow
-      label='Bank'
-      htmlFor={id}
-      status={
-        <span role='status' aria-live='polite' className='block text-label'>
-          {saving ? 'Saving…' : ''}
-        </span>
-      }
-    >
+    <PropertyRow label='Bank' htmlFor={id}>
+      <SavingAnnouncement saving={saving} />
       {sheet ? (
         <Drawer open={open} onOpenChange={openChange}>
           <DrawerTrigger asChild>{trigger}</DrawerTrigger>

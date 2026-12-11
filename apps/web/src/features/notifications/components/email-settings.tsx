@@ -105,8 +105,7 @@ function ImportReminderRows({accounts}: {accounts: ImportReminderAccount[]}) {
   ));
 }
 
-function reminderStatus(isSaving: boolean, day: ImportReminder['day'], paused: boolean) {
-  if (isSaving) return 'Saving…';
+function reminderStatus(day: ImportReminder['day'], paused: boolean) {
   if (day === null) return 'Reminder off';
   if (paused)
     return 'Stopped after two reminders with no import. Your next import starts them again.';
@@ -122,7 +121,7 @@ function ImportReminderRow({
 }) {
   const update = useUpdateImportReminder();
   const dayId = useId();
-  const status = reminderStatus(update.isPending, day, paused);
+  const status = reminderStatus(day, paused);
   return (
     <div data-testid='import-reminder-row'>
       <SwitchRow

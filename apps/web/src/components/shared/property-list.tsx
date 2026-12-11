@@ -102,8 +102,6 @@ type PropertyRowProps = {
   label: ReactNode;
   /** The field the label names, when the value is a control. */
   htmlFor?: string;
-  /** Under the label: a field's saving state. */
-  status?: ReactNode;
   /** `start` keeps the label level with the first line of a value that grows: a field, then more lines. */
   align?: 'center' | 'start';
   /** The label is the fact itself, a name beside its amount: it takes the room, and the value its own width. */
@@ -117,7 +115,6 @@ export function PropertyRow({
   id,
   label,
   htmlFor,
-  status,
   align = 'center',
   fill = false,
   children,
@@ -150,7 +147,6 @@ export function PropertyRow({
         ) : (
           label
         )}
-        {status}
       </dt>
       <dd
         className={cn(

@@ -634,18 +634,18 @@ test.describe('Notification settings', () => {
       'Alerts arrive between 09:00 and 21:00 your time, so ones found overnight wait until morning.',
     );
     const banks = topics.getByRole('switch', {name: /^Bank connections/});
-    const line = topics.getByText(/^(Saving…|When a bank needs reconnecting or stops syncing)$/);
+    const line = topics.getByText('When a bank needs reconnecting or stops syncing', {exact: true});
     await expect(banks).toBeChecked();
 
     await clickSwitchRowCorner(topics.getByTestId('bank-alerts-row'));
     try {
       await expect(banks).not.toBeChecked();
-      await expect(line).toHaveText('Saving…');
       await expect(banks).toBeDisabled();
+      await expect(line).toBeVisible();
     } finally {
       release();
     }
-    await expect(line).toHaveText('When a bank needs reconnecting or stops syncing');
+    await expect(banks).toBeEnabled();
     await expect(banks).not.toBeChecked();
     expect(saves).toEqual([{bankConnections: false}]);
 

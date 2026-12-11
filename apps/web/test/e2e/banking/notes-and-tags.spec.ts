@@ -73,8 +73,12 @@ test.describe('notes and tags', () => {
     const details = page.getByTestId('bank-transaction-inspector');
     const note = details.getByRole('textbox', {name: 'Note'});
     await note.fill('Two nights, shared with Example Friend');
+    // The save state sits inside the box, so the label beside it doesn't move.
+    const label = details.getByText('Note', {exact: true});
+    const before = await label.boundingBox();
     await note.blur();
     await expect(details.getByRole('status').filter({hasText: 'Saved'})).toBeVisible();
+    expect(await label.boundingBox()).toEqual(before);
     await expectAccessible(page);
     await expect(rowButton(page, 'Example Hotel')).toHaveAccessibleName(/with a note/);
     await details.getByRole('button', {name: 'Close transaction details'}).click();
