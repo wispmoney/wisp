@@ -1,3 +1,4 @@
+import {useBlocker} from '@tanstack/react-router';
 import {ChevronLeft, X} from 'lucide-react';
 import {Suspense, useEffect, useRef, useState} from 'react';
 
@@ -105,6 +106,8 @@ export function SettingsDialog({view}: {view: SettingsView}) {
 
   const search = <SettingsSearchField value={query} onValueChange={setQuery} />;
   const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => !isHeld() && close());
+  // Browser Back closes Settings like Escape, so a held form blocks it too.
+  useBlocker({shouldBlockFn: isHeld, disabled: !held, enableBeforeUnload: false});
 
   return (
     <Dialog open onOpenChange={(open) => !open && !isHeld() && close()}>

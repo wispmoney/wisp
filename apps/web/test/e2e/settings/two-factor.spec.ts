@@ -52,9 +52,19 @@ test.describe('Settings: two-factor authentication', () => {
     if (browserName === 'chromium') await page.context().grantPermissions(['clipboard-write']);
     await page.setViewportSize({width: 320, height: 800});
     await storeTheme(page, 'dark');
-    await securitySettingsPage.navigate();
-    await expectTheme(page, 'dark');
+    // Opened from a page, so browser Back has a step that would close Settings.
+    await page.goto('/accounts');
+    await page
+      .getByTestId('app-phone-header')
+      .getByRole('link', {name: 'Settings', exact: true})
+      .click();
     const settings = settingsDialog(page);
+    await settings
+      .getByRole('navigation', {name: 'Settings sections'})
+      .getByRole('link', {name: /^Security/})
+      .click();
+    await expect(page).toHaveURL(/\/settings\/security$/);
+    await expectTheme(page, 'dark');
     const turnOn = settings.getByRole('button', {
       name: 'Turn on two-factor authentication',
       exact: true,
@@ -128,6 +138,8 @@ test.describe('Settings: two-factor authentication', () => {
       await expect(settings.getByRole('button', {name: 'Back to Security'})).toBeDisabled();
       await expect(settings.getByRole('button', {name: 'Close Settings'})).toBeDisabled();
       await page.keyboard.press('Escape');
+      await page.goBack();
+      await expect(page).toHaveURL(/\/settings\/security$/);
       await expect(setup).toBeVisible();
     } finally {
       release();

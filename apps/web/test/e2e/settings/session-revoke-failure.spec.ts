@@ -179,6 +179,33 @@ test('logging out all other devices that fails after its confirmation closed toa
   );
 });
 
+test('logging out all other devices that fails after Back closed Settings toasts once', async ({
+  page,
+}) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/auth/sessions', async (route) => {
+    if (route.request().method() !== 'DELETE') return route.fallback();
+    await held;
+    await route.fallback();
+  });
+  await page.goto('/accounts');
+  await page.getByTestId('app-sidebar').getByRole('link', {name: 'Settings'}).click();
+  const settings = settingsDialog(page);
+  await settings.getByRole('link', {name: /^Security/}).click();
+  await page.getByTestId('revoke-all-sessions-button').click();
+  await page.getByTestId('revoke-all-sessions-button-confirm').click();
+  try {
+    await page.goBack();
+    await expect(settings).toBeHidden();
+  } finally {
+    release();
+  }
+  await expect(page.locator('[data-sonner-toast]')).toHaveText(
+    "Couldn't log out the other devices. Try again.",
+  );
+});
+
 test('a rate-limited device list says how long to wait, loads on Try again, and keeps the list when a refresh is limited', async ({
   page,
 }) => {
