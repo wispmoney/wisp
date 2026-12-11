@@ -56,7 +56,6 @@ export function PanelChartTitle({
   const [iconDroppedFor, setIconDroppedFor] = useState<string | null>(null);
   const [lineWidth, setLineWidth] = useState(0);
   if (!note && iconDroppedFor !== null) setIconDroppedFor(null);
-  // A line that changes width, as when a phone turns, measures its icon again.
   useEffect(() => {
     const element = line.current;
     if (!element) return;
@@ -67,13 +66,14 @@ export function PanelChartTitle({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const showIcon = !!note?.icon && iconDroppedFor !== note.when;
+  const noteKey = note && [note.when, note.amount, note.detail].join('|');
+  const showIcon = !!note?.icon && iconDroppedFor !== noteKey;
   useLayoutEffect(() => {
     const shown = readout.current;
     if (!showIcon || !shown || !note) return;
     if ([shown, ...shown.children].some((part) => part.scrollWidth > part.clientWidth))
-      setIconDroppedFor(note.when);
-  }, [note, showIcon, lineWidth]);
+      setIconDroppedFor(noteKey);
+  }, [note, noteKey, showIcon, lineWidth]);
   return (
     <div ref={line} className='flex min-h-7 min-w-0 items-center gap-3'>
       <Heading

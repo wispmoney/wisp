@@ -907,7 +907,9 @@ test('a later page of a recurring payment’s payments that fails keeps the list
     const params = new URL(route.request().url()).searchParams;
     if (params.get('pagination[pageIndex]') === '2') await lastAnswered;
     const size = Number(params.get('pagination[pageSize]'));
-    const start = Number(params.get('pagination[pageIndex]')) * size;
+    const index = Number(params.get('pagination[pageIndex]'));
+    // A payment synced after the first read moves every later page down by one.
+    const start = Math.max(0, index * size - 1);
     return fulfillJson(route, {transactions: payments.slice(start, start + size), total: 45});
   });
   const later = await failLaterPages(page, '**/bank-transactions?**', (params) => {
@@ -928,14 +930,16 @@ test('a later page of a recurring payment’s payments that fails keeps the list
   expect(await listedIds()).toEqual(payments.slice(0, 20).map(({id}) => id));
   await expectFailedPageRetried(detail(page), listed, later, {loaded: 20, after: 30});
   expect(await listedIds()).toEqual(payments.slice(0, 30).map(({id}) => id));
-  // Ten more already loaded show at once; the last five wait for their page, the listed rows staying.
   const loadMore = detail(page).getByRole('button', {name: 'Load more'});
-  await loadMore.click();
+  try {
+    await loadMore.click();
+    await expect(loadMore).toHaveAttribute('aria-busy', 'true');
+    await expect(listed).toHaveCount(30);
+  } finally {
+    answerLast();
+  }
   await expect(listed).toHaveCount(40);
   await loadMore.click();
-  await expect(loadMore).toHaveAttribute('aria-busy', 'true');
-  await expect(listed).toHaveCount(40);
-  answerLast();
   await expect(listed).toHaveCount(45);
   expect(await listedIds()).toEqual(payments.map(({id}) => id));
   await expect(loadMore).toBeHidden();

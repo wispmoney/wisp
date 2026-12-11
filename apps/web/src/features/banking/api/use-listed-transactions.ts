@@ -11,7 +11,12 @@ const STEP = 10;
 export function useListedTransactions(
   query: UseInfiniteQueryResult<InfiniteData<BankTransactionsResponse>>,
 ) {
-  const loaded = query.data?.pages.flatMap((page) => page.transactions) ?? [];
+  // Pages are read by offset, so a payment synced between two reads comes again at the top of the next one.
+  const loaded = [
+    ...new Map(
+      (query.data?.pages.flatMap((page) => page.transactions) ?? []).map((row) => [row.id, row]),
+    ).values(),
+  ];
   const [count, setCount] = useState(STEP);
   return {
     loaded,

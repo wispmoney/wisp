@@ -7,6 +7,7 @@ import {
   worstCaseRecurring,
 } from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
+import {fulfillJson} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeDefaultFont,
@@ -231,6 +232,23 @@ for (const [name, lists] of [
       }
       await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
 
+      // A series with more payments than the panel lists shows them ten at a time.
+      const long = [...data.expenses.series, ...data.income.series].find(
+        (one) => one.transactionCount > 10 && !one.hidden && one.status === 'ACTIVE',
+      );
+      if (long) {
+        if (width < 1024) await page.keyboard.press('Escape');
+        await page.getByTestId(`recurring-series-${long.key}`).first().getByRole('button').click();
+        await expect(detail).toContainText(long.name);
+        const loadMore = detail.getByRole('button', {name: 'Load more'});
+        await loadMore.click();
+        await expect(loadMore).toBeHidden();
+        await expectLoaded(detail);
+        await expectNoHorizontalOverflow(page);
+        expect.soft(await offRows(page)).toEqual([]);
+        await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
+      }
+
       expect(errors).toEqual([]);
     });
   }
@@ -239,7 +257,7 @@ for (const [name, lists] of [
 test.describe('on a touch screen', () => {
   test.use({hasTouch: true});
 
-  test('a picked category whose name and amount fill a phone title line drops its icon, shows it again once the line widens, and drops it when it narrows', async ({
+  test('a picked category whose name and amount fill a phone title line drops its icon, shows it again once the line widens or the note shortens, and drops it when the line narrows', async ({
     page,
   }) => {
     await page.setViewportSize({width: 320, height: 900});
@@ -263,6 +281,18 @@ test.describe('on a touch screen', () => {
       await page.setViewportSize({width: 320, height: 900});
       await expect(readout).toContainText('€107,576.64 a month');
       await expect(readout.locator('svg')).toHaveCount(0);
+      await page.setViewportSize({width: 440, height: 900});
+      await expect(readout.locator('svg')).toHaveCount(0);
+      // Read again after a reconnect, the same category costs less and its note fits beside the icon.
+      const cheaper = worstCaseRecurring();
+      cheaper.expenses.series = cheaper.expenses.series.map((one) =>
+        one.category === 'ENTERTAINMENT' ? {...one, monthlyEquivalent: '1.00'} : one,
+      );
+      await page.route('**/recurring-series?**', (route) => fulfillJson(route, cheaper));
+      await page.context().setOffline(true);
+      await page.context().setOffline(false);
+      await expect(readout).not.toContainText('€107,576.64');
+      await expect(readout.locator('svg')).toHaveCount(1);
     });
   });
 });

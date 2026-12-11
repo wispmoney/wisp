@@ -765,11 +765,17 @@ for (const scenario of [
           transactionDate: day,
           bookingDate: day,
           valueDate: day,
+          displayDescription: `Example Burger NL ${UNBROKEN_NAME}`,
+          amount: scenario.amount ?? '-123456.78',
+          currency: scenario.currency ?? 'EUR',
         });
       }),
     ];
-    await page.route(`${API_URL}/bank-transactions?**`, (route) => {
+    let answerSecond = () => {};
+    const secondAnswered = new Promise<void>((resolve) => (answerSecond = resolve));
+    await page.route(`${API_URL}/bank-transactions?**`, async (route) => {
       const params = new URL(route.request().url()).searchParams;
+      if (params.get('pagination[pageIndex]') === '1') await secondAnswered;
       if (
         !params.has('filter[merchantGroup]') ||
         [...params.keys()].some((key) => key.includes('date'))
@@ -973,7 +979,14 @@ for (const scenario of [
     }
     const listItems = merchant.getByRole('region', {name: 'Transactions'}).getByRole('listitem');
     await expect(listItems).toHaveCount(10);
-    await merchant.getByRole('button', {name: 'Load more'}).click();
+    const loadMore = merchant.getByRole('button', {name: 'Load more'});
+    try {
+      await loadMore.click();
+      await expect(loadMore).toHaveAttribute('aria-busy', 'true');
+      await expect(listItems).toHaveCount(10);
+    } finally {
+      answerSecond();
+    }
     await expect(listItems).toHaveCount(20);
     await expectNoHorizontalOverflow(page);
     const last = rows.last();
@@ -989,6 +1002,7 @@ for (const scenario of [
     await expect(history).toBeInViewport();
 
     await history.click();
+    await expect(listItems).toHaveCount(10);
     await page.evaluate(() => ((window as {samePage?: boolean}).samePage = true));
     await rows.first().click();
     await expect(merchant).toHaveCount(0);
