@@ -4,7 +4,7 @@ import {createAccount} from '../data/account.data';
 import {mockSyntheticHome} from '../data/home-history.data';
 import {expect, test} from '../fixtures';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../utils/layout';
-import {overSettings, settingsDialog} from '../utils/settings';
+import {settingsDialog} from '../utils/settings';
 import {openTransactionFilter} from '../utils/transaction-filters';
 
 test.use({
@@ -66,8 +66,8 @@ test.beforeEach(async ({page}) => {
 async function openExpirationSelect(page: Page) {
   await page.route('**/personal-access-tokens', (route) => route.fulfill({json: []}));
   await page.goto('/settings/integrations');
-  await page.getByRole('button', {name: 'Create token', exact: true}).click();
-  const select = overSettings(page).getByRole('combobox', {name: 'Expiration'});
+  await page.getByRole('button', {name: 'New token', exact: true}).click();
+  const select = settingsDialog(page).getByRole('combobox', {name: 'Expiration'});
   await expect(select).toHaveText('90 days');
   return select;
 }
@@ -299,7 +299,7 @@ for (const support of ['unavailable', 'restricted']) {
     await size.tap();
     await page.getByRole('option', {name: '1 year', exact: true}).tap();
     await expect(size).toHaveText('1 year');
-    await overSettings(page).getByRole('button', {name: 'Cancel', exact: true}).tap();
+    await settingsDialog(page).getByRole('button', {name: 'Cancel', exact: true}).tap();
     await settingsDialog(page).getByRole('button', {name: 'Close Settings'}).tap();
     await page.getByRole('link', {name: 'Transactions'}).tap();
     const drawer = await openTransactionFilter(page, 'Categories');
@@ -385,8 +385,8 @@ test('pending touch token creation keeps its expiration locked and quiet', async
     return route.fulfill({json: []});
   });
   await page.goto('/settings/integrations');
-  await page.getByRole('button', {name: 'Create token', exact: true}).tap();
-  const dialog = overSettings(page);
+  await page.getByRole('button', {name: 'New token', exact: true}).tap();
+  const dialog = settingsDialog(page);
   await dialog.getByRole('textbox', {name: 'Name', exact: true}).fill('Example client');
   await dialog.getByLabel('Your password', {exact: true}).fill('example-password');
   const expiration = dialog.getByRole('combobox', {name: 'Expiration'});

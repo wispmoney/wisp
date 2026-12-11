@@ -91,12 +91,12 @@ const PAGES: PageScan[] = [
   {
     route: '/settings/profile/',
     visitor: 'seeded owner',
-    ready: (page) => page.getByRole('button', {name: /^Email verified@test.com/}),
+    ready: (page) => page.getByText('verified@test.com', {exact: true}),
   },
   {
     route: '/settings/security/',
     visitor: 'seeded owner',
-    ready: (page) => page.getByRole('button', {name: /This device/}),
+    ready: (page) => page.getByText('This device', {exact: true}),
   },
   {route: '/settings/appearance/', visitor: 'seeded owner'},
   {
