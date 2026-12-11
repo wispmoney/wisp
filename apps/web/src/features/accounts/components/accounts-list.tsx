@@ -14,7 +14,8 @@ import {
   isFileConnection,
   isReauthorizationRequired,
 } from '@/features/banking/utils/bank-sync-status';
-import {Bone, TextBone, TileRowsSkeleton} from '@/features/dashboard/components/loading';
+import {BalanceChartSkeleton} from '@/features/dashboard/components/balance-chart';
+import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
@@ -34,9 +35,10 @@ import {
 } from '../utils/account-groups';
 import {UNKNOWN_BANK, accountDetail} from '../utils/account-labels';
 import type {BalanceRange} from '../utils/balance-range';
-import {TotalSection} from './account-charts';
+import {NotePlaceholder, TotalSection} from './account-charts';
 import {JoinReviewLine} from './account-join-dialog';
 import {BankLine, BankLineButton} from './bank-line';
+import {HEIGHT as BALANCE_LINE_HEIGHT} from './use-balance-view';
 
 const money = (value: Money) => formatCurrency(value.amount, value.currency);
 const ATTENTION_ID = 'accounts-attention';
@@ -418,21 +420,44 @@ function Balance({entry: {account, connection}}: {entry: AccountEntry}) {
   );
 }
 
+/** The total, its line and one bank as the loaded page draws them, so loading moves nothing on screen. */
 function AccountsSkeleton() {
   return (
-    <div role='status' aria-label='Loading accounts' className='grid grid-cols-1'>
+    <div role='status' aria-label='Loading accounts' className='@container grid grid-cols-1'>
       <div aria-hidden='true'>
         <p className='text-body-small'>
           <TextBone className='w-[8em]' />
         </p>
         <Bone className='mt-1 h-9 w-[7em]' />
+        <NotePlaceholder />
+        <BalanceChartSkeleton className={cn('mt-4', BALANCE_LINE_HEIGHT)} />
       </div>
       <div aria-hidden='true' className='-mx-(--page-inset) mt-8 max-sm:mt-6'>
-        <p className='border-b border-border/60 px-(--page-inset) pb-1.5 text-body-small'>
-          <TextBone className='w-[6em]' />
-        </p>
-        <ul className='grid grid-cols-1 px-1'>
-          <TileRowsSkeleton count={2} />
+        <div className='flex min-h-11 items-center gap-2.5 border-b border-border/60 px-(--page-inset) pb-1.5'>
+          <Bone className='size-7 rounded-md' />
+          <span className='text-body'>
+            <TextBone className='w-[6em]' />
+          </span>
+        </div>
+        <ul className='divide-y divide-border/60 border-b border-border/60'>
+          {Array.from({length: 2}, (_, index) => (
+            <li key={index}>
+              <div className='grid min-h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-(--page-inset) py-2 @2xl:min-h-12'>
+                <Bone className='size-9 rounded-full @2xl:size-7' />
+                <span className='min-w-0'>
+                  <span className='block text-body'>
+                    <TextBone className='w-[9em]' />
+                  </span>
+                  <span className='block text-body-small @2xl:hidden'>
+                    <TextBone className='w-[6em]' />
+                  </span>
+                </span>
+                <span className='text-body'>
+                  <TextBone className='w-[4em]' />
+                </span>
+              </div>
+            </li>
+          ))}
         </ul>
       </div>
     </div>

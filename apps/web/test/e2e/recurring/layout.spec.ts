@@ -301,3 +301,55 @@ test.describe('on a touch screen', () => {
     });
   });
 });
+for (const width of [1440, 390]) {
+  test(`while Recurring loads at ${width}px, its placeholders sit where the summary, first heading and first row land`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
+    await mockRecurringPage(page, demoRecurring());
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await page.route('**/recurring-series?**', async (route) => {
+      await answered;
+      await route.fallback();
+    });
+    await page.goto('/recurring');
+    await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const parts = () =>
+      page.locator('main').evaluate((main) => {
+        const box = (element: Element | null | undefined) => {
+          if (!element) return null;
+          const {x, y, width, height} = element.getBoundingClientRect();
+          return {x, y, width, height};
+        };
+        const loading = main.querySelector('[role="status"]');
+        const scope = loading ?? main;
+        return {
+          toggle: box(main.querySelector('[role="radiogroup"]')),
+          summary: box(
+            scope.querySelector(
+              loading ? '[data-placeholder="summary"]' : '[data-testid="recurring-figure"]',
+            ),
+          ),
+          heading: box(
+            loading
+              ? scope.querySelector('[data-placeholder="heading"]')
+              : scope.querySelector('section[aria-label] > div'),
+          ),
+          // The row inside its item: an item's divider shows only when another row follows it.
+          row: box(
+            scope.querySelector(
+              loading ? '[data-placeholder="row"] > *' : 'li[data-testid^="recurring-series-"] > *',
+            ),
+          ),
+        };
+      });
+    const before = await parts();
+    answer();
+    await expect(page.getByTestId('recurring-figure')).toBeVisible();
+    await expectLoaded(page);
+    expect(await parts()).toEqual(before);
+  });
+}

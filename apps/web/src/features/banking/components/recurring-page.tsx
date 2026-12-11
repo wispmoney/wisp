@@ -14,9 +14,9 @@ import {
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
 import {ScrollArea} from '@/components/ui/scroll-area';
-import {Skeleton} from '@/components/ui/skeleton';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {ReadoutCategoryIcon} from '@/features/dashboard/components/category-name';
+import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
@@ -198,13 +198,13 @@ export function RecurringPage({
     [lists.expenses, lists.income].some(
       (list) => list.series.length > 0 && !accepted(list.baseCurrency),
     );
-  const alone = (content: React.ReactNode) => (
+  const alone = (content: React.ReactNode, views = false) => (
     <div className='grid grid-cols-1 gap-6'>
-      <RecurringHeader />
+      <RecurringHeader {...(views && {view, onView: pickView})} />
       {content}
     </div>
   );
-  if (isPending || waiting) return alone(<RecurringSkeleton />);
+  if (isPending || waiting) return alone(<RecurringSkeleton />, true);
   if (isError || !lists) {
     return alone(
       <LoadErrorState
@@ -921,15 +921,64 @@ function SeriesPanel({
   );
 }
 
+/** Enough rows to fill a tall window; the list's real length is unknown until it loads. */
+const PLACEHOLDER_ROWS = 12;
+
+/** The summary and the list's first section as the loaded page draws them, so loading moves nothing on screen. */
 function RecurringSkeleton() {
   return (
-    <div aria-busy='true' aria-label='Loading recurring payments' className='grid gap-3'>
-      <Skeleton className='h-8 w-60' />
-      <Skeleton className='h-28' />
-      <div className='grid gap-px overflow-hidden rounded-lg border'>
-        <Skeleton className='h-15 rounded-none' />
-        <Skeleton className='h-15 rounded-none' />
-        <Skeleton className='h-15 rounded-none' />
+    <div
+      role='status'
+      aria-label='Loading recurring payments'
+      className='grid grid-cols-1 gap-8 max-sm:gap-6'
+    >
+      <div aria-hidden='true' data-placeholder='summary'>
+        <p className='text-body-small'>
+          <TextBone className='w-[10em]' />
+        </p>
+        <p className='mt-1 text-3xl leading-9'>
+          <TextBone className='w-[4em]' />
+        </p>
+        <div className='mt-4'>
+          <p className='flex min-h-7 items-center text-card-title'>
+            <TextBone className='w-[8em]' />
+          </p>
+          <div className='flex h-6 items-center'>
+            <Bone className='h-2 flex-1 rounded-full' />
+          </div>
+        </div>
+        <p className='mt-1 text-body-small'>
+          <TextBone className='w-[16em]' />
+        </p>
+      </div>
+      <div aria-hidden='true' className='@container -mx-4 grid grid-cols-1 gap-2'>
+        <div>
+          <p className={DAY_HEADING} data-placeholder='heading'>
+            <span>
+              <TextBone className='w-[7em]' />
+            </span>
+          </p>
+          <ul className={LIST}>
+            {Array.from({length: PLACEHOLDER_ROWS}, (_, index) => (
+              <li key={index} data-placeholder='row'>
+                <div className='grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 @2xl:min-h-11 @2xl:py-0.5'>
+                  <Bone className='size-9 rounded-full @2xl:size-6' />
+                  <span className='min-w-0'>
+                    <span className='block text-body'>
+                      <TextBone className='w-[9em]' />
+                    </span>
+                    <span className='block text-body-small @2xl:hidden'>
+                      <TextBone className='w-[6em]' />
+                    </span>
+                  </span>
+                  <span className='text-body'>
+                    <TextBone className='w-[4em]' />
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import {TextBone} from '@/features/dashboard/components/loading';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
@@ -51,12 +52,25 @@ export function TotalSection({
         </div>
         <div className='ml-auto'>{view.picker}</div>
       </div>
-      {view.note && (
+      {view.note ? (
         <p className={cn(NOTE, 'mt-1')} data-testid='balance-change'>
           {view.note}
         </p>
+      ) : (
+        view.noteLoading && <NotePlaceholder />
       )}
       {view.line}
     </section>
+  );
+}
+
+/** The note's line while the balance line loads, so the line under it doesn't move when the note arrives. */
+export function NotePlaceholder() {
+  return (
+    <p aria-hidden='true' className={cn(NOTE, 'mt-1')}>
+      <span>
+        <TextBone className='w-[12em]' />
+      </span>
+    </p>
   );
 }

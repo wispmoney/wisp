@@ -1886,39 +1886,76 @@ test.describe('mocked Enable Banking bank connection', () => {
     });
   }
 
-  test('while the list loads, shows a total and a bank placeholder as wide as the loaded ones', async ({
-    page,
-  }) => {
-    await page.setViewportSize({width: 1280, height: 900});
-    await mockBankRefresh(page);
-    let answer = () => {};
-    const answered = new Promise<void>((resolve) => (answer = resolve));
-    await page.route(`${API_URL}/bank-connections`, async (route) => {
-      await answered;
-      await fulfillJson(route, [MOCK_CONNECTION]);
-    });
-    await page.goto('/accounts');
+  for (const width of [1280, 390]) {
+    test(`while the list and then the balance line load at ${width}px, their placeholders are as wide and tall as what replaces them`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      await mockBankRefresh(page);
+      const gate = () => {
+        let open = () => {};
+        const opened = new Promise<void>((resolve) => (open = resolve));
+        return {open, opened};
+      };
+      const connections = gate();
+      const trend = gate();
+      await page.route(`${API_URL}/bank-connections`, async (route) => {
+        await connections.opened;
+        await fulfillJson(route, [MOCK_CONNECTION]);
+      });
+      await page.route(`${API_URL}/bank-transactions/balance-trend?**`, async (route) => {
+        await trend.opened;
+        const lines = balanceTrend(
+          MOCK_CONNECTION.bankAccounts.map(({id}, index) => ({
+            id,
+            start: 1000 * (index + 1),
+            step: 40,
+          })),
+        );
+        await fulfillJson(route, {
+          ...lines,
+          periods: lines.periods.map((period) => ({
+            ...period,
+            total: period.accounts.reduce((sum, {balance}) => sum + Number(balance), 0).toFixed(2),
+          })),
+        });
+      });
+      await page.goto('/accounts');
 
-    const placeholders = page.getByRole('status', {name: 'Loading accounts'}).locator(':scope > *');
-    await expect(placeholders).toHaveCount(2);
-    const [first, second, shown] = await Promise.all([
-      boxOf(placeholders.nth(0)),
-      boxOf(placeholders.nth(1)),
-      boxOf(page.locator('[data-page-scroller]')),
-    ]);
-    // The bank's rows run past the content to the card's edges, by the page's inset on each side.
-    const inset = first.x - shown.x;
-    expect({x: second.x, width: second.width}).toEqual({
-      x: shown.x,
-      width: first.width + 2 * inset,
-    });
+      const placeholders = page
+        .getByRole('status', {name: 'Loading accounts'})
+        .locator(':scope > *');
+      await expect(placeholders).toHaveCount(2);
+      const [first, second, placeholderRow, shown] = await Promise.all([
+        boxOf(placeholders.nth(0)),
+        boxOf(placeholders.nth(1)),
+        boxOf(placeholders.nth(1).locator('li').first()),
+        boxOf(page.locator('[data-page-scroller]')),
+      ]);
+      // The bank's rows run past the content to the card's edges, by the page's inset on each side.
+      const inset = first.x - shown.x;
+      expect({x: second.x, width: second.width}).toEqual({
+        x: shown.x,
+        width: first.width + 2 * inset,
+      });
 
-    answer();
-    const group = page.getByRole('region', {name: 'Mock ASPSP'});
-    await expect(group).toBeVisible();
-    expect((await boxOf(page.getByTestId('accounts-total'))).width).toBe(first.width);
-    expect((await boxOf(group)).width).toBe(second.width);
-  });
+      connections.open();
+      const group = page.getByRole('region', {name: 'Mock ASPSP'});
+      await expect(group).toBeVisible();
+      const total = page.getByTestId('accounts-total');
+      const firstRow = group.locator('li').first();
+      expect(await boxOf(total)).toEqual(first);
+      expect(await boxOf(group)).toEqual(second);
+      expect(await boxOf(firstRow)).toEqual(placeholderRow);
+
+      trend.open();
+      await expect(page.getByTestId('balance-change')).toBeVisible();
+      await expect(total.locator('svg.recharts-surface')).toBeVisible();
+      expect(await boxOf(total)).toEqual(first);
+      expect(await boxOf(group)).toEqual(second);
+      expect(await boxOf(firstRow)).toEqual(placeholderRow);
+    });
+  }
 
   test('says Wisp is not answering, without mentioning sessions, when the first check fails', async ({
     page,
