@@ -154,7 +154,7 @@ function Tags({transaction}: {transaction: BankTransaction}) {
     <Button
       variant='outline'
       size='sm'
-      className='h-8 rounded-full font-normal max-sm:h-11 pointer-coarse:h-11'
+      className='h-8 rounded-full border-transparent bg-muted font-normal text-muted-foreground hover:bg-accent hover:text-foreground max-sm:h-11 pointer-coarse:h-11'
     >
       <Plus aria-hidden='true' />
       Add tag
