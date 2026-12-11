@@ -388,9 +388,8 @@ test.describe('a series payment among one-off payments to the same payee', () =>
       boxOf(links.getByTestId('recurring-series')),
     ]);
     expect(seriesRow.height).toBe(merchantRow.height);
-    await expect(
-      links.getByTestId('recurring-series').getByTestId('merchant-logo-tile'),
-    ).toBeVisible();
+    await expect(links.getByTestId('merchant-logo-tile')).toHaveCount(0);
+    await expect(links.getByTestId('nav-row-icon')).toHaveCount(2);
     await expect(links.getByTestId('recurring-series')).toHaveAttribute(
       'href',
       `/recurring?series=${series.key}`,
