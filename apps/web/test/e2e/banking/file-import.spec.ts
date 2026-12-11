@@ -42,8 +42,8 @@ import {
   expectNoHorizontalOverflow,
   expectOnCard,
   expectTheme,
+  layoutShifts,
   storeTheme,
-  tenths,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -122,33 +122,35 @@ test.describe('statement file import on Accounts', () => {
     await mockBankConnections(page, [MOCK_CONNECTION]);
   });
 
-  test('leaves the page as it was while the deployment has import off, without moving it as it answers', async ({
-    page,
-  }) => {
-    let release!: () => void;
-    const answered = new Promise<void>((resolve) => (release = resolve));
-    let probes = 0;
-    await page.route(`${API_URL}/bank-imports`, async (route) => {
-      probes += 1;
-      await answered;
-      await fulfillJson(route, {statusCode: 404, message: 'Not Found'}, 404);
+  for (const width of [1440, 390])
+    test(`leaves the page as it was while the deployment has import off, without moving it as it answers, at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      let release!: () => void;
+      const answered = new Promise<void>((resolve) => (release = resolve));
+      let probes = 0;
+      await page.route(`${API_URL}/bank-imports`, async (route) => {
+        probes += 1;
+        await answered;
+        await fulfillJson(route, {statusCode: 404, message: 'Not Found'}, 404);
+      });
+
+      await page.goto('/accounts');
+      const bank = page.getByRole('region', {name: 'Mock ASPSP'});
+      await expect(bank).toBeVisible();
+      const before = await boxOf(bank);
+      await expect(page.getByRole('button', {name: /Import/})).toHaveCount(0);
+
+      release();
+      await expect.poll(() => probes).toBe(1);
+      await page.waitForTimeout(300);
+      expect(layoutShifts(before, await boxOf(bank))).toEqual([]);
+      await expect(page.getByRole('button', {name: /Import/})).toHaveCount(0);
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+      // A 404 is the answer, so it is not asked again.
+      expect(probes).toBe(1);
     });
-
-    await page.goto('/accounts');
-    const bank = page.getByRole('region', {name: 'Mock ASPSP'});
-    await expect(bank).toBeVisible();
-    const before = await boxOf(bank);
-    await expect(page.getByRole('button', {name: /Import/})).toHaveCount(0);
-
-    release();
-    await expect.poll(() => probes).toBe(1);
-    await page.waitForTimeout(300);
-    expect(tenths(await boxOf(bank))).toEqual(tenths(before));
-    await expect(page.getByRole('button', {name: /Import/})).toHaveCount(0);
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
-    // A 404 is the answer, so it is not asked again.
-    expect(probes).toBe(1);
-  });
 
   async function answerImportsWith(page: Page, answer: (route: Route) => Promise<void>) {
     let answered = 0;

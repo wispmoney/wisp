@@ -79,8 +79,8 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 - Constrain a dialog's inner `ScrollArea` with a definite content height or the `min-h-0` grid in `docs/frontend-conventions.md`; an unconstrained viewport grows off screen. Test real mouse-wheel scrolling and Chromium touch swipes (`Input.dispatchTouchEvent`, moves a frame apart); `scrollIntoViewIfNeeded()` is programmatic and passes on a broken dialog.
 - `test/e2e/settings/dialog-focus.spec.ts` dismisses every settings drawer with Escape and Cancel; extend that loop for drawer regressions.
 - On phones, the tab bar and toasts cover controls near the bottom: press Enter on the focused control or centre it first. `locator.click()`, `fill()` and `toBeInViewport()` pass even when another layer would take a real tap; prove a tap lands with `page.touchscreen.tap` or `page.mouse.click` on the box centre.
-- Controls grow to 44px on phones (`max-sm:min-h-11`, `pointer-coarse:`): check those stay in place at a phone width.
-- Phone screenshots are viewport shots: `fullPage` paints the fixed tab bar mid-list.
+- Check stays-in-place at phone width when the measured part or anything above it sizes per phone (`max-sm:`, `pointer-coarse:`).
+- Phone screenshots are viewport shots: `fullPage` paints the tab bar mid-list.
 - Wait out open animations with `animationsSettled` (`test/utils/layout.ts`) before screenshots or measuring; a mid-fade dialog looks transparent. Check the computed `backgroundColor`/`opacity` at rest before changing styles.
 - Theme: set it with `storeTheme` and assert the rendered theme with `expectTheme` (`test/utils/layout.ts`); ESLint rejects an emulated scheme or a hand-written `vite-ui-theme` write outside the theme's own specs.
 - A panel of the Transactions filter menu scrolls only inside its Radix scroll-area viewport (`[data-radix-scroll-area-viewport]`, `FilterPaneScroll` in `src/components/shared/filter-menu.tsx`); the options have no scroll box of their own. `openTransactionFilter` and `closeTransactionFilters` in `test/utils/transaction-filters.ts` work on either layout.

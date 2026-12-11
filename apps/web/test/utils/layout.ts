@@ -7,15 +7,23 @@ export async function boxOf(locator: Locator) {
 }
 
 /**
- * Every number in a measurement rounded to a tenth of a pixel, for comparing where something sits before and after a
- * change: WebKit and a drawer's transform put the same box a few hundred-thousandths of a pixel apart.
+ * Where two measurements of the same layout differ by 0.05px or more, as `path: before → after`. WebKit and a drawer's
+ * transform put the same box a few hundred-thousandths of a pixel apart, so exact equality fails where nothing moved.
  */
-export function tenths<T>(value: T): T {
-  if (typeof value === 'number') return (Math.round(value * 10) / 10) as T;
-  if (Array.isArray(value)) return value.map(tenths) as T;
-  if (value && typeof value === 'object')
-    return Object.fromEntries(Object.entries(value).map(([key, part]) => [key, tenths(part)])) as T;
-  return value;
+export function layoutShifts(before: unknown, after: unknown, path = 'value'): string[] {
+  if (typeof before === 'number' && typeof after === 'number')
+    return Math.abs(after - before) < 0.05 ? [] : [`${path}: ${before} → ${after}`];
+  if (before && after && typeof before === 'object' && typeof after === 'object') {
+    const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+    return [...keys].flatMap((key) =>
+      layoutShifts(
+        (before as Record<string, unknown>)[key],
+        (after as Record<string, unknown>)[key],
+        path === 'value' ? key : `${path}.${key}`,
+      ),
+    );
+  }
+  return Object.is(before, after) ? [] : [`${path}: ${String(before)} → ${String(after)}`];
 }
 
 export async function expectSubPageHeader(page: Page, title: string) {

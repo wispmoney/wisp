@@ -17,9 +17,9 @@ import {
   expectLoaded,
   expectNoHorizontalOverflow,
   expectTheme,
+  layoutShifts,
   pageScroller,
   storeTheme,
-  tenths,
   wheelIntoView,
   wheelPage,
 } from '../../utils/layout';
@@ -103,7 +103,7 @@ async function readBar(page: Page) {
         ),
       )
       .toBe(false);
-  expect.soft(tenths(await boxOf(page.getByTestId('recurring-figure')))).toEqual(tenths(before));
+  expect.soft(layoutShifts(before, await boxOf(page.getByTestId('recurring-figure')))).toEqual([]);
   await expectNoHorizontalOverflow(page);
   const shown = (await page.getByTestId('recurring-figure').textContent()) ?? '';
   expect
@@ -169,7 +169,7 @@ for (const [name, lists] of [
         await page.getByRole('radio', {name: 'All', exact: true}).click();
         await expect(summary).toContainText('Monthly bills cost about');
         await animationsSettled(summary);
-        expect.soft(tenths(await boxOf(summary))).toEqual(tenths(before));
+        expect.soft(layoutShifts(before, await boxOf(summary))).toEqual([]);
       });
       const allFold = page.getByRole('button', {name: /^Show \d/});
       if (await allFold.count()) await allFold.click();
@@ -243,7 +243,7 @@ for (const [name, lists] of [
         const before = await boxOf(headline);
         await inspectBar(page, chartBars(detail).last());
         await expect(headline).not.toHaveText(/about/);
-        expect.soft((await boxOf(headline)).height).toBe(before.height);
+        expect.soft(layoutShifts(before.height, (await boxOf(headline)).height)).toEqual([]);
         await expectNoHorizontalOverflow(page);
         expect.soft(await brokenAmounts(page)).toEqual([]);
         await detail.getByRole('heading', {level: 2}).hover();
@@ -389,7 +389,7 @@ for (const {width, text} of [
     }
     await expect(page.getByTestId('recurring-figure')).toBeVisible();
     await expectLoaded(page);
-    expect(tenths(await parts())).toEqual(tenths(before));
+    expect(layoutShifts(before, await parts())).toEqual([]);
   });
 }
 
@@ -436,11 +436,12 @@ for (const width of [1440, 390]) {
       await page.goto(`/recurring?series=${variable.key}`);
       await expect(details.getByRole('img', {name: 'Loading payments chart'})).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
+      await animationsSettled(details);
       before = await parts();
     } finally {
       answer();
     }
     await expect(details.getByRole('heading', {name: /^Last \d+ payments$/})).toBeVisible();
-    expect(tenths(await parts())).toEqual(tenths(before));
+    expect(layoutShifts(before, await parts())).toEqual([]);
   });
 }
