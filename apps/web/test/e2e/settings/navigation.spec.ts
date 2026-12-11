@@ -317,6 +317,27 @@ test.describe('Settings navigation', () => {
     await expect(header.getByRole('link', {name: 'Wisp home'})).toBeVisible();
   });
 
+  test('on a phone, a Settings address opened afresh covers the screen and renders Home once Settings closes', async ({
+    page,
+    homePage,
+  }) => {
+    await mockEmptyHome(page);
+    await mockBankRefresh(page);
+    await mockBankConnections(page, []);
+    await page.setViewportSize({width: 390, height: 844});
+    await page.goto('/settings/profile');
+    const dialog = settingsDialog(page);
+    await expect(page.getByTestId('edit-name-button')).toBeVisible();
+    await animationsSettled(dialog);
+    // Settings hides the page from the accessibility tree, so the page's heading is found by tag.
+    await expect(page.locator('main h1')).toHaveCount(0);
+
+    await dialog.getByRole('button', {name: 'Close Settings'}).click();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(HOME);
+    await expect(homePage.title).toBeVisible();
+  });
+
   test('moves the phone tab bar marker as soon as another page opens', async ({page}) => {
     await mockEmptyHome(page);
     await mockBankRefresh(page);
