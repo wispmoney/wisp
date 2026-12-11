@@ -13,6 +13,7 @@ import {type SettingSearchEntry, settingsSection} from '../sections';
 import {
   SettingsSectionContent,
   type SettingsView,
+  opensWithPage,
   useCloseSettings,
   useShowSettings,
 } from '../utils/settings-address';
@@ -67,6 +68,7 @@ function useHighlightSetting(container: React.RefObject<HTMLElement | null>) {
 /** Settings over the page the owner is on, open at `view`. Its address is `/settings/<section>`. */
 export function SettingsDialog({view}: {view: SettingsView}) {
   const isMobile = useIsMobile();
+  const [withPage] = useState(opensWithPage);
   const close = useCloseSettings();
   const show = useShowSettings();
   const [query, setQuery] = useState('');
@@ -124,7 +126,11 @@ export function SettingsDialog({view}: {view: SettingsView}) {
           if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
         }}
         // Phones never click outside a full-screen Settings; desktop closes on it.
-        className='grid h-176 max-w-4xl grid-cols-[--spacing(52)_minmax(0,1fr)] gap-0 overflow-hidden p-0 max-md:grid-cols-1'
+        className={cn(
+          // Loaded as the page, Settings is there at once; it zooms in only over a page already shown.
+          withPage && 'data-[state=open]:animate-none',
+          'grid h-176 max-w-4xl grid-cols-[--spacing(52)_minmax(0,1fr)] gap-0 overflow-hidden p-0 max-md:grid-cols-1',
+        )}
         data-testid='settings-dialog'
       >
         {!isMobile && (

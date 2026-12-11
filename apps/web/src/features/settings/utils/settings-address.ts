@@ -7,10 +7,22 @@ import {
   useNavigate,
   useRouter,
 } from '@tanstack/react-router';
+import {useEffect} from 'react';
 
 import {isMobileScreen} from '@/hooks/use-is-mobile';
 
 import {SETTINGS_SECTION_KEYS, type SettingsSectionKey} from '../sections';
+
+let appShown = false;
+
+/** Marks the app's first render as done, from its root; Settings mounted in that render is the page being loaded. */
+export const useNoteAppShown = () =>
+  useEffect(() => {
+    appShown = true;
+  }, []);
+
+/** Whether Settings opens as the page being loaded (a reload or a link to its address), not over a page shown first. */
+export const opensWithPage = () => !appShown;
 
 /** What Settings shows: a section, or on phones the section list it opens on. */
 export type SettingsView = SettingsSectionKey | 'index';

@@ -119,6 +119,9 @@ async function expectClosedOver(page: Page, address: RegExp, underneath: Locator
   await expect(underneath).toBeVisible();
 }
 
+const enterAnimation = (dialog: Locator) =>
+  dialog.evaluate((element) => getComputedStyle(element).animationName);
+
 test.describe('Settings navigation', () => {
   test('on desktop, Settings opens over the page it is opened from, lists every section in its group, and closes back to that page', async ({
     page,
@@ -135,6 +138,8 @@ test.describe('Settings navigation', () => {
 
     await gear.click();
     const dialog = settingsDialog(page);
+    // Over a page already shown, Settings zooms in.
+    expect(await enterAnimation(dialog)).not.toBe('none');
     await animationsSettled(dialog);
     await expect(page).toHaveURL(/\/settings\/profile$/);
     await expect(dialog.getByRole('heading', {level: 1})).toHaveText('Settings');
@@ -215,6 +220,8 @@ test.describe('Settings navigation', () => {
     await page.goto('/settings/security');
     const dialog = settingsDialog(page);
     await expect(dialog.getByRole('heading', {level: 2, name: 'Security'})).toBeVisible();
+    // Loaded as the page, Settings is there at once.
+    expect(await enterAnimation(dialog)).toBe('none');
     await expect(page.getByTestId('change-password-button')).toBeVisible();
     await dialog.getByRole('button', {name: 'Close Settings'}).click();
     await expectClosedOver(page, HOME, home);

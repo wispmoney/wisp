@@ -19,6 +19,7 @@ import {DeviceAlerts} from '@/features/notifications/components/device-alerts';
 import {
   SettingsDialog,
   preloadSettings,
+  useNoteAppShown,
   useSettingsView,
   validateSettingsSearch,
 } from '@/features/settings/utils/settings-address';
@@ -77,6 +78,7 @@ function Settings() {
 
 function Root() {
   const {isAuthenticated, isEmailVerified} = Route.useRouteContext();
+  useNoteAppShown();
 
   if (!isAuthenticated || !isEmailVerified) {
     return (
