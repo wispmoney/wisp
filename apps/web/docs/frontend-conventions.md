@@ -39,7 +39,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 
 - Use the shared `ScrollArea` for scrollable content, the content card included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Native scrollers also stay for the phone page (iOS status-bar tap and Back restoration need it), a full-screen phone sheet standing in for it (Categorize), and a list in a vaul drawer, which tells scroll from swipe only natively. Don't add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent.
 - A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify real wheel and touch scrolling reach the final action.
-- Secondary folds are a ghost Button with a leading chevron; in a details panel a fold is a full-width row instead.
+- Secondary folds: a ghost Button with a leading chevron; a full-width row in a details panel or a list section's heading.
 - A paged list ends in `LoadMore` (`src/components/shared/load-more.tsx`), which also reports a failed later page; a failed first page shows the list's own error state.
 - Hoverable list rows run to their card's edges: the card has no padding (`overflow-hidden p-0`) and its heading and rows pad 16px (`px-4`), so hover fills the row.
 

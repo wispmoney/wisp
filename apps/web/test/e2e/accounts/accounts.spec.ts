@@ -1468,6 +1468,8 @@ test.describe('mocked Enable Banking bank connection', () => {
         releaseRefresh();
       }
       await expect(panel.getByTestId('account-balance')).toContainText('€1,000.00');
+      await expect(panel.locator('header').getByText('Account', {exact: true})).toBeVisible();
+      await expectNoHorizontalOverflow(page);
       await expect(confirm).toBeEnabled();
       await page.screenshot({
         path: testInfo.outputPath(`refresh-complete-${width}-${theme}.png`),

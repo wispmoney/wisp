@@ -172,6 +172,12 @@ const pairs = (theme: Theme): Pair[] => {
       min: GRAPHIC,
       job: 'second chart series outline',
     },
+    ...(['chart-primary', 'warning'] as const).map((colour): Pair => ({
+      fg: colour,
+      on: ['content', 'background'],
+      min: GRAPHIC,
+      job: "Recurring's month bar (paid, late)",
+    })),
     {
       fg: 'foreground',
       on: [{color: 'chart-heat', alpha: HEAT_MAX_ALPHA, over: 'card'}],

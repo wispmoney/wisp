@@ -1,9 +1,16 @@
 import type {Page} from '@playwright/test';
 
-import {demoRecurring, mockRecurringPage, worstCaseRecurring} from '../../data/recurring.data';
+import {
+  demoRecurring,
+  emptyMonthRecurring,
+  mockRecurringPage,
+  worstCaseRecurring,
+} from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
+import {fulfillJson} from '../../utils/api-mocks';
 import {
   animationsSettled,
+  atLargeDefaultFont,
   atLargeText,
   boxOf,
   brokenAmounts,
@@ -12,13 +19,16 @@ import {
   expectTheme,
   pageScroller,
   storeTheme,
+  wheelIntoView,
 } from '../../utils/layout';
+import {chartBars, expectAxisLabelsInside, inspectBar, panelChart} from '../../utils/panel-chart';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
 const layouts = [
   {width: 1440, theme: 'light'},
   {width: 1440, theme: 'dark'},
+  {width: 1024, theme: 'light'},
   {width: 390, theme: 'light'},
   {width: 390, theme: 'dark'},
   {width: 320, theme: 'dark'},
@@ -28,57 +38,87 @@ const offRows = (page: Page) =>
   page.evaluate(() =>
     Array.from(
       document.querySelectorAll<HTMLElement>(
-        'main [data-testid^="recurring-series-"] > button, main [data-testid^="recurring-calendar-item-"] > button, [aria-label="Recurring payment details"] [data-transaction-id] > a',
+        'main [data-testid^="recurring-series-"] > button, [aria-label="Recurring payment details"] [data-transaction-id] > a',
       ),
     )
       .filter((row) => row.offsetParent !== null)
       .filter((row) => {
         const tile = row.querySelector<HTMLElement>('[data-testid="merchant-logo-tile"]');
         const box = tile?.getBoundingClientRect();
-        return row.offsetHeight !== 60 || box?.width !== 36 || box.height !== 36;
+        // Two-line rows on narrow lists, one-line rows with columns on wide ones.
+        const fits = (height: number, size: number) =>
+          row.offsetHeight === height && box?.width === size && box.height === size;
+        // A wide row's detail column fits its one line whole.
+        const detail = row.querySelector<HTMLElement>('[data-column="detail"]');
+        const cut = detail?.offsetParent != null && detail.scrollWidth > detail.clientWidth + 1;
+        return cut || (!fits(60, 36) && !fits(44, 24));
       })
       .map((row) => row.getAttribute('aria-label') ?? row.textContent),
   );
 
-/** Status cells whose text is cut off or spills out of the cell. */
-const cutStatus = (page: Page) =>
+/** Properties whose label or amount is cut off or spills out of its row; words after an amount may give way. */
+const cutProperties = (page: Page) =>
   page
-    .getByRole('list', {name: 'Payment status'})
-    .getByRole('listitem')
-    .evaluateAll((cells) =>
-      cells
-        .filter((cell) =>
-          [cell, ...cell.querySelectorAll<HTMLElement>('*')].some(
+    .getByRole('region', {name: 'Recurring payment details'})
+    .locator('dl > div')
+    .evaluateAll((rows) =>
+      rows
+        .filter((row) =>
+          [row, ...row.querySelectorAll<HTMLElement>('dt, dd, .numeric')].some(
             (element) => element.scrollWidth > element.clientWidth + 1,
           ),
         )
-        .map((cell) => cell.textContent),
+        .map((row) => row.textContent),
     );
 
-const brokenDays = (page: Page) =>
-  page.evaluate(() => {
-    const days = Array.from(
-      document.querySelectorAll<HTMLElement>('[data-testid^="recurring-day-"]'),
-    );
-    const widths = new Set(days.map((day) => Math.round(day.getBoundingClientRect().width)));
-    const spilled = days
-      .filter((day) => {
-        const box = day.getBoundingClientRect();
-        return Array.from(day.querySelectorAll('button')).some((chip) => {
-          const rect = chip.getBoundingClientRect();
-          return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
-        });
+/** Parts of the bar that leave it or are too narrow to see. */
+const brokenBar = (page: Page) =>
+  page.getByTestId('recurring-bar-segment').evaluateAll((parts) =>
+    parts
+      .filter((part) => {
+        const rect = part.getBoundingClientRect();
+        const box = part.parentElement!.getBoundingClientRect();
+        return rect.width < 6 || rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
       })
-      .map((day) => day.dataset.testid);
-    return {widths: widths.size, spilled};
-  });
+      .map((part) => part.dataset.segment),
+  );
+
+/** Hovers the bar's first part: the title line names it, and nothing moves or spills. */
+async function readBar(page: Page) {
+  const chart = page.getByTestId('recurring-chart');
+  const part = chart.getByTestId('recurring-bar-segment').first();
+  if (!(await part.count())) return;
+  await chart.scrollIntoViewIfNeeded();
+  const before = await boxOf(page.getByTestId('recurring-figure'));
+  await part.hover();
+  await expect(chart.getByTestId('chart-readout')).not.toHaveText('');
+  const readout = chart.getByTestId('chart-readout');
+  if (await readout.locator('svg').count())
+    expect
+      .soft(
+        await readout.evaluate((line) =>
+          [line, ...line.children].some((part) => part.scrollWidth > part.clientWidth),
+        ),
+      )
+      .toBe(false);
+  expect.soft(await boxOf(page.getByTestId('recurring-figure'))).toEqual(before);
+  await expectNoHorizontalOverflow(page);
+  const shown = (await page.getByTestId('recurring-figure').textContent()) ?? '';
+  expect
+    .soft((await brokenAmounts(page)).filter((amount) => shown.includes(amount ?? '')))
+    .toEqual([]);
+  await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
+}
 
 for (const [name, lists] of [
   ['demo', demoRecurring],
   ['worst-case', worstCaseRecurring],
+  ['empty-month', emptyMonthRecurring],
 ] as const) {
   for (const {width, theme} of layouts) {
-    test(`Recurring fits ${name} data at ${width}px in ${theme}`, async ({page}) => {
+    test(`Recurring fits ${name} data at ${width}px in ${theme}`, async ({page, browserName}) => {
+      // The worst case also opens a long series and loads its later payments, past 10 s in WebKit.
+      test.slow(name === 'worst-case');
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.setViewportSize({width, height: 1000});
@@ -88,7 +128,7 @@ for (const [name, lists] of [
       await mockRecurringPage(page, data);
       await page.goto('/recurring');
       await expectTheme(page, theme);
-      await expect(page.getByTestId('recurring-summary')).toBeVisible();
+      await expect(page.getByTestId('recurring-figure')).toBeVisible();
       await expectLoaded(page);
       await page.evaluate(() => document.fonts.ready);
 
@@ -96,29 +136,55 @@ for (const [name, lists] of [
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await offRows(page)).toEqual([]);
 
-      await page.getByRole('radio', {name: 'Calendar'}).click();
-      await expect(page.getByTestId('recurring-day-2026-10-01')).toBeVisible();
-      await expectNoHorizontalOverflow(page);
-      expect.soft(await brokenAmounts(page)).toEqual([]);
-      expect.soft(await brokenDays(page)).toEqual({widths: 1, spilled: []});
-      const firstDay = page.getByTestId('recurring-day-2026-10-01');
-      if (width < 768) {
-        const dayButton = firstDay.getByRole('button');
-        expect.soft((await boxOf(dayButton)).height).toBeGreaterThanOrEqual(44);
-        await dayButton.click();
-        await expect(page.getByRole('region', {name: 'Payments on 1 October'})).toBeVisible();
-        expect.soft(await offRows(page)).toEqual([]);
-        await expectNoHorizontalOverflow(page);
-        expect.soft(await brokenAmounts(page)).toEqual([]);
+      expect.soft(await brokenBar(page)).toEqual([]);
+      const paidFold = page.getByRole('button', {name: /^Paid in /});
+      if (await paidFold.count()) await paidFold.click();
+      const pastFold = page.getByRole('button', {name: /^Show \d/});
+      if (await pastFold.count()) {
+        const [fold, list, chevron] = await Promise.all([
+          boxOf(pastFold),
+          boxOf(pastFold.locator('..')),
+          boxOf(pastFold.locator('svg')),
+        ]);
+        expect(fold.width, 'the fold spans the list').toBe(list.width);
+        expect(chevron.x - list.x, 'its words start at the left').toBeLessThan(24);
+        await pastFold.click();
       }
-      await atLargeText(page, () => expectNoHorizontalOverflow(page));
-
-      await page.getByRole('radio', {name: 'List'}).click();
-      for (const fold of await page.locator('main details > summary').all()) await fold.click();
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await offRows(page)).toEqual([]);
-      await atLargeText(page, () => expectNoHorizontalOverflow(page));
+      await atLargeText(page, async () => {
+        await expectNoHorizontalOverflow(page);
+        expect.soft(await brokenBar(page)).toEqual([]);
+        await readBar(page);
+      });
+
+      // Switching views moves neither the summary nor the list under it.
+      await atLargeText(page, async () => {
+        const summary = page.getByTestId('recurring-figure');
+        await animationsSettled(summary);
+        const before = await boxOf(summary);
+        await page.getByRole('radio', {name: 'All', exact: true}).click();
+        await expect(summary).toContainText('Monthly bills cost about');
+        await animationsSettled(summary);
+        expect.soft(await boxOf(summary)).toEqual(before);
+      });
+      const allFold = page.getByRole('button', {name: /^Show \d/});
+      if (await allFold.count()) await allFold.click();
+      await expectNoHorizontalOverflow(page);
+      expect.soft(await brokenAmounts(page)).toEqual([]);
+      expect.soft(await offRows(page)).toEqual([]);
+      await atLargeText(page, async () => {
+        await expectNoHorizontalOverflow(page);
+        expect.soft(await brokenBar(page)).toEqual([]);
+        await readBar(page);
+      });
+      // At 1024px with details open, larger text closes the rail as the default font setting does; html's font size
+      // alone would leave it open beside a list too narrow for any page.
+      const withDetailsAtLargeText = async (check: () => Promise<void>) => {
+        if (width !== 1024) return atLargeText(page, check);
+        if (browserName === 'chromium') return atLargeDefaultFont(page, check);
+      };
 
       // A series opened far down the list leaves the list where it was.
       const lastRow = page.locator('main [data-testid^="recurring-series-"]').last();
@@ -129,7 +195,9 @@ for (const [name, lists] of [
       await page.setViewportSize({width, height: 500});
       const scroller = pageScroller(page);
       await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
-      expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+      // A short list may fit the window; a long one has scrolled.
+      if (name !== 'empty-month')
+        expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
       await lastRow.getByRole('button').click();
       const detail = page.getByRole('region', {name: 'Recurring payment details'});
       await expect(detail).toContainText(opened.name);
@@ -143,9 +211,8 @@ for (const [name, lists] of [
         boxOf(detail.getByRole('button', {name: 'Close details'})),
       ]);
       expect.soft(closeBox.x + closeBox.width).toBeLessThanOrEqual(frameBox.x + frameBox.width);
-      await atLargeText(page, () => expectNoHorizontalOverflow(page));
+      await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
 
-      // A counted series, with its status row and payments, also fits at the largest text.
       const counted = [...data.expenses.series, ...data.income.series].find(
         ({thisMonth}) => thisMonth !== null,
       )!;
@@ -154,16 +221,92 @@ for (const [name, lists] of [
       await page.getByTestId(`recurring-series-${counted.key}`).first().getByRole('button').click();
       await expect(detail).toContainText(counted.name);
       await expectLoaded(detail);
-      await expect(detail.getByRole('list', {name: 'Payment status'})).toBeVisible();
+      await expect(detail.locator('dl > div').first()).toBeVisible();
       await animationsSettled(detail);
       expect.soft(await offRows(page)).toEqual([]);
-      expect.soft(await cutStatus(page)).toEqual([]);
-      await atLargeText(page, async () => {
+      expect.soft(await cutProperties(page)).toEqual([]);
+      if (counted.amountKind === 'VARIABLE') {
+        await expect(panelChart(detail)).toBeVisible();
+        await expectAxisLabelsInside(detail);
+        const headline = detail.getByTestId('series-amount');
+        const before = await boxOf(headline);
+        await inspectBar(page, chartBars(detail).last());
+        await expect(headline).not.toHaveText(/about/);
+        expect.soft((await boxOf(headline)).height).toBe(before.height);
         await expectNoHorizontalOverflow(page);
-        expect.soft(await cutStatus(page)).toEqual([]);
-      });
+        expect.soft(await brokenAmounts(page)).toEqual([]);
+        await detail.getByRole('heading', {level: 2}).hover();
+        await expect(headline).toHaveText(/about/);
+      }
+      await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
+
+      const long = [...data.expenses.series, ...data.income.series].find(
+        (one) => one.transactionCount > 10 && !one.hidden && one.status === 'ACTIVE',
+      );
+      if (long) {
+        if (width < 1024) await page.keyboard.press('Escape');
+        await page.getByTestId(`recurring-series-${long.key}`).first().getByRole('button').click();
+        await expect(detail).toContainText(long.name);
+        const loadMore = detail.getByRole('button', {name: 'Load more'});
+        await wheelIntoView(page, loadMore);
+        await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
+        await loadMore.click();
+        await expect(loadMore).toBeHidden();
+        await expectLoaded(detail);
+        await expectNoHorizontalOverflow(page);
+        expect.soft(await offRows(page)).toEqual([]);
+        await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
+      }
 
       expect(errors).toEqual([]);
     });
   }
 }
+
+test.describe('on a touch screen', () => {
+  test.use({hasTouch: true});
+
+  test('a picked category whose name and amount fill a phone title line drops its icon, shows it again once the line widens or the note shortens, and drops it when the line narrows or its text grows', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 320, height: 900});
+    await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
+    await mockRecurringPage(page, worstCaseRecurring());
+    await page.goto('/recurring');
+    await page.getByRole('radio', {name: 'All', exact: true}).click();
+    const chart = page.getByTestId('recurring-chart');
+    const readout = chart.getByTestId('chart-readout');
+    const parts = chart.getByTestId('recurring-bar-segment');
+    const widths = await parts.evaluateAll((all) =>
+      all.map((one) => (one as HTMLElement).offsetWidth),
+    );
+    await atLargeText(page, async () => {
+      await parts.nth(widths.indexOf(Math.max(...widths))).tap();
+      await expect(readout).toContainText('€107,576.64 a month');
+      await expect(readout.locator('svg')).toHaveCount(0);
+      await page.setViewportSize({width: 844, height: 390});
+      await expect(readout).toContainText('€107,576.64 a month');
+      await expect(readout.locator('svg')).toHaveCount(1);
+      await page.setViewportSize({width: 320, height: 900});
+      await expect(readout).toContainText('€107,576.64 a month');
+      await expect(readout.locator('svg')).toHaveCount(0);
+      await page.setViewportSize({width: 440, height: 900});
+      await expect(readout.locator('svg')).toHaveCount(0);
+      const cheaper = worstCaseRecurring();
+      cheaper.expenses.series = cheaper.expenses.series.map((one) =>
+        one.category === 'ENTERTAINMENT' ? {...one, monthlyEquivalent: '1.00'} : one,
+      );
+      await page.route('**/recurring-series?**', (route) => fulfillJson(route, cheaper));
+      await page.context().setOffline(true);
+      await page.context().setOffline(false);
+      await expect(readout).not.toContainText('€107,576.64');
+      await expect(readout.locator('svg')).toHaveCount(1);
+      // Only the title line's text grows, with its line height as larger text sets it, so the line keeps its width.
+      await page.addStyleTag({
+        content: '[data-testid="chart-readout"] { font-size: 2.5em; line-height: 1.5; }',
+      });
+      await expect(readout).toContainText('Entertainment');
+      await expect(readout.locator('svg')).toHaveCount(0);
+    });
+  });
+});

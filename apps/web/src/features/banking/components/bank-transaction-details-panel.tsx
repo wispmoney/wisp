@@ -1,5 +1,5 @@
 import {BankTransaction} from '@wisp/contracts';
-import {FileQuestion} from 'lucide-react';
+import {ArrowLeftRight, FileQuestion} from 'lucide-react';
 import {type MouseEvent, type ReactNode, useEffect, useRef, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
@@ -81,7 +81,7 @@ export function BankTransactionDetailsPanel({
   useEffect(() => {
     if (focusOnOpen) headingRef.current?.focus({preventScroll: true});
   }, [focusOnOpen, transactionId]);
-  // The details stay mounted under the payment history, so Back returns to the same scroll and the same button.
+  // The details stay mounted under the merchant, so Back returns to the same scroll and the same button.
   const historyRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   // Safari resets the scroll of a hidden element, so the details' scroll is put back by hand.
@@ -223,6 +223,7 @@ export function BankTransactionDetailsPanel({
             {!pinClose && closeButton}
             {!pinClose && backButton}
             <PropertyHeader
+              kind={{icon: ArrowLeftRight, label: 'Transaction'}}
               underBack={Boolean(back)}
               amount={
                 transaction && (
@@ -274,7 +275,7 @@ export function BankTransactionDetailsPanel({
                 }
               }}
               role='region'
-              aria-label='Payment history'
+              aria-label='Merchant'
               className='px-4 pt-6 pb-6 focus-visible:outline-none'
             >
               <MerchantPanel

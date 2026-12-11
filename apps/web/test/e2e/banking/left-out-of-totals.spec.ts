@@ -52,11 +52,11 @@ test.describe('leave out of totals', () => {
     const leaveOut = details.getByRole('switch', {name: 'Leave out of totals'});
     const setting = details.getByTestId('left-out-setting');
     await expect(leaveOut).not.toBeChecked();
-    await expect(setting).toContainText('Counted in every total.');
+    await expect(setting).toHaveText('Leave out of totals');
     const heightBefore = (await boxOf(setting)).height;
     await leaveOut.click();
     await expect(leaveOut).toBeChecked();
-    await expect(setting).toContainText('Balances still include it.');
+    await expect(setting).toHaveText('Leave out of totals');
     expect((await boxOf(setting)).height).toBe(heightBefore);
     await expect(marker(page, CAFE)).toHaveText('Left out');
     await expect(row(page, CAFE).getByTestId('ledger-row-amount')).toHaveCSS(

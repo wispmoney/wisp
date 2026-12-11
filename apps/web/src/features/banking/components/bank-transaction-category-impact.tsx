@@ -274,6 +274,7 @@ function StepScroller({children}: {children: ReactNode}) {
   return (
     <ScrollArea
       type='auto'
+      data-scroll-outer
       data-testid='category-impact-step'
       className='grid min-h-0 grid-rows-[minmax(0,1fr)] [&>[data-radix-scroll-area-viewport]]:min-h-0 [&>[data-radix-scroll-area-viewport]]:overscroll-contain [&>[data-radix-scroll-area-viewport]>div]:flex! [&>[data-radix-scroll-area-viewport]>div]:h-full [&>[data-radix-scroll-area-viewport]>div]:flex-col'
     >

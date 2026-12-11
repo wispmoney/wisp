@@ -24,7 +24,7 @@ test.describe('currency exchanges', () => {
     ]);
     await expect(exchange.getByRole('heading', {name: 'One currency to another'})).toBeVisible();
     await expect(exchange).toContainText('Excluded from income and spending');
-    await expect(inspector.getByTestId('left-out-setting')).toBeVisible();
+    await expect(inspector.getByRole('switch', {name: 'Leave out of totals'})).toHaveCount(0);
     await expect(inspector.getByRole('switch', {name: 'Own transfer'})).toHaveCount(0);
 
     const counterpartCard = exchange.getByTestId('movement-counterpart');

@@ -4,14 +4,13 @@ import {ArrowDown, Check, ChevronRight} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
+import {FoldButton} from '@/components/shared/fold-button';
 import {PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {SwitchRow} from '@/components/shared/switch-row';
-import {TextAction} from '@/components/shared/text-action';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {useActiveBankAccounts} from '../api/use-active-bank-accounts';
 import {bankLogoKey, useBankLogos} from '../api/use-bank-logos';
-import {useGetOwnTransferRecognition} from '../api/use-get-own-transfer-recognition';
 import {useUpdateLeftOutOfTotals} from '../api/use-left-out-of-totals';
 import {useUpdateBankTransactionOwnTransfer} from '../api/use-update-bank-transaction-own-transfer';
 import {
@@ -80,115 +79,111 @@ export function BankTransactionDetails({
           <PropertyRow label='Type'>{movementLabel(transaction) ?? 'Unknown'}</PropertyRow>
         </PropertyList>
         <BankTransactionNoteAndTags transaction={transaction} />
-        <LeftOutSetting transaction={transaction} />
+        {/* No total counts an internal movement, so the switch only stays to undo a row left out already. */}
+        {(!isMovement || transaction.leftOutOfTotals) && (
+          <LeftOutSetting transaction={transaction} />
+        )}
         {!isExchange && <TransferSetting transaction={transaction} />}
+        <section data-testid='bank-details-fold'>
+          <FoldButton
+            expanded={bankDetailsOpen}
+            controls={bankDetailsId}
+            onClick={() => setBankDetailsOpen(!bankDetailsOpen)}
+          >
+            Bank details
+          </FoldButton>
+          {bankDetailsOpen && (
+            <div id={bankDetailsId} className='space-y-5 border-b border-border/60 pt-3 pb-4'>
+              <div>
+                <p className='text-label text-muted-foreground'>Original description</p>
+                <p className='mt-2 text-body leading-relaxed wrap-anywhere'>
+                  {transaction.description || 'Not provided by your bank'}
+                </p>
+              </div>
+              <dl className='grid grid-cols-1 gap-x-6 gap-y-4 @md:grid-cols-2'>
+                <Detail
+                  label='Transaction date'
+                  value={
+                    transaction.transactionDate
+                      ? formatBankTransactionDate(transaction.transactionDate)
+                      : null
+                  }
+                />
+                <Detail
+                  label='Booking date'
+                  value={
+                    transaction.bookingDate
+                      ? formatBankTransactionDate(transaction.bookingDate)
+                      : null
+                  }
+                />
+                <Detail
+                  label='Value date'
+                  value={
+                    transaction.valueDate ? formatBankTransactionDate(transaction.valueDate) : null
+                  }
+                />
+                <Detail label='Other party' value={transaction.counterpartyName} />
+                <Detail
+                  label='Transaction type'
+                  value={formatBankTransactionType(transaction.transactionType)}
+                />
+                {/* In full, for a name cut short in the rows above. */}
+                <Detail label='Account' value={resolveBankTransactionAccountLabel(transaction)} />
+                <Detail
+                  label='Bank'
+                  value={`${transaction.bankName} (${transaction.bankCountry})`}
+                />
+                <Detail label='Merchant category code' value={transaction.merchantCategoryCode} />
+                <Detail
+                  label='Provider classification'
+                  value={transaction.providerTransactionDescription}
+                />
+                <Detail
+                  label='Balance after transaction'
+                  value={
+                    transaction.balanceAfterAmount && transaction.balanceAfterCurrency
+                      ? `${Number(transaction.balanceAfterAmount).toFixed(2)} ${transaction.balanceAfterCurrency}`
+                      : null
+                  }
+                />
+                <Detail
+                  label='Instructed amount'
+                  value={
+                    transaction.instructedAmount && transaction.instructedCurrency
+                      ? `${Number(transaction.instructedAmount).toFixed(2)} ${transaction.instructedCurrency}`
+                      : null
+                  }
+                />
+                <Detail
+                  label='Exchange rate'
+                  value={
+                    exchangeRate
+                      ? `${exchangeRate}${transaction.exchangeRateType ? ` (${transaction.exchangeRateType})` : ''}`
+                      : null
+                  }
+                />
+                <Detail
+                  label='Payment reference'
+                  value={
+                    transaction.referenceNumber
+                      ? `${transaction.referenceNumber}${transaction.referenceNumberScheme ? ` (${transaction.referenceNumberScheme})` : ''}`
+                      : null
+                  }
+                />
+              </dl>
+              {transaction.ownTransfer && (
+                <p className='text-body-small text-muted-foreground'>
+                  {formatOwnTransferEvidence(transaction.ownTransfer.evidence)}
+                </p>
+              )}
+            </div>
+          )}
+        </section>
       </div>
       {!isMovement && (
-        <section
-          aria-labelledby={`history-${transaction.id}`}
-          className='grid grid-cols-1 gap-1 has-[>div:empty]:hidden'
-        >
-          <h3 id={`history-${transaction.id}`} className='text-label text-muted-foreground'>
-            History
-          </h3>
-          <div className='-mx-4'>
-            <BankTransactionHistory transaction={transaction} onPaymentHistory={onPaymentHistory} />
-          </div>
-        </section>
+        <BankTransactionHistory transaction={transaction} onPaymentHistory={onPaymentHistory} />
       )}
-      <section className='-mx-4' data-testid='bank-details-fold'>
-        <DisclosureButton
-          expanded={bankDetailsOpen}
-          controls={bankDetailsId}
-          onClick={() => setBankDetailsOpen(!bankDetailsOpen)}
-        >
-          Bank details
-        </DisclosureButton>
-        {bankDetailsOpen && (
-          <div id={bankDetailsId} className='space-y-5 px-4 pt-2 pb-4'>
-            <div>
-              <p className='text-label text-muted-foreground'>Original description</p>
-              <p className='mt-2 text-body leading-relaxed wrap-anywhere'>
-                {transaction.description || 'Not provided by your bank'}
-              </p>
-            </div>
-            <dl className='grid grid-cols-1 gap-x-6 gap-y-4 @md:grid-cols-2'>
-              <Detail
-                label='Transaction date'
-                value={
-                  transaction.transactionDate
-                    ? formatBankTransactionDate(transaction.transactionDate)
-                    : null
-                }
-              />
-              <Detail
-                label='Booking date'
-                value={
-                  transaction.bookingDate
-                    ? formatBankTransactionDate(transaction.bookingDate)
-                    : null
-                }
-              />
-              <Detail
-                label='Value date'
-                value={
-                  transaction.valueDate ? formatBankTransactionDate(transaction.valueDate) : null
-                }
-              />
-              <Detail label='Other party' value={transaction.counterpartyName} />
-              <Detail
-                label='Transaction type'
-                value={formatBankTransactionType(transaction.transactionType)}
-              />
-              {/* In full, for a name cut short in the rows above. */}
-              <Detail label='Account' value={resolveBankTransactionAccountLabel(transaction)} />
-              <Detail label='Bank' value={`${transaction.bankName} (${transaction.bankCountry})`} />
-              <Detail label='Merchant category code' value={transaction.merchantCategoryCode} />
-              <Detail
-                label='Provider classification'
-                value={transaction.providerTransactionDescription}
-              />
-              <Detail
-                label='Balance after transaction'
-                value={
-                  transaction.balanceAfterAmount && transaction.balanceAfterCurrency
-                    ? `${Number(transaction.balanceAfterAmount).toFixed(2)} ${transaction.balanceAfterCurrency}`
-                    : null
-                }
-              />
-              <Detail
-                label='Instructed amount'
-                value={
-                  transaction.instructedAmount && transaction.instructedCurrency
-                    ? `${Number(transaction.instructedAmount).toFixed(2)} ${transaction.instructedCurrency}`
-                    : null
-                }
-              />
-              <Detail
-                label='Exchange rate'
-                value={
-                  exchangeRate
-                    ? `${exchangeRate}${transaction.exchangeRateType ? ` (${transaction.exchangeRateType})` : ''}`
-                    : null
-                }
-              />
-              <Detail
-                label='Payment reference'
-                value={
-                  transaction.referenceNumber
-                    ? `${transaction.referenceNumber}${transaction.referenceNumberScheme ? ` (${transaction.referenceNumberScheme})` : ''}`
-                    : null
-                }
-              />
-            </dl>
-            {transaction.ownTransfer && (
-              <p className='text-body-small text-muted-foreground'>
-                {formatOwnTransferEvidence(transaction.ownTransfer.evidence)}
-              </p>
-            )}
-          </div>
-        )}
-      </section>
     </div>
   );
 }
@@ -198,34 +193,6 @@ const movementLabel = (transaction: BankTransaction) => {
   if (transaction.ownTransfer) return 'Own transfer';
   return formatBankTransactionType(transaction.transactionType);
 };
-
-function DisclosureButton({
-  expanded,
-  controls,
-  onClick,
-  children,
-}: {
-  expanded: boolean;
-  controls: string;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type='button'
-      aria-expanded={expanded}
-      aria-controls={controls}
-      onClick={onClick}
-      className='flex min-h-12 w-full items-center gap-2 px-4 text-left text-body text-muted-foreground hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
-    >
-      <ChevronRight
-        className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
-        aria-hidden='true'
-      />
-      {children}
-    </button>
-  );
-}
 
 function Detail({label, value}: {label: string; value: string | null}) {
   if (!value) return null;
@@ -435,8 +402,6 @@ function LeftOutSetting({transaction}: {transaction: BankTransaction}) {
       flush
       data-testid='left-out-setting'
       label='Leave out of totals'
-      // With the switch off, a hidden account or a move between the owner's accounts still keeps the row out of totals.
-      status={leftOutStatus(transaction, leftOut, isPending)}
       checked={leftOut}
       disabled={isPending}
       onCheckedChange={(next) => updateLeftOutOfTotals({id: transaction.id, leftOutOfTotals: next})}
@@ -444,67 +409,22 @@ function LeftOutSetting({transaction}: {transaction: BankTransaction}) {
   );
 }
 
-function leftOutStatus(transaction: BankTransaction, leftOut: boolean, isPending: boolean) {
-  if (isPending) return 'Saving…';
-  if (leftOut) return 'Balances still include it.';
-  if (transaction.bankAccountHidden) return 'Its account is hidden from totals.';
-  if (transaction.cashFlowTreatment === 'INTERNAL') return 'Outside income and spending already.';
-  return 'Counted in every total.';
-}
-
 function TransferSetting({transaction}: {transaction: BankTransaction}) {
   const {updateBankTransactionOwnTransfer, isPending} = useUpdateBankTransactionOwnTransfer();
-  const own = Boolean(transaction.ownTransfer);
-  const override = transaction.ownTransferOverride;
-  const {data: recognition, isError: recognitionFailed} = useGetOwnTransferRecognition(
-    transaction.id,
-    {
-      enabled: override !== null,
-    },
-  );
-  // Handing it back changes something when Wisp's answer differs from the owner's, or when Wisp would pair the
-  // payment with another one than the owner's mark did. Without Wisp's answer it stays on offer.
-  const pairsElsewhere =
-    override === 'MARKED' &&
-    recognition?.automatic === true &&
-    recognition.counterpartId !== (transaction.ownTransfer?.counterpart?.id ?? null);
-  const differs =
-    override !== null &&
-    (recognitionFailed ||
-      (recognition !== undefined &&
-        (recognition.automatic !== (override === 'MARKED') || pairsElsewhere)));
-  const save = (next: BankTransaction['ownTransferOverride']) =>
-    void updateBankTransactionOwnTransfer({
-      id: transaction.id,
-      override: next,
-      counterpartId: transaction.ownTransfer?.counterpart?.id,
-    }).catch(() => undefined);
   return (
     <SwitchRow
       flush
       data-testid='own-transfer-setting'
       label='Own transfer'
-      status={isPending ? 'Saving…' : transferStatus(override, own, pairsElsewhere)}
-      // Only when handing it back would change it: otherwise it reads as a second undo.
-      action={
-        differs && !isPending && <TextAction onClick={() => save(null)}>Let Wisp decide</TextAction>
-      }
-      checked={own}
+      checked={Boolean(transaction.ownTransfer)}
       disabled={isPending}
-      onCheckedChange={(next) => save(next ? 'MARKED' : 'UNMARKED')}
+      onCheckedChange={(next) =>
+        void updateBankTransactionOwnTransfer({
+          id: transaction.id,
+          override: next ? 'MARKED' : 'UNMARKED',
+          counterpartId: transaction.ownTransfer?.counterpart?.id,
+        }).catch(() => undefined)
+      }
     />
   );
-}
-
-function transferStatus(
-  override: BankTransaction['ownTransferOverride'],
-  own: boolean,
-  pairsElsewhere: boolean,
-): string {
-  if (override === 'MARKED')
-    return pairsElsewhere
-      ? 'Marked by you. Wisp would pair it with another payment.'
-      : 'Marked by you.';
-  if (override === 'UNMARKED') return 'Unmarked by you.';
-  return own ? 'Recognized by Wisp.' : 'Turn on to keep it out of income and spending.';
 }

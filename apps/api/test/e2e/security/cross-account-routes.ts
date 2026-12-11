@@ -340,11 +340,6 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 404,
 	},
 	{
-		route: 'get /bank-transactions/:id/own-transfer',
-		request: (a) => ({path: `/bank-transactions/${a.transactionId}/own-transfer`}),
-		status: 404,
-	},
-	{
 		route: 'get /bank-transactions/:id/category-impact',
 		request: (a) => ({path: `/bank-transactions/${a.transactionId}/category-impact?category=TRAVEL`}),
 		status: 404,

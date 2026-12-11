@@ -15,10 +15,12 @@ export const useGetMerchantPeriods = (
   from: string,
   to: string,
   asOf: string,
+  enabled = true,
 ) => {
   const {data, isPending, isPlaceholderData, isError, error, refetch} =
     useQuery<MerchantGroupPeriods>({
       queryKey: merchantQueryKeys.periods(id, interval, from, to, asOf),
+      enabled,
       queryFn: () =>
         api.get<MerchantGroupPeriods>(
           `/merchants/${encodeURIComponent(id)}/periods?${new URLSearchParams({

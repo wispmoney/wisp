@@ -1,9 +1,10 @@
 import {Link} from '@tanstack/react-router';
 import type {CashFlowInterval, MerchantGroup, MerchantGroupPeriod} from '@wisp/contracts';
 import {format} from 'date-fns';
+import {Store} from 'lucide-react';
 import {useState} from 'react';
-import {Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis} from 'recharts';
 
+import {FoldButton} from '@/components/shared/fold-button';
 import {LoadMore} from '@/components/shared/load-more';
 import {PanelCornerButton} from '@/components/shared/panel-corner-button';
 import {
@@ -14,17 +15,25 @@ import {
 } from '@/components/shared/property-list';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
-import {ChartContainer, ChartTooltip} from '@/components/ui/chart';
 import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
 import {Skeleton} from '@/components/ui/skeleton';
+import {useListedTransactions} from '@/features/banking/api/use-listed-transactions';
 import {TransactionListRow} from '@/features/banking/components/transaction-list-row';
-import {formatBankTransactionDate} from '@/features/banking/utils/formatters';
-import {ChartCardHeader} from '@/features/dashboard/components/chart-card';
+import {
+  formatBankTransactionCompactDate,
+  formatBankTransactionDate,
+} from '@/features/banking/utils/formatters';
+import {IntervalToggle} from '@/features/dashboard/components/interval-toggle';
 import {TileRowsSkeleton} from '@/features/dashboard/components/loading';
-import {axisFormatter, axisTicks} from '@/features/dashboard/utils/chart-axis';
+import {
+  PanelBarChart,
+  type PanelChartNote,
+  PanelChartTitle,
+} from '@/features/dashboard/components/panel-bar-chart';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
 import {formatMonth} from '@/features/dashboard/utils/month';
+import {PANEL_CHART_HEIGHTS} from '@/features/dashboard/utils/panel-chart-heights';
 import {latestWindow} from '@/features/dashboard/utils/period-window';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useIsMobile} from '@/hooks/use-is-mobile';
@@ -95,16 +104,22 @@ export function MerchantDetail({
   const total = incomeOnly
     ? `+${formatMoney(merchant.received, currency)}`
     : formatMoney(merchant.spent, currency);
+  // A chart of one or two payments says nothing their list doesn't.
+  const periods = usePeriodsChart(merchant, hasIncome, merchant.count >= 3);
+  const shown = periods.shown;
+  // The headline keeps one size while a bar takes it over.
+  const widest = Math.max(total.length, periods.longest);
 
   return (
     <div className='@container relative grid grid-cols-1 gap-5'>
       <MerchantPanelButtons onBack={onBack} backLabel={backLabel} onClose={onClose} />
       <PropertyHeader
+        kind={{icon: Store, label: 'Merchant'}}
         underBack={Boolean(onBack)}
-        amount={total}
-        longAmount={total.length > 12}
+        amount={shown?.figure ?? total}
+        longAmount={widest > 12}
         amountTestId='merchant-total'
-        amountClassName={cn(incomeOnly && 'text-success')}
+        amountClassName={cn((shown ? shown.received : incomeOnly) && 'text-success')}
         tile={<MerchantTile merchant={merchant} className='size-7' />}
         title={<PropertyTitle>{merchant.name}</PropertyTitle>}
         caption={
@@ -123,43 +138,68 @@ export function MerchantDetail({
         ))}
       </PropertyList>
 
-      {/* A chart of one or two payments says nothing their list doesn't. */}
-      {merchant.count >= 3 && <PeriodsCard merchant={merchant} hasIncome={hasIncome} />}
+      {merchant.variants.length > 1 && <StatementNames merchant={merchant} />}
+
+      {periods.card}
 
       <Transactions
         merchant={merchant}
         keepListView={keepListView}
         currentTransactionId={currentTransactionId}
       />
-
-      {merchant.variants.length > 1 && (
-        <section className='grid grid-cols-1 gap-1' aria-label='Names on your statements'>
-          <h3 className='text-card-title'>Names on your statements</h3>
-          <p className='text-body-small text-muted-foreground'>
-            Counted together as {merchant.name}.
-          </p>
-          <PropertyList>
-            {merchant.variants.map((variant) => (
-              <PropertyRow
-                key={variant.key}
-                fill
-                label={variant.name}
-                status={
-                  <span className='block text-body-small text-muted-foreground'>
-                    {countLabel(variant.count, 'transaction')}
-                  </span>
-                }
-                data-testid='merchant-statement-name'
-              >
-                <span className='numeric whitespace-nowrap'>
-                  {formatMoney(variant.spent, currency)}
-                </span>
-              </PropertyRow>
-            ))}
-          </PropertyList>
-        </section>
-      )}
     </div>
+  );
+}
+
+/** The names a merchant goes by on statements, folded under its facts; the busiest first. */
+function StatementNames({merchant}: {merchant: MerchantGroup}) {
+  const [open, setOpen] = useState(false);
+  const currency = merchant.baseCurrency;
+  const names = [...merchant.variants].sort((a, b) => b.count - a.count);
+  return (
+    <section aria-label='Names on your statements' className='-mt-5'>
+      <FoldButton
+        expanded={open}
+        controls='merchant-statement-names'
+        onClick={() => setOpen(!open)}
+      >
+        {names.length} names on your statements
+      </FoldButton>
+      {open && (
+        <ul id='merchant-statement-names'>
+          {names.map((name) => {
+            const received = toCents(name.spent) === 0 && toCents(name.received) > 0;
+            return (
+              <li
+                key={name.key}
+                data-testid='merchant-statement-name'
+                className='grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-border/60 py-1.5'
+              >
+                <span className='grid min-w-0'>
+                  <span className='truncate text-body' title={name.name}>
+                    {name.name}
+                  </span>
+                  <span className='truncate text-body-small text-muted-foreground'>
+                    {countLabel(name.count, 'payment')}
+                    {name.lastDate && ` · last ${formatBankTransactionCompactDate(name.lastDate)}`}
+                  </span>
+                </span>
+                <span
+                  className={cn(
+                    'text-right numeric text-body whitespace-nowrap',
+                    received && 'text-success',
+                  )}
+                >
+                  {received
+                    ? `+${formatMoney(name.received, currency)}`
+                    : formatMoney(name.spent, currency)}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -190,8 +230,14 @@ export function MerchantPanelButtons({
   );
 }
 
-function PeriodsCard({merchant, hasIncome}: {merchant: MerchantGroup; hasIncome: boolean}) {
+/**
+ * The merchant's spending per period, with the headline a bar takes over while it is inspected: its period's amount,
+ * and the period in place of the caption.
+ */
+function usePeriodsChart(merchant: MerchantGroup, hasIncome: boolean, enabled: boolean) {
   const [interval, setInterval] = useState<CashFlowInterval>('month');
+  const [inspected, setInspected] = useState<number | null>(null);
+  const isMobile = useIsMobile();
   const asOf = useLocalDate();
   const {from, to} = latestWindow(interval, asOf);
   const {periods, isPending, isError, error, refetch} = useGetMerchantPeriods(
@@ -200,12 +246,31 @@ function PeriodsCard({merchant, hasIncome}: {merchant: MerchantGroup; hasIncome:
     from,
     to,
     asOf,
+    enabled,
   );
   const accepted = useFiguresCurrencyAccepted();
   const loaded =
     periods?.interval === interval && accepted(periods.baseCurrency) ? periods : undefined;
-  const shown = loaded?.periods ?? [];
+  const all = loaded?.periods ?? [];
+  const shown = interval === 'week' && isMobile ? all.slice(-13) : all;
   const hasActivity = shown.some((period) => period.count > 0);
+  const incomeOnly = receivesOnly(merchant);
+  const currency = loaded?.baseCurrency ?? merchant.baseCurrency;
+  const money = (value: string | number) =>
+    interval === 'year' ? formatWholeMoney(value, currency) : formatMoney(value, currency);
+  // A period with money in and nothing spent shows what came in, not nothing.
+  const showsReceived = (period: MerchantGroupPeriod) =>
+    incomeOnly || (toCents(period.spent) <= 0 && toCents(period.received) > 0);
+  const figure = (period: MerchantGroupPeriod) =>
+    showsReceived(period) ? `+${money(period.received)}` : money(period.spent);
+  const period = inspected === null ? undefined : shown[inspected];
+  const note = (period: MerchantGroupPeriod): PanelChartNote => {
+    const when = `${periodLabel(period, interval)}${period.complete ? '' : ' so far'}`;
+    if (showsReceived(period)) return {when};
+    return toCents(period.received) > 0
+      ? {when, amount: `+${money(period.received)} received`}
+      : {when};
+  };
 
   const spendingChart = () => {
     if (isError && !loaded) {
@@ -220,7 +285,11 @@ function PeriodsCard({merchant, hasIncome}: {merchant: MerchantGroup; hasIncome:
     }
     if (isPending || !loaded) {
       return (
-        <Skeleton className='h-56 rounded-lg' role='img' aria-label='Loading spending over time' />
+        <Skeleton
+          className={cn(PANEL_CHART_HEIGHTS.panel, 'rounded-lg')}
+          role='img'
+          aria-label='Loading spending over time'
+        />
       );
     }
     if (!hasActivity) {
@@ -231,27 +300,35 @@ function PeriodsCard({merchant, hasIncome}: {merchant: MerchantGroup; hasIncome:
       );
     }
     return (
-      <div className='-mx-2'>
-        <PeriodsChart
-          periods={shown}
-          interval={interval}
-          currency={loaded.baseCurrency}
-          showReceived={hasIncome}
-        />
-      </div>
+      <PeriodsChart
+        periods={shown}
+        interval={interval}
+        currency={loaded.baseCurrency}
+        showReceived={hasIncome}
+        money={money}
+        onInspect={setInspected}
+      />
     );
   };
-  return (
-    <section className='grid min-w-0 grid-cols-1 gap-3' aria-label='Spending over time'>
-      <ChartCardHeader
-        title='Over time'
-        interval={interval}
-        onIntervalChange={setInterval}
-        toggleLabel='Group spending by'
-      />
-      {spendingChart()}
-    </section>
-  );
+  return {
+    shown: period ? {figure: figure(period), received: showsReceived(period)} : null,
+    longest: Math.max(0, ...shown.map((item) => figure(item).length)),
+    card: enabled && (
+      <section className='grid min-w-0 grid-cols-1 gap-3' aria-label='Spending over time'>
+        <PanelChartTitle as='h2' title='Over time' note={period && note(period)}>
+          <IntervalToggle
+            value={interval}
+            onChange={(next) => {
+              setInspected(null);
+              setInterval(next);
+            }}
+            label='Group spending by'
+          />
+        </PanelChartTitle>
+        {spendingChart()}
+      </section>
+    ),
+  };
 }
 
 function periodLabel(period: MerchantGroupPeriod, interval: CashFlowInterval) {
@@ -266,32 +343,16 @@ function PeriodsChart({
   interval,
   currency,
   showReceived,
+  money,
+  onInspect,
 }: {
   periods: MerchantGroupPeriod[];
   interval: CashFlowInterval;
   currency: string | null;
   showReceived: boolean;
+  money: (value: string | number) => string;
+  onInspect: (index: number | null) => void;
 }) {
-  const isMobile = useIsMobile();
-  const shown = interval === 'week' && isMobile ? periods.slice(-13) : periods;
-  const axis = axisFormatter(currency);
-  const money = (value: string | number) =>
-    interval === 'year' ? formatWholeMoney(value, currency) : formatMoney(value, currency);
-  const ticks = axisTicks(
-    0,
-    Math.max(
-      0,
-      ...shown.flatMap((period) => [
-        toCents(period.spent),
-        showReceived ? toCents(period.received) : 0,
-      ]),
-    ),
-  );
-  const data = shown.map((period) => ({
-    start: period.start,
-    spent: Math.max(0, Number(period.spent)),
-    received: Number(period.received),
-  }));
   const tickLabel = (start: string) =>
     interval === 'year'
       ? start.slice(0, 4)
@@ -299,82 +360,21 @@ function PeriodsChart({
 
   return (
     <div>
-      <ChartContainer
-        className='aspect-auto h-56 w-full'
-        config={{
-          spent: {color: 'var(--color-chart-primary)'},
-          received: {color: 'var(--color-chart-secondary)'},
-        }}
-        role='img'
-        aria-label={`Spending per ${interval}, ${periodLabel(shown[0], interval)} to ${periodLabel(shown[shown.length - 1], interval)}. The table below lists every bar.`}
-      >
-        <BarChart data={data} margin={{left: 0, right: 12, top: 8, bottom: 0}} barGap={1}>
-          <CartesianGrid vertical={false} stroke='var(--color-border)' />
-          <XAxis
-            dataKey='start'
-            tickLine={false}
-            axisLine={false}
-            interval='preserveStartEnd'
-            minTickGap={16}
-            tickFormatter={tickLabel}
-          />
-          <YAxis
-            tickLine={false}
-            axisLine={false}
-            width={44}
-            domain={[0, ticks[ticks.length - 1]]}
-            ticks={ticks}
-            interval={0}
-            tick={{className: 'numeric'}}
-            tickFormatter={(value: number) => axis.format(value)}
-          />
-          <ChartTooltip
-            cursor={{fill: 'var(--color-foreground)', fillOpacity: 0.04}}
-            content={({active, label}) => {
-              const period = shown.find((item) => item.start === label);
-              if (!active || !period) return null;
-              return (
-                <div className='grid min-w-40 gap-1 rounded-md border bg-card p-2.5 text-body-small shadow-sm'>
-                  <p className='font-semibold'>
-                    {periodLabel(period, interval)}
-                    {!period.complete && (
-                      <span className='font-normal text-muted-foreground'> · so far</span>
-                    )}
-                  </p>
-                  <p className='flex justify-between gap-4'>
-                    <span className='text-muted-foreground'>Spent</span>
-                    <span className='numeric'>{money(period.spent)}</span>
-                  </p>
-                  {showReceived && (
-                    <p className='flex justify-between gap-4'>
-                      <span className='text-muted-foreground'>Received</span>
-                      <span className='numeric'>{money(period.received)}</span>
-                    </p>
-                  )}
-                  <p className='text-muted-foreground'>{countLabel(period.count, 'transaction')}</p>
-                </div>
-              );
-            }}
-          />
-          {showReceived && (
-            <Bar
-              dataKey='received'
-              fill='var(--color-received)'
-              maxBarSize={48}
-              isAnimationActive={false}
-            >
-              {shown.map((period) => (
-                <Cell key={period.start} fillOpacity={period.complete ? 1 : 0.5} />
-              ))}
-            </Bar>
-          )}
-          <Bar dataKey='spent' fill='var(--color-spent)' maxBarSize={48} isAnimationActive={false}>
-            {shown.map((period) => (
-              <Cell key={period.start} fillOpacity={period.complete ? 1 : 0.5} />
-            ))}
-          </Bar>
-        </BarChart>
-      </ChartContainer>
+      <PanelBarChart
+        rows={periods.map((period) => ({
+          ...(showReceived ? {received: Number(period.received)} : {}),
+          spent: Math.max(0, Number(period.spent)),
+        }))}
+        series={[
+          ...(showReceived ? [{key: 'received', tone: 'in' as const}] : []),
+          {key: 'spent', tone: 'out' as const},
+        ]}
+        currency={currency}
+        label={`Spending per ${interval}, ${periodLabel(periods[0], interval)} to ${periodLabel(periods[periods.length - 1], interval)}. The table below lists every bar.`}
+        xLabel={(index) => tickLabel(periods[index].start)}
+        faded={(index) => !periods[index].complete}
+        onInspect={onInspect}
+      />
       <ScrollArea
         type='auto'
         className='sr-only focus-within:not-sr-only focus-within:mt-4 focus-within:max-w-full focus-within:pb-2'
@@ -392,7 +392,7 @@ function PeriodsChart({
             </tr>
           </thead>
           <tbody>
-            {shown.map((period) => (
+            {periods.map((period) => (
               <tr key={period.start}>
                 <td className='text-left'>{periodLabel(period, interval)}</td>
                 <td>{money(period.spent)}</td>
@@ -419,7 +419,7 @@ function Transactions({
 }) {
   const query = useGetMerchantTransactions(merchant.id);
   const {data, isPending, error, refetch} = query;
-  const transactions = data?.pages.flatMap((page) => page.transactions) ?? [];
+  const {listed: transactions, more} = useListedTransactions(query);
   const total = data?.pages[data.pages.length - 1].total ?? merchant.count;
 
   const transactionList = () => {
@@ -464,7 +464,7 @@ function Transactions({
             </li>
           ))}
         </ul>
-        <LoadMore query={query} />
+        <LoadMore query={more} />
       </>
     );
   };
