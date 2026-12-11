@@ -1,7 +1,7 @@
 // A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 
-import {nearbyPayments} from '../../src/features/banking/utils/nearby-payments';
+import {groupTotal, nearbyPayments} from '../../src/features/banking/utils/nearby-payments';
 
 const row = (id: string, date: string) => ({id, date});
 // As the API answers: up to the day newest first, and from the day oldest day first with a day's rows newest first.
@@ -59,4 +59,19 @@ test('a group of two shows both payments', () => {
 
 test('a payment missing from both pages shows no neighbours', () => {
   expect(nearbyPayments(upTo, from, 'z')).toEqual({shown: [], below: null});
+});
+
+test('the group total counts the open payment’s day once, and is unknown when a page holds only that day', () => {
+  expect(
+    groupTotal({transactions: upTo, total: 4}, {transactions: from, total: 4}, '2026-10-12', 5),
+  ).toBe(6);
+  const crowded = Array.from({length: 5}, (_, index) => row(`x${index}`, '2026-10-12'));
+  expect(
+    groupTotal(
+      {transactions: crowded, total: 9},
+      {transactions: crowded, total: 7},
+      '2026-10-12',
+      5,
+    ),
+  ).toBeNull();
 });

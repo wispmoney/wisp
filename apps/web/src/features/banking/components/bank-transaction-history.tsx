@@ -107,11 +107,17 @@ export function BankTransactionHistory({
           transaction={transaction}
           merchantGroupId={merchantGroupId}
           scope={scope}
+          onPaymentHistory={onPaymentHistory}
         />
       ) : (
         scope && (
           <HistorySection transaction={transaction} note={null}>
-            <NearbyPayments transaction={transaction} scope={scope} rows={3} />
+            <NearbyPayments
+              transaction={transaction}
+              scope={scope}
+              rows={3}
+              onPaymentHistory={onPaymentHistory}
+            />
           </HistorySection>
         )
       )}
@@ -144,11 +150,13 @@ function MerchantHistory({
   transaction,
   merchantGroupId,
   scope,
+  onPaymentHistory,
 }: {
   transaction: BankTransaction;
   merchantGroupId: string;
   /** Null while it is still unknown whether the payment belongs to a series. */
   scope: NearbyScope | null;
+  onPaymentHistory: (merchantGroupId: string, from: HTMLElement) => void;
 }) {
   const {merchant, isError, error, refetch} = useGetMerchant(merchantGroupId);
   const queryClient = useQueryClient();
@@ -173,7 +181,12 @@ function MerchantHistory({
               ])
             }
           />
-          <NearbyPayments transaction={transaction} scope={scope} rows={3} />
+          <NearbyPayments
+            transaction={transaction}
+            scope={scope}
+            rows={3}
+            onPaymentHistory={onPaymentHistory}
+          />
         </>
       );
     if (firstPayment)
@@ -193,6 +206,7 @@ function MerchantHistory({
           transaction={transaction}
           scope={scope}
           rows={Math.min(3, merchant?.count ?? 3)}
+          onPaymentHistory={onPaymentHistory}
         />
       </>
     );
@@ -307,12 +321,17 @@ function NearbyPayments({
   transaction,
   scope,
   rows,
+  onPaymentHistory,
 }: {
   transaction: BankTransaction;
   scope: NearbyScope | null;
   rows: number;
+  onPaymentHistory: (merchantGroupId: string, from: HTMLElement) => void;
 }) {
-  const {shown, below, isError, error, refetch} = useGetNearbyTransactions(scope, transaction);
+  const {shown, below, total, isError, error, refetch} = useGetNearbyTransactions(
+    scope,
+    transaction,
+  );
   if (transaction.date === null) return null;
   if (isError)
     return (
@@ -342,12 +361,58 @@ function NearbyPayments({
     );
   if (shown.length < 2) return null;
   return (
-    <PaymentRows
-      transaction={transaction}
-      payments={shown}
-      below={below}
-      compare={scope !== null && 'seriesKey' in scope}
-    />
+    <>
+      <PaymentRows
+        transaction={transaction}
+        payments={shown}
+        below={below}
+        compare={scope !== null && 'seriesKey' in scope}
+      />
+      {scope && total !== null && total > shown.length && (
+        <AllPaymentsRow scope={scope} total={total} onPaymentHistory={onPaymentHistory} />
+      )}
+    </>
+  );
+}
+
+const ALL_ROW = `flex min-h-11 w-full items-center gap-1 border-t px-4 py-1.5 text-left text-body-small text-muted-foreground hover:text-foreground ${ROW_LINK}`;
+
+/** Opens the panel that lists every payment History stands among: the series', else the merchant's. */
+function AllPaymentsRow({
+  scope,
+  total,
+  onPaymentHistory,
+}: {
+  scope: NearbyScope;
+  total: number;
+  onPaymentHistory: (merchantGroupId: string, from: HTMLElement) => void;
+}) {
+  const label = (
+    <>
+      <span className='min-w-0 flex-1'>All {total} payments</span>
+      <ChevronRight aria-hidden='true' className='size-4 shrink-0' />
+    </>
+  );
+  if ('seriesKey' in scope)
+    return (
+      <Link
+        to='/recurring'
+        search={{series: scope.seriesKey}}
+        data-testid='history-all-payments'
+        className={ALL_ROW}
+      >
+        {label}
+      </Link>
+    );
+  return (
+    <button
+      type='button'
+      data-testid='history-all-payments'
+      onClick={(event) => onPaymentHistory(scope.merchantGroupId, event.currentTarget)}
+      className={ALL_ROW}
+    >
+      {label}
+    </button>
   );
 }
 
