@@ -457,7 +457,8 @@ for (const viewport of [
       '€150',
       '€180',
     ]);
-    expect(await barFills(detail(page))).toEqual([await themeColour(page, 'chart-primary')]);
+    const billFill = await themeColour(page, 'chart-primary');
+    await expect.poll(() => barFills(detail(page))).toEqual([billFill]);
     await expect(panelChart(detail(page)).locator('.recharts-reference-line line')).toHaveCount(1);
     const note = detail(page).getByTestId('chart-readout');
     const chartTitle = detail(page).getByRole('heading', {name: 'Last 6 payments'});
@@ -579,7 +580,8 @@ for (const viewport of [
     await openSeries(page, SALARY_KEY);
     await expect(detail(page).locator('header')).toContainText('about +€2,500');
     await expect(chartBars(detail(page))).toHaveCount(3);
-    expect(await barFills(detail(page))).toEqual([await themeColour(page, 'chart-in')]);
+    const incomeFill = await themeColour(page, 'chart-in');
+    await expect.poll(() => barFills(detail(page))).toEqual([incomeFill]);
     await inspectBar(page, chartBars(detail(page)).nth(1));
     await expect(detail(page).locator('header')).toHaveText(
       'Recurring payment+€2,600.00Example EmployerMonthly · Entertainment',

@@ -657,7 +657,8 @@ test('merchant details lead with the total, then facts, periods, transactions an
 
   const overTime = details.getByRole('region', {name: 'Spending over time'});
   await expect(chartBars(overTime)).toHaveCount(2);
-  expect(await barFills(overTime)).toEqual([await themeColour(page, 'chart-primary')]);
+  const billFill = await themeColour(page, 'chart-primary');
+  await expect.poll(() => barFills(overTime)).toEqual([billFill]);
   const note = overTime.getByTestId('chart-readout');
   const toggle = overTime.getByRole('radiogroup', {name: 'Group spending by'});
   const chartTop = (await boxOf(panelChart(overTime).locator('svg.recharts-surface'))).y;
