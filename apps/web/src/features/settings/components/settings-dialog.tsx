@@ -135,7 +135,7 @@ export function SettingsDialog({view}: {view: SettingsView}) {
           ref={content}
           className='relative flex min-h-0 flex-col overflow-y-auto px-6 pb-8 max-md:px-4 max-md:pb-[calc(--spacing(8)+env(safe-area-inset-bottom))]'
         >
-          <header className='sticky top-0 z-10 -mx-6 mb-2 flex h-14 shrink-0 items-center gap-1 bg-background px-4 max-md:-mx-4 max-md:h-12 max-md:px-1'>
+          <header className='sticky top-0 z-10 -mx-6 mb-2 flex h-14 shrink-0 items-center gap-1 bg-card px-4 max-md:-mx-4 max-md:h-12 max-md:px-1'>
             {isMobile && section && (
               <Button
                 variant='ghost'
