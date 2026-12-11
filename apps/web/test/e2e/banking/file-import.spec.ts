@@ -127,6 +127,23 @@ test.describe('statement file import on Accounts', () => {
       page,
     }) => {
       await page.setViewportSize({width, height: 900});
+      // An imported account last covered 40 days ago, whose bank line would offer a newer file if import were on.
+      await mockBankConnections(page, [MOCK_CONNECTION, IMPORTED_FILES]);
+      await page.route(`${API_URL}/bank-connections/coverage*`, (route) =>
+        fulfillJson(route, {
+          from: null,
+          to: null,
+          lastCoveredDay: '2026-10-03',
+          accounts: [
+            {
+              bankAccountId: FILE_ACCOUNT_ID,
+              source: 'file',
+              coveredThrough: '2026-10-03',
+              ranges: [],
+            },
+          ],
+        }),
+      );
       let release!: () => void;
       const released = new Promise<void>((resolve) => (release = resolve));
       let probes = 0;
@@ -142,6 +159,8 @@ test.describe('statement file import on Accounts', () => {
         await expect(bank).toBeVisible();
         // The total above the bank loads on its own; measure once its placeholders are gone.
         await expect(page.getByTestId('accounts-total').locator('.animate-pulse')).toHaveCount(0);
+        const stale = page.getByTestId('bank-problem');
+        await expect(stale).toBeVisible();
         await animationsSettled(bank);
         const before = await boxOf(bank);
         await expect(page.getByRole('button', {name: /Import/})).toHaveCount(0);
@@ -159,6 +178,7 @@ test.describe('statement file import on Accounts', () => {
         );
         await animationsSettled(bank);
         expect(layoutShifts(before, await boxOf(bank))).toEqual([]);
+        await expect(stale.getByRole('button', {name: 'Import a newer file'})).toHaveCount(0);
       } finally {
         release();
       }
