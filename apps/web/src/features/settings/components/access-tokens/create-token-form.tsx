@@ -52,11 +52,7 @@ export function CreateTokenForm({
   const {close, hold} = useSettingsForm();
   const [secret, setSecret] = useState<string>();
   const create = useCreatePersonalAccessToken(setSecret);
-  // Leaving while the token is created would drop it, and it is shown only once.
-  useEffect(() => {
-    hold(create.isPending);
-    return () => hold(false);
-  }, [create.isPending, hold]);
+  useEffect(() => () => hold(false), [hold]);
   const form = useForm<CreatePersonalAccessTokenDto>({
     resolver: zodResolver(createPersonalAccessTokenDtoSchema),
     defaultValues: {name: '', expiresInDays: defaultExpiresInDays, password: ''},
@@ -64,11 +60,15 @@ export function CreateTokenForm({
   const twoFactorEnabled = useTwoFactorEnabled();
 
   const submit = async ({twoFactorCode, ...dto}: CreatePersonalAccessTokenDto) => {
+    // Leaving while the token is created would drop it, and it is shown only once.
+    hold(true);
     try {
       await create.mutateAsync({...dto, ...twoFactorCodeOrNothing(twoFactorCode)});
     } catch (error) {
       // Keep the entered name for a retry. The form shows the failure unless the api wrapper toasted it.
       showReauthFailure(form, error);
+    } finally {
+      hold(false);
     }
   };
   const reauthRefused = create.error ? reauthFailure(create.error) !== null : false;

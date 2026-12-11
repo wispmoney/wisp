@@ -1,4 +1,12 @@
-import {type ReactNode, createContext, useContext, useEffect, useRef, useState} from 'react';
+import {
+  type ReactNode,
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 export type SettingsFormEntry = {
   /** Names the form in the breadcrumb after its section. */
@@ -31,7 +39,14 @@ export function useSettingsForm() {
 /** The open form, if any, for the section that holds it. */
 export function useSettingsForms() {
   const [form, setForm] = useState<OpenForm>();
-  const [held, hold] = useState(false);
+  const [held, setHeld] = useState(false);
+  // Read when Escape or a click outside arrives, which can be before a hold's render reaches the dialog.
+  const heldNow = useRef(false);
+  const hold = useCallback((value: boolean) => {
+    heldNow.current = value;
+    setHeld(value);
+  }, []);
+  const isHeld = useCallback(() => heldNow.current, []);
   const returnFocus = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -48,5 +63,5 @@ export function useSettingsForms() {
       return undefined;
     });
 
-  return {form, open, closeForm, held, hold};
+  return {form, open, closeForm, held, hold, isHeld};
 }

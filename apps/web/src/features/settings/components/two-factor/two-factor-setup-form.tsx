@@ -39,16 +39,14 @@ export function TwoFactorSetupForm() {
   const {close, hold} = useSettingsForm();
   const setup = useStartTwoFactorSetup();
   const enable = useEnableTwoFactor();
-  // Leaving while turning on runs would drop the backup codes it returns, which are shown only once.
-  useEffect(() => {
-    hold(enable.isPending);
-    return () => hold(false);
-  }, [enable.isPending, hold]);
+  useEffect(() => () => hold(false), [hold]);
   const [backupCodes, setBackupCodes] = useState<string[]>();
   const form = useForm<EnableDto>({resolver: zodResolver(enableSchema), defaultValues: {code: ''}});
   const passwordForm = usePasswordReauthForm();
 
   const submit = async ({code}: EnableDto) => {
+    // Leaving while turning on runs would drop the backup codes it returns, which are shown only once.
+    hold(true);
     try {
       const {backupCodes: codes} = await enable.mutateAsync({code});
       setBackupCodes(codes);
@@ -56,6 +54,8 @@ export function TwoFactorSetupForm() {
       if (isInvalidCode(error)) {
         form.setError('code', {message: TWO_FACTOR_INVALID_MESSAGE}, {shouldFocus: true});
       }
+    } finally {
+      hold(false);
     }
   };
 
