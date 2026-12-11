@@ -22,6 +22,7 @@ const BURGER = `b_${md5('example burger')}`;
 const FRIEND = `k_${md5('alex example')}`;
 const CORNER = `k_${md5('corner shop')}`;
 const PROJECT = `k_${md5('sepa overboeking omschrijving: projectnaam: rent')}`;
+const FITNESS = `k_${md5('example fitness')}`;
 
 describe('Merchant spending', () => {
 	let app: INestApplication;
@@ -138,7 +139,7 @@ describe('Merchant spending', () => {
 				bookedRow(date, '-1.00', {
 					...friendOfOther,
 					description: 'SEPA Overboeking Naam: ALEX EXAMPLE via Example Pay Omschrijving: Rent',
-					counterpartyName: '   ',
+					counterpartyName: '\t',
 				}),
 			),
 			...[
@@ -151,6 +152,20 @@ describe('Merchant spending', () => {
 					category: 'TRANSFER_OUT',
 				}),
 			),
+			...['2026-09-07', '2026-09-08'].map((date) =>
+				bookedRow(date, '-0.10', {
+					merchantKey: 'EXPENSE:example fitness',
+					description: 'SEPA Incasso Naam: Adyen N.V. Omschrijving: Example Fitness B.V. Example City: 123',
+					counterpartyName: 'Adyen N.V.',
+					category: 'HEALTH',
+				}),
+			),
+			bookedRow('2026-09-09', '-0.10', {
+				merchantKey: 'EXPENSE:example fitness',
+				description: 'Membership',
+				counterpartyName: 'EXAMPLE FITNESS B.V.',
+				category: 'HEALTH',
+			}),
 		]);
 	});
 
@@ -199,6 +214,8 @@ describe('Merchant spending', () => {
 
 		const search = await ownerAgent.get('/merchants').query({search: 'ONLINE'}).expect(200);
 		expect(search.body.merchants.map(({id}: {id: string}) => id)).toEqual([BURGER]);
+		const byName = await ownerAgent.get('/merchants').query({search: 'Exämple'}).expect(200);
+		expect(byName.body.merchants.map(({id}: {id: string}) => id)).toEqual([FRIEND]);
 		// Logos are looked up for the page only.
 		const logos = jest.spyOn(app.get(MerchantLogoService), 'getLogoUrls');
 		try {
@@ -214,6 +231,7 @@ describe('Merchant spending', () => {
 			expect.objectContaining({id: BURGER, spent: '999.00', count: 1}),
 			expect.objectContaining({id: FRIEND, name: 'ALEX EXAMPLE via Example Pay', spent: '3.00', count: 3}),
 			expect.objectContaining({id: PROJECT, name: 'SEPA Overboeking Omschrijving: projectnaam: RENT'}),
+			expect.objectContaining({id: FITNESS, name: 'Example Fitness B.V.', count: 3}),
 		]);
 	});
 

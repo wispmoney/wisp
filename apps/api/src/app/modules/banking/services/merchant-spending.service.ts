@@ -64,7 +64,6 @@ const CREDIT = `"transaction"."creditDebitIndicator" = 'CRDT'`;
 type VariantRow = {
 	groupId: string | null;
 	key: string;
-	/** The latest row's display description. */
 	name: string;
 	paid: string;
 	refunded: string;
@@ -312,19 +311,22 @@ export class MerchantSpendingService {
 			.groupBy('1');
 		const filters = {date: range, categories: category ? [category] : undefined};
 		applyBankTransactionFilters(variants, filters);
-		// A card line names the merchant itself. A SEPA line without a counterparty carries the payee's name in its text,
-		// which the display description already holds.
-		const description = `regexp_replace(COALESCE("transaction"."description", ''), '^\\s+', '')`;
-		const payee = `COALESCE(NULLIF(btrim("transaction"."counterpartyName"), ''), CASE WHEN ${description} ~* '^sepa\\M.*\\mnaam:' THEN "transaction"."displayDescription" END)`;
+		// A card line names the merchant itself. A display name that isn't the whole description is the payee the bank
+		// put in the text (a SEPA "Naam:" field, a business a processor collected for).
+		const displayName = `NULLIF("transaction"."displayDescription", btrim(regexp_replace(COALESCE("transaction"."description", ''), '\\s+', ' ', 'g')))`;
 		const payees = createOwnerScopedQuery(this.bankTransactionRepository, accountId)
 			.select(`${SQL_MERCHANT_KEY_NAME} COLLATE "C"`, 'key')
-			.addSelect(payee, 'payee')
+			.addSelect('"transaction"."counterpartyName"', 'payee')
+			.addSelect(displayName, 'displayName')
 			.addSelect('COUNT(*)::int', 'count')
 			.andWhere(`"transaction"."merchantKey" IS NOT NULL AND NOT ${SQL_INTERNAL}`)
-			.andWhere(`${payee} IS NOT NULL`)
-			.andWhere(`${description} !~* :cardLine`, {cardLine: CARD_PREFIX_PATTERN.source})
+			.andWhere(`("transaction"."counterpartyName" IS NOT NULL OR ${displayName} IS NOT NULL)`)
+			.andWhere(`regexp_replace(COALESCE("transaction"."description", ''), '^\\s+', '') !~* :cardLine`, {
+				cardLine: CARD_PREFIX_PATTERN.source,
+			})
 			.groupBy('1')
-			.addGroupBy('2');
+			.addGroupBy('2')
+			.addGroupBy('3');
 		applyBankTransactionFilters(payees, filters);
 		const [variantSql, parameters]: [string, unknown[]] = variants.getQueryAndParameters();
 		// The same group as SQL_MERCHANT_GROUP gives each of the key's rows; the default collation keeps the key index.
@@ -462,17 +464,22 @@ function toGroup(
 	};
 }
 
-type PayeeRow = {key: string; payee: string; count: number};
+type PayeeRow = {key: string; payee: string | null; displayName: string | null; count: number};
 
 /** A description can carry the payer's own note ("food To Example"), so the bank's payee name names a group. */
 function countPayeeNames(rows: PayeeRow[]): Map<string, Map<string, number>> {
 	const byKey = new Map<string, Map<string, number>>();
 	for (const row of rows) {
-		const payee = normalizeBankTransactionText(row.payee);
-		const key = getMerchantKeyName(
-			getBankTransactionMerchantKey({counterpartyName: row.payee, creditDebitIndicator: 'DBIT'}),
-		);
-		if (!payee || key !== row.key) continue;
+		const payee = [row.payee, row.displayName]
+			.map(normalizeBankTransactionText)
+			.find(
+				(name) =>
+					name &&
+					getMerchantKeyName(
+						getBankTransactionMerchantKey({counterpartyName: name, creditDebitIndicator: 'DBIT'}),
+					) === row.key,
+			);
+		if (!payee) continue;
 		const counts = byKey.get(row.key) ?? new Map<string, number>();
 		counts.set(payee, (counts.get(payee) ?? 0) + row.count);
 		byKey.set(row.key, counts);
