@@ -445,7 +445,7 @@ const categoryLabel = (key: CategoryKey) =>
   key === UNCATEGORIZED ? 'Uncategorized' : BANK_TRANSACTION_CATEGORY_META[key].label;
 const categoryColor = (key: CategoryKey) =>
   key === UNCATEGORIZED
-    ? 'var(--color-muted-foreground)'
+    ? 'var(--color-chart-secondary)'
     : BANK_TRANSACTION_CATEGORY_META[key].color;
 
 const MONTH_PARTS = [
@@ -454,7 +454,6 @@ const MONTH_PARTS = [
   {kind: 'coming', label: 'Still due', color: 'var(--color-chart-secondary)'},
 ] as const;
 
-/** This month's bills by state, in base-currency cents: paid, then late, then still due. */
 function monthSegments(items: MonthItem[], baseCurrency: string | null): BarSegment[] {
   return MONTH_PARTS.map(({kind, label, color}) => {
     const cents = itemTotals(items.filter((item) => item.kind === kind)).out;
@@ -462,7 +461,6 @@ function monthSegments(items: MonthItem[], baseCurrency: string | null): BarSegm
   });
 }
 
-/** Active quarterly and yearly bills next due within the twelve calendar months from `asOf`'s, soonest first. */
 function comingUp(bills: RecurringSeries[], asOf: string) {
   const start = asOf.slice(0, 7);
   const end = format(addMonths(date(`${start}-01`), 12), 'yyyy-MM');
