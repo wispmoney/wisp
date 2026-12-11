@@ -101,6 +101,7 @@ describe('extractStructuredCounterpartyName', () => {
 		['SEPA Overboeking Naam: Omschrijving: Rent Naam: Example Shop', null],
 		['SEPA Overboeking Naam:Omschrijving: Rent', null],
 		['SEPA Overboeking Naam:\nExample Shop Omschrijving: Rent', 'Example Shop'],
+		['SEPA Overboeking Naam: Example\nShop Omschrijving: Rent', null],
 	])('reads the name field of %s as %s', (description, expected) => {
 		expect(extractStructuredCounterpartyName(description)).toBe(expected);
 	});

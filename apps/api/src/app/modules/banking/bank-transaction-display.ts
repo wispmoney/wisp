@@ -37,7 +37,7 @@ export function normalizeBankTransactionText(value: string | null | undefined): 
 const SEPA_FIELD_LABEL = '(?:omschrijving|kenmerk|machtiging|iban|bic):';
 // Only the first name field names the payee: a later "Naam:" belongs to the remittance text.
 const SEPA_NAME_PATTERN = new RegExp(
-	`^sepa\\b.*?\\bnaam:(?:\\s*(?=${SEPA_FIELD_LABEL})|([\\s\\S]*?)(?=\\s+${SEPA_FIELD_LABEL}|$))`,
+	`^sepa\\b.*?\\bnaam:(?:\\s*(?=${SEPA_FIELD_LABEL})|\\s*(.*?)(?=\\s+${SEPA_FIELD_LABEL}|$))`,
 	'i',
 );
 
