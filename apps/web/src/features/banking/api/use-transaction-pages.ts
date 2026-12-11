@@ -5,8 +5,6 @@ import {api} from '@/utils/api';
 
 /** Transactions per "Load more" unless the caller picks another of the page sizes the API accepts. */
 const PAGE_SIZE = 20;
-/** A details panel's list of payments loads fewer at a time than a page of them. */
-export const PANEL_PAGE_SIZE = 10;
 
 type TransactionPagesOptions = {
   refetchInterval?: number;

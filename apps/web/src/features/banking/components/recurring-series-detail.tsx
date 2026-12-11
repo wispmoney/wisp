@@ -28,6 +28,7 @@ import {MerchantPanelButtons} from '@/features/merchants/components/merchant-det
 import {cn} from '@/utils/cn';
 
 import {useGetRecurringPayments} from '../api/use-get-recurring-payments';
+import {useListedTransactions} from '../api/use-listed-transactions';
 import {useUpdateRecurringSeries} from '../api/use-update-recurring-series';
 import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
 import {formatBankTransactionCompactDate, formatBankTransactionDate} from '../utils/formatters';
@@ -41,7 +42,6 @@ import {
 import {SeriesTile} from './recurring-series-tile';
 import {TransactionListRow} from './transaction-list-row';
 
-const LISTED = 10;
 /** Payments in a varying amount's chart: the latest twelve, enough to see how much it moves. */
 const CHART_SIZE = 12;
 
@@ -66,24 +66,9 @@ export function RecurringSeriesDetail({
 }) {
   const {update, isPending: busy, saving} = useUpdateRecurringSeries();
   const query = useGetRecurringPayments(series.key);
-  const transactions = query.data?.pages.flatMap((page) => page.transactions) ?? [];
+  // The chart reads the latest twelve from the same pages the list shows ten of at a time.
+  const {loaded: transactions, listed, more} = useListedTransactions(query);
   const total = query.data?.pages[query.data.pages.length - 1].total ?? series.transactionCount;
-  // The chart reads the latest twelve from the same pages, so they load more at a time than the list shows.
-  const [listed, setListed] = useState({key: series.key, count: LISTED});
-  const listedCount = listed.key === series.key ? listed.count : LISTED;
-  const listMore = {
-    hasNextPage: listedCount < transactions.length || query.hasNextPage,
-    isFetchingNextPage: query.isFetchingNextPage,
-    isFetchNextPageError: query.isFetchNextPageError,
-    error: query.error,
-    fetchNextPage: async () => {
-      if (listedCount + LISTED > transactions.length && query.hasNextPage) {
-        const next = await query.fetchNextPage();
-        if (next.isError) return;
-      }
-      setListed({key: series.key, count: listedCount + LISTED});
-    },
-  };
   const income = series.direction === 'INCOME';
   const variable = series.amountKind === 'VARIABLE';
   const ended = series.status === 'ENDED';
@@ -264,7 +249,7 @@ export function RecurringSeriesDetail({
               onOpenPayment(id);
             }}
           >
-            {transactions.slice(0, listedCount).map((transaction) => (
+            {listed.map((transaction) => (
               <li key={transaction.id} data-transaction-id={transaction.id}>
                 <TransactionListRow
                   transaction={transaction}
@@ -278,7 +263,7 @@ export function RecurringSeriesDetail({
             ))}
           </ul>
         )}
-        {query.data && <LoadMore query={listMore} />}
+        {query.data && <LoadMore query={more} />}
       </section>
     </section>
   );

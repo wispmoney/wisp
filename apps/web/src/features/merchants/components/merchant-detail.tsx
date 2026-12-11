@@ -16,6 +16,7 @@ import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
 import {Skeleton} from '@/components/ui/skeleton';
+import {useListedTransactions} from '@/features/banking/api/use-listed-transactions';
 import {TransactionListRow} from '@/features/banking/components/transaction-list-row';
 import {formatBankTransactionDate} from '@/features/banking/utils/formatters';
 import {IntervalToggle} from '@/features/dashboard/components/interval-toggle';
@@ -388,7 +389,7 @@ function Transactions({
 }) {
   const query = useGetMerchantTransactions(merchant.id);
   const {data, isPending, error, refetch} = query;
-  const transactions = data?.pages.flatMap((page) => page.transactions) ?? [];
+  const {listed: transactions, more} = useListedTransactions(query);
   const total = data?.pages[data.pages.length - 1].total ?? merchant.count;
 
   const transactionList = () => {
@@ -433,7 +434,7 @@ function Transactions({
             </li>
           ))}
         </ul>
-        <LoadMore query={query} />
+        <LoadMore query={more} />
       </>
     );
   };

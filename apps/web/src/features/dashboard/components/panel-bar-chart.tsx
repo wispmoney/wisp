@@ -1,4 +1,4 @@
-import {type ReactNode, useLayoutEffect, useRef, useState} from 'react';
+import {type ReactNode, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {
   Bar,
   BarChart,
@@ -51,18 +51,32 @@ export function PanelChartTitle({
 }) {
   // Where an inspected amount can't fit beside the title, the title gives way first.
   const amountFirst = !!note?.amount;
+  const line = useRef<HTMLDivElement>(null);
   const readout = useRef<HTMLParagraphElement>(null);
   const [iconDroppedFor, setIconDroppedFor] = useState<string | null>(null);
   if (!note && iconDroppedFor !== null) setIconDroppedFor(null);
+  // A wider line, as when a phone turns, may fit a dropped icon again; the next layout measures it.
+  useEffect(() => {
+    const element = line.current;
+    if (!element) return;
+    let width = element.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth === width) return;
+      width = element.clientWidth;
+      setIconDroppedFor(null);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const showIcon = !!note?.icon && iconDroppedFor !== note.when;
   useLayoutEffect(() => {
-    const line = readout.current;
-    if (!showIcon || !line || !note) return;
-    if ([line, ...line.children].some((part) => part.scrollWidth > part.clientWidth))
+    const shown = readout.current;
+    if (!showIcon || !shown || !note) return;
+    if ([shown, ...shown.children].some((part) => part.scrollWidth > part.clientWidth))
       setIconDroppedFor(note.when);
   }, [note, showIcon]);
   return (
-    <div className='flex min-h-7 min-w-0 items-center gap-3'>
+    <div ref={line} className='flex min-h-7 min-w-0 items-center gap-3'>
       <Heading
         id={id}
         className={cn('text-card-title', amountFirst ? 'min-w-0 shrink-999 truncate' : 'shrink-0')}

@@ -612,9 +612,11 @@ test('a later page of merchants or of a merchant’s transactions that fails kee
   await page.goto(`/insights?merchant=${BRAND}`);
   const list = panel(page).getByRole('region', {name: 'Transactions'});
   await expect(list.getByRole('heading', {name: '25 transactions'})).toBeVisible();
+  await expect(list.getByRole('listitem')).toHaveCount(10);
+  await list.getByRole('button', {name: 'Load more'}).click();
   await expectFailedPageRetried(list, list.getByRole('listitem'), transactionsLater, {
-    loaded: 10,
-    after: 20,
+    loaded: 20,
+    after: 25,
   });
   expect(
     await list
@@ -625,7 +627,7 @@ test('a later page of merchants or of a merchant’s transactions that fails kee
           new URL((link as HTMLAnchorElement).href).searchParams.get('transactionId'),
         ),
       ),
-  ).toEqual(transactions.slice(0, 20).map(({id}) => id));
+  ).toEqual(transactions.map(({id}) => id));
 });
 
 test('merchant details lead with the total, then facts, periods, transactions and grouped names', async ({
