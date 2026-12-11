@@ -109,7 +109,11 @@ for (const [name, lists] of [
       const paidFold = page.getByRole('button', {name: /^Paid in /});
       if (await paidFold.count()) await paidFold.click();
       const pastFold = page.getByRole('button', {name: /^Show \d/});
-      if (await pastFold.count()) await pastFold.click();
+      if (await pastFold.count()) {
+        const [fold, list] = await Promise.all([boxOf(pastFold), boxOf(pastFold.locator('..'))]);
+        expect(fold.width, 'the fold is as wide as its words').toBeLessThan(list.width / 2);
+        await pastFold.click();
+      }
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await offRows(page)).toEqual([]);

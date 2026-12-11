@@ -50,6 +50,7 @@ import {
   laterSeries,
   monthItems,
   nextMonthItems,
+  pastSeries,
   unconvertedNote,
 } from '../utils/recurring-month';
 import {type ProjectedMonth, projectBills} from '../utils/recurring-projection';
@@ -764,16 +765,14 @@ function Section({
 
 function PastFolds({lists, ctx}: {lists: RecurringSeriesLists; ctx: Ctx}) {
   const [open, setOpen] = useState(false);
-  const all = [...lists.expenses.series, ...lists.income.series];
-  const ended = all.filter((series) => !series.hidden && series.status === 'ENDED');
-  const hidden = all.filter((series) => series.hidden);
+  const {ended, hidden} = pastSeries(lists);
   if (ended.length + hidden.length === 0) return null;
   if (!open)
     return (
       <Button
         variant='quiet'
         size='sm'
-        className='mt-2 ml-2 self-start'
+        className='mt-2 ml-2 justify-self-start'
         aria-expanded={false}
         onClick={() => setOpen(true)}
       >
