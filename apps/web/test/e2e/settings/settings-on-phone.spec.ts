@@ -1,6 +1,6 @@
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
-import {expectTheme, storeTheme} from '../../utils/layout';
+import {animationsSettled, expectTheme, storeTheme} from '../../utils/layout';
 import {overSettings, settingsDialog} from '../../utils/settings';
 
 const account = createAccount({
@@ -93,10 +93,11 @@ test("a pending name save can be left by the form's back without cancelling the 
   });
   await page.goto('/settings/profile');
   const edit = page.getByTestId('edit-name-button');
+  const settings = settingsDialog(page);
   await expect(edit).toBeVisible();
+  await animationsSettled(settings);
   expect((await edit.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await edit.tap();
-  const settings = settingsDialog(page);
   const form = settings.getByRole('region', {name: 'Edit name'});
   await expect(form).toBeVisible();
   await page.getByTestId('name-input').fill('Another Example');

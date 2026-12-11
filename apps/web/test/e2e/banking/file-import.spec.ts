@@ -986,7 +986,7 @@ test.describe('statement file import on Accounts', () => {
       ],
       proposals: [proposed(layoutProposal(), held)],
     });
-    await page.goto('/settings/profile');
+    await page.goto('/');
     const dialog = await openImportFromAddData(page);
     await dialog
       .getByTestId('bank-import-file-input')

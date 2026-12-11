@@ -7,6 +7,8 @@ import {
   useRouter,
 } from '@tanstack/react-router';
 
+import {isMobileScreen} from '@/hooks/use-is-mobile';
+
 import {SETTINGS_SECTION_KEYS, type SettingsSectionKey} from '../sections';
 
 /** What Settings shows: a section, or on phones the section list it opens on. */
@@ -29,6 +31,8 @@ const isView = (value: unknown): value is SettingsView =>
 export function validateSettingsSearch(search: Record<string, unknown>): {settings?: SettingsView} {
   return isView(search.settings) ? {settings: search.settings} : {};
 }
+
+export const loadSettingsDialog = () => import('@/features/settings/components/settings-dialog');
 
 export const settingsAddress = (view: SettingsView) =>
   view === 'index' ? ('/settings' as const) : (`/settings/${view}` as const);
@@ -65,15 +69,16 @@ export function trackSettingsBackground(router: {subscribe: AnyRouter['subscribe
 
 /**
  * A `/settings/<section>` address opens Settings over the page the owner was on, or over Home when there is none:
- * a new tab, a reload, an email's link, or a document page.
+ * a new tab, a reload, an email's link, or a document page. A phone's Settings covers the whole screen, so with no
+ * page of the owner's it stays on its own address, and Home loads only once Settings closes.
  */
 export function openSettingsOverPage(location: ParsedLocation) {
   const view = viewAt(location.pathname);
-  if (!view) return;
+  if (!view || validateSettingsSearch(location.search).settings) return;
   const page =
     lastPage && !OVER_HOME.has(lastPage.pathname.replace(/(.)\/$/, '$1')) ? lastPage : undefined;
   throw redirect({
-    to: (page?.pathname ?? '/') as '/',
+    to: (page?.pathname ?? (isMobileScreen() ? '/settings' : '/')) as '/',
     search: {...page?.search, settings: view},
     mask: {to: settingsAddress(view)},
     state: {settingsOver: page !== undefined},
@@ -106,10 +111,13 @@ export function useCloseSettings() {
   const router = useRouter();
   const navigate = useNavigate();
   const openedOverPage = useLocation({select: (location) => location.state.settingsOver === true});
+  const onSettingsAddress = useLocation({
+    select: (location) => viewAt(location.pathname) !== undefined,
+  });
   return () => {
     if (openedOverPage) return router.history.back();
     void navigate({
-      to: '.',
+      to: onSettingsAddress ? '/' : '.',
       search: ({settings: _open, ...rest}: Record<string, unknown>) => rest,
       replace: true,
       resetScroll: false,
