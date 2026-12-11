@@ -4,6 +4,7 @@ import {format} from 'date-fns';
 import {Store} from 'lucide-react';
 import {useState} from 'react';
 
+import {FoldButton} from '@/components/shared/fold-button';
 import {LoadMore} from '@/components/shared/load-more';
 import {PanelCornerButton} from '@/components/shared/panel-corner-button';
 import {
@@ -18,7 +19,10 @@ import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
 import {Skeleton} from '@/components/ui/skeleton';
 import {useListedTransactions} from '@/features/banking/api/use-listed-transactions';
 import {TransactionListRow} from '@/features/banking/components/transaction-list-row';
-import {formatBankTransactionDate} from '@/features/banking/utils/formatters';
+import {
+  formatBankTransactionCompactDate,
+  formatBankTransactionDate,
+} from '@/features/banking/utils/formatters';
 import {IntervalToggle} from '@/features/dashboard/components/interval-toggle';
 import {TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {
@@ -135,6 +139,8 @@ export function MerchantDetail({
         ))}
       </PropertyList>
 
+      {merchant.variants.length > 1 && <StatementNames merchant={merchant} />}
+
       {periods.card}
 
       <Transactions
@@ -142,35 +148,59 @@ export function MerchantDetail({
         keepListView={keepListView}
         currentTransactionId={currentTransactionId}
       />
-
-      {merchant.variants.length > 1 && (
-        <section className='grid grid-cols-1 gap-1' aria-label='Names on your statements'>
-          <h3 className='text-card-title'>Names on your statements</h3>
-          <p className='text-body-small text-muted-foreground'>
-            Counted together as {merchant.name}.
-          </p>
-          <PropertyList>
-            {merchant.variants.map((variant) => (
-              <PropertyRow
-                key={variant.key}
-                fill
-                label={variant.name}
-                status={
-                  <span className='block text-body-small text-muted-foreground'>
-                    {countLabel(variant.count, 'transaction')}
-                  </span>
-                }
-                data-testid='merchant-statement-name'
-              >
-                <span className='numeric whitespace-nowrap'>
-                  {formatMoney(variant.spent, currency)}
-                </span>
-              </PropertyRow>
-            ))}
-          </PropertyList>
-        </section>
-      )}
     </div>
+  );
+}
+
+/** The names a merchant goes by on statements, folded under its facts; the busiest first. */
+function StatementNames({merchant}: {merchant: MerchantGroup}) {
+  const [open, setOpen] = useState(false);
+  const currency = merchant.baseCurrency;
+  const names = [...merchant.variants].sort((a, b) => b.count - a.count);
+  return (
+    <section aria-label='Names on your statements' className='-mt-5'>
+      <FoldButton
+        expanded={open}
+        controls='merchant-statement-names'
+        onClick={() => setOpen(!open)}
+      >
+        {names.length} names on your statements
+      </FoldButton>
+      {open && (
+        <ul id='merchant-statement-names'>
+          {names.map((name) => {
+            const received = toCents(name.spent) === 0 && toCents(name.received) > 0;
+            return (
+              <li
+                key={name.key}
+                data-testid='merchant-statement-name'
+                className='grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-border/60 py-1.5'
+              >
+                <span className='grid min-w-0'>
+                  <span className='truncate text-body' title={name.name}>
+                    {name.name}
+                  </span>
+                  <span className='truncate text-body-small text-muted-foreground'>
+                    {countLabel(name.count, 'payment')}
+                    {name.lastDate && ` · last ${formatBankTransactionCompactDate(name.lastDate)}`}
+                  </span>
+                </span>
+                <span
+                  className={cn(
+                    'text-right numeric text-body whitespace-nowrap',
+                    received && 'text-success',
+                  )}
+                >
+                  {received
+                    ? `+${formatMoney(name.received, currency)}`
+                    : formatMoney(name.spent, currency)}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 

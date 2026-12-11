@@ -1,5 +1,5 @@
 import {BankTransaction, BankTransactionCategory} from '@wisp/contracts';
-import {useState} from 'react';
+import {useLayoutEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {rateLimitDescription} from '@/components/shared/load-failure';
@@ -59,6 +59,12 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
       return sourceLabel ?? statusLabel;
     return statusLabel;
   };
+  // A message that asks the owner to act gets its own line; any other state sits quietly inside the field.
+  const needsAction =
+    !busy &&
+    (uncategorized ||
+      transaction.categoryStatus === 'FAILED' ||
+      (transaction.categoryStatus === 'SKIPPED' && !sourceLabel));
   const sheet = !useHasRail();
 
   const save = async (category: BankTransactionCategory) => {
@@ -119,6 +125,7 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
       className={cn(uncategorized && 'border-warning')}
     >
       {triggerValue()}
+      {!needsAction && <FieldHint text={statusText()} />}
     </PickerTrigger>
   );
 
@@ -162,7 +169,7 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
           aria-live='polite'
           data-testid='bank-transaction-category-status'
           className={cn(
-            'mt-1 block px-3 text-label',
+            needsAction ? 'mt-1 block px-3 text-label' : 'sr-only',
             uncategorized && !busy ? 'font-medium text-warning' : 'text-muted-foreground',
           )}
         >
@@ -170,5 +177,50 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
         </span>
       </>
     </PropertyRow>
+  );
+}
+
+const SHORT_HINTS: Record<string, string> = {
+  'Suggested by AI': 'AI',
+  'From your history': 'History',
+  'Checking other transactions…': 'Checking…',
+  'Category not applicable': 'Not applicable',
+};
+
+const HINT = 'text-label whitespace-nowrap text-muted-foreground after:content-[attr(data-text)]';
+
+/**
+ * The category's source in the field's free space: whole, in short, or left out, never cut. Drawn as generated content,
+ * so the field's text stays its category; the status line under the field says it to assistive tech.
+ */
+function FieldHint({text}: {text: string}) {
+  const short = text.startsWith('Waiting until') ? 'Waiting' : (SHORT_HINTS[text] ?? text);
+  const room = useRef<HTMLSpanElement>(null);
+  const whole = useRef<HTMLSpanElement>(null);
+  const brief = useRef<HTMLSpanElement>(null);
+  const [shown, setShown] = useState(text);
+  useLayoutEffect(() => {
+    const space = room.current!;
+    const fit = () => {
+      const width = space.clientWidth;
+      if (whole.current!.offsetWidth <= width) setShown(text);
+      else if (brief.current!.offsetWidth <= width) setShown(short);
+      else setShown('');
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(space);
+    return () => observer.disconnect();
+  }, [text, short]);
+  return (
+    <span
+      ref={room}
+      aria-hidden='true'
+      className='relative flex min-w-0 flex-1 justify-end overflow-hidden'
+    >
+      <span className={HINT} data-text={shown} data-testid='category-field-hint' />
+      <span ref={whole} className={cn(HINT, 'invisible absolute')} data-text={text} />
+      <span ref={brief} className={cn(HINT, 'invisible absolute')} data-text={short} />
+    </span>
   );
 }

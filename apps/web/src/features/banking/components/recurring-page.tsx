@@ -707,7 +707,7 @@ function PastFolds({lists, ctx}: {lists: RecurringSeriesLists; ctx: Ctx}) {
       <Button
         variant='quiet'
         size='sm'
-        className='mt-2 ml-2 justify-self-start'
+        className='mt-2 w-full justify-start px-4'
         aria-expanded={false}
         onClick={() => setOpen(true)}
       >

@@ -113,7 +113,7 @@ export function PanelChartTitle({
         >
           {note && (
             <>
-              {showIcon && <span className='mr-2 shrink-0'>{note.icon}</span>}
+              {showIcon && <span className='mr-2 flex shrink-0'>{note.icon}</span>}
               <span className='truncate'>{note.when}</span>
               {note.amount && <span className='shrink-0 numeric'>{`\u00a0· ${note.amount}`}</span>}
               {note.detail && <span className='truncate'>{`\u00a0· ${note.detail}`}</span>}
@@ -151,7 +151,7 @@ export function PanelBarChart({
   xLabel: (index: number) => string;
   /** The slots that may carry a label, every slot without; labels are thinned to fit. */
   xTicks?: number[];
-  /** A slot drawn at half strength: one still running, or one apart from the slot that matters. */
+  /** A slot drawn faded: one still running, or one apart from the slot that matters. */
   faded?: (index: number) => boolean;
   /** An amount marked by a faint dashed line. */
   usual?: number;

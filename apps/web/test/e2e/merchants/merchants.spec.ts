@@ -637,7 +637,7 @@ test('a later page of a merchant’s transactions that fails keeps the listed on
   ).toEqual(transactions.slice(0, 20).map(({id}) => id));
 });
 
-test('merchant details lead with the total, then facts, periods, transactions and grouped names', async ({
+test('merchant details lead with the total, then facts, folded statement names, periods and transactions', async ({
   page,
 }) => {
   await page.setViewportSize({width: 375, height: 812});
@@ -667,9 +667,9 @@ test('merchant details lead with the total, then facts, periods, transactions an
       name,
       caption,
       details.getByTestId('merchant-fact').first(),
+      details.getByRole('region', {name: 'Names on your statements'}),
       details.getByRole('region', {name: 'Spending over time'}),
       details.getByRole('region', {name: 'Transactions'}),
-      details.getByRole('region', {name: 'Names on your statements'}),
     ].map(async (part) => (await boxOf(part)).y),
   );
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
@@ -706,10 +706,13 @@ test('merchant details lead with the total, then facts, periods, transactions an
   ).toBe(true);
 
   const grouped = details.getByRole('region', {name: 'Names on your statements'});
-  await expect(grouped).toContainText('Counted together as Example Burger.');
+  const fold = grouped.getByRole('button', {name: '2 names on your statements'});
+  await expect(grouped.getByTestId('merchant-statement-name')).toHaveCount(0);
+  await fold.click();
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
   await expect(grouped.getByTestId('merchant-statement-name')).toHaveCount(2);
   await expect(grouped.getByTestId('merchant-statement-name').first()).toContainText(
-    '25 transactions€200.40',
+    /^.+25 payments · last .+€200\.40$/,
   );
 
   const transactions = details.getByRole('region', {name: 'Transactions'});
@@ -962,10 +965,12 @@ for (const scenario of [
           ),
         ),
     ).toEqual(listed.slice(0, 20).map(({id}) => id));
+    const names = merchant.getByRole('region', {name: 'Names on your statements'});
+    await names.getByRole('button', {name: '3 names on your statements'}).click();
     if (scenario.scale > 1) await enlarge(merchant);
     await expectNoHorizontalOverflow(page);
     await animationsSettled(inspector);
-    // Nothing reaches past the panel: the name wraps to two lines at most and the statement names wrap whole.
+    // Nothing reaches past the panel: the name wraps to two lines at most and a statement name is cut short.
     const spill = await merchant.evaluate((root) => {
       const {left, right} = root.getBoundingClientRect();
       // The chart's drawing and the table that says it in words lay themselves out.
@@ -978,7 +983,6 @@ for (const scenario of [
         .map((node) => `${node.tagName} ${node.className} ${node.textContent?.slice(0, 40)}`);
     });
     expect(spill).toEqual([]);
-    const names = merchant.getByRole('region', {name: 'Names on your statements'});
     await expect(names.getByTestId('merchant-statement-name')).toHaveCount(3);
     for (const item of await names.getByTestId('merchant-statement-name').all())
       expect(await item.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
