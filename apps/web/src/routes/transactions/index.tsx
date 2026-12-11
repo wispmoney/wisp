@@ -75,6 +75,7 @@ import {
 } from '@/features/banking/use-waiting-note-dismissed';
 import {isFilterSet} from '@/features/banking/utils/drill-filters';
 import {WAITING_MEANWHILE, formatWaitingNote} from '@/features/banking/utils/formatters';
+import {useSettingsView} from '@/features/settings/utils/settings-address';
 import {TEXT_LINK} from '@/features/support/constants';
 import {useBankTransactionFilterItems} from '@/hooks/use-bank-transaction-filter-items';
 import {dateLabel} from '@/hooks/use-bank-transaction-filter-labels';
@@ -831,12 +832,14 @@ function LedgerSearch({
     setInput(search || '');
   }
   const settled = useDebouncedValue(input);
+  // Settings opened over this page keeps its own address; what was typed applies once it closes.
+  const settingsOpen = useSettingsView() !== undefined;
   useEffect(() => {
     const next = settled.trim() || undefined;
     // What is typed applies once it has stood still; a search changed elsewhere has already replaced it.
-    if (settled !== input || next === search) return;
+    if (settingsOpen || settled !== input || next === search) return;
     void navigate({search: (prev) => ({...prev, search: next})});
-  }, [search, navigate, input, settled]);
+  }, [search, navigate, input, settled, settingsOpen]);
 
   return (
     <SearchInput

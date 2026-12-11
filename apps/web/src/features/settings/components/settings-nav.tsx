@@ -3,7 +3,6 @@ import {ChartColumn, ChevronRight, LogOut} from 'lucide-react';
 
 import {GROUP_LINE, GROUP_TITLE} from '@/components/shared/property-list';
 import {SearchInput} from '@/components/shared/search-input';
-import {buttonVariants} from '@/components/ui/button';
 import {useNotificationSettings} from '@/features/notifications/api/use-notifications';
 import {useBankSync, useIsOperator} from '@/hooks/use-current-account';
 import {useLogOut} from '@/hooks/use-logout';
@@ -24,41 +23,6 @@ function useShownSettings(): ReadonlySet<ConditionalSetting> {
   const bankSync = useBankSync();
   const {data: notifications} = useNotificationSettings();
   return new Set(bankSync && notifications?.publicKey ? ['bank-connection-alerts'] : []);
-}
-
-/** Pages to read, which open in a new tab as the website's pages will. */
-const DOCUMENT_LINKS = [
-  {href: '/help', label: 'Help'},
-  {href: '/privacy', label: 'Privacy notice'},
-  {href: '/terms', label: 'Terms'},
-] as const;
-
-/** Help, the privacy notice and Terms, in a new tab: small links on desktop, one row of full-width buttons on phones. */
-function DocumentLinks({className, buttons = false}: {className?: string; buttons?: boolean}) {
-  return (
-    <ul
-      aria-label='About Wisp'
-      className={cn(buttons ? 'grid grid-cols-3 gap-2' : 'flex flex-wrap gap-x-4', className)}
-    >
-      {DOCUMENT_LINKS.map(({href, label}) => (
-        <li key={href}>
-          <a
-            href={href}
-            target='_blank'
-            rel='noreferrer'
-            className={
-              buttons
-                ? cn(buttonVariants({variant: 'quiet'}), 'w-full px-1')
-                : 'inline-flex min-h-8 items-center text-body-small text-muted-foreground underline decoration-muted underline-offset-4 hover:text-foreground hover:decoration-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center'
-            }
-          >
-            {label}
-            <span className='sr-only'> (opens in a new tab)</span>
-          </a>
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 /** Opens a section in place, keeping the page underneath: Back closes Settings rather than walking through sections. */
@@ -151,7 +115,7 @@ export function SettingSearchResults({
 export function SettingsSectionNav({current}: {current: SettingsView}) {
   const isOperator = useIsOperator();
   return (
-    <nav aria-label='Settings sections' className='flex flex-col gap-4'>
+    <nav aria-label='Settings sections' className='flex flex-1 flex-col gap-4'>
       {SETTINGS_GROUPS.map((group) => (
         <div key={group.label}>
           <p aria-hidden='true' className={cn(GROUP_TITLE, 'px-2.5 pb-1')}>
@@ -199,9 +163,8 @@ export function SettingsSectionNav({current}: {current: SettingsView}) {
           </li>
         </ul>
       )}
-      <div className='mt-auto flex flex-col gap-2 border-t pt-3'>
+      <div className='mt-auto border-t pt-3'>
         <LogOutAction className='flex h-8 w-full items-center gap-3 rounded-md px-2.5 text-body hover:wash-hover pointer-coarse:min-h-11 [&>svg]:size-4' />
-        <DocumentLinks className='px-2.5' />
       </div>
     </nav>
   );
@@ -270,7 +233,6 @@ export function SettingsSectionList() {
       <LogOutAction
         className={cn(ROW, 'press-feedback w-full font-medium hover:wash-hover [&>svg]:size-5')}
       />
-      <DocumentLinks buttons />
     </nav>
   );
 }

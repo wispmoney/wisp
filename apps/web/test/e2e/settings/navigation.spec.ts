@@ -24,10 +24,6 @@ test.beforeEach(async ({page}) => {
   await page.route('**/data-exports/latest', (route) => route.fulfill({json: {export: null}}));
 });
 
-const DOCUMENT_LINKS = ['Help', 'Privacy notice', 'Terms'].map(
-  (label) => `${label} (opens in a new tab)`,
-);
-
 const SECTIONS = [
   {path: 'profile', label: 'Profile', shows: (page: Page) => page.getByTestId('edit-name-button')},
   {
@@ -83,7 +79,7 @@ function currentLabels(nav: Locator) {
 async function expectGroups(nav: Locator) {
   expect(
     await nav.getByRole('list').evaluateAll((lists) => lists.map((list) => list.ariaLabel)),
-  ).toEqual(['Account', 'App', 'About Wisp']);
+  ).toEqual(['Account', 'App']);
   for (const label of ['Account', 'App'])
     await expect(nav.getByText(label, {exact: true})).toBeVisible();
   await expect(nav.getByRole('list', {name: 'Account'}).getByRole('listitem')).toHaveText([
@@ -91,17 +87,6 @@ async function expectGroups(nav: Locator) {
     /^Security/,
     /^Your data/,
     /^Billing\s*Coming soon$/,
-  ]);
-  const documents = nav.getByRole('list', {name: 'About Wisp'}).getByRole('link');
-  await expect(documents).toHaveText(DOCUMENT_LINKS);
-  expect(
-    await documents.evaluateAll((links) =>
-      links.map((link) => [link.getAttribute('href'), link.getAttribute('target')]),
-    ),
-  ).toEqual([
-    ['/help', '_blank'],
-    ['/privacy', '_blank'],
-    ['/terms', '_blank'],
   ]);
   await expect(nav.getByRole('button').last()).toHaveText('Log out');
   await expect(nav.getByRole('link', {name: /Billing/})).toHaveCount(0);
@@ -152,11 +137,12 @@ test.describe('Settings navigation', () => {
     expect(await scrollTop()).toBe(600);
 
     const nav = dialog.getByRole('navigation', {name: 'Settings sections'});
-    await expect(nav.getByRole('link')).toHaveText([
-      ...SECTIONS.map((section) => section.label),
-      ...DOCUMENT_LINKS,
-    ]);
+    await expect(nav.getByRole('link')).toHaveText(SECTIONS.map((section) => section.label));
     await expectGroups(nav);
+    // Log out sits at the foot of the section column.
+    const logOutBox = await boxOf(nav.getByRole('button', {name: 'Log out'}));
+    const dialogBox = await boxOf(dialog);
+    expect(dialogBox.y + dialogBox.height - (logOutBox.y + logOutBox.height)).toBeLessThan(24);
 
     for (const section of [...SECTIONS].reverse()) {
       await nav.getByRole('link', {name: section.label, exact: true}).click();
@@ -301,26 +287,10 @@ test.describe('Settings navigation', () => {
     expect(await boxOf(dialog)).toEqual({x: 0, y: 0, width: 390, height: 844});
     await expect(dialog.getByRole('heading', {level: 1})).toHaveText('Settings');
     const list = dialog.getByRole('navigation', {name: 'Settings sections'});
-    await expect(list.getByRole('link')).toHaveText([
-      ...SECTIONS.map((section) => section.label),
-      ...DOCUMENT_LINKS,
-    ]);
+    await expect(list.getByRole('link')).toHaveText(SECTIONS.map((section) => section.label));
     await expectGroups(list);
     for (const link of await list.getByRole('link').all())
       expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    // The document links are one row of buttons across the list's whole width.
-    const sectionsBox = (await list.getByRole('list', {name: 'Account'}).boundingBox())!;
-    const documentBoxes = await Promise.all(
-      (await list.getByRole('list', {name: 'About Wisp'}).getByRole('link').all()).map(
-        async (link) => (await link.boundingBox())!,
-      ),
-    );
-    expect(new Set(documentBoxes.map((box) => Math.round(box.y))).size).toBe(1);
-    expect(documentBoxes[0].x).toBeCloseTo(sectionsBox.x, 0);
-    expect(documentBoxes[2].x + documentBoxes[2].width).toBeCloseTo(
-      sectionsBox.x + sectionsBox.width,
-      0,
-    );
 
     const backToList = dialog.getByRole('button', {name: 'Back to Settings'});
     for (const section of SECTIONS) {

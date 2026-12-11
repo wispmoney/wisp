@@ -22,6 +22,7 @@ import {
   swipeDrawerDown,
 } from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
+import {settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 import {
   closeTransactionFilters,
@@ -63,6 +64,20 @@ test.describe('bank transactions', () => {
 
     await page.getByRole('button', {name: 'Clear filters'}).click();
     await expect(page.getByText('Coffee shop')).toBeVisible();
+
+    // Settings opened before typing pauses adds one history step, so Back closes it; the search applies then.
+    await page.clock.install({time: SEEDED_TRANSACTION_YEAR_NOW});
+    await page.getByTestId('bank-transactions-search').fill('Coffee shop');
+    await page.getByTestId('app-sidebar').getByRole('link', {name: 'Settings'}).click();
+    await expect(settingsDialog(page)).toBeVisible();
+    // Past the search's typing pause.
+    await page.clock.runFor(1000);
+    await expect(page).toHaveURL(/\/settings\/profile$/);
+    await page.goBack();
+    await expect(settingsDialog(page)).toBeHidden();
+    await page.clock.runFor(1000);
+    await expect(page).toHaveURL(/\/transactions\?search=Coffee(\+|%20)shop$/);
+    await page.clock.resume();
 
     await firstTransactionRow
       .getByRole('button', {name: /^Coffee shop /})

@@ -148,7 +148,17 @@ function TagEditForm({
   const inputId = useId();
   const busy = useTagChanging(tag.id);
   const {tags} = useGetTags();
-  const gone = tags !== undefined && !tags.some(({id}) => id === tag.id);
+  const saved = tags?.find(({id}) => id === tag.id);
+  const gone = tags !== undefined && !saved;
+  // Opened while an earlier change ran, the form shows that change's result once it ends.
+  const [waiting, setWaiting] = useState(busy);
+  if (waiting && !busy) {
+    setWaiting(false);
+    if (saved) {
+      setName(saved.name);
+      setColor(saved.color);
+    }
+  }
 
   // A merge or deletion from a form closed while it ran removes the tag this one opened again.
   useEffect(() => {
@@ -161,8 +171,9 @@ function TagEditForm({
       setNameProblem('Enter a name.');
       return;
     }
-    const renamed = trimmed !== tag.name;
-    const recoloured = color !== tag.color;
+    const current = saved ?? tag;
+    const renamed = trimmed !== current.name;
+    const recoloured = color !== current.color;
     if (!renamed && !recoloured) {
       form.close();
       return;

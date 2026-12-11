@@ -3,6 +3,7 @@ import {Suspense, useEffect, useRef, useState} from 'react';
 
 import {Button} from '@/components/ui/button';
 import {Dialog, DialogContent, DialogTitle} from '@/components/ui/dialog';
+import {ScrollArea} from '@/components/ui/scroll-area';
 import {SupportBanner} from '@/features/support/components/support-banner';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
@@ -134,9 +135,12 @@ export function SettingsDialog({view}: {view: SettingsView}) {
         data-testid='settings-dialog'
       >
         {!isMobile && (
-          <div
+          <ScrollArea
             inert={held}
-            className='flex min-h-0 flex-col gap-4 overflow-y-auto border-r bg-muted/40 p-3'
+            className='min-h-0 border-r bg-muted/40'
+            viewportProps={{
+              className: '[&>div]:min-h-full [&>div]:flex! [&>div]:flex-col [&>div]:gap-4 p-3',
+            }}
           >
             <DialogTitle asChild>
               <h1 className='px-2.5 pt-1 text-card-title'>Settings</h1>
@@ -147,73 +151,78 @@ export function SettingsDialog({view}: {view: SettingsView}) {
             ) : (
               <SettingsSectionNav current={shownView} />
             )}
-          </div>
+          </ScrollArea>
         )}
-        <div
-          ref={content}
-          className='relative flex min-h-0 flex-col overflow-y-auto px-6 pb-8 max-md:px-4 max-md:pb-[calc(--spacing(8)+env(safe-area-inset-bottom))]'
-        >
-          <header className='sticky top-0 z-10 -mx-6 mb-2 flex h-14 shrink-0 items-center gap-1 bg-card px-4 max-md:-mx-4 max-md:h-12 max-md:px-1'>
-            {isMobile && section && (
+        <ScrollArea className='min-h-0' viewportProps={{className: '[&>div]:block!'}}>
+          <div
+            ref={content}
+            className='relative flex flex-col px-6 pb-8 max-md:px-4 max-md:pb-[calc(--spacing(8)+env(safe-area-inset-bottom))]'
+          >
+            <header className='sticky top-0 z-10 -mx-6 mb-2 flex h-14 shrink-0 items-center gap-1 bg-card px-4 max-md:-mx-4 max-md:h-12 max-md:px-1'>
+              {isMobile && section && (
+                <Button
+                  variant='ghost'
+                  size='corner'
+                  aria-label={form ? `Back to ${section.label}` : 'Back to Settings'}
+                  disabled={held}
+                  onClick={() => (form ? closeForm(form) : show('index'))}
+                >
+                  <ChevronLeft />
+                </Button>
+              )}
+              {isMobile && !section ? (
+                <DialogTitle asChild>
+                  <h1 className='min-w-0 flex-1 truncate px-3 text-page-title'>Settings</h1>
+                </DialogTitle>
+              ) : (
+                <>
+                  {isMobile && (
+                    <DialogTitle asChild>
+                      <h1 className='sr-only'>Settings</h1>
+                    </DialogTitle>
+                  )}
+                  <h2
+                    className={cn(
+                      'min-w-0 flex-1 truncate text-section-title',
+                      !isMobile && 'px-2',
+                    )}
+                  >
+                    {section?.label}
+                  </h2>
+                </>
+              )}
               <Button
                 variant='ghost'
                 size='corner'
-                aria-label={form ? `Back to ${section.label}` : 'Back to Settings'}
+                aria-label='Close Settings'
                 disabled={held}
-                onClick={() => (form ? closeForm(form) : show('index'))}
+                onClick={close}
               >
-                <ChevronLeft />
+                <X />
               </Button>
-            )}
-            {isMobile && !section ? (
-              <DialogTitle asChild>
-                <h1 className='min-w-0 flex-1 truncate px-3 text-page-title'>Settings</h1>
-              </DialogTitle>
-            ) : (
+            </header>
+            {section ? (
               <>
-                {isMobile && (
-                  <DialogTitle asChild>
-                    <h1 className='sr-only'>Settings</h1>
-                  </DialogTitle>
-                )}
-                <h2
-                  className={cn('min-w-0 flex-1 truncate text-section-title', !isMobile && 'px-2')}
-                >
-                  {section?.label}
-                </h2>
+                <SupportBanner className='mb-6' />
+                <SettingsSectionWithForms section={section.label} forms={forms}>
+                  <Suspense>
+                    <SettingsSectionContent section={section.key} />
+                  </Suspense>
+                </SettingsSectionWithForms>
               </>
+            ) : (
+              <div className='space-y-6'>
+                <SupportBanner />
+                {search}
+                {query ? (
+                  <SettingSearchResults query={query} onPick={pick} />
+                ) : (
+                  <SettingsSectionList />
+                )}
+              </div>
             )}
-            <Button
-              variant='ghost'
-              size='corner'
-              aria-label='Close Settings'
-              disabled={held}
-              onClick={close}
-            >
-              <X />
-            </Button>
-          </header>
-          {section ? (
-            <>
-              <SupportBanner className='mb-6' />
-              <SettingsSectionWithForms section={section.label} forms={forms}>
-                <Suspense>
-                  <SettingsSectionContent section={section.key} />
-                </Suspense>
-              </SettingsSectionWithForms>
-            </>
-          ) : (
-            <div className='space-y-6'>
-              <SupportBanner />
-              {search}
-              {query ? (
-                <SettingSearchResults query={query} onPick={pick} />
-              ) : (
-                <SettingsSectionList />
-              )}
-            </div>
-          )}
-        </div>
+          </div>
+        </ScrollArea>
       </DialogContent>
     </Dialog>
   );

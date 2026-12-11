@@ -7,7 +7,7 @@ import {rowTint} from '../../utils/row-state';
 import {settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
-const timeZoneForm = (page: Page) => settingsDialog(page).getByRole('region', {name: 'Time zone'});
+const timeZoneList = (page: Page) => page.getByRole('dialog', {name: 'Time zone'});
 
 const readRows = (current: Locator) =>
   current.evaluate((row) => {
@@ -47,23 +47,22 @@ test.describe('Account Settings: Time zone', () => {
       await expect(homePage.accountEmail).toHaveText(freshAccount.email);
     });
 
-    test('opens inside Settings on the current zone, searches the list, Back leaves the zone as it was, and a chosen zone is saved and kept after reload', async ({
+    test('opens a list on the current zone, searches it, Escape leaves the zone as it was, and a chosen zone is saved and kept after reload', async ({
       page,
       accountSettingsPage,
     }) => {
       // An account created without a browser zone has the default one, marked in the list.
       await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
       await accountSettingsPage.editTimeZoneButton.click();
-      const form = timeZoneForm(page);
-      await expect(settingsDialog(page).getByRole('navigation', {name: 'Breadcrumb'})).toHaveText(
-        /^Profile\s*Time zone$/,
+      const list = timeZoneList(page);
+      await expect(list).toContainText(
+        'Alerts that would arrive between 21:00 and 09:00 here wait until 09:00.',
       );
-      await expect(accountSettingsPage.editTimeZoneButton).toBeHidden();
-      const current = form.getByRole('button', {name: 'Europe/Amsterdam'});
+      await expect(accountSettingsPage.timeZoneSearch).toBeFocused();
+      const current = list.getByRole('button', {name: 'Europe/Amsterdam'});
       await expect(current).toHaveAttribute('aria-current', 'true');
-      await expect(current).toBeFocused();
       await expect(current).toBeInViewport();
-      await animationsSettled(settingsDialog(page));
+      await animationsSettled(list);
       expect(await readRows(current)).toEqual({height: 36, gap: 2});
       const next = current.locator('xpath=ancestor::li/following-sibling::li[1]/button');
       expect(await rowTint(current)).toBe('selection');
@@ -74,16 +73,17 @@ test.describe('Account Settings: Time zone', () => {
       await expect.poll(() => rowTint(next)).toBe('hover');
       expect(await rowTint(current)).toBe('selection');
       await accountSettingsPage.timeZoneSearch.fill('no such place');
-      await expect(form.getByText('No time zone called "no such place"')).toBeVisible();
+      await expect(list.getByText('No time zone called "no such place"')).toBeVisible();
 
       await accountSettingsPage.timeZoneSearch.fill('new york');
-      await settingsDialog(page).getByRole('button', {name: 'Back to Profile'}).click();
-      await expect(form).toBeHidden();
+      await page.keyboard.press('Escape');
+      await expect(list).toBeHidden();
+      await expect(settingsDialog(page)).toBeVisible();
       await expect(accountSettingsPage.editTimeZoneButton).toBeFocused();
       await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
 
       await accountSettingsPage.chooseTimeZone('new york', 'America/New York');
-      await expect(form).toBeHidden();
+      await expect(list).toBeHidden();
       await expect(accountSettingsPage.timeZone).toHaveText('America/New York');
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 
@@ -94,61 +94,47 @@ test.describe('Account Settings: Time zone', () => {
     test.describe('on a phone', () => {
       test.use({viewport: {width: 390, height: 844}, hasTouch: true});
 
-      test('opens on the current zone without focusing the search, and Back returns to Profile', async ({
+      test('opens a sheet on the current zone without focusing the search', async ({
         page,
         accountSettingsPage,
       }) => {
-        await accountSettingsPage.editTimeZoneButton.click();
+        await accountSettingsPage.editTimeZoneButton.tap();
 
-        const form = timeZoneForm(page);
-        const current = form.getByRole('button', {name: 'Europe/Amsterdam'});
-        await expect(current).toBeFocused();
+        const list = timeZoneList(page);
+        const current = list.getByRole('button', {name: 'Europe/Amsterdam'});
         await expect(current).toBeInViewport();
         await expect(accountSettingsPage.timeZoneSearch).not.toBeFocused();
-        await animationsSettled(settingsDialog(page));
+        await animationsSettled(list);
         expect(await readRows(current)).toMatchObject({height: 44, gap: 2});
 
-        await settingsDialog(page).getByRole('button', {name: 'Back to Profile'}).tap();
-        await expect(form).toBeHidden();
-        await expect(accountSettingsPage.editTimeZoneButton).toBeFocused();
+        await list.getByRole('button', {name: 'Close'}).tap();
+        await expect(list).toBeHidden();
+        await expect(settingsDialog(page)).toBeVisible();
         await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
       });
     });
 
-    test('reports a failed save once: inside the open form, or as a toast once it has closed', async ({
+    test('a saving zone shows Saving… and keeps its list shut, and a failed save is reported once as a toast', async ({
       page,
       accountSettingsPage,
     }) => {
-      let hold: Promise<void> | null = null;
       let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
       await page.route('**/accounts/me', async (route) => {
         if (route.request().method() !== 'PATCH') return route.fallback();
-        await hold;
+        await held;
         return route.fulfill({status: 500, json: {message: 'Internal server error'}});
       });
 
-      await accountSettingsPage.chooseTimeZone('helsinki', 'Europe/Helsinki');
-
-      const form = timeZoneForm(page);
-      await expect(form.getByRole('alert')).toHaveText("Couldn't save your time zone. Try again.");
-      expect(
-        await countAfterToasts(page, page.getByText("Couldn't save your time zone. Try again.")),
-      ).toBe(1);
-      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
-      await expect(form).toBeVisible();
-      await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
-
-      hold = new Promise<void>((resolve) => (release = resolve));
       try {
-        await form.getByRole('button', {name: 'Europe/Helsinki'}).click();
-        await expect(form.getByRole('alert')).toHaveCount(0);
-        await settingsDialog(page).getByRole('button', {name: 'Back to Profile'}).click();
-        await expect(form).toBeHidden();
-        // Opened again, the form waits for the save still running.
-        await accountSettingsPage.editTimeZoneButton.click();
-        await expect(form.getByRole('button', {name: 'Europe/Helsinki'})).toBeDisabled();
-        await settingsDialog(page).getByRole('button', {name: 'Back to Profile'}).click();
-        await expect(form).toBeHidden();
+        await accountSettingsPage.chooseTimeZone('helsinki', 'Europe/Helsinki');
+        await expect(timeZoneList(page)).toBeHidden();
+        const row = settingsDialog(page).locator('#setting-time-zone');
+        await expect(row.getByRole('status')).toHaveText('Saving…');
+        await expect(accountSettingsPage.editTimeZoneButton).toHaveAttribute(
+          'aria-disabled',
+          'true',
+        );
       } finally {
         release();
       }

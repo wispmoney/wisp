@@ -1,6 +1,5 @@
 import {zodResolver} from '@hookform/resolvers/zod';
-import type {Account} from '@wisp/contracts';
-import {useEffect} from 'react';
+import {useEffect, useRef} from 'react';
 import {useForm} from 'react-hook-form';
 
 import {FailureAlert} from '@/components/shared/failure-alert';
@@ -8,6 +7,7 @@ import {PendingLabel} from '@/components/shared/pending-label';
 import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
 import {Input} from '@/components/ui/input';
+import {useCurrentAccount} from '@/hooks/use-current-account';
 import {useFailureReport} from '@/hooks/use-failure-report';
 
 import {NAME_SAVE_FAILED, usePatchAccount} from '../api/use-patch-account';
@@ -15,7 +15,8 @@ import {NameChangeDto, nameChangeDtoSchema} from '../types/name-change.dto';
 import {SettingsFormActions} from './settings-form';
 import {useSettingsForm} from './use-settings-form';
 
-export function NameChangeForm({currentName}: {currentName: Account['name']}) {
+export function NameChangeForm() {
+  const currentName = useCurrentAccount({skipFetch: true}).currentAccount?.name ?? '';
   const {close} = useSettingsForm();
   const {patchAccount, isPending} = usePatchAccount();
   const failure = useFailureReport(NAME_SAVE_FAILED);
@@ -27,6 +28,13 @@ export function NameChangeForm({currentName}: {currentName: Account['name']}) {
     mode: 'onSubmit',
     defaultValues: {name: currentName},
   });
+  // Opened while an earlier save ran, the form shows the saved name once it ends.
+  const waiting = useRef(isPending);
+  useEffect(() => {
+    if (!waiting.current || isPending) return;
+    waiting.current = false;
+    form.reset({name: currentName});
+  }, [isPending, currentName, form]);
 
   const onSubmit = async ({name}: NameChangeDto) => {
     const trimmedName = name.trim();

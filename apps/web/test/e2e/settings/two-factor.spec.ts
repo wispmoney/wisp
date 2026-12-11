@@ -55,13 +55,19 @@ test.describe('Settings: two-factor authentication', () => {
     await securitySettingsPage.navigate();
     await expectTheme(page, 'dark');
     const settings = settingsDialog(page);
-    const toggle = settings.getByRole('switch', {name: 'Two-factor authentication'});
-    await expect(toggle).not.toBeChecked();
-    await expect(toggle).toHaveAccessibleDescription('Logging in asks only for your password.');
+    const turnOn = settings.getByRole('button', {
+      name: 'Turn on two-factor authentication',
+      exact: true,
+    });
+    const turnOffButton = settings.getByRole('button', {
+      name: 'Turn off two-factor authentication',
+      exact: true,
+    });
+    await expect(turnOn).toHaveText('Turn on');
     await expectAccessible(page);
 
     // Turning it on opens the setup inside Settings.
-    await toggle.click();
+    await turnOn.click();
     const setup = settings.getByRole('region', {name: 'Turn on two-factor authentication'});
     await expect(setup.getByLabel('Your password', {exact: true})).toBeFocused();
     const password = setup.getByLabel('Your password', {exact: true});
@@ -140,11 +146,8 @@ test.describe('Settings: two-factor authentication', () => {
     expect(await readFile(await file.path(), 'utf8')).toBe(`${backupCodes.join('\n')}\n`);
     await saved.getByRole('button', {name: 'Done', exact: true}).click();
     await expect(setup).toBeHidden();
-    await expect(toggle).toBeChecked();
-    await expect(toggle).toBeFocused();
-    await expect(toggle).toHaveAccessibleDescription(
-      'Logging in asks for a code from your authenticator app.',
-    );
+    await expect(turnOffButton).toHaveText('Turn off');
+    await expect(turnOffButton).toBeFocused();
 
     await page.setViewportSize({width: 1280, height: 800});
     await homePage.logOut();
@@ -167,7 +170,7 @@ test.describe('Settings: two-factor authentication', () => {
 
     await securitySettingsPage.navigate();
     // Turning it off asks for the password and a code in a confirmation over Settings.
-    await toggle.click();
+    await turnOffButton.click();
     const turnOff = overSettings(page).and(
       page.getByRole('dialog', {name: 'Turn off two-factor authentication'}),
     );
@@ -190,7 +193,6 @@ test.describe('Settings: two-factor authentication', () => {
     await turnOff.getByRole('button', {name: 'Turn off', exact: true}).click();
     await expect(turnOff).toBeHidden();
     await expect(settings).toBeVisible();
-    await expect(toggle).not.toBeChecked();
-    await expect(toggle).toBeFocused();
+    await expect(turnOn).toBeFocused();
   });
 });

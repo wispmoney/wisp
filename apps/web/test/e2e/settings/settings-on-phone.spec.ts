@@ -82,7 +82,7 @@ test('a logged-in device and its log-out confirmation wrap long IPv6 and locatio
   await expect(logOut).toBeFocused();
 });
 
-test("a pending name save can be left by the form's back without cancelling the save", async ({
+test('a pending name save keeps running when its form is left, and the form opened again waits for it', async ({
   page,
 }) => {
   let release!: () => void;
@@ -108,8 +108,13 @@ test("a pending name save can be left by the form's back without cancelling the 
   await expect(form.getByRole('button', {name: 'Close', exact: true})).toBeEnabled();
   await settings.getByRole('button', {name: 'Back to Profile'}).tap();
   await expect(form).toBeHidden();
+  // Opened again, the form waits for the save still running, then shows the saved name.
+  await edit.tap();
+  await expect(save).toBeDisabled();
   release();
   await expect(page.getByText('Name saved.', {exact: true})).toBeVisible();
+  await expect(page.getByTestId('name-input')).toHaveValue('Another Example');
+  await settings.getByRole('button', {name: 'Back to Profile'}).tap();
   await expect(page.getByTestId('current-account-name')).toHaveText('Another Example');
   await expect(edit).toBeFocused();
 });

@@ -248,7 +248,7 @@ for (const [name, {account, years, allowance, waiting, card}] of Object.entries(
       await capture(page, `profile-${name}-${theme}-${width}`);
       await expectNoHorizontalOverflow(page);
       const actions = [];
-      for (const id of ['edit-name-button', 'change-email-button', 'edit-time-zone-button']) {
+      for (const id of ['edit-name-button', 'change-email-button']) {
         const button = await boxOf(page.getByTestId(id));
         actions.push({width: Math.round(button.width), right: Math.round(button.x + button.width)});
       }
@@ -272,8 +272,6 @@ for (const [name, {account, years, allowance, waiting, card}] of Object.entries(
         for (const {button, title} of [
           {button: 'edit-name-button', title: 'Edit name'},
           {button: 'change-email-button', title: 'Change email'},
-          {button: 'edit-time-zone-button', title: 'Time zone'},
-          {button: 'edit-reporting-currency-button', title: 'Main currency'},
         ]) {
           await page.getByTestId(button).click();
           const form = settings.getByRole('region', {name: title});
@@ -283,6 +281,25 @@ for (const [name, {account, years, allowance, waiting, card}] of Object.entries(
           if (phone) expect.soft(await smallTargets(form), title).toEqual([]);
           await settings.getByRole('button', {name: 'Back to Profile'}).click();
           await expect(form).toBeHidden();
+        }
+        // Time zone and Main currency are picked from a list over Settings: a dropdown, a sheet on phones.
+        for (const {button, title} of [
+          {button: 'edit-time-zone-button', title: 'Time zone'},
+          {button: 'edit-reporting-currency-button', title: 'Main currency'},
+        ]) {
+          await page.getByTestId(button).click();
+          const list = page.getByRole('dialog', {name: title});
+          await expect(list).toBeVisible();
+          await animationsSettled(list);
+          await capture(page, `${button}-list-${name}-${theme}-${width}`);
+          const box = await boxOf(list);
+          expect.soft(box.x, title).toBeGreaterThanOrEqual(0);
+          expect.soft(box.x + box.width, title).toBeLessThanOrEqual(width);
+          expect.soft(box.y + box.height, title).toBeLessThanOrEqual(900);
+          if (phone) expect.soft(await smallTargets(list), title).toEqual([]);
+          await page.keyboard.press('Escape');
+          await expect(list).toBeHidden();
+          await expect(settings).toBeVisible();
         }
       });
 
@@ -309,14 +326,11 @@ for (const [name, {account, years, allowance, waiting, card}] of Object.entries(
       await capture(page, `categories-${name}-${theme}-${width}`);
       await expectNoHorizontalOverflow(page);
       expect.soft(await countFits(list)).toEqual([]);
-      const allowanceRow = page.getByTestId('ai-allowance');
+      const allowanceRow = page.getByTestId('ai-categorization-row');
       await expect(allowanceRow).toContainText(
         `${allowance.left.toLocaleString('en-US')} of ${allowance.max.toLocaleString('en-US')} transactions left. It refills by ${allowance.dailyRefill.toLocaleString('en-US')} a day.`,
       );
       await expect(allowanceRow.getByRole('link')).toHaveCount(waiting ? 1 : 0);
-      const bar = await boxOf(allowanceRow.getByRole('progressbar'));
-      const row = await boxOf(allowanceRow);
-      expect.soft(bar.x + bar.width).toBeLessThanOrEqual(row.x + row.width);
       if (phone) expect.soft(await smallTargets(allowanceRow)).toEqual([]);
       if (name === 'worst-case') {
         await expect(list.getByRole('listitem').filter({hasText: 'Groceries'})).toHaveText(

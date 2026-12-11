@@ -163,6 +163,8 @@ test.describe('notes and tags', () => {
       release();
     }
     await expect(edit.getByRole('button', {name: 'Save'})).toBeEnabled();
+    await expect(name).toHaveValue('Rome 2026');
+    await expect(colour('Teal')).toBeChecked();
     await edit.getByRole('button', {name: 'Cancel'}).click();
     await expect(edit).toBeHidden();
     await page.unroute('**/tags/*');

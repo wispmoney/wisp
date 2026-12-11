@@ -6,7 +6,6 @@ import {ReportingCurrencyRow} from '@/features/reporting-currency/components/rep
 import {useCurrentAccount} from '@/hooks/use-current-account';
 
 import type {SettingsSectionKey} from '../sections';
-import {formatTimeZone} from '../utils/time-zones';
 import {IntegrationsSettings} from './access-tokens/integrations-settings';
 import {AccountDelete} from './account-delete/account-delete';
 import {AiCategorizationSetting} from './ai-categorization-setting';
@@ -20,7 +19,7 @@ import {SessionList} from './session/session-list';
 import {SignInSettings} from './sign-in-settings';
 import {TagSettings} from './tag-settings';
 import {ThemeSwitcher} from './theme-switcher';
-import {TimeZoneForm} from './time-zone-form';
+import {TimeZoneRow} from './time-zone-row';
 import {useSettingsForm} from './use-settings-form';
 
 function ProfileSettings() {
@@ -38,10 +37,7 @@ function ProfileSettings() {
         label='Name'
         data-testid='edit-name-button'
         onChange={(event) =>
-          form.open(
-            {title: 'Edit name', content: <NameChangeForm currentName={currentAccount.name} />},
-            event.currentTarget,
-          )
+          form.open({title: 'Edit name', content: <NameChangeForm />}, event.currentTarget)
         }
       >
         <span data-testid='current-account-name'>{currentAccount.name || 'Not set'}</span>
@@ -62,22 +58,7 @@ function ProfileSettings() {
       >
         <span data-testid='current-account-email'>{currentAccount.email}</span>
       </ChangeRow>
-      <ChangeRow
-        id='setting-time-zone'
-        label='Time zone'
-        data-testid='edit-time-zone-button'
-        onChange={(event) =>
-          form.open(
-            {
-              title: 'Time zone',
-              content: <TimeZoneForm currentTimeZone={currentAccount.timeZone} />,
-            },
-            event.currentTarget,
-          )
-        }
-      >
-        <span data-testid='account-time-zone'>{formatTimeZone(currentAccount.timeZone)}</span>
-      </ChangeRow>
+      <TimeZoneRow timeZone={currentAccount.timeZone} />
       <ReportingCurrencyRow />
     </PropertyList>
   );
