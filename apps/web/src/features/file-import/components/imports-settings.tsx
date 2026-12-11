@@ -15,7 +15,6 @@ export function ImportsSettings() {
     <PropertyGroup
       id='setting-imports'
       title='Imports'
-      description='Every statement file you imported. Open one to see what it added or to undo it.'
       action={
         <TextAction
           className='-my-1 -mr-2 shrink-0 max-sm:-my-3 pointer-coarse:-my-3'
