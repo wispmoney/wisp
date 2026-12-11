@@ -1903,12 +1903,16 @@ test.describe('mocked Enable Banking bank connection', () => {
         return {open, opened};
       };
       const connections = gate();
+      let listAnswered = false;
+      let trendBeforeList = false;
       const trend = gate();
       await page.route(`${API_URL}/bank-connections`, async (route) => {
         await connections.opened;
+        listAnswered = true;
         await fulfillJson(route, [MOCK_CONNECTION]);
       });
       await page.route(`${API_URL}/bank-transactions/balance-trend?**`, async (route) => {
+        trendBeforeList ||= !listAnswered;
         await trend.opened;
         const lines = balanceTrend(
           MOCK_CONNECTION.bankAccounts.map(({id}, index) => ({
@@ -1931,6 +1935,12 @@ test.describe('mocked Enable Banking bank connection', () => {
         const total = page.getByTestId('accounts-total');
         const placeholder = page.getByRole('status', {name: 'Loading accounts'});
         await expect(placeholder).toBeVisible();
+        await expectNoHorizontalOverflow(page);
+        if (text > 1) {
+          const larger = await page.addStyleTag({content: 'html { font-size: 200%; }'});
+          await expectNoHorizontalOverflow(page);
+          await larger.evaluate((style) => (style as Element).remove());
+        }
         const [first, second, placeholderRow, shown] = await Promise.all([
           boxOf(total),
           boxOf(placeholder),
@@ -1964,6 +1974,7 @@ test.describe('mocked Enable Banking bank connection', () => {
 
         trend.open();
         await expect(page.getByTestId('balance-change')).toBeVisible();
+        expect(trendBeforeList).toBe(false);
         await expect(total.locator('svg.recharts-surface')).toBeVisible();
         expect(await boxOf(total)).toEqual(first);
         expect(await boxOf(group)).toEqual(second);

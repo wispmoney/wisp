@@ -944,7 +944,7 @@ function RecurringSkeleton({view, asOf}: {view: View; asOf: string}) {
         </p>
         <RecurringBar title={month ? 'Bills this month' : 'Bills by category'} segments={[]} />
         <p className='mt-1 text-body-small'>
-          <TextBone className='w-[16em] max-w-full' />
+          <TextBone className='w-[16em]' />
         </p>
       </div>
       <div aria-hidden='true' className='@container -mx-4 grid grid-cols-1 gap-2'>

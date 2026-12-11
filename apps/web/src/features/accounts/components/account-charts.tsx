@@ -17,7 +17,7 @@ export function TotalSection({
   range: BalanceRange;
   onRange: (range: BalanceRange) => void;
 }) {
-  const view = useBalanceView({range, onRange});
+  const view = useBalanceView({range, onRange, waiting: total === undefined});
   const today = total && formatCurrency(total.amount, total.currency);
   const figure = view.shownFigure ?? today;
   const widest = longest([today ?? '', ...view.figures]);
@@ -70,7 +70,10 @@ export function TotalSection({
 function FigurePlaceholder() {
   const typical = formatCurrency(1000, 'EUR');
   return (
-    <p aria-hidden='true' className={cn(headlineFigure(typical), 'relative mt-1')}>
+    <p
+      aria-hidden='true'
+      className={cn(headlineFigure(typical), 'relative mt-1 max-w-full overflow-hidden')}
+    >
       <span className='invisible'>{typical}</span>
       <Bone className='absolute inset-x-0 inset-y-1' />
     </p>
@@ -80,7 +83,7 @@ function FigurePlaceholder() {
 function NotePlaceholder() {
   return (
     <p aria-hidden='true' className={cn(NOTE, 'mt-1')}>
-      <span>
+      <span className='min-w-0'>
         <TextBone className='w-[12em]' />
       </span>
     </p>

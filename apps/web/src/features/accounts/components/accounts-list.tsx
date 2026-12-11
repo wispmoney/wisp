@@ -41,7 +41,7 @@ import {BankLine, BankLineButton} from './bank-line';
 const money = (value: Money) => formatCurrency(value.amount, value.currency);
 const ATTENTION_ID = 'accounts-attention';
 const BANK_HEADING =
-  'min-h-11 items-center gap-2.5 border-b border-border/60 px-(--page-inset) pb-1.5';
+  'flex min-h-11 items-center gap-2.5 border-b border-border/60 px-(--page-inset) pb-1.5 text-body-small';
 const ACCOUNT_ROW_GRID =
   'min-h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-(--page-inset) py-2 @max-[17rem]:grid-cols-[auto_minmax(0,1fr)] @2xl:min-h-12 @2xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,3fr)_10rem]';
 
@@ -263,7 +263,7 @@ function BankSection({
 
   return (
     <section aria-labelledby={headingId} id={id} data-testid={`bank-group-${group.key}`}>
-      <div className={cn(BANK_HEADING, 'flex text-body-small')}>
+      <div className={BANK_HEADING}>
         <BankMark group={group} artwork={artwork} />
         <h2 id={headingId} className='min-w-0 truncate text-body font-medium'>
           {group.name ?? UNKNOWN_BANK}
@@ -439,7 +439,7 @@ function AccountsSkeleton() {
       className='-mx-(--page-inset) mt-8 max-sm:mt-6'
     >
       <div aria-hidden='true'>
-        <div className={cn(BANK_HEADING, 'flex')}>
+        <div className={BANK_HEADING}>
           <Bone className='size-7 rounded-md' />
           <span className='text-body'>
             <TextBone className='w-[6em]' />
