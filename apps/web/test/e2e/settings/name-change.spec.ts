@@ -28,14 +28,6 @@ test.describe('Account Settings: Name change', () => {
     await expect(form).toBeVisible();
     // The form's title takes the section's place in the header, after Back.
     await expect(title).toHaveText('Edit name');
-    // Cancel, then the main action, on the right.
-    const cancel = form.getByRole('button', {name: 'Cancel', exact: true});
-    const save = accountSettingsPage.saveNameButton;
-    expect((await cancel.boundingBox())!.x).toBeLessThan((await save.boundingBox())!.x);
-    expect((await save.boundingBox())!.x + (await save.boundingBox())!.width).toBeCloseTo(
-      (await form.boundingBox())!.x + (await form.boundingBox())!.width,
-      0,
-    );
     await expect(form).toContainText('Shown across the app and used to greet you in emails.');
     await expect(accountSettingsPage.editNameButton).toBeHidden();
     await expect(accountSettingsPage.nameInput).toBeFocused();

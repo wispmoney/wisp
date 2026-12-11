@@ -148,7 +148,7 @@ test.describe('Account Settings: Email change', () => {
     test.describe(`${name} form actions`, () => {
       test.use({viewport});
 
-      test('puts the main action first: in a row on desktop, stacked full width on a phone', async ({
+      test('puts Cancel then the main action on the right on desktop, and the main action on top, full width, on a phone', async ({
         page,
         freshAccount,
         accountSettingsPage,
@@ -165,7 +165,9 @@ test.describe('Account Settings: Email change', () => {
             const primary = await boxOf(accountSettingsPage.sendVerificationLinkButton);
             const cancel = await boxOf(cancelButton);
             return name === 'desktop'
-              ? primary.x < cancel.x && Math.abs(primary.y - cancel.y) < 1
+              ? cancel.x < primary.x &&
+                  Math.abs(primary.y - cancel.y) < 1 &&
+                  Math.abs(primary.x + primary.width - (input.x + input.width)) < 1
               : primary.y < cancel.y && Math.abs(primary.width - input.width) < 1;
           })
           .toBe(true);
@@ -180,7 +182,9 @@ test.describe('Account Settings: Email change', () => {
             const done = await boxOf(accountSettingsPage.emailChangeDoneButton);
             const different = await boxOf(accountSettingsPage.useDifferentEmailButton);
             return name === 'desktop'
-              ? done.x < different.x && Math.abs(done.y - different.y) < 1
+              ? different.x < done.x &&
+                  Math.abs(done.y - different.y) < 1 &&
+                  Math.abs(done.x + done.width - (input.x + input.width)) < 1
               : done.y < different.y && Math.abs(done.width - input.width) < 1;
           })
           .toBe(true);
