@@ -5,7 +5,7 @@ import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 import {mockApi} from '../../utils/api-mocks';
 import {expectBankConnectionLine} from '../../utils/bank-connections';
-import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}});
 
@@ -20,16 +20,17 @@ function mockBanner(page: Page, text: string | null) {
 }
 
 for (const width of [1280, 390]) {
-  for (const colorScheme of ['light', 'dark'] as const) {
-    test.describe(`at ${width}px in ${colorScheme}`, () => {
-      test.use({viewport: {width, height: 900}, colorScheme});
+  for (const theme of ['light', 'dark'] as const) {
+    test.describe(`at ${width}px in ${theme}`, () => {
+      test.use({viewport: {width, height: 900}});
 
       test('Help, the privacy notice and Terms open logged out, linked to each other, each with its contents', async ({
         page,
       }) => {
         await mockLoggedOut(page);
+        await storeTheme(page, theme);
         await page.goto('/help');
-        await expect(page.locator('html')).toContainClass(colorScheme);
+        await expectTheme(page, theme);
         await expect(page).toHaveTitle('Help · Wisp');
         const main = page.getByRole('main');
         await expect(main.getByRole('heading', {level: 1})).toHaveText('Help');

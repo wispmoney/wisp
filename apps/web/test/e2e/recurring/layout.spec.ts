@@ -9,7 +9,9 @@ import {
   brokenAmounts,
   expectLoaded,
   expectNoHorizontalOverflow,
+  expectTheme,
   pageScroller,
+  storeTheme,
 } from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -81,10 +83,11 @@ for (const [name, lists] of [
       page.on('pageerror', (error) => errors.push(error.message));
       await page.setViewportSize({width, height: 1000});
       await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
-      await page.addInitScript((value) => localStorage.setItem('vite-ui-theme', value), theme);
+      await storeTheme(page, theme);
       const data = lists();
       await mockRecurringPage(page, data);
       await page.goto('/recurring');
+      await expectTheme(page, theme);
       await expect(page.getByTestId('recurring-summary')).toBeVisible();
       await expectLoaded(page);
       await page.evaluate(() => document.fonts.ready);

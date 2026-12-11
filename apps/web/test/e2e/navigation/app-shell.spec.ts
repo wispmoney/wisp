@@ -9,6 +9,8 @@ import {
   contentCard,
   effectiveOpacity,
   expectNoHorizontalOverflow,
+  expectTheme,
+  storeTheme,
 } from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -591,10 +593,10 @@ const EDGE_TO_EDGE = /(?:^|,)\s*viewport-fit=cover\s*(?:,|$)/;
 
 async function openDarkPhoneHome(page: Page) {
   await page.setViewportSize({width: 390, height: 844});
-  await page.addInitScript(() => localStorage.setItem('vite-ui-theme', 'dark'));
+  await storeTheme(page, 'dark');
   await mockPages(page);
   await page.goto('/');
-  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  await expectTheme(page, 'dark');
   await expect(page.getByTestId('app-tab-bar')).toBeVisible();
 }
 
@@ -688,7 +690,7 @@ test("a phone's status bar takes the colour of the page under it, signed in and 
   await page.goto('/');
   await expect(page.getByTestId('app-tab-bar')).toBeVisible();
   for (const colorScheme of ['light', 'dark'] as const) {
-    // The app reads the system scheme as it loads.
+    // eslint-disable-next-line no-restricted-syntax -- the status bar follows the system scheme, which this test sets.
     await page.emulateMedia({colorScheme});
     await page.reload();
     await expect(page.getByTestId('app-tab-bar')).toBeVisible();
@@ -700,6 +702,7 @@ test("a phone's status bar takes the colour of the page under it, signed in and 
   await page.goto('/login');
   await expect(page.getByTestId('app-tab-bar')).toHaveCount(0);
   for (const colorScheme of ['light', 'dark'] as const) {
+    // eslint-disable-next-line no-restricted-syntax -- the status bar follows the system scheme, which this test sets.
     await page.emulateMedia({colorScheme});
     await page.reload();
     await expect(page.getByRole('heading', {level: 1})).toBeVisible();

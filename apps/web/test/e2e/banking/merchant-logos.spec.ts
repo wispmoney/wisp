@@ -24,7 +24,13 @@ import {
   mockJson,
   mockMerchantRanking,
 } from '../../utils/api-mocks';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  expectTheme,
+  storeTheme,
+} from '../../utils/layout';
 
 const CONNECTION_ID = '00000000-0000-4000-8000-000000000720';
 const LOGO = `/merchant-logos/00000000-0000-4000-8000-000000000730/${'a'.repeat(64)}`;
@@ -360,11 +366,12 @@ for (const width of [1440, 390]) {
         page,
       }) => {
         test.slow();
-        await page.addInitScript((theme) => localStorage.setItem('vite-ui-theme', theme), theme);
+        await storeTheme(page, theme);
         await page.clock.install({time: new Date('2026-10-01T12:00:00Z')});
         const state = await mockMerchantLogos(page);
 
         await page.goto('/insights/months/2026-09');
+        await expectTheme(page, theme);
         const homeUrl = page.url();
         await page
           .getByRole('article', {name: 'September 2026'})
@@ -600,11 +607,12 @@ test.describe('merchant logo style', () => {
     page,
     appearanceSettingsPage,
   }) => {
-    await page.addInitScript(() => localStorage.setItem('vite-ui-theme', 'light'));
+    await storeTheme(page, 'light');
     await page.clock.install({time: new Date('2026-10-01T12:00:00Z')});
     await mockMerchantLogos(page);
 
     await appearanceSettingsPage.navigate();
+    await expectTheme(page, 'light');
     await expect(appearanceSettingsPage.logoStyleOptions).toHaveText([
       'Category colours',
       'Brand colours',
