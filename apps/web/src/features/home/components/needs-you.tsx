@@ -121,7 +121,7 @@ function NeedRow({need}: {need: Need}) {
           title='Set an import reminder'
           detail='Get an email when a new statement is due'
           action={
-            <TextAction asChild>
+            <TextAction asChild className='justify-end'>
               <Link to='/settings/notifications'>Set</Link>
             </TextAction>
           }
