@@ -35,6 +35,14 @@ export function spendingSlices(
   return slices.map((slice) => ({...slice, share: slice.cents / whole.cents}));
 }
 
+/** A tag's colour as a ring's arc: some are too light to stand out from the page on their own. */
+export const tagArcColor = (color: string) =>
+  `color-mix(in oklab, ${color} 80%, var(--color-foreground))`;
+
+/** What every share is of: refunds can take a part below zero, so it is the total of the rest. */
+export const sharedTotal = (cents: number[]) =>
+  cents.reduce((sum, part) => sum + Math.max(0, part), 0);
+
 /** Refunds can take a tag below zero, or the rest of the period below the tag: neither is a part of it. */
 export const isShare = (share: number) => share > 0 && share <= 1;
 

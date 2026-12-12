@@ -11,8 +11,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
+import {ScrollArea} from '@/components/ui/scroll-area';
 import {formatMonth} from '@/features/dashboard/utils/month';
-import {cn} from '@/utils/cn';
 
 import {type SpendingPeriod, comparisonName, shiftPeriod} from '../utils/spending-period';
 
@@ -65,7 +65,7 @@ export function PeriodStepper({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           {/* As wide as the longest month, so the arrows stay put while stepping. */}
-          <Button variant='ghost' className='w-[11.5em] min-w-0 gap-1 px-1.5 text-body'>
+          <Button variant='ghost' size='title' className='w-[11.5em]'>
             <span aria-live='polite' className='truncate'>
               <span className='@max-[16rem]:hidden'>{period.label}</span>
               {/* Large text on a small phone leaves no room for a long month's name. */}
@@ -76,18 +76,21 @@ export function PeriodStepper({
             <ChevronDown aria-hidden='true' className='text-muted-foreground @max-[16rem]:hidden' />
           </Button>
         </PopoverTrigger>
-        <PopoverContent
-          collisionPadding={16}
-          aria-label='Choose a month or year'
-          className='w-64 overflow-y-auto p-2 max-sm:w-72'
-        >
-          <PeriodChoices
-            {...{period, firstMonth, today}}
-            onChange={(at) => {
-              onChange(at);
-              setOpen(false);
-            }}
-          />
+        <PopoverContent variant='fitted' collisionPadding={16} aria-label='Choose a month or year'>
+          <ScrollArea
+            type='auto'
+            viewportProps={{className: 'max-h-(--radix-popover-content-available-height)'}}
+          >
+            <div className='w-64 p-2 max-sm:w-72'>
+              <PeriodChoices
+                {...{period, firstMonth, today}}
+                onChange={(at) => {
+                  onChange(at);
+                  setOpen(false);
+                }}
+              />
+            </div>
+          </ScrollArea>
         </PopoverContent>
       </Popover>
       <Button
@@ -137,14 +140,12 @@ function PeriodChoices({period, firstMonth, today, onChange}: PeriodProps) {
       <div className='mt-1 grid grid-cols-3 gap-1'>
         {MONTHS.map((month) => {
           const at = `${year}-${month}`;
-          const chosen = at === period.at;
           return (
             <Button
               key={month}
-              variant={chosen ? 'secondary' : 'ghost'}
-              className={cn('font-normal', chosen && 'font-semibold')}
+              variant='choice'
               aria-label={formatMonth(at)}
-              aria-pressed={chosen}
+              aria-pressed={at === period.at}
               disabled={at > current || (firstMonth !== undefined && at < firstMonth)}
               onClick={() => onChange(at)}
             >
@@ -155,8 +156,8 @@ function PeriodChoices({period, firstMonth, today, onChange}: PeriodProps) {
       </div>
       <div className='mt-2 border-t pt-2'>
         <Button
-          variant={String(year) === period.at ? 'secondary' : 'ghost'}
-          className={cn('w-full font-normal', String(year) === period.at && 'font-semibold')}
+          variant='choice'
+          className='w-full'
           aria-pressed={String(year) === period.at}
           onClick={() => onChange(String(year))}
         >
@@ -180,12 +181,16 @@ export function ComparisonMenu({
   const {interval} = period;
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={`Compared with ${comparisonName(period, value)}. Change`}
-        className='relative -mx-1 inline-flex items-center gap-0.5 rounded-sm px-1 text-foreground transition-colors after:absolute after:-inset-x-1 after:-inset-y-3 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-accent'
-      >
-        {comparisonName(period, value)}
-        <ChevronDown aria-hidden='true' className='size-3.5 text-muted-foreground' />
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant='ghost'
+          size='inline'
+          aria-label={`Compared with ${comparisonName(period, value)}. Change`}
+          className='text-foreground'
+        >
+          {comparisonName(period, value)}
+          <ChevronDown aria-hidden='true' className='text-muted-foreground' />
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='start'>
         <DropdownMenuRadioGroup

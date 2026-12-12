@@ -41,14 +41,6 @@ export function shiftPeriod({interval, at}: SpendingPeriod, steps: number) {
   return interval === 'month' ? shiftMonth(at, steps) : String(Number(at) + steps);
 }
 
-/** The same period in the other unit: a year's last month that has begun, or the year a month is in. */
-export function inInterval({at}: SpendingPeriod, interval: BreakdownInterval, today: string) {
-  if (interval === 'year') return at.slice(0, 4);
-  const current = currentAt('month', today);
-  const last = `${at.slice(0, 4)}-12`;
-  return last < current ? last : current;
-}
-
 /** A chosen period as Insights' address keeps it, the running month included: a year as a number. */
 export function insightsPeriod(at: string): InsightsSearch['period'] {
   return at.length === 4 ? Number(at) : at;

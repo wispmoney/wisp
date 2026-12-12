@@ -962,6 +962,19 @@ test('grouping by tag shows how much of the period is tagged and each tag’s sh
   expect(filter.get('filter[date][to]')).toBe('2026-11-05');
 });
 
+test('the ring shows what is tagged, not its only tag, when a refund cancels the other tag out', async ({
+  page,
+}) => {
+  await mockSyntheticHome(page);
+  await mockJson(page, '**/tags', [TRIP]);
+  await mockJson(page, '**/tags/spending?**', {...tagSpendingOf('2026-11-01'), tagged: '0.00'});
+  await page.goto('/insights?by=tag');
+  const centre = page.getByTestId('donut-centre');
+  await expect(centre).toHaveText('Tagged€0');
+  await tagged(page).getByRole('link').hover();
+  await expect(centre).toHaveText('Lisbon trip€24020% of spending');
+});
+
 test('the tags wait for the period’s spending, which their shares are measured against', async ({
   page,
 }) => {

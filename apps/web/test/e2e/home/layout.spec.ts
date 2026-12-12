@@ -671,10 +671,10 @@ const worstRanking = Array.from({length: 1214}, (_, index) =>
     HUGE_CHANGE,
   ),
 );
-const worstTags: TagWithCount[] = TAG_COLORS.map((color, index) => ({
-  id: `00000000-0000-4000-8000-00000000f0${index}0`,
-  name: FREE_TEXT[index].slice(0, TAG_NAME_MAX_LENGTH),
-  color,
+const worstTags: TagWithCount[] = Array.from({length: 12}, (_, index) => ({
+  id: `00000000-0000-4000-8000-00000000f${String(index).padStart(3, '0')}`,
+  name: FREE_TEXT[index % 8].slice(0, TAG_NAME_MAX_LENGTH),
+  color: TAG_COLORS[index % TAG_COLORS.length],
   transactionCount: 99_999 - index,
 }));
 
@@ -707,14 +707,11 @@ for (const {width, theme} of [
         spending: (9_876_543.21 - index * 1000).toFixed(2),
       })),
     } satisfies TagSpending);
-    for (const [by, count] of [
-      ['merchant', 10],
-      ['tag', worstTags.length],
-    ] as const) {
+    for (const by of ['merchant', 'tag'] as const) {
       await page.goto(`/insights?period=2026-10&by=${by}`);
       await expectTheme(page, theme);
       const section = page.getByRole('region', {name: `By ${by}`});
-      await expect(section.getByRole('listitem')).toHaveCount(count);
+      await expect(section.getByRole('listitem')).toHaveCount(10);
       await expectLoaded(page);
       await page.evaluate(() => document.fonts.ready);
       const fits = async () => {
@@ -738,6 +735,11 @@ for (const {width, theme} of [
         await fits();
         await capture(150);
       });
+      if (by === 'merchant') continue;
+      await section.getByRole('button', {name: 'All 12 tags'}).click();
+      await expect(section.getByRole('listitem')).toHaveCount(worstTags.length);
+      await fits();
+      await atLargeText(page, fits);
     }
   });
 }

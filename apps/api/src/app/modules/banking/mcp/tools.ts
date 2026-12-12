@@ -138,7 +138,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'month_summary',
 		{
-			description: `Read one month's spending and income, counted up to through: the last day the owner's data covers, or the month's end. It is compared with the owner's usual: the average of up to six complete months before it, by the same day until the month has ended and its data is complete. The usual is empty with fewer than two complete months. When through is null, no data has come in for the month, so its zeros do not mean nothing was spent. ${asOfDefault} ${BANK_DATA_NOTICE}`,
+			description: `Read one month's spending and income, counted up to through, which is the last day the owner's data covers or the month's end. It is compared with the owner's usual, which is the average of up to six complete months before it. Until the month has ended and its data is complete, those months count up to the same day. The usual is empty with fewer than two complete months. When through is null, no data has come in for the month, so its zeros do not mean nothing was spent. ${asOfDefault} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({
 				month: z.string().regex(/^(19|20)\d{2}-(0[1-9]|1[0-2])$/),
 				asOf: z.iso.date().optional(),
@@ -151,7 +151,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 		[
 			'cash_flow',
 			'cashFlow',
-			"Read spending, income and what was left over per week, month or year. covered says how much of each period the owner's data covers: whole, part or none. With none, zeros do not mean nothing was spent.",
+			"Read spending, income and what was left over per week, month or year. covered is whole, part or none, after how much of each period the owner's data covers. With none, zeros do not mean nothing was spent.",
 		],
 		[
 			'balance_trend',
@@ -284,7 +284,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'merchant_ranking',
 		{
-			description: `Read the top merchants by net spending in the week, month or year that contains period, counted up to through: the last day the owner's data covers, or the period's end. Each is compared with its usual, which averages up to six complete weeks, six complete months or three complete years before it; with the period just before; and, for a month, with the same month last year. Until the period has ended and its data is complete, the earlier ones count up to the same day. usual is null with fewer than two complete periods, and the others when that period isn't complete. mainCategory is the category most of the merchant's spending in the period went to. isNew means nothing was paid to it before the period. When through is null, no data has come in for the period, so an empty list does not mean nothing was spent. ${SPENDING_RULES} ${asOfDefault} ${BANK_DATA_NOTICE}`,
+			description: `Read the top merchants by net spending in the week, month or year that contains period, counted up to through, which is the last day the owner's data covers or the period's end. Each is compared with its usual, which averages up to six complete weeks, six complete months or three complete years before it. Each is also compared with the period just before and, for a month, with the same month last year. Until the period has ended and its data is complete, the earlier ones count up to the same day. usual is null with fewer than two complete periods, and the others when that period isn't complete. mainCategory is the category most of the merchant's spending in the period went to. isNew means nothing was paid to it before the period. When through is null, no data has come in for the period, so an empty list does not mean nothing was spent. ${SPENDING_RULES} ${asOfDefault} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({
 				interval: z.enum(CASH_FLOW_INTERVALS),
 				period: z.iso.date(),

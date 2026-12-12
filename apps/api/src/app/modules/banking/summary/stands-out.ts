@@ -157,8 +157,9 @@ function coveredFromFirst(month: string, ranges: readonly DateRange[]): number {
 	return range.to.startsWith(month) ? Number(range.to.slice(8)) : 31;
 }
 
-/** How far the newest price is above the lowest one before it, counting only prices of the last `PRICE_RISE_DAYS`. */
-export function recentPriceRise(runs: readonly PriceRun[], asOf: string): PriceChangeWithin | null {
+/** How far the price on `asOf` is above the lowest one before it, counting only prices of the last `PRICE_RISE_DAYS`. */
+export function recentPriceRise(history: readonly PriceRun[], asOf: string): PriceChangeWithin | null {
+	const runs = history.filter((run) => run.from <= asOf);
 	const from = addDays(asOf, -PRICE_RISE_DAYS);
 	const first = runs.findIndex((run, index) => index > 0 && run.from >= from);
 	if (first < 0) return null;
@@ -169,7 +170,7 @@ export function recentPriceRise(runs: readonly PriceRun[], asOf: string): PriceC
 }
 
 export function isFirstPaidRecently(firstDate: string, asOf: string): boolean {
-	return firstDate >= addDays(asOf, -NEW_SERIES_DAYS);
+	return firstDate >= addDays(asOf, -NEW_SERIES_DAYS) && firstDate <= asOf;
 }
 
 /** The lines to show, most telling kind first. */

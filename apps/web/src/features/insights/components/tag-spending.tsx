@@ -14,7 +14,7 @@ import {useTagSpending} from '../api/use-tag-spending';
 import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
 import {rowChange} from '../utils/spending-changes';
 import type {SpendingPeriod} from '../utils/spending-period';
-import {isShare} from '../utils/spending-slices';
+import {isShare, sharedTotal, tagArcColor} from '../utils/spending-slices';
 import {TOP_ROWS, useShowAll} from '../utils/use-show-all';
 import {ShowAll} from './show-all';
 import {SpendingList, SpendingListRow} from './spending-rows';
@@ -67,18 +67,15 @@ export function TagSpending({
         No tagged spending in this period.
       </p>
     );
-  // As the Category view's shares: refunds can take a category below zero, so every share is of the rest.
-  const total = (spending?.categories ?? []).reduce(
-    (sum, {spending: spent}) => sum + Math.max(0, toCents(spent)),
-    0,
-  );
+  const total = sharedTotal((spending?.categories ?? []).map((row) => toCents(row.spending)));
   const rows = all ? tags : tags.slice(0, TOP_ROWS);
-  // Alone, a tag is all that is tagged.
-  const pointed = count === 1 ? tags[0] : tags.find(({id}) => id === active);
+  // Alone, a tag is all that is tagged, unless refunds hide another one.
+  const alone = count === 1 && tags[0].spending === tagged;
+  const pointed = alone ? tags[0] : tags.find(({id}) => id === active);
   const tagShare = pointed && {
     label: pointed.name,
     cents: toCents(pointed.spending),
-    color: TAG_COLOR_META[pointed.color].color,
+    color: tagArcColor(TAG_COLOR_META[pointed.color].color),
   };
   const shown = tagShare ?? {label: 'Tagged', cents: toCents(tagged)};
   return (

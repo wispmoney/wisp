@@ -14,7 +14,7 @@ import {toCents} from '@/features/dashboard/utils/money';
 import type {InsightsSubPageSearch} from '../types/insights-search';
 import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
 import {biggestChange, rowChange} from '../utils/spending-changes';
-import {NEUTRAL_SLICE_COLOR, spendingSlices} from '../utils/spending-slices';
+import {NEUTRAL_SLICE_COLOR, sharedTotal, spendingSlices} from '../utils/spending-slices';
 import type {SpendingRow} from './spending-rows';
 import {SpendingShares, SpendingSharesLoading} from './spending-shares';
 
@@ -64,9 +64,8 @@ export function CategorySpending({
     label: categoryLabel(item.category),
     change: rowChange({...item, isNew: false}, spending, comparison),
   }));
-  // Refunds can take a category below zero; every share is of the rest.
   const spent = rows.filter(({cents}) => cents > 0);
-  const total = spent.reduce((sum, {cents}) => sum + cents, 0);
+  const total = sharedTotal(rows.map(({cents}) => cents));
   const slices = spendingSlices(
     spent.map(({key, label, cents}) => ({
       key,

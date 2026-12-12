@@ -320,11 +320,21 @@ describe('Notes and tags', () => {
 				{id: trip.id, spending: '260.50', usual: null, isNew: true},
 			],
 		});
+	});
+
+	it.each([
+		['a period that has not begun', {interval: 'month', period: '2026-11-01'}, PERIOD_SPENDING_FUTURE_PERIOD],
+		[
+			'a week',
+			{interval: 'week', period: '2026-10-01'},
+			'interval must be one of the following values: month, year',
+		],
+	])('refuses tag spending for %s', async (_, query, message) => {
+		const {agent} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const refused = await agent
 			.get('/tags/spending')
-			.query({interval: 'month', period: '2026-11-01', asOf})
+			.query({...query, asOf: '2026-10-18'})
 			.expect(400);
-		expect(refused.body.message).toBe(PERIOD_SPENDING_FUTURE_PERIOD);
-		await agent.get('/tags/spending').query({interval: 'week', period: '2026-10-01', asOf}).expect(400);
+		expect([refused.body.message].flat()).toEqual([message]);
 	});
 });

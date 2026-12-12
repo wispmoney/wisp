@@ -336,6 +336,7 @@ describe('Stands out this month', () => {
 		);
 		const series = async (asOf: string) => (await lines(agent, asOf)).filter((text) => !text.startsWith('ONE'));
 
+		expect(await series('2026-08-31')).toEqual(['NEW_SERIES Example Boxes']);
 		expect(await series('2026-10-23')).toEqual(['PRICE_RISE Example Streaming', 'NEW_SERIES Example Boxes']);
 		expect(await series('2026-10-25')).toEqual(['NEW_SERIES Example Boxes']);
 		expect(await series('2026-10-26')).toEqual([]);

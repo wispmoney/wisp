@@ -36,7 +36,7 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 ## Lists and detail views
 
 - One row spec per entity: anything standing for transactions uses the transaction row's height and tile size on every surface; the Transactions list alone goes to one shorter line where it is wide (`apps/web/DESIGN.md`). Layout specs measure rows and tiles at 1440 and 390 px on each surface.
-- A category keeps its own small icon beside its label, even when the row's tile shows a merchant logo.
+- A category keeps its own small icon beside its label, even when the row's tile shows a merchant logo. The money flow uses bar colour instead.
 - Fact grids are two lines: a label over one value; a properties panel (`apps/web/DESIGN.md`) puts the value beside its label instead. Fold secondary detail into the label ("Next · in 29 days"). A value that can grow without bound moves to a wrapping badge. Estimates are whole amounts with "about" ("about €63"); in a fact grid the "about" goes in the label.
 - Detail views list their items inline, newest first, with Load more and the shared row, and keep the open entity in the URL (with `replace`).
 - A row needing the owner's category shows "Uncategorized" in warning colour, any other without one muted; Categorize lists AI suggestions.

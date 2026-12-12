@@ -4,6 +4,7 @@ import {expect, test} from '@playwright/test';
 import {
   NEUTRAL_SLICE_COLOR,
   OTHER_SLICE_COLOR,
+  tagArcColor,
 } from '../../src/features/insights/utils/spending-slices';
 import {
   type Theme,
@@ -249,7 +250,7 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`in the ${theme} theme a slice of any brand's hue stands out from the page, and so do the grey slices, "Other" the quieter one`, () => {
+  test(`in the ${theme} theme a slice of any brand's hue stands out from the page, and so do a tag's arc and the grey slices, "Other" the quieter one`, () => {
     const lightness = Number(lookup('--data-brand-lightness', theme));
     const page = utility('content', theme);
     const faint = Array.from({length: 360}, (_, hue) => {
@@ -265,6 +266,13 @@ for (const theme of ['light', 'dark'] as const) {
     });
     expect(other).toBeGreaterThanOrEqual(GRAPHIC);
     expect(other).toBeLessThan(neutral);
+
+    const strength = percent(/(\d+%)/.exec(tagArcColor(''))?.[1]);
+    const faintTags = TAGS.filter((tag) => {
+      const arc = mixOklab(utility(`tag-${tag}`, theme), strength, utility('foreground', theme));
+      return contrast(arc, page) < GRAPHIC;
+    });
+    expect(faintTags).toEqual([]);
   });
 }
 
