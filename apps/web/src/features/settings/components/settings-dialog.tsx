@@ -19,6 +19,7 @@ import {
   useCloseSettings,
   useShowSettings,
 } from '../utils/settings-address';
+import {PinnedSlotContext} from './pinned-slot-context';
 import {SettingsSectionWithForms} from './settings-form';
 import {
   SettingSearchResults,
@@ -75,6 +76,7 @@ export function SettingsDialog({view}: {view: SettingsView}) {
   const show = useShowSettings();
   const [query, setQuery] = useState('');
   const content = useRef<HTMLDivElement>(null);
+  const [pinnedSlot, setPinnedSlot] = useState<HTMLElement | null>(null);
   const highlight = useHighlightSetting(content);
   // Any link to a Settings address opens it, so what had focus as it opened takes focus back when it closes.
   // eslint-disable-next-line no-restricted-properties -- no event reaches here; a tapped link Safari didn't focus leaves the body, as Radix would
@@ -162,51 +164,44 @@ export function SettingsDialog({view}: {view: SettingsView}) {
             )}
           </ScrollArea>
         )}
-        <ScrollArea
-          className='min-h-0'
-          viewportProps={{className: '[&>div]:block!'}}
-          // The bar starts under the sticky header, which would otherwise cover its top.
-          scrollbarProps={{className: 'top-14! max-md:top-12!'}}
-        >
-          <div
-            ref={content}
-            className='relative flex flex-col px-6 pb-8 max-md:px-4 max-md:pb-[calc(--spacing(8)+env(safe-area-inset-bottom))]'
-          >
-            <header className='sticky top-0 z-10 -mx-6 mb-2 flex h-14 shrink-0 items-center gap-1 bg-card px-4 max-md:-mx-4 max-md:h-12 max-md:px-1'>
-              {section && (isMobile || form) && (
-                <Button
-                  variant='ghost'
-                  size='corner'
-                  aria-label={form ? `Back to ${section.label}` : 'Back to Settings'}
-                  disabled={held}
-                  onClick={() => (form ? closeForm(form) : show('index'))}
-                >
-                  <ChevronLeft />
-                </Button>
-              )}
-              {isMobile && !section ? (
-                <DialogTitle asChild>
-                  <h1 className='min-w-0 flex-1 truncate px-3 text-page-title'>Settings</h1>
-                </DialogTitle>
-              ) : (
-                <>
-                  {isMobile && (
-                    <DialogTitle asChild>
-                      <h1 className='sr-only'>Settings</h1>
-                    </DialogTitle>
+        <div ref={content} className='relative flex min-h-0 min-w-0 flex-col'>
+          <header className='flex h-14 shrink-0 items-center gap-1 pl-4 max-md:h-12 max-md:pl-1'>
+            {section && (isMobile || form) && (
+              <Button
+                variant='ghost'
+                size='corner'
+                aria-label={form ? `Back to ${section.label}` : 'Back to Settings'}
+                disabled={held}
+                onClick={() => (form ? closeForm(form) : show('index'))}
+              >
+                <ChevronLeft />
+              </Button>
+            )}
+            {isMobile && !section ? (
+              <DialogTitle asChild>
+                <h1 className='min-w-0 flex-1 truncate px-3 text-page-title'>Settings</h1>
+              </DialogTitle>
+            ) : (
+              <>
+                {isMobile && (
+                  <DialogTitle asChild>
+                    <h1 className='sr-only'>Settings</h1>
+                  </DialogTitle>
+                )}
+                {/* An open form's title takes the section's place; Back returns to the section. */}
+                <h2
+                  id={form ? 'settings-form-title' : undefined}
+                  className={cn(
+                    'min-w-0 flex-1 truncate text-section-title',
+                    !isMobile && !form && 'px-2',
                   )}
-                  {/* An open form's title takes the section's place; Back returns to the section. */}
-                  <h2
-                    id={form ? 'settings-form-title' : undefined}
-                    className={cn(
-                      'min-w-0 flex-1 truncate text-section-title',
-                      !isMobile && !form && 'px-2',
-                    )}
-                  >
-                    {form ? form.title : section?.label}
-                  </h2>
-                </>
-              )}
+                >
+                  {form ? form.title : section?.label}
+                </h2>
+              </>
+            )}
+            {/* A square as tall as the header, so × sits as far from the right edge as from the top. */}
+            <div className='grid aspect-square h-full shrink-0 place-items-center'>
               <Button
                 variant='ghost'
                 size='corner'
@@ -216,29 +211,36 @@ export function SettingsDialog({view}: {view: SettingsView}) {
               >
                 <X />
               </Button>
-            </header>
-            {section ? (
-              <>
-                <SupportBanner className='mb-6' />
-                <SettingsSectionWithForms forms={forms}>
-                  <Suspense>
-                    <SettingsSectionContent section={section.key} />
-                  </Suspense>
-                </SettingsSectionWithForms>
-              </>
-            ) : (
-              <div className='space-y-6'>
-                <SupportBanner />
-                {search}
-                {query ? (
-                  <SettingSearchResults query={query} onPick={pick} />
-                ) : (
-                  <SettingsSectionList />
-                )}
-              </div>
-            )}
-          </div>
-        </ScrollArea>
+            </div>
+          </header>
+          <div ref={setPinnedSlot} className='shrink-0 px-6 not-empty:pt-2 max-md:px-4' />
+          <ScrollArea className='min-h-0 flex-1' viewportProps={{className: '[&>div]:block!'}}>
+            <div className='relative flex flex-col px-6 pt-2 pb-8 max-md:px-4 max-md:pb-[calc(--spacing(8)+env(safe-area-inset-bottom))]'>
+              {section ? (
+                <>
+                  <SupportBanner className='mb-6' />
+                  <SettingsSectionWithForms forms={forms}>
+                    <PinnedSlotContext value={pinnedSlot}>
+                      <Suspense>
+                        <SettingsSectionContent section={section.key} />
+                      </Suspense>
+                    </PinnedSlotContext>
+                  </SettingsSectionWithForms>
+                </>
+              ) : (
+                <div className='space-y-6'>
+                  <SupportBanner />
+                  {search}
+                  {query ? (
+                    <SettingSearchResults query={query} onPick={pick} />
+                  ) : (
+                    <SettingsSectionList />
+                  )}
+                </div>
+              )}
+            </div>
+          </ScrollArea>
+        </div>
       </DialogContent>
     </Dialog>
   );

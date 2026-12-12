@@ -38,7 +38,11 @@ export function CategoryCounts({headingId}: {headingId: string}) {
     groups.push({label: 'Other', keys: [BANK_TRANSACTION_UNCATEGORIZED]});
 
   return (
-    <section id='setting-category-counts' aria-labelledby={headingId} className='min-w-0'>
+    <section
+      id='setting-category-counts'
+      aria-labelledby={headingId}
+      className='-mt-2 min-w-0 [@media(max-height:30rem)]:mt-0'
+    >
       {isError ? (
         <LoadErrorState title="Couldn't load the category counts" error={error} onRetry={refetch} />
       ) : (
@@ -50,7 +54,7 @@ export function CategoryCounts({headingId}: {headingId: string}) {
                   aria-hidden='true'
                   className={cn(
                     CATEGORY_GROUP_LABEL,
-                    'sticky top-(--pinned-top) z-4 mt-3.5 bg-card py-1.5 [@media(max-height:30rem)]:static',
+                    'sticky -top-px z-4 mt-3.5 bg-card py-1.5 [@media(max-height:30rem)]:static',
                   )}
                 >
                   {group.label}

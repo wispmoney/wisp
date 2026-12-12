@@ -220,13 +220,14 @@ async function openMergePicker(page: Page) {
     .getByRole('button', {name: 'Merge into another tag'})
     .click();
   const dialog = settings.getByRole('region', {name: 'Merge tag'});
-  await expect(dialog).toContainText('Choose the tag to merge Example tag 1 into.');
   await animationsSettled(settings);
-  const list = dialog
-    .locator('[data-radix-scroll-area-viewport]')
-    .filter({has: page.getByRole('listbox')})
-    .last();
-  return {trigger, settings, dialog, list};
+  const settingsTop = (await boxOf(settings)).y;
+  const field = dialog.getByRole('combobox', {name: 'Merge into'});
+  await field.click();
+  const picker = page.getByRole('dialog', {name: 'Merge into'});
+  await expect(picker.getByRole('option')).toHaveCount(tags.length - 1);
+  await animationsSettled(picker);
+  return {trigger, settings, settingsTop, dialog, field, picker};
 }
 
 const scrollTopOf = (list: Locator) => list.evaluate((element) => element.scrollTop);
@@ -241,13 +242,20 @@ const settled = (list: Locator) => {
   };
 };
 
-for (const dismissal of ['Escape', 'Back'] as const) {
-  test(`the Tags merge picker scrolls by wheel and touch inside Settings and leaves on ${dismissal}`, async ({
+for (const {name, viewport, dismissal} of [
+  {name: 'dropdown', viewport: {width: 1280, height: 720}, dismissal: 'Escape'},
+  {name: 'sheet', viewport: {width: 390, height: 844}, dismissal: 'Back'},
+] as const) {
+  test(`the Tags merge ${name} scrolls by wheel and touch over Settings, and ${dismissal} then leaves the merge`, async ({
     page,
     browserName,
   }) => {
-    const {trigger, settings, dialog, list} = await openMergePicker(page);
-    const settingsTop = (await boxOf(settings)).y;
+    await page.setViewportSize(viewport);
+    const {trigger, settings, settingsTop, dialog, field, picker} = await openMergePicker(page);
+    const list =
+      name === 'dropdown'
+        ? picker.locator('[data-radix-scroll-area-viewport]')
+        : picker.getByRole('listbox');
 
     await list.hover();
     await page.mouse.wheel(0, 300);
@@ -276,8 +284,14 @@ for (const dismissal of ['Escape', 'Back'] as const) {
 
     await list.hover();
     await page.mouse.wheel(0, 3000);
-    await expect(dialog.getByRole('option', {name: 'Example tag 24'})).toBeInViewport({ratio: 1});
-    expect((await boxOf(settings)).y).toBe(settingsTop);
+    await expect(picker.getByRole('option', {name: 'Example tag 24'})).toBeInViewport({ratio: 1});
+    // By test id: an open sheet hides Settings behind it from roles.
+    expect((await boxOf(page.getByTestId('settings-dialog'))).y).toBe(settingsTop);
+
+    // The first Escape closes only the list.
+    await page.keyboard.press('Escape');
+    await expect(picker).toBeHidden();
+    await expect(field).toBeFocused();
 
     if (dismissal === 'Escape') {
       await page.keyboard.press('Escape');
@@ -294,20 +308,17 @@ test('the Tags merge picker fits a short phone viewport and reaches its last tag
   page,
 }) => {
   await page.setViewportSize({width: 568, height: 320});
-  const {trigger, settings, dialog, list} = await openMergePicker(page);
-  const bounds = await boxOf(settings);
+  const {trigger, settings, dialog, field, picker} = await openMergePicker(page);
+  const bounds = await boxOf(picker);
   expect(bounds.y).toBeGreaterThanOrEqual(0);
   expect(bounds.y + bounds.height).toBeLessThanOrEqual(320);
-  // The list starts low in the short drawer: wheel over its visible top, as a person would.
-  const top = await boxOf(list);
-  await page.mouse.move(top.x + top.width / 2, top.y + 20);
+  await picker.getByRole('listbox').hover();
   await page.mouse.wheel(0, 3000);
-  await expect
-    .poll(() => list.evaluate((e) => e.scrollTop + e.clientHeight >= e.scrollHeight - 1))
-    .toBe(true);
-  // A wheel gesture stays with the list it started in; the next one moves Settings to the list's end.
-  await page.mouse.wheel(0, 3000);
-  await expect(dialog.getByRole('option', {name: 'Example tag 24'})).toBeInViewport({ratio: 1});
+  const last = picker.getByRole('option', {name: 'Example tag 24'});
+  await expect(last).toBeInViewport({ratio: 1});
+  await last.click();
+  await expect(picker).toBeHidden();
+  await expect(field).toHaveText('Example tag 24');
   const back = settings.getByRole('button', {name: 'Back to Tags'});
   await expect(back).toBeInViewport({ratio: 1});
   await back.click();

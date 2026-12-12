@@ -87,7 +87,7 @@ export function TagSettings() {
     <PropertyGroup
       id='setting-tags'
       title='Your tags'
-      description='Group transactions across categories, such as a trip or a renovation.'
+      description='Group transactions that belong together, such as a trip or a renovation.'
       action={
         <TextAction
           className='-my-1 -mr-2 shrink-0 max-sm:-my-3 pointer-coarse:-my-3'

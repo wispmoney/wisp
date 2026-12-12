@@ -1,4 +1,4 @@
-import {type CSSProperties, useId, useLayoutEffect, useRef, useState} from 'react';
+import {useId} from 'react';
 
 import {GROUP_LINE, GROUP_TITLE, PropertyList} from '@/components/shared/property-list';
 import {Skeleton} from '@/components/ui/skeleton';
@@ -18,6 +18,7 @@ import {DataExportSettings} from './data-export/data-export-settings';
 import {EmailChangeForm} from './email-change/email-change-form';
 import {MerchantLogoStyleSwitcher} from './merchant-logo-style-switcher';
 import {NameChangeForm} from './name-change-form';
+import {PinnedSettings} from './pinned-settings';
 import {SessionList} from './session/session-list';
 import {SignInSettings} from './sign-in-settings';
 import {TagSettings} from './tag-settings';
@@ -107,32 +108,18 @@ function AppearanceSettings() {
  */
 function CategoriesSettings() {
   const headingId = useId();
-  const pinned = useRef<HTMLDivElement>(null);
-  const [pinnedTop, setPinnedTop] = useState(0);
-  useLayoutEffect(() => {
-    const block = pinned.current!;
-    const measure = () =>
-      setPinnedTop(parseFloat(getComputedStyle(block).top) + block.offsetHeight);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(block);
-    return () => observer.disconnect();
-  }, []);
   return (
-    <div style={{'--pinned-top': `${pinnedTop}px`} as CSSProperties}>
-      <div
-        ref={pinned}
-        className='sticky top-14 z-5 -mt-2 bg-card pt-2 max-md:top-12 [@media(max-height:30rem)]:static'
-      >
+    <>
+      <PinnedSettings>
         <AiCategorizationSetting />
         <div className={cn(GROUP_LINE, 'mt-8')}>
           <h3 id={headingId} className={GROUP_TITLE}>
             Transactions per category
           </h3>
         </div>
-      </div>
+      </PinnedSettings>
       <CategoryCounts headingId={headingId} />
-    </div>
+    </>
   );
 }
 
